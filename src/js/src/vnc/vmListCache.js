@@ -1,3 +1,5 @@
+import { isFirecracker } from '@/utils/vmType.js';
+
 // The running VMs that the Add VM panel of the console offers, as exp/vm
 // keys: kept in memory for the page and in localStorage for each user, so
 // the panel shows them at once, also after a reload, while it reads them
@@ -50,14 +52,16 @@ export function cacheRunningVms(username, keys) {
 }
 
 /**
- * The exp/vm keys of the running VMs in a GET /vms answer, sorted.
+ * The exp/vm keys of the running VMs with a console in a GET /vms answer,
+ * sorted.
  *
- * @param {Array<{ experiment: string, name: string, running?: boolean }>} vms
+ * @param {Array<{ experiment: string, name: string, running?: boolean,
+ *   vm_type?: string }>} vms
  * @returns {string[]}
  */
 export function runningVmKeys(vms) {
   return (vms ?? [])
-    .filter((vm) => vm.running)
+    .filter((vm) => vm.running && !isFirecracker(vm))
     .map((vm) => `${vm.experiment}/${vm.name}`)
     .sort((a, b) => a.localeCompare(b));
 }

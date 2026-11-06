@@ -66,6 +66,12 @@ describe('the cache of running VMs', () => {
         { experiment: 'train', name: 'plc', running: true },
         { experiment: 'demo', name: 'web', running: true },
         { experiment: 'demo', name: 'off', running: false },
+        {
+          experiment: 'demo',
+          name: 'micro',
+          running: true,
+          vm_type: 'firecracker',
+        },
       ]),
     ).toEqual(['demo/web', 'train/plc']);
     expect(runningVmKeys(undefined)).toEqual([]);

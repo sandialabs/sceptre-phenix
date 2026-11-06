@@ -5,6 +5,7 @@
 -->
 <template>
   <inspector-field
+    v-if="control.visible"
     :control="field"
     :ids="ids"
     :error-text="unreadable || errorText"

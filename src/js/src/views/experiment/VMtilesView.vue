@@ -82,7 +82,9 @@ to access the VM VNC by clicking on the tile. Each tile is live
             {{ vmStateInfo(v).label }}
           </b-tag>
         </div>
+        <p v-if="isFirecracker(v)">{{ NO_CONSOLE_TEXT }}</p>
         <VncTile
+          v-else
           :experiment="v.experiment"
           :vm="v"
           :picture="hasScreen(v) ? shotOf(v) : notRunningImage(v)"
@@ -106,6 +108,7 @@ to access the VM VNC by clicking on the tile. Each tile is live
   import { RESOURCES, startPoll } from '@/utils/freshness.js';
   import { roleAllowed } from '@/utils/rbac.js';
   import { trackVisibility } from '@/utils/visibility.js';
+  import { isFirecracker, NO_CONSOLE_TEXT } from '@/utils/vmType.js';
   import VncTile from '@/vnc/VncTile.vue';
   import VncTileToolbar from '@/vnc/VncTileToolbar.vue';
   import { vmPaused } from '@/vnc/vmScreen.js';
@@ -121,7 +124,7 @@ to access the VM VNC by clicking on the tile. Each tile is live
   export default {
     components: { VncTile, VncTileToolbar },
     setup() {
-      return { vmStateInfo, tileKey };
+      return { vmStateInfo, tileKey, isFirecracker, NO_CONSOLE_TEXT };
     },
 
     beforeUnmount() {
@@ -212,9 +215,9 @@ to access the VM VNC by clicking on the tile. Each tile is live
         });
       },
 
-      // a paused VM keeps its screen
+      // a paused VM keeps its screen, and a Firecracker VM has none
       hasScreen(vm) {
-        return Boolean(vm?.running) || vmPaused(vm);
+        return (Boolean(vm?.running) || vmPaused(vm)) && !isFirecracker(vm);
       },
 
       altOf(vm) {
@@ -244,7 +247,7 @@ to access the VM VNC by clicking on the tile. Each tile is live
       },
 
       // asks for the screenshots of the tiles with these keys that are of
-      // running VMs and have none from this load of the VMs yet
+      // running VMs with a screen and have none from this load of the VMs yet
       fetchShots(keys) {
         const byKey = new Map(this.vms.map((vm) => [tileKey(vm), vm]));
         for (const key of keys) {

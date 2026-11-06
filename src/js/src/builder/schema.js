@@ -383,6 +383,10 @@ const SPEC_TITLES = {
   hello_interval: 'Hello Interval',
   id: 'ID',
   inject_partition: 'Inject Partition',
+  // The boot files and command line of a Firecracker node.
+  initrd: 'Initrd',
+  kernel: 'Kernel',
+  kernel_args: 'Kernel Arguments',
   mac: 'MAC Address',
   machine: 'Machine Type',
   mtu: 'MTU',

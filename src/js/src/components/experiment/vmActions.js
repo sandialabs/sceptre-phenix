@@ -1,5 +1,6 @@
 import { isInterfaceCapturing } from '@/utils/captures.js';
 import { escapeHTML } from '@/utils/escapeHTML.js';
+import { isFirecracker } from '@/utils/vmType.js';
 import {
   actionState,
   partitionForAction,
@@ -156,6 +157,8 @@ export const VM_ACTIONS = {
       "Save a full-size PNG of the VM's screen in the experiment files, in the screenshots folder",
     icon: 'camera',
     rbac: [['vms/screenshot', 'create']],
+    unavailable: (vm) =>
+      isFirecracker(vm) ? 'Firecracker VMs have no screen' : null,
     blocked: (vm) => (vm.running ? null : NOT_RUNNING),
   },
   commit: {
@@ -203,6 +206,8 @@ export const VM_ACTIONS = {
       ['vms/cdrom', 'update'],
       ['vms/cdrom', 'delete'],
     ],
+    unavailable: (vm) =>
+      isFirecracker(vm) ? 'Firecracker VMs have no CD-ROM drive' : null,
     blocked: (vm) => (vm.running ? null : NOT_RUNNING),
   },
   mount: {
@@ -479,6 +484,8 @@ export function vmActionState(name, vm, { can, features = [] }) {
   if (vm.external) unavailable = 'external nodes are not VMs';
   else if (action.feature && !features.includes(action.feature)) {
     unavailable = 'the server does not support it';
+  } else if (action.unavailable) {
+    unavailable = action.unavailable(vm);
   }
 
   const missing = unavailable
