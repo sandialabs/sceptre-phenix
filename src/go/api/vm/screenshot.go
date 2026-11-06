@@ -29,7 +29,8 @@ var ErrNoScreenshot = errors.New("minimega gave no screenshot")
 // SaveScreenshot takes a full-size screenshot of the running VM and saves it as a PNG in the experiment's files
 // directory, at screenshots/<name>, where ScreenshotFileName gives the name. It never replaces a file (see
 // experiment.WriteNewFile). It returns the path of the file, relative to the files directory. It refuses a VM that is
-// not running (ErrVMNotRunning). Once ctx is done, a minimega command not yet sent gives up.
+// not running (ErrVMNotRunning) or that is a firecracker VM (ErrNotSupported). Once ctx is done, a minimega command not
+// yet sent gives up.
 func SaveScreenshot(ctx context.Context, expName, vmName string, now time.Time) (string, error) {
 	v, err := Get(ctx, expName, vmName)
 	if err != nil {
@@ -38,6 +39,10 @@ func SaveScreenshot(ctx context.Context, expName, vmName string, now time.Time) 
 
 	if !v.Running {
 		return "", ErrVMNotRunning
+	}
+
+	if v.IsFirecracker() {
+		return "", NotSupportedError("taking a screenshot")
 	}
 
 	png, err := mm.GetVMScreenshot(

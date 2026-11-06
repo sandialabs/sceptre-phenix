@@ -549,6 +549,16 @@ func TestNodeValidateFirecracker(t *testing.T) {
 			node:   firecrackerTestNode(1, func(n *Node) { n.HardwareF.KernelF = " " }),
 			substr: "hardware.kernel is not set",
 		},
+		{
+			name:   "kernel path that ends the minimega command",
+			node:   firecrackerTestNode(1, func(n *Node) { n.HardwareF.KernelF = "vmlinux\nvm kill all" }),
+			substr: "hardware.kernel: ",
+		},
+		{
+			name:   "initrd path with a space",
+			node:   firecrackerTestNode(1, func(n *Node) { n.HardwareF.InitrdF = "initrd.img vmlinux" }),
+			substr: "hardware.initrd: ",
+		},
 		{name: "32 vcpus", node: firecrackerTestNode(1, func(n *Node) { n.HardwareF.VCPUF = 32 })},
 		{
 			name:   "33 vcpus",

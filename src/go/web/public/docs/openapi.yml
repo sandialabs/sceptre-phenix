@@ -6723,6 +6723,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavedScreenshot"
+        "400":
+          description: the VM is a Firecracker VM, which has no screen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: forbidden
           content:
@@ -6786,7 +6792,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/VNCSession"
         "400":
-          description: the `probe` value is not a boolean
+          description: >-
+            the `probe` value is not a boolean, or the VM is a Firecracker VM,
+            which has no VNC console
           content:
             application/json:
               schema:
@@ -16164,6 +16172,14 @@ components:
           description: "Disk image or disk path used by the VM."
           example: ubuntu.qc2
           type: string
+        vm_type:
+          title: "VM Type"
+          description: >-
+            The minimega VM type. A firecracker VM has no VNC, screenshot, or
+            optical disc. Those operations return 400 for it.
+          example: kvm
+          type: string
+          enum: [kvm, container, firecracker]
         dnb:
           title: "Do Not Boot"
           description: "Whether the VM should remain powered off."

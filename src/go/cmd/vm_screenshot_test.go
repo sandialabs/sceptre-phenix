@@ -14,6 +14,9 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"pgregory.net/rapid"
+
+	"phenix/api/vm"
+	"phenix/util/mm/mmtest"
 )
 
 // A size of 0 is the full size; 1 to 4096 pass as they are; any other size is refused.
@@ -118,5 +121,29 @@ func TestWriteScreenshot(t *testing.T) {
 				t.Errorf("files after writeScreenshot mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// A Firecracker VM has no screen, so the command asks minimega for nothing.
+func TestVMScreenshotFirecracker(t *testing.T) { //nolint:paralleltest // replaces the phenix store and minimega
+	cfg := vmCmdExperiment(t, "exp", true)
+	topology := cfg.Spec["topology"].(map[string]any) //nolint:forcetypeassert // vmCmdExperiment's topology
+	nodes := topology["nodes"].([]map[string]any)     //nolint:forcetypeassert // vmCmdExperiment's nodes
+	nodes[0]["general"] = map[string]any{"hostname": "web", "vm_type": "firecracker"}
+
+	vmCmdUseStore(t, cfg)
+
+	received := mmtest.Use(t, nil)
+
+	cmd := newVMScreenshotCmd()
+	cmd.SetArgs([]string{"exp", "web"})
+	cmd.SilenceUsage, cmd.SilenceErrors = true, true
+
+	if err := cmd.Execute(); !errors.Is(err, vm.ErrNotSupported) {
+		t.Errorf("phenix vm screenshot exp web error = %v, want %v", err, vm.ErrNotSupported)
+	}
+
+	if got := mmtest.Bases(received()); len(got) != 0 {
+		t.Errorf("phenix vm screenshot exp web sent %q to minimega, want nothing", got)
 	}
 }

@@ -227,6 +227,60 @@ func TestRedeployVM(t *testing.T) { //nolint:paralleltest // shares the fake min
 	}
 }
 
+// minimega injects files into a firecracker VM's own disk copy at launch.
+func TestRedeployVMFirecracker(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	const disk = "/phenix/images/new.img"
+
+	for name, tc := range map[string]struct {
+		opts []Option
+		want []string
+	}{
+		"injects and deletes files": {
+			opts: []Option{Disk(disk), Injects(`"/x":"/y"`), Deletions("/etc/motd", "/a b"), InjectPartition(2)},
+			want: []string{
+				"vm config disk " + disk,
+				"clear vm config firecracker-inject",
+				`vm config firecracker-inject 2 "/x":"/y"`,
+				`vm config firecracker-inject delete 2 "/etc/motd" "/a b"`,
+			},
+		},
+		"injects nothing into partition 0": {
+			opts: []Option{Disk(disk), Injects(`"/x":"/y"`), Deletions("/etc/motd"), InjectPartition(0)},
+			want: []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
+		},
+		"drops the injects of the old disk": {
+			opts: []Option{Disk(disk)},
+			want: []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
+		},
+		"keeps the disk and its injects": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			received := useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+				if cmd.Base == vmInfoCmd {
+					return []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks"},
+						[]string{"a", "firecracker", "/phenix/images/old.img"})}
+				}
+
+				return nil
+			})
+
+			if err := (Minimega{}).RedeployVM(append([]Option{NS("exp"), VMName("a")}, tc.opts...)...); err != nil {
+				t.Fatalf("RedeployVM(a) error = %v", err)
+			}
+
+			want := []string{
+				vmInfoCmd, "vm config clone a", "clear vm config firecracker-restore", "vm kill a", "vm flush a",
+			}
+			want = append(want, tc.want...)
+			want = append(want, "vm launch firecracker a", vmLaunchCmd, "vm start a")
+
+			if diff := cmp.Diff(want, mmtest.Bases(received())); diff != "" {
+				t.Errorf("RedeployVM(a) sent commands mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 // A redeploy stops at the first command minimega reports an error for, and
 // reports that error.
 func TestRedeployVMStopsAtTheFirstError(t *testing.T) { //nolint:paralleltest // shares the fake minimega

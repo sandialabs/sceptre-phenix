@@ -234,6 +234,9 @@ func TestRestart(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			// a running VM's type comes from its topology node
+			useExperiment(t, startTime, vmNode("vm1"))
+
 			received := useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
 				if cmd.Base == "vm info summary" {
 					if test.state == "" {
@@ -312,6 +315,9 @@ func TestShutdown(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var queries atomic.Int32
 
+			// the VM's type comes from its topology node
+			useExperiment(t, startTime, vmNode("vm1"))
+
 			received := useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
 				if cmd.Base == "vm info summary" {
 					n := min(int(queries.Add(1)), len(test.states)) - 1
@@ -339,10 +345,35 @@ func TestShutdown(t *testing.T) {
 	}
 }
 
+// Shutdown of a VM whose experiment the store does not have fails before it stops the VM's captures.
+//
+//nolint:paralleltest // replaces minimega
+func TestShutdownUnknownExperiment(t *testing.T) {
+	useExperiment(t, startTime, vmNode("vm1"))
+
+	received := useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+		if cmd.Base == "vm info summary" {
+			return stateRow("RUNNING")
+		}
+
+		return nil
+	})
+
+	if err := vm.ShutdownWithTiming(t.Context(), "missing", "vm1", time.Millisecond, time.Minute); err == nil {
+		t.Errorf("Shutdown(%q, %q) error = nil, want an error", "missing", "vm1")
+	}
+
+	if err := checkSent(received(), "missing", []string{"vm info summary"}); err != nil {
+		t.Errorf("Shutdown(%q, %q) %v", "missing", "vm1", err)
+	}
+}
+
 // Shutdown kills a VM that is still running when the time to power down ends.
 //
 //nolint:paralleltest // replaces minimega
 func TestShutdownKillsAVMThatDoesNotQuit(t *testing.T) {
+	useExperiment(t, startTime, vmNode("vm1"))
+
 	received := useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
 		if cmd.Base == "vm info summary" {
 			return stateRow("RUNNING")
@@ -812,6 +843,9 @@ func TestOpticalDisc(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			// a firecracker VM has no optical disc, so the VM's type is read first
+			useExperiment(t, startTime, vmNode("vm1"))
+
 			received := useMinimega(t, failOn(test.failOn))
 
 			ctx := test.ctx

@@ -65,6 +65,11 @@ func TestSaveScreenshot(t *testing.T) {
 			role: "create", mm: &testMM{vms: running, screenshotErr: errors.New("no screen")},
 			want: http.StatusInternalServerError,
 		},
+		"a Firecracker VM, which has no screen": {
+			role: "create",
+			mm:   &testMM{vms: mm.VMs{{Name: "test-vm", State: "RUNNING", Running: true, VMType: "firecracker"}}, screenshot: png},
+			want: http.StatusBadRequest,
+		},
 		"an empty screenshot": {role: "create", mm: &testMM{vms: running}, want: http.StatusInternalServerError},
 	}
 

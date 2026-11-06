@@ -327,6 +327,25 @@ func TestGetVNCRefuses(t *testing.T) {
 	}
 }
 
+// A Firecracker VM has no VNC server, so the session is refused before minimega is asked for it.
+func TestGetVNCFirecracker(t *testing.T) {
+	node := vncNode("test-vm")
+	node["general"] = map[string]any{"hostname": "test-vm", "vm_type": "firecracker"}
+
+	useTestStore(t, testExperiment(t, "", node))
+	useTestMM(t, &testMM{vncErr: mm.ErrVMNotFound})
+
+	rec := vncServe(t.Context(), GetVNC, testRole("vms/vnc", "get", "test-experiment/test-vm"), "")
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("GET vms/test-vm/vnc of a Firecracker VM = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+
+	want := "the VNC console is not supported for firecracker VMs"
+	if got := errorMessage(t, rec.Code, rec.Body.String()); got != want {
+		t.Errorf("GET vms/test-vm/vnc of a Firecracker VM = %q, want %q", got, want)
+	}
+}
+
 // A VNC session that minimega cannot give is refused with a status for the reason, and a request that has left
 // gets nothing.
 func TestGetVNCMinimegaFails(t *testing.T) {
