@@ -2,28 +2,47 @@
 
 {{- range .Exp.Topology.FindNodesWithLabels "soh-elastic-server" }}
 ## VM: {{ .General.Hostname }} ##
-{{- $hostname := .General.Hostname }}
-{{- range $i, $drive := .Hardware.Drives }}
-disk snapshot {{ $drive.Image }} {{ $.Exp.DriveSnapshotName $hostname $i }}
-{{- end }}
+{{- $firecracker := eq .General.VMType "firecracker" }}
 {{- $firstDrive := index .Hardware.Drives 0 }}
-{{- if gt (len .Injections) 0 }}
+{{- if not $firecracker }}
+    {{- $hostname := .General.Hostname }}
+    {{- range $i, $drive := .Hardware.Drives }}
+disk snapshot {{ $drive.Image }} {{ $.Exp.DriveSnapshotName $hostname $i }}
+    {{- end }}
+    {{- if gt (len .Injections) 0 }}
 disk inject {{ $.Exp.SnapshotName .General.Hostname }}:{{ $firstDrive.GetInjectPartition }} files {{ .FileInjects $.Exp.BaseDir }}
+    {{- end }}
 {{- end }}
 clear vm config
 {{- if ne (index $.Exp.Schedules .General.Hostname) "" }}
 vm config schedule {{ index $.Exp.Schedules .General.Hostname }}
 {{- end }}
-{{- if .Hardware.Machine }}
+{{- if and .Hardware.Machine (not $firecracker) }}
 vm config machine {{ .Hardware.Machine }}
 {{- end }}
 vm config vcpus {{ .Hardware.VCPU }}
+{{- if not $firecracker }}
 vm config cpu {{ .Hardware.CPU }}
+{{- end }}
 vm config memory {{ .Hardware.Memory }}
+{{- if $firecracker }}
+vm config kernel {{ .Hardware.Kernel }}
+    {{- if ne .Hardware.Initrd "" }}
+vm config initrd {{ .Hardware.Initrd }}
+    {{- end }}
+.preprocess false vm config append "{{ escapeQuoted .Hardware.FirecrackerAppend }}"
+{{- end }}
 vm config snapshot true
+{{- if $firecracker }}
+vm config disk {{ .Hardware.DiskConfig "" }}
+    {{- if and (ne $firstDrive.GetInjectPartition 0) (gt (len .Injections) 0) }}
+vm config firecracker-inject {{ $firstDrive.GetInjectPartition }} {{ .FileInjects $.Exp.BaseDir }}
+    {{- end }}
+{{- else }}
 vm config disk {{ .Hardware.DiskConfig ($.Exp.SnapshotName .General.Hostname) }}
-{{- if .Hardware.VGA }}
+    {{- if .Hardware.VGA }}
 vm config vga {{ .Hardware.VGA }}
+    {{- end }}
 {{- end }}
 vm config net {{ .Network.InterfaceConfig }}
 {{- if eq .General.VMType "kvm" }}
@@ -36,28 +55,47 @@ vm launch {{ .General.VMType }} {{ .General.Hostname }}
 
 {{- range .Exp.Topology.FindNodesWithLabels "soh-monitor-node" }}
 ## VM: {{ .General.Hostname }} ##
-        {{- $hostname := .General.Hostname }}
-        {{- range $i, $drive := .Hardware.Drives }}
-disk snapshot {{ $drive.Image }} {{ $.Exp.DriveSnapshotName $hostname $i }}
-        {{- end }}
+        {{- $firecracker := eq .General.VMType "firecracker" }}
         {{- $firstDrive := index .Hardware.Drives 0 }}
-        {{- if gt (len .Injections) 0 }}
+        {{- if not $firecracker }}
+            {{- $hostname := .General.Hostname }}
+            {{- range $i, $drive := .Hardware.Drives }}
+disk snapshot {{ $drive.Image }} {{ $.Exp.DriveSnapshotName $hostname $i }}
+            {{- end }}
+            {{- if gt (len .Injections) 0 }}
 disk inject {{ $.Exp.SnapshotName .General.Hostname }}:{{ $firstDrive.GetInjectPartition }} files {{ .FileInjects $.Exp.BaseDir }}
+            {{- end }}
         {{- end }}
 clear vm config
         {{- if ne (index $.Exp.Schedules .General.Hostname) "" }}
 vm config schedule {{ index $.Exp.Schedules .General.Hostname }}
         {{- end }}
-        {{- if .Hardware.Machine }}
+        {{- if and .Hardware.Machine (not $firecracker) }}
 vm config machine {{ .Hardware.Machine }}
         {{- end }}
 vm config vcpus {{ .Hardware.VCPU }}
+        {{- if not $firecracker }}
 vm config cpu {{ .Hardware.CPU }}
+        {{- end }}
 vm config memory {{ .Hardware.Memory }}
+        {{- if $firecracker }}
+vm config kernel {{ .Hardware.Kernel }}
+            {{- if ne .Hardware.Initrd "" }}
+vm config initrd {{ .Hardware.Initrd }}
+            {{- end }}
+.preprocess false vm config append "{{ escapeQuoted .Hardware.FirecrackerAppend }}"
+        {{- end }}
 vm config snapshot true
+        {{- if $firecracker }}
+vm config disk {{ .Hardware.DiskConfig "" }}
+            {{- if and (ne $firstDrive.GetInjectPartition 0) (gt (len .Injections) 0) }}
+vm config firecracker-inject {{ $firstDrive.GetInjectPartition }} {{ .FileInjects $.Exp.BaseDir }}
+            {{- end }}
+        {{- else }}
 vm config disk {{ .Hardware.DiskConfig ($.Exp.SnapshotName .General.Hostname) }}
-        {{- if .Hardware.VGA }}
+            {{- if .Hardware.VGA }}
 vm config vga {{ .Hardware.VGA }}
+            {{- end }}
         {{- end }}
 vm config net {{ .Network.InterfaceConfig }}
 {{- if eq .General.VMType "kvm" }}

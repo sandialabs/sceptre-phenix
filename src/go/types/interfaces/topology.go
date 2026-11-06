@@ -143,7 +143,7 @@ type NodeGeneral interface {
 	SetDoNotBoot(bool)
 }
 
-type NodeHardware interface {
+type NodeHardware interface { //nolint:interfacebloat // one getter for each hardware field
 	CPU() string
 	VCPU() int
 	Memory() int
@@ -151,6 +151,9 @@ type NodeHardware interface {
 	Machine() string
 	VGA() string
 	Drives() []NodeDrive
+	Kernel() string
+	Initrd() string
+	KernelArgs() string
 
 	SetVCPU(int)
 	SetMemory(int)

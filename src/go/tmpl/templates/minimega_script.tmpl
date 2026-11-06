@@ -29,7 +29,9 @@ ns add-host localhost
     {{- if (derefBool .General.DoNotBoot) }}
 ## DoNotBoot: {{ derefBool .General.DoNotBoot }} ##
     {{- else }}
-        {{- if (derefBool .General.Snapshot) }}
+        {{- /* minimega copies the disks of a firecracker VM and injects its files at launch */}}
+        {{- $firecracker := eq .General.VMType "firecracker" }}
+        {{- if and (derefBool .General.Snapshot) (not $firecracker) }}
             {{- $hostname := .General.Hostname }}
             {{- range $i, $drive := .Hardware.Drives }}
 disk snapshot {{ $drive.Image }} {{ $.DriveSnapshotName $hostname $i }}
@@ -46,20 +48,40 @@ clear vm config
 vm config schedule {{ index $.Schedules .General.Hostname }}
         {{- end }}
         {{- /* minimega checks cpu and net against the machine type, so it comes first */}}
-        {{- if and .Hardware.Machine (not (index .Advanced "machine")) }}
+        {{- if and .Hardware.Machine (not (index .Advanced "machine")) (not $firecracker) }}
 vm config machine {{ .Hardware.Machine }}
         {{- end }}
 vm config vcpus {{ .Hardware.VCPU }}
+        {{- if not $firecracker }}
 vm config cpu {{ .Hardware.CPU }}
+        {{- end }}
 vm config memory {{ .Hardware.Memory }}
+        {{- if $firecracker }}
+vm config kernel {{ .Hardware.Kernel }}
+            {{- if ne .Hardware.Initrd "" }}
+vm config initrd {{ .Hardware.Initrd }}
+            {{- end }}
+.preprocess false vm config append "{{ escapeQuoted .Hardware.FirecrackerAppend }}"
+        {{- end }}
 vm config snapshot {{ derefBool .General.Snapshot }}
-        {{- if (derefBool .General.Snapshot) }}
+        {{- if and (derefBool .General.Snapshot) (not $firecracker) }}
 vm config disk {{ .Hardware.DiskConfig ($.SnapshotName .General.Hostname) }}
         {{- else }}
 vm config disk {{ .Hardware.DiskConfig "" }}
         {{- end }}
-        {{- if and .EffectiveVGA (not (index .Advanced "vga")) }}
+        {{- if and .EffectiveVGA (not (index .Advanced "vga")) (not $firecracker) }}
 vm config vga {{ .EffectiveVGA }}
+        {{- end }}
+        {{- if and $firecracker (derefBool .General.Snapshot) }}
+            {{- $firstDrive := index .Hardware.Drives 0 }}
+            {{- if ne $firstDrive.GetInjectPartition 0 }}
+                {{- if gt (len .Injections) 0 }}
+vm config firecracker-inject {{ $firstDrive.GetInjectPartition }} {{ .FileInjects $basedir }}
+                {{- end }}
+                {{- if gt (len .Deletions) 0 }}
+vm config firecracker-inject delete {{ $firstDrive.GetInjectPartition }} {{ .FileDeletionArgs }}
+                {{- end }}
+            {{- end }}
         {{- end }}
         {{- if .Network }}
 vm config net {{ .Network.InterfaceConfig }}
@@ -70,8 +92,10 @@ vm config net {{ .Network.InterfaceConfig }}
         {{- range $config, $value := .Advanced }}
 vm config {{ $config }} {{ $value }}
         {{- end }}
-        {{- range $match, $replacement := .Overrides }}
+        {{- if not $firecracker }}
+            {{- range $match, $replacement := .Overrides }}
 .preprocess false vm config qemu-override "{{ escapeQuoted $match }}" "{{ escapeQuoted $replacement }}"
+            {{- end }}
         {{- end }}
         {{- range $label, $value := .Labels }}
 .preprocess false vm config tags "{{ escapeQuoted $label }}" "{{ escapeQuoted $value }}"
