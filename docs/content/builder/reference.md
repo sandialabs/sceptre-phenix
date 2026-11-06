@@ -668,7 +668,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 | `preflight.capacity.cpu` | warning | The schedulable hosts have fewer free CPUs than the devices take. VMs would share CPUs. |
 | `preflight.capacity.memory` | error | The schedulable hosts have less free memory than the diagram's devices take. |
 | `preflight.capacity.vm-too-large` | error | A device fits on no single schedulable host: none has both its CPUs and its memory. |
-| `preflight.capacity.firecracker` | error | A firecracker device sets something minimega cannot launch: an OS type other than linux, no kernel, more than 32 vCPUs, a qcow2 drive without a snapshot, a serial interface or a QinQ interface. |
+| `preflight.capacity.firecracker` | error | A firecracker device sets something minimega cannot launch: an OS type other than linux, no kernel, more than 32 vCPUs, a qcow2 drive without a snapshot, an invalid scratch size, file injections into a read-only first drive, a serial interface or a QinQ interface. Or another device sets read_only or scratch, which only firecracker devices use. |
 | `preflight.capacity.firecracker-devices` | error | A firecracker device needs more virtio devices than Firecracker allows: 17, or 31 with firecracker-pci. |
 | `preflight.capacity.firecracker-ignored` | warning | Firecracker ignores a setting of a firecracker device, such as a QEMU override or a drive interface other than virtio. |
 | `preflight.network.vlan-range` | error | The experiment's VLAN range is too small for the diagram, or leaves out a VLAN alias. |

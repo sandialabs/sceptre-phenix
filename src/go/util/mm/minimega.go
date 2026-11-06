@@ -948,7 +948,7 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 		}
 
 		if firecrackerVM {
-			if err := redeployFirecrackerInjects(cmd, o); err != nil {
+			if err := redeployFirecrackerInjects(cmd, o, disks.specs[0].ro); err != nil {
 				return err
 			}
 		}
@@ -1016,15 +1016,15 @@ func redeploySnapshot(cmd *mmcli.Command, o options, disks redeployDisks) error 
 // firecracker VM that RedeployVM relaunches with a new disk. minimega changes
 // the VM's own disk copy at launch, so no disk snapshot is made. Without a new
 // disk, the cloned config keeps the disk and injections of the original launch.
-func redeployFirecrackerInjects(cmd *mmcli.Command, o options) error {
+func redeployFirecrackerInjects(cmd *mmcli.Command, o options, readOnly bool) error {
 	cmd.Command = "clear vm config firecracker-inject"
 
 	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
 		return fmt.Errorf("clearing injections for VM %s in namespace %s: %w", o.vm, o.ns, err)
 	}
 
-	// Partition 0 disables injection, as in the deploy script.
-	if o.injectPart == 0 {
+	// As in the deploy script, partition 0 disables injection, and a read-only disk takes none.
+	if o.injectPart == 0 || readOnly {
 		return nil
 	}
 

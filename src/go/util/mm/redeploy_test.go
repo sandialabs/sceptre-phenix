@@ -248,6 +248,10 @@ func TestRedeployVMFirecracker(t *testing.T) { //nolint:paralleltest // shares t
 			opts: []Option{Disk(disk), Injects(`"/x":"/y"`), Deletions("/etc/motd"), InjectPartition(0)},
 			want: []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
 		},
+		"injects nothing into a read-only disk": {
+			opts: []Option{Disk(disk + ",ro"), Injects(`"/x":"/y"`), Deletions("/etc/motd")},
+			want: []string{"vm config disk " + disk + ",ro", "clear vm config firecracker-inject"},
+		},
 		"drops the injects of the old disk": {
 			opts: []Option{Disk(disk)},
 			want: []string{"vm config disk " + disk, "clear vm config firecracker-inject"},

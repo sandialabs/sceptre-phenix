@@ -72,9 +72,13 @@ vm config disk {{ .Hardware.DiskConfig "" }}
         {{- if and .EffectiveVGA (not (index .Advanced "vga")) (not $firecracker) }}
 vm config vga {{ .EffectiveVGA }}
         {{- end }}
-        {{- if and $firecracker (derefBool .General.Snapshot) }}
+        {{- if $firecracker }}
+            {{- if ne .Hardware.Scratch "" }}
+vm config firecracker-scratch {{ .Hardware.Scratch }}
+            {{- end }}
             {{- $firstDrive := index .Hardware.Drives 0 }}
-            {{- if ne $firstDrive.GetInjectPartition 0 }}
+            {{- /* a read-only first drive is shared by every VM, so minimega cannot inject into it */}}
+            {{- if and (derefBool .General.Snapshot) (not $firstDrive.ReadOnly) (ne $firstDrive.GetInjectPartition 0) }}
                 {{- if gt (len .Injections) 0 }}
 vm config firecracker-inject {{ $firstDrive.GetInjectPartition }} {{ .FileInjects $basedir }}
                 {{- end }}
