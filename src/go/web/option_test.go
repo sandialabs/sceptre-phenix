@@ -70,6 +70,7 @@ func TestGetOptionsReportsWorkflowSettings(t *testing.T) {
 		"workflow-dry-run":   true,
 		"workflow-variables": true,
 		"workflow-sets":      true,
+		"workflow-delete":    true,
 	}
 
 	if !reflect.DeepEqual(got, want) {

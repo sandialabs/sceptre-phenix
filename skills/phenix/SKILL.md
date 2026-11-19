@@ -78,6 +78,11 @@ render` prints the result. `--restart=false` updates the configs and does not
 start or restart the experiment. Read
 `https://phenix.sceptre.dev/latest/workflow/` before the first use.
 
+`phenix workflow delete <NAME>` removes the experiment and the injects
+directory of such a deployment. It keeps the stored configs. `<NAME>` is the
+branch name: `-b` of the apply, or else the name of the topology directory.
+`-f` stops a running experiment first.
+
 `--set '[Kind/name:]spec.path=value'` sets a config field for one run and does
 not change the files. `phenix workflow apply|render` and
 `phenix config create|apply|diff` take it. Quote it: a path can have `[...]`,
@@ -107,9 +112,15 @@ such as `spec.nodes[general.hostname=plc1].hardware.memory=4096`.
   (by default, phenix looks up a name in `/phenix/topologies`). The shell
   variables of the host do not reach `docker exec`: give the variables with
   `-e NAME=value` or an env file.
-- **`workflow apply` prints its plan and result as log lines.** With
-  `log.level` above `info`, or `log.console` set to a file, use the exit
-  status.
+- **`workflow apply` prints its plan and result as log lines.** So does
+  `workflow delete` without `-n`. With `log.level` above `info`, or
+  `log.console` set to a file, use the exit status.
+- **`workflow delete` does not find every use of the injects directory.** When
+  the topology of another experiment has an injection with an absolute `src`
+  from it, the command keeps the directory, warns, and exits with 0. It does
+  not find an app or a script that reads the directory.
+- **Do not run `workflow apply` and `workflow delete` for one branch name at
+  the same time.** The delete removes the injects that the apply writes.
 - **`-o` is the output format; `-O/--output-file` is the file.** A command
   that writes binary data refuses a terminal: give `-O` or redirect.
 - **`phenix experiment start` ignores `runPeriodically`** without
