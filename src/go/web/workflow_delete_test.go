@@ -18,7 +18,6 @@ import (
 	"time"
 
 	gocmp "github.com/google/go-cmp/cmp"
-	"github.com/gorilla/mux"
 
 	"phenix/api/experiment"
 	"phenix/api/workflow"
@@ -41,7 +40,7 @@ func deleteWorkflowRequest(role rbac.Role, branch, rawQuery string) *http.Reques
 	}
 
 	req := httptest.NewRequest(http.MethodDelete, target, nil)
-	req = mux.SetURLVars(req, map[string]string{"branch": branch})
+	req = withPathValues(req, map[string]string{"branch": branch})
 
 	ctx := context.WithValue(req.Context(), middleware.ContextKeyRole, role)
 	ctx = context.WithValue(ctx, middleware.ContextKeyUser, "test-user")

@@ -79,8 +79,6 @@ updates:
       # From this version, phenix accepts invalid configs.
       - dependency-name: github.com/getkin/kin-openapi
         versions: ['>= 0.121.0']
-      # v1.8.1 serves the UI's index.html instead of a 405 for wrong-method API requests.
-      - dependency-name: github.com/gorilla/mux
 
   - package-ecosystem: npm
     directories: [/src/js, /src/js/e2e, /src/js/perf]
