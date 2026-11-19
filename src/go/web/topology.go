@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gorilla/mux"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"phenix/api/config"
@@ -114,7 +113,7 @@ func getAllowedTopology(r *http.Request, what string) (ifaces.TopologySpec, erro
 	var (
 		ctx  = r.Context()
 		role = middleware.RoleFromContext(ctx)
-		topo = mux.Vars(r)["topo"]
+		topo = r.PathValue("topo")
 	)
 
 	if !role.Allowed("topologies", "get", topo) {
@@ -198,8 +197,7 @@ func GetScenarios(w http.ResponseWriter, r *http.Request) error {
 	var (
 		ctx  = r.Context()
 		role = middleware.RoleFromContext(ctx)
-		vars = mux.Vars(r)
-		topo = vars["topo"]
+		topo = r.PathValue("topo")
 	)
 
 	if !role.Allowed("scenarios", "list") {
