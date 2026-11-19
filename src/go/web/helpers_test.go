@@ -213,6 +213,10 @@ type testStore struct {
 	// fail, when set, returns the error of the operation op ("list", "get",
 	// "create", "update" or "delete") on a config of kind, or nil
 	fail func(op, kind string) error
+	// listed, when set, runs after each List of kinds, without the lock, as another request would
+	listed func(kinds []string)
+	// deleted, when set, runs after each Delete that removed a config, without the lock
+	deleted func(c store.Config)
 }
 
 // failed returns the error fail gives op on kind; the caller holds s.mu.
@@ -272,6 +276,21 @@ func (s *testStore) find(c *store.Config) int {
 }
 
 func (s *testStore) List(kinds ...string) (store.Configs, error) {
+	configs, err := s.list(kinds...)
+
+	s.mu.Lock()
+	listed := s.listed
+	s.mu.Unlock()
+
+	if listed != nil {
+		listed(kinds)
+	}
+
+	return configs, err
+}
+
+// list is List without the listed hook.
+func (s *testStore) list(kinds ...string) (store.Configs, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -346,6 +365,23 @@ func (s *testStore) Update(c *store.Config) error {
 }
 
 func (s *testStore) Delete(c *store.Config) error {
+	if err := s.delete(c); err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	deleted := s.deleted
+	s.mu.Unlock()
+
+	if deleted != nil {
+		deleted(*c)
+	}
+
+	return nil
+}
+
+// delete is Delete without the deleted hook.
+func (s *testStore) delete(c *store.Config) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
