@@ -61,8 +61,11 @@ repository root.
 
 A new or changed route needs each of these:
 
-1. The operation in `api/`, and a handler in `web/` that `web/server.go`
-   registers.
+1. The operation in `api/`, and a handler in `web/` with a row in a route
+   table: in `web/server.go`, or in `web/scorch/handlers.go` for SCORCH. A
+   `GET` row also answers `HEAD` with the same handler. Add `.WithoutHead()`
+   to a `GET` row whose handler changes state, starts a stream, or upgrades
+   to a websocket.
 2. An RBAC check in the handler: `role.Allowed("<resource>", "<verb>",
    names...)`. Write the resource and the verb as string literals, because
    `web/rbac/known_policy_gen.go` reads them from the source. Use the
@@ -92,8 +95,13 @@ A new or changed route needs each of these:
 The tests also enforce these:
 
 - `TestRouterMatchesOpenAPI`: the router and `openapi.yml` have the same
-  routes and methods. A websocket is a `GET` that answers `101`. A route of
-  any method goes in `routesOfAnyMethod` with the reason.
+  routes and methods, but `openapi.yml` can leave out the `HEAD` of a `GET`
+  route. A websocket is a `GET` that answers `101`. A route of any method
+  goes in `routesOfAnyMethod` with the reason.
+- `TestOpenAPIListsTheRoutesWithoutHead`: the description at the top of
+  `openapi.yml` lists each `.WithoutHead()` route that does not answer `101`.
+  The test finds a new route that lacks `.WithoutHead()` only when the route
+  answers `101`.
 - `wantDocumentedBody`: a JSON response matches the schema of its status and
   has no field that the schema leaves out. Send `[]`, not `null`, for an
   empty list.
