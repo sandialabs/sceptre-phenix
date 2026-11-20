@@ -398,6 +398,10 @@ the same `store.endpoint` as `phenix ui`, and work through its rows:
 | leftovers mirrors | `ovs-vsctl -- --id=@m get mirror <mirror> -- remove bridge <bridge> mirrors @m` |
 | disk-space inject dirs | If no inject is running, unmount each mounted `dstImg*` directory, disconnect its nbd device, then `rmdir <directory>` |
 
+The snapshot of a VM's first drive is named
+`<head-node>_<experiment-name>_<vm-name>_snapshot`. The snapshots of the other
+drives add `_1`, `_2`, and so on to that name.
+
 A large minimega log can fill the disk too. Rotate or delete it, for example
 with `logrotate` and its `copytruncate` option.
 
