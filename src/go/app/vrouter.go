@@ -47,6 +47,8 @@ var (
 	// ErrHostInterfaceAddress is the error for a hostname|iface value that
 	// names no interface address in the topology.
 	ErrHostInterfaceAddress = errors.New("hostname|iface address not found")
+
+	ErrNTPServerAddressNotFound = errors.New("ntp server address not found")
 )
 
 type ACLConfig struct {
@@ -413,12 +415,16 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 
 	if len(ntpServers) != 0 {
 		// Just take first server if more than one are labeled.
-		for _, iface := range ntpServers[0].Network().Interfaces() {
-			if strings.EqualFold(iface.VLAN(), "mgmt") {
-				ntpAddr = iface.Address()
+		server := ntpServers[0]
+		ifaceName := server.Labels()["ntp-server"]
 
-				break
-			}
+		if ntpAddr = server.Network().InterfaceAddress(ifaceName); ntpAddr == "" {
+			return fmt.Errorf(
+				"interface %q named by ntp-server label on node %s does not exist or has no IP address: %w",
+				ifaceName,
+				server.General().Hostname(),
+				ErrNTPServerAddressNotFound,
+			)
 		}
 	}
 
