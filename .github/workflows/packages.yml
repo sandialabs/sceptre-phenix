@@ -118,7 +118,7 @@ jobs:
 
       - name: Log in to GitHub Docker Registry
         if: env.PUSH == 'true'
-        uses: docker/login-action@v4.7.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -255,7 +255,7 @@ jobs:
         run: mkdir -p build/sbom build/sbom-root
       - name: SBOM of the phenix image
         continue-on-error: ${{ !env.RELEASE_TAG }}
-        uses: anchore/sbom-action@v0.24.2
+        uses: anchore/sbom-action@v0.24.3
         with:
           image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           format: spdx-json
@@ -264,7 +264,7 @@ jobs:
           upload-release-assets: false
       - name: SBOM of the JIT UI image
         continue-on-error: ${{ !env.RELEASE_TAG }}
-        uses: anchore/sbom-action@v0.24.2
+        uses: anchore/sbom-action@v0.24.3
         with:
           image: ${{ fromJSON(steps.meta-jit.outputs.json).tags[0] }}
           format: spdx-json
@@ -286,7 +286,7 @@ jobs:
       - name: SBOM of the Debian package
         if: steps.deb.outcome == 'success'
         continue-on-error: ${{ !env.RELEASE_TAG }}
-        uses: anchore/sbom-action@v0.24.2
+        uses: anchore/sbom-action@v0.24.3
         with:
           path: build/sbom-root/${{ steps.deb.outputs.name }}
           format: spdx-json
