@@ -798,7 +798,11 @@ func DeleteExperiment(w http.ResponseWriter, r *http.Request) error {
 
 	defer cache.UnlockExperiment(name)
 
-	err = experiment.Delete(name, experiment.DeleteWithBaseDirInside(experiment.BaseDirRoot()))
+	err = experiment.Delete(
+		name,
+		experiment.DeleteWithBaseDirInside(experiment.BaseDirRoot()),
+		experiment.DeleteWithContext(ctx),
+	)
 	if err != nil {
 		plog.Error(plog.TypeSystem, "deleting experiment", "exp", name, "err", err)
 		audit.Failure(r, audit.ExperimentDelete, "deleting experiment failed", deleted, err)
@@ -825,6 +829,9 @@ func deleteWebError(name string, err error) *weberror.WebError {
 			SetStatus(http.StatusInternalServerError)
 	case errors.Is(err, experiment.ErrDeleteRunning):
 		return weberror.NewWebError(err, "cannot delete running experiment %s", name).SetStatus(http.StatusConflict)
+	case errors.Is(err, experiment.ErrExperimentStarting):
+		return weberror.NewWebError(err, "cannot delete experiment %s while it starts", name).
+			SetStatus(http.StatusConflict)
 	case errors.Is(err, experiment.ErrExperimentNotFound):
 		return weberror.NewWebError(err, "experiment %s does not exist", name).SetStatus(http.StatusNotFound)
 	default:

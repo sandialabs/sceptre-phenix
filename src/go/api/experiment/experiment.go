@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/activeshadow/structs"
@@ -1465,11 +1466,16 @@ func validateTriggerApps(exp *types.Experiment, stage app.Action, apps []string)
 	return nil
 }
 
-// Delete deletes the stopped experiment name: it clears the experiment's minimega
-// namespace, so VMs a failed or racing stop left behind do not outlive it, then
-// deletes its config, then its files. When minimega cannot clear the namespace,
-// the experiment stays. A delete through the web API passes DeleteWithBaseDirInside. Once the config
-// is gone, it logs the time of each step and the total at info level.
+// Delete deletes the stopped experiment name: it clears the experiment's
+// minimega namespace, so VMs a failed or racing stop left behind do not outlive
+// it, then deletes its config, then its files. While it deletes, it holds the
+// start marker of this process in the experiment's status, so a start in this
+// or another phenix process cannot race it, and it refuses an experiment that
+// another live process starts (an error wrapping ErrExperimentStarting). When
+// minimega cannot clear the namespace, or ctx (see DeleteWithContext) is done
+// before the clear is sent, the experiment stays. A delete through the web API
+// passes DeleteWithBaseDirInside. Once the config is gone, it logs the time of
+// each step and the total at info level.
 func Delete(name string, opts ...DeleteOption) error {
 	o := newDeleteOptions(opts...)
 	begun := time.Now()
@@ -1483,9 +1489,28 @@ func Delete(name string, opts ...DeleteOption) error {
 		return fmt.Errorf("getting experiment %s: %w", name, notFound(err))
 	}
 
-	// A stopped experiment normally has no namespace, which minimega reports as unknown.
-	err = mm.ClearNamespace(name)
-	if err != nil && !strings.Contains(err.Error(), "unknown namespace") {
+	// Running is false during a start until the start time is saved, so the start marker tells of a start in
+	// progress; storing ours keeps a new start out until the delete is done.
+	c, _, marker, err := claimStart(name)
+
+	switch {
+	case errors.Is(err, ErrExperimentRunning):
+		return ErrDeleteRunning
+	case err != nil:
+		return fmt.Errorf("deleting experiment %s: %w", name, err)
+	}
+
+	// the experiment stays, so it must not stay marked as starting
+	release := func() {
+		if dropErr := dropStartMarker(name, marker); dropErr != nil {
+			plog.Warn(plog.TypeSystem, "clearing experiment start marker", "exp", name, "err", dropErr)
+		}
+	}
+
+	err = clearDeletedNamespace(o.ctx, name)
+	if err != nil {
+		release()
+
 		return fmt.Errorf("clearing minimega namespace of experiment %s: %w", name, err)
 	}
 
@@ -1493,13 +1518,16 @@ func Delete(name string, opts ...DeleteOption) error {
 	// after the store deletes the config, so its error comes once the config is gone.
 	var times deleteTimes
 
+	// at the revision of the marker, so nothing that changed the experiment since is lost
 	err = config.DeleteAtRevision(
-		"experiment/"+name, 0,
+		"experiment/"+name, c.Metadata.Revision,
 		config.DeleteWithFilesRoot(o.baseDirRoot),
 		config.DeleteWithContext(withDeleteTimes(context.Background(), &times)),
 	)
 	if err != nil {
 		if _, getErr := config.Get("experiment/" + name); !errors.Is(getErr, store.ErrNotExist) {
+			release()
+
 			return fmt.Errorf("deleting experiment %s: %w", name, err)
 		}
 	}
@@ -1517,6 +1545,47 @@ func Delete(name string, opts ...DeleteOption) error {
 	}
 
 	return nil
+}
+
+// clearDeletedNamespace clears the minimega namespace of the experiment name
+// that Delete deletes. It clears nothing for a name phenix or minimega reserve
+// (see CheckReservedName), which an experiment can still have through a config
+// update: `clear namespace all` would clear every experiment's namespace. A
+// namespace minimega does not know, the normal case for a stopped experiment,
+// and a minimega that is not running, so has no namespace to clear, are no error.
+func clearDeletedNamespace(ctx context.Context, name string) error {
+	if reservedErr := CheckReservedName(name); reservedErr != nil {
+		plog.Warn(plog.TypeSystem, "not clearing the minimega namespace of the deleted experiment",
+			"exp", name, "reason", reservedErr)
+
+		return nil
+	}
+
+	err := mm.ClearNamespaceContext(ctx, name)
+
+	switch {
+	case err == nil:
+		return nil
+	case strings.Contains(err.Error(), "unknown namespace"):
+		return nil
+	case minimegaNotRunning(err):
+		plog.Debug(plog.TypeSystem, "minimega is not running, so the deleted experiment has no namespace to clear",
+			"exp", name, "err", err)
+
+		return nil
+	}
+
+	return err //nolint:wrapcheck // Delete wraps it
+}
+
+// minimegaNotRunning reports whether err, of a minimega command, tells that
+// phenix could not dial minimega because no minimega listens on its socket: the
+// socket is missing, or is a stale one minimega left when it stopped.
+func minimegaNotRunning(err error) bool {
+	text := err.Error()
+
+	return strings.Contains(text, "unable to dial") &&
+		(strings.Contains(text, syscall.ENOENT.Error()) || strings.Contains(text, syscall.ECONNREFUSED.Error()))
 }
 
 // FilesObserved lists the experiment's files matching filter, also reporting

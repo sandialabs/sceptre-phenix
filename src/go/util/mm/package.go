@@ -2,9 +2,11 @@ package mm
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"phenix/util/freshness"
+	"phenix/util/mm/mmcli"
 )
 
 func ReadScriptFromFile(ns, filename string) error {
@@ -22,6 +24,27 @@ func ReadC2ScriptFromFile(ns, filename string) error {
 }
 
 func ClearNamespace(ns string) error {
+	return DefaultMM.ClearNamespace(ns)
+}
+
+// namespaceClearer is the optional part of MM that clears a namespace for a request that may end
+// first. It is kept out of MM so the stand-ins tests use for MM need not implement it.
+type namespaceClearer interface {
+	ClearNamespaceContext(context.Context, string) error
+}
+
+// ClearNamespaceContext is ClearNamespace for a request that may end first: once ctx is done, a
+// clear not yet sent gives up with an error wrapping mmcli.ErrNotSent and ctx's error. A sent
+// clear is not interrupted. An MM that cannot wait on ctx is checked once before the clear.
+func ClearNamespaceContext(ctx context.Context, ns string) error {
+	if c, ok := DefaultMM.(namespaceClearer); ok {
+		return c.ClearNamespaceContext(ctx, ns)
+	}
+
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("clearing minimega namespace: %w: %w", mmcli.ErrNotSent, err)
+	}
+
 	return DefaultMM.ClearNamespace(ns)
 }
 

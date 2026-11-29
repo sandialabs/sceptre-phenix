@@ -635,7 +635,7 @@ func newExperimentDeleteCmd() *cobra.Command {
 					continue
 				}
 
-				err := experiment.Delete(exp.Metadata.Name)
+				err := experiment.Delete(exp.Metadata.Name, experiment.DeleteWithContext(ctx))
 				if err != nil {
 					msg := "Unable to delete the " + exp.Metadata.Name + " experiment"
 					if errors.Is(err, experiment.ErrDeleteCleanup) {

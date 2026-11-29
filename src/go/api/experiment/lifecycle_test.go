@@ -375,40 +375,97 @@ func TestReconfigure(t *testing.T) { //nolint:paralleltest // replaces package g
 	}
 }
 
-// Delete deletes a stopped experiment's config, C2 responses, snapshots and base directory once each, and runs the
-// delete hooks; it refuses an experiment it cannot find or that is running.
+// Delete clears a stopped experiment's minimega namespace, then deletes its config, C2 responses, snapshots and base
+// directory once each, and runs the delete hooks; it refuses an experiment it cannot find, that is running or that
+// another live process starts, and keeps one whose namespace minimega cannot clear or whose request ended first.
 func TestDelete(t *testing.T) { //nolint:paralleltest // replaces package globals
+	host, _ := os.Hostname()
+	starting := map[string]any{"starting": map[string]any{"since": "2026-01-02T03:04:05Z", "pid": os.Getpid(), "host": host}}
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+
 	tests := []struct {
 		name        string
 		exp         string
 		status      map[string]any
+		ctx         context.Context //nolint:containedctx // the context Delete is given
 		deleteErr   error
 		clearErr    error    // error of clearing the minimega namespace
 		wantErr     []string // parts of the error
+		wantCleared []string // the namespaces cleared
 		wantDeleted []string
 		wantStored  bool
 		wantHooks   int
 	}{
 		{
-			name: "a stopped experiment", exp: "exp",
+			name: "a stopped experiment", exp: "exp", wantCleared: []string{"exp"},
 			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"}, wantHooks: 1,
 		},
 		{
 			name: "files that cannot be deleted", exp: "exp", deleteErr: errors.New("mesh unreachable"),
 			wantErr:     []string{"deleting experiment exp: ", "mesh unreachable"},
+			wantCleared: []string{"exp"},
 			wantDeleted: []string{"exp/miniccc_responses"}, wantHooks: 1,
 		},
 		{
-			name: "a namespace minimega does not know", exp: "exp", clearErr: errors.New("clearing minimega namespace: unknown namespace: exp"),
-			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"}, wantHooks: 1,
+			name:        "a namespace minimega does not know",
+			exp:         "exp",
+			clearErr:    errors.New("clearing minimega namespace: unknown namespace: exp"),
+			wantCleared: []string{"exp"},
+			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"},
+			wantHooks:   1,
 		},
 		{
-			name: "a namespace minimega cannot clear", exp: "exp", clearErr: errors.New("scheduler still running for namespace"),
-			wantErr: []string{"clearing minimega namespace of experiment exp", "scheduler still running"}, wantStored: true,
+			name: "no minimega socket",
+			exp:  "exp",
+			clearErr: errors.New(
+				"clearing minimega namespace: unable to dial: dial unix /tmp/minimega/minimega: " +
+					"connect: no such file or directory",
+			),
+			wantCleared: []string{"exp"},
+			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"},
+			wantHooks:   1,
+		},
+		{
+			name: "a stale minimega socket",
+			exp:  "exp",
+			clearErr: errors.New(
+				"clearing minimega namespace: unable to dial: dial unix /tmp/minimega/minimega: connect: connection refused",
+			),
+			wantCleared: []string{"exp"},
+			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"},
+			wantHooks:   1,
+		},
+		{
+			name: "a minimega socket this user may not use",
+			exp:  "exp",
+			clearErr: errors.New(
+				"clearing minimega namespace: unable to dial: dial unix /tmp/minimega/minimega: connect: permission denied",
+			),
+			wantErr:     []string{"clearing minimega namespace of experiment exp", "permission denied"},
+			wantCleared: []string{"exp"},
+			wantStored:  true,
+		},
+		{
+			name:        "a namespace minimega cannot clear",
+			exp:         "exp",
+			clearErr:    errors.New("scheduler still running for namespace"),
+			wantErr:     []string{"clearing minimega namespace of experiment exp", "scheduler still running"},
+			wantCleared: []string{"exp"},
+			wantStored:  true,
+		},
+		{
+			name: "a request that ended", exp: "exp", ctx: canceled,
+			wantErr: []string{"clearing minimega namespace of experiment exp", "context canceled"}, wantStored: true,
 		},
 		{
 			name: "a running experiment", exp: "exp", status: map[string]any{"startTime": stopTestStart},
 			wantErr: []string{"cannot delete a running experiment"}, wantStored: true,
+		},
+		{
+			name: "an experiment another process starts", exp: "exp", status: starting,
+			wantErr: []string{"deleting experiment exp: ", "already starting"}, wantStored: true,
 		},
 		{name: "an experiment not in the store", exp: "missing", wantErr: []string{"getting experiment missing: "}, wantStored: true},
 	}
@@ -427,7 +484,12 @@ func TestDelete(t *testing.T) { //nolint:paralleltest // replaces package global
 				t.Fatalf("os.MkdirAll(%s) error = %v", base, err)
 			}
 
-			err := Delete(tc.exp)
+			var opts []DeleteOption
+			if tc.ctx != nil {
+				opts = append(opts, DeleteWithContext(tc.ctx))
+			}
+
+			err := Delete(tc.exp, opts...)
 
 			if (err == nil) != (len(tc.wantErr) == 0) {
 				t.Errorf("Delete(%s) error = %v, want one containing %q", tc.exp, err, tc.wantErr)
@@ -437,6 +499,10 @@ func TestDelete(t *testing.T) { //nolint:paralleltest // replaces package global
 				if !strings.Contains(gotErr(err), part) {
 					t.Errorf("Delete(%s) error = %v, want it to contain %q", tc.exp, err, part)
 				}
+			}
+
+			if diff := cmp.Diff(tc.wantCleared, fake.cleared, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("Delete(%s) cleared namespaces mismatch (-want +got):\n%s", tc.exp, diff)
 			}
 
 			if diff := cmp.Diff(tc.wantDeleted, files.files(), cmpopts.EquateEmpty()); diff != "" {
@@ -452,8 +518,11 @@ func TestDelete(t *testing.T) { //nolint:paralleltest // replaces package global
 				t.Errorf("os.Stat(base directory) after Delete(%s) error = %v, want it gone %t", tc.exp, err, !tc.wantStored)
 			}
 
-			if tc.exp == "exp" && tc.status == nil && len(fake.cleared) != 1 {
-				t.Errorf("Delete(%s) cleared namespaces %v, want just exp", tc.exp, fake.cleared)
+			// a delete that keeps the experiment leaves no start marker of its own
+			if tc.wantStored && tc.status == nil {
+				if m := experimentNamed(t, "exp").Status.Starting(); !m.IsZero() {
+					t.Errorf("start marker of exp after Delete(%s) = %+v, want none", tc.exp, m)
+				}
 			}
 
 			if *deleted != tc.wantHooks {
@@ -461,6 +530,104 @@ func TestDelete(t *testing.T) { //nolint:paralleltest // replaces package global
 			}
 		})
 	}
+}
+
+// Delete clears no minimega namespace for an experiment with a name phenix or minimega reserve, which a config
+// update can still give an experiment: clearing namespace all would clear every experiment's namespace.
+func TestDeleteReservedName(t *testing.T) { //nolint:paralleltest // replaces package globals
+	for _, name := range []string{"all", "ALL", "minimega"} {
+		t.Run(name, func(t *testing.T) {
+			storetest.Use(t)
+			fake := useStartMM(t, &startMM{})
+			useDeletedFiles(t)
+
+			storeValidExperiment(t, name, nil, nil)
+
+			if err := Delete(name); err != nil {
+				t.Fatalf("Delete(%s) error = %v", name, err)
+			}
+
+			if len(fake.cleared) != 0 {
+				t.Errorf("Delete(%s) cleared namespaces %v, want none", name, fake.cleared)
+			}
+		})
+	}
+}
+
+// racingMM runs during while Delete clears the namespace, so a test can act between the clear and the delete.
+type racingMM struct {
+	startMM
+
+	during func()
+}
+
+func (m *racingMM) ClearNamespace(ns string) error {
+	m.during()
+
+	return m.startMM.ClearNamespace(ns)
+}
+
+// While Delete clears the namespace, a start of the experiment is refused, so it cannot create the namespace again
+// before the config is gone; a change to the experiment made meanwhile makes Delete keep it, with no start marker.
+func TestDeleteRace(t *testing.T) { //nolint:paralleltest // replaces package globals
+	t.Run("a start", func(t *testing.T) {
+		storetest.Use(t)
+		useDeletedFiles(t)
+
+		var startErr error
+
+		fake := &racingMM{during: func() { _, _, _, startErr = claimStart("exp") }}
+		useStartMM(t, &fake.startMM)
+		mm.DefaultMM = fake //nolint:reassign // useStartMM restores the default
+
+		storeValidExperiment(t, "exp", nil, nil)
+
+		if err := Delete("exp"); err != nil {
+			t.Fatalf("Delete(exp) error = %v", err)
+		}
+
+		if !errors.Is(startErr, ErrExperimentStarting) {
+			t.Errorf("claimStart(exp) during Delete error = %v, want one wrapping %v", startErr, ErrExperimentStarting)
+		}
+	})
+
+	t.Run("a change", func(t *testing.T) {
+		storetest.Use(t)
+		useDeletedFiles(t)
+
+		fake := &racingMM{during: func() {
+			c, _ := store.NewConfig("experiment/exp")
+			if err := store.Get(c); err != nil {
+				t.Errorf("store.Get(experiment exp) error = %v", err)
+
+				return
+			}
+
+			c.Metadata.Annotations = map[string]string{"changed": "yes"}
+
+			if err := store.Update(c); err != nil {
+				t.Errorf("store.Update(experiment exp) error = %v", err)
+			}
+		}}
+		useStartMM(t, &fake.startMM)
+		mm.DefaultMM = fake //nolint:reassign // useStartMM restores the default
+
+		storeValidExperiment(t, "exp", nil, nil)
+
+		err := Delete("exp")
+		if !errors.Is(err, store.ErrConflict) {
+			t.Fatalf("Delete(exp) error = %v, want one wrapping %v", err, store.ErrConflict)
+		}
+
+		exp := experimentNamed(t, "exp")
+		if got := exp.Metadata.Annotations["changed"]; got != "yes" {
+			t.Errorf("annotation changed of exp after Delete = %q, want yes", got)
+		}
+
+		if m := exp.Status.Starting(); !m.IsZero() {
+			t.Errorf("start marker of exp after Delete = %+v, want none", m)
+		}
+	})
 }
 
 // List, Get and Running skip or refuse an experiment config that cannot be decoded.
