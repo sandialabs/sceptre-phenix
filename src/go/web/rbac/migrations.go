@@ -98,9 +98,6 @@ const (
 	vncPlaybackResource   = "vms/vnc-playback"
 )
 
-// experimentUserRole is the name of the default Experiment User role.
-const experimentUserRole = "Experiment User"
-
 // EnsureVNCRecordingPermission gives the stored Experiment User roles, and users' copies of that role, the VNC
 // recording and playback permissions of the default Experiment User role, on the VMs that they may capture packets
 // of: start and stop (create, update) of recordings, and start and stop (create, delete) of the keyboard playback.
