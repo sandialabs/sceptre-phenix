@@ -103,6 +103,7 @@ func useContractFixture(t *testing.T) contractFixture {
 	useCaptureGrants(t)
 	useContractMount(t)
 	useContractCaptures(t, expFiles)
+	useContractVNCRecordings(t)
 
 	// another user, for routes that act on a user other than the requester, and its role
 	useTestStore(t, store.Config{
@@ -404,6 +405,20 @@ func contractRoutes() []contractRoute {
 			want: []int{http.StatusConflict},
 		},
 		{method: "GET", path: vm + "/vnc/ws", need: one(testRole("vms/vnc", "get", contractExp+"/"+contractVM))},
+		// VNC recordings: the fixture records test-vm's screen and plays to it
+		{method: "GET", path: vm + "/vnc/recordings", need: one(vncRecordings("list")), want: ok},
+		{method: "POST", path: vm + "/vnc/recordings", body: `{"type":"kb"}`, need: one(vncRecordings("create")), want: created},
+		{method: "DELETE", path: vm + "/vnc/recordings?type=fb", need: one(vncRecordings("update")), want: ok},
+		{method: "GET", path: vm + "/vnc/recordings/" + testKeyboardRecording, need: one(vncRecordings("get")), want: ok},
+		{
+			method: "DELETE", path: vm + "/vnc/recordings/" + testKeyboardRecording, need: one(vncRecordings("delete")),
+			want: done,
+		},
+		{
+			method: "POST", path: vm + "/vnc/playback", body: `{"recording":"` + testKeyboardRecording + `"}`,
+			need: []rbac.Role{vncPlayback("create"), vncRecordings("get")}, want: running,
+		},
+		{method: "DELETE", path: vm + "/vnc/playback", need: one(vncPlayback("delete")), want: done},
 		{
 			method: "POST", path: vm + "/screenshots", need: one(testRole("vms/screenshot", "create", contractExp+"/"+contractVM)),
 			want: running,
@@ -1109,6 +1124,35 @@ func fileAndVMErrorCases() map[string]contractErrorCase {
 		},
 		"VNC session of a VM that is not running": {
 			method: "GET", path: exp + "/vms/" + contractVM + "/vnc", want: http.StatusConflict,
+		},
+		"VNC recording of a type that is not kb or fb": {
+			method: "POST", path: exp + "/vms/" + contractVM + "/vnc/recordings", body: `{"type":"ss"}`,
+			want: http.StatusBadRequest,
+		},
+		"VNC recording of a type that records": {
+			method: "POST", path: exp + "/vms/" + contractVM + "/vnc/recordings", body: `{"type":"fb"}`,
+			want: http.StatusConflict,
+		},
+		"VNC recordings of a VM the topology does not have": {
+			method: "GET", path: exp + "/vms/missing-vm/vnc/recordings", want: http.StatusNotFound,
+		},
+		"VNC recording stop of a type that does not record": {
+			method: "DELETE", path: exp + "/vms/" + contractVM + "/vnc/recordings?type=kb", want: http.StatusConflict,
+		},
+		"VNC recording download of an ID that is not one": {
+			method: "GET", path: exp + "/vms/" + contractVM + "/vnc/recordings/a.pcap", want: http.StatusBadRequest,
+		},
+		"VNC recording download of a recording that records": {
+			method: "GET", path: exp + "/vms/" + contractVM + "/vnc/recordings/" + contractScreenRecording,
+			want: http.StatusConflict,
+		},
+		"VNC recording delete of a recording that records": {
+			method: "DELETE", path: exp + "/vms/" + contractVM + "/vnc/recordings/" + contractScreenRecording,
+			want: http.StatusConflict,
+		},
+		"VNC playback of a framebuffer recording": {
+			method: "POST", path: exp + "/vms/" + contractVM + "/vnc/playback",
+			body: `{"recording":"` + testScreenRecording + `"}`, want: http.StatusBadRequest,
 		},
 		"netflow that is not running": {method: "GET", path: exp + "/netflow", want: http.StatusNotFound},
 		"netflow captures of unknown experiment": {

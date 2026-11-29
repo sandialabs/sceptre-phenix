@@ -280,6 +280,15 @@ export const VM_ACTIONS = {
       return null;
     },
   },
+  // the console page's Actions item that opens its Recordings panel
+  vncRecordings: {
+    label: 'Recordings…',
+    description:
+      'Record the keyboard and mouse or the screen of the VM, and play back, view or download its recordings',
+    icon: 'circle-dot',
+    rbac: [['vms/vnc-recordings', 'list']],
+    blocked: () => null,
+  },
   // takes captureAll's place in the Actions column while the VM is capturing
   stopCaptures: {
     label: 'Stop all packet captures',

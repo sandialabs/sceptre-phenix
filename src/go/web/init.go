@@ -50,6 +50,10 @@ func Init() error {
 		return fmt.Errorf("adding the permission to save VM screenshots: %w", err)
 	}
 
+	if err := rbac.EnsureVNCRecordingPermission(); err != nil {
+		return fmt.Errorf("adding the VNC recording permissions: %w", err)
+	}
+
 	if err := rbac.DropNullResourceNames(); err != nil {
 		return fmt.Errorf("dropping null resource names: %w", err)
 	}

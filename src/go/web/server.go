@@ -532,6 +532,20 @@ func newRouter(assets http.FileSystem, builderOpts ...builderOption) (*mux.Route
 	api.Handle("/experiments/{exp}/vms/{name}/vnc", weberror.ErrorHandler(GetVNC)).Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/vnc/ws", weberror.ErrorHandler(GetVNCWebSocket)).
 		Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/vnc/recordings", weberror.ErrorHandler(GetVNCRecordings)).
+		Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/vnc/recordings", weberror.ErrorHandler(StartVNCRecording)).
+		Methods("POST", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/vnc/recordings", weberror.ErrorHandler(StopVNCRecordings)).
+		Methods("DELETE", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/vnc/recordings/{recording}", weberror.ErrorHandler(GetVNCRecording)).
+		Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/vnc/recordings/{recording}", weberror.ErrorHandler(DeleteVNCRecording)).
+		Methods("DELETE")
+	api.Handle("/experiments/{exp}/vms/{name}/vnc/playback", weberror.ErrorHandler(StartVNCPlayback)).
+		Methods("POST", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/vnc/playback", weberror.ErrorHandler(StopVNCPlayback)).
+		Methods("DELETE", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/captures", weberror.ErrorHandler(GetVMCaptures)).
 		Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/captures", weberror.ErrorHandler(StartVMCapture)).

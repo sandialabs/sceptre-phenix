@@ -6796,6 +6796,460 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  "/experiments/{exp}/vms/{name}/vnc/recordings":
+    get:
+      tags:
+        - Virtual Machines
+      summary: List a VM's VNC recordings
+      description: >-
+        The VM's VNC recordings, those that minimega writes now first, then
+        newest first, and its keyboard playback. phenix has minimega write
+        each recording in the experiment's folder of minimega's files
+        directory, at `vnc/{name}/{recording}`, on the host that runs the VM:
+        outside the experiment's `files` folder, so the experiment files
+        routes neither list nor serve recordings. A stopped experiment lists only
+        its stopped recordings. Needs the `vms/vnc-recordings` `list`
+        permission.
+      operationId: getExperimentsNameVmsNameVncRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      responses:
+        "200":
+          description: the VM's recordings and playback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VNCRecordingList"
+        "400":
+          description: >-
+            the experiment or VM name is not one that phenix writes into a
+            recording's path: letters, digits and `._-`, starting with a letter
+            or digit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment or its topology's VM does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: minimega or the experiment files could not be listed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - Virtual Machines
+      summary: Start a VNC recording of a VM
+      description: >-
+        Starts a recording of the VM's keyboard and mouse input (`kb`: the
+        events that VNC clients send through minimega, as typed in the
+        console, including passwords) or of its screen (`fb`, 10 frames each
+        second). minimega writes it on the host that runs the VM until a stop,
+        a VM kill or redeploy, a guest shutdown, or an experiment stop. phenix
+        names the file by the start time and never replaces a file. The start
+        is published on the `/ws` websocket as an
+        `experiment/vm/vnc-recording` resource with the action `start`, to
+        the clients that may list the recordings. Needs minimega 3.4.0 or
+        later and the `vms/vnc-recordings` `create` permission.
+      operationId: postExperimentsNameVmsNameVncRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VNCRecordingStart"
+      responses:
+        "201":
+          description: the recording started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VNCRecording"
+        "400":
+          description: the body or its type is not valid, or the name is not one phenix writes into a path
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment, its topology's VM, or minimega's VM does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            the experiment or the VM is not running, minimega already records
+            the VM with that type, or the file exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: minimega could not start the recording
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "501":
+          description: the head node runs a minimega older than 3.4.0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - Virtual Machines
+      summary: Stop a VM's VNC recordings
+      description: >-
+        Stops the VM's recording of the `type`, or each of its recordings,
+        which closes their files. The stop is published on the `/ws` websocket
+        as an `experiment/vm/vnc-recording` resource with the action `stop`.
+        Needs minimega 3.4.0 or later and the `vms/vnc-recordings` `update`
+        permission.
+      operationId: deleteExperimentsNameVmsNameVncRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+        - name: type
+          in: query
+          description: the type of the recording to stop; without it each recording stops
+          required: false
+          schema:
+            type: string
+            enum:
+              - kb
+              - fb
+      responses:
+        "200":
+          description: the recordings stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VNCRecordingsStopped"
+        "400":
+          description: the type is not `kb` or `fb`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment or its topology's VM does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: the experiment is not running, or minimega does not record the VM with the type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: minimega could not stop a recording
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "501":
+          description: the head node runs a minimega older than 3.4.0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/experiments/{exp}/vms/{name}/vnc/recordings/{recording}":
+    get:
+      tags:
+        - Virtual Machines
+      summary: Download a VM's VNC recording
+      description: >-
+        Streams a stopped recording of the VM as an attachment, copying it to
+        the head node first if the head node has no copy with the size and
+        the SHA-256 digest of the file on the compute node that ran the VM.
+        A keyboard recording is the text that minimega's `vnc play` reads; a
+        framebuffer recording is gzip-compressed RFB data that minimega's
+        `rfbplay` and the console's viewer play. With `inline=true` the file
+        is sent inline, for the viewer. Needs the `vms/vnc-recordings` `get`
+        permission.
+      operationId: getExperimentsNameVmsNameVncRecordingsRecording
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+        - name: recording
+          in: path
+          description: the recording's ID
+          required: true
+          example: 20261128T093015.250Z.kb
+          schema:
+            type: string
+        - name: inline
+          in: query
+          description: set to true to send the file inline rather than as an attachment
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/RangeHeader"
+        - $ref: "#/components/parameters/IfRangeHeader"
+        - $ref: "#/components/parameters/IfNoneMatchHeader"
+        - $ref: "#/components/parameters/IfMatchHeader"
+      responses:
+        "200":
+          description: the whole recording
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Last-Modified:
+              $ref: "#/components/headers/LastModified"
+            Accept-Ranges:
+              $ref: "#/components/headers/AcceptRanges"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          $ref: "#/components/responses/PartialContent"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: the recording is not a recording ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment, its topology's VM, or the recording does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            minimega still writes the recording, or the head node could not get
+            a copy of the whole recording
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "416":
+          $ref: "#/components/responses/RangeNotSatisfiable"
+        "500":
+          description: the recording could not be listed, copied or read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - Virtual Machines
+      summary: Delete a VM's VNC recording
+      description: >-
+        Deletes a stopped recording of the VM from every node, and the
+        playback copy of a keyboard recording unless it plays. The deletion is
+        published on the `/ws` websocket as an `experiment/vm/vnc-recording`
+        resource with the action `delete`. The experiment does not have to
+        run. Needs the `vms/vnc-recordings` `delete` permission.
+      operationId: deleteExperimentsNameVmsNameVncRecordingsRecording
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+        - name: recording
+          in: path
+          description: the recording's ID
+          required: true
+          example: 20261128T093015.250Z.kb
+          schema:
+            type: string
+      responses:
+        "204":
+          description: the recording was deleted
+        "400":
+          description: the recording is not a recording ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment, its topology's VM, or the recording does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: minimega still writes the recording
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the recording could not be listed or deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/experiments/{exp}/vms/{name}/vnc/playback":
+    post:
+      tags:
+        - Virtual Machines
+      summary: Play a VNC keyboard recording to a VM
+      description: >-
+        Plays a stopped keyboard recording of a VM of the same experiment to
+        the VM, with minimega's `vnc play`. phenix reads a complete head node
+        copy of the recording once, checks that it has only key and pointer
+        events and comments, writes exactly those bytes to
+        `vnc-playback/{sha256}.kb` in the experiment's folder, checks that
+        the copy on the host that runs the VM has that digest, and has the
+        host play that copy. Needs minimega 3.4.0 or later, the
+        `vms/vnc-playback` `create` permission on the VM, and the
+        `vms/vnc-recordings` `get` permission on the VM that the recording is
+        of.
+      operationId: postExperimentsNameVmsNameVncPlayback
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VNCPlaybackStart"
+      responses:
+        "204":
+          description: the playback started
+        "400":
+          description: >-
+            the body is not valid, the recording is not a keyboard recording,
+            or the file has other events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment, one of the two VMs, or the recording does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            the experiment or the VM is not running, minimega still writes the
+            recording, the head node could not get a copy of the whole
+            recording, or minimega already plays to, or types on, the VM
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the recording could not be copied, or minimega could not play it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "501":
+          description: the head node runs a minimega older than 3.4.0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - Virtual Machines
+      summary: Stop the VNC playback to a VM
+      description: >-
+        Stops the keyboard playback to the VM, and the text that minimega
+        types on it. Needs minimega 3.4.0 or later and the `vms/vnc-playback`
+        `delete` permission.
+      operationId: deleteExperimentsNameVmsNameVncPlayback
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      responses:
+        "204":
+          description: the playback stopped
+        "400":
+          description: the name is not one that phenix writes into a minimega command
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment or its topology's VM does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: the experiment is not running, or the VM has no playback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: minimega could not stop the playback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "501":
+          description: the head node runs a minimega older than 3.4.0
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   "/experiments/{exp}/vms/{name}/captures":
     get:
       tags:
@@ -16049,6 +16503,189 @@ components:
           title: Host
           description: the cluster host the schedule placed the VM on, empty for none
           example: compute-01
+          type: string
+    VNCRecording:
+      title: VNC Recording
+      description: >-
+        A VNC recording of a VM, which minimega writes now or has closed
+      type: object
+      required:
+        - id
+        - type
+        - state
+        - start
+        - path
+        - size
+        - host
+        - elapsed
+      properties:
+        id:
+          title: ID
+          description: >-
+            the recording's ID among those of the VM: its start time in UTC and
+            its type. Empty for a recording that minimega writes to a file that
+            phenix did not name, as one started with `phenix mm`
+          example: 20261128T093015.250Z.kb
+          type: string
+        type:
+          title: Type
+          description: "`kb`, the keyboard and mouse, or `fb`, the framebuffer"
+          type: string
+          enum:
+            - kb
+            - fb
+        state:
+          title: State
+          description: "`recording` while minimega writes the file, then `stopped`"
+          type: string
+          enum:
+            - recording
+            - stopped
+        start:
+          title: Start
+          description: when the recording started, RFC 3339 in UTC; empty when phenix did not name the file
+          example: "2026-11-28T09:30:15.25Z"
+          type: string
+        path:
+          title: Path
+          description: >-
+            the file, relative to the experiment's folder in minimega's files
+            directory; empty when the file is not in it
+          example: vnc/web/20261128T093015.250Z.kb
+          type: string
+        size:
+          title: Size
+          description: the size of the file in bytes as last listed; 0 while minimega writes it
+          example: 4096
+          type: integer
+          format: int64
+        host:
+          title: Host
+          description: the host that writes the file, while it records
+          example: compute1
+          type: string
+        elapsed:
+          title: Elapsed
+          description: how long the recording has run, as minimega says, while it records
+          example: 1m2.5s
+          type: string
+    VNCPlayback:
+      title: VNC Playback
+      description: the keyboard playback that minimega runs on a VM
+      type: object
+      required:
+        - state
+        - remaining
+        - path
+      properties:
+        state:
+          title: State
+          description: "`playing` or `paused`"
+          type: string
+          enum:
+            - playing
+            - paused
+        remaining:
+          title: Remaining
+          description: how long the playback has left, as minimega says; empty while it is paused
+          example: 4.5s remaining
+          type: string
+        path:
+          title: Path
+          description: >-
+            the copy that plays, relative to the experiment's folder in
+            minimega's files directory; empty when it is not in it
+          example: vnc-playback/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.kb
+          type: string
+    VNCRecordingList:
+      title: VNC Recording List
+      description: the VNC recordings of a VM, and its keyboard playback
+      type: object
+      required:
+        - experiment
+        - vm
+        - recordings
+        - playback
+        - running
+      properties:
+        experiment:
+          title: Experiment
+          description: the name of the experiment
+          example: demo
+          type: string
+        vm:
+          title: VM
+          description: the name of the VM
+          example: web
+          type: string
+        recordings:
+          title: Recordings
+          description: the recordings that minimega writes now first, then newest first
+          type: array
+          items:
+            $ref: "#/components/schemas/VNCRecording"
+        playback:
+          title: Playback
+          description: the playback to the VM, or null for none
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/VNCPlayback"
+          nullable: true
+        running:
+          title: Running
+          description: whether the experiment runs; a stopped one lists only its stopped recordings
+          example: true
+          type: boolean
+    VNCRecordingStart:
+      title: VNC Recording Start
+      description: the body of a VNC recording start
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          title: Type
+          description: "`kb` records the keyboard and mouse, `fb` the framebuffer"
+          type: string
+          enum:
+            - kb
+            - fb
+    VNCRecordingsStopped:
+      title: VNC Recordings Stopped
+      description: the recordings that a stop stopped
+      type: object
+      required:
+        - stopped
+      properties:
+        stopped:
+          title: Stopped
+          description: the types of the recordings that stopped
+          type: array
+          items:
+            title: Type
+            description: a recording type
+            type: string
+            enum:
+              - kb
+              - fb
+    VNCPlaybackStart:
+      title: VNC Playback Start
+      description: the body of a VNC playback start
+      type: object
+      additionalProperties: false
+      required:
+        - recording
+      properties:
+        recording:
+          title: Recording
+          description: the ID of the stopped keyboard recording to play
+          example: 20261128T093015.250Z.kb
+          type: string
+        vm:
+          title: VM
+          description: the VM of the same experiment that the recording is of; empty or left out for the VM it plays to
+          example: web
           type: string
     VNCSession:
       title: VNC Session

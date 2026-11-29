@@ -91,6 +91,49 @@ func addScreenshotCreate(role *v1.RoleSpec) bool {
 	return addCompanion(role, snapshotsResource, "create", screenshotResource, "create")
 }
 
+// The resources of VM packet captures, of a VM's VNC recordings and of the keyboard playback to a VM.
+const (
+	capturesResource      = "vms/captures"
+	vncRecordingsResource = "vms/vnc-recordings"
+	vncPlaybackResource   = "vms/vnc-playback"
+)
+
+// experimentUserRole is the name of the default Experiment User role.
+const experimentUserRole = "Experiment User"
+
+// EnsureVNCRecordingPermission gives the stored Experiment User roles, and users' copies of that role, the VNC
+// recording and playback permissions of the default Experiment User role, on the VMs that they may capture packets
+// of: start and stop (create, update) of recordings, and start and stop (create, delete) of the keyboard playback.
+// Other roles are left alone: a capture permission is not a grant to record a VM's screen and keystrokes or to type
+// into it, so an administrator gives those to a custom role. Listing and downloading recordings (list, get) come with
+// the vms/* policies of the experiment roles. Deleting recordings (delete) is never added.
+func EnsureVNCRecordingPermission() error {
+	return updateRoles(addVNCRecording)
+}
+
+// addVNCRecording gives an Experiment User role the VNC recording and playback verbs of its capture verbs, on the same
+// names, and reports whether it changed the role.
+func addVNCRecording(role *v1.RoleSpec) bool {
+	if role.Name != experimentUserRole {
+		return false
+	}
+
+	changed := false
+
+	for _, c := range []struct{ from, to, verb string }{
+		{"create", vncRecordingsResource, "create"},
+		{"delete", vncRecordingsResource, "update"},
+		{"create", vncPlaybackResource, "create"},
+		{"delete", vncPlaybackResource, "delete"},
+	} {
+		if addCompanion(role, capturesResource, c.from, c.to, c.verb) {
+			changed = true
+		}
+	}
+
+	return changed
+}
+
 // updateRoles applies change to each stored role and each user's role, and
 // saves those that it reports as changed.
 func updateRoles(change func(*v1.RoleSpec) bool) error {

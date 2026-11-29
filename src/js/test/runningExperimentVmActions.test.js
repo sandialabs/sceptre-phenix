@@ -158,6 +158,9 @@ const CONSOLE_ONLY = [
   ['annotations', 'showAnnotationsModal', (vm) => [vm]],
 ];
 
+// the console page's own panels, which the experiment page does not have
+const CONSOLE_PANELS = ['vncRecordings'];
+
 // the console page asks for the interface of these; the experiment page
 // offers them for each interface in its network menu instead
 const PER_INTERFACE = ['captureInterface', 'linkQuality'];
@@ -184,7 +187,13 @@ const handlers = [
 
 it('runs every VM action', () => {
   expect(
-    [...UNASKED, ...handlers, ...CONSOLE_ONLY, ...PER_INTERFACE]
+    [
+      ...UNASKED,
+      ...handlers,
+      ...CONSOLE_ONLY,
+      ...PER_INTERFACE,
+      ...CONSOLE_PANELS,
+    ]
       .map((entry) => [entry].flat()[0])
       .sort(),
   ).toEqual(Object.keys(VM_ACTIONS).sort());

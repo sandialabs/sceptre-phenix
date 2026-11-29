@@ -326,13 +326,15 @@ and these controls:
   `Add port forward` opens the same dialog as on the experiment page.
   `Tunneler` opens the [Tunneler](tunneler.md) page in a new tab.
   ![The Port forwards panel under the console top bar: a table with the host port, destination and owner of two port forwards, Remove for the forward of global-admin, Remove grayed out for the forward of analyst@example.com, and the Add port forward and Tunneler buttons.](images/vnc_forwards_panel.png){: width=500 .center}
-* `Clipboard`, `Keys` and `View` are icon buttons. Their tooltips give their
-  names.
+* `Clipboard`, `Recordings`, `Keys` and `View` are icon buttons. Their
+  tooltips give their names. `Recordings` opens the VNC recordings of the VM
+  (see [Record and Play Back the Console](#record-and-play-back-the-console)).
 * `Clipboard`: send text to the VM (see [Copy and Paste](#copy-and-paste)).
   `Clear` empties the text box.
 * `Actions`: a menu with `Snapshot`, `Memory snapshot` and `Backing image`,
   then `Capture interface…`, `Capture all interfaces` (or
-  `Stop all packet captures`) and `Link quality…`, then `Insert CD-ROM` (or
+  `Stop all packet captures`), `Link quality…` and `Recordings…`, then
+  `Insert CD-ROM` (or
   `Change CD-ROM`), then `Edit labels` and `Edit annotations`, then
   `Redeploy`, `Reset disk` and `Kill` in red. Most open the same dialogs as
   on the experiment page.
@@ -536,6 +538,69 @@ annotations:
 Colors are CSS color names, such as `green`, or hex colors, such as `#007a33`.
 Any other color falls back to the default white background or black text.
 Banner text is shown exactly as written, so HTML in it appears as text.
+
+#### Record and Play Back the Console
+
+minimega records the VNC session of a VM in two ways: the keyboard and mouse
+input that VNC clients send to the VM (a keyboard recording, `.kb`), and the
+screen of the VM at 10 frames each second (a screen recording, `.fb`). A
+keyboard recording can be played back to a VM of the same experiment, which
+types the same keys and moves the mouse the same way. This needs minimega
+3.4.0 or later.
+
+On the console page, the `Recordings` button of the top bar, or
+`Recordings…` in the `Actions` menu, opens the Recordings panel:
+
+* `Record keyboard` and `Record screen` start a recording of the VM. While a
+  recording runs, its button is `Stop keyboard recording` or
+  `Stop screen recording`, and a red `REC` tag shows in the top bar while
+  it acts on the VM, in each console page that shows it.
+* The list shows the recordings of the VM, the newest first. `Play` plays a
+  keyboard recording to the VM, after you confirm. `View` plays a screen
+  recording in the browser. `Download` saves a recording, and `Delete`
+  deletes it from every node, after you confirm.
+* While a playback runs, the panel shows it, with `Stop playback`.
+
+minimega writes each recording on the host that runs the VM, in the
+experiment's folder of its files directory, at
+`vnc/<vm>/<start time>.kb` or `.fb` (for example
+`/phenix/images/<experiment>/vnc/web/20261128T093015.250Z.kb`). That is
+outside the experiment files, so the Files tab does not list them, and only
+the recording permissions below give access to them. phēnix never replaces
+a file. A recording ends when you stop it, and also when the VM is killed or
+redeployed, when the guest shuts down, and when the experiment stops. A
+paused VM keeps its recordings. The recordings stay until you delete them,
+and phēnix does not limit their size: a screen recording of a busy screen
+grows by megabytes a minute, so watch the disk of the compute nodes.
+
+A download, a view or a playback first copies the recording to the phēnix
+host, and refuses with a conflict unless that copy has the size and the
+SHA-256 digest of the file on the node that recorded it: minimega's file
+transfers check neither. A playback reads that copy once, checks it, and has
+minimega play exactly the checked bytes, from `vnc-playback/<sha256>.kb` in
+the experiment's folder, after checking the digest of the copy on the VM's
+host. Deleting a keyboard recording also deletes that copy, unless a
+playback of it runs.
+
+!!! warning
+
+    A keyboard recording holds every key typed in a console of the VM,
+    passwords too. Each role that can download a recording can read them.
+
+The recordings need these permissions on the VM (see
+[User Administration](user-administration.md)): `vms/vnc-recordings` `list`
+to see them, `get` to view or download one, `create` to start one,
+`update` to stop one and `delete` to delete one; `vms/vnc-playback` `create`
+and `delete` to start and stop a playback. A playback also needs
+`vms/vnc-recordings` `get` on the VM that the recording is of. The Experiment
+User role has them all but `delete`.
+
+A playback sends classic key events, which QEMU translates with its US
+keymap, so a recording replays as typed only on a guest with a US keyboard
+layout. A file to play may have only key and pointer events and comments.
+
+To play a screen recording outside the browser, or to make a video of it,
+use minimega's `rfbplay` (`rfbplay <file>.fb <file>.mp4` needs `ffmpeg`).
 
 ### Command Line
 

@@ -9,6 +9,7 @@
     computed,
     effectScope,
     getCurrentInstance,
+    markRaw,
     nextTick,
     onBeforeUnmount,
     onMounted,
@@ -74,12 +75,14 @@
     openConsole,
   } from '@/vnc/openConsole.js';
   import { useVmRow } from '@/vnc/useVmRow.js';
+  import { useVncRecordings } from '@/vnc/useVncRecordings.js';
   import { useVncSession } from '@/vnc/useVncSession.js';
   import VncAddVm from '@/vnc/VncAddVm.vue';
   import VncClipboardPanel from '@/vnc/VncClipboardPanel.vue';
   import VncForwardsPanel from '@/vnc/VncForwardsPanel.vue';
   import VncKeysMenu from '@/vnc/VncKeysMenu.vue';
   import VncPane from '@/vnc/VncPane.vue';
+  import VncRecordingsPanel from '@/vnc/VncRecordingsPanel.vue';
   import VncSettingsPanel from '@/vnc/VncSettingsPanel.vue';
   import VncToolbar from '@/vnc/VncToolbar.vue';
   import VncVmModals from '@/vnc/VncVmModals.vue';
@@ -176,6 +179,8 @@
     return scope.run(() => {
       const session = useVncSession({ experiment, vm });
       const row = useVmRow(experiment, vm);
+      // not deeply reactive: the panel reads its refs
+      const recordings = markRaw(useVncRecordings(experiment, vm));
       // one connection for each VM in the tab: the tile of the VM lets go
       const release = sharedLiveTilePool().claim(key);
       watch(
@@ -207,12 +212,14 @@
         stopped: false,
         reload: row.reload,
         reloadCaptures: row.reloadCaptures,
+        recordings,
         stop() {
           controller.stopped = true;
           clearTimeout(controller.restartTimer);
           release();
           session.dispose();
           row.dispose();
+          recordings.dispose();
           scope.stop();
         },
       });
@@ -589,8 +596,22 @@
     return confirmOperation(buefy, { ...ask([controller.vm]), noun: 'VM' });
   }
 
+  // the Actions item Recordings… opens the panel of the Recordings button
+  function openRecordings() {
+    setToolbarHidden(false);
+    nextTick(() => toolbar.value?.openPanel('recordings'));
+  }
+
+  // a dialog of the Recordings panel takes the keyboard from the fullscreen
+  // console, and the panel closes
+  function recordingsDialog() {
+    toolbar.value?.closePanels();
+    exitFullscreen().catch(() => {});
+  }
+
   // the actions that need no confirm and no job, by name
   const DIRECT_ACTIONS = {
+    vncRecordings: openRecordings,
     screenshot,
     mount: openMount,
     labels: openLabels,
@@ -783,6 +804,7 @@
       :pane-count="vms.length"
       :pending="pendingOf(active)"
       :fullscreen="inFullscreen"
+      :recording="active?.recordings.recording.value ?? []"
       @action="runAction"
       @layout="(name) => show(vms, name)"
       @fullscreen="fullscreen(page)"
@@ -831,6 +853,16 @@
           :open="open"
           :refresh="forwardsRefresh"
           @add="runAction('portForward')" />
+      </template>
+      <template #recordings="{ open }">
+        <VncRecordingsPanel
+          v-if="active"
+          :experiment="active.experiment"
+          :vm="active.vm"
+          :vm-row="active.row"
+          :recordings="active.recordings"
+          :open="open"
+          @dialog="recordingsDialog" />
       </template>
       <template #add="{ open }">
         <VncAddVm v-if="open" :shown="vms" @add="addVm" />
