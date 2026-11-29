@@ -563,15 +563,7 @@ func Stop(ctx context.Context, exp, vm, t string) ([]string, error) {
 	return stopped, errors.Join(errs...)
 }
 
-// stoppedRecording returns the stopped recording ID of VM vm of experiment exp, by its listed file: an error wrapping
-// ErrRecording while minimega writes it, and ErrNotFound when the VM has no such file.
-func stoppedRecording(ctx context.Context, exp, vm, recording string) (Recording, error) {
-	r, _, err := stoppedRecordingCopies(ctx, exp, vm, recording)
-
-	return r, err
-}
-
-// stoppedRecordingCopies is stoppedRecording, also returning the nodes that list a copy of the recording of its size.
+// stoppedRecordingCopies returns a stopped recording and the nodes holding copies of it.
 func stoppedRecordingCopies(ctx context.Context, exp, vm, recording string) (Recording, []string, error) {
 	if _, _, err := ParseID(recording); err != nil {
 		return Recording{}, nil, err
