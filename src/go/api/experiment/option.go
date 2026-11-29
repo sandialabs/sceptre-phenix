@@ -1,6 +1,7 @@
 package experiment
 
 import (
+	"context"
 	"os"
 
 	"phenix/types"
@@ -170,10 +171,11 @@ type DeleteOption func(*deleteOptions)
 
 type deleteOptions struct {
 	baseDirRoot string
+	ctx         context.Context //nolint:containedctx // passed on to the namespace clear
 }
 
 func newDeleteOptions(opts ...DeleteOption) deleteOptions {
-	var o deleteOptions
+	o := deleteOptions{ctx: context.Background()} //nolint:exhaustruct // no base directory root
 
 	for _, opt := range opts {
 		opt(&o)
@@ -188,6 +190,16 @@ func newDeleteOptions(opts ...DeleteOption) deleteOptions {
 func DeleteWithBaseDirInside(root string) DeleteOption {
 	return func(o *deleteOptions) {
 		o.baseDirRoot = root
+	}
+}
+
+// DeleteWithContext makes Delete give up, keeping the experiment, when ctx is
+// done before it sends minimega the clear of the experiment's namespace, such
+// as when the client of a web request goes away. The clear, once sent, and the
+// rest of the delete are not interrupted.
+func DeleteWithContext(ctx context.Context) DeleteOption {
+	return func(o *deleteOptions) {
+		o.ctx = ctx
 	}
 }
 

@@ -186,14 +186,21 @@ func (Minimega) ReadScriptFromFile(ns, filename string) error {
 	return nil
 }
 
-func (Minimega) ClearNamespace(ns string) error {
+func (m Minimega) ClearNamespace(ns string) error {
+	return m.ClearNamespaceContext(context.Background(), ns)
+}
+
+// ClearNamespaceContext is ClearNamespace for a request that may end first: once ctx is done, a
+// clear still waiting for the shared connection gives up unsent (an error wrapping
+// mmcli.ErrNotSent and ctx's error). A sent clear is not interrupted.
+func (Minimega) ClearNamespaceContext(ctx context.Context, ns string) error {
 	cmd := mmcli.NewCommand()
 	cmd.Command = "clear namespace " + ns
 
-	// The namespace's VMs are gone (or going) either way.
-	forgetSnapshotDisks(ns)
+	// The namespace's VMs are gone (or going) once the clear is sent.
+	sent := func() { forgetSnapshotDisks(ns) }
 
-	err := mmcli.ErrorResponse(mmcli.Run(cmd))
+	err := mmcli.ErrorResponse(mmcli.RunStartedContext(ctx, cmd, sent))
 	if err != nil {
 		return fmt.Errorf("clearing minimega namespace: %w", err)
 	}

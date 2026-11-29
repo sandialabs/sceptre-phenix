@@ -12,6 +12,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
+	"phenix/util/mm/mmcli"
 	"phenix/util/mm/mmtest"
 )
 
@@ -109,6 +110,9 @@ func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the
 	// no version answer: the capture listing of a minimega older than 3.4.0
 	useMinimegaVersion(t, nil, true)
 
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+
 	for name, tc := range map[string]commandCase{
 		"ReadScriptFromFile": {
 			call: errOnly(func() error { return ReadScriptFromFile("exp", "/s.mm") }),
@@ -129,6 +133,14 @@ func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the
 			answers: map[string][]*minicli.Response{"clear namespace exp": failed("busy")},
 			sent:    []string{bare("clear namespace exp")},
 			wantMsg: "busy",
+		},
+		"ClearNamespaceContext": {
+			call: errOnly(func() error { return ClearNamespaceContext(context.Background(), "exp") }),
+			sent: []string{bare("clear namespace exp")},
+		},
+		"ClearNamespaceContext sends nothing once ctx is done": {
+			call:   errOnly(func() error { return ClearNamespaceContext(canceled, "exp") }),
+			wantIs: mmcli.ErrNotSent,
 		},
 		"StartVM": {
 			call: errOnly(func() error { return StartVM(NS("exp"), VMName("a")) }),
