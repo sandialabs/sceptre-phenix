@@ -677,51 +677,22 @@ page, live tiles and details window read it, then connect noVNC to its
 
 ## VNC Recordings
 
-minimega (3.4.0 or later) records a VM's keyboard and mouse input (`kb`) or
-screen (`fb`) and plays keyboard recordings back (`vnc record`, `vnc play`,
-`vnc stop`). phēnix wraps them per VM:
+Requires minimega 3.4.0+. Routes below are relative to
+`/experiments/{exp}/vms/{name}/vnc`.
 
-| Route | Permission | Does |
+| Method and path | Permission | Action |
 |---|---|---|
-| `GET .../vms/{name}/vnc/recordings` | `vms/vnc-recordings` `list` | The recordings (writing first, then newest first) and the playback |
-| `POST .../vms/{name}/vnc/recordings` `{"type": "kb"\|"fb"}` | `vms/vnc-recordings` `create` | Starts one; `201` with it |
-| `DELETE .../vms/{name}/vnc/recordings[?type=kb\|fb]` | `vms/vnc-recordings` `update` | Stops it, or each one; `{"stopped": [...]}` |
-| `GET .../vms/{name}/vnc/recordings/{id}[?inline=true]` | `vms/vnc-recordings` `get` | Downloads a stopped one |
-| `DELETE .../vms/{name}/vnc/recordings/{id}` | `vms/vnc-recordings` `delete` | Deletes a stopped one from every node; `204` |
-| `POST .../vms/{name}/vnc/playback` `{"recording": "<id>", "vm": "<source>"}` | `vms/vnc-playback` `create`, and `vms/vnc-recordings` `get` on the source VM | Plays a stopped `kb` recording of a VM of the same experiment; `204` |
-| `DELETE .../vms/{name}/vnc/playback` | `vms/vnc-playback` `delete` | Stops the playback and minimega's typing; `204` |
+| `GET /recordings` | `vms/vnc-recordings list` | List recordings and playback |
+| `POST /recordings` | `vms/vnc-recordings create` | Start with `{"type":"kb"}` or `{"type":"fb"}`; 201 |
+| `DELETE /recordings?type=kb` | `vms/vnc-recordings update` | Stop one type or all if omitted |
+| `GET /recordings/{id}` | `vms/vnc-recordings get` | Download a stopped recording; `inline=true` for viewing |
+| `DELETE /recordings/{id}` | `vms/vnc-recordings delete` | Delete a stopped recording; 204 |
+| `POST /playback` | `vms/vnc-playback create` and source `vms/vnc-recordings get` | Replay with `{"recording":"<id>","vm":"<source>"}`; 204 |
+| `DELETE /playback` | `vms/vnc-playback delete` | Stop playback; 204 |
 
-- minimega writes each recording on the VM's host at `<exp>/vnc/<vm>/<id>` in
-  its files directory, outside `<exp>/files`, so the experiment files routes
-  neither list nor serve recordings; the ID is the UTC start time with
-  milliseconds and the type (`20261128T093015.250Z.kb`). A download or
-  playback refuses (`409`) when the head node cannot get a copy with the size
-  and the SHA-256 digest (`sha256sum` on the recording node) of the file.
-  phēnix creates the file with noclobber first, so it never replaces one.
-- phēnix keeps no state of its own: the `vnc` listing of the experiment's
-  namespace says what records and plays now. minimega stops a VM's
-  recordings and playback when its QEMU exits (kill, redeploy, guest
-  shutdown, experiment stop), so a stopped recording is a closed file.
-- A playback reads the head node copy once, writes exactly the checked bytes
-  to `<exp>/vnc-playback/<sha256>.kb`, copies that to the VM's host, checks
-  the digest there (removing and copying again a copy that differs), and
-  plays it. Deleting a keyboard recording deletes that copy too, unless it
-  plays. It refuses a file with a line
-  other than a `KeyEvent`, a `PointerEvent`, a comment or a blank line (no
-  `LoadFile`, `WaitForIt` or `ClickIt`). Names must match
-  `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$` and not be `all`.
-- `409` for a stopped experiment or VM, a type that records, a stop with
-  nothing to stop, a recording that still writes, or a playback that runs;
-  `501` for a minimega older than 3.4.0. Changes are published on `/ws` as
-  `experiment/vm/vnc-recording` (`start`, `stop`, `delete`, `play`,
-  `playback-stop`) and audited as `vnc-record-start`, `vnc-record-stop`,
-  `vnc-record-delete`, `vnc-record-download`, `vnc-playback-start` and
-  `vnc-playback-stop`.
-- The default Experiment User role (stored copies too, by a migration at
-  `phenix ui` start, on the VMs they may capture) may start and stop
-  recordings and playback, but not delete recordings. Custom roles get
-  nothing: grant `vms/vnc-recordings` and `vms/vnc-playback` yourself. A keyboard recording holds every key typed,
-  passwords too. The CLI has no command of its own: use `phenix mm vnc ...`.
+Keyboard recordings include passwords. Playback accepts only stopped
+keyboard recordings from the same experiment. Active recordings and
+conflicting operations return 409; unsupported minimega returns 501.
 
 ## Creating an experiment
 

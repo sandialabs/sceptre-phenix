@@ -541,66 +541,29 @@ Banner text is shown exactly as written, so HTML in it appears as text.
 
 #### Record and Play Back the Console
 
-minimega records the VNC session of a VM in two ways: the keyboard and mouse
-input that VNC clients send to the VM (a keyboard recording, `.kb`), and the
-screen of the VM at 10 frames each second (a screen recording, `.fb`). A
-keyboard recording can be played back to a VM of the same experiment, which
-types the same keys and moves the mouse the same way. This needs minimega
-3.4.0 or later.
+VNC recording requires minimega 3.4.0 or later. Open a VM's console and select
+`Recordings` in the toolbar.
 
-On the console page, the `Recordings` button of the top bar, or
-`Recordings…` in the `Actions` menu, opens the Recordings panel:
+* Select `Record keyboard` to capture keyboard and mouse input, or
+  `Record screen` to capture the screen. A red REC indicator appears until
+  you stop recording.
+* Select `Play` to replay keyboard input on the VM, or `View` to watch a
+  screen recording. Use `Stop playback` to stop keyboard playback.
+* Use `Download` or `Delete` to manage saved recordings.
 
-* `Record keyboard` and `Record screen` start a recording of the VM. While a
-  recording runs, its button is `Stop keyboard recording` or
-  `Stop screen recording`, and a red `REC` tag shows in the top bar while
-  it acts on the VM, in each console page that shows it.
-* The list shows the recordings of the VM, the newest first. `Play` plays a
-  keyboard recording to the VM, after you confirm. `View` plays a screen
-  recording in the browser. `Download` saves a recording, and `Delete`
-  deletes it from every node, after you confirm.
-* While a playback runs, the panel shows it, with `Stop playback`.
-
-minimega writes each recording on the host that runs the VM, in the
-experiment's folder of its files directory, at
-`vnc/<vm>/<start time>.kb` or `.fb` (for example
-`/phenix/images/<experiment>/vnc/web/20261128T093015.250Z.kb`). That is
-outside the experiment files, so the Files tab does not list them, and only
-the recording permissions below give access to them. phēnix never replaces
-a file. A recording ends when you stop it, and also when the VM is killed or
-redeployed, when the guest shuts down, and when the experiment stops. A
-paused VM keeps its recordings. The recordings stay until you delete them,
-and phēnix does not limit their size: a screen recording of a busy screen
-grows by megabytes a minute, so watch the disk of the compute nodes.
-
-A download, a view or a playback first copies the recording to the phēnix
-host, and refuses with a conflict unless that copy has the size and the
-SHA-256 digest of the file on the node that recorded it: minimega's file
-transfers check neither. A playback reads that copy once, checks it, and has
-minimega play exactly the checked bytes, from `vnc-playback/<sha256>.kb` in
-the experiment's folder, after checking the digest of the copy on the VM's
-host. Deleting a keyboard recording also deletes that copy, unless a
-playback of it runs.
+Recordings are stored separately from the experiment Files tab and kept
+until deleted. They stop when the VM exits or the experiment stops.
+Screen recordings can consume significant disk space. Access is controlled
+by the recording and playback permissions in
+[User Administration](user-administration.md).
 
 !!! warning
 
-    A keyboard recording holds every key typed in a console of the VM,
-    passwords too. Each role that can download a recording can read them.
+    Keyboard recordings include passwords. Record only with permission,
+    and avoid entering sensitive information.
 
-The recordings need these permissions on the VM (see
-[User Administration](user-administration.md)): `vms/vnc-recordings` `list`
-to see them, `get` to view or download one, `create` to start one,
-`update` to stop one and `delete` to delete one; `vms/vnc-playback` `create`
-and `delete` to start and stop a playback. A playback also needs
-`vms/vnc-recordings` `get` on the VM that the recording is of. The Experiment
-User role has them all but `delete`.
-
-A playback sends classic key events, which QEMU translates with its US
-keymap, so a recording replays as typed only on a guest with a US keyboard
-layout. A file to play may have only key and pointer events and comments.
-
-To play a screen recording outside the browser, or to make a video of it,
-use minimega's `rfbplay` (`rfbplay <file>.fb <file>.mp4` needs `ffmpeg`).
+Keyboard replay assumes a US guest keyboard layout. Screen recordings can
+also be converted to video with minimega's `rfbplay`.
 
 ### Command Line
 

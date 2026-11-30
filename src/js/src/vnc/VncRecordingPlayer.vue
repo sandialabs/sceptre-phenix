@@ -84,8 +84,10 @@
   // time comes, counted from the first update and from when Play was last
   // pressed.
   function start() {
+    if (!bytes) return;
     session?.close();
     clearTimer();
+    message.value = '';
     played.value = 0;
     size.value = { width: 0, height: 0 };
     if (canvas.value) {
@@ -97,8 +99,10 @@
       ...opened,
       updates: readUpdates(opened.reader),
       first: null,
-      // the wall clock at which the recording time `played` was shown
-      since: performance.now(),
+      origin: null,
+      offset: 0,
+      lastFrame: 0,
+      reading: false,
       next: null,
     });
     state.value = 'playing';
@@ -106,33 +110,51 @@
   }
 
   async function step(mine) {
-    if (stopped || mine !== session || state.value !== 'playing') return;
+    if (
+      stopped ||
+      mine !== session ||
+      state.value !== 'playing' ||
+      mine.reading
+    ) {
+      return;
+    }
     try {
       if (!mine.next) {
-        const { value, done } = await mine.updates.next();
-        if (stopped || mine !== session) return;
-        if (done) {
-          state.value = 'ended';
-          return;
+        mine.reading = true;
+        try {
+          mine.next = await mine.updates.next();
+        } catch (err) {
+          mine.next = { error: err };
+        } finally {
+          mine.reading = false;
         }
-        mine.next = value;
       }
-      const update = mine.next;
-      mine.first ??= update.elapsed;
+      if (stopped || mine !== session || state.value !== 'playing') return;
+      if (mine.next.error) throw mine.next.error;
+      if (mine.next.done) {
+        played.value = mine.lastFrame;
+        state.value = 'ended';
+        return;
+      }
+      const update = mine.next.value;
+      if (mine.first === null) {
+        mine.first = update.elapsed;
+        mine.origin = performance.now();
+      }
       const at = (update.elapsed - mine.first) / 1e6;
-      const wait = at - played.value - (performance.now() - mine.since);
+      const wait = at - (performance.now() - mine.origin);
       if (wait > 0) {
         timer = setTimeout(() => step(mine), Math.min(wait, 1000));
         return;
       }
       mine.next = null;
       played.value = at;
-      mine.since = performance.now();
+      mine.lastFrame = at;
       draw(update.rects);
-      // let the page paint between updates
+      // let the page paint between updates without moving the clock origin
       timer = setTimeout(() => step(mine), 0);
     } catch (err) {
-      if (mine !== session) return;
+      if (stopped || mine !== session) return;
       state.value = 'failed';
       message.value =
         err instanceof RecordingError
@@ -145,10 +167,14 @@
   function toggle() {
     if (state.value === 'playing') {
       clearTimer();
-      played.value += performance.now() - session.since;
+      session.offset =
+        session.origin === null ? 0 : performance.now() - session.origin;
+      played.value = session.offset;
       state.value = 'paused';
     } else if (state.value === 'paused') {
-      session.since = performance.now();
+      if (session.origin !== null) {
+        session.origin = performance.now() - session.offset;
+      }
       state.value = 'playing';
       step(session);
     } else if (state.value === 'ended' || state.value === 'failed') {
@@ -209,7 +235,7 @@
         size="is-small"
         class="vnc-recording-player-toggle"
         :icon-left="state === 'playing' ? 'pause' : 'play'"
-        :disabled="state === 'loading'"
+        :disabled="state === 'loading' || !bytes"
         @click="toggle">
         {{
           state === 'playing'

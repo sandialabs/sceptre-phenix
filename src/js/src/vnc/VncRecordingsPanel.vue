@@ -138,6 +138,9 @@
     if (!can('vms/vnc-playback', 'create')) {
       return notPermittedReason('vms/vnc-playback', 'create');
     }
+    if (!can('vms/vnc-recordings', 'get')) {
+      return notPermittedReason('vms/vnc-recordings', 'get');
+    }
     if (stateReason.value) return `Cannot play: ${stateReason.value}`;
     if (playback.value) return 'Cannot play: a playback already runs';
     if (r.state !== 'stopped') return 'Cannot play: it still records';

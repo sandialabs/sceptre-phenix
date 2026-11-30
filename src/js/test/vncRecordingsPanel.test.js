@@ -194,6 +194,17 @@ describe('Record and Stop', () => {
 });
 
 describe('the recordings', () => {
+  it('requires recording get permission even when playback create is allowed', async () => {
+    rbac.allowed = denyOnly(['vms/vnc-recordings', 'get']);
+    const wrapper = await mountPanel();
+    const play = wrapper.find('.vnc-recording-play');
+    expect(play.attributes('aria-disabled')).toBe('true');
+    await play.trigger('click');
+    await flushPromises();
+    expect(dialogs()).toHaveLength(0);
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
   it('plays a keyboard recording to the VM once the user confirms', async () => {
     const wrapper = await mountPanel();
     const play = wrapper.find('.vnc-recording-play');

@@ -118,6 +118,8 @@ describe('the viewer', () => {
       'The recording could not be read.',
     );
     expect(notify.error).toHaveBeenCalled();
+    expect(toggle(wrapper).attributes('disabled')).toBeDefined();
+    expect(wrapper.find('.vnc-recording-player-restart').attributes('disabled')).toBeDefined();
   });
 
   it('closes', async () => {
