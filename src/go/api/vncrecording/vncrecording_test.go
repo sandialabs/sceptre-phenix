@@ -251,7 +251,7 @@ func (c *fakeCluster) Delete(_ context.Context, _, rel string) error {
 	return nil
 }
 
-func (c *fakeCluster) CopyToHost(full, host string) error {
+func (c *fakeCluster) CopyToHost(_ context.Context, full, host string) error {
 	return c.record("CopyToHost " + full + " " + host)
 }
 

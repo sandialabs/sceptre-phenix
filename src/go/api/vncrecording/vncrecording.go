@@ -838,8 +838,14 @@ func Play(ctx context.Context, exp, target, source, recording string) (Recording
 // a copy that differs, as one that a failed transfer left, is removed and fetched once more. Its error wraps ErrStale
 // when host's copy still differs.
 func copyChecked(ctx context.Context, c Cluster, full, host, sum string) error {
+	unlock, err := acquireTransfer(ctx, host, full)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	for attempt := 0; ; attempt++ {
-		if err := c.CopyToHost(full, host); err != nil {
+		if err := c.CopyToHost(ctx, full, host); err != nil {
 			return fmt.Errorf("copying %s to host %s: %w", path.Base(full), host, err)
 		}
 
@@ -850,6 +856,10 @@ func copyChecked(ctx context.Context, c Cluster, full, host, sum string) error {
 
 		if got == sum {
 			return nil
+		}
+
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("checking playback copy: %w", err)
 		}
 
 		if err := c.RemoveFromHost(host, full); err != nil {

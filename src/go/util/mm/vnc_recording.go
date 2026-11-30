@@ -285,7 +285,7 @@ func StartVNCRecording(ctx context.Context, ns, host, vm, t, file string) error 
 		return err
 	}
 
-	if err := runShellSteps(host, vncReserveSteps(full)); err != nil {
+	if err := runShellSteps(ctx, host, vncReserveSteps(full)); err != nil {
 		return vncReserveFailed(full, err)
 	}
 
@@ -317,7 +317,7 @@ func removeEmptyFile(host, full string) error {
 
 // runShellSteps runs steps on host as MeshShellSteps does, keeping minimega's error so that failedStep can read its
 // exit status.
-func runShellSteps(host string, steps []ShellStep) error {
+func runShellSteps(ctx context.Context, host string, steps []ShellStep) error {
 	parts := make([]string, len(steps))
 	for i, s := range steps {
 		parts[i] = fmt.Sprintf("%s || exit %d", s.Command, firstStepStatus+i)
@@ -328,7 +328,14 @@ func runShellSteps(host string, steps []ShellStep) error {
 		return err
 	}
 
-	return DefaultMM.MeshShell(host, script) //nolint:wrapcheck // the caller words it
+	cmd := mmcli.NewCommand()
+	if host == "" || IsHeadnode(host) {
+		cmd.Command = "shell " + script
+	} else {
+		cmd.Command = fmt.Sprintf("mesh send %s shell %s", host, script)
+	}
+
+	return mmcli.ErrorResponse(mmcli.RunMutationContext(ctx, cmd)) //nolint:wrapcheck // caller adds context
 }
 
 // vncRecordError words the error of a `vnc record` command, wrapping ErrVNCRecordingRunning or ErrVMNotFound when

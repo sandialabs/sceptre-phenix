@@ -59,7 +59,7 @@ type Cluster interface {
 	WritePlayback(exp string, data []byte) (string, error)
 	// CopyToHost has host get the file at full (relative to minimega's files directory) from a node that has it, and
 	// waits for the copy.
-	CopyToHost(full, host string) error
+	CopyToHost(ctx context.Context, full, host string) error
 	// Delete deletes the recording file rel (relative to the experiment's folder) from every node.
 	Delete(ctx context.Context, exp, rel string) error
 	// IsHeadnode reports whether host is the head node.
@@ -187,6 +187,18 @@ func (minimegaCluster) Fetch(ctx context.Context, exp, rel string, size int64, d
 	full := path.Join(exp, rel)
 	local := mm.GetMMFullPath(full)
 
+	unlock, err := acquireTransfer(ctx, mm.Headnode(), full)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+
+	copier := file.MMClusterFiles{}
+	// A canceled earlier request may have left minimega transferring this file.
+	if err := copier.WaitForCopyContext(ctx, full, mm.Headnode()); err != nil {
+		return "", fmt.Errorf("waiting for the previous transfer of %s: %w", rel, err)
+	}
+
 	done, err := headCopy(local, size, digest)
 
 	switch {
@@ -201,7 +213,7 @@ func (minimegaCluster) Fetch(ctx context.Context, exp, rel string, size int64, d
 	}
 
 	// minimega names transfers by the path relative to its files directory, without a leading slash
-	if err := file.CopyFile(full, mm.Headnode(), nil); err != nil {
+	if err := copier.CopyFileContext(ctx, full, mm.Headnode()); err != nil {
 		return "", fmt.Errorf("copying %s to the head node: %w", rel, err)
 	}
 
@@ -345,8 +357,8 @@ func rootFileIs(root *os.Root, name string, data []byte) (bool, error) {
 	return bytes.Equal(held, data), nil
 }
 
-func (minimegaCluster) CopyToHost(full, host string) error {
-	return file.CopyFile(full, host, nil) //nolint:wrapcheck // passthrough
+func (minimegaCluster) CopyToHost(ctx context.Context, full, host string) error {
+	return (file.MMClusterFiles{}).CopyFileContext(ctx, full, host) //nolint:wrapcheck // passthrough
 }
 
 func (minimegaCluster) Delete(ctx context.Context, exp, rel string) error {
@@ -354,7 +366,14 @@ func (minimegaCluster) Delete(ctx context.Context, exp, rel string) error {
 		return fmt.Errorf("deleting %s: %w", rel, err)
 	}
 
-	return file.DeleteFile(path.Join(exp, rel)) //nolint:wrapcheck // passthrough
+	full := path.Join(exp, rel)
+	// The outer recording/playback locks exclude new transfers. Wait for any
+	// transfer left by a canceled request before deleting copies on all nodes.
+	if err := (file.MMClusterFiles{}).WaitForCopyContext(ctx, full, ""); err != nil {
+		return fmt.Errorf("waiting to delete %s: %w", rel, err)
+	}
+
+	return file.DeleteFile(full) //nolint:wrapcheck // passthrough
 }
 
 func (minimegaCluster) IsHeadnode(host string) bool { return mm.IsHeadnode(host) }
