@@ -97,7 +97,7 @@ type progressSink struct {
 	mu      sync.Mutex
 	last    ifaces.OperationProgress
 	held    bool
-	pending *ifaces.OperationProgress
+	pending []ifaces.OperationProgress
 	failed  []byte
 	ended   bool
 }
@@ -149,7 +149,7 @@ func (s *progressSink) report(p ifaces.OperationProgress) {
 	}
 
 	if s.held && (p.Phase == experiment.PhasePostStartApps || p.Phase == experiment.PhaseDone) {
-		s.pending = &p
+		s.pending = append(s.pending, p)
 
 		return
 	}
@@ -191,10 +191,11 @@ func (s *progressSink) release() {
 
 	s.held = false
 
-	if s.pending != nil {
-		s.broadcast("progress", *s.pending)
-		s.pending = nil
+	for _, p := range s.pending {
+		s.broadcast("progress", p)
 	}
+
+	s.pending = nil
 
 	if s.failed != nil {
 		s.send(s.policy, bt.NewResource("experiment", s.name, s.errAction), s.failed)

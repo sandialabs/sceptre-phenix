@@ -294,11 +294,11 @@ func followStart(ctx context.Context, name string, ch chan error, sink *progress
 				plog.Info(plog.TypeSystem, note)
 			}
 
+			// not time.Sleep: the goroutine must end when done closes, not up to a second later
 			select {
 			case <-done:
 				return
-			default:
-				time.Sleep(1 * time.Second)
+			case <-time.After(1 * time.Second):
 			}
 		}
 	}()
