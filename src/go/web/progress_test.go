@@ -113,7 +113,11 @@ func TestProgressSink(t *testing.T) { //nolint:paralleltest // shares liveProgre
 				s.report(done)
 				s.release()
 			},
-			want: []sentMessage{{startPol, "progress", progressBody(launch)}, {startPol, "progress", progressBody(done)}},
+			want: []sentMessage{
+				{startPol, "progress", progressBody(launch)},
+				{startPol, "progress", progressBody(post)},
+				{startPol, "progress", progressBody(done)},
+			},
 		},
 		{
 			name: "holds a background error until release", operation: "start", hold: true,
