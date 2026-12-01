@@ -36,7 +36,7 @@ func rootCmdRestoreGlobals(t *testing.T) {
 
 	var (
 		socket, phenixBase, injects = common.UnixSocket, common.PhenixBase, common.InjectsBase
-		topologies, templates       = common.TopologiesBase, common.BuilderTemplatesBase
+		topologies, templates, apps = common.TopologiesBase, common.BuilderTemplatesBase, common.AppsBase
 		minimega, mount, suffixes   = common.MinimegaBase, common.MountBase, common.HostnameSuffixes
 		endpoint, bridge, deploy    = common.StoreEndpoint, common.BridgeMode, common.DeployMode
 		gre, diskCheck              = common.UseGREMesh, common.CurrentDiskCheck()
@@ -47,6 +47,7 @@ func rootCmdRestoreGlobals(t *testing.T) {
 	t.Cleanup(func() {
 		common.UnixSocket, common.PhenixBase, common.InjectsBase = socket, phenixBase, injects     //nolint:reassign // restore
 		common.TopologiesBase, common.BuilderTemplatesBase = topologies, templates                 //nolint:reassign // restore
+		common.AppsBase = apps                                                                     //nolint:reassign // restore
 		common.MinimegaBase, common.MountBase, common.HostnameSuffixes = minimega, mount, suffixes //nolint:reassign // restore
 		common.StoreEndpoint, common.BridgeMode, common.DeployMode = endpoint, bridge, deploy      //nolint:reassign // restore
 		common.UseGREMesh = gre                                                                    //nolint:reassign // restore
@@ -273,7 +274,8 @@ func TestRootCmdConsoleLogOutput(t *testing.T) {
 
 // configureRoot sets the settings in common from v, logs to the console file
 // at the log level, opens and initializes the store, and returns the system
-// log file and its rotation options.
+// log file and its rotation options. An unset base directory is under
+// base-dir.phenix, and a set one is used as it is.
 func TestRootCmdConfigureRoot(t *testing.T) { //nolint:paralleltest // sets common, the store and the logger
 	rootCmdRestoreGlobals(t)
 
@@ -308,12 +310,12 @@ func TestRootCmdConfigureRoot(t *testing.T) { //nolint:paralleltest // sets comm
 	}
 
 	got := []string{
-		common.PhenixBase, common.InjectsBase, common.TopologiesBase, common.BuilderTemplatesBase,
+		common.PhenixBase, common.InjectsBase, common.TopologiesBase, common.BuilderTemplatesBase, common.AppsBase,
 		common.MinimegaBase, common.MountBase, common.HostnameSuffixes, common.StoreEndpoint, common.UnixSocket,
 	}
 	want := []string{
 		base, filepath.Join(base, "injects"), "/topo", filepath.Join(base, "builder", "templates"),
-		"/mm", "/mnt", "-x", endpoint, "",
+		filepath.Join(base, "apps"), "/mm", "/mnt", "-x", endpoint, "",
 	}
 
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -340,6 +342,19 @@ func TestRootCmdConfigureRoot(t *testing.T) { //nolint:paralleltest // sets comm
 
 	if currentConsoleFile == nil || currentConsoleFile.Name() != console {
 		t.Errorf("configureRoot() console file = %v, want %s", currentConsoleFile, console)
+	}
+
+	explicit := viper.New()
+	explicit.Set("store.endpoint", "bolt://"+filepath.Join(t.TempDir(), "store.bdb"))
+	explicit.Set("base-dir.phenix", base)
+	explicit.Set("base-dir.apps", "/apps")
+
+	if _, _, err := configureRoot(explicit); err != nil {
+		t.Fatalf("configureRoot() with base-dir.apps error = %v", err)
+	}
+
+	if common.AppsBase != "/apps" {
+		t.Errorf("configureRoot() with base-dir.apps /apps set common.AppsBase = %q, want %q", common.AppsBase, "/apps")
 	}
 }
 

@@ -64,15 +64,15 @@ func doctorFilesReadAt(data []byte) func(string, int64, int) ([]byte, error) {
 	}
 }
 
-// doctorFilesOwned is file information whose owner is uid.
+// doctorFilesOwned is file information whose owner is uid and whose group is gid.
 type doctorFilesOwned struct {
 	os.FileInfo
 
-	uid uint32
+	uid, gid uint32
 }
 
 func (o doctorFilesOwned) Sys() any {
-	return &syscall.Stat_t{Uid: o.uid}
+	return &syscall.Stat_t{Uid: o.uid, Gid: o.gid}
 }
 
 // The meta pages doctorFilesBolt writes are the ones bbolt writes, so the

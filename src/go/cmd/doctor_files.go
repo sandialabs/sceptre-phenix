@@ -197,12 +197,19 @@ func boltMetaProblem(m boltMeta) string {
 
 // fileOwner is the uid of the owner of the file info describes.
 func fileOwner(info os.FileInfo) (int, bool) {
+	owner, _, ok := fileOwners(info)
+
+	return owner, ok
+}
+
+// fileOwners are the uid of the owner and the gid of the group of the file info describes.
+func fileOwners(info os.FileInfo) (int, int, bool) {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
-		return 0, false
+		return 0, 0, false
 	}
 
-	return int(st.Uid), true
+	return int(st.Uid), int(st.Gid), true
 }
 
 // userLabel names the user with uid, with its name when it has one.

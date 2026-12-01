@@ -32,8 +32,14 @@ func newUtilAppJSONCmd() *cobra.Command {
 	var out *outputFlag
 
 	cmd := &cobra.Command{
-		Use:               "app-json <experiment name>",
-		Short:             "Print application JSON input for given experiment to STDOUT",
+		Use:   "app-json <experiment name>",
+		Short: "Print application JSON input for given experiment to STDOUT",
+		Long: `Print application JSON input for given experiment to STDOUT
+
+  Prints the JSON that a user app (phenix-app-<name>) gets on stdin.
+
+  phenix runs the program in <base-dir.apps>/bin first, then on PATH; to
+  test a program that is only in <base-dir.apps>/bin, give its full path.`,
 		ValidArgsFunction: expNameCompletion(false),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) < 1 {

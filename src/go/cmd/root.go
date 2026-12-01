@@ -52,6 +52,10 @@ const (
 	// the template files of the Builder, unless base-dir.builder-templates
 	// sets another directory.
 	builderTemplatesSubdir = "builder/templates"
+
+	// appsSubdir is the directory below base-dir.phenix of the user programs
+	// and Python packages added at runtime, unless base-dir.apps sets another.
+	appsSubdir = "apps"
 )
 
 var (
@@ -243,6 +247,11 @@ func configureRoot(v *viper.Viper) (string, plog.FileHandlerOpts, error) {
 		common.PhenixBase,
 		builderTemplatesSubdir,
 	)
+	common.AppsBase = derivedBaseDir( //nolint:reassign // configuration injection
+		v.GetString("base-dir.apps"),
+		common.PhenixBase,
+		appsSubdir,
+	)
 	common.MinimegaBase = v.GetString("base-dir.minimega")     //nolint:reassign // configuration injection
 	common.MountBase = v.GetString("mount-dir")                //nolint:reassign // configuration injection
 	common.HostnameSuffixes = v.GetString("hostname-suffixes") //nolint:reassign // configuration injection
@@ -394,6 +403,12 @@ func init() {
 			"base-dir.builder-templates", "",
 			"directory of the Builder template files phenix ui reads at start "+
 				"(default: <base-dir.phenix>/builder/templates)",
+		)
+	rootCmd.PersistentFlags().
+		String(
+			"base-dir.apps", "",
+			"directory whose bin directory holds user apps, user schedulers and SCORCH components "+
+				"that phenix finds before PATH (default: <base-dir.phenix>/apps)",
 		)
 	rootCmd.PersistentFlags().
 		StringVar(&mountDir, "mount-dir", "", "base directory for VM filesystem mounts (default: <base-dir.phenix>/mounts)")

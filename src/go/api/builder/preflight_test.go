@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"phenix/types/builder"
+	"phenix/util/common"
 )
 
 // fakePreflight is a [PreflightEnvironment] whose sources each test sets. A
@@ -666,6 +667,33 @@ func TestPreflightApps(t *testing.T) {
 	if result := runOne(t, doc, PreflightApps, "", env); result.Status != PreflightUnavailable {
 		t.Errorf("RunPreflight(apps) with only a scenario it may not read status = %s, want %s",
 			result.Status, PreflightUnavailable)
+	}
+}
+
+// The message of a missing app names the user program directory of the
+// base-dir.apps that is set.
+func TestPreflightAppsNamesAppsDir(t *testing.T) { //nolint:paralleltest // sets common.AppsBase
+	saved := common.AppsBase
+	common.AppsBase = "/srv/custom-apps" //nolint:reassign // configuration of the test
+
+	t.Cleanup(func() { common.AppsBase = saved }) //nolint:reassign // restore
+
+	doc := builder.NewDocument("apps")
+	doc.Scenarios = []string{"s1"}
+
+	env := &fakePreflight{apps: []string{"ntp"}, scenarios: map[string][]string{"s1": {"nope"}}}
+
+	issues := runOne(t, doc, PreflightApps, "", env).Issues
+
+	got := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		got = append(got, issue.Message)
+	}
+
+	want := []string{`scenario "s1" names app "nope", which is not a default app, a built-in app or a user app ` +
+		`(phenix-app-nope in /srv/custom-apps/bin or on the server's PATH) of this server`}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("RunPreflight(apps) issue messages mismatch (-want +got):\n%s", diff)
 	}
 }
 

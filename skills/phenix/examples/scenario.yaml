@@ -11,7 +11,8 @@ metadata:
     topology: example # topology this scenario is written against
 spec:
   apps:
-    # User app: phenix runs the executable `phenix-app-example` found on PATH.
+    # User app: phenix runs the executable `phenix-app-example` found in
+    # <base-dir.apps>/bin or on PATH.
     - name: example
       metadata:
         mode: demo # app-wide config, schema defined by the app
