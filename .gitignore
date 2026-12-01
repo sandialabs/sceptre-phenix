@@ -51,6 +51,14 @@ src/js/.env.*.local
 .venv
 __pycache__/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+coverage.xml
+htmlcov/
+# src/python build output; build/ above covers its build directory
+/src/python/dist/
 
 # ==========================================
 # AI coding assistants and editors

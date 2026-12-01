@@ -72,7 +72,7 @@ spec:
 
 | Option           | Default   | Description                                                                  |
 |------------------|-----------|------------------------------------------------------------------------------|
-| `type`           | `gateway` | Host role; `gateway` or `perspective`                             |      
+| `type`           | `gateway` | Host role; `gateway` or `perspective`                             |  
 | `connected_rtus` | `[]`      | RTUs to connect to; plain hostname strings or override objects (below).      |
 | `polling`        | (below)   | DNP3 poll periods for every `connected_rtus` device (below). Requires `connected_rtus`. |
 | `perspective`    | (none)    | Generate a basic Perspective HMI; `true` for defaults or an options object (below). Requires `connected_rtus`. |

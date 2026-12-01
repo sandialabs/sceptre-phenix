@@ -132,7 +132,7 @@ On each hardened VM, `/etc/phenix/harden.result` (Linux) or `C:\phenix\harden.re
 
 No `harden.result` at all means the script never ran.
 
-#### SOH 
+#### SOH
 
 The phenix State of Health app can be used to check the results of hardening.
 
