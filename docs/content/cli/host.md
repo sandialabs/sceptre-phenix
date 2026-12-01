@@ -39,8 +39,9 @@ Display a table of the cluster hosts
 
   Shows each node with its CPUs, load, memory in MB, VMs and network traffic
   in MB/s. The commits are what the VMs on the node ask for. A node that is
-  not schedulable gets no VMs from the schedulers. -o json and -o yaml print
-  each node with the fields of GET /hosts.
+  not schedulable gets no VMs from the schedulers. The QEMU column is empty
+  when the minimega of the node does not report the QEMU version. -o json and
+  -o yaml print each node with the fields of GET /hosts.
 ```
 
 ```text

@@ -17417,6 +17417,13 @@ components:
           example: 86400.5
           type: number
           format: double
+        qemu:
+          title: "QEMU"
+          description: >-
+            QEMU version of the default kvm binary on the host. It is empty when
+            the minimega of the host does not report it or cannot read it.
+          example: "11.1.3"
+          type: string
         schedulable:
           title: "Schedulable"
           description: "Whether the cluster host can run VMs."

@@ -2,7 +2,8 @@
 The Hosts component presents an information table containing 
 the mesh host info. It includes the hostname, number of CPUs, 
 general top load report, RAM used and total RAM, disk usage, the
-bandwidth available for experiments, the number of VMs, and host uptime.
+bandwidth available for experiments, the number of VMs, host uptime, and
+the QEMU version.
  -->
 
 <template>
@@ -42,6 +43,9 @@ bandwidth available for experiments, the number of VMs, and host uptime.
         header-class="sort-inline"
         v-slot="props">
         {{ hostName(props.row) }}
+        <span v-if="props.row.qemu" class="th-sub">
+          QEMU {{ props.row.qemu }}
+        </span>
       </b-table-column>
       <b-table-column
         field="cpus"
@@ -229,7 +233,7 @@ bandwidth available for experiments, the number of VMs, and host uptime.
     white-space: nowrap;
   }
 
-  /* a heading's detail, on a line of its own so the column stays narrow */
+  /* a heading's or a cell's detail, on a line of its own so the column stays narrow */
   .th-sub {
     display: block;
     font-size: 0.75rem;
