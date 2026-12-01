@@ -242,9 +242,8 @@ rev = "v2.14.0"
 [[repos.hooks]]
 id = "hadolint"
 # DL3059 - Ignore consecutive RUN instructions in Dockerfile
-# DL3062 - go install ./... builds local source already pinned via git clone --branch; no remote version to pin
 # DL3008/DL3015 - pinning every apt/apt-get package version is impractical for base images rebuilt regularly
-args = ["--ignore", "DL3059", "--ignore", "DL3062", "--ignore", "DL3008", "--ignore", "DL3015"]
+args = ["--ignore", "DL3059", "--ignore", "DL3008", "--ignore", "DL3015"]
 # src/go/web/public/ holds the copied UI build, which is not source
 exclude = '^src/go/web/public/'
 priority = "format"

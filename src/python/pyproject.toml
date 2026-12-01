@@ -9,6 +9,8 @@ dynamic = ["version"]  # see section below, [tool.setuptools_scm]
 description = "phenix user apps, schedulers, and Scorch components"
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.12,<4"
+# The text is the LICENSE of the repository root. The builds of the image and of
+# the release wheel copy it here, so that the package has it.
 license = "GPL-3.0-only"
 authors = [
     {name = "Sandia National Laboratories", email = "emulytics@sandia.gov"},
