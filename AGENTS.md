@@ -335,7 +335,8 @@ Most GitHub Actions workflows are path-scoped:
 - `lint.yml` runs the `prek` hooks, including golangci-lint and
   deadcode for Go (`src/go/prek.toml`) and knip for the UI
   (`src/js/prek.toml`). It restores the prek hook environments and the
-  golangci-lint cache, which only `main` saves.
+  golangci-lint cache, which only `main` saves. Its `actions-lock` job runs
+  `gh actions-lock --verify`.
 - `commits.yml` runs on every pull request and verifies that each commit
   subject follows Conventional Commits.
 - `release.yml` runs Releasaurus on pushes to `main` (on
@@ -366,11 +367,17 @@ Most GitHub Actions workflows are path-scoped:
   concurrency group cancels the pull request's `pull_request` runs. Those
   groups are keyed by pull request number, not ref, so a closed pull request's
   run cannot cancel runs on the base branch.
+- Workflows refer to actions by full version tag, and
+  `.github/workflows/actions.lock` pins the commits. After a `uses:` change,
+  run `gh actions-lock` and commit the lockfile with the workflow. Do not edit
+  the lockfile by hand (see "GitHub Actions Workflows" in
+  `.github/CONTRIBUTING.md`).
 - Dependabot (`.github/dependabot.yml`) opens one weekly PR each for the
-  pinned actions and the Go, npm, pip, and container image dependencies. It
-  leaves the Go, Node.js, Ubuntu, and Playwright versions to a maintainer (the
-  `ignore` rules). `e2e.yml` and `packages.yml` skip pushes to `dependabot/**`
-  branches, which their pull_request trigger covers.
+  actions (with their lockfile entries) and the Go, npm, pip, and container
+  image dependencies. It leaves the Go, Node.js, Ubuntu, and Playwright
+  versions to a maintainer (the `ignore` rules). `e2e.yml` and `packages.yml`
+  skip pushes to `dependabot/**` branches, which their pull_request trigger
+  covers.
 
 Every job has a timeout. Update affected path filters, inputs, generated
 artifacts, tool versions, and local-equivalent commands together. Preserve

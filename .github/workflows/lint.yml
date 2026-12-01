@@ -23,26 +23,39 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  actions-lock:
+    if: github.event.action != 'closed'
+    name: Actions lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # Runs `gh actions-lock --verify`: every `uses:` has a lockfile entry, and
+      # each locked commit is still the commit of its tag.
+      - uses: github/gh-actions-lock@verify/v0.5.1
+
   prek:
     if: github.event.action != 'closed'
     name: prek
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           # fetch-depth: 2 includes HEAD^1 on pull_request merge commits for no-changelog-edit
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: actions/setup-python@v7.1.0
         id: python
         with:
           python-version: '3.12'
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@v7.0.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: src/go/go.sum
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -56,7 +69,7 @@ jobs:
         run: npm ci
       # Only main saves this cache, so pull requests do not fill the cache quota.
       - name: Restore prek and golangci-lint caches
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@v6.1.0
         id: lint-cache
         with:
           path: |
@@ -77,7 +90,7 @@ jobs:
         run: prek run --all-files --show-diff-on-failure
       - name: Save prek and golangci-lint caches
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.lint-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/save@v6.1.0
         with:
           path: |
             ~/.cache/prek

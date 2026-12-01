@@ -35,9 +35,11 @@ lint-late = 3
 
 # Linting of GitHub Actions workflows for security issues
 # https://docs.zizmor.sh/audits/
+# Earlier versions than v1.32.0 do not read .github/workflows/actions.lock
+# and reject the version tags in the workflows.
 [[repos]]
 repo = "https://github.com/zizmorcore/zizmor-pre-commit"
-rev = "v1.26.1"
+rev = "v1.32.0"
 
 [[repos.hooks]]
 id = "zizmor"

@@ -47,7 +47,7 @@ jobs:
             | sort > /tmp/releases-before.txt
 
       - name: Tag and publish a merged release PR
-        uses: robgonnella/releasaurus/action@c06deed80992213625c17d367b4529643927fe17 # v1.4.0
+        uses: robgonnella/releasaurus/action@v1.4.0
         with:
           command: release
           command_args: >-
@@ -70,7 +70,7 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - name: Open or update the release PR
-        uses: robgonnella/releasaurus/action@c06deed80992213625c17d367b4529643927fe17 # v1.4.0
+        uses: robgonnella/releasaurus/action@v1.4.0
         with:
           command: release-pr
           command_args: >-
@@ -84,7 +84,8 @@ jobs:
     name: Build and attach release packages
     needs: releasaurus
     if: needs.releasaurus.outputs.tag != '' && !inputs.dry-run
-    uses: ./.github/workflows/packages.yml
+    # actionlint v1.7.12 rejects the `$/` form that zizmor asks for here.
+    uses: ./.github/workflows/packages.yml # zizmor: ignore[self-repository]
     with:
       tag: ${{ needs.releasaurus.outputs.tag }}
       publish-latest: true

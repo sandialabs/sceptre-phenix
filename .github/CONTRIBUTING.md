@@ -12,6 +12,7 @@ Thank you for your interest in contributing to SCEPTRE Phenix! We welcome contri
   - [Suggesting Enhancements](#suggesting-enhancements)
   - [Submitting Code](#submitting-code)
 - [Documentation](#documentation)
+- [GitHub Actions Workflows](#github-actions-workflows)
 - [License](#license)
 
 ## Getting Started
@@ -180,6 +181,32 @@ make docs-serve
 Both targets create a virtual environment in `docs/.venv` from `docs/requirements.txt`. Set `SYSTEM_PYTHON` to use a specific Python 3.12+ interpreter, and `DOCS_PORT` to serve on another port. The API reference page (`/swagger.html`) is generated from `src/go/web/public/docs/openapi.yml` by the docs workflow, so it is not available in a local preview.
 
 The [docs workflow](workflows/docs.yml) builds the site for every pull request that changes the documentation, and publishes the `latest` version to phenix.sceptre.dev when those changes merge to `main`.
+
+## GitHub Actions Workflows
+
+The workflows in [`.github/workflows/`](workflows/) refer to each action by a full version tag, such as `actions/checkout@v7.0.1`. The lockfile, [`.github/workflows/actions.lock`](workflows/actions.lock), records the commit of each action and of the actions that it uses. GitHub Actions runs only the recorded commits. See [Workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) for more information.
+
+Do not edit the lockfile by hand. The [`gh actions-lock`](https://github.com/github/gh-actions-lock) extension of the [GitHub CLI](https://cli.github.com/) writes it. To install the extension, run:
+
+```bash
+gh extension install github/gh-actions-lock
+```
+
+Update the lockfile after you add a workflow or change a `uses:` line. Run this command from the root of the repository:
+
+```bash
+gh actions-lock
+```
+
+Review the changes, then commit the lockfile together with the workflow files. To check the lockfile without changing any files, run:
+
+```bash
+gh actions-lock --verify
+```
+
+If a command reports an error, see the [troubleshooting guide](https://github.com/github/gh-actions-lock/blob/main/docs/troubleshooting.md) of the extension.
+
+The `Actions lockfile` job of the [lint workflow](workflows/lint.yml) runs the same check for every pull request. Dependabot opens one pull request each week that updates the action versions and their lockfile entries together.
 
 ## License
 
