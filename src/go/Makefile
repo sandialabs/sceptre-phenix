@@ -26,12 +26,13 @@ PATH := $(GOBIN):$(PATH)
 # Export GOBIN env variable so `go install` picks it up correctly.
 export GOBIN
 
-.PHONY: all api-docs check-protoc clean cli-docs deadcode deadcode-tests fuzz generate generate-builder-schema generate-mocks generate-protobuf generate-schemas go-generate help install install-dev phenix phenix-debug phenix-tunneler test test-cover test-stress
+.PHONY: all api-docs check-protoc clean cli-docs deadcode deadcode-tests fuzz generate generate-builder-schema generate-mocks generate-protobuf generate-schemas go-generate help install install-dev phenix phenix-app-mirror phenix-debug phenix-tunneler test test-cover test-stress
 .DEFAULT_GOAL := help
 
 help:
 	@echo "Build targets:"
 	@echo "  phenix             - Build the main phenix binary"
+	@echo "  phenix-app-mirror  - Build the mirror app (bin/phenix-app-mirror)"
 	@echo "  phenix-debug       - Build the phenix binary with debug symbols"
 	@echo "  phenix-tunneler    - Build tunneler binaries"
 	@echo ""
@@ -150,6 +151,7 @@ test-cover:
 
 clean:
 	$(RM) bin/phenix
+	$(RM) bin/phenix-app-mirror
 	$(RM) bin/phenix-debug
 	$(RM) store/mock.go
 	$(RM) web/proto/*.pb.go
@@ -231,6 +233,13 @@ phenix: bin/phenix
 bin/phenix: $(SOURCES) generate
 	mkdir -p bin
 	CGO_ENABLED=0 GOOS=linux go build -ldflags="-X 'phenix/version.Commit=$(COMMIT)' -X 'phenix/version.Tag=$(TAG)' -X 'phenix/version.Date=$(DATE)' -X 'phenix/version.Repo=$(REPO)' -s -w" -trimpath -o bin/phenix main.go
+
+# The mirror app needs no generated code. It has no file prerequisites, since
+# $(SOURCES) holds generated files that would run the generators; go build
+# skips the work when nothing changed.
+phenix-app-mirror:
+	mkdir -p bin
+	CGO_ENABLED=0 GOOS=linux go build -ldflags="-X 'phenix/version.Commit=$(COMMIT)' -X 'phenix/version.Tag=$(TAG)' -X 'phenix/version.Date=$(DATE)' -s -w" -trimpath -o bin/phenix-app-mirror ./cmd/phenix-app-mirror
 
 phenix-debug: bin/phenix-debug
 bin/phenix-debug: $(SOURCES) generate
