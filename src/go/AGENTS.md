@@ -150,6 +150,13 @@ The tests also enforce these:
   check that cannot get its data gives `skip` with the reason. A check waits
   on minimega, the server, or the store lock only up to `--timeout`.
 
+## The mirror app
+
+`cmd/phenix-app-mirror/` is the `mirror` user app, a separate binary that
+`make phenix-app-mirror` writes to `bin/phenix-app-mirror`. Read its
+[`README.md`](cmd/phenix-app-mirror/README.md) before you change its behavior
+or its metadata.
+
 ## Dead code
 
 `make deadcode` and the `go-deadcode` prek hook fail on a function that
