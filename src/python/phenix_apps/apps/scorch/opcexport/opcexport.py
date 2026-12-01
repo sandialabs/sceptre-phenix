@@ -11,6 +11,19 @@ from phenix_apps.apps.scorch.app import Hostname
 from phenix_apps.common import utils
 from phenix_apps.common.logger import logger
 
+# fetch-assets.sh downloads these files, and install-python-opc.ps1 names them
+VM_FILES = ("python-3.8.9-amd64.exe", "opc_pip_packages.zip")
+
+
+def check_vm_files(folder: Path) -> None:
+    """Raise FileNotFoundError when folder lacks a file that the OPC VM needs."""
+    missing = [name for name in VM_FILES if not (folder / name).is_file()]
+    if missing:
+        raise FileNotFoundError(
+            f"{' and '.join(missing)} not found in {folder}. The phenix image has "
+            f"these files. For another install, run 'bash {folder / 'fetch-assets.sh'}'"
+        )
+
 
 class OpcexportMetadata(BaseModel):
     """Metadata for the opcexport component; see README.md for each field."""
@@ -40,6 +53,8 @@ class OPCExport(ComponentBase):
         logger.info(f"Configuring user component: {self.name}")
 
         host = self.config.opc_hostname
+
+        check_vm_files(Path(__file__).parent)
 
         # this will copy all files from opcexport into C:/opcexport/
         # Faster and simpler than copying individual files

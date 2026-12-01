@@ -40,6 +40,8 @@ on:
       - 'src/js/package.json'
       - 'src/js/package-lock.json'
       - 'src/python/pyproject.toml'
+      - 'src/python/phenix_apps/apps/scorch/opcexport/fetch-assets.sh'
+      - 'src/python/phenix_apps/apps/scorch/opcexport/windows-requirements.txt'
   # Weekly uncached rebuild of main, for OS security updates the layer cache would keep.
   schedule:
     - cron: '17 5 * * 1'
@@ -154,7 +156,7 @@ jobs:
           docker run --rm "$IMAGE" phenix help > /dev/null
           docker run --rm "$IMAGE" sh -c \
             'glow --version && command -v filebeat && test -x /usr/bin/vmdb2 && test -f /opt/phenix/webshark/index.html && ls /usr/local/bin/phenix-app-* /opt/phenix/downloads/tunneler/'
-          docker run --rm "$IMAGE" python3 -c 'import minimega, phenix_apps'
+          docker run --rm "$IMAGE" python3 -c 'import minimega, phenix_apps; from pathlib import Path; from phenix_apps.apps.scorch.opcexport import opcexport; opcexport.check_vm_files(Path(opcexport.__file__).parent)'
           docker images "$IMAGE"
 
       - name: Push container image

@@ -18,6 +18,8 @@ on:
       - 'podman/**'
       - 'scripts/api-docs.sh'
       - 'src/python/pyproject.toml'
+      - 'src/python/phenix_apps/apps/scorch/opcexport/fetch-assets.sh'
+      - 'src/python/phenix_apps/apps/scorch/opcexport/windows-requirements.txt'
   schedule:
     - cron: '47 5 * * 1'
   workflow_dispatch:
@@ -86,6 +88,6 @@ jobs:
           podman run --rm phenix-podman-ci python3 -c 'from importlib.metadata import version; v = version("phenix-apps"); assert v == "2000.1.2", v'
           podman run --rm phenix-podman-ci sh -c \
             'command -v phenix && glow --version && command -v filebeat && test -x /usr/bin/vmdb2 && test -f /opt/phenix/webshark/index.html'
-          podman run --rm phenix-podman-ci python3 -c 'import minimega, phenix_apps'
+          podman run --rm phenix-podman-ci python3 -c 'import minimega, phenix_apps; from pathlib import Path; from phenix_apps.apps.scorch.opcexport import opcexport; opcexport.check_vm_files(Path(opcexport.__file__).parent)'
       - name: Report image size
         run: podman images phenix-podman-ci

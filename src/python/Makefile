@@ -1,4 +1,4 @@
-.PHONY: all check clean coverage dry-run format help install install-dev lint test
+.PHONY: all check clean coverage dry-run format help install install-dev lint opcexport-assets test
 .DEFAULT_GOAL := help
 
 # Define a helper for checking command existence
@@ -23,6 +23,7 @@ help:
 	@echo "Installation:"
 	@echo "  install     - Install package in editable mode"
 	@echo "  install-dev - Install package with dev dependencies"
+	@echo "  opcexport-assets - Download the Python installer and wheels that opcexport copies to the OPC VM"
 	@echo ""
 	@echo "Cleanup:"
 	@echo "  clean       - Clean artifacts"
@@ -91,6 +92,11 @@ install:
 install-dev:
 	$(call check-command,pip)
 	PIP_BREAK_SYSTEM_PACKAGES=1 pip install -e ".[dev]"
+
+# The phenix image build runs the same script; the files are not in the repository.
+# For an install that is not editable, run the script of the installed package.
+opcexport-assets:
+	bash phenix_apps/apps/scorch/opcexport/fetch-assets.sh
 
 # Lint code (ruff, codespell, vulture)
 lint:

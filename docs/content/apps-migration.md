@@ -19,6 +19,7 @@ anything. The image has the same apps at the same paths.
 | `src/go/util/`, `src/go/version/` | Removed. The helpers that the mirror app uses are in its package. |
 | `src/go/build.sh`, `src/go/docker-build.sh` | Removed. Use `make -C src/go phenix-app-mirror`. |
 | `debian/`, `src/go/debian/` | Removed. The phēnix image and `.deb` package include the apps. |
+| `python-3.8.9-amd64.exe` and `opc_pip_packages.zip` of the `opcexport` component | Removed from the repository. The image build downloads them. |
 | `README.md` of each app and component | The same path, next to the code |
 | `AGENTS.md`, `CODEOWNERS`, `.codespellrc` | Merged into the files of `sceptre-phenix` |
 | `CHANGELOG.md`, release tags | The [phēnix changelog](https://github.com/sandialabs/sceptre-phenix/blob/main/CHANGELOG.md) and releases |
@@ -98,6 +99,14 @@ anything. The image has the same apps at the same paths.
 * **The mirror app version.** The `version` stage of `phenix-app-mirror`
   prints the version of the phēnix build. It printed the version of the apps
   repository before.
+* **The `opcexport` files.** The Python installer and the wheel archive
+  that the `opcexport` SCORCH component copies to the OPC VM are not in the
+  repository and not in the `phenix-apps` wheel. The phēnix image has them.
+  In another install, the `configure` stage of `opcexport` stops with an
+  error. The error gives the `fetch-assets.sh` command that downloads the
+  two files into the installed package.
+* **The size of the wheel.** The `phenix-apps` wheel is about 3 MB. It was
+  about 37 MB with the two `opcexport` files.
 * **The Python example.** `examples/python/requirements.txt` no longer lists
   `phenix-apps`. `examples/Makefile` installs the package from `src/python`.
 * **Lint rules for the mirror app.** The mirror app now follows

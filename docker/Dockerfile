@@ -75,6 +75,30 @@ COPY docker/build-webshark.sh /tmp/build-webshark.sh
 RUN /tmp/build-webshark.sh /webshark /opt/webshark
 
 
+# ** opcassets **
+# The Python installer and the wheels that the SCORCH opcexport component
+# copies to the OPC server VM. They are not in the repository: fetch-assets.sh
+# downloads them and checks the SHA-256 of each one.
+FROM docker.io/library/ubuntu:24.04 AS opcassets
+
+RUN apt-get update \
+  && apt-get install -y ca-certificates python3 python3-pip wget \
+  && rm -rf /var/lib/apt/lists/*
+
+ARG INSTALL_CERTS=
+COPY docker/install-certs.sh /tmp/install-certs.sh
+RUN /tmp/install-certs.sh
+
+# Allow the use of PyPI mirrors via build args
+ARG PIP_INDEX_URL="https://pypi.org/simple"
+# Optional mirror URL of the Python installer; the script still checks its SHA-256
+ARG OPC_PYTHON_URL=
+
+COPY src/python/phenix_apps/apps/scorch/opcexport/fetch-assets.sh \
+  src/python/phenix_apps/apps/scorch/opcexport/windows-requirements.txt /opcexport/
+RUN bash /opcexport/fetch-assets.sh /assets
+
+
 # ** gobuilder **
 FROM docker.io/library/golang:1.24.13 AS gobuilder
 
@@ -213,12 +237,15 @@ COPY --from=minimega /opt/minimega/lib /tmp/minimega
 RUN python3 -m pip install --break-system-packages --no-cache-dir /tmp/minimega
 
 # Install the Python apps (src/python). The build writes into its source
-# directory, so it runs on a copy; the bind mount stays read-only.
+# directory, so it runs on a copy; the bind mounts stay read-only. The
+# opcexport files from opcassets go into the copy, so the package has them.
 # The package gets the phenix version from a release tag (v, then digits and
 # dots). The copy has no git data, so another tag gives version 0.0.0.dev0.
 ARG PHENIX_TAG
 RUN --mount=type=bind,source=src/python,target=/tmp/phenix-apps-src \
+  --mount=type=bind,from=opcassets,source=/assets,target=/tmp/opcexport-assets \
   cp -r /tmp/phenix-apps-src /tmp/phenix-apps \
+  && cp /tmp/opcexport-assets/* /tmp/phenix-apps/phenix_apps/apps/scorch/opcexport/ \
   && case "${PHENIX_TAG#v}" in \
     "${PHENIX_TAG}" | "" | *[!0-9.]*) ;; \
     *) export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PHENIX_APPS="${PHENIX_TAG#v}" ;; \

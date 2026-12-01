@@ -218,6 +218,10 @@ coverage threshold.
   LF endings, and an 88-character Python line target. `.ps1` and `.bat` files
   use CRLF; `phenix_apps/apps/scorch/opcexport/` ships one, so do not normalize
   its endings.
+- Do not commit `python-*-amd64.exe` or `opc_pip_packages.zip` of `opcexport`.
+  `make opcexport-assets` and the image build download them with
+  `fetch-assets.sh`, which pins each file by SHA-256. The wheel ships the
+  script, so an install that is not the image can run it too.
 - Reuse `AppBase`, `ComponentBase`, `SchedulerBase`, shared settings, shared
   errors, and `common` helpers before adding parallel abstractions.
 - Keep console-script names, app names in scenario metadata, entry-point
