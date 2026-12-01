@@ -11,6 +11,7 @@ import (
 	"phenix/store"
 	"phenix/types"
 	"phenix/types/version"
+	v1 "phenix/types/version/v1"
 )
 
 // v1KindSpecs are representative specs of the kinds stored at v1. Each wants
@@ -229,6 +230,94 @@ func TestV1SchemasKeepValidation(t *testing.T) {
 				t.Errorf("ValidateConfigSpec() error = %v, want nil", err)
 			case !tc.valid && !errors.Is(err, types.ErrValidationFailed):
 				t.Errorf("ValidateConfigSpec() error = %v, want ErrValidationFailed", err)
+			}
+		})
+	}
+}
+
+// The Topology schema accepts a machine type of one word and only the vga values that QEMU takes for -vga on x86.
+func TestV1TopologyMachineAndVGA(t *testing.T) {
+	tests := map[string]struct {
+		hardware string
+		valid    bool
+	}{
+		"machine and vga":     {`{os_type: linux, machine: pc-q35-8.2, vga: virtio, drives: [{image: u.qc2}]}`, true},
+		"empty machine, vga":  {`{os_type: linux, machine: "", vga: "", drives: [{image: u.qc2}]}`, true},
+		"vga none":            {`{os_type: linux, vga: none, drives: [{image: u.qc2}]}`, true},
+		"unknown vga":         {`{os_type: linux, vga: svga, drives: [{image: u.qc2}]}`, false},
+		"upper-case vga":      {`{os_type: linux, vga: QXL, drives: [{image: u.qc2}]}`, false},
+		"machine with spaces": {`{os_type: linux, machine: "q35 -vga std", drives: [{image: u.qc2}]}`, false},
+		"machine options":     {`{os_type: linux, machine: "q35,accel=kvm", drives: [{image: u.qc2}]}`, false},
+		"machine with $":      {`{os_type: linux, machine: "${M}", drives: [{image: u.qc2}]}`, false},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var spec map[string]any
+
+			yml := "nodes:\n- {type: VirtualMachine, general: {hostname: host-1}, hardware: " + tc.hardware + "}"
+			if err := yaml.Unmarshal([]byte(yml), &spec); err != nil {
+				t.Fatalf("parsing spec: %v", err)
+			}
+
+			c := store.Config{
+				Version:  store.APIGroup + "/v1",
+				Kind:     "Topology",
+				Metadata: store.ConfigMetadata{Name: "fixture"},
+				Spec:     spec,
+			}
+
+			err := types.ValidateConfigSpec(c)
+
+			switch {
+			case tc.valid && err != nil:
+				t.Errorf("ValidateConfigSpec(%s) error = %v, want nil", tc.hardware, err)
+			case !tc.valid && !errors.Is(err, types.ErrValidationFailed):
+				t.Errorf("ValidateConfigSpec(%s) error = %v, want ErrValidationFailed", tc.hardware, err)
+			}
+		})
+	}
+}
+
+// Topology validation rejects a node whose hardware machine or vga differs from its advanced settings, as
+// TopologySpec.Init does, so phenix does not store or publish such a topology.
+func TestV1TopologyHardwareConflict(t *testing.T) {
+	tests := map[string]struct {
+		hardware string
+		advanced string
+		want     error
+	}{
+		"different vga":        {"vga: virtio", "{vga: qxl}", v1.ErrHardwareConflict},
+		"different append vga": {"vga: virtio", `{qemu-append: "-vga std"}`, v1.ErrHardwareConflict},
+		"different machine":    {"machine: q35", "{machine: pc}", v1.ErrHardwareConflict},
+		"same vga":             {"vga: virtio", "{vga: virtio}", nil},
+		"advanced only":        {"vga: ''", "{vga: qxl, machine: pc}", nil},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var spec map[string]any
+
+			node := "hardware: {os_type: linux, drives: [{image: u.qc2}], " + tc.hardware + "}, advanced: " + tc.advanced
+			yml := "nodes:\n- {type: VirtualMachine, general: {hostname: host-1}, " + node + "}"
+			if err := yaml.Unmarshal([]byte(yml), &spec); err != nil {
+				t.Fatalf("parsing spec: %v", err)
+			}
+
+			c := store.Config{
+				Version:  store.APIGroup + "/v1",
+				Kind:     "Topology",
+				Metadata: store.ConfigMetadata{Name: "fixture"},
+				Spec:     spec,
+			}
+
+			err := types.ValidateConfigSpec(c)
+
+			switch {
+			case tc.want == nil && err != nil:
+				t.Errorf("ValidateConfigSpec(%s) error = %v, want nil", node, err)
+			case tc.want != nil && (!errors.Is(err, types.ErrValidationFailed) || !errors.Is(err, tc.want)):
+				t.Errorf("ValidateConfigSpec(%s) error = %v, want ErrValidationFailed wrapping %v", node, err, tc.want)
 			}
 		})
 	}
