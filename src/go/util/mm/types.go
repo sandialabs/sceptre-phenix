@@ -139,6 +139,7 @@ type Host struct {
 	NetCommit   int        `json:"netcommit"`
 	VMs         int        `json:"vms"`
 	Uptime      float64    `json:"uptime"`
+	QEMU        string     `json:"qemu"` // empty when minimega does not report it
 	Schedulable bool       `json:"schedulable"`
 	Headnode    bool       `json:"headnode"`
 }

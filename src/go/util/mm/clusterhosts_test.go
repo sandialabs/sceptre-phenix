@@ -904,3 +904,88 @@ func TestReadsDoNotWaitForTheSharedConnection(t *testing.T) { //nolint:parallelt
 		}
 	}
 }
+
+// parseHosts reads the QEMU version from the `qemu` column, and leaves it
+// empty for a row of a minimega that does not have the column.
+func TestParseHostsQEMU(t *testing.T) {
+	t.Parallel()
+
+	row := func(qemu ...string) map[string]string {
+		r := map[string]string{
+			"host": "compute1", "cpus": "16", "cpucommit": "4", "load": "0.1 0.2 0.3", "memused": "1024",
+			"memtotal": "4096", "memcommit": "2048", "vms": "2", "tx": "1.5", "rx": "2.5", "netcommit": "3",
+			"uptime": "1m30s",
+		}
+
+		for _, v := range qemu {
+			r["qemu"] = v
+		}
+
+		return r
+	}
+
+	host := func(qemu string) Host {
+		return Host{
+			Name: "compute1", CPUs: 16, CPUCommit: 4, Load: []string{"0.1", "0.2", "0.3"},
+			MemUsed: 1024, MemTotal: 4096, MemCommit: 2048, Tx: 1.5, Rx: 2.5, Bandwidth: "rx: 2.5 / tx: 1.5",
+			DiskUsage: nil, NetCommit: 3, VMs: 2, Uptime: 90, QEMU: qemu,
+			Schedulable: false, Headnode: false,
+		}
+	}
+
+	for name, tc := range map[string]struct {
+		row  map[string]string
+		want Host
+	}{
+		"with the qemu column":             {row: row("11.1.3"), want: host("11.1.3")},
+		"qemu column with no version":      {row: row(""), want: host("")},
+		"minimega without the qemu column": {row: row(), want: host("")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got := parseHosts([]map[string]string{tc.row})
+			if diff := cmp.Diff(Hosts{tc.want}, got); diff != "" {
+				t.Errorf("parseHosts(%v) mismatch (-want +got):\n%s", tc.row, diff)
+			}
+		})
+	}
+}
+
+// In a cluster where some minimega nodes report the `qemu` column and some do
+// not, each host gets its own version, and the hosts of the older nodes get none.
+func TestGetClusterHostsMixedQEMU(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	withQEMU := []string{"name", "cpus", "qemu"}
+	withoutQEMU := []string{"name", "cpus"}
+
+	useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+		switch {
+		case cmd.Base == "host" && cmd.Namespace == "minimega":
+			return []*minicli.Response{mmtest.Tabular("head", withQEMU, []string{"head", "8", "11.1.3"})}
+		case cmd.Base == "mesh list peers":
+			return []*minicli.Response{mmtest.Text("head", "compute1,compute2")}
+		case cmd.Base == meshHostCmd:
+			return []*minicli.Response{
+				mmtest.Tabular("compute1", withQEMU, []string{"compute1", "16", "8.2.2"}),
+				mmtest.Tabular("compute2", withoutQEMU, []string{"compute2", "16"}),
+			}
+		}
+
+		return nil
+	})
+
+	hosts, err := Minimega{}.GetClusterHosts(false, false)
+	if err != nil {
+		t.Fatalf("GetClusterHosts(false, false) error = %v", err)
+	}
+
+	got := make(map[string]string, len(hosts))
+	for _, host := range hosts {
+		got[host.Name] = host.QEMU
+	}
+
+	want := map[string]string{"head": "11.1.3", "compute1": "8.2.2", "compute2": ""}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("GetClusterHosts(false, false) QEMU by host mismatch (-want +got):\n%s", diff)
+	}
+}

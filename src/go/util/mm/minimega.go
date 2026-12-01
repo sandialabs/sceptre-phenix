@@ -2902,7 +2902,9 @@ func processHosts(ctx context.Context, line mmcli.ReadLine, cmd *mmcli.Command, 
 	return parseHosts(mmcli.RunTabularReadOnlyStarted(ctx, line, cmd, started))
 }
 
-// parseHosts reads one Host from each row of a `host` answer.
+// parseHosts reads one Host from each row of a `host` answer. A minimega
+// older than the `qemu` column gives rows without it, and the host's QEMU is
+// then empty, as it is when minimega cannot read the version.
 func parseHosts(status []map[string]string) Hosts {
 	hosts := make(Hosts, 0, len(status))
 
@@ -2923,6 +2925,7 @@ func parseHosts(status []map[string]string) Hosts {
 
 		uptime, _ := time.ParseDuration(row["uptime"])
 		host.Uptime = uptime.Seconds()
+		host.QEMU = row["qemu"]
 
 		hosts = append(hosts, host)
 	}

@@ -82,10 +82,10 @@ func TestPrintHosts(t *testing.T) {
 
 	printHosts(&out, []mm.Host{{
 		Name: "head", Headnode: true, Schedulable: true, CPUs: 8, Load: []string{"0.1", "0.2", "0.3"},
-		MemUsed: 1024, MemTotal: 4096, VMs: 2, Tx: 1.25, Uptime: 90.4,
+		MemUsed: 1024, MemTotal: 4096, VMs: 2, Tx: 1.25, Uptime: 90.4, QEMU: "11.1.3",
 	}})
 
-	for _, want := range []string{"head", "0.1 0.2 0.3", "4096", "1.2", "1m30s"} {
+	for _, want := range []string{"head", "0.1 0.2 0.3", "4096", "1.2", "1m30s", "QEMU", "11.1.3"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("printHosts() = %q, want it to contain %q", out.String(), want)
 		}
