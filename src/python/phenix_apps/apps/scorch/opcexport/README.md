@@ -53,6 +53,12 @@ components:
 
 > NOTE: The `stop` and `cleanup` stages are **optional** depending on your needs. If you use the `cleanup` stage, your data will be **DELETED**. If you wish to keep the data, ensure you moved it elsewhere before cleanup.
 
+## Files for the OPC VM
+
+The `configure` stage copies a Windows installer of Python 3.8.9 (`python-3.8.9-amd64.exe`) and an archive of wheels (`opc_pip_packages.zip`) to the OPC VM, so the VM needs no internet access. These two files are not in the repository. The phēnix image has them: its build downloads them with `fetch-assets.sh`, which checks the SHA-256 of the installer and of each wheel in `windows-requirements.txt`.
+
+For an install that is not the phēnix image, run `fetch-assets.sh` from the directory of the installed package. The error of the `configure` stage gives the full command. In a checkout, `make opcexport-assets` in `src/python` runs the same script. The script puts the two files in its own directory. It needs `bash`, `wget` or `curl`, `python3` with pip, and access to python.org and PyPI. `OPC_PYTHON_URL` and `PIP_INDEX_URL` name a mirror.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
@@ -60,5 +66,6 @@ components:
 | `invalid metadata ... opc_hostname: Field required` | No OPC hostname given | Set `opc_hostname` to the OPC VM's hostname |
 | `elastic_ip: Value error, Expected 4 octets in ...` | Hostname, IPv6 or malformed address | Use a literal IPv4 address |
 | `elastic_port: Input should be a valid integer` | Port quoted as a string | Write `9200`, not `"9200"` |
+| `... not found in ... The phenix image has these files` | The install is not the phēnix image, and the files for the OPC VM were not downloaded | Run the `fetch-assets.sh` command that the error gives |
 | `scada_to_elastic.py is not running!` | OPC server or Elasticsearch unreachable | Check `elastic_ip`, routes and the OPC server on port 4840 |
 | `no tap app defined and a non-default elastic IP` | No route could be added | Add the `tap` or `mgmt_tap` app, or route manually |
