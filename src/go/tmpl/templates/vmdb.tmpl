@@ -29,10 +29,17 @@ steps:
 {{- if not .NoVirtuals  }}
   - virtual-filesystems: root
 {{- end }}
-  # Retry failed apt downloads, so one flaky mirror does not fail the build
+{{- if .FallbackMirrors }}
+  # When the image's mirror fails a download, apt's mirror method tries the release's own mirrors, so one flaky
+  # mirror does not fail the build. The step before fstab puts the image's mirror back.
   - chroot: root
     shell: |
-      echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
+      printf '%s\tpriority:1\n' '{{ .Mirror }}' > /etc/apt/phenix-mirrors.list
+  {{- range $mirror := .FallbackMirrors }}
+      printf '%s\tpriority:2\n' '{{ $mirror }}' >> /etc/apt/phenix-mirrors.list
+  {{- end }}
+      sed -i 's|^deb {{ .Mirror }}/\? |deb mirror+file:/etc/apt/phenix-mirrors.list |' /etc/apt/sources.list
+{{- end }}
 {{- if gt (len .Packages) 0 }}
   - apt: install
     tag: root
@@ -54,6 +61,15 @@ steps:
   - chroot: root
     shell: |
 {{ .PostBuild }}
+{{- end }}
+{{- if .FallbackMirrors }}
+  # Put the image's mirror back in its apt sources, the build scripts' included
+  - chroot: root
+    shell: |
+      for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+        if [ -f "$f" ]; then sed -i 's|mirror+file:/etc/apt/phenix-mirrors.list|{{ .Mirror }}|g' "$f"; fi
+      done
+      rm -f /etc/apt/phenix-mirrors.list
 {{- end }}
   - fstab: root
   - grub: bios

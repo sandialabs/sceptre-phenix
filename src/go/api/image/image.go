@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -38,6 +39,54 @@ const (
 const miniccc = "miniccc"
 const protonuke = "protonuke"
 
+// fallbackSafeMirror is a mirror URL that can go in the build's shell steps as it is.
+var fallbackSafeMirror = regexp.MustCompile(`^https?://[A-Za-z0-9._~:/%-]+$`)
+
+func debianReleases() []string {
+	return []string{"jessie", "stretch", "buster", "bullseye", "bookworm", "trixie", "forky"}
+}
+
+func kaliReleases() []string {
+	return []string{"kali", "kali-dev", "kali-rolling", "kali-last-snapshot", "kali-bleeding-edge"}
+}
+
+// fallbackMirrors are the mirrors that apt falls back to, in the build, when the image's mirror fails a download: its
+// distribution's own mirrors, less the image's. There are none when the release's apt has no mirror method, the
+// image's mirror is not a plain http(s) URL, or it is an Ubuntu ports mirror (another architecture's archive).
+func fallbackMirrors(img v1.Image) []string {
+	// Releases whose apt (before 1.6) has no mirror method to fall back with.
+	noMirrorMethod := []string{"jessie", "stretch", "trusty", "xenial"}
+	if slices.Contains(noMirrorMethod, img.Release) || !fallbackSafeMirror.MatchString(img.Mirror) {
+		return nil
+	}
+
+	// Each distribution's own mirrors.
+	var own []string
+
+	switch {
+	case slices.Contains(kaliReleases(), img.Release):
+		own = []string{"http://http.kali.org/kali", "http://kali.download/kali"}
+	case slices.Contains(debianReleases(), img.Release):
+		own = []string{"http://deb.debian.org/debian", "http://ftp.us.debian.org/debian"}
+	case strings.Contains(img.Mirror, "ubuntu-ports"):
+		return nil
+	default:
+		own = []string{"http://archive.ubuntu.com/ubuntu", "http://us.archive.ubuntu.com/ubuntu"}
+	}
+
+	mirror := strings.TrimSuffix(img.Mirror, "/")
+
+	var fallbacks []string
+
+	for _, m := range own {
+		if m != mirror {
+			fallbacks = append(fallbacks, m)
+		}
+	}
+
+	return fallbacks
+}
+
 // SetupImage sets a correct mirror based on the Release name if it wasn't
 // set by the user and also sets some default packages. Based on the variant
 // value, specific constants will be included during the create sub-command.
@@ -45,8 +94,8 @@ const protonuke = "protonuke"
 // returned if the variant value is not valid (acceptable values are `minbase`
 // or `mingui`).
 func SetupImage(img *v1.Image) error { //nolint:funlen // complex logic
-	debian := []string{"jessie", "stretch", "buster", "bullseye", "bookworm", "trixie", "forky"}
-	kali := []string{"kali", "kali-dev", "kali-rolling", "kali-last-snapshot", "kali-bleeding-edge"}
+	debian := debianReleases()
+	kali := kaliReleases()
 
 	// If mirror is the default value, make sure it is correct based on the Release
 	if img.Mirror == "http://us.archive.ubuntu.com/ubuntu" {
@@ -256,6 +305,8 @@ func Build(
 		if img.Release == "kali" {
 			img.Release = "kali-rolling"
 		}
+
+		img.FallbackMirrors = fallbackMirrors(img)
 
 		filename = output + "/" + name + ".vmdb"
 
