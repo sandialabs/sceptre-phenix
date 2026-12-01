@@ -10,13 +10,13 @@ on:
     paths: &paths
       - 'examples/python/**'
       - 'examples/Makefile'
+      # The Python example installs phenix-apps from src/python.
+      - 'src/python/**'
       - '.github/workflows/examples.yml'
   pull_request:
     # closed: only to cancel this PR's runs (see concurrency); jobs skip it
     types: [opened, synchronize, reopened, closed]
     paths: *paths
-  repository_dispatch:
-    types: [apps-update]
   workflow_dispatch:
 
 permissions:
@@ -44,7 +44,9 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: examples/python/requirements.txt
+          cache-dependency-path: |
+            examples/python/requirements.txt
+            src/python/pyproject.toml
       - name: Install Python dependencies
         run: make -C examples install-dev
       - name: Run Python Example Check
