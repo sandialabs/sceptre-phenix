@@ -42,8 +42,9 @@ func newHostListCmd() *cobra.Command {
 
   Shows each node with its CPUs, load, memory in MB, VMs and network traffic
   in MB/s. The commits are what the VMs on the node ask for. A node that is
-  not schedulable gets no VMs from the schedulers. -o json and -o yaml print
-  each node with the fields of GET /hosts.`,
+  not schedulable gets no VMs from the schedulers. The QEMU column is empty
+  when the minimega of the node does not report the QEMU version. -o json and
+  -o yaml print each node with the fields of GET /hosts.`,
 		Args: argsWithUsage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			hosts, _, err := mm.GetClusterHostsObserved(commandContext(cmd), false, true)
@@ -78,7 +79,7 @@ func printHosts(w io.Writer, hosts []mm.Host) {
 	table.SetAutoWrapText(false)
 	table.SetHeader([]string{
 		"Name", "Head Node", "Schedulable", "CPUs", "CPU Commit", "Load", "Memory Used", "Memory Total", "Memory Commit",
-		"VMs", "Tx", "Rx", "Uptime",
+		"VMs", "Tx", "Rx", "Uptime", "QEMU",
 	})
 
 	for _, h := range hosts {
@@ -96,6 +97,7 @@ func printHosts(w io.Writer, hosts []mm.Host) {
 			strconv.FormatFloat(h.Tx, 'f', 1, 64),
 			strconv.FormatFloat(h.Rx, 'f', 1, 64),
 			time.Duration(h.Uptime * float64(time.Second)).Round(time.Second).String(),
+			h.QEMU,
 		})
 	}
 
