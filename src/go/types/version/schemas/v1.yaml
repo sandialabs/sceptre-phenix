@@ -573,6 +573,29 @@ components:
               - other
               default: linux
               example: windows
+            machine:
+              title: "Machine Type"
+              description: >-
+                QEMU machine type for a KVM VM, such as q35 or pc-i440fx-8.2. Set a versioned type to keep the virtual
+                hardware the same after a QEMU upgrade. Empty uses the QEMU default.
+              type: string
+              pattern: '^$|^[A-Za-z0-9][A-Za-z0-9._-]*$'
+              example: pc-q35-8.2
+            vga:
+              title: "VGA"
+              description: >-
+                Display adapter that QEMU emulates for a KVM VM. Use virtio to let a VNC client change the screen size.
+                When it is empty and advanced sets no vga, the VM gets the minimega default (std).
+              type: string
+              enum:
+              - std
+              - cirrus
+              - vmware
+              - qxl
+              - virtio
+              - none
+              - ""
+              example: virtio
             drives:
               title: "Drives"
               description: >-

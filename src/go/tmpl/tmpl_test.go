@@ -397,3 +397,176 @@ func TestPacketCaptureScriptVNCSettings(t *testing.T) {
 		}
 	}
 }
+
+// prefixedLines returns the lines of a VM's block that start with prefix, in order.
+func prefixedLines(lines []string, prefix string) []string {
+	var found []string
+
+	for _, line := range lines {
+		if strings.HasPrefix(line, prefix) {
+			found = append(found, line)
+		}
+	}
+
+	return found
+}
+
+// The minimega script sets the machine type before cpu and net, which minimega checks against it, and the video
+// card from Node.EffectiveVGA. A machine or vga in the advanced settings is the only line for that setting.
+func TestMinimegaScriptMachineAndVGA(t *testing.T) {
+	t.Parallel()
+
+	nodes := map[string]func(*v1.Node){
+		"machine-vm": func(n *v1.Node) { n.HardwareF.MachineF = "pc-q35-8.2" },
+		// After machine-vm: clear vm config drops the machine type of the VM before it.
+		"default-vm":     func(*v1.Node) {},
+		"vga-vm":         func(n *v1.Node) { n.HardwareF.VGAF = "virtio" },
+		"windows-vga-vm": func(n *v1.Node) { n.HardwareF.OSTypeF = "windows"; n.HardwareF.VGAF = "std" },
+		"windows-vm":     func(n *v1.Node) { n.HardwareF.OSTypeF = "windows" },
+		"advanced-vga-vm": func(n *v1.Node) {
+			n.AdvancedF = map[string]string{"vga": "cirrus"}
+		},
+		"same-vga-vm": func(n *v1.Node) {
+			n.HardwareF.VGAF = "virtio"
+			n.AdvancedF = map[string]string{"vga": "virtio"}
+		},
+		"qemu-append-vm": func(n *v1.Node) {
+			n.AdvancedF = map[string]string{"qemu-append": "-vga std -nographic"}
+		},
+		"other-append-vm": func(n *v1.Node) {
+			n.AdvancedF = map[string]string{"qemu-append": "-nographic"}
+		},
+		"same-machine-vm": func(n *v1.Node) {
+			n.HardwareF.MachineF = "q35"
+			n.AdvancedF = map[string]string{"machine": "q35"}
+		},
+	}
+
+	order := []string{
+		"machine-vm", "default-vm", "vga-vm", "windows-vga-vm", "windows-vm", "advanced-vga-vm", "same-vga-vm",
+		"qemu-append-vm", "other-append-vm", "same-machine-vm",
+	}
+
+	spec := &v1.ExperimentSpec{ExperimentNameF: "hw-exp", TopologyF: &v1.TopologySpec{}}
+
+	for _, name := range order {
+		node := scriptNode(name, "kvm", "linux")
+		nodes[name](node)
+		spec.TopologyF.NodesF = append(spec.TopologyF.NodesF, node)
+	}
+
+	var script bytes.Buffer
+
+	if err := tmpl.GenerateFromTemplate("minimega_script.tmpl", spec, &script); err != nil {
+		t.Fatalf("GenerateFromTemplate(minimega_script.tmpl) error = %v", err)
+	}
+
+	blocks := scriptBlocks(script.String())
+
+	tests := map[string]struct {
+		machine []string
+		vga     []string
+	}{
+		"machine-vm":      {machine: []string{"vm config machine pc-q35-8.2"}},
+		"default-vm":      {},
+		"vga-vm":          {vga: []string{"vm config vga virtio"}},
+		"windows-vga-vm":  {vga: []string{"vm config vga std"}},
+		"windows-vm":      {},
+		"advanced-vga-vm": {vga: []string{"vm config vga cirrus"}},
+		"same-vga-vm":     {vga: []string{"vm config vga virtio"}},
+		// minimega gets -vga from qemu-append, after its own -vga, so phenix adds no vm config vga.
+		"qemu-append-vm":  {},
+		"other-append-vm": {},
+		"same-machine-vm": {machine: []string{"vm config machine q35"}},
+	}
+
+	for vm, tc := range tests {
+		lines := blocks[vm]
+
+		if len(lines) == 0 || lines[0] != "clear vm config" {
+			t.Errorf("minimega script for %s = %q, want it to start with clear vm config", vm, lines)
+		}
+
+		if diff := cmp.Diff(tc.machine, prefixedLines(lines, "vm config machine ")); diff != "" {
+			t.Errorf("minimega script for %s machine lines mismatch (-want +got):\n%s", vm, diff)
+		}
+
+		if diff := cmp.Diff(tc.vga, prefixedLines(lines, "vm config vga ")); diff != "" {
+			t.Errorf("minimega script for %s vga lines mismatch (-want +got):\n%s", vm, diff)
+		}
+
+		if len(tc.machine) == 0 || vm == "same-machine-vm" {
+			continue
+		}
+
+		machine := slices.Index(lines, tc.machine[0])
+		cpu := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, "vm config cpu") })
+		net := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, "vm config net ") })
+
+		if cpu < 0 || net < 0 || machine > cpu || machine > net {
+			t.Errorf("minimega script for %s = %q, want the machine type before cpu and net", vm, lines)
+		}
+	}
+}
+
+// The packet capture script sets the machine type and the video card of the topology, and no video card when the
+// topology sets none.
+func TestPacketCaptureScriptMachineAndVGA(t *testing.T) {
+	t.Parallel()
+
+	elastic := scriptNode("elastic", "kvm", "linux")
+	elastic.LabelsF = map[string]string{"soh-elastic-server": "true"}
+	elastic.HardwareF.MachineF = "q35"
+	elastic.HardwareF.VGAF = "virtio"
+
+	monitor := scriptNode("monitor", "kvm", "linux")
+	monitor.LabelsF = map[string]string{"soh-monitor-node": "true"}
+	monitor.HardwareF.VGAF = "std"
+
+	plain := scriptNode("plain", "kvm", "linux")
+	plain.LabelsF = map[string]string{"soh-monitor-node": "true"}
+
+	data := struct {
+		Exp *v1.ExperimentSpec
+		Mon map[string][]string
+	}{
+		Exp: &v1.ExperimentSpec{
+			ExperimentNameF: "soh-exp",
+			TopologyF:       &v1.TopologySpec{NodesF: []*v1.Node{elastic, monitor, plain}},
+		},
+		Mon: map[string][]string{},
+	}
+
+	var script bytes.Buffer
+
+	if err := tmpl.GenerateFromTemplate("packet_capture_script.tmpl", data, &script); err != nil {
+		t.Fatalf("GenerateFromTemplate(packet_capture_script.tmpl) error = %v", err)
+	}
+
+	blocks := scriptBlocks(script.String())
+
+	tests := map[string]struct {
+		machine []string
+		vga     []string
+	}{
+		"elastic": {machine: []string{"vm config machine q35"}, vga: []string{"vm config vga virtio"}},
+		"monitor": {vga: []string{"vm config vga std"}},
+		"plain":   {},
+	}
+
+	for vm, tc := range tests {
+		lines := blocks[vm]
+
+		if diff := cmp.Diff(tc.machine, prefixedLines(lines, "vm config machine ")); diff != "" {
+			t.Errorf("packet capture script for %s machine lines mismatch (-want +got):\n%s", vm, diff)
+		}
+
+		if diff := cmp.Diff(tc.vga, prefixedLines(lines, "vm config vga ")); diff != "" {
+			t.Errorf("packet capture script for %s vga lines mismatch (-want +got):\n%s", vm, diff)
+		}
+
+		if len(tc.machine) > 0 && slices.Index(lines, tc.machine[0]) > slices.Index(lines, "vm config cpu") {
+			t.Errorf("packet capture script for %s = %q, want the machine type before cpu", vm, lines)
+		}
+	}
+}

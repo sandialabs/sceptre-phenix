@@ -1,6 +1,7 @@
 package mm
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -16,6 +17,71 @@ import (
 // literal argument phenix writes it into a command as. It is
 // mmcli.ErrUnsafeArg, so [errors.Is] matches the errors of both packages.
 var ErrUnsafeArg = mmcli.ErrUnsafeArg
+
+// ErrArgSyntax is returned for a value that minimega cannot split into arguments: a quote with no end, or a
+// backslash before a character that minimega does not escape.
+var ErrArgSyntax = errors.New("minimega cannot split the arguments")
+
+// SplitArgs splits s into arguments as minimega splits a command line. White space separates arguments, single or
+// double quotes group text, a backslash escapes \, ", ', #, r, n or t, and a "#" outside quotes starts a comment.
+func SplitArgs(s string) ([]string, error) {
+	var (
+		args    []string
+		content strings.Builder
+		quote   rune
+		escaped bool
+		emit    bool // a quoted empty string is an argument
+	)
+
+	escapes := map[rune]rune{'r': '\r', 'n': '\n', 't': '\t', '\\': '\\', '"': '"', '\'': '\'', '#': '#'}
+
+	for _, r := range s {
+		switch {
+		case escaped:
+			v, ok := escapes[r]
+			if !ok {
+				return nil, fmt.Errorf("%w: %q has an unexpected escaped character %q", ErrArgSyntax, s, r)
+			}
+
+			content.WriteRune(v)
+
+			escaped = false
+		case r == '\\':
+			escaped = true
+		case quote != 0 && r == quote:
+			quote, emit = 0, true
+		case quote != 0:
+			content.WriteRune(r)
+		case r == '"' || r == '\'':
+			quote = r
+		case r == '#':
+			return appendArg(args, &content, emit), nil
+		case unicode.IsSpace(r):
+			args, emit = appendArg(args, &content, emit), false
+		default:
+			content.WriteRune(r)
+		}
+	}
+
+	switch {
+	case escaped:
+		return nil, fmt.Errorf("%w: %q ends with a backslash", ErrArgSyntax, s)
+	case quote != 0:
+		return nil, fmt.Errorf("%w: %q has no closing %c", ErrArgSyntax, s, quote)
+	}
+
+	return appendArg(args, &content, emit), nil
+}
+
+// appendArg appends the argument in content to args, when it is not empty or emit is set, and resets content.
+func appendArg(args []string, content *strings.Builder, emit bool) []string {
+	if content.Len() > 0 || emit {
+		args = append(args, content.String())
+		content.Reset()
+	}
+
+	return args
+}
 
 // ValidateArg returns an error wrapping ErrUnsafeArg unless minimega takes s, written bare, as one literal
 // argument: s is not empty, has no white space, quote, backslash or "#", and passes ValidateQuotedArg.

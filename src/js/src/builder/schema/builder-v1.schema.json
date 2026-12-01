@@ -3245,6 +3245,13 @@
               "title": "Drives",
               "type": "array"
             },
+            "machine": {
+              "description": "QEMU machine type for a KVM VM, such as q35 or pc-i440fx-8.2. Set a versioned type to keep the virtual hardware the same after a QEMU upgrade. Empty uses the QEMU default.",
+              "example": "pc-q35-8.2",
+              "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "title": "Machine Type",
+              "type": "string"
+            },
             "memory": {
               "default": 512,
               "description": "Memory for the VM, in megabytes. phenix uses 512 when it is not set.",
@@ -3289,6 +3296,21 @@
                 }
               ],
               "title": "Virtual CPUs"
+            },
+            "vga": {
+              "description": "Display adapter that QEMU emulates for a KVM VM. Use virtio to let a VNC client change the screen size. When it is empty and advanced sets no vga, the VM gets the minimega default (std).",
+              "enum": [
+                "std",
+                "cirrus",
+                "vmware",
+                "qxl",
+                "virtio",
+                "none",
+                ""
+              ],
+              "example": "virtio",
+              "title": "VGA",
+              "type": "string"
             }
           },
           "required": [
