@@ -67,7 +67,7 @@ Once the build is complete, you can install the generated package:
 sudo apt install ./build/deb/phenix_<version>_amd64.deb
 ```
 
-Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases) also attaches the `.deb` and SPDX JSON software bills of materials (SBOMs) of it and of the phenix and JIT UI container images.
+Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases) also attaches the `.deb` and SPDX JSON software bills of materials (SBOMs) of it and of the phenix and JIT UI container images. It also attaches the `phenix-apps` Python wheel of the official user apps.
 
 ### Shell Completion
 

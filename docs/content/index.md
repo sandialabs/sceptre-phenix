@@ -47,7 +47,8 @@ This will pull the latest images specified in the `image` key for each service (
 Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases)
 attaches SPDX JSON software bills of materials (SBOMs) of the phenix and JIT UI
 images and of the Debian package, listing the packages and Go modules each one
-contains.
+contains. It also attaches the `phenix-apps` Python wheel of the official user
+apps.
 
 To build the image with Podman instead, run `podman build -f docker/Dockerfile -t phenix .` from the repository root. See [`podman/README.md`](https://github.com/sandialabs/sceptre-phenix/blob/main/podman/README.md) for running phēnix and minimega as a Podman pod.
 
@@ -69,9 +70,6 @@ docker exec phenix phenix healthcheck --ready
 
 See [Health Checks](health.md) for more. To check the configuration without the
 server, run `docker exec phenix phenix doctor` (see [Doctor](doctor.md)).
-
-!!! note
-    The Docker image includes the user apps from the [sceptre-phenix-apps](https://github.com/sandialabs/sceptre-phenix-apps) repository.
 
 #### 4. Open the Web UI
 

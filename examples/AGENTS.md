@@ -12,21 +12,23 @@ example-only behavior that contradicts the platform.
 ## Setup and Commands
 
 Python requires 3.12+. `make -C examples install-dev` creates `examples/.venv`;
-set `SYSTEM_PYTHON` when the default interpreter is older.
+set `SYSTEM_PYTHON` when the default interpreter is older. It installs
+`phenix-apps` from [`src/python/`](../src/python/) in editable mode, so the
+example always uses the apps package of the same commit.
 
 | Purpose | Command |
 |---|---|
 | Build and test Go example | `make -C examples example-go` |
 | Compile and test Python example | `make -C examples example-python` |
 | Test both | `make -C examples test` |
-| Non-fixing checks | `make -C examples check` |
-| Format | `make -C examples format` |
+| Lint and format (prek hooks, from the repository root) | `make lint` |
 | Run with sample input | `make -C examples run-go` / `run-python` |
 
 ## Conventions and Tests
 
 - Go uses `gofmt`, `golangci-lint`, `log/slog`, and JSON logs on stderr.
-- Python uses Black, Flake8, and `phenix_apps.common.logger`.
+- Python uses ruff (prek, with `examples/pyproject.toml`) and
+  `phenix_apps.common.logger`.
 - Keep stdout exclusively for the resulting experiment JSON.
 - Go tests use the subprocess pattern for arguments, streams, and exit codes.
 - Python tests mock stdin and capture structured stderr.

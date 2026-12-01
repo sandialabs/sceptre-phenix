@@ -3,6 +3,32 @@
 Read the root [`AGENTS.md`](../../AGENTS.md) first, including its shared runtime
 contracts. These rules apply to all work under `src/python/`.
 
+`src/python/` is the Python package `phenix-apps` (import name `phenix_apps`).
+It holds most official apps, the `single-node` scheduler, shared helpers, Scale
+plugins, SCORCH components, and an auto-loaded pytest plugin. The Go `mirror`
+app is in [`src/go/cmd/phenix-app-mirror/`](../go/cmd/phenix-app-mirror/), and
+[`src/go/AGENTS.md`](../go/AGENTS.md) covers it.
+
+The core runs apps from `src/go/app/`. The user docs for apps and SCORCH are
+[`docs/content/apps.md`](../../docs/content/apps.md) and
+[`docs/content/scorch.md`](../../docs/content/scorch.md).
+
+## Runtime Contracts
+
+Every production app follows the app contract in the root `AGENTS.md`.
+Progress, diagnostics, and debug output on stdout corrupt the experiment JSON
+stream. Every production app must also:
+
+1. Write newline-delimited structured JSON logs to stderr, or to the path in
+   `PHENIX_LOG_FILE`.
+2. Exit nonzero after surfacing invalid input or an operational failure.
+
+JSON is the core-facing interchange format. Python `AppBase` also accepts YAML,
+but only for local dry runs.
+
+SCORCH components and schedulers use different argument shapes; see
+[Component Contracts](#component-contracts).
+
 ## Source Map
 
 - `pyproject.toml`: the source of truth for metadata, dependencies, console
@@ -72,7 +98,7 @@ a component without one, including out-of-tree components, reads the raw
 `self.metadata` Box as before, and the base never assigns its `config`. The
 validation helpers and the shared field types (`Name`, `Token`, `Args`,
 `FilterExpr`, `Seconds`, `Hostname`, `Interface`, `FilePath`) live in
-`common/metadata.py` (#160), re-exported from `scorch/app.py`; use them for
+`common/metadata.py`, re-exported from `scorch/app.py`; use them for
 every hostname, interface and path. An `AppBase` app has no `metadata_model`
 hook: it calls `parse_metadata(Model, self.metadata, self.name, "app")` in
 `__init__` (see `apps/harden/`). `Token` and `Args` are plain-character
@@ -126,7 +152,16 @@ payloads. Treat all of it as runtime package data.
 - When adding a runtime file, add it to `[tool.setuptools.package-data]` in
   `pyproject.toml` and confirm the built wheel contains it.
 
-## Commands
+## Setup and Commands
+
+Requirements: Python 3.12+ with pip 23+, and GNU Make. Use a virtual
+environment so the editable install stays isolated. From `src/python/`:
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+python -m pip install --upgrade pip
+make install-dev   # editable install with dev extras; needs network
+```
 
 Run from `src/python/`:
 
@@ -138,6 +173,10 @@ Run from `src/python/`:
 | Non-fixing lint (ruff, codespell, vulture, mypy) | `make check` |
 | Format or fixing lint | `make format`, `make lint` |
 | Editable install, with dev extras | `make install`, `make install-dev` |
+| Remove build, test, and lint artifacts | `make clean` |
+
+`format`, `lint`, and `all` mutate files; review the diff afterwards. `all`
+runs `format`, `lint`, and `test`.
 
 Dry-run an app locally:
 
@@ -150,6 +189,12 @@ The target sets `PHENIX_LOG_FILE=""` and `PHENIX_LOG_LEVEL=debug`, appends
 `--dry-run`, and pipes `INPUT` into `phenix-app-$(APP)`. It defaults to
 `APP=scale` and `STAGE=post-start`, and rejects an invalid stage or a missing
 input file.
+
+## Validation
+
+`make check && make test` is the non-mutating pre-PR sweep. Prose changes
+should also pass `codespell --config ../../.codespellrc <file>`. There is no
+coverage threshold.
 
 ## Testing
 
@@ -169,6 +214,30 @@ input file.
 
 ## Conventions
 
+- Follow the root `.editorconfig`: four spaces by default, two spaces for YAML,
+  LF endings, and an 88-character Python line target. `.ps1` and `.bat` files
+  use CRLF; `phenix_apps/apps/scorch/opcexport/` ships one, so do not normalize
+  its endings.
+- Reuse `AppBase`, `ComponentBase`, `SchedulerBase`, shared settings, shared
+  errors, and `common` helpers before adding parallel abstractions.
+- Keep console-script names, app names in scenario metadata, entry-point
+  targets, package directories, and documentation synchronized.
+- Preserve unknown experiment fields and existing topology and scenario data
+  while making targeted mutations.
+- Validate configuration early. Name the app, component, host, or field in error
+  messages. Never silently recover from invalid configuration or a failure.
+- Type configuration strictly: `bool` for flags, URL and IP types for URLs and
+  addresses, constrained strings for names and paths. A wrong type or malformed
+  value fails, even in a field that is not used yet. Do not coerce it or fall
+  back with a warning; only an unknown key, a likely typo, may warn.
+- Remove a deprecated option outright; do not keep aliases or fallbacks for it.
+- Make fixed tunables (timeouts, offsets, margins, poll intervals) configuration
+  fields with the old value as the default, instead of module constants.
+- Use a parsed configuration object directly; do not copy its fields onto
+  attributes.
+- When a change touches code next to a TODO, address the TODO or say in the pull
+  request why not.
+- Keep comments on non-obvious protocol, lifecycle, or domain logic only.
 - Ruff owns formatting and imports: double quotes, 88-column target, and
   first-party imports under `phenix_apps`. `E501` is ignored, so the formatter,
   not the linter, enforces line length.
@@ -179,9 +248,63 @@ input file.
   `phenix_apps/apps/__init__.py`, `phenix_apps/common/`, or the vendored template
   trees, so unused code there needs a manual read.
 
+## Runtime Configuration and Security
+
+The core sets `PHENIX_DIR`, `PHENIX_FILES_DIR`, `PHENIX_LOG_LEVEL`,
+`PHENIX_LOG_FILE=stderr`, `PHENIX_DRYRUN`, and `PHENIX_STORE_ENDPOINT` when it
+runs an app (`src/go/app/user.go`). Most environment variables are read in
+`phenix_apps/common/settings.py`:
+
+| Variable | Meaning |
+|---|---|
+| `PHENIX_LOG_FILE` | `stderr` for core JSON-log IPC, a path for standalone file logging, empty for human-readable local output. Defaults to `/var/log/phenix/phenix-apps.log`, so local runs normally clear it |
+| `PHENIX_LOG_LEVEL` | Logging threshold, default `INFO` |
+| `PHENIX_DIR`, `PHENIX_TEMP_DIR` | phēnix data and scratch directories |
+| `MM_FILEPATH`, `MM_SOCKET_PATH` | minimega file root and command socket |
+| `PHENIX_CC_*` | miniccc polling rates and timeout grace periods |
+| `PHENIX_SCORCH_HOST_VALIDATORS` | Literal `0` stops the SCORCH `art` and `cc` validators and the `pipe` `via` from running scenario-supplied commands on the host; on otherwise |
+
+Read elsewhere: `PHENIX_DRYRUN` (literal `true`) in
+`phenix_apps/apps/__init__.py` and `phenix_apps/apps/scorch/app.py`;
+`PHENIX_FILES_DIR` in `phenix_apps/apps/scorch/app.py`. The mirror app reads
+`PHENIX_DRYRUN`, `PHENIX_LOG_FILE`, `PHENIX_LOG_LEVEL`, and
+`PHENIX_STORE_ENDPOINT` in its Go code.
+
+Security requirements:
+
+- Never commit credentials, tokens, signing keys, proprietary data, private
+  images, real infrastructure details, or local environment files.
+- Keep secrets and full sensitive payloads out of structured logs, status
+  artifacts, fixtures, and exception text.
+- Treat scenario metadata, file paths, templates, and command arguments as
+  untrusted. Validate before filesystem, subprocess, network, or minimega calls.
+- Avoid shell string construction when an argument-vector API exists.
+
 ## CI
 
-`.github/workflows/python.yml` runs `make check` and `make test` here, but only
-for `src/python/**.py` and the workflow file. Run the checks locally after
-changing `pyproject.toml`, the `Makefile`, templates, package data, or scripts,
-because no workflow fires for those paths.
+`.github/workflows/python.yml` runs `make check` and `make test` here for
+changes under `src/python/` or to `.codespellrc`. `examples.yml` also runs,
+because the Python example installs this package. The prek hooks in `lint.yml`
+run ruff and codespell on these files, but the `rumdl` hooks skip
+`src/python/`. `packages.yml` builds the wheel and the image with these apps.
+
+## Change Management
+
+- Update the app or component `README.md` when configuration, lifecycle
+  behavior, dependencies, or examples change. Write it for the person
+  configuring an experiment, and keep it short: what it does, what it produces,
+  what it needs first, a field table with real defaults, examples,
+  troubleshooting rows with the exact error text, and Limitations. Prefer an
+  example to a paragraph, do not explain validation internals or repeat what a
+  table or example already shows, and keep the existing title. Check every claim
+  against the code, and cover the examples with a test.
+- When adding or renaming an implementation, update console scripts, entry
+  points, package-data declarations, tests, docs, the tables in
+  [`README.md`](README.md), and `CODEOWNERS` together.
+- Maintain authorship in the root [`CODEOWNERS`](../../CODEOWNERS), not in code
+  comments, docstrings, or package metadata. When you add, move, rename, or
+  delete a path, update its entry in the same pull request. List the main
+  authors of a path, primary first, even if they lack write access. A later
+  pattern replaces every earlier owner, so give each entry its complete owner
+  list. `LICENSE` files are the exception: the Sandia staff who approve license
+  changes own them.
