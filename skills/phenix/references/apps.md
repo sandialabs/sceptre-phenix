@@ -73,12 +73,14 @@ phenix finds a user app only when all of these are true:
 
 1. The executable is named `phenix-app-<name>`, where `<name>` is the
    `apps[].name` of the scenario.
-2. It is on the `PATH` of the phenix process (inside the container, for
-   Docker).
+2. It is in `<base-dir.apps>/bin` (`/phenix/apps/bin` by default), which
+   phenix searches first, or on the `PATH` of the phenix process (inside the
+   container, for Docker).
 3. It is executable.
 
 Otherwise the stage fails with `external user app phenix-app-<name> does not
-exist in your path`.
+exist in <base-dir.apps>/bin or in your path`. To add an app to a running
+phenix, see <https://phenix.sceptre.dev/latest/apps/#adding-apps-at-runtime>.
 
 The contract:
 
@@ -107,6 +109,9 @@ phenix util app-json my-exp | phenix-app-foo configure
 phenix util scheduler-json my-exp
 phenix util scorch-json my-exp <component>
 ```
+
+Your shell does not search `<base-dir.apps>/bin`: give the full path of a
+program that is only there, or you test another copy.
 
 The repository has a Go and a Python example app with a tutorial:
 <https://github.com/sandialabs/sceptre-phenix/tree/main/examples>.

@@ -249,6 +249,7 @@ func TestDoctorChecksFromInput(t *testing.T) {
 		"base-dir.injects base-dir.injects pass",
 		"base-dir.topologies base-dir.topologies pass",
 		"mount-dir mount-dir pass",
+		"base-dir.apps base-dir.apps pass",
 		"base-dir.builder-templates base-dir.builder-templates pass",
 		"ui.shutdown-grace-period ui.shutdown-grace-period pass",
 		"ui.netflow.max-size ui.netflow.max-size pass",
@@ -308,6 +309,8 @@ func TestDoctorChecksFromInput(t *testing.T) {
 		"apps apps pass",
 		"scenario-apps scenario-apps skip",
 		"app-runtimes app-runtimes pass",
+		"apps-writable apps-writable pass",
+		"apps-python apps-python pass",
 		"tunneler-download tunneler-download pass",
 		"webshark webshark pass",
 		"ui.features ui.features pass",
@@ -879,7 +882,7 @@ func TestDoctorTextOutput(t *testing.T) {
 				"directory:", "/home/alice", "config:", filepath.Join(dir, "config.yaml"), "container:", "no",
 				"time:", "2026-10-30T12:00:00Z",
 				"\nSETTING", "store.endpoint", "\nCHECK", "minimega", "FAIL",
-				"\nFAIL: 1 failed, 1 warned, 62 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key\n",
+				"\nFAIL: 1 failed, 1 warned, 65 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key\n",
 				"  minimega: start minimega",
 			},
 			wantNot: []string{"hostname:", "doctor-test-host", "```", "  ui.jwt-signing-key: set"},
@@ -905,8 +908,8 @@ func TestDoctorTextOutput(t *testing.T) {
 			opts: doctorOptions{output: "text", problems: true},
 			want: []string{
 				"\nCHECK", "ui.jwt-signing-key", "WARN", "minimega", "FAIL",
-				"\nFAIL: 1 failed, 1 warned, 62 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key. " +
-					"87 passing or skipped checks hidden\n",
+				"\nFAIL: 1 failed, 1 warned, 65 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key. " +
+					"90 passing or skipped checks hidden\n",
 			},
 			wantNot: []string{" PASS ", " SKIP "},
 		},

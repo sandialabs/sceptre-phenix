@@ -38,7 +38,7 @@ const (
 var postbuildScript = regexp.MustCompile(`^POSTBUILD_[A-Z_]+$`)
 
 // scenarioAppsCheck warns about each app and SCORCH component type that a stored scenario or experiment names, but
-// that phenix does not build in and finds no program for on PATH.
+// that phenix does not build in and finds no program for in <base-dir.apps>/bin or on PATH.
 func scenarioAppsCheck(ctx context.Context, in *doctorInput) doctorCheck {
 	scenarios, why := in.storedKind(ctx, "Scenario")
 	if why != "" {
@@ -75,20 +75,22 @@ func scenarioAppsCheck(ctx context.Context, in *doctorInput) doctorCheck {
 		add("experiment "+exp.name, exp.apps, exp.components)
 	}
 
-	missingApps := in.missingPrograms(apps, app.BuiltinApps(), userAppPrefix)
-	missingComponents := in.missingPrograms(components, scorch.BuiltinComponents(), scorchComponentPrefix)
+	bin := doctorAppsBin(in)
+	missingApps := in.missingPrograms(apps, app.BuiltinApps(), userAppPrefix, bin)
+	missingComponents := in.missingPrograms(components, scorch.BuiltinComponents(), scorchComponentPrefix, bin)
+	where := "in " + bin + " or on PATH"
 
 	var problems []string
 	if len(missingApps) > 0 {
 		problems = append(problems, countVerb(len(missingApps),
-			"this app is not built in and is not on PATH, so phenix cannot run it: ",
-			"these apps are not built in and are not on PATH, so phenix cannot run them: ")+shortList(missingApps))
+			"this app is not built in and is not "+where+", so phenix cannot run it: ",
+			"these apps are not built in and are not "+where+", so phenix cannot run them: ")+shortList(missingApps))
 	}
 
 	if len(missingComponents) > 0 {
 		sentence := countVerb(len(missingComponents),
-			"this SCORCH component is not built in and is not on PATH, so SCORCH cannot run it: ",
-			"these SCORCH components are not built in and are not on PATH, so SCORCH cannot run them: ") +
+			"this SCORCH component is not built in and is not "+where+", so SCORCH cannot run it: ",
+			"these SCORCH components are not built in and are not "+where+", so SCORCH cannot run them: ") +
 			shortList(missingComponents)
 		if len(problems) > 0 {
 			sentence = capitalize(sentence)
@@ -105,13 +107,14 @@ func scenarioAppsCheck(ctx context.Context, in *doctorInput) doctorCheck {
 		return passCheck("no stored scenario or experiment names an app")
 	}
 
-	return passCheck(fmt.Sprintf("the stored scenarios and experiments name %s and %s, and each is built in or on PATH",
-		plural(len(apps), "app", "apps"), plural(len(components), "SCORCH component type", "SCORCH component types")))
+	return passCheck(fmt.Sprintf("the stored scenarios and experiments name %s and %s, and each is built in, in %s "+
+		"or on PATH", plural(len(apps), "app", "apps"),
+		plural(len(components), "SCORCH component type", "SCORCH component types"), bin))
 }
 
-// missingPrograms names the program of each name in uses that is not in builtin and not on PATH, with the configs
-// that use it.
-func (in *doctorInput) missingPrograms(uses map[string][]string, builtin []string, prefix string) []string {
+// missingPrograms names the program of each name in uses that is not in builtin, not in bin and not on PATH, with
+// the configs that use it.
+func (in *doctorInput) missingPrograms(uses map[string][]string, builtin []string, prefix, bin string) []string {
 	var missing []string
 
 	for _, name := range slices.Sorted(maps.Keys(uses)) {
@@ -119,7 +122,7 @@ func (in *doctorInput) missingPrograms(uses map[string][]string, builtin []strin
 			continue
 		}
 
-		if _, err := in.env.lookPath(prefix + name); err == nil {
+		if _, ok := in.env.findUserProgram(bin, prefix+name); ok {
 			continue
 		}
 
@@ -136,8 +139,8 @@ func scenarioAppsHint(c doctorCheck) string {
 		return ""
 	}
 
-	return "install the app, or add its directory to PATH for the user that runs phenix. phenix runs " +
-		userAppPrefix + "<app> and " + scorchComponentPrefix + "<type>"
+	return "install the app in <" + appsKey + ">/bin, or add its directory to PATH for the user that runs phenix. " +
+		"phenix runs " + userAppPrefix + "<app> and " + scorchComponentPrefix + "<type>"
 }
 
 // injectSourcesCheck warns about each source of a node injection in a stored experiment or topology that does not

@@ -145,7 +145,7 @@ type schedulerFakeShell struct {
 	deadline time.Time
 }
 
-func (s *schedulerFakeShell) FindCommandsWithPrefix(prefix string) []string {
+func (s *schedulerFakeShell) FindCommandsWithPrefix(prefix string, _ ...string) []string {
 	var names []string
 
 	for _, c := range s.commands {
@@ -157,12 +157,12 @@ func (s *schedulerFakeShell) FindCommandsWithPrefix(prefix string) []string {
 	return names
 }
 
-func (s *schedulerFakeShell) CommandExists(name string) bool {
+func (s *schedulerFakeShell) FindCommand(name string, _ ...string) (string, bool) {
 	s.mu.Lock()
 	s.asked = append(s.asked, name)
 	s.mu.Unlock()
 
-	return slices.Contains(s.commands, name)
+	return "/fake/" + name, slices.Contains(s.commands, name)
 }
 
 func (s *schedulerFakeShell) ExecCommand(ctx context.Context, _ ...shell.Option) ([]byte, []byte, error) {

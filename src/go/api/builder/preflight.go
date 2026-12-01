@@ -17,6 +17,7 @@ import (
 
 	"phenix/types/builder"
 	v1 "phenix/types/version/v1"
+	"phenix/util/common"
 )
 
 // PreflightCheck names one of the preflight checks that can run on the
@@ -162,7 +163,8 @@ type PreflightEnvironment interface {
 	// DiskImages returns the server's disk images.
 	DiskImages(ctx context.Context) ([]PreflightImage, error)
 	// Apps returns the names of the apps the server can run: the default
-	// apps, the built-in ones, and the user apps on its PATH.
+	// apps, the built-in ones, and the user apps in <base-dir.apps>/bin or
+	// on its PATH.
 	Apps(ctx context.Context) ([]string, error)
 	// ScenarioApps returns the names of the apps the named Scenario config
 	// runs (those it does not disable), or an error matching [ErrNotFound]
@@ -1133,8 +1135,8 @@ func appsCheck(ctx context.Context, doc *builder.Document, env PreflightEnvironm
 
 			issues = append(issues, builder.NewIssue(builder.CodePreflightAppMissing, path, fmt.Sprintf(
 				"scenario %q names app %q, which is not a default app, a built-in app or a user app "+
-					"(phenix-app-%s on the server's PATH) of this server",
-				scenario, name, name,
+					"(phenix-app-%s in %s or on the server's PATH) of this server",
+				scenario, name, name, common.UserProgramDir(),
 			)))
 		}
 	}

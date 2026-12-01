@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -70,15 +71,50 @@ func toolCheck(lookPath func(string) (string, error), name string, missing docto
 	return passCheck(path)
 }
 
-// appsCheck lists the user apps and SCORCH components on PATH, by the name a
-// config gives them, each the first executable of its name.
-func (e doctorEnv) appsCheck() doctorCheck {
+// appsCheck lists the user apps, SCORCH components and user schedulers in bin and on PATH, by the name a config
+// gives them, each the first executable of its name. It names the programs that phenix runs from bin, and the
+// program of the same name on PATH that each one hides, when that is another file.
+func (e doctorEnv) appsCheck(bin string) doctorCheck {
 	path, _ := e.lookup("PATH")
 
 	var (
-		apps, components []string
-		seen             = make(map[string]bool)
+		found   = make(map[string][]string) // names by prefix
+		fromBin []string
+		seen    = make(map[string]bool)
 	)
+
+	add := func(name string) {
+		for _, prefix := range userProgramPrefixes {
+			if short, ok := strings.CutPrefix(name, prefix); ok && short != "" {
+				found[prefix] = append(found[prefix], short)
+
+				return
+			}
+		}
+	}
+
+	if entries, err := e.readDir(bin); err == nil {
+		for _, entry := range entries {
+			name := entry.Name()
+			if !isUserProgram(name) {
+				continue
+			}
+
+			program, ok := e.userProgramIn(bin, name)
+			if !ok {
+				continue
+			}
+
+			seen[name] = true
+			add(name)
+
+			if hidden, err := e.lookPath(name); err == nil && !e.sameFile(program, hidden) {
+				name += " (hides " + hidden + ")"
+			}
+
+			fromBin = append(fromBin, name)
+		}
+	}
 
 	for _, dir := range filepath.SplitList(path) {
 		entries, err := e.readDir(dir)
@@ -94,10 +130,7 @@ func (e doctorEnv) appsCheck() doctorCheck {
 
 			seen[name] = true
 
-			app, isApp := strings.CutPrefix(name, userAppPrefix)
-			component, isComponent := strings.CutPrefix(name, scorchComponentPrefix)
-
-			if !isApp && !isComponent {
+			if !isUserProgram(name) {
 				continue
 			}
 
@@ -105,16 +138,13 @@ func (e doctorEnv) appsCheck() doctorCheck {
 				continue
 			}
 
-			if isApp {
-				apps = append(apps, app)
-			} else {
-				components = append(components, component)
-			}
+			add(name)
 		}
 	}
 
-	if len(apps) == 0 && len(components) == 0 {
-		return passCheck(fmt.Sprintf("no %s* or %s* programs on PATH", userAppPrefix, scorchComponentPrefix))
+	if len(found) == 0 {
+		return passCheck(fmt.Sprintf("no %s*, %s* or %s* programs in %s or on PATH",
+			userAppPrefix, scorchComponentPrefix, userSchedulerPrefix, bin))
 	}
 
 	list := func(names []string) string {
@@ -127,7 +157,29 @@ func (e doctorEnv) appsCheck() doctorCheck {
 		return strings.Join(names, ", ")
 	}
 
-	return passCheck(fmt.Sprintf("apps: %s. SCORCH components: %s", list(apps), list(components)))
+	detail := fmt.Sprintf("apps: %s. SCORCH components: %s. Schedulers: %s",
+		list(found[userAppPrefix]), list(found[scorchComponentPrefix]), list(found[userSchedulerPrefix]))
+	if len(fromBin) > 0 {
+		detail += ". From " + bin + ": " + list(fromBin)
+	}
+
+	return passCheck(detail)
+}
+
+// sameFile tells if the paths a and b name the same file, such as when bin is also on PATH.
+func (e doctorEnv) sameFile(a, b string) bool {
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+
+	first, err := e.stat(a)
+	if err != nil {
+		return false
+	}
+
+	second, err := e.stat(b)
+
+	return err == nil && os.SameFile(first, second)
 }
 
 // diskChecks measures, as the readiness check does, the filesystems of
