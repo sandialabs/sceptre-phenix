@@ -188,6 +188,41 @@ func (t TopologySpec) HasCommands() bool {
 	return false
 }
 
+// ValidateHardware returns an error wrapping [ErrHardwareConflict] for each node, but external nodes, whose hardware
+// machine or vga field conflicts with its advanced settings. Init runs the same check for each node.
+func (t *TopologySpec) ValidateHardware() error {
+	if t == nil {
+		return nil
+	}
+
+	var errs *multierror.Error
+
+	for _, n := range t.NodesF {
+		if n == nil || n.External() {
+			continue
+		}
+
+		if err := n.validateHardwareAdvanced(); err != nil {
+			errs = multierror.Append(errs, fmt.Errorf("validating node %s: %w", n.GeneralF.Hostname(), err))
+		}
+	}
+
+	if errs == nil {
+		return nil
+	}
+
+	errs.ErrorFormat = func(list []error) string {
+		texts := make([]string, len(list))
+		for i, err := range list {
+			texts[i] = err.Error()
+		}
+
+		return strings.Join(texts, "; ")
+	}
+
+	return errs
+}
+
 func (t *TopologySpec) Init(bridge string) error {
 	var errs error
 

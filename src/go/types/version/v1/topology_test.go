@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -97,6 +98,55 @@ func TestTopologyInitHostnamesProperties(t *testing.T) {
 			if !strings.Contains(err.Error(), `duplicate node hostname "`+dup+`"`) {
 				t.Fatalf("Init(hostnames %q) = %v, does not name duplicate %q", hostnames, err, dup)
 			}
+		}
+	})
+}
+
+func TestTopologyValidateHardware(t *testing.T) {
+	t.Parallel()
+
+	external := true
+	conflict := func(hostname string) *Node {
+		n := hardwareNode("linux", "", "virtio", map[string]string{"vga": "qxl"})
+		n.GeneralF.HostnameF = hostname
+
+		return &n
+	}
+	ext := conflict("ext")
+	ext.ExternalF = &external
+
+	t.Run("skips external and nil nodes", func(t *testing.T) {
+		t.Parallel()
+
+		topo := &TopologySpec{NodesF: []*Node{nil, ext}}
+		if err := topo.ValidateHardware(); err != nil {
+			t.Fatalf("ValidateHardware() = %v, want nil", err)
+		}
+	})
+
+	t.Run("names each conflicting node on one line", func(t *testing.T) {
+		t.Parallel()
+
+		topo := &TopologySpec{NodesF: []*Node{conflict("a"), ext, conflict("b")}}
+
+		err := topo.ValidateHardware()
+		if !errors.Is(err, ErrHardwareConflict) {
+			t.Fatalf("ValidateHardware() = %v, want ErrHardwareConflict", err)
+		}
+
+		text := err.Error()
+		if strings.Contains(text, "\n") || !strings.Contains(text, "node a") || !strings.Contains(text, "node b") ||
+			strings.Contains(text, "node ext") {
+			t.Fatalf("ValidateHardware() = %q, want one line naming nodes a and b only", text)
+		}
+	})
+
+	t.Run("nil topology", func(t *testing.T) {
+		t.Parallel()
+
+		var topo *TopologySpec
+		if err := topo.ValidateHardware(); err != nil {
+			t.Fatalf("ValidateHardware() = %v, want nil", err)
 		}
 	})
 }

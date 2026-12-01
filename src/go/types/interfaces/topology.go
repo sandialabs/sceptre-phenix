@@ -36,6 +36,7 @@ type NodeSpec interface { //nolint:interfacebloat // legacy interface
 	Advanced() map[string]string
 	Overrides() map[string]string
 	Commands() []string
+	EffectiveVGA() string
 	External() bool
 	ManagedByPhenix() bool
 	Launchable() bool
@@ -122,6 +123,8 @@ type NodeHardware interface {
 	VCPU() int
 	Memory() int
 	OSType() string
+	Machine() string
+	VGA() string
 	Drives() []NodeDrive
 
 	SetVCPU(int)
