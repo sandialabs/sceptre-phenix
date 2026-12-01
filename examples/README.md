@@ -62,6 +62,12 @@ graph LR
 
 Located in `python/`, this example demonstrates how to use the `phenix_apps` library to build robust applications.
 
+The `install-dev` target of the [`Makefile`](Makefile) installs `phenix_apps` from [`src/python`](../src/python) in editable mode. An app outside this repository can depend on the library with this requirement:
+
+```text
+phenix-apps @ git+https://github.com/sandialabs/sceptre-phenix.git#subdirectory=src/python
+```
+
 ### Key Features
 
 * **`AppBase` Class**: Handles argument parsing, JSON I/O, and stage dispatching automatically.

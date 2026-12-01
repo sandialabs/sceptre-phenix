@@ -1044,6 +1044,13 @@ docker exec phenix pip install --user /phenix/apps/src/my-phenix-app
 docker exec phenix pip install --user "git+https://github.com/example/my-phenix-app.git"
 ```
 
+!!! note
+    If the dependencies of the package name `phenix-apps` with a Git URL, pip
+    installs a second copy of `phenix-apps` from that URL into `/phenix/apps`,
+    and the apps use that copy. To keep the copy of the image, name
+    `phenix-apps` without a URL in the dependencies, or add `--no-deps` to the
+    command.
+
 The same directory holds [SCORCH](scorch.md) components
 (`phenix-scorch-component-<type>`) and [user schedulers](experiments.md#schedulers)
 (`phenix-scheduler-<name>`). A plugin of the `scale` app is a Python package
@@ -1169,27 +1176,30 @@ describes each method of a plugin.
 ### Available User Apps
 
 The
-[sandialabs/sceptre-phenix-apps](https://github.com/sandialabs/sceptre-phenix-apps)
-repo is home to some user apps that have already been created by the community,
-including the following:
+[`src/python`](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python)
+and
+[`src/go/cmd/phenix-app-mirror`](https://github.com/sandialabs/sceptre-phenix/tree/main/src/go/cmd/phenix-app-mirror)
+directories of the phēnix repository are home to some user apps that have already been created by the community,
+including the following. The phēnix Docker image includes them.
 
 | App          | Link                                                                                                         | Description                                                                                                                                                             |
 | ------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| caldera      | [caldera source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/caldera)      | Deployment and orchestration of [MITRE Caldera](https://caldera.mitre.org/) in an experiment                                                                            |
-| helics       | [helics source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/helics)       | Aids in the generation of [HELICS](https://helics.org/) broker start scripts and injects them into the appropriate nodes in an experiment                               |
-| ignition     | [ignition source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/ignition)     | Configures an Inductive Automation Ignition Gateway 8.3 SCADA master at experiment start                                                                                |
-| [mgmt_tap](#mgmt_tap-app) | [mgmt_tap source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/mgmt_tap) | Creates a tap on the management network of an experiment, allowing a user to copy files to and from VMs connected to that network                                       |
-| mirror       | [mirror source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/go/cmd/phenix-app-mirror)                | The mirror app configures cluster-wide packet mirroring for specific VLANs to a specific interface on a predefined node using GRE tunnels. It is written in Golang.     |
-| ot-sim       | [otsim source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/otsim)        | Aids in the generation of config files for [OT-sim](https://ot-sim.patsec.dev/)                                                                                         |
-| protonuke    | [protonuke source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/protonuke)             | Configures the protonuke traffic generator                                                                                                                              |
-| scale        | [scale source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scale)        | Specialized phenix application designed for high-volume simulations                                                                                                     |
-| sceptre      | [sceptre source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/sceptre)      | Core functionality for [SCEPTRE](https://sandialabs.github.io/sceptre-docs/), including generating configs for field devices (bennu), SCADA systems, and other systems. |
-| wind-turbine | [wind_turbine source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/wind_turbine) | Deprecated in favor of the `wind_turbine` plugin of the `scale` app. Aids in the generation of wind-turbine-specific [OT-sim](https://ot-sim.patsec.dev/) config files  |
-| wireguard    | [wireguard source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/wireguard)    | Configures Wireguard on VMs                                                                                                                                             |
+| caldera      | [caldera source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/caldera)      | Deployment and orchestration of [MITRE Caldera](https://caldera.mitre.org/) in an experiment                                                                            |
+| harden       | [harden source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/harden)       | Sets passwords, removes accounts, and configures SSH or autologon on VMs booted from passwordless images |
+| helics       | [helics source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/helics)       | Aids in the generation of [HELICS](https://helics.org/) broker start scripts and injects them into the appropriate nodes in an experiment                               |
+| ignition     | [ignition source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/ignition)     | Configures an Inductive Automation Ignition Gateway 8.3 SCADA master at experiment start                                                                                |
+| [mgmt_tap](#mgmt_tap-app) | [mgmt_tap source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/mgmt_tap) | Creates a tap on the management network of an experiment, allowing a user to copy files to and from VMs connected to that network                                       |
+| mirror       | [mirror source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/go/cmd/phenix-app-mirror)                | The mirror app configures cluster-wide packet mirroring for specific VLANs to a specific interface on a predefined node using GRE tunnels. It is written in Golang.     |
+| ot-sim       | [otsim source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/otsim)        | Aids in the generation of config files for [OT-sim](https://ot-sim.patsec.dev/)                                                                                         |
+| protonuke    | [protonuke source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/protonuke)             | Configures the protonuke traffic generator                                                                                                                              |
+| scale        | [scale source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scale)        | Specialized phenix application designed for high-volume simulations                                                                                                     |
+| sceptre      | [sceptre source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/sceptre)      | Core functionality for [SCEPTRE](https://sandialabs.github.io/sceptre-docs/), including generating configs for field devices (bennu), SCADA systems, and other systems. |
+| wind-turbine | [wind_turbine source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/wind_turbine) | Deprecated in favor of the `wind_turbine` plugin of the `scale` app. Aids in the generation of wind-turbine-specific [OT-sim](https://ot-sim.patsec.dev/) config files  |
+| wireguard    | [wireguard source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/wireguard)    | Configures Wireguard on VMs                                                                                                                                             |
 
-In addition, this repo also contains some generic library/utility code for
+In addition, the `phenix-apps` Python package also contains some generic library/utility code for
 making custom user app development easier. See the
-[README](https://github.com/sandialabs/sceptre-phenix-apps/blob/main/README.md)
+[README](https://github.com/sandialabs/sceptre-phenix/blob/main/src/python/README.md)
 for additional details.
 
 #### mgmt_tap App

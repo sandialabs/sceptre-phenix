@@ -58,8 +58,8 @@ OS type `linux` still gets a Vyatta config, but it is deprecated
 
 Optional apps are added explicitly in the scenario's `apps` list. Examples:
 `user-shell`, SCORCH, monitoring apps like `packetbeat`/`elasticsearch`,
-`caldera`, `scale`, `wireguard`, `otsim`, `helics`. Many live in the companion
-`sceptre-phenix-apps` repo (Python apps under `phenix_apps/apps/`). List the
+`caldera`, `scale`, `wireguard`, `otsim`, `helics`. Many live in this
+repository as Python apps under `src/python/phenix_apps/apps/`. List the
 apps a running phenix can see with `phenix experiment apps`.
 
 For per-app metadata schemas and the SCORCH scenario format, pull in

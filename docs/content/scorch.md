@@ -274,32 +274,32 @@ The above commands assume the name of the minimega container is `minimega`. The 
 
 ## User-defined Components
 
-The following Scorch component types have been developed external to the main phenix repository and are available in the [sceptre-phenix-apps](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch) repository, which also includes README-based documentation for each component. Most are developed in Python, and leverage common helper classes that ease the development of user components. The repository installs each component as a `phenix-scorch-component-<type>` executable, and also installs `phenix-scorch-validate`, which checks the component metadata in a scenario file before you run it.
+The following Scorch component types are user components. They are available in the [`src/python/phenix_apps/apps/scorch`](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch) directory of the phēnix repository, which also includes README-based documentation for each component. Most are developed in Python, and leverage common helper classes that ease the development of user components. The repository installs each component as a `phenix-scorch-component-<type>` executable, and also installs `phenix-scorch-validate`, which checks the component metadata in a scenario file before you run it.
 
 | Component | Description |
 | --------- | ----------- |
-| [art](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/art) | Runs Atomic Red Team attacks (MITRE ATT&CK techniques). |
-| [caldera](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/caldera) | Executes operations in [MITRE Caldera](https://caldera.mitre.org/) via the REST API. |
-| [cc](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/cc) | Runs commands and moves files on VMs through minimega Command and Control ([miniccc](https://sandia-minimega.github.io/minimega/training/miniclass/module-28/)). |
-| [collector](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/collector) | Collects and processes data from cyber-physical experiments and Scorch components. |
-| [disruption](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/disruption) | Orchestrates and executes disruption scenarios for cyber-physical experiments. |
-| [erspan](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/erspan) | Mirrors the traffic of an experiment, live, to a capture machine outside phēnix through an ERSPAN tunnel. |
-| [ettercap](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/ettercap) | Runs [Ettercap](https://github.com/Ettercap/ettercap). |
-| [hoststats](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/hoststats) | Collects resource utilization statistics on minimega hosts. |
-| [iperf](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/iperf) | Collects network performance measurements using [iperf3](https://github.com/esnet/iperf) or [rperf](https://github.com/opensource-3d-p/rperf). |
-| [kafka](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/kafka) | Filters and exports Kafka data as a CSV or JSON file. |
-| [mm](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/mm) | Runs minimega actions: packet captures, starting and stopping VMs, and connecting or disconnecting VM interfaces. |
-| [opcexport](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/opcexport) | Exports data from an OPC server to Elasticsearch. |
-| [pcap](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/pcap) | Collects PCAPs from VMs via minimega's `capture pcap` [API](https://sandia-minimega.github.io/minimega/training/miniclass/module-39/). |
-| [pipe](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/pipe) | Implements minimega `pipe` [API](https://sandia-minimega.github.io/minimega/training/miniclass/module-29/). |
-| [providerdata](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/providerdata) | Collects and verifies data from pybennu providers, such as the RTDS or OPALRT. |
-| [qos](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/qos) | Apply Quality of Service ([QoS](https://sandia-minimega.github.io/minimega/reference/minimega/#qos)) effects on network interfaces, including dropping packets (loss), delaying packets (delay), or limiting bandwidth (rate). |
-| [rtds](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/rtds) | Collects and verifies data from the Real-Time Dynamic Simulator (RTDS), and orchestrates the starting/stopping of RSCAD cases. |
-| [snort](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/snort) | Configures and runs [Snort](https://www.snort.org/). |
-| [ssh](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/ssh) | Executes commands on a remote host and copies files from it. |
-| [tcpdump](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/tcpdump) | Executes and collects and processes data from `tcpdump`. |
-| [trafficgen](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/trafficgen) | Network traffic generation. |
-| [vmstats](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/vmstats) | Collects resource utilization statistics from Linux VMs in the experiment, using the `vmstat` command. |
+| [art](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/art) | Runs Atomic Red Team attacks (MITRE ATT&CK techniques). |
+| [caldera](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/caldera) | Executes operations in [MITRE Caldera](https://caldera.mitre.org/) via the REST API. |
+| [cc](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/cc) | Runs commands and moves files on VMs through minimega Command and Control ([miniccc](https://sandia-minimega.github.io/minimega/training/miniclass/module-28/)). |
+| [collector](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/collector) | Collects and processes data from cyber-physical experiments and Scorch components. |
+| [disruption](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/disruption) | Orchestrates and executes disruption scenarios for cyber-physical experiments. |
+| [erspan](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/erspan) | Mirrors the traffic of an experiment, live, to a capture machine outside phēnix through an ERSPAN tunnel. |
+| [ettercap](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/ettercap) | Runs [Ettercap](https://github.com/Ettercap/ettercap). |
+| [hoststats](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/hoststats) | Collects resource utilization statistics on minimega hosts. |
+| [iperf](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/iperf) | Collects network performance measurements using [iperf3](https://github.com/esnet/iperf) or [rperf](https://github.com/opensource-3d-p/rperf). |
+| [kafka](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/kafka) | Filters and exports Kafka data as a CSV or JSON file. |
+| [mm](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/mm) | Runs minimega actions: packet captures, starting and stopping VMs, and connecting or disconnecting VM interfaces. |
+| [opcexport](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/opcexport) | Exports data from an OPC server to Elasticsearch. |
+| [pcap](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/pcap) | Collects PCAPs from VMs via minimega's `capture pcap` [API](https://sandia-minimega.github.io/minimega/training/miniclass/module-39/). |
+| [pipe](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/pipe) | Implements minimega `pipe` [API](https://sandia-minimega.github.io/minimega/training/miniclass/module-29/). |
+| [providerdata](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/providerdata) | Collects and verifies data from pybennu providers, such as the RTDS or OPALRT. |
+| [qos](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/qos) | Apply Quality of Service ([QoS](https://sandia-minimega.github.io/minimega/reference/minimega/#qos)) effects on network interfaces, including dropping packets (loss), delaying packets (delay), or limiting bandwidth (rate). |
+| [rtds](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/rtds) | Collects and verifies data from the Real-Time Dynamic Simulator (RTDS), and orchestrates the starting/stopping of RSCAD cases. |
+| [snort](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/snort) | Configures and runs [Snort](https://www.snort.org/). |
+| [ssh](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/ssh) | Executes commands on a remote host and copies files from it. |
+| [tcpdump](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/tcpdump) | Executes and collects and processes data from `tcpdump`. |
+| [trafficgen](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/trafficgen) | Network traffic generation. |
+| [vmstats](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/vmstats) | Collects resource utilization statistics from Linux VMs in the experiment, using the `vmstat` command. |
 
 ## Replace
 
@@ -487,7 +487,7 @@ phenix exp scorch my-exp --run 1 --status -o json
 
 ## Example Configuration
 
-Example Scenario using the [vmstats](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/vmstats), [hoststats](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/hoststats), [tcpdump](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/tcpdump), [trafficgen](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/trafficgen), [snort](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch/snort), and [`break`](#break-component) components.
+Example Scenario using the [vmstats](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/vmstats), [hoststats](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/hoststats), [tcpdump](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/tcpdump), [trafficgen](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/trafficgen), [snort](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scorch/snort), and [`break`](#break-component) components.
 
 ```yaml
 apiVersion: phenix.sandia.gov/v2
