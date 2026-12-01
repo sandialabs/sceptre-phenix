@@ -116,8 +116,12 @@ where = ["."]
 phenix_apps = [
     "**/*.mako",
     "apps/scorch/opcexport/*.ps1",
+    # not in the repository: fetch-assets.sh downloads them, with the pins of
+    # windows-requirements.txt, into the directory of the installed package
     "apps/scorch/opcexport/*.zip",
     "apps/scorch/opcexport/*.exe",
+    "apps/scorch/opcexport/fetch-assets.sh",
+    "apps/scorch/opcexport/windows-requirements.txt",
     # sceptre reads both of these at runtime
     "apps/sceptre/configs/*.yaml",
     "apps/sceptre/templates/mydesigner/**/*",
