@@ -129,6 +129,37 @@ func TestBuildKaliRelease(t *testing.T) {
 	}
 }
 
+// Build has apt retry failed downloads, from the first package install on,
+// so one flaky mirror does not fail the whole image build.
+//
+//nolint:paralleltest // replaces the phenix store and stdout
+func TestBuildAptRetries(t *testing.T) {
+	storetest.UseBolt(t)
+	storeImage(t, "web", v1.Image{Name: "web", Release: "noble", Packages: []string{"git"}}, nil, "")
+
+	out := t.TempDir()
+
+	var err error
+
+	captureStdout(t, func() { err = image.Build(context.Background(), "web", 0, false, true, out) })
+	if err != nil {
+		t.Fatalf("image.Build(web, dry run) error = %v", err)
+	}
+
+	vmdb, err := os.ReadFile(out + "/web.vmdb")
+	if err != nil {
+		t.Fatalf("reading the vmdb2 config: %v", err)
+	}
+
+	lines := strings.Split(string(vmdb), "\n")
+	retries := slices.Index(lines, `      echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries`)
+	install := slices.Index(lines, "  - apt: install")
+
+	if retries < 0 || install < 0 || retries > install {
+		t.Errorf("vmdb2 config does not set apt retries before the apt install step:\n%s", vmdb)
+	}
+}
+
 // Build of a .vmdb file uses the file as it is, and names the outputs after it.
 //
 //nolint:paralleltest // replaces the phenix store and stdout

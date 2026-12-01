@@ -29,6 +29,10 @@ steps:
 {{- if not .NoVirtuals  }}
   - virtual-filesystems: root
 {{- end }}
+  # Retry failed apt downloads, so one flaky mirror does not fail the build
+  - chroot: root
+    shell: |
+      echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries
 {{- if gt (len .Packages) 0 }}
   - apt: install
     tag: root
