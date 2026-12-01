@@ -14,9 +14,9 @@ For an executable to be considered a Scorch component, it must meet the followin
 
 1. Follow the `phenix-scorch-component-<type>` naming convention, where `<type>` is the component type used in the Scorch app configuration. An example would be `phenix-scorch-component-tcpdump`.
 1. Be an executable file.
-1. Be in the `PATH` of the user running phēnix.
+1. Be in the `PATH` of the user running phēnix, or in `<base-dir.apps>/bin` (see [Adding Apps at Runtime](apps.md#adding-apps-at-runtime)).
 
-Scorch runs the executable for each component type that is not a [built-in component](#built-in-components). If the executable is not in the `PATH`, the component fails. [phenix doctor](doctor.md#checks) lists the components in the `PATH` and warns when a scenario uses one that is not installed.
+Scorch runs the executable for each component type that is not a [built-in component](#built-in-components). If the executable is not in `<base-dir.apps>/bin` or in the `PATH`, the component fails. [phenix doctor](doctor.md#checks) lists the components in `<base-dir.apps>/bin` and in the `PATH`, and warns when a scenario uses one that is not installed.
 
 When the Scorch app executes a Scorch component, it will pass a number of positional arguments to the component via the command line, as well as the JSON representation of the experiment the component is to be executed against via STDIN. The positional arguments passed are as follows:
 

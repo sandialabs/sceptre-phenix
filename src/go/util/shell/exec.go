@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -37,16 +38,19 @@ type shell struct {
 }
 
 // FindCommandsWithPrefix returns the names, without prefix, of the regular
-// files on PATH whose names start with prefix and that the current user can
-// execute, as access(2) with X_OK tells. The first PATH folder wins for a
-// duplicate name. It skips empty PATH entries and folders it cannot read.
-func (shell) FindCommandsWithPrefix(prefix string) []string {
+// files in dirs and then on PATH whose names start with prefix and that the
+// current user can execute, as access(2) with X_OK tells. The first folder
+// wins for a duplicate name. It skips relative dirs, empty PATH entries and
+// folders it cannot read.
+func (shell) FindCommandsWithPrefix(prefix string, dirs ...string) []string {
 	var (
 		commands []string
 		seen     = make(map[string]struct{})
 	)
 
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+	folders := slices.DeleteFunc(slices.Clone(dirs), func(dir string) bool { return !filepath.IsAbs(dir) })
+
+	for _, dir := range append(folders, filepath.SplitList(os.Getenv("PATH"))...) {
 		if dir == "" {
 			continue
 		}
@@ -66,10 +70,7 @@ func (shell) FindCommandsWithPrefix(prefix string) []string {
 				continue
 			}
 
-			path := filepath.Join(dir, entry.Name())
-
-			info, err := os.Stat(path) //nolint:gosec // G703 PATH names the folders to search
-			if err != nil || !info.Mode().IsRegular() || unix.Access(path, unix.X_OK) != nil {
+			if !isExecutableFile(filepath.Join(dir, entry.Name())) {
 				continue
 			}
 
@@ -79,6 +80,42 @@ func (shell) FindCommandsWithPrefix(prefix string) []string {
 	}
 
 	return commands
+}
+
+// FindCommand returns the path of the program name and true: the first
+// executable regular file name in dirs, else the program that [exec.LookPath]
+// finds. It looks in dirs only when name is its own base name, so a name such
+// as x/../sh cannot leave them, and it skips relative dirs.
+func (shell) FindCommand(name string, dirs ...string) (string, bool) {
+	if isBaseName(name) {
+		for _, dir := range dirs {
+			if !filepath.IsAbs(dir) {
+				continue
+			}
+
+			if path := filepath.Join(dir, name); isExecutableFile(path) {
+				return path, true
+			}
+		}
+	}
+
+	path, err := exec.LookPath(name)
+
+	return path, err == nil
+}
+
+// isBaseName tells if name is a file name with no path separator in it.
+func isBaseName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsRune(name, '/') &&
+		!strings.ContainsRune(name, filepath.Separator) && filepath.Base(name) == name
+}
+
+// isExecutableFile tells if path, after symlinks, is a regular file that the
+// current user can execute, as access(2) with X_OK tells.
+func isExecutableFile(path string) bool {
+	info, err := os.Stat(path) //nolint:gosec // G703 the callers name the folders to search
+
+	return err == nil && info.Mode().IsRegular() && unix.Access(path, unix.X_OK) == nil
 }
 
 // CommandExists tells if cmd names an executable file, as [exec.LookPath] finds

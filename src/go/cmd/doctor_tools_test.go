@@ -117,11 +117,16 @@ func TestAppsCheck(t *testing.T) {
 		path string
 		want string
 	}{
-		"both":    {path: first + ":" + second, want: "apps: sceptre, wireguard. SCORCH components: cmd"},
-		"apps":    {path: second, want: "apps: sceptre, wireguard. SCORCH components: none"},
-		"none":    {path: t.TempDir(), want: "no phenix-app-* or phenix-scorch-component-* programs on PATH"},
-		"missing": {path: filepath.Join(first, "missing"), want: "no phenix-app-* or phenix-scorch-component-* programs on PATH"},
+		"both": {path: first + ":" + second, want: "apps: sceptre, wireguard. SCORCH components: cmd. Schedulers: none"},
+		"apps": {path: second, want: "apps: sceptre, wireguard. SCORCH components: none. Schedulers: none"},
+		"none": {path: t.TempDir(), want: "no phenix-app-*, phenix-scorch-component-* or phenix-scheduler-* programs in BIN or on PATH"},
+		"missing": {
+			path: filepath.Join(first, "missing"),
+			want: "no phenix-app-*, phenix-scorch-component-* or phenix-scheduler-* programs in BIN or on PATH",
+		},
 	}
+
+	bin := filepath.Join(t.TempDir(), "missing")
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -138,7 +143,10 @@ func TestAppsCheck(t *testing.T) {
 				return "", exec.ErrNotFound
 			}
 
-			if diff := cmp.Diff(row("", doctorPass, tc.want), env.appsCheck()); diff != "" {
+			got := env.appsCheck(bin)
+			got.Detail = strings.ReplaceAll(got.Detail, bin, "BIN")
+
+			if diff := cmp.Diff(row("", doctorPass, tc.want), got); diff != "" {
 				t.Errorf("appsCheck() mismatch (-want +got):\n%s", diff)
 			}
 		})

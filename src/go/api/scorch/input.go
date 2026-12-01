@@ -15,6 +15,8 @@ import (
 	"phenix/api/scorch/scorchmd"
 	"phenix/app"
 	"phenix/types"
+	"phenix/util/common"
+	"phenix/util/shell"
 )
 
 var (
@@ -107,7 +109,10 @@ type InputOptions struct {
 
 // ComponentInput is what a SCORCH run gives the program of a user component.
 type ComponentInput struct {
-	Program      string                        // phenix-scorch-component-<type>
+	// Program is the path of the program that a SCORCH run runs, from
+	// common.UserProgramDir or PATH, or its name
+	// phenix-scorch-component-<type> when neither has it.
+	Program      string
 	Args         []string                      // <stage> <name> <run> <loop> <count>
 	Env          []string                      // the PHENIX_* variables that phenix adds
 	Stdin        []byte                        // the experiment JSON
@@ -192,8 +197,13 @@ func UserComponentInput(ctx context.Context, expName, name string, opts InputOpt
 		return nil, err
 	}
 
+	program := componentProgram(spec.Type)
+	if path, ok := shell.FindCommand(program, common.UserProgramDir()); ok {
+		program = path
+	}
+
 	return &ComponentInput{
-		Program:      componentProgram(spec.Type),
+		Program:      program,
 		Args:         componentArgs(o, at.stage),
 		Env:          componentEnv(o),
 		Stdin:        stdin,

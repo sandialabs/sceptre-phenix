@@ -71,7 +71,8 @@ func newComponent(typ string) Component {
 }
 
 // BuiltinComponents returns, sorted, the SCORCH component types built into
-// phenix. SCORCH runs a phenix-scorch-component-<type> on PATH for any other type.
+// phenix. SCORCH runs a phenix-scorch-component-<type> in
+// common.UserProgramDir or on PATH for any other type.
 func BuiltinComponents() []string {
 	types := make([]string, 0, len(components))
 

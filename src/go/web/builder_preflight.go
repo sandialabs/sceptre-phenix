@@ -49,7 +49,8 @@ type builderPreflightSources struct {
 	clusterHosts func(ctx context.Context) (mm.Hosts, error)
 	bridges      func(ctx context.Context, hosts ...string) (map[string][]string, error)
 	// defaultApps are the apps that every experiment runs. apps are the
-	// others that the server can run, built in or on its PATH.
+	// others that the server can run, built in, in <base-dir.apps>/bin or
+	// on its PATH.
 	defaultApps func() []string
 	apps        func() []string
 	// timeout bounds each check.

@@ -112,22 +112,22 @@ func TestScenarioAppsCheck(t *testing.T) {
 				"phenix-scorch-component-custom": "/x", "phenix-scorch-component-nope": "/y",
 			},
 			want: row("", doctorPass, "the stored scenarios and experiments name 5 apps and 3 SCORCH component "+
-				"types, and each is built in or on PATH"),
+				"types, and each is built in, in BIN or on PATH"),
 		},
 		"two apps missing": {
 			found: map[string]string{"phenix-scorch-component-custom": "/x", "phenix-scorch-component-nope": "/y"},
-			want: row("", doctorWarn, "these apps are not built in and are not on PATH, so phenix cannot run them: "+
+			want: row("", doctorWarn, "these apps are not built in and are not in BIN or on PATH, so phenix cannot run them: "+
 				"phenix-app-mine (scenario s1), phenix-app-missing (experiment e1, scenario s1)"),
-			wantHnt: "install the app, or add its directory to PATH for the user that runs phenix. phenix runs " +
-				"phenix-app-<app> and phenix-scorch-component-<type>",
+			wantHnt: "install the app in <base-dir.apps>/bin, or add its directory to PATH for the user that runs phenix. " +
+				"phenix runs phenix-app-<app> and phenix-scorch-component-<type>",
 		},
 		"missing": {
 			found: map[string]string{"phenix-app-mine": "/usr/bin/phenix-app-mine", "phenix-scorch-component-custom": "/x"},
-			want: row("", doctorWarn, "this app is not built in and is not on PATH, so phenix cannot run it: "+
+			want: row("", doctorWarn, "this app is not built in and is not in BIN or on PATH, so phenix cannot run it: "+
 				"phenix-app-missing (experiment e1, scenario s1). This SCORCH component is not built in and is not "+
-				"on PATH, so SCORCH cannot run it: phenix-scorch-component-nope (experiment e1)"),
-			wantHnt: "install the app, or add its directory to PATH for the user that runs phenix. phenix runs " +
-				"phenix-app-<app> and phenix-scorch-component-<type>",
+				"in BIN or on PATH, so SCORCH cannot run it: phenix-scorch-component-nope (experiment e1)"),
+			wantHnt: "install the app in <base-dir.apps>/bin, or add its directory to PATH for the user that runs phenix. " +
+				"phenix runs phenix-app-<app> and phenix-scorch-component-<type>",
 		},
 		"store locked": {
 			err:  bbolt.ErrTimeout,
@@ -150,6 +150,7 @@ func TestScenarioAppsCheck(t *testing.T) {
 
 			got := scenarioAppsCheck(t.Context(), in)
 			got.Detail = strings.ReplaceAll(got.Detail, path, "STORE")
+			got.Detail = strings.ReplaceAll(got.Detail, doctorAppsBin(in), "BIN")
 
 			if diff := cmp.Diff(tc.want, got); diff != "" {
 				t.Errorf("scenarioAppsCheck() mismatch (-want +got):\n%s", diff)

@@ -240,6 +240,14 @@ ARG   PHENIX_COMMIT
 LABEL gov.sandia.phenix.minimega-min-revision="ghcr.io/sandia-minimega/minimega:${MM_MIN_REV}" \
   org.opencontainers.image.revision="${PHENIX_COMMIT}"
 
+# `pip install --user` in the container installs apps under base-dir.apps, on
+# the /phenix volume: scripts in /phenix/apps/bin, packages in /phenix/apps/lib.
+# phenix finds the scripts there without PATH, so pip does not warn about PATH
+# (pip reads 0 as --no-warn-script-location).
+ENV PYTHONUSERBASE=/phenix/apps \
+  PIP_BREAK_SYSTEM_PACKAGES=1 \
+  PIP_NO_WARN_SCRIPT_LOCATION=0
+
 WORKDIR /opt/phenix
 
 # No HEALTHCHECK: most commands run from this image serve no UI. The UI's
