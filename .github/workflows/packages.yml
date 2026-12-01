@@ -1,11 +1,13 @@
 name: Packages
 
-# Builds the phenix container images and Debian package. A push to any branch
-# publishes ghcr.io/<owner>/<repo>/phenix:<branch>; pull requests only build
-# and test. release.yml calls this workflow with a release tag to publish the
-# release and `latest` images and attach the .deb and SBOMs to the GitHub
+# Builds the phenix container images, the Debian package, and the phenix-apps
+# Python wheel. A push to any branch publishes
+# ghcr.io/<owner>/<repo>/phenix:<branch>; pull requests only build and test.
+# release.yml calls this workflow with a release tag to publish the release and
+# `latest` images and attach the .deb, the wheel, and the SBOMs to the GitHub
 # release; a manual run given a tag rebuilds and re-attaches packages without
-# moving `latest`.
+# moving `latest`. A failed wheel build fails the run, but the release still
+# gets the .deb and the SBOMs; a tag without src/python gets no wheel.
 on:
   push:
     branches: ['**', '!dependabot/**']
@@ -14,6 +16,7 @@ on:
       - '!docs/**'
       - '!**/*.md'
       - '!**/prek.toml'
+      - '!.codespellrc'
       - '!src/js/e2e/**'
       - '!src/js/test/**'
       - '!CODEOWNERS'
@@ -36,11 +39,10 @@ on:
       - 'src/go/go.sum'
       - 'src/js/package.json'
       - 'src/js/package-lock.json'
+      - 'src/python/pyproject.toml'
   # Weekly uncached rebuild of main, for OS security updates the layer cache would keep.
   schedule:
     - cron: '17 5 * * 1'
-  repository_dispatch:
-    types: [apps-update]
   workflow_call:
     inputs:
       tag:
@@ -100,21 +102,8 @@ jobs:
           persist-credentials: false
 
       - name: Resolve source refs
-        # The apps head as a build arg rebuilds the cached apps layers when it changes.
         id: refs
-        env:
-          APPS_REPO: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.repo || 'sandialabs/sceptre-phenix-apps' }}
-        run: |
-          apps_ref=$(git ls-remote "https://github.com/${APPS_REPO}.git" refs/heads/main | cut -f1)
-          if [[ -z "$apps_ref" ]]; then
-            echo "::error::could not resolve the main branch of ${APPS_REPO}"
-            exit 1
-          fi
-          {
-            echo "sha=$(git rev-parse --short HEAD)"
-            echo "apps-repo=${APPS_REPO}"
-            echo "apps-ref=${apps_ref}"
-          } >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Docker Registry
         if: env.PUSH == 'true'
@@ -147,9 +136,6 @@ jobs:
             PHENIX_COMMIT=${{ steps.refs.outputs.sha }}
             PHENIX_TAG=${{ env.RELEASE_TAG || steps.meta.outputs.version }}
             PHENIX_REPO=${{ github.event.pull_request.head.repo.full_name || github.repository }}
-            APPS_REPO=github.com/${{ steps.refs.outputs.apps-repo }}
-            APPS_BRANCH=main
-            APPS_REF=${{ steps.refs.outputs.apps-ref }}
           tags: ${{ steps.meta.outputs.tags }}
           load: true
           provenance: false
@@ -301,10 +287,52 @@ jobs:
           if-no-files-found: ${{ env.RELEASE_TAG && 'error' || 'warn' }}
           retention-days: 14
 
+  # A separate job, so a failed wheel build does not hide the image and .deb results
+  # or stop their release upload. A tag older than src/python builds no wheel.
+  wheel:
+    if: github.event.action != 'closed'
+    name: Build the phenix-apps wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # 'true' only when the artifact exists, for the release job to download it.
+    outputs:
+      built: ${{ steps.upload.outcome == 'success' && 'true' || '' }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build the wheel
+        if: hashFiles('src/python/pyproject.toml') != ''
+        # A release tag (v, then digits and dots) is the version of the wheel.
+        # Without one, the version comes from the git data of the checkout.
+        run: |
+          case "${RELEASE_TAG#v}" in
+            "${RELEASE_TAG}" | "" | *[!0-9.]*) ;;
+            *) export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PHENIX_APPS="${RELEASE_TAG#v}" ;;
+          esac
+          python3 -m pip wheel --no-deps --wheel-dir build/wheel ./src/python
+      - name: Upload wheel artifact
+        id: upload
+        if: hashFiles('src/python/pyproject.toml') != ''
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phenix-apps-wheel
+          path: build/wheel/*.whl
+          if-no-files-found: error
+          retention-days: 3
+
   release:
-    name: Attach Debian package and SBOMs to the release
-    needs: build
-    if: inputs.tag != ''
+    name: Attach the Debian package, wheel, and SBOMs to the release
+    needs: [build, wheel]
+    # Runs after a failed wheel job too, which still fails the run.
+    if: ${{ !cancelled() && inputs.tag != '' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -316,8 +344,20 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           name: phenix-sbom
+      # No wheel when its job failed or the tag has no src/python.
+      - uses: actions/download-artifact@v8.0.2
+        if: needs.wheel.outputs.built == 'true'
+        with:
+          name: phenix-apps-wheel
       - name: Upload packages to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$RELEASE_TAG" ./*.deb ./*.spdx.json --clobber --repo "$GITHUB_REPOSITORY"
+          # A missing .deb or SBOM stays a literal glob, so the upload fails.
+          files=(./*.deb ./*.spdx.json)
+          for wheel in ./*.whl; do
+            if [ -e "$wheel" ]; then
+              files+=("$wheel")
+            fi
+          done
+          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"

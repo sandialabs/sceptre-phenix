@@ -13,3 +13,13 @@
 /src/go/web/rbac/known_policy.go
 /src/go/web/public/assets
 /src/go/web/public/index.html
+**/__pycache__
+**/*.egg-info
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.coverage
+**/coverage.xml
+**/htmlcov
+/src/python/build
+/src/python/dist

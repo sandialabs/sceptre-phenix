@@ -17,6 +17,7 @@ on:
       - 'docker/install-certs.sh'
       - 'podman/**'
       - 'scripts/api-docs.sh'
+      - 'src/python/pyproject.toml'
   schedule:
     - cron: '47 5 * * 1'
   workflow_dispatch:
@@ -63,7 +64,7 @@ jobs:
               -f docker/Dockerfile \
               --build-arg MM_MIN_REV="$MM_MIN_REV" \
               --build-arg PHENIX_COMMIT="$SHA" \
-              --build-arg PHENIX_TAG=ci \
+              --build-arg PHENIX_TAG=v2000.01.02 \
               --build-arg PHENIX_REPO="$PHENIX_REPO" \
               -t phenix-podman-ci \
               .; then
@@ -81,6 +82,8 @@ jobs:
           set -x
           podman run --rm phenix-podman-ci phenix version
           podman run --rm phenix-podman-ci phenix help > /dev/null
+          # The build has a release tag, v2000.01.02, so the apps have its version
+          podman run --rm phenix-podman-ci python3 -c 'from importlib.metadata import version; v = version("phenix-apps"); assert v == "2000.1.2", v'
           podman run --rm phenix-podman-ci sh -c \
             'command -v phenix && glow --version && command -v filebeat && test -x /usr/bin/vmdb2 && test -f /opt/phenix/webshark/index.html'
           podman run --rm phenix-podman-ci python3 -c 'import minimega, phenix_apps'
