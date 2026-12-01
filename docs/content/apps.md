@@ -802,6 +802,42 @@ spec:
     [network-emulator](https://docs.vyos.io/en/latest/configuration/trafficpolicy/index.html#network-emulator)
     and on VyOS routers it only applies to outbound traffic (egress).
 
+#### Interface Addresses by Name
+
+The `vrouter` app accepts `hostname|iface` in place of the IP address of a
+host. The value names a node in the topology and one of its interfaces.
+phēnix writes the address of that interface into the router configuration.
+Thus a rule names its target, and a new address for the host needs no change
+to the rule.
+
+```yaml title="allow HTTP to the eth0 address of host1"
+- id: 11
+  description: Allow HTTP
+  destination:
+    address: "host1|eth0"
+    port: 80
+  protocol: tcp
+  action: accept
+```
+
+The form is valid in these places:
+
+* the `address` of the `source` and of the `destination` of a rule, in the
+  `acl` rulesets above and in the `rulesets` of a router in the
+  [topology](configuration.md#topology)
+* `ipsec`: `local` and `remote`
+* `dhcp`: `listenAddress`, `defaultRoute`, `dnsServers`, and the addresses in
+  `staticAssignments`
+* `dns`: the IP address of an entry
+* `snmp`: `listenAddress`, `clients`, and `trapTargets`
+* `snat` and `dnat`: `srcAddr`, `destAddr`, and the address in `translation`,
+  for example `web|eth0:8080`
+
+The hostname and the interface name must match the topology exactly, with the
+same letter case. If the node or the interface is not in the topology, the
+start of the experiment fails with an error. The same applies to an interface
+that has no address, such as a `dhcp` interface.
+
 #### Router Node Annotations
 
 Set the node annotation `vrouter/enable-ssh` on a Vyatta or VyOS router to
