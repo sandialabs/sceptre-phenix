@@ -20,10 +20,10 @@ documentation is <https://phenix.sceptre.dev/latest/apps/>.
   none of them.
 - **Other built-in apps** run only when the scenario lists them: `scorch`,
   `soh`, and `tap`.
-- **User apps** are executables named `phenix-app-<name>`. The
-  [sceptre-phenix-apps](https://github.com/sandialabs/sceptre-phenix-apps)
-  repository has many, such as `caldera`, `ot-sim`, `scale`, `sceptre`, and
-  `wireguard`.
+- **User apps** are executables named `phenix-app-<name>`. The phenix image has
+  many, such as `caldera`, `ot-sim`, `scale`, `sceptre`, and `wireguard`. Most
+  are Python apps, with their source in
+  <https://github.com/sandialabs/sceptre-phenix/tree/main/src/python>.
 
 `phenix experiment apps` lists the apps that a scenario can add.
 

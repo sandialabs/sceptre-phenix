@@ -24,6 +24,7 @@
 
 # Documentation, examples, and agent skills
 /docs/                        @GhostofGoes @cmulk @nblair2 @glattercj @activeshadow
+/docs/content/app-migration-guide.md @glattercj @activeshadow
 /examples/                    @glattercj @nblair2 @GhostofGoes
 /scripts/                     @glattercj
 /scripts/go-fuzz.sh           @GhostofGoes
@@ -78,7 +79,6 @@
 /src/python/AGENTS.md               @GhostofGoes
 /src/python/Makefile                @glattercj @GhostofGoes
 /src/python/README.md               @glattercj @activeshadow @GhostofGoes
-/src/python/app_migration_guide.md  @glattercj @activeshadow
 /src/python/pyproject.toml          @GhostofGoes @nblair2 @glattercj
 
 # Shared Python code

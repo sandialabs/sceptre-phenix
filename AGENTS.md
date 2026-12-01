@@ -2,7 +2,9 @@
 
 phēnix defines, deploys, and manages cyber experiments on minimega. The core,
 CLI, REST API, and server are Go (`src/go/`). The web UI is Vue 3 (`src/js/`).
-`examples/` has a Go and a Python app.
+The official apps are the Python package `phenix-apps` (`src/python/`) and the
+Go `mirror` app (`src/go/cmd/phenix-app-mirror/`). `examples/` has a Go and a
+Python app.
 
 ## Read first
 
@@ -13,6 +15,7 @@ read its file:
 |---|---|
 | Go code under `src/go/` | [`src/go/AGENTS.md`](src/go/AGENTS.md) |
 | The web UI, its tests, or its build under `src/js/` | [`src/js/AGENTS.md`](src/js/AGENTS.md) |
+| A Python app, scheduler, or SCORCH component under `src/python/` | [`src/python/AGENTS.md`](src/python/AGENTS.md) |
 | An example app under `examples/` | [`examples/AGENTS.md`](examples/AGENTS.md) |
 | The Builder (`/builder`; a path with `builder` in it) | [`src/BUILDER.md`](src/BUILDER.md) |
 
@@ -26,7 +29,7 @@ where one of them differs from it.
 | Requirements, install, macOS, settings | [`README.md`](README.md) |
 | The contribution workflow for people | [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) |
 | minimega commands and behavior | [API reference](https://sandia-minimega.github.io/minimega/reference/minimega/), [source](https://github.com/sandia-minimega/minimega). Read them before you change code that builds a minimega command |
-| Apps, images, and topologies | [`sceptre-phenix-apps`](https://github.com/sandialabs/sceptre-phenix-apps), [`sceptre-phenix-images`](https://github.com/sandialabs/sceptre-phenix-images), [`sceptre-phenix-topologies`](https://github.com/sandialabs/sceptre-phenix-topologies) |
+| Images and topologies | [`sceptre-phenix-images`](https://github.com/sandialabs/sceptre-phenix-images), [`sceptre-phenix-topologies`](https://github.com/sandialabs/sceptre-phenix-topologies) |
 
 ## Commands
 
@@ -39,7 +42,7 @@ make generate         # mocks, protobuf, RBAC policy, schemas, API reference
 make lint             # all prek hooks, with fixes
 make check            # the same hooks as CI: fails when a hook changes a file
 make check-generated  # generated files are reproducible, CLI reference is current
-make test             # Go and example tests (not Vitest, not Playwright)
+make test             # Go and example tests (not Vitest, Playwright, or src/python/)
 make build            # the UI, the API reference, and bin/phenix
 ```
 
@@ -65,6 +68,7 @@ request:
 | REST route | Domain API, route registration, RBAC, OpenAPI, UI client, and tests |
 | RBAC role or policy | Policy generation, migrations, each place that authorizes, and migration tests |
 | Log or error message text | Text that quotes it: search `docs/content/` and `skills/` for the old message |
+| App contract, or the experiment JSON or environment variables that apps get (`src/go/app/user.go`) | `AppBase` (`src/python/phenix_apps/apps/__init__.py`), `src/python/phenix_apps/common/settings.py`, the mirror app, `examples/`, and `docs/content/apps.md` |
 | New setting, external program, file, directory, service, port, or feature flag | A `phenix doctor` check (see [`src/go/AGENTS.md`](src/go/AGENTS.md)) |
 | New user-facing feature | A page in `docs/content/` and a minimal example in `README.md`. A feature of a built-in app (`src/go/app/`) needs no `README.md` example |
 | File or directory added, removed, or with a new owner | `CODEOWNERS` |

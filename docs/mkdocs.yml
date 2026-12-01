@@ -123,6 +123,8 @@ nav:
     - Examples: examples.md
     - Scorch: scorch.md
     - State of Health: state-of-health.md
+    - App Migration Guide: app-migration-guide.md
+    - Apps Repository Migration: apps-migration.md
   - Networking:
     - Bridge Mode: bridge-mode.md
     - GRE Mesh: gre-mesh.md

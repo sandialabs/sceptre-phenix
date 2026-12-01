@@ -1,17 +1,19 @@
-# Migration Guide: Updating to the new AppBase Structure
+# App Migration Guide
+
+## Updating to the New AppBase Structure
 
 The `AppBase` class has been refactored to standardize application initialization and reduce boilerplate code in individual apps. This guide provides the necessary steps to update your existing Phenix apps to the new structure.
 
-## Summary of Changes
+### Summary of Changes
 
-1.  **`AppBase.__init__`**: The base class constructor now handles argument parsing, reading `stdin`, and initializing core attributes like `self.experiment`, `self.stage`, and `self.dryrun`.
-2.  **`AppBase.main()`**: A new class method that serves as the standard entry point for all apps. It manages the entire lifecycle from argument parsing to final JSON output.
+1. **`AppBase.__init__`**: The base class constructor now handles argument parsing, reading `stdin`, and initializing core attributes like `self.experiment`, `self.stage`, and `self.dryrun`.
+2. **`AppBase.main()`**: A new class method that serves as the standard entry point for all apps. It manages the entire lifecycle from argument parsing to final JSON output.
 
-## Step 1: Update the `__main__.py` Entry Point
+### Step 1: Update the `__main__.py` Entry Point
 
 The app's entry point file becomes much simpler. You no longer need to handle `argparse` or instantiate the class manually.
 
-### Before
+#### Before
 
 The old entry point typically looked like this, with manual argument parsing and app instantiation.
 
@@ -39,7 +41,7 @@ if __name__ == "__main__":
     main()
 ```
 
-### After
+#### After
 
 Update the file to call the new `AppBase.main()` class method, passing the app's registered name.
 
@@ -56,11 +58,11 @@ if __name__ == "__main__":
     main()
 ```
 
-## Step 2: Update the App's `__init__` Method
+### Step 2: Update the App's `__init__` Method
 
 The constructor for your app's main class needs to be updated to accept the new arguments and call the superclass constructor. You can remove all the boilerplate code that is now handled by `AppBase`.
 
-### Before
+#### Before
 
 The old constructor was responsible for reading `stdin`, parsing the experiment data, and setting up initial attributes.
 
@@ -80,7 +82,7 @@ class MyApp(AppBase):
         # ... other app-specific initialization
 ```
 
-### After
+#### After
 
 The new constructor is much cleaner. It accepts `name`, `stage`, and `dryrun` and immediately passes them to `super().__init__()`. All the core attributes are set by the base class.
 
@@ -98,7 +100,7 @@ class MyApp(AppBase):
         # ... other app-specific initialization can go here
 ```
 
-## Step 3: Use the Shared Experiment Helpers
+### Step 3: Use the Shared Experiment Helpers
 
 `AppBase` and SCORCH's `ComponentBase` both inherit `ExperimentBase`
 (`phenix_apps/common/base.py`). Use its helpers instead of walking the topology
@@ -125,22 +127,22 @@ deprecated. Replace it with `extract_node_ip`, and replace the `None` check
 with an `except ValueError`. To split `host:port` strings, use
 `utils.split_host_port`.
 
-# Migrating Wind Turbine App to Scale Plugin
+## Migrating Wind Turbine App to Scale Plugin
 
 The standalone `wind-turbine` app has been deprecated in favor of the `wind_turbine` plugin for the `scale` app. This shift moves from manually defining topology nodes (or using complex regex patterns) to a declarative model where you simply state the number of turbines desired.
 
-## Key Changes
+### Key Changes
 
-1.  **App Name**: Change `name: wind-turbine` to `name: scale`.
-2.  **Topology Generation**: You no longer define `hosts` in the app metadata. The plugin generates the topology automatically.
-3.  **Scaling**: Instead of listing hosts or using regex, use the `count` parameter to specify the number of turbines.
-4.  **Density**: Use `containers_per_node` to control how many turbine components are packed onto a single VM.
-5.  **Networking**: Define the external network CIDR in `container_template`. The plugin handles IP assignment.
-6.  **Variable Substitution**: Regex group substitutions (e.g., `$1`) in HELICS topics are replaced with Jinja2-style placeholders (e.g., `{{turbine_name}}`).
+1. **App Name**: Change `name: wind-turbine` to `name: scale`.
+2. **Topology Generation**: You no longer define `hosts` in the app metadata. The plugin generates the topology automatically.
+3. **Scaling**: Instead of listing hosts or using regex, use the `count` parameter to specify the number of turbines.
+4. **Density**: Use `containers_per_node` to control how many turbine components are packed onto a single VM.
+5. **Networking**: Define the external network CIDR in `container_template`. The plugin handles IP assignment.
+6. **Variable Substitution**: Regex group substitutions (e.g., `$1`) in HELICS topics are replaced with Jinja2-style placeholders (e.g., `{{turbine_name}}`).
 
-## Example Migration
+### Example Migration
 
-### Before (Old App)
+#### Before (Old App)
 
 The old app required defining templates and then mapping them to hosts, often using complex regex to link components.
 
@@ -178,7 +180,7 @@ spec:
           - $1-blade_3
 ```
 
-### After (Scale Plugin)
+#### After (Scale Plugin)
 
 The new configuration is declarative and contained within a profile.
 
@@ -223,7 +225,7 @@ spec:
                   type: E-126/4200
 ```
 
-## Configuration Mapping
+### Configuration Mapping
 
 | Old Config | New Config | Notes |
 | :--- | :--- | :--- |
