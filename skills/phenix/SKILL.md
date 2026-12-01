@@ -291,12 +291,14 @@ table of [`references/workflow.md`](references/workflow.md#troubleshooting).
 A custom user app is an executable phenix shells out to. For phenix to find
 it at all, it must meet three requirements (`src/go/app/doc.go`):
 
-1. Be on the `PATH` of the process running phenix.
+1. Be in `<base-dir.apps>/bin` (default `/phenix/apps/bin`, searched first,
+   see [Adding Apps at Runtime](https://phenix.sceptre.dev/latest/apps/#adding-apps-at-runtime))
+   or on the `PATH` of the process running phenix.
 2. Be executable.
 3. Be named `phenix-app-<name>`, where `<name>` is the app name used in the
    scenario's `apps[].name` field — a scenario app named `foo` resolves to the
    executable `phenix-app-foo`. A missing executable fails the stage with
-   `external user app phenix-app-<name> does not exist in your path`.
+   `external user app phenix-app-<name> does not exist in <base-dir.apps>/bin or in your path`.
 
 Apps receive experiment JSON on stdin and one lifecycle argument, emit
 experiment JSON on stdout and JSON logs on stderr, and exit 0 on success. A
@@ -307,7 +309,9 @@ their configuration from the environment variables listed in
 
 `phenix util app-json <exp>` prints the exact JSON a user app receives on stdin
 for that experiment, which is the fastest way to test an app outside phenix:
-`phenix util app-json my-exp | phenix-app-foo configure`. Over REST,
+`phenix util app-json my-exp | phenix-app-foo configure`. phenix runs the
+program in `<base-dir.apps>/bin` first, then on `PATH`; to test a program that
+is only in `<base-dir.apps>/bin`, give its full path. Over REST,
 `GET /api/v1/experiments/{name}/apps/input` answers the same JSON (needs
 `experiments` `get`, `configs` `get` on `Experiment/<exp>` and `vms` `list` on
 each VM; `502` when minimega does not answer).

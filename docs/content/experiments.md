@@ -358,7 +358,8 @@ Stopped Experiment page.
 
 `round-robin` and `subnet-compute` keep the hosts you set. To add your own
 scheduler, put a program named `phenix-scheduler-<name>` on phēnix's `PATH`,
-and phēnix runs it as the scheduler `<name>`.
+and phēnix runs it as the scheduler `<name>`. You can also put it in
+`<base-dir.apps>/bin` while phēnix runs (see [Adding Apps at Runtime](apps.md#adding-apps-at-runtime)).
 
 ### Web UI
 

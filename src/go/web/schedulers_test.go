@@ -18,7 +18,7 @@ type schedulersShell struct {
 	names []string
 }
 
-func (s schedulersShell) FindCommandsWithPrefix(string) []string { return s.names }
+func (s schedulersShell) FindCommandsWithPrefix(string, ...string) []string { return s.names }
 
 // GET /schedulers lists the built-in schedulers, then the user schedulers on
 // the PATH, for a role that may schedule experiments.

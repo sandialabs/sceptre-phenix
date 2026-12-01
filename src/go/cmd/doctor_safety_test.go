@@ -48,9 +48,10 @@ func writeProgram(t *testing.T, dir, name, data string, mode os.FileMode) string
 	return path
 }
 
-// app-runtimes warns about each app or SCORCH component on PATH that phenix cannot run: one that is not executable,
-// and one whose #! line names an interpreter that does not exist, is not executable or has a carriage return after
-// it, or runs a program through env that is not on PATH.
+// app-runtimes warns about each app, SCORCH component or user scheduler on PATH that phenix cannot run: one that is
+// not executable, and one whose #! line names an interpreter that does not exist, is not executable or has a
+// carriage return after it, or runs a program through env that is not on PATH. A file named only by a prefix is not
+// a program.
 func TestAppRuntimesCheck(t *testing.T) {
 	t.Parallel()
 
@@ -115,7 +116,7 @@ func TestAppRuntimesCheck(t *testing.T) {
 
 	in.env.lookup = fakeDoctorEnv(map[string]string{"PATH": "/bin"}, false).lookup
 	if got := appRuntimesCheck(in); got != row("", doctorPass,
-		"no phenix-app-* or phenix-scorch-component-* programs on PATH") {
+		"no phenix-app-*, phenix-scorch-component-* or phenix-scheduler-* programs in "+doctorAppsBin(in)+" or on PATH") {
 		t.Errorf("appRuntimesCheck() with no apps = %v, want a pass", got)
 	}
 
@@ -133,6 +134,19 @@ func TestAppRuntimesCheck(t *testing.T) {
 	if diff := cmp.Diff(row("", doctorPass, "this user can run each of the 2 programs, and each interpreter of a #! line exists"),
 		appRuntimesCheck(in)); diff != "" {
 		t.Errorf("appRuntimesCheck() with good apps mismatch (-want +got):\n%s", diff)
+	}
+
+	schedulers := t.TempDir()
+	writeProgram(t, schedulers, "phenix-scheduler-bad", "#!/nowhere/python3.11\n", 0o755)
+	writeProgram(t, schedulers, "phenix-app-", "#!/bin/sh\n", 0o644)
+
+	in.env.lookup = fakeDoctorEnv(map[string]string{"PATH": schedulers}, false).lookup
+	in.env.lookPath = lookPathDirs(schedulers)
+
+	want = row("", doctorWarn, "the #! line of "+filepath.Join(schedulers, "phenix-scheduler-bad")+
+		" names /nowhere/python3.11, which does not exist")
+	if diff := cmp.Diff(want, appRuntimesCheck(in)); diff != "" {
+		t.Errorf("appRuntimesCheck() with a scheduler and a file named phenix-app- mismatch (-want +got):\n%s", diff)
 	}
 }
 

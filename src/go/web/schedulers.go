@@ -15,7 +15,8 @@ type schedulersResponse struct {
 }
 
 // GetSchedulers - GET /schedulers: the built-in schedulers, then the user
-// schedulers on the server's PATH, for a role that may schedule any experiment.
+// schedulers in <base-dir.apps>/bin or on the server's PATH, for a role that
+// may schedule any experiment.
 func GetSchedulers(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 

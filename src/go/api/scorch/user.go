@@ -76,12 +76,14 @@ func (u UserComponent) shellOut(ctx context.Context, stage Action) error {
 		return ctx.Err()
 	}
 
-	cmd := componentProgram(u.options.Type)
+	program := componentProgram(u.options.Type)
 
-	if !shell.CommandExists(cmd) {
+	cmd, ok := shell.FindCommand(program, common.UserProgramDir())
+	if !ok {
 		return fmt.Errorf(
-			"external user component %s does not exist in your path: %w",
-			cmd,
+			"external user component %s does not exist in %s or in your path: %w",
+			program,
+			common.UserProgramDir(),
 			ErrUserComponentNotFound,
 		)
 	}

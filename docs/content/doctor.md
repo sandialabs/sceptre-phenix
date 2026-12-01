@@ -165,6 +165,7 @@ output gives the fix, often with the exact command.
 | `inject-sources` | `files` | The source file of a node injection doesn't exist. | Put the file there, or change the injection `src`. |
 | `base-dir.phenix`, `base-dir.minimega`, `base-dir.injects`, `base-dir.topologies`, `mount-dir` | `dirs` | The directory is missing, relative, or unusable by this user. | Create it with access for this user, or use another one. |
 | `base-dir.builder-templates` | `dirs` | The directory is unusable, or `phenix ui` skips a template file. | Fix the directory or file. The `phenix ui` log says why. |
+| `base-dir.apps` | `dirs` | The path is relative, is not a directory, or this user can't read and search it or its `bin` directory. A missing directory passes. | Use an absolute path that this user can read, or remove the directory. |
 | `ui.jwt-signing-key` | `auth` | The key is empty (no sign-in) or a development key. | Set a long random secret to require sign-in. |
 | `ui.users` | `auth` | A role is unknown, or the list is empty with sign-in on. | Fix the role, or change the default user's password. |
 | `proxy-jwt` | `auth` | `phenix ui` listens on every address, but doesn't verify proxy JWTs. | Listen only where the proxy reaches, such as `127.0.0.1:3000`. |
@@ -199,8 +200,10 @@ output gives the fix, often with the exact command.
 | `disk-space` | `images` | A filesystem of images or minimega has under 10% or 5 GiB free. | [Delete unused images and leftovers](troubleshooting.md#low-disk-space-and-leftovers-of-deleted-experiments). |
 | `image-locks` (Linux only) | `images` | A qemu process holds an image of a stopped experiment open. | If nothing needs it, `kill <pid>` or `qemu-nbd -d /dev/nbdN`. |
 | `inject-partitions` | `images` | `inject_partition` names a partition minimega can't write, or one needing repair. | [Use the suggested partition](troubleshooting.md#injects-go-to-the-wrong-partition), or repair it as the hint says. |
-| `scenario-apps` | `apps` | A scenario uses an app or SCORCH component that isn't installed. | [Install it, or add it to `PATH`](troubleshooting.md#an-app-or-scorch-component-is-not-found). |
-| `app-runtimes` | `apps` | An app isn't executable, lacks its interpreter, or has Windows line ends. | `chmod +x`, install the interpreter, or `dos2unix`. |
+| `scenario-apps` | `apps` | A scenario uses an app or SCORCH component that isn't installed. | [Install it in `<base-dir.apps>/bin`, or add it to `PATH`](troubleshooting.md#an-app-or-scorch-component-is-not-found). |
+| `app-runtimes` | `apps` | An app, SCORCH component, or user scheduler isn't executable, lacks its interpreter, or has Windows line ends. | `chmod +x`, install the interpreter, or `dos2unix`. |
+| `apps-writable` | `apps` | Every user can write `<base-dir.apps>/bin` or a program in it, or `phenix doctor` can't read the directory. | Run `chmod o-w <path>`, so that only an administrator can change the programs. If doctor can't read the directory, make it readable and searchable by the phenix user. |
+| `apps-python` | `apps` | `<base-dir.apps>/lib` has Python packages, but `PYTHONUSERBASE` isn't `base-dir.apps`. | [Set `PYTHONUSERBASE`](apps.md#adding-apps-at-runtime) for `phenix ui` and `pip`. |
 | `tunneler-download` | `features` | `downloads/tunneler` isn't a directory. | Make it a directory of `phenix-tunneler` builds, or remove it. |
 | `ui.features` | `features` | A feature is unknown, is missing what it needs, or is `minimega-captures`, which has no effect. | List only `vm-mount`. |
 | `minimega-captures` | `features` | doctor can't read the minimega version. | Use a minimega build that gives a version, such as `minimega 3.4.0`. |
@@ -210,7 +213,7 @@ output gives the fix, often with the exact command.
 
 | Check | Group | What it reports |
 | :--- | :--- | :--- |
-| `apps` | `apps` | The user apps and SCORCH components on `PATH`. |
+| `apps` | `apps` | The user apps, SCORCH components, and user schedulers in `<base-dir.apps>/bin` and on `PATH`, and each program on `PATH` that one in the directory hides. |
 | `webshark` | `features` | Whether `phenix ui` serves WebShark (it does when it finds a build). |
 | `minimega-captures` | `features` | Whether minimega supports experiment captures (3.4.0 or later). |
 

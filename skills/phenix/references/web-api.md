@@ -153,8 +153,8 @@ lack it). Points that are easy to miss:
   `patch` on the VM and answer `409` for a stopped experiment.
 - `GET /schedulers` lists the scheduling algorithms as `{"schedulers":
   [{"name", "builtin"}]}`: the built-in `isolate-experiment`, `round-robin`
-  and `subnet-compute`, then each `phenix-scheduler-<name>` on the server's
-  PATH. It needs `experiments/schedule` `create`.
+  and `subnet-compute`, then each `phenix-scheduler-<name>` in
+  `<base-dir.apps>/bin` or on the server's PATH. It needs `experiments/schedule` `create`.
   `POST /experiments/{name}/schedule` also takes the built-in names with `_`
   for `-`, such as `round_robin`. An empty algorithm, or one with a `/`, is
   `400`. The experiment is locked while it is scheduled. A built-in

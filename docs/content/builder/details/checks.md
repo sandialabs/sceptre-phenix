@@ -103,7 +103,7 @@ The steps to run Preflight are in the [guide](../editor.md#preflight).
 | `Host capacity` | The `hardware.vcpus` and `hardware.memory` of each device that isn't external, against the free resources of the schedulable cluster hosts. Unset values count as 1 vCPU and 512 MB. Each device must fit on one host, and too little free memory fails the check. Too few free CPUs is only a warning, because VMs can share CPUs. |
 | `Networks` | The VLANs of the devices and the VLAN aliases of the networks, against the VLAN range of the experiment that you name, if it sets one. The aliases, against the VLANs of the running experiments. The bridges of the interfaces and the experiment's default bridge (`phenix` without an experiment), against the bridges of the schedulable hosts. A missing bridge is only a warning, because minimega creates it when the experiment starts. |
 | `Disk images` | Each drive image, by file name, against the disk images of the server. The kind must agree: a VM or ISO image for a kvm device, a container image for a container. A new image can take up to 10 seconds to show up. |
-| `Scenario apps` | Each app that the diagram's scenarios run, against the default apps, the built-in apps and the user apps on the server's `PATH`. Disabled apps don't count. |
+| `Scenario apps` | Each app that the diagram's scenarios run, against the default apps, the built-in apps and the user apps in `<base-dir.apps>/bin` or on the server's `PATH`. Disabled apps don't count. |
 
 The report gives a total, for example `Preflight: 3 passed, 1 unavailable`.
 Each issue has its code, and an issue about a device or a network has

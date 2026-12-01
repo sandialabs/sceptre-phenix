@@ -28,7 +28,8 @@ List the apps that a scenario can add to an experiment
 List the apps that a scenario can add to an experiment
 
   Lists the apps that phenix includes and the phenix-app-<name> executables
-  on this host. The default apps of each experiment are not in the list.
+  on this host, in <base-dir.apps>/bin and on PATH. The default apps of each
+  experiment are not in the list.
 ```
 
 ```text
