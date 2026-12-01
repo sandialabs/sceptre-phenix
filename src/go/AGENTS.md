@@ -155,7 +155,9 @@ The tests also enforce these:
 `cmd/phenix-app-mirror/` is the `mirror` user app, a separate binary that
 `make phenix-app-mirror` writes to `bin/phenix-app-mirror`. Read its
 [`README.md`](cmd/phenix-app-mirror/README.md) before you change its behavior
-or its metadata.
+or its metadata. When a stage fails, the app must exit with a status other than
+0, or the core takes it as a success: return errors from the stage functions,
+and do not only log them.
 
 ## Dead code
 
