@@ -794,7 +794,7 @@ func TestVrouterProcessNAT(t *testing.T) {
 
 			var v Vrouter
 
-			src, dst, err := v.processNAT(tt.md, vrouterNetIfaces())
+			src, dst, err := v.processNAT(tt.md, vrouterTopology(), vrouterNetIfaces())
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("processNAT(%v) error = nil, want an error", tt.md)
@@ -904,7 +904,7 @@ func TestVrouterProcessSNMP(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := Vrouter{}.processSNMP(tt.md)
+			got, err := Vrouter{}.processSNMP(tt.md, vrouterTopology())
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("processSNMP(%v) = %v, want an error", tt.md, got)
@@ -980,7 +980,7 @@ func TestVrouterProcessIPSecErrors(t *testing.T) {
 
 			var v Vrouter
 
-			got, err := v.processIPSec(tt.md, vrouterNetIfaces(), tt.vyos)
+			got, err := v.processIPSec(tt.md, vrouterTopology(), vrouterNetIfaces(), tt.vyos)
 			if err == nil {
 				t.Fatalf("processIPSec(%v) = %v, want an error", tt.md, got)
 			}
@@ -1000,7 +1000,7 @@ func TestVrouterProcessIPSecVyattaWithoutPeer(t *testing.T) {
 
 	var v Vrouter
 
-	if _, err := v.processIPSec(md, vrouterNetIfaces(), false); err != nil {
+	if _, err := v.processIPSec(md, vrouterTopology(), vrouterNetIfaces(), false); err != nil {
 		t.Errorf("processIPSec(%v) for Vyatta error = %v, want nil", md, err)
 	}
 }
@@ -1020,7 +1020,7 @@ func TestVrouterProcessIPSec(t *testing.T) {
 
 	var v Vrouter
 
-	given, err := v.processIPSec(site("192.168.1.1", "192.168.2.1", "psk"), vrouterNetIfaces(), true)
+	given, err := v.processIPSec(site("192.168.1.1", "192.168.2.1", "psk"), vrouterTopology(), vrouterNetIfaces(), true)
 	if err != nil {
 		t.Fatalf("processIPSec() error = %v", err)
 	}
@@ -1039,7 +1039,7 @@ func TestVrouterProcessIPSec(t *testing.T) {
 	keyOf := func(md map[string]any, nets []ifaces.NodeNetworkInterface) string {
 		t.Helper()
 
-		cfg, err := v.processIPSec(md, nets, true)
+		cfg, err := v.processIPSec(md, vrouterTopology(), nets, true)
 		if err != nil {
 			t.Fatalf("processIPSec(%v) error = %v", md, err)
 		}

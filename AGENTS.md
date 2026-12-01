@@ -311,7 +311,8 @@ image, documentation, or topology details.
 - Update `CODEOWNERS` when files or folders are added, deleted, untracked, or
   change ownership.
 - New user-facing features need a minimal README example and documentation in
-  [`docs/`](docs/).
+  [`docs/`](docs/). A feature of a built-in app (`src/go/app/`) needs the
+  documentation but no README example.
 - Keep API docs, schemas, examples, and the phēnix skill (`SKILL.md` and its
   `references/`) aligned with behavior.
 - Use issue and PR templates under `.github/`. Keep PR descriptions concise:
