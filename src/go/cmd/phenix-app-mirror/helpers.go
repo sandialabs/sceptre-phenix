@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -192,6 +193,14 @@ func restoreAsset(templates embed.FS, path, name string) error {
 	err = os.MkdirAll(filepath.Dir(path), os.FileMode(dirPerms)) //nolint:gosec // G703 the experiment's startup folder
 	if err != nil {
 		return fmt.Errorf("creating directory for %q: %w", path, err)
+	}
+
+	// the mode of the embedded file is read-only, so a file from an earlier start must go first; a directory stays
+	if old, err := os.Lstat(path); err == nil && !old.IsDir() { //nolint:gosec // G703 the experiment's startup folder
+		err = os.Remove(path) //nolint:gosec // G703 the experiment's startup folder
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("removing file %q: %w", path, err)
+		}
 	}
 
 	err = os.WriteFile(path, data, info.Mode()) //nolint:gosec // G703 the experiment's startup folder
