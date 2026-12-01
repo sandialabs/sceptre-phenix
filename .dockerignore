@@ -24,3 +24,6 @@
 **/htmlcov
 /src/python/build
 /src/python/dist
+# The image build downloads these itself (opcassets stage)
+/src/python/phenix_apps/apps/scorch/opcexport/python-*-amd64.exe
+/src/python/phenix_apps/apps/scorch/opcexport/opc_pip_packages.zip

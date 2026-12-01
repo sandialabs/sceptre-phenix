@@ -59,6 +59,9 @@ coverage.xml
 htmlcov/
 # src/python build output; build/ above covers its build directory
 /src/python/dist/
+# Files for the OPC VM, which fetch-assets.sh of opcexport downloads
+/src/python/phenix_apps/apps/scorch/opcexport/python-*-amd64.exe
+/src/python/phenix_apps/apps/scorch/opcexport/opc_pip_packages.zip
 
 # ==========================================
 # AI coding assistants and editors

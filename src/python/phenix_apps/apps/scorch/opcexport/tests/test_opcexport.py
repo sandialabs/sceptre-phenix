@@ -1,9 +1,11 @@
+import re
 import time
 from pathlib import Path
 
 import pytest
 
 from phenix_apps.apps.scorch.app import parse_metadata, validate_metadata
+from phenix_apps.apps.scorch.opcexport import opcexport
 from phenix_apps.apps.scorch.opcexport.opcexport import OPCExport, OpcexportMetadata
 from phenix_apps.common import utils
 from phenix_apps.testing.readme import readme_components
@@ -144,3 +146,65 @@ def test_stop_kills_python_and_collects_the_log(monkeypatch):
     assert killed == ["name=opc"]
     assert received == [("opc", "/opcexport/scada_to_elastic.log")]
     assert deleted == [("name=opc", "/opcexport/scada_to_elastic.log")]
+
+
+def test_check_vm_files_names_each_missing_file(tmp_path):
+    (tmp_path / "opc_pip_packages.zip").write_bytes(b"")
+
+    with pytest.raises(FileNotFoundError) as excinfo:
+        opcexport.check_vm_files(tmp_path)
+
+    message = str(excinfo.value)
+    assert message.startswith(f"python-3.8.9-amd64.exe not found in {tmp_path}.")
+    assert message.endswith(f"run 'bash {tmp_path / 'fetch-assets.sh'}'")
+
+
+def test_check_vm_files_names_both_files_when_none_is_there(tmp_path):
+    with pytest.raises(
+        FileNotFoundError,
+        match=r"^python-3\.8\.9-amd64\.exe and opc_pip_packages\.zip not found in ",
+    ):
+        opcexport.check_vm_files(tmp_path)
+
+
+def test_check_vm_files_accepts_a_complete_folder(tmp_path):
+    for name in opcexport.VM_FILES:
+        (tmp_path / name).write_bytes(b"")
+
+    opcexport.check_vm_files(tmp_path)
+
+
+def test_vm_files_are_the_ones_the_install_script_uses():
+    script = (Path(__file__).parents[1] / "install-python-opc.ps1").read_text()
+
+    for name in opcexport.VM_FILES:
+        assert f"C:\\opcexport\\{name}" in script
+
+
+def test_fetch_script_writes_the_vm_files():
+    folder = Path(__file__).parents[1]
+    fetch = (folder / "fetch-assets.sh").read_text()
+    install = (folder / "install-python-opc.ps1").read_text()
+    version = re.search(r"^PYTHON_VERSION=(\S+)$", fetch, re.MULTILINE).group(1)
+
+    assert f"python-{version}-amd64.exe" in opcexport.VM_FILES
+    assert "opc_pip_packages.zip" in fetch
+    # the install script reads the wheels from this folder of the archive
+    assert "pip_package_download" in fetch
+    assert "C:\\opcexport\\pip_package_download" in install
+
+
+def test_configure_stops_before_it_copies_when_a_file_is_missing(monkeypatch):
+    comp = component({"opc_hostname": "opc"}, monkeypatch)
+    sent = []
+    monkeypatch.setattr(utils, "mm_send", lambda *a, **k: sent.append(a))
+
+    def refuse(folder):
+        raise FileNotFoundError("missing")
+
+    monkeypatch.setattr(opcexport, "check_vm_files", refuse)
+
+    with pytest.raises(FileNotFoundError):
+        comp.configure()
+
+    assert sent == []
