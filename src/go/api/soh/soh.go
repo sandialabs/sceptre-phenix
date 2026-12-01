@@ -132,7 +132,7 @@ func GetFor(ctx context.Context, exp *types.Experiment, statusFilter string) (*N
 		// Unless it is a member of the ignore list
 		var vlanIgnoreList = []string{
 			"MGMT",
-			"MIRROR", // default in mirror app https://github.com/sandialabs/sceptre-phenix-apps/blob/92c1e8c5fd48b5da2c333aad26d13803d7e25e9d/src/go/cmd/phenix-app-mirror/types.go#L56
+			"MIRROR", // default in mirror app (cmd/phenix-app-mirror/types.go)
 		}
 
 		for _, vmIface := range vm.Networks {
