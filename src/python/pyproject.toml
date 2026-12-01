@@ -1,11 +1,11 @@
 # NOTE: pyproject.toml requires a up-to-date pip version (pip 23+)
 [build-system]
 build-backend = "setuptools.build_meta"
-requires = ["setuptools>=68.0", "wheel>=0.37.1"]
+requires = ["setuptools>=68.0", "setuptools-scm>=8", "wheel>=0.37.1"]
 
 [project]
 name = "phenix-apps"
-dynamic = ["version"]  # see section below, [tool.setuptools.dynamic]
+dynamic = ["version"]  # see section below, [tool.setuptools_scm]
 description = "phenix user apps, schedulers, and Scorch components"
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.12,<4"
@@ -84,10 +84,10 @@ phenix_apps_testing = "phenix_apps.testing.plugin"
 
 [project.urls]
 # Use PyPI-standard names here: https://docs.pypi.org/project_metadata/
-"Homepage" = "https://github.com/sandialabs/sceptre-phenix-apps/"
+"Homepage" = "https://github.com/sandialabs/sceptre-phenix/"
 "Documentation" = "https://phenix.sceptre.dev/latest/apps/"
-"Issue Tracker" = "https://github.com/sandialabs/sceptre-phenix-apps/issues"
-"Source" = "https://github.com/sandialabs/sceptre-phenix-apps"
+"Issue Tracker" = "https://github.com/sandialabs/sceptre-phenix/issues"
+"Source" = "https://github.com/sandialabs/sceptre-phenix/tree/main/src/python"
 
 # Linting/code quality tools
 # To install: pip install -e .[dev]
@@ -105,6 +105,10 @@ dev = [
     "vulture",  # checks for unused code
 ]
 
+[tool.setuptools]
+# only the package-data patterns below; else setuptools-scm adds each tracked file
+include-package-data = false
+
 [tool.setuptools.packages.find]
 where = ["."]
 
@@ -120,9 +124,13 @@ phenix_apps = [
     "apps/ignition/templates/**/*"
 ]
 
-# dynamically read version from phenix_apps.__version__
-[tool.setuptools.dynamic]
-version = {attr = "phenix_apps.__version__"}
+# The version is the phenix version: the release tag of the repository. A build
+# with no git data, such as the image build, gets it from
+# SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PHENIX_APPS.
+[tool.setuptools_scm]
+root = "../.."
+version_scheme = "no-guess-dev"
+fallback_version = "0.0.0.dev0"
 
 [tool.ruff]
 # Same as Black.
