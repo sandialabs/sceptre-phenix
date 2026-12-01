@@ -1,0 +1,13 @@
+# codespell settings for prek (run from the repository root) and for the
+# src/python Makefile (codespell --config ../../.codespellrc).
+# A skip glob matches a file name or a path, and "*" also matches "/".
+[codespell]
+ignore-words-list = ue,ot,ues,fo,nd,ist,te,parm,parms,ser,iif,iam,nin,filetest
+# UI build output, generated or binary content, and vendored templates
+skip =
+    *.svg,*.lock,*.sum,*package-lock.json,
+    docs/content/images/*,docs/content/stylesheets/*,docs/theme/*,
+    src/js/dist/*,src/go/web/public/*,
+    src/go/web/proto/*.pb.go,src/go/store/mock.go,src/go/web/rbac/known_policy.go,
+    **/*.min.js,**/*.min.css,CHANGELOG.md,
+    **/templates/mydesigner/**

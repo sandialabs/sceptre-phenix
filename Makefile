@@ -119,6 +119,7 @@ clean:
 	$(RM) -r docs/site
 	$(MAKE) -C src/go clean
 	$(MAKE) -C src/js clean
+	$(MAKE) -C src/python clean
 	$(MAKE) -C examples clean
 
 # Linting, formatting, and other static checks are handled entirely by prek.
@@ -248,6 +249,10 @@ help-all: help
 	@echo "----------------------------------------------------------------"
 	@echo "src/js targets:"
 	@$(MAKE) -C src/js help
+	@echo ""
+	@echo "----------------------------------------------------------------"
+	@echo "src/python targets:"
+	@$(MAKE) -C src/python help
 	@echo ""
 	@echo "----------------------------------------------------------------"
 	@echo "examples targets:"
