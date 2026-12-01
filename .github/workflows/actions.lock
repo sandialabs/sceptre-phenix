@@ -57,6 +57,9 @@ workflows:
         - 'docker/setup-buildx-action@v4.4.1'
     '.github/workflows/podman.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/python.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-python@v7.1.0'
     '.github/workflows/release.yml':
         - 'robgonnella/releasaurus@v1.4.0'
     '.github/workflows/security.yml':
