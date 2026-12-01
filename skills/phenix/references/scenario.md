@@ -54,7 +54,10 @@ Built-in apps that always run for every experiment: `ntp`, `serial`,
 router config for `hardware.os_type` `vyatta` or `vyos`, and the post-start
 stage configures `minirouter`. It ignores other OS types with a warning. The
 OS type `linux` still gets a Vyatta config, but it is deprecated
-(`src/go/app/vrouter.go`).
+(`src/go/app/vrouter.go`). Where `vrouter` takes the IP address of one host,
+it also takes `hostname|iface`, the address of that topology interface. The
+keys are in
+[Interface Addresses by Name](https://phenix.sceptre.dev/latest/apps/#interface-addresses-by-name).
 
 Optional apps are added explicitly in the scenario's `apps` list. Examples:
 `user-shell`, SCORCH, monitoring apps like `packetbeat`/`elasticsearch`,

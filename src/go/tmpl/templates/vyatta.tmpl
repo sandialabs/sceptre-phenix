@@ -8,6 +8,7 @@
 {{- $emulators := index . "emulators" -}}
 {{- $snat := index . "snat" -}}
 {{- $dnat := index . "dnat" -}}
+{{- $rulesets := index . "rulesets" -}}
 {{- if $vyos -}}
 #!/bin/vbash
 source /opt/vyatta/etc/functions/script-template
@@ -133,7 +134,7 @@ set qos interface eth{{ $idx }} egress {{ $emu.Name }}
         {{- end }}
     {{- end }}
 # -------------------------------- Firewall -------------------------------
-    {{- range $ruleset := $node.Network.Rulesets }}
+    {{- range $ruleset := $rulesets }}
 set firewall ipv4 name {{ $ruleset.Name }} default-action {{ $ruleset.Default }}
 set firewall ipv4 name {{ $ruleset.Name }} description '{{ $ruleset.Description }}'
         {{- range $rule := $ruleset.Rules }}
@@ -419,7 +420,7 @@ nat {
 }
 
 firewall {
-    {{- range $node.Network.Rulesets }}
+    {{- range $rulesets }}
         {{- if .Default }}
     name {{ .Name }} {
         default-action {{ .Default }}
