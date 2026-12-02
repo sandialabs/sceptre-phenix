@@ -832,7 +832,7 @@ func useContractCaptures(t *testing.T, files string) {
 
 	useCaptureSupport(t, true)
 
-	header := []string{"id", "host", "bridge", "state", "path", "vlans", "filter", "start"}
+	header := []string{"id", "member", "bridge", "state", "path", "vlans", "filter", "start"}
 	row := func(id, state string) []string {
 		file := "c" + id + ".pcapng"
 		if id == contractStoppedCapture {
@@ -923,7 +923,7 @@ func experimentCaptureErrorCases() map[string]contractErrorCase {
 
 				mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
 					if cmd.Base == "capture pcap namespace" {
-						return []*minicli.Response{mmtest.Tabular("head", []string{"id", "host", "bridge", "state"}, rows...)}
+						return []*minicli.Response{mmtest.Tabular("head", []string{"id", "member", "bridge", "state"}, rows...)}
 					}
 
 					return nil

@@ -18,7 +18,7 @@ import (
 // expCaptureHeader is the header of minimega 3.4.0's capture pcap namespace listing.
 //
 //nolint:gochecknoglobals // read-only test table
-var expCaptureHeader = []string{"id", "host", "bridge", "state", "packets", "kdrops", "path", "vlans", "filter"}
+var expCaptureHeader = []string{"id", "member", "bridge", "state", "packets", "kdrops", "path", "vlans", "filter"}
 
 // expCaptureCluster is minimega for the experiment capture commands: the real mm commands, sent to the fake minimega,
 // with test-vm running on compute1, the head node.

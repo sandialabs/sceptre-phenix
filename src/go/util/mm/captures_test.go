@@ -23,7 +23,7 @@ const (
 //
 //nolint:gochecknoglobals // read-only test table
 var namespaceCaptureHeader = []string{
-	"id", "host", "bridge", "state", "ports", "packets", "bytes", "kdrops", "pdrops", "qdrops", "lost", "late", "lag",
+	"id", "member", "bridge", "state", "ports", "packets", "bytes", "kdrops", "pdrops", "qdrops", "lost", "late", "lag",
 	"skew", "size", "path", "vlans", "filter", "start", "error",
 }
 
@@ -46,17 +46,17 @@ func TestParseNamespaceCaptures(t *testing.T) {
 	}{
 		"summary and streams, sorted by numeric ID, then host and bridge": {
 			rows: []map[string]string{
-				{"id": "10", "host": "", "bridge": "", "state": "stopped", "path": "/f/exp/files/b.pcap"},
-				{"id": "3", "host": "compute2", "bridge": "mega_bridge_exp", "state": "running", "packets": "5", "lag": "95ms"},
+				{"id": "10", "member": "", "bridge": "", "state": "stopped", "path": "/f/exp/files/b.pcap"},
+				{"id": "3", "member": "compute2", "bridge": "mega_bridge_exp", "state": "running", "packets": "5", "lag": "95ms"},
 				{
-					"id": "3", "host": "", "bridge": "", "state": "running", "ports": "4", "packets": "12", "bytes": "1200",
+					"id": "3", "member": "", "bridge": "", "state": "running", "ports": "4", "packets": "12", "bytes": "1200",
 					"kdrops": "1", "pdrops": "2", "qdrops": "3", "lost": "4", "late": "5", "lag": "300µs", "skew": "-600µs",
 					"size": "4096", "path": "/f/exp/files/a.pcapng", "vlans": "EXP_1, EXP_2,", "filter": "tcp port 80",
 					"start": "2026-11-05T10:00:00Z", "error": "",
 				},
-				{"id": "3", "host": "compute1", "bridge": "phenix", "state": "running", "packets": "3"},
-				{"id": "3", "host": "compute1", "bridge": "mega_bridge_exp", "state": "stalled", "packets": "4"},
-				{"id": "2", "host": "", "bridge": "", "state": "failed", "error": "node compute1 runs 3.3.0"},
+				{"id": "3", "member": "compute1", "bridge": "phenix", "state": "running", "packets": "3"},
+				{"id": "3", "member": "compute1", "bridge": "mega_bridge_exp", "state": "stalled", "packets": "4"},
+				{"id": "2", "member": "", "bridge": "", "state": "failed", "error": "node compute1 runs 3.3.0"},
 			},
 			want: []NamespaceCapture{
 				{ID: "2", State: "failed", Error: "node compute1 runs 3.3.0"},
@@ -92,7 +92,7 @@ func TestParseNamespaceCaptures(t *testing.T) {
 		},
 		"rows without an ID are dropped, other IDs sort after numbers": {
 			rows: []map[string]string{
-				{"id": "", "host": "compute1", "bridge": "phenix"},
+				{"id": "", "member": "compute1", "bridge": "phenix"},
 				{"id": "b", "state": "running"},
 				{"id": "a", "state": "running"},
 				{"id": "7", "state": "running"},
@@ -107,7 +107,7 @@ func TestParseNamespaceCaptures(t *testing.T) {
 			want: []NamespaceCapture{{ID: "1", State: "running", Path: "a.pcap", Format: "pcap"}},
 		},
 		"a stream with no summary row": {
-			rows: []map[string]string{{"id": "4", "host": "compute1", "bridge": "phenix", "state": "orphaned"}},
+			rows: []map[string]string{{"id": "4", "member": "compute1", "bridge": "phenix", "state": "orphaned"}},
 			want: []NamespaceCapture{{ID: "4", Streams: []CaptureStream{{Host: "compute1", Bridge: "phenix", State: "orphaned"}}}},
 		},
 		"no rows": {},
@@ -141,7 +141,7 @@ func TestParseNamespaceCapturesProperty(t *testing.T) {
 			}
 
 			row["id"] = pick("id", "", "1", "2", "10", "x")
-			row["host"] = pick("host", "", "compute1", "compute2")
+			row["member"] = pick("member", "", "compute1", "compute2")
 			row["bridge"] = pick("bridge", "", "phenix", "mega_bridge_exp")
 
 			return row
@@ -165,7 +165,7 @@ func TestParseNamespaceCapturesProperty(t *testing.T) {
 		}
 
 		for _, row := range rows {
-			if row["id"] == "" || (row["host"] == "" && row["bridge"] == "") {
+			if row["id"] == "" || (row["member"] == "" && row["bridge"] == "") {
 				continue
 			}
 
@@ -175,7 +175,7 @@ func TestParseNamespaceCapturesProperty(t *testing.T) {
 			}
 
 			if !slices.ContainsFunc(captures[i].Streams, func(s CaptureStream) bool {
-				return s.Host == row["host"] && s.Bridge == row["bridge"]
+				return s.Host == row["member"] && s.Bridge == row["bridge"]
 			}) {
 				t.Fatalf("capture %s has no stream for row %v", row["id"], row)
 			}
@@ -183,12 +183,12 @@ func TestParseNamespaceCapturesProperty(t *testing.T) {
 	})
 }
 
-// GetNamespaceCaptures reads the listing in the namespace, keeps the empty host of a summary row though mmcli
-// names the answering host, and reports a failed read as an error.
+// GetNamespaceCaptures reads the listing in the namespace, finds the summary row by its empty member though mmcli
+// names the answering host in every row, and reports a failed read as an error.
 func TestGetNamespaceCaptures(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	listing := []*minicli.Response{mmtest.Tabular("head", namespaceCaptureHeader,
 		namespaceRow(map[string]string{"id": "1", "state": "running", "path": "exp/files/a.pcapng"}),
-		namespaceRow(map[string]string{"id": "1", "host": "compute1", "bridge": "phenix", "state": "running"}),
+		namespaceRow(map[string]string{"id": "1", "member": "compute1", "bridge": "phenix", "state": "running"}),
 	)}
 
 	tests := map[string]struct {
@@ -207,12 +207,12 @@ func TestGetNamespaceCaptures(t *testing.T) { //nolint:paralleltest // shares th
 			}},
 			sent: []string{inExp("capture pcap namespace")},
 		},
-		"a listing without a host column has only streams": {
+		"a listing without a member column has only streams, of no host": {
 			answer: supportedAnswer,
 			resps: []*minicli.Response{
 				mmtest.Tabular("head", []string{"id", "bridge", "state"}, []string{"1", "phenix", "running"}),
 			},
-			want: []NamespaceCapture{{ID: "1", Streams: []CaptureStream{{Host: "head", Bridge: "phenix", State: "running"}}}},
+			want: []NamespaceCapture{{ID: "1", Streams: []CaptureStream{{Bridge: "phenix", State: "running"}}}},
 			sent: []string{inExp("capture pcap namespace")},
 		},
 		"a failed read is an error": {
