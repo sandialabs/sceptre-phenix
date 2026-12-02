@@ -249,9 +249,10 @@ jobs:
 
       # SPDX SBOMs from syft, as the loaded images carry no BuildKit attestations;
       # a release attaches them and fails without them, other builds keep them as an artifact.
-      # sbom-action does not create the directory of its output-file.
-      - name: Create the SBOM directory
-        run: mkdir -p build/sbom
+      # sbom-action does not create the directory of its output-file, and
+      # dpkg-deb -x does not create the parents of its target directory.
+      - name: Create the SBOM directories
+        run: mkdir -p build/sbom build/sbom-root
       - name: SBOM of the phenix image
         continue-on-error: ${{ !env.RELEASE_TAG }}
         uses: anchore/sbom-action@v0.24.2
