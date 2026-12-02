@@ -21,10 +21,12 @@ const (
 
 const (
 	namespaceCaptureCmd = "capture pcap namespace"
-	bridgeMirrorsCmd    = "bridge mirrors"
-	minSnaplen          = 14
-	maxSnaplen          = 65535
-	maxFilterLength     = 1024
+	// memberColumn is the column of the capture pcap namespace listing that names a stream's host.
+	memberColumn     = "member"
+	bridgeMirrorsCmd = "bridge mirrors"
+	minSnaplen       = 14
+	maxSnaplen       = 65535
+	maxFilterLength  = 1024
 )
 
 // ErrInvalidCaptureOption is wrapped by the error of a capture start whose snaplen, format or host is not valid.
@@ -285,9 +287,10 @@ func bridgeMirror(host string, row map[string]string) BridgeMirror {
 	}
 }
 
-// parseNamespaceCaptures groups the rows of a capture pcap namespace listing by id. The row with an empty host
-// and bridge is a capture's summary; mmcli keeps minimega's own host column, so the head node's name does not fill
-// it. The other rows are its streams. A row with no id is dropped.
+// parseNamespaceCaptures groups the rows of a capture pcap namespace listing by id. The row with an empty member
+// and bridge is a capture's summary. minimega names a stream's host in its member column: the host key of a mapped
+// row is the minimega node that answered, never empty, so it cannot tell a summary from a stream. The other rows
+// are its streams. A row with no id is dropped.
 func parseNamespaceCaptures(rows []map[string]string) []NamespaceCapture {
 	var (
 		captures   []NamespaceCapture
@@ -311,7 +314,7 @@ func parseNamespaceCaptures(rows []map[string]string) []NamespaceCapture {
 
 		c := &captures[i]
 
-		if row[hostColumn] == "" && row["bridge"] == "" {
+		if row[memberColumn] == "" && row["bridge"] == "" {
 			if !summarized[id] {
 				summarized[id] = true
 
@@ -322,7 +325,7 @@ func parseNamespaceCaptures(rows []map[string]string) []NamespaceCapture {
 		}
 
 		c.Streams = append(c.Streams, CaptureStream{
-			Host:            row[hostColumn],
+			Host:            row[memberColumn],
 			Bridge:          row["bridge"],
 			State:           row[stateColumn],
 			CaptureCounters: captureCounters(row),

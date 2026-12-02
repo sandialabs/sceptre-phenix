@@ -23,7 +23,7 @@ const testExp = "exp1"
 //
 //nolint:gochecknoglobals // read-only test table
 var namespaceHeader = []string{
-	"id", "host", "bridge", "state", "ports", "packets", "bytes", "kdrops", "pdrops", "qdrops", "lost", "late", "lag",
+	"id", "member", "bridge", "state", "ports", "packets", "bytes", "kdrops", "pdrops", "qdrops", "lost", "late", "lag",
 	"skew", "size", "path", "vlans", "filter", "start", "error",
 }
 
