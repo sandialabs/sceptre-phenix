@@ -112,10 +112,12 @@ above they are nested under `vmstats.*` in Elasticsearch, for example
 `vmstats.r`.
 
 References:
+
 - https://www.redhat.com/sysadmin/linux-commands-vmstat
 - https://linux.die.net/man/8/vmstat
 
 Data collected:
+
 - Procs
     - r: The number of runnable processes (running or waiting for run times)
     - b: The number of processes in uninterruptible sleep.

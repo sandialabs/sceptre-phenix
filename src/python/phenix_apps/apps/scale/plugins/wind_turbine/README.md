@@ -5,6 +5,7 @@ The **Wind Turbine Plugin** is a domain-specific plugin for the Scale App design
 ## Architecture
 
 Each "Wind Turbine" asset is composed of **6 distinct containers** connected by a private internal network:
+
 1.  **Main Controller**: Runs control logic, DNP3 server, and Modbus client.
 2.  **Signal Converter**: Simulates Anemometer (Wind Speed/Dir).
 3.  **Yaw Controller**: Simulates nacelle rotation.
@@ -118,6 +119,7 @@ The Wind Turbine plugin overrides the default Scale app template to support its 
 ## Generated Artifacts
 
 For each node, the plugin generates:
+
 1.  **Minimega Config**: Launches the containers and configures networking.
 2.  **OT-Sim Configs**: XML files for every module (Logic, Modbus, DNP3) in every container.
 3.  **Tarball**: A `wind-configs.tgz` file containing all XMLs, injected into the VM.

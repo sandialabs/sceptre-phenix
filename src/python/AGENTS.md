@@ -122,6 +122,14 @@ the README's existing title. When a change adds, removes or rewords a log
 message or error, update the README's troubleshooting table to match. Test the
 examples with `phenix_apps.testing.readme`.
 
+The docs site shows each app and component README: a page in
+`docs/content/apps/` or `docs/content/scorch/` includes the file. For a new
+README, add that page, its `nav` entry in `docs/mkdocs.yml`, and a row in the
+table of `docs/content/apps.md` or `docs/content/scorch.md`. Python-Markdown
+renders the page, so put a blank line before each list and indent a nested
+list by four spaces. If the README has no level 1 heading, put one in the
+page above the include line.
+
 ### Scale Plugins
 
 Plugins subclass `ScalePlugin` from `phenix_apps/apps/scale/interface.py`,
