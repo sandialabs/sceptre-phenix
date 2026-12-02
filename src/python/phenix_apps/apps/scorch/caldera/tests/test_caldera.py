@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 from pathlib import Path
 from unittest import mock
@@ -95,6 +96,31 @@ def test_operation_body_is_json_safe():
     )
     body = out[out.index("-d '") + 4 : out.rindex("'")]
     assert json.loads(body)["name"] == name
+
+
+@pytest.mark.parametrize(
+    "name", ["operator's-run", "a'$(echo INJECTED)'b", "'it''s' quoted"]
+)
+def test_operation_body_stays_one_shell_argument(name):
+    op = {"name": name, "adversary": "a'1", "facts": "f", "planner": "p"}
+    out = (
+        TemplateLookup([str(TEMPLATES)])
+        .get_template("new_operation.mako")
+        .render(op=op)
+    )
+    argument = out[out.index("-d '") + 3 :]
+
+    shown = subprocess.run(
+        ["sh", "-c", f"printf %s {argument}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert shown.returncode == 0, shown.stderr
+    body = json.loads(shown.stdout)
+    assert body["name"] == name
+    assert body["adversary"]["adversary_id"] == "a'1"
 
 
 def make_app(**cfg):
