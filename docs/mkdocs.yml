@@ -60,6 +60,9 @@ markdown_extensions:
       line_spans: __span
       pygments_lang_class: true
   - pymdownx.inlinehilite
+  # the app READMEs use GitHub alerts (> [!NOTE]); show them as admonitions
+  - pymdownx.quotes:
+      callouts: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -123,6 +126,45 @@ nav:
     - Examples: examples.md
     - Scorch: scorch.md
     - State of Health: state-of-health.md
+    # Each page below shows the README of the app or component, from its source directory.
+    - User Apps:
+      - caldera: apps/caldera/README.md
+      - harden: apps/harden/README.md
+      - helics: apps/helics/README.md
+      - ignition: apps/ignition/README.md
+      - mgmt_tap: apps/mgmt_tap/README.md
+      - mirror: apps/mirror/README.md
+      - ot-sim: apps/otsim/README.md
+      - protonuke: apps/protonuke/README.md
+      - scale:
+        - Overview: apps/scale/README.md
+        - builtin Plugin: apps/scale/plugins/builtin/README.md
+        - wind_turbine Plugin: apps/scale/plugins/wind_turbine/README.md
+      - sceptre: apps/sceptre/README.md
+      - wind-turbine: apps/wind_turbine/README.md
+    - Scorch Components:
+      - art: scorch/art/README.md
+      - caldera: scorch/caldera/README.md
+      - cc: scorch/cc/README.md
+      - collector: scorch/collector/README.md
+      - disruption: scorch/disruption/README.md
+      - erspan: scorch/erspan/README.md
+      - ettercap: scorch/ettercap/README.md
+      - hoststats: scorch/hoststats/README.md
+      - iperf: scorch/iperf/README.md
+      - kafka: scorch/kafka/README.md
+      - mm: scorch/mm/README.md
+      - opcexport: scorch/opcexport/README.md
+      - pcap: scorch/pcap/README.md
+      - pipe: scorch/pipe/README.md
+      - providerdata: scorch/providerdata/README.md
+      - qos: scorch/qos/README.md
+      - rtds: scorch/rtds/README.md
+      - snort: scorch/snort/README.md
+      - ssh: scorch/ssh/README.md
+      - tcpdump: scorch/tcpdump/README.md
+      - trafficgen: scorch/trafficgen/README.md
+      - vmstats: scorch/vmstats/README.md
     - Apps Repository Migration: apps-migration.md
   - Networking:
     - Bridge Mode: bridge-mode.md

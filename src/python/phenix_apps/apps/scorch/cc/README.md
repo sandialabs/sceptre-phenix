@@ -59,17 +59,17 @@ A VM-level command:
 ## Types
 
 - Stage-level command types
-  - `reset`: reset miniccc state, by clearing the filter and deleting all
-    commands and responses. **WARNING**: THIS WILL INTERFERE WITH OPERATION OF
-    MANY COMPONENTS! Reset should only be used at the start or end of a run or a
-    loop (use with special care in loops!).
-  - `exec`: execute a command (`cc exec`), against the optional `filter`.
+    - `reset`: reset miniccc state, by clearing the filter and deleting all
+      commands and responses. **WARNING**: THIS WILL INTERFERE WITH OPERATION OF
+      MANY COMPONENTS! Reset should only be used at the start or end of a run or a
+      loop (use with special care in loops!).
+    - `exec`: execute a command (`cc exec`), against the optional `filter`.
 - VM-level command types
-  - `exec`: execute a command (`cc exec`) on the VM.
-  - `background`: execute a command in the background (the component continues).
-  - `send`: send a file (host -> VM).
-  - `recv`: receive a file (VM -> host).
-  - `reset`: the same reset as the stage-level `reset`.
+    - `exec`: execute a command (`cc exec`) on the VM.
+    - `background`: execute a command in the background (the component continues).
+    - `send`: send a file (host -> VM).
+    - `recv`: receive a file (VM -> host).
+    - `reset`: the same reset as the stage-level `reset`.
 
 ## Notes on the `exec` and `background` Type
 
