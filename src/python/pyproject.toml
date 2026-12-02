@@ -102,6 +102,7 @@ dev = [
     "types-python-dateutil",  # mypy stubs
     "types-PyYAML",  # mypy stubs
     "types-requests",  # mypy stubs
+    "vermin>=1.6",  # checks that the opcexport scripts for the OPC VM run on its Python
     "vulture",  # checks for unused code
 ]
 
@@ -149,6 +150,11 @@ exclude = [
     "phenix_apps/apps/sceptre/templates/mydesigner/",
     "phenix_apps/apps/ignition/templates/", # Jython 2.7 scripts
 ]
+
+# The OPC VM runs these scripts on the Python 3.8 that opcexport installs there
+[tool.ruff.per-file-target-version]
+"phenix_apps/apps/scorch/opcexport/scada_to_elastic.py" = "py38"
+"phenix_apps/apps/scorch/opcexport/delete_scada_to_elastic.py" = "py38"
 
 [tool.ruff.lint]
 select = [
@@ -219,7 +225,7 @@ disable_error_code = ["annotation-unchecked"]
 
 # Third-party libraries that ship no type information (and have no stubs).
 [[tool.mypy.overrides]]
-module = ["asyncua.*", "kafka.*", "lxml.*", "mako.*", "minimega.*", "myscada.*", "paramiko.*"]
+module = ["asyncua.*", "kafka.*", "lxml.*", "mako.*", "minimega.*", "myscada.*", "paramiko.*", "vermin.*"]
 ignore_missing_imports = true
 
 # DEBT: modules with pre-existing type errors. Burn this list down; it must
