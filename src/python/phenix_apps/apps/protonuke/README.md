@@ -28,12 +28,12 @@ The result of this would be for the following files to be injected into the
 
 ```shell
 # injected into client node at /etc/default/protonuke
-PROTONUKE_ARGS=-http 192.168.1.254
+PROTONUKE_ARGS="-http 192.168.1.254"
 ```
 
 ```shell
 # injected into server node at /etc/default/protonuke
-PROTONUKE_ARGS=-serve -http
+PROTONUKE_ARGS="-serve -http"
 ```
 
 This assumes the `protonuke` image available as a default image config is being used.
