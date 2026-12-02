@@ -3,6 +3,7 @@ import time
 from pathlib import Path
 
 import pytest
+import vermin
 
 from phenix_apps.apps.scorch.app import parse_metadata, validate_metadata
 from phenix_apps.apps.scorch.opcexport import opcexport
@@ -179,6 +180,19 @@ def test_vm_files_are_the_ones_the_install_script_uses():
 
     for name in opcexport.VM_FILES:
         assert f"C:\\opcexport\\{name}" in script
+
+
+@pytest.mark.parametrize("name", ["scada_to_elastic.py", "delete_scada_to_elastic.py"])
+def test_vm_scripts_run_on_the_python_of_the_vm(name):
+    # python-3.8.9-amd64.exe installs Python 3.8 in the OPC VM
+    major, minor = opcexport.VM_FILES[0].split("-")[1].split(".")[:2]
+    config = vermin.Config()
+    config.set_eval_annotations(True)
+    source = (Path(__file__).parents[1] / name).read_text()
+
+    needed = vermin.visit(source, config).minimum_versions()[1]
+
+    assert needed <= (int(major), int(minor))
 
 
 def test_fetch_script_writes_the_vm_files():
