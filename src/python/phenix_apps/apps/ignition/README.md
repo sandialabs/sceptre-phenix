@@ -7,8 +7,9 @@
 Configures an Inductive Automation Ignition Gateway 8.3 SCADA master at experiment start.
 The app renders one DNP3 device connection per RTU and names the RTU's points after
 the infrastructure devices behind them, read from the `ot-sim` app in the same scenario
-(see [Point mapping from ot-sim](#point-mapping-from-ot-sim)). RTUs that ot-sim does not
+(see [Point mapping from ot-sim](#points)). RTUs that ot-sim does not
 define are discovered instead.
+
 * With `perspective`, the app additionally generates a basic Perspective table for
 viewing data and sending commands.
 * With `api`, a WebDev resource exposes the tags over HTTP: `GET` to read, and `POST` to
@@ -159,14 +160,15 @@ only return points the outstation assigns to that event class.
 ### Perspective dashboards
 
 A basic Perspective HMI is generated with:
+
 * an overview tab (per-RTU connection status table)
 * one dashboard tab per RTU showing every tag's value and description
 * a simple popup for sending commands. The `DNP3 Command` button above each table, or
 double-clicking a row, opens the DNP3 command popup to send one of:
-  * CROB commands
-  * analog output setpoints (Group 41 variation 1 Int32, 2 Int16, 3 Float32, or
-    4 Float64)
-  * on-demand class/integrity data polls
+    * CROB commands
+    * analog output setpoints (Group 41 variation 1 Int32, 2 Int16, 3 Float32, or
+      4 Float64)
+    * on-demand class/integrity data polls
 
 ### Browser auto-open
 

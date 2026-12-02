@@ -110,7 +110,8 @@ def docs_page(path):
     path = re.sub(r"(^|/)index\.md$", "", path.strip("/"))  # the Markdown copy of a page
     if path.split("/")[-1] == "index":  # an index page has the URL of its directory
         return None
-    candidates = [DOCS_DIR / "index.md"] if not path else [DOCS_DIR / f"{path}.md", DOCS_DIR / path / "index.md"]
+    names = (f"{path}.md", f"{path}/index.md", f"{path}/README.md") if path else ("index.md",)
+    candidates = [DOCS_DIR / name for name in names]
     return next((c for c in candidates if c.is_file()), None)
 
 

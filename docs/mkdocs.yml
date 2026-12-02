@@ -64,6 +64,9 @@ markdown_extensions:
       line_spans: __span
       pygments_lang_class: true
   - pymdownx.inlinehilite
+  # the app READMEs use GitHub alerts (> [!NOTE]); show them as admonitions
+  - pymdownx.quotes:
+      callouts: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -84,9 +87,10 @@ plugins:
       markdown_description: >-
         phēnix defines, deploys, and manages cyber experiments on minimega.
         Each link below is the Markdown text of one page of this
-        documentation, in the order of the paths: the guides, then the Builder
-        (builder/), then the CLI reference (cli/). The agent skills for phēnix
-        are at https://github.com/sandialabs/sceptre-phenix/tree/main/skills.
+        documentation, in the order of the paths: the guides, then the user
+        apps (apps/), the Builder (builder/), the CLI reference (cli/), and the
+        SCORCH components (scorch/). The agent skills for phēnix are at
+        https://github.com/sandialabs/sceptre-phenix/tree/main/skills.
       full_output: llms-full.txt
       # The pattern takes every page. An entry after it gives a description
       # to a page whose title says too little in a flat list.
@@ -97,8 +101,11 @@ plugins:
           - apps.md: phēnix apps, which change an experiment at each stage
           - configuration.md: The config file types, such as Topology, Scenario, and Experiment
           - user-administration.md: Authentication, users, roles, and API tokens
+          - apps/caldera/README.md: The caldera user app
+          - apps/scale/README.md: The scale user app, which adds many VMs to a topology
           - builder/index.md: The Builder, which draws a topology in the browser and publishes it as configs
           - cli/index.md: The phenix command and its global flags
+          - scorch/caldera/README.md: The caldera SCORCH component
 
 nav:
   - Home: index.md
@@ -149,6 +156,46 @@ nav:
     - Examples: examples.md
     - Scorch: scorch.md
     - State of Health: state-of-health.md
+    # Each page below shows the README of the app or component, from its source directory.
+    - User Apps:
+      - caldera: apps/caldera/README.md
+      - harden: apps/harden/README.md
+      - helics: apps/helics/README.md
+      - ignition: apps/ignition/README.md
+      - mgmt_tap: apps/mgmt_tap/README.md
+      - mirror: apps/mirror/README.md
+      - nsm: apps/nsm/README.md
+      - ot-sim: apps/otsim/README.md
+      - protonuke: apps/protonuke/README.md
+      - scale:
+        - Overview: apps/scale/README.md
+        - builtin Plugin: apps/scale/plugins/builtin/README.md
+        - wind_turbine Plugin: apps/scale/plugins/wind_turbine/README.md
+      - sceptre: apps/sceptre/README.md
+      - wind-turbine: apps/wind_turbine/README.md
+    - Scorch Components:
+      - art: scorch/art/README.md
+      - caldera: scorch/caldera/README.md
+      - cc: scorch/cc/README.md
+      - collector: scorch/collector/README.md
+      - disruption: scorch/disruption/README.md
+      - erspan: scorch/erspan/README.md
+      - ettercap: scorch/ettercap/README.md
+      - hoststats: scorch/hoststats/README.md
+      - iperf: scorch/iperf/README.md
+      - kafka: scorch/kafka/README.md
+      - mm: scorch/mm/README.md
+      - opcexport: scorch/opcexport/README.md
+      - pcap: scorch/pcap/README.md
+      - pipe: scorch/pipe/README.md
+      - providerdata: scorch/providerdata/README.md
+      - qos: scorch/qos/README.md
+      - rtds: scorch/rtds/README.md
+      - snort: scorch/snort/README.md
+      - ssh: scorch/ssh/README.md
+      - tcpdump: scorch/tcpdump/README.md
+      - trafficgen: scorch/trafficgen/README.md
+      - vmstats: scorch/vmstats/README.md
     - App Migration Guide: app-migration-guide.md
     - Apps Repository Migration: apps-migration.md
   - Networking:
