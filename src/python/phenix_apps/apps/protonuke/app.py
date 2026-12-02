@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from phenix_apps.apps import AppBase
@@ -49,8 +50,11 @@ class Protonuke(AppBase):
                     "dst": "/etc/default/protonuke",
                 }
 
+                # sh and systemd read a double-quoted value with these escapes the same
+                value = re.sub(r'(["\\$`])', r"\\\1", args)
+
                 with path.open("w") as f:
-                    f.write(f"PROTONUKE_ARGS = {args}")
+                    f.write(f'PROTONUKE_ARGS="{value}"\n')
 
             self.add_inject(hostname=hostname, inject=kwargs)
 
