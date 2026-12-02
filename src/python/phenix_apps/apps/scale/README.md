@@ -3,6 +3,7 @@
 The **Scale App** is a specialized Phenix application designed for high-volume simulations. Unlike standard apps that map one host in the topology to one configuration, the Scale app uses **Plugins** to algorithmically generate large-scale topologies (hundreds or thousands of nodes) from concise metadata profiles.
 
 The app is designed to be used in two ways:
+
 1.  **Nested Containers (Primary)**: Running multiple containers inside VMs that have Minimega installed within them. This allows for high-density simulations where a single VM hosts many lightweight containers.
 2.  **VM Scaling**: Simply deploying a large number of VMs by themselves without nested containers. This mode is illustrated by the `builtin` plugin, which can scale standard VMs based on a count.
 
@@ -39,6 +40,7 @@ Because Phenix orchestrators run lifecycle stages as separate process executions
 
 #### 1. Configure Stage (`phenix-app-scale configure`)
 This stage defines the experiment topology (VMs, networks, injections).
+
 *   Validates profiles.
 *   Calculates node counts.
 *   Generates VM specifications (CPU, RAM, Image).
@@ -46,6 +48,7 @@ This stage defines the experiment topology (VMs, networks, injections).
 
 #### 2. Post-Start Stage (`phenix-app-scale post-start`)
 This stage runs after VMs are active. It generates runtime configurations (Minimega files).
+
 *   Generates Minimega (`.mm`) configuration files for each node.
 *   Injects runtime configurations into VMs.
 *   Configures networking (IPs, Routes) inside the VMs via Minimega Command and Control (CC).
@@ -101,6 +104,7 @@ spec:
 While the Scale app provides a common schema, plugins are free to interpret these fields according to their domain logic.
 
 **Example: The `count` field**
+
 *   **`builtin` Plugin**: `count` refers to the number of **Virtual Machines** to deploy.
 *   **`wind_turbine` Plugin**: `count` refers to the number of **Wind Turbines** (assets) to simulate. Since one turbine consists of 6 containers, the plugin calculates the actual number of VMs based on `containers_per_node`.
 
@@ -124,6 +128,7 @@ plugin:
 The default plugin for generic infrastructure scaling.
 
 **Modes:**
+
 1.  **VM Scaling**: Set `count`. Creates `count` number of VMs.
 2.  **Container Scaling**: Set `containers` and `containers_per_node`. Calculates required VMs to host the containers.
 
@@ -228,6 +233,7 @@ class MyPlugin(ScalePlugin):
 Plugins can be **Internal** (built into `phenix-apps`) or **External** (installed via separate Python packages).
 
 ### Internal Plugins
+
 1.  Create a class inheriting from `phenix_apps.apps.scale.interface.ScalePlugin`.
 2.  Implement the abstract methods.
 3.  Decorate with `@register_plugin("my_plugin_name", "1.0.0", deprecated=False)`.

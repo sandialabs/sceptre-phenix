@@ -235,6 +235,9 @@ redirects the old issue link to the new issue. Open new issues on
   changelog lists the changes of both.
 * **A wheel in each release.** Each phēnix release has the `phenix-apps`
   wheel as a release file.
+* **App documentation in the docs.** The docs show the README of each
+  [user app](apps.md#available-user-apps) that has one, and of each
+  [SCORCH component](scorch.md#user-defined-components).
 * **One set of checks.** The apps use the lint hooks of `sceptre-phenix`.
   The mirror app builds and tests with the core, against the current phēnix
   packages.

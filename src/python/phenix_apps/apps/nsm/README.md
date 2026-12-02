@@ -54,7 +54,7 @@ A listed VM must be a booting Linux VM that takes injects: the app refuses exter
 
 ## Examples
 
-With the [mirror app](../../../../go/cmd/phenix-app-mirror/README.md) sending `EXP` traffic to the VM's `span` interface, listing the VM is all the nsm app needs:
+With the [mirror app](https://github.com/sandialabs/sceptre-phenix/tree/main/src/go/cmd/phenix-app-mirror) sending `EXP` traffic to the VM's `span` interface, listing the VM is all the nsm app needs:
 
 ```yaml
 apps:
