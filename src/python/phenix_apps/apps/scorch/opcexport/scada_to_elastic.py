@@ -19,9 +19,10 @@ import logging
 import platform
 import sys
 from configparser import ConfigParser
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import Dict
 
 from asyncua import Client, Node
 from asyncua.common.subscription import DataChangeNotif
@@ -87,7 +88,7 @@ async def index_exists(es_obj: AsyncElasticsearch, index: str) -> bool:
 class SubscriptionHandler:
     def __init__(self, es_queue: asyncio.Queue) -> None:
         self.es_queue = es_queue
-        self.types_cache: dict[str, str] = {}
+        self.types_cache: Dict[str, str] = {}
 
     async def datachange_notification(
         self, node: Node, val: float, data: DataChangeNotif
@@ -334,7 +335,9 @@ async def main():
             "agent": {"type": "scada-to-elastic", "version": __version__},
             "observer": {
                 "hostname": platform.node(),
-                "geo": {"timezone": str(datetime.now(UTC).astimezone().tzinfo)},
+                "geo": {
+                    "timezone": str(datetime.now(timezone.utc).astimezone().tzinfo)
+                },
             },
             "network": {
                 "protocol": "opc-ua",
