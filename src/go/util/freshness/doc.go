@@ -31,6 +31,7 @@
 //	minimega version        util/mm minimegaVersion                the process            a restart                               not reported (run info, captures)
 //	stopped exp. captures   api/capture kept                       100 per experiment     the run's end; the file's deletion      not reported (state stopped)
 //	VLAN blacklist removal  util/mm blacklistRemoval               until a redial         mmcli.Redials changes; ForgetCluster    not reported (a stale true fails the removal)
+//	cc with-filter support  util/mm ccWithFilter                   until a redial         mmcli.Redials changes; ForgetCluster    not reported (a rejected command sets it false)
 //
 // The experiment file lists also hold the capture format of each headnode file, read from its first bytes once for
 // each listing.

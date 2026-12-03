@@ -145,6 +145,12 @@ phēnix and its applications rely on minimega's command and control infrastructu
 * **File Operations**: Files are sent to VMs using `cc send`.
 * **State of Health**: Health metrics are collected via C2 probes (e.g., `ip addr`, `systemctl`, `pgrep`).
 
+phēnix sends each of these commands to one VM. With a minimega that has `cc with-filter`, the command names its VM itself (`cc with-filter uuid=<uuid> exec ...`), so these commands set no `cc filter` and any number of them can be posted at the same time. With an older minimega, phēnix sets the namespace's `cc filter`, posts the command and clears the filter, one command at a time for each experiment. phēnix reads the head node's `help cc` to tell the two apart, again each time it reconnects to minimega. If a compute node then rejects `cc with-filter` because it runs an older minimega than the head node, phēnix logs a warning and sets the filter for every command until it reconnects.
+
+One part of phēnix sets `cc filter` on every minimega: the script of the `commands` of the topology nodes, which runs when an experiment starts. It sets `cc filter name=<vm>` for each node in turn and ends with `clear cc filter`.
+
+A `cc filter` is shared by the programs that have not set one of their own. Each `phenix mm` or `minimega -e` command is a new connection to minimega, so a `cc filter` that you set with one of them is used by your next command only if nothing changed it in between: it can be replaced or cleared by a command that phēnix sends, and an unfiltered `cc exec` of yours can pick up a filter that phēnix has set. On a minimega with `cc with-filter` this happens only while the script of an experiment start runs; on an older minimega it happens with every command phēnix sends. Name the filter in the command (`phenix mm -n <experiment name> cc with-filter name=<vm> exec ...`) where minimega has it.
+
 ## Daemon Configuration and Socket Access
 
 By default, phēnix connects to minimega via a UNIX domain socket.

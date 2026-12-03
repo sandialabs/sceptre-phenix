@@ -4,11 +4,12 @@ import "time"
 
 // ForgetCluster drops what is reused from minimega's earlier answers (the
 // headnode's name, the cluster hosts, their disk usage, the images behind
-// snapshot disks, minimega's version and whether it can remove a blacklisted
-// VLAN), so the next calls ask minimega again.
+// snapshot disks, minimega's version, whether it can remove a blacklisted VLAN
+// and whether it has `cc with-filter`), so the next calls ask minimega again.
 func ForgetCluster() {
 	forgetVersion()
 	forgetBlacklistRemoval()
+	forgetCCWithFilter()
 
 	headnode.mu.Lock()
 	headnode.name = ""

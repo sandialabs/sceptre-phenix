@@ -156,7 +156,7 @@ func (Minimega) VLANBlacklistRemovable(opts ...Option) (bool, error) {
 		return false, fmt.Errorf("reading minimega help for clear vlans: %w", err)
 	}
 
-	removable = usageHasBlacklistRemoval(help)
+	removable = usageHasCommand(help, "clear", "vlans", "blacklist")
 
 	blacklistRemoval.mu.Lock()
 	blacklistRemoval.known, blacklistRemoval.removable, blacklistRemoval.redials = true, removable, redials
@@ -172,9 +172,10 @@ func forgetBlacklistRemoval() {
 	blacklistRemoval.mu.Unlock()
 }
 
-// usageHasBlacklistRemoval reports whether a usage line of minimega help text
-// is `clear vlans blacklist ...`. The long help text is not a usage line.
-func usageHasBlacklistRemoval(help string) bool {
+// usageHasCommand reports whether a usage line of minimega help text starts
+// with the given words, such as `clear vlans blacklist`. The long help text
+// is not a usage line.
+func usageHasCommand(help string, words ...string) bool {
 	usage := false
 
 	for line := range strings.SplitSeq(help, "\n") {
@@ -184,8 +185,7 @@ func usageHasBlacklistRemoval(help string) bool {
 		case strings.TrimSpace(line) == "":
 			usage = false
 		case usage:
-			if fields := strings.Fields(line); len(fields) >= 3 &&
-				fields[0] == "clear" && fields[1] == "vlans" && fields[2] == "blacklist" {
+			if fields := strings.Fields(line); len(fields) >= len(words) && slices.Equal(fields[:len(words)], words) {
 				return true
 			}
 		}

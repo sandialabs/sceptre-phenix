@@ -228,8 +228,8 @@ func TestUsageHasBlacklistRemoval(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := usageHasBlacklistRemoval(tc.help); got != tc.want {
-				t.Errorf("usageHasBlacklistRemoval(%q) = %t, want %t", tc.help, got, tc.want)
+			if got := usageHasCommand(tc.help, "clear", "vlans", "blacklist"); got != tc.want {
+				t.Errorf("usageHasCommand(%q, clear vlans blacklist) = %t, want %t", tc.help, got, tc.want)
 			}
 		})
 	}

@@ -549,3 +549,17 @@ for minimega as needed; a single argument is sent as-is, so
 `phenix mm -n my-exp "vm info"` passes a whole minimega command line. The
 command exits non-zero, and logs the error, when minimega reports an error or
 the connection to minimega is lost, so scripts can check its exit status.
+
+phenix sends each of its own C2 commands (SoH probes, `phenix vm` C2 routes,
+the Go apps' `ExecC2Command`) to one VM. With a minimega that has
+`cc with-filter` (a usage line in the head node's `help cc`, read again after
+each reconnect) the command names the VM
+(`cc with-filter uuid=<uuid> exec ...`) and sets no `cc filter`. With an older
+minimega, or once a compute node has rejected `cc with-filter`, phenix sets the
+namespace's `cc filter`, posts the command and clears the filter, one command
+at a time for each experiment. The script of the topology nodes' `commands`,
+which runs at experiment start, sets `cc filter name=<vm>` per node and ends
+with `clear cc filter` on every minimega. So a `cc filter` set by hand with
+`phenix mm` is not reliable: each `phenix mm` is a new connection, and uses
+the filter that was set last by any program. To reach one VM by hand, prefer
+`phenix mm -n my-exp cc with-filter name=<vm> exec <command>`.

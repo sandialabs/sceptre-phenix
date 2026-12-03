@@ -2146,65 +2146,8 @@ func (m Minimega) ExecC2Command(opts ...C2Option) (string, error) { //nolint:fun
 	}
 
 	// exec posts a cc command for this VM alone and returns its ID on the VM's
-	// host: each host numbers its cc commands itself. `cc filter` is one setting
-	// for the whole namespace, applied to every cc command posted while it is
-	// set, so the namespace's cc lock is held from setting it until it has been
-	// cleared again. Left set, it would also keep later unfiltered cc commands
-	// (such as `phenix mm cc ...`) from reaching any other VM.
-	exec := func(cmd string) (string, error) {
-		defer ccLocks.lock(o.ns)()
-
-		c := mmcli.NewNamespacedCommand(o.ns)
-
-		// Filter by UUID where we have one. `cc filter name=` falls through to
-		// an implicit tag filter matched against the VM name with a plain
-		// string compare
-		if vmUUID != "" {
-			c.Command = "cc filter uuid=" + vmUUID
-		} else {
-			c.Command = "cc filter name=" + vmName
-		}
-
-		if err := mmcli.ErrorResponse(mmcli.RunContext(o.ctx, c)); err != nil {
-			return "", fmt.Errorf("setting host filter to %s: %w", vmName, err)
-		}
-
-		// With the filter set, the command is posted and the filter cleared
-		// whatever o's context says.
-		committed := context.WithoutCancel(o.ctx)
-
-		id, err := post(committed, cmd, target.host)
-		if errors.Is(err, mmcli.ErrTimeout) || errors.Is(err, mmcli.ErrNoResponse) {
-			// minimega may yet post the command. With the filter cleared by
-			// then, it would reach every VM.
-			plog.Warn(
-				plog.TypeSystem,
-				"leaving cc filter set after an unanswered cc command",
-				"ns", o.ns, "vm", vmName, "cmd", cmd, "err", err,
-			)
-
-			return "", postErr(cmd, err)
-		}
-
-		c.Command = clearCCFilterCmd
-
-		if clearErr := mmcli.ErrorResponse(mmcli.RunContext(committed, c)); clearErr != nil {
-			// Whatever the command's outcome, it was posted with this VM's
-			// filter. phenix sets its own filter before each cc command, so
-			// only unfiltered commands from elsewhere are affected.
-			plog.Error(
-				plog.TypeSystem,
-				"clearing cc filter",
-				"ns", o.ns, "vm", vmName, "cmd", cmd, "err", clearErr,
-			)
-		}
-
-		if err != nil {
-			return "", postErr(cmd, err)
-		}
-
-		return postedID(id, cmd, vmName)
-	}
+	// host: each host numbers its cc commands itself.
+	exec := c2Exec{o: o, target: target, post: post, postErr: postErr}.exec
 
 	// wait waits for a posted command's response, then deletes the command
 	// (see deleteC2Command) whether or not a response came.

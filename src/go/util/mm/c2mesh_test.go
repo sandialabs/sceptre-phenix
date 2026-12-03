@@ -43,6 +43,8 @@ type meshC2 struct {
 	// overwrite, if set, is the filter compute1 gives new commands, as if
 	// another cc filter had been set there meanwhile.
 	overwrite string
+	// withFilter is set for a minimega that has `cc with-filter`.
+	withFilter bool
 }
 
 func newMeshC2() *meshC2 {
@@ -110,14 +112,25 @@ func (m *meshC2) reply(cmd mmtest.Command) []*minicli.Response {
 		m.filter = strings.TrimPrefix(cmd.Base, "cc filter ")
 	case cmd.Base == clearCCFilterCmd:
 		m.filter = ""
-	case strings.HasPrefix(cmd.Base, "cc exec "):
+	case cmd.Base == helpCCCmd:
+		return []*minicli.Response{mmtest.Text("head", ccHelp(m.withFilter))}
+	case strings.HasPrefix(cmd.Base, "cc exec "), strings.HasPrefix(cmd.Base, ccWithFilterPrefix):
 		var out []*minicli.Response
+
+		// A command that names its filter has that filter on every host,
+		// whatever cc filter is set there.
+		named, isNamed := strings.CutPrefix(cmd.Base, ccWithFilterPrefix)
+		named, _, _ = strings.Cut(named, " ")
 
 		for _, host := range hosts {
 			m.last[host] = max(m.last[host], len(m.cmds[host])) + 1
 			c := meshCommand{id: m.last[host], filter: m.filter}
 			if host == "compute1" && m.overwrite != "" {
 				c.filter = m.overwrite
+			}
+
+			if isNamed {
+				c.filter = named
 			}
 			m.cmds[host] = append(m.cmds[host], c)
 			out = append(out, &minicli.Response{Host: host, Data: c.id})
@@ -212,6 +225,29 @@ func TestExecC2CommandOnAnotherHost(t *testing.T) { //nolint:paralleltest // sha
 	}
 
 	want := []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd, meshDelete("1")}
+	if diff := cmp.Diff(want, ccSequence(received())); diff != "" {
+		t.Errorf("ExecC2Command(vm1, wait) sent cc commands mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A command that names its filter reaches the VM on another host although a
+// different cc filter is set there, which fails a command that depends on the
+// filter set (see TestExecC2CommandMismatch).
+func TestExecC2CommandNamesFilterOnAnotherHost(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	mesh := newMeshC2()
+	mesh.withFilter = true
+	mesh.overwrite = "uuid=uuid-other"
+	mesh.answered = true
+
+	received := useFakeMinimega(t, mesh.reply)
+	useFastPolling(t, time.Millisecond)
+
+	id, err := ExecC2Command(C2NS("exp"), C2VM("vm1"), C2Command("hostname"), C2Wait(), C2Timeout(10*time.Second))
+	if err != nil || id != "1" {
+		t.Errorf("ExecC2Command(vm1, wait) = %q, %v, want compute1's ID 1", id, err)
+	}
+
+	want := []string{"cc with-filter uuid=uuid-vm1 exec hostname", meshDelete("1")}
 	if diff := cmp.Diff(want, ccSequence(received())); diff != "" {
 		t.Errorf("ExecC2Command(vm1, wait) sent cc commands mismatch (-want +got):\n%s", diff)
 	}

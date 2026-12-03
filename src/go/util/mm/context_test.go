@@ -167,8 +167,10 @@ func TestChangesFinishOnceStarted(t *testing.T) { //nolint:paralleltest // share
 	tests := map[string]struct {
 		// the command whose arrival cancels the context
 		first string
-		call  func(ctx context.Context) error
-		want  []string
+		// minimega has `cc with-filter`
+		withFilter bool
+		call       func(ctx context.Context) error
+		want       []string
 	}{
 		"tags": {
 			first: "clear vm tag",
@@ -186,13 +188,26 @@ func TestChangesFinishOnceStarted(t *testing.T) { //nolint:paralleltest // share
 			},
 			want: []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd},
 		},
+		"cc command naming its filter": {
+			first:      ccWithFilterPrefix,
+			withFilter: true,
+			call: func(ctx context.Context) error {
+				id, err := ExecC2Command(C2NS("exp"), C2VM("vm1"), C2Command("hostname"), C2Context(ctx))
+				if err == nil && id != "1" {
+					return fmt.Errorf("command ID = %q, want 1", id)
+				}
+
+				return err
+			},
+			want: []string{"cc with-filter uuid=uuid-vm1 exec hostname"},
+		},
 	}
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			var (
 				ctx, cancel = context.WithCancel(context.Background())
-				cluster     = new(c2Cluster)
+				cluster     = &c2Cluster{withFilter: tc.withFilter}
 			)
 
 			t.Cleanup(cancel)
@@ -212,7 +227,7 @@ func TestChangesFinishOnceStarted(t *testing.T) { //nolint:paralleltest // share
 			var got []string
 
 			for _, base := range mmtest.Bases(received()) {
-				if base != vmInfoCmd && base != ccClientCmd {
+				if base != vmInfoCmd && base != ccClientCmd && base != helpCCCmd {
 					got = append(got, base)
 				}
 			}

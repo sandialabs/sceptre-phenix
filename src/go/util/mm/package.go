@@ -15,8 +15,10 @@ func ReadScriptFromFile(ns, filename string) error {
 
 // ReadC2ScriptFromFile is ReadScriptFromFile for an experiment's script of cc
 // commands, which sets `cc filter` for each VM in turn. The namespace's cc lock
-// (see ccLocks) is held while it runs, so phenix's own cc commands cannot pick
-// up one of its filters or clear one mid-script.
+// (see ccLocks) is held while it runs, so phenix's own cc commands that set a
+// filter cannot pick up one of its filters or clear one mid-script. Commands
+// that name their filter (`cc with-filter`) do not wait for the script: they
+// neither use nor change a set filter.
 func ReadC2ScriptFromFile(ns, filename string) error {
 	defer ccLocks.lock(ns)()
 

@@ -18,13 +18,26 @@ import (
 )
 
 // c2Cluster answers ExecC2Command's commands for VMs vm1 and vm2, giving each posted cc command
-// the next ID and the cc filter then set, and reporting a response to every command.
+// the next ID and the cc filter then set, and reporting a response to every command. It is a
+// minimega without `cc with-filter` unless withFilter is set.
 type c2Cluster struct {
-	mu      sync.Mutex
-	nextID  int
-	filter  string        // the cc filter set, as `cc commands` shows it
-	filters []string      // the filter of each command, by ID - 1
-	hold    chan struct{} // if not nil, posted cc commands are answered once closed
+	mu         sync.Mutex
+	nextID     int
+	filter     string        // the cc filter set, as `cc commands` shows it
+	filters    []string      // the filter of each command, by ID - 1
+	hold       chan struct{} // if not nil, posted cc commands are answered once closed
+	withFilter bool          // minimega has `cc with-filter`, which names the filter of one command
+}
+
+// ccHelp is the start of minimega's answer to `help cc`, with the usage lines
+// of `cc with-filter` when minimega has it.
+func ccHelp(withFilter bool) string {
+	usage := "Usage:\n\tcc\n\tcc filter [filter]...\n\tcc exec <command>...\n\tcc send <file>...\n"
+	if withFilter {
+		usage += "\tcc with-filter <filter> exec <command>...\n\tcc with-filter <filter> send <file>...\n"
+	}
+
+	return usage + "\nCommand and control for VMs running the miniccc client. See cc with-filter.\n"
 }
 
 func (c *c2Cluster) reply(cmd mmtest.Command) []*minicli.Response {
@@ -47,6 +60,8 @@ func (c *c2Cluster) reply(cmd mmtest.Command) []*minicli.Response {
 		}
 
 		return []*minicli.Response{mmtest.Tabular("head", []string{"id", "responses", "filter"}, rows...)}
+	case cmd.Base == helpCCCmd:
+		return []*minicli.Response{mmtest.Text("head", ccHelp(c.withFilter))}
 	case strings.HasPrefix(cmd.Base, "cc filter "), cmd.Base == clearCCFilterCmd:
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -55,6 +70,25 @@ func (c *c2Cluster) reply(cmd mmtest.Command) []*minicli.Response {
 		if cmd.Base == clearCCFilterCmd {
 			c.filter = ""
 		}
+	case strings.HasPrefix(cmd.Base, ccWithFilterPrefix):
+		if !c.withFilter {
+			return []*minicli.Response{mmtest.Error("head", "invalid command: `"+cmd.Raw+"`")}
+		}
+
+		if c.hold != nil {
+			<-c.hold
+		}
+
+		c.mu.Lock()
+		defer c.mu.Unlock()
+
+		// The command has the filter it names, whatever `cc filter` is set.
+		filter, _, _ := strings.Cut(strings.TrimPrefix(cmd.Base, ccWithFilterPrefix), " ")
+
+		c.nextID++
+		c.filters = append(c.filters, filter)
+
+		return []*minicli.Response{{Host: "head", Data: c.nextID}}
 	case strings.HasPrefix(cmd.Base, "cc exec "), strings.HasPrefix(cmd.Base, "cc send "),
 		strings.HasPrefix(cmd.Base, "cc test-conn "):
 		if c.hold != nil {
@@ -81,6 +115,7 @@ func ccSequence(cmds []mmtest.Command) []string {
 	for _, cmd := range cmds {
 		switch {
 		case strings.HasPrefix(cmd.Base, "cc filter "), cmd.Base == clearCCFilterCmd,
+			strings.HasPrefix(cmd.Base, ccWithFilterPrefix),
 			strings.HasPrefix(cmd.Base, "cc exec "), strings.HasPrefix(cmd.Base, "cc send "),
 			strings.HasPrefix(cmd.Base, "cc test-conn "), strings.HasPrefix(cmd.Base, "cc delete "),
 			strings.HasPrefix(cmd.Base, "mesh send ") && strings.Contains(cmd.Base, " cc delete "),

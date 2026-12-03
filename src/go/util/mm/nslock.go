@@ -60,9 +60,11 @@ var (
 	// can launch a VM with the other's config.
 	vmConfigLocks keyedMutex //nolint:gochecknoglobals // shared by all callers
 
-	// ccLocks serializes phenix's cc commands that depend on the namespace's
-	// `cc filter`, which minimega keeps once per namespace and applies to every
-	// cc command posted while it is set.
+	// ccLocks serializes phenix's cc commands that depend on the `cc filter`
+	// set before them. A minimega without `cc with-filter` keeps that filter
+	// once per namespace and applies it to every cc command posted while it is
+	// set. Commands that name their filter (see ccCommandWithFilter) do not
+	// take the lock.
 	ccLocks keyedMutex //nolint:gochecknoglobals // shared by all callers
 )
 
