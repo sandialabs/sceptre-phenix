@@ -337,6 +337,13 @@ func hookDelete(ctx context.Context, exp *types.Experiment, root string) error {
 		)
 	}
 
+	// The startup app stages these at pre-start, before a start deletes the
+	// snapshots, so only a delete removes them.
+	err = file.DeleteExistingFiles(app.StartupC2ScriptFiles(exp))
+	if err != nil {
+		errors = multierror.Append(errors, fmt.Errorf("deleting staged startup scripts: %w", err))
+	}
+
 	filesDone := time.Now()
 
 	err = removeBaseDir(exp.Metadata.Name, exp.Spec.BaseDir(), root)
