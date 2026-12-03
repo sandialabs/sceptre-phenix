@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -326,4 +327,27 @@ func TestStartCaptureSubnet(t *testing.T) {
 	wantAudit(t, events(), "capture-start", "success", map[string]any{
 		"phenix.experiment.name": "test-experiment", "file.path": "/files/a1.pcap",
 	})
+}
+
+// A subnet capture start or stop on a stopped experiment answers 409, saying
+// that the experiment is not running.
+func TestCaptureSubnetOfAStoppedExperiment(t *testing.T) {
+	useVLANCaptureVMs(t, true)
+
+	role := testRole("exp/captureSubnet", "create", "test-experiment")
+	role.Spec.Policies[0].Verbs = []string{"create", "delete"}
+
+	server := serveAs(t, "alice", role).URL
+
+	for _, path := range []string{
+		"/api/v1/experiments/test-experiment/captureSubnet",
+		"/api/v1/experiments/test-experiment/stopCaptureSubnet",
+	} {
+		resp := do(t, http.MethodPost, server+path, `{"subnet":"10.0.2.0/24"}`)
+		body := readBody(t, resp)
+
+		if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "experiment is not running") {
+			t.Errorf("POST %s = %d %s, want 409 saying the experiment is not running", path, resp.StatusCode, body)
+		}
+	}
 }

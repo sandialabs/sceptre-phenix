@@ -425,7 +425,7 @@ func runningCaptureVMs(ctx context.Context, expName, verb string, vmList []strin
 	}
 
 	if !exp.Running() {
-		return nil, fmt.Errorf("packet captures can only be %s for a running experiment", verb)
+		return nil, fmt.Errorf("%w: packet captures can only be %s for a running experiment", ErrExperimentNotRunning, verb)
 	}
 
 	vms, err := List(ctx, expName)

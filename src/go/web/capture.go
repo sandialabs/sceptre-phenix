@@ -423,6 +423,19 @@ func StopVMCaptures(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// subnetCaptureStatus is the status of a subnet capture call's error: 400 for a
+// subnet that is not one, 409 for an experiment that does not run, else 500.
+func subnetCaptureStatus(err error) int {
+	switch {
+	case errors.Is(err, vm.ErrInvalidSubnet):
+		return http.StatusBadRequest
+	case errors.Is(err, vm.ErrExperimentNotRunning):
+		return http.StatusConflict
+	default:
+		return http.StatusInternalServerError
+	}
+}
+
 // StartCaptureSubnet - POST /experiments/{exp}/captureSubnet.
 func StartCaptureSubnet(w http.ResponseWriter, r *http.Request) error {
 	var (
@@ -474,8 +487,8 @@ func StartCaptureSubnet(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		}
 
-		if errors.Is(err, vm.ErrInvalidSubnet) {
-			return weberror.New(http.StatusBadRequest, err.Error())
+		if status := subnetCaptureStatus(err); status != http.StatusInternalServerError {
+			return weberror.New(status, err.Error())
 		}
 
 		plog.Error(plog.TypeSystem, "unable to start subnet capture", "err", err)
@@ -549,8 +562,8 @@ func StopCaptureSubnet(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		}
 
-		if errors.Is(err, vm.ErrInvalidSubnet) {
-			return weberror.New(http.StatusBadRequest, err.Error())
+		if status := subnetCaptureStatus(err); status != http.StatusInternalServerError {
+			return weberror.New(status, err.Error())
 		}
 
 		plog.Error(plog.TypeSystem, "unable to stop subnet capture", "err", err)
