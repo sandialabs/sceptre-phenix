@@ -6624,6 +6624,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: the VM is not running, such as a paused VM
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   "/experiments/{exp}/vms/{name}/screenshots":
     post:
       tags:
