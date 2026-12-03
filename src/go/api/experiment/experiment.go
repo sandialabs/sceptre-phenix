@@ -354,8 +354,12 @@ func hookDelete(ctx context.Context, exp *types.Experiment, root string) error {
 }
 
 // Hook is a function to be called during the different lifecycle stages of an
-// experiment. The first argument is the experiment stage (create, start, stop,
-// delete), and the second argument is the experiment, name.
+// experiment. The first argument is the experiment stage (create, start,
+// pre-stop, stop, delete), and the second argument is the experiment, name.
+// pre-stop hooks run while a stopping experiment's VMs and minimega namespace
+// still exist, so they can undo what they set up there; stop hooks run once
+// the experiment is stopped, and must not send minimega commands to its
+// namespace, which would create it again.
 type Hook func(string, string)
 
 var hooks = make(map[string][]Hook) //nolint:gochecknoglobals // package level registry
@@ -1165,6 +1169,10 @@ func Stop(ctx context.Context, name string, opts ...StopOption) error {
 	stopped := true
 
 	if !dryrun {
+		for _, hook := range hooks["pre-stop"] {
+			hook("pre-stop", name)
+		}
+
 		killed, err := stopVMsAndDeleteSnapshots(exp, o.keepInjectionSnapshots, rep)
 
 		// the cleanup phase deletes the snapshots, unless it keeps them, then the bridge, then records the stop

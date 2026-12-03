@@ -20,8 +20,10 @@ const MountTimeout = 5 * time.Second
 func init() { //nolint:gochecknoinits // registering experiment lifecycle hooks
 	// Make sure VM filesystem mounts don't outlive their experiment. Without
 	// this, a forgotten mount can leave a stale FUSE mount on the headnode
-	// that requires a reboot to clear once the backing VM is gone.
-	experiment.RegisterHook("stop", func(_, expName string) { unmountExperiment(expName) })
+	// that requires a reboot to clear once the backing VM is gone. It runs
+	// before the stop clears the namespace: the unmount commands sent after it
+	// would create the namespace again.
+	experiment.RegisterHook("pre-stop", func(_, expName string) { unmountExperiment(expName) })
 }
 
 // Mount mounts the filesystem of the given running VM at the phenix mount path
