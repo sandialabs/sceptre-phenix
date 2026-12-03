@@ -382,7 +382,7 @@ func TestRenameKeepsTheBridgeOfTheExperiment(t *testing.T) { //nolint:parallelte
 	}
 }
 
-// The delete hook deletes the experiment's C2 responses, snapshots and base directory, and reports a failure to
+// The delete hook deletes the experiment's C2 responses, snapshots, staged startup scripts and base directory, and reports a failure to
 // delete the files after it deletes the base directory.
 func TestDeleteHookDeletesTheExperimentFiles(t *testing.T) { //nolint:paralleltest // replaces package globals
 	tests := []struct {
@@ -396,6 +396,7 @@ func TestDeleteHookDeletesTheExperimentFiles(t *testing.T) { //nolint:parallelte
 			err:  errors.New("mesh unreachable"),
 			wantErr: []string{
 				"deleting experiment snapshots and CC responses: deleting CC responses for experiment exp: mesh unreachable",
+				"deleting staged startup scripts: mesh unreachable",
 			},
 		},
 	}
@@ -429,9 +430,11 @@ func TestDeleteHookDeletesTheExperimentFiles(t *testing.T) { //nolint:parallelte
 				t.Errorf("experimentConfigHook(delete) errors mismatch (-want +got):\n%s", diff)
 			}
 
-			wantDeleted := []string{"exp/miniccc_responses", "head_exp_a_snapshot"}
+			scripts := []string{"exp/a-hostname.sh", "exp/a-timezone.sh", "exp/a-interfaces.sh", "exp/a-domain.sh", "exp/a-startup.ps1"}
+
+			wantDeleted := append([]string{"exp/miniccc_responses", "head_exp_a_snapshot"}, scripts...)
 			if tc.err != nil {
-				wantDeleted = wantDeleted[:1]
+				wantDeleted = append([]string{"exp/miniccc_responses"}, scripts...)
 			}
 
 			if diff := cmp.Diff(wantDeleted, files.files()); diff != "" {

@@ -400,21 +400,38 @@ func TestDelete(t *testing.T) { //nolint:paralleltest // replaces package global
 	}{
 		{
 			name: "a stopped experiment", exp: "exp", wantCleared: []string{"exp"},
-			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"}, wantHooks: 1,
+			wantDeleted: []string{
+				"exp/miniccc_responses", "head_exp_vm1_snapshot",
+				"exp/vm1-hostname.sh", "exp/vm1-timezone.sh", "exp/vm1-interfaces.sh", "exp/vm1-domain.sh", "exp/vm1-startup.ps1",
+			},
+			wantHooks: 1,
 		},
 		{
-			name: "files that cannot be deleted", exp: "exp", deleteErr: errors.New("mesh unreachable"),
-			wantErr:     []string{"deleting experiment exp: ", "mesh unreachable"},
+			name:      "files that cannot be deleted",
+			exp:       "exp",
+			deleteErr: errors.New("mesh unreachable"),
+			wantErr:   []string{"deleting experiment exp: ", "mesh unreachable"},
+			wantDeleted: []string{
+				"exp/miniccc_responses",
+				"exp/vm1-hostname.sh",
+				"exp/vm1-timezone.sh",
+				"exp/vm1-interfaces.sh",
+				"exp/vm1-domain.sh",
+				"exp/vm1-startup.ps1",
+			},
 			wantCleared: []string{"exp"},
-			wantDeleted: []string{"exp/miniccc_responses"}, wantHooks: 1,
+			wantHooks:   1,
 		},
 		{
 			name:        "a namespace minimega does not know",
 			exp:         "exp",
 			clearErr:    errors.New("clearing minimega namespace: unknown namespace: exp"),
 			wantCleared: []string{"exp"},
-			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"},
-			wantHooks:   1,
+			wantDeleted: []string{
+				"exp/miniccc_responses", "head_exp_vm1_snapshot",
+				"exp/vm1-hostname.sh", "exp/vm1-timezone.sh", "exp/vm1-interfaces.sh", "exp/vm1-domain.sh", "exp/vm1-startup.ps1",
+			},
+			wantHooks: 1,
 		},
 		{
 			name: "no minimega socket",
@@ -424,8 +441,11 @@ func TestDelete(t *testing.T) { //nolint:paralleltest // replaces package global
 					"connect: no such file or directory",
 			),
 			wantCleared: []string{"exp"},
-			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"},
-			wantHooks:   1,
+			wantDeleted: []string{
+				"exp/miniccc_responses", "head_exp_vm1_snapshot",
+				"exp/vm1-hostname.sh", "exp/vm1-timezone.sh", "exp/vm1-interfaces.sh", "exp/vm1-domain.sh", "exp/vm1-startup.ps1",
+			},
+			wantHooks: 1,
 		},
 		{
 			name: "a stale minimega socket",
@@ -434,8 +454,11 @@ func TestDelete(t *testing.T) { //nolint:paralleltest // replaces package global
 				"clearing minimega namespace: unable to dial: dial unix /tmp/minimega/minimega: connect: connection refused",
 			),
 			wantCleared: []string{"exp"},
-			wantDeleted: []string{"exp/miniccc_responses", "head_exp_vm1_snapshot"},
-			wantHooks:   1,
+			wantDeleted: []string{
+				"exp/miniccc_responses", "head_exp_vm1_snapshot",
+				"exp/vm1-hostname.sh", "exp/vm1-timezone.sh", "exp/vm1-interfaces.sh", "exp/vm1-domain.sh", "exp/vm1-startup.ps1",
+			},
+			wantHooks: 1,
 		},
 		{
 			name: "a minimega socket this user may not use",
