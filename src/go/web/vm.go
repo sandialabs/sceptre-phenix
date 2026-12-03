@@ -855,6 +855,10 @@ func GetScreenshot(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	screenshot, err := util.GetScreenshot(exp, name, size)
+	if errors.Is(err, mm.ErrVMNotRunning) {
+		return weberror.New(http.StatusConflict, fmt.Sprintf("VM %s is not running", name))
+	}
+
 	if err != nil {
 		return weberror.New(http.StatusBadRequest, err.Error())
 	}

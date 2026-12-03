@@ -508,7 +508,7 @@ func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the
 }
 
 // GetVMScreenshot decodes the screenshot any host sends, and otherwise tells
-// a VM that is not there from a screenshot that is not.
+// a VM that is not there, or not running, from a screenshot that is not.
 func TestGetVMScreenshot(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	const screenshot = "vm screenshot a file /dev/null 200"
 
@@ -538,7 +538,11 @@ func TestGetVMScreenshot(t *testing.T) { //nolint:paralleltest // shares the fak
 		},
 		"a VM that is not running": {
 			answer: []*minicli.Response{mmtest.Error("head", "vm not running: a")},
-			wantIs: ErrVMNotFound,
+			wantIs: ErrVMNotRunning,
+		},
+		"a VM that is not running on its host, and not on another": {
+			answer: []*minicli.Response{mmtest.Error("compute1", "vm not running: a"), mmtest.Error("head", "vm not found: a")},
+			wantIs: ErrVMNotRunning,
 		},
 		"no screenshot": {
 			answer: []*minicli.Response{{Host: "head"}},
@@ -634,5 +638,18 @@ func TestVNCInfoEndpoint(t *testing.T) {
 		if got := info.Endpoint(); got != want {
 			t.Errorf("%+v.Endpoint() = %q, want %q", info, got, want)
 		}
+	}
+}
+
+// A VM that is not running is also not found, for the callers that only tell
+// whether minimega could take its screenshot.
+func TestGetVMScreenshotNotRunningIsNotFound(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	useFakeMinimega(t, answering(map[string][]*minicli.Response{
+		"vm screenshot a file /dev/null 200": {mmtest.Error("head", "vm not running: a")},
+	}))
+
+	_, err := GetVMScreenshot(NS("exp"), VMName("a"), ScreenshotSize("200"))
+	if !errors.Is(err, ErrVMNotRunning) || !errors.Is(err, ErrVMNotFound) {
+		t.Errorf("GetVMScreenshot(a) error = %v, want %v and %v", err, ErrVMNotRunning, ErrVMNotFound)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"phenix/app"
+	"phenix/util/mm"
 	"phenix/util/pubsub"
 	"phenix/web/cache"
 )
@@ -337,6 +338,18 @@ func TestGetScreenshot(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("not running", func(t *testing.T) {
+		useTestMM(t, &testMM{screenshotErr: mm.ErrVMNotRunning})
+
+		vars := map[string]string{"exp": "shot-paused", "name": "vm"}
+		want := handlerAnswer{Status: http.StatusConflict, Message: "VM vm is not running"}
+
+		got, _ := serveHandler(GetScreenshot, roleRequest(http.MethodGet, "/", "", vars, adminRole()))
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("GET screenshot of a paused VM mismatch (-want +got):\n%s", diff)
+		}
+	})
 
 	t.Run("forbidden", func(t *testing.T) {
 		useTestMM(t, &testMM{screenshot: png})

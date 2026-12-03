@@ -35,6 +35,7 @@ var (
 	ErrC2ClientNotActive  = errors.New("C2 client not active for VM")
 	ErrC2CommandMismatch  = errors.New("C2 command ID names another VM's command on the VM's host")
 	ErrVMNotFound         = errors.New("VM not found")
+	ErrVMNotRunning       = errors.New("VM not running")
 	ErrScreenshotNotFound = errors.New("screenshot not found")
 
 	// ErrOldMinimega is the error of a minimega whose `vm info` does not have the vga column. phenix needs a minimega
@@ -45,6 +46,14 @@ var (
 	// `mesh send all host` command failed or no peer answered it, so the compute nodes are unknown.
 	ErrMeshUnavailable = errors.New("the mesh peers did not answer")
 )
+
+// vmNotRunningError is minimega's answer for a VM it has but that is not running, such as a paused VM. It matches
+// ErrVMNotRunning, and ErrVMNotFound for the callers that only tell whether minimega could act on the VM.
+type vmNotRunningError struct{}
+
+func (vmNotRunningError) Error() string { return ErrVMNotRunning.Error() }
+
+func (vmNotRunningError) Unwrap() []error { return []error{ErrVMNotRunning, ErrVMNotFound} }
 
 // VMNotFoundError is an error about a VM that minimega or the experiment does not have. It keeps the message of Err
 // and matches ErrVMNotFound.
@@ -677,7 +686,11 @@ func (Minimega) GetVMScreenshot(opts ...Option) ([]byte, error) {
 			}
 
 			if resp.Error != "" {
-				if strings.HasPrefix(resp.Error, "vm not found:") || strings.HasPrefix(resp.Error, "vm not running:") {
+				// a host that runs the VM but cannot take a screenshot of it says more than one without the VM
+				switch {
+				case strings.HasPrefix(resp.Error, "vm not running:"):
+					err = vmNotRunningError{}
+				case strings.HasPrefix(resp.Error, "vm not found:") && !errors.Is(err, ErrVMNotRunning):
 					err = ErrVMNotFound
 				}
 
