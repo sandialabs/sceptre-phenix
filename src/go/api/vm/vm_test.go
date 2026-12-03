@@ -352,6 +352,11 @@ func TestListOfRunningExperiment(t *testing.T) {
 			if n, err := vm.Count(testExp); err != nil || n != 3 {
 				t.Errorf("Count(%q) = %d, %v; want 3, nil", testExp, n, err)
 			}
+
+			// Get reports the external node as List does
+			if got, err := vm.Get(t.Context(), testExp, "ext"); err != nil || got.State != "EXTERNAL" {
+				t.Errorf("Get(%q, ext) = %+v, %v; want state EXTERNAL", testExp, got, err)
+			}
 		})
 	}
 }

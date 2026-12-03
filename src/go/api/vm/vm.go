@@ -293,6 +293,7 @@ func GetFor(ctx context.Context, exp *types.Experiment, vmName string) (*mm.VM, 
 	var (
 		vm              *mm.VM
 		ifaceNameByVLAN map[string]string
+		external        bool
 	)
 
 	for idx, node := range exp.Spec.Topology().Nodes() {
@@ -316,10 +317,19 @@ func GetFor(ctx context.Context, exp *types.Experiment, vmName string) (*mm.VM, 
 		}
 
 		vm = &configured
+		external = node.External()
 	}
 
 	if vm == nil {
 		return nil, &mm.VMNotFoundError{Err: fmt.Errorf("vm %s not found in experiment %s", vmName, expName)}
+	}
+
+	// minimega does not run an external node, so it is reported as the list
+	// of VMs reports it
+	if external {
+		vm.State = "EXTERNAL"
+
+		return vm, nil
 	}
 
 	if !exp.Running() {
