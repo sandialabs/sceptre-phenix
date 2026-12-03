@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -339,5 +340,33 @@ func TestStopFinishesWhenCanceledAfterTheCleanupApps(t *testing.T) { //nolint:pa
 
 	if experimentNamed(t, "exp").Running() {
 		t.Error("experiment running after Stop(exp), want it stopped")
+	}
+}
+
+// TestStopRunsPreStopHooksWhileTheNamespaceExists checks that pre-stop hooks
+// run before the stop clears the namespace, and stop hooks after: a minimega
+// command a stop hook sent to the namespace would create it again.
+func TestStopRunsPreStopHooksWhileTheNamespaceExists(t *testing.T) { //nolint:paralleltest // replaces package globals
+	storeRunningExperiment(t)
+	fake := useStartMM(t, &startMM{})
+
+	var calls []string
+
+	for _, stage := range []string{"pre-stop", "stop"} {
+		original := hooks[stage]
+		t.Cleanup(func() { hooks[stage] = original })
+
+		hooks[stage] = []Hook{func(stage, name string) {
+			calls = append(calls, fmt.Sprintf("%s %s, %d namespaces cleared", stage, name, len(fake.cleared)))
+		}}
+	}
+
+	if err := Stop(t.Context(), "exp", StopWithKeepInjectionSnapshots(true)); err != nil {
+		t.Fatalf("Stop() error = %v", err)
+	}
+
+	want := []string{"pre-stop exp, 0 namespaces cleared", "stop exp, 1 namespaces cleared"}
+	if diff := cmp.Diff(want, calls); diff != "" {
+		t.Errorf("Stop() hooks mismatch (-want +got):\n%s", diff)
 	}
 }
