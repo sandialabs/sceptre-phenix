@@ -209,7 +209,7 @@ RUN wget --progress=dot:giga https://archive.kali.org/archive-keyring.gpg -O /us
 
 # vmdb2 runs as root during image builds, so it is pinned to a reviewed commit
 # that an upstream force-push cannot change. Override VMDB2_REF to try another.
-ARG VMDB2_REF=255da2eb0767bf82e7736be869ea315b4619e6c6
+ARG VMDB2_REF=1826b99a36b1c0201c0eedefb1974f3f5abb5ea4
 RUN git clone https://gitlab.com/glattercj/vmdb2 /opt/vmdb2 \
   && git -C /opt/vmdb2 checkout --quiet --detach "${VMDB2_REF}" \
   && ln -s /opt/vmdb2/vmdb2 /usr/bin/vmdb2
