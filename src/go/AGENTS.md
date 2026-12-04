@@ -155,6 +155,13 @@ the root target does.
   archive entry names) a native fuzz target, `func FuzzXxx` in a
   `<file>_fuzz_test.go`, seeded from its table tests and checked against an
   oracle such as `net/http` or a model. `make fuzz` finds every target.
+- minimega expands `$NAME` as an environment variable in every command
+  argument after it splits the command, so quotes do not stop it. It also
+  fetches an argument that starts with `file:`, `http://`, `https://` or
+  `tar:`. Code that puts user input into a minimega command rejects `$` in
+  that input (see `disk.ValidateMinimegaPath`) or sends the command with
+  `.preprocess false`. The minicli of the unit tests has no preprocessor, so
+  a unit test cannot show the expansion.
 - Consult [minimega API docs](https://sandia-minimega.github.io/minimega/reference/minimega/) and
   [source](https://github.com/sandia-minimega/minimega) before changing code
   that constructs commands or depends on minimega behavior.
