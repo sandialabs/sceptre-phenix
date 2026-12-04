@@ -52,8 +52,10 @@ leave a one-line pointer to it from `SKILL.md`.
   other mobile devices, so mobile support is out of scope.
 - `src/go/web/public/` holds what `//go:embed all:public` in
   `src/go/web/assets.go` embeds: the copied UI build and the API
-  reference in `docs/`. It is excluded from every formatting and lint hook in
-  `prek.toml`, so `make check` will not catch anything under it, and a
+  reference in `docs/`. Only `docs/openapi.yml` is tracked there. The rumdl,
+  hadolint, whitespace, and codespell hooks in `prek.toml` exclude the
+  directory, and `openapi-lint` and the YAML hooks check `openapi.yml`. So
+  `make check` will not catch anything else under it, and a
   change there only appears after the Go binary is rebuilt.
 
 ## Essential Runtime Contracts
@@ -87,8 +89,8 @@ Docker for full deployments and image builds.
 | Generate mocks, protobufs, RBAC, JSON Schemas, and the API reference | `make generate` (Go only: `make generate-go`) |
 | Render / lint the API reference (`/docs/`) | `make api-docs` / `scripts/api-docs.sh lint src/go/web/public/docs/openapi.yml` |
 | Lint the config schemas | `scripts/api-docs.sh lint-schemas` |
-| Format / fixing lint for Go/examples | `make format` / `make lint` |
-| Generate, then non-fixing lint | `make check` |
+| Lint and format with fixes (all languages, through prek) | `make lint` |
+| The same hooks as CI runs them: fails when a hook changes a file, and shows the diff | `make check` |
 | Regenerate the CLI reference (`docs/content/cli/`, tracked) | `make cli-docs` |
 | Check generated outputs are reproducible and the CLI reference is current | `make check-generated` |
 | Find dead code (Go deadcode and knip) | `make deadcode` |

@@ -24,15 +24,15 @@ Run from `src/go/`:
 | Fuzz every fuzz target | `make fuzz` (`FUZZTIME` each, default 30s) |
 | Unreachable functions | `make deadcode` (also a prek hook) |
 | Code that only tests reach (advisory) | `make deadcode-tests` |
-| Non-fixing lint | `make check` |
-| Format / fixing lint | `make format` / `make lint` |
+| Lint and format | `make check` / `make lint` from the repository root (`src/go` has no lint target) |
 | Generate all outputs | `make generate` |
 | Render the API reference (`/docs/`) | `make api-docs` |
 | Regenerate the tracked CLI reference (`docs/content/cli/`) | `make cli-docs` |
 | Build the binary for the host | `make phenix` (`GOOS=linux GOARCH=amd64` cross-compiles) |
 
-Use targeted package tests first. `make check` here does not generate files;
-the root target does.
+Use targeted package tests first. `src/go/Makefile` has no lint target. The
+root `make check` and `make lint` run the prek project of `src/go`, where the
+`go-generate` hook runs before golangci-lint.
 
 ## Generation and Compatibility
 
@@ -56,8 +56,8 @@ the root target does.
   files. Pin generator tool versions; the Redocly CLI that renders
   `openapi.yml` is pinned only in `scripts/api-docs.sh`.
 - `openapi.yml` must stay valid OpenAPI: a prek hook runs
-  `scripts/api-docs.sh lint web/public/docs/openapi.yml` (from the repository
-  root) when it changes.
+  `scripts/api-docs.sh lint src/go/web/public/docs/openapi.yml` (from the
+  repository root) when it changes.
 - `web/public/` has no third-party assets of its own: the UI build brings
   them (noVNC is an npm dependency of `src/js`), and only
   `web/public/docs/openapi.yml` is tracked.
@@ -155,6 +155,13 @@ the root target does.
   archive entry names) a native fuzz target, `func FuzzXxx` in a
   `<file>_fuzz_test.go`, seeded from its table tests and checked against an
   oracle such as `net/http` or a model. `make fuzz` finds every target.
+- minimega expands `$NAME` as an environment variable in every command
+  argument after it splits the command, so quotes do not stop it. It also
+  fetches an argument that starts with `file:`, `http://`, `https://` or
+  `tar:`. Code that puts user input into a minimega command rejects `$` in
+  that input (see `disk.ValidateMinimegaPath`) or sends the command with
+  `.preprocess false`. The minicli of the unit tests has no preprocessor, so
+  a unit test cannot show the expansion.
 - Consult [minimega API docs](https://sandia-minimega.github.io/minimega/reference/minimega/) and
   [source](https://github.com/sandia-minimega/minimega) before changing code
   that constructs commands or depends on minimega behavior.
@@ -203,7 +210,8 @@ Follow the Go wiki [TestComments](https://go.dev/wiki/TestComments) in Go tests:
 
 ## CI
 
-`.github/workflows/ci.yml` generates artifacts, runs `make check`, executes
+`.github/workflows/ci.yml` generates artifacts, checks that the JSON schemas,
+the Builder schema bundle, and the codes table are current, executes
 race-enabled tests in shuffled order, uploading a coverage profile and writing
 a coverage summary, runs `make deadcode`, and checks the Go example in
 `examples/go/`; see the root `AGENTS.md` CI list for its minimums and the

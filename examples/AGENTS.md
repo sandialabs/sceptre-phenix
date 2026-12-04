@@ -19,14 +19,15 @@ set `SYSTEM_PYTHON` when the default interpreter is older.
 | Build and test Go example | `make -C examples example-go` |
 | Compile and test Python example | `make -C examples example-python` |
 | Test both | `make -C examples test` |
-| Non-fixing checks | `make -C examples check` |
-| Format | `make -C examples format` |
+| Checks as CI runs them | `make check` from the repository root |
+| Lint and format with fixes | `make lint` from the repository root |
 | Run with sample input | `make -C examples run-go` / `run-python` |
 
 ## Conventions and Tests
 
 - Go uses `gofmt`, `golangci-lint`, `log/slog`, and JSON logs on stderr.
-- Python uses Black, Flake8, and `phenix_apps.common.logger`.
+- Python uses Ruff (the `ruff-format` and `ruff-check` hooks in `prek.toml`) and
+  `phenix_apps.common.logger`.
 - Keep stdout exclusively for the resulting experiment JSON.
 - Go tests use the subprocess pattern for arguments, streams, and exit codes.
 - Python tests mock stdin and capture structured stderr.
