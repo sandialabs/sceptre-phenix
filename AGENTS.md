@@ -79,7 +79,10 @@ leave a one-line pointer to it from `SKILL.md`.
 ## Setup and Common Commands
 
 Requirements: Go 1.24+, Node.js 24+, Python 3.12+, `protoc` 3.12+, npm, and
-Docker for full deployments and image builds.
+Docker for full deployments and image builds. `.devcontainer/` is a Linux
+container with these tools and the host Docker socket. A Go or Node.js version
+change touches many files. "Pinned versions" in
+[`.devcontainer/README.md`](.devcontainer/README.md) lists them.
 
 | Purpose | Command |
 |---|---|
