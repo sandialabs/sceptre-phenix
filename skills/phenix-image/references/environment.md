@@ -31,6 +31,7 @@ out at the commit pinned by the `VMDB2_REF` build arg, and
 `ln -s /opt/vmdb2/vmdb2 /usr/bin/vmdb2`. The Debian package built by
 [`scripts/build-deb.sh`](../../../scripts/build-deb.sh) declares the same
 dependencies, so a host install of the phenix `.deb` is also a valid build host.
+The arm64 phenix image cannot build images.
 
 ## Building through the container
 

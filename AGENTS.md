@@ -343,11 +343,17 @@ Most GitHub Actions workflows are path-scoped:
   `sandialabs/sceptre-phenix`, or manually via `workflow_dispatch` dry-run): it
   tags and publishes any merged release PR, calls `packages.yml` to build and
   attach the release artifacts, and opens or updates the next release PR.
-- `packages.yml` builds the Docker image (Buildx with the GHA layer cache),
-  the JIT UI image, and the Debian package. It scans the phenix image with
-  grype and makes SPDX SBOMs of both images and the `.deb` with syft. It keeps
-  the SBOMs as an artifact; when called by `release.yml` via `workflow_call`,
-  it publishes the release and `latest` images and uploads the `.deb` and SBOMs
+- `packages.yml` builds the Docker image (Buildx with the GHA layer cache)
+  and a test JIT UI image once for amd64 and once for arm64, each on a native
+  runner. The amd64 leg also builds the Debian package, which is amd64 only.
+  Outside pull requests, each leg pushes its image untagged by digest and
+  pulls that digest back, so the smoke test, grype scan, SBOM and `.deb` all
+  use the pushed image. The `merge` job tags the two digests as one
+  multi-architecture image only when both legs pass. Then the `jit` job builds
+  and pushes the amd64-only JIT UI image from it. Each leg scans its image with
+  grype, and syft makes SPDX SBOMs of the images and the `.deb`. It keeps the
+  SBOMs as artifacts; when called by `release.yml` via `workflow_call`, it
+  publishes the release and `latest` images and uploads the `.deb` and SBOMs
   to Releasaurus's GitHub release (a manual `workflow_dispatch` with a tag
   rebuilds and re-attaches them without moving `latest`).
 - `podman.yml` builds the same `docker/Dockerfile` with Podman on each push to

@@ -1,4 +1,4 @@
-# check=skip=SecretsUsedInArgOrEnv
+# check=skip=SecretsUsedInArgOrEnv,FromPlatformFlagConstDisallowed
 
 # Builds the phenix image with Docker or Podman. Base images are fully
 # qualified so Podman doesn't need short-name resolution.
@@ -11,8 +11,12 @@
 # Update GitHub workflow config to change the minimum version of minimega
 # required for use with phenix. This build stage is needed for making sure the
 # latest version of the minimega Python module is installed.
+#
+# The minimega image is published for linux/amd64 only. This stage only gives
+# its pure-Python library to a COPY, so the pin needs no emulation on arm64.
 ARG  MM_MIN_REV=latest
-FROM ghcr.io/sandia-minimega/minimega:${MM_MIN_REV} AS minimega
+# hadolint ignore=DL3029
+FROM --platform=linux/amd64 ghcr.io/sandia-minimega/minimega:${MM_MIN_REV} AS minimega
 
 
 # ** jsbuilder **
@@ -185,22 +189,38 @@ ARG INSTALL_CERTS=
 COPY docker/install-certs.sh /tmp/install-certs.sh
 RUN /tmp/install-certs.sh
 
+# The downloads below map TARGETARCH (amd64 or arm64), which BuildKit and
+# Podman set, to the name each project uses, and stop on any other value.
+ARG TARGETARCH
+
 # used by scorch
 ARG GLOW_VERSION=3.0.0
-ARG GLOW_SHA256=13e05e4b2acc18d2aee44291aefe6325b077ec321b631a0cfa780e8e3bc33f78
-RUN wget --progress=dot:giga -O glow.tgz \
-  "https://github.com/charmbracelet/glow/releases/download/v${GLOW_VERSION}/glow_${GLOW_VERSION}_Linux_x86_64.tar.gz" \
-  && echo "${GLOW_SHA256}  glow.tgz" | sha256sum -c - \
-  && tar -xzf glow.tgz --strip-components=1 "glow_${GLOW_VERSION}_Linux_x86_64/glow" \
+ARG GLOW_SHA256_AMD64=13e05e4b2acc18d2aee44291aefe6325b077ec321b631a0cfa780e8e3bc33f78
+ARG GLOW_SHA256_ARM64=810c39f4691feb75e675a5f5f54b9fa091354e7599d9cf9c9fc9b97e47a99759
+RUN case "${TARGETARCH}" in \
+    amd64) glow_arch=x86_64 glow_sha256="${GLOW_SHA256_AMD64}" ;; \
+    arm64) glow_arch=arm64 glow_sha256="${GLOW_SHA256_ARM64}" ;; \
+    *) echo "unsupported TARGETARCH for glow: '${TARGETARCH}'" >&2; exit 1 ;; \
+  esac \
+  && wget --progress=dot:giga -O glow.tgz \
+  "https://github.com/charmbracelet/glow/releases/download/v${GLOW_VERSION}/glow_${GLOW_VERSION}_Linux_${glow_arch}.tar.gz" \
+  && echo "${glow_sha256}  glow.tgz" | sha256sum -c - \
+  && tar -xzf glow.tgz --strip-components=1 "glow_${GLOW_VERSION}_Linux_${glow_arch}/glow" \
   && mv glow /usr/local/bin/glow \
   && rm glow.tgz
 
 # used by scorch
 ARG FILEBEAT_VERSION=7.17.29
-ARG FILEBEAT_SHA512=9dedc942dd2c8cc1ae2b3728b130e68d9bf82e91b1815f25d4bf3249ddba3916ebb8c0dc0b7f6e9d9d65edb3f9ece0dba166b7d9e61ec625e71430aafede544d
-RUN wget --progress=dot:giga -O filebeat.deb \
-  "https://artifacts.elastic.co/downloads/beats/filebeat/filebeat-${FILEBEAT_VERSION}-amd64.deb" \
-  && echo "${FILEBEAT_SHA512}  filebeat.deb" | sha512sum -c - \
+ARG FILEBEAT_SHA512_AMD64=9dedc942dd2c8cc1ae2b3728b130e68d9bf82e91b1815f25d4bf3249ddba3916ebb8c0dc0b7f6e9d9d65edb3f9ece0dba166b7d9e61ec625e71430aafede544d
+ARG FILEBEAT_SHA512_ARM64=ac30514a352d1649b62c31df1d44ed11cdaf3ec5e47b612971216a3a9fcc3fd494f49f07a5152d6723475006bcb488f23c5054dfe225d294e6ecab73b358e730
+RUN case "${TARGETARCH}" in \
+    amd64) filebeat_sha512="${FILEBEAT_SHA512_AMD64}" ;; \
+    arm64) filebeat_sha512="${FILEBEAT_SHA512_ARM64}" ;; \
+    *) echo "unsupported TARGETARCH for filebeat: '${TARGETARCH}'" >&2; exit 1 ;; \
+  esac \
+  && wget --progress=dot:giga -O filebeat.deb \
+  "https://artifacts.elastic.co/downloads/beats/filebeat/filebeat-${FILEBEAT_VERSION}-${TARGETARCH}.deb" \
+  && echo "${filebeat_sha512}  filebeat.deb" | sha512sum -c - \
   && dpkg -i filebeat.deb \
   && rm filebeat.deb
 
