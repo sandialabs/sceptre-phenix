@@ -34,6 +34,8 @@ type Image struct {
 
 	Cache       bool     `json:"-" mapstructure:"-" structs:"-" yaml:"-"`
 	ScriptPaths []string `json:"-" mapstructure:"-" structs:"-" yaml:"-"`
+	// FallbackMirrors are the mirrors apt falls back to, during the build, when Mirror fails a download.
+	FallbackMirrors []string `json:"-" mapstructure:"-" structs:"-" yaml:"-"`
 }
 
 func (i Image) PostBuild() string {
