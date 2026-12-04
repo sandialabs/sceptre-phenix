@@ -155,3 +155,46 @@ func TestChangeLogFileLimitsWhileLogging(t *testing.T) {
 		t.Errorf("LogFileLimits() = %+v, want %+v", got, want)
 	}
 }
+
+// The cache sits next to the system log. phenix no longer creates the log
+// directory at startup, so the first cache save creates it.
+func TestSaveCacheCreatesDirectory(t *testing.T) {
+	cacheLock.Lock()
+	saved := cachePath
+	cachePath = filepath.Join(t.TempDir(), "logs", "lookupCache.json")
+	want := cachePath
+	cacheLock.Unlock()
+
+	t.Cleanup(func() {
+		cacheLock.Lock()
+		cachePath = saved
+		cacheLock.Unlock()
+	})
+
+	if err := saveCache(); err != nil {
+		t.Fatalf("saveCache() error = %v", err)
+	}
+
+	if _, err := os.Stat(want); err != nil {
+		t.Errorf("os.Stat(%q) error = %v, want the saved cache", want, err)
+	}
+}
+
+// Before the first log write, the log directory may not exist yet. The cache
+// rebuild then finds no log files instead of failing.
+func TestLogFilesInMissingDirectory(t *testing.T) {
+	cacheLock.Lock()
+	saved := cachePath
+	cachePath = filepath.Join(t.TempDir(), "missing", "lookupCache.json")
+	cacheLock.Unlock()
+
+	t.Cleanup(func() {
+		cacheLock.Lock()
+		cachePath = saved
+		cacheLock.Unlock()
+	})
+
+	if got := getLogFilesInDirectory(); len(got) != 0 {
+		t.Errorf("getLogFilesInDirectory() = %v, want none", got)
+	}
+}

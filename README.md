@@ -233,10 +233,10 @@ make build GOOS=linux GOARCH=amd64
 `make dev` builds phēnix for the host and runs `phenix ui` on
 `127.0.0.1:3000`, the backend that the Vite development server in `src/js`
 proxies to. It keeps the config file, the BoltDB store, the log, the unix
-socket and the phēnix and minimega base directories in `.dev/`, so it needs no
-`/phenix` directory and does not touch `~/.config/phenix`. Only an empty
-`~/phenix_logs` directory is created outside `.dev/`. Delete `.dev/` to start
-again.
+socket and the phēnix and minimega base directories in `.dev/`. It needs no
+`/phenix` directory, and it does not touch `~/.config/phenix` or
+`~/phenix_logs`.
+Delete `.dev/` to start again.
 
 ```bash
 make dev

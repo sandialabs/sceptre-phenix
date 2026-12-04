@@ -441,12 +441,10 @@ func init() {
 				"JSON and YAML output never have color ("+colorOptions+")",
 		)
 
-	// Ensure default directories exist
+	// The system log directory is not made here: flags are not parsed yet, and
+	// the file logger creates the directory of the path in use.
 	if uid == "0" {
 		_ = os.MkdirAll(configDir, 0o750)
-		_ = os.MkdirAll(filepath.Dir(defaultLogPath), 0o750)
-	} else {
-		_ = os.MkdirAll(filepath.Dir(defaultLogPath), 0o750)
 	}
 
 	rootCmd.PersistentFlags().

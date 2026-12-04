@@ -819,7 +819,18 @@ func (c *Cache) AddMissingFiles() {
 func getLogFilesInDirectory() []string {
 	var logFiles []string
 
-	err := filepath.WalkDir(path.Dir(cachePath), func(fname string, d fs.DirEntry, err error) error {
+	root := path.Dir(cachePath)
+
+	err := filepath.WalkDir(root, func(fname string, d fs.DirEntry, err error) error {
+		if err != nil {
+			// The log directory does not exist before the first log write.
+			if fname == root && errors.Is(err, fs.ErrNotExist) {
+				return fs.SkipAll
+			}
+
+			return err
+		}
+
 		if d.IsDir() {
 			return nil
 		}
@@ -958,6 +969,10 @@ func saveCache() error {
 func saveCacheNoBlock() error {
 	bytes, err := json.Marshal(logCache)
 	if err != nil {
+		return err
+	}
+
+	if err := os.MkdirAll(filepath.Dir(cachePath), 0o750); err != nil {
 		return err
 	}
 
