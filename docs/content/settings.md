@@ -29,9 +29,10 @@ It looks for `users.yaml` in the same locations. `sudo phenix` searches as
 the user that runs `sudo`, so it also searches that user's
 `$HOME/.config/phenix`.
 
-phēnix creates the default log directory, `$HOME/phenix_logs`
-(`/var/log/phenix` as root), and, if it finds no config file, an empty
-`config.yaml` in `$HOME/.config/phenix/` (`/etc/phenix/` as root).
+When phēnix first writes the system log, it creates the log directory
+(`$HOME/phenix_logs` by default, `/var/log/phenix` as root). If it finds no
+config file, it creates an empty `config.yaml` in `$HOME/.config/phenix/`
+(`/etc/phenix/` as root).
 
 ### Example Configuration
 
