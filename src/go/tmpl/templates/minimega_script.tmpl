@@ -42,6 +42,10 @@ clear vm config
         {{- if ne (index $.Schedules .General.Hostname) "" }}
 vm config schedule {{ index $.Schedules .General.Hostname }}
         {{- end }}
+        {{- /* minimega checks cpu and net against the machine type, so it comes first */}}
+        {{- if and .Hardware.Machine (not (index .Advanced "machine")) }}
+vm config machine {{ .Hardware.Machine }}
+        {{- end }}
 vm config vcpus {{ .Hardware.VCPU }}
 vm config cpu {{ .Hardware.CPU }}
 vm config memory {{ .Hardware.Memory }}
@@ -50,6 +54,9 @@ vm config snapshot {{ derefBool .General.Snapshot }}
 vm config disk {{ .Hardware.DiskConfig ($.SnapshotName .General.Hostname) }}
         {{- else }}
 vm config disk {{ .Hardware.DiskConfig "" }}
+        {{- end }}
+        {{- if and .EffectiveVGA (not (index .Advanced "vga")) }}
+vm config vga {{ .EffectiveVGA }}
         {{- end }}
         {{- if .Network }}
 vm config net {{ .Network.InterfaceConfig }}

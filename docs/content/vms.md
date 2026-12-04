@@ -351,9 +351,8 @@ and these controls:
   `View only`. With `View only`, the console shows the VM
   screen, but sends no keyboard or mouse input to the VM.
   `Resize VM` needs a VM with `vga` `virtio`.
-  To set it, add `vga: virtio` to the `advanced` settings of the VM in the
-  topology. VMs use the minimega default, `std`, unless the topology sets
-  `vga`.
+  To get it, set `hardware.vga` of the VM in the topology to `virtio`.
+  VMs use the minimega default, `std`, unless the topology sets `vga`.
 * The layout buttons, `Add VM` and `Full screen` for the page. In full
   screen, the same button is `Exit full screen`. `Add VM` shows the list of
   running VMs that it read the last time, and reads the list again. The
@@ -482,13 +481,17 @@ the VM. Click `Take control` to send keys and pointer events to the VM, and
 
 #### VM Settings for VNC
 
-phēnix adds one setting to the minimega script of an experiment:
+phēnix adds these settings to the minimega script of an experiment:
 
 * For each KVM VM, `vm config qemu-override "-vnc unix:" "-vnc
   lossy=on,vnc=unix:"`, before the `overrides` of the topology. With lossy
   updates, the quality level of a console or a tile selects JPEG for regions
   that look like photos. A topology override that matches `-vnc unix:` no
   longer matches, because this override changes that text first.
+* For each VM whose `hardware.vga` the topology sets, `vm config vga` with
+  that value, for any OS type. phēnix does not add it when the `advanced`
+  settings of the VM set `vga`. minimega then shows the video card in the
+  `vga` column of `vm info`.
 
 !!! note
 
