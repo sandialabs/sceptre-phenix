@@ -3,6 +3,7 @@
 # bind-mounts it for version info.
 **/node_modules
 **/.venv
+/.dev
 /bin
 /build
 /docs/site

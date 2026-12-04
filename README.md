@@ -178,13 +178,14 @@ We use a `Makefile` to standardize development tasks. Run `make help` to see all
 make all         # Run all tools (lint, test, build examples)
 make check       # Run linters without fixing (for CI)
 make check-generated # Check that `make generate` is reproducible and does not change tracked files
+make dev         # Run phenix ui on 127.0.0.1:3000 with its state in .dev/
 make generate    # Generate Go code (protobuf, mocks, RBAC policy), JSON Schemas and the API reference
 make api-docs    # Render the API reference served at /docs/ (src/go/web/public/docs/index.html)
 make lint        # Run linters and formatters, fixing issues in place
 make test        # Run unit tests
 
 # Build
-make build       # Build the UI, the API reference and the main phenix binary
+make build       # Build the UI, the API reference and the main phenix binary for the host
 make deb         # Build the phenix .deb package
 make docker      # Build the phenix docker image
 make tunneler    # Build phenix-tunneler binaries
@@ -218,6 +219,51 @@ build in `src/js/dist`.
 
 ```bash
 make build SKIP_API_DOCS=1 SKIP_UI=1
+```
+
+`make build` builds `bin/phenix` for the host platform. Set `GOOS` and
+`GOARCH` to cross-compile, for example for a Linux server:
+
+```bash
+make build GOOS=linux GOARCH=amd64
+```
+
+### Run the Backend Locally
+
+`make dev` builds phēnix for the host and runs `phenix ui` on
+`127.0.0.1:3000`, the backend that the Vite development server in `src/js`
+proxies to. It keeps the config file, the BoltDB store, the log, the unix
+socket and the phēnix and minimega base directories in `.dev/`, so it needs no
+`/phenix` directory and does not touch `~/.config/phenix`. Only an empty
+`~/phenix_logs` directory is created outside `.dev/`. Delete `.dev/` to start
+again.
+
+```bash
+make dev
+cd src/js && npm run dev   # in a second terminal
+```
+
+Set `DEV_ENDPOINT` to listen on another address and `DEV_DIR` to keep the
+state in another directory. Vite serves the UI, so `make dev` does not bundle
+it into the binary; `make dev DEV_SKIP_UI=` builds and bundles it.
+
+### Developing on macOS
+
+phēnix builds and runs on macOS, so most development needs no Linux machine.
+Go builds and tests, code generation, prek, the web UI, Vitest, the REST API
+and the Playwright smoke tests work on macOS. Experiments, VM operations,
+`phenix image` builds and the `E2E_LIFECYCLE=1` Playwright suites need
+minimega and KVM. Docker Desktop on macOS does not give containers
+`/dev/kvm`, so run those on a Linux host with KVM.
+
+Install the tools with Homebrew. `node@24` is keg-only, so put its `bin`
+directory on `PATH`. The `python3` of macOS is too old, so point
+`SYSTEM_PYTHON` at Python 3.12:
+
+```bash
+brew install go protobuf node@24 python@3.12
+export PATH="$(brew --prefix node@24)/bin:$PATH"
+SYSTEM_PYTHON=python3.12 make install-dev
 ```
 
 ## Logging & Configuration

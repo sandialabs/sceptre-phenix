@@ -193,9 +193,11 @@ For interactive human use, `make install-wrapper` installs
 `scripts/phenix-wrapper.sh` as `/usr/local/bin/phenix` so shell completion and
 TTY allocation work. See `README.md` ("Running with Docker").
 
-**Local binary (development):** `make build` produces `bin/phenix`, which
-also serves the API reference at `/docs/`; run any subcommand from it,
-typically against a local `bolt://` store and a local `minimega`. See
+**Local binary (development):** `make build` produces `bin/phenix` for the
+host platform (`GOOS`/`GOARCH` cross-compile), which also serves the API
+reference at `/docs/`; run any subcommand from it, typically against a local
+`bolt://` store and a local `minimega`. `make dev` runs `phenix ui` on
+`127.0.0.1:3000` with its config, store, and base directories in `.dev/`. See
 `README.md` ("Local Development") for prerequisites and `make help` for
 targets.
 

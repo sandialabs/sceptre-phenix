@@ -140,9 +140,10 @@ ARG PHENIX_TAG
 ARG PHENIX_REPO
 
 # Build phenix binary (skip the UI and API reference builds, since jsbuilder
-# already produced both and this image has no Node.js)
+# already produced both and this image has no Node.js). make builds for the
+# host, so GOOS=linux only states it; GOARCH stays the platform of this stage.
 RUN --mount=type=bind,source=.git,target=/phenix/.git \
-  COMMIT=${PHENIX_COMMIT} TAG=${PHENIX_TAG} REPO=${PHENIX_REPO} make bin/phenix SKIP_UI=1 SKIP_API_DOCS=1
+  COMMIT=${PHENIX_COMMIT} TAG=${PHENIX_TAG} REPO=${PHENIX_REPO} make bin/phenix SKIP_UI=1 SKIP_API_DOCS=1 GOOS=linux
 RUN --mount=type=bind,source=.git,target=/phenix/.git \
   COMMIT=${PHENIX_COMMIT} make -C src/go phenix-tunneler
 
