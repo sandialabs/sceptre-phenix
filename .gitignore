@@ -25,6 +25,7 @@ yarn-error.log*
 build/
 docs/site/
 bin/
+.dev/
 src/js/dist/
 *.deb
 

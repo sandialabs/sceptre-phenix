@@ -29,7 +29,7 @@ Run from `src/go/`:
 | Generate all outputs | `make generate` |
 | Render the API reference (`/docs/`) | `make api-docs` |
 | Regenerate the tracked CLI reference (`docs/content/cli/`) | `make cli-docs` |
-| Build Linux binary | `make phenix` |
+| Build the binary for the host | `make phenix` (`GOOS=linux GOARCH=amd64` cross-compiles) |
 
 Use targeted package tests first. `make check` here does not generate files;
 the root target does.

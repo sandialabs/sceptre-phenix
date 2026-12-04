@@ -1,4 +1,4 @@
-.PHONY: all api-docs build check check-generated clean cli-docs deadcode deb docker docs-build docs-screenshots docs-serve examples example-go example-python generate generate-go help help-all install-dev install-wrapper uninstall-wrapper lint prek run-examples test tunneler ui version
+.PHONY: all api-docs build check check-generated clean cli-docs deadcode deb dev docker docs-build docs-screenshots docs-serve examples example-go example-python generate generate-go help help-all install-dev install-wrapper uninstall-wrapper lint prek run-examples test tunneler ui version
 .DEFAULT_GOAL := help
 
 DOCKER_TAG ?= latest
@@ -6,11 +6,39 @@ SYSTEM_PYTHON ?= python3
 DOCS_VENV := docs/.venv
 DOCS_PORT ?= 8000
 
+# dev runs phenix ui with all of its state in DEV_DIR. Vite serves the UI, so
+# the binary does not bundle it unless DEV_SKIP_UI is empty.
+DEV_DIR      ?= $(CURDIR)/.dev
+DEV_ENDPOINT ?= 127.0.0.1:3000
+DEV_SKIP_UI  ?= 1
+DEV_PATH     := $(abspath $(DEV_DIR))
+
+ifneq ($(filter dev,$(MAKECMDGOALS)),)
+ifeq ($(DEV_PATH),)
+$(error DEV_DIR is empty)
+endif
+ifneq ($(words $(CURDIR) $(DEV_PATH)),2)
+$(error make dev needs a DEV_DIR and a repository path without spaces)
+endif
+endif
+
 # Define a helper for checking command existence
 check-command = @if ! command -v $(1) > /dev/null; then \
 		echo "Error: '$(1)' not found. $(2)"; \
 		exit 1; \
 	fi
+
+# Install hints: Homebrew on macOS, apt elsewhere.
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+INSTALL_HINT_GO     := Please install Go 1.24+ (brew install go)
+INSTALL_HINT_PROTOC := Please install protobuf-compiler (brew install protobuf)
+INSTALL_HINT_NPM    := Please install npm (brew install node@24, then put its keg-only bin directory on PATH: brew info node@24)
+else
+INSTALL_HINT_GO     := Please install Go 1.24+ (https://go.dev/doc/install)
+INSTALL_HINT_PROTOC := Please install protobuf-compiler (e.g. sudo apt install protobuf-compiler)
+INSTALL_HINT_NPM    := Please install npm (e.g. sudo apt install npm)
+endif
 
 help:
 	@echo "Available targets:"
@@ -21,6 +49,7 @@ help:
 	@echo "  check-generated - Check that 'make generate' is reproducible and writes only ignored files,"
 	@echo "                   and that the CLI reference is current"
 	@echo "  deadcode       - Find dead code (Go deadcode and knip)"
+	@echo "  dev            - Run phenix ui on $(DEV_ENDPOINT) with its config, store and logs in DEV_DIR"
 	@echo "  generate       - Generate all derived sources (generate-go and api-docs)"
 	@echo "  generate-go    - Generate Go code (protobuf, mocks, RBAC policy)"
 	@echo "  api-docs       - Render the API reference served at /docs/"
@@ -32,7 +61,7 @@ help:
 	@echo "  run-examples   - Run example applications"
 	@echo ""
 	@echo "Build:"
-	@echo "  build          - Build the main phenix binary (SKIP_UI=1, SKIP_API_DOCS=1 to reuse outputs)"
+	@echo "  build          - Build the main phenix binary for the host (SKIP_UI=1, SKIP_API_DOCS=1 to reuse outputs)"
 	@echo "  deb            - Build the phenix .deb package"
 	@echo "  docker         - Build the phenix docker image"
 	@echo "  ui             - Build the frontend UI"
@@ -62,6 +91,23 @@ build: bin/phenix
 
 deb:
 	./scripts/build-deb.sh
+
+# phenix ui reads config.yaml and users.yaml from its working directory first, so these
+# files keep ~/.config/phenix out; the relative socket path fits the macOS length limit.
+dev: $(if $(DEV_SKIP_UI),,bin/phenix)
+ifneq ($(DEV_SKIP_UI),)
+	$(call check-command,go,$(INSTALL_HINT_GO))
+	$(MAKE) -C src/go phenix
+endif
+	mkdir -p $(DEV_PATH)/phenix $(DEV_PATH)/minimega
+	touch $(DEV_PATH)/config.yaml $(DEV_PATH)/users.yaml
+	cd $(DEV_PATH) && $(CURDIR)/src/go/bin/phenix ui \
+		--listen-endpoint $(DEV_ENDPOINT) \
+		--unix-socket phenix.sock \
+		--base-dir.phenix $(DEV_PATH)/phenix \
+		--base-dir.minimega $(DEV_PATH)/minimega \
+		--store.endpoint bolt://$(DEV_PATH)/store.bdb \
+		--log.system.path $(DEV_PATH)/phenix.log
 
 docker:
 	$(call check-command,docker,Please install Docker (https://docs.docker.com/get-started/get-docker/))
@@ -116,9 +162,9 @@ deadcode:
 	cd src/js && npm run knip
 
 install-dev:
-	$(call check-command,go,Please install Go 1.24+ (https://go.dev/doc/install))
-	$(call check-command,protoc,Please install protobuf-compiler (e.g. sudo apt install protobuf-compiler))
-	$(call check-command,npm,Please install npm (e.g. sudo apt install npm))
+	$(call check-command,go,$(INSTALL_HINT_GO))
+	$(call check-command,protoc,$(INSTALL_HINT_PROTOC))
+	$(call check-command,npm,$(INSTALL_HINT_NPM))
 	@if ! command -v prek > /dev/null; then \
 		curl --proto '=https' --tlsv1.2 -LsSf https://github.com/j178/prek/releases/download/v0.4.14/prek-installer.sh | sh; \
 	fi
@@ -175,7 +221,7 @@ ui:
 # SKIP_UI=1 reuses an existing src/js/dist; SKIP_API_DOCS=1 skips rendering
 # the API reference, which needs Node.js and network access the first time.
 bin/phenix: generate-go $(if $(SKIP_UI),,ui) $(if $(SKIP_API_DOCS),,api-docs)
-	$(call check-command,go,Please install Go 1.24+)
+	$(call check-command,go,$(INSTALL_HINT_GO))
 	cp -a src/js/dist/* src/go/web/public
 	$(MAKE) -C src/go phenix
 	mkdir -p bin

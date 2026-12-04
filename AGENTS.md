@@ -93,7 +93,8 @@ Docker for full deployments and image builds.
 | Check generated outputs are reproducible and the CLI reference is current | `make check-generated` |
 | Find dead code (Go deadcode and knip) | `make deadcode` |
 | Go core and example tests | `make test` |
-| Build UI, API reference, and `bin/phenix` | `make build` (`SKIP_UI=1`, `SKIP_API_DOCS=1` reuse or skip them) |
+| Build UI, API reference, and `bin/phenix` for the host | `make build` (`SKIP_UI=1`, `SKIP_API_DOCS=1` reuse or skip them; `GOOS=linux GOARCH=amd64` cross-compiles) |
+| Run `phenix ui` with its state in `.dev/` | `make dev` (`DEV_DIR`; `DEV_ENDPOINT`, default `127.0.0.1:3000`, see the port rule in [Validation](#validation)) |
 | Build UI only | `make ui` |
 | Build container / Debian package | `make docker` / `make deb` |
 | Build / preview docs site | `make docs-build` / `make docs-serve` |
@@ -252,6 +253,12 @@ then the broader affected-area check from the scoped instructions. Add focused
 tests for behavior changes. Report checks you cannot run; do not silently skip
 requirements such as Docker, minimega, VM images, root privileges, or a running
 backend. Review generated diffs before submission.
+
+On macOS, experiments, VM operations, `phenix image` builds, and
+`E2E_LIFECYCLE=1` suites cannot run: they need minimega and KVM, and Docker
+Desktop gives containers no `/dev/kvm`. Report them as not runnable on macOS,
+not as failures. Go builds and tests, generation, prek, the UI, Vitest, and
+Playwright smoke tests run on macOS.
 
 Services started for local testing (`phenix ui`, Vite, Playwright targets,
 scratch servers) must not listen on ports 9200, 5601, 3000, 3001, or 9001
