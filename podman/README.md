@@ -15,6 +15,10 @@ First, build the phenix image with Podman from the repository root.
 podman build -f docker/Dockerfile -t phenix .
 ```
 
+> NOTE: On an arm64 host, use a Podman version later than 4.9. Podman 4.9
+> builds the later stages for amd64, because the minimega stage is pinned to
+> amd64.
+
 Next, run the `headnode` pod with Podman.
 
 > NOTE: The following command must be run as root since the pod is configured to

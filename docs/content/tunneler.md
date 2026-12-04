@@ -26,9 +26,11 @@ the steps below. phēnix ships these builds:
 | OS      | Architecture |
 | ------- | ------------ |
 | Linux   | amd64        |
+| Linux   | arm64        |
 | macOS   | arm64        |
 | macOS   | amd64        |
 | Windows | amd64        |
+| Windows | arm64        |
 
 Download the binary that matches your local machine and make it
 executable (on Linux/macOS, `chmod +x phenix-tunneler-<os>-<arch>`).

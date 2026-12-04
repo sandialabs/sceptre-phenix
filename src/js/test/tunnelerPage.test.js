@@ -49,7 +49,9 @@ describe('the Tunneler page', () => {
         files: [
           'phenix-tunneler-darwin-arm64',
           'phenix-tunneler-linux-amd64',
+          'phenix-tunneler-linux-arm64',
           'phenix-tunneler-windows-amd64.exe',
+          'phenix-tunneler-windows-arm64.exe',
           'tunneler custom',
         ],
       }),
@@ -59,7 +61,9 @@ describe('the Tunneler page', () => {
     expect(rows.map(({ os, arch }) => `${os} ${arch}`.trim())).toEqual([
       'macOS arm64',
       'Linux amd64',
+      'Linux arm64',
       'Windows amd64',
+      'Windows arm64',
       'tunneler custom',
     ]);
     const linux = rows[1].link;
@@ -71,7 +75,7 @@ describe('the Tunneler page', () => {
     expect(linux.attributes('aria-label')).toBe(
       'Download phenix-tunneler-linux-amd64',
     );
-    expect(rows[3].link.attributes('href')).toBe(
+    expect(rows[5].link.attributes('href')).toBe(
       '/downloads/tunneler/tunneler%20custom',
     );
   });

@@ -1,11 +1,12 @@
 name: Packages
 
-# Builds the phenix container images and Debian package. A push to any branch
-# publishes ghcr.io/<owner>/<repo>/phenix:<branch>; pull requests only build
-# and test. release.yml calls this workflow with a release tag to publish the
-# release and `latest` images and attach the .deb and SBOMs to the GitHub
-# release; a manual run given a tag rebuilds and re-attaches packages without
-# moving `latest`.
+# Builds the phenix container image for amd64 and arm64, each on a native
+# runner, and the JIT UI image and Debian package for amd64. A push to any
+# branch publishes the multi-architecture ghcr.io/<owner>/<repo>/phenix:<branch>;
+# pull requests only build and test. release.yml calls this workflow with a
+# release tag to publish the release and `latest` images and attach the .deb
+# and SBOMs to the GitHub release; a manual run given a tag rebuilds and
+# re-attaches packages without moving `latest`.
 on:
   push:
     branches: ['**', '!dependabot/**']
@@ -81,16 +82,29 @@ concurrency:
 jobs:
   build:
     if: github.event.action != 'closed'
-    name: Build images and Debian package
-    runs-on: ubuntu-latest
+    name: Build packages (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
       contents: read
       packages: write
+    strategy:
+      # Let the other leg finish; any failed leg still stops the merge and release jobs.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     env:
       PUSH: ${{ github.event_name != 'pull_request' }}
-    outputs:
-      image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+      ARCH: ${{ matrix.arch }}
+      # The tunneler builds that phenix serves to clients of every platform
+      TUNNELERS: >-
+        phenix-tunneler-linux-amd64 phenix-tunneler-linux-arm64
+        phenix-tunneler-darwin-amd64 phenix-tunneler-darwin-arm64
+        phenix-tunneler-windows-amd64.exe phenix-tunneler-windows-arm64.exe
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7.0.1
@@ -114,6 +128,7 @@ jobs:
             echo "sha=$(git rev-parse --short HEAD)"
             echo "apps-repo=${APPS_REPO}"
             echo "apps-ref=${apps_ref}"
+            echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/phenix"
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Docker Registry
@@ -137,11 +152,15 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4.4.1
 
+      # Pull requests load the image. Other builds push it untagged, by digest only,
+      # and pull that digest back, so all later steps use the pushed image.
       - name: Build container image
+        id: build
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
           file: docker/Dockerfile
+          platforms: linux/${{ matrix.arch }}
           build-args: |
             MM_MIN_REV=${{ env.MM_REV }}
             PHENIX_COMMIT=${{ steps.refs.outputs.sha }}
@@ -150,13 +169,28 @@ jobs:
             APPS_REPO=github.com/${{ steps.refs.outputs.apps-repo }}
             APPS_BRANCH=main
             APPS_REF=${{ steps.refs.outputs.apps-ref }}
-          tags: ${{ steps.meta.outputs.tags }}
-          load: true
+          load: ${{ env.PUSH != 'true' }}
+          tags: ${{ env.PUSH != 'true' && steps.meta.outputs.tags || '' }}
+          outputs: ${{ env.PUSH == 'true' && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', steps.refs.outputs.image) || '' }}
           provenance: false
           # Releases and the weekly rebuild start fresh.
           no-cache: ${{ github.event_name == 'schedule' || !!env.RELEASE_TAG }}
-          cache-from: type=gha,scope=phenix
-          cache-to: type=gha,mode=max,scope=phenix
+          cache-from: type=gha,scope=phenix-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=phenix-${{ matrix.arch }}
+
+      - name: Pull the pushed image
+        if: env.PUSH == 'true'
+        env:
+          IMAGE: ${{ steps.refs.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          LOCAL: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          if [[ "$DIGEST" != sha256:* ]]; then
+            echo "::error::the build reported no image digest"
+            exit 1
+          fi
+          docker pull "${IMAGE}@${DIGEST}"
+          docker tag "${IMAGE}@${DIGEST}" "$LOCAL"
 
       - name: Smoke test the image
         env:
@@ -164,33 +198,35 @@ jobs:
           SHA: ${{ steps.refs.outputs.sha }}
         run: |
           set -x
+          docker run --rm "$IMAGE" dpkg --print-architecture | grep -Fx "$ARCH"
           docker run --rm "$IMAGE" phenix version | grep -F "(commit ${SHA})"
           docker run --rm "$IMAGE" phenix help > /dev/null
           docker run --rm "$IMAGE" sh -c \
-            'glow --version && command -v filebeat && test -x /usr/bin/vmdb2 && test -f /opt/phenix/webshark/index.html && ls /usr/local/bin/phenix-app-* /opt/phenix/downloads/tunneler/'
+            'glow --version && filebeat version && test -x /usr/bin/vmdb2 && test -f /opt/phenix/webshark/index.html && ls /usr/local/bin/phenix-app-*'
+          # shellcheck disable=SC2086 # TUNNELERS is a list of names
+          docker run --rm -w /opt/phenix/downloads/tunneler "$IMAGE" ls -l $TUNNELERS
           docker run --rm "$IMAGE" python3 -c 'import minimega, phenix_apps'
           docker images "$IMAGE"
 
-      - name: Push container image
+      - name: Save the image digest
         if: env.PUSH == 'true'
         env:
-          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          for tag in $TAGS; do
-            docker push "$tag"
-          done
-
-      # Only the default builder sees the phenix image loaded above; this build is not cached.
-      - name: Docker meta for JIT UI
-        id: meta-jit
-        uses: docker/metadata-action@v6.2.0
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
+      - name: Upload the image digest
+        if: env.PUSH == 'true'
+        uses: actions/upload-artifact@v7.0.2
         with:
-          images: ghcr.io/${{ github.repository }}/phenix-jit-ui
-          tags: |
-            type=ref,event=branch,enable=${{ !env.RELEASE_TAG }}
-            type=sha,enable=${{ !env.RELEASE_TAG }}
-            type=raw,value=${{ env.RELEASE_TAG }},enable=${{ !!env.RELEASE_TAG }}
-            type=raw,value=latest,enable=${{ !!env.RELEASE_TAG && inputs.publish-latest == true }}
+          name: phenix-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+      # Only the default builder sees the local phenix image above; this build is not cached.
+      # A test only: the jit job publishes the JIT UI image after the merge job.
       - name: Build JIT container image
         uses: docker/build-push-action@v7.4.0
         with:
@@ -201,17 +237,19 @@ jobs:
             PHENIX_REPO=${{ github.event.pull_request.head.repo.full_name || github.repository }}
             PHENIX_IMG=${{ fromJSON(steps.meta.outputs.json).tags[0] }}
             PHENIX_BRANCH=${{ env.RELEASE_TAG || github.head_ref || github.ref_name }}
-          push: ${{ env.PUSH == 'true' }}
           load: true
-          tags: ${{ steps.meta-jit.outputs.tags }}
+          tags: phenix-jit-ui:${{ matrix.arch }}
 
+      # The Debian package is amd64 only.
       - name: Build Debian package
+        if: matrix.arch == 'amd64'
         env:
           PHENIX_BUILD_IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           PHENIX_VERSION: ${{ env.RELEASE_TAG }}
         run: ./scripts/build-deb.sh
 
       - name: Check Debian package
+        if: matrix.arch == 'amd64'
         run: |
           deb=$(echo build/deb/*.deb)
           version=$(dpkg-deb -f "$deb" Version)
@@ -220,16 +258,27 @@ jobs:
             echo "::error::unexpected Debian package version: ${version}"
             exit 1
           fi
+          arch=$(dpkg-deb -f "$deb" Architecture)
+          if [ "$arch" != "$ARCH" ] || [[ "$deb" != *"_${ARCH}.deb" ]]; then
+            echo "::error::${deb} has architecture ${arch}, expected ${ARCH}"
+            exit 1
+          fi
           contents=$(dpkg-deb --contents "$deb")
-          for path in ./usr/local/bin/phenix ./usr/local/bin/glow ./opt/phenix/downloads/tunneler/phenix-tunneler-linux-amd64; do
+          paths=(./usr/local/bin/phenix ./usr/local/bin/glow)
+          for build in $TUNNELERS; do
+            paths+=("./opt/phenix/downloads/tunneler/${build}")
+          done
+          for path in "${paths[@]}"; do
             grep -qE " ${path}\$" <<< "$contents" || { echo "::error::${path} is missing from ${deb}"; exit 1; }
           done
 
       - name: Upload .deb artifact
+        if: matrix.arch == 'amd64'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: phenix-deb-package
           path: build/deb/*.deb
+          overwrite: true
           retention-days: 3
 
       # Report-only, as in security.yml: a finding never fails the build.
@@ -245,7 +294,7 @@ jobs:
       - name: Report image vulnerabilities
         if: steps.scan.outcome == 'success'
         continue-on-error: true
-        run: scripts/vuln-report.sh grype build/grype-phenix.json "phenix image (grype)"
+        run: scripts/vuln-report.sh grype build/grype-phenix.json "phenix image, ${ARCH} (grype)"
 
       # SPDX SBOMs from syft, as the loaded images carry no BuildKit attestations;
       # a release attaches them and fails without them, other builds keep them as an artifact.
@@ -259,20 +308,12 @@ jobs:
         with:
           image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           format: spdx-json
-          output-file: build/sbom/phenix-image.spdx.json
-          upload-artifact: false
-          upload-release-assets: false
-      - name: SBOM of the JIT UI image
-        continue-on-error: ${{ !env.RELEASE_TAG }}
-        uses: anchore/sbom-action@v0.24.3
-        with:
-          image: ${{ fromJSON(steps.meta-jit.outputs.json).tags[0] }}
-          format: spdx-json
-          output-file: build/sbom/phenix-jit-ui-image.spdx.json
+          output-file: build/sbom/phenix-image-${{ matrix.arch }}.spdx.json
           upload-artifact: false
           upload-release-assets: false
       - name: Unpack the Debian package
         id: deb
+        if: matrix.arch == 'amd64'
         continue-on-error: ${{ !env.RELEASE_TAG }}
         run: |
           debs=(build/deb/*.deb)
@@ -296,14 +337,158 @@ jobs:
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: phenix-sbom
+          name: phenix-sbom-${{ matrix.arch }}
           path: build/sbom/*.spdx.json
           if-no-files-found: ${{ env.RELEASE_TAG && 'error' || 'warn' }}
+          overwrite: true
+          retention-days: 14
+
+  merge:
+    name: Publish the multi-architecture image
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+    steps:
+      - name: Download the image digests
+        uses: actions/download-artifact@v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: phenix-digest-*
+          merge-multiple: true
+
+      - name: Log in to GitHub Docker Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}/phenix
+          tags: |
+            type=ref,event=branch,enable=${{ !env.RELEASE_TAG }}
+            type=sha,enable=${{ !env.RELEASE_TAG }}
+            type=raw,value=${{ env.RELEASE_TAG }},enable=${{ !!env.RELEASE_TAG }}
+            type=raw,value=latest,enable=${{ !!env.RELEASE_TAG && inputs.publish-latest == true }}
+
+      - uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Push the multi-architecture image
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          shopt -s nullglob
+          digests=(*)
+          if [ "${#digests[@]}" -ne 2 ]; then
+            echo "::error::expected 2 image digests, found ${#digests[@]}: a build leg did not upload its digest, or the artifact expired"
+            exit 1
+          fi
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/phenix"
+          args=()
+          for tag in $TAGS; do
+            args+=(-t "$tag")
+          done
+          for digest in "${digests[@]}"; do
+            args+=("${image}@sha256:${digest}")
+          done
+          docker buildx imagetools create "${args[@]}"
+
+      - name: Check the image platforms
+        env:
+          IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE"
+          platforms=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$IMAGE" \
+            | jq -r '[.manifests[].platform | select(.os != "unknown") | "\(.os)/\(.architecture)"] | unique | join(",")')
+          if [ "$platforms" != "linux/amd64,linux/arm64" ]; then
+            echo "::error::${IMAGE} has platforms ${platforms}, expected linux/amd64,linux/arm64"
+            exit 1
+          fi
+
+  # After the merge job, so the JIT UI tags move only with the phenix tags.
+  jit:
+    name: Publish the JIT UI image
+    needs: merge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Log in to GitHub Docker Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker meta for JIT UI
+        id: meta-jit
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}/phenix-jit-ui
+          tags: |
+            type=ref,event=branch,enable=${{ !env.RELEASE_TAG }}
+            type=sha,enable=${{ !env.RELEASE_TAG }}
+            type=raw,value=${{ env.RELEASE_TAG }},enable=${{ !!env.RELEASE_TAG }}
+            type=raw,value=latest,enable=${{ !!env.RELEASE_TAG && inputs.publish-latest == true }}
+
+      # The JIT UI image is amd64 only. Its FROM pulls the amd64 image of the merged phenix tag.
+      - name: Build and push JIT container image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          builder: default
+          context: docker/jit
+          file: docker/jit/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            PHENIX_REPO=${{ github.repository }}
+            PHENIX_IMG=${{ needs.merge.outputs.image }}
+            PHENIX_BRANCH=${{ env.RELEASE_TAG || github.ref_name }}
+          push: true
+          load: true
+          tags: ${{ steps.meta-jit.outputs.tags }}
+
+      # sbom-action does not create the directory of its output-file.
+      - name: Create the SBOM directory
+        run: mkdir -p build/sbom
+      - name: SBOM of the JIT UI image
+        continue-on-error: ${{ !env.RELEASE_TAG }}
+        uses: anchore/sbom-action@v0.24.3
+        with:
+          image: ${{ fromJSON(steps.meta-jit.outputs.json).tags[0] }}
+          format: spdx-json
+          output-file: build/sbom/phenix-jit-ui-image.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phenix-sbom-jit-ui
+          path: build/sbom/*.spdx.json
+          if-no-files-found: ${{ env.RELEASE_TAG && 'error' || 'warn' }}
+          overwrite: true
           retention-days: 14
 
   release:
-    name: Attach Debian package and SBOMs to the release
-    needs: build
+    name: Attach the Debian package and SBOMs to the release
+    needs: [build, merge, jit]
     if: inputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -315,7 +500,8 @@ jobs:
           name: phenix-deb-package
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: phenix-sbom
+          pattern: phenix-sbom-*
+          merge-multiple: true
       - name: Upload packages to the release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -9,8 +9,9 @@ cd "$(dirname "$0")/.."
 PROJECT_ROOT=$(pwd)
 
 if ! command -v dpkg-deb &> /dev/null; then
-    echo "Error: dpkg-deb is not installed. Are you on a Debian/Ubuntu system?"
-    echo "You can install it with: sudo apt-get install dpkg"
+    echo "Error: dpkg-deb is not installed."
+    echo "  Debian/Ubuntu: sudo apt-get install dpkg"
+    echo "  macOS:         brew install dpkg"
     exit 1
 fi
 
@@ -30,6 +31,15 @@ if [ -z "${PHENIX_BUILD_IMAGE}" ]; then
 else
     echo "Using provided docker image: ${BUILD_IMAGE}..."
 fi
+
+# The package architecture is the architecture of the image, which can differ
+# from the host when the image was built for another platform.
+DEB_ARCH=$(docker run --rm "${BUILD_IMAGE}" dpkg --print-architecture)
+if [ -z "${DEB_ARCH}" ]; then
+    echo "Error: could not read the architecture of ${BUILD_IMAGE}"
+    exit 1
+fi
+echo "Packaging for architecture: ${DEB_ARCH}"
 
 # 2. Create the artifact and debian packaging directories
 echo "Creating packaging directories..."
@@ -135,7 +145,7 @@ fi
 cat <<EOF > "${DEBIAN_DIR}"/DEBIAN/control
 Package: phenix
 Version: ${VERSION}
-Architecture: amd64
+Architecture: ${DEB_ARCH}
 Maintainer: Sandia National Laboratories <emulytics@sandia.gov>
 Description: phēnix is an automated experimentation, emulation, and orchestration platform.
 Depends: wireshark-common, cmdtest, cpio, debootstrap, git, iproute2, iputils-ping, kpartx, parted, psmisc, python3, python3-jinja2, python3-pip, python3-yaml, qemu-utils, tshark, wget, xz-utils, zerofree, guestfish
@@ -146,6 +156,6 @@ chmod 644 "${DEBIAN_DIR}"/DEBIAN/control
 
 # 6. Build the .deb package
 echo "Building .deb package..."
-dpkg-deb --build "${DEBIAN_DIR}" "${BUILD_DIR}"/phenix_"${VERSION}"_amd64.deb
+dpkg-deb --build "${DEBIAN_DIR}" "${BUILD_DIR}"/phenix_"${VERSION}"_"${DEB_ARCH}".deb
 
-echo "Done! The .deb package is located at ${BUILD_DIR}/phenix_${VERSION}_amd64.deb"
+echo "Done! The .deb package is located at ${BUILD_DIR}/phenix_${VERSION}_${DEB_ARCH}.deb"
