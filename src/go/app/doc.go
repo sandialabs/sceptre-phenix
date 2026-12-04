@@ -21,8 +21,9 @@ wait for STDOUT return of an updated JSON blob from the custom user app. In
 addition to the JSON blob, the custom user app should exit with a value of 0.
 If the custom user app is returning log(s) or any error messages, those
 should be written to STDERR (and in the case of an error, the exit value
-should be non-0). Custom user apps must 1) be in the user's PATH, 2) be
-executable, and 3) follow the naming convention `phenix-app-<name>`.
+should be non-0). Custom user apps must 1) be in `<base-dir.apps>/bin` or in
+the user's PATH, 2) be executable, and 3) follow the naming convention
+`phenix-app-<name>`. phenix looks in `<base-dir.apps>/bin` first.
 
 On the command line, the user app should expect the experiment stage to be
 passed as the one and only argument: configure, pre-start, post-start, or

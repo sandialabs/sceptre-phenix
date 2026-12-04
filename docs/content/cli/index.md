@@ -15,6 +15,7 @@ phenix [flags]
 ### Options
 
 ```text
+      --base-dir.apps string                directory whose bin directory holds user apps, user schedulers and SCORCH components that phenix finds before PATH (default: <base-dir.phenix>/apps)
       --base-dir.builder-templates string   directory of the Builder template files phenix ui reads at start (default: <base-dir.phenix>/builder/templates)
       --base-dir.injects string             base directory for staged workflow injects (default: <base-dir.phenix>/injects; workflow apply uses the server's value unless this flag is given)
       --base-dir.minimega string            base minimega directory (default "/tmp/minimega")

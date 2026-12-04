@@ -45,6 +45,14 @@ The compose file checks the `phenix` container's health with `phenix healthcheck
 
 To check the configuration without the server, run `docker exec phenix phenix doctor`. `phenix doctor --report` prints the same result with host names and secrets replaced, ready to paste into a bug report. See [Checking the Configuration](https://phenix.sceptre.dev/latest/doctor/).
 
+To add a custom app without a new image or a restart, copy it to `/phenix/apps/bin`, or install its Python package there. See [Adding Apps at Runtime](https://phenix.sceptre.dev/latest/apps/#adding-apps-at-runtime).
+
+```bash
+docker exec phenix mkdir -p /phenix/apps/bin
+docker cp phenix-app-mine phenix:/phenix/apps/bin/
+docker exec phenix pip install --user my-phenix-app
+```
+
 ### Native Installation (.deb)
 
 As an alternative to running phēnix using Docker, you can build a native Debian package (`.deb`) which installs the binaries and dependencies directly onto your system.
@@ -59,7 +67,7 @@ Once the build is complete, you can install the generated package:
 sudo apt install ./build/deb/phenix_<version>_amd64.deb
 ```
 
-Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases) also attaches the `.deb` and SPDX JSON software bills of materials (SBOMs) of it and of the phenix and JIT UI container images.
+Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases) also attaches the `.deb` and SPDX JSON software bills of materials (SBOMs) of it and of the phenix and JIT UI container images. It also attaches the `phenix-apps` Python wheel of the official user apps.
 
 ### Shell Completion
 
@@ -291,6 +299,7 @@ Logging settings are managed via the `phenix settings` command, which modifies t
 | `base-dir.injects` | `PHENIX_BASE_DIR_INJECTS` | `<base-dir.phenix>/injects` | Directory that `phenix workflow apply` stages a topology directory's `phenix-injects/` into, as `<base-dir.injects>/<name>`. The `phenix ui` server's value is used unless `--base-dir.injects` is given. Use an absolute path. **(Restart Required)** |
 | `base-dir.topologies` | `PHENIX_BASE_DIR_TOPOLOGIES` | `<base-dir.phenix>/topologies` | Directory where `phenix workflow apply NAME` looks for `NAME` when it isn't an existing path. Use an absolute path. |
 | `base-dir.builder-templates` | `PHENIX_BASE_DIR_BUILDER_TEMPLATES` | `<base-dir.phenix>/builder/templates` | Directory of Builder node template files that `phenix ui` reads at start as read-only server collections. Use an absolute path. **(Restart Required)** |
+| `base-dir.apps` | `PHENIX_BASE_DIR_APPS` | `<base-dir.phenix>/apps` | Directory whose `bin` directory holds user apps, user schedulers, and SCORCH components that phēnix finds before `PATH`. A new program is used at once. Use an absolute path. **(Restart Required)** |
 
 #### Configuration Precedence
 

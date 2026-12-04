@@ -67,11 +67,13 @@ func keepGlobals(t *testing.T) {
 
 	bridge, deploy := common.BridgeMode, common.DeployMode
 	phenixBase, mountBase, suffixes := common.PhenixBase, common.MountBase, common.HostnameSuffixes
+	appsBase := common.AppsBase
 
 	t.Cleanup(func() {
 		_ = common.SetBridgeMode(string(bridge))
 		_ = common.SetDeployMode(string(deploy))
 		common.PhenixBase, common.MountBase = phenixBase, mountBase //nolint:reassign // restore
+		common.AppsBase = appsBase                                  //nolint:reassign // restore
 		common.HostnameSuffixes = suffixes                          //nolint:reassign // restore
 	})
 }
@@ -176,6 +178,24 @@ func TestMountDir(t *testing.T) {
 	common.MountBase = "/data/mounts" //nolint:reassign // test configuration
 	if got := common.MountDir(); got != "/data/mounts" {
 		t.Errorf("MountDir() with MountBase %q = %q, want %q", common.MountBase, got, "/data/mounts")
+	}
+}
+
+// UserProgramDir is the bin directory of AppsBase, or of PhenixBase/apps
+// when AppsBase is empty.
+func TestUserProgramDir(t *testing.T) {
+	keepGlobals(t)
+
+	common.PhenixBase = "/srv/phenix" //nolint:reassign // test configuration
+
+	common.AppsBase = "" //nolint:reassign // test configuration
+	if got := common.UserProgramDir(); got != "/srv/phenix/apps/bin" {
+		t.Errorf("UserProgramDir() with no AppsBase = %q, want %q", got, "/srv/phenix/apps/bin")
+	}
+
+	common.AppsBase = "/data/apps" //nolint:reassign // test configuration
+	if got := common.UserProgramDir(); got != "/data/apps/bin" {
+		t.Errorf("UserProgramDir() with AppsBase %q = %q, want %q", common.AppsBase, got, "/data/apps/bin")
 	}
 }
 

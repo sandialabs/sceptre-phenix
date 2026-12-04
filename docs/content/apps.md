@@ -949,6 +949,7 @@ different stages of the experiment lifecycle (
 `running`, and `cleanup`). When `phenix` encounters an app in an experiment
 scenario that isn't a default app, it
 [checks to see if an executable exists](troubleshooting.md#an-app-or-scorch-component-is-not-found) in
+[`<base-dir.apps>/bin`](#adding-apps-at-runtime) and then in
 its current `PATH` in the form of `phenix-app-<app-name>`. If the executable
 exists, `phenix` shells out to it, providing the current lifecycle stage as an
 argument and providing the experiment `metadata`, `spec`, and `status` as a JSON
@@ -1011,30 +1012,190 @@ field, such as `time` or `app`, gets the `proc_` prefix.
     [`phenix ui`](cli/ui.md#phenix-ui) clears this when it starts again, so you don't need to restart
     the experiment to run the app.
 
+### Adding Apps at Runtime
+
+You can add a user app while phēnix runs, without a new container image and
+without a restart. phēnix looks for user programs in `<base-dir.apps>/bin`
+first, and then on `PATH`. The default directory is `/phenix/apps/bin`. In
+the Docker Compose deployment, it is on the `/phenix` volume, so it stays when
+you replace the container. phēnix reads the directory at each lookup, so the
+next experiment start uses a new app.
+
+To add an app, copy its executable to the directory:
+
+```bash
+docker exec phenix mkdir -p /phenix/apps/bin
+docker cp phenix-app-mine phenix:/phenix/apps/bin/phenix-app-mine
+docker exec phenix chmod 755 /phenix/apps/bin/phenix-app-mine
+```
+
+To add a Python app, install its package with `pip install --user`. The
+phēnix image sets `PYTHONUSERBASE` to `/phenix/apps`, so pip puts the console
+scripts in `/phenix/apps/bin` and the packages in
+`/phenix/apps/lib/python3.<minor>/site-packages`. The argument can be a
+package name, a path in the container, or a Git URL:
+
+```bash
+docker exec phenix pip install --user my-phenix-app
+docker exec phenix pip install --user /phenix/apps/src/my-phenix-app
+docker exec phenix pip install --user "git+https://github.com/example/my-phenix-app.git"
+```
+
+!!! note
+    If the dependencies of the package name `phenix-apps` with a Git URL, pip
+    installs a second copy of `phenix-apps` from that URL into `/phenix/apps`,
+    and the apps use that copy. To keep the copy of the image, name
+    `phenix-apps` without a URL in the dependencies, or add `--no-deps` to the
+    command.
+
+The same directory holds [SCORCH](scorch.md) components
+(`phenix-scorch-component-<type>`) and [user schedulers](experiments.md#schedulers)
+(`phenix-scheduler-<name>`). A plugin of the `scale` app is a Python package
+with an entry point in the `phenix.scale.plugins` group. Install it with
+`pip install --user`, and the `scale` app finds it at its next run (see the
+[example](#scale-plugin-example)).
+
+A program in `<base-dir.apps>/bin` replaces a program of the same name on
+`PATH`. Python also imports a package from `/phenix/apps` before a package of
+the same name in the image. Thus you can replace a bundled app, or the
+`phenix-apps` package, with a fixed version.
+[`phenix doctor`](doctor.md) lists the programs that phēnix finds, and the
+bundled programs that they replace.
+
+!!! warning
+    phēnix runs the programs in this directory as its own user, on the host
+    that runs phēnix. Make sure that only an administrator can write to the
+    directory. `phenix doctor` warns when other users can write to it or to a
+    program in it.
+
+!!! note
+    Outside Docker, set `PYTHONUSERBASE` to `base-dir.apps` for `phenix ui`
+    and for `pip install --user`. Without it, the Python apps do not import
+    the packages in the directory.
+
+!!! note
+    The installed packages are for one Python minor version, such as 3.12.
+    When a new phēnix image comes with a new Python minor version, install the
+    packages again.
+
+#### Scale Plugin Example
+
+This package adds a plugin named `rack` to the `scale` app. The plugin adds
+`racks` times `nodes_per_rack` VMs with the names `rack<R>-node<N>`. The
+package is a `phenix-scale-rack` directory with two files:
+
+```toml title="pyproject.toml"
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phenix-scale-rack"
+version = "1.0.0"
+dependencies = ["phenix-apps"]
+
+[tool.setuptools]
+py-modules = ["rack_plugin"]
+
+[project.entry-points."phenix.scale.plugins"]
+rack = "rack_plugin:Rack"
+```
+
+```python title="rack_plugin.py"
+from typing import Any
+
+from phenix_apps.apps import AppBase
+from phenix_apps.apps.scale.interface import ScalePlugin
+from phenix_apps.apps.scale.registry import register_plugin
+
+
+@register_plugin("rack", "1.0.0")
+class Rack(ScalePlugin):
+    """Adds `racks` times `nodes_per_rack` VMs with the names rack<R>-node<N>."""
+
+    def pre_configure(self, app: AppBase, profile: dict[str, Any]) -> None:
+        self.racks = int(profile.get("racks", 1))
+        self.per_rack = int(profile.get("nodes_per_rack", 4))
+
+    pre_post_start = pre_configure
+
+    def get_node_count(self) -> int:
+        return self.racks * self.per_rack
+
+    def get_hostname(self, index: int) -> str:
+        rack, node = divmod(index - 1, self.per_rack)
+        return f"rack{rack + 1}-node{node + 1}"
+
+    def get_node_spec(self, index: int) -> dict[str, Any]:
+        return {
+            "type": "VirtualMachine",
+            "general": {"hostname": self.get_hostname(index), "vm_type": "kvm"},
+            "hardware": {},
+            "network": {"interfaces": []},
+        }
+
+    def on_node_configured(self, app: AppBase, index: int, hostname: str) -> None:
+        pass
+
+    def get_additional_startup_commands(self, index: int, hostname: str) -> str:
+        return ""
+
+    def get_container_count(self, index: int) -> int:
+        return 0
+```
+
+Copy the directory to the container and install it:
+
+```bash
+docker cp phenix-scale-rack phenix:/tmp/phenix-scale-rack
+docker exec phenix pip install --user /tmp/phenix-scale-rack
+```
+
+A profile of the `scale` app in a scenario then names the plugin:
+
+```yaml title="scale app profile that uses the rack plugin"
+spec:
+  apps:
+    - name: scale
+      metadata:
+        profiles:
+          - name: lab
+            plugin: rack
+            racks: 2
+            nodes_per_rack: 3
+```
+
+With this profile, the `scale` app adds six VMs to the topology, `rack1-node1`
+to `rack2-node3`. The "Developing Plugins" section of the
+[scale README](apps/scale/README.md) describes each method of a plugin.
+
 ### Available User Apps
 
 The
-[sandialabs/sceptre-phenix-apps](https://github.com/sandialabs/sceptre-phenix-apps)
-repo is home to some user apps that have already been created by the community,
-including the following:
+[`src/python`](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python)
+and
+[`src/go/cmd/phenix-app-mirror`](https://github.com/sandialabs/sceptre-phenix/tree/main/src/go/cmd/phenix-app-mirror)
+directories of the phēnix repository are home to some user apps that have already been created by the community,
+including the following. The phēnix Docker image includes them.
 
 | App          | Link                                                                                                         | Description                                                                                                                                                             |
 | ------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| caldera      | [caldera source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/caldera)      | Deployment and orchestration of [MITRE Caldera](https://caldera.mitre.org/) in an experiment                                                                            |
-| helics       | [helics source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/helics)       | Aids in the generation of [HELICS](https://helics.org/) broker start scripts and injects them into the appropriate nodes in an experiment                               |
-| ignition     | [ignition source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/ignition)     | Configures an Inductive Automation Ignition Gateway 8.3 SCADA master at experiment start                                                                                |
-| [mgmt_tap](#mgmt_tap-app) | [mgmt_tap source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/mgmt_tap) | Creates a tap on the management network of an experiment, allowing a user to copy files to and from VMs connected to that network                                       |
-| mirror       | [mirror source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/go/cmd/phenix-app-mirror)                | The mirror app configures cluster-wide packet mirroring for specific VLANs to a specific interface on a predefined node using GRE tunnels. It is written in Golang.     |
-| ot-sim       | [otsim source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/otsim)        | Aids in the generation of config files for [OT-sim](https://ot-sim.patsec.dev/)                                                                                         |
-| protonuke    | [protonuke source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/protonuke)             | Configures the protonuke traffic generator                                                                                                                              |
-| scale        | [scale source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scale)        | Specialized phenix application designed for high-volume simulations                                                                                                     |
-| sceptre      | [sceptre source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/sceptre)      | Core functionality for [SCEPTRE](https://sandialabs.github.io/sceptre-docs/), including generating configs for field devices (bennu), SCADA systems, and other systems. |
-| wind-turbine | [wind_turbine source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/wind_turbine) | Deprecated in favor of the `wind_turbine` plugin of the `scale` app. Aids in the generation of wind-turbine-specific [OT-sim](https://ot-sim.patsec.dev/) config files  |
-| wireguard    | [wireguard source](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/wireguard)    | Configures Wireguard on VMs                                                                                                                                             |
+| [caldera](apps/caldera/README.md) | [caldera source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/caldera)      | Deployment and orchestration of [MITRE Caldera](https://caldera.mitre.org/) in an experiment                                                                            |
+| [harden](apps/harden/README.md) | [harden source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/harden)       | Sets passwords, removes accounts, and configures SSH or autologon on VMs booted from passwordless images |
+| [helics](apps/helics/README.md) | [helics source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/helics)       | Aids in the generation of [HELICS](https://helics.org/) broker start scripts and injects them into the appropriate nodes in an experiment                               |
+| [ignition](apps/ignition/README.md) | [ignition source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/ignition)     | Configures an Inductive Automation Ignition Gateway 8.3 SCADA master at experiment start                                                                                |
+| [mgmt_tap](apps/mgmt_tap/README.md) | [mgmt_tap source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/mgmt_tap) | Creates a tap on the management network of an experiment, allowing a user to copy files to and from VMs connected to that network                                       |
+| [mirror](apps/mirror/README.md) | [mirror source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/go/cmd/phenix-app-mirror)                | The mirror app configures cluster-wide packet mirroring for specific VLANs to a specific interface on a predefined node using GRE tunnels. It is written in Golang.     |
+| [ot-sim](apps/otsim/README.md) | [otsim source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/otsim)        | Aids in the generation of config files for [OT-sim](https://ot-sim.patsec.dev/)                                                                                         |
+| [protonuke](apps/protonuke/README.md) | [protonuke source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/protonuke)             | Configures the protonuke traffic generator                                                                                                                              |
+| [scale](apps/scale/README.md) | [scale source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/scale)        | Specialized phenix application designed for high-volume simulations                                                                                                     |
+| [sceptre](apps/sceptre/README.md) | [sceptre source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/sceptre)      | Core functionality for [SCEPTRE](https://sandialabs.github.io/sceptre-docs/), including generating configs for field devices (bennu), SCADA systems, and other systems. |
+| [wind-turbine](apps/wind_turbine/README.md) | [wind_turbine source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/wind_turbine) | Deprecated in favor of the `wind_turbine` plugin of the `scale` app. Aids in the generation of wind-turbine-specific [OT-sim](https://ot-sim.patsec.dev/) config files  |
+| wireguard    | [wireguard source](https://github.com/sandialabs/sceptre-phenix/tree/main/src/python/phenix_apps/apps/wireguard)    | Configures Wireguard on VMs                                                                                                                                             |
 
-In addition, this repo also contains some generic library/utility code for
+In addition, the `phenix-apps` Python package also contains some generic library/utility code for
 making custom user app development easier. See the
-[README](https://github.com/sandialabs/sceptre-phenix-apps/blob/main/README.md)
+[README](https://github.com/sandialabs/sceptre-phenix/blob/main/src/python/README.md)
 for additional details.
 
 #### mgmt_tap App

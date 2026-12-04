@@ -19,7 +19,11 @@ echo '{"apiVersion": "phenix.sandia.gov/v1", "kind": "Experiment", "spec": {"exp
 
 ## 2. Running the Python Example
 
-The Python example uses the `phenix_apps` library.
+The Python example uses the `phenix_apps` library. The `make install-dev` step installs it from `src/python` in this repository, in editable mode. An app outside this repository can depend on it with this requirement:
+
+```text
+phenix-apps @ git+https://github.com/sandialabs/sceptre-phenix.git#subdirectory=src/python
+```
 
 1. **Install Dependencies**:
 

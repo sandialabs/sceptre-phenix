@@ -50,6 +50,12 @@ var (
 	// PhenixBase + "/builder/templates" when that setting is empty.
 	BuilderTemplatesBase string //nolint:gochecknoglobals // global config
 
+	// AppsBase is the directory of the user programs and Python packages
+	// that an administrator adds while phenix runs. The root command sets it
+	// from base-dir.apps, or to PhenixBase + "/apps" when that setting is
+	// empty.
+	AppsBase string //nolint:gochecknoglobals // global config
+
 	BridgeMode = BridgeModeManual     //nolint:gochecknoglobals // global config
 	DeployMode = DeployModeNoHeadnode //nolint:gochecknoglobals // global config
 
@@ -70,6 +76,17 @@ func MountDir() string {
 	}
 
 	return MountBase
+}
+
+// UserProgramDir returns the directory in which phenix looks for user apps,
+// user schedulers and SCORCH user components before PATH: the bin directory
+// of AppsBase, or of PhenixBase + "/apps" when AppsBase is empty.
+func UserProgramDir() string {
+	if AppsBase == "" {
+		return filepath.Join(PhenixBase, "apps", "bin")
+	}
+
+	return filepath.Join(AppsBase, "bin")
 }
 
 func TrimHostnameSuffixes(str string) string {
