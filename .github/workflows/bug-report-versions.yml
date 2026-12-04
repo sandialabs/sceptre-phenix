@@ -32,6 +32,10 @@ jobs:
       LABEL: needs-version
       MARKER: '<!-- bug-report-versions -->'
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
       - name: Find fields that say "latest"
         id: parse
         shell: python
