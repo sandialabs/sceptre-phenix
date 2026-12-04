@@ -2110,7 +2110,7 @@
                           "description": "Destination network or address for this route or rule.",
                           "properties": {
                             "address": {
-                              "description": "Destination address or network the rule matches.",
+                              "description": "Destination address or network the rule matches. A value of the form hostname|iface is the address of that interface of that node.",
                               "examples": [
                                 "10.1.24.60"
                               ],
@@ -2165,7 +2165,7 @@
                           "description": "Source address and optional port matched by this rule.",
                           "properties": {
                             "address": {
-                              "description": "Source address or network the rule matches.",
+                              "description": "Source address or network the rule matches. A value of the form hostname|iface is the address of that interface of that node.",
                               "examples": [
                                 "10.1.24.60"
                               ],

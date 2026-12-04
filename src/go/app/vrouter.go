@@ -42,6 +42,10 @@ var (
 	ErrNATInterfaceAddress = errors.New("nat inside interface has no valid address")
 	ErrEmulatorInterface   = errors.New("emulator interface not found")
 	ErrUnsafeVyosPassword  = errors.New("vyos password cannot be written safely")
+
+	// ErrHostInterfaceAddress is the error for a hostname|iface value that
+	// names no interface address in the topology.
+	ErrHostInterfaceAddress = errors.New("hostname|iface address not found")
 )
 
 type ACLConfig struct {
@@ -143,6 +147,205 @@ func (r NATRule) splitTranslation() (string, string) {
 	return r.Translation, ""
 }
 
+// topologyAddress returns addr, or for an addr of the form hostname|iface the
+// address of interface iface of node hostname in topo.
+func topologyAddress(topo ifaces.TopologySpec, addr string) (string, error) {
+	host, name, ok := strings.Cut(addr, "|")
+	if !ok {
+		return addr, nil
+	}
+
+	if host == "" || name == "" {
+		return "", fmt.Errorf("%w: %q does not have the form hostname|iface", ErrHostInterfaceAddress, addr)
+	}
+
+	node := topo.FindNodeByName(host)
+	if node == nil {
+		return "", fmt.Errorf("%w: %q names host %s, which is not in the topology", ErrHostInterfaceAddress, addr, host)
+	}
+
+	for _, iface := range node.Network().Interfaces() {
+		if iface.Name() != name {
+			continue
+		}
+
+		if iface.Address() == "" {
+			return "", fmt.Errorf(
+				"%w: %q names interface %s of host %s, which has no address", ErrHostInterfaceAddress, addr, name, host,
+			)
+		}
+
+		return iface.Address(), nil
+	}
+
+	return "", fmt.Errorf(
+		"%w: %q names interface %s, which host %s does not have", ErrHostInterfaceAddress, addr, name, host,
+	)
+}
+
+// resolveAddrs replaces each hostname|iface value in addrs with its address
+// in topo (see topologyAddress).
+func resolveAddrs(topo ifaces.TopologySpec, addrs ...*string) error {
+	for _, addr := range addrs {
+		resolved, err := topologyAddress(topo, *addr)
+		if err != nil {
+			return err
+		}
+
+		*addr = resolved
+	}
+
+	return nil
+}
+
+// resolveAddrs replaces the hostname|iface values of the listen address, the
+// default route, the DNS servers and the static assignments (see topologyAddress).
+func (c *DHCPConfig) resolveAddrs(topo ifaces.TopologySpec) error {
+	if err := resolveAddrs(topo, &c.ListenAddr, &c.DefaultRoute); err != nil {
+		return err
+	}
+
+	for i := range c.DNS {
+		if err := resolveAddrs(topo, &c.DNS[i]); err != nil {
+			return err
+		}
+	}
+
+	for mac, addr := range c.Static {
+		if err := resolveAddrs(topo, &addr); err != nil {
+			return err
+		}
+
+		c.Static[mac] = addr
+	}
+
+	return nil
+}
+
+// resolveAddrs replaces the hostname|iface values of the listen address, the
+// clients and the trap targets (see topologyAddress).
+func (c *SNMPConfig) resolveAddrs(topo ifaces.TopologySpec) error {
+	addrs := []*string{&c.ListenAddr}
+
+	for i := range c.Communities {
+		community := &c.Communities[i]
+
+		for j := range community.Clients {
+			addrs = append(addrs, &community.Clients[j])
+		}
+
+		for j := range community.TrapTargets {
+			addrs = append(addrs, &community.TrapTargets[j])
+		}
+	}
+
+	return resolveAddrs(topo, addrs...)
+}
+
+// resolveAddrs replaces the hostname|iface values of the source address, the
+// destination address and the translation address (see topologyAddress).
+func (r *NATRule) resolveAddrs(topo ifaces.TopologySpec) error {
+	addr, port := r.splitTranslation()
+	translation := addr
+
+	if err := resolveAddrs(topo, &r.SourceAddress, &r.DestinationAddress, &translation); err != nil {
+		return err
+	}
+
+	if translation != addr {
+		r.Translation = translation
+
+		if port != "" {
+			r.Translation = net.JoinHostPort(translation, port)
+		}
+	}
+
+	return nil
+}
+
+// resolvedRule is a ruleset rule with the addresses that resolveRulesets found
+// for its source and its destination.
+type resolvedRule struct {
+	ifaces.NodeNetworkRulesetRule
+
+	source, destination string
+}
+
+func (r resolvedRule) Source() ifaces.NodeNetworkRulesetRuleAddrPort {
+	return resolvedAddrPort(r.NodeNetworkRulesetRule.Source(), r.source)
+}
+
+func (r resolvedRule) Destination() ifaces.NodeNetworkRulesetRuleAddrPort {
+	return resolvedAddrPort(r.NodeNetworkRulesetRule.Destination(), r.destination)
+}
+
+// resolvedRuleset is a ruleset whose rules are resolvedRule values.
+type resolvedRuleset struct {
+	ifaces.NodeNetworkRuleset
+
+	rules []ifaces.NodeNetworkRulesetRule
+}
+
+func (rs resolvedRuleset) Rules() []ifaces.NodeNetworkRulesetRule {
+	return rs.rules
+}
+
+// addrPort is the source or the destination of a resolvedRule.
+type addrPort struct {
+	address string
+	port    int
+}
+
+func (ap addrPort) Address() string {
+	return ap.address
+}
+
+func (ap addrPort) Port() int {
+	return ap.port
+}
+
+// resolvedAddrPort returns ap with address in place of its address, or nil for a nil ap.
+func resolvedAddrPort(ap ifaces.NodeNetworkRulesetRuleAddrPort, address string) ifaces.NodeNetworkRulesetRuleAddrPort {
+	if ap == nil {
+		return nil
+	}
+
+	return addrPort{address: address, port: ap.Port()}
+}
+
+// resolveRulesets returns the rulesets of network with the interface address
+// in place of each hostname|iface rule address (see topologyAddress). It does
+// not change network.
+func resolveRulesets(topo ifaces.TopologySpec, network ifaces.NodeNetwork) ([]ifaces.NodeNetworkRuleset, error) {
+	rulesets := make([]ifaces.NodeNetworkRuleset, 0, len(network.Rulesets()))
+
+	for _, ruleset := range network.Rulesets() {
+		rules := make([]ifaces.NodeNetworkRulesetRule, 0, len(ruleset.Rules()))
+
+		for _, rule := range ruleset.Rules() {
+			resolved := resolvedRule{NodeNetworkRulesetRule: rule, source: "", destination: ""}
+
+			if source := rule.Source(); source != nil {
+				resolved.source = source.Address()
+			}
+
+			if destination := rule.Destination(); destination != nil {
+				resolved.destination = destination.Address()
+			}
+
+			if err := resolveAddrs(topo, &resolved.source, &resolved.destination); err != nil {
+				return nil, fmt.Errorf("rule %d of ruleset %s: %w", rule.ID(), ruleset.Name(), err)
+			}
+
+			rules = append(rules, resolved)
+		}
+
+		rulesets = append(rulesets, resolvedRuleset{NodeNetworkRuleset: ruleset, rules: rules})
+	}
+
+	return rulesets, nil
+}
+
 type Vrouter struct {
 	ipsecPresharedKeys map[string]string
 }
@@ -190,7 +393,8 @@ func (v Vrouter) Configure(ctx context.Context, exp *types.Experiment) error {
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 	var (
-		ntpServers = exp.Spec.Topology().FindNodesWithLabels("ntp-server")
+		topo       = exp.Spec.Topology()
+		ntpServers = topo.FindNodesWithLabels("ntp-server")
 		ntpAddr    string
 	)
 
@@ -206,7 +410,7 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 	}
 
 	// loop through nodes
-	for _, node := range exp.Spec.Topology().Nodes() {
+	for _, node := range topo.Nodes() {
 		if node.External() || !defaultAppsEnabled(node) {
 			continue
 		}
@@ -310,7 +514,7 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 					if host.Hostname() == node.General().Hostname() {
 						md := host.Metadata()
 
-						ipsec, err := v.processIPSec(md, node.Network().Interfaces(), isVyos)
+						ipsec, err := v.processIPSec(md, topo, node.Network().Interfaces(), isVyos)
 						if err != nil && !errors.Is(err, ErrIPSecConfigNotFound) {
 							return fmt.Errorf(
 								"processing IPSec metadata for host %s: %w",
@@ -341,7 +545,7 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 							data["emulators"] = emulators
 						}
 
-						snmp, err := v.processSNMP(md)
+						snmp, err := v.processSNMP(md, topo)
 						if err != nil && !errors.Is(err, ErrSNMPConfigNotFound) {
 							return fmt.Errorf(
 								"processing SNMP metadata for host %s: %w",
@@ -352,7 +556,7 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 
 						data["snmp"] = snmp
 
-						sources, destinations, err := v.processNAT(md, node.Network().Interfaces())
+						sources, destinations, err := v.processNAT(md, topo, node.Network().Interfaces())
 						if err != nil {
 							return fmt.Errorf(
 								"processing NAT metadata for host %s: %w",
@@ -435,7 +639,14 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 			}
 		}
 
-		err := os.MkdirAll(vrouterDir, 0o750)
+		rulesets, err := resolveRulesets(topo, node.Network())
+		if err != nil {
+			return fmt.Errorf("processing rulesets for host %s: %w", node.General().Hostname(), err)
+		}
+
+		data["rulesets"] = rulesets
+
+		err = os.MkdirAll(vrouterDir, 0o750)
 		if err != nil {
 			return fmt.Errorf("creating experiment vrouter directory path: %w", err)
 		}
@@ -480,11 +691,11 @@ func (Vrouter) PostStart(ctx context.Context, exp *types.Experiment) error {
 		}
 
 		// check every command first, so that a bad value does not leave the router half configured
-		if err := configureRouter(checkRouterCommand, exp.Metadata.Name, node, app); err != nil {
+		if err := configureRouter(checkRouterCommand, exp.Metadata.Name, exp.Spec.Topology(), node, app); err != nil {
 			return err
 		}
 
-		if err := configureRouter(runRouterCommand, exp.Metadata.Name, node, app); err != nil {
+		if err := configureRouter(runRouterCommand, exp.Metadata.Name, exp.Spec.Topology(), node, app); err != nil {
 			return err
 		}
 	}
@@ -611,6 +822,7 @@ func (Vrouter) processACL(md map[string]any, network ifaces.NodeNetwork) error {
 
 func (v *Vrouter) processIPSec(
 	md map[string]any,
+	topo ifaces.TopologySpec,
 	nets []ifaces.NodeNetworkInterface,
 	vyos bool,
 ) (*IPSecConfig, error) {
@@ -642,6 +854,10 @@ func (v *Vrouter) processIPSec(
 					"%w: tunnel %d of site %d needs a local and a remote prefix", ErrIPSecSiteIncomplete, tidx, idx,
 				)
 			}
+		}
+
+		if err := resolveAddrs(topo, &site.Local, &site.Remote); err != nil {
+			return nil, fmt.Errorf("site %d: %w", idx, err)
 		}
 
 		var found bool
@@ -737,7 +953,7 @@ func vyosPassword(val any) (string, error) {
 	}
 }
 
-func (Vrouter) processSNMP(md map[string]any) (*SNMPConfig, error) {
+func (Vrouter) processSNMP(md map[string]any, topo ifaces.TopologySpec) (*SNMPConfig, error) {
 	raw, ok := md["snmp"]
 	if !ok {
 		return nil, ErrSNMPConfigNotFound
@@ -763,11 +979,16 @@ func (Vrouter) processSNMP(md map[string]any) (*SNMPConfig, error) {
 		return nil, ErrSNMPConfigNotFound
 	}
 
+	if err := snmp.resolveAddrs(topo); err != nil {
+		return nil, err
+	}
+
 	return &snmp, nil
 }
 
 func (v *Vrouter) processNAT(
 	md map[string]any,
+	topo ifaces.TopologySpec,
 	nets []ifaces.NodeNetworkInterface,
 ) ([]NATRule, []NATRule, error) {
 	var (
@@ -782,6 +1003,10 @@ func (v *Vrouter) processNAT(
 		}
 
 		for i, rule := range sources {
+			if err := rule.resolveAddrs(topo); err != nil {
+				return nil, nil, fmt.Errorf("snat rule %d: %w", i, err)
+			}
+
 			rule.ifaceIndex = -1
 
 			for j, iface := range nets {
@@ -811,6 +1036,10 @@ func (v *Vrouter) processNAT(
 					"%w: dnat rule %d (interface %s) has translation %q, want an address",
 					ErrNATTranslation, i, rule.Interface, rule.Translation,
 				)
+			}
+
+			if err := rule.resolveAddrs(topo); err != nil {
+				return nil, nil, fmt.Errorf("dnat rule %d: %w", i, err)
 			}
 
 			rule.ifaceIndex = -1
@@ -967,10 +1196,13 @@ func generateSecret(n int) string {
 }
 
 // configureRouter sends the minimega router commands that configure node, a
-// minirouter in namespace ns, with run. app is the vrouter app of the scenario, or nil.
+// minirouter of topo in namespace ns, with run. app is the vrouter app of the
+// scenario, or nil.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
-func configureRouter(run func(*mmcli.Command) error, ns string, node ifaces.NodeSpec, app ifaces.ScenarioApp) error {
+func configureRouter(
+	run func(*mmcli.Command) error, ns string, topo ifaces.TopologySpec, node ifaces.NodeSpec, app ifaces.ScenarioApp,
+) error {
 	cmd := mmcli.NewNamespacedCommand(ns)
 
 	for idx, iface := range node.Network().Interfaces() {
@@ -1110,9 +1342,14 @@ func configureRouter(run func(*mmcli.Command) error, ns string, node ifaces.Node
 		}
 	}
 
+	rulesets, err := resolveRulesets(topo, node.Network())
+	if err != nil {
+		return fmt.Errorf("processing rulesets for router %s: %w", node.General().Hostname(), err)
+	}
+
 	for idx, iface := range node.Network().Interfaces() {
 		if name := iface.RulesetIn(); name != "" {
-			for _, ruleset := range node.Network().Rulesets() {
+			for _, ruleset := range rulesets {
 				if ruleset.Name() == name {
 					err := addChainRules(run, cmd, node.General().Hostname(), ruleset)
 					if err != nil {
@@ -1141,7 +1378,7 @@ func configureRouter(run func(*mmcli.Command) error, ns string, node ifaces.Node
 		}
 
 		if name := iface.RulesetOut(); name != "" {
-			for _, ruleset := range node.Network().Rulesets() {
+			for _, ruleset := range rulesets {
 				if ruleset.Name() == name {
 					err := addChainRules(run, cmd, node.General().Hostname(), ruleset)
 					if err != nil {
@@ -1187,6 +1424,10 @@ func configureRouter(run func(*mmcli.Command) error, ns string, node ifaces.Node
 				}
 
 				for _, d := range dhcp {
+					if err := d.resolveAddrs(topo); err != nil {
+						return fmt.Errorf("processing DHCP config for router %s: %w", host.Hostname(), err)
+					}
+
 					for _, r := range d.Ranges {
 						cmd.Command = fmt.Sprintf(
 							"router %s dhcp %s range %s %s",
@@ -1272,6 +1513,10 @@ func configureRouter(run func(*mmcli.Command) error, ns string, node ifaces.Node
 				}
 
 				for ip, name := range dns {
+					if err := resolveAddrs(topo, &ip); err != nil {
+						return fmt.Errorf("processing DNS config for router %s: %w", host.Hostname(), err)
+					}
+
 					cmd.Command = fmt.Sprintf("router %s dns %s %s", host.Hostname(), ip, name)
 
 					err := run(cmd)
@@ -1289,7 +1534,7 @@ func configureRouter(run func(*mmcli.Command) error, ns string, node ifaces.Node
 
 	cmd.Command = fmt.Sprintf("router %s commit", node.General().Hostname())
 
-	err := run(cmd)
+	err = run(cmd)
 	if err != nil {
 		return fmt.Errorf("committing config for router %s: %w", node.General().Hostname(), err)
 	}
