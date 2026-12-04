@@ -19,6 +19,10 @@ jobs:
     permissions:
       actions: write
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
       - name: Cancel queued and in-progress runs
         env:
           GH_TOKEN: ${{ github.token }}

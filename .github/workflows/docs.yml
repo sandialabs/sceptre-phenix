@@ -39,6 +39,10 @@ jobs:
       run:
         working-directory: docs
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
       - uses: actions/checkout@v7.0.1
         with:
           # mike commits on top of the gh-pages history.
@@ -110,6 +114,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
       - uses: actions/download-artifact@v8.0.2
         with:
           name: gh-pages-bundle

@@ -92,6 +92,10 @@ jobs:
     outputs:
       image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
       - name: Check out the repo
         uses: actions/checkout@v7.0.1
         with:
@@ -310,6 +314,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
       - uses: actions/download-artifact@v8.0.2
         with:
           name: phenix-deb-package

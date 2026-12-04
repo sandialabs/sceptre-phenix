@@ -37,6 +37,10 @@ jobs:
     env:
       DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
       - name: Record existing automated releases
         if: ${{ !inputs.dry-run }}
         env:
