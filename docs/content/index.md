@@ -44,6 +44,10 @@ docker compose up -d --pull always
 
 This will pull the latest images specified in the `image` key for each service (e.g., `ghcr.io/sandialabs/sceptre-phenix/phenix:main` and `ghcr.io/sandia-minimega/minimega:latest`) and skip the build step.
 
+The phenix image is published for `linux/amd64` and `linux/arm64`. The JIT UI
+image, the minimega image and the Debian package are for amd64 only.
+`phenix image` builds VM images only on an amd64 host.
+
 Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases)
 attaches SPDX JSON software bills of materials (SBOMs) of the phenix and JIT UI
 images and of the Debian package, listing the packages and Go modules each one
@@ -84,7 +88,7 @@ enable it.
 
 ### Installing Without Docker
 
-To run phēnix without Docker, install the Debian package. Download the `.deb` from a [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases), or build it with `./scripts/build-deb.sh` on a Debian or Ubuntu host (the build itself uses Docker, and puts the package in `build/deb/`). To build from source (Go 1.24+ and Node.js 24+), see the [repository README](https://github.com/sandialabs/sceptre-phenix#readme).
+To run phēnix without Docker on an amd64 host, install the Debian package. Download the `.deb` from a [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases), or build it with `./scripts/build-deb.sh` on a Debian or Ubuntu host (the build itself uses Docker, and puts the package in `build/deb/`). To build from source (Go 1.24+ and Node.js 24+), see the [repository README](https://github.com/sandialabs/sceptre-phenix#readme).
 
 ### Accessing the CLI & Shell Completion
 

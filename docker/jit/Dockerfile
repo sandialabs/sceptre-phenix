@@ -10,11 +10,18 @@ ARG PHENIX_BRANCH
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Install Node.js
+# Install Node.js, which calls the amd64 build x64
 ENV NODE_VERSION=24.22.1
-ARG NODE_SHA256=6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6
-RUN wget --progress=dot:giga -O node.txz https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz \
-  && echo "${NODE_SHA256}  node.txz" | sha256sum -c - \
+ARG TARGETARCH
+ARG NODE_SHA256_AMD64=6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6
+ARG NODE_SHA256_ARM64=dbabf7a1cbf947e6059ffad2c27b80041db97dea1e553b62afdee7f13fca336e
+RUN case "${TARGETARCH}" in \
+    amd64) node_arch=x64 node_sha256="${NODE_SHA256_AMD64}" ;; \
+    arm64) node_arch=arm64 node_sha256="${NODE_SHA256_ARM64}" ;; \
+    *) echo "unsupported TARGETARCH for Node.js: '${TARGETARCH}'" >&2; exit 1 ;; \
+  esac \
+  && wget --progress=dot:giga -O node.txz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" \
+  && echo "${node_sha256}  node.txz" | sha256sum -c - \
   && tar -xJf node.txz -C /usr/local --strip-components=1 --no-same-owner && rm node.txz \
   && ln -s /usr/local/bin/node /usr/local/bin/nodejs
 

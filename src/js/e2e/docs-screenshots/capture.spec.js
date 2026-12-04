@@ -1740,7 +1740,9 @@ test('tunneler_page', async ({ page }) => {
             'phenix-tunneler-darwin-amd64',
             'phenix-tunneler-darwin-arm64',
             'phenix-tunneler-linux-amd64',
+            'phenix-tunneler-linux-arm64',
             'phenix-tunneler-windows-amd64.exe',
+            'phenix-tunneler-windows-arm64.exe',
           ],
         },
       }),
@@ -1754,8 +1756,8 @@ test('tunneler_page', async ({ page }) => {
   ).toBeVisible();
   await expect(page.locator('a.tunneler-button')).toBeVisible();
   await expect(
-    page.getByRole('link', { name: /phenix-tunneler-windows/ }),
-  ).toBeVisible();
+    page.getByRole('link', { name: /^Download phenix-tunneler-/ }),
+  ).toHaveCount(6);
   await shootRegion(
     page,
     [page.locator('.navbar'), page.locator('#quick-start')],

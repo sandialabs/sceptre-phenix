@@ -256,11 +256,15 @@ bin/phenix-debug: $(SOURCES) generate
 	mkdir -p bin
 	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build -gcflags "all=-N -l" -trimpath -o bin/phenix-debug main.go
 
-phenix-tunneler: bin/phenix-tunneler-linux-amd64 bin/phenix-tunneler-darwin-arm64 bin/phenix-tunneler-darwin-amd64 bin/phenix-tunneler-windows-amd64.exe
+phenix-tunneler: bin/phenix-tunneler-linux-amd64 bin/phenix-tunneler-linux-arm64 bin/phenix-tunneler-darwin-arm64 bin/phenix-tunneler-darwin-amd64 bin/phenix-tunneler-windows-amd64.exe bin/phenix-tunneler-windows-arm64.exe
 
 bin/phenix-tunneler-linux-amd64: $(TUNNELSOURCES)
 	mkdir -p bin
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-X 'phenix/version.Commit=$(COMMIT)' -s -w" -trimpath -o bin/phenix-tunneler-linux-amd64 $(TUNNELSOURCES)
+
+bin/phenix-tunneler-linux-arm64: $(TUNNELSOURCES)
+	mkdir -p bin
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-X 'phenix/version.Commit=$(COMMIT)' -s -w" -trimpath -o bin/phenix-tunneler-linux-arm64 $(TUNNELSOURCES)
 
 bin/phenix-tunneler-darwin-arm64: $(TUNNELSOURCES)
 	mkdir -p bin
@@ -273,3 +277,7 @@ bin/phenix-tunneler-darwin-amd64: $(TUNNELSOURCES)
 bin/phenix-tunneler-windows-amd64.exe: $(TUNNELSOURCES)
 	mkdir -p bin
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-X 'phenix/version.Commit=$(COMMIT)' -s -w" -trimpath -o bin/phenix-tunneler-windows-amd64.exe $(TUNNELSOURCES)
+
+bin/phenix-tunneler-windows-arm64.exe: $(TUNNELSOURCES)
+	mkdir -p bin
+	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -ldflags="-X 'phenix/version.Commit=$(COMMIT)' -s -w" -trimpath -o bin/phenix-tunneler-windows-arm64.exe $(TUNNELSOURCES)
