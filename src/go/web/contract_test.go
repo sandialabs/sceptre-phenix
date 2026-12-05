@@ -602,8 +602,27 @@ func signedJWT(t *testing.T, user, key string, exp time.Time) string {
 	return signed
 }
 
+// heldJWT returns a proxy JWT of user that expires at exp, which user holds.
+func heldJWT(t *testing.T, user string, exp time.Time) string {
+	t.Helper()
+
+	token := signedJWT(t, user, "proxy key", exp)
+
+	u, err := rbac.GetUser(user)
+	if err != nil {
+		t.Fatalf("rbac.GetUser(%s) error = %v", user, err)
+	}
+
+	if err := u.AddToken(token, "proxied"); err != nil {
+		t.Fatalf("AddToken(a JWT of %s) error = %v", user, err)
+	}
+
+	return token
+}
+
 // Each route needs a held session: no token is 403, an untrusted one 401, and a --proxy-auth-header proxy must name the
-// token's user; proxy-jwt needs the token in the header naming a user who holds it; with auth off, every request passes.
+// token's user; proxy-jwt needs an unexpired token in the header naming a user who holds it; with auth off, every request
+// passes.
 func TestContractAuth(t *testing.T) {
 	bearer := func(token string) []string { return []string{"X-Phenix-Auth-Token", "Bearer " + token} }
 
@@ -686,7 +705,12 @@ func TestContractAuth(t *testing.T) {
 			send:   header(func(*testing.T, string) []string { return bearer("x") }),
 			refuse: http.StatusBadRequest,
 		},
-		"proxy-jwt unknown user":       {key: "proxy-jwt", send: unknownUser, refuse: http.StatusUnauthorized},
+		"proxy-jwt unknown user": {key: "proxy-jwt", send: unknownUser, refuse: http.StatusUnauthorized},
+		"proxy-jwt expired token": {key: "proxy-jwt", send: header(func(t *testing.T, _ string) []string {
+			t.Helper()
+
+			return bearer(heldJWT(t, "alice", time.Now().Add(-time.Minute)))
+		}), refuse: http.StatusUnauthorized},
 		"proxy-jwt token header":       {key: "proxy-jwt", send: header(session)},
 		"authentication off, no token": {key: "off", send: none},
 	}

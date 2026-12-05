@@ -1,13 +1,19 @@
 package rbac
 
 import (
+	"cmp"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/activeshadow/structs"
+	"github.com/dgrijalva/jwt-go"
 	"github.com/mitchellh/mapstructure"
 	"golang.org/x/crypto/bcrypt"
 
@@ -79,6 +85,11 @@ func ValidateUsername(u string) error {
 }
 
 const tokenProxied = "proxied"
+
+// maxProxiedTokens is the most proxied tokens a user keeps, one for each
+// session behind the proxy, such as a browser or a CLI client. It bounds the
+// user's record for a client that signs in again and again.
+const maxProxiedTokens = 10
 
 // userLocks holds a mutex per user name that serializes changes to the user's
 // record in one phenix process (see [User.update]).
@@ -231,16 +242,31 @@ func (u User) UpdatePassword(old, newPass string) error {
 	return nil
 }
 
+// GetProxyToken returns the stored proxied token, base64 encoded, with the
+// latest exp, or "" when the user has none. A token without an exp ranks
+// lowest.
 func (u User) GetProxyToken() string {
-	for token, note := range u.Spec.Tokens {
-		if note == tokenProxied {
-			return token
+	var (
+		latest proxiedToken
+		found  bool
+	)
+
+	for enc, note := range u.Spec.Tokens {
+		if note != tokenProxied {
+			continue
+		}
+
+		if t := readProxiedToken(enc); !found || compareProxied(t, latest) > 0 {
+			latest, found = t, true
 		}
 	}
 
-	return ""
+	return latest.enc
 }
 
+// AddToken stores token for the user with note. A proxied token (note
+// "proxied") also drops the user's other proxied tokens that are expired or
+// unreadable, and those that expire first above [maxProxiedTokens].
 func (u User) AddToken(token, note string) error {
 	enc := base64.StdEncoding.EncodeToString([]byte(token))
 
@@ -249,16 +275,11 @@ func (u User) AddToken(token, note string) error {
 			spec.Tokens = make(map[string]string)
 		}
 
-		if note == tokenProxied {
-			// we only want to keep one proxy JWT
-			for k, v := range spec.Tokens {
-				if v == tokenProxied {
-					delete(spec.Tokens, k)
-				}
-			}
-		}
-
 		spec.Tokens[enc] = note
+
+		if note == tokenProxied {
+			pruneProxiedTokens(spec.Tokens, enc, time.Now())
+		}
 	})
 	if err != nil {
 		return fmt.Errorf("persisting new user token: %w", err)
@@ -378,4 +399,109 @@ func (u User) updateIf(change func(spec *v1.UserSpec) bool) error {
 	*u.config = *current.config
 
 	return nil
+}
+
+// proxiedToken is a stored proxied token with the claims that order it,
+// read without checking the signature, as the proxy-jwt middleware reads it.
+type proxiedToken struct {
+	enc      string // the token as stored, base64 encoded
+	readable bool   // the proxy-jwt middleware can parse the token
+	hasExp   bool
+	exp      int64 // the exp claim, in Unix seconds
+	iat      int64 // the iat claim, in Unix seconds, or 0
+}
+
+// readProxiedToken reads the exp and iat claims of the stored token enc.
+func readProxiedToken(enc string) proxiedToken {
+	t := proxiedToken{enc: enc} //nolint:exhaustruct // filled below when readable
+
+	raw, err := base64.StdEncoding.DecodeString(enc)
+	if err != nil {
+		return t
+	}
+
+	token, _, err := new(jwt.Parser).ParseUnverified(string(raw), jwt.MapClaims{})
+	if err != nil {
+		return t
+	}
+
+	claims, _ := token.Claims.(jwt.MapClaims)
+
+	t.readable = true
+	t.exp, t.hasExp = unixClaim(claims["exp"])
+	t.hasExp = t.hasExp && t.exp != 0 // jwt-go treats exp 0 as unset
+	t.iat, _ = unixClaim(claims["iat"])
+
+	return t
+}
+
+// unixClaim returns the NumericDate claim v in Unix seconds, and false when
+// it is not a number. The unverified parser decodes numbers as float64.
+func unixClaim(v any) (int64, bool) {
+	n, ok := v.(float64)
+
+	switch {
+	case !ok:
+		return 0, false
+	case n >= math.MaxInt64:
+		return math.MaxInt64, true
+	case n <= math.MinInt64:
+		return math.MinInt64, true
+	}
+
+	return int64(n), true
+}
+
+// compareProxied orders proxied tokens from the one to drop first to the one
+// to keep last: unreadable ones, then those without an exp claim, then by
+// exp, iat and the stored text.
+func compareProxied(a, b proxiedToken) int {
+	rank := func(b bool) int {
+		if b {
+			return 1
+		}
+
+		return 0
+	}
+
+	return cmp.Or(
+		cmp.Compare(rank(a.readable), rank(b.readable)),
+		cmp.Compare(rank(a.hasExp), rank(b.hasExp)),
+		cmp.Compare(a.exp, b.exp),
+		cmp.Compare(a.iat, b.iat),
+		strings.Compare(a.enc, b.enc),
+	)
+}
+
+// pruneProxiedTokens deletes from tokens each proxied token other than keep
+// that the proxy-jwt middleware cannot parse, so that no request can match,
+// or whose exp is before now. It then deletes the others in [compareProxied]
+// order until at most maxProxiedTokens-1 remain beside keep. A token without
+// an exp claim is kept until the cap drops it, as the proxy-jwt middleware
+// accepts it.
+func pruneProxiedTokens(tokens map[string]string, keep string, now time.Time) {
+	var others []proxiedToken
+
+	for enc, note := range tokens {
+		if note != tokenProxied || enc == keep {
+			continue
+		}
+
+		t := readProxiedToken(enc)
+		if !t.readable || (t.hasExp && now.Unix() > t.exp) {
+			delete(tokens, enc)
+
+			continue
+		}
+
+		others = append(others, t)
+	}
+
+	if extra := len(others) - (maxProxiedTokens - 1); extra > 0 {
+		slices.SortFunc(others, compareProxied)
+
+		for _, t := range others[:extra] {
+			delete(tokens, t.enc)
+		}
+	}
 }

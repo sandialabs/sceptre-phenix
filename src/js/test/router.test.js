@@ -319,6 +319,29 @@ describe('behind an authenticating proxy', () => {
     expect(to.name).toBe('proxysignup');
     expect(to.params.username).toBe(username);
   });
+
+  // Main bug: a refused proxy JWT went to an empty sign-up, which sent the
+  // visit home, which asked the server again, without end.
+  it('stops at a refused token and says why, asking once', async () => {
+    vi.stubEnv('VITE_AUTH', 'proxy');
+    getProxyLogin.mockReset().mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 401'), {
+        response: { status: 401, data: { message: 'Token is expired' } },
+      }),
+    );
+    const failure = await visit('/hosts').catch((err) => err);
+    expect(isNavigationFailure(failure, NavigationFailureType.aborted)).toBe(
+      true,
+    );
+    expect(router.currentRoute.value.name).not.toBe('proxysignup');
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Token is expired',
+        indefinite: true,
+      }),
+    );
+    expect(getProxyLogin).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('without authentication', () => {
