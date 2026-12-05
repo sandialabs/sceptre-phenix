@@ -66,7 +66,7 @@ update a stored Topology or Experiment only if the draft is tied to it.
 
 For the features, see the user documentation in
 [`docs/content/builder/`](../../docs/content/builder/index.md). The developer
-reference is the [Builder](../../AGENTS.md#builder) section of `AGENTS.md`.
+reference is [`src/BUILDER.md`](../BUILDER.md).
 
 ## Code Details
 

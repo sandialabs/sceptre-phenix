@@ -205,11 +205,11 @@ These steps are based on the official Kali documentation located at:
 <https://www.kali.org/tutorials/build-kali-with-live-build-on-debian-based-systems/>.
 
 1. Download and install the latest version of the Kali archive keyring package.
-   At time of writing, the latest version was 2020.2.
+   At time of writing, the latest version was 2025.3.
 
 ```shell
-wget http://http.kali.org/kali/pool/main/k/kali-archive-keyring/kali-archive-keyring_2020.2_all.deb
-sudo dpkg -i kali-archive-keyring_2020.2_all.deb
+wget http://http.kali.org/kali/pool/main/k/kali-archive-keyring/kali-archive-keyring_2025.3_all.deb
+sudo dpkg -i kali-archive-keyring_2025.3_all.deb
 ```
 
 2. Next, create the `debootstrap` build script for Kali, based entirely off the
