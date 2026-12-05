@@ -126,6 +126,23 @@ phenix experiment capture stop exp1 1
 
 See [Experiment Packet Captures](https://phenix.sceptre.dev/latest/packet-captures/) for the options, the web UI, the REST API and the limits.
 
+## 🤖 AI Agents
+
+The [`skills/`](skills/) directory has two [agent skills](https://agentskills.io), `phenix` and `phenix-image`, that teach an AI coding agent to use phēnix. Install them with the GitHub CLI (2.90 or later), for Claude Code or another agent:
+
+```bash
+gh skill install sandialabs/sceptre-phenix phenix --agent claude-code --scope user
+gh skill install sandialabs/sceptre-phenix phenix-image --agent claude-code --scope user
+```
+
+Or install both as a Claude Code plugin:
+
+```text
+/plugin install phenix --marketplace sandialabs/sceptre-phenix
+```
+
+[AI Agents](https://phenix.sceptre.dev/latest/ai-agents/) in the documentation has the other ways to install, how to match the skills to your phēnix version, and how to give an agent safe access.
+
 ## 🛠️ Local Development
 
 If you wish to build and run the services locally without Docker, follow these steps.
