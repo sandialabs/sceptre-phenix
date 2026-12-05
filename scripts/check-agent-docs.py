@@ -7,10 +7,13 @@
    renamed page or heading breaks the link with no error.
 2. The root AGENTS.md and each AGENTS.md below it stay, together, under the
    size at which an agent stops reading instruction files.
+3. The Claude Code plugin (.claude-plugin/marketplace.json) lists each skill
+   directory, and no directory that is not a skill.
 
 Usage: scripts/check-agent-docs.py  (from any directory; takes no arguments)
 """
 
+import json
 import pathlib
 import re
 import subprocess
@@ -111,8 +114,19 @@ def check_agents_size():
     return problems
 
 
+def check_plugin_skills():
+    manifest = ROOT / ".claude-plugin" / "marketplace.json"
+    plugins = json.loads(manifest.read_text(encoding="utf-8"))["plugins"]
+    listed = {pathlib.PurePosixPath(skill) for plugin in plugins for skill in plugin.get("skills", [])}
+    found = {pathlib.PurePosixPath("skills") / path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
+    name = manifest.relative_to(ROOT)
+    problems = [f"{name}: the skill {skill} is not in a `skills` list" for skill in sorted(found - listed)]
+    problems += [f"{name}: {skill} is in a `skills` list, and has no SKILL.md" for skill in sorted(listed - found)]
+    return problems
+
+
 def main():
-    problems = check_skill_links() + check_agents_size()
+    problems = check_skill_links() + check_agents_size() + check_plugin_skills()
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0
