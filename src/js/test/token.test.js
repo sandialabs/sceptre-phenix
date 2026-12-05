@@ -12,6 +12,7 @@ test('the expiry is in milliseconds, or null without a numeric exp claim', () =>
     tokenExpiry(`header.${btoa(JSON.stringify({ exp: 'soon' }))}.signature`),
   ).toBeNull();
   expect(tokenExpiry(`header.${btoa('{}')}.signature`)).toBeNull();
+  expect(tokenExpiry(jwt(0))).toBeNull();
   expect(tokenExpiry('header.not-json.signature')).toBeNull();
   expect(tokenExpiry(undefined)).toBeNull();
 });

@@ -348,3 +348,49 @@ func TestAnswerOptions(t *testing.T) {
 		})
 	}
 }
+
+// With proxy JWTs, the request log of a sign-in or sign-up, which Auth
+// passes with the parsed token as its user, has no part of the token.
+//
+//nolint:paralleltest // captures the process-wide log
+func TestLogRequestsHidesTheProxyJWT(t *testing.T) {
+	token := signedToken(t, "alice", "proxy key")
+	h := Auth("proxy-jwt", "")(LogRequests(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})))
+
+	for _, req := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/login"},
+		{http.MethodPost, "/api/v1/login"},
+		{http.MethodPost, "/api/v1/signup"},
+	} {
+		t.Run(req.method+" "+req.path, func(t *testing.T) {
+			logs := plogtest.Capture(t)
+
+			r := httptest.NewRequestWithContext(t.Context(), req.method, req.path, nil)
+			r.Header.Set("X-Phenix-Auth-Token", "Bearer "+token)
+
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("%s %s = %d, want %d", req.method, req.path, w.Code, http.StatusOK)
+			}
+
+			for i, part := range append([]string{token}, strings.Split(token, ".")...) {
+				if strings.Contains(logs.String(), part) {
+					t.Errorf("%s %s logged part %d of the token, %q: %s", req.method, req.path, i, part, logs.String())
+				}
+			}
+
+			records := httpRecords(t, logs, "HTTP request")
+			if len(records) != 1 {
+				t.Fatalf("%s %s logged %d HTTP request records, want 1", req.method, req.path, len(records))
+			}
+
+			if user, ok := records[0]["user"]; !ok || user != nil {
+				t.Errorf("%s %s logged user = %v (present %t), want nil", req.method, req.path, user, ok)
+			}
+		})
+	}
+}

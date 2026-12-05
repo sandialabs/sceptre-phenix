@@ -76,7 +76,10 @@ info:
     a token sent with them, so an expired token does not stop a new sign-in.
     With `--jwt-signing-key proxy-jwt`, the server reads the token only from
     the header, also on `/login` and `/signup`, and a missing or malformed
-    token answers 400. With
+    token answers 400. An expired proxy JWT answers 401, there too, as an
+    expired signed token does on other routes. So does a proxy JWT used
+    before its `nbf` time, or one whose `exp` is not a number. The server
+    does not check the `iat` of a proxy JWT. With
     auth disabled, every request acts as global-admin. Behind a proxy serving
     phenix under a base path (`ui.base-path`), the proxy strips it, and the
     `Location` headers of jobs and configs carry it.
@@ -10666,8 +10669,9 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: >-
-            with proxy auth, the proxy names no user, or names a user other
-            than the username
+            with proxy auth, the proxy names no user, names a user other
+            than the username, or sends a JWT that is expired, is not yet
+            valid, or has an exp that is not a number
           content:
             application/json:
               schema:
@@ -10725,7 +10729,8 @@ paths:
           description: >-
             the user does not exist or the password is wrong (without proxy
             auth both get the same answer), or, with proxy auth, the proxy
-            names no user
+            names no user, or sends a JWT that is expired, is not yet valid,
+            or has an exp that is not a number
           content:
             application/json:
               schema:
@@ -10792,7 +10797,8 @@ paths:
           description: >-
             the user does not exist or the password is wrong (without proxy
             auth both get the same answer), or, with proxy auth, the proxy
-            names no user
+            names no user, or sends a JWT that is expired, is not yet valid,
+            or has an exp that is not a number
           content:
             application/json:
               schema:
@@ -18128,7 +18134,10 @@ components:
             type: string
         proxy_token:
           title: "Proxy Token"
-          description: "Authentication token supplied by a trusted proxy."
+          description: >-
+            A stored proxy JWT of the user, base64 encoded: the one with the
+            latest exp, which may have expired. A token without exp ranks
+            lowest.
           example: proxy-token-example
           type: string
           readOnly: true
