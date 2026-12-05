@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Check the agent files (skills/ and AGENTS.md) for what no other hook checks.
+
+1. Each link from a skill to the published user documentation names a page,
+   and a heading on that page, that docs/content/ has. An installed skill
+   cannot read this repository, so it links to the published pages, and a
+   renamed page or heading breaks the link with no error.
+2. The root AGENTS.md and each AGENTS.md below it stay, together, under the
+   size at which an agent stops reading instruction files.
+
+Usage: scripts/check-agent-docs.py  (from any directory; takes no arguments)
+"""
+
+import pathlib
+import re
+import subprocess
+import sys
+import unicodedata
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DOCS_URL = "https://phenix.sceptre.dev/latest/"
+DOCS_DIR = ROOT / "docs" / "content"
+# Codex reads at most 32 KiB of AGENTS.md files, from the root to the working
+# directory (its project_doc_max_bytes default), and drops the rest.
+AGENTS_MAX_BYTES = 32 * 1024
+
+URL_RE = re.compile(re.escape(DOCS_URL) + r"[^\s)>\]\"'`]*")
+HEADING_RE = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
+HEADING_ID_RE = re.compile(r"\{:?\s*#([\w-]+)[^}]*\}\s*$")
+FENCE_RE = re.compile(r"^\s*(```|~~~)")
+
+
+def slugify(heading):
+    """Return the anchor that the docs build (Python-Markdown toc) gives a heading."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)  # links keep their text
+    text = re.sub(r"[`*]", "", text)
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    text = re.sub(r"[^\w\s-]", "", text).strip().lower()
+    return re.sub(r"[-\s]+", "-", text)
+
+
+def anchors(page):
+    """Return the heading anchors of a docs page, as the docs build numbers duplicates."""
+    found = set()
+    in_fence = False
+    for line in page.read_text(encoding="utf-8").splitlines():
+        if FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        match = HEADING_RE.match(line)
+        if not match:
+            continue
+        heading = match.group(1)
+        explicit = HEADING_ID_RE.search(heading)
+        if explicit:
+            found.add(explicit.group(1))
+            continue
+        anchor = slugify(heading)
+        unique, count = anchor, 0
+        while unique in found:
+            count += 1
+            unique = f"{anchor}_{count}"
+        found.add(unique)
+    return found
+
+
+def docs_page(path):
+    """Return the docs source file of a published path, or None."""
+    path = path.strip("/")
+    candidates = [DOCS_DIR / "index.md"] if not path else [DOCS_DIR / f"{path}.md", DOCS_DIR / path / "index.md"]
+    return next((c for c in candidates if c.is_file()), None)
+
+
+def check_skill_links():
+    problems = []
+    for source in sorted((ROOT / "skills").rglob("*.md")):
+        text = source.read_text(encoding="utf-8")
+        for url in sorted(set(URL_RE.findall(text))):
+            url = url.rstrip(".,;:")
+            if "<" in url:  # a pattern such as .../cli/<command>/, not a link
+                continue
+            path, _, fragment = url[len(DOCS_URL):].partition("#")
+            page = docs_page(path)
+            name = source.relative_to(ROOT)
+            if page is None:
+                problems.append(f"{name}: {url}: docs/content/ has no page for this URL")
+            elif fragment and fragment not in anchors(page):
+                problems.append(f"{name}: {url}: {page.relative_to(ROOT)} has no heading with the anchor #{fragment}")
+    return problems
+
+
+def check_agents_size():
+    tracked = subprocess.run(
+        ["git", "ls-files", "--", "AGENTS.md", "*/AGENTS.md"],
+        cwd=ROOT, check=True, capture_output=True, text=True,
+    ).stdout.split()
+    sizes = {pathlib.PurePosixPath(name): (ROOT / name).stat().st_size for name in tracked}
+    problems = []
+    for name in sorted(sizes):
+        # An agent that works in the directory of this file reads it and each AGENTS.md above it.
+        chain = [other for other in sizes if other.parent == name.parent or other.parent in name.parent.parents]
+        total = sum(sizes[other] for other in chain)
+        if total > AGENTS_MAX_BYTES:
+            files = ", ".join(str(other) for other in sorted(chain))
+            problems.append(
+                f"{name}: {total} bytes with the AGENTS.md files above it ({files}), "
+                f"over the {AGENTS_MAX_BYTES} bytes that an agent reads"
+            )
+    return problems
+
+
+def main():
+    problems = check_skill_links() + check_agents_size()
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

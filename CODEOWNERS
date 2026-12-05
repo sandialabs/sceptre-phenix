@@ -28,6 +28,7 @@
 /scripts/go-fuzz.sh     @GhostofGoes
 /scripts/vuln-report.sh @GhostofGoes
 /scripts/check-changelog.sh @cmulk @nblair2 @GhostofGoes
+/scripts/check-agent-docs.py @GhostofGoes
 /skills/                @GhostofGoes @glattercj
 
 # Containers
