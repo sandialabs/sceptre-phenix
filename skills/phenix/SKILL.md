@@ -49,8 +49,8 @@ Commands name a config as `<kind>/<name>`, such as `topology/foo`.
 | `User`, `Role` | `phenix.sandia.gov/v1` | Accounts and permissions |
 
 - A config with another `apiVersion` for its kind does not load.
-- [examples/topology.yaml](examples/topology.yaml) and
-  [examples/scenario.yaml](examples/scenario.yaml) are complete configs to
+- [assets/topology.yaml](assets/topology.yaml) and
+  [assets/scenario.yaml](assets/scenario.yaml) are complete configs to
   copy. The fields are in `https://phenix.sceptre.dev/latest/configuration/`
   and `https://phenix.sceptre.dev/latest/schema/`.
 - An experiment holds its own copy of the topology and the scenario. A later
