@@ -9,10 +9,13 @@
   "plugins": [
     {
       "name": "phenix",
-      "source": "./",
+      "source": "./skills",
       "description": "Skills for phēnix: run and debug experiments with the CLI and the REST API, and build disk images with phenix image",
       "strict": false,
-      "skills": ["./skills/phenix", "./skills/phenix-image"]
+      "skills": [
+        "./phenix",
+        "./phenix-image"
+      ]
     }
   ]
 }

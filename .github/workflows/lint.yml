@@ -63,14 +63,26 @@ jobs:
       - name: Validate the skills for gh skill
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh skill publish --dry-run
+        run: |
+          gh --version
+          gh skill publish --dry-run
       # What `/plugin install` reads: the marketplace manifest, and the
-      # frontmatter of each skill. The validator needs no sign-in.
-      - name: Validate the Claude Code plugin marketplace
+      # frontmatter of each skill. The validator does not read the skill
+      # paths of the manifest, so the last step installs the plugin from this
+      # checkout and counts its skills. No step needs a sign-in.
+      - name: Validate and install the Claude Code plugin
+        env:
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/claude
         run: |
           curl --proto '=https' --tlsv1.2 -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
-          "$HOME/.local/bin/claude" plugin validate . --strict
-          "$HOME/.local/bin/claude" plugin validate skills --strict
+          claude="$HOME/.local/bin/claude"
+          "$claude" plugin validate . --strict
+          "$claude" plugin validate skills --strict
+          plugin="$(jq -r '.plugins[0].name + "@" + .name' .claude-plugin/marketplace.json)"
+          "$claude" plugin marketplace add "$GITHUB_WORKSPACE"
+          "$claude" plugin install "$plugin"
+          "$claude" plugin details "$plugin" | tee "$RUNNER_TEMP/plugin-details.txt"
+          grep -q "Skills ($(find skills -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l))" "$RUNNER_TEMP/plugin-details.txt"
 
   prek:
     if: github.event.action != 'closed'

@@ -133,8 +133,9 @@ def check_plugin_skills():
     name = manifest.relative_to(ROOT)
     try:
         plugins = json.loads(manifest.read_text(encoding="utf-8"))["plugins"]
+        # A skill path is relative to the `source` directory of its plugin.
         listed = {
-            pathlib.PurePosixPath(skill)
+            pathlib.PurePosixPath(plugin.get("source", ".")) / skill
             for plugin in plugins
             for skill in plugin.get("skills", [])
         }
