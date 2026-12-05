@@ -70,8 +70,10 @@ A token in an `Authorization` header is ignored.
 
 A browser link can pass the token in a `token` query parameter instead, without
 `Bearer`. An API request without a token gets 403, and a request with a
-malformed, expired or signed-out token gets 401. The API reference introduction
-gives the full rules.
+malformed, expired or signed-out token gets 401. With
+`--jwt-signing-key proxy-jwt`, phenix does not check the expiry of a token, so
+an expired token that phenix still holds is accepted. The API reference
+introduction gives the full rules.
 
 See [Generating User Authentication Tokens](user-administration.md#generating-user-authentication-tokens)
 for details.
