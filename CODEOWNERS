@@ -30,6 +30,7 @@
 /scripts/check-changelog.sh @cmulk @nblair2 @GhostofGoes
 /scripts/check-agent-docs.py @GhostofGoes
 /skills/                @GhostofGoes @glattercj
+/.claude-plugin/        @GhostofGoes @glattercj
 
 # Containers
 /.dockerignore          @activeshadow @GhostofGoes @glattercj @jacdavi @cmulk
