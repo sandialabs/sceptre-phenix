@@ -286,6 +286,10 @@ token (see [Refused Tokens](#refused-tokens)).
 | `console-end` | `process` | `end` | none: a console ended, for any reason |
 | `vnc-attach` | `session` | `start` | `GET .../vms/{name}/vnc/ws`, at most once in 5 minutes for each user and VM, and its failures at most once a minute for each user, VM and error (`phenix.suppressed` counts the events not logged); refusals of `GET .../vms/{name}/vnc`. Each refusal is logged. |
 | `port-forward-attach` | `network` | `connection` | `GET .../vms/{name}/forwards/{host}/{port}/ws` |
+| `vnc-record-start`, `vnc-record-stop` | `session` | `start`, `end` | `POST .../vms/{name}/vnc/recordings`, `DELETE .../vms/{name}/vnc/recordings` (one event per recording stopped), naming the recording type in `phenix.vnc.recording_type` and the file in `file.path` |
+| `vnc-record-delete` | `file` | `deletion` | `DELETE .../vms/{name}/vnc/recordings/{recording}` |
+| `vnc-record-download` | `file` | `access` | `GET .../vms/{name}/vnc/recordings/{recording}` (downloads and the framebuffer viewer, `phenix.file.preview`; once per download, not per resumed range or `HEAD`) |
+| `vnc-playback-start`, `vnc-playback-stop` | `process` | `start`, `end` | `POST .../vms/{name}/vnc/playback` (the recording played in `file.path`), `DELETE .../vms/{name}/vnc/playback` |
 | `disk-snapshot`, `disk-clone` | `file` | `creation` | `POST /disks/snapshot`, `POST /disks/clone`, `POST /disks/clone/jobs` |
 | `disk-rename`, `disk-commit`, `disk-rebase`, `disk-resize` | `file` | `change` | `POST /disks/rename`, `/disks/commit`, `/disks/rebase`, `/disks/resize` |
 | `disk-delete` | `file` | `deletion` | `DELETE /disks`; refused (`event.reason` `in use`) for an image that other images or experiments use, and `phenix.disk.force` for a forced delete |
@@ -351,6 +355,7 @@ A few things to know when you read these events:
 | `file.size` | the bytes an upload wrote |
 | `process.pid` | a console's or SCORCH terminal's process |
 | `phenix.file.capture`, `phenix.file.preview` | whether a downloaded file is a packet capture, and whether it was shown in the Files tab's viewer |
+| `phenix.vnc.recording_type` | the type of a VNC recording: `kb` (keyboard and mouse) or `fb` (framebuffer) |
 | `phenix.netflow.capture`, `phenix.netflow.format` | the netflow capture downloaded, by its ID, and its format: `text`, `csv` or `jsonl` |
 | `phenix.netflow.flows`, `phenix.netflow.skipped` | the flows a CSV or JSONL netflow download wrote, and the lines left out because they do not parse |
 | `phenix.file.count` | the files a failed bulk action asked for |

@@ -28,6 +28,16 @@ spec:
     - create
     - delete
   - resources:
+    - "vms/vnc-recordings"
+    verbs:
+    - create
+    - update
+  - resources:
+    - "vms/vnc-playback"
+    verbs:
+    - create
+    - delete
+  - resources:
     - "vms/snapshots"
     verbs:
     - list

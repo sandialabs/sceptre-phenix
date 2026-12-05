@@ -100,6 +100,11 @@ export const RESOURCES = {
   // a running experiment's captures, which its Captures tab lists while it
   // shows; capture start and stop events reload them at once
   captures: { pollMs: 5 * SECOND },
+  // the VNC recordings and the playback of a console pane's VM (see
+  // vnc/useVncRecordings.js): recording events reload them at once; read
+  // again while minimega records or plays, as a VM whose QEMU exits ends them
+  // with no event of their own
+  vncRecordings: { live: true, pollMs: 10 * SECOND },
   // the count of running captures on the Captures tab, read again while
   // another tab shows: a capture that turns full or failed sends no event
   captureCount: { pollMs: 30 * SECOND },

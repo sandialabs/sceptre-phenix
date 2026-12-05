@@ -473,6 +473,59 @@ development key in `ui.jwt-signing-key` names.
 | Exp. Scoped | yes |
 | Res. Scoped | yes |
 
+#### Resource: `vms/vnc-recordings`
+
+|      |      |
+|------|------|
+| Verb | list |
+| Desc | list the VNC recordings of a specific experiment VM, and its keyboard playback |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | get |
+| Desc | download a VNC recording of a specific experiment VM, or view it in the console; also needed to play the VM's keyboard recordings to a VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | create |
+| Desc | start a keyboard or framebuffer VNC recording of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | update |
+| Desc | stop the VNC recordings of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | delete |
+| Desc | delete a stopped VNC recording of a specific experiment VM from every node |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+#### Resource: `vms/vnc-playback`
+
+|      |      |
+|------|------|
+| Verb | create |
+| Desc | play a keyboard recording of a VM of the same experiment to a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | delete |
+| Desc | stop the keyboard playback to a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
 #### Resource: `exp/captureSubnet`
 
 |      |      |
@@ -1085,6 +1138,16 @@ spec:
     - update
   - resources:
     - "vms/captures"
+    verbs:
+    - create
+    - delete
+  - resources:
+    - "vms/vnc-recordings"
+    verbs:
+    - create
+    - update
+  - resources:
+    - "vms/vnc-playback"
     verbs:
     - create
     - delete
