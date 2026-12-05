@@ -218,6 +218,24 @@ exclude = '(^src/go/web/public/|^CHANGELOG\.md$)'
 priority = "format"
 
 
+# Agent skills: the Agent Skills specification (https://agentskills.io):
+# directory layout, frontmatter, size limits, and the links between the files
+# of a skill
+[[repos]]
+repo = "https://github.com/agent-ecosystem/skill-validator"
+rev = "v1.8.0"
+
+[[repos.hooks]]
+id = "skill-validator"
+# skill-validator needs a later Go than this project builds with
+language_version = "1.25.5"
+# Only the structure checks: the other groups fetch each external link and
+# print analysis metrics. check-agent-docs checks the links to the user docs.
+args = ["check", "--strict", "--only", "structure", "skills/"]
+files = '^skills/'
+priority = "lint"
+
+
 # Dockerfile: hadolint
 # hadolint-py uses python pip to download and install the hadolint binary.
 # This is used instead of using Docker like the official hadolint
