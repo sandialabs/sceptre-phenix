@@ -40,6 +40,38 @@ jobs:
       # each locked commit is still the commit of its tag.
       - uses: github/gh-actions-lock@verify/v0.5.1
 
+  # The checks of the two ways to install the skills (see docs/content/ai-agents.md).
+  skills:
+    if: github.event.action != 'closed'
+    name: Agent skills
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Pinned: change it by hand, with a run of this job.
+      CLAUDE_CODE_VERSION: '2.1.337'
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # What `gh skill install` reads: the directory, name and frontmatter of
+      # each skill. Only an error fails the dry run: its advice about
+      # repository settings is a warning. Needs GitHub CLI 2.90 or later.
+      - name: Validate the skills for gh skill
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh skill publish --dry-run
+      # What `/plugin install` reads: the marketplace manifest, and the
+      # frontmatter of each skill. The validator needs no sign-in.
+      - name: Validate the Claude Code plugin marketplace
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
+          "$HOME/.local/bin/claude" plugin validate . --strict
+          "$HOME/.local/bin/claude" plugin validate skills --strict
+
   prek:
     if: github.event.action != 'closed'
     name: prek
