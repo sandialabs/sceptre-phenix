@@ -30,7 +30,7 @@ AGENTS_MAX_BYTES = 32 * 1024
 URL_RE = re.compile(re.escape(DOCS_URL) + r"[^\s)>\]\"'`]*")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
 HEADING_ID_RE = re.compile(r"\{:?\s*#([\w-]+)[^}]*\}\s*$")
-FENCE_RE = re.compile(r"^\s*(```|~~~)")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
 def slugify(heading):
@@ -43,14 +43,23 @@ def slugify(heading):
 
 
 def anchors(page):
-    """Return the heading anchors of a docs page, as the docs build numbers duplicates."""
+    """Return the heading anchors of a docs page, as the docs build numbers duplicates.
+
+    It reads only the `#` headings that start in the first column, so it does not
+    find a heading inside an admonition, or one that is underlined.
+    """
     found = set()
-    in_fence = False
+    fence = None  # the marker that opened the code block that the line is in
     for line in page.read_text(encoding="utf-8").splitlines():
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
+        marker = FENCE_RE.match(line)
+        if marker:
+            marker = marker.group(1)
+            if fence is None:
+                fence = marker
+            elif marker[0] == fence[0] and len(marker) >= len(fence):
+                fence = None
             continue
-        if in_fence:
+        if fence:
             continue
         match = HEADING_RE.match(line)
         if not match:
@@ -95,11 +104,16 @@ def check_skill_links():
 
 
 def check_agents_size():
-    tracked = subprocess.run(
-        ["git", "ls-files", "--", "AGENTS.md", "*/AGENTS.md"],
+    # The tracked files and the new ones, without the ignored ones (node_modules).
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "AGENTS.md", "*/AGENTS.md"],
         cwd=ROOT, check=True, capture_output=True, text=True,
-    ).stdout.split()
-    sizes = {pathlib.PurePosixPath(name): (ROOT / name).stat().st_size for name in tracked}
+    ).stdout.split("\0")
+    sizes = {
+        pathlib.PurePosixPath(name): (ROOT / name).stat().st_size
+        for name in listed
+        if name and (ROOT / name).is_file()  # git still lists a file that was deleted
+    }
     problems = []
     for name in sorted(sizes):
         # An agent that works in the directory of this file reads it and each AGENTS.md above it.
@@ -116,10 +130,17 @@ def check_agents_size():
 
 def check_plugin_skills():
     manifest = ROOT / ".claude-plugin" / "marketplace.json"
-    plugins = json.loads(manifest.read_text(encoding="utf-8"))["plugins"]
-    listed = {pathlib.PurePosixPath(skill) for plugin in plugins for skill in plugin.get("skills", [])}
-    found = {pathlib.PurePosixPath("skills") / path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
     name = manifest.relative_to(ROOT)
+    try:
+        plugins = json.loads(manifest.read_text(encoding="utf-8"))["plugins"]
+        listed = {
+            pathlib.PurePosixPath(skill)
+            for plugin in plugins
+            for skill in plugin.get("skills", [])
+        }
+    except (OSError, ValueError, LookupError, TypeError, AttributeError) as error:
+        return [f"{name}: cannot read the `skills` list of each plugin: {error!r}"]
+    found = {pathlib.PurePosixPath("skills") / path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
     problems = [f"{name}: the skill {skill} is not in a `skills` list" for skill in sorted(found - listed)]
     problems += [f"{name}: {skill} is in a `skills` list, and has no SKILL.md" for skill in sorted(listed - found)]
     return problems

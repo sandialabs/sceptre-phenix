@@ -248,7 +248,7 @@ files = '^skills/'
 priority = "lint"
 
 
-# Agent instruction files (AGENTS.md, SKILL.md, plugin manifests): agnix.
+# Agent instruction files (AGENTS.md and SKILL.md): agnix.
 # agnix follows the agent tools and releases often, so it is the exception to
 # update.cooldown_days. prek has no cooldown setting for one repository, so
 # update this hook by itself:
