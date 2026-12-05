@@ -120,9 +120,13 @@ for the command, it uses the one from `phenix ui`.
 
 ### Do Not Delete `config.yaml`
 
-If you delete the `config.yaml` file while phēnix is running, the internal file watcher will break, and dynamic configuration changes will no longer apply.
+If you delete the `config.yaml` file while `phenix ui` is running,
+`phenix ui` stops watching the file, and no longer applies a change to
+`config.yaml` when you make it. Restart `phenix ui` to watch the file again.
 
-To reset your configuration, use the command `phenix settings unset --all` instead of deleting the file.
+`phenix settings unset --all` also deletes the file. To reset settings while
+`phenix ui` runs, unset each one with `phenix settings unset <key>`, which
+keeps the file. After `phenix settings unset --all`, restart `phenix ui`.
 
 ### `phenix settings set` Has No Effect
 
