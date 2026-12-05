@@ -3104,14 +3104,16 @@
 <h1 id="hosts">Hosts<a class="headerlink" href="#hosts" title="Permanent link">¶</a></h1>
 <p>The <code>Hosts</code> page (in the <code>Resources</code> menu) lists the nodes in the minimega
 mesh and how busy each one is.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../images/hosts_table.png" data-desc-position="bottom"><img alt="Hosts table listing each cluster node's CPUs, 1, 5 and 15 minute load, RAM used and total, disk use, bandwidth, VM count and uptime." class="center" src="../images/hosts_table.png" width="800"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../images/hosts_table.png" data-desc-position="bottom"><img alt="Hosts table listing each cluster node's CPUs, 1, 5 and 15 minute load, RAM used and total, disk use, bandwidth, VM count, uptime and QEMU version." class="center" src="../images/hosts_table.png" width="800"></a></p>
 <p><code>Load</code>, <code>RAM Used</code> and <code>Disk Used</code> turn yellow at 65% and red at 85%. Load is
 measured against the host's CPU count, so a load of 4 is green on an 8-CPU
 host and red on a 4-CPU host. <code>Disk Used</code> is for the disks that hold the
-phēnix and minimega base directories, and is measured at most once a minute.</p>
+phēnix and minimega base directories, and is measured at most once a minute.
+The line under each host name is the QEMU version of the host's default <code>kvm</code>
+binary. If the host's minimega does not report it, the page shows no line.</p>
 <h2 id="command-line">Command Line<a class="headerlink" href="#command-line" title="Permanent link">¶</a></h2>
-<p><code>phenix host list</code> shows each node's CPUs, load, memory, VMs and network
-traffic, and doesn't need a running <code>phenix ui</code>. See <a href="../cli/host/">phenix host</a>.</p>
+<p><code>phenix host list</code> shows each node's CPUs, load, memory, VMs, network
+traffic and QEMU version, and doesn't need a running <code>phenix ui</code>. See <a href="../cli/host/">phenix host</a>.</p>
 <div class="language-shell highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>phenix<span class="w"> </span>host<span class="w"> </span>list
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># Each node with the fields of GET /api/v1/hosts</span>
