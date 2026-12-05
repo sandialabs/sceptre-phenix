@@ -18069,7 +18069,10 @@ components:
             type: string
         proxy_token:
           title: "Proxy Token"
-          description: "Authentication token supplied by a trusted proxy."
+          description: >-
+            A stored proxy JWT of the user, base64 encoded: the one with the
+            latest exp, which may have expired. A token without exp ranks
+            lowest.
           example: proxy-token-example
           type: string
           readOnly: true
