@@ -30,7 +30,7 @@ gh skill install sandialabs/sceptre-phenix phenix-image --agent claude-code --sc
 ```
 
 `gh skill install --help` lists the agents. `gh skill update` updates the
-skills later.
+skills later, except a skill that you installed at a version.
 
 **Claude Code** (2.1.275 or later) installs both skills as one plugin:
 
@@ -61,9 +61,11 @@ build. Give that release or commit to the GitHub CLI:
 gh skill install sandialabs/sceptre-phenix phenix@v2026.12.02 --agent claude-code --scope user
 ```
 
-Without a version, the GitHub CLI installs the skills of the newest release.
-The other ways install the skills of the `main` branch. When a skill and
-`phenix <command> --help` disagree, the help is right.
+A skill that you install at a version stays at that version, so install it
+again after you update phēnix. Without a version, the GitHub CLI installs the
+skills of the newest release. The other ways install the skills of the `main`
+branch. When a skill and `phenix <command> --help` disagree, the help is
+right.
 
 ## Give an Agent Safe Access
 
@@ -76,27 +78,32 @@ The other ways install the skills of the `main` branch. When a skill and
     run commands on the cluster hosts.
 
 Watch an agent that works on the phēnix host, or approve each command that
-changes something. For an agent that works on its own, use the
-[REST API](api.md) with the token of a user whose [role](user-administration.md#roles)
-allows only what the task needs:
+changes something. Give an agent that works on its own no shell on the phēnix
+host. Give it the [REST API](api.md), and the token of a user whose
+[role](user-administration.md#roles) allows only what the task needs.
+
+A role limits a token only when the server has authentication on, which is
+the [`enabled` mode](user-administration.md#enabled-mode): `phenix ui` runs
+with `ui.jwt-signing-key` set. When that setting is empty, which is the
+default, every API request acts as a Global Admin, with or without a token.
+With authentication on, create the user and the token on the phēnix host:
 
 ```bash
-# A user that can see the lab-* experiments and control their VMs
-printf '%s\n' "$PASSWORD" | phenix admin user create agent --role experiment-user --resource-names 'lab-*' --password-stdin
+# A user that can see the lab-* experiments and control their VMs. The
+# resource name of a VM is <experiment>/<vm>, and a * does not cross the /.
+printf '%s\n' "$PASSWORD" | phenix admin user create agent --role experiment-user --resource-names 'lab-*,lab-*/*' --password-stdin
 # A token for that user, valid for 12 hours
 TOKEN=$(phenix admin token create agent --lifetime 12h --description "AI agent")
 ```
 
-A role limits the agent only when the server has authentication on. When
-`ui.jwt-signing-key` is empty, which is the default, every API request acts
-as a Global Admin, with or without a token.
-
 These habits make an agent safer and more accurate. The skills teach them,
 and you can ask for them too:
 
-* **Dry runs.** The commands that delete or stop something take `--dry-run`,
-  which does the checks and prints one `would <action> <item>` line for each
-  change. Have the agent show you that output first.
+* **Dry runs.** Most commands that delete something, or that stop or kill a
+  VM, take `--dry-run`. It does the checks, prints a `would <action> <item>`
+  line for each change, and changes nothing. Have the agent show you that
+  output first. On `experiment start` and `image build`, `--dry-run` has
+  another meaning, which their help gives.
 * **JSON output.** `-o json` gives the agent data to read in place of a
   table, with no color codes.
 * **`phenix doctor` first.** When something fails,
