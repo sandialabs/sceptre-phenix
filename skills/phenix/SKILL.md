@@ -1,6 +1,6 @@
 ---
 name: phenix
-description: 'Operates phēnix (phenix), the CLI and web API that builds and runs cyber experiments and cyber ranges on minimega. Use when writing or debugging Topology, Scenario, or Experiment configs, when creating, starting, or troubleshooting an experiment or its VMs, when deploying a topology directory with `phenix workflow apply`, when calling the phenix REST API, when writing a `phenix-app-<name>` user app, or when running any `phenix` subcommand. Also use when the user mentions phenix, phēnix, or SCEPTRE.'
+description: 'Operates phēnix (phenix), the CLI and web API that builds and runs cyber experiments and cyber ranges on minimega. Use when writing or debugging Topology, Scenario, or Experiment configs, when creating, starting, or troubleshooting an experiment or its VMs, when deploying a topology directory with `phenix workflow apply`, when calling the phenix REST API, when writing a phenix user app (`phenix-app-*`), or when running any `phenix` subcommand. Also use when the user mentions phenix, phēnix, or SCEPTRE.'
 license: GPL-3.0-only
 ---
 
