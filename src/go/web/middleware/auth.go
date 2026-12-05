@@ -398,6 +398,13 @@ func Auth(jwtKey, proxyAuthHeader string, opts ...AuthOption) mux.MiddlewareFunc
 	}
 }
 
+// SignsIn reports whether users sign in when Auth has jwtKey. They do not
+// with sign-in disabled (no key) or with a development key: Auth then names
+// the user of each request itself, or refuses each request.
+func SignsIn(jwtKey string) bool {
+	return jwtKey != "" && !strings.HasPrefix(jwtKey, "dev|")
+}
+
 // devKeyFields is how many fields a development JWT key, dev|<user>|<role>, has.
 const devKeyFields = 3
 
