@@ -45,6 +45,9 @@
 # Web UI
 /src/js/                @nblair2 @glattercj @GhostofGoes @activeshadow @jacdavi
 
+# Agent instructions for the Builder, which spans src/go and src/js
+/src/BUILDER.md         @GhostofGoes @glattercj
+
 # Sandia staff who approve license changes own every LICENSE file.
 # Unanchored and last on purpose, so it wins at any depth.
 LICENSE*                @cmulk @mgaliar @adamsrnmsu

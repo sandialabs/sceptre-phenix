@@ -507,8 +507,7 @@ release, and can't check the Release signature without the keyring the script
 names. Install the keyring package (`debian-archive-keyring`, `ubuntu-keyring`
 or `kali-archive-keyring`), and for a new release, a later `debootstrap` or a
 script in `/usr/share/debootstrap/scripts`. For Kali on a host that isn't
-Kali, see the Kali host setup in the `phenix-image` skill
-(`skills/phenix-image/references/environment.md`).
+Kali, see [Kali Image](image.md#kali-image).
 
 Each overlay directory of a stored image config must exist, because `vmdb2`
 copies it into the image. Create the directory, or remove it from the config
