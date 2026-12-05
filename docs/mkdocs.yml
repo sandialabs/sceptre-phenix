@@ -1,8 +1,9 @@
 site_name: 'phenix documentation'
 site_description: 'A place for phenix users to call home.'
 site_author: 'activeshadow and dnkcom'
-# The llmstxt plugin needs this. mike adds the version, such as latest, when it
-# deploys.
+# The llmstxt plugin needs this. `mike deploy` adds its own plugin to this
+# config, and that plugin adds the version, such as latest, to this URL. A
+# plain `mkdocs build` leaves the version out.
 site_url: 'https://phenix.sceptre.dev/'
 strict: true
 
@@ -86,9 +87,17 @@ plugins:
         (builder/), then the CLI reference (cli/). The agent skills for phēnix
         are at https://github.com/sandialabs/sceptre-phenix/tree/main/skills.
       full_output: llms-full.txt
+      # The pattern takes every page. An entry after it gives a description
+      # to a page whose title says too little in a flat list.
       sections:
         Documentation:
           - '*.md'
+          - index.md: What phēnix is, and how to install it
+          - apps.md: phēnix apps, which change an experiment at each stage
+          - configuration.md: The config file types, such as Topology, Scenario, and Experiment
+          - user-administration.md: Authentication, users, roles, and API tokens
+          - builder/index.md: The Builder, which draws a topology in the browser and publishes it as configs
+          - cli/index.md: The phenix command and its global flags
 
 nav:
   - Home: index.md
