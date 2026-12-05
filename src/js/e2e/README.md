@@ -15,6 +15,7 @@ a CI-built binary, a container, or a full range node.
 | `navbar.spec.js`               | just a running server                                                                        | yes                     |
 | `a11y-seeded.spec.js`          | just a running server (each test seeds and deletes its own data)                             | yes                     |
 | `vnc.spec.js`                  | just a running server (it stands in for the experiment, its VMs and their VNC servers)       | yes                     |
+| `vlans.spec.js`                | just a running server (it stands in for the VLANs of a cluster)                              | yes                     |
 | `health.spec.js`               | a running server with a BoltDB store and no minimega                                         | yes, in every auth mode |
 | `builder-*.spec.js`            | just a running server, except the two specs below                                            | yes                     |
 | `builder-files.spec.js`        | also `E2E_BASE_DIR`: the server's `--base-dir.phenix`, on the machine the tests run on       | yes                     |
@@ -228,14 +229,35 @@ user would.
 
 ## Running locally
 
+The default set needs a `phenix ui` whose UI was built with
+`VITE_AUTH=disabled`. `src/js/.env` sets `enabled`, so the binary of a plain
+`make build` shows the sign-in page and fails these specs. To build and start
+a server for the default set, from the repository root (the build needs what
+`make build` needs: Go, `protoc`, and Node.js):
+
+```bash
+(cd src/js && npm ci && VITE_AUTH=disabled npm run build)
+# Builds bin/phenix around that UI (SKIP_UI=1 keeps make from building the UI
+# again) and serves it on :3197, with its store, config and base directory in
+# DEV_DIR. Start from an empty DEV_DIR: the read-only specs expect an empty
+# store. The command keeps running, so run the tests from another shell, once
+# http://127.0.0.1:3197/healthz answers. The build also renders the API
+# reference with npx, which needs network access the first time: add
+# SKIP_API_DOCS=1 to skip it (no spec opens the reference).
+make dev SKIP_UI=1 DEV_SKIP_UI= DEV_DIR=/tmp/phenix-e2e DEV_ENDPOINT=127.0.0.1:3197
+```
+
+Then run the tests:
+
 ```bash
 cd src/js/e2e
 npm ci
 npx playwright install --with-deps chromium firefox
 
 # default set against a server on :3197 (override with E2E_BASE_URL; the
-# root AGENTS.md lists ports to avoid)
-npx playwright test
+# root AGENTS.md lists ports to avoid). E2E_BASE_DIR is the --base-dir.phenix
+# of the server, which builder-files needs: make dev uses DEV_DIR/phenix.
+E2E_BASE_DIR=/tmp/phenix-e2e/phenix npx playwright test
 
 # one part of the default set, as CI runs it
 npx playwright test --project=read-only
@@ -247,9 +269,9 @@ npx playwright test --project=store --project=builder --no-deps --grep @axe
 npx playwright test builder --project=builder --no-deps
 npx playwright test builder --project=firefox --no-deps
 
-# Builder files a topology names (the server started with
-# `--base-dir.phenix /tmp/phenix-e2e`, a directory this user can write)
-E2E_BASE_DIR=/tmp/phenix-e2e npx playwright test --no-deps builder-files
+# Builder files a topology names (E2E_BASE_DIR is the `--base-dir.phenix` of
+# the server, a directory this user can write)
+E2E_BASE_DIR=/tmp/phenix-e2e/phenix npx playwright test --no-deps builder-files
 
 # several Builder users (the server started with
 # `--jwt-signing-key e2e-multi-user --users 'e2e-admin:Testpass1!:Global Admin'`)

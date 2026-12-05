@@ -5,11 +5,11 @@ under `src/js/`: the Vue 3 UI, its tests, and its build. For Builder code
 (`src/builder/`, `src/components/builder/`, `src/views/Builder.vue`, and the
 `builder-*` specs), also read [`../BUILDER.md`](../BUILDER.md).
 
-| When you                                                           | Read                                                                                                                     |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Write, tag, or run a Playwright spec                               | [`e2e/README.md`](e2e/README.md): what each spec needs, the projects and tags, the Builder spec helpers, and the CI jobs |
-| Get a failed bundle budget or Lighthouse check, or change a budget | [`perf/README.md`](perf/README.md)                                                                                       |
-| Retake the screenshots in `docs/content/images`                    | [`e2e/docs-screenshots/README.md`](e2e/docs-screenshots/README.md)                                                       |
+| When you                                                           | Read                                                                                                                                                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Write, tag, or run a Playwright spec                               | [`e2e/README.md`](e2e/README.md): what each spec needs, the commands that build and start a server, the projects and tags, the Builder spec helpers, and the CI jobs |
+| Get a failed bundle budget or Lighthouse check, or change a budget | [`perf/README.md`](perf/README.md)                                                                                                                                   |
+| Retake the screenshots in `docs/content/images`                    | [`e2e/docs-screenshots/README.md`](e2e/docs-screenshots/README.md)                                                                                                   |
 
 ## Commands
 
@@ -84,23 +84,9 @@ under `src/js/`: the Vue 3 UI, its tests, and its build. For Builder code
 
 ### Playwright
 
-The specs need a running `phenix ui`. To build one and run the default specs,
-from the repository root:
-
-```bash
-# src/js/.env sets VITE_AUTH=enabled. The default specs need disabled.
-(cd src/js && npm ci && VITE_AUTH=disabled npm run build)
-# Build bin/phenix around that UI (SKIP_UI=1 stops a second UI build) and
-# serve it, with all state in DEV_DIR. Give each run an empty DEV_DIR: the
-# read-only specs need an empty store. The command does not return: run it
-# in the background, and wait until http://127.0.0.1:3197/healthz answers.
-# make dev puts the phenix base directory in $DEV_DIR/phenix (E2E_BASE_DIR).
-make dev SKIP_UI=1 DEV_SKIP_UI= DEV_DIR=/tmp/phenix-e2e \
-  DEV_ENDPOINT=127.0.0.1:3197
-cd src/js/e2e && npm ci
-npx playwright install --with-deps chromium firefox
-E2E_BASE_DIR=/tmp/phenix-e2e/phenix npx playwright test
-```
+The default specs need a running `phenix ui` whose UI was built with
+`VITE_AUTH=disabled`. [Running locally](e2e/README.md#running-locally) has
+the commands that build the UI, start the server, and run the specs.
 
 - Add a spec to `readOnly` in `e2e/playwright.config.js` only if it creates,
   changes, and deletes nothing in the store.
