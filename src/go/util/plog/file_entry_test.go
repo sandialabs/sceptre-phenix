@@ -54,6 +54,14 @@ func TestLogEntryUnmarshalJSON(t *testing.T) {
 			want: LogEntry{Message: "boom b=1 c=x\nline1\nline2"},
 		},
 		{
+			name: "structured attrs stay in the message",
+			data: `{"msg":"m","mm_vm":"v1","mm_n":2,"other":"x"}`,
+			want: LogEntry{
+				Message: "m mm_vm=v1 mm_n=2 other=x",
+				Attrs:   map[string]string{"mm_vm": "v1", "mm_n": "2"},
+			},
+		},
+		{
 			name: "traceback not text",
 			data: `{"msg":"boom","traceback":5}`,
 			want: LogEntry{Message: "boom "},

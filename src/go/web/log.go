@@ -309,13 +309,16 @@ func SyncMinimegaLogs(ctx context.Context, minimega string) {
 	}
 }
 
-func PublishPhenixLog(ts time.Time, level, logtype, log string) {
+// PublishPhenixLog sends a log record to the clients showing logs. Time is in
+// microseconds, as in the REST rows and the log file.
+func PublishPhenixLog(ts time.Time, level, logtype, log string, attrs map[string]string) {
 	body := &plog.LogEntry{
-		Time:      ts.UnixNano(),
+		Time:      ts.UnixMicro(),
 		Timestamp: ts.Format(plog.TimestampFormat),
 		Level:     level,
 		Type:      logtype,
 		Message:   log,
+		Attrs:     attrs,
 	}
 
 	marshalled, _ := json.Marshal(body)

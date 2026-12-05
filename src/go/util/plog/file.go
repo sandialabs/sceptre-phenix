@@ -199,6 +199,10 @@ type LogEntry struct {
 	Level     string `json:"level"`
 	Message   string `json:"msg"`
 	Type      string `json:"type"`
+
+	// Attrs holds the attributes named with StructuredAttrPrefix. The same
+	// attributes stay in Message, so clients that ignore Attrs show the same text.
+	Attrs map[string]string `json:"attrs,omitempty"`
 }
 
 // UnmarshalJSON unmarshals LogEntry. Appends extra keys to Message.
@@ -286,6 +290,14 @@ func (log *LogEntry) UnmarshalJSON(data []byte) error { //nolint:funlen // compl
 			}
 		default:
 			msgAttrs = append(msgAttrs, fmt.Sprintf("%s=%v", key, value))
+
+			if strings.HasPrefix(key, StructuredAttrPrefix) {
+				if log.Attrs == nil {
+					log.Attrs = map[string]string{}
+				}
+
+				log.Attrs[key] = fmt.Sprint(value)
+			}
 		}
 	}
 

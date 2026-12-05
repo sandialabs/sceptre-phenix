@@ -73,6 +73,8 @@ type logGetEntry struct {
 	Level     string `json:"level"`
 	Message   string `json:"msg"`
 	Type      string `json:"type"`
+
+	Attrs map[string]string `json:"attrs,omitempty"`
 }
 
 // GET /logs answers the system log's entries strictly between start and end,
@@ -84,7 +86,7 @@ func TestGetLogs(t *testing.T) {
 	// as plog's file handler writes them, in two cache buckets
 	lines := []string{
 		`{"time":%q,"level":"INFO","msg":"first","type":"SYSTEM"}`,
-		`{"time":%q,"level":"WARN","msg":"second","type":"SECURITY","vm":"a"}`,
+		`{"time":%q,"level":"WARN","msg":"second","type":"SECURITY","vm":"a","mm_vm":"a"}`,
 		`{"time":%q,"level":"ERROR","msg":"third","type":"MINIMEGA"}`,
 	}
 	times := []time.Time{at(0, 0), at(1, 0), at(15, 0)}
@@ -97,15 +99,16 @@ func TestGetLogs(t *testing.T) {
 	}
 
 	entry := func(i int, level, msg, typ string) logGetEntry {
-		return logGetEntry{times[i].UnixMicro(), stamps[i], level, msg, typ}
+		return logGetEntry{Time: times[i].UnixMicro(), Timestamp: stamps[i], Level: level, Message: msg, Type: typ}
 	}
 
 	// plog appends any other attributes to the message, after a space
 	var (
 		first  = entry(0, "INFO", "first ", "SYSTEM")
-		second = entry(1, "WARN", "second vm=a", "SECURITY")
+		second = entry(1, "WARN", "second vm=a mm_vm=a", "SECURITY")
 		third  = entry(2, "ERROR", "third ", "MINIMEGA")
 	)
+	second.Attrs = map[string]string{"mm_vm": "a"}
 
 	tests := map[string]struct {
 		noFile     bool
@@ -464,6 +467,8 @@ func TestPublishPhenixLog(t *testing.T) {
 		Level     string `json:"level"`
 		Message   string `json:"msg"`
 		Type      string `json:"type"`
+
+		Attrs map[string]string `json:"attrs,omitempty"`
 	}
 
 	type logResource struct {
@@ -505,11 +510,13 @@ func TestPublishPhenixLog(t *testing.T) {
 
 	ts := time.Date(2024, 5, 6, 7, 8, 9, 10_000_000, time.UTC)
 
+	wantAttrs := map[string]string{"mm_vm": "v1"}
+
 	// the subscription takes effect at some point: publish until it has
 	var got logMessage
 
 	polltest.Until(t, "the logs page getting the entry", func() bool {
-		PublishPhenixLog(ts, "WARN", string(plog.TypeSystem), "published for the logs page")
+		PublishPhenixLog(ts, "WARN", string(plog.TypeSystem), "published for the logs page", wantAttrs)
 
 		select {
 		case got = <-messages:
@@ -523,8 +530,9 @@ func TestPublishPhenixLog(t *testing.T) {
 
 	want.Resource.Type, want.Resource.Name, want.Resource.Action = "log", "phenix", "update"
 	want.Result = logEntry{
-		Time: ts.UnixNano(), Timestamp: ts.Format(plog.TimestampFormat),
+		Time: ts.UnixMicro(), Timestamp: ts.Format(plog.TimestampFormat),
 		Level: "WARN", Message: "published for the logs page", Type: string(plog.TypeSystem),
+		Attrs: wantAttrs,
 	}
 
 	if diff := cmp.Diff(want, got); diff != "" {
