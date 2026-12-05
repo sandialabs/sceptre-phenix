@@ -12,7 +12,7 @@ nvm install 24
 nvm use 24
 ```
 
-Run `npm install` afterwards to install all modules defined in `package.json`
+Run `npm ci` afterwards to install the modules that `package-lock.json` pins.
 
 ## Useful commands
 
