@@ -1,3 +1,37 @@
+# [2026.12.05](https://github.com/sandialabs/sceptre-phenix/compare/v2026.12.02...v2026.12.05) - 2026-12-05
+
+### 🚀 Features
+
+- _(build)_ build phenix for the host platform and add make dev [_(2d9e4801)_](https://github.com/sandialabs/sceptre-phenix/commit/2d9e4801c36a1a5ecf6443d0bdebf1ce2d340f45) ([PR 629](https://github.com/sandialabs/sceptre-phenix/pull/629))
+
+- _(topology)_ launchable VM names helper [_(14d1b078)_](https://github.com/sandialabs/sceptre-phenix/commit/14d1b0785d012a3c8a39109c3c967c126394d518) ([PR 593](https://github.com/sandialabs/sceptre-phenix/pull/593))
+
+### 🐛 Bug Fixes
+
+- _(capture)_ read a stream's host from minimega's member column [_(b7457b94)_](https://github.com/sandialabs/sceptre-phenix/commit/b7457b947086833bf4086489f2878d0c01b48055) ([PR 622](https://github.com/sandialabs/sceptre-phenix/pull/622))
+
+- _(cmd)_ create the system log directory only when phenix writes the log [_(d8d08aca)_](https://github.com/sandialabs/sceptre-phenix/commit/d8d08acaad5c411bcde8627ae40134137d070277) ([PR 629](https://github.com/sandialabs/sceptre-phenix/pull/629))
+
+- _(ci)_ create the Debian SBOM unpack directory before unpacking [_(4dd2840f)_](https://github.com/sandialabs/sceptre-phenix/commit/4dd2840fa3df90e06c7635744f3039f533a1708a) ([PR 624](https://github.com/sandialabs/sceptre-phenix/pull/624))
+
+- _(ci)_ create the SBOM directory before the release SBOM steps [_(7643c5a9)_](https://github.com/sandialabs/sceptre-phenix/commit/7643c5a9384cf8ea575b0da9c2f4d5ade0aae59b) ([PR 623](https://github.com/sandialabs/sceptre-phenix/pull/623))
+
+### 📚 Documentation
+
+- _(agents)_ fix stale lint commands, add the minimega expansion rule [_(96b711ee)_](https://github.com/sandialabs/sceptre-phenix/commit/96b711ee2a6dc509b01368e0a616247dbf78e2b0) ([PR 628](https://github.com/sandialabs/sceptre-phenix/pull/628))
+
+### 🧪 Testing
+
+- _(web)_ ignore broadcasts queued before the broker client registers [_(8d0fc4a7)_](https://github.com/sandialabs/sceptre-phenix/commit/8d0fc4a770cd9717e33fc69132cc3353332e0a52) ([PR 603](https://github.com/sandialabs/sceptre-phenix/pull/603))
+
+### 🧹 Chore
+
+- _(deps)_ bump the github-actions group with 2 updates [_(ecc9ad91)_](https://github.com/sandialabs/sceptre-phenix/commit/ecc9ad91cf93e948bcf01e8cee7feb1887d78ec4) ([PR 605](https://github.com/sandialabs/sceptre-phenix/pull/605))
+
+- _(deps)_ bump the pip group in /docs with 2 updates [_(36f50c2b)_](https://github.com/sandialabs/sceptre-phenix/commit/36f50c2b622cf948a11532a869c8a4ea7c73b51a) ([PR 604](https://github.com/sandialabs/sceptre-phenix/pull/604))
+
+- _(deps)_ bump the npm group across 1 directory with 9 updates [_(5b3525b9)_](https://github.com/sandialabs/sceptre-phenix/commit/5b3525b9e87dc3b46b4ab6d4fb6e79b78cc5e61f) ([PR 594](https://github.com/sandialabs/sceptre-phenix/pull/594))
+
 # [2026.12.02](https://github.com/sandialabs/sceptre-phenix/compare/v2026.11.12...v2026.12.02) - 2026-12-02
 
 ### ❌ Breaking
