@@ -76,7 +76,8 @@ info:
     a token sent with them, so an expired token does not stop a new sign-in.
     With `--jwt-signing-key proxy-jwt`, the server reads the token only from
     the header, also on `/login` and `/signup`, and a missing or malformed
-    token answers 400. With
+    token answers 400. It does not check the exp of a proxy JWT, so an
+    expired proxy JWT that the server still holds is accepted. With
     auth disabled, every request acts as global-admin. Behind a proxy serving
     phenix under a base path (`ui.base-path`), the proxy strips it, and the
     `Location` headers of jobs and configs carry it.
@@ -18069,7 +18070,10 @@ components:
             type: string
         proxy_token:
           title: "Proxy Token"
-          description: "Authentication token supplied by a trusted proxy."
+          description: >-
+            A stored proxy JWT of the user, base64 encoded: the one with the
+            latest exp, which may have expired. A token without exp ranks
+            lowest.
           example: proxy-token-example
           type: string
           readOnly: true

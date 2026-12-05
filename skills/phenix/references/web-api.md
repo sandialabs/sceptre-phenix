@@ -32,6 +32,11 @@ Authentication depends on `phenix ui --jwt-signing-key` (`ui.jwt-signing-key`,
 - `--jwt-signing-key proxy-jwt` accepts JWTs minted by an upstream proxy, and a
   `dev|<user>|<role>` key enables development auth, treating every request as
   that user and role; any other `dev|` key answers every request with `500`.
+  phenix holds each proxy JWT that signs in through `/login` or
+  `POST /signup` until sign-out, so one user can have several sessions. Each
+  such sign-in drops the user's expired or unparsable proxy JWTs and keeps at
+  most 10 (`maxProxiedTokens`, `web/rbac/user.go`), dropping those without exp
+  first, then those that expire first.
 
 With auth on, a request without a token gets `403`; a malformed, expired or
 signed-out token, or a `--proxy-auth-header` user other than the token's,
@@ -39,8 +44,10 @@ signed-out token, or a `--proxy-auth-header` user other than the token's,
 other users answer `404`. Unknown `/api/v1` paths answer `404` and wrong methods
 `405`, before auth; `OPTIONS` answers `204`, also before auth, without
 running the route. Under `proxy-jwt` the token is read only from the header, and
-a missing or malformed one is `400`. Behind a proxy with `--base-path` the proxy
-strips it, and job and config `Location` headers include it.
+a missing or malformed one is `400`. Its exp is not checked, so an expired
+proxy JWT that phenix still holds authenticates. Behind a proxy with
+`--base-path` the proxy strips it, and job and config `Location` headers
+include it.
 `src/go/web/contract_test.go` pins these per route.
 
 Every error, auth, RBAC and routing refusals included, is the JSON body
