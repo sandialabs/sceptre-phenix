@@ -273,3 +273,19 @@ func TestRunAbandonsAHungCommand(t *testing.T) {
 		t.Fatal("Run(next) waited behind the hung command")
 	}
 }
+
+// A mutation waiting for the shared connection must not be sent after cancellation.
+func TestRunMutationContextGivesUpWaiting(t *testing.T) {
+	_, received := holdShared(t)
+
+	err := giveUp(t, func(ctx context.Context) error {
+		return ErrorResponse(RunMutationContext(ctx, command("mutation")))
+	})
+	if !errors.Is(err, context.Canceled) || !errors.Is(err, ErrNotSent) {
+		t.Fatalf("RunMutationContext() = %v, want canceled and not sent", err)
+	}
+
+	if n := mmtest.Count(received(), "mutation"); n != 0 {
+		t.Errorf("canceled mutation sent %d times", n)
+	}
+}

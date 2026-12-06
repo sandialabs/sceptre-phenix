@@ -126,6 +126,22 @@ phenix experiment capture stop exp1 1
 
 See [Experiment Packet Captures](https://phenix.sceptre.dev/latest/packet-captures/) for the options, the web UI, the REST API and the limits.
 
+### Record a VM's VNC Session
+
+With minimega 3.4.0 or later, the `Recordings` button of the VNC console records a VM's keyboard and mouse input or its screen, plays a keyboard recording back to the VM, and plays a screen recording in the browser. The REST API does the same:
+
+```shell
+# Record the screen of VM web in experiment exp1, then stop the recording
+curl -X POST -H "X-Phenix-Auth-Token: Bearer $TOKEN" -d '{"type":"fb"}' http://localhost:3000/api/v1/experiments/exp1/vms/web/vnc/recordings
+curl -X DELETE -H "X-Phenix-Auth-Token: Bearer $TOKEN" "http://localhost:3000/api/v1/experiments/exp1/vms/web/vnc/recordings?type=fb"
+
+# List the recordings, then delete one
+curl -H "X-Phenix-Auth-Token: Bearer $TOKEN" http://localhost:3000/api/v1/experiments/exp1/vms/web/vnc/recordings
+curl -X DELETE -H "X-Phenix-Auth-Token: Bearer $TOKEN" http://localhost:3000/api/v1/experiments/exp1/vms/web/vnc/recordings/20261128T093015.250Z.fb
+```
+
+See [Record and Play Back the Console](https://phenix.sceptre.dev/latest/vms/#record-and-play-back-the-console) for playback, permissions and storage.
+
 ## 🛠️ Local Development
 
 If you wish to build and run the services locally without Docker, follow these steps.

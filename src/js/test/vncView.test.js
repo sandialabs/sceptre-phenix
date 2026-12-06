@@ -608,6 +608,46 @@ describe('what the top bar does', () => {
     ).toHaveLength(2);
   });
 
+  it('opens the Recordings panel from the Actions menu, records the screen, and shows REC', async () => {
+    const recordings = 'experiments/demo/vms/web/vnc/recordings';
+    answers[recordings] = {
+      experiment: 'demo',
+      vm: 'web',
+      recordings: [],
+      playback: null,
+      running: true,
+    };
+    axios.post.mockImplementation(async () => {
+      answers[recordings] = {
+        ...answers[recordings],
+        recordings: [
+          {
+            id: '20261128T093015.250Z.fb',
+            type: 'fb',
+            state: 'recording',
+            start: '2026-11-28T09:30:15.25Z',
+            path: 'vnc/web/20261128T093015.250Z.fb',
+            size: 0,
+            host: 'compute1',
+            elapsed: '0s',
+          },
+        ],
+      };
+      return { data: {} };
+    });
+    const wrapper = await connected('/vnc?vm=demo/web');
+    expect(wrapper.find('.vnc-recording-tag').exists()).toBe(false);
+    await control(wrapper, 'Recordings…').trigger('click');
+    await flushPromises();
+    expect(panel(wrapper, 'recordings').isVisible()).toBe(true);
+    await button(panel(wrapper, 'recordings'), 'Record screen').trigger(
+      'click',
+    );
+    await flushPromises();
+    expect(axios.post).toHaveBeenCalledWith(recordings, { type: 'fb' });
+    expect(wrapper.find('.vnc-recording-tag').exists()).toBe(true);
+  });
+
   it('sends no memory snapshot when its dialog is cancelled', async () => {
     const wrapper = await connected('/vnc?vm=demo/web');
     await control(wrapper, 'Memory snapshot').trigger('click');

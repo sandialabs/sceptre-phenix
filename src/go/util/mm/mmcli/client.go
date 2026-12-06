@@ -492,7 +492,17 @@ func RunStartedContext(ctx context.Context, c *Command, started func()) chan *mi
 // runShared runs c on the shared connection once it is free, unless c has a
 // timeout of its own, which gives it a private connection. Nothing is sent
 // once ctx is done.
+// RunMutationContext waits for the shared connection with ctx, then lets the
+// sent mutation finish with the normal command timeout.
+func RunMutationContext(ctx context.Context, c *Command) chan *miniclient.Response {
+	return runSharedMode(ctx, c, nil, true)
+}
+
 func runShared(ctx context.Context, c *Command, started func()) chan *miniclient.Response {
+	return runSharedMode(ctx, c, started, false)
+}
+
+func runSharedMode(ctx context.Context, c *Command, started func(), mutation bool) chan *miniclient.Response {
 	cmdStr := c.String()
 
 	// checked first, as a free connection is taken even once ctx is done
@@ -513,6 +523,12 @@ func runShared(ctx context.Context, c *Command, started func()) chan *miniclient
 		return wrapErr(gaveUp(ctx.Err()))
 	}
 
+	if err := ctx.Err(); err != nil {
+		shared.release()
+
+		return wrapErr(gaveUp(err))
+	}
+
 	notify(started)
 
 	active, err := conn()
@@ -520,6 +536,10 @@ func runShared(ctx context.Context, c *Command, started func()) chan *miniclient
 		shared.release()
 
 		return wrapErr(err)
+	}
+
+	if mutation {
+		ctx = context.WithoutCancel(ctx)
 	}
 
 	timeout, timeoutErr := commandTimeout(ctx)

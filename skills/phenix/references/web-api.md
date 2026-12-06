@@ -683,6 +683,25 @@ page, live tiles and details window read it, then connect noVNC to its
 - The old HTML VNC page, `/novnc/` and `/xterm.js/` are gone; noVNC is an npm
   dependency of the UI build.
 
+## VNC Recordings
+
+Requires minimega 3.4.0+. Routes below are relative to
+`/experiments/{exp}/vms/{name}/vnc`.
+
+| Method and path | Permission | Action |
+|---|---|---|
+| `GET /recordings` | `vms/vnc-recordings list` | List recordings and playback |
+| `POST /recordings` | `vms/vnc-recordings create` | Start with `{"type":"kb"}` or `{"type":"fb"}`; 201 |
+| `DELETE /recordings?type=kb` | `vms/vnc-recordings update` | Stop one type or all if omitted |
+| `GET /recordings/{id}` | `vms/vnc-recordings get` | Download a stopped recording; `inline=true` for viewing |
+| `DELETE /recordings/{id}` | `vms/vnc-recordings delete` | Delete a stopped recording; 204 |
+| `POST /playback` | `vms/vnc-playback create` and source `vms/vnc-recordings get` | Replay with `{"recording":"<id>","vm":"<source>"}`; 204 |
+| `DELETE /playback` | `vms/vnc-playback delete` | Stop playback; 204 |
+
+Keyboard recordings include passwords. Playback accepts only stopped
+keyboard recordings from the same experiment. Active recordings and
+conflicting operations return 409; unsupported minimega returns 501.
+
 ## Creating an experiment
 
 `POST /experiments` takes JSON and answers `204 No Content`; websocket clients

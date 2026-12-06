@@ -5,7 +5,9 @@
      connection indicator and Hide toolbar at the right end. An action that
      the role or the VM state rules out is greyed out with the reason. The
      page fills the panels through the keys, clipboard, view, forwards and
-     add slots. -->
+     add slots, and the recordings slot, whose panel the Recordings button
+     and the Recordings… item of the Actions menu open. While minimega
+     records the VM, a red REC tag says so. -->
 <script setup>
   import { ToastProgrammatic as Toast } from 'buefy';
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -62,6 +64,8 @@
     pending: { type: String, default: null },
     // the page is full screen: the full screen button exits it
     fullscreen: { type: Boolean, default: false },
+    // the types of the VM's VNC recordings that minimega writes now (kb, fb)
+    recording: { type: Array, default: () => [] },
   });
 
   const emit = defineEmits([
@@ -84,6 +88,7 @@
   const PANELS = [
     { name: 'clipboard', label: 'Clipboard', icon: 'clipboard', wide: true },
     { name: 'actions' },
+    { name: 'recordings', label: 'Recordings', icon: 'circle-dot', wide: true },
     { name: 'keys', label: 'Keys', icon: 'keyboard', wide: true },
     { name: 'view', label: 'View', icon: 'gear' },
   ];
@@ -92,7 +97,7 @@
   // replaces the VM
   const MENU_GROUPS = [
     ['snapshot', 'memorySnapshot', 'commit'],
-    ['captureInterface', 'captureAll', 'linkQuality'],
+    ['captureInterface', 'captureAll', 'linkQuality', 'vncRecordings'],
     ['cdrom'],
     ['labels', 'annotations'],
     ['redeploy', 'resetDisk', 'kill'],
@@ -100,6 +105,15 @@
   const DANGER_GROUP = MENU_GROUPS.length - 1;
 
   const HIDE_TIP = 'Hide the toolbar (Ctrl+] then T)';
+
+  const RECORDING_NAMES = { kb: 'keyboard and mouse', fb: 'screen' };
+  // what the REC tag says that minimega records
+  const recordingTip = computed(
+    () =>
+      `minimega records the ${props.recording
+        .map((type) => RECORDING_NAMES[type] ?? type)
+        .join(' and ')} of the VM`,
+  );
 
   const hasVm = computed(() => Boolean(props.experiment && props.vm));
 
@@ -298,7 +312,7 @@
   /**
    * Opens one panel, as its button does.
    *
-   * @param {'keys'|'clipboard'|'view'|'forwards'|'add'|'status'} name
+   * @param {'keys'|'clipboard'|'view'|'forwards'|'recordings'|'add'|'status'} name
    */
   function openPanel(name) {
     if (open.value !== name) toggle(name);
@@ -378,6 +392,13 @@
       type="is-dark"
       position="is-bottom">
       <span class="tag is-info vnc-keyboard-tag">Keyboard</span>
+    </b-tooltip>
+    <b-tooltip
+      v-if="recording.length"
+      :label="recordingTip"
+      type="is-dark"
+      position="is-bottom">
+      <span class="tag is-danger vnc-recording-tag" role="status">REC</span>
     </b-tooltip>
     <span class="vnc-fill"></span>
 
