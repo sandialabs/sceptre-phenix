@@ -129,6 +129,114 @@ func TestBuildKaliRelease(t *testing.T) {
 	}
 }
 
+// Build has apt fall back to the release's own mirrors when the image's mirror fails a download, from the first
+// package install on, and puts the image's mirror back before the image is finished.
+//
+//nolint:paralleltest // replaces the phenix store and stdout
+func TestBuildMirrorFallback(t *testing.T) {
+	const (
+		list    = "/etc/apt/phenix-mirrors.list"
+		restore = `        if [ -f "$f" ]; then sed -i 's|mirror+file:/etc/apt/phenix-mirrors.list|MIRROR|g' "$f"; fi`
+	)
+
+	tests := []struct {
+		name      string
+		img       v1.Image
+		fallbacks []string // nil: no fallback steps
+	}{
+		{
+			name:      "ubuntu default mirror",
+			img:       v1.Image{Release: "noble", Mirror: "http://us.archive.ubuntu.com/ubuntu"},
+			fallbacks: []string{"http://archive.ubuntu.com/ubuntu"},
+		},
+		{
+			name:      "ubuntu pinned mirror",
+			img:       v1.Image{Release: "jammy", Mirror: "http://mirrors.edge.kernel.org/ubuntu/"},
+			fallbacks: []string{"http://archive.ubuntu.com/ubuntu", "http://us.archive.ubuntu.com/ubuntu"},
+		},
+		{
+			name:      "debian",
+			img:       v1.Image{Release: "bookworm", Mirror: "http://ftp.us.debian.org/debian"},
+			fallbacks: []string{"http://deb.debian.org/debian"},
+		},
+		{
+			name:      "kali",
+			img:       v1.Image{Release: "kali", Mirror: "http://http.kali.org/kali"},
+			fallbacks: []string{"http://kali.download/kali"},
+		},
+		{name: "apt without a mirror method", img: v1.Image{Release: "stretch", Mirror: "http://ftp.us.debian.org/debian"}},
+		{name: "ubuntu before apt 1.6", img: v1.Image{Release: "artful", Mirror: "http://us.archive.ubuntu.com/ubuntu"}},
+		{name: "ubuntu ports", img: v1.Image{Release: "noble", Mirror: "http://ports.ubuntu.com/ubuntu-ports"}},
+		{name: "local mirror", img: v1.Image{Release: "noble", Mirror: "file:///srv/mirror"}},
+		{name: "mirror with shell characters", img: v1.Image{Release: "noble", Mirror: "http://mirror/'x'"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			storetest.UseBolt(t)
+
+			img := tt.img
+			img.Name = "web"
+			img.Packages = []string{"git"}
+			img.Scripts = map[string]string{"S": "echo hi"}
+			img.ScriptOrder = []string{"S"}
+			storeImage(t, "web", img, nil, "")
+
+			out := t.TempDir()
+
+			var err error
+
+			captureStdout(t, func() { err = image.Build(context.Background(), "web", 0, false, true, out) })
+			if err != nil {
+				t.Fatalf("image.Build(web, dry run) error = %v", err)
+			}
+
+			vmdb, err := os.ReadFile(out + "/web.vmdb")
+			if err != nil {
+				t.Fatalf("reading the vmdb2 config: %v", err)
+			}
+
+			lines := strings.Split(string(vmdb), "\n")
+
+			if tt.fallbacks == nil {
+				if strings.Contains(string(vmdb), list) {
+					t.Errorf("vmdb2 config sets up a mirror fallback, want none:\n%s", vmdb)
+				}
+
+				return
+			}
+
+			mirror := strings.TrimSuffix(tt.img.Mirror, "/")
+
+			// The sed matches a sources.list line with the mirror spelled with or without a trailing slash.
+			sed := fmt.Sprintf(`      sed -i 's|^deb %s/\? |deb mirror+file:%s |' /etc/apt/sources.list`, mirror, list)
+			if !slices.Contains(lines, sed) {
+				t.Errorf("vmdb2 config does not have the line %q:\n%s", sed, vmdb)
+			}
+
+			want := []string{fmt.Sprintf(`      printf '%%s\tpriority:1\n' '%s' > %s`, mirror, list)}
+			for _, m := range tt.fallbacks {
+				want = append(want, fmt.Sprintf(`      printf '%%s\tpriority:2\n' '%s' >> %s`, m, list))
+			}
+
+			first := slices.Index(lines, want[0])
+			if first < 0 || !slices.Equal(lines[first:first+len(want)], want) {
+				t.Fatalf("vmdb2 config does not list the mirrors %q:\n%s", want, vmdb)
+			}
+
+			install := slices.Index(lines, "  - apt: install")
+			script := slices.Index(lines, "      echo hi")
+			back := slices.Index(lines, strings.Replace(restore, "MIRROR", mirror, 1))
+			fstab := slices.Index(lines, "  - fstab: root")
+
+			if install < first || back < script || fstab < back {
+				t.Errorf("vmdb2 config steps out of order (fallback %d, apt install %d, script %d, restore %d, fstab %d):\n%s",
+					first, install, script, back, fstab, vmdb)
+			}
+		})
+	}
+}
+
 // Build of a .vmdb file uses the file as it is, and names the outputs after it.
 //
 //nolint:paralleltest // replaces the phenix store and stdout
