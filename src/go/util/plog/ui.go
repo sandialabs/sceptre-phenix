@@ -12,12 +12,29 @@ import (
 type uiHandler struct {
 	level    slog.Level
 	attrs    []slog.Attr
-	callback func(time time.Time, level, logtype, message string)
+	callback func(time time.Time, level, logtype, message string, attrs map[string]string)
 }
 
+// StructuredAttrPrefix marks the attributes that reach the UI as structured
+// fields (LogEntry.Attrs) as well as message text.
+const StructuredAttrPrefix = "mm_"
+
+// NewUIHandler is NewUIAttrsHandler for a callback that takes no attributes.
 func NewUIHandler(
 	level string,
 	cb func(time time.Time, level, logtype, message string),
+) slog.Handler {
+	return NewUIAttrsHandler(level, func(t time.Time, level, logtype, message string, _ map[string]string) {
+		cb(t, level, logtype, message)
+	})
+}
+
+// NewUIAttrsHandler calls cb with each record. The message holds all
+// attributes as text. The attrs map holds those that start with
+// StructuredAttrPrefix, or is nil when there are none.
+func NewUIAttrsHandler(
+	level string,
+	cb func(time time.Time, level, logtype, message string, attrs map[string]string),
 ) slog.Handler {
 	var l slog.Level
 
@@ -39,28 +56,39 @@ func (h uiHandler) Enabled(_ context.Context, l slog.Level) bool {
 
 // Handle implements the [slog.Handler] interface for the ui handler.
 func (h uiHandler) Handle(_ context.Context, r slog.Record) error {
-	attrs := []string{r.Message}
+	parts := []string{r.Message}
 	logtype := string(TypeSystem)
 
-	for _, attr := range h.attrs {
+	var structured map[string]string
+
+	add := func(attr slog.Attr) {
 		if attr.Key == logAttrType {
 			logtype = attr.Value.String()
 		} else if _, ok := logKeysIgnored[attr.Key]; !ok {
-			attrs = append(attrs, fmt.Sprintf("%s=%v", attr.Key, attr.Value.Resolve().Any()))
+			v := attr.Value.Resolve().Any()
+			parts = append(parts, fmt.Sprintf("%s=%v", attr.Key, v))
+
+			if strings.HasPrefix(attr.Key, StructuredAttrPrefix) {
+				if structured == nil {
+					structured = map[string]string{}
+				}
+
+				structured[attr.Key] = fmt.Sprint(v)
+			}
 		}
 	}
 
+	for _, attr := range h.attrs {
+		add(attr)
+	}
+
 	r.Attrs(func(attr slog.Attr) bool {
-		if attr.Key == logAttrType {
-			logtype = attr.Value.String()
-		} else if _, ok := logKeysIgnored[attr.Key]; !ok {
-			attrs = append(attrs, fmt.Sprintf("%s=%v", attr.Key, attr.Value.Resolve().Any()))
-		}
+		add(attr)
 
 		return true
 	})
 
-	h.callback(r.Time.UTC(), r.Level.String(), logtype, strings.Join(attrs, " "))
+	h.callback(r.Time.UTC(), r.Level.String(), logtype, strings.Join(parts, " "), structured)
 
 	return nil
 }
