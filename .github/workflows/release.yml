@@ -47,7 +47,7 @@ jobs:
             | sort > /tmp/releases-before.txt
 
       - name: Tag and publish a merged release PR
-        uses: robgonnella/releasaurus/action@v1.4.0
+        uses: robgonnella/releasaurus/action@v1.4.1
         with:
           command: release
           command_args: >-
@@ -70,7 +70,7 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - name: Open or update the release PR
-        uses: robgonnella/releasaurus/action@v1.4.0
+        uses: robgonnella/releasaurus/action@v1.4.1
         with:
           command: release-pr
           command_args: >-
