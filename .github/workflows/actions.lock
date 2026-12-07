@@ -7,7 +7,7 @@ workflows:
     '.github/workflows/cancel-closed-pr.yml': []
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-go@v7.0.0'
+        - 'actions/setup-go@v7.1.0'
         - 'actions/setup-node@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/commits.yml': []
@@ -23,7 +23,7 @@ workflows:
     '.github/workflows/e2e.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
-        - 'actions/setup-go@v7.0.0'
+        - 'actions/setup-go@v7.1.0'
         - 'actions/setup-node@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/examples.yml':
@@ -35,12 +35,12 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/fuzz.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-go@v7.0.0'
+        - 'actions/setup-go@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/lint.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-go@v7.0.0'
+        - 'actions/setup-go@v7.1.0'
         - 'actions/setup-node@v7.1.0'
         - 'actions/setup-python@v7.1.0'
         - 'github/gh-actions-lock@verify/v0.5.1'
@@ -57,16 +57,16 @@ workflows:
     '.github/workflows/podman.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/release.yml':
-        - 'robgonnella/releasaurus@v1.4.0'
+        - 'robgonnella/releasaurus@v1.4.1'
     '.github/workflows/security.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-go@v7.0.0'
+        - 'actions/setup-go@v7.1.0'
         - 'actions/setup-node@v7.1.0'
         - 'anchore/scan-action@v7.4.2'
         - 'docker/login-action@v4.8.0'
     '.github/workflows/stress.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-go@v7.0.0'
+        - 'actions/setup-go@v7.1.0'
 dependencies:
     'actions/cache@v6.1.0':
         ref: 'v6.1.0'
@@ -93,9 +93,9 @@ dependencies:
         commit: 'sha1-9000827ccba6bdab643e8b6fd33ac0654aef8333'
         owner_id: 44036562
         repo_id: 192626254
-    'actions/setup-go@v7.0.0':
-        ref: 'v7.0.0'
-        commit: 'sha1-b7ad1dad31e06c5925ef5d2fc7ad053ef454303e'
+    'actions/setup-go@v7.1.0':
+        ref: 'v7.1.0'
+        commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
         owner_id: 44036562
         repo_id: 192624594
     'actions/setup-node@v7.1.0':
@@ -160,8 +160,8 @@ dependencies:
         commit: 'sha1-5fa07d19c267d19e29f4341f10fdf7f516375038'
         owner_id: 9919
         repo_id: 1217640442
-    'robgonnella/releasaurus@v1.4.0':
-        ref: 'v1.4.0'
-        commit: 'sha1-c06deed80992213625c17d367b4529643927fe17'
+    'robgonnella/releasaurus@v1.4.1':
+        ref: 'v1.4.1'
+        commit: 'sha1-be0de8d7fba2dab328183dd1b3e545fade16e20a'
         owner_id: 14131891
         repo_id: 1040293426
