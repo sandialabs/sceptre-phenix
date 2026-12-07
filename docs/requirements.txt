@@ -1,5 +1,5 @@
-mkdocs-material==9.8.1
+mkdocs-material==9.8.2
 mike==2.2.0
-pymdown-extensions==13.0
+pymdown-extensions==13.1.2
 mkdocs-redirects==1.2.3
 mkdocs-glightbox==0.5.3
