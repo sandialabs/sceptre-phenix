@@ -57,8 +57,7 @@
         @click="$emit('command', c)"
         @keydown.enter.prevent="pick(c)"
         @keydown.space.prevent="pick(c)">
-        <code>{{ c.command.trim() }}</code
-        >{{ ' ' }}
+        <code>{{ c.command.trim() }}</code>{{ ' ' }}
         <small>{{ c.hint }}{{ c.run ? '' : ' (not entered)' }}</small>
       </b-dropdown-item>
       <hr class="dropdown-divider" />

@@ -94,8 +94,9 @@
             <router-link
               v-if="configLinked('Scenario', scenario)"
               :to="configViewRoute('Scenario', scenario)"
-              >{{ scenario }}</router-link
-            ><template v-else>{{ scenario }}</template
+              >{{ scenario }}</router-link><template v-else>{{
+              scenario
+            }}</template
             ><template v-if="index < scenarios.length - 1">, </template>
           </template>
         </dd>

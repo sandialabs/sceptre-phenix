@@ -286,13 +286,15 @@ test.describe('Configs page', () => {
       const view = page.getByRole('button', {
         name: `View Topology ${legacy}`,
       });
+      const fetched = waitForApi(page, 'GET', `/configs/Topology/${legacy}`);
       await view.click();
+      await fetched;
       const viewer = page.getByRole('dialog', { name: `Topology/${legacy}` });
       await expect(viewer).toBeVisible();
       // The diagram is left out of the text, and no error is shown.
-      const text = await viewer.getByRole('textbox').inputValue();
-      expect.soft(text).toContain(`name: ${legacy}`);
-      expect.soft(text).toContain('builder-xml: <SNIPPED>');
+      const text = viewer.getByRole('textbox');
+      await expect.soft(text).toHaveValue(new RegExp(`name: ${legacy}`));
+      await expect.soft(text).toHaveValue(/builder-xml: <SNIPPED>/);
       await expect.soft(page.locator('.notification.is-danger')).toHaveCount(0);
       // Its diagram is converted by an import, which the first button
       // starts.

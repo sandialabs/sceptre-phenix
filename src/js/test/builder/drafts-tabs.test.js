@@ -177,6 +177,39 @@ describe('deleting from the landing', () => {
     expect(document.activeElement).toBe(get(wrapper, 'draft-open-d3').element);
   });
 
+  test('focus still moves to the card in place when the list refreshes while Delete is open, and for published topologies', async () => {
+    const wrapper = landing();
+    const remove = get(wrapper, 'draft-delete-d2');
+
+    remove.element.focus();
+    await remove.trigger('click');
+    await wrapper.setProps({ drafts: DRAFTS.map((item) => ({ ...item })) });
+    await get(wrapper, 'confirm-accept').trigger('click');
+
+    await wrapper.setProps({ drafts: [DRAFTS[0], DRAFTS[2]] });
+    await flushPromises();
+    expect(document.activeElement).toBe(get(wrapper, 'draft-open-d3').element);
+
+    const published = [
+      ...PUBLISHED,
+      { id: 'p3', kind: 'Topology', target: 'sub', source: 'store' },
+    ];
+    await wrapper.setProps({ published });
+    await tab(wrapper, 'published').trigger('click');
+    const removePublished = get(wrapper, 'published-delete-p2');
+
+    removePublished.element.focus();
+    await removePublished.trigger('click');
+    await get(wrapper, 'confirm-accept').trigger('click');
+    expect(wrapper.emitted('delete-published')).toEqual([
+      [published[1], 'plant'],
+    ]);
+
+    await wrapper.setProps({ published: [published[0], published[2]] });
+    await flushPromises();
+    expect(document.activeElement).toBe(get(wrapper, 'draft-open-p3').element);
+  });
+
   test('a published topology’s Delete asks first, then asks the view to delete it', async () => {
     const wrapper = landing();
 

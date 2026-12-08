@@ -135,8 +135,9 @@
         :data-testid="`inspector-${row.id}`">
         <dt>{{ row.label }}</dt>
         <dd class="inspector-diagram__detail">
-          <time v-if="row.time" :datetime="row.at">{{ row.time }}</time
-          >{{ row.text }}
+          <time v-if="row.time" :datetime="row.at">{{ row.time }}</time>{{
+            row.text
+          }}
         </dd>
       </div>
     </dl>
@@ -149,8 +150,8 @@
     data-testid="inspector-annotations">
     <h3>Annotations</h3>
     <p class="inspector-diagram__from" data-testid="inspector-source">
-      From {{ source.kind }} <strong>{{ source.name }}</strong
-      ><template v-if="source.imported"
+      From {{ source.kind }} <strong>{{ source.name }}</strong><template
+        v-if="source.imported"
         >, imported
         <time :datetime="source.importedAt">{{
           source.imported
