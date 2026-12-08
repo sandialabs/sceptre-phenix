@@ -94,7 +94,7 @@ jobs:
       - name: Scan the image
         id: scan
         continue-on-error: true
-        uses: anchore/scan-action@v7.4.2
+        uses: anchore/scan-action@v7.4.3
         with:
           image: ${{ steps.image.outputs.ref }}
           fail-build: false

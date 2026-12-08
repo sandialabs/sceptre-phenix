@@ -285,7 +285,7 @@ jobs:
       - name: Scan container image
         id: scan
         continue-on-error: true
-        uses: anchore/scan-action@v7.4.2
+        uses: anchore/scan-action@v7.4.3
         with:
           image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           fail-build: false
@@ -304,7 +304,7 @@ jobs:
         run: mkdir -p build/sbom build/sbom-root
       - name: SBOM of the phenix image
         continue-on-error: ${{ !env.RELEASE_TAG }}
-        uses: anchore/sbom-action@v0.24.3
+        uses: anchore/sbom-action@v0.24.4
         with:
           image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           format: spdx-json
@@ -327,7 +327,7 @@ jobs:
       - name: SBOM of the Debian package
         if: steps.deb.outcome == 'success'
         continue-on-error: ${{ !env.RELEASE_TAG }}
-        uses: anchore/sbom-action@v0.24.3
+        uses: anchore/sbom-action@v0.24.4
         with:
           path: build/sbom-root/${{ steps.deb.outputs.name }}
           format: spdx-json
@@ -470,7 +470,7 @@ jobs:
         run: mkdir -p build/sbom
       - name: SBOM of the JIT UI image
         continue-on-error: ${{ !env.RELEASE_TAG }}
-        uses: anchore/sbom-action@v0.24.3
+        uses: anchore/sbom-action@v0.24.4
         with:
           image: ${{ fromJSON(steps.meta-jit.outputs.json).tags[0] }}
           format: spdx-json
