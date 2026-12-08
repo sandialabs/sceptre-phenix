@@ -3435,6 +3435,9 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--pull<span class="w"> </span>always
 </span></code></pre></div>
 <p>This will pull the latest images specified in the <code>image</code> key for each service (e.g., <code>ghcr.io/sandialabs/sceptre-phenix/phenix:main</code> and <code>ghcr.io/sandia-minimega/minimega:latest</code>) and skip the build step.</p>
+<p>The phenix image is published for <code>linux/amd64</code> and <code>linux/arm64</code>. The JIT UI
+image, the minimega image and the Debian package are for amd64 only.
+<code>phenix image</code> builds VM images only on an amd64 host.</p>
 <p>Each <a href="https://github.com/sandialabs/sceptre-phenix/releases">GitHub release</a>
 attaches SPDX JSON software bills of materials (SBOMs) of the phenix and JIT UI
 images and of the Debian package, listing the packages and Go modules each one
@@ -3463,7 +3466,7 @@ The image that <code>docker-compose.yml</code> builds, and the image on GHCR, ha
 authentication disabled. See <a href="user-administration/">User Authn/Authz</a> to
 enable it.</p>
 <h3 id="installing-without-docker">Installing Without Docker<a class="headerlink" href="#installing-without-docker" title="Permanent link">¶</a></h3>
-<p>To run phēnix without Docker, install the Debian package. Download the <code>.deb</code> from a <a href="https://github.com/sandialabs/sceptre-phenix/releases">GitHub release</a>, or build it with <code>./scripts/build-deb.sh</code> on a Debian or Ubuntu host (the build itself uses Docker, and puts the package in <code>build/deb/</code>). To build from source (Go 1.24+ and Node.js 24+), see the <a href="https://github.com/sandialabs/sceptre-phenix#readme">repository README</a>.</p>
+<p>To run phēnix without Docker on an amd64 host, install the Debian package. Download the <code>.deb</code> from a <a href="https://github.com/sandialabs/sceptre-phenix/releases">GitHub release</a>, or build it with <code>./scripts/build-deb.sh</code> on a Debian or Ubuntu host (the build itself uses Docker, and puts the package in <code>build/deb/</code>). To build from source (Go 1.24+ and Node.js 24+), see the <a href="https://github.com/sandialabs/sceptre-phenix#readme">repository README</a>.</p>
 <h3 id="accessing-the-cli-shell-completion">Accessing the CLI &amp; Shell Completion<a class="headerlink" href="#accessing-the-cli-shell-completion" title="Permanent link">¶</a></h3>
 <p>With <code>phenix</code> running in a container, you can execute commands. For the best experience, including shell (tab) completion, you should install the provided wrapper script.</p>
 <h4 id="using-the-wrapper-script-recommended">Using the Wrapper Script (Recommended)<a class="headerlink" href="#using-the-wrapper-script-recommended" title="Permanent link">¶</a></h4>
