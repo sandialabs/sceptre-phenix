@@ -13,8 +13,8 @@
       <section class="modal-card-body">
         <p class="link-quality-about">
           This shapes the traffic that the VM receives on
-          <span class="is-family-monospace">{{ network }}</span
-          >. Rate cannot combine with loss or delay.
+          <span class="is-family-monospace">{{ network }}</span>. Rate cannot
+          combine with loss or delay.
         </p>
         <p v-if="loading" class="link-quality-state" role="status">
           <span class="capture-spinner"></span>

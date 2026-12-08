@@ -3,8 +3,7 @@
   <section class="section has-text-centered">
     <h1 class="title">Page not found</h1>
     <p>
-      There is no page at <code>{{ $route.fullPath }}</code
-      >.
+      There is no page at <code>{{ $route.fullPath }}</code>.
     </p>
     <p class="mt-4">
       <router-link :to="{ name: 'home' }">Go to the home page</router-link>

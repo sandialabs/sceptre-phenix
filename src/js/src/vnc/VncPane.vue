@@ -191,8 +191,7 @@
     @focusin="onFocusIn"
     @focusout="onFocusOut">
     <div v-if="split && header" class="vnc-pane-header">
-      <strong :title="nameTitle">{{ vm }}</strong
-      >{{ ' '
+      <strong :title="nameTitle">{{ vm }}</strong>{{ ' '
       }}<b-tag v-if="state" :type="state.type ?? 'is-dark'" size="is-small">{{
         state.label
       }}</b-tag>

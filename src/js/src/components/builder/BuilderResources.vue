@@ -7,8 +7,8 @@
     data-testid="builder-resources">
     <span class="builder-resources__total">
       <span class="builder-visually-hidden">Devices take </span>
-      <span>{{ diagram[0] }}</span
-      ><span class="builder-resources__comma">, </span
+      <span>{{ diagram[0] }}</span><span class="builder-resources__comma"
+        >, </span
       ><span>{{ diagram[1] }}</span>
     </span>
     <span

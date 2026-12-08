@@ -24,16 +24,18 @@
             :aria-label="`${stat.label} ${stat.value}${stat.detail ? ` ${stat.detail}` : ''}`"
             :title="stat.filter"
             @click="$emit('select', stat.key)">
-            <span class="stat-value">{{ stat.value }}</span
-            ><span v-if="stat.detail" class="stat-detail">{{
-              ` ${stat.detail}`
-            }}</span>
+            <span class="stat-value">{{ stat.value }}</span><span
+              v-if="stat.detail"
+              class="stat-detail"
+              >{{ ` ${stat.detail}` }}</span
+            >
           </button>
           <template v-else>
-            <span class="stat-value">{{ stat.value }}</span
-            ><span v-if="stat.detail" class="stat-detail">{{
-              ` ${stat.detail}`
-            }}</span>
+            <span class="stat-value">{{ stat.value }}</span><span
+              v-if="stat.detail"
+              class="stat-detail"
+              >{{ ` ${stat.detail}` }}</span
+            >
           </template>
         </dd>
       </div>

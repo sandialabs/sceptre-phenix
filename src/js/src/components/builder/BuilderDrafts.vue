@@ -367,7 +367,15 @@
 </script>
 
 <script setup>
-  import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+  import {
+    computed,
+    nextTick,
+    onMounted,
+    reactive,
+    ref,
+    shallowRef,
+    watch,
+  } from 'vue';
 
   import BuilderActionButton from './BuilderActionButton.vue';
   import BuilderBulkBar from './BuilderBulkBar.vue';
@@ -816,7 +824,7 @@
 
   // A deleted draft and its history cannot be recovered, so Delete asks
   // first (WCAG 3.3.4).
-  const confirming = ref(null);
+  const confirming = shallowRef(null);
 
   function confirmDelete() {
     const item = confirming.value;
@@ -831,31 +839,39 @@
   let deleting = null;
 
   function requestDelete(item) {
-    deleting = cardPlace(item);
+    deleting = cardPlace(item, 'drafts');
     emit('delete', item, cardName(item));
   }
 
   // Where a card is, for focus to go to the one that takes its place.
-  function cardPlace(item) {
-    const tab = tabs.value.find((entry) => entry.items.includes(item));
+  function cardPlace(item, tabId) {
+    const key = cardKey(item);
+    const tab = tabId
+      ? tabs.value.find((entry) => entry.id === tabId)
+      : tabs.value.find((entry) =>
+          entry.items.some((listed) => cardKey(listed) === key),
+        );
+    const index = tab
+      ? tab.items.findIndex((listed) => cardKey(listed) === key)
+      : -1;
 
     return {
       id: item.id,
       tab: tab?.id || active.value,
-      index: tab ? tab.items.indexOf(item) : 0,
+      index: index >= 0 ? index : 0,
     };
   }
 
   // A deleted topology can only come back by publishing a draft again, so
   // Delete asks first here too (WCAG 3.3.4). The card goes once the server
   // has deleted it, and focus moves on as for a draft.
-  const confirmingPublished = ref(null);
+  const confirmingPublished = shallowRef(null);
 
   function confirmDeletePublished() {
     const item = confirmingPublished.value;
 
     confirmingPublished.value = null;
-    deleting = cardPlace(item);
+    deleting = cardPlace(item, 'published');
     emit('delete-published', item, itemLabel(item));
   }
 
@@ -976,7 +992,7 @@
   // Deleted drafts, their histories and deleted topologies cannot be
   // recovered, so Delete selected asks first, once for the batch (WCAG
   // 3.3.4): { tab, items }, the tab's id and the cards to delete.
-  const confirmingSelected = ref(null);
+  const confirmingSelected = shallowRef(null);
 
   function askDeleteSelected(tab) {
     const items = deletable(tab);
