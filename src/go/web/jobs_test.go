@@ -424,22 +424,31 @@ func TestStartJobAnswersQueueFull(t *testing.T) {
 }
 
 // Each job kind has the hooks its routes rely on: an archive is audited, checked and logged as it is downloaded,
-// a clone or bulk VM action is audited as it finishes, and any other kind has none.
+// a clone, a bulk VM action or a job on all experiments is audited as it finishes, and any other kind has none.
 func TestJobKindOf(t *testing.T) {
 	type hooks struct{ served, allowed, finished bool } //nolint:unused // cmp.Diff compares every field
 
 	got := map[string]hooks{}
 
-	for _, kind := range []string{job.KindArchive, job.KindClone, job.KindVMAction, "unknown"} {
+	kinds := []string{
+		job.KindArchive, job.KindClone, job.KindVMAction, job.KindExperimentsStart, job.KindExperimentsStop,
+		job.KindExperimentsRestart, job.KindExperimentsTrigger, "unknown",
+	}
+
+	for _, kind := range kinds {
 		k := jobKindOf(kind)
 		got[kind] = hooks{served: k.artifactServed != nil, allowed: k.artifactAllowed != nil, finished: k.finished != nil}
 	}
 
 	want := map[string]hooks{
-		job.KindArchive:  {served: true, allowed: true, finished: true},
-		job.KindClone:    {served: false, allowed: false, finished: true},
-		job.KindVMAction: {served: false, allowed: false, finished: true},
-		"unknown":        {served: false, allowed: false, finished: false},
+		job.KindArchive:            {served: true, allowed: true, finished: true},
+		job.KindClone:              {served: false, allowed: false, finished: true},
+		job.KindVMAction:           {served: false, allowed: false, finished: true},
+		job.KindExperimentsStart:   {served: false, allowed: false, finished: true},
+		job.KindExperimentsStop:    {served: false, allowed: false, finished: true},
+		job.KindExperimentsRestart: {served: false, allowed: false, finished: true},
+		job.KindExperimentsTrigger: {served: false, allowed: false, finished: true},
+		"unknown":                  {served: false, allowed: false, finished: false},
 	}
 
 	if diff := cmp.Diff(want, got, cmp.AllowUnexported(hooks{})); diff != "" {
@@ -918,17 +927,19 @@ func TestGetJobsFilters(t *testing.T) {
 		wantTotal int
 		wantCode  int
 	}{
-		"all":            {"", []string{running.ID, other.ID, done.ID}, 3, http.StatusOK},
-		"experiment":     {"?experiment=exp2", []string{running.ID, other.ID}, 2, http.StatusOK},
-		"active":         {"?active=true", []string{running.ID}, 1, http.StatusOK},
-		"not a boolean":  {"?active=maybe", nil, 0, http.StatusBadRequest},
-		"empty active":   {"?active=", nil, 0, http.StatusBadRequest},
-		"kind":           {"?kind=" + job.KindVMAction, []string{running.ID, other.ID, done.ID}, 3, http.StatusOK},
-		"another kind":   {"?kind=" + job.KindArchive, []string{}, 0, http.StatusOK},
-		"unknown kind":   {"?kind=other", nil, 0, http.StatusBadRequest},
-		"page 2 of 2":    {"?pageNum=2&perPage=2", []string{done.ID}, 3, http.StatusOK},
-		"past the pages": {"?pageNum=3&perPage=2", []string{}, 3, http.StatusOK},
-		"bad page":       {"?pageNum=0&perPage=2", nil, 0, http.StatusBadRequest},
+		"all":              {"", []string{running.ID, other.ID, done.ID}, 3, http.StatusOK},
+		"experiment":       {"?experiment=exp2", []string{running.ID, other.ID}, 2, http.StatusOK},
+		"active":           {"?active=true", []string{running.ID}, 1, http.StatusOK},
+		"not a boolean":    {"?active=maybe", nil, 0, http.StatusBadRequest},
+		"empty active":     {"?active=", nil, 0, http.StatusBadRequest},
+		"kind":             {"?kind=" + job.KindVMAction, []string{running.ID, other.ID, done.ID}, 3, http.StatusOK},
+		"another kind":     {"?kind=" + job.KindArchive, []string{}, 0, http.StatusOK},
+		"stop all kind":    {"?kind=" + job.KindExperimentsStop, []string{}, 0, http.StatusOK},
+		"restart all kind": {"?kind=" + job.KindExperimentsRestart, []string{}, 0, http.StatusOK},
+		"unknown kind":     {"?kind=other", nil, 0, http.StatusBadRequest},
+		"page 2 of 2":      {"?pageNum=2&perPage=2", []string{done.ID}, 3, http.StatusOK},
+		"past the pages":   {"?pageNum=3&perPage=2", []string{}, 3, http.StatusOK},
+		"bad page":         {"?pageNum=0&perPage=2", nil, 0, http.StatusBadRequest},
 	}
 
 	for name, tc := range tests {

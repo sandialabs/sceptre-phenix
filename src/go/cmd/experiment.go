@@ -755,13 +755,16 @@ func newExperimentScheduleCmd() *cobra.Command {
 	return cmd
 }
 
-//nolint:funlen // command definition
 func newExperimentStartCmd() *cobra.Command {
 	desc := `Start an experiment
 
   Used to start a stopped experiment, using 'all' instead of a specific
   experiment name will include all stopped experiments; dry-run will do
   everything but call out to minimega.
+
+  With 'all', phenix starts the stopped experiments at the same time. A start
+  that fails does not stop the others, and the command ends with an error
+  that lists each failed start.
 
   Before minimega launches a VM, phenix checks that each disk image and
   CD-ROM image of the VMs exists, and that the backing chain of each disk
@@ -787,17 +790,12 @@ func newExperimentStartCmd() *cobra.Command {
 			var (
 				name        = args[0]
 				experiments []types.Experiment
-
-				ctx = notes.Context(sigterm.CancelContext(context.Background()), true)
-				wg  sync.WaitGroup
 			)
 
 			opts, err := startFlags(cmd)
 			if err != nil {
 				return err
 			}
-
-			dryrun, periodic := opts.DryRun, opts.Periodic(false)
 
 			if name == allExperiments {
 				var err error
@@ -819,54 +817,7 @@ func newExperimentStartCmd() *cobra.Command {
 				experiments = []types.Experiment{*exp}
 			}
 
-			for _, exp := range experiments {
-				if exp.Running() {
-					plog.Warn(
-						plog.TypeSystem,
-						"not starting already running experiment",
-						"exp",
-						exp.Metadata.Name,
-					)
-
-					continue
-				}
-
-				begun := time.Now()
-
-				err := experiment.Start(ctx, opts.StartOptions(exp.Metadata.Name)...)
-				if err != nil {
-					return startError(err, exp.Metadata.Name)
-				}
-
-				notes.PrettyPrint(ctx, false)
-
-				plog.Info(
-					plog.TypeSystem,
-					"experiment started",
-					"exp",
-					exp.Metadata.Name,
-					"dryrun",
-					dryrun,
-					"deploy-mode",
-					exp.Spec.DeployMode(),
-					"duration",
-					sinceText(begun),
-				)
-
-				if periodic {
-					plog.Info(plog.TypeSystem, "honor-run-periodically flag was passed")
-
-					app.PeriodicallyRunApps(ctx, &wg, &exp)
-				}
-			}
-
-			// If --honor-run-periodically was not passed, then this will return
-			// immediately so no harm no foul. Otherwise, it will wait until all
-			// Goroutines that are periodically running apps exit, which will be
-			// triggered by the context being canceled via an OS signal.
-			wg.Wait()
-
-			return nil
+			return startExperiments(sigterm.CancelContext(context.Background()), experiments, opts)
 		},
 	}
 
@@ -945,6 +896,198 @@ func canceled(msg string, err error) string {
 	return msg
 }
 
+// eachAtOnce sorts experiments by name, then calls do for each one for which skip gives "", all at the same time,
+// and waits for every call to end. It logs what skip gives for the others as a warning. It returns the errors of the
+// calls that failed, joined in the order of the names. When there are several experiments, it also logs each error
+// with the message failed when it occurs.
+func eachAtOnce(
+	experiments []types.Experiment, skip func(*types.Experiment) string, failed string, do func(*types.Experiment) error,
+) error {
+	slices.SortFunc(experiments, func(a, b types.Experiment) int {
+		return strings.Compare(a.Metadata.Name, b.Metadata.Name)
+	})
+
+	var (
+		errs  = make([]error, len(experiments))
+		calls sync.WaitGroup
+	)
+
+	for i := range experiments {
+		exp := &experiments[i]
+
+		if msg := skip(exp); msg != "" {
+			plog.Warn(plog.TypeSystem, msg, "exp", exp.Metadata.Name)
+
+			continue
+		}
+
+		calls.Add(1)
+
+		go func() {
+			defer calls.Done()
+
+			errs[i] = do(exp)
+
+			// the command returns the failures only after every call ends
+			if errs[i] != nil && len(experiments) > 1 {
+				plog.Error(plog.TypeSystem, failed, "exp", exp.Metadata.Name, "err", errs[i])
+			}
+		}()
+	}
+
+	calls.Wait()
+
+	return errors.Join(errs...)
+}
+
+// skipRunning gives msg for an experiment that runs, for eachAtOnce to skip it.
+func skipRunning(msg string) func(*types.Experiment) string {
+	return func(exp *types.Experiment) string {
+		if exp.Running() {
+			return msg
+		}
+
+		return ""
+	}
+}
+
+// skipStopped gives msg for an experiment that does not run, for eachAtOnce to skip it.
+func skipStopped(msg string) func(*types.Experiment) string {
+	return func(exp *types.Experiment) string {
+		if !exp.Running() {
+			return msg
+		}
+
+		return ""
+	}
+}
+
+// startExperiments starts the stopped experiments of experiments at the same time, each with opts, as eachAtOnce
+// does, and returns its error. With --honor-run-periodically, after every start ends and before it returns, it
+// waits until ctx is done for the apps that run on their schedule.
+func startExperiments(ctx context.Context, experiments []types.Experiment, opts startopts.Options) error {
+	var (
+		periodic sync.WaitGroup
+		// held while a start logs its notes and its started line, so two starts do not mix them
+		report sync.Mutex
+	)
+
+	err := eachAtOnce(
+		experiments, skipRunning("not starting already running experiment"), "experiment not started",
+		func(exp *types.Experiment) error { return startOne(ctx, exp, opts, &report, &periodic) },
+	)
+
+	// Returns at once without --honor-run-periodically. With it, the apps run until an OS signal cancels ctx.
+	periodic.Wait()
+
+	return err
+}
+
+// startOne starts the experiment exp with opts, then logs its notes and how long the start took while it holds
+// report (see reportStarted). It returns the error of a start that failed, as startError gives it.
+func startOne(
+	ctx context.Context, exp *types.Experiment, opts startopts.Options, report *sync.Mutex, periodic *sync.WaitGroup,
+) error {
+	// each start has its own notes, which the log shows with the experiment
+	ctx = notes.WithFields(notes.Context(ctx, true), "exp", exp.Metadata.Name)
+	begun := time.Now()
+
+	err := experiment.Start(ctx, opts.StartOptions(exp.Metadata.Name)...)
+
+	report.Lock()
+	defer report.Unlock()
+
+	if err != nil {
+		return startError(err, exp.Metadata.Name)
+	}
+
+	reportStarted(ctx, exp, opts, periodic, "experiment started", "duration", sinceText(begun))
+
+	return nil
+}
+
+// reportStarted logs the notes of ctx, then msg with the experiment exp, the dry run and deploy mode, and fields.
+// With --honor-run-periodically, the apps of exp then run on their schedule, counted in periodic, until ctx is done.
+func reportStarted(
+	ctx context.Context, exp *types.Experiment, opts startopts.Options, periodic *sync.WaitGroup, msg string, fields ...any,
+) {
+	notes.PrettyPrint(ctx, false)
+
+	plog.Info(
+		plog.TypeSystem,
+		msg,
+		append([]any{"exp", exp.Metadata.Name, "dryrun", opts.DryRun, "deploy-mode", exp.Spec.DeployMode()}, fields...)...,
+	)
+
+	if opts.Periodic(false) {
+		plog.Info(plog.TypeSystem, "honor-run-periodically flag was passed")
+
+		app.PeriodicallyRunApps(ctx, periodic, exp)
+	}
+}
+
+// restartExperiments restarts the running experiments of experiments at the same time, as eachAtOnce does, and
+// returns its error. Each stop takes stop and each start takes opts. With --honor-run-periodically, after every
+// restart ends and before it returns, it waits until ctx is done for the apps that run on their schedule.
+func restartExperiments(
+	ctx context.Context, experiments []types.Experiment, opts startopts.Options, stop []experiment.StopOption,
+) error {
+	var (
+		periodic sync.WaitGroup
+		// held while a restart logs its notes and its restarted line, so two restarts do not mix them
+		report sync.Mutex
+	)
+
+	err := eachAtOnce(
+		experiments, skipStopped("not restarting stopped experiment"), "experiment not restarted",
+		func(exp *types.Experiment) error { return restartOne(ctx, exp, opts, stop, &report, &periodic) },
+	)
+
+	// returns at once unless --honor-run-periodically started apps, as in experiment start
+	periodic.Wait()
+
+	return err
+}
+
+// restartOne checks the disks of the running experiment exp, stops it with stop and starts it with opts, then logs
+// its notes while it holds report (see reportStarted). It returns the error of the step that failed.
+func restartOne(
+	ctx context.Context, exp *types.Experiment, opts startopts.Options, stop []experiment.StopOption,
+	report *sync.Mutex, periodic *sync.WaitGroup,
+) error {
+	var (
+		name     = exp.Metadata.Name
+		warnOnly = opts.DryRun || opts.TreatMinimegaErrorsAsWarnings
+	)
+
+	// each restart has its own notes, which the log shows with the experiment
+	ctx = notes.WithFields(notes.Context(ctx, true), "exp", name)
+
+	warnings, err := experiment.CheckDisksBeforeStop(ctx, exp.Spec, experiment.CheckAsWarnings(warnOnly))
+	notes.AddWarnings(ctx, true, warnings...)
+
+	if err != nil {
+		return fmt.Errorf("unable to restart the %s experiment, which is still running: %w", name, err)
+	}
+
+	err = experiment.Stop(ctx, name, stop...)
+	if err != nil {
+		return stopError(err, "Unable to stop the "+name+" experiment")
+	}
+
+	err = experiment.Start(ctx, opts.StartOptions(name)...)
+	if err != nil {
+		return startError(err, name)
+	}
+
+	report.Lock()
+	defer report.Unlock()
+
+	reportStarted(ctx, exp, opts, periodic, "experiment restarted")
+
+	return nil
+}
+
 // startError is the error a start of experiment name that failed with err returns: err itself for broken disk images,
 // so the list of VMs, disks and missing files is printed, and for a start that another process runs. Otherwise it is
 // a humanized error.
@@ -963,7 +1106,11 @@ func newExperimentStopCmd() *cobra.Command {
 
   Used to stop a running experiment, using 'all' instead of a specific
   experiment name will include all running experiments. An experiment whose
-  VMs minimega cannot kill stays running; --force marks it stopped anyway.`
+  VMs minimega cannot kill stays running; --force marks it stopped anyway.
+
+  With 'all', phenix stops the running experiments at the same time. The
+  other stops continue after a stop that fails, and the command ends with an
+  error that lists each failed stop.`
 
 	cmd := &cobra.Command{
 		Use:               "stop <experiment name>",
@@ -999,29 +1146,23 @@ func newExperimentStopCmd() *cobra.Command {
 				experiments = []types.Experiment{*exp}
 			}
 
-			for _, exp := range experiments {
-				if !exp.Running() {
-					plog.Warn(
-						plog.TypeSystem,
-						"not stopping already stopped experiment",
-						"exp",
-						exp.Metadata.Name,
-					)
+			stop := stopOptions(cmd)
 
-					continue
-				}
+			return eachAtOnce(
+				experiments, skipStopped("not stopping already stopped experiment"), "experiment not stopped",
+				func(exp *types.Experiment) error {
+					begun := time.Now()
 
-				begun := time.Now()
+					err := experiment.Stop(ctx, exp.Metadata.Name, stop...)
+					if err != nil {
+						return stopError(err, "Problem encountered while stopping the "+exp.Metadata.Name+" experiment")
+					}
 
-				err := experiment.Stop(ctx, exp.Metadata.Name, stopOptions(cmd)...)
-				if err != nil {
-					return stopError(err, "Problem encountered while stopping the "+exp.Metadata.Name+" experiment")
-				}
+					plog.Info(plog.TypeSystem, "experiment stopped", "exp", exp.Metadata.Name, "duration", sinceText(begun))
 
-				plog.Info(plog.TypeSystem, "experiment stopped", "exp", exp.Metadata.Name, "duration", sinceText(begun))
-			}
-
-			return nil
+					return nil
+				},
+			)
 		},
 	}
 
@@ -1030,13 +1171,16 @@ func newExperimentStopCmd() *cobra.Command {
 	return cmd
 }
 
-//nolint:funlen // command definition
 func newExperimentRestartCmd() *cobra.Command {
 	desc := `Restart an experiment
 
   Used to restart a running experiment, using 'all' instead of a specific
   experiment name will include all running experiments; dry-run will do
   everything but call out to minimega.
+
+  With 'all', phenix restarts the running experiments at the same time. The
+  other restarts continue after a restart that fails, and the command ends
+  with an error that lists each failed restart.
 
   Before phenix stops the experiment, it checks the disk images and CD-ROM
   images of the VMs as 'phenix experiment start' does. A missing file
@@ -1066,18 +1210,12 @@ func newExperimentRestartCmd() *cobra.Command {
 			var (
 				name        = args[0]
 				experiments []types.Experiment
-
-				ctx = notes.Context(sigterm.CancelContext(context.Background()), true)
-				wg  sync.WaitGroup
 			)
 
 			opts, err := startFlags(cmd)
 			if err != nil {
 				return err
 			}
-
-			dryrun, periodic := opts.DryRun, opts.Periodic(false)
-			warnOnly := dryrun || opts.TreatMinimegaErrorsAsWarnings
 
 			if name == allExperiments {
 				var err error
@@ -1103,59 +1241,7 @@ func newExperimentRestartCmd() *cobra.Command {
 				experiments = []types.Experiment{*exp}
 			}
 
-			for _, exp := range experiments {
-				if !exp.Running() {
-					plog.Warn(
-						plog.TypeSystem,
-						"not restarting stopped experiment",
-						"exp",
-						exp.Metadata.Name,
-					)
-
-					continue
-				}
-
-				warnings, err := experiment.CheckDisksBeforeStop(ctx, exp.Spec, experiment.CheckAsWarnings(warnOnly))
-				notes.AddWarnings(ctx, true, warnings...)
-
-				if err != nil {
-					return fmt.Errorf("unable to restart the %s experiment, which is still running: %w", exp.Metadata.Name, err)
-				}
-
-				err = experiment.Stop(ctx, exp.Metadata.Name, stopOptions(cmd)...)
-				if err != nil {
-					return stopError(err, "Unable to stop the "+exp.Metadata.Name+" experiment")
-				}
-
-				err = experiment.Start(ctx, opts.StartOptions(exp.Metadata.Name)...)
-				if err != nil {
-					return startError(err, exp.Metadata.Name)
-				}
-
-				notes.PrettyPrint(ctx, false)
-
-				plog.Info(
-					plog.TypeSystem,
-					"experiment restarted",
-					"exp",
-					exp.Metadata.Name,
-					"dryrun",
-					dryrun,
-					"deploy-mode",
-					exp.Spec.DeployMode(),
-				)
-
-				if periodic {
-					plog.Info(plog.TypeSystem, "honor-run-periodically flag was passed")
-
-					app.PeriodicallyRunApps(ctx, &wg, &exp)
-				}
-			}
-
-			// returns at once unless --honor-run-periodically started apps, as in experiment start
-			wg.Wait()
-
-			return nil
+			return restartExperiments(sigterm.CancelContext(context.Background()), experiments, opts, stopOptions(cmd))
 		},
 	}
 

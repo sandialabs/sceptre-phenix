@@ -41,8 +41,9 @@ Cancel a background job
 Cancel a background job
 
   A queued job is canceled at once. A running VM action job stops after the
-  VMs in progress; archive and clone jobs stop at once and leave no file. Use
-  phenix job wait to see it end. With --dry-run, phenix gets the job, shows
+  VMs in progress; archive and clone jobs stop at once and leave no file. An
+  experiments.start, experiments.stop or experiments.restart job cannot be
+  canceled, also while it is queued. Use phenix job wait to see it end. With --dry-run, phenix gets the job, shows
   the cancel that it would request, and requests nothing.
 ```
 
@@ -96,7 +97,7 @@ phenix job list --experiment exp1 --active -o json
       --active              only jobs queued or running
       --experiment string   only the jobs of this experiment
   -h, --help                help for list
-      --kind string         only jobs of this kind (vms.action, files.archive, disk.clone, experiments.start, experiments.trigger, experiments.periodic)
+      --kind string         only jobs of this kind (vms.action, files.archive, disk.clone, experiments.start, experiments.stop, experiments.restart, experiments.trigger, experiments.periodic)
   -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 

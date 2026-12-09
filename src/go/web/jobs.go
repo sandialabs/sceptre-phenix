@@ -48,7 +48,7 @@ func jobKindOf(kind string) jobKind {
 		return jobKind{artifactServed: nil, artifactAllowed: nil, finished: auditCloneJob}
 	case job.KindVMAction:
 		return jobKind{artifactServed: nil, artifactAllowed: nil, finished: auditVMActionJob}
-	case job.KindExperimentsStart, job.KindExperimentsTrigger:
+	case job.KindExperimentsStart, job.KindExperimentsStop, job.KindExperimentsRestart, job.KindExperimentsTrigger:
 		return jobKind{artifactServed: nil, artifactAllowed: nil, finished: auditExperimentsJob}
 	default:
 		return jobKind{artifactServed: nil, artifactAllowed: nil, finished: nil}

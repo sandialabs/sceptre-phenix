@@ -10,8 +10,9 @@ import (
 )
 
 type (
-	noteUUID  struct{}
-	noteFlush struct{}
+	noteUUID   struct{}
+	noteFlush  struct{}
+	noteFields struct{}
 )
 
 type warn struct {
@@ -45,6 +46,19 @@ func Context(ctx context.Context, flush bool) context.Context {
 	return context.WithValue(ctx, noteFlush{}, flush)
 }
 
+// WithFields returns a copy of ctx whose notes are logged with fields, which are log keys and values such as "exp"
+// and the name of an experiment. The fields tell the notes of several contexts apart in the log.
+func WithFields(ctx context.Context, fields ...any) context.Context {
+	return context.WithValue(ctx, noteFields{}, fields)
+}
+
+// fields are the log fields that WithFields gave ctx, or none.
+func fields(ctx context.Context) []any {
+	f, _ := ctx.Value(noteFields{}).([]any)
+
+	return f
+}
+
 // Flushes reports whether ctx logs a note added with flush set at once, as the CLI's context does; the web's keeps
 // its notes for the caller to read.
 func Flushes(ctx context.Context) bool {
@@ -69,7 +83,7 @@ func AddErrors(ctx context.Context, flush bool, e ...error) {
 		note := warn{note: n} //nolint:exhaustruct // partial initialization
 
 		if flushable && flush {
-			plog.Error(plog.TypeSystem, n.Error())
+			plog.Error(plog.TypeSystem, n.Error(), fields(ctx)...)
 			note.seen = true
 		} else {
 			note.seen = false
@@ -95,7 +109,7 @@ func AddWarnings(ctx context.Context, flush bool, w ...error) {
 		note := warn{note: n} //nolint:exhaustruct // partial initialization
 
 		if flushable && flush {
-			plog.Warn(plog.TypeSystem, n.Error())
+			plog.Warn(plog.TypeSystem, n.Error(), fields(ctx)...)
 			note.seen = true
 		} else {
 			note.seen = false
@@ -121,7 +135,7 @@ func AddInfo(ctx context.Context, flush bool, i ...string) {
 		note := info{note: n} //nolint:exhaustruct // partial initialization
 
 		if flushable && flush {
-			plog.Info(plog.TypeSystem, n)
+			plog.Info(plog.TypeSystem, n, fields(ctx)...)
 			note.seen = true
 		} else {
 			note.seen = false
@@ -221,7 +235,7 @@ func PrettyPrint(ctx context.Context, all bool) {
 
 	for _, e := range errs[uuid] {
 		if all || !e.seen {
-			plog.Error(plog.TypeSystem, e.note.Error())
+			plog.Error(plog.TypeSystem, e.note.Error(), fields(ctx)...)
 		}
 	}
 
@@ -230,7 +244,7 @@ func PrettyPrint(ctx context.Context, all bool) {
 
 	for _, w := range warnings[uuid] {
 		if all || !w.seen {
-			plog.Warn(plog.TypeSystem, w.note.Error())
+			plog.Warn(plog.TypeSystem, w.note.Error(), fields(ctx)...)
 		}
 	}
 
@@ -239,7 +253,7 @@ func PrettyPrint(ctx context.Context, all bool) {
 
 	for _, i := range infos[uuid] {
 		if all || !i.seen {
-			plog.Info(plog.TypeSystem, i.note)
+			plog.Info(plog.TypeSystem, i.note, fields(ctx)...)
 		}
 	}
 }

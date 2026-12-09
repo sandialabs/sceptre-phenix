@@ -661,6 +661,10 @@ Restart an experiment
   experiment name will include all running experiments; dry-run will do
   everything but call out to minimega.
 
+  With 'all', phenix restarts the running experiments at the same time. The
+  other restarts continue after a restart that fails, and the command ends
+  with an error that lists each failed restart.
+
   Before phenix stops the experiment, it checks the disk images and CD-ROM
   images of the VMs as 'phenix experiment start' does. A missing file
   refuses the restart, and the experiment continues to run. When the
@@ -849,6 +853,10 @@ Start an experiment
   experiment name will include all stopped experiments; dry-run will do
   everything but call out to minimega.
 
+  With 'all', phenix starts the stopped experiments at the same time. A start
+  that fails does not stop the others, and the command ends with an error
+  that lists each failed start.
+
   Before minimega launches a VM, phenix checks that each disk image and
   CD-ROM image of the VMs exists, and that the backing chain of each disk
   image is complete. A missing file refuses the start and lists each VM,
@@ -891,6 +899,10 @@ Stop an experiment
   Used to stop a running experiment, using 'all' instead of a specific
   experiment name will include all running experiments. An experiment whose
   VMs minimega cannot kill stays running; --force marks it stopped anyway.
+
+  With 'all', phenix stops the running experiments at the same time. The
+  other stops continue after a stop that fails, and the command ends with an
+  error that lists each failed stop.
 ```
 
 ```text

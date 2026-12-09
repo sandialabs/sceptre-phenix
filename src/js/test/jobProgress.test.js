@@ -185,6 +185,8 @@ describe('JobProgress', () => {
     ['files.archive', 'file'],
     ['disk.clone', 'disk image'],
     ['experiments.start', 'experiment'],
+    ['experiments.stop', 'experiment'],
+    ['experiments.restart', 'experiment'],
     ['experiments.trigger', 'experiment'],
     ['builder.publish', 'item'],
   ])('counts the items of a %s job as %ss', async (kind, noun) => {

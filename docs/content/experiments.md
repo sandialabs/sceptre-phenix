@@ -100,6 +100,11 @@ Optionally, you can use the `--dry-run` flag to do everything except call out to
 minimega. `--vlan-min` and `--vlan-max` set the VLAN range for just this
 start.
 
+`phenix exp start all` starts every stopped experiment at the same time.
+`phenix exp stop all` and `phenix exp restart all` do the same for every
+running experiment. An experiment that fails does not stop the others, and the
+command ends with an error that lists each failure.
+
 While `phenix exp start` runs, the Experiments page of the web UI shows the
 experiment as `starting` after a page refresh. phēnix refuses a second start of
 the experiment until the first start ends.

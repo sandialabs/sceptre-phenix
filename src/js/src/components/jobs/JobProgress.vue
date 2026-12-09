@@ -85,6 +85,8 @@ succeed list each item's outcome.
     'files.archive': 'file',
     'disk.clone': 'disk image',
     'experiments.start': 'experiment',
+    'experiments.stop': 'experiment',
+    'experiments.restart': 'experiment',
     'experiments.trigger': 'experiment',
     'experiments.periodic': 'experiment',
   };

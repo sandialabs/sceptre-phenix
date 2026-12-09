@@ -60,7 +60,9 @@ still being answered `409`. Only `202`s are kept, in memory, for 1 h, at most
 | `vms.action` | `POST /experiments/{exp}/vms/actions` (`{"action", "vms"}`; each VM checked as its single-VM route: `vms/start`, `vms/stop` (pause), `vms/restart`, `vms/shutdown`, `vms/reset` (resetDisk) `update`, or `vms` `delete` (kill); 403 if none allowed) | the VMs; `result` is the VM | stops dispatching; the 4 VMs in progress finish, except those whose minimega commands still wait for the shared connection, which are withdrawn unsent and end `canceled`. Forbidden VMs `skipped`, locked VMs `failed` + `retryable` |
 | `files.archive` | `POST /experiments/{name}/files/archive` (`{"paths"}`; checks and limits as `/files/download`; `experiments/files` `get`) | the files | stops at once; no archive. Artifact `<exp>-files.zip`, or `<exp>-files-incomplete.zip` (`artifact.incomplete`, job `partial`) with `MISSING.txt` listing files left out. A file that grows after the request is archived as its first planned bytes (an item that succeeds, audited as archived) and listed in `MISSING.txt` as changed while archiving; the archive is still `-files-incomplete.zip`. Logs `archived file` when built and `downloaded file` on the artifact's first GET |
 | `disk.clone` | `POST /disks/clone/jobs?disk=&new=` (checks as `/disks/clone`; `disks` `create` on the new name and `get` on the source) | the new image's file name | stops at once; the hidden `.<new>.partial-<hex>` copy is removed (and swept on startup) |
-| `experiments.start` | `POST /experiments/all/start` (optional start options body; each stopped experiment the role may start, `403` if none) | the experiments; an item's `result` tells what its start reported | stops before the next experiment; a running experiment is skipped |
+| `experiments.start` | `POST /experiments/all/start` (optional start options body; each stopped experiment the role may start, `403` if none) | the experiments, sorted by name and started at the same time; an item's `result` tells what its start reported, and a failed start does not stop the others | not cancelable (`409`): all its starts begin at once; a running experiment is skipped |
+| `experiments.stop` | `POST /experiments/all/stop?force=&keepInjectionSnapshots=` (each running experiment the role may stop, `403` if none) | the experiments, sorted by name and stopped at the same time; an item's `result` holds the warnings of its stop, and a failed stop does not stop the others | not cancelable (`409`): all its stops begin at once; an experiment that does not run is skipped |
+| `experiments.restart` | `POST /experiments/all/restart` (optional restart options body; each running experiment the role may stop and start, `403` if none) | the experiments, sorted by name and restarted at the same time; an item's `result` holds the warnings of its restart and its `periodicJob`, and a failed restart does not stop the others | not cancelable (`409`): all its restarts begin at once; an experiment that does not run is skipped |
 | `experiments.trigger` | `POST /experiments/all/trigger?stage=&apps=` (each experiment the role may trigger, `403` if none) | the experiments; one without the apps, or where the stage does not apply, is skipped | stops the apps that run, and the job before its next experiment |
 | `experiments.periodic` | every start through `phenix ui` that is not a dry run, when the scenario has a `runPeriodically` app or the body has `honorRunPeriodically: true`; `false` starts none | none; runs the apps' `running` stage on their schedule | ends the scheduled runs; also ends when the experiment stops, on `DELETE /experiments/{name}/trigger` without `apps`, or when a later start replaces it (one per experiment). Does not count against the running-job limits |
 
@@ -70,9 +72,9 @@ A job belongs to the user who started it. Other users need resource `jobs`
 with `list`/`get`/`update`/`delete` (see / download, cancel, dismiss) on the
 job's experiment as resource name; a job of no experiment (disk clone) needs
 resource `jobs/global` with the same verbs instead, which no `jobs` resource
-name reaches, not even `*`. The `experiments.start` and
-`experiments.trigger` jobs of `all` also have no experiment. Everyone else
-gets `404`. Experiment Admin has
+name reaches, not even `*`. The `experiments.start`, `experiments.stop`,
+`experiments.restart` and `experiments.trigger` jobs of `all` also have no
+experiment. Everyone else gets `404`. Experiment Admin has
 `jobs` on its experiments (added to stored roles on startup); Global Admin
 matches both through `*` and `*/*`.
 Starting a job needs only the operation's own permission.

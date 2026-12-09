@@ -181,8 +181,9 @@ lack it). Points that are easy to miss:
   again, as `phenix experiment restart` does. It needs both
   `experiments/stop` `update` and `experiments/start` `update`. The optional
   body holds the start options without `dryRun` (`dryRun: true` is `400`),
-  plus `force` and `keepInjectionSnapshots` for the stop. The name `all` is
-  `400`, and a stopped experiment is `409`. phenix first checks the disks; a
+  plus `force` and `keepInjectionSnapshots` for the stop. The name `all`
+  restarts every running experiment in a job (see below), and a stopped
+  experiment is `409`. phenix first checks the disks; a
   refusal (`400` `broken_disks`) leaves it running. A stop that cannot kill
   the VMs is `502` with `metadata.retry` `force`, and it still runs. A start
   that fails after the stop leaves it stopped, and the message says so. A
@@ -208,10 +209,13 @@ lack it). Points that are easy to miss:
   dry run runs the scenario's `runPeriodically` apps in that job unless the
   body sets `honorRunPeriodically: false`. The web UI's start dialog sends
   these options.
-- The experiment name `all` in `POST /experiments/all/start` and
-  `POST /experiments/all/trigger` acts on every experiment the role may start
-  or trigger, and answers `202` with an `experiments.start` or
+- The experiment name `all` in `POST /experiments/all/start`, `/all/stop`,
+  `/all/restart` and `/all/trigger` acts on every experiment the role may
+  start, stop, restart (both permissions) or trigger, and answers `202` with
+  an `experiments.start`, `experiments.stop`, `experiments.restart` or
   `experiments.trigger` [job](jobs.md) (`403` when the role may act on none).
+  The start, stop and restart jobs act on the experiments at the same time;
+  the trigger job takes one experiment after another.
 - Experiment names `all`, `minimega`, `__phenix__` (any letter case), `.` and
   `..` are reserved: creating one (`POST /experiments`, `POST /configs`) is
   `400`.
