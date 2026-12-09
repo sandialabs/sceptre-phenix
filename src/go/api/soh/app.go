@@ -211,6 +211,11 @@ func (s *SOH) PostStart(ctx context.Context, exp *types.Experiment) error {
 }
 
 func (s *SOH) Running(ctx context.Context, exp *types.Experiment) error {
+	// a dry run launches no VMs, so there is nothing to check
+	if s.options.DryRun {
+		return nil
+	}
+
 	err := s.decodeMetadata(exp)
 	if err != nil {
 		return err
@@ -221,7 +226,11 @@ func (s *SOH) Running(ctx context.Context, exp *types.Experiment) error {
 	return s.runChecks(ctx, exp)
 }
 
-func (SOH) Cleanup(ctx context.Context, exp *types.Experiment) error {
+func (s *SOH) Cleanup(ctx context.Context, exp *types.Experiment) error {
+	if s.options.DryRun {
+		return nil
+	}
+
 	err := mm.ClearC2Responses(mm.C2NS(exp.Spec.ExperimentName()))
 	if err != nil {
 		return fmt.Errorf("deleting minimega C2 responses: %w", err)

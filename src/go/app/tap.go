@@ -45,9 +45,13 @@ type TapAppStatus struct {
 	Taps []*tap.Tap `mapstructure:"taps" structs:"taps"`
 }
 
-type Tap struct{}
+type Tap struct {
+	options Options
+}
 
-func (Tap) Init(...Option) error {
+func (t *Tap) Init(opts ...Option) error {
+	t.options = NewOptions(opts...)
+
 	return nil
 }
 
@@ -97,14 +101,27 @@ func (t *Tap) createTaps(ctx context.Context, exp *types.Experiment, stage strin
 	}
 
 	// Check every tap in each stage, before minimega is asked for anything.
+	var vlans []string
+
 	for _, tp := range amd.Taps {
 		if err := tp.Validate(); err != nil {
 			return fmt.Errorf("checking %s app metadata: %w", t.Name(), err)
 		}
+
+		if slices.Contains(vlans, tp.VLAN) {
+			return fmt.Errorf("checking %s app metadata: more than one tap for VLAN %s", t.Name(), tp.VLAN)
+		}
+
+		vlans = append(vlans, tp.VLAN)
 	}
 
 	// Only create taps during the stage the app is configured to run in.
 	if configuredStage != stage {
+		return nil
+	}
+
+	// a dry run changes no host: an API dry run leaves the experiment stopped, so no cleanup would delete the taps
+	if t.options.DryRun {
 		return nil
 	}
 
@@ -118,18 +135,11 @@ func (t *Tap) createTaps(ctx context.Context, exp *types.Experiment, stage strin
 		return err
 	}
 
-	var (
-		pairs = t.discoverUsedPairs()
-		vlans []string
-	)
+	pairs := t.discoverUsedPairs()
 
 	status := TapAppStatus{Host: host} //nolint:exhaustruct // partial initialization
 
 	for _, t := range amd.Taps {
-		if slices.Contains(vlans, t.VLAN) {
-			return fmt.Errorf("tap already created for VLAN %s", t.VLAN)
-		}
-
 		opts := []tap.Option{tap.Experiment(exp.Metadata.Name), tap.UsedPairs(pairs)}
 
 		if subnet, err := netaddr.ParseIPPrefix(t.Subnet); err == nil {
@@ -153,7 +163,6 @@ func (t *Tap) createTaps(ctx context.Context, exp *types.Experiment, stage strin
 		}
 
 		status.Taps = append(status.Taps, t)
-		vlans = append(vlans, t.VLAN)
 	}
 
 	exp.Status.SetAppStatus(t.Name(), status)

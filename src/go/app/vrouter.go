@@ -145,9 +145,12 @@ func (r NATRule) splitTranslation() (string, string) {
 
 type Vrouter struct {
 	ipsecPresharedKeys map[string]string
+	options            Options
 }
 
-func (Vrouter) Init(...Option) error {
+func (v *Vrouter) Init(opts ...Option) error {
+	v.options = NewOptions(opts...)
+
 	return nil
 }
 
@@ -449,7 +452,7 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }
 
-func (Vrouter) PostStart(ctx context.Context, exp *types.Experiment) error {
+func (v *Vrouter) PostStart(ctx context.Context, exp *types.Experiment) error {
 	var app ifaces.ScenarioApp
 
 	// check if experiment contains a scenario config for this app
@@ -482,6 +485,11 @@ func (Vrouter) PostStart(ctx context.Context, exp *types.Experiment) error {
 		// check every command first, so that a bad value does not leave the router half configured
 		if err := configureRouter(checkRouterCommand, exp.Metadata.Name, node, app); err != nil {
 			return err
+		}
+
+		// a dry run launches no VMs, so there is no router to configure
+		if v.options.DryRun {
+			continue
 		}
 
 		if err := configureRouter(runRouterCommand, exp.Metadata.Name, node, app); err != nil {

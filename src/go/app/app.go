@@ -785,7 +785,7 @@ func PeriodicallyRunApps(ctx context.Context, wg *sync.WaitGroup, exp *types.Exp
 
 							if claimed {
 								a := GetApp(app.Name())
-								_ = a.Init(Name(app.Name()))
+								_ = a.Init(Name(app.Name()), DryRun(exp.DryRun()))
 
 								pubsub.Publish("trigger-app", TriggerPublication{ //nolint:exhaustruct // partial initialization
 									Experiment: exp.Spec.ExperimentName(),

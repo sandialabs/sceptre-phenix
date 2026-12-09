@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/golang/mock/gomock"
+	"github.com/google/go-cmp/cmp"
 
 	"phenix/api/experiment"
 	"phenix/app"
@@ -221,6 +222,64 @@ func TestTriggerAllowsAllAppsWhenAtLeastOneSupportsStage(t *testing.T) { //nolin
 
 	if got := running.Load(); got != 1 {
 		t.Errorf("Trigger(running) ran the running stage of %s %d times, want 1", name, got)
+	}
+}
+
+// dryRunApp is a user app that records the dry run setting of each Init.
+type dryRunApp struct {
+	noopApp
+
+	dryRuns *[]bool
+}
+
+func (a *dryRunApp) Init(opts ...app.Option) error {
+	*a.dryRuns = append(*a.dryRuns, app.NewOptions(opts...).DryRun)
+
+	return nil
+}
+
+// Trigger runs the apps of an experiment started as a dry run as a dry run.
+func TestTriggerPassesTheDryRun(t *testing.T) { //nolint:paralleltest // replaces the store
+	for _, tc := range []struct {
+		startTime string
+		want      bool
+	}{
+		{startTime: "2024-01-01T00:00:00Z", want: false},
+		{startTime: "2024-01-01T00:00:00Z-DRYRUN", want: true},
+	} {
+		t.Run(tc.startTime, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+
+			var dryRuns []bool
+
+			// the registry keeps each name, so each run (-count) registers a new one
+			name := "test-trigger-dry-run-" + strings.ToLower(rand.Text())
+			if err := app.RegisterUserApp(name, func() app.App {
+				return &dryRunApp{noopApp: noopApp{name: name, running: new(atomic.Int32)}, dryRuns: &dryRuns}
+			}); err != nil {
+				t.Fatalf("registering user app: %v", err)
+			}
+
+			cfg := triggerTestConfig("trigger-dry-run", name)
+			cfg.Status = map[string]any{"startTime": tc.startTime}
+
+			m := store.NewMockStore(ctrl)
+			m.EXPECT().Get(gomock.Any()).DoAndReturn(func(c *store.Config) error {
+				*c = cfg
+				return nil
+			}).AnyTimes()
+			m.EXPECT().Update(gomock.Any()).Return(nil).AnyTimes()
+
+			storetest.Use(t, m)
+
+			if err := experiment.Trigger(context.Background(), "trigger-dry-run", app.ActionConfigure, name); err != nil {
+				t.Fatalf("Trigger(configure) error = %v", err)
+			}
+
+			if diff := cmp.Diff([]bool{tc.want}, dryRuns); diff != "" {
+				t.Errorf("Trigger(configure) dry runs of %s mismatch (-want +got):\n%s", name, diff)
+			}
+		})
 	}
 }
 
