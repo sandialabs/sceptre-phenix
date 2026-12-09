@@ -10,24 +10,28 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"phenix/api/experiment"
 	"phenix/api/experiment/startopts"
 	"phenix/api/job"
 	"phenix/app"
 	"phenix/types"
+	"phenix/util/plog"
 	"phenix/web/audit"
 	"phenix/web/middleware"
 	"phenix/web/weberror"
 )
 
-// startAllExperiments answers POST /experiments/all/start: it starts, one after
-// another in a background job, each stopped experiment that the role may
+// startAllExperiments answers POST /experiments/all/start: it starts, at the
+// same time in a background job, each stopped experiment that the role may
 // start, as phenix experiment start all does, and answers 202 with the job.
-// The job leaves out the experiments the role may not start, and a cancel
-// stops it before its next experiment. A role that may start none of the
-// experiments gets 403. The start options of the body apply to each start; an
-// item's result holds what a start with options reports (see allStartResult).
+// The job leaves out the experiments the role may not start, and takes the
+// others in the order of their names. It cannot be canceled, because all its
+// starts begin at once. A role that may start none
+// of the experiments gets 403. The start options of the body apply to each
+// start; an item's result holds what a start with options reports (see
+// allStartResult).
 func startAllExperiments(w http.ResponseWriter, r *http.Request) error {
 	role := middleware.RoleFromContext(r.Context())
 	all := audit.Fields{Experiment: experiment.ReservedName}
@@ -38,36 +42,14 @@ func startAllExperiments(w http.ResponseWriter, r *http.Request) error {
 		return weberror.New(http.StatusForbidden, "forbidden")
 	}
 
-	opts, err := startRequestOptions(w, r)
-	if err != nil {
-		return err
-	}
-
-	all.Extra = opts.Fields()
-	owner := middleware.UserFromContext(r.Context())
-
-	experiments, err := experiment.List()
+	names, permitted, err := allTargets(
+		func(name string) bool { return role.Allowed("experiments/start", "update", name) },
+		func(exp types.Experiment) bool { return !exp.Running() },
+	)
 	if err != nil {
 		audit.Failure(r, audit.ExperimentStart, "starting experiments failed", all, err)
 
 		return weberror.New(storeStatus(err), "unable to list experiments")
-	}
-
-	var (
-		names     = make([]string, 0, len(experiments))
-		permitted = len(experiments) == 0
-	)
-
-	for _, exp := range experiments {
-		if !role.Allowed("experiments/start", "update", exp.Metadata.Name) {
-			continue
-		}
-
-		permitted = true
-
-		if !exp.Running() {
-			names = append(names, exp.Metadata.Name)
-		}
 	}
 
 	if !permitted {
@@ -75,6 +57,14 @@ func startAllExperiments(w http.ResponseWriter, r *http.Request) error {
 
 		return weberror.New(http.StatusForbidden, "forbidden")
 	}
+
+	// the options are read only for a role that may start an experiment
+	opts, err := startRequestOptions(w, r)
+	if err != nil {
+		return err
+	}
+
+	owner := middleware.UserFromContext(r.Context())
 
 	return startJob(w, r, job.Spec{
 		Kind:       job.KindExperimentsStart,
@@ -84,15 +74,9 @@ func startAllExperiments(w http.ResponseWriter, r *http.Request) error {
 		Params:     startJobParams(opts),
 		Items:      names,
 		BytesTotal: 0,
-		Cancelable: true,
+		Cancelable: false,
 		Run: func(ctx context.Context, run *job.Run) error {
-			for _, name := range names {
-				if err := ctx.Err(); err != nil {
-					return fmt.Errorf("starting experiments: %w", err)
-				}
-
-				run.ItemStarted(name)
-
+			return eachItemAtOnce(ctx, run, names, func(name string) {
 				outcome, err := startExperiment(name, owner, opts)
 
 				switch {
@@ -103,14 +87,230 @@ func startAllExperiments(w http.ResponseWriter, r *http.Request) error {
 				default:
 					run.ItemFailed(name, err)
 				}
-			}
-
-			return nil
+			})
 		},
 	})
 }
 
-// allStartResult is the result of an item of a job of job.KindExperimentsStart: what a start with options reports.
+// eachItemAtOnce is the work of a job that acts on all its experiments at the same time: it marks each of names
+// running and calls do for it, in a goroutine of its own, and waits for every call to end. do records the outcome of
+// its item in run. A call that panics fails its item, because the job registry guards only the goroutine of the job.
+// It does nothing for a job whose ctx is done, which only a shutdown causes for a job that cannot be canceled.
+func eachItemAtOnce(ctx context.Context, run *job.Run, names []string, do func(name string)) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("the job did not begin: %w", err)
+	}
+
+	var calls sync.WaitGroup
+
+	for _, name := range names {
+		calls.Add(1)
+
+		go func() {
+			defer calls.Done()
+
+			defer func() {
+				if p := recover(); p != nil {
+					plog.Error(plog.TypeSystem, "job item panicked", "exp", name, "job", run.ID(), "panic", p)
+					run.ItemFailed(name, fmt.Errorf("the item failed unexpectedly: %v", p))
+				}
+			}()
+
+			run.ItemStarted(name)
+			do(name)
+		}()
+	}
+
+	calls.Wait()
+
+	return nil
+}
+
+// allTargets lists the experiments and returns the names, in their order, of those that allowed accepts and for
+// which eligible is true. permitted is false when there are experiments and allowed accepts none of them.
+func allTargets(allowed func(name string) bool, eligible func(types.Experiment) bool) ([]string, bool, error) {
+	experiments, err := experiment.List()
+	if err != nil {
+		return nil, false, fmt.Errorf("listing the experiments: %w", err)
+	}
+
+	var (
+		names     = make([]string, 0, len(experiments))
+		permitted = len(experiments) == 0
+	)
+
+	for _, exp := range experiments {
+		if !allowed(exp.Metadata.Name) {
+			continue
+		}
+
+		permitted = true
+
+		if eligible(exp) {
+			names = append(names, exp.Metadata.Name)
+		}
+	}
+
+	// the work begins in the order of the names, whatever order the store lists them in
+	slices.Sort(names)
+
+	return names, permitted, nil
+}
+
+// stopAllExperiments answers POST /experiments/all/stop: it stops, at the
+// same time in a background job, each running experiment that the role may
+// stop, as phenix experiment stop all does, and answers 202 with the job. The
+// job leaves out the experiments the role may not stop, and takes the others
+// in the order of their names. It cannot be canceled, because all its stops
+// begin at once. A role that may stop none of the experiments gets 403. The
+// force and keepInjectionSnapshots query parameters apply to each stop; the
+// result of an item holds the warnings of its stop, if any.
+func stopAllExperiments(w http.ResponseWriter, r *http.Request) error {
+	role := middleware.RoleFromContext(r.Context())
+	all := audit.Fields{Experiment: experiment.ReservedName}
+
+	if !role.Allowed("experiments/stop", "update") {
+		audit.Denied(r, audit.ExperimentStop, "stopping experiments not allowed", all)
+
+		return weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	names, permitted, err := allTargets(
+		func(name string) bool { return role.Allowed("experiments/stop", "update", name) },
+		func(exp types.Experiment) bool { return exp.Running() },
+	)
+	if err != nil {
+		audit.Failure(r, audit.ExperimentStop, "stopping experiments failed", all, err)
+
+		return weberror.New(storeStatus(err), "unable to list experiments")
+	}
+
+	if !permitted {
+		audit.Denied(r, audit.ExperimentStop, "stopping experiments not allowed", all)
+
+		return weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	// the options are read only for a role that may stop an experiment
+	force, err := parseForce(r.URL.Query())
+	if err != nil {
+		return err
+	}
+
+	keep, err := parseBoolQuery(r.URL.Query(), "keepInjectionSnapshots")
+	if err != nil {
+		return err
+	}
+
+	params := map[string]string{}
+	addStopParams(params, force, keep)
+
+	return startJob(w, r, job.Spec{
+		Kind:       job.KindExperimentsStop,
+		Owner:      "",
+		Experiment: "",
+		Title:      "Stop " + countOf(len(names), "experiment"),
+		Params:     params,
+		Items:      names,
+		BytesTotal: 0,
+		Cancelable: false,
+		Run: func(ctx context.Context, run *job.Run) error {
+			return eachItemAtOnce(ctx, run, names, func(name string) {
+				stopped, err := stopExperiment(name, force, keep)
+
+				switch {
+				case err == nil:
+					run.ItemSucceeded(name, newAllWarnings(stopped.warnings))
+				case errors.Is(err, experiment.ErrStopNotRunning):
+					run.ItemSkipped(name, "the experiment is not running")
+				default:
+					run.ItemFailed(name, err)
+				}
+			})
+		},
+	})
+}
+
+// restartAllExperiments answers POST /experiments/all/restart: it restarts,
+// at the same time in a background job, each running experiment that the role
+// may stop and start, as phenix experiment restart all does, and answers 202
+// with the job. The job leaves out the experiments the role may not restart,
+// and takes the others in the order of their names. It cannot be canceled,
+// because all its restarts begin at once. A role that may restart none of the
+// experiments gets 403. The restart options of the body apply to each
+// restart; the result of an item holds what its restart reports (see
+// allStartResult).
+func restartAllExperiments(w http.ResponseWriter, r *http.Request) error {
+	role := middleware.RoleFromContext(r.Context())
+	all := audit.Fields{Experiment: experiment.ReservedName}
+
+	if !role.Allowed("experiments/stop", "update") || !role.Allowed("experiments/start", "update") {
+		audit.Denied(r, audit.ExperimentRestart, "restarting experiments not allowed", all)
+
+		return weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	names, permitted, err := allTargets(
+		func(name string) bool {
+			return role.Allowed("experiments/stop", "update", name) && role.Allowed("experiments/start", "update", name)
+		},
+		func(exp types.Experiment) bool { return exp.Running() },
+	)
+	if err != nil {
+		audit.Failure(r, audit.ExperimentRestart, "restarting experiments failed", all, err)
+
+		return weberror.New(storeStatus(err), "unable to list experiments")
+	}
+
+	if !permitted {
+		audit.Denied(r, audit.ExperimentRestart, "restarting experiments not allowed", all)
+
+		return weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	// the options are read only for a role that may restart an experiment
+	opts, err := restartRequestOptions(w, r)
+	if err != nil {
+		return err
+	}
+
+	owner := middleware.UserFromContext(r.Context())
+
+	params := startJobParams(opts.Options)
+	if params == nil {
+		params = map[string]string{}
+	}
+
+	addStopParams(params, opts.Force, opts.KeepInjectionSnapshots)
+
+	return startJob(w, r, job.Spec{
+		Kind:       job.KindExperimentsRestart,
+		Owner:      "",
+		Experiment: "",
+		Title:      "Restart " + countOf(len(names), "experiment"),
+		Params:     params,
+		Items:      names,
+		BytesTotal: 0,
+		Cancelable: false,
+		Run: func(ctx context.Context, run *job.Run) error {
+			return eachItemAtOnce(ctx, run, names, func(name string) {
+				outcome, err := restartExperiment(ctx, name, owner, opts)
+
+				switch {
+				case err == nil:
+					run.ItemSucceeded(name, newAllRestartResult(outcome))
+				case errors.Is(err, experiment.ErrStopNotRunning):
+					run.ItemSkipped(name, "the experiment is not running")
+				default:
+					run.ItemFailed(name, err)
+				}
+			})
+		},
+	})
+}
+
+// allStartResult is the result of an item of a job of job.KindExperimentsStart, job.KindExperimentsStop or
+// job.KindExperimentsRestart: what a start with options, a stop or a restart reports.
 type allStartResult struct {
 	DryRun   bool     `json:"dryRun,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
@@ -142,7 +342,77 @@ func newAllStartResult(opts startopts.Options, outcome startOutcome) any {
 	return result
 }
 
-// startJobParams are the params of a job of job.KindExperimentsStart: the options that are set, by their JSON names.
+// startOptionsOf are the start options that startJobParams wrote to params, the params of a job.
+func startOptionsOf(params map[string]string) startopts.Options {
+	var opts startopts.Options
+
+	opts.DryRun = params["dryRun"] != ""
+	opts.TreatMinimegaErrorsAsWarnings = params["treatMinimegaErrorsAsWarnings"] != ""
+
+	if periodic, err := strconv.ParseBool(params["honorRunPeriodically"]); err == nil {
+		opts.HonorRunPeriodically = &periodic
+	}
+
+	// the params hold the numbers that startJobParams formatted, or nothing
+	opts.VLANMin, _ = strconv.Atoi(params["vlanMin"])
+	opts.VLANMax, _ = strconv.Atoi(params["vlanMax"])
+
+	return opts
+}
+
+// stopAuditFields are the audit fields of the stop options that addStopParams put in params.
+func stopAuditFields(params map[string]string) []any {
+	var fields []any
+
+	if params["force"] != "" {
+		fields = append(fields, "phenix.experiment.force", true)
+	}
+
+	if params["keepInjectionSnapshots"] != "" {
+		fields = append(fields, "phenix.experiment.keep_injection_snapshots", true)
+	}
+
+	return fields
+}
+
+// addStopParams adds the stop options that are set to params, the params of a job, by their names in the API.
+func addStopParams(params map[string]string, force, keep bool) {
+	if force {
+		params["force"] = strconv.FormatBool(force)
+	}
+
+	if keep {
+		params["keepInjectionSnapshots"] = strconv.FormatBool(keep)
+	}
+}
+
+// newAllWarnings is the result of an item whose stop warned of warnings, or nil when it has nothing to tell.
+func newAllWarnings(warnings []string) any {
+	if len(warnings) == 0 {
+		return nil
+	}
+
+	return allStartResult{DryRun: false, Warnings: warnings, MMScript: "", PeriodicJob: ""}
+}
+
+// newAllRestartResult is the result of an item whose restart reports outcome: its warnings and the job of its
+// scheduled runs, or nil when it has nothing to tell.
+func newAllRestartResult(outcome startOutcome) any {
+	result := allStartResult{DryRun: false, Warnings: outcome.warnings, MMScript: "", PeriodicJob: ""}
+
+	if outcome.periodic != nil {
+		result.PeriodicJob = outcome.periodic.ID
+	}
+
+	if len(result.Warnings) == 0 && result.PeriodicJob == "" {
+		return nil
+	}
+
+	return result
+}
+
+// startJobParams are the params of a job of job.KindExperimentsStart or job.KindExperimentsRestart: the start
+// options that are set, by their JSON names.
 func startJobParams(opts startopts.Options) map[string]string {
 	params := map[string]string{}
 
@@ -285,14 +555,21 @@ func triggerAllExperiments(w http.ResponseWriter, r *http.Request, stageParam st
 }
 
 // auditExperimentsJob audits, as the user who started it, what a finished
-// job of job.KindExperimentsStart or job.KindExperimentsTrigger did to each of its
-// experiments.
+// job that starts, stops, restarts or triggers all experiments did to each of
+// its experiments. A start, a stop or a restart is audited with the options
+// of the job, as its single route does.
 func auditExperimentsJob(j job.Job) {
 	action, done := audit.ExperimentStart, "experiment started"
+	extra := startOptionsOf(j.Params).Fields()
 
-	var extra []any
-
-	if j.Kind == job.KindExperimentsTrigger {
+	switch j.Kind {
+	case job.KindExperimentsStop:
+		action, done = audit.ExperimentStop, "experiment stopped"
+		extra = stopAuditFields(j.Params)
+	case job.KindExperimentsRestart:
+		action, done = audit.ExperimentRestart, "experiment restarted"
+		extra = append(extra, stopAuditFields(j.Params)...)
+	case job.KindExperimentsTrigger:
 		action, done = audit.AppTrigger, "experiment apps triggered"
 		extra = []any{"phenix.app.names", j.Params["apps"], "phenix.app.stage", j.Params["stage"]}
 	}

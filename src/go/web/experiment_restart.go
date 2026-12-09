@@ -75,7 +75,8 @@ func restartRequestOptions(w http.ResponseWriter, r *http.Request) (restartOptio
 // RestartExperiment - POST /experiments/{name}/restart stops the running experiment and starts it again. It needs
 // both experiments/stop update and experiments/start update. The optional body holds the start options without
 // dryRun, and the stop options force and keepInjectionSnapshots. It answers as StartExperiment does, with a
-// startResult also when force is set or the restart has warnings.
+// startResult also when force is set or the restart has warnings. The name all restarts every running experiment at
+// the same time in a background job (see restartAllExperiments).
 func RestartExperiment(w http.ResponseWriter, r *http.Request) error {
 	var (
 		ctx  = r.Context()
@@ -85,7 +86,7 @@ func RestartExperiment(w http.ResponseWriter, r *http.Request) error {
 	)
 
 	if name == experiment.ReservedName {
-		return weberror.New(http.StatusBadRequest, "the name all is not supported: restart one experiment at a time")
+		return restartAllExperiments(w, r)
 	}
 
 	fields := audit.Fields{Experiment: name}

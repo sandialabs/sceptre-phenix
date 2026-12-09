@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -285,11 +286,61 @@ func (s *testStore) List(kinds ...string) (store.Configs, error) {
 
 	for _, c := range s.configs {
 		if len(kinds) == 0 || slices.ContainsFunc(kinds, func(k string) bool { return strings.EqualFold(k, c.Kind) }) {
-			configs = append(configs, c)
+			configs = append(configs, storedCopy(c))
 		}
 	}
 
 	return configs, nil
+}
+
+// storedCopy is c with its own maps and slices, as the BoltDB store gives each
+// caller its own decoded config, so a caller that changes its maps does not
+// change the stored config or the config of another caller.
+func storedCopy(c store.Config) store.Config {
+	c.Spec = deepCopy(reflect.ValueOf(c.Spec)).Interface().(map[string]any)                                    //nolint:forcetypeassert // same type
+	c.Status = deepCopy(reflect.ValueOf(c.Status)).Interface().(map[string]any)                                //nolint:forcetypeassert // same type
+	c.Metadata.Annotations = deepCopy(reflect.ValueOf(c.Metadata.Annotations)).Interface().(store.Annotations) //nolint:forcetypeassert,lll // same type
+
+	return c
+}
+
+// deepCopy copies each map and slice in v, at every depth.
+func deepCopy(v reflect.Value) reflect.Value {
+	switch v.Kind() { //nolint:exhaustive // other kinds are copied by value
+	case reflect.Interface:
+		if v.IsNil() {
+			return v
+		}
+
+		out := reflect.New(v.Type()).Elem()
+		out.Set(deepCopy(v.Elem()))
+
+		return out
+	case reflect.Map:
+		if v.IsNil() {
+			return v
+		}
+
+		out := reflect.MakeMapWithSize(v.Type(), v.Len())
+		for iter := v.MapRange(); iter.Next(); {
+			out.SetMapIndex(iter.Key(), deepCopy(iter.Value()))
+		}
+
+		return out
+	case reflect.Slice:
+		if v.IsNil() {
+			return v
+		}
+
+		out := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		for i := range v.Len() {
+			out.Index(i).Set(deepCopy(v.Index(i)))
+		}
+
+		return out
+	default:
+		return v
+	}
 }
 
 func (s *testStore) Get(c *store.Config) error {
@@ -305,7 +356,7 @@ func (s *testStore) Get(c *store.Config) error {
 		return fmt.Errorf("%s/%s: %w", c.Kind, c.Metadata.Name, store.ErrNotExist)
 	}
 
-	*c = s.configs[i]
+	*c = storedCopy(s.configs[i])
 
 	return nil
 }
@@ -322,7 +373,7 @@ func (s *testStore) Create(c *store.Config) error {
 		return fmt.Errorf("%s/%s: %w", c.Kind, c.Metadata.Name, store.ErrExist)
 	}
 
-	s.configs = append(s.configs, *c)
+	s.configs = append(s.configs, storedCopy(*c))
 
 	return nil
 }
@@ -340,7 +391,7 @@ func (s *testStore) Update(c *store.Config) error {
 		return fmt.Errorf("%s/%s: %w", c.Kind, c.Metadata.Name, store.ErrNotExist)
 	}
 
-	s.configs[i] = *c
+	s.configs[i] = storedCopy(*c)
 
 	return nil
 }

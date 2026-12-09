@@ -132,6 +132,16 @@ func startExperiment(name, owner string, opts startopts.Options) (startOutcome, 
 		ctx, cancel := context.WithCancel(context.Background())
 		registered := addCanceler(name, cancel)
 
+		// a panic here would end the server: the start fails instead
+		defer func() {
+			if p := recover(); p != nil {
+				plog.Error(plog.TypeSystem, "experiment start panicked", "exp", name, "panic", p)
+				dropCanceler(name, registered)
+
+				status <- result{startOutcome{}, fmt.Errorf("the start failed unexpectedly: %v", p)} //nolint:exhaustruct // nothing to report
+			}
+		}()
+
 		ctx = notes.Context(ctx, false)
 
 		var (

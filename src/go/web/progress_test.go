@@ -292,6 +292,9 @@ func listenExperiment(t *testing.T, exp string) *experimentListener {
 		<-stopped
 	})
 
+	// earlier tests can leave broadcasts in the queue: the client must not get them
+	polltest.Until(t, "the broker sending the queued broadcasts", func() bool { return broker.CurrentStats().Queued == 0 })
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		broker.ServeWS(w, r.WithContext(context.WithValue(r.Context(), middleware.ContextKeyRole, adminRole())))
 	}))

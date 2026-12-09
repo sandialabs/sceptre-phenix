@@ -1456,12 +1456,13 @@ paths:
         The name `all` starts each stopped experiment for which the role has
         that permission, as `phenix experiment start all` does. It answers
         202 at once with a background job of kind `experiments.start`, which
-        starts the experiments one after another and reports each one as an
-        item. The job leaves out the experiments the role may not start, and
-        skips an experiment that is running when its turn comes. A cancel of
-        the job stops it before its next experiment. A role without the
-        permission on any experiment gets 403. phenix refuses to create an
-        experiment named `all` in any letter case.
+        starts the experiments at the same time and reports each one as an
+        item, in the order of the names. A start that fails does not stop the
+        others. The job leaves out the experiments the role may not start,
+        and skips an experiment that already runs when the job starts it. The
+        job cannot be canceled, because all its starts begin at once. A role
+        without the permission on any experiment gets 403. phenix refuses to
+        create an experiment named `all` in any letter case.
 
 
         The optional body holds the start options of `phenix experiment
@@ -1619,11 +1620,24 @@ paths:
         minimega cannot kill them, the experiment stays running so the stop can
         be tried again, and the 502 error carries `metadata.retry` `force`.
         Needs the `experiments/stop` `update` permission.
+
+        The name `all` stops each running experiment for which the role has
+        that permission, as `phenix experiment stop all` does. It answers
+        202 at once with a background job of kind `experiments.stop`, which
+        stops the experiments at the same time and reports each one as an
+        item, in the order of the names. A stop that fails does not stop the
+        others. The `force` and `keepInjectionSnapshots` parameters apply to
+        each stop, and an item's `result` holds the warnings of its stop, if
+        any (see `StartAllItemResult`). The job leaves out the experiments
+        the role may not stop, and skips an experiment that does not run
+        when the job stops it. The job cannot be canceled, because all its
+        stops begin at once. A role without the permission on any experiment
+        gets 403.
       operationId: postExperimentsNameStop
       parameters:
         - name: name
           in: path
-          description: name of phenix experiment to stop
+          description: name of phenix experiment to stop, or `all`
           required: true
           example: exp1
           schema:
@@ -1679,6 +1693,19 @@ paths:
                         phenix marked experiment exp1 stopped, but minimega could
                         not kill its VMs: clear the VMs of namespace exp1 in
                         minimega by hand: killing experiment VMs: no route to host
+        "202":
+          description: >-
+            for the name `all`: the job of kind `experiments.stop`, started.
+            Each experiment is an item of the job.
+          headers:
+            Location:
+              description: the job, at /api/v1/jobs/{id} under the server's base path
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
         "400":
           description: the force or keepInjectionSnapshots value is not a boolean, or stopping it failed
           content:
@@ -1730,11 +1757,25 @@ paths:
         start with the start options. The websocket messages are those of a
         stop followed by those of a start. Needs both the `experiments/stop`
         `update` and the `experiments/start` `update` permissions.
+
+        The name `all` restarts each running experiment for which the role
+        has both permissions, as `phenix experiment restart all` does. It
+        answers 202 at once with a background job of kind
+        `experiments.restart`, which restarts the experiments at the same
+        time and reports each one as an item, in the order of the names. A
+        restart that fails does not stop the others. The restart options of
+        the body apply to each restart, and an item's `result` holds the
+        warnings of its restart and the job of its scheduled runs, if any
+        (see `StartAllItemResult`). The job leaves out the experiments the
+        role may not restart, and skips an experiment that does not run when
+        the job restarts it. The job cannot be canceled, because all its
+        restarts begin at once. A role without both permissions on any
+        experiment gets 403.
       operationId: postExperimentsNameRestart
       parameters:
         - name: name
           in: path
-          description: name of the phenix experiment to restart. The name `all` is refused with 400
+          description: name of the phenix experiment to restart, or `all`
           required: true
           example: exp1
           schema:
@@ -1787,8 +1828,10 @@ paths:
                     warnings: ["VM web: disk image ubuntu.qc2 is a qcow version 1 image"]
         "202":
           description: >-
-            with `honorRunPeriodically: true`: the experiment stopped and
-            started again, and this is its job of kind `experiments.periodic`
+            for the name `all`: the job of kind `experiments.restart`,
+            started. Each experiment is an item of the job. For a name with
+            `honorRunPeriodically: true`: the experiment stopped and started
+            again, and this is its job of kind `experiments.periodic`
           headers:
             Location:
               description: the job, at /api/v1/jobs/{id} under the server's base path
@@ -1800,7 +1843,7 @@ paths:
                 $ref: "#/components/schemas/Job"
         "400":
           description: >-
-            the name is `all`, the body is not restart options (an unknown
+            the body is not restart options (an unknown
             field, a value of the wrong type, or more than one JSON value), a
             VLAN ID is not from 1 to 4094, the VLAN range is not lowest first,
             or `dryRun` is `true`. Or the disk check refused the restart, and
@@ -14102,6 +14145,8 @@ paths:
               - files.archive
               - disk.clone
               - experiments.start
+              - experiments.stop
+              - experiments.restart
               - experiments.trigger
               - experiments.periodic
         - name: active
@@ -23503,6 +23548,8 @@ components:
             - files.archive
             - disk.clone
             - experiments.start
+            - experiments.stop
+            - experiments.restart
             - experiments.trigger
             - experiments.periodic
         owner:
@@ -24379,9 +24426,10 @@ components:
       title: Start All Item Result
       type: object
       description: >-
-        The result of an item of an `experiments.start` job: what the start
-        of that experiment reported. An item has no result when the start
-        has none of these to report.
+        The result of an item of an `experiments.start`, `experiments.stop`
+        or `experiments.restart` job: what the start, stop or restart of
+        that experiment reported. An item has no result when there is none
+        of these to report.
       properties:
         dryRun:
           title: Dry Run
@@ -24392,8 +24440,9 @@ components:
           title: Warnings
           type: array
           description: >-
-            with `dryRun` or `treatMinimegaErrorsAsWarnings`, the warnings of
-            the start. Absent when there are none
+            for a start, with `dryRun` or `treatMinimegaErrorsAsWarnings`,
+            the warnings of the start. For a stop or a restart, its warnings.
+            Absent when there are none
           items:
             type: string
           example: ["reading minimega script: VLAN 101 is in use"]
@@ -24406,7 +24455,7 @@ components:
           title: Periodic Job
           type: string
           example: j0f3a9c2e81b4d7a6
-          description: the ID of the `experiments.periodic` job that the start began
+          description: the ID of the `experiments.periodic` job that the start or restart began
     CaptureSubnetRequest:
       title: Capture Subnet Request
       type: object

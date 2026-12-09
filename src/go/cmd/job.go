@@ -312,8 +312,9 @@ func newJobCancelCmd() *cobra.Command {
 		Long: `Cancel a background job
 
   A queued job is canceled at once. A running VM action job stops after the
-  VMs in progress; archive and clone jobs stop at once and leave no file. Use
-  phenix job wait to see it end. With --dry-run, phenix gets the job, shows
+  VMs in progress; archive and clone jobs stop at once and leave no file. An
+  experiments.start, experiments.stop or experiments.restart job cannot be
+  canceled, also while it is queued. Use phenix job wait to see it end. With --dry-run, phenix gets the job, shows
   the cancel that it would request, and requests nothing.`,
 		Args: argsWithUsage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {

@@ -850,7 +850,9 @@ func broadcastExperimentDeleted(name string) {
 
 // StopExperiment - POST /experiments/{name}/stop?force=true marks the
 // experiment stopped even when minimega cannot kill its VMs, and answers a
-// stopResult; keepInjectionSnapshots=true keeps the injection snapshots.
+// stopResult; keepInjectionSnapshots=true keeps the injection snapshots. The
+// name all stops every running experiment at the same time in a background
+// job (see stopAllExperiments).
 func StopExperiment(w http.ResponseWriter, r *http.Request) error {
 	var (
 		ctx  = r.Context()
@@ -858,6 +860,10 @@ func StopExperiment(w http.ResponseWriter, r *http.Request) error {
 		vars = mux.Vars(r)
 		name = vars["name"]
 	)
+
+	if name == experiment.ReservedName {
+		return stopAllExperiments(w, r)
+	}
 
 	if !role.Allowed("experiments/stop", "update", name) {
 		user := middleware.UserFromContext(ctx)

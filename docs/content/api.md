@@ -213,9 +213,11 @@ jobs get `503` with `Retry-After` until it stops.
 
 Long operations run as [background jobs](jobs.md). The route that starts one
 answers `202` with the job and a `Location: /api/v1/jobs/{id}` header to
-follow. The experiment name `all` in `POST /api/v1/experiments/all/start` and
-`POST /api/v1/experiments/all/trigger` starts such a job for every experiment
-you may start or trigger.
+follow. The experiment name `all` in `POST /api/v1/experiments/all/start`,
+`.../all/stop`, `.../all/restart` and `.../all/trigger` starts such a job for
+every experiment you may start, stop, restart or trigger. The start, stop and
+restart jobs act on the experiments at the same time, and an experiment that
+fails does not stop the others.
 
 Some of these routes take an `Idempotency-Key` header, so a retry returns the
 first job instead of starting another (see

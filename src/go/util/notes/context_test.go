@@ -230,3 +230,41 @@ func errorTexts(errs []error) []string {
 
 	return out
 }
+
+// The notes of a context from WithFields are logged with its fields, when
+// they are flushed and when PrettyPrint logs them, so the lines of two
+// experiments that work at the same time can be told apart.
+func TestWithFields(t *testing.T) {
+	logs := plogtest.Capture(t)
+
+	ctx := notes.WithFields(notes.Context(context.Background(), true), "exp", "blue")
+
+	notes.AddErrors(ctx, true, errors.New("flushed error"))
+	notes.AddWarnings(ctx, true, errors.New("flushed warning"))
+	notes.AddInfo(ctx, true, "flushed info")
+	notes.AddErrors(ctx, false, errors.New("kept error"))
+	notes.AddWarnings(ctx, false, errors.New("kept warning"))
+	notes.AddInfo(ctx, false, "kept info")
+	notes.PrettyPrint(ctx, false)
+
+	// a context without fields logs its notes as before
+	plain := notes.Context(context.Background(), true)
+	notes.AddWarnings(plain, true, errors.New("plain warning"))
+
+	want := map[string]any{
+		"flushed error": "blue", "flushed warning": "blue", "flushed info": "blue",
+		"kept error": "blue", "kept warning": "blue", "kept info": "blue",
+		"plain warning": nil,
+	}
+
+	got := map[string]any{}
+
+	for _, record := range logs.Records(t, func(map[string]any) bool { return true }) {
+		msg, _ := record["msg"].(string)
+		got[msg] = record["exp"]
+	}
+
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("the exp field of each logged note mismatch (-want +got):\n%s", diff)
+	}
+}

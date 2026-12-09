@@ -49,7 +49,8 @@ func startRequestOptions(w http.ResponseWriter, r *http.Request) (startopts.Opti
 }
 
 // StartExperiment - POST /experiments/{name}/start. The name all starts every
-// stopped experiment in a background job (see startAllExperiments).
+// stopped experiment at the same time in a background job (see
+// startAllExperiments).
 //
 // The optional body holds the start options (see startopts.Options). Without
 // options, the answer is 200 with the experiment. With honorRunPeriodically

@@ -548,6 +548,17 @@ func contractRoutes() []contractRoute {
 			method: "POST", path: "/api/v1/experiments/all/start",
 			need: one(testRole("experiments/start", "update", contractExp)), want: []int{http.StatusAccepted},
 		},
+		// a force that is not a boolean and a dry run are refused past RBAC, so nothing stops or restarts
+		{
+			method: "POST", path: "/api/v1/experiments/all/stop?force=maybe",
+			need: one(testRole("experiments/stop", "update", contractExp)),
+		},
+		{
+			method: "POST", path: "/api/v1/experiments/all/restart", body: `{"dryRun":true}`,
+			need: []rbac.Role{
+				testRole("experiments/stop", "update", contractExp), testRole("experiments/start", "update", contractExp),
+			},
+		},
 		// a restart needs both lifecycle permissions; a dry run is refused past RBAC, so nothing restarts
 		{
 			method: "POST", path: exp + "/restart", body: `{"dryRun":true}`,
@@ -1084,7 +1095,12 @@ func fileAndVMErrorCases() map[string]contractErrorCase {
 		"restart with an unknown option": {
 			method: "POST", path: exp + "/restart", body: `{"dry_run":true}`, want: http.StatusBadRequest,
 		},
-		"restart of all": {method: "POST", path: "/api/v1/experiments/all/restart", want: http.StatusBadRequest},
+		"restart of all with a dry run": {
+			method: "POST", path: "/api/v1/experiments/all/restart", body: `{"dryRun":true}`, want: http.StatusBadRequest,
+		},
+		"stop of all with a force that is not a boolean": {
+			method: "POST", path: "/api/v1/experiments/all/stop?force=maybe", want: http.StatusBadRequest,
+		},
 		"restart of missing experiment": {
 			method: "POST", path: "/api/v1/experiments/" + contractOther + "/restart", want: http.StatusNotFound,
 		},

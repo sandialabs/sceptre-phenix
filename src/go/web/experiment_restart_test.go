@@ -115,7 +115,7 @@ func readRestartAnswer(t *testing.T, status int, raw string) restartAnswer {
 	}
 }
 
-// POST /experiments/{name}/restart needs both lifecycle permissions, refuses a dry run, the name all and a stopped
+// POST /experiments/{name}/restart needs both lifecycle permissions, refuses a dry run and a stopped
 // experiment, and checks the disks before the stop. A stop that leaves the VMs answers as the stop route does, and a
 // start that fails leaves the experiment stopped. A success answers as a start does, with a StartResult also for a
 // forced stop and for warnings, and is audited.
@@ -165,10 +165,6 @@ func TestRestartExperiment(t *testing.T) {
 		},
 		{
 			name: "an unknown option", body: `{"force": true, "dry": true}`,
-			wantStatus: http.StatusBadRequest, want: restartAnswer{Shape: "error", Code: "invalid_request"}, wantRunning: true,
-		},
-		{
-			name: "the name all", path: "/api/v1/experiments/all/restart",
 			wantStatus: http.StatusBadRequest, want: restartAnswer{Shape: "error", Code: "invalid_request"}, wantRunning: true,
 		},
 		{

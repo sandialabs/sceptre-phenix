@@ -20,12 +20,14 @@ they produced, and dismiss them.
 | `vms.action` | bulk actions in the VM table (see [VM Multi Action](vm-multi-action.md#api)) |
 | `files.archive` | downloading several experiment files (see [Experiment Files](experiments.md#acting-on-several-files)) |
 | `disk.clone` | cloning a disk image (see [Disks](disks.md#cloning-in-the-background)) |
-| `experiments.start`, `experiments.trigger` | starting or triggering `all` experiments through the API |
+| `experiments.start`, `experiments.stop`, `experiments.restart`, `experiments.trigger` | starting, stopping, restarting or triggering `all` experiments through the API |
 | `experiments.periodic` | starting an experiment through `phenix ui` when an app in its scenario has `runPeriodically` (see [Starting / Stopping Experiments](experiments.md#starting-stopping-experiments)) |
 
 An `experiments.periodic` job runs the apps' `running` stage on schedule until
-the experiment stops or someone cancels the job. VM snapshots, starting a
-single experiment and SCORCH runs aren't jobs.
+the experiment stops or someone cancels the job. An `experiments.start`,
+`experiments.stop` or `experiments.restart` job acts on its experiments at the
+same time, so it cannot be canceled. VM snapshots, starting a single
+experiment and SCORCH runs aren't jobs.
 
 ## Job status
 

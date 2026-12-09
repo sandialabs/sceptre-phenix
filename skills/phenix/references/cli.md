@@ -263,7 +263,11 @@ stays a string. The annotations the default apps read are in
 Experiment names `all`, `minimega`, `__phenix__` (any letter case), `.` and
 `..` are reserved: `create`, `config create` and the API refuse them.
 
-`start all` starts every stopped experiment. `--dry-run` (also on `restart`)
+`start all` starts every stopped experiment at the same time, and `stop all`
+and `restart all` do the same for every running experiment (sorted by name,
+no limit). A failure of one does not stop the others, and the command ends
+with an error that lists each failure (with `--honor-run-periodically`, after
+Ctrl+C). `--dry-run` (also on `restart`)
 does everything except call out to minimega, which isolates config and
 scheduling problems from minimega problems. Before minimega gets anything, `start`
 checks each booting VM's disk images (following qcow2 backing chains) and
