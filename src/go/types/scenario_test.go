@@ -1,6 +1,7 @@
 package types_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -89,7 +90,7 @@ func TestMakeCustomScenarioFromConfig(t *testing.T) {
 
 	c := scenarioConfig("s", "", map[string]any{"name": "ntp"}, map[string]any{"name": "soh"}, map[string]any{"name": "tap"})
 
-	got, err := types.MakeCustomScenarioFromConfig(c, []string{"soh", "missing"})
+	got, err := types.MakeCustomScenarioFromConfig(c, "lab", []string{"soh", "missing"})
 	if err != nil {
 		t.Fatalf("MakeCustomScenarioFromConfig() error = %v", err)
 	}
@@ -98,7 +99,7 @@ func TestMakeCustomScenarioFromConfig(t *testing.T) {
 		t.Errorf("MakeCustomScenarioFromConfig() apps (-want +got):\n%s", diff)
 	}
 
-	if _, err := types.MakeCustomScenarioFromConfig(store.Config{Kind: "Scenario"}, nil); err == nil {
+	if _, err := types.MakeCustomScenarioFromConfig(store.Config{Kind: "Scenario"}, "lab", nil); err == nil {
 		t.Error("MakeCustomScenarioFromConfig() of a config without a version error = nil, want an error")
 	}
 }
@@ -159,6 +160,234 @@ func TestFromScenarioConfig(t *testing.T) { //nolint:paralleltest // replaces th
 		if _, err := types.FromScenarioConfig(tt.name, tt.topology); err == nil {
 			t.Errorf("FromScenarioConfig(%s, %s) error = nil, want an error", tt.name, tt.topology)
 		}
+	}
+}
+
+// The merge of a fromScenario app takes disabled from the source scenario, so it
+// must not undo the list of disabled apps.
+func TestMakeCustomScenarioDisablesFromScenarioApps(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	storetest.UseBolt(t)
+	storeScenario(t, scenarioConfig("base", "lab", map[string]any{"name": "soh"}, map[string]any{"name": "tap"}))
+
+	c := scenarioConfig(
+		"s", "lab", map[string]any{"name": "soh", "fromScenario": "base"}, map[string]any{"name": "tap", "fromScenario": "base"})
+
+	got, err := types.MakeCustomScenarioFromConfig(c, "lab", []string{"soh"})
+	if err != nil {
+		t.Fatalf("MakeCustomScenarioFromConfig() error = %v", err)
+	}
+
+	if diff := cmp.Diff(map[string]bool{"soh": true, "tap": false}, appNames(got)); diff != "" {
+		t.Errorf("MakeCustomScenarioFromConfig() apps (-want +got):\n%s", diff)
+	}
+
+	if _, err := types.MakeCustomScenarioFromConfig(c, "prod", nil); err == nil {
+		t.Error("MakeCustomScenarioFromConfig() for another topology error = nil, want an error")
+	}
+}
+
+// Scenarios of a wind plant. base serves four topologies, nids adds a traffic
+// mirror to it, and soar takes apps from both and adds one of its own.
+const (
+	plantBaseScenario = `
+apiVersion: phenix.sandia.gov/v2
+kind: Scenario
+metadata:
+  name: base
+  annotations:
+    topology: base, hids, nids, soar
+spec:
+  apps:
+  - name: protonuke
+    hosts:
+    - hostname: ws-ot
+      metadata:
+        args: -level info -http 172.16.10.0/24
+    - hostname: nuke-pns
+      metadata:
+        args: -level info -serve -http
+  - name: vrouter
+    hosts:
+    - hostname: rtr-site
+      metadata:
+        acl:
+          ingress:
+            eth0: site-in
+          rulesets:
+          - name: site-in
+            default: drop
+            rules:
+            - action: accept
+              source: {address: 172.16.60.0/24}
+  - name: soh
+    runPeriodically: 5m
+    metadata:
+      c2Timeout: 3m
+      hostListeners:
+        rtr-site: ["0.0.0.0:22"]
+  - name: scorch
+    disabled: true
+    metadata:
+      components:
+      - {name: load-test, type: cc}
+`
+	plantNIDSScenario = `
+apiVersion: phenix.sandia.gov/v2
+kind: Scenario
+metadata:
+  name: nids
+  annotations:
+    topology: nids,soar
+spec:
+  apps:
+  - name: vrouter
+    fromScenario: base
+  - name: mirror
+    assetDir: /phenix/topologies/nids
+    metadata:
+      mirrorNet: 172.30.0.0/16
+      mirrorVLAN: mirror
+    hosts:
+    - hostname: ids
+      metadata:
+        setupOVS: true
+        vlans: [ot]
+`
+	plantSOARScenario = `
+apiVersion: phenix.sandia.gov/v2
+kind: Scenario
+metadata:
+  name: soar
+  annotations:
+    topology: soar
+spec:
+  apps:
+  - name: vrouter
+    fromScenario: base
+  - name: mirror
+    fromScenario: nids
+  - name: protonuke
+    fromScenario: base
+  - name: soh
+    fromScenario: base
+    disabled: true
+    runPeriodically: 30s
+    metadata:
+      c2Timeout: 1m
+    hosts:
+    - hostname: old-host
+      metadata: {}
+  - name: scorch
+    fromScenario: base
+    disabled: false
+  - name: windy
+    metadata:
+      tap: MGMT,172.16.60.51/16
+`
+)
+
+func scenarioFromYAML(t *testing.T, text string) store.Config {
+	t.Helper()
+
+	c, err := store.NewConfigFromYAML([]byte(text))
+	if err != nil {
+		t.Fatalf("store.NewConfigFromYAML() error = %v", err)
+	}
+
+	return *c
+}
+
+// An experiment of the soar topology gets each app as its source scenario
+// defines it, less the apps that the user disables.
+func TestMakeCustomScenarioFromLayeredScenarios(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	storetest.UseBolt(t)
+	storeScenario(t, scenarioFromYAML(t, plantBaseScenario))
+	storeScenario(t, scenarioFromYAML(t, plantNIDSScenario))
+
+	tests := []struct {
+		name         string
+		disabledApps []string
+		wantDisabled []string
+	}{
+		{name: "no disabled apps", wantDisabled: []string{"scorch"}},
+		{
+			name:         "an app from each source and a local app",
+			disabledApps: []string{"protonuke", "mirror", "windy"},
+			wantDisabled: []string{"mirror", "protonuke", "scorch", "windy"},
+		},
+		{
+			name:         "an app the source disables and one the scenario does not have",
+			disabledApps: []string{"scorch", "caldera"},
+			wantDisabled: []string{"scorch"},
+		},
+		{
+			name:         "every app",
+			disabledApps: []string{"vrouter", "mirror", "protonuke", "soh", "scorch", "windy"},
+			wantDisabled: []string{"vrouter", "mirror", "protonuke", "soh", "scorch", "windy"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := types.MakeCustomScenarioFromConfig(scenarioFromYAML(t, plantSOARScenario), "soar", tt.disabledApps)
+			if err != nil {
+				t.Fatalf("MakeCustomScenarioFromConfig(soar, %q) error = %v", tt.disabledApps, err)
+			}
+
+			want := &v2.ScenarioSpec{AppsF: []*v2.ScenarioApp{
+				{
+					NameF:         "vrouter",
+					FromScenarioF: "base",
+					HostsF: []*v2.ScenarioAppHost{{HostnameF: "rtr-site", MetadataF: map[string]any{"acl": map[string]any{
+						"ingress": map[string]any{"eth0": "site-in"},
+						"rulesets": []any{map[string]any{
+							"name": "site-in", "default": "drop", "rules": []any{
+								map[string]any{"action": "accept", "source": map[string]any{"address": "172.16.60.0/24"}},
+							},
+						}},
+					}}}},
+				},
+				{
+					NameF:         "mirror",
+					FromScenarioF: "nids",
+					AssetDirF:     "/phenix/topologies/nids",
+					MetadataF:     map[string]any{"mirrorNet": "172.30.0.0/16", "mirrorVLAN": "mirror"},
+					HostsF: []*v2.ScenarioAppHost{
+						{HostnameF: "ids", MetadataF: map[string]any{"setupOVS": true, "vlans": []any{"ot"}}},
+					},
+				},
+				{
+					NameF:         "protonuke",
+					FromScenarioF: "base",
+					HostsF: []*v2.ScenarioAppHost{
+						{HostnameF: "ws-ot", MetadataF: map[string]any{"args": "-level info -http 172.16.10.0/24"}},
+						{HostnameF: "nuke-pns", MetadataF: map[string]any{"args": "-level info -serve -http"}},
+					},
+				},
+				{
+					NameF:            "soh",
+					FromScenarioF:    "base",
+					RunPeriodicallyF: "5m",
+					MetadataF: map[string]any{
+						"c2Timeout":     "3m",
+						"hostListeners": map[string]any{"rtr-site": []any{"0.0.0.0:22"}},
+					},
+				},
+				{
+					NameF:         "scorch",
+					FromScenarioF: "base",
+					MetadataF:     map[string]any{"components": []any{map[string]any{"name": "load-test", "type": "cc"}}},
+				},
+				{NameF: "windy", MetadataF: map[string]any{"tap": "MGMT,172.16.60.51/16"}},
+			}}
+			for _, app := range want.AppsF {
+				app.DisabledF = slices.Contains(tt.wantDisabled, app.NameF)
+			}
+
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("MakeCustomScenarioFromConfig(soar, %q) (-want +got):\n%s", tt.disabledApps, diff)
+			}
+		})
 	}
 }
 

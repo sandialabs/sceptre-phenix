@@ -1825,13 +1825,9 @@ func updatedExperimentConfig(
 	if scenarioConfig == nil {
 		exp.Spec.SetScenario(nil)
 	} else {
-		scenario, scenarioErr := types.MakeCustomScenarioFromConfig(*scenarioConfig, nil)
+		scenario, scenarioErr := types.MakeCustomScenarioFromConfig(*scenarioConfig, topologyName, nil)
 		if scenarioErr != nil {
 			return nil, nil, scenarioErr
-		}
-
-		if mergeErr := types.MergeScenariosForTopology(scenario, topologyName); mergeErr != nil {
-			return nil, nil, mergeErr
 		}
 
 		exp.Spec.SetScenario(scenario)

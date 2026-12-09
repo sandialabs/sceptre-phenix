@@ -485,6 +485,111 @@ func TestCreateStoresTheScenarioAndSettings(t *testing.T) { //nolint:paralleltes
 	}
 }
 
+// Two experiments of one scenario, a full run and a run without its slow apps,
+// keep their own disabled apps. The scenarios that they take apps from stay as they were.
+func TestCreateDisablesAppsOfSourceScenarios(t *testing.T) { //nolint:paralleltest // replaces package state
+	useTestStore(t)
+
+	scenario := func(name, topology string, apps ...any) *store.Config {
+		return &store.Config{
+			Version:  "phenix.sandia.gov/v2",
+			Kind:     "Scenario",
+			Metadata: store.ConfigMetadata{Name: name, Annotations: map[string]string{"topology": topology}},
+			Spec:     map[string]any{"apps": apps},
+		}
+	}
+
+	sources := []*store.Config{
+		scenario("monitoring", "other,annotated",
+			map[string]any{
+				"name": "packetbeat", "runPeriodically": "10m",
+				"hosts": []any{map[string]any{"hostname": "server", "metadata": map[string]any{"interval": "10s"}}},
+			},
+			map[string]any{"name": "elasticsearch"}),
+		scenario("attack", "annotated",
+			map[string]any{"name": "caldera", "metadata": map[string]any{"adversary": "discovery"}},
+			map[string]any{"name": "exfil", "disabled": true}),
+	}
+	layered := scenario("exercise", "annotated",
+		map[string]any{"name": "packetbeat", "fromScenario": "monitoring"},
+		map[string]any{"name": "elasticsearch", "fromScenario": "monitoring"},
+		map[string]any{"name": "caldera", "fromScenario": "attack"},
+		map[string]any{"name": "exfil", "fromScenario": "attack"},
+		map[string]any{"name": "scoreboard"})
+
+	for _, c := range append([]*store.Config{annotationTestTopology(), layered}, sources...) {
+		if err := store.Create(c); err != nil {
+			t.Fatalf("storing %s %s: %v", c.Kind, c.Metadata.Name, err)
+		}
+	}
+
+	runs := []struct {
+		name     string
+		disabled []string
+		want     map[string]bool // whether each app is disabled
+	}{
+		{
+			name: "full",
+			want: map[string]bool{"packetbeat": false, "elasticsearch": false, "caldera": false, "exfil": true, "scoreboard": false},
+		},
+		{
+			name:     "quick",
+			disabled: []string{"packetbeat", "caldera", "scoreboard"},
+			want:     map[string]bool{"packetbeat": true, "elasticsearch": false, "caldera": true, "exfil": true, "scoreboard": true},
+		},
+	}
+
+	for _, run := range runs {
+		err := experiment.Create(
+			t.Context(),
+			experiment.CreateWithName(run.name),
+			experiment.CreateWithTopology("annotated"),
+			experiment.CreateWithScenario("exercise"),
+			experiment.CreatedWithDisabledApplications(run.disabled),
+		)
+		if err != nil {
+			t.Fatalf("Create(%s) error = %v", run.name, err)
+		}
+	}
+
+	for _, run := range runs {
+		exp, err := experiment.Get(run.name)
+		if err != nil {
+			t.Fatalf("Get(%s) error = %v", run.name, err)
+		}
+
+		got := map[string]bool{}
+		for _, a := range exp.Spec.Scenario().Apps() {
+			got[a.Name()] = a.Disabled()
+		}
+
+		if diff := cmp.Diff(run.want, got); diff != "" {
+			t.Errorf("Get(%s) disabled apps (-want +got):\n%s", run.name, diff)
+		}
+
+		// a disabled app keeps its settings, for a trigger by hand
+		app := exp.Spec.Scenario().App("packetbeat")
+		if app.RunPeriodically() != "10m" || len(app.Hosts()) != 1 || app.Hosts()[0].Metadata()["interval"] != "10s" {
+			t.Errorf("Get(%s) packetbeat = %+v, want the settings of scenario monitoring", run.name, app)
+		}
+	}
+
+	for _, source := range sources {
+		stored, err := store.NewConfig("scenario/" + source.Metadata.Name)
+		if err != nil {
+			t.Fatalf("store.NewConfig(scenario/%s) error = %v", source.Metadata.Name, err)
+		}
+
+		if err := store.Get(stored); err != nil {
+			t.Fatalf("store.Get(scenario/%s) error = %v", source.Metadata.Name, err)
+		}
+
+		if diff := cmp.Diff(source.Spec, stored.Spec); diff != "" {
+			t.Errorf("scenario/%s after Create() (-want +got):\n%s", source.Metadata.Name, diff)
+		}
+	}
+}
+
 // Create refuses a scenario the store does not hold, or one that is not marked
 // for the topology, and creates nothing.
 func TestCreateRefusesABadScenario(t *testing.T) { //nolint:paralleltest // replaces package state

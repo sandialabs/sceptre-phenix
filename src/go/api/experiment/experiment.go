@@ -629,14 +629,9 @@ func processCreateScenario(
 
 	plog.Info(plog.TypeSystem, "Creating custom scenario")
 
-	scenario, err2 := types.MakeCustomScenarioFromConfig(*scenarioC, disabledApps)
-	if err2 != nil {
-		return fmt.Errorf("decoding scenario from config: %w", err2)
-	}
-
-	err = types.MergeScenariosForTopology(scenario, topologyName)
+	scenario, err := types.MakeCustomScenarioFromConfig(*scenarioC, topologyName, disabledApps)
 	if err != nil {
-		return fmt.Errorf("merging scenarios: %w", err)
+		return fmt.Errorf("making scenario from config: %w", err)
 	}
 
 	meta.Annotations["scenario"] = scenarioName
