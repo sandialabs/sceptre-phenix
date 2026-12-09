@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -71,6 +72,66 @@ func TestVrouterPostStartChecksEveryCommandFirst(t *testing.T) { //nolint:parall
 
 	if got := mmtest.Bases(received()); len(got) != 0 {
 		t.Errorf("PostStart() sent %q, want nothing", got)
+	}
+}
+
+// A dry run of PostStart sends no router command, as it launched no router,
+// but still refuses a router value that minimega would change.
+func TestVrouterPostStartDryRun(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	// one router for each next hop, in order
+	routerExp := func(nexts ...string) *types.Experiment {
+		routers := make([]*v1.Node, 0, len(nexts))
+
+		for i, next := range nexts {
+			doNotBoot := false
+			routers = append(routers, &v1.Node{
+				TypeF:     "Router",
+				GeneralF:  &v1.General{HostnameF: fmt.Sprintf("rtr%d", i), DoNotBootF: &doNotBoot},
+				HardwareF: &v1.Hardware{OSTypeF: "minirouter"},
+				NetworkF: &v1.Network{
+					InterfacesF: []*v1.Interface{
+						{NameF: "eth0", ProtoF: "static", AddressF: "10.0.0.1", MaskF: 24, GatewayF: "10.0.0.254"},
+					},
+					RoutesF: []v1.Route{{DestinationF: "10.1.0.0/16", NextF: next}},
+				},
+			})
+		}
+
+		return &types.Experiment{
+			Metadata: store.ConfigMetadata{Name: "exp"},
+			Spec:     &v1.ExperimentSpec{ExperimentNameF: "exp", TopologyF: &v1.TopologySpec{NodesF: routers}},
+		}
+	}
+
+	for _, tc := range []struct {
+		name    string
+		dryRun  bool
+		nexts   []string
+		wantErr error
+		wantRun bool
+	}{
+		{name: "start", nexts: []string{"10.0.0.2"}, wantRun: true},
+		{name: "dry run", dryRun: true, nexts: []string{"10.0.0.2", "10.0.0.3"}},
+		{name: "dry run with a bad value", dryRun: true, nexts: []string{"$NEXT"}, wantErr: mm.ErrUnsafeArg},
+		{
+			name: "dry run with a bad value on the second router", dryRun: true, nexts: []string{"10.0.0.2", "$NEXT"},
+			wantErr: mm.ErrUnsafeArg,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			received := mmtest.Use(t, nil)
+
+			v := new(Vrouter)
+			_ = v.Init(Name(appNameVrouter), DryRun(tc.dryRun))
+
+			if err := v.PostStart(t.Context(), routerExp(tc.nexts...)); !errors.Is(err, tc.wantErr) {
+				t.Errorf("PostStart() error = %v, want %v", err, tc.wantErr)
+			}
+
+			if got := mmtest.Bases(received()); (len(got) > 0) != tc.wantRun {
+				t.Errorf("PostStart() sent %q, want commands sent %t", got, tc.wantRun)
+			}
+		})
 	}
 }
 

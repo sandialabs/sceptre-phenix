@@ -499,6 +499,100 @@ func TestPeriodicallyRunAppsGivesEachWorkerItsOwnCopy(t *testing.T) { //nolint:p
 	}
 }
 
+// initApp is a user app that calls init on each Init and running on each run.
+type initApp struct {
+	funcApp
+
+	init func(app.Options)
+}
+
+func (a *initApp) Init(opts ...app.Option) error {
+	a.init(app.NewOptions(opts...))
+
+	return nil
+}
+
+// A periodic worker runs the app of an experiment started as a dry run as a
+// dry run.
+func TestPeriodicallyRunAppsPassesTheDryRun(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	for _, tc := range []struct {
+		startTime string
+		want      bool
+	}{
+		{startTime: "2024-01-01T00:00:00Z", want: false},
+		{startTime: "2024-01-01T00:00:00Z-DRYRUN", want: true},
+	} {
+		t.Run(tc.startTime, func(t *testing.T) {
+			storetest.UseBolt(t)
+
+			var (
+				mu      sync.Mutex
+				dryRuns []bool
+				ran     = make(chan struct{})
+				once    sync.Once
+			)
+
+			err := registerUserApp(t, "test-dry-run", func() app.App {
+				return &initApp{
+					funcApp: funcApp{
+						stubApp: stubApp{name: "test-dry-run"},
+						running: func(context.Context, *types.Experiment) error {
+							once.Do(func() { close(ran) })
+
+							return nil
+						},
+					},
+					init: func(o app.Options) {
+						mu.Lock()
+						defer mu.Unlock()
+
+						dryRuns = append(dryRuns, o.DryRun)
+					},
+				}
+			})
+			if err != nil {
+				t.Fatalf("RegisterUserApp(test-dry-run) error = %v", err)
+			}
+
+			err = store.Create(&store.Config{
+				Version:  "phenix.sandia.gov/v1",
+				Kind:     "Experiment",
+				Metadata: store.ConfigMetadata{Name: "running-test"},
+				Spec: map[string]any{
+					"experimentName": "running-test",
+					"scenario": map[string]any{"apps": []map[string]any{
+						{"name": "test-dry-run", "runPeriodically": "1ms"},
+					}},
+				},
+				Status: map[string]any{"startTime": tc.startTime},
+			})
+			if err != nil {
+				t.Fatalf("store.Create(running-test) error = %v", err)
+			}
+
+			stop := startPeriodic(t, runningStored(t))
+
+			waitFor(t, ran, "a periodic run of test-dry-run")
+			stop()
+
+			mu.Lock()
+			defer mu.Unlock()
+
+			if len(dryRuns) == 0 {
+				t.Error("PeriodicallyRunApps() ran test-dry-run without an Init")
+			}
+
+			for _, got := range dryRuns {
+				if got != tc.want {
+					t.Errorf("PeriodicallyRunApps() ran test-dry-run with dry run %t, want %t", got, tc.want)
+
+					break
+				}
+			}
+		})
+	}
+}
+
 // A periodic worker whose store fails logs each failed write and keeps the
 // running flag in its own copy, so the app still runs on each tick.
 func TestPeriodicallyRunAppsWithoutTheStore(t *testing.T) { //nolint:paralleltest // replaces the phenix store

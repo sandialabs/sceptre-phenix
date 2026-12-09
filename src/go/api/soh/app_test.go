@@ -1181,6 +1181,45 @@ func TestCleanup(t *testing.T) { //nolint:paralleltest // replaces package globa
 	}
 }
 
+// A dry run of Cleanup clears no C2 responses, as minimega has none for it.
+func TestCleanupDryRun(t *testing.T) { //nolint:paralleltest // replaces package globals
+	exp := &types.Experiment{Spec: &v1.ExperimentSpec{ExperimentNameF: "exp"}}
+
+	fake := useSOHMM(t, nil)
+	fake.clearErr = errors.New("clear failed")
+
+	s := newSOH()
+	_ = s.Init(app.Name(appName), app.DryRun(true))
+
+	if err := s.Cleanup(t.Context(), exp); err != nil {
+		t.Errorf("Cleanup(exp) error = %v", err)
+	}
+
+	if len(fake.cleared) != 0 {
+		t.Errorf("Cleanup(exp) cleared the C2 responses of %q, want none", fake.cleared)
+	}
+}
+
+// In a dry run, the running stage of soh sends no C2 command: no VM runs.
+func TestRunningDryRun(t *testing.T) { //nolint:paralleltest // replaces package globals
+	exp := sohExperiment(t, map[string]any{"c2Timeout": "1m", "testReachability": "full"}, []*v1.Node{
+		sohNode("web", "linux", sohIface("eth0", "A", "static", "10.0.0.1", "")),
+	})
+
+	fake := useSOHMM(t, answerFrom(nil), nil)
+
+	s := newSOH()
+	_ = s.Init(app.Name(appName), app.DryRun(true))
+
+	if err := s.Running(t.Context(), exp); err != nil {
+		t.Errorf("Running(exp) in a dry run error = %v, want nil", err)
+	}
+
+	if got := fake.commands(); len(got) != 0 {
+		t.Errorf("Running(exp) in a dry run sent the C2 commands %q, want none", got)
+	}
+}
+
 // The app is named soh and does nothing before the experiment starts.
 func TestSOHNameAndPreStart(t *testing.T) {
 	t.Parallel()

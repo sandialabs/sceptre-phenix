@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -139,6 +140,99 @@ func TestTapCreateFailsWithoutHosts(t *testing.T) { //nolint:paralleltest // rep
 	err = tapApp.PostStart(context.Background(), exp)
 	if err == nil || !strings.Contains(err.Error(), "no experiment hosts") {
 		t.Errorf("PostStart() with no experiment hosts error = %v, want no experiment hosts", err)
+	}
+}
+
+// In a dry run, the tap app asks minimega for nothing and creates no tap, in
+// the stage of its taps and in the other stage.
+func TestTapCreatesNoTapInADryRun(t *testing.T) { //nolint:paralleltest // replaces mm.DefaultMM
+	original := mm.DefaultMM
+	t.Cleanup(func() { mm.DefaultMM = original }) //nolint:reassign // restore test double
+
+	// without the dry run, a create fails here: the experiment has no hosts
+	mm.DefaultMM = namespaceHostsMM{} //nolint:reassign // install test double
+
+	for _, stage := range []string{tapStagePreStart, tapStagePostStart} {
+		t.Run(stage, func(t *testing.T) {
+			exp, err := types.DecodeExperimentFromConfig(store.Config{
+				Version:  "phenix.sandia.gov/v1",
+				Kind:     "Experiment",
+				Metadata: store.ConfigMetadata{Name: "tap-test"},
+				Spec: map[string]any{
+					"experimentName": "tap-test",
+					"scenario": map[string]any{"apps": []map[string]any{{
+						"name": "tap",
+						"metadata": map[string]any{
+							"stage": stage,
+							"taps":  []map[string]any{{"vlan": "EXP", "ip": "10.0.0.254/24"}},
+						},
+					}}},
+				},
+			})
+			if err != nil {
+				t.Fatalf("types.DecodeExperimentFromConfig() error = %v", err)
+			}
+
+			var tapApp Tap
+			if err := tapApp.Init(Name("tap"), DryRun(true)); err != nil {
+				t.Fatalf("Init() error = %v", err)
+			}
+
+			if err := tapApp.PreStart(context.Background(), exp); err != nil {
+				t.Errorf("PreStart() in a dry run error = %v, want nil", err)
+			}
+
+			if err := tapApp.PostStart(context.Background(), exp); err != nil {
+				t.Errorf("PostStart() in a dry run error = %v, want nil", err)
+			}
+
+			if _, ok := exp.Status.AppStatus()["tap"]; ok {
+				t.Errorf("a dry run recorded a status of the tap app, want none: %v", exp.Status.AppStatus()["tap"])
+			}
+		})
+	}
+}
+
+// The tap app refuses two taps for one VLAN before it asks minimega for
+// anything, also in a dry run.
+func TestTapRefusesTwoTapsForOneVLAN(t *testing.T) { //nolint:paralleltest // replaces mm.DefaultMM
+	original := mm.DefaultMM
+	t.Cleanup(func() { mm.DefaultMM = original }) //nolint:reassign // restore test double
+
+	// a check after the host lookup fails first here: the experiment has no hosts
+	mm.DefaultMM = namespaceHostsMM{} //nolint:reassign // install test double
+
+	for _, dryRun := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dry run %t", dryRun), func(t *testing.T) {
+			exp, err := types.DecodeExperimentFromConfig(store.Config{
+				Version:  "phenix.sandia.gov/v1",
+				Kind:     "Experiment",
+				Metadata: store.ConfigMetadata{Name: "tap-test"},
+				Spec: map[string]any{
+					"experimentName": "tap-test",
+					"scenario": map[string]any{"apps": []map[string]any{{
+						"name": "tap",
+						"metadata": map[string]any{"taps": []map[string]any{
+							{"vlan": "EXP", "ip": "10.0.0.254/24"},
+							{"vlan": "EXP", "ip": "10.0.0.253/24"},
+						}},
+					}}},
+				},
+			})
+			if err != nil {
+				t.Fatalf("types.DecodeExperimentFromConfig() error = %v", err)
+			}
+
+			var tapApp Tap
+			if err := tapApp.Init(Name("tap"), DryRun(dryRun)); err != nil {
+				t.Fatalf("Init() error = %v", err)
+			}
+
+			err = tapApp.PostStart(context.Background(), exp)
+			if err == nil || !strings.Contains(err.Error(), "more than one tap for VLAN EXP") {
+				t.Errorf("PostStart() with two taps for VLAN EXP error = %v, want more than one tap for VLAN EXP", err)
+			}
+		})
 	}
 }
 

@@ -1403,6 +1403,7 @@ func Trigger(ctx context.Context, name string, stage app.Action, apps ...string)
 		app.Stage(stage),
 		app.FilterApp(apps...),
 		app.Trigger(),
+		app.DryRun(exp.DryRun()),
 	)
 	if err != nil {
 		return fmt.Errorf("triggering %s stage for experiment apps: %w", stage, err)

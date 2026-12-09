@@ -77,7 +77,9 @@ func joinsDomain(host string, md map[string]any, keys ...string) (bool, error) {
 	return true, nil
 }
 
-type Startup struct{}
+type Startup struct {
+	options Options
+}
 
 type startupC2Executor string
 
@@ -92,7 +94,9 @@ type commandSetter interface {
 
 var startupMMFullPath = mm.GetMMFullPath //nolint:gochecknoglobals // overridden by tests
 
-func (Startup) Init(...Option) error {
+func (s *Startup) Init(opts ...Option) error {
+	s.options = NewOptions(opts...)
+
 	return nil
 }
 
@@ -656,7 +660,7 @@ func (s Startup) PreStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }
 
-func (Startup) PostStart(ctx context.Context, exp *types.Experiment) error {
+func (s *Startup) PostStart(ctx context.Context, exp *types.Experiment) error {
 	for _, node := range exp.Spec.Topology().Nodes() {
 		if node.External() {
 			continue
@@ -711,7 +715,8 @@ func (Startup) PostStart(ctx context.Context, exp *types.Experiment) error {
 						)
 					}
 
-					if tunnel.Sport != "" {
+					// a dry run launches no VMs, so there is nothing to tunnel to
+					if tunnel.Sport != "" && !s.options.DryRun {
 						go func(exp, vm string, msg CreateTunnel) {
 							switch strings.ToUpper(msg.Dport) {
 							case "VNC": // doesn't require miniccc agent

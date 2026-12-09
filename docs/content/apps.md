@@ -256,7 +256,8 @@ A `dport` of `VNC` forwards to the VNC console of the VM. Other forwards need a
 in the VM when the `post-start` stage runs. If the agent is not active, phēnix
 does not create the forward. phēnix creates these forwards as the user `bot`,
 so you must [activate](tunneler.md#activate-id) them in your tunneler. phēnix
-reads this annotation even when `phenix/default-apps` is `false`.
+reads this annotation even when `phenix/default-apps` is `false`. A dry run
+creates no forwards.
 
 ```yaml title="port forwards for one VM"
 spec:
@@ -470,8 +471,9 @@ The app configures each topology node of type `Router` or `Firewall` with an
 `os_type` of `vyatta`, `vyos`, or `minirouter`. For Vyatta and VyOS, it
 generates a configuration in the `pre-start` stage and injects it into the
 router's disk. For minirouter, it sends minimega `router` commands in the
-`post-start` stage. The `os_type` `linux` is deprecated and gets the Vyatta
-configuration. The app skips external nodes and nodes with
+`post-start` stage. A dry run checks these commands but does not send them.
+The `os_type` `linux` is deprecated and gets the Vyatta configuration. The app
+skips external nodes and nodes with
 [`phenix/default-apps: false`](#disable-default-apps-for-a-vm).
 
 #### vrouter Example
@@ -886,6 +888,7 @@ The taps are created on the experiment host running the fewest VMs, the first
 by name among hosts with equally few, so every run places them the same way.
 Each tap must name a different VLAN. When `externalAccess.enabled` is `true`,
 `ip` must be an address in CIDR form, such as `172.20.5.254/24`.
+A dry run checks the taps but does not create them.
 
 The following is an example of how the `tap` app can be configured via a
 [`Scenario`](configuration.md#scenario) configuration, showing all the possible options.
