@@ -4028,7 +4028,8 @@ quotes) in one of these forms:</p>
 in the VM when the <code>post-start</code> stage runs. If the agent is not active, phēnix
 does not create the forward. phēnix creates these forwards as the user <code>bot</code>,
 so you must <a href="../tunneler/#activate-id">activate</a> them in your tunneler. phēnix
-reads this annotation even when <code>phenix/default-apps</code> is <code>false</code>.</p>
+reads this annotation even when <code>phenix/default-apps</code> is <code>false</code>. A dry run
+creates no forwards.</p>
 <div class="language-yaml highlight"><span class="filename">port forwards for one VM</span><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">spec</span><span class="p">:</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">nodes</span><span class="p">:</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">annotations</span><span class="p">:</span>
@@ -4220,8 +4221,9 @@ traffic reaches the other VMs that have a serial interface in the same subnet
 <code>os_type</code> of <code>vyatta</code>, <code>vyos</code>, or <code>minirouter</code>. For Vyatta and VyOS, it
 generates a configuration in the <code>pre-start</code> stage and injects it into the
 router's disk. For minirouter, it sends minimega <code>router</code> commands in the
-<code>post-start</code> stage. The <code>os_type</code> <code>linux</code> is deprecated and gets the Vyatta
-configuration. The app skips external nodes and nodes with
+<code>post-start</code> stage. A dry run checks these commands but does not send them.
+The <code>os_type</code> <code>linux</code> is deprecated and gets the Vyatta configuration. The app
+skips external nodes and nodes with
 <a href="#disable-default-apps-for-a-vm"><code>phenix/default-apps: false</code></a>.</p>
 <h4 id="vrouter-example">vrouter Example<a class="headerlink" href="#vrouter-example" title="Permanent link">¶</a></h4>
 <p>The following is an example of how the <code>vrouter</code> app can be configured via a
@@ -4734,7 +4736,8 @@ preserve backwards compatibility.</p>
 <p>The taps are created on the experiment host running the fewest VMs, the first
 by name among hosts with equally few, so every run places them the same way.
 Each tap must name a different VLAN. When <code>externalAccess.enabled</code> is <code>true</code>,
-<code>ip</code> must be an address in CIDR form, such as <code>172.20.5.254/24</code>.</p>
+<code>ip</code> must be an address in CIDR form, such as <code>172.20.5.254/24</code>.
+A dry run checks the taps but does not create them.</p>
 <p>The following is an example of how the <code>tap</code> app can be configured via a
 <a href="../configuration/#scenario"><code>Scenario</code></a> configuration, showing all the possible options.</p>
 <div class="admonition note">
