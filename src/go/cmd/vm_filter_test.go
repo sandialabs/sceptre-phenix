@@ -467,7 +467,7 @@ func newTestRestartCmd() *cobra.Command {
 func TestVMTargetNamesForCommand_MissingExperimentName(t *testing.T) {
 	c := newTestRestartCmd()
 
-	_, _, err := vmTargetNamesForCommand(c, nil)
+	_, _, err := vmTargetNamesForCommand(c, nil, false)
 	if err == nil {
 		t.Fatal("expected error when no args provided")
 	}
@@ -476,7 +476,7 @@ func TestVMTargetNamesForCommand_MissingExperimentName(t *testing.T) {
 func TestVMTargetNamesForCommand_SingleVMByPositionalArg(t *testing.T) {
 	c := newTestRestartCmd()
 
-	expName, names, err := vmTargetNamesForCommand(c, []string{"my-exp", "vm-1"})
+	expName, names, err := vmTargetNamesForCommand(c, []string{"my-exp", "vm-1"}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +494,7 @@ func TestVMTargetNamesForCommand_MissingVMNameWithoutFlag(t *testing.T) {
 	c := newTestRestartCmd()
 
 	// Only experiment name, no vm name, no --label flag → error
-	_, _, err := vmTargetNamesForCommand(c, []string{"my-exp"})
+	_, _, err := vmTargetNamesForCommand(c, []string{"my-exp"}, false)
 	if err == nil {
 		t.Fatal("expected error when VM name is missing and --label not set")
 	}
@@ -507,7 +507,7 @@ func TestVMTargetNamesForCommand_EmptyLabelFlagReturnsError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err := vmTargetNamesForCommand(c, []string{"my-exp"})
+	_, _, err := vmTargetNamesForCommand(c, []string{"my-exp"}, false)
 	if err == nil {
 		t.Fatal("expected error when --label flag set but produces no filters after normalization")
 	}

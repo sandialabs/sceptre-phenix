@@ -399,12 +399,21 @@ func filterVMInfo(vms []mm.VM, rawFilters []string) ([]mm.VM, error) {
 	return filtered, nil
 }
 
-func vmTargetNamesForCommand(cmd *cobra.Command, args []string) (string, []string, error) {
+// When running is set, as for a command that changes VMs in minimega, it refuses an experiment that does not run
+// before it asks minimega anything: minimega would create the stopped experiment's namespace and answer only that it
+// has no such VM.
+func vmTargetNamesForCommand(cmd *cobra.Command, args []string, running bool) (string, []string, error) {
 	if len(args) < 1 {
 		return "", nil, errors.New("must provide an experiment name")
 	}
 
 	expName := args[0]
+
+	if running {
+		if _, err := vm.CheckTarget(expName, "", true); err != nil {
+			return "", nil, err //nolint:wrapcheck // CheckTarget names the experiment
+		}
+	}
 
 	if !cmd.Flags().Changed("label") {
 		if len(args) != pauseArgs {
@@ -440,7 +449,7 @@ func vmTargetNamesForCommand(cmd *cobra.Command, args []string) (string, []strin
 // Calls the appropriate VM API function for a command with one or more VMs specified by the user and handles error humanization and logging for the command
 // This function assumes that the function passed to fn accepts two string arguments for the experiment name and VM name and returns an error if the operation was unsuccessful.
 func processVariableVMsArgument(fn func(expName, vmName string) error, cmd *cobra.Command, args []string, opDesc, opPast string) error {
-	expName, vmNames, err := vmTargetNamesForCommand(cmd, args)
+	expName, vmNames, err := vmTargetNamesForCommand(cmd, args, true)
 	if err != nil {
 		return err
 	}
@@ -477,7 +486,7 @@ func processVMChange(cmd *cobra.Command, args []string, dry dryRun, c vmChange) 
 		return processVariableVMsArgument(withoutContext(c.change), cmd, args, c.desc, c.past)
 	}
 
-	expName, vmNames, err := vmTargetNamesForCommand(cmd, args)
+	expName, vmNames, err := vmTargetNamesForCommand(cmd, args, true)
 	if err != nil {
 		return err
 	}
@@ -800,7 +809,7 @@ func newVMRedeployCmd() *cobra.Command {
 		Long:              desc,
 		ValidArgsFunction: vmArgsCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			expName, vmNames, err := vmTargetNamesForCommand(cmd, args)
+			expName, vmNames, err := vmTargetNamesForCommand(cmd, args, false)
 			if err != nil {
 				return err
 			}
@@ -1136,7 +1145,7 @@ func newVMSetCmd() *cobra.Command {
 		ValidArgsFunction: vmArgsCompletion,
 
 		RunE: func(cmd *cobra.Command, args []string) error {
-			expName, vmNames, err := vmTargetNamesForCommand(cmd, args)
+			expName, vmNames, err := vmTargetNamesForCommand(cmd, args, false)
 			if err != nil {
 				return err
 			}

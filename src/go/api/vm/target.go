@@ -11,8 +11,8 @@ import (
 	"phenix/util/mm/mmcli"
 )
 
-// CheckTarget reads the experiment expName and checks that its topology has the VM vmName and, if running is set,
-// that the experiment runs. Its error wraps the store's error when the experiment cannot be read, mm.ErrVMNotFound
+// CheckTarget reads the experiment expName and checks that its topology has the VM vmName, unless vmName is "", and,
+// if running is set, that the experiment runs. Its error wraps the store's error when the experiment cannot be read, mm.ErrVMNotFound
 // when the topology does not have the VM, and ErrExperimentNotRunning when the experiment must run and does not.
 func CheckTarget(expName, vmName string, running bool) (*types.Experiment, error) {
 	exp, err := experiment.Get(expName)
@@ -20,7 +20,7 @@ func CheckTarget(expName, vmName string, running bool) (*types.Experiment, error
 		return nil, fmt.Errorf("getting experiment %s: %w", expName, err)
 	}
 
-	if topo := exp.Spec.Topology(); topo == nil || topo.FindNodeByName(vmName) == nil {
+	if topo := exp.Spec.Topology(); vmName != "" && (topo == nil || topo.FindNodeByName(vmName) == nil) {
 		return nil, &mm.VMNotFoundError{Err: fmt.Errorf("VM %s not found in experiment %s", vmName, expName)}
 	}
 
