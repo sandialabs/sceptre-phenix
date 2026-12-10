@@ -22,6 +22,7 @@ import (
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
 	"phenix/types/version"
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/file"
 	"phenix/util/freshness"
@@ -501,6 +502,10 @@ func Create(ctx context.Context, opts ...CreateOption) error {
 
 	if len(o.defaultBridge) > MaxBridgeNameLength {
 		return fmt.Errorf("default bridge name must be %d characters or less", MaxBridgeNameLength)
+	}
+
+	if err := checkCreateVLANRange(o.vlanMin, o.vlanMax); err != nil {
+		return err
 	}
 
 	if err := validateCreateAnnotations(o.annotations, o.nodeAnnotations); err != nil {
@@ -1887,4 +1892,20 @@ func waitedOnC2Clients(pending map[string]map[string]bool) []mm.C2ClientRef {
 	})
 
 	return refs
+}
+
+// checkCreateVLANRange returns an error wrapping ErrInvalidVLANRange unless the
+// range minID–maxID of a new experiment is within 1–4094, lowest first, where
+// 0 leaves an end open, as vlan.CheckRange and the start of an experiment
+// check it.
+func checkCreateVLANRange(minID, maxID int) error {
+	valid := func(id int) bool { return id == 0 || (id >= v1.MinVLANID && id <= v1.MaxVLANID) }
+
+	if !valid(minID) || !valid(maxID) || (minID != 0 && maxID != 0 && minID > maxID) {
+		return fmt.Errorf(
+			"%w: the range %d–%d is not within %d–%d, lowest first", ErrInvalidVLANRange, minID, maxID, v1.MinVLANID, v1.MaxVLANID,
+		)
+	}
+
+	return nil
 }
