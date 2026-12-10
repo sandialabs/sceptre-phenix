@@ -32,14 +32,6 @@ RUN export DEBIAN_FRONTEND=noninteractive \
     xz-utils \
   && rm -rf /var/lib/apt/lists/*
 
-# For networks that intercept TLS: INSTALL_CERTS lists CA certificate URLs, as
-# in docker/Dockerfile. The variables make prek and Node.js use the system CAs.
-ARG INSTALL_CERTS=
-COPY docker/install-certs.sh /tmp/install-certs.sh
-RUN /tmp/install-certs.sh && rm /tmp/install-certs.sh
-ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
-  NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
-
 COPY --from=go /usr/local/go /usr/local/go
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
@@ -63,5 +55,15 @@ RUN echo "ubuntu ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/ubuntu \
   && chmod 0440 /etc/sudoers.d/ubuntu \
   && mkdir -p /go/pkg/mod /home/ubuntu/.cache/go-build /home/ubuntu/.local/bin \
   && chown -R ubuntu:ubuntu /go /home/ubuntu/.cache /home/ubuntu/.local
+
+# For networks that intercept TLS: INSTALL_CERTS lists CA certificate URLs, as
+# in docker/Dockerfile. The variables make prek and Node.js use the system CAs.
+# This step is last, so a build with INSTALL_CERTS reuses each earlier layer of
+# the published image (cacheFrom in devcontainer.json).
+ARG INSTALL_CERTS=
+COPY docker/install-certs.sh /tmp/install-certs.sh
+RUN /tmp/install-certs.sh && rm /tmp/install-certs.sh
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+  NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 
 USER ubuntu

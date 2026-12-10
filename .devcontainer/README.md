@@ -65,6 +65,14 @@ container.
 running a nested daemon. Docker Desktop already runs a Linux VM. A nested
 second daemon duplicates image storage and still provides no KVM.
 
+**Published image.** The `devcontainer` workflow builds this `Dockerfile` for
+amd64 and arm64. From `main`, it publishes the image as
+`ghcr.io/sandialabs/sceptre-phenix/devcontainer:latest`. `cacheFrom` in
+`devcontainer.json` names that image, so a local build pulls its layers and
+builds only the layers that differ. The `INSTALL_CERTS` step is last in the
+`Dockerfile`, so a build with certificates also reuses the earlier layers.
+The Docker CLI feature of `devcontainer.json` is still built locally.
+
 **No `GOFLAGS`.** phēnix does not vendor its dependencies. With
 `GOFLAGS=-mod=vendor`, every `go` command fails. Leave `GOFLAGS` unset.
 

@@ -370,6 +370,10 @@ Most GitHub Actions workflows are path-scoped:
   rebuilds and re-attaches them without moving `latest`).
 - `podman.yml` builds the same `docker/Dockerfile` with Podman on each push to
   `main` and on pull requests that change the container files.
+- `devcontainer.yml` builds `.devcontainer/Dockerfile` for amd64 and arm64 on
+  pull requests and pushes to `main` that change the inputs of the image, and
+  weekly. On `main` of `sandialabs/sceptre-phenix` it publishes the image to
+  GHCR, where the `cacheFrom` of `.devcontainer/devcontainer.json` reads it.
 - `stress.yml` repeats the concurrency-heavy Go packages under `-race` weekly,
   and `fuzz.yml` runs every Go fuzz target for a bounded time weekly.
 - `security.yml` reports govulncheck and `npm audit` findings on pull requests

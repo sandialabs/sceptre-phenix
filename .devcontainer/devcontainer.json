@@ -4,6 +4,7 @@
   "build": {
     "dockerfile": "Dockerfile",
     "context": "..",
+    "cacheFrom": ["ghcr.io/sandialabs/sceptre-phenix/devcontainer:latest"],
     "args": {
       "INSTALL_CERTS": "${localEnv:INSTALL_CERTS}"
     }
