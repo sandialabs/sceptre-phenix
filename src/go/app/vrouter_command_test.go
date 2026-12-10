@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
 	"phenix/store"
 	"phenix/types"
@@ -226,6 +227,76 @@ func TestAddChainRules(t *testing.T) {
 
 			if diff := cmp.Diff(tc.want, got); diff != "" {
 				t.Errorf("addChainRules() commands mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// PostStart clears what an earlier post-start staged on a router before it stages the config again, so a second
+// post-start does not fail on an interface address the router already has. A router with nothing staged yet is
+// configured as before; another error clearing it fails PostStart before anything is staged.
+func TestVrouterPostStartClearsTheStagedConfig(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	doNotBoot := false
+	router := &v1.Node{
+		TypeF:     "Router",
+		GeneralF:  &v1.General{HostnameF: "rtr", DoNotBootF: &doNotBoot},
+		HardwareF: &v1.Hardware{OSTypeF: "minirouter"},
+		NetworkF: &v1.Network{
+			InterfacesF: []*v1.Interface{{NameF: "eth0", ProtoF: "static", AddressF: "10.0.0.1", MaskF: 24}},
+		},
+	}
+
+	exp := &types.Experiment{
+		Metadata: store.ConfigMetadata{Name: "exp"},
+		Spec:     &v1.ExperimentSpec{ExperimentNameF: "exp", TopologyF: &v1.TopologySpec{NodesF: []*v1.Node{router}}},
+	}
+
+	configured := []string{"clear router rtr", "router rtr interface 0 10.0.0.1/24", "router rtr commit"}
+
+	for _, tc := range []struct {
+		name    string
+		clear   []*minicli.Response // the hosts' answers to clear router rtr, nil for one success
+		wantErr bool
+		want    []string
+	}{
+		{name: "staged before", want: configured},
+		{name: "nothing staged yet", clear: []*minicli.Response{mmtest.Error("head", "no such router rtr")}, want: configured},
+		{
+			name:    "clear fails",
+			clear:   []*minicli.Response{mmtest.Error("head", "boom")},
+			wantErr: true, want: []string{"clear router rtr"},
+		},
+		{
+			name:  "nothing staged yet, and a host without the router",
+			clear: []*minicli.Response{mmtest.Error("n1", "no such router rtr"), mmtest.Error("n2", "no such vm rtr")},
+			want:  configured,
+		},
+		{
+			name:  "staged before, and a host without the router",
+			clear: []*minicli.Response{mmtest.Text("n1", ""), mmtest.Error("n2", "no such vm rtr")},
+			want:  configured,
+		},
+		{
+			name:    "clear fails on one host",
+			clear:   []*minicli.Response{mmtest.Error("n1", "no such router rtr"), mmtest.Error("n2", "boom")},
+			wantErr: true, want: []string{"clear router rtr"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			received := mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
+				if cmd.Base == "clear router rtr" && tc.clear != nil {
+					return tc.clear
+				}
+
+				return nil
+			})
+
+			if err := new(Vrouter).PostStart(t.Context(), exp); (err != nil) != tc.wantErr {
+				t.Errorf("PostStart() error = %v, want error %t", err, tc.wantErr)
+			}
+
+			if diff := cmp.Diff(tc.want, mmtest.Bases(received())); diff != "" {
+				t.Errorf("PostStart() sent mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
