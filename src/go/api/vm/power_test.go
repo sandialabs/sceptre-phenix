@@ -523,7 +523,7 @@ func injectNode() map[string]any {
 	}
 	node["injections"] = []map[string]any{
 		{"src": "/src/a", "dst": "/dst/a"},
-		{"src": "/src/b", "dst": "/dst/b"},
+		{"src": "/src/b", "dst": "/dst/b c"},
 	}
 
 	return node
@@ -571,7 +571,7 @@ func TestRedeploy(t *testing.T) {
 				"mesh send all file delete " + snapshot,
 				"file delete " + snapshot,
 				"disk snapshot /images/vm1.qc2 " + snapshot,
-				"disk inject " + snapshot + ":2 files /src/a:/dst/a /src/b:/dst/b",
+				"disk inject " + snapshot + ":2 files \"/src/a\":\"/dst/a\" \"/src/b\":\"/dst/b c\"",
 				"vm config disk /phenix/images/" + snapshot + ",writeback",
 			}, launch),
 		},
@@ -583,7 +583,7 @@ func TestRedeploy(t *testing.T) {
 				"mesh send all file delete " + snapshot,
 				"file delete " + snapshot,
 				"disk snapshot /images/new.qc2 " + snapshot,
-				"disk inject " + snapshot + ":3 files /src/a:/dst/a /src/b:/dst/b",
+				"disk inject " + snapshot + ":3 files \"/src/a\":\"/dst/a\" \"/src/b\":\"/dst/b c\"",
 				"vm config disk /phenix/images/" + snapshot,
 			}, launch),
 		},
@@ -595,7 +595,7 @@ func TestRedeploy(t *testing.T) {
 				"mesh send all file delete " + snapshot,
 				"file delete " + snapshot,
 				"disk snapshot /images/vm1.qc2 " + snapshot,
-				"disk inject " + snapshot + ":1 files /src/a:/dst/a /src/b:/dst/b",
+				"disk inject " + snapshot + ":1 files \"/src/a\":\"/dst/a\" \"/src/b\":\"/dst/b c\"",
 				"vm config disk /phenix/images/" + snapshot,
 			}, launch),
 		},
@@ -613,7 +613,7 @@ func TestRedeploy(t *testing.T) {
 				"mesh send all file delete " + snapshot,
 				"file delete " + snapshot,
 				"disk snapshot /images/new.qc2 " + snapshot,
-				"disk inject " + snapshot + ":1 files /src/a:/dst/a /src/b:/dst/b",
+				"disk inject " + snapshot + ":1 files \"/src/a\":\"/dst/a\" \"/src/b\":\"/dst/b c\"",
 				"vm config disk /phenix/images/" + snapshot + ",virtio",
 			}, launch),
 		},
