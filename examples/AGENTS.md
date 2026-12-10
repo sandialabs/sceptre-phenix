@@ -1,38 +1,30 @@
-# Example App Instructions
+# Example apps
 
-Read root [`AGENTS.md`](../AGENTS.md) first, especially its app lifecycle and
-stdout/stderr contracts. These rules apply under `examples/`.
+Read the root [`AGENTS.md`](../AGENTS.md) first: its Rules section has the
+contract of a phēnix app (the stage argument, stdin, stdout, and stderr).
+This file applies to work under `examples/`.
 
-## Scope
+`go/` and `python/` are reference implementations of a phēnix app. Keep each
+one a clear example of the production app contract. Do not add behavior that
+only an example has, or that differs from the platform.
 
-`go/` and `python/` are runnable reference implementations of phēnix apps.
-Changes must remain clear examples of the production app contract, not introduce
-example-only behavior that contradicts the platform.
+## Commands
 
-## Setup and Commands
+`make -C examples help` lists the targets. It does not tell you these:
 
-Python requires 3.12+. `make -C examples install-dev` creates `examples/.venv`;
-set `SYSTEM_PYTHON` when the default interpreter is older.
+- The Python targets make `examples/.venv` and install `phenix-apps` from
+  GitHub (`python/requirements.txt`). `SYSTEM_PYTHON` selects the Python, as
+  in the root file.
+- `example-go` runs `go mod tidy`, which can change `go/go.mod` and
+  `go/go.sum`.
+- No target here lints or formats. Run `make lint` or `make check` from the
+  repository root.
 
-| Purpose | Command |
-|---|---|
-| Build and test Go example | `make -C examples example-go` |
-| Compile and test Python example | `make -C examples example-python` |
-| Test both | `make -C examples test` |
-| Checks as CI runs them | `make check` from the repository root |
-| Lint and format with fixes | `make lint` from the repository root |
-| Run with sample input | `make -C examples run-go` / `run-python` |
+## Conventions
 
-## Conventions and Tests
-
-- Go uses `gofmt`, `golangci-lint`, `log/slog`, and JSON logs on stderr.
-- Python uses Ruff (the `ruff-format` and `ruff-check` hooks in `prek.toml`) and
-  `phenix_apps.common.logger`.
-- Keep stdout exclusively for the resulting experiment JSON.
-- Go tests use the subprocess pattern for arguments, streams, and exit codes.
-- Python tests mock stdin and capture structured stderr.
-- Update `README.md` and `TUTORIAL.md` when example behavior or workflows
-  change.
-
-`.github/workflows/ci.yml` builds/tests the Go example with Go 1.24, and
-`.github/workflows/examples.yml` tests the Python example with Python 3.12. Keep workflow versions, dependencies, and Make targets aligned.
+- Go logs with `log/slog`. Python logs with `phenix_apps.common.logger`.
+- A Go test of arguments, streams, or exit codes runs the test binary again
+  as a subprocess, as `TestPanicRecovery` in `go/main_test.go` does.
+- A Python test mocks `sys.stdin` and reads the logs from captured stderr.
+- When the behavior or the workflow of an example changes, update `README.md`
+  and `TUTORIAL.md` in this directory.

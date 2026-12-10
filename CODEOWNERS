@@ -45,6 +45,27 @@
 # Web UI
 /src/js/                @nblair2 @glattercj @GhostofGoes @activeshadow @jacdavi
 
+# The Builder: its agent instructions, code, tests, and documentation.
+# These lines must follow /docs/, /src/go/, and /src/js/ to take precedence.
+/src/BUILDER.md                     @GhostofGoes
+/src/go/api/builder/                @GhostofGoes
+/src/go/api/config/default/builder.yml @GhostofGoes
+/src/go/cmd/doctor_builder*         @GhostofGoes
+/src/go/types/builder/              @GhostofGoes
+/src/go/web/builder*.go             @GhostofGoes
+/src/go/web/rbac/builder_*          @GhostofGoes
+/src/go/web/testdata/builder-*      @GhostofGoes
+/src/js/plugins/builder-*           @GhostofGoes
+/src/js/src/builder/                @GhostofGoes
+/src/js/src/components/builder/     @GhostofGoes
+/src/js/src/views/Builder.vue       @GhostofGoes
+/src/js/test/builder/               @GhostofGoes
+/src/js/test/plugins/builder-*      @GhostofGoes
+/src/js/e2e/tests/builder-*         @GhostofGoes
+/docs/content/builder/              @GhostofGoes
+/docs/content/images/builder/       @GhostofGoes
+/docs/content/builder/legacy.md     @GhostofGoes @glattercj
+
 # Sandia staff who approve license changes own every LICENSE file.
 # Unanchored and last on purpose, so it wins at any depth.
 LICENSE*                @cmulk @mgaliar @adamsrnmsu

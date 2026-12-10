@@ -4,7 +4,9 @@ name: E2E
 # src/js/e2e/README.md).
 on:
   push:
-    branches: ['**', '!dependabot/**']
+    # Dependabot branches: pull_request runs cover them. '-' is the separator
+    # that .github/dependabot.yml sets, and '/' is the Dependabot default.
+    branches: ['**', '!dependabot-**', '!dependabot/**']
     paths: &paths
       - 'src/js/**'
       - '!src/js/test/**'

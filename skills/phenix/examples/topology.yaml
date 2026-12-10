@@ -16,7 +16,7 @@ spec:
         vcpus: 2
         memory: 2048
         drives:
-          - image: ubuntu.qc2 # image name under <base-dir.phenix>/images
+          - image: ubuntu.qc2 # path under the minimega files directory
       injections:
         - src: /phenix/injects/motd # file on the headnode
           dst: /etc/motd # path inside the VM disk

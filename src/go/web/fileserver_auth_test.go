@@ -172,6 +172,39 @@ func TestFileServerWithoutAKeyHasNoAuth(t *testing.T) {
 	}
 }
 
+// Without a JWT key, a POST of the sign-in form shows the form again with the
+// reason, and sets no cookie.
+func TestFileServerWithoutAKeyRefusesSignIn(t *testing.T) {
+	useFileServerAuth(t, "", "")
+
+	h := newFileServer(":0", "", "").Handler
+
+	got, body := serveFileServer(t, h, loginForm("alice", testPassword), "")
+	if got != (fileServerAnswer{Status: http.StatusOK}) || !strings.Contains(body, "sign-in is disabled") {
+		t.Errorf("POST /login without a key = %+v, want 200 with the reason and no cookie:\n%s", got, body)
+	}
+}
+
+// With a development key the file server signs no one in, as without a key:
+// each request is the user of the key, nothing goes to the sign-in page, and
+// the upload page has no logout link.
+func TestFileServerWithADevKeyHasNoSignIn(t *testing.T) {
+	const key = "dev|alice|global-admin"
+
+	useFileServerAuth(t, key, "")
+
+	h := newFileServer(":0", key, "").Handler
+
+	got, body := serveFileServer(t, h, fileServerGet("/"), "")
+	if diff := cmp.Diff(fileServerAnswer{Status: http.StatusOK}, got); diff != "" {
+		t.Errorf("GET / with a dev key mismatch (-want +got):\n%s", diff)
+	}
+
+	if !strings.Contains(body, "Upload experiment files") || strings.Contains(body, "Logout") {
+		t.Errorf("GET / with a dev key body is not the upload page without a logout link:\n%s", body)
+	}
+}
+
 // With a JWT key, a request without a session goes to the sign-in page; a
 // good sign-in sets the auth cookie and goes to the upload page, which the
 // cookie then opens; logout clears the cookie.
