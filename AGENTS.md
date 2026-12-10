@@ -394,7 +394,9 @@ Most GitHub Actions workflows are path-scoped:
   skip pushes to `dependabot/**` branches, which their pull_request trigger
   covers.
 
-Every job has a timeout. Update affected path filters, inputs, generated
+Every job has a timeout. Each job on a GitHub-hosted Linux VM starts with
+`step-security/harden-runner` in audit mode (container jobs cannot run it).
+Update affected path filters, inputs, generated
 artifacts, tool versions, and local-equivalent commands together. Preserve
 least-privilege permissions, supported action versions, lockfile caches, and
 shared version values.

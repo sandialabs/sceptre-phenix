@@ -24,6 +24,10 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
       - name: Check the commit subjects
         env:
           GH_TOKEN: ${{ github.token }}
