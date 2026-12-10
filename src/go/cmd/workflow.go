@@ -3,11 +3,13 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"phenix/types/setfield"
 	"phenix/util/common"
 	"phenix/util/sigterm"
 )
@@ -20,6 +22,7 @@ const (
 	configsDirName             = "phenix-configs"
 	optionWorkflowDryRun       = "workflow-dry-run"
 	optionWorkflowVariables    = "workflow-variables"
+	optionWorkflowSets         = "workflow-sets"
 	optionInjectsBase          = "base-dir.injects"
 	optionFollowInjectSymlinks = "follow-inject-symlinks"
 	workflowDateLayout         = "20060102150405MST"
@@ -104,7 +107,11 @@ const (
   A missing input skips its step. -n stops after step 2. A plan that
   would restart a running experiment needs -f. Progress is logged at the
   info level, so --log.level warn hides it. Skipped steps, and an apply
-  that changes no experiment (action none), are logged as warnings.`
+  that changes no experiment (action none), are logged as warnings.` + setHelp + `
+
+  Fields are set after the variables are filled in and before the configs
+  are validated. --restart=<bool> is shorthand for --set
+  spec.auto.restart=<bool>; if both are given, --set wins.`
 
 	workflowApplyExample = `
   # Deploy by path; the branch name is the directory name, helloworld
@@ -121,6 +128,13 @@ const (
 
   # Allow restarting the running experiment
   phenix workflow apply helloworld -f
+
+  # Update the configs without starting or restarting the experiment, even
+  # if phenix.yml has auto.restart: true
+  phenix workflow apply helloworld --restart=false
+
+  # Give plc1 more memory for this run; the topology file is not changed
+  phenix workflow apply helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'
 
   # Deploy under another branch name; injects go to <base-dir.injects>/helloworld-2
   phenix workflow apply helloworld -b helloworld-2
@@ -209,6 +223,7 @@ func newWorkflowApplyCmd() *cobra.Command {
 	addWorkflowSourceFlags(cmd)
 	cmd.Flags().BoolP("dry-run", "n", false, "check every config and the workflow config, log the server's plan, and change nothing")
 	cmd.Flags().BoolP("force", "f", false, "allow apply to stop, reconfigure and restart a running experiment")
+	cmd.Flags().Bool("restart", false, "the same as --set spec.auto.restart=<bool>")
 	cmd.Flags().Bool(
 		optionFollowInjectSymlinks, false,
 		"follow symlinks in phenix-injects/ and copy targets as regular files and directories",
@@ -231,13 +246,19 @@ func addWorkflowSourceFlags(cmd *cobra.Command) {
 		"workflow config, relative to the topology directory unless absolute",
 	)
 	addVarFlags(cmd)
+	addSetFlag(cmd)
 }
 
 // sourceOptionsFromFlags builds the source options from the flags that
 // [addWorkflowSourceFlags] adds and the global settings the root command set
-// up. The error is that of [branchNameFromFlags].
+// up. The error is that of [branchNameFromFlags] or of a --set value.
 func sourceOptionsFromFlags(cmd *cobra.Command) (sourceOptions, error) {
 	name, err := branchNameFromFlags(cmd.Flags())
+	if err != nil {
+		return sourceOptions{}, err
+	}
+
+	sets, err := setsFromFlags(cmd)
 	if err != nil {
 		return sourceOptions{}, err
 	}
@@ -252,6 +273,7 @@ func sourceOptionsFromFlags(cmd *cobra.Command) (sourceOptions, error) {
 		Env:            vars.Flags,
 		EnvFiles:       vars.EnvFiles,
 		Environ:        vars.Environ,
+		Sets:           sets,
 	}, nil
 }
 
@@ -264,12 +286,26 @@ func applyOptionsFromFlags(cmd *cobra.Command) (applyOptions, error) {
 		return applyOptions{}, err
 	}
 
+	sets := src.Sets
+
+	// --restart comes first, so a --set of the same field wins.
+	if cmd.Flags().Changed("restart") {
+		restart := "spec.auto.restart=" + strconv.FormatBool(mustGet(cmd.Flags().GetBool, "restart"))
+		parsed, err := setfield.Parse([]string{restart})
+		if err != nil {
+			return applyOptions{}, err
+		}
+
+		sets = append(parsed, sets...)
+	}
+
 	return applyOptions{
 		Name:                 src.Name,
 		Config:               src.Config,
 		ConfigExplicit:       src.ConfigExplicit,
 		DryRun:               mustGet(cmd.Flags().GetBool, "dry-run"),
 		Force:                mustGet(cmd.Flags().GetBool, "force"),
+		Sets:                 sets,
 		Socket:               common.UnixSocket,
 		InjectsBase:          common.InjectsBase,
 		TopologiesBase:       src.TopologiesBase,

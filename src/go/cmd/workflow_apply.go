@@ -12,6 +12,7 @@ import (
 	"github.com/lmittmann/tint"
 
 	"phenix/api/workflow"
+	"phenix/types/setfield"
 	"phenix/util/envsubst"
 	"phenix/util/plog"
 )
@@ -30,12 +31,14 @@ const (
 // Name means the base name of the topology directory, and Config is relative
 // to that directory unless absolute. Env, EnvFiles and Environ are the
 // sources of the variables: the -e values, the env files and the shell.
+// Sets are the --set values, --restart first.
 type applyOptions struct {
 	Name                 string
 	Config               string
 	ConfigExplicit       bool
 	DryRun               bool
 	Force                bool
+	Sets                 []setfield.Set
 	Socket               string
 	InjectsBase          string
 	TopologiesBase       string
@@ -49,13 +52,15 @@ type applyOptions struct {
 
 // configFile is a config file with its variables filled in. A value holds no
 // line break, so the line numbers in the explained validation errors of Body
-// match the file. Raw is the file as written, which the requests send.
+// match the file. Raw is the file as written, which the requests send, with
+// Sets, the --set values that change the config.
 type configFile struct {
 	Path        string
 	Kind        string
 	ContentType string
 	Body        []byte
 	Raw         []byte
+	Sets        []string
 }
 
 // applyRun is one workflow apply of a resolved topology directory. injects,
@@ -162,7 +167,7 @@ func (r *applyRun) dryRunConfigs(ctx context.Context, configs []configFile) ([]s
 	definedBy := map[string]string{}
 
 	rejected, err := r.forEachConfig(ctx, stepPlan, "dry run of", configs, func(cfg configFile, file string) error {
-		result, err := r.client.configDryRun(ctx, r.name, cfg.Raw, cfg.ContentType)
+		result, err := r.client.configDryRun(ctx, r.name, cfg.Raw, cfg.ContentType, cfg.Sets)
 		if err != nil {
 			return err
 		}
@@ -223,7 +228,7 @@ func (r *applyRun) dryRunWorkflow(
 
 	file := r.rel(wfConfig.Path)
 
-	result, err := r.client.apply(ctx, r.name, wfConfig.Raw, wfConfig.ContentType, nil, true, pending, "")
+	result, err := r.client.apply(ctx, r.name, wfConfig.Raw, wfConfig.ContentType, wfConfig.Sets, nil, true, pending, "")
 	if err != nil {
 		logValidation(stepPlan, file, wfConfig.Kind, err)
 
@@ -307,7 +312,7 @@ func (r *applyRun) upsert(ctx context.Context, configs []configFile) error {
 			return err
 		}
 
-		if err := r.client.upsertConfig(ctx, r.name, cfg.Raw, cfg.ContentType); err != nil {
+		if err := r.client.upsertConfig(ctx, r.name, cfg.Raw, cfg.ContentType, cfg.Sets); err != nil {
 			return mayStillFinish(ctx, err)
 		}
 
@@ -352,7 +357,7 @@ func (r *applyRun) apply(ctx context.Context, wfConfig *configFile, plan workflo
 	)
 	plog.Debug(plog.TypeSystem, "workflow tags", "step", stepApply, "tags", strings.Join(tags, ","))
 
-	result, err := r.client.apply(ctx, r.name, wfConfig.Raw, wfConfig.ContentType, tags, false, nil, plan.Action)
+	result, err := r.client.apply(ctx, r.name, wfConfig.Raw, wfConfig.ContentType, wfConfig.Sets, tags, false, nil, plan.Action)
 	if err != nil {
 		return mayStillFinish(ctx, r.requestError("applying "+file, err))
 	}

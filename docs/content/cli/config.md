@@ -72,6 +72,14 @@ Create or update configurations from files
   default is an error, and so is a -e variable that no file uses: the
   command then changes nothing. Write ${NAME:} for an optional variable and
   $${NAME} for the literal text ${NAME}.
+
+  -s, --set changes one field of a config for this run only; the files on
+  disk stay as they are. Write it as [Kind/name:]spec.path=value, where the
+  value is YAML. Pick a list item by index, as in spec.nodes[0], or by one
+  of its fields, as in
+  spec.nodes[general.hostname=plc1].hardware.memory=4096. Kind/name: is
+  only needed when more than one config has the field. The command fails
+  if the field doesn't exist or the value is the wrong type.
 ```
 
 ```text
@@ -85,6 +93,7 @@ phenix config apply topology.yml scenario.yml
 phenix config apply -f topology.yml -f scenario.yml
 phenix config apply ./configs/* --dry-run
 phenix config apply topology.yml -e NODES=3 --env-file site.env
+phenix config apply topology.yml --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'
 ```
 
 ### Options
@@ -95,6 +104,7 @@ phenix config apply topology.yml -e NODES=3 --env-file site.env
       --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
   -f, --filename stringArray   Configuration file to apply (repeatable); the same as an argument
   -h, --help                   help for apply
+  -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
       --skip-validation        Skip schema validation of new configurations (updates are always validated)
 ```
 
@@ -128,8 +138,16 @@ Create a configuration(s)
   command then changes nothing. Write ${NAME:} for an optional variable and
   $${NAME} for the literal text ${NAME}.
 
-  The command reads every file and checks every variable before it stores a
-  configuration.
+  The command reads every file, checks every variable, sets every field and
+  validates every config before it stores a configuration.
+
+  -s, --set changes one field of a config for this run only; the files on
+  disk stay as they are. Write it as [Kind/name:]spec.path=value, where the
+  value is YAML. Pick a list item by index, as in spec.nodes[0], or by one
+  of its fields, as in
+  spec.nodes[general.hostname=plc1].hardware.memory=4096. Kind/name: is
+  only needed when more than one config has the field. The command fails
+  if the field doesn't exist or the value is the wrong type.
 ```
 
 ```text
@@ -142,6 +160,7 @@ phenix config create </path/to/filename> ... [flags]
 phenix config create topology.yml scenario.yml
 phenix config create ./configs/*.yml
 phenix config create topology.yml -e NODES=3 --env-file site.env
+phenix config create topology.yml --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'
 ```
 
 ### Options
@@ -150,6 +169,7 @@ phenix config create topology.yml -e NODES=3 --env-file site.env
   -e, --env stringArray        set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
       --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
   -h, --help                   help for create
+  -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
       --skip-validation        Skip configuration spec validation against schema
 ```
 
@@ -265,6 +285,14 @@ Show how configuration files differ from the stored configurations
   default is an error, and so is a -e variable that no file uses: the
   command then changes nothing. Write ${NAME:} for an optional variable and
   $${NAME} for the literal text ${NAME}.
+
+  -s, --set changes one field of a config for this run only; the files on
+  disk stay as they are. Write it as [Kind/name:]spec.path=value, where the
+  value is YAML. Pick a list item by index, as in spec.nodes[0], or by one
+  of its fields, as in
+  spec.nodes[general.hostname=plc1].hardware.memory=4096. Kind/name: is
+  only needed when more than one config has the field. The command fails
+  if the field doesn't exist or the value is the wrong type.
 ```
 
 ```text
@@ -277,6 +305,7 @@ phenix config diff <file>... [flags]
 phenix config diff topology.yml
 phenix config diff ./configs/*
 phenix config diff topology.yml -e NODES=3 --env-file site.env
+phenix config diff topology.yml --set 'spec.nodes[0].hardware.memory=4096'
 ```
 
 ### Options
@@ -285,6 +314,7 @@ phenix config diff topology.yml -e NODES=3 --env-file site.env
   -e, --env stringArray        set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
       --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
   -h, --help                   help for diff
+  -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
 ```
 
 ## phenix config edit

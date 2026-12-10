@@ -337,7 +337,8 @@ func GetOptions(w http.ResponseWriter, r *http.Request) error {
 
 	// workflow-dry-run tells clients the workflow endpoints honor dryRun,
 	// pending and expect; older servers ignore them and apply for real.
-	// workflow-variables tells them the endpoints take the multipart request.
+	// workflow-variables tells them the endpoints take the multipart request,
+	// and workflow-sets that the request may have a sets part.
 	options := map[string]any{
 		"bridge-mode":        common.BridgeMode,
 		"deploy-mode":        common.DeployMode,
@@ -345,6 +346,7 @@ func GetOptions(w http.ResponseWriter, r *http.Request) error {
 		"base-dir.injects":   common.InjectsBase,
 		"workflow-dry-run":   true,
 		"workflow-variables": true,
+		"workflow-sets":      true,
 	}
 
 	body, err := json.Marshal(options)

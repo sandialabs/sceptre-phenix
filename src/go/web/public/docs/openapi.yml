@@ -10906,6 +10906,8 @@ paths:
                 contentType: application/json, application/x-yaml
               variables:
                 contentType: application/json
+              sets:
+                contentType: application/json
       responses:
         "200":
           description: dry run; nothing was stored
@@ -11113,6 +11115,8 @@ paths:
                 contentType: application/json, application/x-yaml
               variables:
                 contentType: application/json
+              sets:
+                contentType: application/json
       responses:
         "200":
           description: plan carried out, or only returned when dryRun is true
@@ -11200,7 +11204,8 @@ paths:
         phenix workflow apply refuses servers without it.
         workflow-variables is true when both routes take a multipart/form-data
         body with variables. phenix workflow apply refuses servers without it
-        too.
+        too. workflow-sets is true when that body may have a sets part;
+        phenix workflow apply with --set refuses servers without it.
       operationId: getOptions
       responses:
         "200":
@@ -22107,7 +22112,7 @@ components:
       description: >-
         A request body for POST /workflow/configs/{branch} and
         POST /workflow/apply/{branch} with exactly one `config` part and
-        exactly one `variables` part. Any other part, a second part of the
+        exactly one `variables` part, and at most one `sets` part. Any other part, a second part of the
         same name, a `config` part of another Content-Type, or a `variables`
         part that is larger than 1 MiB, that is not a JSON object of strings,
         that sets a name twice, that has a name that is not a variable name,
@@ -22145,6 +22150,22 @@ components:
           example:
             SITE: lab
           additionalProperties:
+            type: string
+        sets:
+          title: "Sets"
+          description: >-
+            A JSON array of fields to set after the variables are filled in
+            and before the config is validated, each as
+            [Kind/name:]spec.path=value. A list item is [index] or
+            [field.path=value], such as
+            spec.nodes[general.hostname=plc1].hardware.memory=4096. The value
+            is YAML. Kind/name, if given, must name the config of the request.
+            An unknown field, a list item that does not exist and a value of
+            the wrong type get 400. The sets are in the body because a value
+            can be a secret.
+          type: array
+          example: ["spec.nodes[0].hardware.memory=4096"]
+          items:
             type: string
     Options:
       title: "Options"
@@ -22185,6 +22206,12 @@ components:
           description: >
             true when POST /workflow/configs/{branch} and POST /workflow/apply/{branch}
             take a multipart/form-data body with a config part and a variables part
+        workflow-sets:
+          title: "Workflow Sets"
+          example: true
+          type: boolean
+          description: >
+            true when that multipart/form-data body may have a sets part
     VLANList:
       title: VLAN List
       type: object
