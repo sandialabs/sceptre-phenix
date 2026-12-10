@@ -947,7 +947,7 @@ func TestMemorySnapshotNamesTheDump(t *testing.T) {
 		t.Fatalf("MemorySnapshot(%q) error = %v, want nil", "", err)
 	}
 
-	want := regexp.MustCompile(`^/phenix/images/` + testExp + `/files/vm1_\d{8}_\d{4}\.elf$`)
+	want := regexp.MustCompile(`^/phenix/images/` + testExp + `/files/vm1_\d{8}_\d{6}\.elf$`)
 	if !want.MatchString(got) {
 		t.Errorf("MemorySnapshot(%q) = %q, want %s", "", got, want)
 	}

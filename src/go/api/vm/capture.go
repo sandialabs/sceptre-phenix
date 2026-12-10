@@ -14,6 +14,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/util/file"
 	"phenix/util/mm"
+	"phenix/util/plog"
 )
 
 var (
@@ -469,6 +470,7 @@ func startMatchingCaptures(
 		matchedVMs []string
 		started    = make(map[string]struct{})
 		committed  = context.WithoutCancel(ctx)
+		taken      = captureExists(expName)
 	)
 
 	for _, v := range vms {
@@ -479,7 +481,12 @@ func startMatchingCaptures(
 				continue
 			}
 
-			filename := fmt.Sprintf("%s_%d_%s.pcap", v.Name, iface, getTimestamp(time.Now()))
+			filename, err := captureName(v.Name, iface, time.Now(), taken)
+			if err != nil {
+				plog.Warn(plog.TypeSystem, "naming a capture", "exp", expName, "vm", v.Name, "iface", iface, "err", err)
+
+				continue
+			}
 
 			// once one is started, start the rest
 			run := ctx
@@ -487,7 +494,7 @@ func startMatchingCaptures(
 				run = committed
 			}
 
-			err := StartCaptureForVM(run, &v, expName, v.Name, iface, filename, opts)
+			err = StartCaptureForVM(run, &v, expName, v.Name, iface, filename, opts)
 			if err == nil {
 				started[captureKey(v.Name, iface)] = struct{}{}
 				vmStarted = true
@@ -509,6 +516,48 @@ func startMatchingCaptures(
 	file.InvalidateExperimentFiles(expName)
 
 	return matchedVMs, started, nil
+}
+
+// maxCaptureSuffix is the highest _<n> captureName tries after a capture's name.
+const maxCaptureSuffix = 99
+
+// errCaptureNamesTaken is captureName's error when the name and every _<n> after it are taken.
+var errCaptureNamesTaken = errors.New("every capture name for this second is taken")
+
+// captureName is the file name of a capture of interface iface of VM vmName started at now:
+// <vm>_<iface>_<timestamp>.pcap, or, when taken reports that name, with the first _<n> up to _99 after the timestamp
+// that taken does not report. minimega truncates a capture file that exists.
+func captureName(vmName string, iface int, now time.Time, taken func(string) bool) (string, error) {
+	base := fmt.Sprintf("%s_%d_%s", vmName, iface, getTimestamp(now))
+
+	if !taken(base) {
+		return base + ".pcap", nil
+	}
+
+	for n := 1; n <= maxCaptureSuffix; n++ {
+		if name := fmt.Sprintf("%s_%d", base, n); !taken(name) {
+			return name + ".pcap", nil
+		}
+	}
+
+	return "", fmt.Errorf("%w: %s", errCaptureNamesTaken, base)
+}
+
+// captureExists reports whether a capture file of the experiment named expName, by its name without the extension,
+// exists in the experiment's files directory as a pcap or pcapng file. When the check fails it reports no file.
+func captureExists(expName string) func(string) bool {
+	return func(name string) bool {
+		exists, err := file.AnyFileExists([]string{
+			captureFile(expName, name, mm.CaptureFormatPcap), captureFile(expName, name, mm.CaptureFormatPcapng),
+		})
+		if err != nil {
+			plog.Warn(plog.TypeSystem, "checking for a capture file", "exp", expName, "name", name, "err", err)
+
+			return false
+		}
+
+		return exists
+	}
 }
 
 // vlanAlias is the alias of the VLAN that minimega reports for an interface, such as EXP_1 for "EXP_1 (101)". A

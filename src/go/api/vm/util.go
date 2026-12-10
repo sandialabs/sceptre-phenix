@@ -308,7 +308,7 @@ func (c cancelableReader) Read(p []byte) (int, error) {
 	}
 }
 
-// getTimestamp is the date, hour and minute of now, for the names of memory dumps and captures.
+// getTimestamp is the date and time of now to the second, for the names of memory dumps and captures.
 func getTimestamp(now time.Time) string {
-	return now.Format("20060102_1504")
+	return now.Format("20060102_150405")
 }

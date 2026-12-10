@@ -141,6 +141,9 @@ type vmCmdMinimega struct {
 	captures [][]string
 	fail     map[string]string
 	version  string // the version answer, "" for mmtest.VersionWithCaptures
+
+	// a `file list <prefix>*` whose prefix, without its leading /, matches lists the file <prefix>ng
+	taken *regexp.Regexp
 }
 
 // vmCmdInfoRow returns the vm info row of a running VM named name on the
@@ -161,6 +164,12 @@ func vmCmdRunning() [][]string {
 func (f vmCmdMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 	if msg, ok := f.fail[cmd.Base]; ok {
 		return []*minicli.Response{mmtest.Error("head", msg)}
+	}
+
+	if pattern, ok := strings.CutPrefix(cmd.Base, "file list /"); ok && f.taken != nil {
+		if prefix := strings.TrimSuffix(pattern, "*"); f.taken.MatchString(prefix) {
+			return []*minicli.Response{mmtest.Tabular("head", []string{"dir", "name", "size"}, []string{"", prefix + "ng", "1"})}
+		}
 	}
 
 	switch cmd.Base {
@@ -185,17 +194,19 @@ func (f vmCmdMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 }
 
 // vmCmdChanges returns the bases of the commands in cmds that change minimega
-// state, with the time in capture file names replaced by TIME.
+// state, with the time in capture file names replaced by TIME. A _<n> after the time stays.
 func vmCmdChanges(cmds []mmtest.Command) []string {
 	var (
-		reads     = regexp.MustCompile(`^(cc client|vm info|vm info summary|capture|host|args|version|mesh send head disk info .*)$`)
-		timestamp = regexp.MustCompile(`_\d{8}_\d{4}\.pcap`)
+		reads = regexp.MustCompile(
+			`^(cc client|vm info|vm info summary|capture|host|args|version|mesh send head disk info .*|file list .*|mesh send all file list .*)$`,
+		)
+		timestamp = regexp.MustCompile(`_\d{8}_\d{6}((?:_\d+)?)\.pcap`)
 		changes   []string
 	)
 
 	for _, base := range mmtest.Bases(cmds) {
 		if !reads.MatchString(base) {
-			changes = append(changes, timestamp.ReplaceAllString(base, "_TIME.pcap"))
+			changes = append(changes, timestamp.ReplaceAllString(base, "_TIME${1}.pcap"))
 		}
 	}
 
@@ -969,11 +980,22 @@ func TestVMCmdCapture(t *testing.T) { //nolint:paralleltest // replaces the phen
 		wantErr   string
 		humanized string
 		maxSize   string // ui.captures.max-size, "" for the default
+		taken     *regexp.Regexp
 	}{
 		{
 			name: "start subnet", args: []string{"start-subnet", "exp", "10.0.0.0/24"},
 			want: []string{
 				"capture pcap vm web 0 exp/files/web_0_TIME.pcapng format=pcapng maxsize=10240M",
+				"capture pcap vm db 0 exp/files/db_0_TIME.pcapng format=pcapng maxsize=10240M",
+			},
+			wantRows: [][3]string{{"db", "1", "/p/db1.pcap"}},
+		},
+		{
+			// web's capture of this second has a pcapng file in the experiment's files, where minimega writes captures
+			name: "start subnet names a capture after a file that exists", args: []string{"start-subnet", "exp", "10.0.0.0/24"},
+			taken: regexp.MustCompile(`^exp/files/web_0_\d{8}_\d{6}\.pcap$`),
+			want: []string{
+				"capture pcap vm web 0 exp/files/web_0_TIME_1.pcapng format=pcapng maxsize=10240M",
 				"capture pcap vm db 0 exp/files/db_0_TIME.pcapng format=pcapng maxsize=10240M",
 			},
 			wantRows: [][3]string{{"db", "1", "/p/db1.pcap"}},
@@ -1123,7 +1145,10 @@ func TestVMCmdCapture(t *testing.T) { //nolint:paralleltest // replaces the phen
 			mm.ForgetCluster()
 			t.Cleanup(mm.ForgetCluster)
 
-			received := mmtest.Use(t, fake.handle)
+			minimega := fake
+			minimega.taken = tt.taken
+
+			received := mmtest.Use(t, minimega.handle)
 
 			output, err := vmCmdOutput(append([]string{"capture"}, tt.args...)...)
 
