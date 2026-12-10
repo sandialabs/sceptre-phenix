@@ -227,14 +227,16 @@ type recordedRequest struct {
 	body        string
 	multipart   bool
 	variables   map[string]string
+	sets        []string
 }
 
 // variablesRequest is a multipart workflow request: the config part, its
-// Content-Type, and the variables.
+// Content-Type, the variables and the sets.
 type variablesRequest struct {
 	config     []byte
 	configType string
 	vars       map[string]string
+	sets       []string
 }
 
 // decodeVariablesBody decodes body, a multipart workflow request whose
@@ -262,6 +264,10 @@ func decodeVariablesBody(typ string, body []byte) (variablesRequest, bool) {
 			req.config, req.configType = text, part.Header.Get("Content-Type")
 		case variablesPartName:
 			if json.Unmarshal(text, &req.vars) != nil {
+				return req, false
+			}
+		case setsPartName:
+			if json.Unmarshal(text, &req.sets) != nil {
 				return req, false
 			}
 		}
@@ -300,11 +306,12 @@ func newFakeServer(t *testing.T, handler http.HandlerFunc) *fakeServer {
 			body:        string(body),
 			multipart:   false,
 			variables:   nil,
+			sets:        nil,
 		}
 
 		if req, ok := decodeVariablesBody(recorded.contentType, body); ok {
 			recorded.contentType, recorded.body = req.configType, string(req.config)
-			recorded.multipart, recorded.variables = true, req.vars
+			recorded.multipart, recorded.variables, recorded.sets = true, req.vars, req.sets
 		}
 
 		fake.mu.Lock()
@@ -582,7 +589,9 @@ func writeJSON(t *testing.T, w http.ResponseWriter, status int, v any) {
 
 // serverOptions returns the options a current phenix server reports.
 func serverOptions(injectsBase string) map[string]any {
-	return map[string]any{optionWorkflowDryRun: true, optionWorkflowVariables: true, optionInjectsBase: injectsBase}
+	return map[string]any{
+		optionWorkflowDryRun: true, optionWorkflowVariables: true, optionWorkflowSets: true, optionInjectsBase: injectsBase,
+	}
 }
 
 // requestLine describes a request as "METHOD path", followed by " dryRun"

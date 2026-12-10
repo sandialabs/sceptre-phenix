@@ -32,12 +32,13 @@ func newConfigDiffCmd() *cobra.Command {
   shows as the same is one that config apply does not change.
 
   The command exits with 0 when no configuration differs, 1 when one or more
-  differ, and 2 when it cannot read or compare a configuration.` + configVarsHelp
+  differ, and 2 when it cannot read or compare a configuration.` + configVarsHelp + setHelp
 
 	example := `
   phenix config diff topology.yml
   phenix config diff ./configs/*
-  phenix config diff topology.yml -e NODES=3 --env-file site.env`
+  phenix config diff topology.yml -e NODES=3 --env-file site.env
+  phenix config diff topology.yml --set 'spec.nodes[0].hardware.memory=4096'`
 
 	cmd := &cobra.Command{
 		Use:     "diff <file>...",
@@ -57,7 +58,12 @@ func newConfigDiffCmd() *cobra.Command {
 				return &exitCodeError{err: err, code: exitDiffError}
 			}
 
-			configs, err := loadFileConfigs(args, vars)
+			sets, err := setsFromFlags(cmd)
+			if err != nil {
+				return &exitCodeError{err: err, code: exitDiffError}
+			}
+
+			configs, err := loadFileConfigs(args, vars, sets)
 			if err != nil {
 				return &exitCodeError{err: err, code: exitDiffError}
 			}
@@ -67,6 +73,7 @@ func newConfigDiffCmd() *cobra.Command {
 	}
 
 	addVarFlags(cmd)
+	addSetFlag(cmd)
 
 	return cmd
 }

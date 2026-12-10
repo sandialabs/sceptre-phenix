@@ -9,9 +9,11 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 
 	"phenix/api/workflow"
 	"phenix/store"
+	"phenix/types/setfield"
 	"phenix/util/envsubst"
 	"phenix/web"
 )
@@ -223,5 +225,58 @@ func TestWorkflowRenderCommand(t *testing.T) {
 		if !lines[example] {
 			t.Errorf("Example is missing %q", example)
 		}
+	}
+}
+
+// TestRunWorkflowRenderSets checks that render prints a config that --set
+// changes as YAML with the field set, and the other files as written.
+func TestRunWorkflowRenderSets(t *testing.T) {
+	dir := newTopologyDir(t, "foo", fullTopology())
+
+	sets, err := setfield.Parse([]string{"spec.auto.restart=false"})
+	if err != nil {
+		t.Fatalf("setfield.Parse() error = %v", err)
+	}
+
+	opts := renderTestOptions(nil, nil)
+	opts.Sets = sets
+
+	var out bytes.Buffer
+
+	if err := runWorkflowRender(&out, opts, dir); err != nil {
+		t.Fatalf("runWorkflowRender() error = %v", err)
+	}
+
+	want := "# phenix-configs/topology.yml\n" + wfTopologyYAML +
+		"---\n# phenix-configs/scenario.yml\n" + wfScenarioYAML +
+		"---\n# phenix.yml\n" +
+		"apiVersion: phenix.sandia.gov/v0\nkind: Workflow\nmetadata: {}\n" +
+		"spec:\n  auto:\n    create: foo\n    restart: false\n  scenario: foo\n  topology: foo\n"
+
+	if diff := cmp.Diff(want, out.String()); diff != "" {
+		t.Errorf("runWorkflowRender() output mismatch (-want +got):\n%s", diff)
+	}
+
+	// A string that plain YAML would not read back as written keeps its text.
+	if opts.Sets, err = setfield.Parse([]string{`spec.auto.create="\nfoo\n"`}); err != nil {
+		t.Fatalf("setfield.Parse() error = %v", err)
+	}
+
+	out.Reset()
+
+	if err := runWorkflowRender(&out, opts, dir); err != nil {
+		t.Fatalf("runWorkflowRender() error = %v", err)
+	}
+
+	_, wf, _ := strings.Cut(out.String(), "# phenix.yml\n")
+
+	var doc map[string]any
+
+	err = yaml.Unmarshal([]byte(wf), &doc)
+	spec, _ := doc["spec"].(map[string]any)
+	auto, _ := spec["auto"].(map[string]any)
+
+	if err != nil || auto["create"] != "\nfoo\n" {
+		t.Errorf("rendered auto.create = %q, %v, want %q", auto["create"], err, "\nfoo\n")
 	}
 }

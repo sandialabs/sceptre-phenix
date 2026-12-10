@@ -11,6 +11,7 @@ import (
 
 	"phenix/api/workflow"
 	"phenix/store"
+	"phenix/types/setfield"
 	"phenix/util/envsubst"
 	"phenix/util/plog"
 )
@@ -25,6 +26,7 @@ type sourceOptions struct {
 	Env            []string
 	EnvFiles       []string
 	Environ        []string
+	Sets           []setfield.Set
 }
 
 // workflowSource is a resolved topology directory: its branch name, its
@@ -113,6 +115,7 @@ func newApplyRun(opts applyOptions, arg string) (*applyRun, error) {
 		Env:            opts.Env,
 		EnvFiles:       opts.EnvFiles,
 		Environ:        opts.Environ,
+		Sets:           opts.Sets,
 	}, arg)
 	if err != nil {
 		return nil, err
@@ -220,11 +223,24 @@ func (r *applyRun) preflight(ctx context.Context) (preflightResult, error) {
 		plog.Info(plog.TypeSystem, "workflow config parsed", "step", stepPreflight, "file", r.rel(wfConfig.Path), "kind", wfConfig.Kind)
 	}
 
+	files := make([]*configFile, 0, len(configs)+1)
+	for i := range configs {
+		files = append(files, &configs[i])
+	}
+
+	if wfConfig != nil {
+		files = append(files, wfConfig)
+	}
+
+	if _, err := setFileFields(files, r.name, r.opts.Sets); err != nil {
+		return preflightResult{}, err
+	}
+
 	return preflightResult{injectsBase: injectsBase, configs: configs, wfConfig: wfConfig, unused: unused}, nil
 }
 
-// checkServer checks that the server answers and supports workflow dry runs
-// and variables, and returns the injects directory to stage into.
+// checkServer checks that the server answers and supports workflow dry runs,
+// variables and, when the command has any, sets, and returns the injects directory to stage into.
 func (r *applyRun) checkServer(ctx context.Context) (string, error) {
 	if r.opts.Socket == "" {
 		return "", errors.New("no phenix unix socket configured; set --unix-socket")
@@ -241,6 +257,11 @@ func (r *applyRun) checkServer(ctx context.Context) (string, error) {
 
 	if supported, _ := serverOpts[optionWorkflowVariables].(bool); !supported {
 		return "", fmt.Errorf("the phenix server at %s does not support workflow variables: update the server", r.opts.Socket)
+	}
+
+	// An older server would ignore the sets and apply the files as written.
+	if supported, _ := serverOpts[optionWorkflowSets].(bool); !supported && len(r.opts.Sets) > 0 {
+		return "", fmt.Errorf("the phenix server at %s does not support --set: update the server", r.opts.Socket)
 	}
 
 	injectsBase := injectsBaseDir(r.opts, serverOpts)

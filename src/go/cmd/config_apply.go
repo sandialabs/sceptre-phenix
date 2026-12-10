@@ -13,6 +13,7 @@ import (
 	"phenix/api/config"
 	"phenix/store"
 	"phenix/types"
+	"phenix/types/setfield"
 	"phenix/util/envsubst"
 	"phenix/util/sigterm"
 )
@@ -44,9 +45,10 @@ func (f fileConfig) label() string {
 // loadFileConfigs reads the configs of the JSON and YAML files at paths, as
 // [readConfigInputs] does, with the variables of vars filled in. Unreadable
 // files come first, then the configs by kind (see [config.ApplyOrder]) in
-// path order. A second file with the same kind and name is an error. A
-// problem with a variable is the error of the call: no config is then read.
-func loadFileConfigs(paths []string, vars *envsubst.Set) ([]fileConfig, error) {
+// path order. A second file with the same kind and name is an error. Then it
+// sets the fields of sets in the configs. A problem with a variable or a set
+// is the error of the call: no config is then read.
+func loadFileConfigs(paths []string, vars *envsubst.Set, sets []setfield.Set) ([]fileConfig, error) {
 	inputs, err := readConfigInputs(paths, vars)
 	if err != nil {
 		return nil, err
@@ -99,6 +101,18 @@ func loadFileConfigs(paths []string, vars *envsubst.Set) ([]fileConfig, error) {
 		}
 
 		definedBy[f.name] = f.path
+	}
+
+	var read []*store.Config
+
+	for _, f := range configs {
+		if f.config != nil {
+			read = append(read, f.config)
+		}
+	}
+
+	if _, err := setfield.Apply(read, sets); err != nil {
+		return nil, fmt.Errorf("--set %w", err)
 	}
 
 	return configs, nil
@@ -158,13 +172,14 @@ func newConfigApplyCmd() *cobra.Command {
 
   With --dry-run, the command checks each configuration as for an apply,
   shows the configurations that it would create or update, and changes
-  nothing.` + configVarsHelp
+  nothing.` + configVarsHelp + setHelp
 
 	example := `
   phenix config apply topology.yml scenario.yml
   phenix config apply -f topology.yml -f scenario.yml
   phenix config apply ./configs/* --dry-run
-  phenix config apply topology.yml -e NODES=3 --env-file site.env`
+  phenix config apply topology.yml -e NODES=3 --env-file site.env
+  phenix config apply topology.yml --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'`
 
 	var dry dryRun
 
@@ -195,7 +210,12 @@ func newConfigApplyCmd() *cobra.Command {
 				return err
 			}
 
-			configs, err := loadFileConfigs(paths, vars)
+			sets, err := setsFromFlags(cmd)
+			if err != nil {
+				return err
+			}
+
+			configs, err := loadFileConfigs(paths, vars, sets)
 			if err != nil {
 				return err
 			}
@@ -208,6 +228,7 @@ func newConfigApplyCmd() *cobra.Command {
 	dry = addDryRunFlag(cmd)
 	cmd.Flags().Bool("skip-validation", false, "Skip schema validation of new configurations (updates are always validated)")
 	addVarFlags(cmd)
+	addSetFlag(cmd)
 
 	_ = cmd.MarkFlagFilename(configFileFlag, "json", "yaml", "yml")
 

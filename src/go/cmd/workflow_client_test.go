@@ -97,7 +97,7 @@ func TestWorkflowClientApply(t *testing.T) {
 			body := []byte("kind: Workflow\n")
 
 			got, err := newWorkflowClient(fake.socket).
-				apply(t.Context(), tt.branch, body, "application/x-yaml", tt.tags, tt.dryRun, tt.pending, tt.expect)
+				apply(t.Context(), tt.branch, body, "application/x-yaml", nil, tt.tags, tt.dryRun, tt.pending, tt.expect)
 			if err != nil {
 				t.Fatalf("apply() error = %v", err)
 			}
@@ -169,7 +169,7 @@ func TestWorkflowClientApplyRefusesOtherDryRunAnswers(t *testing.T) {
 			})
 
 			got, err := newWorkflowClient(fake.socket).
-				apply(t.Context(), "foo", []byte("kind: Workflow\n"), "application/x-yaml", nil, true, nil, "")
+				apply(t.Context(), "foo", []byte("kind: Workflow\n"), "application/x-yaml", nil, nil, true, nil, "")
 
 			if !errors.Is(err, errNoWorkflowDryRun) || err.Error() != tt.want {
 				t.Errorf("apply() error = %v, want %q", err, tt.want)
@@ -190,7 +190,7 @@ func TestWorkflowClientConfigDryRun(t *testing.T) {
 
 	body := []byte("kind: Topology\nmetadata:\n  name: ${BRANCH_NAME}-topo\n")
 
-	got, err := newWorkflowClient(fake.socket).configDryRun(t.Context(), "main", body, "application/x-yaml")
+	got, err := newWorkflowClient(fake.socket).configDryRun(t.Context(), "main", body, "application/x-yaml", nil)
 	if err != nil {
 		t.Fatalf("configDryRun() error = %v", err)
 	}
@@ -252,7 +252,7 @@ func TestWorkflowClientConfigDryRunRefusesOtherAnswers(t *testing.T) {
 				_, _ = io.WriteString(w, tt.body)
 			})
 
-			_, err := newWorkflowClient(fake.socket).configDryRun(t.Context(), "foo", []byte("kind: Topology\n"), "application/x-yaml")
+			_, err := newWorkflowClient(fake.socket).configDryRun(t.Context(), "foo", []byte("kind: Topology\n"), "application/x-yaml", nil)
 
 			want := "the phenix server did not dry-run the config: it answered " + tt.answered +
 				"; it may have stored it; upgrade the phenix server"
@@ -270,7 +270,7 @@ func TestWorkflowClientUpsertConfig(t *testing.T) {
 
 	body := []byte(`{"kind":"Topology"}`)
 
-	if err := newWorkflowClient(fake.socket).upsertConfig(t.Context(), "main", body, "application/json"); err != nil {
+	if err := newWorkflowClient(fake.socket).upsertConfig(t.Context(), "main", body, "application/json", nil); err != nil {
 		t.Fatalf("upsertConfig() error = %v", err)
 	}
 
@@ -357,9 +357,9 @@ func TestWorkflowClientErrors(t *testing.T) {
 
 			client := newWorkflowClient(fake.socket)
 
-			_, applyErr := client.apply(t.Context(), "foo", nil, "application/x-yaml", nil, false, nil, "")
-			_, dryRunErr := client.configDryRun(t.Context(), "foo", nil, "application/x-yaml")
-			upsertErr := client.upsertConfig(t.Context(), "foo", nil, "application/x-yaml")
+			_, applyErr := client.apply(t.Context(), "foo", nil, "application/x-yaml", nil, nil, false, nil, "")
+			_, dryRunErr := client.configDryRun(t.Context(), "foo", nil, "application/x-yaml", nil)
+			upsertErr := client.upsertConfig(t.Context(), "foo", nil, "application/x-yaml", nil)
 			_, optionsErr := client.options(t.Context())
 
 			calls := map[string]error{"apply": applyErr, "configDryRun": dryRunErr, "upsertConfig": upsertErr, "options": optionsErr}
@@ -427,7 +427,7 @@ func TestWorkflowClientTransportErrors(t *testing.T) {
 	t.Run("connection dropped", func(t *testing.T) {
 		fake := newFakeServer(t, func(w http.ResponseWriter, _ *http.Request) { dropConnection(t, w) })
 
-		err := newWorkflowClient(fake.socket).upsertConfig(t.Context(), "foo", []byte("kind: Topology\n"), "application/x-yaml")
+		err := newWorkflowClient(fake.socket).upsertConfig(t.Context(), "foo", []byte("kind: Topology\n"), "application/x-yaml", nil)
 		if !errors.Is(err, errServerUnreachable) {
 			t.Fatalf("upsertConfig() error = %v, want errServerUnreachable", err)
 		}
@@ -444,7 +444,7 @@ func TestWorkflowClientTransportErrors(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		err := newWorkflowClient(fake.socket).upsertConfig(ctx, "foo", nil, "application/x-yaml")
+		err := newWorkflowClient(fake.socket).upsertConfig(ctx, "foo", nil, "application/x-yaml", nil)
 
 		var urlErr *url.Error
 		if !errors.As(err, &urlErr) || !errors.Is(err, context.Canceled) || errors.Is(err, errServerUnreachable) {
@@ -470,7 +470,7 @@ func TestWorkflowClientTransportErrors(t *testing.T) {
 			}
 		})
 
-		err := newWorkflowClient(fake.socket).upsertConfig(ctx, "foo", []byte("kind: Topology\n"), "application/x-yaml")
+		err := newWorkflowClient(fake.socket).upsertConfig(ctx, "foo", []byte("kind: Topology\n"), "application/x-yaml", nil)
 
 		var urlErr *url.Error
 		if !errors.As(err, &urlErr) || !errors.Is(err, context.Canceled) || errors.Is(err, errServerUnreachable) {
@@ -490,7 +490,7 @@ func TestWorkflowClientTransportErrors(t *testing.T) {
 			t.Errorf("options() error = %v, want a decoding error", err)
 		}
 
-		_, err := client.apply(t.Context(), "foo", nil, "application/x-yaml", nil, true, nil, "")
+		_, err := client.apply(t.Context(), "foo", nil, "application/x-yaml", nil, nil, true, nil, "")
 		if err == nil || !strings.Contains(err.Error(), "decoding apply result") {
 			t.Errorf("apply() error = %v, want a decoding error", err)
 		}
@@ -515,7 +515,7 @@ func TestWorkflowClientTransportErrors(t *testing.T) {
 			t.Errorf("options() error = %v, want a request error", err)
 		}
 
-		err := client.upsertConfig(t.Context(), "foo", nil, "application/x-yaml")
+		err := client.upsertConfig(t.Context(), "foo", nil, "application/x-yaml", nil)
 		if err == nil || !strings.Contains(err.Error(), "building request") {
 			t.Errorf("upsertConfig() error = %v, want a request error", err)
 		}
@@ -558,12 +558,12 @@ func TestWorkflowClientPreflightTimeout(t *testing.T) {
 			return err
 		},
 		"configDryRun": func() error {
-			_, err := client.configDryRun(t.Context(), "foo", body, "application/x-yaml")
+			_, err := client.configDryRun(t.Context(), "foo", body, "application/x-yaml", nil)
 
 			return err
 		},
 		"apply dry run": func() error {
-			_, err := client.apply(t.Context(), "foo", body, "application/x-yaml", nil, true, nil, "")
+			_, err := client.apply(t.Context(), "foo", body, "application/x-yaml", nil, nil, true, nil, "")
 
 			return err
 		},
@@ -578,11 +578,11 @@ func TestWorkflowClientPreflightTimeout(t *testing.T) {
 		}
 	}
 
-	if err := client.upsertConfig(t.Context(), "foo", body, "application/x-yaml"); err != nil {
+	if err := client.upsertConfig(t.Context(), "foo", body, "application/x-yaml", nil); err != nil {
 		t.Errorf("upsertConfig() error = %v, want no time bound", err)
 	}
 
-	if _, err := client.apply(t.Context(), "foo", body, "application/x-yaml", nil, false, nil, workflow.ActionUpdate); err != nil {
+	if _, err := client.apply(t.Context(), "foo", body, "application/x-yaml", nil, nil, false, nil, workflow.ActionUpdate); err != nil {
 		t.Errorf("apply() error = %v, want no time bound", err)
 	}
 }
@@ -693,7 +693,7 @@ func TestWorkflowClientLogsRequests(t *testing.T) {
 
 	client := newWorkflowClient(fake.socket).withVariables(map[string]string{"SECRET": "s3cret-value"})
 
-	err := client.upsertConfig(t.Context(), "foo", []byte("kind: Topology\n"), "application/x-yaml")
+	err := client.upsertConfig(t.Context(), "foo", []byte("kind: Topology\n"), "application/x-yaml", nil)
 	if err != nil {
 		t.Fatalf("upsertConfig() error = %v", err)
 	}
@@ -739,12 +739,12 @@ func TestWorkflowClientLogsRequests(t *testing.T) {
 func TestVariablesBodyTooLarge(t *testing.T) {
 	t.Parallel()
 
-	_, _, err := variablesBody([]byte("a: 1\n"), mimeYAML, map[string]string{"BIG": strings.Repeat("x", 1<<20)})
+	_, _, err := variablesBody([]byte("a: 1\n"), mimeYAML, map[string]string{"BIG": strings.Repeat("x", 1<<20)}, nil)
 	if err == nil || !strings.Contains(err.Error(), "more than the 1 MiB that the server takes") {
 		t.Errorf("variablesBody(1 MiB value) error = %v, want one that names the 1 MiB limit", err)
 	}
 
-	if _, _, err := variablesBody([]byte("a: 1\n"), mimeYAML, map[string]string{"OK": strings.Repeat("x", 1<<19)}); err != nil {
+	if _, _, err := variablesBody([]byte("a: 1\n"), mimeYAML, map[string]string{"OK": strings.Repeat("x", 1<<19)}, nil); err != nil {
 		t.Errorf("variablesBody(512 KiB value) error = %v, want nil", err)
 	}
 }

@@ -111,6 +111,25 @@ phenix config apply ./configs/*
 experiment. `diff` exits with `0` when nothing differs, `1` when something
 does, and `2` when it can't compare a config.
 
+### Setting Fields
+
+`phenix config create`, `phenix config apply`, `phenix config diff`,
+`phenix workflow apply` and `phenix workflow render` take
+`--set [Kind/name:]spec.path=value`. It sets a field of one config after the
+[variables](#environment-variables) are filled in and before the config is
+checked. The files are not changed. Repeat the flag for more fields.
+
+| Part | Description |
+| :--- | :--- |
+| `Kind/name:` | The config, such as `Topology/site:`. Leave it out when only one config has the field. The kind can be in any case. |
+| `spec.path` | The field, from `spec`, with a `.` between keys. A list item is `[index]`, such as `nodes[0]`, or `[field.path=value]`, the item whose field has that value, such as `nodes[general.hostname=plc1]`. |
+| `value` | The value, as YAML: `4096` is a number, `false` a boolean and `[a, b]` a list. |
+
+```bash
+phenix config apply configs/* --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'
+phenix config create topology.yml --set 'Topology/site:spec.nodes[0].hardware.vcpus=4'
+```
+
 ## Topology
 
 The `Topology` configuration is one of the core configuration types for

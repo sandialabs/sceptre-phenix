@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"phenix/api/workflow"
+	"phenix/types/setfield"
 	"phenix/web"
 )
 
@@ -126,6 +127,74 @@ func TestRunWorkflowApplySucceeds(t *testing.T) {
 	checkFields(t, logs.first(t, "workflow apply complete"), map[string]string{
 		"level": "INFO", "step": "apply", "name": "foo", "dir": dir, "elapsed": "0s",
 	})
+}
+
+// TestRunWorkflowApplySets checks that each set goes, as a set query
+// parameter, to the dry run and the upsert or apply of the one config that has
+// its field, with every file sent as written and the topology directory left
+// as it was.
+func TestRunWorkflowApplySets(t *testing.T) {
+	dir := newTopologyDir(t, "foo", fullTopology())
+	before := treeSnapshot(t, dir)
+	fake := newFakePhenix(t, fakePhenix{
+		options: serverOptions(t.TempDir()),
+		plan:    workflow.Plan{Action: workflow.ActionCreate, Experiment: "foo", Reason: ""},
+	})
+
+	restart, include := "spec.auto.restart=false", "spec.includeTopologies=[other]"
+
+	sets, err := setfield.Parse([]string{restart, include})
+	if err != nil {
+		t.Fatalf("setfield.Parse() error = %v", err)
+	}
+
+	opts := testApplyOptions(fake.socket, t.TempDir())
+	opts.Sets = sets
+
+	if err := runWorkflowApply(t.Context(), opts, dir); err != nil {
+		t.Fatalf("runWorkflowApply() error = %v", err)
+	}
+
+	// The requests after the options: the dry runs of the topology, the
+	// scenario and the workflow config, then their upserts and the apply.
+	reqs := fake.recorded()
+	want := []struct {
+		sets []string
+		body string
+	}{
+		{sets: []string{include}, body: wfTopologyYAML},
+		{sets: nil, body: wfScenarioYAML},
+		{sets: []string{restart}, body: wfWorkflowYAML},
+		{sets: []string{include}, body: wfTopologyYAML},
+		{sets: nil, body: wfScenarioYAML},
+		{sets: []string{restart}, body: wfWorkflowYAML},
+	}
+
+	for i, w := range want {
+		got := reqs[i+1]
+		if !slices.Equal(got.sets, w.sets) || got.body != w.body || got.query.Has("set") {
+			t.Errorf("request %d sets = %q body = %q query = %q, want %q and %q, and no set in the URL",
+				i+1, got.sets, got.body, got.query, w.sets, w.body)
+		}
+	}
+
+	// A server that does not know sets would apply the files as written.
+	old := serverOptions(t.TempDir())
+	delete(old, optionWorkflowSets)
+	fake = newFakePhenix(t, fakePhenix{options: old})
+	opts.Socket = fake.socket
+
+	if err := runWorkflowApply(t.Context(), opts, dir); err == nil || !strings.Contains(err.Error(), "does not support --set") {
+		t.Errorf("runWorkflowApply() with an older server error = %v, want one about --set", err)
+	}
+
+	if n := len(fake.recorded()); n != 1 {
+		t.Errorf("runWorkflowApply() with an older server made %d requests, want only the options", n)
+	}
+
+	if diff := cmp.Diff(before, treeSnapshot(t, dir)); diff != "" {
+		t.Errorf("topology directory changed (-before +after):\n%s", diff)
+	}
 }
 
 // TestRunWorkflowApplySendsFilesWithVariables checks that every request sends
