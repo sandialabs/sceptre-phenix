@@ -145,6 +145,8 @@ A `NAME` that isn't an existing path is looked up under `base-dir.topologies`
 | `--env-file` | `.env` in the directory | Read [variables](#variables) from an env file. A relative path starts at the working directory. Repeat it for more files. |
 | `-n, --dry-run` | `false` | Check everything, log the server's plan, and change nothing. |
 | `-f, --force` | `false` | Allow restarting a running experiment. |
+| `-s, --set` | | [Set a field](configuration.md#setting-fields) of a config or of the workflow config: `[Kind/name:]spec.path=value`. The files are not changed. Repeat it for more fields. |
+| `--restart` | the config's `auto.restart` | The same as `--set spec.auto.restart=<bool>`. A `--set` of the same field wins. |
 | `--follow-inject-symlinks` | `false` | Follow symlinks in `phenix-injects/` and copy targets as regular files or directories. |
 
 The global flags `--unix-socket`, `--base-dir.injects`, `--base-dir.topologies`
@@ -183,6 +185,8 @@ tags the experiment, in its `phenix.workflow/tags` annotation, with
 | `phenix workflow apply helloworld -e MEMORY` | Copy `MEMORY` from the shell. It then overrides `helloworld/.env`. |
 | `phenix workflow apply helloworld --env-file base.env --env-file site.env` | Read the env files, and not `helloworld/.env`. `site.env` overrides `base.env`. |
 | `phenix workflow render helloworld -e MEMORY=4096` | Print the configs with the variables filled in. Nothing is sent. |
+| `phenix workflow apply helloworld --restart=false` | Update the configs without starting or restarting the experiment, even if `phenix.yml` has `auto.restart: true`. `phenix.yml` is not changed. |
+| `phenix workflow apply helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'` | Give the VM `plc1` 4096 MB of memory for this run. The topology file is not changed. |
 | `phenix workflow apply helloworld --follow-inject-symlinks` | Follow symlinks in `phenix-injects/` and copy targets as regular files or directories. |
 | `: "${BRANCH:?}" && phenix workflow apply ./site -b "${BRANCH//\//-}" -f` | In CI, deploy a checkout under its git branch name (`/` isn't allowed in a branch name). |
 
@@ -315,9 +319,10 @@ kind: Workflow
 ...
 ```
 
-The command takes `-b`, `-c`, `-e` and `--env-file`, and gives the same
-variable errors as `phenix workflow apply`, except that a `-e` variable that
-only an included topology file uses is an error. Its output can hold secrets: it
+The command takes `-b`, `-c`, `-e`, `--env-file` and `--set`, and gives the
+same variable and `--set` errors as `phenix workflow apply`, except that a
+`-e` variable that only an included topology file uses is an error. It prints
+a config that `--set` changes as YAML, with the fields set. Its output can hold secrets: it
 shows the value of each variable that a file uses.
 
 ## Workflow Config
@@ -515,6 +520,11 @@ A config's `kind` and `metadata.name` can use no placeholder but
 | `pending=<ref>` | apply, dry run only | A config you'll store before the real apply. `<ref>` is the `pending` value its config dry run returned. Repeatable. |
 | `expect=<action>` | apply | Return 409 and change nothing when the server plans another action. |
 | `tag=<key>=<value>` | apply | A tag to store on the experiment. Repeatable. |
+
+To [set fields](configuration.md#setting-fields), add a `sets` part to the
+multipart body: a JSON array such as `["spec.auto.restart=false"]`. The
+server sets them after it fills in the variables and before it validates the
+config. They go in the body, not the URL, because a value can be a secret.
 
 This is what the command does, minus the injects, for one topology config:
 

@@ -2,10 +2,12 @@ package cmd
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 
 	"phenix/store"
 	"phenix/util/envsubst"
@@ -28,10 +30,11 @@ const (
   The output holds each config in upsert order, Topology configs first, and
   then the workflow config. A comment line with the path of the file comes
   before each file, and a line with --- comes between two files. render
-  does not format the text of a file again.
+  does not format the text of a file again, but prints a config that --set
+  changes as YAML, with the fields set.
 
   A problem with a variable is an error, as it is in apply. The output can
-  hold secrets: render prints the value of each variable that a file uses.`
+  hold secrets: render prints the value of each variable that a file uses.` + setHelp
 
 	workflowRenderExample = `
   # Print the configs of helloworld with their variables filled in
@@ -41,7 +44,10 @@ const (
   phenix workflow render helloworld -b helloworld-2 -e MEMORY=4096
 
   # Use an env file and another workflow config
-  phenix workflow render ./topo --env-file site.env -c alt.yml`
+  phenix workflow render ./topo --env-file site.env -c alt.yml
+
+  # Show the topology with more memory for plc1
+  phenix workflow render helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'`
 )
 
 func newWorkflowRenderCmd() *cobra.Command {
@@ -100,6 +106,16 @@ func runWorkflowRender(w io.Writer, opts sourceOptions, arg string) error {
 		files = append(files, *wfConfig)
 	}
 
+	ptrs := make([]*configFile, 0, len(files))
+	for i := range files {
+		ptrs = append(ptrs, &files[i])
+	}
+
+	docs, err := setFileFields(ptrs, src.name, opts.Sets)
+	if err != nil {
+		return err
+	}
+
 	var out bytes.Buffer
 
 	branch := envsubst.Fixed(src.name)
@@ -110,6 +126,18 @@ func runWorkflowRender(w io.Writer, opts sourceOptions, arg string) error {
 		}
 
 		out.WriteString("# " + relTo(src.dir, file.Path) + "\n")
+
+		if len(file.Sets) > 0 {
+			enc := yaml.NewEncoder(&out)
+			enc.SetIndent(2) //nolint:mnd // the indent of phenix's own YAML files
+
+			if err := errors.Join(enc.Encode(store.ExactYAML(docs[i])), enc.Close()); err != nil {
+				return fmt.Errorf("writing %s: %w", file.Path, err)
+			}
+
+			continue
+		}
+
 		out.Write(bytes.TrimSuffix(store.ExpandBranchName(file.Body, branch), []byte("\n")))
 		out.WriteByte('\n')
 	}

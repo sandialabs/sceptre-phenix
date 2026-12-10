@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -333,5 +334,47 @@ func TestConfigApplyCanceled(t *testing.T) { //nolint:paralleltest // replaces t
 				}
 			}
 		})
+	}
+}
+
+// config create, apply and diff set the field of --set in the config that has
+// it, and leave the files as written.
+func TestConfigSet(t *testing.T) { //nolint:paralleltest // replaces the store
+	storetest.UseBolt(t)
+
+	dir := writeConfigFiles(t, map[string]string{"s.yml": applyCmdScenario, "t.yml": applyCmdTopology})
+	files := configFilesIn(t, dir)
+	set := []string{"--set", "spec.nodes[general.hostname=host-00].hardware.drives=[{image: kali.qc2}]"}
+
+	if _, stderr, err := runConfigSubcommand(t, newConfigCreateCmd(), slices.Concat([]string{"create"}, set, files)...); err != nil {
+		t.Fatalf("config create --set = %v, stderr %q, want nil", err, stderr)
+	}
+
+	stdout, stderr, err := runConfigSubcommand(t, newConfigApplyCmd(), slices.Concat([]string{"apply"}, set, files)...)
+	if want := "topology/demo unchanged\nscenario/demo unchanged\n"; err != nil || stdout != want {
+		t.Errorf("config apply --set = %q, stderr %q, %v, want %q, nil", stdout, stderr, err, want)
+	}
+
+	if _, _, err := runConfigSubcommand(t, newConfigDiffCmd(), slices.Concat([]string{"diff"}, set, files)...); err != nil {
+		t.Errorf("config diff --set error = %v, want nil", err)
+	}
+
+	stdout, _, err = runConfigSubcommand(t, newConfigDiffCmd(), "diff", filepath.Join(dir, "t.yml"))
+	if code := exitCode(err); code != exitDiffers || !strings.Contains(stdout, "-          - image: kali.qc2\n") {
+		t.Errorf("config diff without --set = %q, exit code %d, want the stored kali.qc2 and %d", stdout, code, exitDiffers)
+	}
+
+	if got, err := os.ReadFile(filepath.Join(dir, "t.yml")); err != nil || string(got) != applyCmdTopology {
+		t.Errorf("t.yml = %q, %v, want it as written", got, err)
+	}
+
+	// apply and diff take a kind in any case, and so does their --set.
+	lower := writeConfigFiles(t, map[string]string{"t.yml": strings.Replace(applyCmdTopology, "kind: Topology", "kind: topology", 1)})
+
+	if _, _, err := runConfigSubcommand(
+		t,
+		newConfigDiffCmd(),
+		slices.Concat([]string{"diff"}, set, configFilesIn(t, lower))...); err != nil {
+		t.Errorf("config diff --set with kind: topology error = %v, want nil", err)
 	}
 }
