@@ -956,7 +956,7 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 			osType = n.Hardware().OSType()
 
 			for _, i := range n.Injections() {
-				injects = append(injects, fmt.Sprintf("%s:%s", i.Src(), i.Dst()))
+				injects = append(injects, fmt.Sprintf(`"%s":"%s"`, i.Src(), i.Dst()))
 			}
 
 			for _, d := range n.Deletions() {
