@@ -694,7 +694,7 @@ func Schedule(ctx context.Context, opts ...ScheduleOption) (*types.Experiment, [
 // encountered while starting the experiment.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
-func Start(ctx context.Context, opts ...StartOption) error {
+func Start(ctx context.Context, opts ...StartOption) (err error) {
 	o := newStartOptions(opts...)
 
 	timer := newStartTimer(o.name, time.Now)
@@ -743,6 +743,16 @@ func Start(ctx context.Context, opts ...StartOption) error {
 
 	plan := newProgressPlan(OperationStart, startPhases(), startWork(exp, o.dryrun, background))
 	rep := newProgressReporter(plan, o.progress, markStart(exp, marker))
+
+	// a start that fails from here undoes the apps, such as the host taps of a pre-start tap app, and once minimega
+	// has the experiment, clears its namespace
+	launched := false
+
+	defer func() {
+		if err != nil {
+			err = abortStart(exp, o.dryrun, launched, err)
+		}
+	}()
 
 	timer.begin("pre-start-apps")
 
@@ -831,9 +841,11 @@ func Start(ctx context.Context, opts ...StartOption) error {
 		timer.begin("minimega-script")
 		rep.step(prepareMinimegaScript, "minimega-script", false)
 
+		launched = true
+
 		err = mm.ReadScriptFromFile(exp.Spec.ExperimentName(), mmScript)
 		err = explainVLANInUse(ctx, exp.Spec.ExperimentName(), exp.Spec.VLANs().Aliases(), err)
-		if err = mmStepFailed(ctx, exp.Spec.ExperimentName(), o.mmErrAsWarn, "reading minimega script", err); err != nil {
+		if err = mmStepFailed(ctx, o.mmErrAsWarn, "reading minimega script", err); err != nil {
 			return err
 		}
 
@@ -852,7 +864,7 @@ func Start(ctx context.Context, opts ...StartOption) error {
 
 		stopPolling()
 
-		if err = mmStepFailed(ctx, exp.Spec.ExperimentName(), o.mmErrAsWarn, "launching experiment VMs", launchErr); err != nil {
+		if err = mmStepFailed(ctx, o.mmErrAsWarn, "launching experiment VMs", launchErr); err != nil {
 			return err
 		}
 
@@ -862,7 +874,7 @@ func Start(ctx context.Context, opts ...StartOption) error {
 		// A failed launch, also as a warning, sends no vm start.
 		if launchErr == nil {
 			err = mm.StartLaunchedVMs(exp.Spec.ExperimentName(), launch.start...)
-			if err = mmStepFailed(ctx, exp.Spec.ExperimentName(), o.mmErrAsWarn, "launching experiment VMs", err); err != nil {
+			if err = mmStepFailed(ctx, o.mmErrAsWarn, "launching experiment VMs", err); err != nil {
 				return err
 			}
 		}
@@ -881,7 +893,7 @@ func Start(ctx context.Context, opts ...StartOption) error {
 			next++
 
 			err = mm.CreateBridge(mm.NS(exp.Metadata.Name), mm.Bridge(exp.Spec.DefaultBridge()))
-			if err = mmStepFailed(ctx, exp.Spec.ExperimentName(), o.mmErrAsWarn, "creating experiment bridge", err); err != nil {
+			if err = mmStepFailed(ctx, o.mmErrAsWarn, "creating experiment bridge", err); err != nil {
 				return err
 			}
 		}
@@ -894,8 +906,6 @@ func Start(ctx context.Context, opts ...StartOption) error {
 		var vlans map[string]int
 		vlans, err = mm.GetVLANs(mm.NS(exp.Spec.ExperimentName()))
 		if err != nil {
-			_ = mm.ClearNamespace(exp.Spec.ExperimentName())
-
 			return fmt.Errorf("processing experiment VLANs: %w", err)
 		}
 
@@ -915,8 +925,8 @@ func Start(ctx context.Context, opts ...StartOption) error {
 	exp.Status.SetDelayedStarts(nil, nil, false)
 
 	if !background {
-		if step, err := afterLaunch(ctx, exp, o.dryrun, steps, timer, rep); err != nil {
-			return abortStart(exp, o.dryrun, step, err)
+		if _, err := afterLaunch(ctx, exp, o.dryrun, steps, timer, rep); err != nil {
+			return err
 		}
 
 		if o.dryrun && o.keepStopped {
@@ -948,8 +958,6 @@ func Start(ctx context.Context, opts ...StartOption) error {
 
 	err = store.Update(c)
 	if err != nil {
-		_ = mm.ClearNamespace(exp.Spec.ExperimentName())
-
 		return fmt.Errorf("updating experiment config: %w", err)
 	}
 
@@ -973,16 +981,14 @@ func Start(ctx context.Context, opts ...StartOption) error {
 	return nil
 }
 
-// mmStepFailed handles err from a minimega step of Start: it clears namespace ns and returns err
-// wrapped with step, or with asWarn records err as warnings on ctx and returns nil.
-func mmStepFailed(ctx context.Context, ns string, asWarn bool, step string, err error) error {
+// mmStepFailed handles err from a minimega step of Start: it returns err wrapped with step, or with asWarn
+// records err as warnings on ctx and returns nil.
+func mmStepFailed(ctx context.Context, asWarn bool, step string, err error) error {
 	if err == nil {
 		return nil
 	}
 
 	if !asWarn {
-		_ = mm.ClearNamespace(ns)
-
 		return fmt.Errorf("%s: %w", step, err)
 	}
 
@@ -1082,23 +1088,27 @@ func afterLaunch(
 	return 0, nil
 }
 
-// abortStart undoes a Start that failed at step with err, running the apps' cleanup after a
-// post-start failure and then clearing the namespace, and returns every error it met.
-func abortStart(exp *types.Experiment, dryrun bool, step startStep, err error) error {
-	errs := multierror.Append(nil, err)
+// abortStart undoes a Start that failed with err after the pre-start apps began: it runs the apps'
+// cleanup, then clears the namespace when minimega has the experiment. It returns err, with any error
+// of the undo added.
+func abortStart(exp *types.Experiment, dryrun, launched bool, err error) error {
+	var errs []error
 
-	if step == stepPostStartApps {
-		err := app.ApplyApps(context.Background(), exp, app.Stage(app.ActionCleanup), app.DryRun(dryrun))
-		if err != nil {
-			errs = multierror.Append(errs, fmt.Errorf("cleaning up app experiments: %w", err))
+	if err := app.ApplyApps(context.Background(), exp, app.Stage(app.ActionCleanup), app.DryRun(dryrun)); err != nil {
+		errs = append(errs, fmt.Errorf("cleaning up app experiments: %w", err))
+	}
+
+	if launched {
+		if err := mm.ClearNamespace(exp.Spec.ExperimentName()); err != nil {
+			errs = append(errs, fmt.Errorf("killing experiment VMs: %w", err))
 		}
 	}
 
-	if err := mm.ClearNamespace(exp.Spec.ExperimentName()); err != nil {
-		errs = multierror.Append(errs, fmt.Errorf("killing experiment VMs: %w", err))
+	if len(errs) == 0 {
+		return err
 	}
 
-	return errs
+	return multierror.Append(err, errs...)
 }
 
 // Stop stops the named experiment, deleting injection snapshots by default and its own bridge in the auto bridge mode
