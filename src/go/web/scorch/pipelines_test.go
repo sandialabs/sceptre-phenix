@@ -216,3 +216,41 @@ func TestRunLoopFindsNestedLoops(t *testing.T) {
 		}
 	})
 }
+
+// A stage without components links straight to the next stage node, which
+// stays a stage node: clients read a stage's status from the node with its
+// name and no stage.
+//
+//nolint:paralleltest // starts the SCORCH processors and replaces the store
+func TestGetPipelineKeepsStageNodesStageless(t *testing.T) {
+	useScorch(t,
+		map[string]any{"name": "bare"},
+		map[string]any{"name": "looped", "start": []string{}, "loop": map[string]any{"start": []string{"b"}}},
+	)
+
+	for _, run := range []string{"0", "1"} {
+		path := "/experiments/exp/scorch/pipelines/" + run + "/0"
+
+		rec := serveScorch(http.MethodGet, path, roleFor("experiments", "get"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d %s, want 200", path, rec.Code, rec.Body)
+		}
+
+		var body struct {
+			Pipeline []struct {
+				Name  string `json:"name"`
+				Stage string `json:"stage"`
+			} `json:"pipeline"`
+		}
+
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decoding GET %s: %v", path, err)
+		}
+
+		for _, n := range body.Pipeline {
+			if n.Stage != "" {
+				t.Errorf("GET %s lists stage node %s in stage %s, want none", path, n.Name, n.Stage)
+			}
+		}
+	}
+}

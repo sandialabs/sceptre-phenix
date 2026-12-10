@@ -128,7 +128,9 @@ func (p *pipeline) addNode(stage string, node *node) {
 }
 
 func (p *pipeline) addComponentToStage(stage string, node *node) {
-	node.Stage = stage
+	if !p.isStageNode(node) {
+		node.Stage = stage
+	}
 
 	switch stage {
 	case stageConfigure:
@@ -140,6 +142,10 @@ func (p *pipeline) addComponentToStage(stage string, node *node) {
 	case stageCleanup:
 		p.cleanup.addEdge(node, 0)
 	}
+}
+
+func (p *pipeline) isStageNode(n *node) bool {
+	return n == p.config || n == p.start || n == p.stop || n == p.cleanup || n == p.done || (p.loop != nil && n == p.loop)
 }
 
 func (p *pipeline) setStageStatus(stage, status string) bool {
