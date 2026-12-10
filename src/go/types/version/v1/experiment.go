@@ -58,6 +58,41 @@ func (v *VLANSpec) SetMax(m int) {
 	v.MaxF = m
 }
 
+// MinVLANID and MaxVLANID are the lowest and highest VLAN IDs an experiment's VLAN range may hold.
+const (
+	MinVLANID = 1
+	MaxVLANID = 4094
+)
+
+// Range returns the experiment's VLAN range, lowest ID first, and whether it has one. An end left open (0) is taken
+// as MinVLANID or MaxVLANID, as phenix's VLAN view takes it.
+func (v VLANSpec) Range() (int, int, bool) {
+	if v.MinF == 0 && v.MaxF == 0 {
+		return 0, 0, false
+	}
+
+	lo, hi := v.MinF, v.MaxF
+	if lo == 0 {
+		lo = MinVLANID
+	}
+
+	if hi == 0 {
+		hi = MaxVLANID
+	}
+
+	return lo, hi, true
+}
+
+// RangeArgs is Range as minimega's `vlans range` takes it, "<lo> <hi>", or "" when there is no range.
+func (v VLANSpec) RangeArgs() string {
+	lo, hi, ok := v.Range()
+	if !ok {
+		return ""
+	}
+
+	return fmt.Sprintf("%d %d", lo, hi)
+}
+
 func (v VLANSpec) Validate() error {
 	for k, val := range v.AliasesF {
 		if val == 0 {

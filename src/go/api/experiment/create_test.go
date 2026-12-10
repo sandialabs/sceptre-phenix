@@ -32,6 +32,21 @@ func TestCreateRejectsInvalidOptions(t *testing.T) {
 			opts: append(withName("exp"), experiment.CreateWithDefaultBridge(strings.Repeat("b", experiment.MaxBridgeNameLength+1))),
 			want: "default bridge name must be 15 characters or less",
 		},
+		{
+			name: "an inverted VLAN range",
+			opts: append(withName("exp"), experiment.CreateWithVLANMin(360), experiment.CreateWithVLANMax(350)),
+			want: "invalid VLAN range: the range 360–350 is not within 1–4094, lowest first",
+		},
+		{
+			name: "a VLAN range above 4094",
+			opts: append(withName("exp"), experiment.CreateWithVLANMin(4095)),
+			want: "the range 4095–0 is not within 1–4094",
+		},
+		{
+			name: "a negative VLAN range end",
+			opts: append(withName("exp"), experiment.CreateWithVLANMax(-1)),
+			want: "the range 0–-1 is not within 1–4094",
+		},
 		{name: "the all name", opts: withName("all"), want: "cannot use 'all'"},
 		{name: "minimega's default namespace", opts: withName("minimega"), want: "cannot use 'minimega'"},
 		{name: "a reserved name in any case", opts: withName("MiniMega"), want: "cannot use 'MiniMega'"},

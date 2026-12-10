@@ -674,3 +674,37 @@ func TestInitRefusesValuesMinimegaWouldChange(t *testing.T) {
 		})
 	}
 }
+
+// An experiment's VLAN range takes an open end as the lowest or highest VLAN ID, and has none when neither end is set.
+func TestVLANSpecRange(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name           string
+		min, max       int
+		wantLo, wantHi int
+		wantOK         bool
+		wantArgs       string
+	}{
+		{name: "both ends", min: 300, max: 310, wantLo: 300, wantHi: 310, wantOK: true, wantArgs: "300 310"},
+		{name: "only the min", min: 320, wantLo: 320, wantHi: MaxVLANID, wantOK: true, wantArgs: "320 4094"},
+		{name: "only the max", max: 330, wantLo: MinVLANID, wantHi: 330, wantOK: true, wantArgs: "1 330"},
+		{name: "no range"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			spec := VLANSpec{MinF: tc.min, MaxF: tc.max}
+
+			if lo, hi, ok := spec.Range(); lo != tc.wantLo || hi != tc.wantHi || ok != tc.wantOK {
+				t.Errorf("Range() = %d, %d, %t, want %d, %d, %t", lo, hi, ok, tc.wantLo, tc.wantHi, tc.wantOK)
+			}
+
+			if got := spec.RangeArgs(); got != tc.wantArgs {
+				t.Errorf("RangeArgs() = %q, want %q", got, tc.wantArgs)
+			}
+		})
+	}
+}
