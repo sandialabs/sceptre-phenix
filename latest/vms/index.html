@@ -5818,6 +5818,8 @@ paused VMs first</code>.</p>
 <p>To reset the first disk to the initial pre-boot state, run the following command.</p>
 <div class="language-shell highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>phenix<span class="w"> </span>vm<span class="w"> </span>reset-disk<span class="w"> </span>&lt;experiment-name&gt;<span class="w"> </span><span class="o">[</span>vm<span class="w"> </span>name<span class="o">]</span><span class="w"> </span><span class="o">[</span>--label<span class="w"> </span>&lt;label&gt;<span class="o">]</span>
 </span></code></pre></div>
+<p>The command kills a running or paused VM before it resets the disk, and then
+starts the VM again. The REST API does the same.</p>
 <h2 id="restart-a-vm">Restart a VM<a class="headerlink" href="#restart-a-vm" title="Permanent link">¶</a></h2>
 <h3 id="web-ui_14">Web UI<a class="headerlink" href="#web-ui_14" title="Permanent link">¶</a></h3>
 <p>Click on the name of a running VM in a started experiment to open its details

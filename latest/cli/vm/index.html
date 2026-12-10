@@ -7329,12 +7329,13 @@
 </span><span id="__span-103-7"><a id="__codelineno-103-7" name="__codelineno-103-7" href="#__codelineno-103-7"></a>  -r, --replicate-injects   Recreate disk snapshot and VM injections
 </span></code></pre></div>
 <h2 id="phenix-vm-reset-disk">phenix vm reset-disk<a class="headerlink" href="#phenix-vm-reset-disk" title="Permanent link">¶</a></h2>
-<p>Resets the disk state for running or powered off VM(s)</p>
+<p>Resets the disk state for running, paused or powered off VM(s)</p>
 <h3 id="synopsis_24">Synopsis<a class="headerlink" href="#synopsis_24" title="Permanent link">¶</a></h3>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-104-1"><a id="__codelineno-104-1" name="__codelineno-104-1" href="#__codelineno-104-1"></a>Resets the disk state to the initial pre-boot disk state for running or powered off VM(s)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-104-1"><a id="__codelineno-104-1" name="__codelineno-104-1" href="#__codelineno-104-1"></a>Resets the disk state to the initial pre-boot disk state for running, paused or powered off VM(s)
 </span><span id="__span-104-2"><a id="__codelineno-104-2" name="__codelineno-104-2" href="#__codelineno-104-2"></a>
-</span><span id="__span-104-3"><a id="__codelineno-104-3" name="__codelineno-104-3" href="#__codelineno-104-3"></a>  Used to reset the disk state for the first disk for running or powered off virtual machine(s) for a specific
-</span><span id="__span-104-4"><a id="__codelineno-104-4" name="__codelineno-104-4" href="#__codelineno-104-4"></a>  experiment.  The VM's snapshot flag must be set to true in order to use this command.
+</span><span id="__span-104-3"><a id="__codelineno-104-3" name="__codelineno-104-3" href="#__codelineno-104-3"></a>  Used to reset the disk state for the first disk for running, paused or powered off virtual machine(s) for a specific
+</span><span id="__span-104-4"><a id="__codelineno-104-4" name="__codelineno-104-4" href="#__codelineno-104-4"></a>  experiment.  The VM's snapshot flag must be set to true in order to use this command. The command
+</span><span id="__span-104-5"><a id="__codelineno-104-5" name="__codelineno-104-5" href="#__codelineno-104-5"></a>  kills a running or paused VM before it resets the disk, and then starts the VM again.
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-105-1"><a id="__codelineno-105-1" name="__codelineno-105-1" href="#__codelineno-105-1"></a>phenix vm reset-disk &lt;experiment name&gt; [vm name] [flags]
 </span></code></pre></div>
