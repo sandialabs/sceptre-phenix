@@ -1307,7 +1307,18 @@ func configAndRouteErrorCases() map[string]contractErrorCase {
 		"user update of malformed body": {
 			method: "PATCH", path: "/api/v1/users/bob", body: `{`, want: http.StatusBadRequest,
 		},
-		"sign-up of malformed body": {method: "POST", path: "/api/v1/signup", body: `{`, want: http.StatusBadRequest},
+		// dev auth names the user of each request, so no one is left to sign in or up
+		"sign-up under dev auth": {
+			method: "POST", path: "/api/v1/signup", want: http.StatusBadRequest,
+			body: `{"username":"carol","password":"` + testPassword + `","first_name":"C","last_name":"D"}`,
+		},
+		"sign-in under dev auth": {
+			method: "GET", path: "/api/v1/login?user=bob&pass=" + testPassword, want: http.StatusBadRequest,
+		},
+		"sign-in by POST under dev auth": {
+			method: "POST", path: "/api/v1/login", body: `{"user":"bob","pass":"` + testPassword + `"}`,
+			want: http.StatusBadRequest,
+		},
 		"update of malformed config": {
 			method: "PUT", path: config, body: `{`, want: http.StatusBadRequest,
 			header: []string{"Content-Type", mimeJSON},

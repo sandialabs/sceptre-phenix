@@ -120,9 +120,13 @@ for the command, it uses the one from `phenix ui`.
 
 ### Do Not Delete `config.yaml`
 
-If you delete the `config.yaml` file while phēnix is running, the internal file watcher will break, and dynamic configuration changes will no longer apply.
+If you delete the `config.yaml` file while `phenix ui` is running,
+`phenix ui` stops watching the file, and no longer applies a change to
+`config.yaml` when you make it. Restart `phenix ui` to watch the file again.
 
-To reset your configuration, use the command `phenix settings unset --all` instead of deleting the file.
+`phenix settings unset --all` also deletes the file. To reset settings while
+`phenix ui` runs, unset each one with `phenix settings unset <key>`, which
+keeps the file. After `phenix settings unset --all`, restart `phenix ui`.
 
 ### `phenix settings set` Has No Effect
 
@@ -507,8 +511,7 @@ release, and can't check the Release signature without the keyring the script
 names. Install the keyring package (`debian-archive-keyring`, `ubuntu-keyring`
 or `kali-archive-keyring`), and for a new release, a later `debootstrap` or a
 script in `/usr/share/debootstrap/scripts`. For Kali on a host that isn't
-Kali, see the Kali host setup in the `phenix-image` skill
-(`skills/phenix-image/references/environment.md`).
+Kali, see [Kali Image](image.md#kali-image).
 
 Each overlay directory of a stored image config must exist, because `vmdb2`
 copies it into the image. Create the directory, or remove it from the config

@@ -77,7 +77,10 @@ info:
     With `--jwt-signing-key proxy-jwt`, the server reads the token only from
     the header, also on `/login` and `/signup`, and a missing or malformed
     token answers 400. With
-    auth disabled, every request acts as global-admin. Behind a proxy serving
+    auth disabled (no JWT signing key), every request acts as global-admin,
+    and with a development key (`dev|<user>|<role>`), as that user with that
+    role. In both cases `/login` and `/signup` answer 400, since no request
+    needs a token. Behind a proxy serving
     phenix under a base path (`ui.base-path`), the proxy strips it, and the
     `Location` headers of jobs and configs carry it.
 
@@ -10615,8 +10618,10 @@ paths:
                 $ref: "#/components/schemas/Credentials"
         "400":
           description: >-
-            a malformed body, a username that is not valid, or a password that
-            does not meet the password rules (no user is stored)
+            a malformed body, a username that is not valid, a password that
+            does not meet the password rules, or sign-in is disabled: with no
+            JWT signing key or a development key (`dev|<user>|<role>`),
+            requests need no token (no user is stored)
           content:
             application/json:
               schema:
@@ -10673,7 +10678,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/Credentials"
         "400":
-          description: no username or password given
+          description: >-
+            no username or password given, or sign-in is disabled: with no JWT
+            signing key or a development key (`dev|<user>|<role>`), requests
+            need no token
           content:
             application/json:
               schema:
@@ -10739,8 +10747,10 @@ paths:
                 $ref: "#/components/schemas/Credentials"
         "400":
           description: >-
-            no username or password given, a body that cannot be parsed, or
-            proxy auth is on (use GET)
+            no username or password given, a body that cannot be parsed,
+            proxy auth is on (use GET), or sign-in is disabled: with no JWT
+            signing key or a development key (`dev|<user>|<role>`), requests
+            need no token
           content:
             application/json:
               schema:

@@ -1,224 +1,183 @@
-# Go Core Instructions
+# Go core
 
-Read root [`AGENTS.md`](../../AGENTS.md) first. These rules apply to all work
-under `src/go/`.
-
-## Source Map
-
-- `cmd/`: Cobra commands; `api/`: domain operations; `types/`: versioned
-  resources and schemas.
-- `app/`: built-in and user app execution; `scheduler/`: VM placement.
-- `store/`: BoltDB store abstraction; `web/`: REST, websocket, RBAC, and UI
-  serving; `util/mm/`: minimega integration.
+Read the root [`AGENTS.md`](../../AGENTS.md) first. This file applies to work
+under `src/go/`. For Builder code (`api/builder/`, `types/builder/`,
+`web/builder*.go`), also read [`../BUILDER.md`](../BUILDER.md).
 
 ## Commands
 
-Run from `src/go/`:
+`make help` in `src/go` lists the targets. Run these from `src/go`:
 
-| Purpose | Command |
-|---|---|
-| Focused tests | `go test -race ./path/to/package/...` |
-| All Go tests | `make test` (shuffled, `-race`; `V=1` for verbose output, `COVERPROFILE=<file>` for coverage) |
-| Go tests with coverage | `make test-cover` (`make test COVERPROFILE=coverage.out`, then prints the total) |
-| Repeat the concurrency-heavy packages | `make test-stress` (`STRESS_COUNT`, default 20) |
-| Fuzz every fuzz target | `make fuzz` (`FUZZTIME` each, default 30s) |
-| Unreachable functions | `make deadcode` (also a prek hook) |
-| Code that only tests reach (advisory) | `make deadcode-tests` |
-| Lint and format | `make check` / `make lint` from the repository root (`src/go` has no lint target) |
-| Generate all outputs | `make generate` |
-| Render the API reference (`/docs/`) | `make api-docs` |
-| Regenerate the tracked CLI reference (`docs/content/cli/`) | `make cli-docs` |
-| Build the binary for the host | `make phenix` (`GOOS=linux GOARCH=amd64` cross-compiles) |
+```bash
+go test -race ./path/to/package/...  # the focused test: run this first
+make test                            # all Go tests, shuffled, with -race
+make generate                        # the generated files, but not the API reference (make api-docs)
+make deadcode                        # fails on a function that nothing reaches
+```
 
-Use targeted package tests first. `src/go/Makefile` has no lint target. The
-root `make check` and `make lint` run the prek project of `src/go`, where the
-`go-generate` hook runs before golangci-lint.
+`src/go` has no lint target. Run `make lint` or `make check` from the
+repository root.
 
-## Generation and Compatibility
+## Generated files
 
-- Run `make generate` after protobuf, store-interface, RBAC policy, or
-  embedded OpenAPI schema (`types/schemas/`, `types/version/schemas/`,
-  `types/schema.go`) changes.
-- Before you change Builder code (`api/builder/`, `types/builder/`,
-  `web/builder*.go`) or `types/version/schemas/`, read
-  the [Builder](../../AGENTS.md#builder) section of the root `AGENTS.md`.
-  These changes need
-  `make generate`, because CI checks the committed schema bundle.
-- Never manually edit `store/mock.go`, `web/proto/*.pb.go`,
-  `web/rbac/known_policy.go`, or `web/public/docs/index.html`. They are
-  gitignored build outputs, not part of the change.
-- Never manually edit the repository's `schemas/*.schema.json`. They are
-  tracked outputs of `make generate-schemas`: include the regenerated files in
-  the change.
-- Generators must be deterministic and write only gitignored files, except
-  `schemas/`: the root `make check-generated` (run by `ci.yml`) generates
-  everything twice and fails on differing output or on new or changed tracked
-  files. Pin generator tool versions; the Redocly CLI that renders
-  `openapi.yml` is pinned only in `scripts/api-docs.sh`.
-- `openapi.yml` must stay valid OpenAPI: a prek hook runs
-  `scripts/api-docs.sh lint src/go/web/public/docs/openapi.yml` (from the
-  repository root) when it changes.
-- `web/public/` has no third-party assets of its own: the UI build brings
-  them (noVNC is an npm dependency of `src/js`), and only
-  `web/public/docs/openapi.yml` is tracked.
-- Config changes must keep versioned structs, interfaces, YAML/JSON tags,
-  OpenAPI schemas, examples, and API output aligned.
-- Config schemas are OpenAPI YAML files embedded with `//go:embed`:
-  `types/schemas/config.yaml` for the envelope (apiVersion, kind, metadata,
-  spec) and `types/version/schemas/v*.yaml` for each kind's spec. Edit the
-  YAML, never a Go string. A prek hook lints them with
-  `scripts/api-docs.sh lint-schemas` (rules in `types/redocly.yaml`).
-  `types/docs_examples_test.go` validates every complete YAML config example
-  in `docs/content/`, `README.md` and `skills/` against them; an example that
-  elides content with `...` is skipped.
-- Preserve persisted BoltDB compatibility. A kind decodes only at its version
-  in `types/version.StoredVersion`; there are no config upgraders.
-- A kind's schema lives only in `types/version/schemas/<version>.yaml` for its
-  stored version. Config validation and the UI config editor both read the
-  file of the config's own `apiVersion`, so a schema change goes in that file.
-- RBAC changes require generated policy, migrations when needed, and migration
-  tests. Keep CLI, REST, websocket, and UI authorization equivalent.
-- API route changes require domain behavior, `web/server.go`, RBAC,
-  `web/public/docs/openapi.yml`, consumers, and tests.
+| Files | Tracked | Written by |
+|---|---|---|
+| `store/mock.go`, `web/proto/*.pb.go`, `web/rbac/known_policy.go`, `web/public/docs/index.html` | No | `make generate`, and `make api-docs` for `index.html` |
+| `schemas/*.schema.json` at the repository root | Yes | `make generate` |
+| `src/js/src/builder/schema/*.json`, and the code table in `docs/content/builder/reference.md` | Yes | `make generate` |
+| `docs/content/cli/`, and its nav in `docs/mkdocs.yml` | Yes | `make cli-docs` |
 
-## Go Conventions
+- Do not edit a generated file. Commit the tracked ones with the change.
+- Run `make generate` after a change to a `.proto` file, the store interface,
+  an RBAC check, a schema (`types/schemas/`, `types/version/schemas/`,
+  `types/schema.go`), or `types/builder/`.
+- A generator writes the same bytes on each run. The root
+  `make check-generated` generates twice, and fails when the runs differ or a
+  tracked file changes.
+- Pin the version of each generator tool. `scripts/api-docs.sh` is the only
+  place that pins the Redocly CLI.
+- Under `web/public/`, only `web/public/docs/openapi.yml` is tracked. The
+  rest is build output that `web/assets.go` embeds, so a change there shows
+  only after a rebuild of the binary.
 
-- Follow `.golangci.yml` and `gofmt`; Go and Makefiles use tabs.
-- Return operational and validation errors using existing patterns; do not
-  silently recover.
-- Remove dead code. `make deadcode` and the `go-deadcode` prek hook
-  (`scripts/go-deadcode.sh`) fail on a function that nothing reaches from
-  `main` or a test. Add a function to `deadcode-allow.txt` only when code
-  outside this module or reflection uses it. Keep the list short. Put the
-  reason with each entry. `scripts/go-deadcode.sh` pins the deadcode version
-  for `make deadcode` and `make deadcode-tests`. Do not raise the pin above
-  the Go version in `go.mod`.
-- Use `phenix/util/plog` for core logs with the correct `LogType` and structured
-  key/value fields.
-- A web handler for a security-relevant action (signing in or out, changing
-  users, configs, experiments, settings or VM settings, applying workflows, VM
-  power, reading captures or files, consoles and remote sessions, changing
-  disks or files) logs it with
-  `phenix/web/audit`: `Denied` at each RBAC refusal, `Failure` when the
-  authorized operation fails, and `Success` once it works. Never put a
-  password or token in an audit field. `TestActionsMatchDocs` fails until a
-  new action is in the Audited Actions table of `docs/content/logging.md`.
-- A new or changed command, flag or help text regenerates the CLI reference
-  with `make cli-docs` (root or `src/go`) and commits it: `cmd/gendocs`
-  writes `docs/content/cli/` and its nav in `docs/mkdocs.yml` from the Cobra
-  tree, and `make check-generated` and the `cli-docs` prek hook fail when
-  they are out of date. A flag whose default depends on the user or host
-  sets `DocDefaultAnnotation` (`cmd/root.go`) so the output stays the same
-  on every machine. Each page for a command that a documentation page
-  describes ends with a See Also list of those pages: add a new top-level
-  command to `relatedPages` (`cmd/gendocs/seealso.go`).
-- A new or changed root flag or `ui` setting also updates the settings tables
-  in `docs/content/settings.md` and `README.md`. `cmd/settings_docs_test.go`
-  fails until the Global Flags table lists every root flag, and until each
-  Settings Reference row's environment variable and default match its flag.
-  It does not notice a setting missing from a Settings Reference table.
-- Keep `phenix doctor` current. When a change adds a feature or significantly
-  changes behavior, add or update a doctor check for it when relevant: a new
-  setting, external program, file or directory, service or port, or feature
-  flag. Register the check in `cmd/doctor_registry.go` with an id, a group
-  and a hint. Add its row to the Failures, Warnings or Other Checks table in
-  `docs/content/doctor.md` (`TestDoctorChecksMatchDocs` fails without it).
-  Also update the `--skip` list and flags in `skills/phenix/references/cli.md`, and run
-  `make cli-docs` when the help text changes. A check warns unless the
-  problem stops phenix. A check that cannot get its data gives `skip` with
-  the reason, and never blocks on minimega, the server or the store lock.
-- A new cache or reused result must name its bound and invalidation in the
-  registry in `util/freshness/doc.go`, and report its age with
-  `freshness.SetObserved` when it serves minimega data. A failed minimega read
-  is an error or an explicit unknown flag, never an empty success.
-- Code serving a web request, websocket or background job passes its
-  context to minimega, so a command still waiting for the shared connection
-  gives up once the client leaves or the job is canceled. CLI commands,
-  startup and background loops keep plain `mmcli.Run`. The `util/mm` package
-  documentation lists the helpers to use.
+## Config schemas
+
+- The schemas are OpenAPI YAML files, embedded with `//go:embed`:
+  `types/schemas/config.yaml` is the envelope of each config, and
+  `types/version/schemas/<version>.yaml` has the spec of each kind that is
+  stored at that version. Edit the YAML.
+- A kind decodes only at its version in `types/version.StoredVersion`.
+  Validation and the config editor of the UI read the schema file of the
+  `apiVersion` of the config, so a schema change goes in that file.
+- `types/docs_examples_test.go` validates each complete YAML config example
+  in `docs/content/`, `README.md`, and `skills/`. It skips an example that
+  uses `...` for content that is left out.
+
+## REST routes
+
+A new or changed route needs each of these:
+
+1. The operation in `api/`, and a handler in `web/` that `web/server.go`
+   registers.
+2. An RBAC check in the handler: `role.Allowed("<resource>", "<verb>",
+   names...)`. Write the resource and the verb as string literals, because
+   `web/rbac/known_policy_gen.go` reads them from the source. Use the
+   resource and verb of the nearest routes, such as `experiments` `get`, or
+   `vms/forwards` `create` for a part of a resource. A default role that
+   grants `experiments/*` already has a new `experiments/<part>` resource.
+   Other new resources need a grant in the default roles
+   (`api/config/default/`), and a migration for the stored roles
+   (`web/rbac/migrations.go`).
+3. The path and method in `web/public/docs/openapi.yml`, with parameters,
+   statuses, and a response schema. Each schema and property has a title and
+   a description, and each scalar property has an example, a default, or an
+   enum (`types/openapi_test.go`).
+4. A row in `contractRoutes` (`web/contract_test.go`) with the permissions
+   that the route needs, and its error cases in `TestContractErrors`. A route
+   that the unix socket serves also gets a case in `TestContractSocket`.
+5. An audit record, when the action is security-relevant: a sign-in or
+   sign-out, a change to users, roles, configs, experiments, settings, VM
+   settings, disks, or files, a workflow apply, VM power, a read of a capture or a
+   file, or a console or remote session. Log with `phenix/web/audit`:
+   `Denied` at each RBAC refusal, `Failure` when the operation fails, and
+   `Success` when it works. Put no password or token in an audit field. Add
+   a new action to the Audited Actions table in `docs/content/logging.md`
+   (`TestActionsMatchDocs`).
+
+The tests also enforce these:
+
+- `TestRouterMatchesOpenAPI`: the router and `openapi.yml` have the same
+  routes and methods. A websocket is a `GET` that answers `101`. A route of
+  any method goes in `routesOfAnyMethod` with the reason.
+- `wantDocumentedBody`: a JSON response matches the schema of its status and
+  has no field that the schema leaves out. Send `[]`, not `null`, for an
+  empty list.
+- `TestEveryRouteChecksPermissions`: a role with no permissions gets 401 or
+  403 (404 for the job routes in `rbacHidden`). A route outside `/api/v1`,
+  or one that each signed-in user may call, goes in `rbacExempt` with the
+  reason.
+
+## minimega
+
+- Code that serves a web request, a websocket, or a background job gives its
+  context to minimega. The `util/mm` package documentation lists the helpers.
+  CLI commands, startup, and background loops use plain `mmcli.Run`.
 - `mmcli.RunReadOnly` takes only a command that changes nothing in minimega,
-  with its wait line (`HeadRead`, `MeshRead` or `ScreenshotRead`) by the rule
-  in its godoc. The pool does not check that the command only reads or that
-  the line fits it: reviewers do.
-- A long-lived web handler (websocket, terminal, streamed response) registers
-  with `phenix/web/lifecycle` (`Track`, `TrackConn` or `WithStop`) and ends on
-  its stop signal, a gorilla websocket with close code 1001 and
-  `lifecycle.CloseReason`, so `phenix ui` shuts down within its grace period.
-- A test that needs a command or other part of its environment calls
-  `phenix/util/testenv` (`RequireCommands`, `Skipf`) rather than `t.Skip`:
-  it skips locally but fails in CI, where `CI` is set and everything is
-  installed. Install a new tool in `ci.yml` along with it.
-- Check parsers, sanitizers, round trips and list invariants with
-  `pgregory.net/rapid` properties beside the table tests. Keep each property
-  fast, never pin a seed, and name generators after their test file.
+  with the wait line (`HeadRead`, `MeshRead`, or `ScreenshotRead`) that its
+  godoc gives. Nothing checks this: you and the reviewer do.
+- minimega expands `$NAME` from its environment in each argument, and quotes
+  do not stop it. It also fetches an argument that starts with `file:`,
+  `http://`, `https://`, or `tar:`. Code that puts user input in a command
+  checks it first with `mm.ValidateArg` or `mmcli.SafeArg` (a bare argument),
+  `mm.ValidateQuotedArg` (a quoted one), or `disk.Resolve` and then
+  `disk.ValidateMinimegaPath` (a path), or sends the command with
+  `.preprocess false`. `ValidateMinimegaPath` does not check for a scheme:
+  `Resolve` makes the path absolute first. The fake minimega of the tests
+  (`util/mm/mmtest`) fails a test that sends a `$` which minimega would
+  expand. It does not find a scheme.
+- A failed minimega read is an error, or an explicit unknown value. It is
+  never an empty success.
+- A new cache, or a result that is used again, names its bound and its
+  invalidation in the registry in `util/freshness/doc.go`. When it serves
+  minimega data, it reports the age with `freshness.SetObserved`.
+- A long-lived handler (a websocket, a terminal, a streamed response)
+  registers with `phenix/web/lifecycle` (`Track`, `TrackConn`, or
+  `WithStop`) and ends on the stop signal. A gorilla websocket closes with
+  code 1001 and `lifecycle.CloseReason`.
+
+## CLI, settings, and `phenix doctor`
+
+- A flag whose default depends on the user or the host sets
+  `DocDefaultAnnotation` (`cmd/root.go`), so that `make cli-docs` writes the
+  same text on each machine. Add a new top-level command to `relatedPages`
+  (`cmd/gendocs/seealso.go`).
+- A new or changed root flag or `ui` setting also goes in the settings tables
+  of `docs/content/settings.md` and `README.md`.
+  `cmd/settings_docs_test.go` fails when the Global Flags table lacks a root
+  flag, or when the environment variable or default of a Settings Reference
+  row differs from the flag. It does not find a row that is missing from a
+  Settings Reference table.
+- Register a doctor check in `cmd/doctor_registry.go` with an id, a group,
+  and a hint. The `doctorGroup*` constants in that file are the groups: use
+  the group of the nearest check. Put the test beside the check, and a row
+  in the table in `docs/content/doctor.md` (`TestDoctorChecksMatchDocs`).
+- A doctor check warns, unless the problem stops phēnix: then it fails. A
+  check that cannot get its data gives `skip` with the reason. A check never
+  waits on minimega or the server, and waits on the store lock only up to
+  `--timeout`.
+
+## Dead code
+
+`make deadcode` and the `go-deadcode` prek hook fail on a function that
+nothing reaches from `main` or from a test. Remove the function. Add it to
+`deadcode-allow.txt`, with the reason, only when reflection or code outside
+this module uses it. `scripts/go-deadcode.sh` pins the deadcode version: keep
+the pin at or below the Go version in `go.mod`.
+
+## Tests
+
+- A test that needs a command, or another part of its environment, calls
+  `phenix/util/testenv` (`RequireCommands`, `Skipf`), not `t.Skip`. The test
+  then skips on your machine and fails in CI. Install the tool in `ci.yml`
+  in the same change.
+- Check parsers, sanitizers, round trips, and list invariants with
+  `pgregory.net/rapid` properties beside the table tests. Keep a property
+  fast, and do not pin a seed.
 - Give a parser or sanitizer of untrusted input (request headers, paths,
-  archive entry names) a native fuzz target, `func FuzzXxx` in a
-  `<file>_fuzz_test.go`, seeded from its table tests and checked against an
-  oracle such as `net/http` or a model. `make fuzz` finds every target.
-- minimega expands `$NAME` as an environment variable in every command
-  argument after it splits the command, so quotes do not stop it. It also
-  fetches an argument that starts with `file:`, `http://`, `https://` or
-  `tar:`. Code that puts user input into a minimega command rejects `$` in
-  that input (see `disk.ValidateMinimegaPath`) or sends the command with
-  `.preprocess false`. The minicli of the unit tests has no preprocessor, so
-  a unit test cannot show the expansion.
-- Consult [minimega API docs](https://sandia-minimega.github.io/minimega/reference/minimega/) and
-  [source](https://github.com/sandia-minimega/minimega) before changing code
-  that constructs commands or depends on minimega behavior.
+  archive entry names) a fuzz target: `func FuzzXxx` in a
+  `<file>_fuzz_test.go`, with seeds from the table tests and an oracle to
+  compare with. `make fuzz` runs each target.
 
-## API Contract Tests
+Go tests follow the Go wiki
+[TestComments](https://go.dev/wiki/TestComments):
 
-`web/contract_test.go` drives each API route through the router `phenix ui`
-serves: auth modes, RBAC, base path, and error statuses and bodies. A new or
-changed route adds a row to `contractRoutes` (with the permissions it needs)
-and its error cases to `TestContractErrors`, and goes in
-`web/public/docs/openapi.yml`. `TestRouterMatchesOpenAPI` fails for a route
-the router serves that `openapi.yml` lacks, or the reverse: every route that
-names its methods is documented, websockets (as a `GET` answering `101`, with
-the message protocol in its description), UI pages and routes outside
-`/api/v1` included. Only a route of any method, which serves the UI's own
-files, stays out, through `routesOfAnyMethod` with the reason.
-The contract tests pass each JSON response to `wantDocumentedBody`, which
-fails unless the body matches its status's schema in `openapi.yml` and sets
-no field the schema leaves out; send `[]`, not `null`, for an empty list.
-`TestEveryRouteChecksPermissions` (`web/contract_rbac_test.go`) calls every
-route the router serves as a role of no permissions and fails on any answer
-but 401 or 403 (404 for the job routes in `rbacHidden`); a route outside
-`/api/v1`, or one any signed-in user may call, goes in `rbacExempt` with the
-reason.
-`types/openapi_test.go` requires every schema and property in `openapi.yml`
-to have a title and a description, and every scalar property an example,
-default or enum. A route the Unix socket serves gets a case in
-`TestContractSocket`.
-
-## Test Style
-
-Follow the Go wiki [TestComments](https://go.dev/wiki/TestComments) in Go tests:
-
-- Do not use assert libraries, and do not write helpers that only wrap a
-  comparison and a fail. A check helper returns an error or a diff for the
-  test to report.
-- Use `t.Error` for independent checks. Use `t.Fatal` only when the test cannot
-  continue, or inside a `t.Run` subtest. Run table cases as `t.Run` subtests.
-- Compare whole values with `cmp.Diff` from `github.com/google/go-cmp` and
-  print the result as `(-want +got)`. Compare decoded data, not marshaled JSON
-  or YAML.
-- Check errors with `errors.Is` or `errors.As`, not with error text.
+- Use no assert library, and no helper that only wraps a comparison and a
+  failure.
+- Run table cases as `t.Run` subtests. Use `t.Error` for independent checks,
+  and `t.Fatal` only when the test cannot continue.
+- Compare decoded values with `cmp.Diff`, and print the result as
+  `(-want +got)`.
+- Check errors with `errors.Is` or `errors.As`, not with their text.
 - Print the actual value before the expected one:
   `Func(input) = got, want want`.
-- Call `t.Helper` in every test helper.
-
-## CI
-
-`.github/workflows/ci.yml` generates artifacts, checks that the JSON schemas,
-the Builder schema bundle, and the codes table are current, executes
-race-enabled tests in shuffled order, uploading a coverage profile and writing
-a coverage summary, runs `make deadcode`, and checks the Go example in
-`examples/go/`; see the root `AGENTS.md` CI list for its minimums and the
-`generated` job. `.github/workflows/stress.yml` runs `make test-stress` weekly
-and on demand, and `.github/workflows/fuzz.yml` runs `make fuzz` weekly,
-uploading any failing input. `.github/workflows/security.yml` reports
-govulncheck findings in the job summary without failing (locally,
-`scripts/vuln-report.sh go` with `govulncheck` installed). Go changes can also
-trigger `.github/workflows/e2e.yml` because browser smoke tests build and run
-the backend. Keep workflow paths, Go/tool versions, and local commands aligned.
+- Call `t.Helper` in each test helper.

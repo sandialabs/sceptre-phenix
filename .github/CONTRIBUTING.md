@@ -76,11 +76,15 @@ We welcome suggestions for improvements! Please open an issue to discuss your id
    Where `type` can be one of the following:
     - `feat`: A new feature
     - `fix`: A bug fix
+    - `perf`: A code change that improves performance
     - `docs`: Documentation only changes
     - `style`: Changes that do not affect the meaning of the code (white-space, formatting, etc.)
     - `refactor`: A code change that neither fixes a bug nor adds a feature
     - `test`: Adding missing tests or correcting existing tests
-    - `chore`: Changes to the build process or auxiliary tools and libraries
+    - `build`: Changes to the build system or dependencies
+    - `ci`: Changes to the CI workflows and their scripts
+    - `chore`: Other changes that do not modify source or test files
+    - `revert`: A revert of an earlier commit
 
    Example:
 
@@ -88,7 +92,7 @@ We welcome suggestions for improvements! Please open an issue to discuss your id
     git checkout -b feat-add-user-authentication
     ```
 
-2. **Make Your Changes**: Implement your changes. Please include unit tests for any new logic or features.
+2. **Make Your Changes**: Implement your changes. Please include unit tests for any new logic or features. Before you commit, run `make check` and `make test` from the root of the repository (`make help` lists the other targets, and the [README](../README.md) has the setup).
 
 3. **Stage Your Changes**: Use the `git add` command to stage the changes you want to commit. You can stage specific files or all changes:
    To stage specific files:
@@ -142,7 +146,7 @@ We welcome suggestions for improvements! Please open an issue to discuss your id
         git rebase upstream/main
         ```
 
-    - (Optional) If you have multiple commits that you want to combine into a single commit, you can use interactive rebase.
+    - A pull request normally has one commit for each logical change. If you have work-in-progress commits, combine them with an interactive rebase.
 
         ```bash
         git rebase -i upstream/main
@@ -150,12 +154,12 @@ We welcome suggestions for improvements! Please open an issue to discuss your id
 
    In the interactive rebase interface, change the word `pick` to `squash` (or `s`) for all commits you want to combine into the first commit. After saving and closing the editor, you will be prompted to create a new commit message. Write a single, comprehensive commit message that summarizes all the changes.
 
-6. **Push to Your Fork**: If you had to rebase, you may need to force push your changes to your forked repository.
+6. **Push to Your Fork**: If you had to rebase, you may need to force push your changes to your forked repository. Use `--force-with-lease`, which refuses to overwrite commits that you have not fetched.
 
    Example:
 
     ```bash
-    git push origin feat-add-user-authentication --force
+    git push origin feat-add-user-authentication --force-with-lease
     ```
 
 7. **Open a Pull Request**: Go to the original repository and open a [pull request](https://github.com/sandialabs/sceptre-phenix/pulls). Provide a clear description of your changes and reference any related issues.

@@ -85,9 +85,10 @@ curl -s -H "X-Phenix-Auth-Token: Bearer $TOKEN" http://localhost:3000/api/v1/exp
 A role without the permission a route needs gets `403` (or `404` on a few
 routes, so they don't reveal another user's job, console or capture token). An
 unknown path under `/api/v1` gets `404`, and a wrong method gets `405`. With
-authentication disabled, every request acts as `global-admin`. With
-`--base-path`, the `Location` headers of new jobs and configs include the base
-path.
+authentication disabled, every request acts as `global-admin`. Then, and with
+a development key, `/login` and `/signup` get `400`, since no request needs a
+token. With `--base-path`, the `Location` headers of new jobs and configs
+include the base path.
 
 ## Errors
 

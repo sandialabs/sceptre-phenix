@@ -16,7 +16,7 @@ phēnix apps are standalone executables (or scripts) that the phēnix Core orche
 Any application running on phēnix must adhere to the following contract:
 
 1. **Input (`STDIN`)**: The app receives the full experiment configuration as a JSON object via standard input.
-2. **Arguments**: The app receives the current **lifecycle stage** as the first command-line argument (e.g., `configure`, `start`, `stop`).
+2. **Arguments**: The app receives the current **lifecycle stage** as the first command-line argument (e.g., `configure`, `pre-start`, `cleanup`).
 3. **Output (`STDOUT`)**: The app must print the (potentially modified) experiment JSON to standard output. This allows apps to chain modifications.
 4. **Logging (`STDERR`)**: All logs must be written to standard error as single-line **JSON objects**.
 
@@ -51,7 +51,7 @@ graph LR
 1. **Orchestration**: When phēnix launches an app, it injects `PHENIX_LOG_FILE=stderr`.
 2. **App Initialization**:
     * **Python**: The `phenix_apps` library detects `PHENIX_LOG_FILE=stderr` and automatically configures the logger to emit structured JSON to standard error.
-    * **Go**: The application manually configures `log/slog` (or similar) to write JSON to `os.Stderr`. It typically ignores `PHENIX_LOG_FILE` as `stderr` is the expected default for container-native apps.
+    * **Go**: The application configures `log/slog` itself to write JSON to `os.Stderr`. When `PHENIX_LOG_FILE` names a file instead of `stderr`, the example writes its logs to that file.
 3. **Capture**: phēnix captures the app's `stderr` stream.
 4. **Processing**: The core daemon parses the JSON lines.
     * **Tracebacks**: If a `traceback` field exists, it is appended to the message.

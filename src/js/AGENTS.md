@@ -1,196 +1,101 @@
-# Frontend Instructions
+# Web UI
 
-Read root [`AGENTS.md`](../../AGENTS.md) first. This UI uses Vue 3. These rules
-apply to Vue, JavaScript/TypeScript, Vite, Vitest, and Playwright work under
-`src/js/`.
+Read the root [`AGENTS.md`](../../AGENTS.md) first. This file applies to work
+under `src/js/`: the Vue 3 UI, its tests, and its build. For Builder code
+(`src/builder/`, `src/components/builder/`, `src/views/Builder.vue`, and the
+`builder-*` specs), also read [`../BUILDER.md`](../BUILDER.md).
 
-## Architecture
+| When you                                                           | Read                                                                                                                                                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Write, tag, or run a Playwright spec                               | [`e2e/README.md`](e2e/README.md): what each spec needs, the commands that build and start a server, the projects and tags, the Builder spec helpers, and the CI jobs |
+| Get a failed bundle budget or Lighthouse check, or change a budget | [`perf/README.md`](perf/README.md)                                                                                                                                   |
+| Retake the screenshots in `docs/content/images`                    | [`e2e/docs-screenshots/README.md`](e2e/docs-screenshots/README.md)                                                                                                   |
 
-- `src/views/`: route-level pages; `src/components/`: small reusable UI.
-- `src/api/`: one module per REST resource (`vms.js`, `disks.js`, ...) whose
-  functions send each request and return the axios promise; pages and
-  components call these rather than axios with an inline URL.
-- `src/utils/`: shared helpers; `router.js`: routes and guards; `store.js`:
-  Pinia state; `main.js`: application setup.
-- Vite proxies `/api/v1`, `/version`, `/features`, `/healthz`, `/readyz`, and
-  `/webshark` to `localhost:3000`.
-- `dist/` is generated output and is copied into `src/go/web/public/`; do not
-  treat it as source.
+## Commands
 
-## Setup and Commands
+`package.json` lists the scripts. Run them from `src/js/`.
 
-Use Node.js 24 and locked installs:
+- `npm test -- test/rbac.test.js` runs one Vitest file.
+- Before you submit a UI change, run `npm test`, `npm run knip`, and
+  `npm run build`. The root `make check` runs Prettier, ESLint, and knip. No
+  root target runs Vitest.
+- `npm run dev` needs a backend on `localhost:3000`, the proxy target in
+  `vite.config.js`. `make dev` in the repository root starts one. This is
+  the hardcoded exception to the port rule of the root file.
+- The binary embeds the built UI. `phenix ui` shows a UI change only after
+  `make build` in the repository root.
+- `e2e/` and `perf/` are npm projects of their own, each with a lockfile.
+  Run `npm ci` in each before you use it.
+- The prek hooks here run the npm scripts, so they need `node_modules`.
 
-```bash
-nvm use
-npm ci
-```
+## Code
 
-| Purpose                  | Command                                                       |
-| ------------------------ | ------------------------------------------------------------- |
-| Development server       | `npm run dev`                                                 |
-| Focused Vitest           | `npm test -- test/rbac.test.js`                               |
-| All Vitest               | `npm test`                                                    |
-| Contract tests only      | `npm run test:contract`                                       |
-| Vitest with coverage     | `npm run test:coverage`                                       |
-| Production build         | `npm run build`                                               |
-| Format, then review diff | `npm run format`                                              |
-| Unused files and exports | `npm run knip` (also a prek hook; exceptions in `knip.jsonc`) |
-| Bundle size budgets      | `cd perf && npm ci && npm run size` (after a build)           |
-| Bundle sizes as JSON     | `cd perf && npm run --silent size:json`                       |
-| Lighthouse audits        | `cd perf && npm run lighthouse` (needs a running server)      |
-| CI perf summary          | `cd perf && node summary.mjs ...` (see `perf/README.md`)      |
-| Docs screenshots         | `cd e2e && npm run docs-screenshots` (see its README)         |
+- Send each REST request from a function in a `src/api/` module, or in
+  `src/builder/api.js` for the Builder. A view or a component does not call
+  axios with a URL.
+- Declare each cache of page data in `src/utils/freshness.js`, with its
+  reuse time, its stale threshold, and the live updates that invalidate it.
+  Add no other cache.
+- Order list rows against websocket updates by the `seq` of the server
+  (`src/utils/liveRows.js`), never by the clock of the browser.
+- Each UI change meets WCAG 2.2 AA and the axe-core AAA rules, which include
+  7:1 text contrast. When a scan finds a violation, fix the UI (accessible
+  name, contrast, ARIA). Do not exclude the rule.
+- ESLint and knip fail on dead code: unused props, data, emits, refs,
+  exports, files, and dependencies. Remove the dead code. Do not add an
+  inline disable, or an ignore entry in `knip.jsonc`.
+- `VITE_AUTH` (`enabled`, `disabled`, or `proxy`) sets the authentication
+  mode at build time. Test an authentication change in each affected mode.
+- Import each Font Awesome icon by name in `src/main.js`.
+- Register a Buefy component in `src/utils/buefy.js` before you use its
+  `b-*` tag (`test/buefy.test.js` checks this). Register a heavy component
+  that only one view uses in that view.
+- Wrap a long-lived third-party object, such as an xterm terminal or a
+  socket, in `markRaw`.
+- Stop intervals, sockets, and listeners in `beforeUnmount`.
 
-The development server needs a backend on `localhost:3000`.
+## Tests
 
-ESLint and knip fail on dead code: unused props, data, emits, refs,
-exports, files, and dependencies. Remove the dead code. Do not add an inline
-disable or a knip ignore entry to hide it.
+| What you test                                                                                                                                   | Where it goes                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A pure function, with no mock, no DOM, and no state left behind                                                                                 | `test/**/*.contract.test.js`: the Vitest `contract` project. It runs in `node`, in shared workers without isolation. Each suite must pass in any order, and CI runs `npm run test:contract -- --sequence.shuffle` |
+| What a component or a page draws and emits. Also a suite that mocks a module, stubs a global, or leaves storage, timers, or module state behind | Any other `test/**/*.test.js`: the Vitest `unit` project. It runs in happy-dom, each file in its own worker                                                                                                       |
+| Sizes, positions, CSS layout, the Vue Flow canvas, a journey across views                                                                       | A Playwright spec in `e2e/tests/`: happy-dom has no layout                                                                                                                                                        |
 
-The build compresses Builder files with Brotli quality 9. Set
-`PHENIX_BROTLI_QUALITY` (an integer from 0 to 11) to change it. The Docker
-and Podman builds set 11 (see `plugins/builder-assets.js`).
+### Vitest
 
-## UI Conventions
+- A `unit` file that needs no DOM starts with `// @vitest-environment node`.
+- `test/unit-setup.js` mocks `@/utils/axios.js` and `@/store.js` in each
+  `unit` file. Mock the module again for other values, or call `vi.unmock`
+  for the real module.
+- Start from `test/helpers/mount.js` (`mountComponent`, `mountPage`). For a
+  page, mock what it reaches with `test/helpers/mocks.js`, and add each
+  stand-in there, not in one test file. Builder tests have their own helpers
+  in `test/builder/`.
+- Act as a user: click and type, then assert on the DOM and on `emitted()`,
+  not on a method that the test calls. Use the server render for static
+  output only, and keep each file in one environment.
+- Write repeated permission or state cases as an `it.each` table. Each row
+  checks the allowed case and the refused case.
+- Use `fast-check` properties for rules that hold for each input (round
+  trips, order, idempotence, escaping). Pass the options to each `fc.assert`
+  call, and do not call `fc.configureGlobal`. A property that mounts a
+  component has a `numRuns` of 8 or less.
 
-- Follow two-space indentation and Prettier.
-- Use existing Pinia, router, Axios, Buefy, and component patterns.
-- Import Font Awesome icons individually in `src/main.js`; never import the
-  entire icon set.
-- Page data caches, reuse windows, stale thresholds and the live updates that
-  invalidate a cached page are declared in `src/utils/freshness.js`; do not add
-  ad hoc caches. Order list data against websocket updates by the server's
-  `seq` (see `src/utils/liveRows.js`), never by the browser's clock.
-- UI changes must meet WCAG 2.2 AA accessibility guidelines and the axe-core AAA
-  rules, including 7:1 text contrast; the Playwright smoke tests enforce this
-  with axe-core (see [e2e/README.md](e2e/README.md)).
-- Authentication is selected at build time with
-  `VITE_AUTH=enabled|disabled|proxy`. Validate the affected mode and keep UI,
-  REST, websocket, and RBAC behavior aligned.
-- phēnix is used on desktop browsers only, not on phones or other mobile
-  devices. Do not design, test, or take screenshots for phone widths; lay pages
-  out for desktop screens.
+### Playwright
 
-## Browser Tests
+The default specs need a running `phenix ui` whose UI was built with
+`VITE_AUTH=disabled`. [Running locally](e2e/README.md#running-locally) has
+the commands that build the UI, start the server, and run the specs.
 
-Playwright requires a running `phenix ui`; default URL is
-`http://127.0.0.1:3197`, override with `E2E_BASE_URL` (see the port rule in
-the root `AGENTS.md`):
-
-```bash
-cd e2e
-npm ci
-npx playwright install --with-deps chromium firefox
-# against `phenix ui --listen-endpoint 127.0.0.1:3197`
-npx playwright test
-```
-
-Specs that only read the store are listed in `playwright.config.js` and run in
-parallel; add a new spec there only if it creates, changes and deletes nothing.
-The `builder-*.spec.js` specs run in parallel in the `builder` project. Tests
-time out after 30 s, and Builder tests after 60 s, unless their file raises it.
-
-Default smoke tests need only a server. Axe-core WCAG 2.x A, AA, and AAA
-(`wcag2aaa`) scans run only in `@axe` tests: `routes.spec.js` scans the routes,
-and `a11y-seeded.spec.js` scans views with data. Fix violations in the UI
-(accessible names, contrast, ARIA) rather than excluding rules. Lifecycle tests
-additionally need minimega, VM images, and a topology (`E2E_LIFECYCLE=1`). Auth
-suites require a matching `VITE_AUTH` build and signing key. See
-`e2e/README.md`; report missing prerequisites instead of silently skipping
-checks.
-
-Axe scans run only in Chromium. Do not run them in Firefox. The Firefox
-projects (`@cross-browser` tests) are only for browser-compatibility tests.
-
-On CI a failed test runs once more, and a test that passes only on that retry
-is flaky and fails the run (`failOnFlakyTests`). Fix the cause instead of
-adding waits. A check that something does not happen runs the page clock
-past the delay the UI waits for (`page.clock.runFor`), not a fixed
-`waitForTimeout` (see `e2e/README.md`).
-
-Before you change the Builder (`src/builder/`, `src/components/builder/`,
-`src/views/Builder.vue`, or the `builder*` e2e specs), read
-the [Builder](../../AGENTS.md#builder) section of the root `AGENTS.md`.
-
-## Unit Tests
-
-Vitest runs in happy-dom (`vite.config.js`); a test needing Node file URLs or
-no DOM starts `// @vitest-environment node`. `npm test` runs two Vitest
-projects from `vite.config.js`:
-
-- `contract`: the `*.contract.test.js` suites of pure functions, in shared
-  workers without per-file isolation. They must pass in any order, and CI
-  runs them shuffled: `npm run test:contract -- --sequence.shuffle`.
-- `unit`: every other test file, each in a fresh worker. A suite that mocks a
-  module, stubs a global, or leaves storage, timers or module state behind
-  goes here.
-
-`test/setup.js` gives each test an empty `localStorage`, clears the page body
-and unmounts every wrapper. `test/unit-setup.js` mocks `@/utils/axios.js` and
-`@/store.js` for every `unit` file. A file mocks the module again for other
-values, or calls `vi.unmock` for the real module. Test what a component does
-with `@vue/test-utils` in a `unit` file. Use the server render for static
-output only, and keep each file in one environment. happy-dom has no layout,
-so test sizes, positions and the Vue Flow canvas in Playwright. In `contract`
-suites, use `fast-check` properties for rules that hold for every input
-(round trips, order, idempotence). Pass options to each `fc.assert` call. Do
-not call `fc.configureGlobal`. Shared helpers live in `test/helpers/`:
-
-- Mount with `mount.js`: `mountComponent` (props, data, route, stubs) and
-  `mountPage` (also answers the requests the page made as it opened), both
-  with the real Buefy and the app's named routes. Its readers (`textOf`,
-  `byLabel`, `buttons`, `tableRows`, `tooltipButtons`, `dialogs`,
-  `confirmDialog`, `toasts`) read what the page draws.
-- Act as a user: click and type with `trigger()` and `setValue()`, then
-  `await flushPromises()` for requests and `await nextTick()` for re-renders.
-  Assert on the DOM and `emitted()`, not on methods called by hand.
-- Page tests load `mocks.js` with `vi.hoisted`, hand its `modules.*`
-  factories to `vi.mock`, and call `resetMocks()` in `beforeEach`, passing
-  the store the test needs (`resetMocks({ store: {} })`). Add a stand-in for
-  each mocked module there rather than in one test file.
-- Roles for the mocked `roleAllowed` are `permissions.js` predicates
-  (`allowAll`, `denyAll`, `allowOnly`, `denyOnly`); `roles.js` builds role
-  objects for the real `rbac.js`. Build disks, VMs, websocket messages and
-  failed requests with `fixtures.js`.
-- Write repeated permission or state cases as `it.each` tables, each row
-  checking both the allowed and the refused case.
-- Check escaping, round trips and list invariants as fast-check properties
-  beside the named examples, with the shared arbitraries in
-  `arbitraries.js`. A property that mounts a component lowers `numRuns` to
-  8 or fewer to keep the file fast.
-
-The Builder tests have their own shared HTML helpers (`textOf`, `tag`,
-`tagOf`, `attribute`) in `test/builder/fixtures.js`. `renderWithStore` is in
-`test/builder/render.js`, for `unit` files only.
-
-## Performance
-
-`perf/` holds size-limit budgets, Lighthouse CI assertions, and `summary.mjs`,
-which writes the CI budget summary; see `perf/README.md`. `perf/` and `e2e/`
-are separate npm projects with their own lockfiles, so a plain `npm ci` here
-does not install Lighthouse or Playwright. Register new Buefy components in `src/utils/buefy.js` (or
-locally in the one view that uses a heavy one) rather than installing all of
-Buefy, keep long-lived third-party objects (xterm, d3, editors) out of deep
-reactivity with `markRaw`, and clean up intervals, sockets, and listeners in
-`beforeUnmount`.
-
-## CI
-
-`.github/workflows/frontend.yml` runs knip and Vitest with coverage.
-`.github/workflows/e2e.yml` builds the UI and a real backend once for each
-`VITE_AUTH` mode, then runs the Playwright tests in parallel jobs, each part
-against its own server started with `scripts/ci-start-phenix-ui.sh` (see
-`e2e/README.md`). Its `perf` job runs bundle budgets and Lighthouse CI against
-the `VITE_AUTH=disabled` build. It runs only for a change that can affect the
-browser, as its path filters decide. A change to unit tests under `test/`
-alone runs Vitest only. Every job has read-only permissions; `perf` also reads
-the default branch's `perf-summary` artifact to report deltas, and its final
-Check budgets step is what fails it. Keep Node versions, npm cache lockfiles,
-auth build mode, backend startup, and both workflows' path filters aligned
-with local commands. The Playwright jobs run in the Playwright image pinned in
-the workflow. When you change the `@playwright/test` version in `e2e/`, change
-the image tag and digest to match. The e2e build job fails while they differ.
-`.github/workflows/security.yml` reports `npm audit` findings for the `src/js`,
-`e2e/` and `perf/` lockfiles on pull requests and weekly without failing; run
-`scripts/vuln-report.sh npm` from the repository root for the same report.
+- Add a spec to `readOnly` in `e2e/playwright.config.js` only if it creates,
+  changes, and deletes nothing in the store.
+- Run an axe scan only in a test with the `@axe` tag, and only in Chromium.
+- Firefox runs only the tests with the `@cross-browser` tag. Give a test the
+  tag only when its behavior depends on the browser engine.
+- On CI, a test that passes only on its retry fails the run
+  (`failOnFlakyTests`). Fix the cause. Do not add a wait.
+- To check that something does not happen, run the page clock past the delay
+  of the UI (`page.clock.runFor`). Do not use `waitForTimeout`.
+- When you change the `@playwright/test` version in `e2e/`, change the image
+  tag and digest in `.github/workflows/e2e.yml` to match.
