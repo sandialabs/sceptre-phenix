@@ -11,6 +11,7 @@ import (
 
 	"phenix/store"
 	"phenix/types/version"
+	v1 "phenix/types/version/v1"
 )
 
 var ErrValidationFailed = errors.New("config validation failed")
@@ -59,7 +60,35 @@ func ValidateConfigSpec(c store.Config) error {
 		)
 	}
 
-	return err
+	if err != nil {
+		return err
+	}
+
+	return validateTopologyHardware(c)
+}
+
+// validateTopologyHardware runs the node hardware checks of [v1.TopologySpec.ValidateHardware] on a topology config,
+// which the schema cannot express, so a topology that experiment creation would reject is not stored or published.
+func validateTopologyHardware(c store.Config) error {
+	if c.Kind != "Topology" {
+		return nil
+	}
+
+	spec, err := decodeTopologySpec(c)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrValidationFailed, err)
+	}
+
+	v1Spec, ok := spec.(*v1.TopologySpec)
+	if !ok {
+		return nil
+	}
+
+	if err := v1Spec.ValidateHardware(); err != nil {
+		return fmt.Errorf("%w: %w", ErrValidationFailed, err)
+	}
+
+	return nil
 }
 
 // ValidateSchema validates value against the component schema called name in

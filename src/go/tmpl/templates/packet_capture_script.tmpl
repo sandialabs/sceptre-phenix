@@ -11,11 +11,17 @@ clear vm config
 {{- if ne (index $.Exp.Schedules .General.Hostname) "" }}
 vm config schedule {{ index $.Exp.Schedules .General.Hostname }}
 {{- end }}
+{{- if .Hardware.Machine }}
+vm config machine {{ .Hardware.Machine }}
+{{- end }}
 vm config vcpus {{ .Hardware.VCPU }}
 vm config cpu {{ .Hardware.CPU }}
 vm config memory {{ .Hardware.Memory }}
 vm config snapshot true
 vm config disk {{ .Hardware.DiskConfig ($.Exp.SnapshotName .General.Hostname) }}
+{{- if .Hardware.VGA }}
+vm config vga {{ .Hardware.VGA }}
+{{- end }}
 vm config net {{ .Network.InterfaceConfig }}
 {{- if eq .General.VMType "kvm" }}
 .preprocess false vm config qemu-override "-vnc unix:" "-vnc lossy=on,vnc=unix:"
@@ -36,11 +42,17 @@ clear vm config
         {{- if ne (index $.Exp.Schedules .General.Hostname) "" }}
 vm config schedule {{ index $.Exp.Schedules .General.Hostname }}
         {{- end }}
+        {{- if .Hardware.Machine }}
+vm config machine {{ .Hardware.Machine }}
+        {{- end }}
 vm config vcpus {{ .Hardware.VCPU }}
 vm config cpu {{ .Hardware.CPU }}
 vm config memory {{ .Hardware.Memory }}
 vm config snapshot true
 vm config disk {{ .Hardware.DiskConfig ($.Exp.SnapshotName .General.Hostname) }}
+        {{- if .Hardware.VGA }}
+vm config vga {{ .Hardware.VGA }}
+        {{- end }}
 vm config net {{ .Network.InterfaceConfig }}
 {{- if eq .General.VMType "kvm" }}
 .preprocess false vm config qemu-override "-vnc unix:" "-vnc lossy=on,vnc=unix:"

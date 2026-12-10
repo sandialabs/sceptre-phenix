@@ -606,6 +606,42 @@ describe('node spec fields in the Inspector', () => {
     ).toBe(false);
   });
 
+  test('the machine type and the video card are checked in the form, as phenix reads them', () => {
+    const spec = deviceSpec({});
+
+    expect(fieldAt(spec, 'hardware.machine').title).toBe('Machine type');
+    expect(fieldAt(spec, 'hardware.vga').title).toBe('VGA');
+    expect(fieldAt(spec, 'hardware.vga').enum).toEqual([
+      'std',
+      'cirrus',
+      'vmware',
+      'qxl',
+      'virtio',
+      'none',
+      '',
+    ]);
+
+    const validate = createFormValidator().compile(spec);
+    const withHardware = (hardware) => ({
+      type: 'VirtualMachine',
+      general: { hostname: 'web01' },
+      hardware: {
+        os_type: 'linux',
+        drives: [{ image: 'ubuntu.qc2' }],
+        ...hardware,
+      },
+      network: { interfaces: [] },
+    });
+
+    expect(
+      validate(withHardware({ machine: 'pc-q35-8.2', vga: 'virtio' })),
+    ).toBe(true);
+    expect(validate(withHardware({ machine: '', vga: '' }))).toBe(true);
+    expect(validate(withHardware({ vga: 'svga' }))).toBe(false);
+    expect(validate(withHardware({ machine: 'q35 -vga std' }))).toBe(false);
+    expect(validate(withHardware({ machine: 'q35,accel=kvm' }))).toBe(false);
+  });
+
   // A VLAN is its interface's connection, which an interface may not have
   // yet. The diagram checks and publishing refuse it instead.
   test('the form leaves an interface VLAN optional, which the phenix schema requires', () => {
