@@ -157,6 +157,18 @@ func vmCmdRunning() [][]string {
 	}
 }
 
+// vmCmdLabeled returns vmCmdRunning with the labels of vmCmdExperiment's
+// nodes as minimega tags, which --label matches in a running experiment.
+func vmCmdLabeled() [][]string {
+	rows := vmCmdRunning()
+	tags := len(rows[0]) - 1
+
+	rows[0][tags] = `{"web-server":"1"}`
+	rows[1][tags] = `{"db-server":"1"}`
+
+	return rows
+}
+
 // handle is the mmtest.Handler of f.
 func (f vmCmdMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 	if msg, ok := f.fail[cmd.Base]; ok {
@@ -299,7 +311,8 @@ func TestVMCmdHostCompletion(t *testing.T) { //nolint:paralleltest // replaces t
 }
 
 // TestVMCmdPowerCommands checks the minimega commands that pause, resume,
-// kill and restart send for the VMs that the arguments or --label select.
+// kill and restart send for the VMs that the arguments or --label select, and
+// that they send none for a stopped experiment.
 func TestVMCmdPowerCommands(t *testing.T) { //nolint:paralleltest // replaces the phenix store and minimega
 	tests := []struct {
 		name    string
@@ -307,6 +320,7 @@ func TestVMCmdPowerCommands(t *testing.T) { //nolint:paralleltest // replaces th
 		want    []string
 		wantErr string
 		wantLog []string
+		stopped bool
 	}{
 		{name: "pause", args: []string{"pause", "exp", "web"}, want: []string{"vm stop web"}, wantLog: []string{"web"}},
 		{name: "resume", args: []string{"resume", "exp", "db"}, want: []string{"vm start db"}, wantLog: []string{"db"}},
@@ -332,13 +346,25 @@ func TestVMCmdPowerCommands(t *testing.T) { //nolint:paralleltest // replaces th
 		{name: "empty label", args: []string{"kill", "exp", "--label", " , "}, wantErr: "must provide at least one VM label filter"},
 		{name: "no VM name", args: []string{"kill", "exp"}, wantErr: "must provide an experiment and VM name (or use --label)"},
 		{name: "no experiment", args: []string{"resume"}, wantErr: "must provide an experiment name"},
+		{
+			name: "pause in a stopped experiment", args: []string{"pause", "exp", "web"}, stopped: true,
+			wantErr: "experiment exp: experiment is not running",
+		},
+		{
+			name: "kill by label in a stopped experiment", args: []string{"kill", "exp", "--label", "all"}, stopped: true,
+			wantErr: "experiment exp: experiment is not running",
+		},
+		{
+			name: "restart in a stopped experiment", args: []string{"restart", "exp", "db"}, stopped: true,
+			wantErr: "experiment exp: experiment is not running",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			vmCmdUseStore(t, vmCmdExperiment(t, "exp", false))
+			vmCmdUseStore(t, vmCmdExperiment(t, "exp", !tt.stopped))
 			logs := plogtest.Capture(t)
-			received := mmtest.Use(t, nil)
+			received := mmtest.Use(t, vmCmdMinimega{rows: vmCmdLabeled()}.handle)
 
 			err := vmCmdRun(tt.args...)
 			if tt.wantErr != "" {

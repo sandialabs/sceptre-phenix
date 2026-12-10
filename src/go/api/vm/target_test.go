@@ -15,7 +15,7 @@ import (
 	"phenix/util/mm/mmtest"
 )
 
-// CheckTarget finds the VM in the experiment's topology and, when asked,
+// CheckTarget finds the VM, when named, in the experiment's topology and, when asked,
 // checks that the experiment runs.
 //
 //nolint:paralleltest // replaces the store
@@ -35,6 +35,8 @@ func TestCheckTarget(t *testing.T) {
 		},
 		{name: "a VM the topology does not have", started: startTime, exp: testExp, vm: "vm2", wantErr: mm.ErrVMNotFound},
 		{name: "an experiment the store does not have", exp: "missing", vm: "vm1", wantErr: errAny},
+		{name: "no VM, a running experiment", started: startTime, exp: testExp, running: true},
+		{name: "no VM, a stopped experiment that must run", exp: testExp, running: true, wantErr: vm.ErrExperimentNotRunning},
 	}
 
 	for _, test := range tests {
