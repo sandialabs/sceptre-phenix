@@ -96,16 +96,14 @@ func TestMMStepFailed(t *testing.T) { //nolint:paralleltest // replaces package 
 		err          error
 		wantErr      string   // empty for none
 		wantWarnings []string // the warnings recorded on the context
-		wantCleared  []string
 	}{
 		{
 			name: "does nothing for a step that worked",
 		},
 		{
-			name:        "clears the namespace and returns the step's error",
-			err:         failed,
-			wantErr:     "launching experiment VMs: vm launch failed",
-			wantCleared: []string{"exp"},
+			name:    "returns the step's error",
+			err:     failed,
+			wantErr: "launching experiment VMs: vm launch failed",
 		},
 		{
 			name:         "records the error as a warning instead",
@@ -123,10 +121,9 @@ func TestMMStepFailed(t *testing.T) { //nolint:paralleltest // replaces package 
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			fake := useStartMM(t, &startMM{})
 			ctx := notes.Context(context.Background(), false)
 
-			err := mmStepFailed(ctx, "exp", test.asWarn, "launching experiment VMs", test.err)
+			err := mmStepFailed(ctx, test.asWarn, "launching experiment VMs", test.err)
 
 			var gotErr string
 			if err != nil {
@@ -150,10 +147,6 @@ func TestMMStepFailed(t *testing.T) { //nolint:paralleltest // replaces package 
 
 			if diff := cmp.Diff(test.wantWarnings, warnings, cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf("mmStepFailed warnings mismatch (-want +got):\n%s", diff)
-			}
-
-			if diff := cmp.Diff(test.wantCleared, fake.cleared, cmpopts.EquateEmpty()); diff != "" {
-				t.Errorf("mmStepFailed cleared namespaces mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
@@ -180,59 +173,19 @@ func TestAfterLaunchStopsAtTheCCScript(t *testing.T) { //nolint:paralleltest // 
 	}
 }
 
-func TestAbortStart(t *testing.T) { //nolint:paralleltest // replaces package globals
-	failed := errors.New("reading minimega cc script: bad cc script")
-
-	tests := []struct {
-		name     string
-		step     startStep
-		clearErr error
-		want     []string
-	}{
-		{
-			name: "clears the namespace and returns the step's error",
-			step: stepC2Script,
-			want: []string{failed.Error()},
-		},
-		{
-			name:     "adds a failure clearing the namespace",
-			step:     stepDelayedVMs,
-			clearErr: errors.New("namespace busy"),
-			want:     []string{failed.Error(), "killing experiment VMs: namespace busy"},
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			fake := useStartMM(t, &startMM{clearErr: test.clearErr})
-
-			exp := types.NewExperiment(store.ConfigMetadata{Name: "exp"})
-			exp.Spec.SetExperimentName("exp")
-
-			err := abortStart(exp, false, test.step, failed)
-			if err == nil {
-				t.Fatal("abortStart error = nil, want the step's error")
-			}
-
-			if diff := cmp.Diff(test.want, errorTexts(err)); diff != "" {
-				t.Errorf("abortStart errors mismatch (-want +got):\n%s", diff)
-			}
-
-			if diff := cmp.Diff([]string{"exp"}, fake.cleared); diff != "" {
-				t.Errorf("abortStart cleared namespaces mismatch (-want +got):\n%s", diff)
-			}
-		})
-	}
-}
-
-// storeDiskExperiment stores experiment exp, stopped, with VM a booting from a snapshot of image, and returns its
-// base directory.
-func storeDiskExperiment(t *testing.T, image string) string {
+// storeDiskExperiment stores experiment exp, stopped, with VM a booting from a snapshot of image and a scenario of
+// apps, and returns its base directory.
+func storeDiskExperiment(t *testing.T, image string, apps ...string) string {
 	t.Helper()
 
 	storetest.Use(t)
 
 	base := t.TempDir()
+
+	scenario := make([]any, 0, len(apps))
+	for _, name := range apps {
+		scenario = append(scenario, map[string]any{"name": name})
+	}
 
 	err := store.Create(&store.Config{
 		Version:  "phenix.sandia.gov/v1",
@@ -245,6 +198,7 @@ func storeDiskExperiment(t *testing.T, image string) string {
 				"general":  map[string]any{"hostname": "a", "snapshot": true},
 				"hardware": map[string]any{"drives": []any{map[string]any{"image": image}}},
 			}}},
+			"scenario": map[string]any{"apps": scenario},
 		},
 		Status: map[string]any{},
 	})
@@ -255,13 +209,14 @@ func storeDiskExperiment(t *testing.T, image string) string {
 	return base
 }
 
-// Start refuses an experiment with a broken disk before it tells minimega anything: it writes no minimega script,
-// reads none, clears no namespace, and the experiment stays stopped.
+// Start refuses an experiment with a broken disk before it tells minimega anything: it runs the apps' cleanup
+// after their pre-start, writes no minimega script, reads none, clears no namespace, and the experiment stays stopped.
 func TestStartRefusesBrokenDisks(t *testing.T) { //nolint:paralleltest // replaces package globals
 	image := t.TempDir() + "/a.qc2"
 	dct.WriteQcow2(t, image, dct.Qcow2{Backing: "a.qc2"})
 
-	base := storeDiskExperiment(t, image)
+	name, cleanups := registerCleanupApp(t, nil)
+	base := storeDiskExperiment(t, image, name)
 	fake := useStartMM(t, &startMM{readErr: errors.New("minimega got the script")})
 
 	err := Start(notes.Context(t.Context(), false), StartWithName("exp"))
@@ -270,6 +225,10 @@ func TestStartRefusesBrokenDisks(t *testing.T) { //nolint:paralleltest // replac
 		": backing chain loops back to " + image
 	if err == nil || err.Error() != want || !errors.Is(err, ErrBrokenDisks) {
 		t.Fatalf("Start error = %v, want %q matching ErrBrokenDisks", err, want)
+	}
+
+	if *cleanups != 1 {
+		t.Errorf("Start ran the cleanup stage %d times, want 1", *cleanups)
 	}
 
 	if len(fake.cleared) != 0 {
@@ -407,20 +366,30 @@ func (a *cleanupApp) Cleanup(context.Context, *types.Experiment) error {
 	return a.err
 }
 
-// After the post-start apps fail, abortStart runs the apps' cleanup stage before it clears the namespace, and adds
-// a cleanup failure to the errors; after an earlier step it runs no cleanup.
-func TestAbortStartCleansUpAfterThePostStartApps(t *testing.T) { //nolint:paralleltest // replaces package globals
-	failed := errors.New("applying apps to experiment: app failed")
+// registerCleanupApp registers a cleanupApp whose cleanup stage fails with err, and returns its name and its count of
+// cleanup calls.
+func registerCleanupApp(t *testing.T, err error) (string, *int) {
+	t.Helper()
 
 	// the registry keeps each name, so each run (-count) registers a new one
 	name := "test-abort-cleanup-" + strings.ToLower(rand.Text())
 	cleanups := new(int)
 
 	if err := app.RegisterUserApp(name, func() app.App {
-		return &cleanupApp{name: name, err: errors.New("cleanup failed"), cleanups: cleanups}
+		return &cleanupApp{name: name, err: err, cleanups: cleanups}
 	}); err != nil {
 		t.Fatalf("app.RegisterUserApp(%s) error = %v", name, err)
 	}
+
+	return name, cleanups
+}
+
+// abortStart runs the apps' cleanup stage and adds a cleanup failure to the errors; it clears the namespace only once
+// minimega has the experiment, and adds a failure to clear it.
+func TestAbortStart(t *testing.T) { //nolint:paralleltest // replaces package globals
+	failed := errors.New("applying apps to experiment: app failed")
+	name, cleanups := registerCleanupApp(t, errors.New("cleanup failed"))
+	cleanupErr := "cleaning up app experiments: applying user app " + name + " for action cleanup: cleanup failed"
 
 	exp, err := types.DecodeExperimentFromConfig(store.Config{
 		Version:  "phenix.sandia.gov/v1",
@@ -436,37 +405,40 @@ func TestAbortStartCleansUpAfterThePostStartApps(t *testing.T) { //nolint:parall
 	}
 
 	tests := []struct {
-		name         string
-		step         startStep
-		want         []string
-		wantCleanups int
+		name        string
+		launched    bool
+		clearErr    error
+		want        []string
+		wantCleared []string
 	}{
-		{name: "an earlier step", step: stepDelayedVMs, want: []string{failed.Error()}},
+		{name: "before minimega has the experiment", want: []string{failed.Error(), cleanupErr}},
 		{
-			name: "the post-start apps", step: stepPostStartApps, wantCleanups: 1,
-			want: []string{
-				failed.Error(),
-				"cleaning up app experiments: applying user app " + name + " for action cleanup: cleanup failed",
-			},
+			name: "after minimega has the experiment", launched: true,
+			want: []string{failed.Error(), cleanupErr}, wantCleared: []string{"exp"},
+		},
+		{
+			name: "a failure clearing the namespace", launched: true, clearErr: errors.New("namespace busy"),
+			want:        []string{failed.Error(), cleanupErr, "killing experiment VMs: namespace busy"},
+			wantCleared: []string{"exp"},
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			*cleanups = 0
-			fake := useStartMM(t, &startMM{})
+			fake := useStartMM(t, &startMM{clearErr: tc.clearErr})
 
-			got := errorTexts(abortStart(exp, false, tc.step, failed))
+			got := errorTexts(abortStart(exp, false, tc.launched, failed))
 			if diff := cmp.Diff(tc.want, got); diff != "" {
-				t.Errorf("abortStart(step %d) errors mismatch (-want +got):\n%s", tc.step, diff)
+				t.Errorf("abortStart errors mismatch (-want +got):\n%s", diff)
 			}
 
-			if *cleanups != tc.wantCleanups {
-				t.Errorf("abortStart(step %d) ran the cleanup stage %d times, want %d", tc.step, *cleanups, tc.wantCleanups)
+			if *cleanups != 1 {
+				t.Errorf("abortStart ran the cleanup stage %d times, want 1", *cleanups)
 			}
 
-			if diff := cmp.Diff([]string{"exp"}, fake.cleared); diff != "" {
-				t.Errorf("abortStart(step %d) cleared namespaces mismatch (-want +got):\n%s", tc.step, diff)
+			if diff := cmp.Diff(tc.wantCleared, fake.cleared, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("abortStart cleared namespaces mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
