@@ -90,6 +90,8 @@ We welcome suggestions for improvements! Please open an issue to discuss your id
 
 2. **Make Your Changes**: Implement your changes. Please include unit tests for any new logic or features.
 
+   **Update CODEOWNERS**: The root [`CODEOWNERS`](../CODEOWNERS) file records who authored each part of the repository, and GitHub uses it to request reviews automatically. If you add an app, SCORCH component, or other new path, add an entry for it with yourself as an owner. If you become a main author of an existing path, add yourself to its entry. If you move, rename, or delete a path, update its entry.
+
 3. **Stage Your Changes**: Use the `git add` command to stage the changes you want to commit. You can stage specific files or all changes:
    To stage specific files:
 

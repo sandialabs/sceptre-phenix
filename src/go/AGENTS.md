@@ -10,6 +10,8 @@ under `src/go/`.
 - `app/`: built-in and user app execution; `scheduler/`: VM placement.
 - `store/`: BoltDB store abstraction; `web/`: REST, websocket, RBAC, and UI
   serving; `util/mm/`: minimega integration.
+- `cmd/phenix-app-mirror/`: the `mirror` user app, a separate binary. See
+  [phenix-app-mirror](#phenix-app-mirror).
 
 ## Commands
 
@@ -29,6 +31,7 @@ Run from `src/go/`:
 | Render the API reference (`/docs/`) | `make api-docs` |
 | Regenerate the tracked CLI reference (`docs/content/cli/`) | `make cli-docs` |
 | Build the binary for the host | `make phenix` (`GOOS=linux GOARCH=amd64` cross-compiles) |
+| Build the mirror app | `make phenix-app-mirror` (writes `bin/phenix-app-mirror`; needs no `make generate`) |
 
 Use targeted package tests first. `src/go/Makefile` has no lint target. The
 root `make check` and `make lint` run the prek project of `src/go`, where the
@@ -165,6 +168,19 @@ root `make check` and `make lint` run the prek project of `src/go`, where the
 - Consult [minimega API docs](https://sandia-minimega.github.io/minimega/reference/minimega/) and
   [source](https://github.com/sandia-minimega/minimega) before changing code
   that constructs commands or depends on minimega behavior.
+
+## phenix-app-mirror
+
+- Read its [`README.md`](cmd/phenix-app-mirror/README.md) before you change
+  mirror behavior or metadata.
+- It follows the app contract in the root `AGENTS.md`. The `version`
+  pseudo-stage is the one exception: it prints the `phenix/version` values
+  that `make phenix-app-mirror` sets, and does not read stdin.
+- It logs and returns on failure, so it exits 0 and core cannot tell a failed
+  stage from a no-op. Do not copy that pattern into new code, and prefer a
+  nonzero exit when you change it.
+- Keep the files that `//go:embed templates/*` reads in place, and keep them
+  covered by a test that restores them.
 
 ## API Contract Tests
 

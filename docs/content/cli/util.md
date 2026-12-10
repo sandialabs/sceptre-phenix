@@ -22,6 +22,17 @@ phenix util [flags]
 
 Print application JSON input for given experiment to STDOUT
 
+### Synopsis
+
+```text
+Print application JSON input for given experiment to STDOUT
+
+  Prints the JSON that a user app (phenix-app-<name>) gets on stdin.
+
+  phenix runs the program in <base-dir.apps>/bin first, then on PATH; to
+  test a program that is only in <base-dir.apps>/bin, give its full path.
+```
+
 ```text
 phenix util app-json <experiment name> [flags]
 ```
@@ -66,6 +77,9 @@ Print user scheduler JSON input for given experiment to STDOUT
   from minimega within the time limit of a user scheduler, and it stores
   nothing. With -o json (the default), the output is the exact bytes that
   the scheduler gets, with a newline at the end.
+
+  phenix runs the program in <base-dir.apps>/bin first, then on PATH; to
+  test a program that is only in <base-dir.apps>/bin, give its full path.
 ```
 
 ```text
@@ -101,6 +115,9 @@ Print SCORCH component JSON input for given experiment to STDOUT
   from the web UI, the REST API or phenix experiment scorch, and it stores
   nothing. With -o json (the default), the output is the exact bytes that
   the component gets, with a newline at the end.
+
+  phenix runs the program in <base-dir.apps>/bin first, then on PATH; to
+  test a program that is only in <base-dir.apps>/bin, give its full path.
 
   --run, --loop and --stage select where the run starts the component. Loop
   0 is the run, loop 1 is the loop of the run, and so on. When you do not

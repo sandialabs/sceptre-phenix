@@ -8373,8 +8373,8 @@ paths:
       description: >-
         Lists the algorithms that POST /experiments/{name}/schedule can run:
         the built-in ones, sorted by name, then the user schedulers
-        (`phenix-scheduler-<name>` executables on the server's PATH), sorted
-        by name. Needs the `experiments/schedule` `create` permission on any
+        (`phenix-scheduler-<name>` executables in `<base-dir.apps>/bin` or
+        on the server's PATH), sorted by name. Needs the `experiments/schedule` `create` permission on any
         experiment.
       operationId: getSchedulers
       responses:

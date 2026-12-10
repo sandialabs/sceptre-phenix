@@ -12,6 +12,7 @@ import (
 
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
+	"phenix/util/common"
 	"phenix/util/notes"
 	"phenix/util/plog"
 	"phenix/util/pubsub"
@@ -238,14 +239,14 @@ func List() []string {
 		names = append(names, name)
 	}
 
-	names = append(names, shell.FindCommandsWithPrefix(UserAppPrefix)...)
+	names = append(names, shell.FindCommandsWithPrefix(UserAppPrefix, common.UserProgramDir())...)
 
 	return names
 }
 
 // BuiltinApps returns, sorted, the names of the apps built into phenix: the
 // default apps and the other apps that register themselves. phenix runs a
-// phenix-app-<name> on PATH for any other name.
+// phenix-app-<name> in common.UserProgramDir or on PATH for any other name.
 func BuiltinApps() []string {
 	names := make([]string, 0, len(apps))
 
@@ -267,7 +268,7 @@ func GetApp(name string) App {
 
 	// Default to shelling out to a user app with the given name so internal apps
 	// can be overridden by users.
-	if shell.CommandExists(cmdName) {
+	if _, ok := shell.FindCommand(cmdName, common.UserProgramDir()); ok {
 		return apps["user-shell"]()
 	}
 

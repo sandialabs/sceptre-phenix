@@ -4,8 +4,11 @@
 
 phēnix is a Go/Cobra and Vue 3 platform for defining, deploying, and managing
 cyber experiments on minimega. Major areas are `src/go/` (core, CLI, API, and
-server), `src/js/` (web UI), `examples/` (Go and Python apps), and container
-assets in `docker/` and `podman/`.
+server), `src/js/` (web UI), `src/python/` (official apps), `examples/` (Go
+and Python apps), and container assets in `docker/` and `podman/`.
+`src/python/` is the Python package `phenix-apps`. It holds the official
+Python apps, the `single-node` scheduler, Scale plugins, and SCORCH components.
+The Go `mirror` app is in `src/go/cmd/phenix-app-mirror/`.
 
 Root rules apply everywhere. Before changing a scoped area, read its closer
 instructions:
@@ -15,6 +18,7 @@ instructions:
 | Any Go core, CLI, API, schema, store, RBAC, protobuf, minimega, or server work | [`src/go/AGENTS.md`](src/go/AGENTS.md) |
 | Any Vue, JavaScript/TypeScript, Vite, Vitest, UI auth, or Playwright work | [`src/js/AGENTS.md`](src/js/AGENTS.md) |
 | Any Go or Python example app work | [`examples/AGENTS.md`](examples/AGENTS.md) |
+| Any work under `src/python/`: apps, schedulers, Scale plugins, SCORCH components, or pytest | [`src/python/AGENTS.md`](src/python/AGENTS.md) |
 
 The closest `AGENTS.md` adds area-specific rules; this file remains binding.
 
@@ -89,12 +93,14 @@ Docker for full deployments and image builds.
 | Generate mocks, protobufs, RBAC, JSON Schemas, and the API reference | `make generate` (Go only: `make generate-go`) |
 | Render / lint the API reference (`/docs/`) | `make api-docs` / `scripts/api-docs.sh lint src/go/web/public/docs/openapi.yml` |
 | Lint the config schemas | `scripts/api-docs.sh lint-schemas` |
-| Lint and format with fixes (all languages, through prek) | `make lint` |
+| Lint and format with fixes (all languages through prek, including ruff for `src/python/`) | `make lint` |
 | The same hooks as CI runs them: fails when a hook changes a file, and shows the diff | `make check` |
 | Regenerate the CLI reference (`docs/content/cli/`, tracked) | `make cli-docs` |
 | Check generated outputs are reproducible and the CLI reference is current | `make check-generated` |
 | Find dead code (Go deadcode and knip) | `make deadcode` |
 | Go core and example tests | `make test` |
+| Python apps non-fixing lint / tests | `make -C src/python check` / `make -C src/python test`, in the virtual environment that [`src/python/AGENTS.md`](src/python/AGENTS.md) describes |
+| Build the mirror app | `make -C src/go phenix-app-mirror` (writes `src/go/bin/phenix-app-mirror`) |
 | Build UI, API reference, and `bin/phenix` for the host | `make build` (`SKIP_UI=1`, `SKIP_API_DOCS=1` reuse or skip them; `GOOS=linux GOARCH=amd64` cross-compiles) |
 | Run `phenix ui` with its state in `.dev/` | `make dev` (`DEV_DIR`; `DEV_ENDPOINT`, default `127.0.0.1:3000`, see the port rule in [Validation](#validation)) |
 | Build UI only | `make ui` |
@@ -103,7 +109,8 @@ Docker for full deployments and image builds.
 
 Use `npm ci`, never dependency-updating installs, for locked frontend
 dependencies. The root `make check` runs generation and may modify generated
-files. The root `make test` excludes Vitest and Playwright.
+files. The root `make test` excludes Vitest, Playwright, and the `src/python/`
+tests.
 
 Docker is the normal deployment. For automation, omit TTY flags:
 
@@ -128,6 +135,7 @@ When changing a capability, inspect every applicable surface:
 | Log or error message text | Docs and skill text that quotes it, such as the Troubleshooting sections in `docs/content/` and `skills/phenix/references/` |
 | New feature or significant behavior change | A `phenix doctor` check when it applies: a new setting, external program, file, directory, service, port or feature flag (see [`src/go/AGENTS.md`](src/go/AGENTS.md)) |
 | Builder behavior | Each code layer in [Builder](#builder), the `builder-*` e2e specs, and the user docs page for the area |
+| App contract, experiment JSON that apps receive, or environment variables that phēnix passes to apps (`src/go/app/user.go`) | `AppBase` in `src/python/phenix_apps/apps/__init__.py`, `src/python/phenix_apps/common/settings.py`, the mirror app (`src/go/cmd/phenix-app-mirror/`), `examples/`, the docs (`docs/content/apps.md`), and the skill |
 
 Preserve persisted BoltDB data, RBAC migrations, and public API compatibility
 unless a breaking change is deliberate and documented. phēnix has no config
@@ -283,12 +291,12 @@ and pass it explicitly, for example
 | Narrative docs source (phenix.sceptre.dev) | [`docs/`](docs/) |
 | Internet-hosted narrative docs | [phenix.sceptre.dev](https://phenix.sceptre.dev/latest/) |
 | minimega commands and behavior | [API docs](https://sandia-minimega.github.io/minimega/reference/minimega/), [source](https://github.com/sandia-minimega/minimega) |
-| Official apps and SCORCH components | [`sceptre-phenix-apps`](https://github.com/sandialabs/sceptre-phenix-apps) |
+| Official apps and SCORCH components | [`src/python/`](src/python/), [`src/go/cmd/phenix-app-mirror/`](src/go/cmd/phenix-app-mirror/) |
 | Image configs, overlays, scripts | [`sceptre-phenix-images`](https://github.com/sandialabs/sceptre-phenix-images) |
 | Reusable topologies | [`sceptre-phenix-topologies`](https://github.com/sandialabs/sceptre-phenix-topologies) |
 
 Consult minimega documentation and source whenever code constructs commands or
-interacts with minimega. Use companion repositories when local code lacks app,
+interacts with minimega. Use companion repositories when local code lacks
 image, documentation, or topology details.
 
 ## Change Management
@@ -306,7 +314,10 @@ image, documentation, or topology details.
   subjects on `main`, which `.github/workflows/commits.yml` checks on pull
   requests, and keeps a release pull request open. Merging that pull request
   tags a `vYYYY.MM.DD` release, publishes GitHub release notes, and invokes
-  `packages.yml` to publish release images, the `.deb` package, and SBOMs.
+  `packages.yml` to publish release images, the `.deb` package, the
+  `phenix-apps` wheel, and SBOMs. The wheel and the apps of the image get
+  the version of that tag (`[tool.setuptools_scm]` in
+  `src/python/pyproject.toml`).
   Write each commit subject for the changelog reader.
 - Update `CODEOWNERS` when files or folders are added, deleted, untracked, or
   change ownership.
@@ -322,9 +333,9 @@ image, documentation, or topology details.
 Most GitHub Actions workflows are path-scoped:
 
 - `ci.yml` generates code, checks that the JSON schemas and the Builder schema
-  bundle are current, tests Go with a coverage summary, runs `make deadcode` in
-  `src/go`, and checks the Go example; its `generated` job runs
-  `make check-generated`, which also fails on a stale CLI reference.
+  bundle are current, tests Go (with the mirror app) with a coverage summary,
+  runs `make deadcode` in `src/go`, and checks the Go example; its `generated`
+  job runs `make check-generated`, which also fails on a stale CLI reference.
 - `frontend.yml` runs knip and Vitest with a coverage summary.
 - `e2e.yml` runs only for changes that can affect the browser (its path
   filters). One job builds the UI and backend once per `VITE_AUTH` mode and
@@ -335,7 +346,10 @@ Most GitHub Actions workflows are path-scoped:
   summary with deltas against the default branch.
 - Both coverage summaries warn, without failing, below
   `.github/coverage-minimums.json`.
-- `examples.yml` checks the Python example.
+- `examples.yml` checks the Python example. It also runs for changes under
+  `src/python/`, because the example installs `phenix-apps` from there.
+- `python.yml` runs `make check` and `make test` in `src/python/` for changes
+  under `src/python/` or to `.codespellrc`.
 - `docs.yml` builds the docs and API reference for pull requests and publishes
   them to GitHub Pages from `main` (only its deploy job can write).
   Every API reference build, local, container or CI, goes through
@@ -355,6 +369,8 @@ Most GitHub Actions workflows are path-scoped:
 - `packages.yml` builds the Docker image (Buildx with the GHA layer cache)
   and a test JIT UI image once for amd64 and once for arm64, each on a native
   runner. The amd64 leg also builds the Debian package, which is amd64 only.
+  A separate job builds the `phenix-apps` wheel. The image installs the apps
+  from `src/python/` and the mirror app from `src/go/`.
   Outside pull requests, each leg pushes its image untagged by digest and
   pulls that digest back, so the smoke test, grype scan, SBOM and `.deb` all
   use the pushed image. The `merge` job tags the two digests as one
@@ -362,9 +378,10 @@ Most GitHub Actions workflows are path-scoped:
   and pushes the amd64-only JIT UI image from it. Each leg scans its image with
   grype, and syft makes SPDX SBOMs of the images and the `.deb`. It keeps the
   SBOMs as artifacts; when called by `release.yml` via `workflow_call`, it
-  publishes the release and `latest` images and uploads the `.deb` and SBOMs
-  to Releasaurus's GitHub release (a manual `workflow_dispatch` with a tag
-  rebuilds and re-attaches them without moving `latest`).
+  publishes the release and `latest` images and uploads the `.deb`, the SBOMs,
+  and the wheel, when its job built one, to Releasaurus's GitHub release (a
+  manual `workflow_dispatch` with a tag rebuilds and re-attaches them without
+  moving `latest`).
 - `podman.yml` builds the same `docker/Dockerfile` with Podman on each push to
   `main` and on pull requests that change the container files.
 - `stress.yml` repeats the concurrency-heavy Go packages under `-race` weekly,
@@ -374,9 +391,10 @@ Most GitHub Actions workflows are path-scoped:
   `packages.yml` write the findings to the job summary through
   `scripts/vuln-report.sh` (`go`, `npm` or `grype`, also runnable locally) and
   do not fail the run.
-- `ci.yml`, `frontend.yml`, `lint.yml`, and `examples.yml` run on pushes to
-  `main` and on pull requests only, so a push to an open pull request starts
-  each run once; use `workflow_dispatch` for a branch with no pull request.
+- `ci.yml`, `frontend.yml`, `lint.yml`, `examples.yml`, and `python.yml` run
+  on pushes to `main` and on pull requests only, so a push to an open pull
+  request starts each run once; use `workflow_dispatch` for a branch with no
+  pull request.
 - `cancel-closed-pr.yml` cancels a closed pull request branch's push-triggered
   runs (branches in this repository only), while each workflow's own
   concurrency group cancels the pull request's `pull_request` runs. Those

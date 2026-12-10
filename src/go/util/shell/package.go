@@ -6,8 +6,12 @@ import (
 
 var DefaultShell Shell = new(shell) //nolint:gochecknoglobals // default shell implementation
 
-func FindCommandsWithPrefix(prefix string) []string {
-	return DefaultShell.FindCommandsWithPrefix(prefix)
+func FindCommandsWithPrefix(prefix string, dirs ...string) []string {
+	return DefaultShell.FindCommandsWithPrefix(prefix, dirs...)
+}
+
+func FindCommand(name string, dirs ...string) (string, bool) {
+	return DefaultShell.FindCommand(name, dirs...)
 }
 
 func CommandExists(cmd string) bool {

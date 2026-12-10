@@ -88,10 +88,12 @@ func (u UserApp) Cleanup(ctx context.Context, exp *types.Experiment) error {
 func (u UserApp) shellOut(ctx context.Context, action Action, exp *types.Experiment) error {
 	cmdName := UserAppPrefix + u.options.Name
 
-	if !shell.CommandExists(cmdName) {
+	cmdPath, ok := shell.FindCommand(cmdName, common.UserProgramDir())
+	if !ok {
 		return fmt.Errorf(
-			"external user app %s does not exist in your path: %w",
+			"external user app %s does not exist in %s or in your path: %w",
 			cmdName,
+			common.UserProgramDir(),
 			ErrUserAppNotFound,
 		)
 	}
@@ -118,7 +120,7 @@ func (u UserApp) shellOut(ctx context.Context, action Action, exp *types.Experim
 	)
 
 	opts := []shell.Option{
-		shell.Command(cmdName),
+		shell.Command(cmdPath),
 		shell.Args(string(action)),
 		shell.Stdin(data),
 		shell.SplitBytes(),
