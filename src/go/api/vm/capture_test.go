@@ -15,6 +15,7 @@ import (
 	"pgregory.net/rapid"
 
 	"phenix/api/vm"
+	"phenix/util/file"
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
 )
@@ -325,10 +326,21 @@ func TestResolveInterfaceProperties(t *testing.T) {
 	})
 }
 
+// noFiles has no files in any experiment.
+type noFiles struct{ file.ClusterFiles }
+
+func (noFiles) AnyFileExists([]string) (bool, error) { return false, nil }
+
 // useSubnetVMs makes VMs a-d, running unless stopped: a has two 10.0.0.0/24 addresses and one outside, c one
 // in it, b and d one each in 10.0.1.0/24; minimega reports c paused and a-c capturing.
 func useSubnetVMs(t *testing.T, stopped bool, fake *fakeMM) *fakeMM {
 	t.Helper()
+
+	// the experiment's files directory has no captures to name around
+	originalFiles := file.DefaultClusterFiles
+	t.Cleanup(func() { file.DefaultClusterFiles = originalFiles }) //nolint:reassign // restore test double
+
+	file.DefaultClusterFiles = noFiles{} //nolint:reassign // install test double
 
 	started := startTime
 	if stopped {

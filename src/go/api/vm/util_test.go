@@ -672,18 +672,18 @@ func TestCancelableReader(t *testing.T) {
 	}
 }
 
-// A timestamp is the date, hour and minute, so the memory dumps and captures it names a minute apart do not
+// A timestamp is the date and time to the second, so the memory dumps and captures it names a second apart do not
 // overwrite each other.
-func TestGetTimestampHasMinutes(t *testing.T) {
+func TestGetTimestampHasSeconds(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
 		now  time.Time
 		want string
 	}{
-		"minute 50":   {now: time.Date(2026, 10, 31, 11, 50, 59, 0, time.UTC), want: "20261031_1150"},
-		"minute 5":    {now: time.Date(2026, 1, 2, 23, 5, 0, 0, time.UTC), want: "20260102_2305"},
-		"on the hour": {now: time.Date(2026, 10, 31, 9, 0, 30, 0, time.UTC), want: "20261031_0900"},
+		"minute 50":   {now: time.Date(2026, 10, 31, 11, 50, 59, 0, time.UTC), want: "20261031_115059"},
+		"minute 5":    {now: time.Date(2026, 1, 2, 23, 5, 0, 0, time.UTC), want: "20260102_230500"},
+		"on the hour": {now: time.Date(2026, 10, 31, 9, 0, 30, 0, time.UTC), want: "20261031_090030"},
 	}
 
 	for name, tt := range tests {
