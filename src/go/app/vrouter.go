@@ -13,6 +13,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/hashicorp/go-multierror"
 	"github.com/mitchellh/mapstructure"
 	"inet.af/netaddr"
 
@@ -974,12 +975,47 @@ func generateSecret(n int) string {
 	return string(b)
 }
 
+// noSuchRouter and noSuchVM start minimega's errors for clearing the config of a VM that has none staged yet, and of
+// a VM that the answering host does not run.
+const (
+	noSuchRouter = "no such router "
+	noSuchVM     = "no such vm "
+)
+
+// clearRouterError returns the failures in err, the error of a `clear router <vm>`. minimega runs that command on
+// every host of the namespace. A host with nothing staged for the VM answers noSuchRouter, and a host without the VM
+// answers noSuchVM: neither is a failure. If no host has the VM, the next router command fails.
+func clearRouterError(err error) error {
+	var hosts *multierror.Error
+	if !errors.As(err, &hosts) {
+		return err
+	}
+
+	var failed *multierror.Error
+
+	for _, hostErr := range hosts.Errors {
+		if msg := hostErr.Error(); !strings.HasPrefix(msg, noSuchRouter) && !strings.HasPrefix(msg, noSuchVM) {
+			failed = multierror.Append(failed, hostErr)
+		}
+	}
+
+	return failed.ErrorOrNil() //nolint:wrapcheck // the caller adds the step that failed
+}
+
 // configureRouter sends the minimega router commands that configure node, a
 // minirouter in namespace ns, with run. app is the vrouter app of the scenario, or nil.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func configureRouter(run func(*mmcli.Command) error, ns string, node ifaces.NodeSpec, app ifaces.ScenarioApp) error {
 	cmd := mmcli.NewNamespacedCommand(ns)
+
+	// drop what an earlier post-start staged, so that a re-run adds each value once rather than failing on an
+	// interface address the router already has
+	cmd.Command = "clear router " + node.General().Hostname()
+
+	if err := clearRouterError(run(cmd)); err != nil {
+		return fmt.Errorf("clearing config for router %s: %w", node.General().Hostname(), err)
+	}
 
 	for idx, iface := range node.Network().Interfaces() {
 		switch strings.ToLower(iface.Proto()) {
