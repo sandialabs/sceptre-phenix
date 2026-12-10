@@ -42,6 +42,12 @@ tzutil /s "UTC"
 
 echo "Configuring NTP..."
 
+$w32time = 'HKLM:\SYSTEM\CurrentControlSet\Services\W32Time'
+New-ItemProperty -Path "$w32time\Config" -Name 'MinPollInterval' -Value 6 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path "$w32time\Config" -Name 'MaxPollInterval' -Value 6 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path "$w32time\TimeProviders\NtpClient" -Name 'ResolvePeerBackoffMinutes' -Value 1 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path "$w32time\TimeProviders\NtpClient" -Name 'ResolvePeerBackoffMaxTimes' -Value 0 -PropertyType DWord -Force | Out-Null
+
 w32tm /config /manualpeerlist:"{{ .Source }}" /syncfromflags:manual /reliable:YES /update
 
 echo "Restart NTP for the changes to take affect..."
