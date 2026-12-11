@@ -326,13 +326,15 @@ and these controls:
   `Add port forward` opens the same dialog as on the experiment page.
   `Tunneler` opens the [Tunneler](tunneler.md) page in a new tab.
   ![The Port forwards panel under the console top bar: a table with the host port, destination and owner of two port forwards, Remove for the forward of global-admin, Remove grayed out for the forward of analyst@example.com, and the Add port forward and Tunneler buttons.](images/vnc_forwards_panel.png){: width=500 .center}
-* `Clipboard`, `Keys` and `View` are icon buttons. Their tooltips give their
-  names.
+* `Clipboard`, `Recordings`, `Keys` and `View` are icon buttons. Their
+  tooltips give their names. `Recordings` opens the VNC recordings of the VM
+  (see [Record and Play Back the Console](#record-and-play-back-the-console)).
 * `Clipboard`: send text to the VM (see [Copy and Paste](#copy-and-paste)).
   `Clear` empties the text box.
 * `Actions`: a menu with `Snapshot`, `Memory snapshot` and `Backing image`,
   then `Capture interface…`, `Capture all interfaces` (or
-  `Stop all packet captures`) and `Link quality…`, then `Insert CD-ROM` (or
+  `Stop all packet captures`), `Link quality…` and `Recordings…`, then
+  `Insert CD-ROM` (or
   `Change CD-ROM`), then `Edit labels` and `Edit annotations`, then
   `Redeploy`, `Reset disk` and `Kill` in red. Most open the same dialogs as
   on the experiment page.
@@ -533,6 +535,32 @@ annotations:
 Colors are CSS color names, such as `green`, or hex colors, such as `#007a33`.
 Any other color falls back to the default white background or black text.
 Banner text is shown exactly as written, so HTML in it appears as text.
+
+#### Record and Play Back the Console
+
+VNC recording requires minimega 3.4.0 or later. Open a VM's console and select
+`Recordings` in the toolbar.
+
+* Select `Record keyboard` to capture keyboard and mouse input, or
+  `Record screen` to capture the screen. A red REC indicator appears until
+  you stop recording.
+* Select `Play` to replay keyboard input on the VM, or `View` to watch a
+  screen recording. Use `Stop playback` to stop keyboard playback.
+* Use `Download` or `Delete` to manage saved recordings.
+
+Recordings are stored separately from the experiment Files tab and kept
+until deleted. They stop when the VM exits or the experiment stops.
+Screen recordings can consume significant disk space. Access is controlled
+by the recording and playback permissions in
+[User Administration](user-administration.md).
+
+!!! warning
+
+    Keyboard recordings include passwords. Record only with permission,
+    and avoid entering sensitive information.
+
+Keyboard replay assumes a US guest keyboard layout. Screen recordings can
+also be converted to video with minimega's `rfbplay`.
 
 ### Command Line
 

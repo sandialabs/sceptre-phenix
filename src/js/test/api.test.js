@@ -29,6 +29,7 @@ import * as topologiesApi from '@/api/topologies.js';
 import * as usersApi from '@/api/users.js';
 import * as vmsApi from '@/api/vms.js';
 import * as vncApi from '@/api/vnc.js';
+import * as vncRecordingsApi from '@/api/vncRecordings.js';
 import * as webSharkApi from '@/api/webshark.js';
 import { useJobStore } from '@/utils/jobs.js';
 
@@ -494,6 +495,54 @@ const requests = [
     'get',
     ['experiments/exp/vms/web/vnc', { params: { probe: true } }],
   ],
+  [
+    'listVncRecordings',
+    () => vncRecordingsApi.listVncRecordings('e x', 'a/b'),
+    'get',
+    ['experiments/e%20x/vms/a%2Fb/vnc/recordings'],
+  ],
+  [
+    'startVncRecording',
+    () => vncRecordingsApi.startVncRecording('exp', 'a', 'kb'),
+    'post',
+    ['experiments/exp/vms/a/vnc/recordings', { type: 'kb' }],
+  ],
+  [
+    'stopVncRecordings',
+    () => vncRecordingsApi.stopVncRecordings('exp', 'a', 'fb'),
+    'delete',
+    ['experiments/exp/vms/a/vnc/recordings', { params: { type: 'fb' } }],
+  ],
+  [
+    'stopVncRecordings every type',
+    () => vncRecordingsApi.stopVncRecordings('exp', 'a'),
+    'delete',
+    ['experiments/exp/vms/a/vnc/recordings', {}],
+  ],
+  [
+    'getVncRecording',
+    () => vncRecordingsApi.getVncRecording('exp', 'a', '1.kb'),
+    'get',
+    ['experiments/exp/vms/a/vnc/recordings/1.kb', { responseType: 'blob' }],
+  ],
+  [
+    'deleteVncRecording',
+    () => vncRecordingsApi.deleteVncRecording('e x', 'a/b', '1.kb'),
+    'delete',
+    ['experiments/e%20x/vms/a%2Fb/vnc/recordings/1.kb'],
+  ],
+  [
+    'playVncRecording',
+    () => vncRecordingsApi.playVncRecording('exp', 'a', '1.kb', 'b'),
+    'post',
+    ['experiments/exp/vms/a/vnc/playback', { recording: '1.kb', vm: 'b' }],
+  ],
+  [
+    'stopVncPlayback',
+    () => vncRecordingsApi.stopVncPlayback('exp', 'a'),
+    'delete',
+    ['experiments/exp/vms/a/vnc/playback'],
+  ],
   ['listVmForwards', () => vmsApi.listVmForwards('exp', 'a')],
   [
     'createVmForward',
@@ -733,8 +782,9 @@ describe('the API modules', () => {
       // vlansApi.test.js has its own request-case guard for vlans.js
       .filter(([file]) => !file.endsWith('/vlans.js'))
       .flatMap(([, mod]) => Object.keys(mod));
-    // builds a link's URL rather than sending a request (tested below)
-    const links = new Set(['netflowCaptureURL']);
+    // build a link's URL rather than sending a request (tested below, and
+    // in vncRecordings.test.js)
+    const links = new Set(['netflowCaptureURL', 'vncRecordingURL']);
     expect(
       exported.filter((name) => !tested.has(name) && !links.has(name)),
     ).toEqual([]);

@@ -279,7 +279,14 @@ describe('the VM actions', () => {
       wrapper
         .findAll('.vnc-panel-button')
         .map((b) => b.attributes('aria-label')),
-    ).toEqual(['Port forwards', 'Clipboard', 'Keys', 'View', 'Add VM']);
+    ).toEqual([
+      'Port forwards',
+      'Clipboard',
+      'Recordings',
+      'Keys',
+      'View',
+      'Add VM',
+    ]);
     expect(wrapper.find('[aria-label="Full screen"]').exists()).toBe(true);
   });
 
@@ -490,6 +497,7 @@ describe('the Actions menu', () => {
       'Capture interface…',
       'Capture all interfaces',
       'Link quality…',
+      'Recordings…',
       '---',
       'Insert CD-ROM',
       '---',
@@ -527,6 +535,7 @@ describe('the Actions menu', () => {
     ['Capture interface…', 'captureInterface'],
     ['Capture all interfaces', 'captureAll'],
     ['Link quality…', 'linkQuality'],
+    ['Recordings…', 'vncRecordings'],
     ['Insert CD-ROM', 'cdrom'],
     ['Edit labels', 'labels'],
     ['Edit annotations', 'annotations'],
@@ -546,6 +555,7 @@ describe('the Actions menu', () => {
     ['Backing image', ['vms/commit', 'create'], vm()],
     ['Capture interface…', ['vms/captures', 'create'], vm()],
     ['Link quality…', ['vms', 'patch'], vm()],
+    ['Recordings…', ['vms/vnc-recordings', 'list'], vm()],
   ])(
     'greys out %s for a role without %j, and names the permission',
     async (text, [resource, verb], row) => {
@@ -915,5 +925,34 @@ describe('Hide toolbar', () => {
     expect(tip.props('position')).toBe('is-left');
     await hide.trigger('click');
     expect(wrapper.emitted('hide')).toEqual([[]]);
+  });
+});
+
+describe('the VNC recordings', () => {
+  it('shows the REC tag while minimega records the VM, naming what it records', async () => {
+    const wrapper = await mountToolbar();
+    expect(wrapper.find('.vnc-recording-tag').exists()).toBe(false);
+    await wrapper.setProps({ recording: ['kb', 'fb'] });
+    const tag = wrapper.find('.vnc-recording-tag');
+    expect(textOf(tag)).toBe('REC');
+    expect(tag.attributes('role')).toBe('status');
+    const tooltip = wrapper
+      .findAllComponents({ name: 'BTooltip' })
+      .find((t) => t.find('.vnc-recording-tag').exists());
+    expect(textOf(tooltip.vm.$refs.content)).toBe(
+      'minimega records the keyboard and mouse and screen of the VM',
+    );
+  });
+
+  it('opens the Recordings panel from its button', async () => {
+    const wrapper = await mountToolbar(
+      {},
+      { recordings: '<p class="recordings-panel">recordings panel</p>' },
+    );
+    const panel = wrapper.find('#vnc-panel-recordings');
+    expect(panel.isVisible()).toBe(false);
+    await wrapper.find('[aria-label="Recordings"]').trigger('click');
+    expect(panel.isVisible()).toBe(true);
+    expect(textOf(panel)).toContain('recordings panel');
   });
 });

@@ -134,6 +134,15 @@ const (
 	VNCAttach         Action = "vnc-attach"
 	PortForwardAttach Action = "port-forward-attach"
 
+	// The VNC recordings of a VM, and the keyboard playback to it.
+
+	VNCRecordStart    Action = "vnc-record-start"
+	VNCRecordStop     Action = "vnc-record-stop"
+	VNCRecordDownload Action = "vnc-record-download"
+	VNCRecordDelete   Action = "vnc-record-delete"
+	VNCPlaybackStart  Action = "vnc-playback-start"
+	VNCPlaybackStop   Action = "vnc-playback-stop"
+
 	// Disk images.
 
 	DiskSnapshot Action = "disk-snapshot"
@@ -275,6 +284,13 @@ var kinds = map[Action]kind{
 	ConsoleEnd:        {categoryProcess, typeEnd},
 	VNCAttach:         {categorySession, typeStart},
 	PortForwardAttach: {categoryNetwork, typeConnection},
+
+	VNCRecordStart:    {categorySession, typeStart},
+	VNCRecordStop:     {categorySession, typeEnd},
+	VNCRecordDownload: {categoryFile, typeAccess},
+	VNCRecordDelete:   {categoryFile, typeDeletion},
+	VNCPlaybackStart:  {categoryProcess, typeStart},
+	VNCPlaybackStop:   {categoryProcess, typeEnd},
 
 	DiskSnapshot: {categoryFile, typeCreation},
 	DiskClone:    {categoryFile, typeCreation},
