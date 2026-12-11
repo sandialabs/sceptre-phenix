@@ -1,3 +1,93 @@
+# [2026.12.11](https://github.com/sandialabs/sceptre-phenix/compare/v2026.12.02...v2026.12.11) - 2026-12-11
+
+### 🚀 Features
+
+- _(vrouter)_ accept hostname|iface in place of a host IP address [_(264690d1)_](https://github.com/sandialabs/sceptre-phenix/commit/264690d1074340cd010b911953d63ebdc2bb2cc1) ([PR 616](https://github.com/sandialabs/sceptre-phenix/pull/616))
+
+- _(experiment)_ start, stop, and restart all experiments at the same time [_(17898948)_](https://github.com/sandialabs/sceptre-phenix/commit/178989487acf7f3fb4ea4b654d018f566a1a0b37) ([PR 641](https://github.com/sandialabs/sceptre-phenix/pull/641))
+
+- _(packages)_ publish phenix images for arm64 [_(e1c59a2e)_](https://github.com/sandialabs/sceptre-phenix/commit/e1c59a2e0c4612b920f0a086d967f29422c9ef73) ([PR 631](https://github.com/sandialabs/sceptre-phenix/pull/631))
+
+- _(hosts)_ show the QEMU version of each cluster host [_(080b7e1e)_](https://github.com/sandialabs/sceptre-phenix/commit/080b7e1e672dc8ac36dd9c03e3ed53314e69a89c) ([PR 618](https://github.com/sandialabs/sceptre-phenix/pull/618))
+
+- _(build)_ build phenix for the host platform and add make dev [_(2d9e4801)_](https://github.com/sandialabs/sceptre-phenix/commit/2d9e4801c36a1a5ecf6443d0bdebf1ce2d340f45) ([PR 629](https://github.com/sandialabs/sceptre-phenix/pull/629))
+
+- _(topology)_ launchable VM names helper [_(14d1b078)_](https://github.com/sandialabs/sceptre-phenix/commit/14d1b0785d012a3c8a39109c3c967c126394d518) ([PR 593](https://github.com/sandialabs/sceptre-phenix/pull/593))
+
+### 🐛 Bug Fixes
+
+- _(tmpl)_ quote credentials in startup and VyOS scripts [_(5bc5032c)_](https://github.com/sandialabs/sceptre-phenix/commit/5bc5032cff8cf69cf86b1955b7f3bb0522e9918c) ([PR 663](https://github.com/sandialabs/sceptre-phenix/pull/663))
+
+- _(vrouter)_ let post-start run again on a running router [_(40b8d5d5)_](https://github.com/sandialabs/sceptre-phenix/commit/40b8d5d5bb3ede9f0c3117f2b4ce40be6a7f3021) ([PR 657](https://github.com/sandialabs/sceptre-phenix/pull/657))
+
+- _(experiment)_ delete the startup scripts staged for C2 with the experiment [_(cfbb9599)_](https://github.com/sandialabs/sceptre-phenix/commit/cfbb9599584bb0474457f298683e3f03e924fec0) ([PR 655](https://github.com/sandialabs/sceptre-phenix/pull/655))
+
+- _(experiment)_ run the apps' cleanup when a start fails [_(e3feddda)_](https://github.com/sandialabs/sceptre-phenix/commit/e3fedddac8d7f9b071989b532c23d930a3b3caac) ([PR 660](https://github.com/sandialabs/sceptre-phenix/pull/660))
+
+- _(vm)_ stop a subnet capture from truncating an earlier one [_(70cf0db1)_](https://github.com/sandialabs/sceptre-phenix/commit/70cf0db1da9ec0db4d34b839554cc198c2546aad) ([PR 654](https://github.com/sandialabs/sceptre-phenix/pull/654))
+
+- _(experiment)_ check the VLAN range at create and render an open end [_(d4b08134)_](https://github.com/sandialabs/sceptre-phenix/commit/d4b0813437c715044e5032eaad5632d9235f0129) ([PR 653](https://github.com/sandialabs/sceptre-phenix/pull/653))
+
+- _(cmd)_ refuse VM changes of a stopped experiment [_(3c72d2f1)_](https://github.com/sandialabs/sceptre-phenix/commit/3c72d2f176f9788740067c726b0758ba96e61c82) ([PR 652](https://github.com/sandialabs/sceptre-phenix/pull/652))
+
+- _(vm)_ kill a paused VM before resetting disk [_(0e671213)_](https://github.com/sandialabs/sceptre-phenix/commit/0e671213b42612127d1154b05a9439c9004ea7f8) ([PR 607](https://github.com/sandialabs/sceptre-phenix/pull/607))
+
+- _(vm)_ quote injection paths when redeploying [_(741dc60f)_](https://github.com/sandialabs/sceptre-phenix/commit/741dc60f7dc744cfdef39a26c9bda107f5638c8d) ([PR 651](https://github.com/sandialabs/sceptre-phenix/pull/651))
+
+- _(web)_ answer 409 for a screenshot of a paused VM [_(2fbf3d18)_](https://github.com/sandialabs/sceptre-phenix/commit/2fbf3d18237d1f0d99434abe2f845dd982775b14) ([PR 649](https://github.com/sandialabs/sceptre-phenix/pull/649))
+
+- _(web)_ answer 409 for subnet captures of a stopped experiment [_(a1b51cd3)_](https://github.com/sandialabs/sceptre-phenix/commit/a1b51cd3aba5681b29a3c6ea27c56194c054e79f) ([PR 648](https://github.com/sandialabs/sceptre-phenix/pull/648))
+
+- _(vm)_ report an external node's state when getting one VM [_(f567a7ef)_](https://github.com/sandialabs/sceptre-phenix/commit/f567a7ef2a866782bec6790e3606ef6e6521180d) ([PR 647](https://github.com/sandialabs/sceptre-phenix/pull/647))
+
+- _(experiment)_ unmount VM filesystems before the stop clears the namespace [_(0740f660)_](https://github.com/sandialabs/sceptre-phenix/commit/0740f660fe52b670da8daf92b3ff4750c85277a5) ([PR 646](https://github.com/sandialabs/sceptre-phenix/pull/646))
+
+- _(app)_ skip the minimega work of the built-in apps in a dry run [_(ffccdf0a)_](https://github.com/sandialabs/sceptre-phenix/commit/ffccdf0a1ff51e6a855f1adb53b9a62fe449211e) ([PR 643](https://github.com/sandialabs/sceptre-phenix/pull/643))
+
+- _(ui)_ fix Prettier formatting, BuilderDrafts focus lookup, and flaky viewer test [_(899df5f3)_](https://github.com/sandialabs/sceptre-phenix/commit/899df5f336a5441c9bb317c6389543c54494994b) ([PR 640](https://github.com/sandialabs/sceptre-phenix/pull/640))
+
+- _(docker)_ bump vmdb2 so images keep the resolv.conf link [_(90c081a0)_](https://github.com/sandialabs/sceptre-phenix/commit/90c081a02f12995fb719b1ba3f4076aa69a6f456) ([PR 613](https://github.com/sandialabs/sceptre-phenix/pull/613))
+
+- _(image)_ fall back to the release's own mirrors during image builds [_(b2fbe861)_](https://github.com/sandialabs/sceptre-phenix/commit/b2fbe861dccad91517b943914ffbb56d68bf8420) ([PR 614](https://github.com/sandialabs/sceptre-phenix/pull/614))
+
+- _(capture)_ read a stream's host from minimega's member column [_(b7457b94)_](https://github.com/sandialabs/sceptre-phenix/commit/b7457b947086833bf4086489f2878d0c01b48055) ([PR 622](https://github.com/sandialabs/sceptre-phenix/pull/622))
+
+- _(cmd)_ create the system log directory only when phenix writes the log [_(d8d08aca)_](https://github.com/sandialabs/sceptre-phenix/commit/d8d08acaad5c411bcde8627ae40134137d070277) ([PR 629](https://github.com/sandialabs/sceptre-phenix/pull/629))
+
+- _(ci)_ create the Debian SBOM unpack directory before unpacking [_(4dd2840f)_](https://github.com/sandialabs/sceptre-phenix/commit/4dd2840fa3df90e06c7635744f3039f533a1708a) ([PR 624](https://github.com/sandialabs/sceptre-phenix/pull/624))
+
+- _(ci)_ create the SBOM directory before the release SBOM steps [_(7643c5a9)_](https://github.com/sandialabs/sceptre-phenix/commit/7643c5a9384cf8ea575b0da9c2f4d5ade0aae59b) ([PR 623](https://github.com/sandialabs/sceptre-phenix/pull/623))
+
+### 📚 Documentation
+
+- _(agents)_ fix stale lint commands, add the minimega expansion rule [_(96b711ee)_](https://github.com/sandialabs/sceptre-phenix/commit/96b711ee2a6dc509b01368e0a616247dbf78e2b0) ([PR 628](https://github.com/sandialabs/sceptre-phenix/pull/628))
+
+### 🧪 Testing
+
+- _(web)_ ignore broadcasts queued before the broker client registers [_(8d0fc4a7)_](https://github.com/sandialabs/sceptre-phenix/commit/8d0fc4a770cd9717e33fc69132cc3353332e0a52) ([PR 603](https://github.com/sandialabs/sceptre-phenix/pull/603))
+
+### 🧹 Chore
+
+- _(ntp)_ shorten windows MinPollnterval to 64s [_(5e772cd2)_](https://github.com/sandialabs/sceptre-phenix/commit/5e772cd2a18f7661ff4a96061ba4002cb0cc6412) ([PR 645](https://github.com/sandialabs/sceptre-phenix/pull/645))
+
+- _(deps)_ bump the github-actions group across 1 directory with 2 updates [_(d86accfb)_](https://github.com/sandialabs/sceptre-phenix/commit/d86accfbc8ef60a3d35ffe229e9123e95866d93f) ([PR 642](https://github.com/sandialabs/sceptre-phenix/pull/642))
+
+- _(deps)_ bump the npm group across 1 directory with 11 updates [_(ca3d5d70)_](https://github.com/sandialabs/sceptre-phenix/commit/ca3d5d705e993faba66073ed41166a08fd45c268) ([PR 640](https://github.com/sandialabs/sceptre-phenix/pull/640))
+
+- _(deps)_ bump the github-actions group with 2 updates [_(09a512f8)_](https://github.com/sandialabs/sceptre-phenix/commit/09a512f8fe267e7b61d8bdd459932b787a03c8ad) ([PR 639](https://github.com/sandialabs/sceptre-phenix/pull/639))
+
+- _(deps)_ bump the pip group in /docs with 2 updates [_(42336f05)_](https://github.com/sandialabs/sceptre-phenix/commit/42336f0541e65caff9a8311759df68313dcf505a) ([PR 638](https://github.com/sandialabs/sceptre-phenix/pull/638))
+
+- _(deps)_ bump the github-actions group with 2 updates [_(ecc9ad91)_](https://github.com/sandialabs/sceptre-phenix/commit/ecc9ad91cf93e948bcf01e8cee7feb1887d78ec4) ([PR 605](https://github.com/sandialabs/sceptre-phenix/pull/605))
+
+- _(deps)_ bump the pip group in /docs with 2 updates [_(36f50c2b)_](https://github.com/sandialabs/sceptre-phenix/commit/36f50c2b622cf948a11532a869c8a4ea7c73b51a) ([PR 604](https://github.com/sandialabs/sceptre-phenix/pull/604))
+
+- _(deps)_ bump the npm group across 1 directory with 9 updates [_(5b3525b9)_](https://github.com/sandialabs/sceptre-phenix/commit/5b3525b9e87dc3b46b4ab6d4fb6e79b78cc5e61f) ([PR 594](https://github.com/sandialabs/sceptre-phenix/pull/594))
+
+### ⏩ CI/CD
+
+- run harden-runner in audit mode in each workflow job [_(6a1e0b3a)_](https://github.com/sandialabs/sceptre-phenix/commit/6a1e0b3a9d4f0f1efe7b8cb99bbd6affdc84f868) ([PR 632](https://github.com/sandialabs/sceptre-phenix/pull/632))
+
 # [2026.12.02](https://github.com/sandialabs/sceptre-phenix/compare/v2026.11.12...v2026.12.02) - 2026-12-02
 
 ### ❌ Breaking
