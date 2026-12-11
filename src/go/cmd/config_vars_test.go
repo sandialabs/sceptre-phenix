@@ -103,21 +103,23 @@ func TestConfigApplyAndDiffVariables(t *testing.T) { //nolint:paralleltest // re
 	}
 }
 
-// config create checks the variables of every file before it stores a config,
-// and does not use a PHENIX_ shell variable that -e does not name.
+// config create checks the variables of every file and validates every config
+// before it stores one, and does not use a PHENIX_ shell variable that -e does
+// not name.
 func TestConfigCreateVariables(t *testing.T) { //nolint:paralleltest // replaces the store
 	storetest.UseBolt(t)
 	t.Setenv("PHENIX_CFGVARS_IMAGE", "hidden")
 
 	fixed := strings.NewReplacer("${CFGVARS_SITE}", "fixed", "${CFGVARS_IMAGE:ubuntu}", "ubuntu").Replace(configVarsTopology)
 	hidden := strings.Replace(configVarsTopology, "${CFGVARS_IMAGE:ubuntu}", "${PHENIX_CFGVARS_IMAGE}", 1)
-	dir := writeConfigFiles(t, map[string]string{"a.yml": fixed, "b.yml": hidden})
+	dir := writeConfigFiles(t, map[string]string{"a.yml": fixed, "b.yml": hidden, "c.yml": configCreateTestTopology})
 	first, second := filepath.Join(dir, "a.yml"), filepath.Join(dir, "b.yml")
 
 	refused := [][]string{
 		{first, second},
 		{first, second, "-e", "CFGVARS_SITE=demo"},
 		{first, filepath.Join(dir, "missing.yml")},
+		{first, filepath.Join(dir, "c.yml")},
 	}
 
 	for _, args := range refused {

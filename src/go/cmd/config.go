@@ -14,6 +14,7 @@ import (
 	"phenix/store"
 	"phenix/types"
 	bdoc "phenix/types/builder"
+	"phenix/types/setfield"
 	"phenix/util"
 	"phenix/util/plog"
 	"phenix/util/printer"
@@ -245,13 +246,14 @@ func newConfigCreateCmd() *cobra.Command {
   add the templates of a template file. Use Upload to open a package. Use
   Upload layer set on the Layers tab to add a layer set file.` + configVarsHelp + `
 
-  The command reads every file and checks every variable before it stores a
-  configuration.`
+  The command reads every file, checks every variable, sets every field and
+  validates every config before it stores a configuration.` + setHelp
 
 	example := `
   phenix config create topology.yml scenario.yml
   phenix config create ./configs/*.yml
-  phenix config create topology.yml -e NODES=3 --env-file site.env`
+  phenix config create topology.yml -e NODES=3 --env-file site.env
+  phenix config create topology.yml --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'`
 
 	cmd := &cobra.Command{
 		Use:     "create </path/to/filename> ...",
@@ -267,6 +269,11 @@ func newConfigCreateCmd() *cobra.Command {
 			ctx := sigterm.CancelContext(commandContext(cmd))
 
 			vars, err := configVarsFromFlags(cmd)
+			if err != nil {
+				return err
+			}
+
+			sets, err := setsFromFlags(cmd)
 			if err != nil {
 				return err
 			}
@@ -290,8 +297,13 @@ func newConfigCreateCmd() *cobra.Command {
 				}
 			}
 
-			for _, in := range inputs {
-				c, err := createConfigInput(ctx, in, skip)
+			configs, err := decodeConfigInputs(inputs, sets, skip)
+			if err != nil {
+				return err
+			}
+
+			for i, in := range inputs {
+				c, err := createConfig(ctx, configs[i], skip)
 				if err != nil {
 					return configCreateError(in.path, in.text, err)
 				}
@@ -312,20 +324,46 @@ func newConfigCreateCmd() *cobra.Command {
 
 	cmd.Flags().Bool("skip-validation", false, "Skip configuration spec validation against schema")
 	addVarFlags(cmd)
+	addSetFlag(cmd)
 
 	return cmd
 }
 
-// createConfigInput stores the config of in, a file that was read with no
-// error. It validates the config against its schema unless skip is set.
-func createConfigInput(ctx context.Context, in configInput, skip bool) (*store.Config, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
+// decodeConfigInputs parses each input file into a config, applies sets to
+// them and, unless skip is set, validates each against its schema. It stores
+// nothing.
+func decodeConfigInputs(inputs []configInput, sets []setfield.Set, skip bool) ([]*store.Config, error) {
+	configs := make([]*store.Config, 0, len(inputs))
+
+	for _, in := range inputs {
+		c, err := store.DecodeConfigFile(in.path, in.text)
+		if err != nil {
+			return nil, configCreateError(in.path, in.text, fmt.Errorf("creating new config from file: %w", err))
+		}
+
+		configs = append(configs, c)
 	}
 
-	c, err := store.DecodeConfigFile(in.path, in.text)
-	if err != nil {
-		return nil, fmt.Errorf("creating new config from file: %w", err)
+	if _, err := setfield.Apply(configs, sets); err != nil {
+		return nil, fmt.Errorf("--set %w", err)
+	}
+
+	if !skip {
+		for i, in := range inputs {
+			if err := config.Validate(configs[i]); err != nil {
+				return nil, configCreateError(in.path, in.text, err)
+			}
+		}
+	}
+
+	return configs, nil
+}
+
+// createConfig stores c. It validates c against its schema unless skip is
+// set.
+func createConfig(ctx context.Context, c *store.Config, skip bool) (*store.Config, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 
 	opts := []config.CreateOption{config.CreateFromConfig(c), config.CreateWithContext(ctx)}

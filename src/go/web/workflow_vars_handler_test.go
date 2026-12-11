@@ -514,6 +514,60 @@ func TestApplyWorkflowVariables(t *testing.T) {
 	}
 }
 
+// TestWorkflowSetsPart checks that both routes set the fields of the sets part
+// after ${BRANCH_NAME} expands, and refuse a value of the wrong type.
+func TestWorkflowSetsPart(t *testing.T) {
+	request := func(config string, sets string) ([]byte, string) {
+		return varsTestBody(t,
+			varsTestPart{name: configPart, contentType: mimeYAML, body: config},
+			varsTestPart{name: variablesPart, contentType: mimeJSON, body: "{}"},
+			varsTestPart{name: setsPart, contentType: mimeJSON, body: sets},
+		)
+	}
+
+	t.Run("config", func(t *testing.T) {
+		m := installValidationTestStore(t)
+		expectUpsertExists(m, workflowTestKey("topology/main-topo"), false)
+
+		body, typ := request(upsertTestTopology, `["Topology/main-topo:spec.includeTopologies=[other]"]`)
+		rec := httptest.NewRecorder()
+
+		if err := WorkflowUpsertConfig(rec, varsUpsertRequest(t, "?dryRun=true", body, typ)); err != nil {
+			t.Fatalf("WorkflowUpsertConfig() error = %v", err)
+		}
+
+		if got, want := decodeVarsBody(t, rec)["pending"], "Topology/main-topo?include=other"; got != want {
+			t.Errorf("WorkflowUpsertConfig() pending = %v, want %s", got, want)
+		}
+	})
+
+	t.Run("workflow config", func(t *testing.T) {
+		m := installValidationTestStore(t)
+		expectWorkflowList(m)
+		expectWorkflowRead(m, "topology/topo", workflowTestTopology())
+
+		body, typ := request(
+			workflowTestYAML("  auto:\n    create: foo\n    restart: true\n  topology: topo\n"), `["spec.auto.restart=false"]`,
+		)
+		rec := serveApplyWorkflow(t, applyWorkflowRequest(workflowTestRole(true), "dryRun=true", typ, bytes.NewReader(body)))
+
+		if got := decodeVarsBody(t, rec)["action"]; got != "create" {
+			t.Errorf("ApplyWorkflow() action = %v, want create", got)
+		}
+	})
+
+	t.Run("wrong type", func(t *testing.T) {
+		installValidationTestStore(t)
+
+		body, typ := request(workflowTestYAML("  topology: topo\n"), `["spec.auto.restart=maybe"]`)
+		rec := serveApplyWorkflow(t, applyWorkflowRequest(workflowTestRole(true), "dryRun=true", typ, bytes.NewReader(body)))
+
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "wrong type for the field") {
+			t.Errorf("ApplyWorkflow() = %d %s, want 400 and a wrong type error", rec.Code, rec.Body.String())
+		}
+	})
+}
+
 // TestApplyWorkflowIncludedFileGetsVariables checks that a topology file that
 // the topology includes by a path gets the request value over the server
 // environment, the server environment with a warning, and an empty string
@@ -708,7 +762,7 @@ func TestWorkflowVariablesRejectsRequests(t *testing.T) {
 		{
 			name:    "an extra part",
 			parts:   []varsTestPart{cfg, vars(`{}`), {name: "extra", contentType: mimeJSON, body: "{}"}},
-			message: `the request has the unknown part "extra"; send only the config and variables parts`,
+			message: `the request has the unknown part "extra"; send only the config, variables and sets parts`,
 		},
 		{
 			name:    "a variables part larger than 1 MiB",
@@ -1037,7 +1091,7 @@ func TestWorkflowVariablesContract(t *testing.T) {
 
 		slices.Sort(got)
 
-		if diff := gocmp.Diff([]string{configPart, variablesPart}, got); diff != "" {
+		if diff := gocmp.Diff([]string{configPart, setsPart, variablesPart}, got); diff != "" {
 			t.Errorf("openapi.yml POST %s %s parts mismatch (-want +got):\n%s", path, mimeMultipart, diff)
 		}
 	}

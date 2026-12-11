@@ -22,13 +22,14 @@ import (
 )
 
 const (
-	// mimeMultipart is the media type of a request with a config part and a
-	// variables part.
+	// mimeMultipart is the media type of a request with a config part, a
+	// variables part and, optionally, a sets part.
 	mimeMultipart = "multipart/form-data"
 
-	// configPart and variablesPart are the form names of the two parts.
+	// configPart, variablesPart and setsPart are the form names of the parts.
 	configPart    = "config"
 	variablesPart = "variables"
+	setsPart      = "sets"
 
 	// maxVariablesPart is the largest variables part a request can send: 1 MiB.
 	maxVariablesPart = 1 << 20
@@ -287,11 +288,15 @@ type multipartConfig struct {
 	text        []byte
 	contentType string
 	vars        map[string]string
+	sets        []string
 }
 
 // readMultipartConfig reads a multipart/form-data request with exactly one
 // config part, of type application/json or application/x-yaml, and exactly
-// one variables part, a JSON object of strings. Any other part is refused.
+// one variables part, a JSON object of strings. It may have one sets part, a
+// JSON array of the fields to set, each as [setfield.Parse] reads it. The
+// sets travel in the body, not the URL, because a value can be a secret and
+// URLs are logged. Any other part is refused.
 // The error is a 400 *weberror.WebError.
 func readMultipartConfig(r *http.Request) (multipartConfig, error) {
 	reader, err := r.MultipartReader()
@@ -300,8 +305,8 @@ func readMultipartConfig(r *http.Request) (multipartConfig, error) {
 	}
 
 	var (
-		cfg                  multipartConfig
-		haveConfig, haveVars bool
+		cfg                            multipartConfig
+		haveConfig, haveVars, haveSets bool
 	)
 
 	for {
@@ -351,9 +356,28 @@ func readMultipartConfig(r *http.Request) (multipartConfig, error) {
 			}
 
 			haveVars = true
+		case setsPart:
+			if haveSets {
+				return multipartConfig{}, weberror.NewWebError(nil, "the request has more than one sets part")
+			}
+
+			data, err := io.ReadAll(io.LimitReader(part, maxVariablesPart+1))
+			if err != nil {
+				return multipartConfig{}, weberror.NewWebError(err, "unable to read the sets part")
+			}
+
+			if len(data) > maxVariablesPart {
+				return multipartConfig{}, weberror.NewWebError(nil, "the sets part is larger than 1 MiB")
+			}
+
+			if err := json.Unmarshal(data, &cfg.sets); err != nil {
+				return multipartConfig{}, weberror.NewWebError(nil, "the sets part must be a JSON array of strings")
+			}
+
+			haveSets = true
 		default:
 			return multipartConfig{}, weberror.NewWebError(
-				nil, "the request has the unknown part %q; send only the config and variables parts", name,
+				nil, "the request has the unknown part %q; send only the config, variables and sets parts", name,
 			)
 		}
 	}

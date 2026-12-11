@@ -149,6 +149,7 @@ phenix config create --skip-validation <file>       # skip schema validation
 phenix config apply <file>... [-f <file>] [--dry-run]  # create new configs, update changed ones, keep equal ones; files only
 phenix config diff <file>...                        # unified diff from each stored config to the file; exit 0 same, 1 differs, 2 error; files only
 phenix config create|apply|diff ... -e <NAME=value> --env-file <file>  # variables for the ${NAME} placeholders (see workflow.md, Variables)
+phenix config create|apply|diff ... --set '[Kind/name:]spec.path=value' # set a field of a config; the files are not changed (see workflow.md)
 phenix config edit <kind>/<name> [--force]          # open in $EDITOR
 phenix config delete <kind>/<name> ... [--dry-run]  # delete one or more specific configs by kind/name
 phenix config delete 'topology/cm-*' [--dry-run]    # delete each topology whose name matches; quote the pattern
@@ -324,7 +325,8 @@ phenix workflow apply <DIR|NAME> -c <file>          # --config: workflow config,
 phenix workflow apply <DIR|NAME> --follow-inject-symlinks # follow symlinks in phenix-injects/ and copy as regular files
 phenix workflow apply <DIR|NAME> -e <NAME=value>    # --env: set a variable for the ${NAME} placeholders. -e <NAME> copies it from the shell
 phenix workflow apply <DIR|NAME> --env-file <file>  # read variables from env files, and not from <DIR>/.env
-phenix workflow render <DIR|NAME> [-b <name>] [-c <file>] [-e ...] [--env-file ...] # print the configs with the variables filled in, with no server
+phenix workflow apply <DIR|NAME> --set '[Kind/name:]spec.path=value' # set a field of a config or of the workflow config; repeatable
+phenix workflow render <DIR|NAME> [-b <name>] [-c <file>] [-e ...] [--env-file ...] [--set ...] # print the configs with the variables filled in, with no server
 ```
 
 The argument, the directory layout, the variables, the steps, the workflow

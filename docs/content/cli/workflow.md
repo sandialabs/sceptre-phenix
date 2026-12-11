@@ -100,6 +100,18 @@ Deploy a topology directory through the running phenix server
   would restart a running experiment needs -f. Progress is logged at the
   info level, so --log.level warn hides it. Skipped steps, and an apply
   that changes no experiment (action none), are logged as warnings.
+
+  -s, --set changes one field of a config for this run only; the files on
+  disk stay as they are. Write it as [Kind/name:]spec.path=value, where the
+  value is YAML. Pick a list item by index, as in spec.nodes[0], or by one
+  of its fields, as in
+  spec.nodes[general.hostname=plc1].hardware.memory=4096. Kind/name: is
+  only needed when more than one config has the field. The command fails
+  if the field doesn't exist or the value is the wrong type.
+
+  Fields are set after the variables are filled in and before the configs
+  are validated. --restart=<bool> is shorthand for --set
+  spec.auto.restart=<bool>; if both are given, --set wins.
 ```
 
 ```text
@@ -123,6 +135,13 @@ phenix workflow apply helloworld -n
 
 # Allow restarting the running experiment
 phenix workflow apply helloworld -f
+
+# Update the configs without starting or restarting the experiment, even
+# if phenix.yml has auto.restart: true
+phenix workflow apply helloworld --restart=false
+
+# Give plc1 more memory for this run; the topology file is not changed
+phenix workflow apply helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'
 
 # Deploy under another branch name; injects go to <base-dir.injects>/helloworld-2
 phenix workflow apply helloworld -b helloworld-2
@@ -182,6 +201,8 @@ docker exec phenix phenix workflow apply /phenix/topologies/helloworld -f
   -f, --force                    allow apply to stop, reconfigure and restart a running experiment
   -h, --help                     help for apply
       --name string              same as -b/--branch-name
+      --restart                  the same as --set spec.auto.restart=<bool>
+  -s, --set stringArray          change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
 ```
 
 ## phenix workflow render
@@ -205,10 +226,19 @@ Print the configs of a topology directory with their variables filled in
   The output holds each config in upsert order, Topology configs first, and
   then the workflow config. A comment line with the path of the file comes
   before each file, and a line with --- comes between two files. render
-  does not format the text of a file again.
+  does not format the text of a file again, but prints a config that --set
+  changes as YAML, with the fields set.
 
   A problem with a variable is an error, as it is in apply. The output can
   hold secrets: render prints the value of each variable that a file uses.
+
+  -s, --set changes one field of a config for this run only; the files on
+  disk stay as they are. Write it as [Kind/name:]spec.path=value, where the
+  value is YAML. Pick a list item by index, as in spec.nodes[0], or by one
+  of its fields, as in
+  spec.nodes[general.hostname=plc1].hardware.memory=4096. Kind/name: is
+  only needed when more than one config has the field. The command fails
+  if the field doesn't exist or the value is the wrong type.
 ```
 
 ```text
@@ -226,6 +256,9 @@ phenix workflow render helloworld -b helloworld-2 -e MEMORY=4096
 
 # Use an env file and another workflow config
 phenix workflow render ./topo --env-file site.env -c alt.yml
+
+# Show the topology with more memory for plc1
+phenix workflow render helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'
 ```
 
 ### Options
@@ -237,6 +270,7 @@ phenix workflow render ./topo --env-file site.env -c alt.yml
       --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
   -h, --help                   help for render
       --name string            same as -b/--branch-name
+  -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
 ```
 
 ## See Also

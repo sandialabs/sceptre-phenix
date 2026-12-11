@@ -15,6 +15,8 @@ validation error format and the curl walkthrough.
 phenix workflow apply helloworld                 # look helloworld up under base-dir.topologies; works from any directory
 phenix workflow apply helloworld -n              # --dry-run: validate everything, log the server's plan, change nothing
 phenix workflow apply helloworld -f              # --force: allow restarting the running experiment
+phenix workflow apply helloworld --restart=false # the same as --set spec.auto.restart=false
+phenix workflow apply helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096' # set a field of the one config that has it; [Kind/name:] names the config; the files are not changed
 phenix workflow apply helloworld --follow-inject-symlinks # follow symlinks in phenix-injects/ and copy as regular files
 phenix workflow apply ./site -b lab-a -c alt.yml # -b, --branch-name or --name: branch name (default: the directory's name; give one, or the same value); --config: workflow config, relative to DIR unless absolute
 phenix workflow apply helloworld -e MEMORY=4096 -e SITE # -e, --env: set a variable. NAME alone copies it from the shell
@@ -109,7 +111,16 @@ A warning is for one file, variable and kind, with the first line and the
 count of the other lines (`line 3 (and 2 other lines)`); a request gets at
 most 50 warnings, then one that says how many the server left out.
 
-`phenix workflow render <DIR|NAME>` takes `-b`, `-c`, `-e` and `--env-file`.
+`--set [Kind/name:]spec.path=value` sets a field after the variables are
+filled in and before the checks; the CLI sends it, in the `sets` part of the
+multipart body (a JSON array), with the one file whose config has the field. A list item is
+`[index]` or `[field.path=value]`, and the value is YAML. An unknown field, a
+missing item, a field that more than one config has without `Kind/name:`, and
+a value of the wrong type are errors. `config create`, `config apply` and
+`config diff` take `--set` too.
+
+`phenix workflow render <DIR|NAME>` takes `-b`, `-c`, `-e`, `--env-file` and
+`--set`; it prints a config that `--set` changes as YAML.
 It prints each config in upsert order and then the workflow config, each
 after a `# <path>` line, with `---` between files. The text has the
 variables and `${BRANCH_NAME}` filled in, as the server has it after an
@@ -209,9 +220,9 @@ the auth modes and points to the full route reference.
 
 | Route | Notes |
 |---|---|
-| `POST /workflow/configs/{branch}[?dryRun=true]` | Create or update a config; `${BRANCH_NAME}` expands to `{branch}`, and with a plain JSON or YAML body every other placeholder is kept as written. A config's `kind` and `metadata.name` can use no placeholder but `${BRANCH_NAME}` and the request variables. The dry run stores nothing and returns JSON `{action, kind, name, dryRun, pending, variables?, warnings?}`. |
-| `POST /workflow/apply/{branch}[?dryRun=true][&pending=<ref>][&expect=<action>][&tag=key=value]` | Returns JSON `{action, experiment, reason, dryRun, warnings?, variables?}`; `warnings` holds the variable warnings, then, for a dry run of a plan that starts the experiment, the disk check problems of that start (`the start would fail: ...` for those that would refuse it), and the CLI logs each as a warning. `pending`, only on a dry run, is a config dry run's `pending` value, url-encoded, and names a config the caller stores before the real apply. A plan other than `expect` is a 409 that changes nothing. |
-| `GET /options` | Server-side CLI defaults, plus `base-dir.injects`, `workflow-dry-run` and `workflow-variables`. |
+| `POST /workflow/configs/{branch}[?dryRun=true]` | Create or update a config; `${BRANCH_NAME}` expands to `{branch}`, and with a plain JSON or YAML body every other placeholder is kept as written. Each entry of the multipart `sets` part (a JSON array of `path=value`) sets a field before the checks. A config's `kind` and `metadata.name` can use no placeholder but `${BRANCH_NAME}` and the request variables. The dry run stores nothing and returns JSON `{action, kind, name, dryRun, pending, variables?, warnings?}`. |
+| `POST /workflow/apply/{branch}[?dryRun=true][&pending=<ref>][&expect=<action>][&tag=key=value]` | Returns JSON `{action, experiment, reason, dryRun, warnings?, variables?}`; `warnings` holds the variable warnings, then, for a dry run of a plan that starts the experiment, the disk check problems of that start (`the start would fail: ...` for those that would refuse it), and the CLI logs each as a warning. `pending`, only on a dry run, is a config dry run's `pending` value, url-encoded, and names a config the caller stores before the real apply. A plan other than `expect` is a 409 that changes nothing. Each entry of the multipart `sets` part sets a field of the workflow config before the checks. |
+| `GET /options` | Server-side CLI defaults, plus `base-dir.injects`, `workflow-dry-run`, `workflow-variables` and `workflow-sets`. |
 
 Both workflow routes also take `multipart/form-data` with exactly one `config`
 part (`Content-Type` `application/json` or `application/x-yaml`) and exactly
@@ -266,7 +277,7 @@ records name the used variables in `phenix.workflow.variables`, never values.
 
 | Symptom | Likely cause / fix |
 |---|---|
-| `phenix workflow apply` refuses the server | The server doesn't report `workflow-dry-run` or `workflow-variables` in `GET /options`, or answered with an action the command doesn't know; use the same release for `phenix ui` and the CLI. |
+| `phenix workflow apply` refuses the server | The server doesn't report `workflow-dry-run` or `workflow-variables` (or, with `--set`, `workflow-sets`) in `GET /options`, or answered with an action the command doesn't know; use the same release for `phenix ui` and the CLI. |
 | `unable to restart experiment <exp>, which is still running` (code `broken_disks`) | The restart's start would fail on a missing disk image or backing file, or an image qemu cannot open, so the server refused before it stopped anything. Fix the file the error names, or set `experiment.disk-check: warn`. |
 | `re-run with -f` | The plan would restart a running experiment. Nothing has changed; re-run with `-f` to allow it. |
 | `variable problems; nothing was changed` | A placeholder has no value and no default, a value has a line break, or no file uses a `-e` variable. The error records before it name the variable, the file and the line. Set the variable with `-e` or an env file, write `${NAME:default}`, or write `$${NAME}` to keep the text. `phenix workflow render` shows the result without the server. |

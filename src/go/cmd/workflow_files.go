@@ -234,7 +234,7 @@ func parseConfigBody(path string, body []byte, requireKind bool) (configFile, er
 		}
 	}
 
-	cfg := configFile{Path: path, Kind: "", ContentType: contentTypeFor(path), Body: body, Raw: nil}
+	cfg := configFile{Path: path, Kind: "", ContentType: contentTypeFor(path), Body: body, Raw: nil, Sets: nil}
 
 	if kind == nil {
 		if requireKind {

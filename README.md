@@ -100,6 +100,9 @@ phenix workflow apply helloworld -f
 # Set variables for the ${NAME} placeholders in the configs. -e overrides site.env
 phenix workflow apply helloworld -e MEMORY=4096 --env-file site.env
 
+# Set one config field for this run without editing the files
+phenix workflow apply helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'
+
 # Print the configs with the variables filled in, and send nothing
 phenix workflow render helloworld -e MEMORY=4096
 

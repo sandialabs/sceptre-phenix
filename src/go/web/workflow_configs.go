@@ -15,6 +15,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/api/workflow"
 	"phenix/store"
+	"phenix/types/setfield"
 	"phenix/util/envsubst"
 	"phenix/web/audit"
 	"phenix/web/middleware"
@@ -29,22 +30,45 @@ func parseDryRun(q url.Values) (bool, error) {
 }
 
 // readConfigRequest reads a configs request in the multipart format for
-// branch. It returns the Content-Type of the config part and the config text
-// with the request variables filled in and ${BRANCH_NAME} as written.
-func readConfigRequest(r *http.Request, branch string) (string, []byte, *workflowVars, error) {
+// branch. It returns the Content-Type of the config part, the config text
+// with the request variables filled in and ${BRANCH_NAME} as written, and the
+// sets of the request.
+func readConfigRequest(r *http.Request, branch string) (string, []byte, *workflowVars, []string, error) {
 	req, err := readMultipartConfig(r)
 	if err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
 
 	vars := newWorkflowVars(branch, req.vars)
 
 	src, err := vars.fill(req.text, requestConfigFile, nil)
 	if err != nil {
-		return "", nil, nil, fillError(err, requestConfigFile)
+		return "", nil, nil, nil, fillError(err, requestConfigFile)
 	}
 
-	return req.contentType, src, vars, nil
+	return req.contentType, src, vars, req.sets, nil
+}
+
+// setFields sets in cfg the fields that sets, the sets part of the request,
+// name. Each is [Kind/name:]spec.path=value, as [setfield.Parse]
+// reads it. The routes call it after the variables are filled in and before
+// the checks.
+func setFields(sets []string, cfg *store.Config) error {
+	parsed, err := setfield.Parse(sets)
+	if err == nil {
+		_, err = setfield.Apply([]*store.Config{cfg}, parsed)
+	}
+
+	if err != nil {
+		return weberror.NewWebError(err, "unable to set a field of %s", cfg.FullName())
+	}
+
+	return nil
+}
+
+// setWorkflowFields is [setFields] for the workflow config doc.
+func setWorkflowFields(sets []string, doc map[string]any) error {
+	return setFields(sets, setfield.ConfigOf(doc))
 }
 
 // configName returns the "<kind>/<name>" of a JSON or YAML config body without
@@ -112,7 +136,7 @@ func authorizeConfigWrite(r *http.Request, role rbac.Role, name string, extra []
 
 	verb, action, audited := actionUpdate, "updating", audit.ConfigUpdate
 	if !exists {
-		verb, action, audited = "create", "creating", audit.ConfigCreate
+		verb, action, audited = actionCreate, "creating", audit.ConfigCreate
 	}
 
 	if !role.Allowed("configs", verb, name) {

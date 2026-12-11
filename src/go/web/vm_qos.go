@@ -22,8 +22,11 @@ import (
 	"phenix/web/weberror"
 )
 
-// actionUpdate is the "update" verb of RBAC checks and of websocket events that tell of a change.
-const actionUpdate = "update"
+// actionCreate and actionUpdate are verbs of RBAC checks and of websocket events that tell of a change.
+const (
+	actionCreate = "create"
+	actionUpdate = "update"
+)
 
 // maxQoSBody is the largest link quality request body read, in bytes.
 const maxQoSBody = 4 << 10

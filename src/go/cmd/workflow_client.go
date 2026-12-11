@@ -61,11 +61,13 @@ func (e *unknownActionError) Unwrap() error {
 	return errNoWorkflowDryRun
 }
 
-// configPartName and variablesPartName are the form names of the parts of a
-// workflow request: the config file as written and its variables.
+// configPartName, variablesPartName and setsPartName are the form names of
+// the parts of a workflow request: the config file as written, its variables
+// and the fields to set.
 const (
 	configPartName    = "config"
 	variablesPartName = "variables"
+	setsPartName      = "sets"
 
 	// maxVariablesBytes is the largest variables part that the server takes.
 	maxVariablesBytes = 1 << 20
@@ -155,7 +157,8 @@ func (c *workflowClient) options(ctx context.Context) (map[string]any, error) {
 // apply posts a workflow config to /api/v1/workflow/apply/{branch} and
 // returns the server's result. Each tag is sent as its own tag query
 // parameter, and each pending ref, as a config dry run returned it, as its
-// own pending query parameter. dryRun asks for the plan without acting on it.
+// own pending query parameter, and each set as its own set query parameter.
+// dryRun asks for the plan without acting on it.
 // pending names the configs that the caller upserts before its real apply;
 // the server accepts them only on a dry run. A non-empty expect asks the
 // server to change nothing unless its plan has that action. A dry run is
@@ -168,6 +171,7 @@ func (c *workflowClient) apply(
 	branch string,
 	body []byte,
 	contentType string,
+	sets []string,
 	tags []string,
 	dryRun bool,
 	pending []string,
@@ -188,7 +192,7 @@ func (c *workflowClient) apply(
 		query.Set("expect", string(expect))
 	}
 
-	_, resp, err := c.post(ctx, "/api/v1/workflow/apply/"+url.PathEscape(branch), query, body, contentType)
+	_, resp, err := c.post(ctx, "/api/v1/workflow/apply/"+url.PathEscape(branch), query, body, contentType, sets)
 	if err != nil {
 		return workflow.Result{}, err
 	}
@@ -213,9 +217,10 @@ func (c *workflowClient) apply(
 }
 
 // configDryRun asks the server what an upsert of one config file would do,
-// without storing it, through POST /api/v1/workflow/configs/{branch} with
-// dryRun=true. The result's kind, name and pending ref are the config's after
-// the server filled in its placeholders. Only a 200 whose body says dryRun is
+// with the fields of sets set, without storing it, through
+// POST /api/v1/workflow/configs/{branch} with dryRun=true. The result's kind,
+// name and pending ref are the config's after the server filled in its
+// placeholders. Only a 200 whose body says dryRun is
 // a config dry run. Any other answer, such as the empty 201 of an older
 // server that ignores dryRun and stores the config, returns an error that
 // wraps errNoConfigDryRun and names the status. The request is bounded by
@@ -225,13 +230,14 @@ func (c *workflowClient) configDryRun(
 	branch string,
 	body []byte,
 	contentType string,
+	sets []string,
 ) (workflow.ConfigResult, error) {
 	ctx, cancel := withPreflightTimeout(ctx)
 	defer cancel()
 
 	query := url.Values{"dryRun": {boolStringTrue}}
 
-	status, resp, err := c.post(ctx, "/api/v1/workflow/configs/"+url.PathEscape(branch), query, body, contentType)
+	status, resp, err := c.post(ctx, "/api/v1/workflow/configs/"+url.PathEscape(branch), query, body, contentType, sets)
 	if err != nil {
 		return workflow.ConfigResult{}, err
 	}
@@ -249,23 +255,31 @@ func (c *workflowClient) configDryRun(
 }
 
 // upsertConfig posts one config file to /api/v1/workflow/configs/{branch},
-// which stores it.
-func (c *workflowClient) upsertConfig(ctx context.Context, branch string, body []byte, contentType string) error {
-	_, _, err := c.post(ctx, "/api/v1/workflow/configs/"+url.PathEscape(branch), nil, body, contentType)
+// which sets the fields of sets and stores it.
+func (c *workflowClient) upsertConfig(ctx context.Context, branch string, body []byte, contentType string, sets []string) error {
+	_, _, err := c.post(ctx, "/api/v1/workflow/configs/"+url.PathEscape(branch), nil, body, contentType, sets)
 
 	return err
 }
 
 // post sends text, a config file as written whose Content-Type is
 // contentType, to path with the given query, as a multipart/form-data body
-// with the variables of c. It returns the status and body of a 2xx response.
-func (c *workflowClient) post(ctx context.Context, path string, query url.Values, text []byte, contentType string) (int, []byte, error) {
+// with the variables of c and sets. It returns the status and body of a 2xx
+// response.
+func (c *workflowClient) post(
+	ctx context.Context,
+	path string,
+	query url.Values,
+	text []byte,
+	contentType string,
+	sets []string,
+) (int, []byte, error) {
 	target := c.base + path
 	if encoded := query.Encode(); encoded != "" {
 		target += "?" + encoded
 	}
 
-	body, bodyType, err := variablesBody(text, contentType, c.vars)
+	body, bodyType, err := variablesBody(text, contentType, c.vars, sets)
 	if err != nil {
 		return 0, nil, fmt.Errorf("building request: %w", err)
 	}
@@ -282,8 +296,10 @@ func (c *workflowClient) post(ctx context.Context, path string, query url.Values
 
 // variablesBody returns the multipart/form-data body of a workflow request,
 // and its Content-Type: a config part with text, of the Content-Type
-// contentType, and a variables part with vars as a JSON object.
-func variablesBody(text []byte, contentType string, vars map[string]string) ([]byte, string, error) {
+// contentType, a variables part with vars as a JSON object and, with sets, a
+// sets part with them as a JSON array. The sets go in the body, not the URL,
+// because a value can be a secret and URLs are logged.
+func variablesBody(text []byte, contentType string, vars map[string]string, sets []string) ([]byte, string, error) {
 	if vars == nil {
 		vars = map[string]string{}
 	}
@@ -304,13 +320,23 @@ func variablesBody(text []byte, contentType string, vars map[string]string) ([]b
 		writer = multipart.NewWriter(&buf)
 	)
 
-	for _, part := range []struct {
+	type bodyPart struct {
 		name, contentType string
 		body              []byte
-	}{
+	}
+
+	parts := []bodyPart{
 		{name: configPartName, contentType: contentType, body: text},
 		{name: variablesPartName, contentType: mimeJSON, body: encoded},
-	} {
+	}
+
+	if len(sets) > 0 {
+		// A slice of strings always encodes.
+		encodedSets, _ := json.Marshal(sets)
+		parts = append(parts, bodyPart{name: setsPartName, contentType: mimeJSON, body: encodedSets})
+	}
+
+	for _, part := range parts {
 		header := textproto.MIMEHeader{}
 		header.Set("Content-Disposition", `form-data; name="`+part.name+`"`)
 		header.Set("Content-Type", part.contentType)
