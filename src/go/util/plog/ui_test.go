@@ -109,3 +109,35 @@ func TestScorchSohHandlerKeepsSiblingAttrs(t *testing.T) {
 		t.Errorf("scorch SoH output = %q, want suffix %q", outputs[0], want)
 	}
 }
+
+// NewUIAttrsHandler passes the attributes that start with StructuredAttrPrefix,
+// bound or on the record, and keeps all attributes in the message. Without
+// such an attribute the map is nil.
+func TestUIAttrsHandlerPassesStructuredAttrs(t *testing.T) {
+	t.Parallel()
+
+	var (
+		msg   string
+		attrs map[string]string
+	)
+
+	l := slog.New(NewUIAttrsHandler("info", func(_ time.Time, _, _, message string, a map[string]string) {
+		msg, attrs = message, a
+	}))
+
+	l.With("mm_vm", "v1").Info("hi", "mm_n", 2, "other", "x")
+
+	if want := "hi mm_vm=v1 mm_n=2 other=x"; msg != want {
+		t.Errorf("message = %q, want %q", msg, want)
+	}
+
+	if diff := cmp.Diff(map[string]string{"mm_vm": "v1", "mm_n": "2"}, attrs); diff != "" {
+		t.Errorf("attrs mismatch (-want +got):\n%s", diff)
+	}
+
+	l.Info("plain", "other", "x")
+
+	if attrs != nil {
+		t.Errorf("attrs without a structured attribute = %v, want nil", attrs)
+	}
+}

@@ -117,11 +117,11 @@ func newUICmd() *cobra.Command {
 			}
 
 			if level := viper.GetString("ui.logs.level"); level != "" {
-				plog.AddHandler("ui-default", plog.NewUIHandler(level, web.PublishPhenixLog))
+				plog.AddHandler("ui-default", plog.NewUIAttrsHandler(level, web.PublishPhenixLog))
 			} else {
 				plog.AddHandler(
 					"ui-default",
-					plog.NewUIHandler(viper.GetString("log.level"), web.PublishPhenixLog),
+					plog.NewUIAttrsHandler(viper.GetString("log.level"), web.PublishPhenixLog),
 				)
 			}
 
