@@ -332,6 +332,15 @@ router.beforeEach(async (to) => {
     store.login(response.data, false);
     return true;
   } catch (err) {
+    // a refused token (expired, for one): an empty sign-up would loop back here
+    if (err.response?.status === 401) {
+      new Toast().open({
+        message: err.response.data?.message ?? err.message,
+        type: 'is-warning',
+        indefinite: true,
+      });
+      return false;
+    }
     return {
       name: 'proxysignup',
       params: { username: err.response?.data?.metadata?.username ?? '' },

@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -149,6 +150,33 @@ const (
 	RefusedNoRole      = "no-role"             // a user whose role cannot be read
 )
 
+// The messages of jwt-go's errors for an expired token and for a token
+// before its nbf, which the JWT middleware answers a signed token with, and
+// the message for a token whose claims cannot name its user or its expiry.
+const (
+	msgTokenExpired     = "Token is expired"
+	msgTokenNotValidYet = "Token is not valid yet"
+	msgInvalidToken     = "invalid token"
+)
+
+// jwtClaimExp is the claim of a JWT's expiry.
+const jwtClaimExp = "exp"
+
+// numericClaim reports whether claims has no claim name, or a number in it.
+func numericClaim(claims jwt.MapClaims, name string) bool {
+	v, present := claims[name]
+	if !present {
+		return true
+	}
+
+	switch v.(type) {
+	case float64, json.Number:
+		return true
+	default:
+		return false
+	}
+}
+
 // Refusal is why Auth refused a request (one of the Refused reasons), and the
 // user its token names when known; Verified is false when the token's
 // signature was not checked (proxy JWTs), so any client could have named User.
@@ -279,6 +307,35 @@ func Auth(jwtKey, proxyAuthHeader string, opts ...AuthOption) mux.MiddlewareFunc
 				return
 			}
 
+			claims, _ := token.Claims.(jwt.MapClaims)
+			now := time.Now().Unix()
+
+			if !numericClaim(claims, jwtClaimExp) {
+				refused(r, RefusedInvalid, "")
+
+				weberror.Error(w, msgInvalidToken, http.StatusUnauthorized)
+
+				return
+			}
+
+			// as jwt-go checks a signed token: no exp, or exp 0, never expires
+			if !claims.VerifyExpiresAt(now, false) {
+				refused(r, RefusedExpired, "")
+
+				weberror.Error(w, msgTokenExpired, http.StatusUnauthorized)
+
+				return
+			}
+
+			// iat is not checked, so the clocks of the proxy and phenix may differ
+			if !claims.VerifyNotBefore(now, false) {
+				refused(r, refusal(msgTokenNotValidYet), "")
+
+				weberror.Error(w, msgTokenNotValidYet, http.StatusUnauthorized)
+
+				return
+			}
+
 			ctx := r.Context()
 			ctx = context.WithValue(ctx, ContextKeyUser, token)
 
@@ -312,7 +369,7 @@ func Auth(jwtKey, proxyAuthHeader string, opts ...AuthOption) mux.MiddlewareFunc
 			jwtUser, err := jwtutil.UsernameFromClaims(claims)
 			if err != nil {
 				refused(r, RefusedInvalid, "")
-				weberror.Error(w, "invalid token", http.StatusUnauthorized)
+				weberror.Error(w, msgInvalidToken, http.StatusUnauthorized)
 
 				return
 			}

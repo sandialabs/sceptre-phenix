@@ -853,6 +853,7 @@ func TestSessionExpiry(t *testing.T) {
 		"not a JWT":           {raw: "not.a.jwt", want: time.Time{}},
 		"no expiry":           {raw: sign(jwt.MapClaims{jwtClaimSub: "alice"}), want: time.Time{}},
 		"expiry not a number": {raw: sign(jwt.MapClaims{jwtClaimExp: "soon"}), want: time.Time{}},
+		"expiry zero":         {raw: sign(jwt.MapClaims{jwtClaimExp: 0}), want: time.Time{}},
 		"expiry":              {raw: sign(jwt.MapClaims{jwtClaimExp: ends.Unix()}), want: ends},
 		"already expired":     {raw: sign(jwt.MapClaims{jwtClaimExp: 1}), want: time.Unix(1, 0)},
 	}

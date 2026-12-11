@@ -555,18 +555,27 @@ func TestGetClusterHostsMeasuresDiskOncePerHost(t *testing.T) { //nolint:paralle
 // A disk usage command that ends because the caller's context is done keeps
 // no failure, so the next caller measures again.
 func TestDiskUsageKeepsNoFailureOfAnEndedCall(t *testing.T) { //nolint:paralleltest // shares the fake minimega
-	release := make(chan struct{})
+	release, answered := make(chan struct{}), make(chan struct{})
 	mesh := fakeMesh{head: "head", peers: "compute1", compute: []string{"compute1"}}
 
 	received := useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
 		if strings.HasPrefix(cmd.Base, meshDiskCmd) {
 			<-release
+
+			defer func() { answered <- struct{}{} }()
 		}
 
 		return mesh.reply(cmd)
 	})
 
-	t.Cleanup(func() { close(release) })
+	// wait for each held reply, so it reads common.HostnameSuffixes before a later test changes it
+	t.Cleanup(func() {
+		close(release)
+
+		for range mmtest.Count(received(), meshDiskCmd) {
+			<-answered
+		}
+	})
 
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()

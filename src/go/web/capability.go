@@ -191,7 +191,8 @@ func mintedAuditFields(g capability.Grant) audit.Fields {
 }
 
 // sessionExpiry is when the session JWT raw expires, or zero when it has no
-// expiry (or there is no session). The auth middleware has verified it.
+// expiry (or there is no session). The auth middleware has refused it once
+// expired, and has verified its signature unless it is a proxy JWT.
 func sessionExpiry(raw string) time.Time {
 	if raw == "" {
 		return time.Time{}
@@ -205,7 +206,7 @@ func sessionExpiry(raw string) time.Time {
 	claims, _ := token.Claims.(jwt.MapClaims)
 
 	exp, ok := claims[jwtClaimExp].(float64)
-	if !ok {
+	if !ok || exp == 0 {
 		return time.Time{}
 	}
 

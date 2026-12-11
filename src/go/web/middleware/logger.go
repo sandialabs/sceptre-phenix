@@ -50,7 +50,11 @@ func RedactURI(uri string) string {
 // this method redacts tokens in GET parameters.
 func LogRequests(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user := r.Context().Value(ContextKeyUser)
+		// on a public path, a proxy JWT's parsed token is the user
+		var user any
+		if s, ok := r.Context().Value(ContextKeyUser).(string); ok {
+			user = s
+		}
 
 		role := r.Context().Value(ContextKeyRole)
 		if role != nil {
