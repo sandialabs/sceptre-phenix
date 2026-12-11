@@ -3615,9 +3615,11 @@ jobs get <code>503</code> with <code>Retry-After</code> until it stops.</p>
 <h2 id="background-jobs">Background Jobs<a class="headerlink" href="#background-jobs" title="Permanent link">¶</a></h2>
 <p>Long operations run as <a href="../jobs/">background jobs</a>. The route that starts one
 answers <code>202</code> with the job and a <code>Location: /api/v1/jobs/{id}</code> header to
-follow. The experiment name <code>all</code> in <code>POST /api/v1/experiments/all/start</code> and
-<code>POST /api/v1/experiments/all/trigger</code> starts such a job for every experiment
-you may start or trigger.</p>
+follow. The experiment name <code>all</code> in <code>POST /api/v1/experiments/all/start</code>,
+<code>.../all/stop</code>, <code>.../all/restart</code> and <code>.../all/trigger</code> starts such a job for
+every experiment you may start, stop, restart or trigger. The start, stop and
+restart jobs act on the experiments at the same time, and an experiment that
+fails does not stop the others.</p>
 <p>Some of these routes take an <code>Idempotency-Key</code> header, so a retry returns the
 first job instead of starting another (see
 <a href="../jobs/#retrying-a-request-that-starts-a-job">Retrying a request that starts a job</a>).</p>

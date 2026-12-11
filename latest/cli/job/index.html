@@ -3498,9 +3498,10 @@
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Cancel a background job
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  A queued job is canceled at once. A running VM action job stops after the
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  VMs in progress; archive and clone jobs stop at once and leave no file. Use
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  phenix job wait to see it end. With --dry-run, phenix gets the job, shows
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>  the cancel that it would request, and requests nothing.
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  VMs in progress; archive and clone jobs stop at once and leave no file. An
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  experiments.start, experiments.stop or experiments.restart job cannot be
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>  canceled, also while it is queued. Use phenix job wait to see it end. With --dry-run, phenix gets the job, shows
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>  the cancel that it would request, and requests nothing.
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>phenix job cancel &lt;ID&gt; [flags]
 </span></code></pre></div>
@@ -3531,7 +3532,7 @@
 <div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>      --active              only jobs queued or running
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>      --experiment string   only the jobs of this experiment
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>  -h, --help                help for list
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>      --kind string         only jobs of this kind (vms.action, files.archive, disk.clone, experiments.start, experiments.trigger, experiments.periodic)
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>      --kind string         only jobs of this kind (vms.action, files.archive, disk.clone, experiments.start, experiments.stop, experiments.restart, experiments.trigger, experiments.periodic)
 </span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>  -o, --output string       Output format (table, json, yaml) (default "table")
 </span></code></pre></div>
 <h2 id="phenix-job-wait">phenix job wait<a class="headerlink" href="#phenix-job-wait" title="Permanent link">¶</a></h2>

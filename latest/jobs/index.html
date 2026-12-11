@@ -3255,8 +3255,8 @@ they produced, and dismiss them.</p>
 <td>cloning a disk image (see <a href="../disks/#cloning-in-the-background">Disks</a>)</td>
 </tr>
 <tr>
-<td><code>experiments.start</code>, <code>experiments.trigger</code></td>
-<td>starting or triggering <code>all</code> experiments through the API</td>
+<td><code>experiments.start</code>, <code>experiments.stop</code>, <code>experiments.restart</code>, <code>experiments.trigger</code></td>
+<td>starting, stopping, restarting or triggering <code>all</code> experiments through the API</td>
 </tr>
 <tr>
 <td><code>experiments.periodic</code></td>
@@ -3265,8 +3265,10 @@ they produced, and dismiss them.</p>
 </tbody>
 </table>
 <p>An <code>experiments.periodic</code> job runs the apps' <code>running</code> stage on schedule until
-the experiment stops or someone cancels the job. VM snapshots, starting a
-single experiment and SCORCH runs aren't jobs.</p>
+the experiment stops or someone cancels the job. An <code>experiments.start</code>,
+<code>experiments.stop</code> or <code>experiments.restart</code> job acts on its experiments at the
+same time, so it cannot be canceled. VM snapshots, starting a single
+experiment and SCORCH runs aren't jobs.</p>
 <h2 id="job-status">Job status<a class="headerlink" href="#job-status" title="Permanent link">¶</a></h2>
 <p>phēnix runs a few jobs at once for each user and queues the rest. A job is
 <code>queued</code>, then <code>running</code>, and ends as <code>succeeded</code>, <code>partial</code> (some items
