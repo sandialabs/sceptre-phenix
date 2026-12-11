@@ -729,7 +729,7 @@ func TestStartupPreStartLinuxDomainScript(t *testing.T) {
 		{name: "no domain_controller", md: map[string]any{}},
 		{name: "null domain_controller", md: map[string]any{"domain_controller": nil}},
 		{name: "empty domain_controller", md: map[string]any{"domain_controller": map[string]any{}}},
-		{name: "complete", md: dc(""), want: `echo "pw" | realm join --user=admin example.test`},
+		{name: "complete", md: dc(""), want: `printf '%s\n' 'pw' | realm join --user='admin' 'example.test'`},
 		{name: "no domain", md: dc("domain"), wantErr: true, sentinel: ErrDomainControllerIncomplete},
 		{name: "no username", md: dc("username"), wantErr: true, sentinel: ErrDomainControllerIncomplete},
 		{name: "no password", md: dc("password"), wantErr: true, sentinel: ErrDomainControllerIncomplete},

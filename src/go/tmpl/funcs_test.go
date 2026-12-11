@@ -39,6 +39,10 @@ func TestTemplateFuncs(t *testing.T) {
 		{name: "stringsJoin", text: `{{stringsJoin . ","}}`, data: []string{"a", "b", "c"}, want: "a,b,c"},
 		{name: "stringsJoin empty", text: `[{{stringsJoin . ","}}]`, data: []string{}, want: "[]"},
 		{name: "escapeQuoted", text: `{{escapeQuoted .}}`, data: "a\"b\\c\nd", want: `a\"b\\c\nd`},
+		{name: "shellQuote", text: `{{shellQuote .}}`, data: "a $x $(id) `id` \"b\" 'c'", want: "'a $x $(id) `id` \"b\" '\\''c'\\'''"},
+		{name: "shellQuote int", text: `{{shellQuote .}}`, data: 12345, want: `'12345'`},
+		{name: "psQuote", text: `{{psQuote .}}`, data: "a $x $(id) `n \"b\" 'c' ’d", want: "'a $x $(id) `n \"b\" ''c'' ’’d'"},
+		{name: "psQuote int", text: `{{psQuote .}}`, data: 12345, want: `'12345'`},
 	}
 
 	for _, tt := range tests {
