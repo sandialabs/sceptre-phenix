@@ -43,6 +43,11 @@ topology this scenario is used with, and must contain an app with the same
 `name`. This is how a shared "base" scenario can be layered under
 per-experiment overrides without duplicating app config.
 
+If the referencing scenario sets `disabled: true` or `--disabled-apps` names
+the app, the app stays disabled. The referenced scenario cannot enable it.
+A `runPeriodically` value on the referencing app also takes precedence over
+the value of the referenced scenario.
+
 ## Apps
 
 Built-in apps that always run for every experiment: `ntp`, `serial`,
