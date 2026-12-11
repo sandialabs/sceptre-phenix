@@ -154,7 +154,7 @@ if ({{ if .SetHostname }}$host_name -ceq "{{ .Node.General.Hostname }}"{{ else }
 
     $domain = "{{ index .Metadata "domain_controller" "domain" }}"
     $username = "{{ index .Metadata "domain_controller" "username" }}"
-    $password = "{{ index .Metadata "domain_controller" "password" }}" | ConvertTo-SecureString -AsPlainText -Force
+    $password = {{ psQuote (index .Metadata "domain_controller" "password") }} | ConvertTo-SecureString -AsPlainText -Force
     $credential = New-Object System.Management.Automation.PSCredential($username,$password)
 
     echo 'Joining $domain domain'
@@ -164,7 +164,7 @@ if ({{ if .SetHostname }}$host_name -ceq "{{ .Node.General.Hostname }}"{{ else }
     echo 'Adding auto logon'
     $path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
     Set-ItemProperty -Path $path -Name DefaultUserName -Value "{{ index .Metadata "auto_logon" "username" }}"
-    Set-ItemProperty -Path $path -Name DefaultPassword -Value "{{ index .Metadata "auto_logon" "password" }}"
+    Set-ItemProperty -Path $path -Name DefaultPassword -Value {{ psQuote (index .Metadata "auto_logon" "password") }}
         {{ if index .Metadata "auto_logon" "local" }}
     Set-ItemProperty -Path $path -Name DefaultDomainName -Value "."
         {{ else }}
@@ -186,7 +186,7 @@ if ({{ if .SetHostname }}$host_name -ceq "{{ .Node.General.Hostname }}"{{ else }
     echo 'Adding auto logon'
     $path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
     Set-ItemProperty -Path $path -Name DefaultUserName -Value "{{ index .Metadata "auto_logon" "username" }}"
-    Set-ItemProperty -Path $path -Name DefaultPassword -Value "{{ index .Metadata "auto_logon" "password" }}"
+    Set-ItemProperty -Path $path -Name DefaultPassword -Value {{ psQuote (index .Metadata "auto_logon" "password") }}
     Set-ItemProperty -Path $path -Name DefaultDomainName -Value "."
     Set-ItemProperty -Path $path -Name AutoAdminLogon -Value 1
 

@@ -204,7 +204,7 @@ set vpn ipsec interface {{ . }}
         {{- range $sidx, $site := $ipsec.Sites }}
 set vpn ipsec authentication psk PSK-{{ $sidx }} id '{{ $site.Local }}'
 set vpn ipsec authentication psk PSK-{{ $sidx }} id '{{ $site.Remote }}'
-set vpn ipsec authentication psk PSK-{{ $sidx }} secret '{{ $site.PresharedKey }}'
+set vpn ipsec authentication psk PSK-{{ $sidx }} secret {{ shellQuote $site.PresharedKey }}
 set vpn ipsec site-to-site peer {{ $site.Peer }} authentication mode pre-shared-secret
 set vpn ipsec site-to-site peer {{ $site.Peer }} authentication local-id '{{ $site.Local }}'
 set vpn ipsec site-to-site peer {{ $site.Peer }} authentication remote-id '{{ $site.Remote }}'
