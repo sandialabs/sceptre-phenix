@@ -169,6 +169,14 @@ sudo apt install python3.12 python3.12-venv
 SYSTEM_PYTHON=/usr/bin/python3.12 make install-dev
 ```
 
+### Development Container
+
+`.devcontainer/` provides a Linux environment with these prerequisites and the
+host Docker socket mounted. Open the repository in VS Code and run
+**Dev Containers: Reopen in Container**. See
+[`.devcontainer/README.md`](.devcontainer/README.md) for what works inside it
+and what does not.
+
 ### Makefile
 
 We use a `Makefile` to standardize development tasks. Run `make help` to see all available targets.

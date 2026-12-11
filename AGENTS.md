@@ -79,7 +79,10 @@ leave a one-line pointer to it from `SKILL.md`.
 ## Setup and Common Commands
 
 Requirements: Go 1.24+, Node.js 24+, Python 3.12+, `protoc` 3.12+, npm, and
-Docker for full deployments and image builds.
+Docker for full deployments and image builds. `.devcontainer/` is a Linux
+container with these tools and the host Docker socket. A Go or Node.js version
+change touches many files. "Pinned versions" in
+[`.devcontainer/README.md`](.devcontainer/README.md) lists them.
 
 | Purpose | Command |
 |---|---|
@@ -367,6 +370,10 @@ Most GitHub Actions workflows are path-scoped:
   rebuilds and re-attaches them without moving `latest`).
 - `podman.yml` builds the same `docker/Dockerfile` with Podman on each push to
   `main` and on pull requests that change the container files.
+- `devcontainer.yml` builds `.devcontainer/Dockerfile` for amd64 and arm64 on
+  pull requests and pushes to `main` that change the inputs of the image, and
+  weekly. On `main` of `sandialabs/sceptre-phenix` it publishes the image to
+  GHCR, where the `cacheFrom` of `.devcontainer/devcontainer.json` reads it.
 - `stress.yml` repeats the concurrency-heavy Go packages under `-race` weekly,
   and `fuzz.yml` runs every Go fuzz target for a bounded time weekly.
 - `security.yml` reports govulncheck and `npm audit` findings on pull requests

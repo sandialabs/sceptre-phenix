@@ -1,0 +1,93 @@
+name: Dev container
+
+# Builds .devcontainer/Dockerfile for amd64 and arm64. On main of
+# sandialabs/sceptre-phenix it also publishes the image as
+# ghcr.io/sandialabs/sceptre-phenix/devcontainer:latest, with inline cache
+# metadata. The cacheFrom of .devcontainer/devcontainer.json names that image,
+# so a local build pulls its layers. Pull requests, forks, and runs on other
+# branches only build.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.devcontainer/Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/devcontainer.yml'
+      - 'docker/install-certs.sh'
+  pull_request:
+    # closed: only to cancel this PR's runs (see concurrency); jobs skip it
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - '.devcontainer/Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/devcontainer.yml'
+      - 'docker/install-certs.sh'
+  # Weekly uncached rebuild of main, for OS security updates the layer cache would keep.
+  schedule:
+    - cron: '27 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  # A run on main ends: a newer push must not stop the weekly rebuild or a publish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # A fork has no use for the weekly rebuild: it publishes nothing.
+    if: >-
+      github.event.action != 'closed'
+      && (github.event_name != 'schedule' || github.repository == 'sandialabs/sceptre-phenix')
+    name: Build dev container image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/sandialabs/sceptre-phenix/devcontainer
+      PUSH: ${{ github.repository == 'sandialabs/sceptre-phenix' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Check out the repo
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU for the arm64 build
+        uses: docker/setup-qemu-action@v4.4.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Log in to GitHub Docker Registry
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build dev container image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ env.IMAGE }}:latest
+          # Links the GHCR package to this repository.
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          provenance: false
+          no-cache: ${{ github.event_name == 'schedule' }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:latest
+          # Inline cache metadata lets a local build reuse the layers of the image.
+          cache-to: type=inline
