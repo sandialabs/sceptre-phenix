@@ -484,6 +484,7 @@ func TestConfigureRouterHostAddresses(t *testing.T) {
 	}
 
 	want := []string{
+		"clear router rtr",
 		"router rtr interface 0 10.0.0.1/24",
 		"router rtr interface 1 192.168.1.1/24",
 		"router rtr fw chain in-rules action accept 192.168.1.1 10.0.0.5:80 tcp",
