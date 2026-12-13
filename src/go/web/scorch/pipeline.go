@@ -128,6 +128,8 @@ func (p *pipeline) addNode(stage string, node *node) {
 }
 
 func (p *pipeline) addComponentToStage(stage string, node *node) {
+	// Stage nodes stay stageless: the CLI and UI look up a stage's status by
+	// name plus an empty stage.
 	if !p.isStageNode(node) {
 		node.Stage = stage
 	}
