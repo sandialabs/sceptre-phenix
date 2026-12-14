@@ -15,6 +15,7 @@ import (
 	"phenix/app"
 	"phenix/store"
 	"phenix/types"
+	ifaces "phenix/types/interfaces"
 	"phenix/util/plog"
 	"phenix/web/middleware"
 	"phenix/web/proto"
@@ -56,46 +57,9 @@ func GetApplications(w http.ResponseWriter, r *http.Request) error {
 
 // GetTopologyLaunchableVMNames - GET /topologies/{topo}/launchable-vm-names.
 func GetTopologyLaunchableVMNames(w http.ResponseWriter, r *http.Request) error {
-	var (
-		ctx  = r.Context()
-		role = middleware.RoleFromContext(ctx)
-		vars = mux.Vars(r)
-		topo = vars["topo"]
-	)
-
-	if !role.Allowed("topologies", "get", topo) {
-		user := middleware.UserFromContext(ctx)
-		plog.Warn(
-			plog.TypeSecurity,
-			"getting topology launchable vm names not allowed",
-			"user",
-			user,
-			"topology",
-			topo,
-		)
-
-		return weberror.New(http.StatusForbidden, "forbidden")
-	}
-
-	topoConfig, err := store.NewConfig("topology/" + topo)
+	topology, err := getAllowedTopology(r, "launchable vm names")
 	if err != nil {
-		return weberror.NewWebError(err, "unable to build topology config key").
-			SetStatus(http.StatusInternalServerError)
-	}
-
-	if err := store.Get(topoConfig); err != nil {
-		if errors.Is(err, store.ErrNotExist) {
-			return weberror.New(http.StatusNotFound, "topology not found")
-		}
-
-		return weberror.NewWebError(err, "unable to get topology").
-			SetStatus(http.StatusInternalServerError)
-	}
-
-	topology, err := types.DecodeTopologyFromConfig(*topoConfig)
-	if err != nil {
-		return weberror.NewWebError(err, "unable to decode topology").
-			SetStatus(http.StatusInternalServerError)
+		return err
 	}
 
 	names := topology.LaunchableVMNames()
@@ -115,6 +79,80 @@ func GetTopologyLaunchableVMNames(w http.ResponseWriter, r *http.Request) error 
 	_, _ = w.Write(body)
 
 	return nil
+}
+
+// GetTopologyNetworkSegments - GET /topologies/{topo}/network-segments.
+func GetTopologyNetworkSegments(w http.ResponseWriter, r *http.Request) error {
+	topology, err := getAllowedTopology(r, "network segments")
+	if err != nil {
+		return err
+	}
+
+	segments := topology.NetworkSegments()
+	if segments == nil {
+		// A topology without interfaces has no segments; encode that as []
+		// rather than null so the response matches the OpenAPI array schema.
+		segments = []ifaces.NetworkSegment{}
+	}
+
+	body, err := json.Marshal(map[string][]ifaces.NetworkSegment{"network_segments": segments})
+	if err != nil {
+		return weberror.New(http.StatusInternalServerError, err.Error())
+	}
+
+	w.Header().Set("Content-Type", mimeJSON)
+	_, _ = w.Write(body)
+
+	return nil
+}
+
+// getAllowedTopology gets and decodes the stored Topology config named by the
+// request's topo path variable. It answers 403 when the role may not get the
+// topology, logging what the request asked for, 404 for an unknown topology,
+// and 500 for any other failure.
+func getAllowedTopology(r *http.Request, what string) (ifaces.TopologySpec, error) {
+	var (
+		ctx  = r.Context()
+		role = middleware.RoleFromContext(ctx)
+		topo = mux.Vars(r)["topo"]
+	)
+
+	if !role.Allowed("topologies", "get", topo) {
+		user := middleware.UserFromContext(ctx)
+		plog.Warn(
+			plog.TypeSecurity,
+			"getting topology "+what+" not allowed",
+			"user",
+			user,
+			"topology",
+			topo,
+		)
+
+		return nil, weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	topoConfig, err := store.NewConfig("topology/" + topo)
+	if err != nil {
+		return nil, weberror.NewWebError(err, "unable to build topology config key").
+			SetStatus(http.StatusInternalServerError)
+	}
+
+	if err := store.Get(topoConfig); err != nil {
+		if errors.Is(err, store.ErrNotExist) {
+			return nil, weberror.New(http.StatusNotFound, "topology not found")
+		}
+
+		return nil, weberror.NewWebError(err, "unable to get topology").
+			SetStatus(http.StatusInternalServerError)
+	}
+
+	topology, err := types.DecodeTopologyFromConfig(*topoConfig)
+	if err != nil {
+		return nil, weberror.NewWebError(err, "unable to decode topology").
+			SetStatus(http.StatusInternalServerError)
+	}
+
+	return topology, nil
 }
 
 // GetTopologies - GET /topologies.

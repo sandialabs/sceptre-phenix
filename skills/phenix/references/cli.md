@@ -520,6 +520,8 @@ phenix settings list|get|set|unset [key] [value]  # phenix ui applies log.*, ui.
 phenix settings db list|edit ...  # legacy BoltDB-backed settings; db edit refuses the Logging category (use settings set log.system.*)
 phenix disk list|details|checksum|snapshot|commit|rebase|resize|clone|rename|delete ...  # the Disks page, in-process
 phenix host list                  # cluster nodes, as the Hosts page; asks minimega in-process
+phenix topology launchable-vm-names <topo> [-o table|json|yaml]  # VM names phenix launches, as GET /topologies/{topo}/launchable-vm-names; reads the store in-process
+phenix topology network-segments <topo> [-o table|json|yaml]  # L2 segments by (bridge, vlan), as GET /topologies/{topo}/network-segments; reads the store in-process
 phenix logs [--since 1h | --start T --end T]  # phenix ui system log entries, oldest first (needs phenix ui)
 phenix logs files                 # the phenix and minimega log files and whether the server can read them
 phenix logs download <phenix|minimega> [-O file]

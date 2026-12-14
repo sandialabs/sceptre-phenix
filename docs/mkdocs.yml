@@ -153,6 +153,7 @@ nav:
       - phenix logs: cli/logs.md
       - phenix mm: cli/mm.md
       - phenix settings: cli/settings.md
+      - phenix topology: cli/topology.md
       - phenix ui: cli/ui.md
       - phenix util: cli/util.md
       - phenix version: cli/version.md

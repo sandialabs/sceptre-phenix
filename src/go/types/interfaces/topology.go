@@ -8,6 +8,7 @@ type TopologySpec interface { //nolint:interfacebloat // legacy interface
 	LaunchableNodes() []NodeSpec
 	LaunchableVMNames() []string
 	SchedulableNodes(string) []NodeSpec
+	NetworkSegments() []NetworkSegment
 
 	FindNodeByName(string) NodeSpec
 	FindNodesWithLabels(...string) []NodeSpec
@@ -21,6 +22,30 @@ type TopologySpec interface { //nolint:interfacebloat // legacy interface
 
 	// accepts name of default bridge
 	Init(string) error
+}
+
+// NetworkSegment is a layer-2 segment of a topology: the node interfaces that
+// share an effective bridge and VLAN.
+type NetworkSegment struct {
+	Bridge    string                   `json:"bridge"`
+	VLAN      string                   `json:"vlan"`
+	Endpoints []NetworkSegmentEndpoint `json:"endpoints"`
+}
+
+// NetworkSegmentEndpoint is one node interface on a NetworkSegment.
+type NetworkSegmentEndpoint struct {
+	Hostname   string `json:"hostname"`
+	Interface  string `json:"interface"`
+	Type       string `json:"type"`
+	Proto      string `json:"proto"`
+	Address    string `json:"address"`
+	Mask       int    `json:"mask"`
+	Gateway    string `json:"gateway"`
+	MAC        string `json:"mac"`
+	MTU        int    `json:"mtu"`
+	QinQ       bool   `json:"qinq"`
+	External   bool   `json:"external"`
+	Launchable bool   `json:"launchable"`
 }
 
 type NodeSpec interface { //nolint:interfacebloat // legacy interface
