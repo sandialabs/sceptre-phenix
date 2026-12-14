@@ -553,6 +553,13 @@ development key in `ui.jwt-signing-key` names.
 | Exp. Scoped | no |
 | Res. Scoped | yes |
 
+|      |      |
+|------|------|
+| Verb | get |
+| Desc | get the layer-2 network segments of a specific topology (`GET /api/v1/topologies/{topo}/network-segments`) |
+| Exp. Scoped | no |
+| Res. Scoped | yes |
+
 #### Resource: `disks`
 
 A `disks` resource name is an image's file name, such as `win10.qcow2`, and

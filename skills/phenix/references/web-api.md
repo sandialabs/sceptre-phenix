@@ -271,7 +271,22 @@ lack it). Points that are easy to miss:
   answers `[]`, never `null`. It needs `topologies` `get` on the topology,
   and answers `404` for an unknown topology. Use it to wait for exactly the
   VMs an experiment of the topology starts, rather than reading the topology
-  yourself. The CLI has no equivalent.
+  yourself. `phenix topology launchable-vm-names <topo>` prints the same
+  names as a table, or this body with `-o json`.
+- `GET /topologies/{topo}/network-segments` answers
+  `{"network_segments": [...]}`: the interfaces of the stored Topology
+  config's nodes grouped by effective `(bridge, vlan)`, each segment and
+  endpoint in first-seen topology and interface order. An interface without
+  a bridge is on `phenix` (the stored topology has no experiment
+  `defaultBridge`), and one without a VLAN is on the segment with VLAN `""`.
+  Each endpoint carries the interface's `hostname`, `interface`, `type`,
+  `proto`, `address`, `mask`, `gateway`, `mac`, `mtu` and `qinq`, and the
+  node's `external` and `launchable` (as in `launchable-vm-names`). External
+  nodes are included. A topology without interfaces answers `[]`, never
+  `null`. It needs `topologies` `get` on the topology, and answers `404` for
+  an unknown topology. Use it to read a topology's L2 connectivity rather
+  than scanning interfaces yourself. `phenix topology network-segments
+  <topo>` prints the same segments as a table, or this body with `-o json`.
 - Paths use camelCase (`captureSubnet`, `memorySnapshot`, `captureTokens`).
 - VLANs (resource `vlans`, resource names are experiment names):
   `GET /vlans` (`vlans` `list`) merges every experiment's pins and range with

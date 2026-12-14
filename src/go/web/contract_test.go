@@ -541,6 +541,11 @@ func contractRoutes() []contractRoute {
 			method: "GET", path: "/api/v1/topologies/" + contractTopo + "/launchable-vm-names",
 			need: one(testRole("topologies", "get", contractTopo)), want: ok,
 		},
+		// the layer-2 network segments of a topology
+		{
+			method: "GET", path: "/api/v1/topologies/" + contractTopo + "/network-segments",
+			need: one(testRole("topologies", "get", contractTopo)), want: ok,
+		},
 
 		// every config of a kind, every experiment, permissions, minimega commands and runtime settings
 		{method: "POST", path: "/api/v1/configs/delete", body: `{"kind":"topology"}`, need: configs("delete"), want: ok},
@@ -1243,6 +1248,9 @@ func configAndRouteErrorCases() map[string]contractErrorCase {
 		"launchable VM names of unknown topology": {
 			method: "GET", path: "/api/v1/topologies/none/launchable-vm-names", want: http.StatusNotFound,
 		},
+		"network segments of unknown topology": {
+			method: "GET", path: "/api/v1/topologies/none/network-segments", want: http.StatusNotFound,
+		},
 		"unknown log file": {method: "GET", path: "/api/v1/logs/files/none", want: http.StatusNotFound},
 		"unknown role":     {method: "GET", path: "/api/v1/roles/none", want: http.StatusNotFound},
 		"role with a bad permissions value": {
@@ -1606,6 +1614,7 @@ func TestContractJSONContentType(t *testing.T) {
 		"/api/v1/applications",
 		"/api/v1/topologies",
 		"/api/v1/topologies/" + contractTopo + "/launchable-vm-names",
+		"/api/v1/topologies/" + contractTopo + "/network-segments",
 		"/api/v1/topologies/" + contractTopo + "/scenarios",
 		"/api/v1/users",
 		"/api/v1/roles",
