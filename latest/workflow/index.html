@@ -3679,6 +3679,16 @@ experiment that exists.</p>
 <td style="text-align: left;">Allow restarting a running experiment.</td>
 </tr>
 <tr>
+<td style="text-align: left;"><code>-s, --set</code></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><a href="../configuration/#setting-fields">Set a field</a> of a config or of the workflow config: <code>[Kind/name:]spec.path=value</code>. The files are not changed. Repeat it for more fields.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>--restart</code></td>
+<td style="text-align: left;">the config's <code>auto.restart</code></td>
+<td style="text-align: left;">The same as <code>--set spec.auto.restart=&lt;bool&gt;</code>. A <code>--set</code> of the same field wins.</td>
+</tr>
+<tr>
 <td style="text-align: left;"><code>--follow-inject-symlinks</code></td>
 <td style="text-align: left;"><code>false</code></td>
 <td style="text-align: left;">Follow symlinks in <code>phenix-injects/</code> and copy targets as regular files or directories.</td>
@@ -3748,6 +3758,14 @@ current directory first.</p>
 <tr>
 <td style="text-align: left;"><code>phenix workflow render helloworld -e MEMORY=4096</code></td>
 <td style="text-align: left;">Print the configs with the variables filled in. Nothing is sent.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>phenix workflow apply helloworld --restart=false</code></td>
+<td style="text-align: left;">Update the configs without starting or restarting the experiment, even if <code>phenix.yml</code> has <code>auto.restart: true</code>. <code>phenix.yml</code> is not changed.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>phenix workflow apply helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'</code></td>
+<td style="text-align: left;">Give the VM <code>plc1</code> 4096 MB of memory for this run. The topology file is not changed.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>phenix workflow apply helloworld --follow-inject-symlinks</code></td>
@@ -3864,9 +3882,10 @@ so a <code>-e</code> variable that only such a file uses is an error in <code>re
 </span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>kind: Workflow
 </span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>...
 </span></code></pre></div>
-<p>The command takes <code>-b</code>, <code>-c</code>, <code>-e</code> and <code>--env-file</code>, and gives the same
-variable errors as <code>phenix workflow apply</code>, except that a <code>-e</code> variable that
-only an included topology file uses is an error. Its output can hold secrets: it
+<p>The command takes <code>-b</code>, <code>-c</code>, <code>-e</code>, <code>--env-file</code> and <code>--set</code>, and gives the
+same variable and <code>--set</code> errors as <code>phenix workflow apply</code>, except that a
+<code>-e</code> variable that only an included topology file uses is an error. It prints
+a config that <code>--set</code> changes as YAML, with the fields set. Its output can hold secrets: it
 shows the value of each variable that a file uses.</p>
 <h2 id="workflow-config">Workflow Config<a class="headerlink" href="#workflow-config" title="Permanent link">¶</a></h2>
 <p>The workflow config is a phēnix config of kind <code>Workflow</code>. It isn't stored in
@@ -4185,6 +4204,10 @@ break in an included file.</p>
 </tr>
 </tbody>
 </table>
+<p>To <a href="../configuration/#setting-fields">set fields</a>, add a <code>sets</code> part to the
+multipart body: a JSON array such as <code>["spec.auto.restart=false"]</code>. The
+server sets them after it fills in the variables and before it validates the
+config. They go in the body, not the URL, because a value can be a secret.</p>
 <p>This is what the command does, minus the injects, for one topology config:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nv">API</span><span class="o">=</span>http://localhost:3000/api/v1/workflow
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nv">YAML</span><span class="o">=</span><span class="s1">'Content-Type: application/x-yaml'</span>
