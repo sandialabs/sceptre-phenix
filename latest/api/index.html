@@ -3459,8 +3459,10 @@ UI, passed as the <code>X-Phenix-Auth-Token</code> header, which must carry the 
 <p>A token in an <code>Authorization</code> header is ignored.</p>
 <p>A browser link can pass the token in a <code>token</code> query parameter instead, without
 <code>Bearer</code>. An API request without a token gets 403, and a request with a
-malformed, expired or signed-out token gets 401. The API reference introduction
-gives the full rules.</p>
+malformed, expired or signed-out token gets 401. With
+<code>--jwt-signing-key proxy-jwt</code>, an expired token also gets 401 on <code>/login</code> and
+<code>/signup</code>. So does a token used before its <code>nbf</code> time, or a token whose <code>exp</code>
+is not a number. The API reference introduction gives the full rules.</p>
 <p>See <a href="../user-administration/#generating-user-authentication-tokens">Generating User Authentication Tokens</a>
 for details.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"X-Phenix-Auth-Token: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span><span class="w"> </span>http://localhost:3000/api/v1/experiments
