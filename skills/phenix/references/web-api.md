@@ -445,11 +445,11 @@ lack it). Points that are easy to miss:
   apps end with the phase `done`. A stop sends `stopping`, `progress`, then
   `stop` or `errorStopping`. `progress` is `{operation, percent, phase, done,
   total, step}`; `percent` is 0 to 1. The start phases are `pre-start-apps`,
-  `prepare`, `launch-vms`, `start-vms` and `post-start-apps`. The stop phases
-  are `cleanup-apps`, `stop-vms` and `cleanup`. An error body is `{operation,
-  phase, step, error}`. `GET /experiments` items and SoH summaries give the
-  latest `progress` (null or absent when idle). `apps/<app>` results name the
-  `stage`.
+  `prepare`, `launch-vms`, `start-vms`, `post-launch-apps` and
+  `post-start-apps`. The stop phases are `cleanup-apps`, `stop-vms` and
+  `cleanup`. An error body is `{operation, phase, step, error}`.
+  `GET /experiments` items and SoH summaries give the latest `progress` (null
+  or absent when idle). `apps/<app>` results name the `stage`.
 
 When a config fails its schema, the config routes (`POST /configs`,
 `PUT /configs/{kind}/{name}`) and the workflow routes answer 400 with the

@@ -53,6 +53,7 @@ describe('progressLabel', () => {
     ['the stop cleanup', { phase: 'cleanup' }, 'Cleaning up'],
     ['preparing', { phase: 'prepare', total: 1, done: 1 }, 'Preparing 1/1'],
     ['starting VMs', { phase: 'start-vms' }, 'Starting VMs'],
+    ['the post-launch apps', { phase: 'post-launch-apps' }, 'Post-launch apps'],
     ['an unknown phase, by its id', { phase: 'warm-up' }, 'warm-up'],
     ['a step with no phase', { step: 'startup' }, 'startup'],
     ['an old server', { percent: 0.4 }, ''],

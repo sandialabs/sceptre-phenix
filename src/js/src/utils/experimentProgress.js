@@ -7,6 +7,7 @@ export const PHASE_NAMES = Object.freeze({
   prepare: 'Preparing',
   'launch-vms': 'Launching VMs',
   'start-vms': 'Starting VMs',
+  'post-launch-apps': 'Post-launch apps',
   'post-start-apps': 'Post-start apps',
   'cleanup-apps': 'Cleanup apps',
   'stop-vms': 'Stopping VMs',

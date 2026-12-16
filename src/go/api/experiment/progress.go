@@ -7,19 +7,21 @@ import (
 )
 
 // The operations and phases that progress reports name. A start has the phases pre-start-apps, prepare, launch-vms,
-// start-vms and post-start-apps, in that order. A stop has the phases cleanup-apps, stop-vms and cleanup.
+// start-vms, post-launch-apps and post-start-apps, in that order. A stop has the phases cleanup-apps, stop-vms and
+// cleanup.
 const (
 	OperationStart = "start"
 	OperationStop  = "stop"
 
-	PhasePreStartApps  = "pre-start-apps"
-	PhasePrepare       = "prepare"
-	PhaseLaunchVMs     = "launch-vms"
-	PhaseStartVMs      = "start-vms"
-	PhasePostStartApps = "post-start-apps"
-	PhaseCleanupApps   = "cleanup-apps"
-	PhaseStopVMs       = "stop-vms"
-	PhaseCleanup       = "cleanup"
+	PhasePreStartApps   = "pre-start-apps"
+	PhasePrepare        = "prepare"
+	PhaseLaunchVMs      = "launch-vms"
+	PhaseStartVMs       = "start-vms"
+	PhasePostLaunchApps = "post-launch-apps"
+	PhasePostStartApps  = "post-start-apps"
+	PhaseCleanupApps    = "cleanup-apps"
+	PhaseStopVMs        = "stop-vms"
+	PhaseCleanup        = "cleanup"
 
 	// PhaseDone is the phase of a start whose post-start work is complete.
 	PhaseDone = "done"
@@ -27,14 +29,15 @@ const (
 
 // The weight of each phase: its part of the progress of its operation when every phase has work.
 const (
-	weightPreStartApps  = 15
-	weightPrepare       = 10
-	weightLaunchVMs     = 55
-	weightStartVMs      = 5
-	weightPostStartApps = 15
-	weightCleanupApps   = 40
-	weightStopVMs       = 50
-	weightCleanup       = 10
+	weightPreStartApps   = 15
+	weightPrepare        = 10
+	weightLaunchVMs      = 55
+	weightStartVMs       = 5
+	weightPostLaunchApps = 5
+	weightPostStartApps  = 15
+	weightCleanupApps    = 40
+	weightStopVMs        = 50
+	weightCleanup        = 10
 )
 
 // ProgressFunc gets each change of the progress of a start or stop. Start and Stop call it from one goroutine at a
@@ -54,6 +57,7 @@ func startPhases() []phaseWeight {
 		{PhasePrepare, weightPrepare},
 		{PhaseLaunchVMs, weightLaunchVMs},
 		{PhaseStartVMs, weightStartVMs},
+		{PhasePostLaunchApps, weightPostLaunchApps},
 		{PhasePostStartApps, weightPostStartApps},
 	}
 }
