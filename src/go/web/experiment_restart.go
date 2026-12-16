@@ -138,7 +138,13 @@ func restartExperiment(ctx context.Context, name, owner string, opts restartOpti
 	}
 
 	if !exp.Running() {
-		return startOutcome{}, weberror.NewWebError(experiment.ErrStopNotRunning, "unable to restart experiment %s", name).
+		// the start time is stored only when the start ends, so a start in progress reads as stopped
+		var cause = experiment.ErrStopNotRunning
+		if m := exp.Status.Starting(); experiment.StartMarkerLive(m) {
+			cause = &experiment.StartingError{Name: name, Marker: m}
+		}
+
+		return startOutcome{}, weberror.NewWebError(cause, "unable to restart experiment %s", name).
 			SetStatus(http.StatusConflict)
 	}
 

@@ -365,6 +365,35 @@ func TestStopAndRestartAllExperiments(t *testing.T) {
 	}
 }
 
+// POST /experiments/all/stop and /experiments/all/restart take an experiment
+// that is starting, as phenix experiment stop all does, so its item fails
+// instead of the experiment being left out.
+func TestStopAndRestartAllFailAnExperimentThatIsStarting(t *testing.T) {
+	starting := namedExperiment(t, "starting", "")
+	starting.Status = map[string]any{"starting": map[string]any{
+		"since": time.Now().UTC().Format(time.RFC3339), "pid": 1, "host": "another-host",
+	}}
+
+	role := combinedRole(
+		testRole("experiments/stop", "update", "*"), testRole("experiments/start", "update", "*"),
+	)
+
+	for _, path := range []string{"/api/v1/experiments/all/stop", "/api/v1/experiments/all/restart"} {
+		t.Run(path, func(t *testing.T) {
+			useBroker(t)
+			useTestStore(t, starting)
+
+			registry := useJobsIn(t, t.TempDir())
+			done := waitJob(t, registry, postAllJob(t, role, path, http.StatusAccepted).ID)
+
+			if len(done.Items) != 1 || done.Items[0].Status != job.ItemFailed ||
+				!strings.Contains(done.Items[0].Error, "already starting") {
+				t.Errorf("POST %s job items = %+v, want starting failed as already starting", path, done.Items)
+			}
+		})
+	}
+}
+
 // launchPanicMM is a test minimega whose VM launch panics.
 type launchPanicMM struct {
 	mm.MM
