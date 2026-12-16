@@ -122,7 +122,9 @@ func TestHandleDelayedVMsStartsC2DelayedVMsOnceTheirClientsAreActive(t *testing.
 
 	done := make(chan error, 1)
 
-	go func() { done <- handleDelayedVMs(context.Background(), "exp", nil, c2s, testC2Check, nil) }()
+	go func() {
+		done <- handleDelayedVMs(context.Background(), "exp", nil, c2s, testC2Check, nil, ownedWhileStarting)
+	}()
 
 	// Nothing starts while no client is active, and each check asks about
 	// every waited-on client once.
@@ -210,6 +212,7 @@ func TestHandleDelayedVMsLeavesNamespaceWhenCanceled(t *testing.T) { //nolint:pa
 		map[string]map[string]bool{"a": {"server": false}, "b": {"server": true}},
 		testC2Check,
 		nil,
+		ownedWhileStarting,
 	)
 
 	// one error for each waiting VM
@@ -233,10 +236,28 @@ func TestHandleDelayedVMsLeavesNamespaceWhenCanceled(t *testing.T) { //nolint:pa
 	}
 }
 
+// A start that lost the experiment asks minimega nothing more: a namespaced query would recreate the namespace a
+// stop cleared.
+func TestHandleDelayedVMsAsksNothingOnceNotOwned(t *testing.T) { //nolint:paralleltest // replaces package globals
+	fake, received := useDelayedMM(t)
+
+	c2s := map[string]map[string]bool{"client": {"server": false}}
+
+	err := handleDelayedVMs(context.Background(), "exp", nil, c2s, testC2Check, nil, func() bool { return false })
+	if !errors.Is(err, errStartSuperseded) {
+		t.Errorf("handleDelayedVMs() error = %v, want %v", err, errStartSuperseded)
+	}
+
+	if n, got, cleared := len(fake.checked()), received(), fake.clears(); n != 0 || len(got) != 0 || cleared != 0 {
+		t.Errorf("handleDelayedVMs() checked clients %d times, sent %q, cleared %d times; want nothing", n,
+			mmtest.Bases(got), cleared)
+	}
+}
+
 func TestHandleDelayedVMsWithNothingDelayed(t *testing.T) { //nolint:paralleltest // replaces package globals
 	fake, received := useDelayedMM(t)
 
-	if err := handleDelayedVMs(context.Background(), "exp", nil, nil, testC2Check, nil); err != nil {
+	if err := handleDelayedVMs(context.Background(), "exp", nil, nil, testC2Check, nil, ownedWhileStarting); err != nil {
 		t.Errorf("handleDelayedVMs(nothing delayed) error = %v, want nil", err)
 	}
 

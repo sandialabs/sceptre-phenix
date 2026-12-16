@@ -945,7 +945,7 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	exp.Status.SetDelayedStarts(nil, nil, false)
 
 	if !background {
-		if _, err := afterLaunch(ctx, exp, o.dryrun, steps, timer, rep); err != nil {
+		if _, err := afterLaunch(ctx, exp, o.dryrun, steps, timer, rep, ownedWhileStarting); err != nil {
 			return err
 		}
 
@@ -1046,12 +1046,17 @@ const (
 	stepPostStartApps
 )
 
+// ownedWhileStarting is the ownership check of a start that has not returned: its start marker keeps other starts
+// and stops out, so it always owns the experiment.
+func ownedWhileStarting() bool { return true }
+
 // afterLaunch runs Start's steps after the VMs launch and returns the step that failed and its error; with
 // steps.persist it updates the status's pending starts as delayed VMs start and post-start apps finish. timer and
-// rep, which can be nil, record the time of each step and report the post-start-apps phase.
+// rep, which can be nil, record the time of each step and report the post-start-apps phase. owns reports whether
+// the start still owns the experiment; the delayed VMs and the post-start apps start only while it does.
 func afterLaunch(
 	ctx context.Context, exp *types.Experiment, dryrun bool, steps pendingSteps, timer *startTimer,
-	rep *progressReporter,
+	rep *progressReporter, owns func() bool,
 ) (startStep, error) {
 	c2, apps := postStartSteps(exp, dryrun, steps.ccScript != "", steps.postStart)
 
@@ -1074,8 +1079,8 @@ func afterLaunch(
 		var started func(host string)
 
 		if steps.persist {
-			name := exp.Metadata.Name
-			started = func(host string) { delayedVMStarted(name, host) }
+			name, start := exp.Metadata.Name, exp.Status.StartTime()
+			started = func(host string) { delayedVMStarted(name, start, host) }
 		}
 
 		timer.begin("delayed-vms")
@@ -1084,7 +1089,8 @@ func afterLaunch(
 			rep.step(c2, "delayed-vms", false)
 		}
 
-		if err := handleDelayedVMs(ctx, exp.Spec.ExperimentName(), steps.delays, steps.c2s, c2CheckInterval, started); err != nil {
+		err := handleDelayedVMs(ctx, exp.Spec.ExperimentName(), steps.delays, steps.c2s, c2CheckInterval, started, owns)
+		if err != nil {
 			return stepDelayedVMs, fmt.Errorf("handling delayed VMs: %w", err)
 		}
 
@@ -1095,6 +1101,10 @@ func afterLaunch(
 
 	if steps.postStart {
 		timer.begin("post-start-apps")
+
+		if !owns() {
+			return stepPostStartApps, errStartSuperseded
+		}
 
 		if err := app.ApplyApps(ctx, exp, app.Stage(app.ActionPostStart), app.DryRun(dryrun), rep.appSteps(c2)); err != nil {
 			return stepPostStartApps, fmt.Errorf("applying apps to experiment: %w", err)
@@ -1726,7 +1736,8 @@ func deleteSnapshots(exp *types.Experiment) error {
 }
 
 // handleDelayedVMs starts the delayed VMs of namespace ns as their delays end, checking the C2 clients every
-// c2Check, and calls started, when it is not nil, with each VM it started.
+// c2Check, and calls started, when it is not nil, with each VM it started. It starts a VM, or clears the namespace
+// after an error, only while owns reports that the start owns the experiment, and stops waiting once it does not.
 func handleDelayedVMs(
 	ctx context.Context,
 	ns string,
@@ -1734,6 +1745,7 @@ func handleDelayedVMs(
 	c2s map[string]map[string]bool,
 	c2Check time.Duration,
 	started func(host string),
+	owns func() bool,
 ) error {
 	if len(delays) == 0 && len(c2s) == 0 {
 		return nil
@@ -1751,7 +1763,7 @@ func handleDelayedVMs(
 
 		go func(host string, delay time.Duration) {
 			defer wg.Done()
-			if err := waitForTimeDelay(ctx, ns, host, delay, started); err != nil {
+			if err := waitForTimeDelay(ctx, ns, host, delay, started, owns); err != nil {
 				errChan <- err
 			}
 		}(host, delay)
@@ -1764,7 +1776,7 @@ func handleDelayedVMs(
 			defer wg.Done()
 
 			// at most one error per C2-delayed VM, so errChan has room for them
-			for _, err := range waitForC2(ctx, ns, c2s, c2Check, started) {
+			for _, err := range waitForC2(ctx, ns, c2s, c2Check, started, owns) {
 				errChan <- err
 			}
 		}()
@@ -1784,8 +1796,9 @@ func handleDelayedVMs(
 		// be stopped while delayed VMs were still pending). That in-progress
 		// stop already owns tearing down the namespace, so clearing it here too
 		// would race with it and can delete resources (such as taps created by
-		// the tap app) out from under that cleanup.
-		if errors.Is(ctx.Err(), context.Canceled) {
+		// the tap app) out from under that cleanup. A start that no longer
+		// owns the experiment must not clear the namespace of a later start.
+		if errors.Is(ctx.Err(), context.Canceled) || !owns() {
 			return errs //nolint:wrapcheck // returning multierror
 		}
 
@@ -1800,11 +1813,17 @@ func handleDelayedVMs(
 	return nil
 }
 
-func waitForTimeDelay(ctx context.Context, ns, host string, delay time.Duration, started func(string)) error {
+func waitForTimeDelay(
+	ctx context.Context, ns, host string, delay time.Duration, started func(string), owns func() bool,
+) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-time.After(delay):
+		if !owns() {
+			return errStartSuperseded
+		}
+
 		cmd := mmcli.NewNamespacedCommand(ns)
 		cmd.Command = "vm start " + host
 
@@ -1826,9 +1845,11 @@ func waitForTimeDelay(ctx context.Context, ns, host string, delay time.Duration,
 
 // waitForC2 starts each C2-delayed VM in c2s once the C2 clients of every VM it waits on are active, asking minimega
 // about all the clients still waited on at once every interval. It returns the errors from starting them, and the
-// context's error once for each VM still waiting when ctx is done.
+// context's error, or errStartSuperseded once owns reports that the start no longer owns the experiment, once for
+// each VM still waiting.
 func waitForC2(
 	ctx context.Context, ns string, c2s map[string]map[string]bool, interval time.Duration, started func(string),
+	owns func() bool,
 ) []error {
 	var (
 		pending = maps.Clone(c2s)
@@ -1847,6 +1868,16 @@ func waitForC2(
 
 			return errs
 		case <-ticker.C:
+		}
+
+		// checked every interval, so a start that lost the experiment also stops waiting; before asking minimega,
+		// which recreates a namespace a stop cleared
+		if !owns() {
+			for range pending {
+				errs = append(errs, errStartSuperseded)
+			}
+
+			return errs
 		}
 
 		active := mm.ActiveC2Clients(ns, waitedOnC2Clients(pending))
