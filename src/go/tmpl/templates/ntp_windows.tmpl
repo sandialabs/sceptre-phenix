@@ -62,6 +62,8 @@ net start w32time
 # received the NTP client can be restarted and forced to resync.
 echo "Wait for NTP server at {{ .Source }} then resync"
 
+$deadline = (Get-Date).AddMinutes(5)
+
 Do {
     Start-Sleep -s 10
 
@@ -79,7 +81,14 @@ Do {
 
     $num = [convert]::ToInt32($str, 10) # convert the stratum number to an integer
     echo "Stratum: $num"
-} Until ($num -gt 0) # when the NTP server is not ready the stratum number will be 0, anything higher than that should mean its ready
+} Until ($num -gt 0 -or (Get-Date) -gt $deadline) # when the NTP server is not ready the stratum number will be 0, anything higher than that should mean its ready
+
+# Give up rather than hold back the startup scripts that run after this one; w32time keeps
+# trying the server on its own
+if ($num -le 0) {
+    echo "NTP server at {{ .Source }} not ready after 5 minutes, skipping the resync"
+    exit
+}
 
 Start-Sleep -s 30
 

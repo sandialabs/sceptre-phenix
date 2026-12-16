@@ -303,7 +303,7 @@ These are only needed if not using the VM label method as explained above.
         * `ntp`: `/etc/ntp.conf`, for the ntp daemon (`sudo apt install ntp`)
         * `chrony`: `/etc/chrony/chrony.conf`, for `chronyd` (`sudo apt install chrony`). Recommended for VMs that may not be able to reach the NTP server immediately at startup — the config is tuned to retry aggressively and step the clock quickly once the server becomes reachable.
         * `systemd`: `/etc/systemd/timesyncd.conf`, for `systemd-timesyncd`
-        * `windows`: `/phenix/startup/25-ntp.ps1`, which will configure Windows NTP using `w32tm`
+        * `windows`: `/phenix/startup/25-ntp.ps1`, which will configure Windows NTP using `w32tm`. It waits up to five minutes for the server to report a stratum and then forces a resync. If the server never answers, it skips the resync and lets the later startup scripts run; `w32time` keeps polling the server on its own.
     * `server`: what NTP service is used by the server. Available options are `ntpd` and `chronyd`. If unset, the NTP server won't be configured.
         * `ntpd`: `/etc/ntp.conf`, for the ntp daemon
         * `chronyd`: `/etc/chrony/chrony.conf`, for `chronyd`. Default path is for Debian/Ubuntu — other distros may use `/etc/chrony.conf`.

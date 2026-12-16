@@ -243,6 +243,28 @@ func TestNTPLinuxTemplateClientBurst(t *testing.T) {
 	}
 }
 
+// TestNTPWindowsTemplateWaitEnds verifies that ntp_windows.tmpl stops waiting
+// for the server after five minutes and skips the resync when it never answered.
+func TestNTPWindowsTemplateWaitEnds(t *testing.T) {
+	var buf bytes.Buffer
+
+	if err := tmpl.GenerateFromTemplate("ntp_windows.tmpl", app.NTPTemplateData{Source: "10.0.0.1"}, &buf); err != nil {
+		t.Fatal(err)
+	}
+
+	out := buf.String()
+
+	for _, want := range []string{
+		"$deadline = (Get-Date).AddMinutes(5)",
+		"} Until ($num -gt 0 -or (Get-Date) -gt $deadline)",
+		"NTP server at 10.0.0.1 not ready after 5 minutes, skipping the resync",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q:\n%s", want, out)
+		}
+	}
+}
+
 // TestSystemdTimesyncdTemplate verifies that systemd-timesyncd.tmpl renders
 // the NTP server address into the correct [Time] section key.
 func TestSystemdTimesyncdTemplate(t *testing.T) {
