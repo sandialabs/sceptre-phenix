@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -410,7 +411,7 @@ func TestAfterLaunchRecordsTheStartsAsTheyHappen(t *testing.T) { //nolint:parall
 
 	exp := experimentNamed(t, "exp")
 
-	delayedVMStarted("exp", "first")
+	delayedVMStarted("exp", stopTestStart, "first")
 
 	if diff := cmp.Diff(map[string]string{"second": soon}, experimentNamed(t, "exp").Status.DelayedTimers()); diff != "" {
 		t.Errorf("stored timers after first started mismatch (-want +got):\n%s", diff)
@@ -418,7 +419,7 @@ func TestAfterLaunchRecordsTheStartsAsTheyHappen(t *testing.T) { //nolint:parall
 
 	steps := pendingSteps{delays: map[string]time.Duration{"second": time.Millisecond}, postStart: true, persist: true}
 
-	if _, err := afterLaunch(context.Background(), exp, false, steps, nil, nil); err != nil {
+	if _, err := afterLaunch(context.Background(), exp, false, steps, nil, nil, ownedWhileStarting); err != nil {
 		t.Fatalf("afterLaunch() error = %v", err)
 	}
 
@@ -721,7 +722,7 @@ func TestDelayedVMStarted(t *testing.T) { //nolint:paralleltest // replaces the 
 				"postStartPending": true,
 			})
 
-			delayedVMStarted(tc.exp, tc.host)
+			delayedVMStarted(tc.exp, stopTestStart, tc.host)
 
 			got := resumeStored(t)
 
@@ -761,7 +762,7 @@ func TestDelayedVMStartedConcurrently(t *testing.T) { //nolint:paralleltest // r
 		go func() {
 			defer wg.Done()
 
-			delayedVMStarted("exp", vm)
+			delayedVMStarted("exp", stopTestStart, vm)
 		}()
 	}
 
@@ -796,6 +797,18 @@ func TestSetPending(t *testing.T) { //nolint:paralleltest // replaces the packag
 			if st.PostStartPending() {
 				t.Errorf("%s post-start pending = true, want false", where)
 			}
+		}
+	})
+
+	t.Run("leaves the store of a later start", func(t *testing.T) {
+		storePendingExperiment(t, timers, nil)
+
+		exp := experimentNamed(t, "exp")
+		exp.Status.SetStartTime("2023-12-31T00:00:00Z")
+		setPending(exp, nil, nil, false)
+
+		if diff := cmp.Diff(timers, resumeStored(t).DelayedTimers()); diff != "" {
+			t.Errorf("stored timers mismatch (-want +got):\n%s", diff)
 		}
 	})
 
@@ -835,12 +848,10 @@ func TestFinishStart(t *testing.T) { //nolint:paralleltest // replaces package g
 		{name: "nothing left to run", ctx: context.Background(), dryrun: true},
 		{
 			name: "a failed cc script stops the experiment", ctx: context.Background(),
-			steps:   pendingSteps{ccScript: "exp-cc.mm"},
-			readErr: errors.New("bad cc script"),
-			want: []string{
-				"reading minimega cc script: bad cc script",
-				"stopping experiment: getting experiment exp from store",
-			},
+			steps:       pendingSteps{ccScript: "exp-cc.mm"},
+			readErr:     errors.New("bad cc script"),
+			want:        []string{"reading minimega cc script: bad cc script"},
+			wantCleared: []string{"exp"},
 		},
 		{
 			name: "delayed VMs the caller canceled leave the stop to it", ctx: canceled,
@@ -850,18 +861,19 @@ func TestFinishStart(t *testing.T) { //nolint:paralleltest // replaces package g
 		{
 			name: "delayed VMs out of time stop the experiment", ctx: expired,
 			steps:       pendingSteps{delays: hour},
-			want:        []string{"handling delayed VMs: ", "stopping experiment: getting experiment exp from store"},
-			wantCleared: []string{"exp"},
+			want:        []string{"handling delayed VMs: "},
+			wantCleared: []string{"exp", "exp"},
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			storetest.Use(t) // without exp, so a Stop fails at once
+			storeRunningExperiment(t)
 			fake := useStartMM(t, &startMM{readErr: tc.readErr})
 
 			exp := types.NewExperiment(store.ConfigMetadata{Name: "exp"})
 			exp.Spec.SetExperimentName("exp")
+			exp.Status.SetStartTime(stopTestStart)
 			exp.Spec.SetTopology(&v1.TopologySpec{
 				NodesF: []*v1.Node{{GeneralF: &v1.General{HostnameF: "vm"}, CommandsF: []string{"cc exec ls"}}},
 			})
@@ -884,6 +896,73 @@ func TestFinishStart(t *testing.T) { //nolint:paralleltest // replaces package g
 				t.Errorf("finishStart() cleared namespaces mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// A start that another process stopped cannot be canceled through ctx. Once the experiment was started again, the
+// earlier start must not touch it, however late its delayed VM is due: it starts no VM, clears no namespace, stops
+// nothing, sends no error and leaves the stored status alone.
+func TestFinishStartLeavesALaterStartAlone(t *testing.T) { //nolint:paralleltest // replaces package globals
+	storePendingExperiment(t, map[string]string{"timed": stopTestStart}, nil) // the later start, at stopTestStart
+
+	fake, received := useDelayedMM(t, "timed") // the later start runs timed already
+
+	exp := types.NewExperiment(store.ConfigMetadata{Name: "exp"})
+	exp.Spec.SetExperimentName("exp")
+	exp.Status.SetStartTime("2023-12-31T00:00:00Z")
+
+	errChan := make(chan error)
+	steps := pendingSteps{delays: map[string]time.Duration{"timed": 0}, postStart: true, persist: true}
+
+	go finishStart(context.Background(), exp, false, steps, errChan, nil)
+
+	if errs := waitClosed(t, errChan); len(errs) != 0 {
+		t.Errorf("finishStart() errors = %v, want none", errs)
+	}
+
+	if got := received(); len(got) != 0 {
+		t.Errorf("finishStart() sent %q, want nothing", mmtest.Bases(got))
+	}
+
+	if n := fake.clears(); n != 0 {
+		t.Errorf("finishStart() ClearNamespace calls = %d, want 0", n)
+	}
+
+	stored := experimentNamed(t, "exp").Status
+	if stored.StartTime() != stopTestStart || len(stored.DelayedTimers()) != 1 || !stored.PostStartPending() {
+		t.Errorf("stored status: start %q, timers %v, post-start %t; want %q, timed, true",
+			stored.StartTime(), stored.DelayedTimers(), stored.PostStartPending(), stopTestStart)
+	}
+}
+
+// A start that lost the experiment does not get it back, also when a later read finds its start time again.
+func TestOwnsStartStaysLost(t *testing.T) { //nolint:paralleltest // replaces the package store
+	storetest.Use(t) // without exp
+
+	owns := ownsStart("exp", stopTestStart)
+	if owns() {
+		t.Fatal("ownsStart() of a missing experiment = true, want false")
+	}
+
+	storeExperiment(t, "exp", map[string]any{"startTime": stopTestStart})
+
+	if owns() {
+		t.Error("ownsStart() after it lost the experiment = true, want false")
+	}
+}
+
+// A start no longer owns the experiment once a stop is under way, before the stop clears the start time.
+func TestOwnsStartDuringStop(t *testing.T) { //nolint:paralleltest // replaces the package store
+	storetest.Use(t)
+
+	host, _ := os.Hostname()
+	storeExperiment(t, "exp", map[string]any{
+		"startTime": stopTestStart,
+		"stopping":  map[string]any{"since": "2026-01-02T03:04:05Z", "pid": os.Getpid(), "host": host},
+	})
+
+	if ownsStart("exp", stopTestStart)() {
+		t.Error("ownsStart() during a stop = true, want false")
 	}
 }
 

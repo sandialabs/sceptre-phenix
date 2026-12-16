@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/activeshadow/structs"
@@ -89,8 +90,8 @@ func updateStatus(name string, change func(ifaces.ExperimentStatus) bool) error 
 }
 
 // delayedVMStarted drops the delayed VM host from the starts experiment name
-// still records as pending.
-func delayedVMStarted(name, host string) {
+// still records as pending, while it still records the start time start.
+func delayedVMStarted(name, start, host string) {
 	err := updateStatus(name, func(s ifaces.ExperimentStatus) bool {
 		var (
 			timers, c2 = s.DelayedTimers(), s.DelayedC2()
@@ -98,7 +99,7 @@ func delayedVMStarted(name, host string) {
 			_, waited  = c2[host]
 		)
 
-		if !timed && !waited {
+		if s.StartTime() != start || !timed && !waited {
 			return false
 		}
 
@@ -113,12 +114,19 @@ func delayedVMStarted(name, host string) {
 	}
 }
 
-// setPending records on exp, and in its stored status, the delayed starts
-// still pending and whether the post-start apps still have to run.
+// setPending records on exp, and in its stored status while that still records
+// the start time of exp, the delayed starts still pending and whether the
+// post-start apps still have to run.
 func setPending(exp *types.Experiment, timers map[string]string, c2 map[string]map[string]bool, postStart bool) {
 	exp.Status.SetDelayedStarts(timers, c2, postStart)
 
+	start := exp.Status.StartTime()
+
 	err := updateStatus(exp.Metadata.Name, func(s ifaces.ExperimentStatus) bool {
+		if s.StartTime() != start {
+			return false
+		}
+
 		s.SetDelayedStarts(timers, c2, postStart)
 
 		return true
@@ -128,27 +136,70 @@ func setPending(exp *types.Experiment, timers map[string]string, c2 map[string]m
 	}
 }
 
+// errStartSuperseded is the error of a step that a start gives up, because the experiment no longer records the
+// start time of that start.
+var errStartSuperseded = errors.New("experiment stopped or started again")
+
+// ownsStart is the ownership check of the start of experiment name at the time start: it reports whether the
+// experiment still records that start time and no stop is under way. A stop clears the start time only when it ends
+// and a later start stores its own, also in another process, such as phenix experiment stop, which cannot cancel the
+// start. A deleted experiment, or one that cannot be read, is not owned. Once it reports false it always does, so a start that gave up a step never stops the experiment.
+func ownsStart(name, start string) func() bool {
+	var lost atomic.Bool
+
+	return func() bool {
+		if lost.Load() {
+			return false
+		}
+
+		exp, err := Get(name)
+		if err == nil && exp.Status.StartTime() == start && !StoppingElsewhere(exp.Status) {
+			return true
+		}
+
+		if err != nil && !errors.Is(err, store.ErrNotExist) {
+			plog.Warn(plog.TypeSystem, "checking experiment start", "exp", name, "err", err)
+		}
+
+		lost.Store(true)
+
+		return false
+	}
+}
+
 // finishStart runs steps once the experiment is stored as started, sending errChan each error and closing it. rep,
 // which can be nil, reports the post-start-apps phase, and the end of the start when the steps succeed. A failed
-// step stops the experiment, unless ctx was canceled, as the web UI does before it calls Stop itself.
+// step stops the experiment, unless ctx was canceled, as the web UI does before it calls Stop itself. Each step that
+// changes the experiment first checks that the experiment still records the start time of exp; once it does not,
+// the start gives up without an error and stops nothing, so it never touches a later start.
 func finishStart(
 	ctx context.Context, exp *types.Experiment, dryrun bool, steps pendingSteps, errChan chan error,
 	rep *progressReporter,
 ) {
 	defer close(errChan)
 
-	step, err := afterLaunch(ctx, exp, dryrun, steps, nil, rep)
+	owns := ownsStart(exp.Metadata.Name, exp.Status.StartTime())
+
+	step, err := afterLaunch(ctx, exp, dryrun, steps, nil, rep, owns)
 	if err == nil {
 		rep.finish()
 
 		return
 	}
 
-	errChan <- err
-
 	if step == stepDelayedVMs && errors.Is(ctx.Err(), context.Canceled) {
+		errChan <- err
+
 		return
 	}
+
+	if !owns() {
+		plog.Warn(plog.TypeSystem, "giving up experiment start", "exp", exp.Metadata.Name, "reason", errStartSuperseded)
+
+		return
+	}
+
+	errChan <- err
 
 	// the stop must run to its end, also after a cancel of the start
 	if err := Stop(context.Background(), exp.Spec.ExperimentName()); err != nil {
