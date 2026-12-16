@@ -951,10 +951,11 @@ func skipRunning(msg string) func(*types.Experiment) string {
 	}
 }
 
-// skipStopped gives msg for an experiment that does not run, for eachAtOnce to skip it.
+// skipStopped gives msg for an experiment that neither runs nor starts in another process, for eachAtOnce to skip
+// it. One that starts is not skipped, so its stop fails and says so.
 func skipStopped(msg string) func(*types.Experiment) string {
 	return func(exp *types.Experiment) string {
-		if !exp.Running() {
+		if !exp.Running() && !experiment.StartingElsewhere(exp.Status) {
 			return msg
 		}
 

@@ -1142,6 +1142,11 @@ func Stop(ctx context.Context, name string, opts ...StopOption) error {
 	}
 
 	if !exp.Running() {
+		// the start time is stored only when the start ends, so a start in progress reads as stopped
+		if m := exp.Status.Starting(); StartMarkerLive(m) {
+			return &StartingError{Name: name, Marker: m}
+		}
+
 		return ErrStopNotRunning
 	}
 

@@ -158,9 +158,9 @@ func allTargets(allowed func(name string) bool, eligible func(types.Experiment) 
 }
 
 // stopAllExperiments answers POST /experiments/all/stop: it stops, at the
-// same time in a background job, each running experiment that the role may
-// stop, as phenix experiment stop all does, and answers 202 with the job. The
-// job leaves out the experiments the role may not stop, and takes the others
+// same time in a background job, each running or starting experiment that
+// the role may stop, as phenix experiment stop all does, and answers 202 with
+// the job. The job leaves out the experiments the role may not stop, and takes the others
 // in the order of their names. It cannot be canceled, because all its stops
 // begin at once. A role that may stop none of the experiments gets 403. The
 // force and keepInjectionSnapshots query parameters apply to each stop; the
@@ -177,7 +177,7 @@ func stopAllExperiments(w http.ResponseWriter, r *http.Request) error {
 
 	names, permitted, err := allTargets(
 		func(name string) bool { return role.Allowed("experiments/stop", "update", name) },
-		func(exp types.Experiment) bool { return exp.Running() },
+		func(exp types.Experiment) bool { return exp.Running() || experiment.StartingElsewhere(exp.Status) },
 	)
 	if err != nil {
 		audit.Failure(r, audit.ExperimentStop, "stopping experiments failed", all, err)
@@ -232,9 +232,9 @@ func stopAllExperiments(w http.ResponseWriter, r *http.Request) error {
 }
 
 // restartAllExperiments answers POST /experiments/all/restart: it restarts,
-// at the same time in a background job, each running experiment that the role
-// may stop and start, as phenix experiment restart all does, and answers 202
-// with the job. The job leaves out the experiments the role may not restart,
+// at the same time in a background job, each running or starting experiment
+// that the role may stop and start, as phenix experiment restart all does, and
+// answers 202 with the job. The job leaves out the experiments the role may not restart,
 // and takes the others in the order of their names. It cannot be canceled,
 // because all its restarts begin at once. A role that may restart none of the
 // experiments gets 403. The restart options of the body apply to each
@@ -254,7 +254,7 @@ func restartAllExperiments(w http.ResponseWriter, r *http.Request) error {
 		func(name string) bool {
 			return role.Allowed("experiments/stop", "update", name) && role.Allowed("experiments/start", "update", name)
 		},
-		func(exp types.Experiment) bool { return exp.Running() },
+		func(exp types.Experiment) bool { return exp.Running() || experiment.StartingElsewhere(exp.Status) },
 	)
 	if err != nil {
 		audit.Failure(r, audit.ExperimentRestart, "restarting experiments failed", all, err)

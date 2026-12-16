@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -15,6 +16,7 @@ import (
 	"phenix/store"
 	"phenix/store/storetest"
 	"phenix/types"
+	ifaces "phenix/types/interfaces"
 )
 
 const stopTestStart = "2024-01-01T00:00:00Z"
@@ -368,5 +370,32 @@ func TestStopRunsPreStopHooksWhileTheNamespaceExists(t *testing.T) { //nolint:pa
 	want := []string{"pre-stop exp, 0 namespaces cleared", "stop exp, 1 namespaces cleared"}
 	if diff := cmp.Diff(want, calls); diff != "" {
 		t.Errorf("Stop() hooks mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// Stop refuses an experiment that another live process is starting, and leaves its start marker, instead of
+// reporting it as not running: its start time is stored only when the start ends.
+func TestStopRefusesAnExperimentThatIsStarting(t *testing.T) { //nolint:paralleltest // replaces package globals
+	useMarkerShell(t, 4242)
+	useRecoverStore(t)
+
+	marker := ifaces.StartMarker{Since: time.Now().UTC().Format(time.RFC3339), PID: 4242, Host: thisHost(t)}
+	storeExperiment(t, "exp", markerStatus(marker))
+
+	fake := useStartMM(t, &startMM{})
+
+	err := Stop(t.Context(), "exp")
+
+	var starting *StartingError
+	if !errors.As(err, &starting) || errors.Is(err, ErrStopNotRunning) {
+		t.Fatalf("Stop(exp) error = %v, want a StartingError", err)
+	}
+
+	if len(fake.cleared) != 0 {
+		t.Errorf("Stop(exp) cleared namespaces %q, want none", fake.cleared)
+	}
+
+	if diff := cmp.Diff(marker, experimentNamed(t, "exp").Status.Starting()); diff != "" {
+		t.Errorf("stored start marker after a refused Stop mismatch (-want +got):\n%s", diff)
 	}
 }
