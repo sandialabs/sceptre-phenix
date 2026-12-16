@@ -427,7 +427,8 @@ func TestStartAndStopMessages(t *testing.T) {
 
 		want := []string{
 			"starting", "progress start pre-start-apps", "progress start prepare", "progress start launch-vms",
-			"progress start start-vms", "start", "progress start post-start-apps", "progress start done",
+			"progress start start-vms", "progress start post-launch-apps", "start", "progress start post-start-apps",
+			"progress start done",
 			"stopping", "progress stop cleanup-apps", "progress stop stop-vms", "progress stop cleanup", "stop",
 		}
 

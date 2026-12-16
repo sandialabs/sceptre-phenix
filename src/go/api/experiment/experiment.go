@@ -829,15 +829,10 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	var (
 		delays = make(map[string]time.Duration)
 		c2s    = make(map[string]map[string]bool)
-		// the step of the start-vms phase that the first post-launch app is
-		appStep = 0
 	)
 
 	if o.dryrun {
 		exp.Status.SetVLANs(exp.Spec.VLANs().Aliases())
-
-		postLaunch := app.PlannedApps(exp, app.Stage(app.ActionPostLaunch), app.DryRun(o.dryrun))
-		rep.begin(PhaseStartVMs, len(postLaunch), firstApp(postLaunch))
 	} else {
 		// Delete any snapshot files created by this headnode for this experiment
 		// previously before starting the experiment. This way, cluster nodes that VMs
@@ -881,7 +876,7 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		}
 
 		timer.begin("vm-start")
-		rep.begin(PhaseStartVMs, startVMSteps(exp, background), "vm-start")
+		rep.begin(PhaseStartVMs, startVMSteps(exp), "vm-start")
 
 		// A failed launch, also as a warning, sends no vm start.
 		if launchErr == nil {
@@ -922,8 +917,6 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		}
 
 		exp.Status.SetVLANs(vlans)
-
-		appStep = next + 1
 	}
 
 	// Like the GRE bridge, the post-launch apps run once minimega has made the
@@ -931,7 +924,10 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	// and before the wait for the delayed VMs, which can depend on their work.
 	timer.begin("post-launch-apps")
 
-	err = app.ApplyApps(ctx, exp, app.Stage(app.ActionPostLaunch), app.DryRun(o.dryrun), rep.appSteps(appStep))
+	launchSteps, postLaunch := postLaunchSteps(exp, o.dryrun, background)
+	rep.begin(PhasePostLaunchApps, launchSteps, firstApp(postLaunch))
+
+	err = app.ApplyApps(ctx, exp, app.Stage(app.ActionPostLaunch), app.DryRun(o.dryrun), rep.appSteps(0))
 	if err != nil {
 		return fmt.Errorf("applying apps to experiment: %w", err)
 	}
@@ -974,7 +970,7 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	timer.begin("record")
 
 	if background && !o.dryrun {
-		rep.step(startVMSteps(exp, true)-1, "record", false)
+		rep.step(len(postLaunch), "record", false)
 	}
 
 	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
