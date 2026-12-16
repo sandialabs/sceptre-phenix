@@ -224,6 +224,7 @@ describe('the apps dialog', () => {
     expect(select.findAll('option').map((o) => o.element.value)).toEqual([
       'configure',
       'pre-start',
+      'post-launch',
       'post-start',
       'running',
       'cleanup',

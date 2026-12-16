@@ -134,6 +134,10 @@ func (Serial) PreStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }
 
+func (Serial) PostLaunch(context.Context, *types.Experiment) error {
+	return nil
+}
+
 func (Serial) PostStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }

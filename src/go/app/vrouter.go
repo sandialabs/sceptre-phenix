@@ -673,6 +673,10 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }
 
+func (*Vrouter) PostLaunch(context.Context, *types.Experiment) error {
+	return nil
+}
+
 func (v *Vrouter) PostStart(ctx context.Context, exp *types.Experiment) error {
 	var app ifaces.ScenarioApp
 

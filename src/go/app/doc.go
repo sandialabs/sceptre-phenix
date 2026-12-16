@@ -25,20 +25,22 @@ should be non-0). Custom user apps must 1) be in the user's PATH, 2) be
 executable, and 3) follow the naming convention `phenix-app-<name>`.
 
 On the command line, the user app should expect the experiment stage to be
-passed as the one and only argument: configure, pre-start, post-start, or
-cleanup.
+passed as the one and only argument: configure, pre-start, post-launch,
+post-start, running, or cleanup. A user app should pass the experiment through
+unchanged for a stage it does not know, so that a stage added later does not
+break it.
 
 On STDIN, the user app should expect the JSON form of the `types.Experiment`
 struct to be passed.
 
 ON STDOUT, the user app should return the JSON form of the experiment,
 whether or not it was modified. For `configure` and `pre-start` stages, only
-modifications to the experiment spec are saved. For `post-start` and
-`cleanup` stages, only modifications to the `apps` experiment status key
-(which is expected to be a JSON object) are saved. It's best practice for
-each user app to add a top-level key to the `apps` JSON object with the
-name of the user app as the key and any metadata in a JSON object as the
-value.
+modifications to the experiment spec are saved. For `post-launch`,
+`post-start`, `running`, and `cleanup` stages, only modifications to the
+`apps` experiment status key (which is expected to be a JSON object) are
+saved. It's best practice for each user app to add a top-level key to the
+`apps` JSON object with the name of the user app as the key and any metadata
+in a JSON object as the value.
 
 Example Custom User App
 

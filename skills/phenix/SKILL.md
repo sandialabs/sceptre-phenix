@@ -298,7 +298,10 @@ it at all, it must meet three requirements (`src/go/app/doc.go`):
    executable `phenix-app-foo`. A missing executable fails the stage with
    `external user app phenix-app-<name> does not exist in your path`.
 
-Apps receive experiment JSON on stdin and one lifecycle argument, emit
+Apps receive experiment JSON on stdin and one lifecycle argument (`configure`,
+`pre-start`, `post-launch`, `post-start`, `running` or `cleanup`;
+`post-launch` runs once the VMs are on their hosts and the VLANs have IDs,
+before the wait for delayed VMs), emit
 experiment JSON on stdout and JSON logs on stderr, and exit 0 on success. A
 non-zero exit fails the stage, except exit code 101, which reschedules the
 experiment using the scheduler named on stdout and re-runs the app. Apps read

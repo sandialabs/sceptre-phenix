@@ -110,12 +110,13 @@ var (
 	executeRunning  func(context.Context, *types.Experiment) error //nolint:gochecknoglobals // set by each test
 )
 
-func (executeApp) Init(...app.Option) error                           { return nil }
-func (executeApp) Name() string                                       { return "scorch" }
-func (executeApp) Configure(context.Context, *types.Experiment) error { return nil }
-func (executeApp) PreStart(context.Context, *types.Experiment) error  { return nil }
-func (executeApp) PostStart(context.Context, *types.Experiment) error { return nil }
-func (executeApp) Cleanup(context.Context, *types.Experiment) error   { return nil }
+func (executeApp) Init(...app.Option) error                            { return nil }
+func (executeApp) Name() string                                        { return "scorch" }
+func (executeApp) Configure(context.Context, *types.Experiment) error  { return nil }
+func (executeApp) PreStart(context.Context, *types.Experiment) error   { return nil }
+func (executeApp) PostLaunch(context.Context, *types.Experiment) error { return nil }
+func (executeApp) PostStart(context.Context, *types.Experiment) error  { return nil }
+func (executeApp) Cleanup(context.Context, *types.Experiment) error    { return nil }
 func (executeApp) Running(ctx context.Context, e *types.Experiment) error {
 	return executeRunning(ctx, e)
 }

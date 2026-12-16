@@ -680,6 +680,10 @@ func (s Startup) PreStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }
 
+func (*Startup) PostLaunch(context.Context, *types.Experiment) error {
+	return nil
+}
+
 func (s *Startup) PostStart(ctx context.Context, exp *types.Experiment) error {
 	for _, node := range exp.Spec.Topology().Nodes() {
 		if node.External() {

@@ -353,12 +353,13 @@ type cleanupApp struct {
 	cleanups *int
 }
 
-func (a *cleanupApp) Init(...app.Option) error                           { return nil }
-func (a *cleanupApp) Name() string                                       { return a.name }
-func (a *cleanupApp) Configure(context.Context, *types.Experiment) error { return nil }
-func (a *cleanupApp) PreStart(context.Context, *types.Experiment) error  { return nil }
-func (a *cleanupApp) PostStart(context.Context, *types.Experiment) error { return nil }
-func (a *cleanupApp) Running(context.Context, *types.Experiment) error   { return nil }
+func (a *cleanupApp) Init(...app.Option) error                            { return nil }
+func (a *cleanupApp) Name() string                                        { return a.name }
+func (a *cleanupApp) Configure(context.Context, *types.Experiment) error  { return nil }
+func (a *cleanupApp) PreStart(context.Context, *types.Experiment) error   { return nil }
+func (a *cleanupApp) PostLaunch(context.Context, *types.Experiment) error { return nil }
+func (a *cleanupApp) PostStart(context.Context, *types.Experiment) error  { return nil }
+func (a *cleanupApp) Running(context.Context, *types.Experiment) error    { return nil }
 
 func (a *cleanupApp) Cleanup(context.Context, *types.Experiment) error {
 	*a.cleanups++

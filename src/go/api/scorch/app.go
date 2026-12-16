@@ -102,6 +102,10 @@ func (Scorch) PreStart(context.Context, *types.Experiment) error {
 	return nil
 }
 
+func (Scorch) PostLaunch(context.Context, *types.Experiment) error {
+	return nil
+}
+
 func (s Scorch) PostStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }

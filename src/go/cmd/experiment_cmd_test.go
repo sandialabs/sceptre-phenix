@@ -171,7 +171,7 @@ func TestExperimentTriggerRejectsInvalidLifecycleStage(t *testing.T) {
 		t.Fatal("expected invalid lifecycle stage error")
 	}
 
-	want := "valid lifecycles and shorthands: configure (config), pre-start (pre), post-start (post), running (run), cleanup (clean)"
+	want := "valid lifecycles and shorthands: configure (config), pre-start (pre), post-launch (launch), post-start (post), running (run), cleanup (clean)"
 	if got := err.Error(); !strings.Contains(got, want) {
 		t.Fatalf("expected error to contain %q, got:\n%s", want, got)
 	}
@@ -192,7 +192,7 @@ func TestExperimentTriggerAcceptsLifecycleStages(t *testing.T) {
 func TestExperimentTriggerDocumentsLifecycleValues(t *testing.T) {
 	cmd := newExperimentTriggerCmd()
 
-	want := "Valid lifecycles and shorthands: configure (config), pre-start (pre), post-start (post), running (run), cleanup (clean)."
+	want := "Valid lifecycles and shorthands: configure (config), pre-start (pre), post-launch (launch), post-start (post), running (run), cleanup (clean)."
 	if !strings.Contains(cmd.Long, want) {
 		t.Fatalf("expected help to contain %q, got:\n%s", want, cmd.Long)
 	}
@@ -585,7 +585,7 @@ func TestExpCmdTriggerCompletion(t *testing.T) { //nolint:paralleltest // replac
 			stageArg:   true,
 			args:       []string{"alpha"},
 			toComplete: "p",
-			want:       []string{"pre-start", "pre", "post-start", "post"},
+			want:       []string{"pre-start", "pre", "post-launch", "post-start", "post"},
 		},
 		{name: "unknown lifecycle", stageArg: true, args: []string{"alpha", "bogus"}},
 		{

@@ -58,6 +58,15 @@ func (u UserApp) PreStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }
 
+func (u UserApp) PostLaunch(ctx context.Context, exp *types.Experiment) error {
+	err := u.shellOut(ctx, ActionPostLaunch, exp)
+	if err != nil {
+		return fmt.Errorf("running user app: %w", err)
+	}
+
+	return nil
+}
+
 func (u UserApp) PostStart(ctx context.Context, exp *types.Experiment) error {
 	err := u.shellOut(ctx, ActionPostStart, exp)
 	if err != nil {
@@ -175,7 +184,7 @@ func (u UserApp) shellOut(ctx context.Context, action Action, exp *types.Experim
 	switch action {
 	case ActionConfigure, ActionPreStart:
 		exp.SetSpec(result.Spec)
-	case ActionPostStart, ActionRunning:
+	case ActionPostLaunch, ActionPostStart, ActionRunning:
 		if metadata, ok := result.Status.AppStatus()[u.options.Name]; ok {
 			exp.Status.SetAppStatus(u.options.Name, metadata)
 		}

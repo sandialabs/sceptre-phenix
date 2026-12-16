@@ -44,6 +44,11 @@ func (a *stubApp) PreStart(context.Context, *types.Experiment) error {
 	return nil
 }
 
+func (a *stubApp) PostLaunch(context.Context, *types.Experiment) error {
+	a.record(app.ActionPostLaunch)
+	return nil
+}
+
 func (a *stubApp) PostStart(context.Context, *types.Experiment) error {
 	a.record(app.ActionPostStart)
 	return nil

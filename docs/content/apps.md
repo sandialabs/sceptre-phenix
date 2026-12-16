@@ -985,7 +985,7 @@ spec:
 
 `phenix` _user apps_ are stand-alone executables that `phenix` shells out to at
 different stages of the experiment lifecycle (
-`configure`, `pre-start`, `post-start`,
+`configure`, `pre-start`, `post-launch`, `post-start`,
 `running`, and `cleanup`). When `phenix` encounters an app in an experiment
 scenario that isn't a default app, it
 [checks to see if an executable exists](troubleshooting.md#an-app-or-scorch-component-is-not-found) in
@@ -1019,6 +1019,25 @@ string over `STDIN`.
     You can also get this JSON from the [REST API](api.md) with
     `GET /api/v1/experiments/{name}/apps/input`.
 
+A start runs the stages in this order:
+
+| Stage | When phēnix runs it |
+| --- | --- |
+| `configure` | When the experiment is created or reconfigured |
+| `pre-start` | Before phēnix gives minimega the experiment |
+| `post-launch` | Once minimega has launched the VMs and started those that are not delayed. The experiment bridge exists on each host, `status.schedules` names the host of each VM, and `status.vlans` holds the VLAN IDs |
+| `post-start` | After every delayed VM has started |
+
+Use `post-launch` for work that needs the hosts, the bridges, or the VLAN IDs,
+when a delayed VM may depend on it. A VM with a `c2` delay waits for C2 on other
+VMs, so work it depends on cannot wait for `post-start`. Like the GRE mesh,
+which phēnix builds at the same point, an app that connects the experiment
+bridges of several hosts belongs there.
+
+An app gets every stage. It should return the experiment unchanged, and exit
+`0`, at a stage it has nothing to do for or does not know, so that a stage
+added to phēnix later does not break it.
+
 The user app can modify the experiment at will, then return the updated
 JSON over `STDOUT` and exit with a `0` status. If the user app encounters an
 error, it should print error messages to `STDERR` and exit with a non-zero
@@ -1032,7 +1051,7 @@ field, such as `time` or `app`, gets the `proc_` prefix.
 !!! note
     `phenix` will only process updates to the `spec` value for the `configure`,
     `pre-start`, and `cleanup` stages, and will only process updates to the `status` value
-    for the `post-start`, `running`, and `cleanup` stages. More specifically, it
+    for the `post-launch`, `post-start`, `running`, and `cleanup` stages. More specifically, it
     will only process updates to `status.apps.<app-name>`, which can be anything
     the app wants it to be (e.g. a simple string, an array, or a
     map/dictionary).
