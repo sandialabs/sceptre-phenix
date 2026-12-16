@@ -369,8 +369,9 @@ func appStepTexts(phase string, apps []string, total int) []string {
 }
 
 // A start reports each phase and step in order, with a percent that never goes down, and ends with done. It
-// records each phase change and app boundary in its start marker, which the record of the start clears. A dry run
-// has no launch-vms or start-vms phase, and a start with no VM at once has a launch-vms phase with no steps.
+// records each phase change and app boundary in its start marker, which the record of the start clears. The
+// post-launch apps are steps of the start-vms phase. A dry run has no launch-vms phase, and its start-vms phase has
+// only the post-launch apps. A start with no VM at once has a launch-vms phase with no steps.
 func TestStartReportsProgress(t *testing.T) { //nolint:paralleltest // replaces package globals
 	tests := []struct {
 		name   string
@@ -414,6 +415,7 @@ func TestStartReportsProgress(t *testing.T) { //nolint:paralleltest // replaces 
 
 			exp := experimentNamed(t, "exp")
 			pre := app.PlannedApps(exp, app.Stage(app.ActionPreStart), app.DryRun(tc.dryrun))
+			launch := app.PlannedApps(exp, app.Stage(app.ActionPostLaunch), app.DryRun(tc.dryrun))
 			post := app.PlannedApps(exp, app.Stage(app.ActionPostStart), app.DryRun(tc.dryrun))
 
 			log := new(progressLog)
@@ -428,14 +430,21 @@ func TestStartReportsProgress(t *testing.T) { //nolint:paralleltest // replaces 
 			marked := append([]string{"no progress"}, want...)
 
 			if tc.dryrun {
-				want = append(want, "prepare 0/2 disk-check", "prepare 1/2 scripts")
-				marked = append(marked, "prepare 0/2 disk-check")
+				launchSteps := appStepTexts("start-vms", launch, len(launch))
+				want = append(append(want, "prepare 0/2 disk-check", "prepare 1/2 scripts"), launchSteps...)
+				marked = append(append(marked, "prepare 0/2 disk-check"), launchSteps...)
 			} else {
+				total := 2 + len(launch)
 				want = append(want, "prepare 0/4 disk-check", "prepare 1/4 scripts", "prepare 2/4 snapshot-cleanup",
 					"prepare 3/4 minimega-script", fmt.Sprintf("launch-vms 0/%d launch", tc.vms),
-					"start-vms 0/2 vm-start", "start-vms 1/2 vm-hosts-and-vlans")
+					fmt.Sprintf("start-vms 0/%d vm-start", total), fmt.Sprintf("start-vms 1/%d vm-hosts-and-vlans", total))
 				marked = append(marked, "prepare 0/4 disk-check", fmt.Sprintf("launch-vms 0/%d launch", tc.vms),
-					"start-vms 0/2 vm-start")
+					fmt.Sprintf("start-vms 0/%d vm-start", total))
+
+				for i, name := range launch {
+					step := fmt.Sprintf("start-vms %d/%d %s", 2+i, total, name)
+					want, marked = append(want, step), append(marked, step)
+				}
 			}
 
 			postSteps := appStepTexts("post-start-apps", post, len(post))
@@ -467,7 +476,9 @@ func TestStartReportsBackgroundProgress(t *testing.T) { //nolint:paralleltest //
 	useDeletedFiles(t)
 	useLaunchMM(t, defaultLaunchReplies())
 
+	launch := app.PlannedApps(experimentNamed(t, "exp"), app.Stage(app.ActionPostLaunch))
 	post := app.PlannedApps(experimentNamed(t, "exp"), app.Stage(app.ActionPostStart))
+	total := 3 + len(launch)
 
 	var (
 		log = new(progressLog)
@@ -486,12 +497,17 @@ func TestStartReportsBackgroundProgress(t *testing.T) { //nolint:paralleltest //
 
 	got := steps(log.sent)
 
-	i := slices.Index(got, "start-vms 0/3 vm-start")
+	i := slices.Index(got, fmt.Sprintf("start-vms 0/%d vm-start", total))
 	if i < 0 {
-		t.Fatalf("Start(exp) progress = %q, want a start-vms phase of 3 steps", got)
+		t.Fatalf("Start(exp) progress = %q, want a start-vms phase of %d steps", got, total)
 	}
 
-	want := append([]string{"start-vms 0/3 vm-start", "start-vms 1/3 vm-hosts-and-vlans", "start-vms 2/3 record"},
+	want := []string{fmt.Sprintf("start-vms 0/%d vm-start", total), fmt.Sprintf("start-vms 1/%d vm-hosts-and-vlans", total)}
+	for j, name := range launch {
+		want = append(want, fmt.Sprintf("start-vms %d/%d %s", 2+j, total, name))
+	}
+
+	want = append(append(want, fmt.Sprintf("start-vms %d/%d record", total-1, total)),
 		appStepTexts("post-start-apps", post, len(post))...)
 	want = append(want, "done 0/0 ")
 

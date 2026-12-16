@@ -165,6 +165,10 @@ func (s *SOH) PreStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }
 
+func (*SOH) PostLaunch(context.Context, *types.Experiment) error {
+	return nil
+}
+
 func (s *SOH) PostStart(ctx context.Context, exp *types.Experiment) error {
 	logger := sohLogger(ctx, exp.Metadata.Name)
 

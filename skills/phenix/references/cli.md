@@ -287,8 +287,8 @@ the process in the foreground re-running `running` stages on their
 experiment's value) set the VLAN range of this start only.
 
 `trigger` takes the experiment, then the lifecycle stage; each stage has a
-shorthand: `configure` (`config`), `pre-start` (`pre`), `post-start` (`post`),
-`running` (`run`), `cleanup` (`clean`). Passing `all` instead of an experiment
+shorthand: `configure` (`config`), `pre-start` (`pre`), `post-launch`
+(`launch`), `post-start` (`post`), `running` (`run`), `cleanup` (`clean`). Passing `all` instead of an experiment
 name triggers the stage in every experiment, and passing no app names triggers
 every app. The `running` stage is skipped for stopped experiments. Triggering
 `configure` is not equivalent to `phenix experiment reconfigure`: it does not

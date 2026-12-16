@@ -67,6 +67,10 @@ func (t *Tap) PreStart(ctx context.Context, exp *types.Experiment) error {
 	return t.createTaps(ctx, exp, tapStagePreStart)
 }
 
+func (*Tap) PostLaunch(context.Context, *types.Experiment) error {
+	return nil
+}
+
 func (t *Tap) PostStart(ctx context.Context, exp *types.Experiment) error {
 	return t.createTaps(ctx, exp, tapStagePostStart)
 }

@@ -447,6 +447,7 @@ Where `<lifecycle>` is one of the following stages, or its shorthand:
 
 * `configure` (or `config`)
 * `pre-start` (or `pre`)
+* `post-launch` (or `launch`)
 * `post-start` (or `post`)
 * `running` (or `run`)
 * `cleanup` (or `clean`)

@@ -4,7 +4,7 @@ The `sceptre-phenix` repository contains complete, runnable reference implementa
 
 These examples demonstrate best practices for:
 
-* **Lifecycle Management**: Handling `configure`, `pre-start`, `post-start`, etc.
+* **Lifecycle Management**: Handling `configure`, `pre-start`, `post-launch`, `post-start`, etc.
 * **Configuration**: Parsing the experiment JSON from `STDIN`.
 * **Logging**: Implementing the App Contract (JSON on `stderr`).
 * **Error Handling**: Capturing panics and exceptions as structured logs.

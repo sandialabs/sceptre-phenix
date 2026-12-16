@@ -551,7 +551,7 @@ with custom metadata for the app specific to the topology node.
   relative paths are provided in app metadata. The default is an empty string.
 
 - `disabled`: when `true`, phēnix skips the app at the `configure`,
-  `pre-start`, `post-start`, and `cleanup` stages. A trigger of the `running`
+  `pre-start`, `post-launch`, `post-start`, and `cleanup` stages. A trigger of the `running`
   stage still runs it, and so does a trigger that names the app. A pending
   cleanup of the app also still runs. The default is `false`.
 

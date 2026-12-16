@@ -265,6 +265,10 @@ func (NTP) preStartWithNodeLabels(_ context.Context, exp *types.Experiment, ntpD
 	return nil
 }
 
+func (NTP) PostLaunch(context.Context, *types.Experiment) error {
+	return nil
+}
+
 func (NTP) PostStart(ctx context.Context, exp *types.Experiment) error {
 	return nil
 }

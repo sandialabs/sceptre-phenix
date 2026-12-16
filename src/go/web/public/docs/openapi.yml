@@ -4974,8 +4974,9 @@ paths:
           in: query
           description: >-
             the app lifecycle stage to run: `configure`, `pre-start`,
-            `post-start`, `running` or `cleanup`, or its shorthand, `config`,
-            `pre`, `post`, `run` or `clean`, as `phenix experiment trigger`
+            `post-launch`, `post-start`, `running` or `cleanup`, or its
+            shorthand, `config`, `pre`, `launch`, `post`, `run` or `clean`, as
+            `phenix experiment trigger`
             takes. Letter case and spaces around the value do not matter.
           required: false
           schema:

@@ -26,6 +26,7 @@ Common stages include:
 
 * `configure`: Setup initial state.
 * `pre-start`: Actions before the experiment starts.
+* `post-launch`: Actions once the VMs are launched on their hosts, before phēnix waits for delayed VMs.
 * `post-start`: Actions immediately after start.
 * `running`: Main execution loop.
 * `cleanup`: Teardown resources.

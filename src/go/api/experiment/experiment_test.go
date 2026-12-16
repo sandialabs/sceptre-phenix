@@ -25,12 +25,13 @@ type noopApp struct {
 	running *atomic.Int32
 }
 
-func (a *noopApp) Init(...app.Option) error                           { return nil }
-func (a *noopApp) Name() string                                       { return a.name }
-func (a *noopApp) Configure(context.Context, *types.Experiment) error { return nil }
-func (a *noopApp) PreStart(context.Context, *types.Experiment) error  { return nil }
-func (a *noopApp) PostStart(context.Context, *types.Experiment) error { return nil }
-func (a *noopApp) Cleanup(context.Context, *types.Experiment) error   { return nil }
+func (a *noopApp) Init(...app.Option) error                            { return nil }
+func (a *noopApp) Name() string                                        { return a.name }
+func (a *noopApp) Configure(context.Context, *types.Experiment) error  { return nil }
+func (a *noopApp) PreStart(context.Context, *types.Experiment) error   { return nil }
+func (a *noopApp) PostLaunch(context.Context, *types.Experiment) error { return nil }
+func (a *noopApp) PostStart(context.Context, *types.Experiment) error  { return nil }
+func (a *noopApp) Cleanup(context.Context, *types.Experiment) error    { return nil }
 
 func (a *noopApp) Running(context.Context, *types.Experiment) error {
 	a.running.Add(1)

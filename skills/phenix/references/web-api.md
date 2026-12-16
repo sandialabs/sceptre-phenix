@@ -327,8 +327,9 @@ lack it). Points that are easy to miss:
   role has. They answer `403` when the role has it for none, and `400` without
   a VLAN. Start returns the captures that started; stop returns the VMs.
 - `POST /experiments/{name}/trigger?apps=...&stage=<stage>` runs one lifecycle
-  stage: `configure`, `pre-start`, `post-start`, `running` or `cleanup`, or
-  the shorthand `config`, `pre`, `post`, `run` or `clean`, in any letter case.
+  stage: `configure`, `pre-start`, `post-launch`, `post-start`, `running` or
+  `cleanup`, or the shorthand `config`, `pre`, `launch`, `post`, `run` or
+  `clean`, in any letter case.
   An absent `stage` is `running`, and an empty one is `400`. With `stage`, it answers `400` for an unknown stage,
   an app the experiment lacks, or a default app's running stage, and `409` for
   the running stage of a stopped experiment. `DELETE` on the same path cancels

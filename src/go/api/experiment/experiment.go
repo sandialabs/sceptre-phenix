@@ -829,10 +829,15 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	var (
 		delays = make(map[string]time.Duration)
 		c2s    = make(map[string]map[string]bool)
+		// the step of the start-vms phase that the first post-launch app is
+		appStep = 0
 	)
 
 	if o.dryrun {
 		exp.Status.SetVLANs(exp.Spec.VLANs().Aliases())
+
+		postLaunch := app.PlannedApps(exp, app.Stage(app.ActionPostLaunch), app.DryRun(o.dryrun))
+		rep.begin(PhaseStartVMs, len(postLaunch), firstApp(postLaunch))
 	} else {
 		// Delete any snapshot files created by this headnode for this experiment
 		// previously before starting the experiment. This way, cluster nodes that VMs
@@ -917,6 +922,18 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		}
 
 		exp.Status.SetVLANs(vlans)
+
+		appStep = next + 1
+	}
+
+	// Like the GRE bridge, the post-launch apps run once minimega has made the
+	// experiment bridge, placed the VMs on hosts and given the VLANs their IDs,
+	// and before the wait for the delayed VMs, which can depend on their work.
+	timer.begin("post-launch-apps")
+
+	err = app.ApplyApps(ctx, exp, app.Stage(app.ActionPostLaunch), app.DryRun(o.dryrun), rep.appSteps(appStep))
+	if err != nil {
+		return fmt.Errorf("applying apps to experiment: %w", err)
 	}
 
 	now := time.Now()

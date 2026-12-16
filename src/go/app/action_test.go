@@ -23,6 +23,8 @@ func TestParseAction(t *testing.T) {
 		{value: "config", want: app.ActionConfigure},
 		{value: "pre-start", want: app.ActionPreStart},
 		{value: "pre", want: app.ActionPreStart},
+		{value: "post-launch", want: app.ActionPostLaunch},
+		{value: "launch", want: app.ActionPostLaunch},
 		{value: "post-start", want: app.ActionPostStart},
 		{value: "post", want: app.ActionPostStart},
 		{value: "running", want: app.ActionRunning},

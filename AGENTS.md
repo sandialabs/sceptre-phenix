@@ -61,7 +61,9 @@ leave a one-line pointer to it from `SKILL.md`.
 ## Essential Runtime Contracts
 
 - phēnix apps receive experiment JSON on stdin and one lifecycle argument:
-  `configure`, `pre-start`, `post-start`, `running`, or `cleanup`.
+  `configure`, `pre-start`, `post-launch`, `post-start`, `running`, or
+  `cleanup`. An app passes the experiment through unchanged at a stage it
+  does not know.
 - Apps must emit only valid experiment JSON on stdout and single-line structured
   JSON logs on stderr. Python apps use `phenix_apps.common.logger`; Go apps use
   `log/slog` with a JSON stderr handler.

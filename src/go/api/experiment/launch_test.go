@@ -2,6 +2,7 @@ package experiment
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"maps"
 	"strings"
@@ -13,8 +14,10 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
+	"phenix/app"
 	"phenix/store"
 	"phenix/store/storetest"
+	"phenix/types"
 	dct "phenix/util/diskchain/diskchaintest"
 	"phenix/util/file"
 	"phenix/util/mm"
@@ -532,6 +535,74 @@ func TestStartStartsATimerDelayedVM(t *testing.T) { //nolint:paralleltest // rep
 	vlans := experimentNamed(t, "exp").Spec.VLANs()
 	if gotMin, gotMax := vlans.Min(), vlans.Max(); gotMin != 200 || gotMax != 300 {
 		t.Errorf("stored VLAN range = %d-%d, want 200-300", gotMin, gotMax)
+	}
+}
+
+// launchApp is a scenario app that calls postLaunch at its post-launch stage; its other stages do nothing.
+type launchApp struct {
+	name       string
+	postLaunch func(*types.Experiment)
+}
+
+func (a *launchApp) Init(...app.Option) error                           { return nil }
+func (a *launchApp) Name() string                                       { return a.name }
+func (a *launchApp) Configure(context.Context, *types.Experiment) error { return nil }
+func (a *launchApp) PreStart(context.Context, *types.Experiment) error  { return nil }
+func (a *launchApp) PostStart(context.Context, *types.Experiment) error { return nil }
+func (a *launchApp) Running(context.Context, *types.Experiment) error   { return nil }
+func (a *launchApp) Cleanup(context.Context, *types.Experiment) error   { return nil }
+
+func (a *launchApp) PostLaunch(_ context.Context, exp *types.Experiment) error {
+	a.postLaunch(exp)
+
+	return nil
+}
+
+// Start runs the post-launch apps once the VMs are launched and their hosts and VLANs are known, before it starts
+// the delayed VMs.
+func TestStartRunsPostLaunchAppsBeforeTheDelayedVMs(t *testing.T) { //nolint:paralleltest // replaces package globals
+	storetest.Use(t)
+
+	var (
+		received func() []mmtest.Command
+		got      launched
+	)
+
+	// the registry keeps each name, so each run (-count) registers a new one
+	name := "test-post-launch-" + strings.ToLower(rand.Text())
+
+	if err := app.RegisterUserApp(name, func() app.App {
+		return &launchApp{name: name, postLaunch: func(exp *types.Experiment) {
+			got = launched{Commands: sentCommands(received), Schedules: exp.Status.Schedules(), VLANs: exp.Status.VLANs()}
+		}}
+	}); err != nil {
+		t.Fatalf("app.RegisterUserApp(%s) error = %v", name, err)
+	}
+
+	image := launchImage(t)
+	base := storeLaunchExperiment(t,
+		map[string]any{"scenario": map[string]any{"apps": []any{map[string]any{"name": name}}}},
+		launchNode("a", image, nil),
+		launchNode("c", image, map[string]any{"delay": map[string]any{"timer": "1ms"}}),
+	)
+
+	useDeletedFiles(t)
+	received = useLaunchMM(t, defaultLaunchReplies())
+
+	if err := Start(notes.Context(t.Context(), false), StartWithName("exp")); err != nil {
+		t.Fatalf("Start(exp) error = %v", err)
+	}
+
+	want := launched{
+		Commands: []mmtest.Command{
+			ns("read " + base + "/mm_files/exp.mm"), ns("vm launch"), ns("vm start a"), ns("vm info"), ns("vlans"),
+		},
+		Schedules: map[string]string{"a": "node1"},
+		VLANs:     map[string]int{"EXP-1": 101},
+	}
+
+	if diff := cmp.Diff(want, got, ignoreRaw, cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("what the post-launch app saw mismatch (-want +got):\n%s", diff)
 	}
 }
 

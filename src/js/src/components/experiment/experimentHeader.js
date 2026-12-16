@@ -17,6 +17,7 @@ export const DEFAULT_APPS = Object.freeze([
 export const TRIGGER_STAGES = Object.freeze([
   'configure',
   'pre-start',
+  'post-launch',
   'post-start',
   'running',
   'cleanup',

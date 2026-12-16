@@ -99,11 +99,12 @@ type TriggerPublication struct {
 }
 
 const (
-	ActionConfigure Action = "configure"
-	ActionPreStart  Action = "pre-start"
-	ActionPostStart Action = "post-start"
-	ActionRunning   Action = "running"
-	ActionCleanup   Action = "cleanup"
+	ActionConfigure  Action = "configure"
+	ActionPreStart   Action = "pre-start"
+	ActionPostLaunch Action = "post-launch"
+	ActionPostStart  Action = "post-start"
+	ActionRunning    Action = "running"
+	ActionCleanup    Action = "cleanup"
 
 	defaultAppsAnnotation = "phenix/default-apps"
 	osWindows             = "windows"
@@ -117,6 +118,7 @@ func Actions() []Action {
 	return []Action{
 		ActionConfigure,
 		ActionPreStart,
+		ActionPostLaunch,
 		ActionPostStart,
 		ActionRunning,
 		ActionCleanup,
@@ -165,6 +167,8 @@ func (a Action) Shorthand() string {
 		return "config"
 	case ActionPreStart:
 		return "pre"
+	case ActionPostLaunch:
+		return "launch"
 	case ActionPostStart:
 		return "post"
 	case ActionRunning:
@@ -179,7 +183,7 @@ func (a Action) Shorthand() string {
 // Valid reports whether the action is a supported experiment app lifecycle action.
 func (a Action) Valid() bool {
 	switch a {
-	case ActionConfigure, ActionPreStart, ActionPostStart, ActionRunning, ActionCleanup:
+	case ActionConfigure, ActionPreStart, ActionPostLaunch, ActionPostStart, ActionRunning, ActionCleanup:
 		return true
 	default:
 		return false
@@ -343,6 +347,12 @@ type App interface {
 	// Start is called for an app at the `pre-start` experiment lifecycle phase.
 	PreStart(context.Context, *types.Experiment) error
 
+	// PostLaunch is called for an app at the `post-launch` experiment lifecycle
+	// phase: once minimega has launched the VMs, placed them on hosts and given
+	// the VLANs their IDs, and the VMs that are not delayed have started, but
+	// before phenix waits for the delayed VMs.
+	PostLaunch(context.Context, *types.Experiment) error
+
 	// PostStart is called for an app at the `post-start` experiment lifecycle
 	// phase.
 	PostStart(context.Context, *types.Experiment) error
@@ -441,7 +451,7 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 		}
 
 		switch options.Stage {
-		case ActionConfigure, ActionPreStart, ActionPostStart:
+		case ActionConfigure, ActionPreStart, ActionPostLaunch, ActionPostStart:
 			exp.Status.SetAppCleanup(name, true)
 		case ActionRunning, ActionCleanup:
 			// Running stage: apps handle cleanup at experiment stop time.
@@ -475,6 +485,8 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 			err = a.Configure(ctx, exp)
 		case ActionPreStart:
 			err = a.PreStart(ctx, exp)
+		case ActionPostLaunch:
+			err = a.PostLaunch(ctx, exp)
 		case ActionPostStart:
 			err = a.PostStart(ctx, exp)
 		case ActionRunning:
@@ -565,6 +577,14 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				_ = exp.WriteToStore(true)
 
 				err = a.PreStart(ctx, exp)
+
+				exp.Status.SetAppRunning(app.Name(), false)
+				_ = exp.WriteToStore(true)
+			case ActionPostLaunch:
+				exp.Status.SetAppRunning(app.Name(), true)
+				_ = exp.WriteToStore(true)
+
+				err = a.PostLaunch(ctx, exp)
 
 				exp.Status.SetAppRunning(app.Name(), false)
 				_ = exp.WriteToStore(true)

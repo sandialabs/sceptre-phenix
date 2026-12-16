@@ -1596,12 +1596,12 @@ func (r triggerRequest) newOrderCommand() string {
 func newExperimentTriggerCmd() *cobra.Command {
 	desc := fmt.Sprintf(`Trigger an app lifecycle stage in an experiment
 
-  Used to manually trigger the "configure", "pre-start", "post-start", "running",
-  or "cleanup" stage of an app (or apps) for the given experiment on demand.
-  Using 'all' instead of a specific experiment name triggers the stage for the
-  given app(s) in all experiments. Providing no apps triggers the stage for all
-  apps in the experiment(s). The "running" stage is skipped for stopped
-  experiments.
+  Used to manually trigger the "configure", "pre-start", "post-launch",
+  "post-start", "running", or "cleanup" stage of an app (or apps) for the
+  given experiment on demand. Using 'all' instead of a specific experiment
+  name triggers the stage for the given app(s) in all experiments. Providing
+  no apps triggers the stage for all apps in the experiment(s). The "running"
+  stage is skipped for stopped experiments.
 
   Triggering the "configure" stage is not the same as
   'phenix experiment reconfigure': this command does not validate the
