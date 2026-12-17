@@ -51,3 +51,23 @@ func FuzzParseLogRange(f *testing.F) {
 		}
 	})
 }
+
+// FuzzParseMMLogLine checks parseMMLogLine on any line: it never panics, and
+// a continuation is the whole line with no other field set.
+func FuzzParseMMLogLine(f *testing.F) {
+	for _, seed := range []string{
+		"", "more text", "{not json", `{"level":"INFO","msg":"x","src":"a.go:1"}`, `{"level":1,"msg":2}`,
+		"2024/05/06 07:08:09 INFO main.go:1: hello",
+		"2024/05/06 07:08:09 INFO m.go:1: [node: n2] 2024/05/06 07:08:00 ERROR v.go:3: [node: n3] boom vm=a namespace: b",
+		"2024/05/06 07:08:09 INFO m.go:1: [node: n2] garbage",
+	} {
+		f.Add(seed)
+	}
+
+	f.Fuzz(func(t *testing.T, line string) {
+		e := parseMMLogLine(line)
+		if e.Continuation && e != (mmLogEntry{Continuation: true, Msg: line}) {
+			t.Errorf("parseMMLogLine(%q) continuation = %+v, want only Msg set to the line", line, e)
+		}
+	})
+}

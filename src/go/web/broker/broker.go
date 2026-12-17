@@ -415,7 +415,7 @@ func deliverSkipped(n uint64) {
 	ts := time.Now().UTC()
 
 	entry, err := json.Marshal(plog.LogEntry{
-		Time:      ts.UnixNano(),
+		Time:      ts.UnixMicro(),
 		Timestamp: ts.Format(plog.TimestampFormat),
 		Level:     "WARN",
 		Type:      string(plog.TypeSystem),

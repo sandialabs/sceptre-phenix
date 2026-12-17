@@ -6,7 +6,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/hpcloud/tail"
@@ -20,10 +22,6 @@ import (
 
 const (
 	DefaultLogDuration = 30 * time.Second
-	MMLogParts         = 4
-	mmLogPartTime      = 1
-	mmLogPartLevel     = 2
-	mmLogPartLog       = 3
 )
 
 // parseLogRange reads the start and end of GET /logs, both RFC 3339 times.
@@ -108,9 +106,115 @@ func GetLogs(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-var mmLogRegex = regexp.MustCompile(
-	`\A(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})\s* (DEBUG|INFO|WARN|ERROR|FATAL) .*?: (.*)\z`,
+var (
+	mmLogRegex = regexp.MustCompile(
+		`\A(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2})\s* (DEBUG|INFO|WARN|ERROR|FATAL)\s+(\S+?): (.*)\z`,
+	)
+	mmMeshRegex = regexp.MustCompile(`\A\[node: (\S+)\] (.*)\z`)
+	mmVMRegex   = regexp.MustCompile(`\bvm[ =:]+([^\s,;]+)`)
+	mmNSRegex   = regexp.MustCompile(`\bnamespace[ =:]+([^\s,;]+)`)
 )
+
+// mmLogEntry is one parsed line of the minimega log file. Level is the raw
+// level text. A continuation is a line that is neither text nor JSON log
+// output: Msg is the whole line.
+type mmLogEntry struct {
+	Continuation                      bool
+	Time, Level, Component, Node, Msg string
+	VM, NS                            string
+}
+
+// parseMMLogLine parses one minimega log line, text or JSON.
+func parseMMLogLine(line string) mmLogEntry { return parseMMLogDepth(line, 0) }
+
+// mmMaxMeshDepth caps how many nested "[node: X]" wrappers are unwrapped.
+const mmMaxMeshDepth = 4
+
+func parseMMLogDepth(line string, depth int) mmLogEntry {
+	if strings.HasPrefix(line, "{") {
+		var m map[string]any
+
+		if json.Unmarshal([]byte(line), &m) == nil {
+			_, hasMsg := m["msg"].(string)
+			_, hasLevel := m["level"].(string)
+
+			if hasMsg && hasLevel {
+				return parseMMLogJSON(m)
+			}
+		}
+	}
+
+	parts := mmLogRegex.FindStringSubmatch(line)
+	if parts == nil {
+		return mmLogEntry{Continuation: true, Msg: line}
+	}
+
+	e := mmLogEntry{Time: parts[1], Level: parts[2], Component: mmComponent(parts[3]), Msg: parts[4]}
+
+	// a node forwards its log lines over the mesh as "[node: X] <full line>"
+	if m := mmMeshRegex.FindStringSubmatch(e.Msg); m != nil && depth < mmMaxMeshDepth {
+		inner := parseMMLogDepth(m[2], depth+1)
+		if inner.Continuation {
+			inner = e
+			inner.Msg = m[2]
+		}
+
+		if inner.Node == "" {
+			inner.Node = m[1]
+		}
+
+		e = inner
+	}
+
+	if !e.Continuation {
+		if m := mmVMRegex.FindStringSubmatch(e.Msg); m != nil && e.VM == "" {
+			e.VM = m[1]
+		}
+
+		if m := mmNSRegex.FindStringSubmatch(e.Msg); m != nil && e.NS == "" {
+			e.NS = m[1]
+		}
+	}
+
+	return e
+}
+
+func parseMMLogJSON(m map[string]any) mmLogEntry {
+	take := func(keys ...string) string {
+		var v string
+
+		for _, k := range keys {
+			if s, ok := m[k].(string); ok {
+				v = s
+			}
+		}
+
+		return v
+	}
+
+	// an explicit component key wins over the src file name
+	component := take("component")
+	if component == "" {
+		component = mmComponent(take("src"))
+	}
+
+	return mmLogEntry{
+		Time: take("time"), Level: take("level"), Msg: take("msg"), Component: component,
+		VM: take("vm"), NS: take("namespace", "ns"), Node: take("node"),
+	}
+}
+
+// mmComponent is the base name of a source path, without ".go" or ":line".
+func mmComponent(src string) string {
+	if src == "" {
+		return ""
+	}
+
+	c := path.Base(src)
+	c, _, _ = strings.Cut(c, ":")
+
+	return strings.TrimSuffix(c, ".go")
+}
 
 func mmLogLevelConversion(l string) slog.Level {
 	switch l {
@@ -123,9 +227,7 @@ func mmLogLevelConversion(l string) slog.Level {
 	case "FATAL", "ERROR":
 		return slog.LevelError
 	default:
-		plog.Warn(plog.TypeSystem, "found unknown level in mm log file", "level", l)
-
-		return slog.LevelError
+		return slog.LevelWarn
 	}
 }
 
@@ -160,7 +262,7 @@ func SyncMinimegaLogs(ctx context.Context, minimega string) {
 	}()
 
 	// used to detect multi-line minimega logs
-	var body map[string]string
+	var body *mmLogEntry
 
 	for {
 		select {
@@ -173,39 +275,50 @@ func SyncMinimegaLogs(ctx context.Context, minimega string) {
 				continue
 			}
 
-			parts := mmLogRegex.FindStringSubmatch(log)
+			e := parseMMLogLine(log)
 
 			switch {
-			case len(parts) == MMLogParts:
-				body = map[string]string{
-					"time":  parts[mmLogPartTime],
-					"level": parts[mmLogPartLevel],
-					"log":   parts[mmLogPartLog],
-				}
+			case !e.Continuation:
+				body = &e
 			case body != nil:
-				body["log"] = log
+				body.Msg = log
 			default:
 				continue
 			}
 
-			plog.Log(
-				mmLogLevelConversion(body["level"]),
-				plog.TypeMinimega,
-				body["log"],
-				"mm_time",
-				body["time"],
-			)
+			attrs := []any{}
+
+			// the raw level is kept when the slog level loses it
+			mmLevel := body.Level
+			switch mmLevel {
+			case "DEBUG", "INFO", "WARN", "ERROR":
+				mmLevel = ""
+			}
+
+			for _, kv := range [][2]string{
+				{"mm_level", mmLevel}, {"mm_time", body.Time}, {"mm_component", body.Component}, {"mm_node", body.Node},
+				{"mm_vm", body.VM}, {"mm_ns", body.NS},
+			} {
+				if kv[1] != "" {
+					attrs = append(attrs, kv[0], kv[1])
+				}
+			}
+
+			plog.Log(mmLogLevelConversion(body.Level), plog.TypeMinimega, body.Msg, attrs...)
 		}
 	}
 }
 
-func PublishPhenixLog(ts time.Time, level, logtype, log string) {
+// PublishPhenixLog sends a log record to the clients showing logs. Time is in
+// microseconds, as in the REST rows and the log file.
+func PublishPhenixLog(ts time.Time, level, logtype, log string, attrs map[string]string) {
 	body := &plog.LogEntry{
-		Time:      ts.UnixNano(),
+		Time:      ts.UnixMicro(),
 		Timestamp: ts.Format(plog.TimestampFormat),
 		Level:     level,
 		Type:      logtype,
 		Message:   log,
+		Attrs:     attrs,
 	}
 
 	marshalled, _ := json.Marshal(body)
