@@ -86,6 +86,82 @@ func (n Node) Advanced() map[string]string {
 	return n.AdvancedF
 }
 
+// ErrHardwareConflict is the validation error of a node whose hardware machine or vga field differs from the
+// value that its advanced settings set.
+var ErrHardwareConflict = errors.New("hardware setting conflicts with the advanced settings")
+
+// EffectiveVGA is the display adapter that phenix sets with `vm config vga` for the node: the hardware vga field.
+// It is empty when the field is not set, and the VM then gets the advanced VGA setting or the minimega default (std).
+func (n Node) EffectiveVGA() string {
+	return n.HardwareF.VGA()
+}
+
+// advancedVGAs returns the VGA models that the advanced settings set: the vga key, then the last -vga in
+// qemu-append, which QEMU reads after the -vga of minimega. It splits qemu-append as minimega does.
+func (n Node) advancedVGAs() ([]string, error) {
+	var vgas []string
+
+	if vga := n.AdvancedF["vga"]; vga != "" {
+		vgas = append(vgas, vga)
+	}
+
+	args, err := mm.SplitArgs(n.AdvancedF["qemu-append"])
+	if err != nil {
+		return nil, fmt.Errorf("advanced qemu-append: %w", err)
+	}
+
+	for i := len(args) - 1; i >= 0; i-- {
+		// QEMU takes an option with one dash or two.
+		if args[i] != "-vga" && args[i] != "--vga" {
+			continue
+		}
+
+		var vga string
+		if i+1 < len(args) {
+			vga = args[i+1]
+		}
+
+		return append(vgas, vga), nil
+	}
+
+	return vgas, nil
+}
+
+// validateHardwareAdvanced returns an error wrapping [ErrHardwareConflict] when the hardware machine or vga field
+// and the advanced settings set different values.
+func (n Node) validateHardwareAdvanced() error {
+	if n.HardwareF == nil {
+		return nil
+	}
+
+	if machine := n.HardwareF.MachineF; machine != "" {
+		if err := mm.ValidateUnexpanded(machine); err != nil {
+			return fmt.Errorf("hardware machine: %w", err)
+		}
+
+		if adv := n.AdvancedF["machine"]; adv != "" && adv != machine {
+			return fmt.Errorf("%w: hardware machine is %q, but advanced machine is %q; remove one of them",
+				ErrHardwareConflict, machine, adv)
+		}
+	}
+
+	if vga := n.HardwareF.VGAF; vga != "" {
+		advanced, err := n.advancedVGAs()
+		if err != nil {
+			return err
+		}
+
+		for _, adv := range advanced {
+			if adv != vga {
+				return fmt.Errorf("%w: hardware vga is %q, but the advanced settings set vga %q; remove one of them",
+					ErrHardwareConflict, vga, adv)
+			}
+		}
+	}
+
+	return nil
+}
+
 func (n Node) Overrides() map[string]string {
 	return n.OverridesF
 }
@@ -468,11 +544,13 @@ func (g *General) SetDoNotBoot(b bool) {
 }
 
 type Hardware struct {
-	CPUF    string   `json:"cpu"     mapstructure:"cpu"     structs:"cpu"     yaml:"cpu"`
-	VCPUF   int      `json:"vcpus"   mapstructure:"vcpus"   structs:"vcpus"   yaml:"vcpus"`
-	MemoryF int      `json:"memory"  mapstructure:"memory"  structs:"memory"  yaml:"memory"`
-	OSTypeF string   `json:"os_type" mapstructure:"os_type" structs:"os_type" yaml:"os_type"`
-	DrivesF []*Drive `json:"drives"  mapstructure:"drives"  structs:"drives"  yaml:"drives"`
+	CPUF     string   `json:"cpu"               mapstructure:"cpu"     structs:"cpu"               yaml:"cpu"`
+	VCPUF    int      `json:"vcpus"             mapstructure:"vcpus"   structs:"vcpus"             yaml:"vcpus"`
+	MemoryF  int      `json:"memory"            mapstructure:"memory"  structs:"memory"            yaml:"memory"`
+	OSTypeF  string   `json:"os_type"           mapstructure:"os_type" structs:"os_type"           yaml:"os_type"`
+	MachineF string   `json:"machine,omitempty" mapstructure:"machine" structs:"machine,omitempty" yaml:"machine,omitempty"`
+	VGAF     string   `json:"vga,omitempty"     mapstructure:"vga"     structs:"vga,omitempty"     yaml:"vga,omitempty"`
+	DrivesF  []*Drive `json:"drives"            mapstructure:"drives"  structs:"drives"            yaml:"drives"`
 }
 
 func (h *Hardware) CPU() string {
@@ -505,6 +583,25 @@ func (h *Hardware) OSType() string {
 	}
 
 	return h.OSTypeF
+}
+
+// Machine is the QEMU machine type of the VM, such as q35. Empty uses the QEMU default.
+func (h *Hardware) Machine() string {
+	if h == nil {
+		return ""
+	}
+
+	return h.MachineF
+}
+
+// VGA is the display adapter that the topology sets for the VM, such as virtio. Empty sets none: see
+// [Node.EffectiveVGA] for the adapter that phenix gives the VM.
+func (h *Hardware) VGA() string {
+	if h == nil {
+		return ""
+	}
+
+	return h.VGAF
 }
 
 func (h *Hardware) Drives() []ifaces.NodeDrive {
@@ -642,6 +739,10 @@ func (n Node) validate() error {
 		if err := mm.ValidateUnexpanded(n.HardwareF.CPUF); err != nil {
 			return fmt.Errorf("hardware cpu: %w", err)
 		}
+	}
+
+	if err := n.validateHardwareAdvanced(); err != nil {
+		return err
 	}
 
 	if n.DelayF != nil && n.DelayF.TimerF != "" {

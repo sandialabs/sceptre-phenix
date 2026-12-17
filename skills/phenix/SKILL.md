@@ -57,6 +57,10 @@ for a complete, copyable two-node topology):
   `general.do_not_boot`, `general.snapshot`
 - `hardware.os_type`: `linux | windows | centos | rhel | minirouter | vyatta | vyos | other`
 - `hardware.vcpus`, `hardware.memory`, `hardware.drives[].image` (disk image name/path)
+- `hardware.machine` (QEMU machine type, such as `q35`) and `hardware.vga`
+  (`std | cirrus | vmware | qxl | virtio | none`; empty uses the minimega default, `std`). Each one
+  that differs from `advanced.machine` or the `advanced` VGA (`vga`, `-vga` in `qemu-append`)
+  fails validation
 - `network.interfaces[]`: `name`, `vlan`, `type: ethernet`, `proto: static|dhcp|manual`
   (router/firewall interfaces also accept `ospf`), `address`, `mask`, `gateway`, `bridge`
 - `network.rulesets[]`: firewall rules with `action: accept|drop|reject`

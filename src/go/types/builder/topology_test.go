@@ -14,6 +14,7 @@ import (
 	"phenix/store"
 	"phenix/types"
 	"phenix/types/builder"
+	v1 "phenix/types/version/v1"
 )
 
 // ignoreConfigSpec leaves a topology config's spec out of a comparison of its header.
@@ -1879,5 +1880,20 @@ func TestPublishTopologyLeavesMistypedInterfacesToTheSchema(t *testing.T) {
 
 	if _, exportErr := doc.ExportTopologyConfig("mistyped"); exportErr == nil || err == nil || exportErr.Error() != err.Error() {
 		t.Errorf("ExportTopologyConfig(mistyped) error = %v, want the publish error %v", exportErr, err)
+	}
+}
+
+// A node whose hardware vga differs from its advanced vga fails the phenix config validation, so it is not published.
+func TestPublishTopologyRefusesHardwareConflict(t *testing.T) {
+	doc := loadDocumentFixture(t, "strict-document.json")
+	spec := nodeByHostname(t, doc, "host-a").Device.Spec
+
+	hardware, _ := spec["hardware"].(map[string]any)
+	hardware["vga"] = "virtio"
+	spec["advanced"] = map[string]any{"vga": "qxl"}
+
+	err := publishTopologyError(doc, "conflict")
+	if !errors.Is(err, types.ErrValidationFailed) || !errors.Is(err, v1.ErrHardwareConflict) {
+		t.Errorf("PublishTopology(conflict) = %v, want an error matching ErrValidationFailed and ErrHardwareConflict", err)
 	}
 }
