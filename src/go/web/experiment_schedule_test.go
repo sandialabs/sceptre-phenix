@@ -591,7 +591,8 @@ func scheduleListeners(t *testing.T, roles ...rbac.Role) []*scheduleListener {
 					switch {
 					case m.Resource.Type == "schedule/probe":
 						l.probes++
-					case m.Resource.Type == "experiment" && m.Resource.Action == "schedule":
+					// broadcasts queued by earlier tests, while no broker ran, come before the first probe
+					case m.Resource.Type == "experiment" && m.Resource.Action == "schedule" && l.probes > 0:
 						l.schedules = append(l.schedules, m.Result.Warnings)
 					}
 
