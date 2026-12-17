@@ -54,6 +54,7 @@ phenix [flags]
 * [phenix logs](logs.md) - Show the log entries of the phenix server
 * [phenix mm](mm.md) - Send commands, or attach, to minimega
 * [phenix settings](settings.md) - View, list, or edit phenix system settings
+* [phenix topology](topology.md) - Show what phenix derives from a stored topology
 * [phenix ui](ui.md) - Run the phenix UI
 * [phenix util](util.md) - Utility commands
 * [phenix version](version.md) - Print version information

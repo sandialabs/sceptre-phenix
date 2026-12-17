@@ -8622,6 +8622,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  "/topologies/{topo}/network-segments":
+    get:
+      tags:
+        - Topologies
+      summary: Get the layer-2 network segments of a topology
+      description: >-
+        Groups the interfaces of the stored topology's nodes by effective
+        `(bridge, vlan)`, in the order each segment and interface is first
+        seen. An interface without a bridge is on the `phenix` bridge, as the
+        stored topology has no experiment `defaultBridge`; an interface
+        without a VLAN is on the segment with VLAN `""`. External and
+        hardware-in-the-loop nodes are included. Needs the `topologies` `get`
+        permission on the named topology.
+      operationId: getTopologyNetworkSegments
+      parameters:
+        - name: topo
+          in: path
+          description: topology name
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NetworkSegments"
+        "403":
+          description: the role may not get the topology
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the topology does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the topology could not be read or decoded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   "/topologies/{topo}/scenarios":
     get:
       tags:
@@ -17526,6 +17572,108 @@ components:
           type: array
           items:
             type: string
+    NetworkSegments:
+      title: "Network Segments"
+      description: "The layer-2 network segments of a topology, in first-seen order."
+      type: object
+      properties:
+        network_segments:
+          title: "Network Segments"
+          description: >-
+            One entry per effective (bridge, vlan) of the topology's node
+            interfaces; empty when no node has an interface.
+          type: array
+          items:
+            $ref: "#/components/schemas/NetworkSegment"
+    NetworkSegment:
+      title: "Network Segment"
+      description: "The node interfaces that share an effective bridge and VLAN."
+      type: object
+      properties:
+        bridge:
+          title: "Bridge"
+          example: phenix
+          description: "The interface bridge, or `phenix` when the interface names none."
+          type: string
+        vlan:
+          title: "VLAN"
+          example: control
+          description: "The interface VLAN alias or ID, or `\"\"` when the interface names none."
+          type: string
+        endpoints:
+          title: "Endpoints"
+          description: "The interfaces on the segment, in topology and interface order."
+          type: array
+          items:
+            $ref: "#/components/schemas/NetworkSegmentEndpoint"
+    NetworkSegmentEndpoint:
+      title: "Network Segment Endpoint"
+      description: "One node interface on a network segment."
+      type: object
+      properties:
+        hostname:
+          title: "Hostname"
+          example: vm1
+          description: "The node's `general.hostname`."
+          type: string
+        interface:
+          title: "Interface"
+          example: eth0
+          description: "The interface's `name`."
+          type: string
+        type:
+          title: "Type"
+          example: ethernet
+          description: "The interface `type`, such as `ethernet` or `serial`."
+          type: string
+        proto:
+          title: "Protocol"
+          example: static
+          description: "The interface `proto`, such as `static`, `dhcp`, `manual`, or `ospf`."
+          type: string
+        address:
+          title: "Address"
+          example: 10.0.0.2
+          description: "The interface's IPv4 `address`, or `\"\"` when it has none."
+          type: string
+        mask:
+          title: "Mask"
+          example: 24
+          description: "The interface's network `mask` as a prefix length, or `0` when it has none."
+          type: integer
+        gateway:
+          title: "Gateway"
+          example: 10.0.0.1
+          description: "The interface's default `gateway`, or `\"\"` when it has none."
+          type: string
+        mac:
+          title: "MAC"
+          example: "00:00:00:00:00:01"
+          description: "The interface's `mac` address, or `\"\"` when minimega assigns one."
+          type: string
+        mtu:
+          title: "MTU"
+          example: 1500
+          description: "The interface's `mtu`, or `0` when it names none."
+          type: integer
+        qinq:
+          title: "QinQ"
+          example: false
+          description: "Whether the interface is a QinQ (802.1ad) interface (`qinq: true`)."
+          type: boolean
+        external:
+          title: "External"
+          example: false
+          description: "Whether the node is external or hardware-in-the-loop (`external: true`)."
+          type: boolean
+        launchable:
+          title: "Launchable"
+          example: true
+          description: >-
+            Whether Phenix launches the node in minimega: false for external
+            nodes and nodes marked `general.do_not_boot`, matching
+            GET /topologies/{topo}/launchable-vm-names.
+          type: boolean
     Topologies:
       title: "Topologies"
       description: "The names of the Topology configs from GET /topologies that the role may list."

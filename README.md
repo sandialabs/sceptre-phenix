@@ -129,6 +129,23 @@ phenix experiment capture stop exp1 1
 
 See [Experiment Packet Captures](https://phenix.sceptre.dev/latest/packet-captures/) for the options, the web UI, the REST API and the limits.
 
+### Inspect a Topology
+
+Show what phēnix derives from a stored topology, without starting an experiment:
+
+```bash
+# The layer-2 segments: interfaces grouped by bridge and VLAN
+phenix topology network-segments water-plant
+
+# The VMs an experiment of the topology launches in minimega
+phenix topology launchable-vm-names water-plant
+
+# The same data as GET /topologies/{topo}/network-segments
+phenix topology network-segments water-plant -o json
+```
+
+See [phenix topology](https://phenix.sceptre.dev/latest/cli/topology/) for the output and the REST API.
+
 ## 🛠️ Local Development
 
 If you wish to build and run the services locally without Docker, follow these steps.

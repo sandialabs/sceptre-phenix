@@ -70,6 +70,9 @@ func relatedPages() map[string][]docLink {
 			scorch,
 			users,
 		},
+		"topology": {
+			{"Topology", "configuration.md#topology", "how to write a topology and its node interfaces"},
+		},
 		"vlan": {{"VLANs", "vlans.md", "VLAN aliases, ranges and the VLANs page"}},
 		"vm": {
 			{"VMs", "vms.md", "VM actions in the web UI and from the command line"},
