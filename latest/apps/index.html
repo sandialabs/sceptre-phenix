@@ -4847,7 +4847,7 @@ implemented yet.</p>
 <h2 id="user-apps">User Apps<a class="headerlink" href="#user-apps" title="Permanent link">¶</a></h2>
 <p><code>phenix</code> <em>user apps</em> are stand-alone executables that <code>phenix</code> shells out to at
 different stages of the experiment lifecycle (
-<code>configure</code>, <code>pre-start</code>, <code>post-start</code>,
+<code>configure</code>, <code>pre-start</code>, <code>post-launch</code>, <code>post-start</code>,
 <code>running</code>, and <code>cleanup</code>). When <code>phenix</code> encounters an app in an experiment
 scenario that isn't a default app, it
 <a href="../troubleshooting/#an-app-or-scorch-component-is-not-found">checks to see if an executable exists</a> in
@@ -4884,6 +4884,41 @@ schedulable hosts.</p>
 <p>You can also get this JSON from the <a href="../api/">REST API</a> with
 <code>GET /api/v1/experiments/{name}/apps/input</code>.</p>
 </div>
+<p>A start runs the stages in this order:</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>When phēnix runs it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>configure</code></td>
+<td>When the experiment is created or reconfigured</td>
+</tr>
+<tr>
+<td><code>pre-start</code></td>
+<td>Before phēnix gives minimega the experiment</td>
+</tr>
+<tr>
+<td><code>post-launch</code></td>
+<td>Once minimega has launched the VMs and started those that are not delayed. The experiment bridge exists on each host, <code>status.schedules</code> names the host of each VM, and <code>status.vlans</code> holds the VLAN IDs</td>
+</tr>
+<tr>
+<td><code>post-start</code></td>
+<td>After every delayed VM has started</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>post-launch</code> for work that needs the hosts, the bridges, or the VLAN IDs,
+when a delayed VM may depend on it. A VM with a <code>c2</code> delay waits for C2 on other
+VMs, so work it depends on cannot wait for <code>post-start</code>. Like the GRE mesh,
+which phēnix builds at the same point, an app that connects the experiment
+bridges of several hosts belongs there.</p>
+<p>An app gets every stage. It should return the experiment unchanged, and exit
+<code>0</code>, at a stage it has nothing to do for or does not know, so that a stage
+added to phēnix later does not break it.</p>
 <p>The user app can modify the experiment at will, then return the updated
 JSON over <code>STDOUT</code> and exit with a <code>0</code> status. If the user app encounters an
 error, it should print error messages to <code>STDERR</code> and exit with a non-zero
@@ -4897,7 +4932,7 @@ field, such as <code>time</code> or <code>app</code>, gets the <code>proc_</code
 <p class="admonition-title">Note</p>
 <p><code>phenix</code> will only process updates to the <code>spec</code> value for the <code>configure</code>,
 <code>pre-start</code>, and <code>cleanup</code> stages, and will only process updates to the <code>status</code> value
-for the <code>post-start</code>, <code>running</code>, and <code>cleanup</code> stages. More specifically, it
+for the <code>post-launch</code>, <code>post-start</code>, <code>running</code>, and <code>cleanup</code> stages. More specifically, it
 will only process updates to <code>status.apps.&lt;app-name&gt;</code>, which can be anything
 the app wants it to be (e.g. a simple string, an array, or a
 map/dictionary).</p>

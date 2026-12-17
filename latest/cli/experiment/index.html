@@ -6268,12 +6268,12 @@
 <h3 id="synopsis_25">Synopsis<a class="headerlink" href="#synopsis_25" title="Permanent link">¶</a></h3>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-96-1"><a id="__codelineno-96-1" name="__codelineno-96-1" href="#__codelineno-96-1"></a>Trigger an app lifecycle stage in an experiment
 </span><span id="__span-96-2"><a id="__codelineno-96-2" name="__codelineno-96-2" href="#__codelineno-96-2"></a>
-</span><span id="__span-96-3"><a id="__codelineno-96-3" name="__codelineno-96-3" href="#__codelineno-96-3"></a>  Used to manually trigger the "configure", "pre-start", "post-start", "running",
-</span><span id="__span-96-4"><a id="__codelineno-96-4" name="__codelineno-96-4" href="#__codelineno-96-4"></a>  or "cleanup" stage of an app (or apps) for the given experiment on demand.
-</span><span id="__span-96-5"><a id="__codelineno-96-5" name="__codelineno-96-5" href="#__codelineno-96-5"></a>  Using 'all' instead of a specific experiment name triggers the stage for the
-</span><span id="__span-96-6"><a id="__codelineno-96-6" name="__codelineno-96-6" href="#__codelineno-96-6"></a>  given app(s) in all experiments. Providing no apps triggers the stage for all
-</span><span id="__span-96-7"><a id="__codelineno-96-7" name="__codelineno-96-7" href="#__codelineno-96-7"></a>  apps in the experiment(s). The "running" stage is skipped for stopped
-</span><span id="__span-96-8"><a id="__codelineno-96-8" name="__codelineno-96-8" href="#__codelineno-96-8"></a>  experiments.
+</span><span id="__span-96-3"><a id="__codelineno-96-3" name="__codelineno-96-3" href="#__codelineno-96-3"></a>  Used to manually trigger the "configure", "pre-start", "post-launch",
+</span><span id="__span-96-4"><a id="__codelineno-96-4" name="__codelineno-96-4" href="#__codelineno-96-4"></a>  "post-start", "running", or "cleanup" stage of an app (or apps) for the
+</span><span id="__span-96-5"><a id="__codelineno-96-5" name="__codelineno-96-5" href="#__codelineno-96-5"></a>  given experiment on demand. Using 'all' instead of a specific experiment
+</span><span id="__span-96-6"><a id="__codelineno-96-6" name="__codelineno-96-6" href="#__codelineno-96-6"></a>  name triggers the stage for the given app(s) in all experiments. Providing
+</span><span id="__span-96-7"><a id="__codelineno-96-7" name="__codelineno-96-7" href="#__codelineno-96-7"></a>  no apps triggers the stage for all apps in the experiment(s). The "running"
+</span><span id="__span-96-8"><a id="__codelineno-96-8" name="__codelineno-96-8" href="#__codelineno-96-8"></a>  stage is skipped for stopped experiments.
 </span><span id="__span-96-9"><a id="__codelineno-96-9" name="__codelineno-96-9" href="#__codelineno-96-9"></a>
 </span><span id="__span-96-10"><a id="__codelineno-96-10" name="__codelineno-96-10" href="#__codelineno-96-10"></a>  Triggering the "configure" stage is not the same as
 </span><span id="__span-96-11"><a id="__codelineno-96-11" name="__codelineno-96-11" href="#__codelineno-96-11"></a>  'phenix experiment reconfigure': this command does not validate the
@@ -6294,7 +6294,7 @@
 </span><span id="__span-96-26"><a id="__codelineno-96-26" name="__codelineno-96-26" href="#__codelineno-96-26"></a>  is deprecated. It still works, with a warning, when no experiment has the
 </span><span id="__span-96-27"><a id="__codelineno-96-27" name="__codelineno-96-27" href="#__codelineno-96-27"></a>  lifecycle as its name.
 </span><span id="__span-96-28"><a id="__codelineno-96-28" name="__codelineno-96-28" href="#__codelineno-96-28"></a>
-</span><span id="__span-96-29"><a id="__codelineno-96-29" name="__codelineno-96-29" href="#__codelineno-96-29"></a>  Valid lifecycles and shorthands: configure (config), pre-start (pre), post-start (post), running (run), cleanup (clean).
+</span><span id="__span-96-29"><a id="__codelineno-96-29" name="__codelineno-96-29" href="#__codelineno-96-29"></a>  Valid lifecycles and shorthands: configure (config), pre-start (pre), post-launch (launch), post-start (post), running (run), cleanup (clean).
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-97-1"><a id="__codelineno-97-1" name="__codelineno-97-1" href="#__codelineno-97-1"></a>phenix experiment trigger &lt;experiment name&gt; &lt;lifecycle&gt; [&lt;app name&gt; ...] [flags]
 </span></code></pre></div>
