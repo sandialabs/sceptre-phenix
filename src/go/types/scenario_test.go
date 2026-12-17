@@ -172,6 +172,10 @@ func TestMergeScenariosForTopology(t *testing.T) { //nolint:paralleltest // repl
 		"hosts":           []any{map[string]any{"hostname": "web", "metadata": map[string]any{"k": "v"}}},
 		"runPeriodically": "10m",
 		"disabled":        true,
+	}, map[string]any{
+		"name":            "scale",
+		"metadata":        map[string]any{"profiles": []any{}},
+		"runPeriodically": "30m",
 	}))
 	storeScenario(t, store.Config{
 		Version:  store.APIGroup + "/v2",
@@ -182,6 +186,7 @@ func TestMergeScenariosForTopology(t *testing.T) { //nolint:paralleltest // repl
 
 	spec := &v2.ScenarioSpec{AppsF: []*v2.ScenarioApp{
 		{NameF: "soh", FromScenarioF: "base"},
+		{NameF: "scale", FromScenarioF: "base", DisabledF: true, RunPeriodicallyF: "1m"},
 		{NameF: "ntp", MetadataF: map[string]any{"keep": true}},
 	}}
 
@@ -197,6 +202,14 @@ func TestMergeScenariosForTopology(t *testing.T) { //nolint:paralleltest // repl
 			MetadataF:        map[string]any{"c2Timeout": "5m"},
 			HostsF:           []*v2.ScenarioAppHost{{HostnameF: "web", MetadataF: map[string]any{"k": "v"}}},
 			RunPeriodicallyF: "10m",
+			DisabledF:        true,
+		},
+		{
+			NameF:            "scale",
+			FromScenarioF:    "base",
+			MetadataF:        map[string]any{"profiles": []any{}},
+			HostsF:           []*v2.ScenarioAppHost{},
+			RunPeriodicallyF: "1m",
 			DisabledF:        true,
 		},
 		{NameF: "ntp", MetadataF: map[string]any{"keep": true}},
