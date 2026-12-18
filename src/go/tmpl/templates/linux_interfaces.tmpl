@@ -5,6 +5,19 @@ service NetworkManager stop
 
 dns=()
 
+# Lease an address with the DHCP client the image has: dhclient on older
+# images, dhcpcd on newer ones such as Ubuntu 24.04.
+dhcp() {
+    if command -v dhclient &>/dev/null; then
+        dhclient "$1"
+    elif command -v dhcpcd &>/dev/null; then
+        dhcpcd "$1"
+    else
+        echo "no DHCP client (dhclient or dhcpcd) to configure $1" >&2
+        return 1
+    fi
+}
+
 # Check if ip command exists
 if command -v 'ip' &>/dev/null; then
 {{ range $idx, $iface := .Network.Interfaces }}
@@ -16,7 +29,7 @@ if command -v 'ip' &>/dev/null; then
     ip link set dev "$dev" up
     {{ else if eq $iface.Proto "dhcp" }}
     ip link set dev "$dev" up
-    dhclient "$dev"
+    dhcp "$dev"
     {{ else }}
     ip addr add {{ $iface.Address }}/{{ $iface.Mask }} dev "$dev"
     ip link set dev "$dev" up
@@ -41,7 +54,7 @@ else
     ifconfig "$dev" up
     {{ else if eq $iface.Proto "dhcp" }}
     ifconfig "$dev" up
-    dhclient "$dev"
+    dhcp "$dev"
     {{ else }}
     ifconfig "$dev" {{ $iface.Address }} netmask {{ cidrToMask (print $iface.Address "/" $iface.Mask) }}
     ifconfig "$dev" up
