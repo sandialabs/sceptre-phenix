@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"sync"
@@ -671,5 +672,93 @@ func TestScheduledApps(t *testing.T) {
 				t.Errorf("ScheduledApps(%s) mismatch (-want +got):\n%s", tt.name, diff)
 			}
 		})
+	}
+}
+
+// postStartApp is a user app whose post-start stage calls postStart.
+type postStartApp struct {
+	stubApp
+
+	postStart func(context.Context, *types.Experiment) error
+}
+
+func (a *postStartApp) PostStart(ctx context.Context, exp *types.Experiment) error {
+	return a.postStart(ctx, exp)
+}
+
+// A stop in another process while a post-start app runs stays stored: the post-start stage writes only the running
+// flag and status of the app.
+func TestApplyAppsPostStartKeepsAStop(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	storetest.UseBolt(t)
+
+	err := registerUserApp(t, "test-post", func() app.App {
+		return &postStartApp{stubApp: stubApp{name: "test-post"}, postStart: func(_ context.Context, exp *types.Experiment) error {
+			stop := runningStored(t).UpdateStatus(func(s ifaces.ExperimentStatus) { s.SetStartTime("") })
+			exp.Status.SetAppStatus("test-post", map[string]any{"ran": true})
+
+			return stop
+		}}
+	})
+	if err != nil {
+		t.Fatalf("RegisterUserApp(test-post) error = %v", err)
+	}
+
+	exp := runningStoredExperiment(t, map[string]any{"name": "test-post"})
+	ctx := notes.Context(context.Background(), false)
+
+	if err := app.ApplyApps(ctx, exp, app.Stage(app.ActionPostStart), app.FilterApp("test-post")); err != nil {
+		t.Fatalf("ApplyApps(post-start) error = %v", err)
+	}
+
+	stored := runningStored(t).Status
+	if stored.StartTime() != "" {
+		t.Errorf("stored start time = %q after a stop during the post-start app, want empty", stored.StartTime())
+	}
+
+	if stored.AppRunning()["test-post"] {
+		t.Error("stored running flag of test-post = true after its post-start stage, want false")
+	}
+
+	if diff := cmp.Diff(map[string]any{"ran": true}, stored.AppStatus()["test-post"]); diff != "" {
+		t.Errorf("stored status of test-post mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A triggered post-start app that clears its status and fails leaves its cleanup queued and no status in the store.
+func TestApplyAppsPostStartStoresCleanupAndClearedStatus(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	storetest.UseBolt(t)
+
+	err := registerUserApp(t, "test-post", func() app.App {
+		return &postStartApp{stubApp: stubApp{name: "test-post"}, postStart: func(_ context.Context, exp *types.Experiment) error {
+			exp.Status.SetAppStatus("test-post", nil)
+
+			return errors.New("post-start failed")
+		}}
+	})
+	if err != nil {
+		t.Fatalf("RegisterUserApp(test-post) error = %v", err)
+	}
+
+	exp := runningStoredExperiment(t, map[string]any{"name": "test-post"})
+
+	err = exp.UpdateStatus(func(s ifaces.ExperimentStatus) { s.SetAppStatus("test-post", map[string]any{"old": true}) })
+	if err != nil {
+		t.Fatalf("UpdateStatus(test-post status) error = %v", err)
+	}
+
+	ctx := notes.Context(context.Background(), false)
+
+	err = app.ApplyApps(ctx, runningStored(t), app.Stage(app.ActionPostStart), app.FilterApp("test-post"), app.Trigger())
+	if err == nil {
+		t.Fatal("ApplyApps(post-start) error = nil, want the app's error")
+	}
+
+	stored := runningStored(t).Status
+	if !stored.AppCleanup()["test-post"] {
+		t.Error("stored cleanup of test-post = false after a triggered post-start stage, want true")
+	}
+
+	if status, ok := stored.AppStatus()["test-post"]; ok {
+		t.Errorf("stored status of test-post = %v after the app cleared it, want none", status)
 	}
 }
