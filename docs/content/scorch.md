@@ -259,22 +259,22 @@ spec:
         cleanup: ["tap-inet"]
 ```
 
-**NOTE:** In deployments where `minimega` is running in a container on the headnode, and Docker networking is in use (e.g., the `minimega` container is **not** configured to use host networking), users will need to execute the following commands if access to the `minimega` tap created by the [`tap`](#tap-component) (or [`break`](#break-component)) component from the Docker host is required.
-
-```shell
-ovs-docker add-port phenix TDN minimega
-docker exec -it minimega ovs-vsctl add-port phenix TDN
-ovs-vsctl add-port phenix temp-tap tag=<vlan-ID> -- set interface temp-tap type=internal
-```
-
-The above commands assume the name of the minimega container is `minimega`. The name of the local tap created (in this case, `temp-tap`) can be whatever, but the value for the VLAN tag must match the numerical ID of the VLAN that's mapped to the VLAN alias used in the [`tap`](#tap-component) (or [`break`](#break-component)) component configuration. Run [`phenix vlan alias <experiment-name> <VLAN-alias>`](cli/vlan.md#phenix-vlan-alias) to print that ID.
-
 !!! note
-    Using host networking mode for the `minimega` container allows for all the above nonsense to be skipped.
+    The [`tap`](#tap-component) component puts its tap in a Linux network namespace on the host that runs `minimega`. The [`break`](#break-component) component does the same when it creates a tap. The namespace has the same name as the tap. A `tap` component tap has a random name that ends in `-tapcomp`. A `break` component tap has a random name that ends in `-tapbrk`.
+
+    Run `ip netns list` to find the tap name. Use `ip netns exec <tap-name> <command>` to run a command on the tap. The phenix Docker Compose file runs `minimega` with host networking and shares `/var/run/netns` with the host. Thus, you can run these commands on the Docker host.
+
+    To find the numerical ID of the VLAN that a VLAN alias in the component configuration uses, run [`phenix vlan alias <experiment-name> <VLAN-alias>`](cli/vlan.md#phenix-vlan-alias).
 
 ## User-defined Components
 
 The following Scorch component types have been developed external to the main phenix repository and are available in the [sceptre-phenix-apps](https://github.com/sandialabs/sceptre-phenix-apps/tree/main/src/python/phenix_apps/apps/scorch) repository, which also includes README-based documentation for each component. Most are developed in Python, and leverage common helper classes that ease the development of user components. The repository installs each component as a `phenix-scorch-component-<type>` executable, and also installs `phenix-scorch-validate`, which checks the component metadata in a scenario file before you run it.
+
+If phenix runs in the `phenix` container from the phenix Docker Compose file, run `phenix-scorch-validate` in that container. Put the scenario file in `/phenix` on the host. The container shows that directory at the same path.
+
+```shell
+docker exec phenix phenix-scorch-validate /phenix/scenario.yaml
+```
 
 | Component | Description |
 | --------- | ----------- |
@@ -623,7 +623,7 @@ spec:
                 fields:
                 - json
             - timestamp:
-                field: scorch.snort.timestamp
+                field: scorch.snort.time
                 layouts:
                 - UNIX
           hostname: detector
