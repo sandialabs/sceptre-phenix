@@ -16,7 +16,7 @@ For an executable to be considered a Scorch component, it must meet the followin
 1. Be an executable file.
 1. Be in the `PATH` of the user running phēnix.
 
-Scorch runs the executable for each component type that is not a [built-in component](#built-in-components). If the executable is not in the `PATH`, the component fails. [phenix doctor](doctor.md#checks) lists the components in the `PATH` and warns when a scenario uses one that is not installed.
+Scorch runs the executable for each component type that is not a [built-in component](#built-in-components). If the executable is not in the `PATH`, the component fails. [phenix doctor](doctor.md#checks) lists the components in the `PATH` and warns when a scenario uses a component that is not installed.
 
 When the Scorch app executes a Scorch component, it will pass a number of positional arguments to the component via the command line, as well as the JSON representation of the experiment the component is to be executed against via STDIN. The positional arguments passed are as follows:
 
@@ -71,7 +71,7 @@ The `filebeat` block of the Scorch app has these keys:
 
 A run can have its own `filebeat` block, which replaces the block of the app for that run. Scorch starts Filebeat only if the block of the app has `enabled: true`.
 
-The `filebeat.inputs` of a component are Filebeat inputs. Scorch uses only the file name of each path, and reads that file in each `loop-<loop>-count-<count>` directory of the component. Thus, a component must write its data to `scorch/run-<run>/<component-name>/loop-<loop>-count-<count>/` in the files of the experiment (`PHENIX_FILES_DIR`). Scorch sets `scan_frequency` to `5s`, sets `close_inactive` to `5s` unless the input sets it, and adds the `scorch.itername` and `scorch.output_file` fields. After the run, Scorch waits for Filebeat to finish reading the files, then stops it.
+The `filebeat.inputs` of a component are Filebeat inputs. Scorch uses only the file name of each path. It reads that file in each `loop-<loop>-count-<count>` directory of the component. Thus, a component must write its data to `scorch/run-<run>/<component-name>/loop-<loop>-count-<count>/` in the files of the experiment (`PHENIX_FILES_DIR`). Scorch sets `scan_frequency` to `5s`. It sets `close_inactive` to `5s` unless the input sets it. It also adds the `scorch.itername` and `scorch.output_file` fields. After the run, Scorch waits for Filebeat to finish reading the files, then stops it.
 
 See the [example configuration](#example-configuration) below for examples of how Filebeat and Filebeat inputs are configured in the Scorch app configuration.
 
@@ -90,7 +90,7 @@ The following Scorch component types are considered `core` components, in that t
 
 The `break` component is comparable to a source code break point when debugging an application in that it pauses execution of the current Scorch run until a user exits the break. While the `break` component is running, users have access to a shell on the server running phēnix as the user running phēnix. The first user to access the shell via the terminal modal in the UI whose role may create `experiments/trigger` (the permission that starts a run) will have read-write access and can exit the break. Every other user whose role may get the experiment has read-only access but will get live updates as the user with read-write access uses the terminal.
 
-The terminal has an `Exit` button for the user with read-write access, which exits the terminal and ends the break. Users with read-only access have a `Close` button, which closes the terminal window but does not exit the terminal. If the run executes in the process of [phenix experiment scorch](cli/experiment.md#phenix-experiment-scorch) (`phenix ui` is not running), the shell opens in the terminal of that command.
+The terminal has an `Exit` button for the user with read-write access. The button exits the terminal and ends the break. Users with read-only access have a `Close` button. The button closes the terminal window but does not exit the terminal. If `phenix ui` is not running, the run executes in the process of [phenix experiment scorch](cli/experiment.md#phenix-experiment-scorch). In this case, the shell opens in the terminal of that command.
 
 It's possible to configure the `break` component in the Scorch app configuration to create a minimega tap when the component is executed. When the component exits, the tap will be deleted. In addition to the tap, external network access can also be configured (e.g., Internet access). With a tap, the shell runs in the network namespace of the tap.
 
@@ -181,8 +181,7 @@ health checks are run, and can also be configured to fail if any of the health
 checks fail. The log level can also be configured, which will limit what logs
 get sent to the component's UI modal while the component is running.
 
-The State of Health app must be configured in the scenario, and must have run
-after the experiment started. If not, the component fails.
+You must configure the State of Health app in the scenario. Before the component runs, the app must run after the experiment starts. If it does not, the component fails.
 
 | Option | Type | Default | Description |
 | ------ | ---- | ------- | ----------- |
@@ -191,9 +190,7 @@ after the experiment started. If not, the component fails.
 | `failOnError` | bool | `false` | Fail the component if a check fails. |
 | `logLevel` | string | `info` | The lowest level of the logs that the component shows: `debug`, `info`, `warn` or `error`. |
 
-Each stage of the component writes its check results to
-`scorch/run-<run>/<component>/loop-<loop>-count-<count>/soh-<stage>.json` in the
-experiment's files (for example, `soh-start.json`).
+Each stage of the component writes its check results to `scorch/run-<run>/<component>/loop-<loop>-count-<count>/soh-<stage>.json` in the files of the experiment (for example, `soh-start.json`).
 
 ```yaml
 spec:
@@ -236,7 +233,7 @@ The `tap` component implements the exact same functionality described above in t
 | `externalAccess.enabled` | bool | `false` | Give the tapped VLAN external network access. |
 | `internetAccess` | bool | `false` | The older name of `externalAccess.enabled`. |
 
-The [tap app](apps.md#tap-app) section tells how phēnix creates a tap in a network namespace and gives it external network access.
+The [tap app](apps.md#tap-app) section explains how phēnix creates a tap in a network namespace and gives it external network access.
 
 An example of configuring a `tap` component to create a tap and configure external network access is as follows. The `tap` component can be configured to run in the `start` stage (create the tap), the `stop` stage (delete the tap), and the `cleanup` stage (delete the tap). Configuring the `tap` component in the `cleanup` stage ensures that the tap is deleted even if preceding stages or components fail or if the SCORCH run is cancelled.
 
@@ -260,9 +257,9 @@ spec:
 ```
 
 !!! note
-    The [`tap`](#tap-component) component puts its tap in a Linux network namespace on the host that runs `minimega`. The [`break`](#break-component) component does the same when it creates a tap. The namespace has the same name as the tap. A `tap` component tap has a random name that ends in `-tapcomp`. A `break` component tap has a random name that ends in `-tapbrk`.
+    The [`tap`](#tap-component) component puts its tap in a Linux network namespace on the host that runs `minimega`. The [`break`](#break-component) component does the same when it creates a tap. The namespace has the same name as the tap. The name of a `tap` component tap is random and ends in `-tapcomp`. The name of a `break` component tap is random and ends in `-tapbrk`.
 
-    Run `ip netns list` to find the tap name. Use `ip netns exec <tap-name> <command>` to run a command on the tap. The phenix Docker Compose file runs `minimega` with host networking and shares `/var/run/netns` with the host. Thus, you can run these commands on the Docker host.
+    To find the tap name, run `ip netns list`. To run a command on the tap, use `ip netns exec <tap-name> <command>`. The phenix Docker Compose file runs `minimega` with host networking and shares `/var/run/netns` with the host. Because of this, you can run these commands on the Docker host.
 
     To find the numerical ID of the VLAN that a VLAN alias in the component configuration uses, run [`phenix vlan alias <experiment-name> <VLAN-alias>`](cli/vlan.md#phenix-vlan-alias).
 
@@ -387,7 +384,7 @@ The Scorch table, accessible as one of the tab selections within the phēnix UI,
 - `Terminal`: if the Scorch app has reached a break point, a terminal will be available &mdash; if clicked, a terminal dialog will be opened and is running on the phēnix host system
 - `Find an Experiment`: similar to the search fields in other tables within the phēnix UI, it is possible to filter experiment names based on terms entered here
 
-Each button is only shown if your role permits the action it takes.
+The UI shows each button only if your role permits its action.
 
 ![SCORCH page with its Experiments, Runs and Running totals and a table of three experiments with their experiment and SCORCH status buttons.](images/scorch_table.png)
 
@@ -404,17 +401,17 @@ A user can access the terminal if a break point is reached by clicking on the co
 ### Runs Page
 
 To open an experiment's runs page, click its name in the
-[Scorch table](#scorch-table), or its fire button on the Experiments table or
-the experiment's page.
+[Scorch table](#scorch-table). You can also click its fire button on the
+Experiments table or on the experiment's page.
 
 ![SCORCH runs page of ics-water-plant with its run totals, the Start all, Stop all and Clear all buttons, and the baseline run's Clear, Cleanup and Download buttons above its pipeline.](images/scorch_runs_page.png)
 
-`Start all` starts the runs one after another, `Stop all` stops the executing
-run and drops the ones waiting to start, and `Clear all` clears the status of
-every run that isn't running. Each run also has its own buttons:
+`Start all` starts the runs one after another. `Stop all` stops the executing
+run and drops the runs that wait to start. `Clear all` clears the status of
+every run that is not running. Each run also has its own buttons:
 
-- `Clear`: forgets the statuses of the run's components, so its pipeline reads as never run
-- `Cleanup`: executes only this run's `cleanup` stage, for example to tear down what a canceled run left behind. It is shown only for a run that has `cleanup` components.
+- `Clear`: forgets the statuses of the run's components. The pipeline of the run then shows as never run.
+- `Cleanup`: executes only the `cleanup` stage of this run, for example to tear down what a canceled run left behind. It shows only for a run that has `cleanup` components.
 - `Download`: the archives of the run's artifacts. Each time a run finishes, Scorch archives what it wrote to `scorch-run-<run>_<start>.tgz` in the experiment's files. The archive also holds a `<experiment>-scorch-run-<run>-<start>.json` file with the run's name, start and end times, and the phēnix and minimega versions. From the command line, use [phenix experiment files get](cli/experiment.md#phenix-experiment-files-get).
 - the start or stop button: starts the run, or stops it while it executes
 
@@ -469,15 +466,9 @@ If a component fails, the Scorch app will skip the remaining components involved
 
 ### Command Line
 
-`phenix exp scorch` starts a Scorch run (`--run`, 0 by default), prints its
-progress, and exits with an error if the run fails. If [phenix ui](cli/ui.md#phenix-ui) is running,
-the server executes the run, so the web UI shows it and Ctrl+C cancels it.
-Otherwise the run executes in the command's own process, and the web UI
-doesn't show it.
+`phenix exp scorch` starts a Scorch run (`--run`, 0 by default). It prints the progress of the run and exits with an error if the run fails. If [phenix ui](cli/ui.md#phenix-ui) is running, the server executes the run. The web UI then shows the run, and Ctrl+C cancels it. If `phenix ui` is not running, the run executes in the process of the command. The web UI does not show the run.
 
-With `phenix ui` running, you can instead act on the run with one of
-`--status`, `--cancel`, `--cleanup` (runs only the `cleanup` stage) or
-`--clear` (see [phenix experiment scorch](cli/experiment.md#phenix-experiment-scorch)):
+If `phenix ui` is running, you can use one of `--status`, `--cancel`, `--cleanup` (runs only the `cleanup` stage) or `--clear` to act on the run instead (see [phenix experiment scorch](cli/experiment.md#phenix-experiment-scorch)):
 
 ```bash
 phenix exp scorch my-exp --run 1
@@ -674,10 +665,10 @@ spec:
 
 ## See Also
 
-- [phenix experiment scorch](cli/experiment.md#phenix-experiment-scorch): start, follow, cancel or clean up a run.
+- [phenix experiment scorch](cli/experiment.md#phenix-experiment-scorch): start, follow, cancel, or clean up a run.
 - [phenix util scorch-json](cli/util.md#phenix-util-scorch-json): print the JSON that a component reads.
-- [Scenario](configuration.md#scenario): the config that holds the Scorch app.
+- [Scenario](configuration.md#scenario): the configuration that holds the Scorch app.
 - [Apps](apps.md#additional-core-apps): Scorch and the other core apps.
 - [State of Health](state-of-health.md): the app that the `soh` component runs.
 - [Example Applications](examples.md): user apps that follow the same logging contract as a component.
-- [Troubleshooting](troubleshooting.md#apps-or-a-scorch-run-stay-marked-as-running): when a run stays marked as running.
+- [Troubleshooting](troubleshooting.md#apps-or-a-scorch-run-stay-marked-as-running): what to read when a run stays marked as running.
