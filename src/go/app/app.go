@@ -64,6 +64,33 @@ func claimRunning(exp *types.Experiment, app string) (bool, error) {
 	return claimed, nil
 }
 
+// flagPostStart records whether app runs its post-start stage in exp and in its stored status, with the cleanup a
+// trigger queued for the app before it runs, and the status the app left in exp once the stage ends. The stored
+// write keeps the rest of the status: the experiment is already started, so another process, such as phenix
+// experiment stop, can change it while the app runs.
+func flagPostStart(exp *types.Experiment, app string, running bool) {
+	exp.Status.SetAppRunning(app, running)
+
+	cleanup := exp.Status.AppCleanup()[app]
+	status := exp.Status.AppStatus()[app]
+	stored := *exp // UpdateStatus replaces the status of stored, not of exp
+
+	err := stored.UpdateStatus(func(s ifaces.ExperimentStatus) {
+		s.SetAppRunning(app, running)
+
+		if running && cleanup {
+			s.SetAppCleanup(app, true)
+		}
+
+		if !running {
+			s.SetAppStatus(app, status) // nil deletes it
+		}
+	})
+	if err != nil {
+		plog.Warn(plog.TypePhenixApp, "recording post-start app", "exp", exp.Metadata.Name, "app", app, "err", err)
+	}
+}
+
 // releaseRunning clears the running flag of app in the stored status of exp,
 // and in memory when the store fails.
 func releaseRunning(exp *types.Experiment, app string) error {
@@ -589,13 +616,11 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				exp.Status.SetAppRunning(app.Name(), false)
 				_ = exp.WriteToStore(true)
 			case ActionPostStart:
-				exp.Status.SetAppRunning(app.Name(), true)
-				_ = exp.WriteToStore(true)
+				flagPostStart(exp, app.Name(), true)
 
 				err = a.PostStart(ctx, exp)
 
-				exp.Status.SetAppRunning(app.Name(), false)
-				_ = exp.WriteToStore(true)
+				flagPostStart(exp, app.Name(), false)
 			case ActionRunning:
 				// Skip the app when another run, such as a periodic one, has the flag
 				// in the store; the copy of the caller can be older.
