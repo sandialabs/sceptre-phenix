@@ -50,3 +50,24 @@ func TestLinuxInterfacesDNS(t *testing.T) {
 		t.Errorf("script is not valid bash: %v\n%s", err, out)
 	}
 }
+
+func TestLinuxInterfacesDHCP(t *testing.T) {
+	node := &v1.Node{
+		NetworkF: &v1.Network{
+			InterfacesF: []*v1.Interface{{ProtoF: "dhcp"}},
+		},
+	}
+
+	var buf bytes.Buffer
+	if err := tmpl.GenerateFromTemplate("linux_interfaces.tmpl", node, &buf); err != nil {
+		t.Fatalf("generating linux interfaces script: %v", err)
+	}
+
+	script := buf.String()
+
+	// Once for the ip branch and once for the ifconfig fallback, through the
+	// helper that picks the image's DHCP client.
+	if got := strings.Count(script, `dhcp "$dev"`); got != 2 {
+		t.Errorf(`dhcp "$dev" appears %d times, want 2`, got)
+	}
+}
