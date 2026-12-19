@@ -184,7 +184,7 @@ func TestChangesFinishOnceStarted(t *testing.T) { //nolint:paralleltest // share
 
 				return err
 			},
-			want: []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd},
+			want: []string{"cc filter uuid=uuid-vm1", "cc prefix *", "cc exec hostname", clearCCPrefixCmd, clearCCFilterCmd},
 		},
 	}
 
@@ -212,6 +212,10 @@ func TestChangesFinishOnceStarted(t *testing.T) { //nolint:paralleltest // share
 			var got []string
 
 			for _, base := range mmtest.Bases(received()) {
+				if strings.HasPrefix(base, "cc prefix ") {
+					base = "cc prefix *"
+				}
+
 				if base != vmInfoCmd && base != ccClientCmd {
 					got = append(got, base)
 				}

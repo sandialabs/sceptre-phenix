@@ -3,7 +3,6 @@ package mm
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -26,6 +25,7 @@ import (
 type meshCommand struct {
 	id     int
 	filter string
+	prefix string
 }
 
 // meshC2 answers C2 commands as a cluster of two hosts does. vm1 runs on
@@ -36,6 +36,7 @@ type meshCommand struct {
 type meshC2 struct {
 	mu       sync.Mutex
 	filter   string
+	prefix   string
 	cmds     map[string][]meshCommand // by host
 	last     map[string]int           // the last ID each host gave
 	answered bool                     // compute1's commands for vm1 have a response
@@ -55,15 +56,13 @@ func newMeshC2() *meshC2 {
 	return m
 }
 
-// meshDelete is the delete of compute1's command id, sent to compute1 alone.
-func meshDelete(id string) string {
-	return "mesh send compute1 namespace exp cc delete command " + id
-}
-
-// remove deletes command id on each of hosts, as `cc delete command` does.
-func (m *meshC2) remove(id string, hosts ...string) {
+// remove deletes the commands with an ID or prefix on each of hosts, as
+// `cc delete command` does.
+func (m *meshC2) remove(idOrPrefix string, hosts ...string) {
 	for _, host := range hosts {
-		m.cmds[host] = slices.DeleteFunc(m.cmds[host], func(c meshCommand) bool { return strconv.Itoa(c.id) == id })
+		m.cmds[host] = slices.DeleteFunc(m.cmds[host], func(c meshCommand) bool {
+			return strconv.Itoa(c.id) == idOrPrefix || c.prefix == idOrPrefix
+		})
 	}
 }
 
@@ -100,8 +99,10 @@ func (m *meshC2) reply(cmd mmtest.Command) []*minicli.Response {
 		return []*minicli.Response{mmtest.Tabular("head", []string{"name"}, []string{"head"})}
 	case strings.HasPrefix(cmd.Base, "cc delete command "):
 		m.remove(strings.TrimPrefix(cmd.Base, "cc delete command "), hosts...)
-	case strings.HasPrefix(cmd.Base, meshDelete("")):
-		m.remove(strings.TrimPrefix(cmd.Base, meshDelete("")), "compute1")
+	case strings.HasPrefix(cmd.Base, "cc prefix "):
+		m.prefix = strings.TrimPrefix(cmd.Base, "cc prefix ")
+	case cmd.Base == clearCCPrefixCmd:
+		m.prefix = ""
 	case cmd.Base == vmInfoCmd:
 		return []*minicli.Response{mmtest.Tabular("compute1", []string{"name", "uuid"}, []string{"vm1", "uuid-vm1"})}
 	case cmd.Base == ccClientCmd:
@@ -115,7 +116,7 @@ func (m *meshC2) reply(cmd mmtest.Command) []*minicli.Response {
 
 		for _, host := range hosts {
 			m.last[host] = max(m.last[host], len(m.cmds[host])) + 1
-			c := meshCommand{id: m.last[host], filter: m.filter}
+			c := meshCommand{id: m.last[host], filter: m.filter, prefix: m.prefix}
 			if host == "compute1" && m.overwrite != "" {
 				c.filter = m.overwrite
 			}
@@ -135,10 +136,10 @@ func (m *meshC2) reply(cmd mmtest.Command) []*minicli.Response {
 			rows := make([][]string, 0, len(m.cmds[host]))
 
 			for _, c := range m.cmds[host] {
-				rows = append(rows, []string{strconv.Itoa(c.id), m.responses(host, c), c.filter})
+				rows = append(rows, []string{strconv.Itoa(c.id), m.responses(host, c), c.filter, c.prefix})
 			}
 
-			out = append(out, mmtest.Tabular(host, []string{"id", "responses", "filter"}, rows...))
+			out = append(out, mmtest.Tabular(host, []string{"id", "responses", "filter", "prefix"}, rows...))
 		}
 
 		return out
@@ -211,14 +212,14 @@ func TestExecC2CommandOnAnotherHost(t *testing.T) { //nolint:paralleltest // sha
 		t.Errorf("ExecC2Command(vm1, wait) = %q, %v, want compute1's ID 1", got.id, got.err)
 	}
 
-	want := []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd, meshDelete("1")}
+	want := []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd, deletePrefixed}
 	if diff := cmp.Diff(want, ccSequence(received())); diff != "" {
 		t.Errorf("ExecC2Command(vm1, wait) sent cc commands mismatch (-want +got):\n%s", diff)
 	}
 }
 
-// The delete of a command that was waited on goes to the VM's host alone, so
-// the headnode's command of the same ID, for another VM, is kept.
+// A command that was waited on is deleted on every host, while the headnode's
+// command of the same ID, for another VM, is kept.
 func TestC2CommandDeletedOnTheVMHost(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	for name, wait := range map[string]func(id string) error{
 		"ExecC2Command": func(string) error { return nil },
@@ -250,7 +251,7 @@ func TestC2CommandDeletedOnTheVMHost(t *testing.T) { //nolint:paralleltest // sh
 			}
 
 			got := map[string][]int{"head": mesh.ids("head"), "compute1": mesh.ids("compute1")}
-			want := map[string][]int{"head": {1, 2, 3, 4, 5, 6}, "compute1": {}}
+			want := map[string][]int{"head": {1, 2, 3, 4, 5}, "compute1": {}}
 			if diff := cmp.Diff(want, got); diff != "" {
 				t.Errorf("%s(vm1) left cc commands mismatch (-want +got):\n%s", name, diff)
 			}
@@ -258,56 +259,54 @@ func TestC2CommandDeletedOnTheVMHost(t *testing.T) { //nolint:paralleltest // sh
 	}
 }
 
-// deleteC2Command sends the delete to the command's host alone, and to every
-// host when the host is not known or is the headnode. It logs a failed delete.
+// deleteC2Command deletes, on every host, the command that has the ID on the
+// given host, and no other host's command of that ID: the headnode and compute1
+// number their commands themselves (here compute1 is one ahead), and a delete
+// by ID runs on every host. A command phenix did not post, or one of no known
+// host, is left. A failed delete is logged.
 func TestDeleteC2Command(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	for name, tc := range map[string]struct {
-		host    string
-		fail    bool
-		want    string
-		wantLog []string // host of each failed delete logged
+		host string
+		fail bool
+		want map[string][]int
 	}{
-		"host not known":  {host: "", want: "cc delete command 3"},
-		"the headnode":    {host: "head", want: "cc delete command 3"},
-		"another host":    {host: "compute1", want: meshDelete("3")},
-		"a failed delete": {host: "compute1", fail: true, want: meshDelete("3"), wantLog: []string{"compute1"}},
+		"the headnode":         {host: "head", want: map[string][]int{"head": {4}, "compute1": {1, 3}}},
+		"another host":         {host: "compute1", want: map[string][]int{"head": {3}, "compute1": {1, 4}}},
+		"host not known":       {host: "", want: map[string][]int{"head": {3, 4}, "compute1": {1, 3, 4}}},
+		"not posted by phenix": {host: "compute1", want: map[string][]int{"head": {3, 4}, "compute1": {1, 3, 4}}},
+		"a failed delete":      {host: "head", fail: true, want: map[string][]int{"head": {3, 4}, "compute1": {1, 3, 4}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			logs := plogtest.Capture(t)
-			received := useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
-				switch {
-				case cmd.Base == "host" && cmd.Namespace == "minimega":
-					return []*minicli.Response{mmtest.Tabular("head", []string{"name"}, []string{"head"})}
-				case tc.fail && strings.Contains(cmd.Base, "cc delete command "):
-					return []*minicli.Response{{Host: tc.host, Error: "invalid command"}}
+
+			// Command 3 on the headnode, for a VM there, is command 4 on compute1;
+			// compute1's command 3, for vm1 there, is the headnode's command 4.
+			mesh := &meshC2{cmds: map[string][]meshCommand{
+				"head":     {{id: 3, prefix: "phenix-A"}, {id: 4, prefix: "phenix-B"}},
+				"compute1": {{id: 1}, {id: 3, prefix: "phenix-B"}, {id: 4, prefix: "phenix-A"}},
+			}}
+
+			if name == "not posted by phenix" {
+				mesh.cmds["compute1"][1].prefix = "mine"
+			}
+
+			useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+				if tc.fail && strings.HasPrefix(cmd.Base, "cc delete command ") {
+					return []*minicli.Response{{Host: "compute1", Error: "invalid command"}}
 				}
 
-				return nil
+				return mesh.reply(cmd)
 			})
 
 			deleteC2Command("exp", tc.host, "3")
 
-			var sent []string
-
-			for _, cmd := range received() {
-				if strings.Contains(cmd.Base, "cc delete command ") {
-					sent = append(sent, cmd.Base)
-				}
+			got := map[string][]int{"head": mesh.ids("head"), "compute1": mesh.ids("compute1")}
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("deleteC2Command(exp, %q, 3) left cc commands mismatch (-want +got):\n%s", tc.host, diff)
 			}
 
-			if diff := cmp.Diff([]string{tc.want}, sent); diff != "" {
-				t.Errorf("deleteC2Command(exp, %q, 3) sent deletes mismatch (-want +got):\n%s", tc.host, diff)
-			}
-
-			records := logs.Records(t, plogtest.Message("deleting C2 command"))
-			logged := make([]string, 0, len(records))
-
-			for _, record := range records {
-				logged = append(logged, fmt.Sprint(record["host"]))
-			}
-
-			if diff := cmp.Diff(tc.wantLog, logged, cmpopts.EquateEmpty()); diff != "" {
-				t.Errorf("deleteC2Command(exp, %q, 3) logged failures mismatch (-want +got):\n%s", tc.host, diff)
+			if got := len(logs.Records(t, plogtest.Message("deleting C2 command"))); (got == 1) != tc.fail {
+				t.Errorf("deleteC2Command(exp, %q, 3) logged %d failed deletes", tc.host, got)
 			}
 		})
 	}
@@ -360,8 +359,9 @@ func TestWaitForC2ResponseCommandMismatch(t *testing.T) { //nolint:paralleltest 
 		t.Errorf("WaitForC2Response(vm1, 1) error = %v, want %v", err, ErrC2CommandMismatch)
 	}
 
-	if got := mmtest.Count(received(), meshDelete("1")); got != 1 {
-		t.Errorf("WaitForC2Response(vm1, 1) sent %d %q, want 1", got, meshDelete("1"))
+	// The command is another VM's, not one phenix posted for vm1: it is left.
+	if got := ccSequence(received()); len(got) != 0 {
+		t.Errorf("WaitForC2Response(vm1, 1) sent %q, want no delete", got)
 	}
 }
 
@@ -379,7 +379,7 @@ func TestExecC2CommandMismatch(t *testing.T) { //nolint:paralleltest // shares t
 		t.Errorf("ExecC2Command(vm1, wait) error = %v, want %v", err, ErrC2CommandMismatch)
 	}
 
-	want := []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd, meshDelete("1")}
+	want := []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd, deletePrefixed}
 	if diff := cmp.Diff(want, ccSequence(received())); diff != "" {
 		t.Errorf("ExecC2Command(vm1, wait) sent cc commands mismatch (-want +got):\n%s", diff)
 	}
@@ -457,7 +457,8 @@ func TestC2CallsEndWithTheirContext(t *testing.T) { //nolint:paralleltest // sha
 	})
 }
 
-// WaitForC2Response for a VM that does not exist still deletes the command.
+// WaitForC2Response for a VM that does not exist leaves the command: its host
+// is not known.
 func TestWaitForC2ResponseMissingVM(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	received := useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
 		if cmd.Base == vmInfoCmd {
@@ -477,7 +478,7 @@ func TestWaitForC2ResponseMissingVM(t *testing.T) { //nolint:paralleltest // sha
 		}
 	}
 
-	want := []string{vmInfoCmd, "cc delete command 4", vmInfoCmd}
+	want := []string{vmInfoCmd, vmInfoCmd}
 	if diff := cmp.Diff(want, mmtest.Bases(received()), cmpopts.SortSlices(func(a, b string) bool { return a < b })); diff != "" {
 		t.Errorf("WaitForC2Response and GetC2Response(vm3, 4) sent commands mismatch (-want +got):\n%s", diff)
 	}

@@ -3,6 +3,7 @@ package mm
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -89,8 +90,12 @@ const (
 	ccClientCmd      = "cc client"
 	ccCommandsCmd    = "cc commands"
 	clearCCFilterCmd = "clear cc filter"
+	clearCCPrefixCmd = "clear cc prefix"
 	captureCmd       = "capture"
 	argsCmd          = "args"
+
+	// c2CommandPrefix begins the cc prefix of each command ExecC2Command posts.
+	c2CommandPrefix = "phenix-"
 )
 
 const (
@@ -2159,11 +2164,13 @@ func (m Minimega) ExecC2Command(opts ...C2Option) (string, error) { //nolint:fun
 	}
 
 	// exec posts a cc command for this VM alone and returns its ID on the VM's
-	// host: each host numbers its cc commands itself. `cc filter` is one setting
-	// for the whole namespace, applied to every cc command posted while it is
-	// set, so the namespace's cc lock is held from setting it until it has been
-	// cleared again. Left set, it would also keep later unfiltered cc commands
-	// (such as `phenix mm cc ...`) from reaching any other VM.
+	// host: each host numbers its cc commands itself. The command also gets a
+	// prefix of its own, by which deleteC2Command removes it on every host.
+	// `cc filter` and `cc prefix` are settings for the whole namespace, applied
+	// to every cc command posted while they are set, so the namespace's cc lock
+	// is held from setting them until they have been cleared again. Left set,
+	// the filter would also keep later unfiltered cc commands (such as
+	// `phenix mm cc ...`) from reaching any other VM.
 	exec := func(cmd string) (string, error) {
 		defer ccLocks.lock(o.ns)()
 
@@ -2182,35 +2189,34 @@ func (m Minimega) ExecC2Command(opts ...C2Option) (string, error) { //nolint:fun
 			return "", fmt.Errorf("setting host filter to %s: %w", vmName, err)
 		}
 
-		// With the filter set, the command is posted and the filter cleared
-		// whatever o's context says.
+		// With the filter set, the prefix is set, the command posted and both
+		// cleared whatever o's context says.
 		committed := context.WithoutCancel(o.ctx)
 
-		id, err := post(committed, cmd, target.host)
+		c.Command = "cc prefix " + c2CommandPrefix + rand.Text()
+
+		var id string
+
+		err := mmcli.ErrorResponse(mmcli.RunContext(committed, c))
+		if err != nil {
+			err = fmt.Errorf("setting cc prefix: %w", err)
+		} else {
+			id, err = post(committed, cmd, target.host)
+		}
+
 		if errors.Is(err, mmcli.ErrTimeout) || errors.Is(err, mmcli.ErrNoResponse) {
 			// minimega may yet post the command. With the filter cleared by
 			// then, it would reach every VM.
 			plog.Warn(
 				plog.TypeSystem,
-				"leaving cc filter set after an unanswered cc command",
+				"leaving cc filter and prefix set after an unanswered cc command",
 				"ns", o.ns, "vm", vmName, "cmd", cmd, "err", err,
 			)
 
 			return "", postErr(cmd, err)
 		}
 
-		c.Command = clearCCFilterCmd
-
-		if clearErr := mmcli.ErrorResponse(mmcli.RunContext(committed, c)); clearErr != nil {
-			// Whatever the command's outcome, it was posted with this VM's
-			// filter. phenix sets its own filter before each cc command, so
-			// only unfiltered commands from elsewhere are affected.
-			plog.Error(
-				plog.TypeSystem,
-				"clearing cc filter",
-				"ns", o.ns, "vm", vmName, "cmd", cmd, "err", clearErr,
-			)
-		}
+		clearC2Settings(committed, o.ns, vmName, cmd)
 
 		if err != nil {
 			return "", postErr(cmd, err)
@@ -2312,6 +2318,21 @@ func (m Minimega) ExecC2Command(opts ...C2Option) (string, error) { //nolint:fun
 	}
 
 	return "", errors.New("no options to execute were provided")
+}
+
+// clearC2Settings clears the cc prefix and filter ExecC2Command set to post cmd
+// for vm. Whatever the command's outcome, it was posted with them. phenix sets
+// its own before each cc command, so a failed clear affects only commands from
+// elsewhere; it is logged.
+func clearC2Settings(ctx context.Context, ns, vm, cmd string) {
+	for _, unset := range []string{clearCCPrefixCmd, clearCCFilterCmd} {
+		c := mmcli.NewNamespacedCommand(ns)
+		c.Command = unset
+
+		if err := mmcli.ErrorResponse(mmcli.RunContext(ctx, c)); err != nil {
+			plog.Error(plog.TypeSystem, unset, "ns", ns, "vm", vm, "cmd", cmd, "err", err)
+		}
+	}
 }
 
 // c2Mount posts `cc mount` for the VM, or `clear cc mount` when o unmounts,
@@ -2808,9 +2829,11 @@ func getResponse(ctx context.Context, ns, host, id string) (string, error) {
 }
 
 // deleteC2Command deletes a cc command phenix is done waiting on, keeping its responses, so a restarted miniccc does not
-// run it again (`cc exec-once` is marked sent before a filtered client connects, so it is no alternative). The ID is
-// that of host, which gets the delete alone: another host's command of the same ID is not this one. An empty host or
-// the headnode, which `mesh send` cannot address, gets it on every host. A failed delete is logged rather than returned.
+// run it again (`cc exec-once` is marked sent before a filtered client connects, so it is no alternative). id is the
+// command's ID on host. A `cc delete command` by ID runs on every host of the namespace, where the same ID can name
+// another VM's command, so the delete names the prefix that host's command id was posted with (see ExecC2Command):
+// that removes this command, on every host, and nothing else. A command of no known host, or without phenix's prefix,
+// is left. A failed delete is logged rather than returned.
 func deleteC2Command(ns, host, id string) {
 	if _, err := strconv.Atoi(id); err != nil {
 		plog.Warn(plog.TypeSystem, "not deleting C2 command with a malformed ID", "ns", ns, "id", id)
@@ -2818,12 +2841,34 @@ func deleteC2Command(ns, host, id string) {
 		return
 	}
 
-	cmd := mmcli.NewNamespacedCommand(ns)
-	cmd.Command = "cc delete command " + id
-
-	if host != "" && !IsHeadnode(host) {
-		cmd.Command = fmt.Sprintf("mesh send %s namespace %s %s", host, ns, cmd.Command)
+	if host == "" {
+		return
 	}
+
+	cmd := mmcli.NewNamespacedCommand(ns)
+	cmd.Command = ccCommandsCmd
+	cmd.Columns = []string{hostColumn, "id", "prefix"}
+	cmd.Filters = []string{"id=" + id}
+
+	rows, err := mmcli.RunTabularReadOnlyChecked(context.Background(), nsLine(ns), cmd, nil)
+
+	var prefix string
+
+	for _, row := range rows {
+		if row["id"] == id && row[hostColumn] == host && strings.HasPrefix(row["prefix"], c2CommandPrefix) {
+			prefix = row["prefix"]
+		}
+	}
+
+	if prefix == "" {
+		plog.Warn(plog.TypeSystem, "not deleting C2 command: none phenix posted has the ID on the host",
+			"ns", ns, "host", host, "id", id, "err", err)
+
+		return
+	}
+
+	cmd = mmcli.NewNamespacedCommand(ns)
+	cmd.Command = "cc delete command " + prefix
 
 	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
 		plog.Warn(plog.TypeSystem, "deleting C2 command", "ns", ns, "host", host, "id", id, "err", err)
