@@ -1,2 +1,1 @@
 pytest
-phenix-apps @ git+https://github.com/sandialabs/sceptre-phenix-apps.git#subdirectory=src/python

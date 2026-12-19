@@ -84,6 +84,9 @@ copy_artifact "/usr/bin/filebeat" "${ARTIFACTS_DIR}/filebeat_bin" || true
 SITE_PACKAGES=$(docker run --rm "${BUILD_IMAGE}" python3 -c "import site; print(site.getsitepackages()[0])")
 mkdir -p "${ARTIFACTS_DIR}/python_pkgs"
 copy_artifact "${SITE_PACKAGES}/phenix_apps" "${ARTIFACTS_DIR}/python_pkgs/phenix_apps"
+# The metadata of phenix-apps has its version and its entry points
+APPS_METADATA=$(docker run --rm "${BUILD_IMAGE}" python3 -c "from importlib.metadata import files; print(next(f for f in files('phenix-apps') if f.name == 'METADATA').locate().parent)")
+copy_artifact "${APPS_METADATA}" "${ARTIFACTS_DIR}/python_pkgs/$(basename "${APPS_METADATA}")"
 copy_artifact "${SITE_PACKAGES}/minimega.py" "${ARTIFACTS_DIR}/python_pkgs/minimega.py"
 
 # Also copy the git repository for vmdb2

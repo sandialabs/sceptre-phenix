@@ -79,32 +79,28 @@ COPY docker/build-webshark.sh /tmp/build-webshark.sh
 RUN /tmp/build-webshark.sh /webshark /opt/webshark
 
 
-# ** appsbuilder **
-FROM docker.io/library/golang:1.24.13 AS appsbuilder
+# ** opcassets **
+# The Python installer and the wheels that the SCORCH opcexport component
+# copies to the OPC server VM. They are not in the repository: fetch-assets.sh
+# downloads them and checks the SHA-256 of each one.
+FROM docker.io/library/ubuntu:24.04 AS opcassets
+
+RUN apt-get update \
+  && apt-get install -y ca-certificates python3 python3-pip wget \
+  && rm -rf /var/lib/apt/lists/*
 
 ARG INSTALL_CERTS=
 COPY docker/install-certs.sh /tmp/install-certs.sh
 RUN /tmp/install-certs.sh
 
-# Allow installing from a fork of sceptre-phenix-apps that could
-# exist on GitHub or elsewhere.
-# We can specify one APPS_REPO and APPS_BRANCH for both Go and Python
-ARG APPS_REPO=github.com/sandialabs/sceptre-phenix-apps
-ARG APPS_BRANCH=main
-# Or the user can override Go and Python apps repos/branches separately
-ARG GO_APPS_REPO=${APPS_REPO}
-ARG GO_APPS_BRANCH=${APPS_BRANCH}
-# Optional commit to build instead of the branch head. CI passes the resolved
-# head so the cached layer is rebuilt when the branch moves.
-ARG APPS_REF=
-ARG GO_APPS_REF=${APPS_REF}
+# Allow the use of PyPI mirrors via build args
+ARG PIP_INDEX_URL="https://pypi.org/simple"
+# Optional mirror URL of the Python installer; the script still checks its SHA-256
+ARG OPC_PYTHON_URL=
 
-RUN git clone --branch ${GO_APPS_BRANCH} https://${GO_APPS_REPO}.git /phenix-apps \
-  && git -C /phenix-apps checkout --detach "${GO_APPS_REF:-HEAD}"
-
-WORKDIR /phenix-apps/src/go
-
-RUN CGO_ENABLED=0 GOOS=linux go install -trimpath ./...
+COPY src/python/phenix_apps/apps/scorch/opcexport/fetch-assets.sh \
+  src/python/phenix_apps/apps/scorch/opcexport/windows-requirements.txt /opcexport/
+RUN bash /opcexport/fetch-assets.sh /assets
 
 
 # ** gobuilder **
@@ -150,6 +146,8 @@ RUN --mount=type=bind,source=.git,target=/phenix/.git \
   COMMIT=${PHENIX_COMMIT} TAG=${PHENIX_TAG} REPO=${PHENIX_REPO} make bin/phenix SKIP_UI=1 SKIP_API_DOCS=1 GOOS=linux
 RUN --mount=type=bind,source=.git,target=/phenix/.git \
   COMMIT=${PHENIX_COMMIT} make -C src/go phenix-tunneler
+RUN --mount=type=bind,source=.git,target=/phenix/.git \
+  COMMIT=${PHENIX_COMMIT} TAG=${PHENIX_TAG} make -C src/go phenix-app-mirror
 
 
 # ** Build the phenix image **
@@ -171,6 +169,23 @@ RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
 # Use bash with pipefail so a failed command earlier in a pipe isn't masked
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# The apps build from this repository, so these arguments were removed. Stop,
+# rather than build an image without the apps that the caller asked for.
+ARG APPS_REPO=
+ARG APPS_BRANCH=
+ARG APPS_REF=
+ARG GO_APPS_REPO=
+ARG GO_APPS_BRANCH=
+ARG GO_APPS_REF=
+ARG PY_APPS_REPO=
+ARG PY_APPS_BRANCH=
+ARG PY_APPS_REF=
+RUN removed="${APPS_REPO}${APPS_BRANCH}${APPS_REF}${GO_APPS_REPO}${GO_APPS_BRANCH}${GO_APPS_REF}${PY_APPS_REPO}${PY_APPS_BRANCH}${PY_APPS_REF}" \
+  && if [ -n "${removed}" ]; then \
+    echo "The APPS_*, GO_APPS_* and PY_APPS_* build arguments were removed: the image has the apps of this repository. See https://phenix.sceptre.dev/latest/apps-migration/" >&2; \
+    exit 1; \
+  fi
 
 # tshark needed for scorch tcpdump component
 RUN apt-get update \
@@ -242,24 +257,25 @@ ARG PIP_INDEX_URL="https://pypi.org/simple"
 COPY --from=minimega /opt/minimega/lib /tmp/minimega
 RUN python3 -m pip install --break-system-packages --no-cache-dir /tmp/minimega
 
-# Allow installing from a fork of sceptre-phenix-apps that could
-# exist on GitHub or elsewhere.
-# We can specify one APPS_REPO and APPS_BRANCH for both Go and Python
-ARG APPS_REPO=github.com/sandialabs/sceptre-phenix-apps
-ARG APPS_BRANCH=main
-# Or the user can override Go and Python apps repos/branches separately
-ARG PY_APPS_REPO=${APPS_REPO}
-ARG PY_APPS_BRANCH=${APPS_BRANCH}
-# Optional commit to install instead of the branch head (see appsbuilder)
-ARG APPS_REF=
-ARG PY_APPS_REF=${APPS_REF}
-
-# Install phenix user apps
-RUN python3 -m pip install --break-system-packages --ignore-installed --no-cache-dir \
-  "git+https://${PY_APPS_REPO}.git@${PY_APPS_REF:-${PY_APPS_BRANCH}}#egg=phenix-apps&subdirectory=src/python"
+# Install the Python apps (src/python). The build writes into its source
+# directory, so it runs on a copy; the bind mounts stay read-only. The
+# opcexport files from opcassets go into the copy, so the package has them.
+# The package gets the phenix version from a release tag (v, then digits and
+# dots). The copy has no git data, so another tag gives version 0.0.0.dev0.
+ARG PHENIX_TAG
+RUN --mount=type=bind,source=src/python,target=/tmp/phenix-apps-src \
+  --mount=type=bind,from=opcassets,source=/assets,target=/tmp/opcexport-assets \
+  cp -r /tmp/phenix-apps-src /tmp/phenix-apps \
+  && cp /tmp/opcexport-assets/* /tmp/phenix-apps/phenix_apps/apps/scorch/opcexport/ \
+  && case "${PHENIX_TAG#v}" in \
+    "${PHENIX_TAG}" | "" | *[!0-9.]*) ;; \
+    *) export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PHENIX_APPS="${PHENIX_TAG#v}" ;; \
+  esac \
+  && python3 -m pip install --break-system-packages --ignore-installed --no-cache-dir /tmp/phenix-apps \
+  && rm -rf /tmp/phenix-apps
 
 # Copy binaries from the build stages
-COPY --from=appsbuilder /go/bin/phenix-app-* /usr/local/bin
+COPY --from=gobuilder /phenix/src/go/bin/phenix-app-mirror /usr/local/bin/phenix-app-mirror
 COPY --from=gobuilder /phenix/bin/phenix   /usr/local/bin/phenix
 
 COPY --from=gobuilder /phenix/src/go/bin/phenix-tunneler-* /opt/phenix/downloads/tunneler/
@@ -271,6 +287,14 @@ ARG   MM_MIN_REV=latest
 ARG   PHENIX_COMMIT
 LABEL gov.sandia.phenix.minimega-min-revision="ghcr.io/sandia-minimega/minimega:${MM_MIN_REV}" \
   org.opencontainers.image.revision="${PHENIX_COMMIT}"
+
+# `pip install --user` in the container installs apps under base-dir.apps, on
+# the /phenix volume: scripts in /phenix/apps/bin, packages in /phenix/apps/lib.
+# phenix finds the scripts there without PATH, so pip does not warn about PATH
+# (pip reads 0 as --no-warn-script-location).
+ENV PYTHONUSERBASE=/phenix/apps \
+  PIP_BREAK_SYSTEM_PACKAGES=1 \
+  PIP_NO_WARN_SCRIPT_LOCATION=0
 
 WORKDIR /opt/phenix
 

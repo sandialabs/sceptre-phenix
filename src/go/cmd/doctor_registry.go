@@ -533,6 +533,12 @@ func doctorChecks() []doctorCheckDef {
 		baseDirDef("base-dir.topologies", "topologies", false),
 		baseDirDef("mount-dir", "mounts", true),
 		{
+			id: appsKey, group: doctorGroupDirs, name: appsKey, hint: appsDirHint,
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(in.env.appsDirCheck(doctorAppsDir(in)))
+			},
+		},
+		{
 			id: builderTemplatesKey, group: doctorGroupDirs, name: builderTemplatesKey, hint: builderTemplatesHint,
 			run: func(_ context.Context, in *doctorInput) []doctorCheck { return one(builderTemplatesCheck(in)) },
 		},
@@ -819,7 +825,9 @@ func doctorChecks() []doctorCheckDef {
 		},
 		{
 			id: "apps", group: doctorGroupApps, name: "apps", hint: nil,
-			run: func(_ context.Context, in *doctorInput) []doctorCheck { return one(in.env.appsCheck()) },
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(in.env.appsCheck(doctorAppsBin(in)))
+			},
 		},
 		{
 			id: scenarioAppsName, group: doctorGroupApps, name: scenarioAppsName, hint: scenarioAppsHint,
@@ -828,6 +836,18 @@ func doctorChecks() []doctorCheckDef {
 		{
 			id: appRuntimesName, group: doctorGroupApps, name: appRuntimesName, hint: appRuntimesHint,
 			run: func(_ context.Context, in *doctorInput) []doctorCheck { return one(appRuntimesCheck(in)) },
+		},
+		{
+			id: appsWritableName, group: doctorGroupApps, name: appsWritableName, hint: appsWritableHint,
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(in.env.appsWritableCheck(doctorAppsBin(in)))
+			},
+		},
+		{
+			id: appsPythonName, group: doctorGroupApps, name: appsPythonName, hint: appsPythonHint,
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(in.env.appsPythonCheck(doctorAppsDir(in)))
+			},
 		},
 		{
 			id: web.FeatureTunnelerDownload, group: doctorGroupFeatures, name: web.FeatureTunnelerDownload,

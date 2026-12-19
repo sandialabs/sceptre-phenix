@@ -12,7 +12,9 @@ example-only behavior that contradicts the platform.
 ## Setup and Commands
 
 Python requires 3.12+. `make -C examples install-dev` creates `examples/.venv`;
-set `SYSTEM_PYTHON` when the default interpreter is older.
+set `SYSTEM_PYTHON` when the default interpreter is older. It installs
+`phenix-apps` from [`src/python/`](../src/python/) in editable mode, so the
+example always uses the apps package of the same commit.
 
 | Purpose | Command |
 |---|---|
@@ -26,8 +28,8 @@ set `SYSTEM_PYTHON` when the default interpreter is older.
 ## Conventions and Tests
 
 - Go uses `gofmt`, `golangci-lint`, `log/slog`, and JSON logs on stderr.
-- Python uses Ruff (the `ruff-format` and `ruff-check` hooks in `prek.toml`) and
-  `phenix_apps.common.logger`.
+- Python uses Ruff (the `ruff-format` and `ruff-check` hooks in `prek.toml`, with
+  `examples/pyproject.toml`) and `phenix_apps.common.logger`.
 - Keep stdout exclusively for the resulting experiment JSON.
 - Go tests use the subprocess pattern for arguments, streams, and exit codes.
 - Python tests mock stdin and capture structured stderr.

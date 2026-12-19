@@ -10,6 +10,7 @@ import (
 	"time"
 
 	ifaces "phenix/types/interfaces"
+	"phenix/util/common"
 	"phenix/util/mm"
 	"phenix/util/shell"
 )
@@ -71,7 +72,7 @@ func List() []string {
 		names = append(names, name)
 	}
 
-	names = append(names, shell.FindCommandsWithPrefix("phenix-scheduler-")...)
+	names = append(names, shell.FindCommandsWithPrefix("phenix-scheduler-", common.UserProgramDir())...)
 
 	return names
 }
@@ -86,7 +87,7 @@ type Info struct {
 }
 
 // Available returns the built-in schedulers, sorted by name, then the user
-// schedulers that PATH has, sorted by name. A user scheduler with the name of
+// schedulers in common.UserProgramDir and on PATH, sorted by name. A user scheduler with the name of
 // a built-in one is left out, as Schedule runs the built-in one.
 func Available() []Info {
 	builtin := slices.Sorted(maps.Keys(schedulers))
@@ -96,7 +97,7 @@ func Available() []Info {
 		infos = append(infos, Info{Name: name, Builtin: true, Description: descriptions[name]})
 	}
 
-	user := shell.FindCommandsWithPrefix("phenix-scheduler-")
+	user := shell.FindCommandsWithPrefix("phenix-scheduler-", common.UserProgramDir())
 	slices.Sort(user)
 
 	for _, name := range slices.Compact(user) {

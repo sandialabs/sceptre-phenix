@@ -26,6 +26,7 @@ var documentedDefaults = map[string]string{ //nolint:gochecknoglobals // test ta
 	"base-dir.injects":           "<base-dir.phenix>/injects",
 	"base-dir.topologies":        "<base-dir.phenix>/topologies",
 	"base-dir.builder-templates": "<base-dir.phenix>/builder/templates",
+	"base-dir.apps":              "<base-dir.phenix>/apps",
 	"mount-dir":                  "<base-dir.phenix>/mounts",
 	"store.endpoint":             rootDefaultStore,
 	"log.system.path":            rootDefaultLogPath,

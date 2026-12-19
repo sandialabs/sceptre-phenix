@@ -10,8 +10,8 @@ identify which one applies before debugging a missing variable:
 2. **Variables the app library reads from the inherited environment.** The
    subprocess also inherits the phenix process's own environment
    (`src/go/util/shell/exec.go` starts from `os.Environ()`). The Python
-   `phenix_apps` library (in `sceptre-phenix-apps`,
-   `src/python/phenix_apps/common/settings.py`) reads several extra variables
+   `phenix_apps` library
+   (`src/python/phenix_apps/common/settings.py`) reads several extra variables
    from that inherited environment. phenix does not set, read, or document
    defaults for them; they take effect only if the operator exports them on the
    phenix process (systemd unit, container env, shell).

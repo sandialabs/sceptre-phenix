@@ -47,7 +47,7 @@ help:
 build: example-go example-python
 
 # Ensure venv exists and is up to date
-$(VENV)/bin/activate: python/requirements.txt
+$(VENV)/bin/activate: python/requirements.txt ../src/python/pyproject.toml
 	$(call check-command,$(SYSTEM_PYTHON),Please install Python 3.12+ or set SYSTEM_PYTHON variable)
 	@echo "Setting up virtual environment..."
 	@if ! $(SYSTEM_PYTHON) -c "import ensurepip" > /dev/null 2>&1; then \
@@ -56,6 +56,7 @@ $(VENV)/bin/activate: python/requirements.txt
 	fi
 	$(SYSTEM_PYTHON) -m venv $(VENV)
 	$(PIP) install -r python/requirements.txt
+	$(PIP) install -e ../src/python
 	touch $(VENV)/bin/activate
 
 example-go:

@@ -24,6 +24,7 @@ func TestDerivedBaseDir(t *testing.T) {
 			name: "explicit builder templates", value: "/data/templates", phenixBase: "/phenix", sub: builderTemplatesSubdir,
 			want: "/data/templates",
 		},
+		{name: "unset apps", value: "", phenixBase: "/srv/phenix", sub: appsSubdir, want: "/srv/phenix/apps"},
 		{name: "phenix base with trailing slash", value: "", phenixBase: "/srv/phenix/", sub: "injects", want: "/srv/phenix/injects"},
 		{name: "explicit absolute value", value: "/data/injects", phenixBase: "/phenix", sub: "injects", want: "/data/injects"},
 		{name: "explicit value is verbatim", value: "topologies/", phenixBase: "/phenix", sub: "topologies", want: "topologies/"},
@@ -64,6 +65,13 @@ func TestBaseDirFlags(t *testing.T) {
 			sub:  "builder-templates",
 			usage: "directory of the Builder template files phenix ui reads at start " +
 				"(default: <base-dir.phenix>/builder/templates)",
+		},
+		{
+			flag: "base-dir.apps",
+			env:  "PHENIX_BASE_DIR_APPS",
+			sub:  "apps",
+			usage: "directory whose bin directory holds user apps, user schedulers and SCORCH components " +
+				"that phenix finds before PATH (default: <base-dir.phenix>/apps)",
 		},
 	}
 
