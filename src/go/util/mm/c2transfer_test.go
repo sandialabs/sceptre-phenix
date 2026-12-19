@@ -43,7 +43,7 @@ func transferSequence(cmds []mmtest.Command) []string {
 	for _, cmd := range cmds {
 		for _, prefix := range []string{"cc recv ", "cc exitcode ", "cc delete "} {
 			if strings.HasPrefix(cmd.Base, prefix) {
-				out = append(out, cmd.Base)
+				out = append(out, c2PrefixPattern.ReplaceAllString(cmd.Base, deletePrefixed))
 			}
 		}
 	}
@@ -61,7 +61,7 @@ func TestExecC2CommandReceivesAFile(t *testing.T) { //nolint:paralleltest // sha
 		t.Fatalf("ExecC2Command(recv /etc/hosts) = %q, %v, want 1, nil", id, err)
 	}
 
-	if diff := cmp.Diff([]string{"cc recv /etc/hosts", "cc delete command 1"}, transferSequence(received())); diff != "" {
+	if diff := cmp.Diff([]string{"cc recv /etc/hosts", deletePrefixed}, transferSequence(received())); diff != "" {
 		t.Errorf("ExecC2Command(recv) sent commands mismatch (-want +got):\n%s", diff)
 	}
 

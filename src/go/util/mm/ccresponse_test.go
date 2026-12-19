@@ -706,8 +706,8 @@ func TestC2ResponseWaitGraces(t *testing.T) { //nolint:paralleltest // shares th
 			t.Errorf("ExecC2Command(vm1, wait, client gone) error = %v, want %v", err, ErrC2ClientNotActive)
 		}
 
-		if got := mmtest.Count(received(), meshDelete("1")); got != 1 {
-			t.Errorf("ExecC2Command(vm1, wait, client gone) sent %d %q, want 1", got, meshDelete("1"))
+		if got := ccSequence(received()); got[len(got)-1] != deletePrefixed {
+			t.Errorf("ExecC2Command(vm1, wait, client gone) sent %q, want %q last", got, deletePrefixed)
 		}
 	})
 }

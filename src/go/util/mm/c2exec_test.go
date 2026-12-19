@@ -3,6 +3,7 @@ package mm
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,13 +19,15 @@ import (
 )
 
 // c2Cluster answers ExecC2Command's commands for VMs vm1 and vm2, giving each posted cc command
-// the next ID and the cc filter then set, and reporting a response to every command.
+// the next ID and the cc filter and prefix then set, and reporting a response to every command.
 type c2Cluster struct {
-	mu      sync.Mutex
-	nextID  int
-	filter  string        // the cc filter set, as `cc commands` shows it
-	filters []string      // the filter of each command, by ID - 1
-	hold    chan struct{} // if not nil, posted cc commands are answered once closed
+	mu       sync.Mutex
+	nextID   int
+	filter   string        // the cc filter set, as `cc commands` shows it
+	prefix   string        // the cc prefix set
+	filters  []string      // the filter of each command, by ID - 1
+	prefixes []string      // the prefix of each command, by ID - 1
+	hold     chan struct{} // if not nil, posted cc commands are answered once closed
 }
 
 func (c *c2Cluster) reply(cmd mmtest.Command) []*minicli.Response {
@@ -43,10 +46,18 @@ func (c *c2Cluster) reply(cmd mmtest.Command) []*minicli.Response {
 
 		rows := make([][]string, 0, c.nextID)
 		for id := 1; id <= c.nextID; id++ {
-			rows = append(rows, []string{strconv.Itoa(id), "1", c.filters[id-1]})
+			rows = append(rows, []string{strconv.Itoa(id), "1", c.filters[id-1], c.prefixes[id-1]})
 		}
 
-		return []*minicli.Response{mmtest.Tabular("head", []string{"id", "responses", "filter"}, rows...)}
+		return []*minicli.Response{mmtest.Tabular("head", []string{"id", "responses", "filter", "prefix"}, rows...)}
+	case strings.HasPrefix(cmd.Base, "cc prefix "), cmd.Base == clearCCPrefixCmd:
+		c.mu.Lock()
+		defer c.mu.Unlock()
+
+		c.prefix = strings.TrimPrefix(cmd.Base, "cc prefix ")
+		if cmd.Base == clearCCPrefixCmd {
+			c.prefix = ""
+		}
 	case strings.HasPrefix(cmd.Base, "cc filter "), cmd.Base == clearCCFilterCmd:
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -66,12 +77,20 @@ func (c *c2Cluster) reply(cmd mmtest.Command) []*minicli.Response {
 
 		c.nextID++
 		c.filters = append(c.filters, c.filter)
+		c.prefixes = append(c.prefixes, c.prefix)
 
 		return []*minicli.Response{{Host: "head", Data: c.nextID}}
 	}
 
 	return nil
 }
+
+// deletePrefixed is how ccSequence shows a delete of a command by the random
+// prefix ExecC2Command gave it.
+const deletePrefixed = "cc delete command " + c2CommandPrefix + "*"
+
+// c2PrefixPattern matches such a delete.
+var c2PrefixPattern = regexp.MustCompile(`^cc delete command ` + c2CommandPrefix + `\S+$`)
 
 // ccSequence lists the received cc commands that set, use or clear the
 // filter, or delete a command, in order.
@@ -83,10 +102,9 @@ func ccSequence(cmds []mmtest.Command) []string {
 		case strings.HasPrefix(cmd.Base, "cc filter "), cmd.Base == clearCCFilterCmd,
 			strings.HasPrefix(cmd.Base, "cc exec "), strings.HasPrefix(cmd.Base, "cc send "),
 			strings.HasPrefix(cmd.Base, "cc test-conn "), strings.HasPrefix(cmd.Base, "cc delete "),
-			strings.HasPrefix(cmd.Base, "mesh send ") && strings.Contains(cmd.Base, " cc delete "),
 			strings.HasPrefix(cmd.Base, "cc mount"),
 			strings.HasPrefix(cmd.Base, "clear cc mount"):
-			out = append(out, cmd.Base)
+			out = append(out, c2PrefixPattern.ReplaceAllString(cmd.Base, deletePrefixed))
 		}
 	}
 
@@ -102,7 +120,7 @@ func TestExecC2Command(t *testing.T) { //nolint:paralleltest // shares the fake 
 		"runs a command with the VM's filter and deletes it once waited on": {
 			opts:   []C2Option{C2VM("vm1"), C2IDClientsByUUID(), C2Command("hostname"), C2Wait()},
 			wantID: "1",
-			want:   []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd, "cc delete command 1"},
+			want:   []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd, deletePrefixed},
 		},
 		"leaves a command not waited on": {
 			opts:   []C2Option{C2VM("vm1"), C2Command("hostname")},
@@ -113,14 +131,14 @@ func TestExecC2Command(t *testing.T) { //nolint:paralleltest // shares the fake 
 			opts:   []C2Option{C2VM("vm1"), C2SendFile("script.sh"), C2Command("bash script.sh")},
 			wantID: "2",
 			want: []string{
-				"cc filter uuid=uuid-vm1", "cc send script.sh", clearCCFilterCmd, "cc delete command 1",
+				"cc filter uuid=uuid-vm1", "cc send script.sh", clearCCFilterCmd, deletePrefixed,
 				"cc filter uuid=uuid-vm1", "cc exec bash script.sh", clearCCFilterCmd,
 			},
 		},
 		"tests a connection": {
 			opts:   []C2Option{C2VM("vm1"), C2TestConn("tcp 10.0.0.1 22"), C2Wait()},
 			wantID: "1",
-			want:   []string{"cc filter uuid=uuid-vm1", "cc test-conn tcp 10.0.0.1 22", clearCCFilterCmd, "cc delete command 1"},
+			want:   []string{"cc filter uuid=uuid-vm1", "cc test-conn tcp 10.0.0.1 22", clearCCFilterCmd, deletePrefixed},
 		},
 		"unmounts without a filter": {
 			opts:   []C2Option{C2VM("vm1"), C2Unmount(), C2SkipActiveClientCheck(true)},
@@ -157,7 +175,7 @@ func TestWaitForC2ResponseDeletesTheCommand(t *testing.T) { //nolint:paralleltes
 		t.Fatalf("ExecC2Command(hostname) error = %v", err)
 	}
 
-	if _, err := (Minimega{}).WaitForC2Response(C2NS("exp"), C2CommandID(id)); err != nil {
+	if _, err := (Minimega{}).WaitForC2Response(C2NS("exp"), C2VM("vm1"), C2CommandID(id)); err != nil {
 		t.Errorf("WaitForC2Response(%s) error = %v", id, err)
 	}
 
@@ -166,7 +184,7 @@ func TestWaitForC2ResponseDeletesTheCommand(t *testing.T) { //nolint:paralleltes
 		t.Fatal("ExecC2Command and WaitForC2Response sent no cc commands")
 	}
 
-	if last, want := cmds[len(cmds)-1], "cc delete command "+id; last != want {
+	if last, want := cmds[len(cmds)-1], deletePrefixed; last != want {
 		t.Errorf("WaitForC2Response(%s) sent %q last, want %q", id, last, want)
 	}
 }
@@ -307,7 +325,7 @@ func TestExecC2CommandMoreOptions(t *testing.T) { //nolint:paralleltest // share
 		"sends a file and waits": {
 			opts:   []C2Option{C2VM("vm1"), C2SendFile("a.sh"), C2Wait()},
 			wantID: "1",
-			want:   []string{"cc filter uuid=uuid-vm1", "cc send a.sh", clearCCFilterCmd, "cc delete command 1"},
+			want:   []string{"cc filter uuid=uuid-vm1", "cc send a.sh", clearCCFilterCmd, deletePrefixed},
 		},
 		"tests a connection without waiting": {
 			opts:   []C2Option{C2VM("vm1"), C2TestConn("tcp 10.0.0.1 22")},
