@@ -3479,7 +3479,7 @@
 <li>Be an executable file.</li>
 <li>Be in the <code>PATH</code> of the user running phēnix.</li>
 </ol>
-<p>Scorch runs the executable for each component type that is not a <a href="#built-in-components">built-in component</a>. If the executable is not in the <code>PATH</code>, the component fails. <a href="../doctor/#checks">phenix doctor</a> lists the components in the <code>PATH</code> and warns when a scenario uses one that is not installed.</p>
+<p>Scorch runs the executable for each component type that is not a <a href="#built-in-components">built-in component</a>. If the executable is not in the <code>PATH</code>, the component fails. <a href="../doctor/#checks">phenix doctor</a> lists the components in the <code>PATH</code> and warns when a scenario uses a component that is not installed.</p>
 <p>When the Scorch app executes a Scorch component, it will pass a number of positional arguments to the component via the command line, as well as the JSON representation of the experiment the component is to be executed against via STDIN. The positional arguments passed are as follows:</p>
 <ol>
 <li>run stage (<code>configure</code>, <code>start</code>, <code>stop</code>, or <code>cleanup</code>)</li>
@@ -3527,7 +3527,7 @@
 <li><code>expNameAsIndexName</code>: if <code>true</code>, Scorch sets the Elasticsearch index to <code>experiment-&lt;experiment-name&gt;</code>.</li>
 </ul>
 <p>A run can have its own <code>filebeat</code> block, which replaces the block of the app for that run. Scorch starts Filebeat only if the block of the app has <code>enabled: true</code>.</p>
-<p>The <code>filebeat.inputs</code> of a component are Filebeat inputs. Scorch uses only the file name of each path, and reads that file in each <code>loop-&lt;loop&gt;-count-&lt;count&gt;</code> directory of the component. Thus, a component must write its data to <code>scorch/run-&lt;run&gt;/&lt;component-name&gt;/loop-&lt;loop&gt;-count-&lt;count&gt;/</code> in the files of the experiment (<code>PHENIX_FILES_DIR</code>). Scorch sets <code>scan_frequency</code> to <code>5s</code>, sets <code>close_inactive</code> to <code>5s</code> unless the input sets it, and adds the <code>scorch.itername</code> and <code>scorch.output_file</code> fields. After the run, Scorch waits for Filebeat to finish reading the files, then stops it.</p>
+<p>The <code>filebeat.inputs</code> of a component are Filebeat inputs. Scorch uses only the file name of each path. It reads that file in each <code>loop-&lt;loop&gt;-count-&lt;count&gt;</code> directory of the component. Thus, a component must write its data to <code>scorch/run-&lt;run&gt;/&lt;component-name&gt;/loop-&lt;loop&gt;-count-&lt;count&gt;/</code> in the files of the experiment (<code>PHENIX_FILES_DIR</code>). Scorch sets <code>scan_frequency</code> to <code>5s</code>. It sets <code>close_inactive</code> to <code>5s</code> unless the input sets it. It also adds the <code>scorch.itername</code> and <code>scorch.output_file</code> fields. After the run, Scorch waits for Filebeat to finish reading the files, then stops it.</p>
 <p>See the <a href="#example-configuration">example configuration</a> below for examples of how Filebeat and Filebeat inputs are configured in the Scorch app configuration.</p>
 <h2 id="built-in-components">Built-in Components<a class="headerlink" href="#built-in-components" title="Permanent link">¶</a></h2>
 <p>The following Scorch component types are considered <code>core</code> components, in that they are included in the main phēnix repository and are available for use in Scorch app configurations by default.</p>
@@ -3559,7 +3559,7 @@
 </table>
 <h3 id="break-component"><code>break</code> Component<a class="headerlink" href="#break-component" title="Permanent link">¶</a></h3>
 <p>The <code>break</code> component is comparable to a source code break point when debugging an application in that it pauses execution of the current Scorch run until a user exits the break. While the <code>break</code> component is running, users have access to a shell on the server running phēnix as the user running phēnix. The first user to access the shell via the terminal modal in the UI whose role may create <code>experiments/trigger</code> (the permission that starts a run) will have read-write access and can exit the break. Every other user whose role may get the experiment has read-only access but will get live updates as the user with read-write access uses the terminal.</p>
-<p>The terminal has an <code>Exit</code> button for the user with read-write access, which exits the terminal and ends the break. Users with read-only access have a <code>Close</code> button, which closes the terminal window but does not exit the terminal. If the run executes in the process of <a href="../cli/experiment/#phenix-experiment-scorch">phenix experiment scorch</a> (<code>phenix ui</code> is not running), the shell opens in the terminal of that command.</p>
+<p>The terminal has an <code>Exit</code> button for the user with read-write access. The button exits the terminal and ends the break. Users with read-only access have a <code>Close</code> button. The button closes the terminal window but does not exit the terminal. If <code>phenix ui</code> is not running, the run executes in the process of <a href="../cli/experiment/#phenix-experiment-scorch">phenix experiment scorch</a>. In this case, the shell opens in the terminal of that command.</p>
 <p>It's possible to configure the <code>break</code> component in the Scorch app configuration to create a minimega tap when the component is executed. When the component exits, the tap will be deleted. In addition to the tap, external network access can also be configured (e.g., Internet access). With a tap, the shell runs in the network namespace of the tap.</p>
 <table>
 <thead>
@@ -3672,8 +3672,7 @@ experiment to misbehave or fail.</p>
 health checks are run, and can also be configured to fail if any of the health
 checks fail. The log level can also be configured, which will limit what logs
 get sent to the component's UI modal while the component is running.</p>
-<p>The State of Health app must be configured in the scenario, and must have run
-after the experiment started. If not, the component fails.</p>
+<p>You must configure the State of Health app in the scenario. Before the component runs, the app must run after the experiment starts. If it does not, the component fails.</p>
 <table>
 <thead>
 <tr>
@@ -3710,9 +3709,7 @@ after the experiment started. If not, the component fails.</p>
 </tr>
 </tbody>
 </table>
-<p>Each stage of the component writes its check results to
-<code>scorch/run-&lt;run&gt;/&lt;component&gt;/loop-&lt;loop&gt;-count-&lt;count&gt;/soh-&lt;stage&gt;.json</code> in the
-experiment's files (for example, <code>soh-start.json</code>).</p>
+<p>Each stage of the component writes its check results to <code>scorch/run-&lt;run&gt;/&lt;component&gt;/loop-&lt;loop&gt;-count-&lt;count&gt;/soh-&lt;stage&gt;.json</code> in the files of the experiment (for example, <code>soh-start.json</code>).</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">spec</span><span class="p">:</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">apps</span><span class="p">:</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scorch</span>
@@ -3784,7 +3781,7 @@ experiment's files (for example, <code>soh-start.json</code>).</p>
 </tr>
 </tbody>
 </table>
-<p>The <a href="../apps/#tap-app">tap app</a> section tells how phēnix creates a tap in a network namespace and gives it external network access.</p>
+<p>The <a href="../apps/#tap-app">tap app</a> section explains how phēnix creates a tap in a network namespace and gives it external network access.</p>
 <p>An example of configuring a <code>tap</code> component to create a tap and configure external network access is as follows. The <code>tap</code> component can be configured to run in the <code>start</code> stage (create the tap), the <code>stop</code> stage (delete the tap), and the <code>cleanup</code> stage (delete the tap). Configuring the <code>tap</code> component in the <code>cleanup</code> stage ensures that the tap is deleted even if preceding stages or components fail or if the SCORCH run is cancelled.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">spec</span><span class="p">:</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">apps</span><span class="p">:</span>
@@ -3805,8 +3802,8 @@ experiment's files (for example, <code>soh-start.json</code>).</p>
 </span></code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The <a href="#tap-component"><code>tap</code></a> component puts its tap in a Linux network namespace on the host that runs <code>minimega</code>. The <a href="#break-component"><code>break</code></a> component does the same when it creates a tap. The namespace has the same name as the tap. A <code>tap</code> component tap has a random name that ends in <code>-tapcomp</code>. A <code>break</code> component tap has a random name that ends in <code>-tapbrk</code>.</p>
-<p>Run <code>ip netns list</code> to find the tap name. Use <code>ip netns exec &lt;tap-name&gt; &lt;command&gt;</code> to run a command on the tap. The phenix Docker Compose file runs <code>minimega</code> with host networking and shares <code>/var/run/netns</code> with the host. Thus, you can run these commands on the Docker host.</p>
+<p>The <a href="#tap-component"><code>tap</code></a> component puts its tap in a Linux network namespace on the host that runs <code>minimega</code>. The <a href="#break-component"><code>break</code></a> component does the same when it creates a tap. The namespace has the same name as the tap. The name of a <code>tap</code> component tap is random and ends in <code>-tapcomp</code>. The name of a <code>break</code> component tap is random and ends in <code>-tapbrk</code>.</p>
+<p>To find the tap name, run <code>ip netns list</code>. To run a command on the tap, use <code>ip netns exec &lt;tap-name&gt; &lt;command&gt;</code>. The phenix Docker Compose file runs <code>minimega</code> with host networking and shares <code>/var/run/netns</code> with the host. Because of this, you can run these commands on the Docker host.</p>
 <p>To find the numerical ID of the VLAN that a VLAN alias in the component configuration uses, run <a href="../cli/vlan/#phenix-vlan-alias"><code>phenix vlan alias &lt;experiment-name&gt; &lt;VLAN-alias&gt;</code></a>.</p>
 </div>
 <h2 id="user-defined-components">User-defined Components<a class="headerlink" href="#user-defined-components" title="Permanent link">¶</a></h2>
@@ -3986,7 +3983,7 @@ experiment's files (for example, <code>soh-start.json</code>).</p>
 <li><code>Terminal</code>: if the Scorch app has reached a break point, a terminal will be available — if clicked, a terminal dialog will be opened and is running on the phēnix host system</li>
 <li><code>Find an Experiment</code>: similar to the search fields in other tables within the phēnix UI, it is possible to filter experiment names based on terms entered here</li>
 </ul>
-<p>Each button is only shown if your role permits the action it takes.</p>
+<p>The UI shows each button only if your role permits its action.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../images/scorch_table.png" data-desc-position="bottom"><img alt="SCORCH page with its Experiments, Runs and Running totals and a table of three experiments with their experiment and SCORCH status buttons." src="../images/scorch_table.png"></a></p>
 <h2 id="scorch-pipeline">Scorch Pipeline<a class="headerlink" href="#scorch-pipeline" title="Permanent link">¶</a></h2>
 <p>Scorch pipelines are available from the <a href="#scorch-table">Scorch table</a> in the phēnix UI. The table is sorted by Experiment name by default. Only those experiments with the Scorch app configured in the <a href="../configuration/#scenario">scenario</a> configuration will be listed in the table. It is possible to <em>start</em> or <em>stop</em> an experiment, as well as <em>start</em> or <em>stop</em> a Scorch run. Finally, if a terminal is available when a break point is reached in a running Scorch app, it can be accessed from the table.</p>
@@ -3995,15 +3992,15 @@ experiment's files (for example, <code>soh-start.json</code>).</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../images/pipeline.png" data-desc-position="bottom"><img alt="The baseline run's header, with its stopped tag and its Clear, Download and start buttons, above a pipeline whose components are all uninitialized." src="../images/pipeline.png"></a></p>
 <h3 id="runs-page">Runs Page<a class="headerlink" href="#runs-page" title="Permanent link">¶</a></h3>
 <p>To open an experiment's runs page, click its name in the
-<a href="#scorch-table">Scorch table</a>, or its fire button on the Experiments table or
-the experiment's page.</p>
+<a href="#scorch-table">Scorch table</a>. You can also click its fire button on the
+Experiments table or on the experiment's page.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../images/scorch_runs_page.png" data-desc-position="bottom"><img alt="SCORCH runs page of ics-water-plant with its run totals, the Start all, Stop all and Clear all buttons, and the baseline run's Clear, Cleanup and Download buttons above its pipeline." src="../images/scorch_runs_page.png"></a></p>
-<p><code>Start all</code> starts the runs one after another, <code>Stop all</code> stops the executing
-run and drops the ones waiting to start, and <code>Clear all</code> clears the status of
-every run that isn't running. Each run also has its own buttons:</p>
+<p><code>Start all</code> starts the runs one after another. <code>Stop all</code> stops the executing
+run and drops the runs that wait to start. <code>Clear all</code> clears the status of
+every run that is not running. Each run also has its own buttons:</p>
 <ul>
-<li><code>Clear</code>: forgets the statuses of the run's components, so its pipeline reads as never run</li>
-<li><code>Cleanup</code>: executes only this run's <code>cleanup</code> stage, for example to tear down what a canceled run left behind. It is shown only for a run that has <code>cleanup</code> components.</li>
+<li><code>Clear</code>: forgets the statuses of the run's components. The pipeline of the run then shows as never run.</li>
+<li><code>Cleanup</code>: executes only the <code>cleanup</code> stage of this run, for example to tear down what a canceled run left behind. It shows only for a run that has <code>cleanup</code> components.</li>
 <li><code>Download</code>: the archives of the run's artifacts. Each time a run finishes, Scorch archives what it wrote to <code>scorch-run-&lt;run&gt;_&lt;start&gt;.tgz</code> in the experiment's files. The archive also holds a <code>&lt;experiment&gt;-scorch-run-&lt;run&gt;-&lt;start&gt;.json</code> file with the run's name, start and end times, and the phēnix and minimega versions. From the command line, use <a href="../cli/experiment/#phenix-experiment-files-get">phenix experiment files get</a>.</li>
 <li>the start or stop button: starts the run, or stops it while it executes</li>
 </ul>
@@ -4043,14 +4040,8 @@ every run that isn't running. Each run also has its own buttons:</p>
 <p>If a component fails, the Scorch app will skip the remaining components involved in the current execution stage and jump to the next appropriate stage to complete the Scorch run. For example, if a component fails in the <code>Configure</code> stage the Scorch app will jump to the <code>Cleanup</code> stage, and if a component fails in the <code>Start</code> stage Scorch will jump to the <code>Stop</code> stage (skipping execution of any configured loops in either case). If a component fails in the <code>stop</code> or <code>cleanup</code> stage, Scorch still executes the remaining components of that stage, and the run fails.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../images/failed.png" data-desc-position="bottom"><img alt="A failed run: the configure stage and its trafficgen component show failure, and snort and the start stage are not reached." class="center" src="../images/failed.png" width="300"></a></p>
 <h3 id="command-line">Command Line<a class="headerlink" href="#command-line" title="Permanent link">¶</a></h3>
-<p><code>phenix exp scorch</code> starts a Scorch run (<code>--run</code>, 0 by default), prints its
-progress, and exits with an error if the run fails. If <a href="../cli/ui/#phenix-ui">phenix ui</a> is running,
-the server executes the run, so the web UI shows it and Ctrl+C cancels it.
-Otherwise the run executes in the command's own process, and the web UI
-doesn't show it.</p>
-<p>With <code>phenix ui</code> running, you can instead act on the run with one of
-<code>--status</code>, <code>--cancel</code>, <code>--cleanup</code> (runs only the <code>cleanup</code> stage) or
-<code>--clear</code> (see <a href="../cli/experiment/#phenix-experiment-scorch">phenix experiment scorch</a>):</p>
+<p><code>phenix exp scorch</code> starts a Scorch run (<code>--run</code>, 0 by default). It prints the progress of the run and exits with an error if the run fails. If <a href="../cli/ui/#phenix-ui">phenix ui</a> is running, the server executes the run. The web UI then shows the run, and Ctrl+C cancels it. If <code>phenix ui</code> is not running, the run executes in the process of the command. The web UI does not show the run.</p>
+<p>If <code>phenix ui</code> is running, you can use one of <code>--status</code>, <code>--cancel</code>, <code>--cleanup</code> (runs only the <code>cleanup</code> stage) or <code>--clear</code> to act on the run instead (see <a href="../cli/experiment/#phenix-experiment-scorch">phenix experiment scorch</a>):</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>phenix<span class="w"> </span>exp<span class="w"> </span>scorch<span class="w"> </span>my-exp<span class="w"> </span>--run<span class="w"> </span><span class="m">1</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>phenix<span class="w"> </span>exp<span class="w"> </span>scorch<span class="w"> </span>my-exp<span class="w"> </span>--run<span class="w"> </span><span class="m">1</span><span class="w"> </span>--status
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>phenix<span class="w"> </span>exp<span class="w"> </span>scorch<span class="w"> </span>my-exp<span class="w"> </span>--run<span class="w"> </span><span class="m">1</span><span class="w"> </span>--status<span class="w"> </span>-o<span class="w"> </span>json
@@ -4240,13 +4231,13 @@ doesn't show it.</p>
 </span></code></pre></div>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
-<li><a href="../cli/experiment/#phenix-experiment-scorch">phenix experiment scorch</a>: start, follow, cancel or clean up a run.</li>
+<li><a href="../cli/experiment/#phenix-experiment-scorch">phenix experiment scorch</a>: start, follow, cancel, or clean up a run.</li>
 <li><a href="../cli/util/#phenix-util-scorch-json">phenix util scorch-json</a>: print the JSON that a component reads.</li>
-<li><a href="../configuration/#scenario">Scenario</a>: the config that holds the Scorch app.</li>
+<li><a href="../configuration/#scenario">Scenario</a>: the configuration that holds the Scorch app.</li>
 <li><a href="../apps/#additional-core-apps">Apps</a>: Scorch and the other core apps.</li>
 <li><a href="../state-of-health/">State of Health</a>: the app that the <code>soh</code> component runs.</li>
 <li><a href="../examples/">Example Applications</a>: user apps that follow the same logging contract as a component.</li>
-<li><a href="../troubleshooting/#apps-or-a-scorch-run-stay-marked-as-running">Troubleshooting</a>: when a run stays marked as running.</li>
+<li><a href="../troubleshooting/#apps-or-a-scorch-run-stay-marked-as-running">Troubleshooting</a>: what to read when a run stays marked as running.</li>
 </ul>
 
 
