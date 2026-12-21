@@ -445,6 +445,7 @@ func TestVMCopy(t *testing.T) {
 			Networks:    []string{"EXP_1"},
 			IfaceNames:  []string{"eth0"},
 			Taps:        []string{"mega_tap1"},
+			MACs:        []string{"00:00:00:00:00:01"},
 			Captures:    []Capture{{VM: "vm1", Interface: 0, Filepath: "/a.pcap"}},
 			Tags:        map[string]string{"k": "v"},
 			Labels:      map[string]string{"k": "v"},
@@ -468,6 +469,7 @@ func TestVMCopy(t *testing.T) {
 		{field: "Networks", change: func(cp VM) { cp.Networks[0] = "x" }},
 		{field: "IfaceNames", change: func(cp VM) { cp.IfaceNames[0] = "x" }},
 		{field: "Taps", change: func(cp VM) { cp.Taps[0] = "x" }},
+		{field: "MACs", change: func(cp VM) { cp.MACs[0] = "x" }},
 		{field: "Captures", change: func(cp VM) { cp.Captures[0].Filepath = "x" }},
 		{field: "Tags", change: func(cp VM) { cp.Tags["k"], cp.Tags["new"] = "x", "x" }},
 		{field: "Labels", change: func(cp VM) { cp.Labels["k"], cp.Labels["new"] = "x", "x" }},
@@ -495,7 +497,7 @@ func TestVMCopy(t *testing.T) {
 		got := VM{Name: "vm1"}.Copy()
 
 		want := VM{
-			Name: "vm1", IPv4: []string{}, Networks: []string{}, IfaceNames: []string{}, Taps: []string{},
+			Name: "vm1", IPv4: []string{}, Networks: []string{}, IfaceNames: []string{}, Taps: []string{}, MACs: []string{},
 			Captures: []Capture{}, Tags: map[string]string{},
 		}
 

@@ -536,6 +536,27 @@ func TestCloneVMsKeepsNilAndCopies(t *testing.T) {
 	}
 }
 
+func TestVMFromRowKeepsInterfacesAligned(t *testing.T) {
+	t.Parallel()
+
+	vm, _, _ := vmFromRow(map[string]string{
+		"vlan": "[EXP_1 (101), EXP_2 (102)]",
+		"tap":  "[mega_tap1, mega_tap2]",
+		"mac":  "[00:00:00:00:00:01, 00:00:00:00:00:02]",
+	})
+
+	got := [][]string{vm.Networks, vm.Taps, vm.MACs}
+	want := [][]string{
+		{"EXP_1 (101)", "EXP_2 (102)"},
+		{"mega_tap1", "mega_tap2"},
+		{"00:00:00:00:00:01", "00:00:00:00:00:02"},
+	}
+
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("vmFromRow() networks, taps and MACs mismatch (-want +got):\n%s", diff)
+	}
+}
+
 func TestParseList(t *testing.T) {
 	t.Parallel()
 

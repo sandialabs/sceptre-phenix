@@ -23965,6 +23965,13 @@ components:
           items:
             type: string
           example: [10.0.0.1]
+        macs:
+          title: MACs
+          type: array
+          description: the VM's MAC address on each interface
+          items:
+            type: string
+          example: ['00:16:3e:00:00:01']
         cpus:
           title: CPUs
           type: integer

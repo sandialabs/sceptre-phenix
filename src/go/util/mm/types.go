@@ -3,8 +3,10 @@ package mm
 import (
 	"errors"
 	"maps"
+	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -225,6 +227,7 @@ type VM struct {
 	DoNotBoot       bool              `json:"dnb"`
 	Networks        []string          `json:"networks"`
 	Taps            []string          `json:"taps"`
+	MACs            []string          `json:"macs"`
 	Captures        []Capture         `json:"captures"`
 	State           string            `json:"state"`
 	Running         bool              `json:"running"`
@@ -256,6 +259,23 @@ type VM struct {
 	UUID string `json:"-"`
 }
 
+// vlanIDRegex reads the VLAN ID minimega gives a network: "EXP_1 (101)", or a
+// bare "101" for a VLAN with no alias.
+var vlanIDRegex = regexp.MustCompile(`^(\d+)$|\((\d+)\)$`)
+
+// VLANID returns the VLAN ID of one of a VM's Networks. It reports false for a
+// network without one, such as a disconnected interface.
+func VLANID(network string) (int, bool) {
+	match := vlanIDRegex.FindStringSubmatch(network)
+	if match == nil {
+		return 0, false
+	}
+
+	id, err := strconv.Atoi(match[1] + match[2])
+
+	return id, err == nil
+}
+
 // OnAnyHost reports whether the VM runs on one of hosts, named exactly as
 // minimega reports them; a VM with no host matches none.
 func (v VM) OnAnyHost(hosts []string) bool {
@@ -279,6 +299,9 @@ func (v VM) Copy() VM {
 
 	vm.Taps = make([]string, len(v.Taps))
 	copy(vm.Taps, v.Taps)
+
+	vm.MACs = make([]string, len(v.MACs))
+	copy(vm.MACs, v.MACs)
 
 	// This works because the Capture struct is only made up of primitives.
 	vm.Captures = make([]Capture, len(v.Captures))

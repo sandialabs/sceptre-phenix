@@ -7,7 +7,6 @@ import (
 	"maps"
 	"math"
 	"net/netip"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -38,10 +37,6 @@ const (
 	ramColumn       = "ram"
 	partitionColumn = "inject_partition"
 )
-
-// vlanIDRegex reads the VLAN ID minimega gives a network: "EXP_1 (101)", or a
-// bare "101" for a VLAN with no alias.
-var vlanIDRegex = regexp.MustCompile(`^(\d+)$|\((\d+)\)$`)
 
 // VMLabel is one key=value label a VM may carry.
 type VMLabel struct {
@@ -235,12 +230,7 @@ func vlanIDs(vm mm.VM) []int {
 	ids := make([]int, 0, len(vm.Networks))
 
 	for _, network := range vm.Networks {
-		match := vlanIDRegex.FindStringSubmatch(network)
-		if match == nil {
-			continue
-		}
-
-		if id, err := strconv.Atoi(match[1] + match[2]); err == nil {
+		if id, ok := mm.VLANID(network); ok {
 			ids = append(ids, id)
 		}
 	}
