@@ -55,7 +55,7 @@ func (c *c2Cluster) reply(cmd mmtest.Command) []*minicli.Response {
 		if cmd.Base == clearCCFilterCmd {
 			c.filter = ""
 		}
-	case strings.HasPrefix(cmd.Base, "cc exec "), strings.HasPrefix(cmd.Base, "cc send "),
+	case strings.HasPrefix(cmd.Base, "cc exec-once "), strings.HasPrefix(cmd.Base, "cc send "),
 		strings.HasPrefix(cmd.Base, "cc test-conn "):
 		if c.hold != nil {
 			<-c.hold
@@ -81,7 +81,7 @@ func ccSequence(cmds []mmtest.Command) []string {
 	for _, cmd := range cmds {
 		switch {
 		case strings.HasPrefix(cmd.Base, "cc filter "), cmd.Base == clearCCFilterCmd,
-			strings.HasPrefix(cmd.Base, "cc exec "), strings.HasPrefix(cmd.Base, "cc send "),
+			strings.HasPrefix(cmd.Base, "cc exec-once "), strings.HasPrefix(cmd.Base, "cc send "),
 			strings.HasPrefix(cmd.Base, "cc test-conn "), strings.HasPrefix(cmd.Base, "cc delete "),
 			strings.HasPrefix(cmd.Base, "mesh send ") && strings.Contains(cmd.Base, " cc delete "),
 			strings.HasPrefix(cmd.Base, "cc mount"),
@@ -99,28 +99,28 @@ func TestExecC2Command(t *testing.T) { //nolint:paralleltest // shares the fake 
 		wantID string
 		want   []string
 	}{
-		"runs a command with the VM's filter and deletes it once waited on": {
+		"runs a command once with the VM's filter and waits for it": {
 			opts:   []C2Option{C2VM("vm1"), C2IDClientsByUUID(), C2Command("hostname"), C2Wait()},
 			wantID: "1",
-			want:   []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd, "cc delete command 1"},
+			want:   []string{"cc filter uuid=uuid-vm1", "cc exec-once hostname", clearCCFilterCmd},
 		},
 		"leaves a command not waited on": {
 			opts:   []C2Option{C2VM("vm1"), C2Command("hostname")},
 			wantID: "1",
-			want:   []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd},
+			want:   []string{"cc filter uuid=uuid-vm1", "cc exec-once hostname", clearCCFilterCmd},
 		},
 		"sends a file and waits for it before running a command": {
 			opts:   []C2Option{C2VM("vm1"), C2SendFile("script.sh"), C2Command("bash script.sh")},
 			wantID: "2",
 			want: []string{
-				"cc filter uuid=uuid-vm1", "cc send script.sh", clearCCFilterCmd, "cc delete command 1",
-				"cc filter uuid=uuid-vm1", "cc exec bash script.sh", clearCCFilterCmd,
+				"cc filter uuid=uuid-vm1", "cc send script.sh", clearCCFilterCmd,
+				"cc filter uuid=uuid-vm1", "cc exec-once bash script.sh", clearCCFilterCmd,
 			},
 		},
 		"tests a connection": {
 			opts:   []C2Option{C2VM("vm1"), C2TestConn("tcp 10.0.0.1 22"), C2Wait()},
 			wantID: "1",
-			want:   []string{"cc filter uuid=uuid-vm1", "cc test-conn tcp 10.0.0.1 22", clearCCFilterCmd, "cc delete command 1"},
+			want:   []string{"cc filter uuid=uuid-vm1", "cc test-conn tcp 10.0.0.1 22", clearCCFilterCmd},
 		},
 		"unmounts without a filter": {
 			opts:   []C2Option{C2VM("vm1"), C2Unmount(), C2SkipActiveClientCheck(true)},
@@ -145,29 +145,6 @@ func TestExecC2Command(t *testing.T) { //nolint:paralleltest // shares the fake 
 				t.Errorf("ExecC2Command() sent cc commands mismatch (-want +got):\n%s", diff)
 			}
 		})
-	}
-}
-
-func TestWaitForC2ResponseDeletesTheCommand(t *testing.T) { //nolint:paralleltest // shares the fake minimega
-	received := useFakeMinimega(t, new(c2Cluster).reply)
-	useFastPolling(t, time.Millisecond)
-
-	id, err := (Minimega{}).ExecC2Command(C2NS("exp"), C2VM("vm1"), C2Command("hostname"))
-	if err != nil {
-		t.Fatalf("ExecC2Command(hostname) error = %v", err)
-	}
-
-	if _, err := (Minimega{}).WaitForC2Response(C2NS("exp"), C2CommandID(id)); err != nil {
-		t.Errorf("WaitForC2Response(%s) error = %v", id, err)
-	}
-
-	cmds := ccSequence(received())
-	if len(cmds) == 0 {
-		t.Fatal("ExecC2Command and WaitForC2Response sent no cc commands")
-	}
-
-	if last, want := cmds[len(cmds)-1], "cc delete command "+id; last != want {
-		t.Errorf("WaitForC2Response(%s) sent %q last, want %q", id, last, want)
 	}
 }
 
@@ -219,7 +196,7 @@ func TestExecC2CommandSerializesFilterPerNamespace(t *testing.T) { //nolint:para
 	}
 
 	for i := 0; i < len(seq); i += 3 {
-		if !strings.HasPrefix(seq[i], "cc filter uuid=") || seq[i+1] != "cc exec hostname" ||
+		if !strings.HasPrefix(seq[i], "cc filter uuid=") || seq[i+1] != "cc exec-once hostname" ||
 			seq[i+2] != clearCCFilterCmd {
 			t.Errorf("%d concurrent ExecC2Command calls interleaved filter, exec and clear: %q", callers, seq)
 
@@ -238,13 +215,13 @@ func TestExecC2CommandLeavesFilterAfterTimeout(t *testing.T) { //nolint:parallel
 	_, err := (Minimega{}).ExecC2Command(
 		C2NS("exp"), C2VM("vm1"), C2Command("hostname"), C2Timeout(50*time.Millisecond),
 	)
-	if err == nil || !strings.Contains(err.Error(), "timeout running 'cc exec hostname'") {
+	if err == nil || !strings.Contains(err.Error(), "timeout running 'cc exec-once hostname'") {
 		t.Errorf("ExecC2Command(hostname, 50ms timeout) error = %v, want a timeout", err)
 	}
 
 	// The unanswered exec may still be posted; clearing the filter now could
 	// let it reach every VM.
-	want := []string{"cc filter uuid=uuid-vm1", "cc exec hostname"}
+	want := []string{"cc filter uuid=uuid-vm1", "cc exec-once hostname"}
 	if diff := cmp.Diff(want, ccSequence(received())); diff != "" {
 		t.Errorf("ExecC2Command(hostname, 50ms timeout) sent cc commands mismatch (-want +got):\n%s", diff)
 	}
@@ -297,7 +274,7 @@ func TestExecC2CommandMoreOptions(t *testing.T) { //nolint:paralleltest // share
 		"filters by name without a UUID": {
 			opts:   []C2Option{C2VM("vm1"), C2SkipActiveClientCheck(true), C2Command("hostname")},
 			wantID: "1",
-			want:   []string{"cc filter name=vm1", "cc exec hostname", clearCCFilterCmd},
+			want:   []string{"cc filter name=vm1", "cc exec-once hostname", clearCCFilterCmd},
 		},
 		"sends a file without waiting": {
 			opts:   []C2Option{C2VM("vm1"), C2SendFile("a.sh")},
@@ -307,7 +284,7 @@ func TestExecC2CommandMoreOptions(t *testing.T) { //nolint:paralleltest // share
 		"sends a file and waits": {
 			opts:   []C2Option{C2VM("vm1"), C2SendFile("a.sh"), C2Wait()},
 			wantID: "1",
-			want:   []string{"cc filter uuid=uuid-vm1", "cc send a.sh", clearCCFilterCmd, "cc delete command 1"},
+			want:   []string{"cc filter uuid=uuid-vm1", "cc send a.sh", clearCCFilterCmd},
 		},
 		"tests a connection without waiting": {
 			opts:   []C2Option{C2VM("vm1"), C2TestConn("tcp 10.0.0.1 22")},
@@ -364,12 +341,12 @@ func TestExecC2CommandReportsErrors(t *testing.T) { //nolint:paralleltest // sha
 			want: []string{"cc filter uuid=uuid-vm1"}, wantMsg: "setting host filter to vm1",
 		},
 		"a failed command": {
-			opts: []C2Option{C2Command("hostname")}, failing: "cc exec hostname",
-			want: []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd}, wantMsg: "boom",
+			opts: []C2Option{C2Command("hostname")}, failing: "cc exec-once hostname",
+			want: []string{"cc filter uuid=uuid-vm1", "cc exec-once hostname", clearCCFilterCmd}, wantMsg: "boom",
 		},
 		"a failed clear": {
 			opts: []C2Option{C2Command("hostname")}, failing: clearCCFilterCmd,
-			want: []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd},
+			want: []string{"cc filter uuid=uuid-vm1", "cc exec-once hostname", clearCCFilterCmd},
 		},
 		"a failed file": {
 			opts: []C2Option{C2SendFile("a.sh"), C2Command("bash a.sh")}, failing: "cc send a.sh",

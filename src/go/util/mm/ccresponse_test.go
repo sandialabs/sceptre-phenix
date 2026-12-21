@@ -681,11 +681,11 @@ func TestC2ResponseWaitGraces(t *testing.T) { //nolint:paralleltest // shares th
 			gone bool
 		)
 
-		received := useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+		useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
 			mu.Lock()
 			defer mu.Unlock()
 
-			if strings.HasPrefix(cmd.Base, "cc exec ") {
+			if strings.HasPrefix(cmd.Base, "cc exec-once ") {
 				gone = true
 			}
 
@@ -704,10 +704,6 @@ func TestC2ResponseWaitGraces(t *testing.T) { //nolint:paralleltest // shares th
 		)
 		if !errors.Is(err, ErrC2ClientNotActive) {
 			t.Errorf("ExecC2Command(vm1, wait, client gone) error = %v, want %v", err, ErrC2ClientNotActive)
-		}
-
-		if got := mmtest.Count(received(), meshDelete("1")); got != 1 {
-			t.Errorf("ExecC2Command(vm1, wait, client gone) sent %d %q, want 1", got, meshDelete("1"))
 		}
 	})
 }

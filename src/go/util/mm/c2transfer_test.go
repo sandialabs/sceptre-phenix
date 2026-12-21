@@ -22,7 +22,7 @@ func transferCluster(exitcode string) mmtest.Handler {
 	return func(cmd mmtest.Command) []*minicli.Response {
 		switch {
 		case strings.HasPrefix(cmd.Base, "cc recv "):
-			return cluster.reply(mmtest.Command{Raw: cmd.Raw, Namespace: cmd.Namespace, Base: "cc exec recv"})
+			return cluster.reply(mmtest.Command{Raw: cmd.Raw, Namespace: cmd.Namespace, Base: "cc exec-once recv"})
 		case strings.HasPrefix(cmd.Base, "cc exitcode "):
 			if exitcode == "" {
 				return []*minicli.Response{mmtest.Error("head", `invalid command: "cc exitcode"`)}
@@ -61,7 +61,7 @@ func TestExecC2CommandReceivesAFile(t *testing.T) { //nolint:paralleltest // sha
 		t.Fatalf("ExecC2Command(recv /etc/hosts) = %q, %v, want 1, nil", id, err)
 	}
 
-	if diff := cmp.Diff([]string{"cc recv /etc/hosts", "cc delete command 1"}, transferSequence(received())); diff != "" {
+	if diff := cmp.Diff([]string{"cc recv /etc/hosts"}, transferSequence(received())); diff != "" {
 		t.Errorf("ExecC2Command(recv) sent commands mismatch (-want +got):\n%s", diff)
 	}
 

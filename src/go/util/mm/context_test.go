@@ -184,7 +184,7 @@ func TestChangesFinishOnceStarted(t *testing.T) { //nolint:paralleltest // share
 
 				return err
 			},
-			want: []string{"cc filter uuid=uuid-vm1", "cc exec hostname", clearCCFilterCmd},
+			want: []string{"cc filter uuid=uuid-vm1", "cc exec-once hostname", clearCCFilterCmd},
 		},
 	}
 
