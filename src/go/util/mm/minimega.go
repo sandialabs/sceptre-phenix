@@ -548,7 +548,7 @@ func vmInfoCommand(o options) *mmcli.Command {
 	cmd := mmcli.NewNamespacedCommand(o.ns)
 	cmd.Command = vmInfoCmd
 	cmd.Columns = []string{
-		"uuid", hostColumn, "name", stateColumn, "uptime", "vlan", "tap", "ip", "memory", "vcpus", "disks",
+		"uuid", hostColumn, "name", stateColumn, "uptime", "vlan", "tap", "mac", "ip", "memory", "vcpus", "disks",
 		"snapshot", "cdrom", "tags",
 	}
 
@@ -604,6 +604,7 @@ func vmFromRow(row map[string]string) (VM, time.Duration, error) {
 		CdRom:    row["cdrom"],
 		Networks: parseList(row["vlan"]),
 		Taps:     parseList(row["tap"]),
+		MACs:     parseList(row["mac"]),
 		IPv4:     parseList(row["ip"]),
 	}
 

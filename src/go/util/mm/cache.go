@@ -234,6 +234,7 @@ func cloneVMs(vms VMs) VMs {
 		vm.IPv4 = slices.Clone(vm.IPv4)
 		vm.Networks = slices.Clone(vm.Networks)
 		vm.Taps = slices.Clone(vm.Taps)
+		vm.MACs = slices.Clone(vm.MACs)
 		vm.Captures = slices.Clone(vm.Captures)
 		vm.IfaceNames = slices.Clone(vm.IfaceNames)
 		vm.Tags = maps.Clone(vm.Tags)
