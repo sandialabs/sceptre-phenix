@@ -1,3 +1,23 @@
+# [2026.12.21](https://github.com/sandialabs/sceptre-phenix/compare/v2026.12.18...v2026.12.21) - 2026-12-21
+
+### 🚀 Features
+
+- _(topology)_ add phenix topology command and REST API for network segments [_(61df5c50)_](https://github.com/sandialabs/sceptre-phenix/commit/61df5c50f2757b0ba763042b8d3377da46435790) ([PR 669](https://github.com/sandialabs/sceptre-phenix/pull/669))
+
+- _(mm)_ return each VM's MACs from GetVMInfo [_(e07ec33c)_](https://github.com/sandialabs/sceptre-phenix/commit/e07ec33cc303a24a19d4b7061fed809744ae39fb) ([PR 682](https://github.com/sandialabs/sceptre-phenix/pull/682))
+
+### 🐛 Bug Fixes
+
+- _(app)_ keep a stop made while a post-start app runs [_(6e2cfca4)_](https://github.com/sandialabs/sceptre-phenix/commit/6e2cfca4e7a41e9c0f98b6c5e7f01f753fa9b443) ([PR 676](https://github.com/sandialabs/sceptre-phenix/pull/676))
+
+- _(tmpl)_ lease DHCP addresses with dhcpcd when dhclient is missing [_(3465be71)_](https://github.com/sandialabs/sceptre-phenix/commit/3465be716a15edba949e69080d42b2c39630a2af) ([PR 679](https://github.com/sandialabs/sceptre-phenix/pull/679))
+
+### 📚 Documentation
+
+- _(scorch)_ rewrite the AI-written Scorch text in plain English [_(fb22b147)_](https://github.com/sandialabs/sceptre-phenix/commit/fb22b14775ab2c8803c85c9e7f3083831e8a6173) ([PR 678](https://github.com/sandialabs/sceptre-phenix/pull/678))
+
+- _(scorch)_ fix the tap note and the snort time field [_(2b92a806)_](https://github.com/sandialabs/sceptre-phenix/commit/2b92a806703fd59f117830dd3706e135b4be6d21) ([PR 677](https://github.com/sandialabs/sceptre-phenix/pull/677))
+
 # [2026.12.18](https://github.com/sandialabs/sceptre-phenix/compare/v2026.12.02...v2026.12.18) - 2026-12-18
 
 ### 🚀 Features
