@@ -2,6 +2,7 @@ package tmpl_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -118,6 +119,7 @@ func FuzzMinimegaScriptValidatedValues(f *testing.F) {
 	f.Add("br0", "EXP_1", "e1000", "Broadwell", "$IP", "phenix", "compute1")
 	f.Add("br0", "EXP_1", "e1000", "Broadwell", "10.0.0.2", "file:br", "compute1")
 	f.Add("br0", "EXP_1", "e1000", "Broadwell", "10.0.0.2", "phenix", "$HOST")
+	f.Add("br0", "EXP_1", "e1000", "Broadwell", "10.0.0.2", "phenix", "compute1\nvm start all")
 	f.Add("br0", "a$(b)", "e1000", "Broadwell", "10.0.0.2", "phenix", "compute$")
 
 	f.Fuzz(func(t *testing.T, bridge, vlan, driver, cpu, address, defaultBridge, host string) {
@@ -131,7 +133,11 @@ func FuzzMinimegaScriptValidatedValues(f *testing.F) {
 		spec.SchedulesF = map[string]string{"host-01": host}
 
 		if err := spec.Init(); err != nil {
-			for _, value := range []string{bridge, vlan, driver, cpu, address, defaultBridge, host} {
+			if mm.ValidateSchedule("host-01", host) != nil {
+				return // refused a host minimega would not take
+			}
+
+			for _, value := range []string{bridge, vlan, driver, cpu, address, defaultBridge} {
 				if mm.ValidateUnexpanded(value) != nil {
 					return // refused a value minimega would change
 				}
@@ -144,6 +150,15 @@ func FuzzMinimegaScriptValidatedValues(f *testing.F) {
 			t.Skip("refused for another reason")
 		}
 
-		checkUnexpanded(t, renderScript(t, spec))
+		lines := renderScript(t, spec)
+		checkUnexpanded(t, lines)
+
+		if host == "" {
+			return
+		}
+
+		if want := "vm config schedule " + host; !slices.Contains(lines, want) {
+			t.Errorf("script has no line %q", want)
+		}
 	})
 }

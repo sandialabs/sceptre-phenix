@@ -473,7 +473,8 @@ phēnix cannot keep each change:
 * At the end of a `post-start` stage, phēnix stores the status of the app, also
   when the stage did not change it.
 
-If a stage fails, phēnix does not store its spec changes.
+If a stage fails, phēnix does not store its spec changes. A `cleanup` stage that
+fails still stores them, unless you stopped it.
 
 **Examples:**
 

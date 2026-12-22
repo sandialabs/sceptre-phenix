@@ -9,6 +9,7 @@ import (
 
 	"phenix/api/experiment"
 	"phenix/util/common"
+	"phenix/util/mm"
 )
 
 const (
@@ -105,6 +106,10 @@ func (s Spec) Validate() error {
 			"%w: default bridge name %q is longer than %d characters",
 			ErrInvalidSpec, name, experiment.MaxBridgeNameLength,
 		)
+	}
+
+	if err := mm.ValidateSchedules(s.Schedules); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidSpec, err)
 	}
 
 	return nil

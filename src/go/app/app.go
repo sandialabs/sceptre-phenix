@@ -479,11 +479,8 @@ func PlannedApps(exp *types.Experiment, opts ...Option) []string {
 // encountered while applying the apps.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex lifecycle dispatch logic
-func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error {
-	var (
-		options = NewOptions(opts...)
-		err     error
-	)
+func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) (err error) {
+	options := NewOptions(opts...)
 
 	// External apps in this run share one reading of the cluster's hosts and
 	// the experiment's VMs.
@@ -536,6 +533,45 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 		}
 	}
 
+	var refused error
+
+	defer func() {
+		if refused != nil {
+			err = errors.Join(refused, err)
+		}
+	}()
+
+	clearCleanup := func(name string) {
+		pending := exp.Status.AppCleanup()[name]
+		exp.Status.SetAppCleanup(name, false)
+
+		// stored now, because a later app can fail before experiment.Trigger saves
+		if options.Trigger && pending {
+			stored := *exp // UpdateStatus replaces the status of stored, not of exp
+			_ = stored.UpdateStatus(func(s ifaces.ExperimentStatus) { s.SetAppCleanup(name, false) })
+		}
+	}
+
+	// an app whose spec phenix refuses at the cleanup stage did clean up, so the next apps still run
+	refusedAtCleanup := func(name string, begun time.Time, err error) bool {
+		if options.Stage != ActionCleanup || !errors.Is(err, errSpecRefused) {
+			return false
+		}
+
+		refused = errors.Join(refused, fmt.Errorf("applying user app %s for action %s: %w", name, options.Stage, err))
+
+		clearCleanup(name)
+		publish(name, "error", err)
+
+		plog.Error(
+			plog.TypePhenixApp,
+			fmt.Sprintf("[✗] '%s' user app (%s)", name, options.Stage),
+			"duration", stageDuration(begun),
+		)
+
+		return true
+	}
+
 	for _, name := range DefaultApps() {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -570,6 +606,10 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 			continue // silently ignore running stage for default apps
 		case ActionCleanup:
 			err = a.Cleanup(ctx, exp)
+		}
+
+		if refusedAtCleanup(a.Name(), begun, err) {
+			continue
 		}
 
 		if err != nil {
@@ -743,6 +783,10 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				_ = exp.WriteToStore(true)
 			}
 
+			if refusedAtCleanup(a.Name(), begun, err) {
+				continue
+			}
+
 			if err != nil {
 				publish(a.Name(), "error", err)
 
@@ -771,14 +815,7 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 			}
 
 			if options.Stage == ActionCleanup {
-				pending := exp.Status.AppCleanup()[a.Name()]
-				exp.Status.SetAppCleanup(a.Name(), false)
-
-				// stored now, because a later app can fail before experiment.Trigger saves
-				if options.Trigger && pending {
-					stored := *exp // UpdateStatus replaces the status of stored, not of exp
-					_ = stored.UpdateStatus(func(s ifaces.ExperimentStatus) { s.SetAppCleanup(app.Name(), false) })
-				}
+				clearCleanup(a.Name())
 			}
 
 			publish(a.Name(), "success", nil)

@@ -266,15 +266,22 @@ func TestTriggerOfAStageThatChangesNothing(t *testing.T) { //nolint:paralleltest
 	}
 }
 
-// A triggered cleanup stores the cleared cleanup of each app that cleaned up, also when a later app fails.
+// A triggered cleanup stores the changes and the cleared cleanup of each app that cleaned up, also when a later app
+// fails, and keeps a start that another process stores during the stage.
 func TestTriggerCleanupWhenALaterAppFails(t *testing.T) { //nolint:paralleltest // replaces package globals
 	storetest.Use(t)
 
 	names := []string{"test-cleanup-" + strings.ToLower(rand.Text()), "test-cleanup-" + strings.ToLower(rand.Text())}
 	errStage := errors.New("stage failed")
 
-	for i, result := range []error{nil, errStage} {
-		stage := func(*types.Experiment) error { return result }
+	for i, stage := range []func(*types.Experiment) error{
+		func(exp *types.Experiment) error {
+			exp.Spec.SetBaseDir("/data/exp")
+
+			return nil
+		},
+		func(*types.Experiment) error { return errors.Join(setExpStarted(), errStage) },
+	} {
 		if err := app.RegisterUserApp(names[i], func() app.App { return &triggerApp{name: names[i], stage: stage} }); err != nil {
 			t.Fatalf("app.RegisterUserApp(%s) error = %v", names[i], err)
 		}
@@ -290,8 +297,18 @@ func TestTriggerCleanupWhenALaterAppFails(t *testing.T) { //nolint:paralleltest 
 		t.Fatalf("Trigger(exp, cleanup) error = %v, want %v", err, errStage)
 	}
 
+	exp := experimentNamed(t, "exp")
+
 	want := map[string]bool{names[1]: true}
-	if diff := cmp.Diff(want, experimentNamed(t, "exp").Status.AppCleanup()); diff != "" {
+	if diff := cmp.Diff(want, exp.Status.AppCleanup()); diff != "" {
 		t.Errorf("stored cleanup after Trigger mismatch (-want +got):\n%s", diff)
+	}
+
+	if got := exp.Status.StartTime(); got != stopTestStart {
+		t.Errorf("stored start time after Trigger = %q, want %q of the other process", got, stopTestStart)
+	}
+
+	if got := exp.Spec.BaseDir(); got != "/data/exp" {
+		t.Errorf("stored base directory after Trigger = %q, want the one of the app that cleaned up", got)
 	}
 }

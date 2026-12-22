@@ -70,7 +70,8 @@ func UserInput(ctx context.Context, spec ifaces.ExperimentSpec) ([]byte, error) 
 
 // shellOut runs the user scheduler on spec and the cluster hosts, takes the
 // schedules it answers, and returns the warnings it answers in a top-level
-// warnings array; it ignores the rest of what it answers. ctx bounds the
+// warnings array; it ignores the rest of what it answers. It takes no
+// schedule when mm.ValidateChangedSchedules refuses one. ctx bounds the
 // command.
 func (us userScheduler) shellOut(ctx context.Context, spec ifaces.ExperimentSpec) ([]string, error) {
 	cmdName := "phenix-scheduler-" + us.options.Name
@@ -124,6 +125,10 @@ func (us userScheduler) shellOut(ctx context.Context, spec ifaces.ExperimentSpec
 
 	if err := json.Unmarshal(stdOut, &answer); err != nil {
 		return nil, fmt.Errorf("unmarshaling experiment spec from JSON: %w", err)
+	}
+
+	if err := mm.ValidateChangedSchedules(spec.Schedules(), answer.Spec.Schedules); err != nil {
+		return nil, fmt.Errorf("user scheduler %s: %w", us.options.Name, err)
 	}
 
 	maps.Copy(spec.Schedules(), answer.Spec.Schedules)

@@ -59,6 +59,14 @@ func ResetSettings(expName string, vmNames []string) (map[string]error, error) {
 			continue
 		}
 
+		if saved.Host != "" {
+			if err := mm.ValidateSchedule(name, saved.Host); err != nil {
+				vmErrs[name] = err
+
+				continue
+			}
+		}
+
 		resetNode(node, saved)
 		changed = true
 

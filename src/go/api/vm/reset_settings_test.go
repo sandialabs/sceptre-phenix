@@ -2,6 +2,7 @@ package vm_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -101,6 +102,14 @@ func TestResetSettings(t *testing.T) {
 				`"disk":"/images/base.qc2","inject_partition":2,"snapshot":true,"dnb":false,"host":"node1"}}`},
 			wantVMErrs: map[string]error{"nope": mm.ErrVMNotFound, "db": experiment.ErrNoVMDefaults},
 			want:       map[string]resetSettings{"web": savedWeb, "db": changedDB},
+		},
+		{
+			name: "refuses a saved host minimega would not take", vms: []string{"web", "db"},
+			annotations: map[string]string{
+				experiment.VMDefaultsAnnotation: strings.Replace(saved, "node1", `node1\nvm start all`, 1),
+			},
+			wantVMErrs: map[string]error{"web": mm.ErrUnsafeArg},
+			want:       map[string]resetSettings{"web": changedWeb, "db": savedDB},
 		},
 		{
 			name: "refuses a running experiment", vms: []string{"web"}, running: true,

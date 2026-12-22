@@ -130,6 +130,19 @@ func TestUpdate(t *testing.T) { //nolint:maintidx // one table
 			wantSchedules: map[string]string{"other": "compute2"},
 		},
 		{
+			name:      "rejects a host minimega would read as another command",
+			opts:      []vm.UpdateOption{vm.UpdateWithHost("compute1\nvm start all")},
+			schedules: map[string]string{"router": "compute2"},
+			wantErr:   mm.ErrUnsafeArg,
+		},
+		{
+			name:      "clears a stored host minimega would not take, also when another one stays",
+			opts:      []vm.UpdateOption{vm.UpdateWithHost("")},
+			schedules: map[string]string{"router": "compute1\nvm start all", "other": "compute2 x"},
+			wantCPUs:  2, wantLabels: labels, wantAnnotations: annotations,
+			wantSchedules: map[string]string{"other": "compute2 x"},
+		},
+		{
 			name:    "rejects a memory change while the experiment runs",
 			running: true,
 			opts:    []vm.UpdateOption{vm.UpdateWithMem(2048), vm.UpdateWithAnnotations(replaced)},

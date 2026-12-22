@@ -179,7 +179,8 @@ func scheduleErrorStatus(err error) int {
 	case errors.Is(err, experiment.ErrExperimentRunning), errors.Is(err, experiment.ErrExperimentStarting),
 		errors.Is(err, store.ErrConflict), errors.Is(err, scheduler.ErrNoSchedulableHosts):
 		return http.StatusConflict
-	case errors.Is(err, scheduler.ErrUserSchedulerNotFound), errors.Is(err, scheduler.ErrInvalidName):
+	case errors.Is(err, scheduler.ErrUserSchedulerNotFound), errors.Is(err, scheduler.ErrInvalidName),
+		errors.Is(err, mm.ErrUnsafeArg):
 		return http.StatusBadRequest
 	case errors.Is(err, scheduler.ErrTimeout):
 		return http.StatusGatewayTimeout

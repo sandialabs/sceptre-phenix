@@ -427,7 +427,7 @@ func UpdateVMs(w http.ResponseWriter, r *http.Request) error {
 		return weberror.New(http.StatusBadRequest, err.Error())
 	}
 
-	// refused before any VM changes, as minimega could not take the disk or VLAN
+	// refused before any VM changes, as minimega could not take the disk, VLAN or host
 	for _, vmRequest := range req.GetVms() {
 		if err := disk.ValidateMinimegaPath(vmRequest.GetDisk()); err != nil {
 			return weberror.New(http.StatusBadRequest, fmt.Sprintf("VM %s: %v", vmRequest.GetName(), err))
@@ -436,6 +436,12 @@ func UpdateVMs(w http.ResponseWriter, r *http.Request) error {
 		if vlan := vmRequest.GetInterface().GetVlan(); vlan != "" {
 			if err := mm.ValidateArg(vlan); err != nil {
 				return weberror.New(http.StatusBadRequest, fmt.Sprintf("VM %s: VLAN: %v", vmRequest.GetName(), err))
+			}
+		}
+
+		if host := vmRequest.GetHost(); host != "" {
+			if err := mm.ValidateSchedule(vmRequest.GetName(), host); err != nil {
+				return weberror.New(http.StatusBadRequest, fmt.Sprintf("VM %s: %v", vmRequest.GetName(), err))
 			}
 		}
 	}

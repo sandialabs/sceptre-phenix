@@ -559,7 +559,9 @@ func Update(opts ...UpdateOption) error { //nolint:funlen,gocyclo,cyclop  // com
 		if *o.host == "" {
 			delete(exp.Spec.Schedules(), o.vm)
 		} else {
-			_ = exp.Spec.ScheduleNode(o.vm, *o.host)
+			if err := exp.Spec.ScheduleNode(o.vm, *o.host); err != nil {
+				return fmt.Errorf("updating VM %s: %w", o.vm, err)
+			}
 		}
 	}
 

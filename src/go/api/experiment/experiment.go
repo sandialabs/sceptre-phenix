@@ -856,6 +856,11 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		return fmt.Errorf("applying apps to experiment: %w", err)
 	}
 
+	// a schedule stored by an older phenix or set by an app; the script writes each host as a bare argument
+	if err := mm.ValidateSchedules(scriptSchedules(exp.Spec)); err != nil {
+		return fmt.Errorf("checking the experiment's schedules: %w", err)
+	}
+
 	// pre-start apps may change the drives, so the check comes after them and before minimega is told anything
 	timer.begin("disk-check")
 
@@ -1078,6 +1083,24 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	}
 
 	return nil
+}
+
+// scriptSchedules returns the schedules of spec that the minimega script can hold: those of the topology's nodes, but
+// for the external ones.
+func scriptSchedules(spec ifaces.ExperimentSpec) map[string]string {
+	stored, schedules := spec.Schedules(), make(map[string]string)
+
+	for _, node := range spec.Topology().Nodes() {
+		if node.External() {
+			continue
+		}
+
+		if host, ok := stored[node.General().Hostname()]; ok {
+			schedules[node.General().Hostname()] = host
+		}
+	}
+
+	return schedules
 }
 
 // mmStepFailed handles err from a minimega step of Start: it returns err wrapped with step, or with asWarn
@@ -1573,11 +1596,15 @@ func storedBusy(name string) error {
 // each attempt to save, SaveChanges stores nothing, and the error also wraps
 // store.ErrConflict.
 //
-// When a stage fails, Trigger stores no spec or annotation change. The store
-// keeps the running flag and the cleanup flag of each scenario app that ran.
-// Except for configure, it also keeps the status that each of them changed. It
-// keeps no other change of an app, such as one of the VLANs or of the status of
-// another app, also when that app succeeded and a later app failed.
+// When an app fails at the cleanup stage, Trigger still stores what the stage
+// changed, as Stop does, so the apps that cleaned up keep their changes and
+// leave the cleanup queue.
+//
+// When another stage fails, or ctx is done, Trigger stores no spec or annotation
+// change. The store keeps the running flag and the cleanup flag of each scenario
+// app that ran. Except for configure, it also keeps the status that each of them
+// changed. It keeps no other change of an app, such as one of the VLANs or of
+// the status of another app, also when that app succeeded and a later app failed.
 func Trigger(ctx context.Context, name string, stage app.Action, apps ...string) error {
 	if !stage.Valid() {
 		return fmt.Errorf("invalid app lifecycle stage %q", stage)
@@ -1620,7 +1647,15 @@ func Trigger(ctx context.Context, name string, stage app.Action, apps ...string)
 		app.DryRun(exp.DryRun()),
 	)
 	if err != nil {
-		return fmt.Errorf("triggering %s stage for experiment apps: %w", stage, err)
+		err = fmt.Errorf("triggering %s stage for experiment apps: %w", stage, err)
+
+		if stage == app.ActionCleanup && ctx.Err() == nil {
+			if saveErr := exp.SaveChanges(base); saveErr != nil {
+				err = errors.Join(err, fmt.Errorf("saving experiment after triggering %s stage: %w", stage, saveErr))
+			}
+		}
+
+		return err
 	}
 
 	// Running-stage apps persist their status as they execute and reload the

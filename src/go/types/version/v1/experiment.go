@@ -184,13 +184,14 @@ func (e *ExperimentSpec) Init() error {
 		}
 	}
 
-	return e.validateUnexpanded()
+	return e.validateArgs()
 }
 
-// validateUnexpanded returns an error for a value of e that phenix writes into
-// a minimega command or script and that minimega would change (see
-// [mm.ValidateUnexpanded]): the default bridge, VLAN aliases and schedules.
-func (e ExperimentSpec) validateUnexpanded() error {
+// validateArgs returns an error for a value of e that phenix writes into a
+// minimega command or script and that minimega would change: the default bridge
+// and VLAN aliases (see [mm.ValidateUnexpanded]), and the schedules (see
+// [mm.ValidateSchedules]).
+func (e ExperimentSpec) validateArgs() error {
 	if err := mm.ValidateUnexpanded(e.DefaultBridgeF); err != nil {
 		return fmt.Errorf("default bridge: %w", err)
 	}
@@ -201,13 +202,7 @@ func (e ExperimentSpec) validateUnexpanded() error {
 		}
 	}
 
-	for node, host := range e.SchedulesF {
-		if err := mm.ValidateUnexpanded(node + " " + host); err != nil {
-			return fmt.Errorf("schedule of node %q: %w", node, err)
-		}
-	}
-
-	return nil
+	return mm.ValidateSchedules(e.SchedulesF) //nolint:wrapcheck // names the node and the field
 }
 
 func (e ExperimentSpec) ExperimentName() string {
@@ -393,7 +388,13 @@ func (e ExperimentSpec) VerifyScenario(ctx context.Context) error { //nolint:unp
 	return nil
 }
 
-func (e *ExperimentSpec) ScheduleNode(node, host string) error { //nolint:unparam // implements ifaces.ExperimentSpec
+// ScheduleNode sets the cluster host of node. It refuses the values that
+// [mm.ValidateSchedule] refuses, and then changes nothing.
+func (e *ExperimentSpec) ScheduleNode(node, host string) error {
+	if err := mm.ValidateSchedule(node, host); err != nil {
+		return err //nolint:wrapcheck // names the node and the field
+	}
+
 	// a spec decoded without Init has no schedules map
 	if e.SchedulesF == nil {
 		e.SchedulesF = make(map[string]string)

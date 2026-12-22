@@ -536,6 +536,10 @@ func TestResetSettingsError(t *testing.T) {
 	}{
 		{err: experiment.ErrNoVMDefaults, want: experiment.ErrNoVMDefaults.Error()},
 		{err: &mm.VMNotFoundError{Err: errors.New("gone")}, want: "VM a not found in experiment exp"},
+		{
+			err:  mm.ValidateSchedule("a", "h 1"),
+			want: `schedule of node "a": host: ` + mm.ErrUnsafeArg.Error() + `: "h 1" contains ' '`,
+		},
 		{err: errors.New("other"), want: "unable to reset the VM settings"},
 	}
 

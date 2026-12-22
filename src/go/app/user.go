@@ -11,8 +11,10 @@ import (
 
 	"phenix/scheduler"
 	"phenix/types"
+	ifaces "phenix/types/interfaces"
 	"phenix/util"
 	"phenix/util/common"
+	"phenix/util/mm"
 	"phenix/util/plog"
 	"phenix/util/shell"
 )
@@ -24,6 +26,8 @@ const (
 var (
 	UserAppPrefix      = "phenix-app-" //nolint:gochecknoglobals // global constant
 	ErrUserAppNotFound = errors.New("user app not found")
+
+	errSpecRefused = errors.New("refused the experiment spec")
 )
 
 type UserApp struct {
@@ -183,18 +187,33 @@ func (u UserApp) shellOut(ctx context.Context, action Action, exp *types.Experim
 
 	switch action {
 	case ActionConfigure, ActionPreStart:
-		exp.SetSpec(result.Spec)
+		return u.takeSpec(exp, result.Spec)
 	case ActionPostLaunch, ActionPostStart, ActionRunning:
 		if metadata, ok := result.Status.AppStatus()[u.options.Name]; ok {
 			exp.Status.SetAppStatus(u.options.Name, metadata)
 		}
 	case ActionCleanup:
-		exp.SetSpec(result.Spec)
-
 		if metadata, ok := result.Status.AppStatus()[u.options.Name]; ok {
 			exp.Status.SetAppStatus(u.options.Name, metadata)
 		}
+
+		return u.takeSpec(exp, result.Spec)
 	}
+
+	return nil
+}
+
+// takeSpec gives exp the spec that the user app answered, unless
+// [mm.ValidateChangedSchedules] refuses its schedules: exp then keeps its spec
+// and the error wraps errSpecRefused.
+func (u UserApp) takeSpec(exp *types.Experiment, spec ifaces.ExperimentSpec) error {
+	if spec != nil {
+		if err := mm.ValidateChangedSchedules(exp.Spec.Schedules(), spec.Schedules()); err != nil {
+			return fmt.Errorf("%w of user app %s: %w", errSpecRefused, u.options.Name, err)
+		}
+	}
+
+	exp.SetSpec(spec)
 
 	return nil
 }
