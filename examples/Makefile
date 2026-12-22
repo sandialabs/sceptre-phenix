@@ -98,8 +98,9 @@ clean: clean-venv
 	$(RM) -r python/__pycache__
 	$(RM) -r python/.pytest_cache
 
+# In the dev container, $(VENV) is a mount point: rm can only empty it.
 clean-venv:
-	$(RM) -r $(VENV)
+	$(RM) -r $(VENV) || { mountpoint -q $(VENV) && left=$$(ls -A $(VENV)) && [ -z "$$left" ]; }
 
 install-dev: $(VENV)/bin/activate
 
