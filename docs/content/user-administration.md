@@ -174,6 +174,12 @@ Global Viewer does not have `builder` `use`. See the policies in
 [Builder (`builder`)](#builder-builder) and
 [The Builder role](builder/details/administration.md#the-builder-role).
 
+!!! warning
+    A role that can create or update Topology or Experiment configs, such as
+    Global Admin or Builder, has the access of a host administrator on the
+    cluster nodes. This is by design, because a topology can set any minimega
+    VM option. Give these roles only to people whom you trust with the hosts.
+
 ### Command Line
 
 On the phēnix server, the [phenix admin](cli/admin.md) commands manage
