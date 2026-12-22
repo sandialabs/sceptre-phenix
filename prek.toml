@@ -167,31 +167,12 @@ language_version = "1.25"
 priority = "format"
 
 
-# Python (examples/python and src/python): Ruff linting and formatting
+# Python (src/python): Ruff linting and formatting
 [[repos]]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
 # Keep equal to the ruff pin in the dev extras of src/python/pyproject.toml,
 # so that prek and `make check` in src/python format the same way.
 rev = "v0.17.3"
-
-[[repos.hooks]]
-id = "ruff-format"
-files = '^examples/python/'
-args = [
-  "--config",
-  "examples/pyproject.toml"
-]
-priority = "format"
-
-[[repos.hooks]]
-id = "ruff-check"
-files = '^examples/python/'
-args = [
-  "--fix",
-  "--config",
-  "examples/pyproject.toml"
-]
-priority = "lint"
 
 # No --config: ruff finds src/python/pyproject.toml and resolves its exclude
 # paths from src/python, as `make check` does there.

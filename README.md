@@ -187,14 +187,14 @@ The UI source tree has a `.nvmrc`, so `nvm use` (or `nvm install`) run from
 installed with `npm ci` from `src/js` (one-off tools like `prettier` can be
 run with `npx` without a global install).
 
-On older Ubuntu releases (<24.04), Python 3.12+ will need to be manually installed and pointed to with `SYSTEM_PYTHON`:
+On older Ubuntu releases (<24.04), Python 3.12+ will need to be manually installed and pointed to with `SYSTEM_PYTHON`, for example for the docs build:
 
 ```shell
 sudo apt install -y software-properties-common
 sudo add-apt-repository -y ppa:deadsnakes/ppa
 sudo apt install python3.12 python3.12-venv
 
-SYSTEM_PYTHON=/usr/bin/python3.12 make install-dev
+SYSTEM_PYTHON=/usr/bin/python3.12 make docs-build
 ```
 
 ### Makefile
@@ -291,7 +291,8 @@ directory on `PATH`. The `python3` of macOS is too old, so point
 ```bash
 brew install go protobuf node@24 python@3.12
 export PATH="$(brew --prefix node@24)/bin:$PATH"
-SYSTEM_PYTHON=python3.12 make install-dev
+make install-dev
+SYSTEM_PYTHON=python3.12 make docs-build
 ```
 
 ## Logging & Configuration
@@ -401,7 +402,7 @@ phenix settings unset --all
 ### 👨‍💻 Developer Guide
 
 > [!TIP]
-> Check out the [Example Applications](examples/README.md) for complete, runnable reference implementations in Go and Python.
+> Check out the [Example Applications](examples/README.md) for a complete, runnable Go app and a Python app to start from.
 
 #### The Logging Contract
 

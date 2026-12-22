@@ -3,8 +3,7 @@
 phēnix defines, deploys, and manages cyber experiments on minimega. The core,
 CLI, REST API, and server are Go (`src/go/`). The web UI is Vue 3 (`src/js/`).
 The official apps are the Python package `phenix-apps` (`src/python/`) and the
-Go `mirror` app (`src/go/cmd/phenix-app-mirror/`). `examples/` has a Go and a
-Python app.
+Go `mirror` app (`src/go/cmd/phenix-app-mirror/`). `examples/` has a Go app.
 
 ## Read first
 
@@ -48,7 +47,7 @@ make build            # the UI, the API reference, and bin/phenix
 
 `make help` does not tell you these:
 
-- `SYSTEM_PYTHON=/path/to/python3.12 make install-dev` uses another Python.
+- `SYSTEM_PYTHON=/path/to/python3.12 make docs-build` uses another Python.
 - `GOOS=linux GOARCH=amd64 make build` cross-compiles.
 - `make check` runs the generators, so it can change generated files.
 - `scripts/api-docs.sh lint src/go/web/public/docs/openapi.yml` lints the

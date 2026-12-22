@@ -113,8 +113,8 @@ phenix util scorch-json my-exp <component>
 Your shell does not search `<base-dir.apps>/bin`: give the full path of a
 program that is only there, or you test another copy.
 
-The repository has a Go and a Python example app with a tutorial:
-<https://github.com/sandialabs/sceptre-phenix/tree/main/examples>.
+The repository has a Go example app, and a tutorial that also uses the Python
+app `protonuke`: <https://github.com/sandialabs/sceptre-phenix/tree/main/examples>.
 
 ## Environment of an app
 
