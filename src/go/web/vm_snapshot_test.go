@@ -271,6 +271,8 @@ func useVMSnapshotFiles(t *testing.T, err error, snapshots ...string) {
 type vmSnapshotMM struct {
 	*testMM
 
+	image string // what qemu-img says about any image; it fails when empty
+
 	mu     sync.Mutex
 	shells []string
 }
@@ -284,12 +286,16 @@ func (m *vmSnapshotMM) MeshShell(host, cmd string) error {
 	return nil
 }
 
-// MeshShellRead fails, as qemu-img does for a disk that is not there.
+// MeshShellRead answers with m.image, or fails as qemu-img does for a disk that is not there.
 func (m *vmSnapshotMM) MeshShellRead(_ context.Context, host, cmd string) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	m.shells = append(m.shells, host+": "+cmd)
+
+	if m.image != "" {
+		return m.image, nil
+	}
 
 	return "", errors.New("qemu-img: Could not open the disk")
 }
@@ -304,6 +310,16 @@ func vmSnapshotInfo(disks, snapshot string) mmtest.Handler {
 		return []*minicli.Response{mmtest.Tabular("compute1", []string{"host", "id", "disks", "snapshot"},
 			[]string{"compute1", "3", disks, snapshot})}
 	}
+}
+
+// vmSnapshotDisk answers minimega's file listing of any file with compute1.
+func vmSnapshotDisk(cmd mmtest.Command) []*minicli.Response {
+	name, ok := strings.CutPrefix(cmd.Base, "mesh send all file list ")
+	if !ok {
+		return nil
+	}
+
+	return []*minicli.Response{mmtest.Tabular("compute1", []string{"dir", "name"}, []string{"", name})}
 }
 
 // vmSnapshotRunning is VM a of exp as minimega lists it, running.
@@ -502,6 +518,7 @@ func TestVMSnapshotChangesFail(t *testing.T) {
 	tests := map[string]struct {
 		change  vmChange
 		vms     mm.VMs
+		image   string // what qemu-img says about the VM's snapshot disk
 		handle  mmtest.Handler
 		status  int // 500 when 0
 		message string
@@ -542,6 +559,19 @@ func TestVMSnapshotChangesFail(t *testing.T) {
 			handle:  vmSnapshotInfo("a.qc2 b.qc2", "true"),
 			status:  http.StatusConflict,
 			message: "VM a has 2 disks: snapshots support only VMs with one disk",
+			want:    []string{"experiment/vm/snapshot restoring", "experiment/vm/snapshot errorRestoring"},
+			action:  "vm-restore",
+		},
+		"restore of a snapshot whose disk uses a host file": {
+			change: vmChange{
+				handler: RestoreVM, method: http.MethodPost, path: "/api/v1/experiments/exp/vms/a/snapshots/a__s1",
+				snapshot: "a__s1",
+			},
+			vms:     vmSnapshotRunning(),
+			image:   `{"format":"qcow2","backing-filename":"/etc/shadow","full-backing-filename":"/etc/shadow"}`,
+			handle:  vmSnapshotDisk,
+			status:  http.StatusConflict,
+			message: "checking snapshot a__s1 of VM a: snapshot disk is not safe to restore",
 			want:    []string{"experiment/vm/snapshot restoring", "experiment/vm/snapshot errorRestoring"},
 			action:  "vm-restore",
 		},
@@ -588,7 +618,7 @@ func TestVMSnapshotChangesFail(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			useTestStore(t, namedExperiment(t, "exp", "2024-01-01T00:00:00Z", diskVM("a", "missing.qc2")))
 			useVMSnapshotFiles(t, nil, "a__s1")
-			useVMSnapshotMM(t, tc.vms)
+			useVMSnapshotMM(t, tc.vms).image = tc.image
 			mmtest.Use(t, tc.handle)
 
 			broadcasts := vmSnapshotBroadcasts(t)
@@ -681,9 +711,9 @@ func TestSnapshotVM(t *testing.T) {
 func TestRestoreVM(t *testing.T) {
 	useTestStore(t, namedExperiment(t, "exp", "2024-01-01T00:00:00Z", diskVM("a", "a.qc2")))
 	useVMSnapshotFiles(t, nil, "a__s1", "a__s2")
-	useVMSnapshotMM(t, vmSnapshotRunning())
+	useVMSnapshotMM(t, vmSnapshotRunning()).image = `{"format":"qcow2"}`
 
-	received := mmtest.Use(t, nil)
+	received := mmtest.Use(t, vmSnapshotDisk)
 	broadcasts := vmSnapshotBroadcasts(t)
 	events := captureAudit(t)
 
@@ -701,8 +731,17 @@ func TestRestoreVM(t *testing.T) {
 	wantAudit(t, events(), "vm-restore", "success", map[string]any{"user.name": "alice", "phenix.vm.name": "a"})
 
 	want := []string{
-		"vm info", "vm config clone a", "vm config uuid uuid-a", "vm config state exp/files/a__s1.state",
-		"vm config disk exp/files/a__s1.hdd,writeback", "vm kill a", "vm flush a", "vm launch kvm a", "vm launch",
+		"vm info",
+		"mesh send all file list exp/files/a__s1.hdd",
+		"file list exp/files/a__s1.hdd",
+		"vm config clone a",
+		"vm config uuid uuid-a",
+		"vm config state exp/files/a__s1.state",
+		"vm config disk exp/files/a__s1.hdd,writeback",
+		"vm kill a",
+		"vm flush a",
+		"vm launch kvm a",
+		"vm launch",
 		"vm start a",
 	}
 

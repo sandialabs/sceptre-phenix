@@ -224,6 +224,17 @@ The VM must have its snapshot flag set and only one disk. phēnix refuses a VM
 with more than one disk, because a snapshot holds only the first disk
 ([#145](https://github.com/sandialabs/sceptre-phenix/issues/145)).
 
+Before a restore, phēnix checks the disk of the snapshot. phēnix refuses a
+disk that uses a file other than an image in the images folder, a disk of the
+experiment's topology, the disk that the VM runs on, or another snapshot. The
+VM then continues to run. The files and folders that
+[the disk list leaves out](disks.md#images-in-folders), such as an experiment's
+own `files` folder, do not count as images in the images folder. To restore a
+snapshot that uses a different image,
+redeploy the VM with that image, then restore the snapshot. After a restore,
+redeploy the VM with that image again before the next restore. A drive in the
+files of an experiment must be a qcow2 or raw image for a restore.
+
 phēnix keeps the snapshot files on the cluster node that runs the VM, in
 `<base-dir.phenix>/images/<experiment-name>/files`. The list shows the
 snapshots on all nodes. A restore of a VM on a node other than the head node
@@ -632,6 +643,9 @@ main phēnix UI, it is automatically enforced on the file server as well, so
 users must already have valid phēnix credentials to upload files. File upload
 permissions are included in the default **Experiment Admin** and **Experiment
 User** roles.
+
+The file server refuses `.hdd` and `.state` files, because only phēnix can write
+the files of a [VM snapshot](#create-a-vm-snapshot).
 
 See [Settings & Configuration](settings.md#settings-reference) for the
 `ui.file-server-endpoint` configuration key.

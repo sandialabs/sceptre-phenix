@@ -3,6 +3,8 @@ package web
 import (
 	"bytes"
 	"context"
+	"errors"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -96,6 +98,7 @@ func TestUploadExperimentFilesRefuses(t *testing.T) {
 		json       bool // a JSON body instead of a multipart form
 		wantCode   int
 		denied     bool
+		failed     bool   // audited as a failure
 		wantFile   string // the one file written, relative to the files directory
 	}{
 		"other experiment's role": {
@@ -120,6 +123,18 @@ func TestUploadExperimentFilesRefuses(t *testing.T) {
 		"climbing name": {
 			method: http.MethodPost, role: creator, filename: "../../escape.txt", experiment: "test-experiment",
 			wantCode: http.StatusOK, wantFile: "escape.txt",
+		},
+		"VM snapshot disk": {
+			method: http.MethodPost, role: creator, filename: "vm1__s1.hdd", experiment: "test-experiment",
+			wantCode: http.StatusBadRequest, failed: true,
+		},
+		"VM snapshot state with a climbing name": {
+			method: http.MethodPost, role: creator, filename: "../vm1__s1.state", experiment: "test-experiment",
+			wantCode: http.StatusBadRequest, failed: true,
+		},
+		"name that only contains a snapshot extension": {
+			method: http.MethodPost, role: creator, filename: "vm1.hdd.txt", experiment: "test-experiment",
+			wantCode: http.StatusOK, wantFile: "vm1.hdd.txt",
 		},
 	}
 
@@ -174,6 +189,51 @@ func TestUploadExperimentFilesRefuses(t *testing.T) {
 			if tc.denied {
 				wantDenied(t, events(), "file-upload")
 			}
+
+			if tc.failed {
+				wantAudit(t, events(), "file-upload", "failure", map[string]any{
+					"user.name": "alice", "phenix.experiment.name": "test-experiment",
+				})
+			}
 		})
+	}
+}
+
+// An upload with a VM snapshot file writes none of its files.
+func TestUploadExperimentFilesRefusesAllWithASnapshotFile(t *testing.T) {
+	useTestStore(t, testExperiment(t, ""))
+	useExperimentFilesDir(t, nil)
+
+	var body bytes.Buffer
+
+	form := multipart.NewWriter(&body)
+	if err := form.WriteField("experiment", "test-experiment"); err != nil {
+		t.Fatalf("writing form field: %v", err)
+	}
+
+	for _, name := range []string{"notes.txt", "vm1__s1.hdd"} {
+		if _, err := form.CreateFormFile("files", name); err != nil {
+			t.Fatalf("creating form file %s: %v", name, err)
+		}
+	}
+
+	if err := form.Close(); err != nil {
+		t.Fatalf("closing form: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/upload", &body)
+	req.Header.Set("Content-Type", form.FormDataContentType())
+
+	role := testRole("experiments/files", "create", "test-experiment")
+	rec := httptest.NewRecorder()
+	uploadExperimentFiles(false).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), middleware.ContextKeyRole, role)))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("POST /upload of notes.txt and vm1__s1.hdd = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body)
+	}
+
+	notes := filepath.Join(common.PhenixBase, "images", "test-experiment", "files", "notes.txt")
+	if _, err := os.Stat(notes); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("os.Stat(%s) after a refused upload error = %v, want %v", notes, err, os.ErrNotExist)
 	}
 }

@@ -46,6 +46,10 @@ func TestVMStateError(t *testing.T) {
 			name: "a VM with two disks", err: fmt.Errorf("checking VM web: %w", vm.ErrMultipleDisks),
 			wantStatus: http.StatusConflict, wantMessage: "checking VM web: snapshots support only VMs with one disk",
 		},
+		{
+			name: "an unsafe snapshot", err: fmt.Errorf("checking snapshot s1 of VM web: %w", vm.ErrUnsafeSnapshot),
+			wantStatus: http.StatusConflict, wantMessage: "checking snapshot s1 of VM web: snapshot disk is not safe to restore",
+		},
 		{name: "another error", err: errors.New("minimega unreachable")},
 	}
 
