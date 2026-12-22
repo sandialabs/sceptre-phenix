@@ -237,8 +237,9 @@ VM then continues to run. The files and folders that
 own `files` folder, do not count as images in the images folder. To restore a
 snapshot that uses a different image,
 redeploy the VM with that image, then restore the snapshot. After a restore,
-redeploy the VM with that image again before the next restore. A drive in the
-files of an experiment must be a qcow2 or raw image for a restore.
+redeploy the VM with that image again before the next restore. If the web UI
+does not offer the image, use `phenix vm redeploy --disk`. A drive in the files
+of an experiment must be a qcow2 or raw image for a restore.
 
 phēnix keeps the snapshot files on the cluster node that runs the VM, in
 `<base-dir.phenix>/images/<experiment-name>/files`. The list shows the
@@ -1089,6 +1090,12 @@ picking an image writes the image's full path into the topology.
 
 The menu needs `list` on `disks` to offer other images. Without it, the menu
 shows only the VM's current disk.
+
+A role that cannot update the experiment config can give a VM only an image in
+the minimega files directory or an image that the VM already has. The files
+and folders that [the disk list leaves out](disks.md#images-in-folders), such
+as an experiment's own `files` folder, do not count. The same rule applies to
+the [CD-ROM](#cd-rom).
 
 #### CD-ROM
 

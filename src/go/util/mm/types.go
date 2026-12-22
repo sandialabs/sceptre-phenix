@@ -280,6 +280,9 @@ type VM struct {
 
 	// Used internally to check for active CC agent.
 	UUID string `json:"-"`
+
+	// DiskErr is why Disk is the VM's snapshot disk itself and not the image behind it: minimega could not read it.
+	DiskErr error `json:"-"`
 }
 
 // vlanIDRegex reads the VLAN ID minimega gives a network: "EXP_1 (101)", or a

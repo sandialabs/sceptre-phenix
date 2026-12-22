@@ -1145,15 +1145,19 @@
 
         queue.splice(index, 1);
         if (queue.length > 0) {
-          vmsApi
-            .redeployVm(queue[0].exp, queue[0].name, queue[0].body)
-            .catch((err) => {
-              useErrorNotification(err);
-            });
+          this.sendRedeploy(queue[0]);
         } else {
           this.redeployModal.active = false;
           this.resetRedeployModal();
         }
+      },
+
+      sendRedeploy({ exp, name, body }) {
+        vmsApi.redeployVm(exp, name, body).catch((err) => {
+          useErrorNotification(err);
+          // a refused redeploy sends no event that would advance the queue
+          this.advanceRedeployQueue(name);
+        });
       },
 
       // Stopped or deleted from elsewhere (the CLI, another window or user):
@@ -2024,9 +2028,7 @@
           });
         });
 
-        vmsApi
-          .redeployVm(exp, name, body)
-          .catch((err) => useErrorNotification(err));
+        this.sendRedeploy({ exp, name, body });
       },
 
       changeVlan(index, vlan, from, name) {

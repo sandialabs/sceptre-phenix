@@ -247,6 +247,55 @@ func TestGetVMInfoNamesTheImageBehindASnapshot(t *testing.T) { //nolint:parallel
 	}
 }
 
+// A VM whose `disk info` fails, or has no answer, keeps the path of its snapshot disk with an error. The observation
+// stays known, and the other VMs have no error.
+func TestGetVMInfoReportsAnUnreadableSnapshotDisk(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	cluster := new(vmInfoCluster)
+	cluster.set(
+		fakeVM{host: "head", name: "failed", uptime: "1m0s", disk: "/f/failed_snapshot", snapshot: true},
+		fakeVM{host: "head", name: "silent", uptime: "1m0s", disk: "/f/silent_snapshot", snapshot: true},
+		fakeVM{host: "head", name: "read", uptime: "1m0s", disk: "read_snapshot", snapshot: true},
+		fakeVM{host: "head", name: "plain", uptime: "1m0s", disk: "/f/plain.qc2", snapshot: false},
+	)
+
+	useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+		switch cmd.Base {
+		case "disk info /f/failed_snapshot":
+			return []*minicli.Response{mmtest.Error("head", "no answer")}
+		case "disk info /f/silent_snapshot":
+			return nil
+		}
+
+		return cluster.reply(cmd)
+	})
+
+	type disk struct {
+		Path   string
+		Failed bool
+	}
+
+	want := map[string]disk{
+		"failed": {Path: "/f/failed_snapshot", Failed: true},
+		"silent": {Path: "/f/silent_snapshot", Failed: true},
+		"read":   {Path: "/base/read_snapshot"},
+		"plain":  {Path: "/f/plain.qc2"},
+	}
+
+	vms, obs := Minimega{}.GetVMInfoObserved(NS("exp"))
+	if !obs.Known || obs.Err != nil {
+		t.Errorf("GetVMInfoObserved(exp) observation = %+v, want known", obs)
+	}
+
+	got := make(map[string]disk)
+	for _, vm := range vms {
+		got[vm.Name] = disk{Path: vm.Disk, Failed: vm.DiskErr != nil}
+	}
+
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("GetVMInfoObserved(exp) disks by VM mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // GetVMInfo asks about the snapshot disks of its VMs at once, at most mmcli.ReadOnlyLimit() at a
 // time, keeps the VMs in the order of the `vm info` rows, and still asks about each launch once.
 func TestGetVMInfoReadsSnapshotDisksAtOnce(t *testing.T) { //nolint:paralleltest // shares the fake minimega

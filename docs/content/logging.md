@@ -264,10 +264,10 @@ token (see [Refused Tokens](#refused-tokens)).
 | `vm-shutdown` | `host` | `end` | `POST .../vms/{name}/shutdown`, `POST .../vms/actions` with `shutdown` |
 | `vm-restart` | `host` | `change` | `POST .../vms/{name}/restart`, `POST .../vms/actions` with `restart` |
 | `vm-reset-disk` | `host` | `change` | `POST .../vms/{name}/reset`, `POST .../vms/actions` with `resetDisk` |
-| `vm-redeploy` | `host` | `change` | `POST .../vms/{name}/redeploy` |
+| `vm-redeploy` | `host` | `change` | `POST .../vms/{name}/redeploy`; refused (`event.reason` `disk not allowed`) for a disk that the role may not give the VM |
 | `vm-kill` | `host` | `end` | `DELETE .../vms/{name}`, `POST .../vms/actions` with `kill` |
-| `vm-update` | `configuration` | `change` | `PATCH .../vms/{name}`, `PATCH /experiments/{exp}/vms` and `POST /experiments/{exp}/vms/resetSettings` (one event per VM), `PUT` and `DELETE .../vms/{name}/interfaces/{iface}/qos` (`qos`), naming the settings changed in `phenix.vm.changed`; refused (`event.reason` `port forwards not allowed`) for annotations that start port forwards the role may not create |
-| `vm-cdrom-change`, `vm-cdrom-eject` | `host` | `change` | `POST .../vms/{name}/cdrom` (the disc in `file.path`), `DELETE .../vms/{name}/cdrom` |
+| `vm-update` | `configuration` | `change` | `PATCH .../vms/{name}`, `PATCH /experiments/{exp}/vms` and `POST /experiments/{exp}/vms/resetSettings` (one event per VM), `PUT` and `DELETE .../vms/{name}/interfaces/{iface}/qos` (`qos`), naming the settings changed in `phenix.vm.changed`; refused (`event.reason` `port forwards not allowed`) for annotations that start port forwards the role may not create, or (`disk not allowed`) for a disk that the role may not give the VM |
+| `vm-cdrom-change`, `vm-cdrom-eject` | `host` | `change` | `POST .../vms/{name}/cdrom` (the disc in `file.path`; refused as `disk not allowed` for one that the role may not give the VM), `DELETE .../vms/{name}/cdrom` |
 | `capture-start` | `network` | `start` | `POST .../vms/{name}/captures`, `POST .../captureSubnet` (one event per VM), `POST .../captureVlan` (one event per capture, `phenix.capture.vlan`), `POST /experiments/{exp}/captures` (`phenix.capture.id`) |
 | `capture-stop` | `network` | `end` | `DELETE .../vms/{name}/captures`, `POST .../stopCaptureSubnet` (one event per VM), `POST .../stopCaptureVlan` (one event per capture, `phenix.capture.vlan`), `DELETE /experiments/{exp}/captures/{id}` (`phenix.capture.id`) |
 | `capture-stream` | `network` | `access` | `GET .../captures/{iface}/stream`, `GET /experiments/{exp}/captures/{id}/stream` (`phenix.capture.id`), `GET /webshark/streams/{token}` |
