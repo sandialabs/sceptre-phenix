@@ -125,7 +125,11 @@ func startupViaCCEnabled(node ifaces.NodeSpec) bool {
 		default:
 			return true
 		}
-	case int, int64, float64:
+	case int:
+		return v != 0
+	case int64:
+		return v != 0
+	case float64:
 		return v != 0
 	default:
 		return true
