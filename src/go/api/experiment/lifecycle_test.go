@@ -339,7 +339,12 @@ func TestReconfigure(t *testing.T) { //nolint:paralleltest // replaces package g
 	}{
 		{name: "a stopped experiment", exp: "exp", wantBridge: "exp", mode: common.BridgeModeAuto},
 		{name: "an experiment not in the store", exp: "missing", wantErr: "getting experiment missing from store: "},
-		{name: "a running experiment", exp: "exp", status: map[string]any{"startTime": stopTestStart}, wantErr: "experiment is running"},
+		{
+			name:    "a running experiment",
+			exp:     "exp",
+			status:  map[string]any{"startTime": stopTestStart},
+			wantErr: "cannot update running experiment",
+		},
 		{
 			name: "a config the update hook refuses", exp: long, mode: common.BridgeModeAuto,
 			wantErr: "updating experiment config: calling config hook: experiment name must be 15 characters or less",

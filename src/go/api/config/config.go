@@ -61,9 +61,11 @@ func storeFailed(err error) error {
 	return &storeError{Err: err}
 }
 
-// ConfigHook is called at the "startup", "create", "update", "delete" and
-// "rename" stages of a config. It may change the config, or return an error to
-// halt the stage. "rename" gets the config under its old name after the store
+// ConfigHook is called at the "startup", "create", "replace", "update", "delete"
+// and "rename" stages of a config. It may change the config, or return an error
+// to halt the stage. "replace" gets the stored config that an update is about to
+// replace or rename, before "update" gets the new config, so an error refuses the
+// update. "rename" gets the config under its old name after the store
 // holds only the new name. No "delete" runs for the old name. At "create", ctx
 // is the context of [CreateWithContext], and at "delete" the context of
 // [DeleteWithContext]. The other stages get [context.Background].
@@ -495,6 +497,7 @@ func Edit(name string, force bool) (*store.Config, error) {
 	// the store sets the revision; an edited one means nothing
 	c.Metadata.Revision = 0
 	c.IfRevision = revision
+	c.Force = force
 
 	if c.Kind == kindExperiment {
 		c.Spec["experimentName"] = expName
@@ -509,7 +512,9 @@ func Edit(name string, force bool) (*store.Config, error) {
 
 // Update updates the store with the given config. If the name of the config was
 // changed as part of the update, a new config will be created and the old
-// config deleted.
+// config deleted. A new name that another config has is refused with an error
+// wrapping store.ErrExist. The hooks of an experiment keep its stored status,
+// and refuse the update while it runs (unless c.Force is set) or starts.
 func Update(name string, c *store.Config) error {
 	old, err := store.NewConfig(name)
 	if err != nil {
@@ -535,33 +540,85 @@ func Update(name string, c *store.Config) error {
 		return err
 	}
 
+	if err = checkNewName(c, old); err != nil {
+		return err
+	}
+
+	if err = replaceHooks(c, old); err != nil {
+		return err
+	}
+
 	if err = updateHooks(c, old); err != nil {
 		return err
 	}
 
+	if c.FullName() != old.FullName() {
+		return rename(name, c, old)
+	}
+
 	if err = store.Update(c); err != nil {
-		if errors.Is(err, store.ErrNotExist) { // name changed during update
-			createErr := store.Create(c)
-			if createErr != nil {
-				return fmt.Errorf("renaming updated config in store: %w", storeFailed(createErr))
-			}
-
-			old.IfRevision = c.IfRevision
-
-			deleteErr := store.Delete(old)
-			if deleteErr != nil {
-				// Don't offer a path to creation via updates. Remove the copy
-				// just created, unless something changed it meanwhile.
-				c.IfRevision = c.Metadata.Revision
-				_ = store.Delete(c)
-
-				return fmt.Errorf("renaming updated config in store: %w", storeFailed(deleteErr))
-			}
-
-			return renamed(name, old)
-		}
-
 		return fmt.Errorf("updating config in store: %w", storeFailed(err))
+	}
+
+	return nil
+}
+
+// checkNewName refuses an update of old to c that gives c the kind and name of
+// another stored config. The store checks again as it writes.
+func checkNewName(c, old *store.Config) error {
+	if c.FullName() == old.FullName() {
+		return nil
+	}
+
+	taken := &store.Config{Kind: c.Kind, Metadata: store.ConfigMetadata{Name: c.Metadata.Name}} //nolint:exhaustruct // a key
+
+	err := store.Get(taken)
+
+	switch {
+	case err == nil:
+		return renameError(c, old, store.ErrExist)
+	case errors.Is(err, store.ErrNotExist):
+		return nil
+	default:
+		return renameError(c, old, storeFailed(err))
+	}
+}
+
+func renameError(c, old *store.Config, err error) error {
+	return fmt.Errorf("renaming config %s to %s: %w", old.FullName(), c.FullName(), err)
+}
+
+// rename stores c, the update of old, under its new name, deletes old and runs
+// the "rename" hooks. name is the name of old as the caller gave it.
+func rename(name string, c, old *store.Config) error {
+	if err := store.Create(c); err != nil {
+		return renameError(c, old, storeFailed(err))
+	}
+
+	// not a config that changed since the hooks checked it
+	old.IfRevision = old.Metadata.Revision
+
+	if err := store.Delete(old); err != nil {
+		// Don't offer a path to creation via updates. Remove the copy
+		// just created, unless something changed it meanwhile.
+		c.IfRevision = c.Metadata.Revision
+		_ = store.Delete(c)
+
+		return renameError(c, old, storeFailed(err))
+	}
+
+	return renamed(name, old)
+}
+
+// replaceHooks runs the "replace" stage of the config hooks for old, the stored
+// config that c is about to replace or rename. A rename is never forced.
+func replaceHooks(c, old *store.Config) error {
+	old.Force = c.Force && c.FullName() == old.FullName()
+
+	for _, hook := range hooks[old.Kind] {
+		if err := hook(context.Background(), "replace", old); err != nil {
+			return fmt.Errorf("calling config hook: %w", err)
+		}
 	}
 
 	return nil

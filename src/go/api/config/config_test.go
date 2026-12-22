@@ -123,6 +123,8 @@ func TestEditKeepsStrings(t *testing.T) {
 
 // TestUpdateRenameRunsRenameHooks checks that a rename runs the "rename" hooks with the
 // old config and returns their error. A kept name or a failed delete runs none.
+// A rename to a name that is taken runs no hook.
+// The "replace" hooks get the stored config before the "update" hooks run.
 // The "update" hooks see the stored config as c.Stored, which Update clears after.
 func TestUpdateRenameRunsRenameHooks(t *testing.T) {
 	stored := func(name string) store.Config {
@@ -162,14 +164,16 @@ func TestUpdateRenameRunsRenameHooks(t *testing.T) {
 	for _, test := range []struct {
 		name      string
 		as        string
+		taken     bool
 		deleteErr error
 		hookErr   error
 		stages    []string
 	}{
-		{name: "renamed", as: "new", stages: []string{"update new old", "rename old old"}},
-		{name: "renamed, a hook fails", as: "new", hookErr: errHook, stages: []string{"update new old", "rename old old"}},
-		{name: "the old name cannot be deleted", as: "new", deleteErr: errStore, stages: []string{"update new old"}},
-		{name: "the name is kept", as: "old", stages: []string{"update old old"}},
+		{name: "renamed", as: "new", stages: []string{"replace old old", "update new old", "rename old old"}},
+		{name: "renamed, a hook fails", as: "new", hookErr: errHook, stages: []string{"replace old old", "update new old", "rename old old"}},
+		{name: "the old name cannot be deleted", as: "new", deleteErr: errStore, stages: []string{"replace old old", "update new old"}},
+		{name: "the new name is taken", as: "new", taken: true},
+		{name: "the name is kept", as: "old", stages: []string{"replace old old", "update old old"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			stages, hookErr = nil, test.hookErr
@@ -181,10 +185,13 @@ func TestUpdateRenameRunsRenameHooks(t *testing.T) {
 				return nil
 			})
 
-			if test.as == "old" {
+			switch {
+			case test.as == "old":
 				m.EXPECT().Update(gomock.Any()).Return(nil)
-			} else {
-				m.EXPECT().Update(gomock.Any()).Return(store.ErrNotExist)
+			case test.taken:
+				m.EXPECT().Get(gomock.Any()).Return(nil)
+			default:
+				m.EXPECT().Get(gomock.Any()).Return(store.ErrNotExist) // the new name is free
 				m.EXPECT().Create(gomock.Any()).Return(nil)
 				m.EXPECT().Delete(gomock.Any()).DoAndReturn(func(c *store.Config) error {
 					if c.Metadata.Name != "old" {
@@ -211,7 +218,9 @@ func TestUpdateRenameRunsRenameHooks(t *testing.T) {
 				t.Errorf("config.Update(scenario/old) error = %v, want %v", err, test.hookErr)
 			case test.deleteErr != nil && !errors.Is(err, test.deleteErr):
 				t.Errorf("config.Update(scenario/old) error = %v, want %v", err, test.deleteErr)
-			case test.hookErr == nil && test.deleteErr == nil && err != nil:
+			case test.taken && !errors.Is(err, store.ErrExist):
+				t.Errorf("config.Update(scenario/old) error = %v, want %v", err, store.ErrExist)
+			case test.hookErr == nil && test.deleteErr == nil && !test.taken && err != nil:
 				t.Errorf("config.Update(scenario/old) error = %v, want nil", err)
 			}
 
@@ -359,8 +368,10 @@ func TestEditIfRevisionConflicts(t *testing.T) {
 // A rename whose delete of the old config fails removes the renamed copy, leaving only the old config.
 func TestFailedRenameLeavesOnlyTheOldConfig(t *testing.T) {
 	m := useMockStore(t)
-	m.EXPECT().Get(gomock.Any()).DoAndReturn(storedAt(5))
-	m.EXPECT().Update(gomock.Any()).Return(store.ErrNotExist)
+	gomock.InOrder(
+		m.EXPECT().Get(gomock.Any()).DoAndReturn(storedAt(5)),
+		m.EXPECT().Get(gomock.Any()).Return(store.ErrNotExist), // the new name is free
+	)
 	m.EXPECT().Create(gomock.Any()).Return(nil)
 
 	var deleted []string

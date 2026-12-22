@@ -101,45 +101,74 @@ func (e Experiment) WriteToStore(statusOnly bool) error {
 	return nil
 }
 
+// maxStatusAttempts is how many times UpdateStatus reads the experiment when
+// it changes before the write.
+const maxStatusAttempts = 10
+
 // UpdateStatus applies fn to the status that the store holds and writes the
 // result back, so it keeps what other writers stored since e was read. When
 // the write succeeds, the status of e becomes the written status. WriteToStore
 // writes the whole status of e instead.
+//
+// When another writer changes the experiment before the write, UpdateStatus
+// reads the status again and applies fn to it. So fn can run more than one
+// time, each time on a new status, and must give the correct result on each
+// run. The error wraps store.ErrConflict when the experiment changes on every
+// attempt. The store does not see a change of an experiment that it stored
+// before it had revisions, until the first write gives it one.
 func (e *Experiment) UpdateStatus(fn func(status ifaces.ExperimentStatus)) error {
 	statusMu.Lock()
 	defer statusMu.Unlock()
 
-	name := e.Metadata.Name
+	for attempt := 1; ; attempt++ {
+		status, err := updateStoredStatus(e.Metadata.Name, fn)
 
+		switch {
+		case errors.Is(err, store.ErrConflict) && attempt < maxStatusAttempts:
+			continue
+		case err != nil:
+			return err
+		}
+
+		e.Status = status
+
+		return nil
+	}
+}
+
+// updateStoredStatus applies fn one time to the stored status of experiment
+// name and returns the written status. The error wraps store.ErrConflict when
+// the experiment changes between the read and the write.
+func updateStoredStatus(name string, fn func(status ifaces.ExperimentStatus)) (ifaces.ExperimentStatus, error) {
 	c, err := store.NewConfig("experiment/" + name)
 	if err != nil {
-		return fmt.Errorf("getting experiment: %w", err)
+		return nil, fmt.Errorf("getting experiment: %w", err)
 	}
 
 	if err := store.Get(c); err != nil {
-		return fmt.Errorf("getting experiment %s from store: %w", name, err)
+		return nil, fmt.Errorf("getting experiment %s from store: %w", name, err)
 	}
 
 	stored, err := DecodeExperimentFromConfig(*c)
 	if err != nil {
-		return fmt.Errorf("decoding experiment %s: %w", name, err)
+		return nil, fmt.Errorf("decoding experiment %s: %w", name, err)
 	}
 
 	fn(stored.Status)
 
 	c.Status = structs.MapDefaultCase(stored.Status, structs.CASESNAKE)
+	c.IfRevision = c.Metadata.Revision
 
 	if err := store.Update(c); err != nil {
-		return fmt.Errorf("saving experiment config: %w", err)
+		return nil, fmt.Errorf("saving experiment config: %w", err)
 	}
 
-	e.Status = stored.Status
-
-	return nil
+	return stored.Status, nil
 }
 
 // UpdateAppStatus is UpdateStatus for the status of app only. fn gets the
-// stored status of app, empty when there is none, and changes it in place.
+// stored status of app, empty when there is none, and changes it in place. As
+// for UpdateStatus, fn can run more than one time.
 func (e *Experiment) UpdateAppStatus(app string, fn func(status map[string]any)) error {
 	return e.UpdateStatus(func(s ifaces.ExperimentStatus) {
 		status := make(map[string]any)

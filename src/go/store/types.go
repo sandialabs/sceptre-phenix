@@ -50,6 +50,10 @@ type Config struct {
 	// never serialized.
 	Stored *Config `json:"-" yaml:"-"`
 
+	// Force makes the config hooks accept an update of a running experiment, but
+	// not its rename. config edit --force sets it. It is never serialized.
+	Force bool `json:"-" yaml:"-"`
+
 	// FilesRoot, when not empty, is the folder that the files of the config
 	// must be in, such as the base directory of an experiment. The config
 	// hooks then refuse a config, or leave a folder on delete, outside it. The

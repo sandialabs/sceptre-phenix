@@ -63,6 +63,14 @@ func init() { //nolint:gochecknoinits // config hook
 }
 
 func experimentConfigHook(ctx context.Context, stage string, c *store.Config) error {
+	if stage == "replace" { // the spec of c may not decode; an update can repair it
+		return hookReplace(c)
+	}
+
+	if stage == "update" { // only phenix sets the status; see keepStoredStatus
+		c.Status = nil
+	}
+
 	exp, err := types.DecodeExperimentFromConfig(*c)
 	if err != nil {
 		return fmt.Errorf("decoding experiment from config: %w", err)
@@ -190,6 +198,10 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 		return fmt.Errorf("verifying experiment scenario: %w", err)
 	}
 
+	if err := checkNameFree(c); err != nil {
+		return err
+	}
+
 	err = app.ApplyApps(ctx, exp, app.Stage(app.ActionConfigure))
 	if err != nil {
 		return fmt.Errorf("applying apps to experiment: %w", err)
@@ -201,12 +213,78 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 	return nil
 }
 
-func hookUpdate(exp *types.Experiment, c *store.Config) error {
-	if exp.Running() {
-		// Halt this update if the experiment is running.
-		return errors.New("cannot update running experiment")
+// checkNameFree refuses the new experiment c, with an error that wraps
+// store.ErrExist, when a stored experiment has its name. The store refuses it
+// too, but only after the configure stage changed the status of the stored one.
+func checkNameFree(c *store.Config) error {
+	name := c.Metadata.Name
+	taken := &store.Config{Kind: c.Kind, Metadata: store.ConfigMetadata{Name: name}} //nolint:exhaustruct // a key
+
+	err := store.Get(taken)
+
+	switch {
+	case err == nil:
+		return fmt.Errorf("creating experiment %s: %w", name, store.ErrExist)
+	case errors.Is(err, store.ErrNotExist):
+		return nil
+	default:
+		return fmt.Errorf("getting experiment %s from store: %w: %w", name, config.ErrStoreFailed, err)
+	}
+}
+
+// hookReplace refuses an update that replaces the stored experiment c while it
+// runs, unless c.Force is set, or while a live process starts or stops it. As
+// Running does, it takes an experiment whose status does not decode as stopped.
+func hookReplace(c *store.Config) error {
+	status, err := configStatus(c)
+	if err != nil {
+		return nil //nolint:nilerr // phenix cannot run it
 	}
 
+	if status.StartTime() != "" && (!c.Force || StoppingElsewhere(status)) {
+		return ErrUpdateRunning
+	}
+
+	if m := status.Starting(); StartMarkerLive(m) {
+		return &StartingError{Name: c.Metadata.Name, Marker: m}
+	}
+
+	return nil
+}
+
+// configStatus is the status of the experiment config c, whether or not its
+// spec decodes.
+func configStatus(c *store.Config) (ifaces.ExperimentStatus, error) {
+	statusOnly := *c
+	statusOnly.Spec = nil
+
+	exp, err := types.DecodeExperimentFromConfig(statusOnly)
+	if err != nil {
+		return nil, fmt.Errorf("decoding the status of experiment %s: %w", c.Metadata.Name, err)
+	}
+
+	return exp.Status, nil
+}
+
+// keepStoredStatus gives c, a config about to replace c.Stored, the status of
+// c.Stored, unless it is not the status of an experiment. An update in place
+// then fails when the stored experiment changes before the write, such as when
+// it starts.
+func keepStoredStatus(c *store.Config) {
+	if c.Stored == nil {
+		return
+	}
+
+	if _, err := configStatus(c.Stored); err == nil {
+		c.Status = c.Stored.Status
+	}
+
+	if c.IfRevision == 0 {
+		c.IfRevision = c.Stored.Metadata.Revision
+	}
+}
+
+func hookUpdate(exp *types.Experiment, c *store.Config) error {
 	stored := storedBaseDir(c)
 
 	if err := checkSpecBaseDir(exp.Spec.BaseDir(), c.FilesRoot, stored); err != nil {
@@ -260,6 +338,7 @@ func hookUpdate(exp *types.Experiment, c *store.Config) error {
 		}
 	}
 
+	keepStoredStatus(c)
 	keepStoredVMDefaults(c)
 
 	if exp.Spec.ExperimentName() != c.Metadata.Name {
@@ -1371,6 +1450,33 @@ func Save(opts ...SaveOption) error {
 	return nil
 }
 
+// SaveStopped stores the spec and the annotations of exp, and keeps the stored
+// status. The error wraps ErrUpdateRunning or ErrExperimentStarting when the
+// stored experiment runs, starts or stops, and store.ErrConflict when it
+// changes before the write. Then it stores nothing.
+func SaveStopped(exp *types.Experiment) error {
+	name := exp.Metadata.Name
+	c, _ := store.NewConfig("experiment/" + name)
+
+	if err := store.Get(c); err != nil {
+		return fmt.Errorf("getting experiment %s from store: %w", name, err)
+	}
+
+	if err := hookReplace(c); err != nil {
+		return err
+	}
+
+	c.Metadata.Annotations = exp.Metadata.Annotations
+	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
+	c.IfRevision = c.Metadata.Revision
+
+	if err := store.Update(c); err != nil {
+		return fmt.Errorf("saving experiment config: %w", err)
+	}
+
+	return nil
+}
+
 // Reconfigure executes the 'configure' stage for all apps the given experiment
 // is configured to use. It returns any errors encountered while reconfiguring
 // the experiment.
@@ -1378,10 +1484,12 @@ func Save(opts ...SaveOption) error {
 // Reconfigure is intended to be called after an experiment's stored topology,
 // scenario, or deployment settings have changed (e.g. via the config or
 // workflow APIs), not as a general on-demand debugging tool. Unlike
-// Trigger(ctx, name, app.ActionConfigure), it: refuses to run against a
-// running experiment; persists the experiment via config.Update so config
-// validation and any registered config hooks run; and always applies to every
-// app, without support for filtering to specific apps. Use Trigger for manually re-running a single
+// Trigger(ctx, name, app.ActionConfigure), it: refuses to run against an
+// experiment that runs, starts or stops, also when that begins during the
+// stage (ErrUpdateRunning or ErrExperimentStarting), and fails with
+// store.ErrConflict when it changes in another way as it is stored; persists
+// the experiment via config.Update so config validation and any registered config hooks run;
+// and always applies to every app, without support for filtering to specific apps. Use Trigger for manually re-running a single
 // app's (or apps') configure hook on demand, e.g. for debugging. The configure
 // stage stops when ctx is done, and then the error wraps the error of ctx.
 func Reconfigure(ctx context.Context, name string) error {
@@ -1398,8 +1506,8 @@ func Reconfigure(ctx context.Context, name string) error {
 		return fmt.Errorf("decoding experiment from config: %w", err2)
 	}
 
-	if exp.Running() {
-		return errors.New("experiment is running")
+	if err := hookReplace(c); err != nil {
+		return err
 	}
 
 	err = app.ApplyApps(ctx, exp, app.Stage(app.ActionConfigure))
@@ -1410,11 +1518,29 @@ func Reconfigure(ctx context.Context, name string) error {
 	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 
 	err = config.Update(c.FullName(), c)
+	if errors.Is(err, store.ErrConflict) {
+		if busy := storedBusy(name); busy != nil {
+			return busy
+		}
+	}
+
 	if err != nil {
 		return fmt.Errorf("updating experiment config: %w", err)
 	}
 
 	return nil
+}
+
+// storedBusy is the error of hookReplace for the stored experiment name, or nil
+// when it is not busy or cannot be read.
+func storedBusy(name string) error {
+	c, _ := store.NewConfig("experiment/" + name)
+
+	if err := store.Get(c); err != nil {
+		return nil //nolint:nilerr // the caller has an error of its own
+	}
+
+	return hookReplace(c)
 }
 
 // Trigger executes the given lifecycle stage for the selected apps in an

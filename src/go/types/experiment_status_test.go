@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/activeshadow/structs"
 	"github.com/golang/mock/gomock"
 	"github.com/google/go-cmp/cmp"
 	"pgregory.net/rapid"
@@ -141,6 +142,92 @@ func TestExperimentUpdateStatusErrors(t *testing.T) { //nolint:paralleltest // r
 
 			if wantApplied := test.updateErr != nil; applied != wantApplied {
 				t.Errorf("UpdateStatus() applied its change = %t, want %t", applied, wantApplied)
+			}
+		})
+	}
+}
+
+// startMarkerStore stores a start marker of a new process just before each of the first starts updates reaches the
+// store, as phenix experiment start in another process does. It writes to the store below, without statusMu.
+type startMarkerStore struct {
+	store.Store
+
+	starts, pid int
+}
+
+func (s *startMarkerStore) Update(c *store.Config) error {
+	if s.pid == s.starts {
+		return s.Store.Update(c) //nolint:wrapcheck // test double
+	}
+
+	s.pid++
+
+	other, _ := store.NewConfig(c.FullName())
+	if err := s.Get(other); err != nil {
+		return err //nolint:wrapcheck // test double
+	}
+
+	exp, err := DecodeExperimentFromConfig(*other)
+	if err != nil {
+		return err
+	}
+
+	exp.Status.SetStarting(ifaces.StartMarker{Since: "2024-01-01T00:00:00Z", PID: s.pid, Host: "other"})
+	other.Status = structs.MapDefaultCase(exp.Status, structs.CASESNAKE)
+
+	return errors.Join(s.Store.Update(other), s.Store.Update(c))
+}
+
+// UpdateStatus keeps a start marker that another process stores between its read and its write: it applies the change
+// again to the status with the marker. It gives up, and stores nothing, when each attempt meets another change.
+func TestExperimentUpdateStatusRacesAStart(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	tests := []struct {
+		name     string
+		starts   int
+		wantErr  error
+		wantRuns int
+	}{
+		{name: "one start", starts: 1, wantRuns: 2},
+		{name: "a start before each write but the last", starts: maxStatusAttempts - 1, wantRuns: maxStatusAttempts},
+		{name: "a start before each write", starts: maxStatusAttempts, wantErr: store.ErrConflict, wantRuns: maxStatusAttempts},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			storetest.Use(t, &startMarkerStore{Store: storetest.NewBolt(t), starts: test.starts})
+			experimentCreate(t, experimentStoredConfig("exp", ""))
+
+			var (
+				exp    = experimentStored(t)
+				before = exp.Status
+				runs   int
+			)
+
+			err := exp.UpdateStatus(func(s ifaces.ExperimentStatus) {
+				runs++
+
+				s.SetAppRunning("soh", true)
+			})
+			if !errors.Is(err, test.wantErr) {
+				t.Errorf("UpdateStatus() error = %v, want %v", err, test.wantErr)
+			}
+
+			if runs != test.wantRuns {
+				t.Errorf("UpdateStatus() applied the change %d times, want %d", runs, test.wantRuns)
+			}
+
+			stored := experimentStored(t).Status
+
+			if got := stored.Starting().PID; got != test.starts {
+				t.Errorf("process of the stored start marker after UpdateStatus() = %d, want %d", got, test.starts)
+			}
+
+			if got, want := stored.AppRunning()["soh"], test.wantErr == nil; got != want {
+				t.Errorf("stored running flag of soh after UpdateStatus() = %t, want %t", got, want)
+			}
+
+			if kept := exp.Status == before; kept != (test.wantErr != nil) {
+				t.Errorf("UpdateStatus() with error %v kept the status in memory = %t, want %t", err, kept, test.wantErr != nil)
 			}
 		})
 	}

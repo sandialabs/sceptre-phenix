@@ -2393,9 +2393,16 @@ func (b *builderAPI) writePublishPartial(
 ) error {
 	message, code := stage+" publication failed", bdoc.CodePublishStageFailed
 
-	if errors.Is(cause, errBuilderExperimentRunning) {
+	var locked *cache.LockedError
+
+	switch {
+	case errors.Is(cause, errBuilderExperimentRunning), errors.Is(cause, experiment.ErrUpdateRunning):
 		message += ": " + errBuilderExperimentRunning.Error()
 		code = bdoc.CodePublishExperimentRunning
+	case errors.Is(cause, experiment.ErrExperimentStarting):
+		message += ": " + experiment.ErrExperimentStarting.Error()
+	case errors.As(cause, &locked):
+		message += ": " + locked.Error()
 	}
 
 	response.Status = bapi.PublishPartial
@@ -2422,8 +2429,9 @@ func (b *builderAPI) writePublishPartial(
 
 	status := http.StatusInternalServerError
 
-	if errors.Is(cause, store.ErrExist) || errors.Is(cause, store.ErrNotExist) ||
-		errors.Is(cause, bapi.ErrConflict) || errors.Is(cause, errBuilderExperimentRunning) {
+	if errors.Is(cause, store.ErrExist) || errors.Is(cause, store.ErrNotExist) || errors.Is(cause, store.ErrConflict) ||
+		errors.Is(cause, bapi.ErrConflict) || errors.Is(cause, errBuilderExperimentRunning) || experimentBusy(cause) ||
+		locked != nil {
 		status = http.StatusConflict
 	}
 
