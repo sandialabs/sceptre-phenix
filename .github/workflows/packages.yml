@@ -17,6 +17,7 @@ on:
       - '!**/prek.toml'
       - '!src/js/e2e/**'
       - '!src/js/test/**'
+      - '!.devcontainer/**'
       - '!CODEOWNERS'
       - '!releasaurus.toml'
       - '!.github/**'
