@@ -215,7 +215,8 @@ Optional values for a node in the topology configuration can include:
 - routing ruleset(s)
 - delay triggered by `user`, `timer`, or `c2` (command and control)
 - `deletions`, `advanced`, `overrides`, and `commands` (see the
-  [node schemas](schema.md#node-schemas))
+  [node schemas](schema.md#node-schemas)). `advanced` can set any minimega VM
+  option, so see [who should be able to write topologies](user-administration.md#roles).
 
 !!! warning
     If not specified, the default disk partition to inject files into is `1`.
