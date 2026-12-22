@@ -778,8 +778,8 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	}
 
 	// a schedule stored by an older phenix or set by an app; the script writes each host as a bare argument
-	if err := mm.ValidateSchedules(scriptSchedules(exp.Spec)); err != nil {
-		return fmt.Errorf("checking the experiment's schedules: %w", err)
+	if err := checkScriptSchedules(exp.Spec); err != nil {
+		return err
 	}
 
 	// pre-start apps may change the drives, so the check comes after them and before minimega is told anything
@@ -810,6 +810,11 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 			exp.Spec.ExperimentName(),
 		)
 	)
+
+	// Init checks the stored values, but not those of phenix vm set or of a pre-start app
+	if err := checkScriptValues(exp.Spec); err != nil {
+		return err
+	}
 
 	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", scriptSpec(ctx, exp.Spec), mmScript)
 	if err != nil {

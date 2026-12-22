@@ -26,4 +26,4 @@ The user documentation has more cases, by symptom, at
 | Message | Cause and fix |
 |---|---|
 | `variable problems; nothing was changed` | A `${NAME}` placeholder has no value and no default, a value has a line break, or no file uses a `-e` variable. The records before the error name the variable, the file, and the line. Set the variable with `-e` or an env file, write `${NAME:default}`, or write `$${NAME}` to keep the text. `phenix workflow render` shows the result. |
-| `unable to restart experiment <exp>, which is still running` | The start after the restart would fail the disk check (see Experiments), so the server did not stop the experiment. |
+| `unable to restart experiment <exp>, which is still running` | The start after the restart would fail the disk check (see Experiments), or the topology has a value or a VM schedule that phenix refuses to write into the minimega script, so the server did not stop the experiment. |

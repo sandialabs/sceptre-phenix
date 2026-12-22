@@ -1756,9 +1756,9 @@ paths:
       summary: Restart running phenix experiment
       description: >-
         Stops the running experiment and starts it again, as `phenix
-        experiment restart` does. First phenix checks the disk images and
-        CD-ROM images of the VMs as a start does; a refusal leaves the
-        experiment running. Then the stop runs with the stop options, and the
+        experiment restart` does. First phenix checks the values of the
+        minimega scripts and the disk images and CD-ROM images of the VMs as a
+        start does; a refusal leaves the experiment running. Then the stop runs with the stop options, and the
         start with the start options. The websocket messages are those of a
         stop followed by those of a start. Needs both the `experiments/stop`
         `update` and the `experiments/start` `update` permissions.
@@ -1851,9 +1851,11 @@ paths:
             the body is not restart options (an unknown
             field, a value of the wrong type, or more than one JSON value), a
             VLAN ID is not from 1 to 4094, the VLAN range is not lowest first,
-            or `dryRun` is `true`. Or the disk check refused the restart, and
-            the experiment is still running: the code is `broken_disks` and
-            `details.disks` lists each disk, as for a start. Or the start
+            or `dryRun` is `true`. Or a check refused the restart, and the
+            experiment is still running. For the disk check, the code is
+            `broken_disks` and `details.disks` lists each disk, as for a start.
+            For a value that minimega would misread, `cause` names the VM and
+            the field. Or the start
             failed after the stop, and the experiment is stopped: the message
             says so and adds the warnings of the stop, which
             `details.warnings` also lists. The code and other details are
@@ -11042,14 +11044,23 @@ paths:
         scenario the action would use, including a stored topology's nodes, as
         creating an experiment would. Only then does it create, update, start,
         or restart the experiment. A failed check leaves a running experiment
-        running. Before a restart stops the experiment, it checks the disk
-        images and CD-ROM images of the start it makes. A missing file, or an
-        image that qemu cannot open, refuses the restart with 400 and the code
-        `broken_disks`, unless the
-        scenario has a user app, which can change the disks. In that case, the
-        start checks again. With dryRun=true, the server returns the plan after
-        the same checks and changes nothing. A dry run of a plan that starts the
-        experiment lists in `warnings` what that disk check finds. A dry run
+        running. Before a restart stops the experiment, it checks the values of
+        the minimega scripts and the disk images and CD-ROM images of the start
+        it makes. A value that minimega would misread refuses the restart with
+        400. A missing file, or an image that qemu cannot open, refuses it with
+        400 and the code `broken_disks`. When the scenario has a user app,
+        which can change the values and the disks, the restart goes on, and the
+        start checks the disks again. After the stop, a value that no app
+        corrected fails the apply with 400 and leaves the experiment stopped. An
+        update of a stopped experiment refuses such a value with 400 and changes
+        nothing. With dryRun=true, the server returns the plan after the same
+        checks of the workflow config, the topology and the scenario, and
+        changes nothing. A dry run of an update refuses the same values with
+        400. A dry run of a plan that starts the experiment lists in `warnings`
+        what the check of the disks finds and, for createAndStart and restart,
+        what the check of the values finds. A dry run does not check the values
+        of a plan that only creates the experiment, or the values and the disks
+        of a pending topology. A dry run
         before a first deploy names the configs the caller will store with
         pending. The server replaces each ${BRANCH_NAME} placeholder in the
         body with the branch name of the request. With a JSON or YAML body,
@@ -11197,7 +11208,10 @@ paths:
             experiment could not use, or a pending reference that fails its
             check. These errors leave everything unchanged. A missing disk
             image or CD-ROM image of a restart has the code `broken_disks` and
-            leaves the experiment running. A failure to stop,
+            leaves the experiment running. A value of a restart that minimega
+            would misread, which `cause` names, also leaves it running, unless
+            the scenario has a user app. Such a value of an update, or of its
+            dry run, leaves the stopped experiment unchanged. A failure to stop,
             reconfigure or start the experiment while the plan is carried
             out, which comes after changes were made
           content:
@@ -22193,8 +22207,8 @@ components:
             counts the other lines. At most 50 of these, then one that says how
             many the server left out. Then, only for a
             dry run of a plan that starts the experiment, each problem that the
-            disk check of that start finds, such as a missing backing file. A
-            problem that would refuse the start begins with
+            checks of that start find, such as a value that minimega would
+            misread or a missing backing file. A problem that would refuse the start begins with
             `the start would fail: `
           type: array
           items:

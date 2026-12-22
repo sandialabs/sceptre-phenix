@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/activeshadow/structs"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/hashicorp/go-multierror"
@@ -317,6 +319,86 @@ func TestStartIgnoresTheScheduleOfAnAbsentVM(t *testing.T) { //nolint:parallelte
 
 	if diff := cmp.Diff(schedules, experimentNamed(t, "exp").Spec.Schedules()); diff != "" {
 		t.Errorf("stored schedules after Start(exp) mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// specApp changes the spec at pre-start, as a user app that returns a changed experiment does.
+type specApp struct {
+	cleanupApp
+
+	change func(*types.Experiment)
+}
+
+func (a *specApp) PreStart(_ context.Context, exp *types.Experiment) error {
+	a.change(exp)
+
+	return nil
+}
+
+// Start refuses a value that would leave its place in the minimega script, whether the store holds it or a pre-start
+// app sets it: it writes no script and minimega gets nothing. The experiment can still be listed, and corrected.
+func TestStartRefusesAValueThatLeavesTheScript(t *testing.T) { //nolint:paralleltest // replaces package globals
+	const value = "virtio\nvm"
+
+	name := "test-spec-" + strings.ToLower(rand.Text())
+	if err := app.RegisterUserApp(name, func() app.App {
+		return &specApp{
+			cleanupApp: cleanupApp{name: name, cleanups: new(int)},
+			change: func(exp *types.Experiment) {
+				exp.Spec.Topology().FindNodeByName("a").AddAdvanced("vga", value)
+			},
+		}
+	}); err != nil {
+		t.Fatalf("app.RegisterUserApp(%s) error = %v", name, err)
+	}
+
+	for _, stored := range []bool{true, false} {
+		t.Run(fmt.Sprintf("stored %t", stored), func(t *testing.T) {
+			image := t.TempDir() + "/a.qc2"
+			dct.WriteQcow2(t, image, dct.Qcow2{})
+
+			var apps []string
+			if !stored {
+				apps = []string{name}
+			}
+
+			base := storeDiskExperiment(t, image, apps...)
+			fake := useStartMM(t, &startMM{readErr: errors.New("minimega got the script")})
+
+			if stored {
+				exp := experimentNamed(t, "exp")
+				exp.Spec.Topology().FindNodeByName("a").AddAdvanced("vga", value)
+
+				if err := Save(SaveWithName("exp"), SaveWithSpec(exp.Spec)); err != nil {
+					t.Fatalf("Save(exp) error = %v", err)
+				}
+			}
+
+			err := Start(notes.Context(t.Context(), false), StartWithName("exp"))
+			if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), `node a: advanced setting "vga"`) {
+				t.Errorf("Start error = %v, want an ErrUnsafeArg that names the VM and the setting", err)
+			}
+
+			if len(fake.cleared) != 0 {
+				t.Errorf("Start cleared namespaces %q, want none", fake.cleared)
+			}
+
+			if _, err := os.Stat(base + "/mm_files/exp.mm"); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("os.Stat(minimega script) error = %v, want no script", err)
+			}
+
+			exps, err := List()
+			if err != nil || len(exps) != 1 {
+				t.Fatalf("List() = %d experiments, error %v, want 1 and no error", len(exps), err)
+			}
+
+			exps[0].Spec.Topology().FindNodeByName("a").AddAdvanced("vga", "virtio")
+
+			c := hookConfig("exp", structs.MapDefaultCase(exps[0].Spec, structs.CASESNAKE), nil)
+			if err := experimentConfigHook(t.Context(), "update", c); err != nil {
+				t.Errorf("experimentConfigHook(update, corrected) error = %v, want nil", err)
+			}
+		})
 	}
 }
 

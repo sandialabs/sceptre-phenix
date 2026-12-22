@@ -843,10 +843,7 @@ func (n Node) fileInjects(baseDir string) []string {
 	injects := make([]string, len(n.InjectionsF))
 
 	for i, inject := range n.InjectionsF {
-		src := inject.SrcF
-		if !strings.HasPrefix(src, "/") {
-			src = baseDir + "/" + src
-		}
+		src := injectionSource(baseDir, inject.SrcF)
 
 		injects[i] = fmt.Sprintf(`"%s":"%s"`, src, inject.DstF)
 
@@ -860,6 +857,15 @@ func (n Node) fileInjects(baseDir string) []string {
 	}
 
 	return injects
+}
+
+// injectionSource returns the path on the host of an injection's src: a relative one is relative to baseDir.
+func injectionSource(baseDir, src string) string {
+	if strings.HasPrefix(src, "/") {
+		return src
+	}
+
+	return baseDir + "/" + src
 }
 
 func (n Node) FileDeletions() string {

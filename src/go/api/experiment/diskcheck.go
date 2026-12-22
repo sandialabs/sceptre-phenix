@@ -200,11 +200,57 @@ func (o checkOptions) outcome(warnings []error, problems []DiskProblem) ([]error
 	return warnings, &BrokenDisksError{Problems: problems}
 }
 
-// CheckDisksBeforeStop is CheckDisks for a restart, run on the spec the start will use before the running experiment
-// stops, so a restart that would fail leaves it running. Apps can change a VM's disks before the start checks them
-// again, so when the scenario has a user app every problem is a warning.
-func CheckDisksBeforeStop(ctx context.Context, spec ifaces.ExperimentSpec, opts ...CheckOption) ([]error, error) {
-	return CheckDisks(ctx, spec, append(opts, CheckAsWarnings(hasUserApps(spec)))...)
+// CheckBeforeStop checks, for a restart, the spec the start will use before the running experiment stops, so a restart
+// that would fail leaves it running. It returns the error of ValidateScript or of a schedule in the script, whatever
+// opts and the disk check mode are, as the start does, and then runs CheckDisks. When the scenario has a user app,
+// which can change the values and the disks, every problem is a warning, and the start checks them again. A workflow
+// restart does not get that far with a value that no app corrected: Reconfigure refuses it after the stop, and the
+// experiment stays stopped.
+func CheckBeforeStop(ctx context.Context, spec ifaces.ExperimentSpec, opts ...CheckOption) ([]error, error) {
+	userApps, warnings := hasUserApps(spec), CheckScript(spec)
+	if len(warnings) > 0 && !userApps {
+		return nil, warnings[0]
+	}
+
+	disks, err := CheckDisks(ctx, spec, append(opts, CheckAsWarnings(userApps))...)
+
+	return append(warnings, disks...), err
+}
+
+// CheckScript returns the error of a schedule in the minimega script of spec and the error of ValidateScript, whatever
+// the disk check mode is. A start refuses both.
+func CheckScript(spec ifaces.ExperimentSpec) []error {
+	if spec == nil {
+		return nil
+	}
+
+	var errs []error
+
+	for _, check := range []func(ifaces.ExperimentSpec) error{checkScriptSchedules, checkScriptValues} {
+		if err := check(spec); err != nil {
+			errs = append(errs, err)
+		}
+	}
+
+	return errs
+}
+
+// checkScriptValues is ValidateScript of spec, with an error that names the check.
+func checkScriptValues(spec ifaces.ExperimentSpec) error {
+	if err := spec.ValidateScript(); err != nil {
+		return fmt.Errorf("checking the values of the minimega script: %w", err)
+	}
+
+	return nil
+}
+
+// checkScriptSchedules checks the host of each VM that the minimega script of spec schedules.
+func checkScriptSchedules(spec ifaces.ExperimentSpec) error {
+	if err := mm.ValidateSchedules(scriptSchedules(spec)); err != nil {
+		return fmt.Errorf("checking the experiment's schedules: %w", err)
+	}
+
+	return nil
 }
 
 // hasUserApps reports whether spec's scenario runs an app other than the default apps, which leave drives alone.

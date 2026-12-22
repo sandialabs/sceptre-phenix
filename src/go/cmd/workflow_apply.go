@@ -240,7 +240,7 @@ func (r *applyRun) dryRunWorkflow(
 		"step", stepPlan, "file", file, actionAttr(result.Action), "experiment", result.Experiment, "reason", result.Reason,
 	)
 
-	// the variable warnings, then what the disk check of the start the plan makes finds
+	// the variable warnings, then what the checks of the start the plan makes find
 	logResultWarnings(stepPlan, file, result)
 
 	if err := unusedFlagsError(unused, result.Variables); err != nil {

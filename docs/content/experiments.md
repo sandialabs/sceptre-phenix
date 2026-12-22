@@ -178,7 +178,9 @@ node has will usually refuse the start. Copy it to the head node, or set
 `experiment.disk-check` to `warn`.
 
 A restart runs the check before it stops the experiment, and refuses the
-restart if the start would be refused. With a user app in the scenario, this
+restart if the start would be refused. It also checks the
+[values that phēnix writes into the minimega scripts](configuration.md#optional-values).
+With a user app in the scenario, this
 early check only warns, and the check at the start can still refuse it. The
 bulk `Start` and `Restart` of VMs check only the selected VMs that minimega
 launches again: a VM with a broken image fails, and the other VMs start.
