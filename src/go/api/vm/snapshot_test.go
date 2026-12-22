@@ -2,6 +2,7 @@ package vm_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
+	"phenix/api/disk"
 	"phenix/api/vm"
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
@@ -114,6 +116,33 @@ func TestSnapshot(t *testing.T) {
 				t.Errorf("Snapshot progress mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// Snapshot refuses a snapshot or VM name that is not literal text to a shell before it sends anything to minimega.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestSnapshotRefusesAnUnsafeName(t *testing.T) {
+	useExperiment(t, startTime, vmNode("vm1"), vmNode("web(1)"))
+
+	fake := &shellMM{fakeMM: &fakeMM{}}
+	useMMDouble(t, fake)
+
+	for _, test := range []struct{ vm, name string }{
+		{"vm1", "a;b"}, {"vm1", "a>b.SNAP"}, {"vm1", "a.b&c"}, {"vm1", ".."}, {"web(1)", "snap"},
+	} {
+		fake.vms = mm.VMs{runningVM(test.vm)}
+		received := mmtest.Use(t, nil)
+
+		err := vm.Snapshot(t.Context(), testExp, test.vm, test.name, nil,
+			vm.WithSaveTiming(time.Millisecond, time.Millisecond))
+		if !errMatches(err, disk.ErrUnsafeName) || !strings.Contains(fmt.Sprint(err), "VM "+test.vm) {
+			t.Errorf("Snapshot(%s, %q) error = %v, want %v naming the VM", test.vm, test.name, err, disk.ErrUnsafeName)
+		}
+
+		if got := mmtest.Bases(received()); len(got) != 0 || len(fake.shells) != 0 {
+			t.Errorf("Snapshot(%s, %q) sent %q and ran %q, want nothing", test.vm, test.name, got, fake.shells)
+		}
 	}
 }
 

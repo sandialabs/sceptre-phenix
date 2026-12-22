@@ -1134,11 +1134,20 @@ func WithSaveTiming(poll, timeout time.Duration) SnapshotOption {
 // Snapshot saves the VM's disk and memory state as a snapshot it can later be restored from. Unsent minimega commands
 // give up once ctx is done, until the save starts; after that it ignores ctx. Before the save, it refuses a VM that is
 // not running (ErrVMNotRunning), whose snapshot flag is not set (ErrSnapshotDisabled) or that has more than one disk
-// (ErrMultipleDisks). The snapshot's files stay on the VM's node, in the experiment's files directory.
+// (ErrMultipleDisks). Before it sends anything, it refuses a name that disk.ValidateSnapshotName refuses, alone or in the
+// name of the snapshot's files, which has the VM's name. The files stay on the VM's node, in the experiment's files
+// directory.
 func Snapshot(ctx context.Context, expName, vmName, out string, cb func(string), opts ...SnapshotOption) error {
 	timing := saveTiming{poll: time.Second, timeout: time.Hour}
 	for _, opt := range opts {
 		opt(&timing)
+	}
+
+	// the file name hides an empty out, "." and "..", so out is also checked alone
+	for _, name := range []string{out, expName + "_" + vmName + "__" + out} {
+		if err := disk.ValidateSnapshotName(name); err != nil {
+			return fmt.Errorf("naming a snapshot of VM %s: %w", vmName, err)
+		}
 	}
 
 	vm, err := Get(ctx, expName, vmName)
@@ -1287,8 +1296,9 @@ func awaitSave(expName, vmName string, cb func(string), timing saveTiming) (err 
 
 // Restore relaunches the VM from one of its snapshots. Unsent minimega commands give up once ctx is done, until the
 // first change is sent; after that it ignores ctx. Before the first change, it refuses a snapshot the VM does not have
-// (ErrSnapshotNotFound), a VM whose snapshot flag is not set (ErrSnapshotDisabled), a VM with more than one disk
-// (ErrMultipleDisks) and a snapshot whose disk uses other files than phenix gives one (ErrUnsafeSnapshot).
+// (ErrSnapshotNotFound), a snapshot whose name disk.ValidateSnapshotName refuses, a VM whose snapshot flag is not set
+// (ErrSnapshotDisabled), a VM with more than one disk (ErrMultipleDisks) and a snapshot whose disk uses other files than
+// phenix gives one (ErrUnsafeSnapshot).
 func Restore(ctx context.Context, expName, vmName, snap string) error {
 	snap = strings.TrimSuffix(snap, filepath.Ext(snap))
 
@@ -1297,14 +1307,12 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return fmt.Errorf("getting list of snapshots for VM: %w", err)
 	}
 
-	var found bool
-
-	if slices.Contains(snapshots, snap) {
-		found = true
+	if !slices.Contains(snapshots, snap) {
+		return ErrSnapshotNotFound
 	}
 
-	if !found {
-		return ErrSnapshotNotFound
+	if err := disk.ValidateSnapshotName(snap); err != nil {
+		return fmt.Errorf("restoring a snapshot of VM %s: %w", vmName, err)
 	}
 
 	details := mm.GetVMInfo(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))

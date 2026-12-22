@@ -55,6 +55,17 @@ func TestVMStateError(t *testing.T) {
 			name: "a commit to an image that exists", err: fmt.Errorf("%w: /phenix/images/web.qc2", disk.ErrExists),
 			wantStatus: http.StatusConflict, wantMessage: "disk image already exists: /phenix/images/web.qc2",
 		},
+		{
+			name: "an unsafe snapshot name", err: fmt.Errorf("naming a snapshot of VM web: %w", disk.ErrUnsafeName),
+			wantStatus: http.StatusBadRequest, wantMessage: "naming a snapshot of VM web: minimega cannot use this path",
+		},
+		{
+			name:       "an unsafe snapshot for a path that minimega cannot take",
+			err:        fmt.Errorf("checking snapshot s1 of VM web: %w: %w", vm.ErrUnsafeSnapshot, disk.ErrUnsafeName),
+			wantStatus: http.StatusConflict,
+			wantMessage: "checking snapshot s1 of VM web: snapshot disk is not safe to restore: " +
+				"minimega cannot use this path",
+		},
 		{name: "another error", err: errors.New("minimega unreachable")},
 	}
 

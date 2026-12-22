@@ -21,6 +21,10 @@ import (
 // disk listing and watcher search.
 const maxDepth = 16
 
+// shellSyntax holds the characters that a shell does not read as literal text
+// and that ValidateFileName accepts.
+const shellSyntax = ";|&<>()~!^"
+
 var (
 	// ErrNotManaged is returned for a path the disk actions do not act on:
 	// outside the minimega files directory, in a folder the listing leaves out
@@ -87,6 +91,21 @@ func ValidateFileName(name string) error {
 	}
 
 	return ValidateMinimegaPath(name)
+}
+
+// ValidateSnapshotName is ValidateFileName for the name of a VM snapshot. It
+// also refuses the characters of shellSyntax, because QEMU reads and writes
+// the state file of a snapshot through a shell.
+func ValidateSnapshotName(name string) error {
+	if err := ValidateFileName(name); err != nil {
+		return err
+	}
+
+	if i := strings.IndexAny(name, shellSyntax); i >= 0 {
+		return fmt.Errorf("%w: %q contains %q", ErrUnsafeName, name, name[i])
+	}
+
+	return nil
 }
 
 // minimegaSafe reports whether minimega takes p as one literal argument:

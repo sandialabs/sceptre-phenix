@@ -220,6 +220,11 @@ running VM, do the steps that follow.
 To delete a snapshot from every cluster node, use
 `phenix vm snapshot delete <experiment-name> <vm-name> <snapshot-name>`. The experiment should be stopped before doing this, since phēnix refuses a snapshot whose disk a running VM uses.
 
+A snapshot name cannot contain `;`, `|`, `&`, `<`, `>`, `(`, `)`, `~`, `!` or
+`^`, and phēnix does not restore a snapshot that has one of them in its name.
+phēnix also does not create a snapshot of a VM that has one of them in its
+name.
+
 The VM must have its snapshot flag set and only one disk. phēnix refuses a VM
 with more than one disk, because a snapshot holds only the first disk
 ([#145](https://github.com/sandialabs/sceptre-phenix/issues/145)).
