@@ -48,11 +48,8 @@ func claimRunning(exp *types.Experiment, app string) (bool, error) {
 	var claimed bool
 
 	err := exp.UpdateStatus(func(s ifaces.ExperimentStatus) {
-		if !s.AppRunning()[app] {
-			s.SetAppRunning(app, true)
-
-			claimed = true
-		}
+		claimed = !s.AppRunning()[app]
+		s.SetAppRunning(app, true)
 	})
 	if err != nil {
 		claimed = !exp.Status.AppRunning()[app]
@@ -89,6 +86,25 @@ func flagPostStart(exp *types.Experiment, app string, running bool) {
 	if err != nil {
 		plog.Warn(plog.TypePhenixApp, "recording post-start app", "exp", exp.Metadata.Name, "app", app, "err", err)
 	}
+}
+
+// flagConfigure records whether app runs its configure stage in exp and in its stored status, with the cleanup a
+// trigger queued for the app. The stored write keeps the rest of the status. So a config update or a reconfigure keeps a
+// start by another process, but experiment.Trigger writes the whole status of exp after the stage. The store has no
+// experiment while config create runs the stage, so a failed write is ignored.
+func flagConfigure(exp *types.Experiment, app string, running bool) {
+	exp.Status.SetAppRunning(app, running)
+
+	cleanup := exp.Status.AppCleanup()[app]
+	stored := *exp // UpdateStatus replaces the status of stored, not of exp
+
+	_ = stored.UpdateStatus(func(s ifaces.ExperimentStatus) {
+		s.SetAppRunning(app, running)
+
+		if cleanup {
+			s.SetAppCleanup(app, true)
+		}
+	})
 }
 
 // releaseRunning clears the running flag of app in the stored status of exp,
@@ -592,13 +608,11 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 
 			switch options.Stage {
 			case ActionConfigure:
-				exp.Status.SetAppRunning(app.Name(), true)
-				_ = exp.WriteToStore(true)
+				flagConfigure(exp, app.Name(), true)
 
 				err = a.Configure(ctx, exp)
 
-				exp.Status.SetAppRunning(app.Name(), false)
-				_ = exp.WriteToStore(true)
+				flagConfigure(exp, app.Name(), false)
 			case ActionPreStart:
 				exp.Status.SetAppRunning(app.Name(), true)
 				_ = exp.WriteToStore(true)

@@ -1437,15 +1437,16 @@ func TestApplyWorkflowExecutesPlan(t *testing.T) {
 	})
 }
 
-// TestApplyWorkflowLockedExperiment checks that a real apply fails with 500,
-// after preparing and before anything is written, when another request holds
-// the experiment's lock.
+// TestApplyWorkflowLockedExperiment checks that a real apply fails, after
+// preparing and before anything is written, when another request holds the
+// experiment's lock: a create with 500, and an update with 409.
 func TestApplyWorkflowLockedExperiment(t *testing.T) {
 	tests := []struct {
 		name        string
 		lock        func(name string) error
 		body        string
 		setup       func(m *store.MockStore)
+		wantStatus  int
 		wantMessage string
 		wantCause   string
 	}{
@@ -1457,6 +1458,7 @@ func TestApplyWorkflowLockedExperiment(t *testing.T) {
 				expectWorkflowList(m)
 				expectWorkflowRead(m, "topology/topo", workflowTestTopology())
 			},
+			wantStatus:  http.StatusInternalServerError,
 			wantMessage: "unable to create new experiment",
 			wantCause:   "experiment foo is locked with status creating",
 		},
@@ -1468,8 +1470,21 @@ func TestApplyWorkflowLockedExperiment(t *testing.T) {
 				expectWorkflowList(m, workflowTestExperiment("foo", "main", false))
 				expectWorkflowRead(m, "topology/topo", workflowTestTopology())
 			},
+			wantStatus:  http.StatusConflict,
 			wantMessage: "unable to update experiment foo",
 			wantCause:   "experiment foo is locked with status updating",
+		},
+		{
+			name: "update of an experiment that this server starts",
+			lock: cache.LockExperimentForStarting,
+			body: workflowTestYAML("  auto:\n    restart: false\n  topology: topo\n"),
+			setup: func(m *store.MockStore) {
+				expectWorkflowList(m, workflowTestExperiment("foo", "main", false))
+				expectWorkflowRead(m, "topology/topo", workflowTestTopology())
+			},
+			wantStatus:  http.StatusConflict,
+			wantMessage: "unable to update experiment foo",
+			wantCause:   "experiment foo is locked with status starting",
 		},
 	}
 
@@ -1484,7 +1499,7 @@ func TestApplyWorkflowLockedExperiment(t *testing.T) {
 			t.Cleanup(func() { cache.UnlockExperiment("foo") })
 
 			req := applyWorkflowRequest(workflowTestRole(true), "", mimeYAML, strings.NewReader(tc.body))
-			assertWorkflowError(t, serveApplyWorkflow(t, req), http.StatusInternalServerError, tc.wantMessage, tc.wantCause)
+			assertWorkflowError(t, serveApplyWorkflow(t, req), tc.wantStatus, tc.wantMessage, tc.wantCause)
 		})
 	}
 }

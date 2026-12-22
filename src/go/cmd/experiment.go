@@ -1320,6 +1320,12 @@ func newExperimentReconfigureCmd() *cobra.Command {
 				}
 
 				err := experiment.Reconfigure(ctx, exp.Metadata.Name)
+				if errors.Is(err, experiment.ErrUpdateRunning) || errors.Is(err, experiment.ErrExperimentStarting) {
+					plog.Warn(plog.TypeSystem, "not reconfiguring busy experiment", "exp", exp.Metadata.Name, "err", err)
+
+					continue
+				}
+
 				if err != nil {
 					err := util.HumanizeError(
 						err,

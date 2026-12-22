@@ -17,6 +17,10 @@ var ErrStopNotRunning = errors.New("experiment isn't running")
 // ErrDeleteRunning is the error Delete returns for an experiment that runs.
 var ErrDeleteRunning = errors.New("cannot delete a running experiment")
 
+// ErrUpdateRunning is the error of the config hook that refuses to update the
+// config of an experiment that runs.
+var ErrUpdateRunning = errors.New("cannot update running experiment")
+
 // ErrReservedName is wrapped by the error of Create and of the create config
 // hook for an experiment name that phenix or minimega reserve (see
 // CheckReservedName).

@@ -3,13 +3,16 @@ package config_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"phenix/api/config"
 	"phenix/store"
@@ -527,5 +530,153 @@ func TestDeleteAtRevision(t *testing.T) {
 
 	if len(left) != 0 {
 		t.Errorf(`configs after config.Delete("all") = %v, want none`, fullNames(left))
+	}
+}
+
+// An update that gives a config the kind and name of another stored config is refused, and changes neither.
+func TestUpdateRefusesATakenName(t *testing.T) {
+	const (
+		topology = "apiVersion: phenix.sandia.gov/v1\nkind: Topology\nmetadata:\n  name: %s\nspec:\n  nodes: []\n"
+		scenario = "apiVersion: phenix.sandia.gov/v2\nkind: Scenario\nmetadata:\n  name: %s\nspec:\n  apps: []\n"
+	)
+
+	for _, test := range []struct{ name, stored, taken, from, to string }{
+		{name: "a topology", stored: topology, taken: topology, from: "Topology/a", to: "Topology/b"},
+		{name: "a scenario", stored: scenario, taken: scenario, from: "Scenario/a", to: "Scenario/b"},
+		{name: "another kind", stored: topology, taken: scenario, from: "Topology/a", to: "Scenario/b"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			storetest.UseBolt(t)
+
+			want := []store.Config{
+				*storeConfig(t, fmt.Sprintf(test.stored, "a")), *storeConfig(t, fmt.Sprintf(test.taken, "b")),
+			}
+
+			c, err := store.DecodeConfigYAML(fmt.Appendf(nil, test.taken, "b"))
+			if err != nil {
+				t.Fatalf("store.DecodeConfigYAML() error = %v", err)
+			}
+
+			c.Metadata.Annotations = store.Annotations{"changed": "yes"}
+
+			err = config.Update(test.from, c)
+			if !errors.Is(err, store.ErrExist) || !strings.Contains(err.Error(), test.from+" to "+test.to) {
+				t.Errorf("config.Update(%s to %s) error = %v, want %v naming both", test.from, test.to, err, store.ErrExist)
+			}
+
+			got := make([]store.Config, 0, len(want))
+
+			for _, name := range []string{test.from, test.to} {
+				stored, err := config.Get(name)
+				if err != nil {
+					t.Fatalf("config.Get(%s) after the update error = %v", name, err)
+				}
+
+				got = append(got, *stored)
+			}
+
+			if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("configs after config.Update(%s to %s) mismatch (-want +got):\n%s", test.from, test.to, diff)
+			}
+		})
+	}
+}
+
+// takenRaceStore stores a topology named new just after a read finds that there is none.
+type takenRaceStore struct {
+	store.Store
+}
+
+func (s takenRaceStore) Get(c *store.Config) error {
+	name := c.Metadata.Name
+
+	err := s.Store.Get(c)
+	if name != "new" || !errors.Is(err, store.ErrNotExist) {
+		return err //nolint:wrapcheck // test double
+	}
+
+	createErr := s.Create(&store.Config{
+		Version: "phenix.sandia.gov/v1", Kind: "Topology",
+		Metadata: store.ConfigMetadata{Name: name, Annotations: store.Annotations{"other": "yes"}},
+		Spec:     map[string]any{"nodes": []any{}},
+	})
+
+	return errors.Join(err, createErr)
+}
+
+// A rename does not replace a config that takes the new name after the update checked it.
+func TestRenameRacesACreate(t *testing.T) {
+	storetest.Use(t, takenRaceStore{Store: storetest.NewBolt(t)})
+
+	c := *storeConfig(t, "apiVersion: phenix.sandia.gov/v1\nkind: Topology\nmetadata:\n  name: old\nspec:\n  nodes: []\n")
+	c.Metadata.Name = "new"
+
+	if err := config.Update("topology/old", &c); !errors.Is(err, store.ErrExist) {
+		t.Errorf("config.Update(topology/old to new) error = %v, want %v", err, store.ErrExist)
+	}
+
+	if _, err := config.Get("topology/old"); err != nil {
+		t.Errorf("config.Get(topology/old) after the refused rename error = %v", err)
+	}
+
+	got, err := config.Get("topology/new")
+	if err != nil {
+		t.Fatalf("config.Get(topology/new) error = %v", err)
+	}
+
+	if got.Metadata.Annotations["other"] != "yes" {
+		t.Errorf("topology new annotations = %v, want those of the config that took the name", got.Metadata.Annotations)
+	}
+}
+
+// failingNameStore fails each read of the config named new.
+type failingNameStore struct {
+	store.Store
+
+	err error
+}
+
+func (s failingNameStore) Get(c *store.Config) error {
+	if c.Metadata.Name == "new" {
+		return s.err
+	}
+
+	return s.Store.Get(c) //nolint:wrapcheck // test double
+}
+
+// A rename fails before the hooks run when the store cannot check the new name.
+func TestRenameFailsWhenTheNewNameCannotBeRead(t *testing.T) {
+	offline := errors.New("store offline")
+	storetest.Use(t, failingNameStore{Store: storetest.NewBolt(t), err: offline})
+
+	c := *storeConfig(t, "apiVersion: phenix.sandia.gov/v1\nkind: Topology\nmetadata:\n  name: old\nspec:\n  nodes: []\n")
+	c.Metadata.Name = "new"
+
+	var stages []string
+
+	config.RegisterConfigHook("Topology", func(_ context.Context, stage string, c *store.Config) error {
+		if c.Metadata.Name == "old" || c.Metadata.Name == "new" {
+			stages = append(stages, stage)
+		}
+
+		return nil
+	})
+
+	err := config.Update("topology/old", &c)
+	if !errors.Is(err, offline) || !errors.Is(err, config.ErrStoreFailed) {
+		t.Errorf("config.Update(topology/old to new) error = %v, want %v and %v", err, offline, config.ErrStoreFailed)
+	}
+
+	if len(stages) > 0 {
+		t.Errorf("config.Update(topology/old to new) ran the hook stages %q, want none", stages)
+	}
+
+	left, err := store.List("Topology")
+	if err != nil {
+		t.Fatalf("store.List(Topology) error = %v", err)
+	}
+
+	if diff := cmp.Diff([]string{"Topology/old"}, fullNames(left)); diff != "" {
+		t.Errorf("configs after the refused rename mismatch (-want +got):\n%s", diff)
 	}
 }
