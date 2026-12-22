@@ -402,6 +402,50 @@ func TestStartRefusesAValueThatLeavesTheScript(t *testing.T) { //nolint:parallel
 	}
 }
 
+// Start injects a copy with the permissions of the injection, and the host file keeps its mode.
+func TestStartStagesInjections(t *testing.T) { //nolint:paralleltest // replaces package globals
+	image := t.TempDir() + "/a.qc2"
+	dct.WriteQcow2(t, image, dct.Qcow2{})
+
+	base := storeDiskExperiment(t, image)
+	useStartMM(t, &startMM{})
+
+	src := t.TempDir() + "/run.sh"
+	if err := os.WriteFile(src, []byte("run"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	exp := experimentNamed(t, "exp")
+	exp.Spec.Topology().FindNodeByName("a").AddInject(src, "/etc/run.sh", "0755", "")
+
+	if err := Save(SaveWithName("exp"), SaveWithSpec(exp.Spec)); err != nil {
+		t.Fatalf("Save(exp) error = %v", err)
+	}
+
+	err := Start(notes.Context(t.Context(), false), StartWithName("exp"), StartWithDryRun(true))
+	if err != nil {
+		t.Fatalf("Start(dry run) error = %v", err)
+	}
+
+	script, err := os.ReadFile(base + "/mm_files/exp.mm")
+	if err != nil {
+		t.Fatalf("os.ReadFile(minimega script) error = %v", err)
+	}
+
+	before, _, ok := strings.Cut(string(script), `":"/etc/run.sh"`)
+	injected := before[strings.LastIndex(before, `"`)+1:]
+
+	if !ok || !strings.HasPrefix(injected, base+"/mm_files/injects/exp/") {
+		t.Fatalf("minimega script injects %q, want a copy in the base directory:\n%s", injected, script)
+	}
+
+	for path, want := range map[string]fs.FileMode{injected: 0o755, src: 0o600} {
+		if info, err := os.Stat(path); err != nil || info.Mode() != want {
+			t.Errorf("os.Stat(%s) = %v, error %v, want mode %o", path, info, err, want)
+		}
+	}
+}
+
 // A dry run starts an experiment with a broken disk and reports the problem as a warning, also for a VM the startup
 // app marks do not boot because its first disk image is missing.
 func TestStartDryRunWarnsOfBrokenDisks(t *testing.T) { //nolint:paralleltest // replaces package globals

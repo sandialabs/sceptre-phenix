@@ -5,6 +5,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -15,8 +18,10 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
+	"phenix/api/experiment"
 	"phenix/api/vm"
 	ifaces "phenix/types/interfaces"
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
@@ -695,6 +700,231 @@ func TestRedeploy(t *testing.T) {
 
 			if diff := cmp.Diff(test.want, mmtest.Bases(sent), cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf("Redeploy(%q, %q) minimega commands mismatch (-want +got):\n%s", test.exp, test.vm, diff)
+			}
+		})
+	}
+}
+
+// Redeploy injects a copy with the permissions of the injection, finds a relative source in the base directory, and
+// deletes the copy when it is done. The source keeps its mode.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestRedeployStagesInjections(t *testing.T) {
+	node := injectNode()
+	node["injections"] = []map[string]any{{"src": "startup/a.sh", "dst": "/a.sh", "permissions": "0755"}}
+
+	useExperiment(t, startTime, node)
+
+	exp, err := experiment.Get(testExp)
+	if err != nil {
+		t.Fatalf("experiment.Get(%s) error = %v", testExp, err)
+	}
+
+	src := filepath.Join(exp.Spec.BaseDir(), "startup", "a.sh")
+	if err := os.MkdirAll(filepath.Dir(src), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(src, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		injected string
+		mode     fs.FileMode
+	)
+
+	useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+		if cmd.Base == "vm info" {
+			return []*minicli.Response{
+				mmtest.Tabular("compute1", []string{"name", "type", "disks"},
+					[]string{"vm1", "kvm", "/phenix/images/" + testExp + "_vm1_snapshot"}),
+			}
+		}
+
+		if _, files, ok := strings.Cut(cmd.Base, ` files "`); ok {
+			injected, _, _ = strings.Cut(files, `":"`)
+
+			if info, err := os.Stat(injected); err == nil {
+				mode = info.Mode()
+			}
+		}
+
+		return nil
+	})
+
+	if err := vm.Redeploy(t.Context(), testExp, "vm1", vm.Inject(true)); err != nil {
+		t.Fatalf("Redeploy(%q, vm1) error = %v", testExp, err)
+	}
+
+	if mode != 0o755 {
+		t.Errorf("Redeploy(%q, vm1) injected %q with mode %o, want a source with mode 755", testExp, injected, mode)
+	}
+
+	if _, err := os.Stat(injected); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("os.Stat(%s) after Redeploy error = %v, want the copy deleted", injected, err)
+	}
+
+	if info, err := os.Stat(src); err != nil || info.Mode() != 0o600 {
+		t.Errorf("os.Stat(%s) after Redeploy = %v, error %v, want mode 600", src, info, err)
+	}
+}
+
+// Redeploy with an inject partition of 0 injects nothing, so it does not check or copy the injection sources, as at
+// experiment start. It still makes a new snapshot of the disk.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestRedeployWithInjectPartitionZero(t *testing.T) {
+	const snapshot = testExp + "_vm1_snapshot"
+
+	for name, entries := range map[string]struct{ injections, deletions []any }{
+		"a target above the disk":     {injections: []any{map[string]any{"src": "/a", "dst": "/../a"}}},
+		"a source it would not stage": {injections: []any{map[string]any{"src": ".", "dst": "/a", "permissions": "0711"}}},
+		"a null injection":            {injections: []any{nil, map[string]any{"src": "/a", "dst": "/a"}}},
+		"a null deletion":             {injections: []any{map[string]any{"src": "/a", "dst": "/a"}}, deletions: []any{nil}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			node := injectNode()
+			node["injections"] = entries.injections
+
+			if entries.deletions != nil {
+				node["deletions"] = entries.deletions
+			}
+
+			node["hardware"].(map[string]any)["drives"] = []map[string]any{ //nolint:forcetypeassert // vmNode's hardware
+				{"image": "/images/vm1.qc2", "inject_partition": 0},
+			}
+
+			useExperiment(t, startTime, node)
+
+			received := useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+				if cmd.Base == "vm info" {
+					return []*minicli.Response{
+						mmtest.Tabular("compute1", []string{"name", "type", "disks"},
+							[]string{"vm1", "kvm", "/phenix/images/" + snapshot}),
+					}
+				}
+
+				return nil
+			})
+
+			if err := vm.Redeploy(t.Context(), testExp, "vm1", vm.Inject(true)); err != nil {
+				t.Fatalf("Redeploy(%q, vm1) error = %v", testExp, err)
+			}
+
+			want := []string{
+				"vm info", "vm config clone vm1", "clear vm config state", "vm kill vm1", "vm flush vm1",
+				"mesh send all file delete " + snapshot,
+				"file delete " + snapshot,
+				"disk snapshot /images/vm1.qc2 " + snapshot,
+				"vm config disk /phenix/images/" + snapshot,
+				"vm launch kvm vm1", "vm launch", "vm start vm1",
+			}
+			if diff := cmp.Diff(want, mmtest.Bases(received())); diff != "" {
+				t.Errorf("Redeploy(%q, vm1) minimega commands mismatch (-want +got):\n%s", testExp, diff)
+			}
+		})
+	}
+}
+
+// Redeploy stages in a folder of its own: it keeps the copies of the last start and of another experiment, and deletes
+// its own, also a copy of a folder that its owner cannot change.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestRedeployDeletesOnlyItsStagedInjections(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "conf")
+	if err := os.MkdirAll(filepath.Join(src, "sub"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	node := injectNode()
+	node["injections"] = []map[string]any{{"src": src, "dst": "/conf", "permissions": "0555"}}
+
+	useExperiment(t, startTime, node)
+
+	exp, err := experiment.Get(testExp)
+	if err != nil {
+		t.Fatalf("experiment.Get(%s) error = %v", testExp, err)
+	}
+
+	var (
+		injects = v1.StagedInjectsDir(exp.Spec.BaseDir(), "")
+		own     = v1.StagedInjectsDir(exp.Spec.BaseDir(), testExp)
+		kept    = []string{filepath.Join(own, "start"), v1.StagedInjectsDir(exp.Spec.BaseDir(), "other")}
+	)
+
+	t.Cleanup(func() { _ = v1.RemoveStagedInjects(injects) })
+
+	for _, dir := range kept {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var injected []string
+
+	useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+		if cmd.Base == "vm info" {
+			return []*minicli.Response{
+				mmtest.Tabular("compute1", []string{"name", "type", "disks"},
+					[]string{"vm1", "kvm", "/phenix/images/" + testExp + "_vm1_snapshot"}),
+			}
+		}
+
+		if _, files, ok := strings.Cut(cmd.Base, ` files "`); ok {
+			source, _, _ := strings.Cut(files, `":"`)
+			injected = append(injected, source)
+		}
+
+		return nil
+	})
+
+	for range 2 {
+		if err := vm.Redeploy(t.Context(), testExp, "vm1", vm.Inject(true)); err != nil {
+			t.Fatalf("Redeploy(%q, vm1) error = %v", testExp, err)
+		}
+	}
+
+	if len(injected) != 2 || injected[0] == injected[1] {
+		t.Errorf("two calls of Redeploy(%q, vm1) injected %q, want two copies in different folders", testExp, injected)
+	}
+
+	for _, dir := range kept {
+		if _, err := os.Stat(dir); err != nil {
+			t.Errorf("os.Stat(%s) after Redeploy error = %v, want the folder kept", dir, err)
+		}
+	}
+
+	left, err := filepath.Glob(filepath.Join(own, "*"))
+	if diff := cmp.Diff(kept[:1], left); err != nil || diff != "" {
+		t.Errorf("folders of the experiment after Redeploy mismatch, error %v (-want +got):\n%s", err, diff)
+	}
+}
+
+// Redeploy refuses an injection path that would leave its quotes or the disk, before it changes the VM.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestRedeployRefusesUnsafeInjections(t *testing.T) {
+	for name, inject := range map[string]map[string]any{
+		"a quote in the source":      {"src": `/a" "/b`, "dst": "/a"},
+		"a line break in the target": {"src": "/a", "dst": "/a\nvm"},
+		"a target above the disk":    {"src": "/a", "dst": "/../../a"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			node := injectNode()
+			node["injections"] = []map[string]any{inject}
+
+			useExperiment(t, startTime, node)
+
+			received := useMinimega(t, func(mmtest.Command) []*minicli.Response { return nil })
+
+			err := vm.Redeploy(t.Context(), testExp, "vm1", vm.Inject(true))
+			if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), "node vm1: injection 1 ") {
+				t.Errorf("Redeploy(%q, vm1) error = %v, want an ErrUnsafeArg that names the VM and the injection", testExp, err)
+			}
+
+			if got := received(); len(got) != 0 {
+				t.Errorf("Redeploy(%q, vm1) sent %q, want nothing", testExp, got)
 			}
 		})
 	}

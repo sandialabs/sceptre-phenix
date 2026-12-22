@@ -234,6 +234,19 @@ Optional values for a node in the topology configuration can include:
     case-sensitive mount.
 
 !!! note
+    An injection needs a `src`. Its `permissions` are an octal mode, such as
+    `0644`, for the file that the injection creates in the VM, less the bits
+    that minimega's umask removes. A file that is already in the disk image
+    keeps its mode. When the file on the host has a different mode, or is a
+    symbolic link, phēnix injects a copy with the mode in `permissions` and
+    doesn't change the host file. If phēnix can't read a file that it must
+    copy, the start fails with an error that names the file. The copy stays in
+    `mm_files/injects/<experiment>` in the experiment's `baseDir` until the
+    next start or until the experiment is renamed or deleted, so give a large
+    file on the host the mode it needs to avoid the copy. For a folder,
+    `permissions` set the mode of the folder only.
+
+!!! note
     phēnix writes these node values into the minimega scripts of an
     experiment. An experiment can't be created, updated or started with a value
     that minimega wouldn't read as written, and the error names the node and
@@ -260,7 +273,8 @@ Optional values for a node in the topology configuration can include:
       injects files into.
 
     The experiment's `baseDir` can't contain white space, a quote, a backslash,
-    a `#` or a `$`, because minimega reads the scripts from it.
+    a `#` or a `$`, because minimega reads the scripts from it. It can't contain
+    a `:` either when an injection has `permissions` or a relative `src`.
 
 #### Delay Start
 

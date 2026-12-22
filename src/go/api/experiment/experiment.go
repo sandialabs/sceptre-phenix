@@ -77,6 +77,8 @@ func experimentConfigHook(ctx context.Context, stage string, c *store.Config) er
 		return hookUpdate(exp, c)
 	case "delete":
 		return hookDelete(ctx, exp, c.FilesRoot)
+	case "rename":
+		hookRename(exp)
 	}
 
 	return nil
@@ -275,6 +277,18 @@ func hookUpdate(exp *types.Experiment, c *store.Config) error {
 	return nil
 }
 
+// hookRename removes the staged injections of exp, an experiment as it was before a rename. The rename can change the
+// path of the base directory but moves no files, so they are in the base directory that exp had. A failure is only a
+// warning, because the rename is done.
+func hookRename(exp *types.Experiment) {
+	if err := removeStagedInjects(exp.Metadata.Name, exp.Spec.BaseDir()); err != nil {
+		plog.Warn(
+			plog.TypeSystem, "deleting staged injections of the renamed experiment failed",
+			"exp", exp.Metadata.Name, "dir", exp.Spec.BaseDir(), "err", err,
+		)
+	}
+}
+
 // checkSpecBaseDir checks the base directory dir of an experiment spec when
 // root, the config's FilesRoot, is not empty: dir must then be empty (the
 // default), the base directory stored keeps (see sameBaseDir), or a folder
@@ -345,6 +359,11 @@ func hookDelete(ctx context.Context, exp *types.Experiment, root string) error {
 	}
 
 	filesDone := time.Now()
+
+	err = removeStagedInjects(exp.Metadata.Name, exp.Spec.BaseDir())
+	if err != nil {
+		errors = multierror.Append(errors, fmt.Errorf("deleting staged injections: %w", err))
+	}
 
 	err = removeBaseDir(exp.Metadata.Name, exp.Spec.BaseDir(), root)
 	if err != nil {
@@ -814,6 +833,10 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	// Init checks the stored values, but not those of phenix vm set or of a pre-start app
 	if err := checkScriptValues(exp.Spec); err != nil {
 		return err
+	}
+
+	if err := exp.Spec.StageInjections(ctx); err != nil {
+		return fmt.Errorf("staging injections: %w", err)
 	}
 
 	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", scriptSpec(ctx, exp.Spec), mmScript)
