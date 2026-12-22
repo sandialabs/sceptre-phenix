@@ -5615,7 +5615,9 @@ paths:
         A VM the role may not `patch` (`vms`, on `<exp>/<vm>`) is `skipped`. A
         VM whose new phenix/startup-autotunnel annotation needs port forwards
         that the role may not create (`vms/forwards` `create` on `<exp>/<vm>`)
-        is also `skipped`. A VM whose update fails is `failed`, and the rest
+        is also `skipped`, as is a VM with a disk that the role may not give it
+        (see the 403 response of `PATCH /experiments/{exp}/vms/{name}`).
+        A VM whose update fails is `failed`, and the rest
         are still updated. A VM updated but not read back is in neither list.
       operationId: patchExperimentsNameVms
       parameters:
@@ -5667,7 +5669,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: every VM is `skipped` for permission, so none changed
+          description: >-
+            every VM is `skipped` for permission, so none changed. The cause
+            names each VM with a disk that the role may not give it.
           content:
             application/json:
               schema:
@@ -5991,7 +5995,8 @@ paths:
                   description: >-
                     the image to boot from, relative to the minimega files
                     directory or absolute. minimega must be able to use its name
-                    (see the 400 response).
+                    (see the 400 response), and the role must be able to use the
+                    image (see the 403 response).
                 dnb:
                   title: "Do Not Boot"
                   description: "Whether the VM should remain powered off."
@@ -6083,7 +6088,11 @@ paths:
         "403":
           description: >-
             forbidden, including setting phenix/startup-autotunnel without
-            permission to create port forwards to the VM
+            permission to create port forwards to the VM. Also a disk that is
+            not in the minimega files directory, or that is a file or in a
+            folder that the disk list leaves out, such as an experiment's
+            files, unless the VM has it already or the role may update the
+            experiment config (`configs` `update` on `Experiment/<exp>`).
           content:
             application/json:
               schema:
@@ -6337,6 +6346,8 @@ paths:
                     image to boot from, relative to the minimega files
                     directory or absolute. A field that is not set keeps the
                     value of the current first disk. Empty keeps the VM's disk.
+                    The role must be able to use the image (see the 403
+                    response).
                 injects:
                   title: Injects
                   example: true
@@ -6364,7 +6375,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: forbidden
+          description: >-
+            forbidden, including a disk that the role may not give the VM (see
+            the 403 response of `PATCH /experiments/{exp}/vms/{name}`)
           content:
             application/json:
               schema:
@@ -7177,7 +7190,9 @@ paths:
         - $ref: "#/components/parameters/VMName"
         - name: isoPath
           in: query
-          description: the image to insert, as minimega names it
+          description: >-
+            the image to insert, relative to the minimega files directory or
+            absolute
           required: true
           schema:
             type: string
@@ -7195,7 +7210,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: forbidden
+          description: >-
+            forbidden, including an image that the role may not give the VM (see
+            the 403 response of `PATCH /experiments/{exp}/vms/{name}`)
           content:
             application/json:
               schema:

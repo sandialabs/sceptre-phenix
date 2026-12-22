@@ -2,6 +2,7 @@ package mm
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -479,7 +480,7 @@ func (m Minimega) getVMInfo(o options, started func()) (VMs, error) {
 		reads    errgroup.Group
 		captures map[string][]Capture
 		// by index in vms, set by the reads
-		backingDisks = make(map[int]*string)
+		backingDisks = make(map[int]*backingDisk)
 	)
 
 	reads.SetLimit(mmcli.ReadOnlyLimit())
@@ -501,11 +502,11 @@ func (m Minimega) getVMInfo(o options, started func()) (VMs, error) {
 
 		if snapshot && disk != "" {
 			launch := snapshotLaunch(o.ns, vm, disk, received, uptime, uptimeErr)
-			backing := new(string)
+			backing := new(backingDisk)
 			backingDisks[len(vms)] = backing
 
 			reads.Go(func() error {
-				*backing = snapshotBackingDisk(o.ctx, launch)
+				backing.image, backing.err = snapshotBackingDisk(o.ctx, launch)
 
 				return nil
 			})
@@ -527,7 +528,7 @@ func (m Minimega) getVMInfo(o options, started func()) (VMs, error) {
 		vms[i].Captures = captures[vms[i].Name]
 
 		if backing, ok := backingDisks[i]; ok {
-			vms[i].Disk = *backing
+			vms[i].Disk, vms[i].DiskErr = backing.image, backing.err
 		}
 	}
 
@@ -624,12 +625,20 @@ func vmFromRow(row map[string]string) (VM, time.Duration, error) {
 	return vm, uptime, err //nolint:wrapcheck // only tells whether the uptime is known
 }
 
+var errNoDiskInfo = errors.New("minimega gave no information about the disk")
+
+// backingDisk is what snapshotBackingDisk returns for a VM.
+type backingDisk struct {
+	image string
+	err   error
+}
+
 // snapshotBackingDisk returns the image a VM's snapshot disk is based on (or
-// the snapshot itself if minimega can't say), asking minimega at most once per
-// launch of the VM.
-func snapshotBackingDisk(ctx context.Context, launch vmLaunch) string {
+// the snapshot itself and an error if minimega can't say), asking minimega at
+// most once per launch of the VM.
+func snapshotBackingDisk(ctx context.Context, launch vmLaunch) (string, error) {
 	if disk, ok := snapshotDisks.lookup(launch); ok {
-		return disk
+		return disk, nil
 	}
 
 	cmd := mmcli.NewCommand()
@@ -641,10 +650,13 @@ func snapshotBackingDisk(ctx context.Context, launch vmLaunch) string {
 		line = mmcli.MeshRead
 	}
 
-	resp := mmcli.RunTabularReadOnly(ctx, line, cmd)
+	resp, err := mmcli.RunTabularReadOnlyChecked(ctx, line, cmd, nil)
+	if err != nil && ctx.Err() == nil {
+		plog.Error(plog.TypeSystem, "getting disk info", "vm", launch.name, "disk", launch.disk, "error", err)
+	}
 
 	if len(resp) == 0 {
-		return launch.disk
+		return launch.disk, cmp.Or(err, errNoDiskInfo)
 	}
 
 	// Only expect one row returned
@@ -665,7 +677,7 @@ func snapshotBackingDisk(ctx context.Context, launch vmLaunch) string {
 
 	snapshotDisks.store(launch, disk)
 
-	return disk
+	return disk, nil
 }
 
 func (Minimega) GetVMScreenshot(opts ...Option) ([]byte, error) {
