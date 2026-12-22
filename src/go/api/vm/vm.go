@@ -1409,9 +1409,11 @@ func WithCommitShutdownPoll(poll time.Duration) CommitOption {
 // CommitToDisk writes the running VM's current disk to a new image, out: it copies the topology's base image to out,
 // stops the VM, rebases copies of its snapshots onto the copy, commits them and starts the VM. Once ctx is done the
 // VM's status read gives up; from the copy on it ignores ctx. It removes its copies in <images>/<exp>/tmp. On a failure
-// it removes out if it made out, and starts a VM that it stopped or tried to stop. It returns only after its last
-// progress report to cb. It commits only the VM's first disk, and refuses a VM whose snapshot flag is not set
-// (ErrSnapshotDisabled) before it changes anything.
+// it starts a VM that it stopped or tried to stop, and removes out, which it made. After the commit, out is complete and
+// stays, also when it cannot be copied to the other nodes or the VM does not start. It returns only after its last
+// progress report to cb. It commits only the VM's first disk. Before it changes anything, it refuses a VM whose snapshot
+// flag is not set (ErrSnapshotDisabled) and an out that exists on any cluster node (disk.ErrExists), and it fails when
+// it cannot list the files of a node.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func CommitToDisk(
@@ -1502,10 +1504,17 @@ func CommitToDisk(
 		node = status[0]["host"]
 	)
 
-	// the new image is removed unless the commit completes, if this call made it
-	_, statErr := os.Stat(out)
-	created := errors.Is(statErr, fs.ErrNotExist)
+	// the new image is removed unless the qemu-img commit completes
 	newImage := out
+
+	if err := checkNewImage(newImage); err != nil {
+		return "", err
+	}
+
+	image, err := createImage(newImage)
+	if err != nil {
+		return "", err
+	}
 
 	stop, cancel := context.WithCancel(context.Background())
 	wait, ctx := errgroup.WithContext(stop)
@@ -1521,7 +1530,7 @@ func CommitToDisk(
 		cancel()
 		_ = wait.Wait()
 
-		if created && !committed {
+		if !committed {
 			_ = os.Remove(newImage)
 		}
 
@@ -1549,14 +1558,12 @@ func CommitToDisk(
 			}
 		}()
 
-		err := copier.copy(ctx, base, out)
+		err := copier.copyTo(ctx, base, image)
 
 		// copy closes s, so the last report has been made after this
 		<-forwarded
 
 		if err != nil {
-			_ = os.Remove(out) // cleanup
-
 			return fmt.Errorf("making copy of backing image: %w", err)
 		}
 
@@ -1773,7 +1780,8 @@ func CommitToDisk(
 	out, _ = filepath.Rel(common.PhenixBase+"/images/", out)
 
 	if err := file.SyncFile(out); err != nil {
-		return "", fail(fmt.Errorf("syncing new backing image across cluster: %w", err))
+		return "", fail(fmt.Errorf("syncing new backing image across cluster "+
+			"(%s stays, delete it on each node before a new commit to that name): %w", newImage, err))
 	}
 
 	// restart the vm

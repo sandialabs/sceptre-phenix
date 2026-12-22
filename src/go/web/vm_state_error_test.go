@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"testing"
 
+	"phenix/api/disk"
 	"phenix/api/vm"
 	"phenix/store"
 	"phenix/util/mm"
@@ -49,6 +50,10 @@ func TestVMStateError(t *testing.T) {
 		{
 			name: "an unsafe snapshot", err: fmt.Errorf("checking snapshot s1 of VM web: %w", vm.ErrUnsafeSnapshot),
 			wantStatus: http.StatusConflict, wantMessage: "checking snapshot s1 of VM web: snapshot disk is not safe to restore",
+		},
+		{
+			name: "a commit to an image that exists", err: fmt.Errorf("%w: /phenix/images/web.qc2", disk.ErrExists),
+			wantStatus: http.StatusConflict, wantMessage: "disk image already exists: /phenix/images/web.qc2",
 		},
 		{name: "another error", err: errors.New("minimega unreachable")},
 	}

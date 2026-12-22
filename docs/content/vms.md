@@ -143,7 +143,7 @@ phenix vm commit <experiment-name> <vm-name> [image name]
 ```
 
 The image name must be a bare file name, with no folder and must not start
-with a scheme that minimega fetches, such as `file:` or `http:`. By default, the image is the base image name plus the current time. The image is written to `<base-dir.phenix>/images`. The VM must have its `snapshot` flag set.
+with a scheme that minimega fetches, such as `file:` or `http:`. By default, the image is the base image name plus the current time. The image is written to `<base-dir.phenix>/images`. phēnix refuses a name that already exists in that folder on any cluster node. A compute node can still have a copy of an image that you deleted from the head node. To delete the copy from every other node, run `minimega -e 'mesh send all file delete <image-name>'` on the head node. If phēnix stops during a commit, delete the incomplete image from that folder. The VM must have its `snapshot` flag set.
 
 !!! warning
     For a VM with more than one disk, the backing image is created only for the first disk. This is a known issue that will be addressed someday. If this affects you, please [open an issue on GitHub](https://github.com/sandialabs/sceptre-phenix/issues).

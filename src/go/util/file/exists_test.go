@@ -35,6 +35,14 @@ func TestAnyFileExists(t *testing.T) { //nolint:paralleltest // shares the fake 
 			want:    true,
 			wantCmd: []string{"file list /exp/k2_0.pcap*", "mesh send all file list /exp/k2_0.pcap*"},
 		},
+		"a file with no folder": {
+			answers: map[string][]*minicli.Response{
+				"mesh send all file list /new.qc2*": {fileListing("n1", "new.qc2")},
+			},
+			names:   []string{"new.qc2"},
+			want:    true,
+			wantCmd: []string{"file list /new.qc2*", "mesh send all file list /new.qc2*"},
+		},
 		"only files that share the prefix": {
 			answers: map[string][]*minicli.Response{
 				"file list /exp/k2_0.pcap*":               {fileListing("head", "exp/k2_0.pcap.bak")},

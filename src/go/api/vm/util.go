@@ -3,8 +3,10 @@ package vm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,8 +14,10 @@ import (
 	"sync"
 	"time"
 
+	"phenix/api/disk"
 	"phenix/api/experiment"
 	"phenix/util/common"
+	"phenix/util/file"
 	"phenix/util/mm"
 )
 
@@ -181,22 +185,70 @@ func (c copier) done() {
 	}
 }
 
-func (c copier) copy(ctx context.Context, src, dst string) error {
-	defer c.done()
+// checkNewImage returns an error wrapping disk.ErrExists when a cluster node has a file at path in the images directory,
+// because minimega keeps the copy that a node has when it copies an image to the nodes. It returns an error when it
+// cannot list the files of a node. minimega does not serve a path outside that directory, so it does not check one.
+func checkNewImage(path string) error {
+	images := common.PhenixBase + "/images"
+	if !file.WithinDir(images, path) {
+		return nil
+	}
 
-	in, err := os.Open(src)
+	rel, err := filepath.Rel(images, path)
+	if err != nil {
+		return fmt.Errorf("naming image %s in %s: %w", path, images, err)
+	}
+
+	exists, err := file.AnyFileExists([]string{rel})
+	if err != nil {
+		return fmt.Errorf("checking the cluster nodes for image %s: %w", rel, err)
+	}
+
+	if exists {
+		return fmt.Errorf("%w: a cluster node has %s", disk.ErrExists, path)
+	}
+
+	return nil
+}
+
+// createImage makes the new, empty file path of a disk image. It returns an error wrapping disk.ErrExists when path
+// exists, also when another call made it a moment ago.
+func createImage(path string) (*os.File, error) {
+	out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o666) //nolint:gosec // the mode of os.Create
+	if errors.Is(err, fs.ErrExist) {
+		return nil, fmt.Errorf("%w: %s", disk.ErrExists, path)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("creating disk image: %w", err)
+	}
+
+	return out, nil
+}
+
+// copy copies src to the file dst, which it replaces.
+func (c copier) copy(ctx context.Context, src, dst string) error {
+	out, err := os.Create(dst)
+	if err != nil {
+		c.done()
+
+		return err
+	}
+
+	return c.copyTo(ctx, src, out)
+}
+
+// copyTo copies src to out, and closes out.
+func (c copier) copyTo(ctx context.Context, src string, out *os.File) error {
+	defer c.done()
+	defer func() { _ = out.Close() }()
+
+	in, err := os.Open(src) //nolint:gosec // G703 a disk image that phenix names
 	if err != nil {
 		return err
 	}
 
 	defer func() { _ = in.Close() }()
-
-	out, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-
-	defer func() { _ = out.Close() }()
 
 	pw := newProgressWriter(out)
 	cr := newCancelableReader(ctx, in)
