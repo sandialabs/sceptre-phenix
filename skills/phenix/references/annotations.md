@@ -33,7 +33,7 @@ For a value that phenix accepts, the app decides, as the table shows.
 |---|---|---|---|
 | `phenix/default-apps` | All default apps | `false` turns off `ntp`, `serial`, `startup`, and `vrouter` for the node | Not a YAML boolean (`"false"`, `0`): ignored, the apps stay on |
 | `phenix/startup-set-hostname` | `startup` | `false` keeps the hostname of the guest | Not a YAML boolean: ignored |
-| `phenix/startup-via-cc` | `startup` | True sends the startup scripts through miniccc, not disk injection | A boolean, a number (always true, even `0`), or a string (`false` and `0` are false, and any other string is true) |
+| `phenix/startup-via-cc` | `startup` | True sends the startup scripts through miniccc, not disk injection | A boolean, a number (`0` is false), or a string (`false` and `0` are false, and any other string is true) |
 | `phenix/startup-autotunnel` | `startup` | A list of port forwards, each `sport`, `sport:dport`, or `sport:dhost:dport` | A bad entry is logged and skipped |
 | `phenix/domain-controller` | `startup` (Windows) | `true` on a Windows domain controller: the script waits for its domain services | |
 | `phenix/windows-rearm` | `startup` (Windows) | `true` stops the Windows licensing prompt and rearms the license | |

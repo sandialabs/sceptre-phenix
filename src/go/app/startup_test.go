@@ -373,6 +373,10 @@ func TestStartupViaCCAnnotationValues(t *testing.T) {
 		{name: "string zero", val: "0", want: false},
 		{name: "int zero", val: 0, want: false},
 		{name: "int one", val: 1, want: true},
+		{name: "int64 zero", val: int64(0), want: false},
+		{name: "int64 one", val: int64(1), want: true},
+		{name: "float zero", val: float64(0), want: false},
+		{name: "float one", val: float64(1), want: true},
 	}
 
 	for _, tt := range tests {
