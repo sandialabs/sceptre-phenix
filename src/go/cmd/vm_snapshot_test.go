@@ -55,6 +55,8 @@ func (f *vmSnapshotCmdFiles) CopyFile(path, dest string, _ file.CopyStatus) erro
 	return nil
 }
 
+func (f *vmSnapshotCmdFiles) AnyFileExists([]string) (bool, error) { return false, nil }
+
 func (f *vmSnapshotCmdFiles) SyncFile(path string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

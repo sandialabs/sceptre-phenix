@@ -7331,8 +7331,9 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           description: >-
-            another action holds the VM, the experiment is not running, or the
-            VM's snapshot flag is not set
+            another action holds the VM, the experiment is not running, the
+            VM's snapshot flag is not set, or the image exists on any cluster
+            node
           content:
             application/json:
               schema:

@@ -32,6 +32,11 @@ import (
 type commitFiles struct {
 	file.ClusterFiles
 
+	syncErr error
+	// the files that only another node has, and the error listing them
+	elsewhere []string
+	listErr   error
+
 	mu     sync.Mutex
 	copies []string // "path -> dest"
 	syncs  []string
@@ -52,7 +57,11 @@ func (f *commitFiles) SyncFile(path string) error {
 
 	f.syncs = append(f.syncs, path)
 
-	return nil
+	return f.syncErr
+}
+
+func (f *commitFiles) AnyFileExists(names []string) (bool, error) {
+	return slices.ContainsFunc(names, func(name string) bool { return slices.Contains(f.elsewhere, name) }), f.listErr
 }
 
 // useQemuImg puts a fake qemu-img first on PATH until the test ends. The fake
@@ -593,6 +602,188 @@ func TestCommitToDiskStopsItsCopiesOnAnEarlyReturn(t *testing.T) {
 		if strings.Contains(base, "shell mkdir") || strings.Contains(base, "shell cp") {
 			t.Errorf("CommitToDisk(vm1, new.qc2) with a failed shutdown sent %q, want no snapshot copy", base)
 		}
+	}
+}
+
+// useCommit makes a tree of images, a running VM vm1, a fake minimega and a fake qemu-img for CommitToDisk, which
+// copies the cluster's files with files. It returns the phenix base directory, and functions that list the minimega
+// commands and the qemu-img runs.
+func useCommit(t *testing.T, files file.ClusterFiles) (string, func() []mmtest.Command, func() []string) {
+	t.Helper()
+
+	base := commitTree(t)
+
+	node := vmNode("vm1")
+	hardware := node["hardware"].(map[string]any) //nolint:forcetypeassert // vmNode's hardware
+	hardware["drives"] = []map[string]any{{"image": "vm1.qc2"}}
+	useExperiment(t, startTime, node)
+
+	originalFiles := file.DefaultClusterFiles
+	t.Cleanup(func() { file.DefaultClusterFiles = originalFiles }) //nolint:reassign // restore test double
+
+	file.DefaultClusterFiles = files //nolint:reassign // install test double
+
+	runs := useQemuImg(t, "")
+	chain := fmt.Sprintf(`[{"filename":%q,"backing-filename":%q},{"filename":%q}]`,
+		base+"/images/vm1.qc2", base+"/images/base.qc2", base+"/images/base.qc2")
+	received := useMinimega(t, commitMinimega(chain, nil, [][]string{{"compute1", "vm1", "5", "RUNNING"}}))
+
+	return base, received, runs
+}
+
+// CommitToDisk refuses an image that exists, such as the base image of the VM, before it stops the VM, and leaves the
+// image as it is.
+//
+//nolint:paralleltest // replaces the store, minimega, cluster files, PATH and the phenix base directory
+func TestCommitToDiskRefusesAnExistingImage(t *testing.T) {
+	for name, out := range map[string]string{
+		"the VM's image": "vm1.qc2", "the base image": "base.qc2", "a dangling symlink": "link.qc2",
+	} {
+		t.Run(name, func(t *testing.T) {
+			base, received, runs := useCommit(t, &commitFiles{})
+			images := base + "/images"
+
+			if err := os.Symlink(images+"/missing.qc2", images+"/link.qc2"); err != nil {
+				t.Fatalf("making symlink: %v", err)
+			}
+
+			_, err := vm.CommitToDisk(t.Context(), testExp, "vm1", out, nil, vm.WithCommitShutdownPoll(time.Millisecond))
+			if !errors.Is(err, disk.ErrExists) {
+				t.Errorf("CommitToDisk(vm1, %q) error = %v, want %v", out, err, disk.ErrExists)
+			}
+
+			if diff := cmp.Diff(stopQueries(base)[:3], mmtest.Bases(received())); diff != "" {
+				t.Errorf("CommitToDisk(vm1, %q) minimega commands mismatch (-want +got):\n%s", out, diff)
+			}
+
+			if got := runs(); len(got) != 0 {
+				t.Errorf("CommitToDisk(vm1, %q) ran qemu-img %q, want no runs", out, got)
+			}
+
+			if diff := cmp.Diff([]string{"base.qc2", "link.qc2", "vm1.qc2"}, filesIn(t, images)); diff != "" {
+				t.Errorf("CommitToDisk(vm1, %q) images mismatch (-want +got):\n%s", out, diff)
+			}
+
+			got := []string{readFile(images + "/vm1.qc2"), readFile(images + "/base.qc2")}
+			if diff := cmp.Diff([]string{"vm1 snapshot", "base image"}, got); diff != "" {
+				t.Errorf("CommitToDisk(vm1, %q) image contents mismatch (-want +got):\n%s", out, diff)
+			}
+		})
+	}
+}
+
+// CommitToDisk changes nothing when another node has the new image, which that node would keep, or when it cannot list
+// the files of the other nodes.
+//
+//nolint:paralleltest // replaces the store, minimega, cluster files, PATH and the phenix base directory
+func TestCommitToDiskChecksTheOtherNodes(t *testing.T) {
+	errList := errors.New("mesh unreachable")
+
+	for name, test := range map[string]struct {
+		files   *commitFiles
+		wantErr error
+	}{
+		"another node has the image": {files: &commitFiles{elsewhere: []string{"new.qc2"}}, wantErr: disk.ErrExists},
+		"a failed listing":           {files: &commitFiles{listErr: errList}, wantErr: errList},
+	} {
+		t.Run(name, func(t *testing.T) {
+			base, received, runs := useCommit(t, test.files)
+
+			_, err := vm.CommitToDisk(t.Context(), testExp, "vm1", "new.qc2", nil, vm.WithCommitShutdownPoll(time.Millisecond))
+			if !errors.Is(err, test.wantErr) || !strings.Contains(fmt.Sprint(err), "new.qc2") {
+				t.Errorf("CommitToDisk(vm1, new.qc2) error = %v, want %v naming the image", err, test.wantErr)
+			}
+
+			if diff := cmp.Diff(stopQueries(base)[:3], mmtest.Bases(received())); diff != "" {
+				t.Errorf("CommitToDisk(vm1, new.qc2) minimega commands mismatch (-want +got):\n%s", diff)
+			}
+
+			if got := runs(); len(got) != 0 {
+				t.Errorf("CommitToDisk(vm1, new.qc2) ran qemu-img %q, want no runs", got)
+			}
+
+			if diff := cmp.Diff([]string{"base.qc2", "vm1.qc2"}, filesIn(t, base+"/images")); diff != "" {
+				t.Errorf("CommitToDisk(vm1, new.qc2) images mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// A commit whose new image cannot be copied to the other nodes keeps the image and names it in its error, because the
+// image stops another commit to its name.
+//
+//nolint:paralleltest // replaces the store, minimega, cluster files, PATH and the phenix base directory
+func TestCommitToDiskNamesAnImageItCannotSync(t *testing.T) {
+	files := &commitFiles{syncErr: errors.New("mesh unreachable")}
+	base, received, _ := useCommit(t, files)
+	image := base + "/images/new.qc2"
+
+	_, err := vm.CommitToDisk(t.Context(), testExp, "vm1", "new.qc2", nil, vm.WithCommitShutdownPoll(time.Millisecond))
+	if !errors.Is(err, files.syncErr) || !strings.Contains(fmt.Sprint(err), image) {
+		t.Errorf("CommitToDisk(vm1, new.qc2) error = %v, want %v with the image %s", err, files.syncErr, image)
+	}
+
+	if got := readFile(image); got != "base image" {
+		t.Errorf("CommitToDisk(vm1, new.qc2) left new.qc2 = %q, want %q", got, "base image")
+	}
+
+	if n := mmtest.Count(received(), "vm start vm1"); n != 1 {
+		t.Errorf("CommitToDisk(vm1, new.qc2) sent `vm start vm1` %d times, want 1", n)
+	}
+}
+
+// heldFiles is commitFiles whose first copy tells that it started, and waits for release.
+type heldFiles struct {
+	commitFiles
+
+	held             atomic.Bool
+	started, release chan struct{}
+}
+
+func (f *heldFiles) CopyFile(path, dest string, status file.CopyStatus) error {
+	if !f.held.Swap(true) {
+		close(f.started)
+		<-f.release
+	}
+
+	return f.commitFiles.CopyFile(path, dest, status)
+}
+
+// Of two commits to one new image at the same time, the second is refused, and does not remove the image of the first.
+//
+//nolint:paralleltest // replaces the store, minimega, cluster files, PATH and the phenix base directory
+func TestCommitToDiskRefusesTheImageOfAnotherCommit(t *testing.T) {
+	files := &heldFiles{started: make(chan struct{}), release: make(chan struct{})}
+	base, _, _ := useCommit(t, files)
+
+	commit := func() error {
+		_, err := vm.CommitToDisk(t.Context(), testExp, "vm1", "new.qc2", nil, vm.WithCommitShutdownPoll(time.Millisecond))
+
+		return err //nolint:wrapcheck // the test compares it
+	}
+
+	first := make(chan error, 1)
+
+	go func() { first <- commit() }()
+
+	select {
+	case <-files.started:
+	case err := <-first:
+		t.Fatalf("first CommitToDisk(vm1, new.qc2) ended before its copy, error = %v", err)
+	}
+
+	if err := commit(); !errors.Is(err, disk.ErrExists) {
+		t.Errorf("second CommitToDisk(vm1, new.qc2) error = %v, want %v", err, disk.ErrExists)
+	}
+
+	close(files.release)
+
+	if err := <-first; err != nil {
+		t.Errorf("first CommitToDisk(vm1, new.qc2) error = %v, want nil", err)
+	}
+
+	if got := readFile(base + "/images/new.qc2"); got != "base image" {
+		t.Errorf("CommitToDisk(vm1, new.qc2) left new.qc2 = %q, want %q", got, "base image")
 	}
 }
 

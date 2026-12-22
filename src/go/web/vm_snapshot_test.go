@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -747,6 +748,45 @@ func TestRestoreVM(t *testing.T) {
 
 	if diff := cmp.Diff(want, slices.DeleteFunc(mmtest.Bases(received()), func(b string) bool { return b == "args" })); diff != "" {
 		t.Errorf("minimega commands mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A commit to an image that exists is refused with 409, and changes neither the image nor the VM.
+func TestCommitVMRefusesAnExistingImage(t *testing.T) {
+	useTestStore(t, namedExperiment(t, "exp", "2024-01-01T00:00:00Z", diskVM("a", "a.qc2")))
+	useExperimentFilesDir(t, nil) // a temporary phenix base directory
+
+	images := common.PhenixBase + "/images"
+	if err := os.MkdirAll(images, 0o750); err != nil {
+		t.Fatalf("creating images directory: %v", err)
+	}
+
+	if err := os.WriteFile(images+"/a.qc2", []byte("base image"), 0o600); err != nil {
+		t.Fatalf("writing image: %v", err)
+	}
+
+	useVMSnapshotMM(t, vmSnapshotRunning()).image = `[{"filename":"` + images + `/a.qc2"}]`
+
+	received := mmtest.Use(t, vmSnapshotInfo("a.qc2", "true"))
+
+	change := vmSnapshotChanges()["commit"]
+	change.body = `{"filename":"a.qc2"}`
+
+	rec := vmSnapshotServe(t, change, adminRole())
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("POST commit to a.qc2 = %d, want %d: %s", rec.Code, http.StatusConflict, rec.Body.String())
+	}
+
+	if got := errorMessage(t, rec.Code, rec.Body.String()); !strings.Contains(got, "disk image already exists") {
+		t.Errorf("POST commit to a.qc2 = %q, want it to tell that the image exists", got)
+	}
+
+	if got, err := os.ReadFile(images + "/a.qc2"); err != nil || string(got) != "base image" {
+		t.Errorf("POST commit to a.qc2 left it with %q (error %v), want %q", got, err, "base image")
+	}
+
+	if n := mmtest.Count(received(), "vm qmp") + mmtest.Count(received(), "vm kill"); n != 0 {
+		t.Errorf("POST commit to a.qc2 sent %q, want nothing that stops the VM", mmtest.Bases(received()))
 	}
 }
 
