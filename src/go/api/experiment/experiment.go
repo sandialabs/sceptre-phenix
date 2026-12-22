@@ -811,7 +811,7 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		)
 	)
 
-	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", exp.Spec, mmScript)
+	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", scriptSpec(ctx, exp.Spec), mmScript)
 	if err != nil {
 		return fmt.Errorf("generating minimega script: %w", err)
 	}
@@ -1022,6 +1022,54 @@ func scriptSchedules(spec ifaces.ExperimentSpec) map[string]string {
 	}
 
 	return schedules
+}
+
+// unknownHostMessage is logged for each scheduled host whose name in minimega scriptSpec cannot tell.
+const unknownHostMessage = "VMs are scheduled on a host that is not one host of the cluster, or that did not answer"
+
+// scriptSpec returns spec as the minimega script needs it. A schedule can hold a host name without the hostname
+// suffixes, as phenix lists the hosts, but minimega takes only its own name for the host. spec stays as it is.
+func scriptSpec(ctx context.Context, spec ifaces.ExperimentSpec) ifaces.ExperimentSpec {
+	stored, ok := spec.(*v1.ExperimentSpec)
+	if !ok || common.HostnameSuffixes == "" {
+		return spec
+	}
+
+	schedules := scriptSchedules(spec)
+	maps.DeleteFunc(schedules, func(_, host string) bool { return host == "" })
+
+	if len(schedules) == 0 {
+		return spec
+	}
+
+	hosts, _, err := mm.GetClusterHostsObserved(ctx, false, false)
+	if err != nil {
+		plog.Warn(plog.TypeSystem, "reading minimega's host names for the VM schedules",
+			"exp", stored.ExperimentName(), "err", err)
+
+		return spec
+	}
+
+	unknown := make(map[string][]string)
+
+	for _, vm := range slices.Sorted(maps.Keys(schedules)) {
+		name := hosts.OwnName(schedules[vm])
+		schedules[vm] = name
+
+		// minimega takes localhost as its own node
+		if name != "localhost" && !slices.ContainsFunc(hosts, func(h mm.Host) bool { return h.OwnName == name }) {
+			unknown[name] = append(unknown[name], vm)
+		}
+	}
+
+	for _, host := range slices.Sorted(maps.Keys(unknown)) {
+		plog.Warn(plog.TypeSystem, unknownHostMessage, "exp", stored.ExperimentName(), "host", host, "vms", unknown[host])
+	}
+
+	script := *stored
+	script.SetSchedule(schedules)
+
+	return &script
 }
 
 // mmStepFailed handles err from a minimega step of Start: it returns err wrapped with step, or with asWarn

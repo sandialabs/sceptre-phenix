@@ -83,6 +83,28 @@ func (h Hosts) FindHostByName(name string) *Host {
 	return nil
 }
 
+// OwnName returns the name minimega has for the host that name names, by that name or by its Name, which lacks the
+// hostname suffixes. It returns name as it is when it names no host of h, or more than one.
+func (h Hosts) OwnName(name string) string {
+	var owns []string
+
+	for _, host := range h {
+		if host.OwnName == name {
+			return name
+		}
+
+		if host.Name == name && host.OwnName != "" {
+			owns = append(owns, host.OwnName)
+		}
+	}
+
+	if len(owns) != 1 {
+		return name
+	}
+
+	return owns[0]
+}
+
 func (h Hosts) IncrHostVMs(name string, incr int) error {
 	for idx, host := range h {
 		if host.Name == name {
@@ -128,6 +150,7 @@ type Cluster struct {
 
 type Host struct {
 	Name        string     `json:"name"`
+	OwnName     string     `json:"-"                   yaml:"-"` // the name minimega has for the host, with the suffixes Name lacks
 	CPUs        int        `json:"cpus"`
 	CPUCommit   int        `json:"cpucommit"`
 	Load        []string   `json:"load"`
