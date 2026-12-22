@@ -1818,12 +1818,14 @@ func scanClusterHosts(ctx context.Context, started func()) (clusterScan, error) 
 	cluster := make(Hosts, 0, len(peers.compute)+1)
 
 	for _, host := range peers.compute {
+		host.OwnName = host.Name
 		host.Name = common.TrimHostnameSuffixes(host.Name)
 		host.Schedulable = true
 
 		cluster = append(cluster, host)
 	}
 
+	head.OwnName = head.Name
 	head.Name = common.TrimHostnameSuffixes(head.Name)
 
 	cluster = append(cluster, head)

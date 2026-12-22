@@ -134,9 +134,9 @@ func hostNames(hosts Hosts) []string {
 	return names
 }
 
-// hostRole is the part of a Host that says what the node is used for.
+// hostRole is the part of a Host that says its names and what the node is used for.
 type hostRole struct {
-	Name                  string
+	Name, OwnName         string
 	Headnode, Schedulable bool
 }
 
@@ -144,10 +144,35 @@ func hostRoles(hosts Hosts) []hostRole {
 	roles := make([]hostRole, 0, len(hosts))
 
 	for _, host := range hosts {
-		roles = append(roles, hostRole{Name: host.Name, Headnode: host.Headnode, Schedulable: host.Schedulable})
+		roles = append(roles, hostRole{Name: host.Name, OwnName: host.OwnName, Headnode: host.Headnode, Schedulable: host.Schedulable})
 	}
 
 	return roles
+}
+
+func TestHostsOwnName(t *testing.T) {
+	t.Parallel()
+
+	hosts := Hosts{
+		{Name: "a", OwnName: "a-minimega"},
+		{Name: "b", OwnName: "b-minimega"},
+		{Name: "b", OwnName: "b-phenix"},
+		{Name: "c", OwnName: "c-minimega"},
+		{Name: "c", OwnName: "c"},
+		{Name: "d"},
+		{Name: "x-minimega", OwnName: "x-minimega-phenix"},
+		{Name: "x", OwnName: "x-minimega"},
+	}
+
+	for name, want := range map[string]string{
+		"a": "a-minimega", "a-minimega": "a-minimega", "b": "b", "b-phenix": "b-phenix", "c": "c", "d": "d",
+		"x": "x-minimega", "x-minimega": "x-minimega",
+		"localhost": "localhost", "": "",
+	} {
+		if got := hosts.OwnName(name); got != want {
+			t.Errorf("OwnName(%q) = %q, want %q", name, got, want)
+		}
+	}
 }
 
 func TestGetClusterHosts(t *testing.T) { //nolint:paralleltest // shares the fake minimega and common.HostnameSuffixes
@@ -168,7 +193,7 @@ func TestGetClusterHosts(t *testing.T) { //nolint:paralleltest // shares the fak
 			// a lone node would answer a mesh send if it were sent, so the test can see one
 			mesh:      fakeMesh{head: "node01", peers: "", compute: []string{"node01"}},
 			wantCmds:  []string{"minimega: host", "mesh list peers"},
-			wantRoles: []hostRole{{Name: "node01", Headnode: true, Schedulable: true}},
+			wantRoles: []hostRole{{Name: "node01", OwnName: "node01", Headnode: true, Schedulable: true}},
 			wantDisk:  map[string]*DiskUsage{"node01": {Phenix: 1, Minimega: 2}},
 		},
 		{
@@ -185,9 +210,9 @@ func TestGetClusterHosts(t *testing.T) { //nolint:paralleltest // shares the fak
 			},
 			wantCmds: []string{"minimega: host", "mesh list peers", meshHostCmd},
 			wantRoles: []hostRole{
-				{Name: "compute1", Headnode: false, Schedulable: true},
-				{Name: "compute2", Headnode: false, Schedulable: true},
-				{Name: "head", Headnode: true, Schedulable: false},
+				{Name: "compute1", OwnName: "compute1-minimega", Headnode: false, Schedulable: true},
+				{Name: "compute2", OwnName: "compute2.example.com", Headnode: false, Schedulable: true},
+				{Name: "head", OwnName: "head-minimega", Headnode: true, Schedulable: false},
 			},
 			wantDisk: map[string]*DiskUsage{
 				"compute1": {Phenix: 11, Minimega: 12},
