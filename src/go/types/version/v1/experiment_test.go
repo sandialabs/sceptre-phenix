@@ -664,7 +664,7 @@ func TestInitRefusesValuesMinimegaWouldChange(t *testing.T) {
 		change  func(*ExperimentSpec)
 		wantMsg string // "" for no error
 	}{
-		// disk paths are not checked
+		// minimega can expand a disk path
 		"plain values":   {node: node(nil)},
 		"cpu":            {node: node(func(n *Node) { n.HardwareF.CPUF = "$CPU" }), wantMsg: "hardware cpu"},
 		"bridge":         {node: node(func(n *Node) { n.NetworkF.InterfacesF[0].BridgeF = "${BR}" }), wantMsg: `"eth0" bridge`},

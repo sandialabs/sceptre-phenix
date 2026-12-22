@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hashicorp/go-multierror"
 	"gopkg.in/yaml.v3"
 
 	"phenix/api/config"
@@ -196,6 +198,10 @@ func applyWorkflowConfig(
 		return result, workflowWebError(err, "unable to apply phenix workflow config")
 	}
 
+	if err := checkWorkflowUpdate(spec, plan.Action, prep, target); err != nil {
+		return result, err
+	}
+
 	if dryRun {
 		result.Warnings = workflowDiskWarnings(r.Context(), spec, plan, prep, target)
 
@@ -209,9 +215,27 @@ func applyWorkflowConfig(
 	return result, nil
 }
 
-// workflowStartSpec is the experiment spec, as far as the disk check reads it, that the start after applying the
-// workflow uses, before apps run; nil when the action starts nothing or the topology is pending. exp is the
-// experiment an update acts on, nil for a create.
+// checkWorkflowUpdate refuses an update or updateAndStart of exp to a spec that its Init refuses, before the apply
+// changes anything and for a dry run alike. It checks nothing for another action or a pending topology.
+func checkWorkflowUpdate(
+	spec workflow.Spec, action workflow.Action, prep workflow.Prepared, exp *types.Experiment,
+) error {
+	if prep.Topology == nil || (action != workflow.ActionUpdate && action != workflow.ActionUpdateAndStart) {
+		return nil
+	}
+
+	if updated := workflowSpec(spec, prep, exp); updated != nil {
+		if err := updated.Init(); err != nil {
+			return weberror.NewWebError(err, "unable to update experiment %s", exp.Metadata.Name)
+		}
+	}
+
+	return nil
+}
+
+// workflowStartSpec is the experiment spec, as far as experiment.CheckBeforeStop reads it, that the start after
+// applying the workflow uses, before apps run; nil when the action starts nothing or the topology is pending. exp is
+// the experiment an update acts on, nil for a create.
 func workflowStartSpec(
 	spec workflow.Spec, action workflow.Action, prep workflow.Prepared, exp *types.Experiment,
 ) ifaces.ExperimentSpec {
@@ -223,6 +247,18 @@ func workflowStartSpec(
 		return nil
 	}
 
+	start := workflowSpec(spec, prep, exp)
+	if start != nil {
+		_ = start.Init() // a topology the start refuses is reported by the start
+	}
+
+	return start
+}
+
+// workflowSpec is the experiment spec that applying the workflow gives, as far as its Init and
+// experiment.CheckBeforeStop read it, before Init and apps run; nil when the topology cannot be copied. exp is the
+// experiment an update acts on, nil for a create.
+func workflowSpec(spec workflow.Spec, prep workflow.Prepared, exp *types.Experiment) ifaces.ExperimentSpec {
 	// a copy, since Init sets the node defaults, such as snapshot: true, which the prepared topology lacks
 	var topology v1.TopologySpec
 	if raw, err := json.Marshal(prep.Topology); err != nil || json.Unmarshal(raw, &topology) != nil {
@@ -237,23 +273,25 @@ func workflowStartSpec(
 	start.Spec.SetTopology(&topology)
 	start.Spec.SetScenario(prep.Scenario)
 	start.Spec.SetSchedule(spec.Schedules)
+	start.Spec.VLANs().SetAliases(maps.Clone(spec.VLANMappings())) // Init adds the aliases of the topology
 	start.Spec.SetDeployMode(string(spec.ExperimentDeployMode()))
+	start.Spec.SetDefaultBridge(spec.DefaultBridgeName()) // for each interface without a bridge
 
 	if exp != nil {
+		start.Spec.SetBaseDir(exp.Spec.BaseDir())
 		start.Spec.SetSchedule(prep.Schedules)
+		start.Spec.VLANs().SetAliases(prep.Aliases)
 
 		if prep.ScenarioName == "" {
 			start.Spec.SetScenario(exp.Spec.Scenario())
 		}
 	}
 
-	_ = start.Spec.Init() // a topology the start refuses is reported by the start
-
 	return start.Spec
 }
 
-// workflowDiskWarnings are the problems the disk check of the start that carrying out plan makes would find, each
-// one that would refuse the start saying so.
+// workflowDiskWarnings are the problems that the checks of the schedules, the values of the minimega script and the
+// disks would find for the start that carrying out plan makes, each one that would refuse the start saying so.
 func workflowDiskWarnings(
 	ctx context.Context, spec workflow.Spec, plan workflow.Plan, prep workflow.Prepared, exp *types.Experiment,
 ) []string {
@@ -268,6 +306,19 @@ func workflowDiskWarnings(
 		out    []string
 		broken *experiment.BrokenDisksError
 	)
+
+	for _, refused := range experiment.CheckScript(start) {
+		problems := []error{refused}
+
+		var values *multierror.Error
+		if errors.As(refused, &values) {
+			problems = values.Errors
+		}
+
+		for _, p := range problems {
+			out = append(out, workflow.StartFailPrefix+p.Error())
+		}
+	}
 
 	if errors.As(err, &broken) {
 		for _, p := range broken.Problems {
@@ -554,9 +605,10 @@ func createFromWorkflow(
 
 // updateFromWorkflow applies the workflow to exp using only what prep
 // resolved, so nothing is looked up after a running experiment is stopped. A
-// restart checks the disks of the start it makes (see
-// experiment.CheckDisksBeforeStop) and stops the experiment first; a restart
-// or an updateAndStart starts it afterward.
+// restart checks the values and the disks of the start it makes (see
+// experiment.CheckBeforeStop) and stops the experiment first; a restart
+// or an updateAndStart starts it afterward. The caller checks the spec of an
+// update or updateAndStart (see checkWorkflowUpdate).
 func updateFromWorkflow(
 	ctx context.Context,
 	exp *types.Experiment,
@@ -569,7 +621,7 @@ func updateFromWorkflow(
 
 	if action == workflow.ActionRestart {
 		if start := workflowStartSpec(spec, action, prep, exp); start != nil {
-			warnings, err := experiment.CheckDisksBeforeStop(ctx, start)
+			warnings, err := experiment.CheckBeforeStop(ctx, start)
 			for _, w := range warnings {
 				plog.Warn(plog.TypeSystem, w.Error(), "exp", expName)
 			}

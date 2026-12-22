@@ -14,6 +14,8 @@ import (
 	"phenix/api/job"
 	"phenix/api/workflow"
 	"phenix/store"
+	"phenix/types"
+	v1 "phenix/types/version/v1"
 	dct "phenix/util/diskchain/diskchaintest"
 	"phenix/util/mm"
 	"phenix/web/weberror"
@@ -35,6 +37,26 @@ func snapshotVM(name, image string) map[string]any {
 		"type":     "VirtualMachine",
 		"general":  map[string]any{"hostname": name, "snapshot": true},
 		"hardware": map[string]any{"os_type": "linux", "drives": []any{map[string]any{"image": image}}},
+	}
+}
+
+// unsafeVM is a topology node of VM name with a command that would leave its line of the minimega script.
+func unsafeVM(name string) map[string]any {
+	return map[string]any{
+		"type":     "VirtualMachine",
+		"general":  map[string]any{"hostname": name, "do_not_boot": true},
+		"hardware": map[string]any{"os_type": "linux", "drives": []any{map[string]any{"image": "a.qc2"}}},
+		"commands": []any{"exec df\nvm"},
+	}
+}
+
+// externalNode is a topology node that minimega does not launch, with an interface on vlan.
+func externalNode(vlan string) map[string]any {
+	return map[string]any{
+		"type":     "VirtualMachine",
+		"external": true,
+		"general":  map[string]any{"hostname": "plc"},
+		"network":  map[string]any{"interfaces": []any{map[string]any{"name": "eth0", "vlan": vlan}}},
 	}
 }
 
@@ -150,6 +172,240 @@ func TestApplyWorkflowRestartChecksDisksBeforeStopping(t *testing.T) {
 	}
 
 	wantBrokenDisk(t, rec.Body.String(), "unable to restart experiment foo, which is still running", "vm1", image)
+}
+
+// A restart whose start would refuse a value of the minimega script is refused before the stop, as for a broken disk:
+// a value of the topology, the base directory that the experiment keeps, or a VLAN alias of the workflow.
+func TestApplyWorkflowRestartChecksValuesBeforeStopping(t *testing.T) {
+	safe := unsafeVM("vm1")
+	delete(safe, "commands")
+
+	tests := []struct {
+		name    string
+		node    map[string]any
+		baseDir string
+		vlans   string // of the workflow, as YAML
+		want    string // in the cause
+	}{
+		{name: "command", node: unsafeVM("vm1"), want: "node vm1: command 1: "},
+		{name: "base directory", node: safe, baseDir: "/phenix/my exp", want: "base directory: "},
+		{
+			name: "VLAN alias of an external node", node: externalNode("field net"),
+			vlans: "  vlans:\n    field net: 100\n", want: "VLAN alias: ",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			foo := workflowTestExperiment("foo", "main", true)
+			foo.Spec = map[string]any{"baseDir": tt.baseDir}
+
+			topo := workflowLoopTopology("")
+			topo.Spec = map[string]any{"nodes": []any{tt.node}}
+
+			m := installValidationTestStore(t)
+			expectWorkflowList(m, foo)
+			expectWorkflowRead(m, "topology/topo", topo)
+
+			req := applyWorkflowRequest(
+				workflowTestRole(true), "", mimeYAML, strings.NewReader(workflowTestYAML("  topology: topo\n"+tt.vlans)),
+			)
+
+			rec := serveApplyWorkflow(t, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("restart = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body)
+			}
+
+			var body struct {
+				Message string `json:"message"`
+				Cause   string `json:"cause"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decoding the error body %s: %v", rec.Body, err)
+			}
+
+			message := "unable to restart experiment foo, which is still running"
+			if body.Message != message || !strings.Contains(body.Cause, tt.want) {
+				t.Errorf("restart error = %q, cause %q, want %q and a cause with %q", body.Message, body.Cause, message, tt.want)
+			}
+		})
+	}
+}
+
+// An update of a stopped experiment to a spec that phenix refuses changes nothing: the mock store allows no read or
+// write of the experiment. A user app does not change that, as phenix also refuses to create such an experiment. The
+// dry run of the update gives the same error.
+func TestApplyWorkflowUpdateChecksValuesBeforeWriting(t *testing.T) {
+	const update = "  auto:\n    restart: false\n"
+
+	userApp := map[string]any{"scenario": map[string]any{"apps": []any{map[string]any{"name": "custom"}}}}
+
+	tests := []struct {
+		name     string
+		node     map[string]any
+		stored   map[string]any // the spec of the experiment
+		workflow string         // YAML of the workflow spec, after the topology
+		want     string         // in the cause
+	}{
+		{name: "update", node: unsafeVM("vm1"), workflow: update, want: "node vm1: command 1: "},
+		{name: "updateAndStart", node: unsafeVM("vm1"), want: "node vm1: command 1: "},
+		{name: "user app", node: unsafeVM("vm1"), stored: userApp, workflow: update, want: "node vm1: command 1: "},
+		{
+			name: "VLAN alias of an external node", node: externalNode("field net"),
+			workflow: update + "  vlans:\n    field net: 100\n", want: "VLAN alias: ",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, query := range []string{"", "dryRun=true"} {
+				foo := workflowTestExperiment("foo", "main", false)
+				foo.Spec = tt.stored
+
+				topo := workflowLoopTopology("")
+				topo.Spec = map[string]any{"nodes": []any{tt.node}}
+
+				m := installValidationTestStore(t)
+				expectWorkflowList(m, foo)
+				expectWorkflowRead(m, "topology/topo", topo)
+
+				req := applyWorkflowRequest(
+					workflowTestRole(true), query, mimeYAML, strings.NewReader(workflowTestYAML("  topology: topo\n"+tt.workflow)),
+				)
+
+				assertWorkflowError(
+					t, serveApplyWorkflow(t, req), http.StatusBadRequest, "unable to update experiment foo", tt.want,
+				)
+			}
+		})
+	}
+}
+
+// An update keeps only the VLAN aliases that the topology uses, so its check does not refuse another alias of the
+// workflow.
+func TestApplyWorkflowUpdateIgnoresUnusedVLANAliases(t *testing.T) {
+	topo := workflowLoopTopology("")
+	topo.Spec = map[string]any{"nodes": []any{externalNode("field")}}
+
+	m := installValidationTestStore(t)
+	expectWorkflowList(m, workflowTestExperiment("foo", "main", false))
+	expectWorkflowRead(m, "topology/topo", topo)
+
+	body := workflowTestYAML("  topology: topo\n  vlans:\n    field net: 100\n  auto:\n    restart: false\n")
+	req := applyWorkflowRequest(workflowTestRole(true), "dryRun=true", mimeYAML, strings.NewReader(body))
+
+	if rec := serveApplyWorkflow(t, req); rec.Code != http.StatusOK {
+		t.Errorf("dry run = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body)
+	}
+}
+
+// A dry run of a plan that starts the experiment lists each value of the minimega script that its start would refuse,
+// one warning for each VM.
+func TestApplyWorkflowDryRunWarnsOfValues(t *testing.T) {
+	const command = `command 1: minimega cannot take this value as one argument: "exec df\nvm" has a line break or a control character`
+
+	topo := workflowLoopTopology("")
+	topo.Spec = map[string]any{"nodes": []any{unsafeVM("vm1"), unsafeVM("vm2"), externalNode("field net")}}
+
+	want := []string{
+		`the start would fail: VLAN alias: minimega cannot take this value as one argument: "field net" contains ' '`,
+		"the start would fail: validating node vm1: " + command,
+		"the start would fail: validating node vm2: " + command,
+	}
+
+	tests := []struct {
+		name        string
+		experiments []store.Config
+		auto        string // YAML of the auto section
+		action      workflow.Action
+	}{
+		{
+			name: "restart", experiments: []store.Config{workflowTestExperiment("foo", "main", true)},
+			action: workflow.ActionRestart,
+		},
+		{name: "createAndStart", auto: "  auto:\n    create: foo\n", action: workflow.ActionCreateAndStart},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := installValidationTestStore(t)
+			expectWorkflowList(m, tt.experiments...)
+			expectWorkflowRead(m, "topology/topo", topo)
+
+			body := workflowTestYAML("  topology: topo\n  vlans:\n    field net: 100\n" + tt.auto)
+			req := applyWorkflowRequest(workflowTestRole(true), "dryRun=true", mimeYAML, strings.NewReader(body))
+
+			rec := serveApplyWorkflow(t, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("dry run = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body)
+			}
+
+			var result workflow.Result
+			if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+				t.Fatalf("decoding the result %s: %v", rec.Body, err)
+			}
+
+			wantResult := workflow.Result{
+				Plan: workflow.Plan{Action: tt.action, Experiment: "foo", Reason: ""}, DryRun: true, Warnings: want,
+			}
+
+			if diff := cmp.Diff(wantResult, result); diff != "" {
+				t.Errorf("dry run result mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// The warnings of a dry run also name a schedule that the start would refuse. A workflow config with such a schedule
+// is refused before.
+func TestWorkflowDiskWarningsOfASchedule(t *testing.T) {
+	t.Parallel()
+
+	doNotBoot := true
+	prep := workflow.Prepared{TopologyName: "topo", Topology: &v1.TopologySpec{NodesF: []*v1.Node{{
+		GeneralF:  &v1.General{HostnameF: "vm1", DoNotBootF: &doNotBoot},
+		HardwareF: &v1.Hardware{DrivesF: []*v1.Drive{{ImageF: "a.qc2"}}},
+	}}}}
+	spec := workflow.Spec{Schedules: map[string]string{"vm1": "a b"}}
+
+	got := workflowDiskWarnings(t.Context(), spec, workflow.Plan{Action: workflow.ActionCreateAndStart}, prep, nil)
+
+	want := []string{
+		`the start would fail: checking the experiment's schedules: schedule of node "vm1": host: ` +
+			`minimega cannot take this value as one argument: "a b" contains ' '`,
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("workflowDiskWarnings() mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// The check before the stop of a restart uses the default bridge of the workflow, which an interface without a bridge
+// takes. The mock store allows no read or write that a stop makes. The Workflow schema refuses this bridge before.
+func TestUpdateFromWorkflowChecksTheDefaultBridgeBeforeStopping(t *testing.T) {
+	installValidationTestStore(t)
+
+	exp, err := types.DecodeExperimentFromConfig(workflowTestExperiment("foo", "main", true))
+	if err != nil {
+		t.Fatalf("DecodeExperimentFromConfig(foo) error = %v", err)
+	}
+
+	prep := workflow.Prepared{TopologyName: "topo", Topology: &v1.TopologySpec{NodesF: []*v1.Node{{
+		GeneralF:  &v1.General{HostnameF: "vm1"},
+		HardwareF: &v1.Hardware{DrivesF: []*v1.Drive{{ImageF: "a.qc2"}}},
+		NetworkF:  &v1.Network{InterfacesF: []*v1.Interface{{NameF: "eth0", VLANF: "A"}}},
+	}}}}
+
+	err = updateFromWorkflow(t.Context(), exp, workflow.Spec{DefaultBridge: "a b"}, "", prep, workflow.ActionRestart)
+
+	var werr *weberror.WebError
+	if !errors.As(err, &werr) || werr.Status != http.StatusBadRequest ||
+		werr.Message != "unable to restart experiment foo, which is still running" {
+		t.Fatalf("updateFromWorkflow(restart) error = %v, want a refusal with status %d", err, http.StatusBadRequest)
+	}
+
+	if want := `node vm1: interface "eth0" bridge: `; !strings.Contains(werr.Cause, want) {
+		t.Errorf("updateFromWorkflow(restart) cause = %q, want it to name %q", werr.Cause, want)
+	}
 }
 
 // With a user app, which can change the disks before the start checks them again, the check before the stop only

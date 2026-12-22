@@ -301,6 +301,66 @@ func TestDeployCaptureSchedules(t *testing.T) { //nolint:paralleltest // replace
 	}
 }
 
+// deployCapture writes no script for a monitor whose values minimega would not take as written.
+func TestDeployCaptureRefusesAnUnsafeImage(t *testing.T) { //nolint:paralleltest // replaces package globals
+	exp := captureExperiment(t, "web")
+	fake := useSOHMM(t, nil)
+
+	soh := newSOH()
+
+	md := captureMetadata("10.1.0.1/24")
+	capture := md["packetCapture"].(map[string]any) //nolint:forcetypeassert // set by captureMetadata
+	capture["captureHosts"] = map[string]any{"web": []any{"eth0"}}
+	capture["packetBeatImage"] = "a.qc2\nvm"
+
+	exp.Spec.SetScenario(sohExperiment(t, md, nil).Spec.Scenario())
+
+	err := soh.deployCapture(t.Context(), exp, false)
+	if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), "node web-soh-monitor: drive 1 image") {
+		t.Errorf("deployCapture(unsafe image) error = %v, want an ErrUnsafeArg that names the monitor and its image", err)
+	}
+
+	if _, err := os.Stat(captureScript(exp)); !errors.Is(err, fs.ErrNotExist) || len(fake.scripts) != 0 {
+		t.Errorf("deployCapture(unsafe image) wrote or read a script: stat error %v, read %q", err, fake.scripts)
+	}
+}
+
+// deployCapture checks a monitor as a VM that boots from a snapshot with injected files: its image can have a comma,
+// and the path of an injection cannot have a dollar sign.
+func TestDeployCaptureChecksASnapshotMonitor(t *testing.T) { //nolint:paralleltest // replaces package globals
+	tests := map[string]struct {
+		image, folder string
+		wantErr       error
+	}{
+		"a comma in the image":                   {image: "a,b.qc2", folder: "exp"},
+		"a dollar sign in the injection sources": {image: "a.qc2", folder: "exp$", wantErr: mm.ErrUnsafeArg},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			exp := captureExperiment(t, "web")
+			exp.Spec.SetBaseDir(filepath.Join(t.TempDir(), tt.folder))
+			useSOHMM(t, nil)
+
+			md := captureMetadata("10.1.0.1/24")
+			capture := md["packetCapture"].(map[string]any) //nolint:forcetypeassert // set by captureMetadata
+			capture["captureHosts"] = map[string]any{"web": []any{"eth0"}}
+			capture["packetBeatImage"] = tt.image
+
+			exp.Spec.SetScenario(sohExperiment(t, md, nil).Spec.Scenario())
+
+			err := newSOH().deployCapture(t.Context(), exp, false)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("deployCapture() error = %v, want %v", err, tt.wantErr)
+			}
+
+			if tt.wantErr != nil && (err == nil || !strings.Contains(err.Error(), "node web-soh-monitor: injection 1 src: ")) {
+				t.Errorf("deployCapture() error = %v, want it to name the monitor and the injection", err)
+			}
+		})
+	}
+}
+
 // deployCapture fails for an experiment without soh metadata, and does
 // nothing without capture hosts.
 func TestDeployCaptureMetadata(t *testing.T) { //nolint:paralleltest // replaces package globals

@@ -17,6 +17,7 @@ import (
 	ifaces "phenix/types/interfaces"
 	v1 "phenix/types/version/v1"
 	dct "phenix/util/diskchain/diskchaintest"
+	"phenix/util/mm"
 )
 
 // brokenDiskExperiment is the stored experiment name, running when started is not empty, whose VM a boots from a
@@ -122,6 +123,33 @@ func TestExperimentRestartChecksDisksBeforeStopping(t *testing.T) { //nolint:par
 		"on 1 VM: 1 error occurred:\n\t* VM a: disk " + image + ": backing chain loops back to " + image
 	if err == nil || err.Error() != want {
 		t.Errorf("experiment restart error = %v, want %q", err, want)
+	}
+}
+
+// A restart whose start would refuse a value of the minimega script is refused before the stop, also with the flags that
+// make disk problems warnings, and names the VM and the field.
+func TestExperimentRestartChecksValuesBeforeStopping(t *testing.T) { //nolint:paralleltest // replaces the store
+	for _, flag := range []string{"", "--dry-run", "--treat-mm-errors-as-warnings"} {
+		t.Run("flag "+flag, func(t *testing.T) {
+			cfg, image := brokenDiskExperiment(t, "foo", "2024-01-01T00:00:00Z")
+			dct.WriteQcow2(t, image, dct.Qcow2{})
+
+			node := cfg.Spec["topology"].(map[string]any)["nodes"].([]any)[0].(map[string]any) //nolint:forcetypeassert // set above
+			node["commands"] = []any{"exec df\nvm"}
+
+			args := []string{"restart", "foo"}
+			if flag != "" {
+				args = append(args, flag)
+			}
+
+			err := runExperimentCmd(t, &cfg, 0, newExperimentRestartCmd(), args...)
+
+			want := "unable to restart the foo experiment, which is still running: "
+			if !errors.Is(err, mm.ErrUnsafeArg) || !strings.HasPrefix(err.Error(), want) ||
+				!strings.Contains(err.Error(), "node a: command 1: ") {
+				t.Errorf("experiment restart error = %v, want %q and the VM and the field", err, want)
+			}
+		})
 	}
 }
 

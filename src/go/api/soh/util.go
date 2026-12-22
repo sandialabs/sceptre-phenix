@@ -135,6 +135,10 @@ func (s *SOH) deployCapture(ctx context.Context, exp *types.Experiment, dryrun b
 		exp.Spec.ExperimentName(),
 	)
 
+	if err := expSpec.ValidateScript(); err != nil {
+		return fmt.Errorf("checking the values of the packet capture script: %w", err)
+	}
+
 	err = tmpl.CreateFileFromTemplate("packet_capture_script.tmpl", data, filename)
 	if err != nil {
 		return fmt.Errorf("generating packet capture script: %w", err)
@@ -282,6 +286,7 @@ func (s *SOH) buildPacketBeatNode( //nolint:funlen // complex logic
 		"general": map[string]any{
 			"hostname": name,
 			"vm_type":  "kvm",
+			"snapshot": true, // as packet_capture_script.tmpl launches it
 		},
 		"hardware": map[string]any{
 			"vcpus":  1,

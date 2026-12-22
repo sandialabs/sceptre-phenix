@@ -184,7 +184,11 @@ func (e *ExperimentSpec) Init() error {
 		}
 	}
 
-	return e.validateArgs()
+	if err := e.validateArgs(); err != nil {
+		return err
+	}
+
+	return e.ValidateScript()
 }
 
 // validateArgs returns an error for a value of e that phenix writes into a

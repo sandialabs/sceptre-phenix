@@ -25,8 +25,8 @@ const (
 	ActionRestart        Action = "restart"
 )
 
-// StartFailPrefix starts each dry run warning about a disk problem that makes
-// the planned start fail. The value is part of the JSON API.
+// StartFailPrefix starts each dry run warning about a problem that makes the
+// planned start fail. The value is part of the JSON API.
 const StartFailPrefix = "the start would fail: "
 
 // Reasons given for an [ActionNone] plan. The values are part of the JSON API.
@@ -87,8 +87,8 @@ func NewPlan(spec Spec, branch string, mapped []types.Experiment, existing []str
 
 // Result is the JSON body of an apply response. The fields of the embedded
 // [Plan] are flattened into the same object as dryRun. Warnings are the variable
-// warnings, then the disk check problems of a dry run that starts the experiment
-// (see experiment.CheckDisks). Variables are the sorted names of the request
+// warnings, then the problems that a dry run that starts the experiment finds in
+// the start (see experiment.CheckScript and experiment.CheckDisks). Variables are the sorted names of the request
 // variables that the workflow config or an included topology file used.
 type Result struct {
 	Plan

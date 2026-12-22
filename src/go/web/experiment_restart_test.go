@@ -119,7 +119,7 @@ func readRestartAnswer(t *testing.T, status int, raw string) restartAnswer {
 // experiment, and checks the disks before the stop. A stop that leaves the VMs answers as the stop route does, and a
 // start that fails leaves the experiment stopped. A success answers as a start does, with a StartResult also for a
 // forced stop and for warnings, and is audited.
-func TestRestartExperiment(t *testing.T) {
+func TestRestartExperiment(t *testing.T) { //nolint:maintidx // one table
 	const started = "2024-01-01T00:00:00Z"
 
 	var (
@@ -139,6 +139,7 @@ func TestRestartExperiment(t *testing.T) {
 		role       rbac.Role
 		started    string
 		broken     bool // a VM boots from an image that qemu cannot open
+		unsafe     bool // a VM has a value that would leave its place in the minimega script
 		failClear  bool
 		failLaunch bool
 
@@ -174,6 +175,12 @@ func TestRestartExperiment(t *testing.T) {
 		{
 			name: "a broken disk", broken: true,
 			wantStatus: http.StatusBadRequest, want: restartAnswer{Shape: "error", Code: weberror.CodeBrokenDisks},
+			wantRunning: true, wantAudit: "failure",
+			wantMessage: "unable to restart experiment up, which is still running",
+		},
+		{
+			name: "a value that would leave the script", unsafe: true, body: `{"treatMinimegaErrorsAsWarnings": true}`,
+			wantStatus: http.StatusBadRequest, want: restartAnswer{Shape: "error", Code: "invalid_request"},
 			wantRunning: true, wantAudit: "failure",
 			wantMessage: "unable to restart experiment up, which is still running",
 		},
@@ -239,6 +246,10 @@ func TestRestartExperiment(t *testing.T) {
 				nodes = append(nodes, snapshotVM("vm1", loopImage(t)))
 			}
 
+			if tt.unsafe {
+				nodes = append(nodes, unsafeVM("vm1"))
+			}
+
 			// the post-start work of a start ends before the test store goes
 			t.Cleanup(func() { waitGone(t, "phenix/api/experiment.finishStart") })
 
@@ -279,6 +290,10 @@ func TestRestartExperiment(t *testing.T) {
 				if err := restartMessage(raw, tt.wantMessage); err != nil {
 					t.Errorf("POST %s %s: %v", path, tt.body, err)
 				}
+			}
+
+			if want := `node vm1: command 1: `; tt.unsafe && !strings.Contains(raw, want) {
+				t.Errorf("POST %s %s = %s, want it to name %s", path, tt.body, raw, want)
 			}
 
 			now := storedStartTime(t, "up")
