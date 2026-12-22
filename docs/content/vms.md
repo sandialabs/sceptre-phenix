@@ -1116,8 +1116,8 @@ flag is omitted is left unchanged. The following flags are supported:
 
 A label key or value may not hold a double quote, a backslash, `$`, or a
 control character other than a newline or tab, and may not start with
-`file:`, `http:`, `https:` or `tar:`. A VLAN an interface connects to may not
-hold white space, `'` or `#`.
+`file:`, `http:`, `https:` or `tar:`. A VLAN an interface connects to and a
+cluster host follow the same rules, and may not hold white space, `'` or `#`.
 
 For example, to set the CPU count to 4 and memory to 2048 MB for a VM named
 `my-vm` in an experiment named `my-exp`:

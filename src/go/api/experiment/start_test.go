@@ -252,6 +252,74 @@ func TestStartRefusesBrokenDisks(t *testing.T) { //nolint:paralleltest // replac
 	}
 }
 
+// Start refuses an experiment stored with a schedule that minimega would not take, also in a dry run, and names the
+// VM. It writes no minimega script and clears no namespace.
+func TestStartRefusesAnUnsafeSchedule(t *testing.T) { //nolint:paralleltest // replaces package globals
+	for name, dryRun := range map[string]bool{"start": false, "dry run": true} {
+		t.Run(name, func(t *testing.T) {
+			app, cleanups := registerCleanupApp(t, nil)
+			base := storeDiskExperiment(t, "a.qc2", app)
+			fake := useStartMM(t, &startMM{readErr: errors.New("minimega got the script")})
+
+			exp := experimentNamed(t, "exp")
+			exp.Spec.SetSchedule(map[string]string{"a": "compute1\nvm start all"})
+
+			if err := exp.WriteToStore(false); err != nil {
+				t.Fatalf("WriteToStore() error = %v", err)
+			}
+
+			err := Start(notes.Context(t.Context(), false), StartWithName("exp"), StartWithDryRun(dryRun))
+			if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), `schedule of node "a": host: `) {
+				t.Errorf("Start error = %v, want %v naming the host of a", err, mm.ErrUnsafeArg)
+			}
+
+			if *cleanups != 1 {
+				t.Errorf("Start ran the cleanup stage %d times, want 1", *cleanups)
+			}
+
+			if len(fake.cleared) != 0 {
+				t.Errorf("Start cleared namespaces %q, want none", fake.cleared)
+			}
+
+			if _, err := os.Stat(base + "/mm_files/exp.mm"); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("os.Stat(minimega script) error = %v, want no script", err)
+			}
+		})
+	}
+}
+
+// Start does not check a stored schedule that its minimega script does not hold: the VM is not in the topology, or it is
+// external. The stored schedule stays.
+func TestStartIgnoresTheScheduleOfAnAbsentVM(t *testing.T) { //nolint:paralleltest // replaces package globals
+	storetest.Use(t)
+
+	schedules := map[string]string{"a": "node1", "old vm": "node1", "gone": "node1 x", "out": "node1 x"}
+	base := storeLaunchExperiment(t, map[string]any{"schedules": schedules},
+		launchNode("a", launchImage(t), nil),
+		map[string]any{"type": "VirtualMachine", "general": map[string]any{"hostname": "out"}, "external": true},
+	)
+
+	useDeletedFiles(t)
+	useLaunchMM(t, defaultLaunchReplies())
+
+	if err := Start(notes.Context(t.Context(), false), StartWithName("exp")); err != nil {
+		t.Fatalf("Start(exp) error = %v", err)
+	}
+
+	script, err := os.ReadFile(base + "/mm_files/exp.mm")
+	if err != nil {
+		t.Fatalf("os.ReadFile(minimega script) error = %v", err)
+	}
+
+	if got := strings.Count(string(script), "vm config schedule "); got != 1 {
+		t.Errorf("the minimega script schedules %d VMs, want 1:\n%s", got, script)
+	}
+
+	if diff := cmp.Diff(schedules, experimentNamed(t, "exp").Spec.Schedules()); diff != "" {
+		t.Errorf("stored schedules after Start(exp) mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // A dry run starts an experiment with a broken disk and reports the problem as a warning, also for a VM the startup
 // app marks do not boot because its first disk image is missing.
 func TestStartDryRunWarnsOfBrokenDisks(t *testing.T) { //nolint:paralleltest // replaces package globals

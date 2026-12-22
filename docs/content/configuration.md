@@ -690,7 +690,9 @@ The `spec` of an experiment holds these fields:
   [Bridge Mode](bridge-mode.md).
 - `vlans`: `aliases`, which maps each VLAN name to a VLAN ID, and `min` and
   `max`, the range of VLAN IDs for the experiment. See [VLANs](vlans.md).
-- `schedules`: maps each VM hostname to the cluster host that runs it.
+- `schedules`: maps each VM hostname to the cluster host that runs it. A name
+  in it may not hold white space, a control character, a quote, a backslash,
+  `#` or `$`, and may not start with `file:`, `http:`, `https:` or `tar:`.
 - `deployMode`: `all`, `no-headnode`, or `only-headnode`, the cluster hosts
   that can run VMs. `phenix experiment create` copies the `deploy-mode`
   setting (see [Settings](settings.md)).

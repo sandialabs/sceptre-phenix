@@ -777,6 +777,11 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		return fmt.Errorf("applying apps to experiment: %w", err)
 	}
 
+	// a schedule stored by an older phenix or set by an app; the script writes each host as a bare argument
+	if err := mm.ValidateSchedules(scriptSchedules(exp.Spec)); err != nil {
+		return fmt.Errorf("checking the experiment's schedules: %w", err)
+	}
+
 	// pre-start apps may change the drives, so the check comes after them and before minimega is told anything
 	timer.begin("disk-check")
 
@@ -999,6 +1004,24 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	}
 
 	return nil
+}
+
+// scriptSchedules returns the schedules of spec that the minimega script can hold: those of the topology's nodes, but
+// for the external ones.
+func scriptSchedules(spec ifaces.ExperimentSpec) map[string]string {
+	stored, schedules := spec.Schedules(), make(map[string]string)
+
+	for _, node := range spec.Topology().Nodes() {
+		if node.External() {
+			continue
+		}
+
+		if host, ok := stored[node.General().Hostname()]; ok {
+			schedules[node.General().Hostname()] = host
+		}
+	}
+
+	return schedules
 }
 
 // mmStepFailed handles err from a minimega step of Start: it returns err wrapped with step, or with asWarn
@@ -1427,6 +1450,11 @@ func Reconfigure(ctx context.Context, name string) error {
 // a running experiment. Use Reconfigure
 // after an experiment's stored topology, scenario, or deployment settings
 // have changed.
+//
+// When an app fails at the cleanup stage, Trigger still saves the experiment,
+// as Stop does, so the apps that cleaned up keep their changes and leave the
+// cleanup queue. At any other stage, or when ctx is done, it returns the error
+// without that save.
 func Trigger(ctx context.Context, name string, stage app.Action, apps ...string) error {
 	if !stage.Valid() {
 		return fmt.Errorf("invalid app lifecycle stage %q", stage)
@@ -1464,7 +1492,15 @@ func Trigger(ctx context.Context, name string, stage app.Action, apps ...string)
 		app.DryRun(exp.DryRun()),
 	)
 	if err != nil {
-		return fmt.Errorf("triggering %s stage for experiment apps: %w", stage, err)
+		err = fmt.Errorf("triggering %s stage for experiment apps: %w", stage, err)
+
+		if stage == app.ActionCleanup && ctx.Err() == nil {
+			if saveErr := exp.WriteToStore(false); saveErr != nil {
+				err = errors.Join(err, fmt.Errorf("saving experiment after triggering %s stage: %w", stage, saveErr))
+			}
+		}
+
+		return err
 	}
 
 	// Running-stage apps persist their status as they execute and reload the

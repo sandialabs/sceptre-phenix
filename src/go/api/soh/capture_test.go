@@ -18,6 +18,7 @@ import (
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
 	v1 "phenix/types/version/v1"
+	"phenix/util/mm"
 	"phenix/util/plog"
 )
 
@@ -270,6 +271,33 @@ func TestDeployCaptureErrors(t *testing.T) { //nolint:paralleltest // replaces p
 				t.Errorf("deployCapture(web with %s blocked) error = %v, want an error that replaces it", tt.blocked, err)
 			}
 		})
+	}
+}
+
+// deployCapture puts each monitor on the host of the VM it monitors, and writes
+// no script for a host that minimega would not take.
+func TestDeployCaptureSchedules(t *testing.T) { //nolint:paralleltest // replaces package globals
+	exp := captureExperiment(t, "web")
+	useSOHMM(t, nil)
+
+	exp.Status.SetSchedule(map[string]string{"web": "compute1\nvm start all"})
+
+	if err := newSOH().deployCapture(t.Context(), exp, false); !errors.Is(err, mm.ErrUnsafeArg) {
+		t.Errorf("deployCapture(web on an unsafe host) error = %v, want %v", err, mm.ErrUnsafeArg)
+	}
+
+	if _, err := os.Stat(captureScript(exp)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("os.Stat(capture script) error = %v, want %v", err, fs.ErrNotExist)
+	}
+
+	exp.Status.SetSchedule(map[string]string{"web": "compute1"})
+
+	if err := newSOH().deployCapture(t.Context(), exp, false); err != nil {
+		t.Fatalf("deployCapture(web on compute1) error = %v", err)
+	}
+
+	if diff := cmp.Diff([]string{"compute1"}, scriptLines(t, captureScript(exp), "vm config schedule ")); diff != "" {
+		t.Errorf("deployCapture(web on compute1) monitor hosts mismatch (-want +got):\n%s", diff)
 	}
 }
 

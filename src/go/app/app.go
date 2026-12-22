@@ -429,11 +429,8 @@ func PlannedApps(exp *types.Experiment, opts ...Option) []string {
 // encountered while applying the apps.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex lifecycle dispatch logic
-func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error {
-	var (
-		options = NewOptions(opts...)
-		err     error
-	)
+func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) (err error) {
+	options := NewOptions(opts...)
 
 	// External apps in this run share one reading of the cluster's hosts and
 	// the experiment's VMs.
@@ -486,6 +483,34 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 		}
 	}
 
+	var refused error
+
+	defer func() {
+		if refused != nil {
+			err = errors.Join(refused, err)
+		}
+	}()
+
+	// an app whose spec phenix refuses at the cleanup stage did clean up, so the next apps still run
+	refusedAtCleanup := func(name string, begun time.Time, err error) bool {
+		if options.Stage != ActionCleanup || !errors.Is(err, errSpecRefused) {
+			return false
+		}
+
+		refused = errors.Join(refused, fmt.Errorf("applying user app %s for action %s: %w", name, options.Stage, err))
+
+		exp.Status.SetAppCleanup(name, false)
+		publish(name, "error", err)
+
+		plog.Error(
+			plog.TypePhenixApp,
+			fmt.Sprintf("[✗] '%s' user app (%s)", name, options.Stage),
+			"duration", stageDuration(begun),
+		)
+
+		return true
+	}
+
 	for _, name := range DefaultApps() {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -520,6 +545,10 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 			continue // silently ignore running stage for default apps
 		case ActionCleanup:
 			err = a.Cleanup(ctx, exp)
+		}
+
+		if refusedAtCleanup(a.Name(), begun, err) {
+			continue
 		}
 
 		if err != nil {
@@ -675,6 +704,10 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 
 				exp.Status.SetAppRunning(app.Name(), false)
 				_ = exp.WriteToStore(true)
+			}
+
+			if refusedAtCleanup(a.Name(), begun, err) {
+				continue
 			}
 
 			if err != nil {

@@ -101,6 +101,10 @@ func (s *SOH) deployCapture(ctx context.Context, exp *types.Experiment, dryrun b
 		return nil
 	}
 
+	if err := mm.ValidateSchedules(sched); err != nil {
+		return fmt.Errorf("scheduling packet capture monitors: %w", err)
+	}
+
 	spec := map[string]any{
 		"experimentName": exp.Spec.ExperimentName(),
 		"topology": map[string]any{

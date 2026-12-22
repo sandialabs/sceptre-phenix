@@ -1582,7 +1582,9 @@ paths:
             `details.disks`
             lists each one, and the experiment stays stopped. For a pinned
             VLAN ID that minimega gives to another alias, the code is
-            `vlan_in_use` and `details.vlan` is the ID.
+            `vlan_in_use` and `details.vlan` is the ID. The start also fails
+            when the schedule of a VM in the topology is not one that minimega
+            can take as one argument.
           content:
             application/json:
               schema:
@@ -1996,7 +1998,8 @@ paths:
         "400":
           description: >-
             the body is malformed, or the algorithm is empty, has a `/` or
-            names no known scheduling algorithm
+            names no known scheduling algorithm. Or a user scheduler answers a
+            host that minimega cannot take as one argument
           content:
             application/json:
               schema:
@@ -5602,8 +5605,8 @@ paths:
         Applies each VM's changes as `PATCH
         /experiments/{exp}/vms/{name}` would, one VM after another. It
         answers with the VMs it updated, read back, in `vms`, and with each VM
-        it left unchanged in `errors`. Every disk and interface VLAN is checked
-        before any VM changes. While the experiment runs, only `interface`,
+        it left unchanged in `errors`. Every disk, interface VLAN and host is
+        checked before any VM changes. While the experiment runs, only `interface`,
         `tags` and `annotations` can change, and any other change makes that VM
         `failed`. While the experiment is stopped, an `interface` change makes
         that VM `failed` (the single-VM route answers 409 for it).
@@ -5654,7 +5657,7 @@ paths:
         "400":
           description: >-
             a malformed body, a disk name minimega cannot use, or an interface
-            VLAN minimega cannot take as one argument (as for `PATCH
+            VLAN or a host minimega cannot take as one argument (as for `PATCH
             /experiments/{exp}/vms/{name}`). The check runs before any
             VM changes.
           content:
@@ -5963,7 +5966,10 @@ paths:
               properties:
                 host:
                   title: "Host"
-                  description: "Cluster host on which to run the VM."
+                  description: >-
+                    Cluster host on which to run the VM. Empty clears the
+                    host. Must be one minimega argument (see the 400
+                    response).
                   example: compute-01
                   type: string
                 cpus:
@@ -6067,7 +6073,7 @@ paths:
             Also a tag key or value with a double quote, a backslash, `$`, or a
             control character other than a newline or tab. Also a tag key or
             value with the `file:`, `http:`, `https:` or `tar:` scheme. Also a
-            VLAN with any of those, white space, `'` or `#`.
+            VLAN or host with any of those, white space, `'` or `#`.
           content:
             application/json:
               schema:
