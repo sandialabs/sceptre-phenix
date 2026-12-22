@@ -8304,7 +8304,12 @@ paths:
         "409":
           description: >-
             another action holds the VM, the experiment is not running, the VM's
-            snapshot flag is not set, or the VM has more than one disk
+            snapshot flag is not set, the VM has more than one disk, or the
+            snapshot's disk uses a file other than an image in the images
+            folder, a disk of the topology, the disk that the VM runs on, or
+            another snapshot. The files and folders that the disk list leaves
+            out, such as an experiment's own `files` folder, do not count as
+            images in the images folder.
           content:
             application/json:
               schema:

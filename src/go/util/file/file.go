@@ -309,6 +309,20 @@ func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 	return files, nil
 }
 
+// The extensions of the two files of a VM snapshot: the VM's disk and its memory state.
+const (
+	snapshotDiskExt  = ".hdd"
+	snapshotStateExt = ".state"
+)
+
+// IsSnapshotFile reports whether GetExperimentSnapshots takes an experiment file with this name as a part of a VM
+// snapshot, which Restore gives to QEMU.
+func IsSnapshotFile(name string) bool {
+	ext := filepath.Ext(name)
+
+	return ext == snapshotDiskExt || ext == snapshotStateExt
+}
+
 func (f MMClusterFiles) GetExperimentSnapshots(exp string) ([]string, error) {
 	return f.GetExperimentSnapshotsContext(context.Background(), exp)
 }
@@ -329,7 +343,7 @@ func (f MMClusterFiles) GetExperimentSnapshotsContext(ctx context.Context, exp s
 		ext := filepath.Ext(f.Name)
 
 		switch ext {
-		case ".hdd":
+		case snapshotDiskExt:
 			ss := strings.TrimSuffix(f.Name, ext)
 
 			if m, ok := matches[ss]; !ok {
@@ -337,7 +351,7 @@ func (f MMClusterFiles) GetExperimentSnapshotsContext(ctx context.Context, exp s
 			} else if m == "state" {
 				matches[ss] = snapshotBoth
 			}
-		case ".state":
+		case snapshotStateExt:
 			ss := strings.TrimSuffix(f.Name, ext)
 
 			if m, ok := matches[ss]; !ok {

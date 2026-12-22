@@ -396,6 +396,10 @@ var (
 	// ErrMultipleDisks is the error of Snapshot and Restore for a VM with more than one disk: a snapshot holds only
 	// the first disk, so it cannot restore such a VM (see sandialabs/sceptre-phenix#145).
 	ErrMultipleDisks = errors.New("snapshots support only VMs with one disk")
+
+	// ErrUnsafeSnapshot is the error of Restore for a snapshot whose disk uses a file that a snapshot made by phenix
+	// does not use, such as a host file outside the images folder.
+	ErrUnsafeSnapshot = errors.New("snapshot disk is not safe to restore")
 )
 
 // updateFirstDrive sets the image and inject partition of the node's first drive that the update asks for.
@@ -1283,8 +1287,8 @@ func awaitSave(expName, vmName string, cb func(string), timing saveTiming) (err 
 
 // Restore relaunches the VM from one of its snapshots. Unsent minimega commands give up once ctx is done, until the
 // first change is sent; after that it ignores ctx. Before the first change, it refuses a snapshot the VM does not have
-// (ErrSnapshotNotFound), a VM whose snapshot flag is not set (ErrSnapshotDisabled) and a VM with more than one disk
-// (ErrMultipleDisks).
+// (ErrSnapshotNotFound), a VM whose snapshot flag is not set (ErrSnapshotDisabled), a VM with more than one disk
+// (ErrMultipleDisks) and a snapshot whose disk uses other files than phenix gives one (ErrUnsafeSnapshot).
 func Restore(ctx context.Context, expName, vmName, snap string) error {
 	snap = strings.TrimSuffix(snap, filepath.Ext(snap))
 
@@ -1303,8 +1307,6 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return ErrSnapshotNotFound
 	}
 
-	snap = fmt.Sprintf("%s/files/%s", expName, snap)
-
 	details := mm.GetVMInfo(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if len(details) == 0 {
 		if err := ctx.Err(); err != nil {
@@ -1314,9 +1316,17 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return &mm.VMNotFoundError{Err: errors.New("error getting vm details")}
 	}
 
-	if err := checkVMDisks(ctx, expName, vmName); err != nil {
+	current, err := checkVMDisks(ctx, expName, vmName)
+	if err != nil {
 		return err
 	}
+
+	// minimega gives the backing file of current, if it has one, as the disk of the VM
+	if err := checkSnapshotDisk(ctx, expName, snap, current, details[0].Disk); err != nil {
+		return fmt.Errorf("checking snapshot %s of VM %s: %w", snap, vmName, err)
+	}
+
+	snap = fmt.Sprintf("%s/files/%s", expName, snap)
 
 	cmd := mmcli.NewNamespacedCommand(expName)
 

@@ -18,6 +18,7 @@ import (
 
 	"phenix/api/experiment"
 	"phenix/types"
+	"phenix/util/file"
 	"phenix/util/plog"
 	"phenix/web/audit"
 	"phenix/web/middleware"
@@ -532,6 +533,17 @@ func uploadExperimentFiles(authEnabled bool) http.HandlerFunc {
 			weberror.Error(w, "no files uploaded", http.StatusBadRequest)
 
 			return
+		}
+
+		// refuse the whole upload before it writes a file
+		for _, header := range files {
+			if name := filepath.Base(header.Filename); file.IsSnapshotFile(name) {
+				err := fmt.Errorf("%q is a VM snapshot file, which only phenix can write", name)
+				audit.Failure(r, audit.FileUpload, "uploading experiment file failed", uploaded, err)
+				weberror.Error(w, "invalid upload filename: "+err.Error(), http.StatusBadRequest)
+
+				return
+			}
 		}
 
 		dir := exp.FilesDir()
