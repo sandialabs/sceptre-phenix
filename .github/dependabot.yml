@@ -93,7 +93,7 @@ updates:
       default-days: 14
 
   - package-ecosystem: docker
-    directory: /docker
+    directories: [/docker, /.devcontainer]
     patterns: ['*']
     multi-ecosystem-group: docker
     cooldown:
@@ -105,7 +105,8 @@ updates:
       - dependency-name: library/golang
         update-types: [version-update:semver-minor]
       - dependency-name: library/ubuntu
-      # Moves with the Node.js pinned by checksum in docker/jit/Dockerfile.
+      # Moves with the Node.js pinned by checksum in docker/jit/Dockerfile
+      # (see "Pinned versions" in .devcontainer/README.md).
       - dependency-name: library/node
 
   - package-ecosystem: docker-compose

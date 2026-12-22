@@ -1,6 +1,5 @@
 # Editor/IDE specific
 *.code-workspace
-.devcontainer/
 .vscode/
 .idea/
 *.suo
