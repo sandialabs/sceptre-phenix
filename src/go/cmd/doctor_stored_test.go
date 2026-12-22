@@ -316,8 +316,12 @@ func TestImageConfigsCheck(t *testing.T) {
 			configs: func(string) store.Configs {
 				return store.Configs{image("a", []any{"/gone/overlay"}, map[string]any{"/gone/a.sh": "echo", "/gone/b.sh": "echo"})}
 			},
-			want: row("", doctorWarn, "1 overlay directory does not exist, so phenix image build fails: a: /gone/overlay. "+
-				"2 script files are not on disk, so phenix image update keeps their stored copies: a: /gone/a.sh, a: /gone/b.sh"),
+			want: row(
+				"",
+				doctorWarn,
+				"1 overlay directory does not exist, so phenix image build skips it with no error: a: /gone/overlay. "+
+					"2 script files are not on disk, so phenix image update keeps their stored copies: a: /gone/a.sh, a: /gone/b.sh",
+			),
 		},
 		"none": {
 			configs: func(string) store.Configs { return nil },
@@ -339,7 +343,7 @@ func TestImageConfigsCheck(t *testing.T) {
 					image("b", []any{filepath.Join(dir, "overlay"), "relative/overlay"}, nil),
 				}
 			},
-			want: row("", doctorWarn, "3 overlay directories do not exist, so phenix image build fails: "+
+			want: row("", doctorWarn, "3 overlay directories do not exist, so phenix image build skips them with no error: "+
 				"a: /gone/overlay, a: DIR/file (not a directory), b: relative/overlay (under /home/alice). 1 script file "+
 				"is not on disk, so phenix image update keeps its stored copy: a: /gone/b.sh"),
 		},

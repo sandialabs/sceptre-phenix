@@ -292,9 +292,10 @@ func imageConfigsCheck(ctx context.Context, in *doctorInput) doctorCheck {
 
 	var parts []string
 	if len(overlays) > 0 {
-		parts = append(parts, fmt.Sprintf("%s %s, so phenix image build fails: %s",
+		parts = append(parts, fmt.Sprintf("%s %s, so phenix image build %s with no error: %s",
 			plural(len(overlays), "overlay directory", "overlay directories"),
-			countVerb(len(overlays), "does not exist", "do not exist"), shortList(overlays)))
+			countVerb(len(overlays), "does not exist", "do not exist"),
+			countVerb(len(overlays), "skips it", "skips them"), shortList(overlays)))
 	}
 
 	if len(scripts) > 0 {
