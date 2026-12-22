@@ -186,6 +186,7 @@ func TestVMCmdSnapshotArguments(t *testing.T) { //nolint:paralleltest // replace
 		{name: "create with a folder", args: []string{"snapshot", "create", "exp", "web", "a/b"}, wantIs: disk.ErrUnsafeName},
 		{name: "create with only an extension", args: []string{"snapshot", "create", "exp", "web", ".SNAP"}, wantIs: disk.ErrUnsafeName},
 		{name: "create with a space", args: []string{"snapshot", "create", "exp", "web", "a b"}, wantIs: disk.ErrUnsafeName},
+		{name: "create with a shell character", args: []string{"snapshot", "create", "exp", "web", "a|b"}, wantIs: disk.ErrUnsafeName},
 		{
 			name: "restore without a name", args: []string{"snapshot", "restore", "exp", "web"},
 			wantErr: "must provide an experiment name, VM name, and snapshot name",

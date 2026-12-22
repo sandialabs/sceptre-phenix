@@ -127,7 +127,7 @@ func SnapshotVM(w http.ResponseWriter, r *http.Request) error {
 		return weberror.New(http.StatusBadRequest, "missing 'filename' key")
 	}
 
-	if err := disk.ValidateFileName(req.GetFilename()); err != nil {
+	if err := disk.ValidateSnapshotName(req.GetFilename()); err != nil {
 		return weberror.New(http.StatusBadRequest, err.Error())
 	}
 

@@ -8223,7 +8223,10 @@ paths:
             a malformed body, no filename, a filename that is not a bare file
             name (a folder, `.` or `..`), or a filename that minimega cannot
             take as one argument (white space, quotes, a backslash, `#`, `$`,
-            `,`, glob characters or a control character)
+            `,`, glob characters or a control character). A snapshot name
+            also cannot contain `;`, `|`, `&`, `<`, `>`, `(`, `)`, `~`, `!`
+            or `^`. The same rules apply to the VM's name, which is part of
+            the name of the snapshot's files.
           content:
             application/json:
               schema:
@@ -8288,6 +8291,14 @@ paths:
       responses:
         "204":
           description: successful operation
+        "400":
+          description: >-
+            the name of the snapshot contains a character that a new snapshot
+            name cannot contain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: forbidden
           content:

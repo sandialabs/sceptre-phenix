@@ -392,6 +392,10 @@ func TestVMSnapshotRoutesRejectBadBodies(t *testing.T) {
 	}{
 		{"snapshot", "", true, http.StatusInternalServerError, "connection reset"},
 		{"snapshot", "{", false, http.StatusBadRequest, ""},
+		{
+			"snapshot", `{"filename":"a;b"}`, false, http.StatusBadRequest,
+			`minimega cannot use this path: "a;b" contains ';'`,
+		},
 		{"commit", "", true, http.StatusInternalServerError, "connection reset"},
 		{"commit", "{", false, http.StatusBadRequest, ""},
 		{"commit", "{}", false, http.StatusBadRequest, "missing 'filename' key"},
@@ -464,7 +468,7 @@ func TestGetVMSnapshots(t *testing.T) {
 	list := vmSnapshotChanges()["list"]
 
 	useVMExperiment(t, false, "a")
-	useVMSnapshotFiles(t, nil, "a__s1", "ab__s2", "b__a__s3", "a__s4", "a_s5")
+	useVMSnapshotFiles(t, nil, "a__s1", "ab__s2", "b__a__s3", "a__s4", "a_s5", "a__s;6")
 
 	rec := vmSnapshotServe(t, list, adminRole())
 	if rec.Code != http.StatusOK {
@@ -479,7 +483,7 @@ func TestGetVMSnapshots(t *testing.T) {
 		t.Fatalf("GET %s = %s, not a snapshot list: %v", list.path, rec.Body.String(), err)
 	}
 
-	if diff := cmp.Diff([]string{"a__s1", "a__s4"}, got.Snapshots); diff != "" {
+	if diff := cmp.Diff([]string{"a__s1", "a__s4", "a__s;6"}, got.Snapshots); diff != "" {
 		t.Errorf("GET %s snapshots mismatch (-want +got):\n%s", list.path, diff)
 	}
 
@@ -576,6 +580,19 @@ func TestVMSnapshotChangesFail(t *testing.T) {
 			want:    []string{"experiment/vm/snapshot restoring", "experiment/vm/snapshot errorRestoring"},
 			action:  "vm-restore",
 		},
+		"restore of a snapshot with an unsafe name": {
+			change: vmChange{
+				handler: RestoreVM, method: http.MethodPost, path: "/api/v1/experiments/exp/vms/a/snapshots/a__s%3B1",
+				snapshot: "a__s;1",
+			},
+			vms:     vmSnapshotRunning(),
+			image:   `{"format":"qcow2"}`,
+			handle:  vmSnapshotDisk,
+			status:  http.StatusBadRequest,
+			message: `"a__s;1" contains ';'`,
+			want:    []string{"experiment/vm/snapshot restoring", "experiment/vm/snapshot errorRestoring"},
+			action:  "vm-restore",
+		},
 		"restore of a missing snapshot": {
 			change: vmChange{
 				handler: RestoreVM, method: http.MethodPost, path: "/api/v1/experiments/exp/vms/a/snapshots/a__s9",
@@ -618,7 +635,7 @@ func TestVMSnapshotChangesFail(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			useTestStore(t, namedExperiment(t, "exp", "2024-01-01T00:00:00Z", diskVM("a", "missing.qc2")))
-			useVMSnapshotFiles(t, nil, "a__s1")
+			useVMSnapshotFiles(t, nil, "a__s1", "a__s;1")
 			useVMSnapshotMM(t, tc.vms).image = tc.image
 			mmtest.Use(t, tc.handle)
 

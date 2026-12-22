@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
+	"phenix/api/disk"
 	"phenix/api/vm"
 	"phenix/util/file"
 	"phenix/util/mm"
@@ -124,7 +125,8 @@ func useDiskMM(t *testing.T, fake *diskMM, image string) {
 	originalFiles := file.DefaultClusterFiles
 	t.Cleanup(func() { file.DefaultClusterFiles = originalFiles }) //nolint:reassign // restore test double
 
-	file.DefaultClusterFiles = snapshotFiles{snapshots: []string{"vm1__snap", "vm2__snap"}} //nolint:reassign // install test double
+	stored := []string{"vm1__snap", "vm2__snap", "vm1__a;b"}
+	file.DefaultClusterFiles = snapshotFiles{snapshots: stored} //nolint:reassign // install test double
 }
 
 // restoreCommands returns sent without the commands that only read files.
@@ -211,6 +213,11 @@ func TestRestore(t *testing.T) {
 			wantErr: vm.ErrSnapshotNotFound,
 		},
 		{
+			name:    "rejects a stored snapshot whose name is not literal text to a shell",
+			snap:    "vm1__a;b.SNAP",
+			wantErr: disk.ErrUnsafeName,
+		},
+		{
 			name: "rejects a VM with more than one disk before it changes anything",
 			snap: "vm1__snap",
 			disks: []*minicli.Response{mmtest.Tabular("compute1", []string{"disks"},
@@ -238,7 +245,10 @@ func TestRestore(t *testing.T) {
 	fake := &diskMM{
 		fakeMM: &fakeMM{vms: mm.VMs{{Name: "vm1", UUID: "uuid-vm1"}}},
 		images: map[string]map[string]string{
-			"compute1": {mm.GetMMFullPath("exp/files/vm1__snap.hdd"): qcow2Info(mm.GetMMFullPath("base.qc2"))},
+			"compute1": {
+				mm.GetMMFullPath("exp/files/vm1__snap.hdd"): qcow2Info(mm.GetMMFullPath("base.qc2")),
+				mm.GetMMFullPath("exp/files/vm1__a;b.hdd"):  qcow2Info(mm.GetMMFullPath("base.qc2")),
+			},
 		},
 	}
 	useDiskMM(t, fake, "base.qc2")
