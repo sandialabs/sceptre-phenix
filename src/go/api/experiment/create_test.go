@@ -57,6 +57,7 @@ func TestCreateRejectsInvalidOptions(t *testing.T) {
 		{name: "a topology annotation", opts: withAnnotation("topology"), want: `"topology"`},
 		{name: "a scenario annotation", opts: withAnnotation("scenario"), want: `"scenario"`},
 		{name: "a saved VM settings annotation", opts: withAnnotation("phenix/vm-defaults"), want: `"phenix/vm-defaults"`},
+		{name: "a saved disabled apps annotation", opts: withAnnotation("phenix/disabled-apps"), want: `"phenix/disabled-apps"`},
 		{name: "a blank annotation key", opts: withAnnotation(" "), want: "keys cannot be empty"},
 		{name: "a blank node annotation key", opts: withNodeAnnotation(" ", "x"), want: "keys cannot be empty"},
 		{name: "a node annotation without a value", opts: withNodeAnnotation("custom/key", nil), want: `"custom/key"`},
@@ -390,11 +391,11 @@ func TestCreateTakesTheLongestDefaultBridge(t *testing.T) { //nolint:paralleltes
 }
 
 // scenarioTestConfig is a scenario of two apps, annotated with topology when it is not "".
-func scenarioTestConfig(name, topology string) *store.Config {
+func scenarioTestConfig(topology string) *store.Config {
 	c := &store.Config{
 		Version:  "phenix.sandia.gov/v2",
 		Kind:     "Scenario",
-		Metadata: store.ConfigMetadata{Name: name},
+		Metadata: store.ConfigMetadata{Name: "scn"},
 		Spec: map[string]any{
 			"apps": []any{map[string]any{"name": "app-a"}, map[string]any{"name": "app-b"}},
 		},
@@ -412,7 +413,7 @@ func scenarioTestConfig(name, topology string) *store.Config {
 func TestCreateStoresTheScenarioAndSettings(t *testing.T) { //nolint:paralleltest // replaces package state
 	useTestStore(t)
 
-	for _, c := range []*store.Config{annotationTestTopology(), scenarioTestConfig("scn", "annotated")} {
+	for _, c := range []*store.Config{annotationTestTopology(), scenarioTestConfig("annotated")} {
 		if err := store.Create(c); err != nil {
 			t.Fatalf("storing %s %s: %v", c.Kind, c.Metadata.Name, err)
 		}
@@ -599,10 +600,10 @@ func TestCreateRefusesABadScenario(t *testing.T) { //nolint:paralleltest // repl
 		want     string        // the error
 	}{
 		{name: "a scenario that does not exist", want: "scenario doesn't exist"},
-		{name: "a scenario with no topology", scenario: scenarioTestConfig("scn", ""), want: "topology annotation missing from scenario"},
+		{name: "a scenario with no topology", scenario: scenarioTestConfig(""), want: "topology annotation missing from scenario"},
 		{
 			name:     "a scenario of another topology",
-			scenario: scenarioTestConfig("scn", "other"),
+			scenario: scenarioTestConfig("other"),
 			want:     "experiment/scenario topology mismatch for scenario scn",
 		},
 	}

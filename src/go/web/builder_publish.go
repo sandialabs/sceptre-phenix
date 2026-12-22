@@ -1825,7 +1825,8 @@ func updatedExperimentConfig(
 	if scenarioConfig == nil {
 		exp.Spec.SetScenario(nil)
 	} else {
-		scenario, scenarioErr := types.MakeCustomScenarioFromConfig(*scenarioConfig, topologyName, nil)
+		scenario, scenarioErr := types.MakeCustomScenarioFromConfig(
+			*scenarioConfig, topologyName, experiment.UserDisabledApps(exp))
 		if scenarioErr != nil {
 			return nil, nil, scenarioErr
 		}

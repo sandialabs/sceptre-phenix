@@ -67,14 +67,19 @@ func MakeCustomScenarioFromConfig(
 		return nil, fmt.Errorf("merging scenarios: %w", err)
 	}
 
-	// if app name in disabled app list, set to disabled
-	for _, app := range spec.Apps() {
-		if slices.Contains(disabledApps, app.Name()) {
+	DisableApps(spec, disabledApps)
+
+	return spec, nil
+}
+
+// DisableApps disables the apps of scenario named in names. Call it after
+// [MergeScenariosForTopology], which replaces the settings of fromScenario apps.
+func DisableApps(scenario ifaces.ScenarioSpec, names []string) {
+	for _, app := range scenario.Apps() {
+		if slices.Contains(names, app.Name()) {
 			app.SetDisabled(true)
 		}
 	}
-
-	return spec, nil
 }
 
 // ScenarioHasTopology reports whether annotation, the topology annotation of a

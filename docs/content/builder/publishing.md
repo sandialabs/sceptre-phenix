@@ -98,7 +98,8 @@ A draft can only update the experiment it comes from, or the one it
 published. Stop the
 experiment first, because an update runs the configure stage of the apps.
 An update also removes the host pins of devices that are no longer in the
-topology (see [Host pins](details/publishing.md#host-pins)).
+topology (see [Host pins](details/publishing.md#host-pins)). The apps that you
+disabled when you created the experiment stay disabled.
 
 ### Scenarios
 
