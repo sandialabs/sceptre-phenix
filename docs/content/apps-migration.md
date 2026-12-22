@@ -109,6 +109,8 @@ anything. The image has the same apps at the same paths.
   two files into the installed package.
 * **The size of the wheel.** The `phenix-apps` wheel is about 3 MB. It was
   about 37 MB with the two `opcexport` files.
+* **The Python example.** `examples/python` is removed. To start a Python app,
+  use the [protonuke app](examples.md#python-app) as the example.
 * **Lint rules for the mirror app.** The mirror app now follows
   `src/go/.golangci.yml` of `sceptre-phenix`, and its tests do not use
   testify.

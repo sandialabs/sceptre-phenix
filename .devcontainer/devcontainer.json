@@ -19,11 +19,10 @@
     "source=phenix-go-build,target=/home/ubuntu/.cache/go-build,type=volume",
     "source=phenix-node-modules-${devcontainerId},target=${containerWorkspaceFolder}/src/js/node_modules,type=volume",
     "source=phenix-go-bin-${devcontainerId},target=${containerWorkspaceFolder}/src/go/bin,type=volume",
-    "source=phenix-examples-venv-${devcontainerId},target=${containerWorkspaceFolder}/examples/.venv,type=volume",
     "source=phenix-docs-venv-${devcontainerId},target=${containerWorkspaceFolder}/docs/.venv,type=volume"
   ],
   "init": true,
-  "initializeCommand": "mkdir src/js/node_modules src/go/bin examples/.venv docs/.venv 2>/dev/null || exit 0",
+  "initializeCommand": "mkdir src/js/node_modules src/go/bin docs/.venv 2>/dev/null || exit 0",
   "postCreateCommand": ".devcontainer/post-create.sh",
   "customizations": {
     "vscode": {
