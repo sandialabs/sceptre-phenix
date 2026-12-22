@@ -267,7 +267,8 @@ RUN python3 -m pip install --break-system-packages --no-cache-dir /tmp/minimega
 # Install the Python apps (src/python). The build writes into its source
 # directory, so it runs on a copy; the bind mounts stay read-only. The
 # opcexport files from opcassets and the LICENSE of the repository go into the
-# copy, so the package has them.
+# copy, so the package has them. /tmp/minimega is in the command because
+# --ignore-installed takes each dependency that it does not name from PyPI.
 # The package gets the phenix version from a release tag (v, then digits and
 # dots). The copy has no git data, so another tag gives version 0.0.0.dev0.
 ARG PHENIX_TAG
@@ -281,7 +282,7 @@ RUN --mount=type=bind,source=src/python,target=/tmp/phenix-apps-src \
     "${PHENIX_TAG}" | "" | *[!0-9.]*) ;; \
     *) export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PHENIX_APPS="${PHENIX_TAG#v}" ;; \
   esac \
-  && python3 -m pip install --break-system-packages --ignore-installed --no-cache-dir /tmp/phenix-apps \
+  && python3 -m pip install --break-system-packages --ignore-installed --no-cache-dir /tmp/minimega /tmp/phenix-apps \
   && rm -rf /tmp/phenix-apps
 
 # Copy binaries from the build stages
