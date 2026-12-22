@@ -205,7 +205,7 @@ func TestNodeDiskInjects(t *testing.T) {
 				DeletionsF:  test.deletions,
 			}
 
-			got := n.DiskInjects("img", 1, "/base")
+			got := n.DiskInjects("img", 1, "/base", "exp")
 			if !slices.Equal(got, test.want) {
 				t.Errorf("DiskInjects() = %q, want %q", got, test.want)
 			}

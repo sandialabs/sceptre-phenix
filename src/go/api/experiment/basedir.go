@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/plog"
 )
@@ -207,5 +208,21 @@ func removeBaseDir(exp, dir, root string) error {
 		return nil //nolint:nilerr // the folder stays, with a warning, and the delete goes on
 	}
 
+	// the staged injections can hold folders that os.RemoveAll cannot empty
+	_ = v1.RemoveStagedInjects(v1.StagedInjectsDir(dir, ""))
+
 	return os.RemoveAll(dir) //nolint:wrapcheck // the caller wraps it
+}
+
+// removeStagedInjects removes the staged injections of the deleted or renamed
+// experiment exp from its base directory dir. removeBaseDir does not remove
+// them when it keeps dir. It does nothing for a relative dir, and for a name,
+// such as "" or "..", whose folder is not its own.
+func removeStagedInjects(exp, dir string) error {
+	staged := v1.StagedInjectsDir(dir, exp)
+	if !filepath.IsAbs(dir) || !strictlyInside(staged, v1.StagedInjectsDir(dir, "")) {
+		return nil
+	}
+
+	return v1.RemoveStagedInjects(staged) //nolint:wrapcheck // the caller wraps it
 }

@@ -2,6 +2,7 @@ package vm
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/file"
 	"phenix/util/freshness"
@@ -969,11 +971,32 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 
 			osType = n.Hardware().OSType()
 
-			for _, i := range n.Injections() {
-				injects = append(injects, fmt.Sprintf(`"%s":"%s"`, i.Src(), i.Dst()))
+			if o.part == 0 {
+				// RedeployVM injects none of these, but makes a new snapshot of the disk because of them
+				for _, i := range n.Injections() {
+					if entry, ok := i.(*v1.Injection); ok && entry == nil {
+						continue
+					}
+
+					injects = append(injects, fmt.Sprintf(`"%s":"%s"`, i.Src(), i.Dst()))
+				}
+			} else {
+				// a folder of its own, as another redeploy or the last start can use the same sources
+				dir := filepath.Join(v1.StagedInjectsDir(exp.Spec.BaseDir(), exp.Spec.ExperimentName()), rand.Text())
+
+				defer func() { _ = v1.RemoveStagedInjects(dir) }()
+
+				injects, err = n.StageInjections(ctx, exp.Spec.BaseDir(), dir)
+				if err != nil {
+					return fmt.Errorf("redeploying VM %s with injections: %w", vmName, err)
+				}
 			}
 
 			for _, d := range n.Deletions() {
+				if entry, ok := d.(*v1.Deletion); ok && entry == nil {
+					continue
+				}
+
 				deletions = append(deletions, d.Path())
 			}
 

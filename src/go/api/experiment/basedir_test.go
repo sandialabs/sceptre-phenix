@@ -8,11 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"pgregory.net/rapid"
 
 	"phenix/api/config"
 	"phenix/store"
 	"phenix/store/storetest"
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 )
 
@@ -286,6 +288,29 @@ func TestRemoveBaseDir(t *testing.T) { //nolint:paralleltest // replaces the phe
 	}
 }
 
+// removeBaseDir also removes a staged copy of a folder that its owner cannot change.
+func TestRemoveBaseDirWithReadOnlyInjects(t *testing.T) { //nolint:paralleltest // replaces the phenix base
+	w := newBaseDirWorld(t)
+	usePhenixBase(t, w.base)
+
+	dir := w.root + "/exp"
+	conf := v1.StagedInjectsDir(dir, "exp") + "/conf"
+
+	if err := os.MkdirAll(conf+"/sub", 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Chmod(conf, 0o500); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = v1.RemoveStagedInjects(conf) })
+
+	if err := removeBaseDir("exp", dir, ""); err != nil {
+		t.Errorf("removeBaseDir(%s) error = %v", dir, err)
+	}
+}
+
 // The create and update hooks of a config with a FilesRoot, as the web API
 // sends, refuse a base directory outside it. Without one, as from the CLI,
 // they take any base directory.
@@ -438,6 +463,127 @@ func TestDeleteNeverRemovesThePhenixBase(t *testing.T) { //nolint:paralleltest /
 				t.Errorf("os.Stat(%s/exp) after Delete(exp) error = %v, want the folder kept", w.root, err)
 			}
 		})
+	}
+}
+
+// A delete that leaves the base directory removes the staged injections of the
+// experiment there, and those of no other experiment.
+func TestDeleteRemovesStagedInjectsOfAKeptBaseDir(t *testing.T) { //nolint:paralleltest // replaces package globals
+	tests := []struct {
+		name string
+		dir  func(w baseDirWorld) string
+		opts func() []DeleteOption
+	}{
+		{
+			name: "CLI, the phenix base",
+			dir:  func(w baseDirWorld) string { return w.base },
+			opts: func() []DeleteOption { return nil },
+		},
+		{
+			name: "API, outside",
+			dir:  func(w baseDirWorld) string { return w.top + "/outside" },
+			opts: func() []DeleteOption { return []DeleteOption{DeleteWithBaseDirInside(BaseDirRoot())} },
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			storetest.Use(t)
+			useStartMM(t, &startMM{})
+			useDeletedFiles(t)
+
+			w := newBaseDirWorld(t)
+			usePhenixBase(t, w.base)
+
+			dir := tc.dir(w)
+			storeValidExperiment(t, "exp", nil, map[string]any{"baseDir": dir})
+
+			for _, exp := range []string{"exp", "other"} {
+				if err := os.MkdirAll(v1.StagedInjectsDir(dir, exp)+"/copy", 0o750); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := Delete("exp", tc.opts()...); err != nil {
+				t.Fatalf("Delete(exp) error = %v", err)
+			}
+
+			left, err := filepath.Glob(v1.StagedInjectsDir(dir, "*"))
+			if diff := cmp.Diff([]string{v1.StagedInjectsDir(dir, "other")}, left); err != nil || diff != "" {
+				t.Errorf("staged injections after Delete(exp) mismatch, error %v (-want +got):\n%s", err, diff)
+			}
+		})
+	}
+}
+
+// A rename removes the staged injections of the old name, and those of no other
+// experiment, also when it changes the path of the base directory.
+func TestRenameRemovesStagedInjects(t *testing.T) { //nolint:paralleltest // replaces package globals
+	for _, tc := range []struct{ name, dir, newDir string }{
+		{name: "the base directory stays", dir: "/shared", newDir: "/shared"},
+		{name: "the base directory has the old name", dir: "/data/exp", newDir: "/data/lab"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			storetest.Use(t)
+
+			top := t.TempDir()
+			dir := top + tc.dir
+			storeValidExperiment(t, "exp", nil, map[string]any{"baseDir": dir})
+
+			for _, exp := range []string{"exp", "other"} {
+				if err := os.MkdirAll(v1.StagedInjectsDir(dir, exp)+"/copy", 0o750); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			c, _ := store.NewConfig("experiment/exp")
+			if err := store.Get(c); err != nil {
+				t.Fatalf("store.Get(experiment/exp) error = %v", err)
+			}
+
+			c.Metadata.Name = "lab"
+
+			if err := config.Update("experiment/exp", c); err != nil {
+				t.Fatalf("config.Update(experiment/exp, renamed to lab) error = %v", err)
+			}
+
+			if got, want := experimentNamed(t, "lab").Spec.BaseDir(), top+tc.newDir; got != want {
+				t.Errorf("base directory after the rename = %s, want %s", got, want)
+			}
+
+			left, err := filepath.Glob(v1.StagedInjectsDir(dir, "*"))
+			if diff := cmp.Diff([]string{v1.StagedInjectsDir(dir, "other")}, left); err != nil || diff != "" {
+				t.Errorf("staged injections after the rename mismatch, error %v (-want +got):\n%s", err, diff)
+			}
+		})
+	}
+}
+
+// removeStagedInjects leaves a relative base directory, and a name whose folder
+// is not in the folder of the staged injections.
+func TestRemoveStagedInjectsLeavesOtherFolders(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	kept := v1.StagedInjectsDir(dir, "exp")
+	if err := os.MkdirAll(kept, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct{ exp, dir string }{
+		{exp: "exp", dir: ""},
+		{exp: "exp", dir: "."},
+		{exp: "", dir: dir},
+		{exp: ".", dir: dir},
+		{exp: "..", dir: dir},
+	} {
+		if err := removeStagedInjects(tc.exp, tc.dir); err != nil {
+			t.Errorf("removeStagedInjects(%q, %q) error = %v", tc.exp, tc.dir, err)
+		}
+
+		if _, err := os.Stat(kept); err != nil {
+			t.Fatalf("os.Stat(%s) after removeStagedInjects(%q, %q) error = %v, want the folder kept", kept, tc.exp, tc.dir, err)
+		}
 	}
 }
 

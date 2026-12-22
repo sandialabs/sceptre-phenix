@@ -1,6 +1,9 @@
 package ifaces
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 type TopologySpec interface { //nolint:interfacebloat // legacy interface
 	IncludedTopologies() []string
@@ -121,6 +124,7 @@ type NodeSpec interface { //nolint:interfacebloat // legacy interface
 	AddNetworkOSPF(routerID string, dead, hello, retrans int, areas map[int][]string)
 	AddInject(string, string, string, string)
 	AddDeletion(string, string)
+	StageInjections(ctx context.Context, baseDir, dir string) ([]string, error)
 
 	SetAdvanced(map[string]string)
 	AddAdvanced(string, string)

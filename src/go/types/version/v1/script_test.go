@@ -324,6 +324,54 @@ func TestExperimentSpecValidateScript(t *testing.T) { //nolint:maintidx // one t
 			want: node + "injection 2 src: ",
 		},
 		{
+			name: "an empty injection source",
+			edit: func(_ *ExperimentSpec, n *Node) { n.InjectionsF[1].SrcF = "" },
+			want: node + "injection 2 src: ",
+		},
+		{
+			name: "a null injection",
+			edit: func(_ *ExperimentSpec, n *Node) { n.InjectionsF[0] = nil },
+			want: node + "injection 1 src: ",
+		},
+		{
+			name: "a quote in the base directory of a source to stage",
+			edit: func(e *ExperimentSpec, n *Node) {
+				e.BaseDirF = `/a"b`
+				n.InjectionsF = []*Injection{{SrcF: "/a", DstF: "/b", PermissionsF: "0644"}}
+			},
+			want: node + "injection 1 base directory: ",
+		},
+		{
+			name: "a colon in an injection source",
+			edit: func(_ *ExperimentSpec, n *Node) { n.InjectionsF[1].SrcF = "/a:b" },
+			want: node + "injection 2 src: ",
+		},
+		{
+			name: "a colon in an injection destination",
+			edit: func(_ *ExperimentSpec, n *Node) { n.InjectionsF[1].DstF = "C:/a.cmd" },
+			want: node + "injection 2 dst: ",
+		},
+		{
+			name: "a colon in the base directory of a relative source",
+			edit: func(e *ExperimentSpec, _ *Node) { e.BaseDirF = "/a:b" },
+			want: node + "injection 1 src: ",
+		},
+		{
+			name: "a colon in the base directory of a source to stage",
+			edit: func(e *ExperimentSpec, n *Node) {
+				e.BaseDirF = "/a:b"
+				n.InjectionsF = []*Injection{{SrcF: "/a", DstF: "/b", PermissionsF: "0644"}}
+			},
+			want: node + "injection 1 base directory: ",
+		},
+		{
+			name: "a colon in a base directory that no injection uses",
+			edit: func(e *ExperimentSpec, n *Node) {
+				e.BaseDirF = "/a:b"
+				n.InjectionsF = []*Injection{{SrcF: "/a", DstF: "/b"}}
+			},
+		},
+		{
 			name: "a line break in an injection destination",
 			edit: func(_ *ExperimentSpec, n *Node) { n.InjectionsF[0].DstF = "/a\nb" },
 			want: node + "injection 1 dst: ",
@@ -488,6 +536,7 @@ func TestValidateScriptOfUnusedDiskPaths(t *testing.T) {
 	}
 
 	bad := map[string]func(*Node){
+		"an empty source":       func(n *Node) { n.InjectionsF[0].SrcF = "" },
 		"a dollar sign":         func(n *Node) { n.InjectionsF[0].DstF = "/a$b" },
 		"a quote in a deletion": func(n *Node) { n.DeletionsF[0].PathF = `/a"b` },
 	}

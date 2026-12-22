@@ -15,11 +15,13 @@ import (
 
 // ValidateScript returns an error wrapping [mm.ErrUnsafeArg] for each value of e that would leave its place in the
 // minimega scripts phenix renders from e: a bare value that is not one argument, a part of a drive or an interface
-// with a comma, a path that ends its double quotes, or an advanced setting or command that ends its line. It also
-// refuses an injection with a ".." in its destination, and a base directory that is not one argument, because minimega
-// reads the scripts from it. Each error of a node names the node and the field. It does not
-// check what no script has: external nodes, VLAN aliases without an ID, and the injections and deletions of a node
-// that the minimega script does not inject files into.
+// with a comma, a path that ends its double quotes or has the separator that minimega splits it at, or an advanced
+// setting or command that ends its line. It also refuses an advanced setting with a quote that does not end, a backslash
+// that starts no escape of minimega, or a comment, an injection with no source or with a ".." in its destination, a
+// deletion with no path, with a ".." in it or of the root of the disk image, and a base directory that is not one
+// argument, because minimega reads the scripts from it. Each error of a node names the node and the field. It does not
+// check external nodes, VLAN aliases without an ID, and the injections and deletions of a node that the minimega script
+// does not inject files into.
 func (e ExperimentSpec) ValidateScript() error {
 	var errs error
 
@@ -250,15 +252,22 @@ func oneLine(s string) bool {
 // minimega joins a destination or a deletion to the folder where it mounts the disk, so a ".." could leave the disk.
 func (n *Node) validateDiskPaths(baseDir string) error {
 	for i, inject := range n.InjectionsF {
-		if inject == nil {
-			continue
+		if inject == nil || inject.SrcF == "" {
+			return fmt.Errorf("injection %d src: %w: empty value", i+1, mm.ErrUnsafeArg)
 		}
 
 		if err := validatePairPath(injectionSource(baseDir, inject.SrcF)); err != nil {
 			return fmt.Errorf("injection %d src: %w", i+1, err)
 		}
 
-		if err := validateQuotedPath(inject.DstF); err != nil {
+		if _, ok := inject.mode(); ok {
+			// the script can name a staged copy of the source, in the base directory
+			if err := validatePairPath(baseDir); err != nil {
+				return fmt.Errorf("injection %d base directory: %w", i+1, err)
+			}
+		}
+
+		if err := validatePairPath(inject.DstF); err != nil {
 			return fmt.Errorf("injection %d dst: %w", i+1, err)
 		}
 
