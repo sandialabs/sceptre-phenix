@@ -509,9 +509,10 @@ or `kali-archive-keyring`), and for a new release, a later `debootstrap` or a
 script in `/usr/share/debootstrap/scripts`. For Kali on a host that isn't
 Kali, see [Kali Image](image.md#kali-image).
 
-Each overlay directory of a stored image config must exist, because `vmdb2`
-copies it into the image. Create the directory, or remove it from the config
-with `phenix image remove <config> --overlays <path>`.
+`vmdb2` skips an overlay directory of a stored image config that doesn't exist,
+with no error, so the image lacks its files. `phenix doctor` warns about each
+one. Create the directory, or remove it from the config with
+`phenix image remove <config> --overlays <path>`.
 
 ## See Also
 
