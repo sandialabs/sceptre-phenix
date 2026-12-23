@@ -73,6 +73,10 @@ curl -s -H "X-Phenix-Auth-Token: Bearer $TOKEN" "$URL/api/v1/experiments"
 - A token that is only in the `Authorization` header counts as no token:
   the request answers 403.
 - 401: the token is malformed, expired, or signed out. Log in again.
+- 403 with a token: the role of the user does not allow the request. A new
+  token does not help.
+- 403 with no token, then 400 `sign-in is disabled` from `/login`: the server
+  has a development key (see below), and its role does not allow the request.
 
 One setting selects the authentication mode: `ui.jwt-signing-key`
 (`phenix ui --jwt-signing-key`, `PHENIX_UI_JWT_SIGNING_KEY`).

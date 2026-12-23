@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -43,6 +44,7 @@ const (
 
 	msgSaveSessionToken  = "failed to save session token"
 	msgProxyUserMismatch = "proxy user mismatch"
+	msgSignInDisabled    = "sign-in is disabled: requests need no token"
 )
 
 // How a user signed in, as phenix.auth.method.
@@ -61,9 +63,29 @@ func authFields(user, method string) audit.Fields {
 	return audit.Fields{User: user, Extra: []any{"phenix.auth.method", method}}
 }
 
+// proxyToken returns the JWT that Auth puts in the context of a request with
+// proxy JWT auth, and nil with any other auth. identified reports that Auth
+// named the user of the request itself, as it does with sign-in disabled (no
+// JWT key) or a development key: the request then has no one to sign in.
+func proxyToken(ctx context.Context) (*jwt.Token, bool) {
+	switch user := ctx.Value(middleware.ContextKeyUser).(type) {
+	case *jwt.Token:
+		return user, false
+	case string:
+		return nil, true
+	default:
+		return nil, false
+	}
+}
+
 //nolint:funlen // handler
 func Signup(w http.ResponseWriter, r *http.Request) error {
 	plog.Debug(plog.TypeSystem, "HTTP handler called", "handler", "Signup")
+
+	token, identified := proxyToken(r.Context())
+	if identified {
+		return weberror.New(http.StatusBadRequest, msgSignInDisabled)
+	}
 
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -77,18 +99,11 @@ func Signup(w http.ResponseWriter, r *http.Request) error {
 		return weberror.New(http.StatusBadRequest, err.Error())
 	}
 
-	var (
-		ctx    = r.Context()
-		token  *jwt.Token
-		method = authPassword
-	)
-
+	method := authPassword
 	created := audit.Fields{User: req.Username, TargetUser: req.Username}
 
-	// Will only be present when this function is called if proxy JWT is enabled.
-	if userToken := ctx.Value(middleware.ContextKeyUser); userToken != nil {
+	if token != nil {
 		method = authProxyJWT
-		token, _ = userToken.(*jwt.Token)
 		claims, _ := token.Claims.(jwt.MapClaims)
 
 		jwtUser, err := jwtutil.UsernameFromClaims(claims)
@@ -193,15 +208,12 @@ func Login(w http.ResponseWriter, r *http.Request) error {
 		method     = authPassword
 	)
 
-	var (
-		ctx   = r.Context()
-		token *jwt.Token
-	)
+	token, identified := proxyToken(r.Context())
+	if identified {
+		return weberror.New(http.StatusBadRequest, msgSignInDisabled)
+	}
 
-	// Will only be present when this function is called if proxy JWT is enabled.
-	if userToken := ctx.Value(middleware.ContextKeyUser); userToken != nil {
-		token, _ = userToken.(*jwt.Token)
-
+	if token != nil {
 		var (
 			claims, _ = token.Claims.(jwt.MapClaims)
 			err       error
