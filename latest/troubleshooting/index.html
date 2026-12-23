@@ -4145,7 +4145,7 @@ both, then restart <code>phenix ui</code> and the apps that run in the same envi
 for the command, it uses the one from <code>phenix ui</code>.</p>
 <h3 id="do-not-delete-configyaml">Do Not Delete <code>config.yaml</code><a class="headerlink" href="#do-not-delete-configyaml" title="Permanent link">¶</a></h3>
 <p>If you delete the <code>config.yaml</code> file while phēnix is running, the internal file watcher will break, and dynamic configuration changes will no longer apply.</p>
-<p>To reset your configuration, use the command <code>phenix settings unset --all</code> instead of deleting the file.</p>
+<p>To reset a setting, use the command <code>phenix settings unset &lt;key&gt;</code> instead of deleting the file. <code>phenix settings unset --all</code> also deletes the file, so restart <code>phenix ui</code> after it.</p>
 <h3 id="phenix-settings-set-has-no-effect"><code>phenix settings set</code> Has No Effect<a class="headerlink" href="#phenix-settings-set-has-no-effect" title="Permanent link">¶</a></h3>
 <p>A flag or a <code>PHENIX_*</code> environment variable overrides the config file and hides
 what <code>phenix settings set</code> writes (the Docker deployment sets <code>PHENIX_COLOR</code>,
@@ -4510,11 +4510,11 @@ release, and can't check the Release signature without the keyring the script
 names. Install the keyring package (<code>debian-archive-keyring</code>, <code>ubuntu-keyring</code>
 or <code>kali-archive-keyring</code>), and for a new release, a later <code>debootstrap</code> or a
 script in <code>/usr/share/debootstrap/scripts</code>. For Kali on a host that isn't
-Kali, see the Kali host setup in the <code>phenix-image</code> skill
-(<code>skills/phenix-image/references/environment.md</code>).</p>
-<p>Each overlay directory of a stored image config must exist, because <code>vmdb2</code>
-copies it into the image. Create the directory, or remove it from the config
-with <code>phenix image remove &lt;config&gt; --overlays &lt;path&gt;</code>.</p>
+Kali, see <a href="../image/#kali-image">Kali Image</a>.</p>
+<p><code>vmdb2</code> skips an overlay directory of a stored image config that doesn't exist,
+with no error, so the image lacks its files. <code>phenix doctor</code> warns about each
+one. Create the directory, or remove it from the config with
+<code>phenix image remove &lt;config&gt; --overlays &lt;path&gt;</code>.</p>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
 <li><a href="../doctor/">Doctor</a>: checks for many of these problems with one command.</li>
