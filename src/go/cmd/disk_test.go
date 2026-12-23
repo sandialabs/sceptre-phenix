@@ -360,4 +360,9 @@ func TestDiskArgumentErrors(t *testing.T) {
 			t.Errorf("disk %q error = nil, want an error", args)
 		}
 	}
+
+	_, err := runDiskCmd(t, "rebase", "a.qc2", "--independent", "--unsafe")
+	if err == nil || !strings.Contains(err.Error(), "--independent or --unsafe, not both") {
+		t.Errorf("disk rebase --independent --unsafe error = %v, want it to name the two flags", err)
+	}
 }

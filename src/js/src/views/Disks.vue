@@ -82,7 +82,8 @@
           written to this image. Selecting "None" for the backing image will
           cause the image to become independent.<br />
           Selecting "Change Reference Only" will only change the backing image
-          name without updating files.
+          name without updating files. It needs a new backing image, since an
+          image without one would lose the data of its old backing image.
           <b-select
             placeholder="New Backing Image"
             aria-label="New backing image"
@@ -96,7 +97,9 @@
               {{ diskLabel(d) }}
             </option>
           </b-select>
-          <b-checkbox v-model="rebaseModal.unsafe"
+          <b-checkbox
+            v-model="rebaseModal.unsafe"
+            :disabled="rebaseModal.dst === ''"
             >Change reference only</b-checkbox
           >
         </section>
@@ -485,6 +488,10 @@
         if (open || this.$route.name !== 'disks' || !('disk' in query)) return;
         delete query.disk;
         this.$router.replace({ query });
+      },
+      // an image can only become independent with the data of its backing image
+      'rebaseModal.dst'(dst) {
+        if (dst === '') this.rebaseModal.unsafe = false;
       },
     },
 

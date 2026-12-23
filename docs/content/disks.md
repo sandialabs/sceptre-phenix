@@ -106,6 +106,8 @@ backing image, and `Resize` changes the virtual size of the disk. A few limits:
 * `Commit`, `Rebase` and `Resize` refuse an image whose backing chain leaves
   the files directory, or has a vmdk, qed or external data file in it. An
   unsafe `Rebase` doesn't check the chain.
+* `Rebase` with `Change reference only` needs a new backing image. With `None`,
+  the image would lose the data that only its backing image holds.
 
 `Snapshot`, `Clone` and `Rename` ask for a new name, relative to the image's
 own folder. The folder must already exist, and no action replaces an existing

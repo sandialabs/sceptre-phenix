@@ -323,9 +323,10 @@ func TestChainActionsStayInFilesDirectory(t *testing.T) {
 			rebase("gone.qc2", "", false),
 		},
 		{
-			"rebase unsafe off an image outside", func() error { return RebaseDisk("off.qc2", "", true) }, "", nil,
-			rebase("off.qc2", "", true),
+			"rebase unsafe off an image outside", func() error { return RebaseDisk("off.qc2", "in.qc2", true) }, "", nil,
+			rebase("off.qc2", at("in.qc2"), true),
 		},
+		{"rebase unsafe to independent", func() error { return RebaseDisk("in.qc2", "", true) }, "", ErrLosesData, nil},
 
 		{"resize an image backed from outside", func() error { return ResizeDisk("off.qc2", "+1G") }, "", nil, []string{
 			"resize " + at("off.qc2") + " +1G",
