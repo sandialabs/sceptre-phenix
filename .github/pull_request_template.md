@@ -4,18 +4,23 @@ Please include a summary of the changes. Also include the motivation behind the 
 
 ## Related Issues/PRs
 
-If applicable, please link to related issue(s) or PRs here (e.g. `#123` for issue, `!123` for PR).
+If applicable, please link to related issue(s) or PRs here (e.g. `#123`).
 
 ## Type of Change
 
 Please select the type of change your pull request introduces:
 
-- [ ] Bugfix (`fix`)
 - [ ] Feature (`feat`)
+- [ ] Bugfix (`fix`)
+- [ ] Performance (`perf`)
 - [ ] Documentation (`docs`)
+- [ ] Style or formatting (`style`)
 - [ ] Refactor (`refactor`)
-- [ ] Chore (CI, build, dependencies, etc.) (`chore`)
-- [ ] Other (please describe):
+- [ ] Tests (`test`)
+- [ ] Build system or dependencies (`build`)
+- [ ] CI workflows (`ci`)
+- [ ] Chore (`chore`)
+- [ ] Revert (`revert`)
 
 ## Checklist
 
