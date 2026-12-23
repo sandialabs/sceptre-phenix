@@ -149,7 +149,7 @@ jobs:
         run: mkdir -p ~/.cache/golangci-lint && date +%s > ~/.cache/golangci-lint/trim.txt
       - name: Install prek
         run: |
-          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/j178/prek/releases/download/v0.4.14/prek-installer.sh | sh
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/j178/prek/releases/download/v0.5.10/prek-installer.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Validate prek config
         run: prek validate-config prek.toml

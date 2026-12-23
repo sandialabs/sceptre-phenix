@@ -4,7 +4,8 @@
 #:schema https://www.schemastore.org/prek.json
 
 update.cooldown_days = 30
-minimum_prek_version = "0.4.11"
+# 0.5.4 added `include_deleted`, which the check-agent-docs hook uses.
+minimum_prek_version = "0.5.4"
 # `prek install` installs these Git hooks. conventional-pre-commit runs at the
 # commit-msg stage, so the commit-msg hook must be installed too.
 default_install_hook_types = ["pre-commit", "commit-msg"]
@@ -123,6 +124,8 @@ name = "skill links to the user docs, skill frontmatter, AGENTS.md size, and the
 entry = "python3 scripts/check-agent-docs.py"
 language = "system"
 pass_filenames = false
+# A commit that only deletes a page or a skill file also starts the hook.
+include_deleted = true
 files = '^(skills/.*|docs/content/.*\.md|(.*/)?AGENTS\.md|\.claude-plugin/.*|scripts/check-agent-docs\.py)$'
 priority = "lint"
 
