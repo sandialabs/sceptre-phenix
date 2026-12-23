@@ -1,16 +1,17 @@
 name: Fuzz
 
 # Runs every native Go fuzz target (`make fuzz` in src/go) for a bounded time
-# each, to find inputs the seed corpora and rapid properties miss.
+# each, to find inputs the seed corpora and rapid properties miss. The targets
+# are split over four jobs, so that each job ends within its time limit.
 on:
   schedule:
     - cron: '41 6 * * 2'
   workflow_dispatch:
     inputs:
       fuzztime:
-        description: How long to fuzz each target (a Go duration, such as 30s or 5m)
+        description: How long to fuzz each target (a Go duration, such as 30s or 90s)
         required: false
-        default: '2m'
+        default: '60s'
 
 permissions:
   contents: read
@@ -24,9 +25,13 @@ env:
 
 jobs:
   fuzz:
-    name: Fuzz (Go)
+    name: Fuzz (Go, shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2.24.0
@@ -39,6 +44,10 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: src/go/go.sum
+      # Go deletes each cache entry that is more than 5 days old at the end of
+      # its first build command, and the setup-go cache is older than that.
+      - name: Keep Go from trimming the restored cache
+        run: mkdir -p ~/.cache/go-build && date +%s > ~/.cache/go-build/trim.txt
       - name: Install system dependencies
         run: sudo apt-get update -q && sudo apt-get install -y protobuf-compiler
       - name: Generate code
@@ -47,12 +56,13 @@ jobs:
       - name: Fuzz
         working-directory: src/go
         env:
-          FUZZTIME: ${{ inputs.fuzztime || '2m' }}
+          FUZZTIME: ${{ inputs.fuzztime || '60s' }}
+          FUZZ_SHARD: ${{ matrix.shard }}/4
         run: make fuzz
       - name: Upload failing inputs
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: fuzz-failures
+          name: fuzz-failures-${{ matrix.shard }}
           path: src/go/**/testdata/fuzz/
           retention-days: 30

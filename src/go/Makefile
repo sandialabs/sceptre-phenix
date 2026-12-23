@@ -45,7 +45,7 @@ PATH := $(GOBIN):$(PATH)
 # Export GOBIN env variable so `go install` picks it up correctly.
 export GOBIN
 
-.PHONY: all api-docs check-protoc clean cli-docs deadcode deadcode-tests fuzz generate generate-builder-schema generate-mocks generate-protobuf generate-schemas go-generate help install install-dev phenix phenix-debug phenix-tunneler test test-cover test-stress
+.PHONY: all api-docs check-protoc clean cli-docs deadcode deadcode-tests fuzz generate generate-builder-schema generate-mocks generate-protobuf generate-schemas go-generate help install install-dev phenix phenix-debug phenix-tunneler test test-cover test-split test-stress
 .DEFAULT_GOAL := help
 
 help:
@@ -59,8 +59,11 @@ help:
 	@echo "  test               - Run unit tests (V=1 for verbose output,"
 	@echo "                       COVERPROFILE=<file> to write a coverage profile)"
 	@echo "  test-cover         - Run unit tests into coverage.out and print the total"
+	@echo "  test-split         - Run unit tests as CI does, with TEST_FIRST_PKGS (default ./web)"
+	@echo "                       in a go test process of their own"
 	@echo "  test-stress        - Run the concurrency-heavy packages STRESS_COUNT times with -race"
 	@echo "  fuzz               - Run every Go fuzz target for FUZZTIME (default 30s) each"
+	@echo "                       (FUZZ_SHARD=2/4 to run the second of four shards)"
 	@echo "  deadcode           - Fail on unreachable functions not in deadcode-allow.txt"
 	@echo "  deadcode-tests     - List functions that only tests reach (advice only)"
 	@echo ""
@@ -123,9 +126,26 @@ endif
 
 # Shuffled test order exposes tests that depend on each other; a failing
 # package prints the -test.shuffle seed to rerun it with.
+TEST_FLAGS = $(if $(V),-v) -race -shuffle=on
+
 test:
 	$(call check-command,go,$(INSTALL_HINT_GO))
-	go test $(if $(V),-v) -race -shuffle=on $(if $(COVERPROFILE),-coverprofile=$(COVERPROFILE)) ./...
+	go test $(TEST_FLAGS) $(if $(COVERPROFILE),-coverprofile=$(COVERPROFILE)) ./...
+
+# go test starts packages in list order, so the slow web package starts late.
+# test-split tests it in a go test process of its own, beside the others.
+TEST_FIRST_PKGS ?= ./web
+TEST_REST_PKGS  ?= ./...
+# The value of the go test -p flag for that second process: the packages it tests at one time.
+TEST_REST_P     ?= 3
+
+test-split: export TEST_FIRST_PKGS := $(TEST_FIRST_PKGS)
+test-split: export TEST_REST_PKGS := $(TEST_REST_PKGS)
+test-split: export TEST_REST_P := $(TEST_REST_P)
+test-split: export COVERPROFILE := $(COVERPROFILE)
+test-split:
+	$(call check-command,go,$(INSTALL_HINT_GO))
+	../../scripts/go-test-split.sh $(TEST_FLAGS)
 
 # Packages whose shared state many goroutines touch: grants, the job registry,
 # the freshness sequence and the audit writer.

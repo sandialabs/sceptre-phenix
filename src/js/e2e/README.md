@@ -27,29 +27,42 @@ a CI-built binary, a container, or a full range node.
 CI (`.github/workflows/e2e.yml`) builds `bin/phenix` three times in one job,
 with the UI built with `VITE_AUTH=disabled`, `enabled` and `proxy`. The three
 binaries and the `disabled` UI build are the `phenix-e2e` artifact, which the
-`perf` job also uses. Then six jobs run in parallel. Each job, or each step of
-the last job, starts its own `bin/phenix ui` with
+`perf` job also uses. Then up to five jobs run in parallel. Each job, or each
+step of the last job, starts its own `bin/phenix ui` with
 `scripts/ci-start-phenix-ui.sh` against a throw-away store and base directory
 (`--base-dir.phenix`, given to the smoke tests as `E2E_BASE_DIR`) and runs one
 part of the suite:
 
-| Job (step)                         | UI build   | Server                        | Runs                                                           |
-| ---------------------------------- | ---------- | ----------------------------- | -------------------------------------------------------------- |
-| Smoke 1/3                          | `disabled` | no flags                      | the `read-only` project                                        |
-| Smoke 2/3 and 3/3                  | `disabled` | no flags                      | the `store` and `builder` projects without `@axe`, in 2 shards |
-| Firefox                            | `disabled` | no flags                      | the `firefox` project without `@axe`                           |
-| Axe scans                          | `disabled` | no flags                      | the `@axe` tests, in Chromium only                             |
-| Auth and multi-user (auth enabled) | `enabled`  | authentication on             | `auth-enabled.spec.js` and `health.spec.js`                    |
-| Auth and multi-user (auth proxy)   | `proxy`    | `--jwt-signing-key proxy-jwt` | the same for proxy, in Chromium only                           |
-| Auth and multi-user (Builder)      | `disabled` | authentication on             | `builder-multi-user.spec.js`, in Chromium                      |
+| Job (step)                                     | UI build   | Server                        | Runs                                                           |
+| ---------------------------------------------- | ---------- | ----------------------------- | -------------------------------------------------------------- |
+| Smoke 1/2 and 2/2                              | `disabled` | no flags                      | the `store` and `builder` projects without `@axe`, in 2 shards |
+| Firefox                                        | `disabled` | no flags                      | the `firefox` project without `@axe`                           |
+| Axe scans                                      | `disabled` | no flags                      | the `@axe` tests, in Chromium only                             |
+| Read-only, auth, and multi-user (read-only)    | `disabled` | no flags, empty store         | the `read-only` project without `@axe`                         |
+| Read-only, auth, and multi-user (auth enabled) | `enabled`  | authentication on             | `auth-enabled.spec.js` and `health.spec.js`                    |
+| Read-only, auth, and multi-user (auth proxy)   | `proxy`    | `--jwt-signing-key proxy-jwt` | the same for proxy, in Chromium only                           |
+| Read-only, auth, and multi-user (Builder)      | `disabled` | authentication on             | `builder-multi-user.spec.js`, in Chromium                      |
 
 The workflow runs only for a change that can affect the browser: `src/js/`
 outside its unit tests in `src/js/test/`, `src/go/web/`, `src/go/api/`,
 `src/go/store/`, `src/go/cmd/`, `src/go/types/builder/`,
 `src/go/types/version/`, the Go module files (`src/go/go.mod`, `go.sum`),
 the `Makefile`, `docker/`, `scripts/api-docs.sh`,
-`scripts/ci-start-phenix-ui.sh` or the workflow itself (its path filters). On
-CI, a `test.only` left in a spec fails the run (`forbidOnly`). A test that
+`scripts/ci-start-phenix-ui.sh`, `scripts/ci-rebase-only.sh` or the workflow
+itself (its path filters).
+
+Only a pull request into `main` gets a pull request run. The pull request run
+of a draft waits until the draft is marked ready for review. A draft that has the `ci-full` label runs on each push. A push that
+only rebases a pull request does not repeat the pull request run when it
+passed for the previous commit (the `plan` job, `scripts/ci-rebase-only.sh`). On a pull
+request, the Firefox, axe and
+`perf` jobs also need a change to the UI: `src/js/` outside `src/js/test/`, the
+Go files that serve the UI bundle (`server.go`, `compress*.go` and
+`*assets*.go` in `src/go/web/`), `scripts/ci-start-phenix-ui.sh` or the
+workflow itself. The `ci-full` label runs them for any change, and so does a
+push or a manual run.
+
+On CI, a `test.only` left in a spec fails the run (`forbidOnly`). A test that
 fails on CI runs once more. A test that passes only on that retry is flaky,
 and it fails the run too (`failOnFlakyTests`). The trace and screenshot of the
 failed try are in the job's failure artifacts. On CI the Playwright run stops

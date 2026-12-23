@@ -9,7 +9,7 @@ name: Packages
 # re-attaches packages without moving `latest`.
 on:
   push:
-    branches: ['**', '!dependabot/**']
+    branches: ['**', '!dependabot/**', '!dependabot-*']
     paths:
       - '**'
       - '!docs/**'
@@ -80,8 +80,46 @@ concurrency:
   cancel-in-progress: ${{ !inputs.tag }}
 
 jobs:
+  # Looks for a push that only rebased the pull request after this workflow
+  # passed. In all other cases, and in any doubt, the jobs below run.
+  plan:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+      !contains(github.event.pull_request.labels.*.name, 'ci-full')
+    name: Packages plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # No actions: read, which release.yml does not grant to the jobs that it
+      # calls. A public repository's runs are readable without it.
+      contents: read
+    outputs:
+      run: ${{ steps.rebase.outputs.run }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+      - name: Check out the repo
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for a push that only rebased
+        id: rebase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: packages.yml
+          BASE: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: ./scripts/ci-rebase-only.sh
+
   build:
-    if: github.event.action != 'closed'
+    needs: plan
+    # Skips a push that only rebased. With the ci-full label, each push runs.
+    # A draft builds like any other pull request.
+    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' && github.event.action != 'closed' }}
     name: Build packages (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -99,6 +137,10 @@ jobs:
             runner: ubuntu-24.04-arm
     env:
       PUSH: ${{ github.event_name != 'pull_request' }}
+      # A pull request from a fork has a read-only token.
+      FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      # Pull requests scan and list the contents of the amd64 image only.
+      SCAN: ${{ github.event_name != 'pull_request' || matrix.arch == 'amd64' }}
       ARCH: ${{ matrix.arch }}
       # The tunneler builds that phenix serves to clients of every platform
       TUNNELERS: >-
@@ -156,6 +198,26 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4.4.1
 
+      - name: Get the ISO week
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      # The Dockerfile keeps the Go build cache in a cache mount, which is empty
+      # in the builder of a new runner. main saves the mount each week, and a pull
+      # request from a fork starts from that copy. No other build unpacks it, as
+      # its token can write packages. Releases and the weekly rebuild skip the lookup.
+      - name: Restore the Go build cache of the image
+        id: go-build-cache
+        if: github.event_name != 'schedule' && !env.RELEASE_TAG
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ runner.temp }}/image-go-build
+          key: image-go-build-${{ matrix.arch }}-${{ steps.week.outputs.week }}-${{ hashFiles('src/go/go.sum') }}
+          restore-keys: image-go-build-${{ matrix.arch }}-
+          lookup-only: ${{ env.FORK_PR != 'true' }}
+      - name: Put the Go build cache into the builder
+        if: env.FORK_PR == 'true' && steps.go-build-cache.outputs.cache-matched-key != ''
+        run: ./scripts/ci-image-go-cache.sh inject "$RUNNER_TEMP/image-go-build"
+
       # Pull requests load the image. Other builds push it untagged, by digest only,
       # and pull that digest back, so all later steps use the pushed image.
       - name: Build container image
@@ -180,7 +242,22 @@ jobs:
           # Releases and the weekly rebuild start fresh.
           no-cache: ${{ github.event_name == 'schedule' || !!env.RELEASE_TAG }}
           cache-from: type=gha,scope=phenix-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=phenix-${{ matrix.arch }}
+          # Only the pull request itself could use a cache that it saves.
+          cache-to: ${{ env.PUSH == 'true' && format('type=gha,mode=max,scope=phenix-{0}', matrix.arch) || '' }}
+
+      - name: Take the Go build cache out of the builder
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' && !env.RELEASE_TAG &&
+          steps.go-build-cache.outputs.cache-hit != 'true'
+        run: ./scripts/ci-image-go-cache.sh extract "$RUNNER_TEMP/image-go-build"
+      - name: Save the Go build cache of the image
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' && !env.RELEASE_TAG &&
+          steps.go-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ runner.temp }}/image-go-build
+          key: ${{ steps.go-build-cache.outputs.cache-primary-key }}
 
       - name: Pull the pushed image
         if: env.PUSH == 'true'
@@ -288,6 +365,7 @@ jobs:
       # Report-only, as in security.yml: a finding never fails the build.
       - name: Scan container image
         id: scan
+        if: env.SCAN == 'true'
         continue-on-error: true
         uses: anchore/scan-action@v7.4.3
         with:
@@ -307,6 +385,7 @@ jobs:
       - name: Create the SBOM directories
         run: mkdir -p build/sbom build/sbom-root
       - name: SBOM of the phenix image
+        if: env.SCAN == 'true'
         continue-on-error: ${{ !env.RELEASE_TAG }}
         uses: anchore/sbom-action@v0.24.4
         with:
@@ -339,6 +418,7 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
       - name: Upload SBOM artifact
+        if: env.SCAN == 'true'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: phenix-sbom-${{ matrix.arch }}
@@ -350,7 +430,8 @@ jobs:
   merge:
     name: Publish the multi-architecture image
     needs: build
-    if: github.event_name != 'pull_request'
+    # plan is often skipped, which makes the implicit success() false.
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -427,6 +508,7 @@ jobs:
   jit:
     name: Publish the JIT UI image
     needs: merge
+    if: ${{ !cancelled() && needs.merge.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -501,7 +583,9 @@ jobs:
   release:
     name: Attach the Debian package and SBOMs to the release
     needs: [build, merge, jit]
-    if: inputs.tag != ''
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.merge.result == 'success' &&
+      needs.jit.result == 'success' && inputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
