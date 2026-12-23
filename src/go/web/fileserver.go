@@ -212,25 +212,34 @@ type fileServerResponseRecorder struct {
 // newFileServer returns the authenticated experiment file upload server.
 func newFileServer(endpoint string, jwtKey, proxyAuthHeader string) *http.Server {
 	mux := http.NewServeMux()
-	authEnabled := jwtKey != ""
+	authEnabled := middleware.SignsIn(jwtKey)
 	mux.HandleFunc("/", showFileServerIndex(authEnabled))
 	mux.HandleFunc("/login", fileServerLogin(proxyAuthHeader))
 	mux.HandleFunc("/upload", uploadExperimentFiles(authEnabled))
 	mux.Handle("/logout", weberror.ErrorHandler(fileServerLogout))
 
-	handler := fileServerCookieAuth(middleware.Auth(jwtKey, proxyAuthHeader, middleware.OnRefusal(audit.TokenRefused))(mux), jwtKey)
+	handler := fileServerCookieAuth(
+		middleware.Auth(jwtKey, proxyAuthHeader, middleware.OnRefusal(audit.TokenRefused))(mux), authEnabled,
+	)
 
 	return newHTTPServer(endpoint, handler)
 }
 
 // fileServerCookieAuth bridges fileserver login cookies to phenix auth headers.
-func fileServerCookieAuth(h http.Handler, jwtKey string) http.Handler {
+// authEnabled says whether users sign in (middleware.SignsIn): if they do
+// not, no request goes to the sign-in page, and a logout goes to the upload
+// page.
+func fileServerCookieAuth(h http.Handler, authEnabled bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/logout" {
-			if jwtKey != "" {
-				endFileServerSession(h, r)
+			if !authEnabled {
+				clearFileServerTokenCookie(w)
+				http.Redirect(w, r, "/", http.StatusSeeOther)
+
+				return
 			}
 
+			endFileServerSession(h, r)
 			clearFileServerTokenCookie(w)
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 
@@ -240,18 +249,21 @@ func fileServerCookieAuth(h http.Handler, jwtKey string) http.Handler {
 		cookie, err := r.Cookie(fileServerTokenCookie)
 		if err == nil && r.Header.Get("X-Phenix-Auth-Token") == "" {
 			token, err := decodeFileServerTokenCookie(cookie.Value)
-			if err != nil {
+			if err == nil {
+				r.Header.Set("X-Phenix-Auth-Token", "Bearer "+token)
+			} else {
 				plog.Warn(plog.TypeSecurity, "decoding file server auth cookie", "err", err)
 				clearFileServerTokenCookie(w)
-				http.Redirect(w, r, "/login", http.StatusSeeOther)
 
-				return
+				if authEnabled {
+					http.Redirect(w, r, "/login", http.StatusSeeOther)
+
+					return
+				}
 			}
-
-			r.Header.Set("X-Phenix-Auth-Token", "Bearer "+token)
 		}
 
-		if jwtKey != "" && r.URL.Path != "/login" && r.Header.Get("X-Phenix-Auth-Token") == "" {
+		if authEnabled && r.URL.Path != "/login" && r.Header.Get("X-Phenix-Auth-Token") == "" {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 
 			return
@@ -293,7 +305,7 @@ func endFileServerSession(h http.Handler, r *http.Request) {
 
 // fileServerLogout revokes the session token of a signed-in request and the
 // capture grants given under it, as Logout does. A request without a session
-// token, such as one with development auth, changes nothing.
+// token changes nothing.
 func fileServerLogout(w http.ResponseWriter, r *http.Request) error {
 	if token, _ := r.Context().Value(middleware.ContextKeyJWT).(string); token == "" {
 		return nil
