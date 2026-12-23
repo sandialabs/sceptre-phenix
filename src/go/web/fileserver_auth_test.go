@@ -172,6 +172,19 @@ func TestFileServerWithoutAKeyHasNoAuth(t *testing.T) {
 	}
 }
 
+// Without a JWT key, a POST of the sign-in form shows the form again with the
+// reason, and sets no cookie.
+func TestFileServerWithoutAKeyRefusesSignIn(t *testing.T) {
+	useFileServerAuth(t, "", "")
+
+	h := newFileServer(":0", "", "").Handler
+
+	got, body := serveFileServer(t, h, loginForm("alice", testPassword), "")
+	if got != (fileServerAnswer{Status: http.StatusOK}) || !strings.Contains(body, "sign-in is disabled") {
+		t.Errorf("POST /login without a key = %+v, want 200 with the reason and no cookie:\n%s", got, body)
+	}
+}
+
 // With a JWT key, a request without a session goes to the sign-in page; a
 // good sign-in sets the auth cookie and goes to the upload page, which the
 // cookie then opens; logout clears the cookie.

@@ -51,6 +51,20 @@ func proxyJWT(claims jwt.MapClaims) func(context.Context) context.Context {
 	}
 }
 
+// identified is the request context Auth gives when it signs no one in: with
+// sign-in disabled (no JWT key) or a development key, it names the user of
+// each request itself.
+func identified(user string) func(context.Context) context.Context {
+	return func(ctx context.Context) context.Context {
+		return context.WithValue(ctx, middleware.ContextKeyUser, user)
+	}
+}
+
+// signInDisabled is how the sign-in routes answer when Auth signs no one in.
+func signInDisabled() handlerAnswer {
+	return handlerAnswer{http.StatusBadRequest, "sign-in is disabled: requests need no token"}
+}
+
 // handlerAnswer is the status and message of a handler's answer; Message is
 // empty for a success.
 type handlerAnswer struct {
@@ -196,6 +210,14 @@ func TestLoginBranches(t *testing.T) {
 		"proxy JWT, session not saved": {
 			method: http.MethodGet, target: "/login", ctx: proxyJWT(jwt.MapClaims{"sub": "bob"}), storeFails: true,
 			want: handlerAnswer{http.StatusInternalServerError, msgSaveSessionToken},
+		},
+		// bob's password is right, and still no session starts
+		"sign-in disabled": {
+			method: http.MethodGet, target: "/login", basicAuth: true, ctx: identified("global-admin"), want: signInDisabled(),
+		},
+		"sign-in disabled, POST": {
+			method: http.MethodPost, target: "/login", body: `{"user":"bob","pass":"` + testPassword + `"}`,
+			ctx: identified("global-admin"), want: signInDisabled(),
 		},
 	}
 
@@ -362,6 +384,79 @@ func TestSignupBranches(t *testing.T) {
 			t.Errorf("POST /signup with an unreadable body = %+v, want 500", got)
 		}
 	})
+
+	t.Run("sign-in disabled", func(t *testing.T) {
+		useUsersTestStore(t)
+		useAuthOptions(t, "")
+
+		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(carol))
+		req = req.WithContext(identified("global-admin")(req.Context()))
+
+		if got, _ := serveHandler(Signup, req); got != signInDisabled() {
+			t.Errorf("POST /signup with sign-in disabled = %+v, want %+v", got, signInDisabled())
+		}
+
+		if _, err := rbac.GetUser("carol"); err == nil {
+			t.Error("POST /signup with sign-in disabled stored the user carol")
+		}
+	})
+}
+
+// With no JWT key or a development key, Auth names the user of each request
+// itself, so the sign-in routes have no one to sign in: they refuse the
+// request, and store no user and no session.
+func TestSignInRoutesRefuseWhenAuthSignsNoOneIn(t *testing.T) {
+	const (
+		login  = `{"user":"alice","pass":"` + testPassword + `"}`
+		signup = `{"username":"carol","password":"` + testPassword + `","first_name":"C","last_name":"D"}`
+	)
+
+	for name, key := range map[string]string{"no key": "", "dev key": "dev|alice|global-admin"} {
+		t.Run(name, func(t *testing.T) {
+			useFileServerAuth(t, key, "")
+
+			routes := http.NewServeMux()
+			routes.Handle("/api/v1/login", weberror.ErrorHandler(Login))
+			routes.Handle("/api/v1/signup", weberror.ErrorHandler(Signup))
+
+			h := middleware.Auth(key, "")(routes)
+
+			basic := httptest.NewRequest(http.MethodGet, "/api/v1/login", nil)
+			basic.SetBasicAuth("alice", testPassword)
+
+			requests := map[string]*http.Request{
+				"GET /login":   basic,
+				"POST /login":  httptest.NewRequest(http.MethodPost, "/api/v1/login", strings.NewReader(login)),
+				"POST /signup": httptest.NewRequest(http.MethodPost, "/api/v1/signup", strings.NewReader(signup)),
+			}
+
+			for route, req := range requests {
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+
+				var e weberror.WebError
+
+				_ = json.Unmarshal(rec.Body.Bytes(), &e)
+
+				if got := (handlerAnswer{rec.Code, e.Message}); got != signInDisabled() {
+					t.Errorf("%s = %+v, want %+v\n%s", route, got, signInDisabled(), rec.Body)
+				}
+			}
+
+			if _, err := rbac.GetUser("carol"); err == nil {
+				t.Error("POST /signup stored the user carol")
+			}
+
+			alice, err := rbac.GetUser("alice")
+			if err != nil {
+				t.Fatalf("rbac.GetUser(alice) error = %v", err)
+			}
+
+			if tokens := alice.Spec.Tokens; len(tokens) != 0 {
+				t.Errorf("alice holds %d session(s) after the refused sign-ins, want none", len(tokens))
+			}
+		})
+	}
 }
 
 // wantRefusedFor fails the test unless events hold a refusal of action for reason.
