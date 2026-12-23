@@ -68,6 +68,7 @@ request:
 | New setting, external program, file, directory, service, port, or feature flag | A `phenix doctor` check (see [`src/go/AGENTS.md`](src/go/AGENTS.md)) |
 | New user-facing feature | A page in `docs/content/` and a minimal example in `README.md`. A feature of a built-in app (`src/go/app/`) needs no `README.md` example |
 | File or directory added, removed, or with a new owner | `CODEOWNERS` |
+| Skill added, removed, or renamed | `.claude-plugin/marketplace.json`, and the table and commands in `docs/content/ai-agents.md` and `README.md` |
 
 The skills in `skills/` teach the use of phēnix, and an installed skill cannot
 read this repository. Change a skill only when a statement in it becomes

@@ -85,6 +85,7 @@ nav:
     - Disks: disks.md
     - Images: image.md
     - API: api.md
+    - AI Agents: ai-agents.md
     - Background Jobs: jobs.md
     - Accessibility: accessibility.md
   - Configuration:
