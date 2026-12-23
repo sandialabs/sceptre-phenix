@@ -713,7 +713,7 @@ func TestDoctorDecodeExperiment(t *testing.T) {
 			GeneralF:     &v1.General{HostnameF: "b", SnapshotF: &yes},
 			HardwareF:    &v1.Hardware{OSTypeF: "linux", DrivesF: []*v1.Drive{{ImageF: "c.qc2"}}},
 			InjectionsF:  []*v1.Injection{{SrcF: "/injects/b.txt", DstF: "/b.txt"}, {SrcF: "rel.txt", DstF: "/r.txt"}},
-			NetworkF:     &v1.Network{InterfacesF: []*v1.Interface{{VLANF: "OTHER"}}},
+			NetworkF:     &v1.Network{InterfacesF: []*v1.Interface{{VLANF: "OTHER"}, {VLANF: "0"}}},
 			AnnotationsF: map[string]any{"phenix/startup-via-cc": true},
 			DelayF:       &v1.Delay{C2F: []v1.C2Delay{{HostnameF: "e"}}},
 		},

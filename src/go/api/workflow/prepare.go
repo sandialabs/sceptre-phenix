@@ -17,6 +17,7 @@ import (
 	ifaces "phenix/types/interfaces"
 	v1 "phenix/types/version/v1"
 	"phenix/util/common"
+	"phenix/util/mm"
 )
 
 const (
@@ -583,6 +584,10 @@ func vlanAliases(topo ifaces.TopologySpec, mappings map[string]int) map[string]i
 	for _, node := range topo.Nodes() {
 		for _, iface := range node.Network().Interfaces() {
 			alias := iface.VLAN()
+			if mm.IsVLANID(alias) {
+				continue
+			}
+
 			aliases[alias] = mappings[alias]
 		}
 	}

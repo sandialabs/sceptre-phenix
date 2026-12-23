@@ -91,8 +91,9 @@ func expectPrepareReadFails(m *store.MockStore, name string) {
 
 // prepareTopology returns the stored v1 topology foo. The linux VMs host-a
 // and host-b have a hardware section, as every topology that passed its
-// schema has. host-a has interfaces on VLANs EXP and MGMT, host-b has no
-// network, and the external node ext-c has an interface on VLAN EXT.
+// schema has. host-a has interfaces on VLANs EXP and MGMT and a trunk on
+// VLAN 0, host-b has no network, and the external node ext-c has an
+// interface on VLAN EXT.
 func prepareTopology() store.Config {
 	return prepareTopologyWithNodes(
 		"foo",
@@ -104,6 +105,7 @@ func prepareTopology() store.Config {
 				"interfaces": []any{
 					map[string]any{"name": "IF0", "vlan": "EXP"},
 					map[string]any{"name": "IF1", "vlan": "MGMT"},
+					map[string]any{"name": "IF2", "vlan": "0"},
 				},
 			},
 		},

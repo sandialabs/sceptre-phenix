@@ -15,6 +15,15 @@ import (
 // has no `clear vlans blacklist <vlan>` command.
 var ErrBlacklistRemovalUnsupported = errors.New("minimega cannot remove a VLAN from its blacklist")
 
+// IsVLANID reports whether minimega reads the VLAN of an interface as a VLAN ID
+// rather than an alias: it does for any integer, and VLAN 0 trunks every VLAN
+// into the interface.
+func IsVLANID(vlan string) bool {
+	_, err := strconv.Atoi(vlan)
+
+	return err == nil
+}
+
 // Namespace is one minimega namespace, as `namespace` lists it.
 type Namespace struct {
 	Name string

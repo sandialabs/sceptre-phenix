@@ -101,6 +101,10 @@ func TestExperimentSpecInitDefaults(t *testing.T) {
 			HardwareF: &Hardware{},
 			NetworkF:  &Network{InterfacesF: []*Interface{{NameF: "eth0", VLANF: "EXP"}, {NameF: "eth1", VLANF: "MGMT"}}},
 		}, {
+			GeneralF:  &General{HostnameF: "trunk"},
+			HardwareF: &Hardware{},
+			NetworkF:  &Network{InterfacesF: []*Interface{{NameF: "ens1", VLANF: "0"}}},
+		}, {
 			GeneralF:  &General{HostnameF: "nonet"},
 			HardwareF: &Hardware{},
 		}}},
