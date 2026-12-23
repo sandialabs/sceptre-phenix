@@ -591,7 +591,7 @@ func newDiskRebaseCmd() *cobra.Command {
   directory. With --unsafe, only the name of the backing image changes: use
   it only when the new backing image holds the same data. Give --independent
   in place of <backing> to copy all data into <disk> and remove its backing
-  image.`,
+  image. That copy is necessary, so --independent does not work with --unsafe.`,
 		Example: `
   # Rebase onto another base image
   phenix disk rebase win10-snap.qcow2 win10-base.qcow2
@@ -610,6 +610,10 @@ func newDiskRebaseCmd() *cobra.Command {
 			switch {
 			case len(args) == diskPairArgs && independent:
 				return errors.New("give a backing image or --independent, not both")
+			case independent && unsafe:
+				return errors.New(
+					"give --independent or --unsafe, not both: --unsafe copies no data, so the image would lose the data of its backing image",
+				)
 			case len(args) == diskPairArgs:
 				backing = args[1]
 			case !independent:
