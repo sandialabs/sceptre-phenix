@@ -4960,7 +4960,19 @@ paths:
         names a stage, the server first checks that the stage can run: the
         running stage needs a running experiment, and it does not apply to
         the default apps. Without `stage`, these errors come only on the
-        websocket. Needs the `experiments/trigger` `create` permission.
+        websocket. The server keeps a start, a stop, or a config update that
+        occurs during the stage. But when the stage and another process
+        change the status of the same app, the server stores the status from
+        the stage. At the end of a `post-start` stage, the server stores the
+        status of the app, also when the stage did not change it. A start or
+        a stop that is still in progress can replace what the stage stored.
+        When the stage and another process change the experiment spec in
+        different ways, the server keeps the stored spec, and the app ends
+        with an `error` that gives this cause. This error also comes only on
+        the websocket, not as a 409, because the request has its answer
+        before the stage runs. When a stage fails, the server does not store
+        its spec changes.
+        Needs the `experiments/trigger` `create` permission.
 
         The name `all` runs the stage in each experiment for which the role
         has that permission, as `phenix experiment trigger all <stage>` does;

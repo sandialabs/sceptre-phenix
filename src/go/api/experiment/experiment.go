@@ -1553,6 +1553,31 @@ func storedBusy(name string) error {
 // a running experiment. Use Reconfigure
 // after an experiment's stored topology, scenario, or deployment settings
 // have changed.
+//
+// After a stage other than running, Trigger stores only what the stage changed
+// (see types.Experiment.SaveChanges), so it keeps a start, a stop or a config
+// update that another process stored during the stage, where Reconfigure stores
+// nothing and fails. It has these limits:
+//   - A start or a stop that is still in progress writes the whole experiment
+//     when it ends. It can replace what Trigger stored.
+//   - Where the stage and another process changed the same app status or
+//     annotation, Trigger stores the value of the stage. With several apps, this
+//     includes a change stored after the stage of an app ended, because the save
+//     after the last app writes again each status that an earlier app changed.
+//   - A scenario app that ends its post-start stage writes its whole own status,
+//     or removes it, also when the stage did not change it.
+//
+// When the stage and another process changed the spec in different ways,
+// Trigger keeps the stored spec, stores the other changes of the stage, and
+// returns an error that wraps store.ErrConflict. When the experiment changes on
+// each attempt to save, SaveChanges stores nothing, and the error also wraps
+// store.ErrConflict.
+//
+// When a stage fails, Trigger stores no spec or annotation change. The store
+// keeps the running flag and the cleanup flag of each scenario app that ran.
+// Except for configure, it also keeps the status that each of them changed. It
+// keeps no other change of an app, such as one of the VLANs or of the status of
+// another app, also when that app succeeded and a later app failed.
 func Trigger(ctx context.Context, name string, stage app.Action, apps ...string) error {
 	if !stage.Valid() {
 		return fmt.Errorf("invalid app lifecycle stage %q", stage)
@@ -1581,6 +1606,11 @@ func Trigger(ctx context.Context, name string, stage app.Action, apps ...string)
 		return err
 	}
 
+	base, err := exp.Snapshot()
+	if err != nil {
+		return fmt.Errorf("reading experiment before triggering %s stage: %w", stage, err)
+	}
+
 	err = app.ApplyApps(
 		ctx,
 		exp,
@@ -1599,7 +1629,7 @@ func Trigger(ctx context.Context, name string, stage app.Action, apps ...string)
 		return nil
 	}
 
-	if err := exp.WriteToStore(false); err != nil {
+	if err := exp.SaveChanges(base); err != nil {
 		return fmt.Errorf("saving experiment after triggering %s stage: %w", stage, err)
 	}
 

@@ -233,6 +233,179 @@ func TestExperimentUpdateStatusRacesAStart(t *testing.T) { //nolint:paralleltest
 	}
 }
 
+// experimentSnapshot returns the snapshot of exp.
+func experimentSnapshot(t *testing.T, exp *Experiment) ExperimentSnapshot {
+	t.Helper()
+
+	snapshot, err := exp.Snapshot()
+	if err != nil {
+		t.Fatalf("Snapshot() of exp error = %v", err)
+	}
+
+	return snapshot
+}
+
+// SaveChanges keeps a start marker that another process stores between its read and its write: it reads and merges
+// again. It gives up, and stores nothing, when each attempt meets another change.
+func TestExperimentSaveChangesRacesAStart(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	tests := []struct {
+		name    string
+		starts  int
+		wantErr error
+	}{
+		{name: "one start", starts: 1},
+		{name: "a start before each write but the last", starts: maxStatusAttempts - 1},
+		{name: "a start before each write", starts: maxStatusAttempts, wantErr: store.ErrConflict},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			storetest.Use(t, &startMarkerStore{Store: storetest.NewBolt(t), starts: test.starts})
+			experimentCreate(t, experimentStoredConfig("exp", ""))
+
+			exp := experimentStored(t)
+			base := experimentSnapshot(t, exp)
+
+			exp.Spec.SetBaseDir("/changed/exp")
+			exp.Status.SetAppRunning("soh", true)
+			exp.Metadata.Annotations = store.Annotations{"changed": "yes"}
+
+			if err := exp.SaveChanges(base); !errors.Is(err, test.wantErr) {
+				t.Errorf("SaveChanges() error = %v, want %v", err, test.wantErr)
+			}
+
+			stored := experimentStored(t)
+
+			if got := stored.Status.Starting().PID; got != test.starts {
+				t.Errorf("process of the stored start marker after SaveChanges() = %d, want %d", got, test.starts)
+			}
+
+			wantDir, wantAnnotations := "/changed/exp", store.Annotations{"changed": "yes"}
+			if test.wantErr != nil {
+				wantDir, wantAnnotations = "/stored/exp", store.Annotations{"stored": "yes"}
+			}
+
+			if got := stored.Spec.BaseDir(); got != wantDir {
+				t.Errorf("stored base directory after SaveChanges() = %q, want %q", got, wantDir)
+			}
+
+			if got, want := stored.Status.AppRunning()["soh"], test.wantErr == nil; got != want {
+				t.Errorf("stored running flag of soh after SaveChanges() = %t, want %t", got, want)
+			}
+
+			if diff := cmp.Diff(wantAnnotations, stored.Metadata.Annotations); diff != "" {
+				t.Errorf("stored annotations after SaveChanges() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// SaveChanges stores an annotation that the stage adds to the map that the experiment already has.
+func TestExperimentSaveChangesStoresAnAnnotationAddedInPlace(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	storetest.UseBolt(t)
+	experimentCreate(t, experimentStoredConfig("exp", ""))
+
+	exp := experimentStored(t)
+	base := experimentSnapshot(t, exp)
+
+	exp.Metadata.Annotations["changed"] = "yes"
+
+	if err := exp.SaveChanges(base); err != nil {
+		t.Fatalf("SaveChanges() error = %v", err)
+	}
+
+	want := store.Annotations{"stored": "yes", "changed": "yes"}
+	if diff := cmp.Diff(want, experimentStored(t).Metadata.Annotations); diff != "" {
+		t.Errorf("stored annotations after SaveChanges() mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestMergeStatus(t *testing.T) {
+	t.Parallel()
+
+	type object = map[string]any
+
+	tests := []struct {
+		name                     string
+		base, mine, theirs, want object
+	}{
+		{
+			name:   "keys that only the other writer changed",
+			base:   object{"changed": 1, "removed": 1, "object": object{"a": 1}},
+			mine:   object{"changed": 1, "removed": 1, "object": object{"a": 1}},
+			theirs: object{"changed": 2, "added": 1, "object": object{"b": 1}},
+			want:   object{"changed": 2, "added": 1, "object": object{"b": 1}},
+		},
+		{
+			name:   "keys that the stage changed",
+			base:   object{"changed": 1, "removed": 1},
+			mine:   object{"changed": 2, "added": 1},
+			theirs: object{"changed": 3, "removed": 3, "added": 3, "other": 3},
+			want:   object{"changed": 2, "added": 1, "other": 3},
+		},
+		{
+			name:   "sub-keys of an object",
+			base:   object{"apps": object{"changed": 1, "removed": 1, "kept": 1}},
+			mine:   object{"apps": object{"changed": 2, "added": 1, "kept": 1}},
+			theirs: object{"apps": object{"changed": 3, "removed": 3, "kept": 3, "other": 3}},
+			want:   object{"apps": object{"changed": 2, "added": 1, "kept": 3, "other": 3}},
+		},
+		{
+			name:   "the first sub-key of both writers",
+			base:   object{"flags": nil},
+			mine:   object{"flags": object{"a": true}},
+			theirs: object{"flags": object{"b": true}},
+			want:   object{"flags": object{"a": true, "b": true}},
+		},
+		{
+			name:   "a reset object",
+			base:   object{"flags": object{"a": true}},
+			mine:   object{"flags": nil},
+			theirs: object{"flags": object{"a": true, "b": true}},
+			want:   object{"flags": object{"b": true}},
+		},
+		{
+			name:   "a removed object",
+			base:   object{"starting": object{"pid": 1}},
+			mine:   object{},
+			theirs: object{"starting": object{"pid": 1}},
+			want:   object{},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			if diff := cmp.Diff(test.want, mergeStatus(test.base, test.mine, test.theirs)); diff != "" {
+				t.Errorf("mergeStatus() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// When only one side changed the status, the merge is the status of that side.
+func TestMergeStatusProperties(t *testing.T) {
+	t.Parallel()
+
+	keys := rapid.SampledFrom([]string{"a", "b", "c"})
+	number := rapid.Map(rapid.IntRange(0, 2), func(n int) any { return n })
+	object := rapid.Map(rapid.MapOfN(keys, number, 0, 3), func(m map[string]any) any { return m })
+	status := rapid.MapOfN(keys, rapid.OneOf(number, object), 0, 3)
+
+	rapid.Check(t, func(t *rapid.T) {
+		base, changed := status.Draw(t, "base"), status.Draw(t, "changed")
+
+		if diff := cmp.Diff(changed, mergeStatus(base, changed, base)); diff != "" {
+			t.Errorf("mergeStatus(base, changed, base) mismatch (-want +got):\n%s", diff)
+		}
+
+		if diff := cmp.Diff(changed, mergeStatus(base, base, changed)); diff != "" {
+			t.Errorf("mergeStatus(base, base, changed) mismatch (-want +got):\n%s", diff)
+		}
+	})
+}
+
 // lockCheckStore is a store that records each call made without statusMu held.
 type lockCheckStore struct {
 	store.Store
@@ -263,8 +436,8 @@ func (s *lockCheckStore) Update(c *store.Config) error {
 	return s.Store.Update(c) //nolint:wrapcheck // test double
 }
 
-// WriteToStore and UpdateStatus read and write the store with statusMu held,
-// so one cannot write between the read and the write of the other.
+// WriteToStore, UpdateStatus and SaveChanges read and write the store with
+// statusMu held, so one cannot write between the read and the write of another.
 func TestExperimentStatusWritesHoldTheLock(t *testing.T) { //nolint:paralleltest // replaces the phenix store
 	st := &lockCheckStore{Store: storetest.NewBolt(t)}
 	storetest.Use(t, st)
@@ -278,6 +451,10 @@ func TestExperimentStatusWritesHoldTheLock(t *testing.T) { //nolint:paralleltest
 
 	if err := exp.UpdateStatus(func(ifaces.ExperimentStatus) {}); err != nil {
 		t.Fatalf("UpdateStatus() error = %v", err)
+	}
+
+	if err := exp.SaveChanges(experimentSnapshot(t, exp)); err != nil {
+		t.Fatalf("SaveChanges() error = %v", err)
 	}
 
 	if len(st.unlocked) > 0 {

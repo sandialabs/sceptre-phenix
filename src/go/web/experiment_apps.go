@@ -16,6 +16,7 @@ import (
 
 	"phenix/api/experiment"
 	"phenix/app"
+	"phenix/store"
 	"phenix/types"
 	putil "phenix/util"
 	"phenix/util/plog"
@@ -115,15 +116,9 @@ func runTriggeredApps(parent context.Context, name string, stage app.Action, app
 		if err != nil {
 			dropCanceler(k, registered)
 
-			humanized := putil.HumanizeError(
-				err,
-				"Unable to trigger %s stage for %s app in %s experiment",
-				stage,
-				a,
-				name,
-			)
+			failure := triggerFailure(err, name, stage, a)
 			pubsub.Publish("trigger-app", app.TriggerPublication{ //nolint:exhaustruct // partial initialization
-				Experiment: name, App: a, Stage: string(stage), State: "error", Error: humanized,
+				Experiment: name, App: a, Stage: string(stage), State: "error", Error: failure,
 			})
 
 			plog.Error(
@@ -139,7 +134,7 @@ func runTriggeredApps(parent context.Context, name string, stage app.Action, app
 				err,
 			)
 
-			return humanized
+			return failure
 		}
 
 		dropCanceler(k, registered)
@@ -150,6 +145,17 @@ func runTriggeredApps(parent context.Context, name string, stage app.Action, app
 	}
 
 	return nil
+}
+
+// triggerFailure is the error to publish for a trigger of stage for app a of the experiment name that failed with err.
+// It shows the cause of a conflict with another change of the experiment, and refers to the error log for each other
+// error.
+func triggerFailure(err error, name string, stage app.Action, a string) error {
+	if errors.Is(err, store.ErrConflict) {
+		return fmt.Errorf("unable to trigger %s stage for %s app in %s experiment: %w", stage, a, name, err)
+	}
+
+	return putil.HumanizeError(err, "Unable to trigger %s stage for %s app in %s experiment", stage, a, name)
 }
 
 // CancelTriggeredExperimentApps - DELETE /experiments/{name}/trigger[?apps=<foo,bar,baz>].

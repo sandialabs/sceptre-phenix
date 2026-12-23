@@ -845,7 +845,7 @@ func (a *configureApp) Configure(_ context.Context, exp *types.Experiment) error
 
 // ApplyApps with the configure stage writes only the running flag of the app, and the cleanup a trigger queued, to the
 // stored status. So it keeps a start that another process stores while the app runs, and leaves the start time in memory
-// as it was. experiment.Trigger writes the whole status after it.
+// as it was. experiment.Trigger stores only what the stage changed in memory after it.
 func TestApplyAppsConfigureKeepsTheStoredStatus(t *testing.T) { //nolint:paralleltest // replaces the phenix store
 	storetest.UseBolt(t)
 
@@ -924,5 +924,131 @@ func TestApplyAppsConfigureFlagsAnUnstoredExperiment(t *testing.T) { //nolint:pa
 
 	if after := exp.Status.AppRunning()[name]; !during || after {
 		t.Errorf("running flag of %s = %t during and %t after its configure stage, want true and false", name, during, after)
+	}
+}
+
+// stageApp is a user app whose pre-start, post-launch and cleanup stages call stage.
+type stageApp struct {
+	stubApp
+
+	stage func(*types.Experiment) error
+}
+
+func (a *stageApp) PreStart(_ context.Context, exp *types.Experiment) error   { return a.stage(exp) }
+func (a *stageApp) PostLaunch(_ context.Context, exp *types.Experiment) error { return a.stage(exp) }
+func (a *stageApp) Cleanup(_ context.Context, exp *types.Experiment) error    { return a.stage(exp) }
+
+// While a scenario app runs its pre-start, post-launch or cleanup stage, a normal run writes the whole status of the
+// experiment that it has, and a triggered run writes only the running flag, the queued cleanup and the changed status of
+// the app. So only the triggered run keeps a stop, and a status of the app, that another process stores. Both store the
+// status that an app changed before it failed.
+func TestApplyAppsStoresTheStatusOfAStage(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	const (
+		started = "2024-01-01T00:00:00Z" // of runningStoredExperiment
+		name    = "test-stage"
+	)
+
+	errStage := errors.New("stage failed")
+
+	for _, stage := range []app.Action{app.ActionPreStart, app.ActionPostLaunch, app.ActionCleanup} {
+		for _, tt := range []struct {
+			name      string
+			trigger   bool
+			changes   bool // the app changes its own status
+			deletes   bool // the app deletes its own status
+			wantStart string
+			wantApp   any
+			wantVLANs map[string]int // the change in memory before the stage
+		}{
+			{name: "normal", changes: true, wantStart: started, wantApp: "mine", wantVLANs: map[string]int{"EXP": 5}},
+			{
+				name: "normal without a change", wantStart: started, wantApp: "old",
+				wantVLANs: map[string]int{"EXP": 5},
+			},
+			{name: "triggered", trigger: true, changes: true, wantApp: "mine", wantVLANs: map[string]int{}},
+			{name: "triggered with a delete", trigger: true, deletes: true, wantVLANs: map[string]int{}},
+			{name: "triggered without a change", trigger: true, wantApp: "theirs", wantVLANs: map[string]int{}},
+		} {
+			t.Run(string(stage)+" "+tt.name, func(t *testing.T) {
+				storetest.UseBolt(t)
+
+				var flagged bool
+
+				err := registerUserApp(t, name, func() app.App {
+					return &stageApp{stubApp: stubApp{name: name}, stage: func(exp *types.Experiment) error {
+						other := runningStored(t)
+						flagged = other.Status.AppRunning()[name]
+
+						if err := other.UpdateStatus(func(s ifaces.ExperimentStatus) {
+							s.SetStartTime("")
+							s.SetAppStatus(name, "theirs")
+						}); err != nil {
+							return err //nolint:wrapcheck // test double
+						}
+
+						if tt.changes {
+							exp.Status.SetAppStatus(name, "mine")
+						}
+
+						if tt.deletes {
+							exp.Status.SetAppStatus(name, nil)
+						}
+
+						exp.Status.SetAppStatus("other", "mine")
+
+						return errStage
+					}}
+				})
+				if err != nil {
+					t.Fatalf("RegisterUserApp(%s) error = %v", name, err)
+				}
+
+				exp := runningStoredExperiment(t, map[string]any{"name": name})
+				if err := exp.UpdateStatus(func(s ifaces.ExperimentStatus) { s.SetAppStatus(name, "old") }); err != nil {
+					t.Fatalf("UpdateStatus() error = %v", err)
+				}
+
+				exp.Status.SetVLANs(map[string]int{"EXP": 5})
+
+				opts := []app.Option{app.Stage(stage), app.FilterApp(name)}
+				if tt.trigger {
+					opts = append(opts, app.Trigger())
+				}
+
+				if stage == app.ActionPreStart && !tt.trigger && !tt.changes {
+					tt.wantApp = nil // a normal pre-start stage resets the status of the apps first
+				}
+
+				if err := app.ApplyApps(t.Context(), exp, opts...); !errors.Is(err, errStage) {
+					t.Fatalf("ApplyApps(%s) error = %v, want %v", stage, err, errStage)
+				}
+
+				if got := exp.Status.AppStatus()["other"]; got != "mine" {
+					t.Errorf("status of another app in memory after the %s stage = %v, want mine", stage, got)
+				}
+
+				stored := runningStored(t).Status
+
+				if got := stored.StartTime(); got != tt.wantStart {
+					t.Errorf("stored start time after the %s stage = %q, want %q", stage, got, tt.wantStart)
+				}
+
+				if diff := cmp.Diff(tt.wantApp, stored.AppStatus()[name]); diff != "" {
+					t.Errorf("stored status of the app mismatch (-want +got):\n%s", diff)
+				}
+
+				if diff := cmp.Diff(tt.wantVLANs, stored.VLANs()); diff != "" {
+					t.Errorf("stored VLANs mismatch (-want +got):\n%s", diff)
+				}
+
+				if running := stored.AppRunning()[name]; !flagged || running {
+					t.Errorf("stored running flag = %t during and %t after the %s stage, want true and false", flagged, running, stage)
+				}
+
+				if got, want := stored.AppCleanup()[name], tt.trigger && stage != app.ActionCleanup; got != want {
+					t.Errorf("stored cleanup after the %s stage = %t, want %t", stage, got, want)
+				}
+			})
+		}
 	}
 }
