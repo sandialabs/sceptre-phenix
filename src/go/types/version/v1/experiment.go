@@ -173,6 +173,10 @@ func (e *ExperimentSpec) Init() error {
 			}
 
 			for _, i := range n.NetworkF.InterfacesF {
+				if mm.IsVLANID(i.VLANF) {
+					continue
+				}
+
 				if _, ok := e.VLANsF.AliasesF[i.VLANF]; !ok {
 					e.VLANsF.AliasesF[i.VLANF] = 0
 				}

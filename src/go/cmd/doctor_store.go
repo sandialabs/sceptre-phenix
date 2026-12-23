@@ -19,6 +19,7 @@ import (
 	"phenix/store"
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
+	"phenix/util/mm"
 )
 
 const (
@@ -322,8 +323,8 @@ func decodeDoctorExperiment(c store.Config) doctorExperiment {
 		}
 
 		for _, iface := range node.Network().Interfaces() {
-			if iface.VLAN() != "" {
-				aliases[iface.VLAN()] = true
+			if v := iface.VLAN(); v != "" && !mm.IsVLANID(v) {
+				aliases[v] = true
 			}
 		}
 
