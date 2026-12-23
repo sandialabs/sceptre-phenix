@@ -1007,8 +1007,8 @@ func baseDirWebError(err error) *weberror.WebError {
 }
 
 // setRevisionHeaders names a config revision in the ETag and
-// X-Phenix-Revision headers; revision 0 (a config not written since revisions
-// were added) sets neither.
+// X-Phenix-Revision headers; revision 0 (a config that has no revision) sets
+// neither.
 func setRevisionHeaders(w http.ResponseWriter, revision uint64) {
 	if revision == 0 {
 		return

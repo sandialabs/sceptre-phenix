@@ -1,12 +1,16 @@
 package store
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -729,5 +733,252 @@ func TestBoltPutErrors(t *testing.T) {
 
 	if err := b.close(); err != nil {
 		t.Errorf("BoltDB.close() error = %v", err)
+	}
+}
+
+// boltDump returns every value of the BoltDB file at path, by bucket and key.
+// A nested bucket is a key that ends in a slash.
+func boltDump(t *testing.T, path string) map[string]map[string]string {
+	t.Helper()
+
+	db, err := bbolt.Open(path, boltFileMode, &bbolt.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatalf("bbolt.Open(%s) error = %v", path, err)
+	}
+
+	defer func() { _ = db.Close() }()
+
+	dump := make(map[string]map[string]string)
+
+	var read func(name string, bucket *bbolt.Bucket) error
+
+	read = func(name string, bucket *bbolt.Bucket) error {
+		values := make(map[string]string)
+		dump[name] = values
+
+		return bucket.ForEach(func(k, v []byte) error {
+			if v == nil {
+				return read(name+"/"+string(k), bucket.Bucket(k))
+			}
+
+			values[string(k)] = string(v)
+
+			return nil
+		})
+	}
+
+	err = db.View(func(tx *bbolt.Tx) error {
+		return tx.ForEach(func(name []byte, bucket *bbolt.Bucket) error { return read(string(name), bucket) })
+	})
+	if err != nil {
+		t.Fatalf("reading %s error = %v", path, err)
+	}
+
+	return dump
+}
+
+// decodeExactJSON decodes text with each number kept as it is written.
+func decodeExactJSON(t *testing.T, text string) map[string]any {
+	t.Helper()
+
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.UseNumber()
+
+	var value map[string]any
+	if err := decoder.Decode(&value); err != nil {
+		t.Fatalf("decoding %s error = %v", text, err)
+	}
+
+	return value
+}
+
+// The first Init of a store gives each config that has no revision one of its
+// own, and changes nothing else in the store. The next Init writes nothing.
+func TestBoltInitAddsMissingRevisions(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "store.bdb")
+
+	// configs that get a revision, by bucket and key
+	unrevised := map[string]map[string]string{
+		"Experiment": {
+			"exp": `{"apiVersion":"phenix.sandia.gov/v1","kind":"Experiment",` +
+				`"metadata":{"name":"exp","created":"c","updated":"u","annotations":{"topology":"a"},"owner":"later"},` +
+				`"spec":{"id":12345678901234567890,"cmd":"a && b > <c>","ratio":1.0},"status":{"startTime":""},` +
+				`"extra":{"kept":[1,null,true]}}`,
+			"zero": `{"kind":"Experiment","metadata":{"name":"zero","updated":"u","revision":0}}`,
+			"null": `{"kind":"Experiment","metadata":{"name":"null","updated":"u","revision":null}}`,
+		},
+		"Topology": {
+			"a": `{"kind":"Topology","metadata":{"name":"a","created":"c","updated":"u"},"spec":{"nodes":[]}}`,
+		},
+		"Setting": {
+			"s": `{"kind":"Setting","metadata":{"name":"s","updated":"u"},"spec":{"value":"1"}}`,
+		},
+	}
+
+	// values that stay as they are
+	kept := map[string]map[string]string{
+		"Topology": {
+			"revised":     `{"kind":"Topology", "metadata":{"name":"revised","revision":7}}`,
+			"damaged":     `{not json`,
+			"empty":       ``,
+			"list":        `[{"metadata":{}}]`,
+			"null":        `null`,
+			"no-metadata": `{"kind":"Topology"}`,
+			"no-object":   `{"kind":"Topology","metadata":"text"}`,
+			"null-object": `{"kind":"Topology","metadata":null}`,
+			"odd":         `{"kind":"Topology","metadata":{"revision":"seven"}}`,
+		},
+		"phenix": {
+			string(ComponentConfigs): "\x01",
+			"object":                 `{"metadata":{"name":"object"}}`,
+			revisionKey:              string(binary.BigEndian.AppendUint64(nil, 7)),
+		},
+		boltRecordsBucket: {
+			"object": `{"metadata":{"name":"object"}}`,
+		},
+		"UnknownKind": {
+			"x": `{"kind":"UnknownKind","metadata":{"name":"x"}}`,
+		},
+		// earlier releases stored events, whose metadata holds only text
+		"events": {
+			"e": `{"id":"e","type":"error","message":"m","metadata":{"cause":"boom"}}`,
+		},
+	}
+
+	for _, values := range []map[string]map[string]string{unrevised, kept} {
+		for bucket, entries := range values {
+			for key, value := range entries {
+				boltRawPut(t, path, bucket, key, []byte(value))
+			}
+		}
+	}
+
+	boltRawPut(t, path, "Topology", "nested", nil)
+	writeRawBoltRecords(t, path, "drafts", map[string][]byte{"d": []byte(`{"metadata":{"name":"d"}}`)})
+
+	want := boltDump(t, path)
+
+	newTestBolt(t, path)
+
+	got := boltDump(t, path)
+
+	var revisions []string
+
+	for bucket, entries := range unrevised {
+		for key, before := range entries {
+			after := decodeExactJSON(t, got[bucket][key])
+
+			metadata, _ := after["metadata"].(map[string]any)
+			revisions = append(revisions, fmt.Sprint(metadata["revision"]))
+
+			wantConfig := decodeExactJSON(t, before)
+			for _, config := range []map[string]any{after, wantConfig} {
+				if metadata, ok := config["metadata"].(map[string]any); ok {
+					delete(metadata, "revision")
+				}
+			}
+
+			if diff := cmp.Diff(wantConfig, after); diff != "" {
+				t.Errorf("Init changed %s/%s apart from its revision (-want +got):\n%s", bucket, key, diff)
+			}
+
+			delete(want[bucket], key)
+			delete(got[bucket], key)
+		}
+	}
+
+	slices.Sort(revisions)
+
+	// the counter was at 7
+	if diff := cmp.Diff([]string{"10", "11", "12", "8", "9"}, revisions); diff != "" {
+		t.Errorf("revisions after Init mismatch (-want +got):\n%s", diff)
+	}
+
+	want["phenix"][revisionKey] = string(binary.BigEndian.AppendUint64(nil, 12))
+	want["phenix"][revisionsEnsuredKey] = "\x01"
+
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Init changed other values (-want +got):\n%s", diff)
+	}
+
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("os.ReadFile(%s) error = %v", path, err)
+	}
+
+	newTestBolt(t, path)
+
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("os.ReadFile(%s) error = %v", path, err)
+	}
+
+	if !bytes.Equal(before, after) {
+		t.Error("the second Init wrote to the store file, want no write")
+	}
+}
+
+// The first Init of a new store leaves only the marker, so the first config
+// gets revision 1.
+func TestBoltInitMarksNewStore(t *testing.T) {
+	t.Parallel()
+
+	b := newTestBolt(t, filepath.Join(t.TempDir(), "store.bdb"))
+
+	want := map[string]map[string]string{"phenix": {revisionsEnsuredKey: "\x01"}}
+	if diff := cmp.Diff(want, boltDump(t, b.path)); diff != "" {
+		t.Errorf("new store after Init mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// After Init, IfRevision guards a config that was stored without a revision.
+func TestBoltIfRevisionAfterInitOfUnrevisedConfig(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "store.bdb")
+	boltRawPut(t, path, "Topology", "a", []byte(`{"kind":"Topology","metadata":{"name":"a"}}`))
+
+	b := newTestBolt(t, path)
+
+	read := newTestConfig(t, "topology/a")
+	if err := b.Get(read); err != nil {
+		t.Fatalf("Get(topology/a) error = %v", err)
+	}
+
+	if err := b.Update(newTestConfig(t, "topology/a")); err != nil {
+		t.Fatalf("Update(topology/a) of another writer error = %v", err)
+	}
+
+	read.IfRevision = read.Metadata.Revision
+
+	if err := b.Update(read); !errors.Is(err, ErrConflict) {
+		t.Errorf("Update(topology/a, IfRevision %d) after another write error = %v, want %v", read.IfRevision, err, ErrConflict)
+	}
+
+	if err := b.Delete(read); !errors.Is(err, ErrConflict) {
+		t.Errorf("Delete(topology/a, IfRevision %d) after another write error = %v, want %v", read.IfRevision, err, ErrConflict)
+	}
+}
+
+// Init of a store that cannot take the revisions works, and leaves the store
+// as it was, for the next Init to try again.
+func TestBoltInitWithoutRevisionWrites(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "store.bdb")
+	boltRawPut(t, path, "Scenario", "a", []byte(`{"kind":"Scenario","metadata":{"name":"a"}}`))
+	boltRawPut(t, path, "phenix", revisionKey, nil) // a bucket in place of the counter refuses its write
+
+	want := boltDump(t, path)
+	b := newTestBolt(t, path)
+
+	if diff := cmp.Diff(want, boltDump(t, path)); diff != "" {
+		t.Errorf("Init that cannot write revisions changed the store (-want +got):\n%s", diff)
+	}
+
+	if err := b.Get(newTestConfig(t, "scenario/a")); err != nil {
+		t.Errorf("Get(scenario/a) error = %v, want nil", err)
 	}
 }

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,9 @@ import (
 	"time"
 
 	"go.etcd.io/bbolt"
+
+	"phenix/types/version"
+	"phenix/util/plog"
 )
 
 const boltFileMode = 0o600
@@ -33,6 +37,13 @@ func NewBoltDB() Store {
 	return new(BoltDB)
 }
 
+// Init opens the store, creating its file if there is none. The first Init of a
+// store gives each stored config that has no revision one. When that fails,
+// Init logs it and the next Init tries again, since the store works without it.
+//
+// A config has no revision, so [Config.IfRevision] does not guard it, when that
+// migration failed or when a phenix from before revisions wrote it afterwards.
+// The next write gives it one.
 func (b *BoltDB) Init(opts ...Option) error {
 	options := NewOptions(opts...)
 
@@ -45,6 +56,10 @@ func (b *BoltDB) Init(opts ...Option) error {
 
 	if err := b.open(); err != nil {
 		return fmt.Errorf("initializing BoltDB store: %w", err)
+	}
+
+	if err := b.ensureRevisions(); err != nil {
+		plog.Warn(plog.TypeSystem, "giving stored configs a revision", "path", b.path, "err", err)
 	}
 
 	return b.close()
@@ -352,16 +367,9 @@ func putWithRevision(tx *bbolt.Tx, bucket *bbolt.Bucket, c *Config) error {
 		return fmt.Errorf("creating bucket in Bolt: %w", err)
 	}
 
-	var rev uint64
-
-	if v := meta.Get([]byte(revisionKey)); len(v) == revisionSize {
-		rev = binary.BigEndian.Uint64(v)
-	}
-
-	rev++
-
-	if err := meta.Put([]byte(revisionKey), binary.BigEndian.AppendUint64(nil, rev)); err != nil {
-		return fmt.Errorf("writing revision counter: %w", err)
+	rev, err := nextRevision(meta)
+	if err != nil {
+		return err
 	}
 
 	c.Metadata.Revision = rev
@@ -376,6 +384,147 @@ func putWithRevision(tx *bbolt.Tx, bucket *bbolt.Bucket, c *Config) error {
 
 // revisionSize is the length of the encoded revision counter.
 const revisionSize = 8
+
+// nextRevision advances the revision counter in meta, the phenix bucket, and
+// returns its new value.
+func nextRevision(meta *bbolt.Bucket) (uint64, error) {
+	var rev uint64
+
+	if v := meta.Get([]byte(revisionKey)); len(v) == revisionSize {
+		rev = binary.BigEndian.Uint64(v)
+	}
+
+	rev++
+
+	if err := meta.Put([]byte(revisionKey), binary.BigEndian.AppendUint64(nil, rev)); err != nil {
+		return 0, fmt.Errorf("writing revision counter: %w", err)
+	}
+
+	return rev, nil
+}
+
+// revisionsEnsuredKey marks, in the phenix bucket, that ensureRevisions gave
+// each stored config a revision.
+const revisionsEnsuredKey = "revisions-ensured"
+
+// ensureRevisions gives each stored config that has no revision, because it
+// was written before revisions existed, the store's next one. It does so once
+// for a store, in one transaction. After that it only reads the marker. It
+// changes only the buckets of the kinds in [version.StoredVersion], because a
+// store can hold other buckets, such as the events of earlier releases.
+func (b *BoltDB) ensureRevisions() error {
+	var ensured bool
+
+	err := b.db.View(func(tx *bbolt.Tx) error {
+		if meta := tx.Bucket([]byte("phenix")); meta != nil {
+			ensured = meta.Get([]byte(revisionsEnsuredKey)) != nil
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("reading the revisions marker: %w", err)
+	}
+
+	if ensured {
+		return nil
+	}
+
+	err = b.db.Update(func(tx *bbolt.Tx) error {
+		meta, err := tx.CreateBucketIfNotExists([]byte("phenix"))
+		if err != nil {
+			return fmt.Errorf("creating bucket in Bolt: %w", err)
+		}
+
+		for kind := range version.StoredVersion {
+			bucket := tx.Bucket([]byte(kind))
+			if bucket == nil {
+				continue // nothing of this kind stored yet
+			}
+
+			if err := addRevisions(meta, bucket); err != nil {
+				return fmt.Errorf("adding revisions to %s: %w", kind, err)
+			}
+		}
+
+		return meta.Put([]byte(revisionsEnsuredKey), []byte{1})
+	})
+	if err != nil {
+		return fmt.Errorf("writing revisions to Bolt: %w", err)
+	}
+
+	return nil
+}
+
+// unrevisedConfig is a stored config that has no revision. Its fields stay as
+// raw JSON, so that writing it back keeps those that this version does not know.
+type unrevisedConfig struct {
+	key      []byte
+	fields   map[string]json.RawMessage
+	metadata map[string]json.RawMessage
+}
+
+// addRevisions gives each config in bucket that has no revision the next one
+// of the counter in meta, and changes nothing else.
+func addRevisions(meta, bucket *bbolt.Bucket) error {
+	var configs []unrevisedConfig
+
+	// a bucket must not change while ForEach reads it, so the writes come after
+	err := bucket.ForEach(func(k, v []byte) error {
+		if fields, metadata, ok := decodeUnrevised(v); ok {
+			configs = append(configs, unrevisedConfig{key: bytes.Clone(k), fields: fields, metadata: metadata})
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("reading configs: %w", err)
+	}
+
+	for _, c := range configs {
+		rev, err := nextRevision(meta)
+		if err != nil {
+			return err
+		}
+
+		c.metadata["revision"] = fmt.Appendf(nil, "%d", rev)
+
+		if c.fields["metadata"], err = json.Marshal(c.metadata); err != nil {
+			return fmt.Errorf("marshaling the metadata of %s: %w", c.key, err)
+		}
+
+		v, err := json.Marshal(c.fields)
+		if err != nil {
+			return fmt.Errorf("marshaling %s: %w", c.key, err)
+		}
+
+		if err := bucket.Put(c.key, v); err != nil {
+			return fmt.Errorf("writing %s: %w", c.key, err)
+		}
+	}
+
+	return nil
+}
+
+// decodeUnrevised returns the fields and the metadata fields of the stored
+// value v. It reports false for a value that has a revision or is no config.
+func decodeUnrevised(v []byte) (map[string]json.RawMessage, map[string]json.RawMessage, bool) {
+	var fields, metadata map[string]json.RawMessage
+
+	if json.Unmarshal(v, &fields) != nil || json.Unmarshal(fields["metadata"], &metadata) != nil || metadata == nil {
+		return nil, nil, false
+	}
+
+	if stored, ok := metadata["revision"]; ok {
+		var rev uint64
+
+		if json.Unmarshal(stored, &rev) != nil || rev != 0 {
+			return nil, nil, false
+		}
+	}
+
+	return fields, metadata, true
+}
 
 // checkRevision returns ErrConflict when want is not zero and the stored
 // config JSON is at another revision.

@@ -41,8 +41,9 @@ type Config struct {
 	Status   map[string]any `json:"status,omitempty" yaml:"status,omitempty"`
 
 	// IfRevision, when not zero, makes Store.Update and Store.Delete fail with
-	// ErrConflict unless the stored config is still at this revision. It is
-	// never serialized.
+	// ErrConflict unless the stored config is still at this revision. Zero
+	// makes no check, so it does not guard a config that has no revision (see
+	// [BoltDB.Init]). It is never serialized.
 	IfRevision uint64 `json:"-" yaml:"-"`
 
 	// Stored is, while the "update" config hooks run, the config as the store
@@ -66,8 +67,8 @@ type ConfigMetadata struct {
 	Created string `json:"created" yaml:"created"`
 	Updated string `json:"updated" yaml:"updated"`
 	// Revision is set by the store on every write and only increases. It is
-	// opaque: compare it for equality only. Zero means the config was written
-	// before revisions existed and has not been written since.
+	// opaque: compare it for equality only. Zero means the config has no
+	// revision: it did not come from the store, or see [BoltDB.Init].
 	Revision    uint64      `json:"revision,omitempty"    yaml:"revision,omitempty"`
 	Annotations Annotations `json:"annotations,omitempty" yaml:"annotations,omitempty"`
 }

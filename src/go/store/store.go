@@ -88,7 +88,8 @@ type Store interface {
 	RecordStore
 
 	// Init is used to initialize a config store with options generic to all store
-	// implementations.
+	// implementations. Once for a store, it gives the stored configs that have no
+	// revision one, when it can write them.
 	Init(...Option) error
 
 	// List returns a list of configs of the given kind(s) from the store.

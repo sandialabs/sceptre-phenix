@@ -1,7 +1,7 @@
 // Full configs, as the Configs page's viewer and editor load them, so opening
 // a config, then editing it, fetches it once. The config list only carries
 // metadata; a cached copy is used while the list's revision for it (or, for a
-// config not written since revisions were added, its `updated` time, which
+// config that has no revision, its `updated` time, which
 // has whole seconds) is unchanged. Cleared on logout with the other page data.
 import { getConfig } from '@/api/configs.js';
 
