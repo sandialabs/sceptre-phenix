@@ -63,6 +63,10 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: src/go/go.sum
+      # Go deletes each cache entry that is more than 5 days old at the end of
+      # its first build command, and the setup-go cache is older than that.
+      - name: Keep Go from trimming the restored cache
+        run: mkdir -p ~/.cache/go-build && date +%s > ~/.cache/go-build/trim.txt
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -75,16 +79,30 @@ jobs:
         # node_modules: the prettier and eslint hooks run this project's npm scripts
         working-directory: src/js
         run: npm ci
-      # Only main saves this cache, so pull requests do not fill the cache quota.
-      - name: Restore prek and golangci-lint caches
+      # Only main saves these caches, so pull requests do not fill the cache quota.
+      - name: Restore prek cache
         uses: actions/cache/restore@v6.1.0
-        id: lint-cache
+        id: prek-cache
         with:
-          path: |
-            ~/.cache/prek
-            ~/.cache/golangci-lint
-          key: lint-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('prek.toml', 'src/go/prek.toml', 'src/js/prek.toml', 'examples/go/prek.toml', 'src/go/go.sum', 'examples/go/go.sum', 'src/go/.golangci.yml') }}
-          restore-keys: lint-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-
+          path: ~/.cache/prek
+          key: prek-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('prek.toml', 'src/go/prek.toml', 'src/js/prek.toml', 'examples/go/prek.toml') }}
+          restore-keys: prek-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-
+      - name: Get the ISO week
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      # The week in the key makes main save a fresh analysis cache each week.
+      - name: Restore golangci-lint cache
+        uses: actions/cache/restore@v6.1.0
+        id: golangci-cache
+        with:
+          path: ~/.cache/golangci-lint
+          key: golangci-lint-${{ runner.os }}-${{ steps.week.outputs.week }}-${{ hashFiles('src/go/prek.toml', 'examples/go/prek.toml', 'src/go/go.sum', 'examples/go/go.sum', 'src/go/.golangci.yml') }}
+          restore-keys: golangci-lint-${{ runner.os }}-
+      # golangci-lint deletes each cache entry that is more than 5 days old when
+      # its first process ends. The run that saves the cache keeps that trim.
+      - name: Keep golangci-lint from trimming the restored cache
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.golangci-cache.outputs.cache-hit == 'true'
+        run: mkdir -p ~/.cache/golangci-lint && date +%s > ~/.cache/golangci-lint/trim.txt
       - name: Install prek
         run: |
           curl --proto '=https' --tlsv1.2 -LsSf https://github.com/j178/prek/releases/download/v0.4.14/prek-installer.sh | sh
@@ -93,14 +111,19 @@ jobs:
         run: prek validate-config prek.toml
       - name: Run prek
         env:
-          # The hook guards local commits; code on main has already landed.
-          PREK_SKIP: ${{ (github.ref == 'refs/heads/main') && 'no-commit-to-branch' || '' }}
+          # ci.yml checks the CLI reference (make check-generated). The branch
+          # name hook guards local commits; code on main has already landed.
+          PREK_SKIP: ${{ (github.ref == 'refs/heads/main') && 'cli-docs,no-commit-to-branch' || 'cli-docs' }}
         run: prek run --all-files --show-diff-on-failure
-      - name: Save prek and golangci-lint caches
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.lint-cache.outputs.cache-hit != 'true'
+      - name: Save prek cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.prek-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6.1.0
         with:
-          path: |
-            ~/.cache/prek
-            ~/.cache/golangci-lint
-          key: ${{ steps.lint-cache.outputs.cache-primary-key }}
+          path: ~/.cache/prek
+          key: ${{ steps.prek-cache.outputs.cache-primary-key }}
+      - name: Save golangci-lint cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.golangci-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/.cache/golangci-lint
+          key: ${{ steps.golangci-cache.outputs.cache-primary-key }}

@@ -1,10 +1,10 @@
 name: E2E
 
-# Runs only for a change that can affect the browser tests (see
-# src/js/e2e/README.md).
+# Runs only for a change that can affect the browser tests. The pull request
+# run of a draft waits for the ci-full label (see src/js/e2e/README.md).
 on:
   push:
-    branches: ['**', '!dependabot/**']
+    branches: ['**', '!dependabot/**', '!dependabot-*']
     paths: &paths
       - 'src/js/**'
       - '!src/js/test/**'
@@ -20,10 +20,13 @@ on:
       - 'docker/**'
       - 'scripts/api-docs.sh'
       - 'scripts/ci-start-phenix-ui.sh'
+      - 'scripts/ci-rebase-only.sh'
       - '.github/workflows/e2e.yml'
   pull_request:
     # closed: only to cancel this PR's runs (see concurrency); jobs skip it
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+    # main only: the plan job takes a pass for a head commit as a pass against this base
+    branches: [main]
     paths: *paths
   workflow_dispatch:
 
@@ -42,11 +45,56 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Looks for a push that only rebased the pull request after this workflow
+  # passed. In all other cases, and in any doubt, the jobs below run.
+  plan:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+      !github.event.pull_request.draft &&
+      !contains(github.event.pull_request.labels.*.name, 'ci-full')
+    name: E2E plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.rebase.outputs.run }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+      - name: Check out the repo
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for a push that only rebased
+        id: rebase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: e2e.yml
+          BASE: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: ./scripts/ci-rebase-only.sh
+
   build:
-    if: github.event.action != 'closed'
+    needs: plan
+    # Waits for a draft to be ready for review, and skips a push that only
+    # rebased. With the ci-full label, each push runs.
+    if: >-
+      !cancelled() && needs.plan.outputs.run != 'false' &&
+      github.event.action != 'closed' &&
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft ||
+      contains(github.event.pull_request.labels.*.name, 'ci-full'))
     name: Build phenix (E2E)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      ui: ${{ steps.plan.outputs.ui }}
+      suites: ${{ steps.plan.outputs.suites }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2.24.0
@@ -55,6 +103,56 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          # HEAD^1 of a pull request's merge commit is its base branch
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      # A pull request that changes no UI file skips the suites marked "ui" and
+      # the perf job. Any doubt, such as a failed git command, runs them.
+      - name: Choose the test jobs
+        id: plan
+        env:
+          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci-full') }}
+          SUITES: |
+            [
+              {
+                "name": "Smoke 1/2",
+                "id": "smoke-1",
+                "tests": "--project=store --project=builder --no-deps --grep-invert @axe --shard=1/2"
+              },
+              {
+                "name": "Smoke 2/2",
+                "id": "smoke-2",
+                "tests": "--project=store --project=builder --no-deps --grep-invert @axe --shard=2/2"
+              },
+              {
+                "name": "Firefox",
+                "id": "firefox",
+                "tests": "--project=firefox --no-deps --grep-invert @axe",
+                "ui": true
+              },
+              {
+                "name": "Axe scans",
+                "id": "axe",
+                "tests": "--grep @axe --project=read-only --project=store --project=builder --no-deps",
+                "ui": true
+              }
+            ]
+        run: |
+          # The UI, the Go files that serve its bundle, and this job's own setup.
+          ui_files=(
+            src/js ':(exclude)src/js/test'
+            ':(glob)src/go/web/*assets*.go' ':(glob)src/go/web/compress*.go'
+            src/go/web/server.go ':(exclude,glob)src/go/web/*_test.go'
+            .github/workflows/e2e.yml scripts/ci-start-phenix-ui.sh
+          )
+          ui=true
+          if [ "$FULL" != true ] && git rev-parse --quiet --verify HEAD^2 &&
+            changed=$(git diff --name-only HEAD^1 HEAD -- "${ui_files[@]}"); then
+            echo "UI files changed: ${changed:-none}"
+            [ -n "$changed" ] || ui=false
+          fi
+          suites=$(jq -c --argjson ui "$ui" 'map(select($ui or (.ui | not)))' <<< "$SUITES")
+          echo "ui=$ui" | tee -a "$GITHUB_OUTPUT"
+          echo "suites=$suites" | tee -a "$GITHUB_OUTPUT"
       # The test jobs run in the Playwright image, which holds the browsers of
       # one Playwright version. That version must be the one in the e2e lockfile.
       - name: Check the Playwright image version
@@ -90,6 +188,23 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: src/go/go.sum
+      - name: Get the ISO week
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      # The setup-go cache changes only with go.sum, so its builds get stale.
+      # main saves this one each week, with the phenix build of this job.
+      - name: Restore the Go build cache
+        uses: actions/cache/restore@v6.1.0
+        id: go-build-cache
+        with:
+          path: ~/.cache/go-build
+          key: go-e2e-build-${{ runner.os }}-${{ steps.week.outputs.week }}-${{ hashFiles('src/go/go.sum') }}
+          restore-keys: go-e2e-build-${{ runner.os }}-
+      # Go deletes each cache entry that is more than 5 days old at the end of
+      # its first build command. The run that saves the cache keeps that trim.
+      - name: Keep Go from trimming the restored cache
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.go-build-cache.outputs.cache-hit == 'true'
+        run: mkdir -p ~/.cache/go-build && date +%s > ~/.cache/go-build/trim.txt
       - name: Install system dependencies
         run: sudo apt-get update -q && sudo apt-get install -y protobuf-compiler
       - name: Install UI dependencies
@@ -113,6 +228,12 @@ jobs:
             mv bin/phenix "e2e-bin/phenix-$auth"
             echo "::endgroup::"
           done
+      - name: Save the Go build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.go-build-cache.outputs.cache-primary-key }}
       - name: Package build
         # tar keeps the executable bit, which upload-artifact drops
         run: tar -cf phenix-e2e.tar e2e-bin src/js/dist
@@ -127,6 +248,8 @@ jobs:
   test:
     name: E2E ${{ matrix.name }}
     needs: build
+    # plan is often skipped, which makes the implicit success() false.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     # About two times the slowest job seen (19 minutes, with a 15 minute npm ci stall).
     timeout-minutes: 40
@@ -138,26 +261,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # The read-only specs need an empty store, so they get a server of
-          # their own and the store specs split over two more.
-          - name: Smoke 1/3
-            id: smoke-1
-            tests: --project=read-only --grep-invert @axe
-          - name: Smoke 2/3
-            id: smoke-2
-            tests: --project=store --project=builder --no-deps --grep-invert @axe --shard=1/2
-          - name: Smoke 3/3
-            id: smoke-3
-            tests: --project=store --project=builder --no-deps --grep-invert @axe --shard=2/2
-          # Firefox runs one test at a time, in a job of its own.
-          - name: Firefox
-            id: firefox
-            tests: --project=firefox --no-deps --grep-invert @axe
-          # The @axe scans run in Chromium only.
-          - name: Axe scans
-            id: axe
-            tests: --grep @axe --project=read-only --project=store --project=builder --no-deps
+        # the build job's "Choose the test jobs" step lists them
+        include: ${{ fromJSON(needs.build.outputs.suites) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -200,11 +305,12 @@ jobs:
           name: e2e-artifacts-${{ matrix.id }}
           path: src/js/e2e/test-results
 
-  # Specs that need their own server flags. Each one runs a few seconds, so
-  # they share one job and run one after another.
+  # Specs that need an empty store or their own server flags. Each one runs a
+  # few seconds, so they share one job and run one after another.
   servers:
-    name: E2E Auth and multi-user
+    name: E2E Read-only, auth, and multi-user
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
@@ -233,7 +339,21 @@ jobs:
       # store and base directory. bin/phenix links to the binary that
       # scripts/ci-start-phenix-ui.sh starts. With E2E_AUTH_MODE set,
       # playwright.config.js runs only that mode's spec and health.spec.js.
+      - name: Run read-only tests
+        env:
+          HOME: /root
+          E2E_PORT: '3200'
+          E2E_BASE_URL: http://127.0.0.1:3200
+        run: |
+          ln -sf ../e2e-bin/phenix-disabled "$GITHUB_WORKSPACE"/bin/phenix
+          mkdir -p /tmp/phenix-base-read-only
+          "$GITHUB_WORKSPACE"/scripts/ci-start-phenix-ui.sh \
+            /tmp/phenix-read-only.bdb /tmp/phenix-ui-read-only.log \
+            --base-dir.phenix /tmp/phenix-base-read-only \
+            --unix-socket /tmp/phenix-read-only.sock
+          npx playwright test --project=read-only --grep-invert @axe --output test-results/read-only
       - name: Run auth-enabled tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         env:
           HOME: /root
           E2E_AUTH_MODE: enabled
@@ -299,6 +419,7 @@ jobs:
   perf:
     name: UI Performance (bundle budgets, Lighthouse)
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ui == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

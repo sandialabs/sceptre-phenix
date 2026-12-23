@@ -122,9 +122,9 @@ clean:
 	$(MAKE) -C examples clean
 
 # Linting, formatting, and other static checks are handled entirely by prek.
-# `check` runs the same hooks as CI: it doesn't commit any fixes it makes, but
-# fails if a hook would have changed a file. `lint` is the dev-facing alias
-# that also applies fixes.
+# `check` runs the same hooks as CI (which leaves `cli-docs` to ci.yml): it
+# doesn't commit any fixes it makes, but fails if a hook would have changed a
+# file. `lint` is the dev-facing alias that also applies fixes.
 check:
 	$(call check-command,prek,Please install prek (run 'make install-dev' or see https://prek.j178.dev/installation/))
 	prek run --all-files --show-diff-on-failure

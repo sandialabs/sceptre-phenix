@@ -5,7 +5,15 @@ name: Vulnerability scan
 on:
   pull_request:
     # closed: only to cancel this PR's runs (see concurrency); jobs skip it
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+    # what govulncheck and npm audit read; the weekly run scans all of it
+    paths:
+      - 'src/go/**'
+      - 'examples/go/**'
+      - 'src/js/**/package.json'
+      - 'src/js/**/package-lock.json'
+      - 'scripts/vuln-report.sh'
+      - '.github/workflows/security.yml'
   schedule:
     - cron: '23 7 * * 1'
   workflow_dispatch:
@@ -25,7 +33,12 @@ env:
 
 jobs:
   govulncheck:
-    if: github.event.action != 'closed'
+    # The scans only report, so a draft pull request waits until it is ready
+    # for review. With the ci-full label, each push to a draft runs.
+    if: >-
+      github.event.action != 'closed' &&
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft ||
+      contains(github.event.pull_request.labels.*.name, 'ci-full'))
     name: govulncheck (Go)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -41,23 +54,46 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: src/go/go.sum
+      # Go deletes each cache entry that is more than 5 days old at the end of
+      # its first build command, and the setup-go cache is older than that.
+      - name: Keep Go from trimming the restored cache
+        run: mkdir -p ~/.cache/go-build && date +%s > ~/.cache/go-build/trim.txt
       - name: Install system dependencies
         run: sudo apt-get update -q && sudo apt-get install -y protobuf-compiler
       - name: Generate code
         working-directory: src/go
         run: make generate
+      - name: Restore govulncheck
+        uses: actions/cache/restore@v6.1.0
+        id: govulncheck-cache
+        with:
+          path: ~/go/bin/govulncheck
+          key: govulncheck-${{ runner.os }}-${{ runner.arch }}-go${{ env.GO_VERSION }}-${{ env.GOVULNCHECK_VERSION }}
       - name: Install govulncheck
+        if: steps.govulncheck-cache.outputs.cache-hit != 'true'
         env:
           GOTOOLCHAIN: auto
-        run: |
-          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+        run: go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+      # Every pull request can read a cache of main, so only main saves.
+      - name: Save govulncheck
+        if: github.ref == 'refs/heads/main' && steps.govulncheck-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/go/bin/govulncheck
+          key: ${{ steps.govulncheck-cache.outputs.cache-primary-key }}
+      - name: Add the Go tools to PATH
+        run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Run govulncheck
         continue-on-error: true
         run: scripts/vuln-report.sh go
 
   npm-audit:
-    if: github.event.action != 'closed'
+    # The scans only report, so a draft pull request waits until it is ready
+    # for review. With the ci-full label, each push to a draft runs.
+    if: >-
+      github.event.action != 'closed' &&
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft ||
+      contains(github.event.pull_request.labels.*.name, 'ci-full'))
     name: npm audit
     runs-on: ubuntu-latest
     timeout-minutes: 10

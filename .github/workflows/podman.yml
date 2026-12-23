@@ -1,14 +1,12 @@
 name: Podman
 
 # Builds docker/Dockerfile with Podman and runs the result, so the image keeps
-# working for Podman users. It runs on every push to main, but on a pull
-# request only when the container files change. Nothing is published.
+# working for Podman users. It runs when the container files change, on a push
+# to main or a pull request into main (a draft needs the ci-full label), and
+# weekly for all other changes. Nothing is published.
 on:
   push:
     branches: [main]
-  pull_request:
-    # closed: only to cancel this PR's runs (see concurrency); jobs skip it
-    types: [opened, synchronize, reopened, closed]
     paths:
       - '.dockerignore'
       - '.github/workflows/podman.yml'
@@ -17,6 +15,21 @@ on:
       - 'docker/install-certs.sh'
       - 'podman/**'
       - 'scripts/api-docs.sh'
+      - 'scripts/ci-rebase-only.sh'
+  pull_request:
+    # closed: only to cancel this PR's runs (see concurrency); jobs skip it
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+    # main only: the plan job takes a pass for a head commit as a pass against this base
+    branches: [main]
+    paths:
+      - '.dockerignore'
+      - '.github/workflows/podman.yml'
+      - 'docker/Dockerfile'
+      - 'docker/build-webshark.sh'
+      - 'docker/install-certs.sh'
+      - 'podman/**'
+      - 'scripts/api-docs.sh'
+      - 'scripts/ci-rebase-only.sh'
   schedule:
     - cron: '47 5 * * 1'
   workflow_dispatch:
@@ -32,8 +45,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Looks for a push that only rebased the pull request after this workflow
+  # passed. In all other cases, and in any doubt, the jobs below run.
+  plan:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+      !github.event.pull_request.draft &&
+      !contains(github.event.pull_request.labels.*.name, 'ci-full')
+    name: Podman plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.rebase.outputs.run }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+      - name: Check out the repo
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for a push that only rebased
+        id: rebase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: podman.yml
+          BASE: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: ./scripts/ci-rebase-only.sh
+
   build-podman:
-    if: github.event.action != 'closed'
+    needs: plan
+    # Waits for a draft to be ready for review, and skips a push that only
+    # rebased. With the ci-full label, each push runs.
+    if: >-
+      !cancelled() && needs.plan.outputs.run != 'false' &&
+      github.event.action != 'closed' &&
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft ||
+      contains(github.event.pull_request.labels.*.name, 'ci-full'))
     name: Build and Smoke Test Podman Image
     runs-on: ubuntu-latest
     timeout-minutes: 45

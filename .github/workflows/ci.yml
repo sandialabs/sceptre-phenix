@@ -18,6 +18,7 @@ on:
       - 'Makefile'
       - 'scripts/api-docs.sh'
       - 'scripts/check-generated.sh'
+      - 'scripts/go-test-split.sh'
       - 'docs/content/cli/**'
       - 'docs/mkdocs.yml'
       - '.github/workflows/ci.yml'
@@ -56,6 +57,23 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: src/go/go.sum
+      - name: Get the ISO week
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      # The setup-go cache changes only with go.sum, so its builds get stale.
+      # main saves this one each week, with the race and coverage builds.
+      - name: Restore the Go build cache
+        uses: actions/cache/restore@v6.1.0
+        id: go-build-cache
+        with:
+          path: ~/.cache/go-build
+          key: go-test-build-${{ runner.os }}-${{ steps.week.outputs.week }}-${{ hashFiles('src/go/go.sum') }}
+          restore-keys: go-test-build-${{ runner.os }}-
+      # Go deletes each cache entry that is more than 5 days old at the end of
+      # its first build command. The run that saves the cache keeps that trim.
+      - name: Keep Go from trimming the restored cache
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.go-build-cache.outputs.cache-hit == 'true'
+        run: mkdir -p ~/.cache/go-build && date +%s > ~/.cache/go-build/trim.txt
       - name: Install system dependencies
         # tests that need qemu-img, sfdisk or mkfs fail rather than skip in CI (util/testenv)
         run: sudo apt-get update -q && sudo apt-get install -y protobuf-compiler qemu-utils fdisk dosfstools e2fsprogs
@@ -81,12 +99,15 @@ jobs:
       - name: Run tests with coverage
         working-directory: src/go
         shell: bash
-        run: make test COVERPROFILE=coverage.out 2>&1 | tee test-output.txt
-      - name: Check for dead code
-        working-directory: src/go
-        run: make deadcode
+        run: make test-split COVERPROFILE=coverage.out 2>&1 | tee test-output.txt
       - name: Check the Go example
         run: make -C examples example-go
+      - name: Save the Go build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.go-build-cache.outputs.cache-primary-key }}
       # Coverage below the minimum in .github/coverage-minimums.json only warns.
       - name: Summarize coverage
         if: ${{ !cancelled() && hashFiles('src/go/coverage.out') != '' }}
@@ -136,6 +157,10 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: src/go/go.sum
+      # Go deletes each cache entry that is more than 5 days old at the end of
+      # its first build command, and the setup-go cache is older than that.
+      - name: Keep Go from trimming the restored cache
+        run: mkdir -p ~/.cache/go-build && date +%s > ~/.cache/go-build/trim.txt
       - uses: actions/setup-node@v7.1.0
         with:
           # scripts/api-docs.sh runs the pinned Redocly CLI through npx

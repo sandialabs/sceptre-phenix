@@ -1,4 +1,4 @@
-// Proxy-auth signup flow, run in CI's E2E Auth and multi-user job;
+// Proxy-auth signup flow, run in CI's E2E Read-only, auth, and multi-user job;
 // extraHTTPHeaders plays the proxy, whose JWT the server parses unverified. It
 // needs a VITE_AUTH=proxy build and:
 //   phenix ui --jwt-signing-key proxy-jwt
