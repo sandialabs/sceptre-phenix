@@ -5,6 +5,12 @@
 
 update.cooldown_days = 30
 minimum_prek_version = "0.4.11"
+# `prek install` installs these Git hooks. conventional-pre-commit runs at the
+# commit-msg stage, so the commit-msg hook must be installed too.
+default_install_hook_types = ["pre-commit", "commit-msg"]
+# A hook with no `stages` runs only at the pre-commit stage. Without this, it
+# also runs at the commit-msg stage, on the file of the commit message.
+default_stages = ["pre-commit"]
 default_language_version.python = "3.12"
 default_language_version.golang = "1.24"
 
