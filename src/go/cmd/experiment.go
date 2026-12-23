@@ -1479,6 +1479,10 @@ func triggerExperimentApps(
 		}
 
 		err := experiment.Trigger(ctx, exp.Metadata.Name, stage, apps...)
+		if errors.Is(err, store.ErrConflict) {
+			return fmt.Errorf("unable to trigger the %s stage for apps in the %s experiment: %w", stage, exp.Metadata.Name, err)
+		}
+
 		if err != nil {
 			err := util.HumanizeError(
 				err,

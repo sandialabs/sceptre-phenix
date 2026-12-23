@@ -1,7 +1,9 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -88,11 +90,11 @@ func flagPostStart(exp *types.Experiment, app string, running bool) {
 	}
 }
 
-// flagConfigure records whether app runs its configure stage in exp and in its stored status, with the cleanup a
-// trigger queued for the app. The stored write keeps the rest of the status. So a config update or a reconfigure keeps a
-// start by another process, but experiment.Trigger writes the whole status of exp after the stage. The store has no
-// experiment while config create runs the stage, so a failed write is ignored.
-func flagConfigure(exp *types.Experiment, app string, running bool) {
+// flagStage records whether app runs its configure stage, or a stage that runTriggered runs, in exp and in its stored
+// status, with the cleanup a trigger queued for the app. The stored write keeps the rest of the status. So a config
+// update, a reconfigure or experiment.Trigger keeps a start by another process. The store has no experiment while config
+// create runs the configure stage, so a failed write is ignored.
+func flagStage(exp *types.Experiment, app string, running bool) {
 	exp.Status.SetAppRunning(app, running)
 
 	cleanup := exp.Status.AppCleanup()[app]
@@ -105,6 +107,38 @@ func flagConfigure(exp *types.Experiment, app string, running bool) {
 			s.SetAppCleanup(app, true)
 		}
 	})
+}
+
+// runTriggered calls run, the pre-start, post-launch or cleanup stage of app that a trigger runs, with the running flag
+// of app set in exp and in its stored status. Then it stores the status of app if run changed it, also when run fails:
+// a later app or the stop can need it, such as the host taps to delete. The stored writes keep the rest of the status,
+// so a start or a stop by another process during the stage stays. It returns the error of run.
+func runTriggered(exp *types.Experiment, app string, run func() error) error {
+	// a status that does not encode cannot be in the store either
+	before, _ := json.Marshal(exp.Status.AppStatus()[app])
+
+	flagStage(exp, app, true)
+
+	err := run()
+
+	exp.Status.SetAppRunning(app, false)
+
+	status := exp.Status.AppStatus()[app]
+	after, _ := json.Marshal(status)
+	stored := *exp // UpdateStatus replaces the status of stored, not of exp
+
+	storeErr := stored.UpdateStatus(func(s ifaces.ExperimentStatus) {
+		s.SetAppRunning(app, false)
+
+		if !bytes.Equal(before, after) {
+			s.SetAppStatus(app, status) // nil deletes it
+		}
+	})
+	if storeErr != nil {
+		plog.Warn(plog.TypePhenixApp, "recording triggered app", "exp", exp.Metadata.Name, "app", app, "err", storeErr)
+	}
+
+	return err
 }
 
 // releaseRunning clears the running flag of app in the stored status of exp,
@@ -608,12 +642,18 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 
 			switch options.Stage {
 			case ActionConfigure:
-				flagConfigure(exp, app.Name(), true)
+				flagStage(exp, app.Name(), true)
 
 				err = a.Configure(ctx, exp)
 
-				flagConfigure(exp, app.Name(), false)
+				flagStage(exp, app.Name(), false)
 			case ActionPreStart:
+				if options.Trigger {
+					err = runTriggered(exp, app.Name(), func() error { return a.PreStart(ctx, exp) })
+
+					break
+				}
+
 				exp.Status.SetAppRunning(app.Name(), true)
 				_ = exp.WriteToStore(true)
 
@@ -622,6 +662,12 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				exp.Status.SetAppRunning(app.Name(), false)
 				_ = exp.WriteToStore(true)
 			case ActionPostLaunch:
+				if options.Trigger {
+					err = runTriggered(exp, app.Name(), func() error { return a.PostLaunch(ctx, exp) })
+
+					break
+				}
+
 				exp.Status.SetAppRunning(app.Name(), true)
 				_ = exp.WriteToStore(true)
 
@@ -682,6 +728,12 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 					)
 				}
 			case ActionCleanup:
+				if options.Trigger {
+					err = runTriggered(exp, app.Name(), func() error { return a.Cleanup(ctx, exp) })
+
+					break
+				}
+
 				exp.Status.SetAppRunning(app.Name(), true)
 				_ = exp.WriteToStore(true)
 
@@ -719,7 +771,14 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 			}
 
 			if options.Stage == ActionCleanup {
+				pending := exp.Status.AppCleanup()[a.Name()]
 				exp.Status.SetAppCleanup(a.Name(), false)
+
+				// stored now, because a later app can fail before experiment.Trigger saves
+				if options.Trigger && pending {
+					stored := *exp // UpdateStatus replaces the status of stored, not of exp
+					_ = stored.UpdateStatus(func(s ifaces.ExperimentStatus) { s.SetAppCleanup(app.Name(), false) })
+				}
 			}
 
 			publish(a.Name(), "success", nil)

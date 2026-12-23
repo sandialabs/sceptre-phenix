@@ -458,6 +458,23 @@ The `running` stage is skipped for experiments that are not running.
 
 The stage runs in the command's own process, so press Ctrl+C to stop it.
 
+phēnix keeps a start, a stop, or a config update that occurs during a triggered
+stage. If the stage and another process changed the experiment spec in
+different ways, phēnix keeps the stored spec and the command fails with an error. The status of the
+apps is still stored. To apply the spec changes, trigger the stage again.
+
+phēnix cannot keep each change:
+
+* A start or a stop that is still in progress can replace what the stage
+  stored.
+* If the stage and another process change the status of the same app, phēnix
+  stores the status from the stage. With more than one app, this includes a
+  status stored after the app ended its stage.
+* At the end of a `post-start` stage, phēnix stores the status of the app, also
+  when the stage did not change it.
+
+If a stage fails, phēnix does not store its spec changes.
+
 **Examples:**
 
 Trigger the running stage for all apps in an experiment:

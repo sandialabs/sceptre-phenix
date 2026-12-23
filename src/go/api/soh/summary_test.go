@@ -551,6 +551,52 @@ func asStored(t rapid.TB, v any) any {
 	return decoded
 }
 
+// writeResults and writeRunFinished store only the status of the soh app, so a
+// stop that another writer stored during the checks stays, and they leave the
+// rest of the status in memory as it was.
+func TestResultsKeepAStop(t *testing.T) { //nolint:paralleltest // replaces the default store
+	const started = "2026-09-28T14:03:00Z"
+
+	for name, write := range map[string]func(*SOH, *types.Experiment){
+		"writeResults":     func(s *SOH, exp *types.Experiment) { s.writeResults(exp) },
+		"writeRunFinished": func(s *SOH, exp *types.Experiment) { s.writeRunFinished(t.Context(), exp, time.Now()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			exp := summaryExperiment(map[string]any{"custom": "kept"})
+			exp.Status.SetStartTime(started)
+			useStoredExperiment(t, exp)
+
+			err := storedExperiment(t).UpdateStatus(func(s ifaces.ExperimentStatus) {
+				s.SetStartTime("")
+				s.SetAppStatus("other", "new")
+			})
+			if err != nil {
+				t.Fatalf("UpdateStatus() error = %v", err)
+			}
+
+			s := newSOH()
+			s.status["hmi"] = HostState{Hostname: "hmi", CPULoad: "0.5"}
+
+			write(s, exp)
+
+			stored := storedExperiment(t).Status
+			if stored.StartTime() != "" || stored.AppStatus()["other"] != "new" {
+				t.Errorf("%s() stored start time %q and other app status %v, want the stop and new kept",
+					name, stored.StartTime(), stored.AppStatus()["other"])
+			}
+
+			want := asStored(t, exp.Status.AppStatus()["soh"])
+			if diff := cmp.Diff(want, stored.AppStatus()["soh"]); diff != "" {
+				t.Errorf("%s() stored soh status differs from the one in memory (-want +got):\n%s", name, diff)
+			}
+
+			if got := exp.Status.StartTime(); got != started {
+				t.Errorf("%s() changed the start time in memory to %q, want %q", name, got, started)
+			}
+		})
+	}
+}
+
 // writeRunFinished keeps the soh status, marks the app initialized, and adds the
 // run to a history of at most MaxRunHistory runs that the summary reads.
 func TestWriteRunFinishedRecordsTheRunForTheSummary(t *testing.T) { //nolint:paralleltest // replaces the default store

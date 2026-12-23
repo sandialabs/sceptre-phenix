@@ -1369,6 +1369,27 @@ func TestExpCmdTriggerAndSchedule(t *testing.T) { //nolint:paralleltest // repla
 	}
 }
 
+// expCmdConflictStore refuses each update, as when another process always changes the config first.
+type expCmdConflictStore struct {
+	store.Store
+}
+
+func (expCmdConflictStore) Update(*store.Config) error { return store.ErrConflict }
+
+// experiment trigger says that the experiment changed during the stage, and does not refer to the error log.
+func TestExpCmdTriggerConflict(t *testing.T) { //nolint:paralleltest // replaces the phenix store and minimega
+	expCmdUseStore(t, vmCmdExperiment(t, "stopped", false))
+	storetest.Use(t, expCmdConflictStore{Store: store.DefaultStore})
+	mmtest.Use(t, nil)
+	expCmdNoServer(t)
+	t.Setenv("PATH", t.TempDir())
+
+	_, _, err := expCmdOutputs("trigger", "stopped", "configure")
+	if !errors.Is(err, store.ErrConflict) {
+		t.Errorf("experiment trigger stopped configure error = %v, want %v", err, store.ErrConflict)
+	}
+}
+
 // expCmdStartStore starts experiment busy after the first list of the configs.
 type expCmdStartStore struct {
 	store.Store
