@@ -114,8 +114,7 @@ const maxStatusAttempts = 10
 // reads the status again and applies fn to it. So fn can run more than one
 // time, each time on a new status, and must give the correct result on each
 // run. The error wraps store.ErrConflict when the experiment changes on every
-// attempt. The store does not see a change of an experiment that it stored
-// before it had revisions, until the first write gives it one.
+// attempt.
 func (e *Experiment) UpdateStatus(fn func(status ifaces.ExperimentStatus)) error {
 	statusMu.Lock()
 	defer statusMu.Unlock()
