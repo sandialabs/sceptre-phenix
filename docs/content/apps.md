@@ -413,9 +413,9 @@ spec:
 
 ### serial App
 
-The `serial` app configures the serial interfaces of Linux VMs. It needs no
-scenario configuration: it reads the network interfaces of type `serial` from
-the [topology](configuration.md#topology) (see the
+The `serial` app configures the serial interfaces of Linux and Windows VMs. It
+needs no scenario configuration: it reads the network interfaces of type
+`serial` from the [topology](configuration.md#topology) (see the
 [Interface Schema](schema.md#interface-schema) for their settings).
 
 For each VM with an `os_type` of `linux` and at least one serial interface, the
@@ -462,6 +462,63 @@ spec:
 With this interface, `/dev/ttyS0` in the VM is a 9600 baud serial port. Its
 traffic reaches the other VMs that have a serial interface in the same subnet
 (`10.0.0.0/24`) with UDP port 8989.
+
+#### Windows VMs
+
+A VM with an `os_type` of `windows` joins the same bus with the same interface
+settings. The app adds two serial ports to the VM through `qemu-append`, joined
+inside its QEMU process: the application opens `COM2`, and a PowerShell bridge
+on `COM3` sends the traffic over UDP multicast from the interface address.
+Linux VMs need no change.
+
+The app injects the bridge at `/phenix/serial-bridge.ps1` and a launcher at
+`/phenix/startup/30-serial.ps1`, which the `startup` app's task runs at each
+boot when the `phenix-startup` task is installed. When that task is absent,
+the launcher is a Start Menu Startup item and runs after sign-in, so unattended
+experiments should include `phenix-startup` or use C2 startup script delivery.
+The launcher permits the multicast port for PowerShell on the serial adapter
+and source subnet in the Windows firewall. The bridge
+logs to `C:\phenix\serial-COM3.log`.
+
+* Only the first serial interface of a Windows VM is configured, always as
+  `COM2`; set `device: COM2`. COM1 and COM4 are not used.
+* Windows 7 SP1, Windows 10, and Windows 11 are supported and have been
+  tested. The startup scripts must be
+  injected: a Windows VM whose startup scripts are
+  [delivered by C2](#c2-startup-script-delivery) gets no serial setup, and the
+  app warns. The app also skips nodes with `snapshot: false` or the
+  `disable-injects` label.
+* Arguments in the VM's own `qemu-append` are kept. Do not define other
+  serial ports there (`-serial` or `isa-serial`) or with `serial-ports`: they
+  can take the same I/O ports, and the app warns when it finds them.
+* The app assigns locally administered MAC addresses to topology interfaces
+  that do not already have one. The `startup` app matches adapters by MAC,
+  ignoring unrelated adapters, and fails rather than configuring the wrong
+  interface if a topology adapter does not appear. Reconfigure an existing
+  experiment before starting it to assign missing MAC addresses.
+
+```yaml title="serial interface on Windows"
+spec:
+  nodes:
+    - type: VirtualMachine
+      general:
+        hostname: hmi-win
+      hardware:
+        os_type: windows
+        drives:
+          - image: win7.qc2
+      network:
+        interfaces:
+          - name: S0
+            vlan: SERIAL
+            address: 10.0.0.2
+            mask: 24
+            proto: static
+            type: serial
+            udp_port: 8989
+            baud_rate: 9600
+            device: COM2
+```
 
 ### vrouter App
 

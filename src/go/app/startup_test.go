@@ -25,6 +25,7 @@ import (
 	v1 "phenix/types/version/v1"
 	v2 "phenix/types/version/v2"
 	"phenix/util/mm"
+	"phenix/util/notes"
 	"phenix/util/polltest"
 	"phenix/util/pubsub"
 )
@@ -534,6 +535,292 @@ func TestStartupPreStartWindowsSkipsHostname(t *testing.T) {
 	}
 	if strings.Contains(string(content), `$host_name -ceq "win1"`) {
 		t.Fatalf("unexpected hostname comparison in windows startup script")
+	}
+}
+
+func TestWindowsSerialQEMUArgumentsPreserveUserText(t *testing.T) {
+	socket := windowsSerialSocket("exp1", "win1")
+	generated := windowsSerialQEMUArgs(socket)
+	tests := []struct {
+		name, input, want string
+	}{
+		{"generated only", generated, ""},
+		{"quoted spaces", `-smbios "type=1,product=Control  Room"  ` + " " + generated,
+			`-smbios "type=1,product=Control  Room"  `},
+		{"unrelated device", `-device virtio-rng-pci,id=` + windowsSerialArgID + `-rng`,
+			`-device virtio-rng-pci,id=` + windowsSerialArgID + `-rng`},
+		{"quoted generated text", `-smbios "` + generated + `"`, `-smbios "` + generated + `"`},
+		{"commented generated text", "# " + generated, "# " + generated},
+		{"following argument", "-enable-kvm " + generated + " -no-reboot", "-enable-kvm -no-reboot"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := withoutWindowsSerialArgs(tt.input, socket); got != tt.want {
+				t.Errorf("withoutWindowsSerialArgs() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+
+	rapid.Check(t, func(t *rapid.T) {
+		user := rapid.SampledFrom([]string{
+			`-smbios "type=1,product=Control  Room"`,
+			`-device virtio-rng-pci,id=` + windowsSerialArgID + `-rng`,
+			"-enable-kvm\t ",
+		}).Draw(t, "user")
+		if got := withoutWindowsSerialArgs(user+" "+generated, socket); got != user {
+			t.Fatalf("round trip = %q, want %q", got, user)
+		}
+	})
+}
+
+func TestWindowsSerialReconfigure(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		change func(*v1.Node)
+	}{
+		{"default apps disabled", func(n *v1.Node) { n.AnnotationsF = map[string]any{defaultAppsAnnotation: false} }},
+		{"OS changed", func(n *v1.Node) { n.HardwareF.OSTypeF = "other" }},
+		{"serial removed", func(n *v1.Node) { n.NetworkF.InterfacesF[0].TypeF = "ethernet" }},
+		{"snapshot disabled", func(n *v1.Node) { n.GeneralF.SetSnapshot(false) }},
+		{"injects disabled", func(n *v1.Node) { n.LabelsF = map[string]string{"disable-injects": ""} }},
+		{"C2 enabled", func(n *v1.Node) { n.AnnotationsF = map[string]any{startupViaCCAnnotation: true} }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			node := newStartupTestNode(t, "win1", osWindows, true, 1)
+			node.NetworkF.InterfacesF = []*v1.Interface{{NameF: "S0", TypeF: "serial"}}
+			exp, _ := newStartupTestExperiment(t, node, nil)
+			original := `-smbios "type=1,product=Control  Room"  `
+			node.AddAdvanced(qemuAppendKey, original)
+			if err := (Serial{}).Configure(t.Context(), exp); err != nil {
+				t.Fatal(err)
+			}
+			if !hasInjection(node, windowsSerialLauncherDst) || !hasInjection(node, windowsSerialBridgeDst) {
+				t.Fatal("Configure() did not add serial injections")
+			}
+			tt.change(node)
+			if err := (Serial{}).Configure(t.Context(), exp); err != nil {
+				t.Fatal(err)
+			}
+			if got := node.Advanced()[qemuAppendKey]; got != original {
+				t.Errorf("qemu-append after reconfigure = %q, want %q", got, original)
+			}
+			if hasInjection(node, windowsSerialLauncherDst) || hasInjection(node, windowsSerialBridgeDst) {
+				t.Error("reconfigure retained serial injections")
+			}
+		})
+	}
+}
+
+func TestWindowsSerialRenameAndReconfigure(t *testing.T) {
+	node := newStartupTestNode(t, "win1", osWindows, true, 1)
+	node.NetworkF.InterfacesF = []*v1.Interface{{NameF: "S0", TypeF: "serial"}}
+	exp, _ := newStartupTestExperiment(t, node, nil)
+
+	if err := (Serial{}).Configure(t.Context(), exp); err != nil {
+		t.Fatal(err)
+	}
+
+	oldSocket := windowsSerialSocket(exp.Metadata.Name, node.General().Hostname())
+	exp.Metadata.Name = "exp-renamed"
+	node.Advanced()[qemuAppendKey] = "-enable-kvm " + node.Advanced()[qemuAppendKey] +
+		` -smbios "type=1,product=Control  Room"`
+	if err := (Serial{}).Configure(t.Context(), exp); err != nil {
+		t.Fatal(err)
+	}
+
+	got := node.Advanced()[qemuAppendKey]
+	if strings.Contains(got, oldSocket) {
+		t.Errorf("reconfigure after rename retained old socket path %q: %q", oldSocket, got)
+	}
+	if count := strings.Count(got, "-chardev socket,id="+windowsSerialArgID+"0a"); count != 1 {
+		t.Errorf("reconfigure after rename has %d COM2 char devices, want 1: %q", count, got)
+	}
+	if !strings.Contains(got, "-enable-kvm") ||
+		!strings.Contains(got, `-smbios "type=1,product=Control  Room"`) {
+		t.Errorf("reconfigure after rename changed user qemu-append: %q", got)
+	}
+}
+
+func TestWindowsSerialPrependBeforeTrailingComment(t *testing.T) {
+	node := newStartupTestNode(t, "win1", osWindows, true, 1)
+	node.NetworkF.InterfacesF = []*v1.Interface{{NameF: "S0", TypeF: "serial"}}
+	exp, _ := newStartupTestExperiment(t, node, nil)
+	node.AddAdvanced(qemuAppendKey, "-enable-kvm # user comment")
+
+	if err := (Serial{}).Configure(t.Context(), exp); err != nil {
+		t.Fatal(err)
+	}
+
+	got := node.Advanced()[qemuAppendKey]
+	generated := windowsSerialQEMUArgs(windowsSerialSocket(exp.Metadata.Name, node.General().Hostname()))
+	if !strings.HasPrefix(got, generated+" ") {
+		t.Errorf("generated QEMU options were not prepended: %q", got)
+	}
+	if !strings.HasSuffix(got, "-enable-kvm # user comment") {
+		t.Errorf("user qemu-append text changed: %q", got)
+	}
+}
+
+func TestWindowsSerialPreservesUserInjections(t *testing.T) {
+	node := newStartupTestNode(t, "win1", osWindows, true, 1)
+	node.NetworkF.InterfacesF = []*v1.Interface{{NameF: "S0", TypeF: "serial"}}
+	exp, _ := newStartupTestExperiment(t, node, nil)
+	node.AddInject("/custom/serial.ps1", windowsSerialLauncherDst, "", "")
+	node.AddInject("/custom/bridge.ps1", windowsSerialBridgeDst, "", "")
+	ctx := notes.Context(t.Context(), false)
+	if err := (Serial{}).Configure(ctx, exp); err != nil {
+		t.Fatal(err)
+	}
+	if got := node.Injections(); len(got) != 2 || got[0].Src() != "/custom/serial.ps1" ||
+		got[1].Src() != "/custom/bridge.ps1" {
+		t.Errorf("Configure() changed user injections: %v", got)
+	}
+	if node.Advanced()[qemuAppendKey] != "" {
+		t.Errorf("Configure() added UARTs despite injection collisions: %q", node.Advanced()[qemuAppendKey])
+	}
+	warnings := notes.Warnings(ctx, true)
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Error(), "injection destination") {
+		t.Errorf("warnings = %v, want an injection collision warning", warnings)
+	}
+}
+
+func TestWindowsSerialInjectionEligibilityWarnings(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(*v1.Node)
+		reason string
+	}{
+		{"snapshot disabled", func(n *v1.Node) { n.GeneralF.SetSnapshot(false) }, "snapshot is disabled"},
+		{"injects disabled", func(n *v1.Node) { n.LabelsF = map[string]string{"disable-injects": ""} }, "injections are disabled"},
+		{"C2 enabled", func(n *v1.Node) { n.AnnotationsF = map[string]any{startupViaCCAnnotation: true} }, "delivered by C2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			node := newStartupTestNode(t, "win1", osWindows, true, 1)
+			node.NetworkF.InterfacesF = []*v1.Interface{{NameF: "S0", TypeF: "serial"}}
+			exp, _ := newStartupTestExperiment(t, node, nil)
+			tt.change(node)
+			ctx := notes.Context(t.Context(), false)
+			if err := (Serial{}).Configure(ctx, exp); err != nil {
+				t.Fatal(err)
+			}
+			if err := (Serial{}).PreStart(ctx, exp); err != nil {
+				t.Fatal(err)
+			}
+			if node.Advanced()[qemuAppendKey] != "" || len(node.Injections()) != 0 {
+				t.Error("ineligible node received serial configuration")
+			}
+			warnings := notes.Warnings(ctx, true)
+			if len(warnings) != 1 || !strings.Contains(warnings[0].Error(), tt.reason) {
+				t.Errorf("warnings = %v, want reason %q", warnings, tt.reason)
+			}
+		})
+	}
+}
+
+func TestWindowsSerialStartupRequiresConfiguredMACs(t *testing.T) {
+	node := newStartupTestNode(t, "win1", osWindows, true, 1)
+	node.NetworkF.InterfacesF = []*v1.Interface{{NameF: "S0", TypeF: "serial"}}
+	exp, _ := newStartupTestExperiment(t, node, nil)
+	if err := (Startup{}).PreStart(t.Context(), exp); err == nil ||
+		!strings.Contains(err.Error(), "reconfigure the experiment") {
+		t.Errorf("Startup.PreStart() = %v, want a reconfiguration error", err)
+	}
+}
+
+func TestWindowsSerialDoNotBootSkipsMACPrerequisite(t *testing.T) {
+	node := newStartupTestNode(t, "win1", osWindows, true, 1)
+	node.GeneralF.DoNotBootF = boolPtr(true)
+	node.NetworkF.InterfacesF = []*v1.Interface{{NameF: "S0", TypeF: "serial"}}
+	exp, _ := newStartupTestExperiment(t, node, nil)
+
+	if err := (Startup{}).PreStart(t.Context(), exp); err != nil {
+		t.Errorf("Startup.PreStart() = %v, want inactive VM to be skipped", err)
+	}
+}
+
+func TestWindowsSerialInjectionCollisionSkipsMACPrerequisite(t *testing.T) {
+	node := newStartupTestNode(t, "win1", osWindows, true, 1)
+	node.NetworkF.InterfacesF = []*v1.Interface{{NameF: "S0", TypeF: "serial"}}
+	exp, _ := newStartupTestExperiment(t, node, nil)
+	node.AddInject("/custom/serial.ps1", windowsSerialLauncherDst, "", "")
+	node.AddInject("/custom/bridge.ps1", windowsSerialBridgeDst, "", "")
+
+	if err := (Startup{}).PreStart(t.Context(), exp); err != nil {
+		t.Errorf("Startup.PreStart() = %v, want injection collision to skip serial MAC setup", err)
+	}
+
+	startup, err := os.ReadFile(filepath.Join(exp.Spec.BaseDir(), "startup", "win1-startup.ps1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(startup), "expectedMACs") {
+		t.Errorf("startup script enabled serial MAC mapping despite injection collision")
+	}
+}
+
+func TestWindowsSerialBridgeServicesCOMAndUDP(t *testing.T) {
+	path := filepath.Join("..", "tmpl", "templates", "serial-bridge.ps1")
+	bridge, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	content := string(bridge)
+	for _, want := range []string{
+		"$sp.BytesToRead -gt 0",
+		"$udp.Available -gt 0",
+		"$d = $udp.Receive([ref]$from)",
+		"$sp.Write($d, 0, $d.Length)",
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("serial bridge missing %q", want)
+		}
+	}
+}
+
+func TestWindowsSerialMACMappingAndLauncher(t *testing.T) {
+	node := newStartupTestNode(t, "win1", osWindows, true, 1)
+	node.NetworkF.InterfacesF = []*v1.Interface{
+		{NameF: "eth0", TypeF: "ethernet", MACF: "02-00-00-00-00-01"},
+		{NameF: "S0", TypeF: "serial", ProtoF: "static", AddressF: "10.0.0.2", MaskF: 24, UDPPortF: 8989, BaudRateF: 9600},
+	}
+	exp, mmDir := newStartupTestExperiment(t, node, nil)
+	if err := (Serial{}).Configure(t.Context(), exp); err != nil {
+		t.Fatal(err)
+	}
+	mac := node.NetworkF.InterfacesF[1].MACF
+	if mac == "" || mac == node.NetworkF.InterfacesF[0].MACF {
+		t.Fatalf("assigned MAC = %q", mac)
+	}
+	if err := (Serial{}).Configure(t.Context(), exp); err != nil {
+		t.Fatal(err)
+	}
+	if got := node.NetworkF.InterfacesF[1].MACF; got != mac {
+		t.Errorf("reconfigure MAC = %q, want %q", got, mac)
+	}
+	runStartupPreStart(t, exp, mmDir)
+	if err := (Serial{}).PreStart(t.Context(), exp); err != nil {
+		t.Fatal(err)
+	}
+	startup, err := os.ReadFile(filepath.Join(exp.Spec.BaseDir(), "startup", "win1-startup.ps1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"02-00-00-00-00-01", mac, "$_.MACAddress -eq ($mac -replace '-', ':')", "$matches.Count -ne 1"} {
+		if !strings.Contains(string(startup), want) {
+			t.Errorf("startup script missing %q", want)
+		}
+	}
+	launcher, err := os.ReadFile(filepath.Join(exp.Spec.BaseDir(), "startup", "win1-serial.ps1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"$rule.Interfaces = @($adapter.NetConnectionID)", "$rule.LocalAddresses = '224.1.0.1'",
+		"$rule.RemoteAddresses = '10.0.0.2/255.255.255.0'", "$rule.ApplicationName = Join-Path $PSHOME 'powershell.exe'"} {
+		if !strings.Contains(string(launcher), want) {
+			t.Errorf("serial launcher missing %q", want)
+		}
 	}
 }
 

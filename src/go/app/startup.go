@@ -629,6 +629,15 @@ func (s Startup) PreStart(ctx context.Context, exp *types.Experiment) error {
 		case osWindows:
 			startupFile := startupDir + "/" + node.General().Hostname() + "-startup.ps1"
 
+			if node.Launchable() && windowsSerialSetupConfigured(exp, node) {
+				for _, iface := range node.Network().Interfaces() {
+					if iface.MAC() == "" {
+						return fmt.Errorf("node %q: interface %q has no MAC address; reconfigure the experiment before starting",
+							node.General().Hostname(), iface.Name())
+					}
+				}
+			}
+
 			addStartupInject(node, startupFile, windowsStartupInjectDst, suppressStartupInjects)
 
 			// The wrapper runs every script staged in /phenix/startup, and the
@@ -643,13 +652,15 @@ func (s Startup) PreStart(ctx context.Context, exp *types.Experiment) error {
 
 			// Temporary struct to send to the Windows Startup template.
 			data := struct {
-				Node        ifaces.NodeSpec
-				Metadata    map[string]any
-				SetHostname bool
+				Node             ifaces.NodeSpec
+				Metadata         map[string]any
+				SetHostname      bool
+				SerialMACMapping bool
 			}{
-				Node:        node,
-				Metadata:    make(map[string]any),
-				SetHostname: setHostname,
+				Node:             node,
+				Metadata:         make(map[string]any),
+				SetHostname:      setHostname,
+				SerialMACMapping: windowsSerialSetupConfigured(exp, node),
 			}
 
 			// If startup app exists, see if this node has a metadata entry
