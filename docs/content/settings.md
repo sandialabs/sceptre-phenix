@@ -61,7 +61,7 @@ It is important to distinguish between the **System Configuration** and the **Da
 * **System Configuration (`config.yaml`)**: Configures the phēnix *daemon* itself. It controls *how* the service runs (e.g., log levels, API ports, storage backend connection strings).
 * **Data Store (BoltDB)**: Stores the *application state*. It holds *what* phēnix manages (e.g., defined experiments, topologies, user accounts, active VM states).
 
-Deleting `config.yaml` resets daemon behavior to defaults. Deleting the Data Store results in data loss (experiments, users, etc.).
+Deleting `config.yaml` resets daemon behavior to defaults. Delete it only while `phenix ui` is stopped (see [Do Not Delete `config.yaml`](troubleshooting.md#do-not-delete-configyaml)). Deleting the Data Store results in data loss (experiments, users, etc.).
 
 ## Store Configuration
 
@@ -80,7 +80,7 @@ phenix settings set log.level debug
 # Revert a setting to default
 phenix settings unset log.level
 
-# Reset all settings
+# Reset all settings (deletes the config file)
 phenix settings unset --all
 ```
 
@@ -90,14 +90,16 @@ duration such as `24h`, and `ui.users` takes a comma-separated list. A string
 setting, such as `ui.jwt-signing-key`, keeps the text as it is, so `0123` stays
 `0123`. The command refuses a value that does not have the type of the setting.
 
-`phenix settings set` and `phenix settings unset` change only the key. The
-comments, the key order and the other keys in the file stay. A new key goes at
-the end of its section. An empty section, such as `{}`, changes to block style
-when you set a key in it. When you unset a key that is not in the file, the
-file does not change.
+`phenix settings set` and `phenix settings unset <key>` change only the key.
+The comments, the key order and the other keys in the file stay. A new key
+goes at the end of its section. An empty section, such as `{}`, changes to
+block style when you set a key in it. When you unset a key that is not in the
+file, the file does not change.
 
 Both commands write to the config file that phēnix read, and refuse to change
-one that isn't YAML.
+one that isn't YAML. `phenix settings unset --all` deletes that file. Before
+you run it while `phenix ui` runs, see
+[Do Not Delete `config.yaml`](troubleshooting.md#do-not-delete-configyaml).
 
 ## Checking the Configuration
 
