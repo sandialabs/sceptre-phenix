@@ -14,6 +14,8 @@
 
 update.cooldown_days = 30
 minimum_prek_version = "0.4.11"
+# See the root prek.toml: without this, each hook also runs at the commit-msg stage.
+default_stages = ["pre-commit"]
 
 # Named priority aliases must be redeclared per nested project (prek 0.4.11+).
 # See the root prek.toml for the full fixers/format/lint ordering rationale.
