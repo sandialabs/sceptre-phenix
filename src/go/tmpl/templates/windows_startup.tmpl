@@ -92,16 +92,36 @@ echo 'Configuring network interfaces...'
 $wmi = $null  
 $maxRetries = 100 
 $retryCount = 0 
+{{ if .SerialMACMapping }}
+$expectedMACs = @({{ range $idx, $iface := .Node.Network.Interfaces }}{{ if $idx }}, {{ end }}{{ psQuote $iface.MAC }}{{ end }})
 Do {  
-    Start-Sleep -Milliseconds 1000  
-    $wmi = gwmi win32_NetworkAdapterConfiguration -Filter 'ipenabled = "true"' | sort -Property Description  
-    $retryCount++  
-      
-    if ($retryCount -ge $maxRetries) {  
-        Write-Host "Timeout waiting for IP-enabled network adapters"  
-        exit 1  
-    }  
-} While ($wmi -eq $null -or @($wmi).Count -lt {{ $length }})  
+    $adapters = @(gwmi win32_NetworkAdapterConfiguration -Filter 'ipenabled = "true"')
+    $wmi = @()
+    foreach ($mac in $expectedMACs) {
+        $matches = @($adapters | Where-Object { $_.MACAddress -eq ($mac -replace '-', ':') })
+        if ($matches.Count -ne 1 -or @($wmi | Where-Object { $_.Index -eq $matches[0].Index }).Count -ne 0) { break }
+        $wmi += $matches[0]
+    }
+    if ($wmi.Count -eq $expectedMACs.Count) { break }
+    $retryCount++
+    if ($retryCount -ge $maxRetries) {
+        Write-Host "Timeout waiting for topology network adapters by MAC address"
+        exit 1
+    }
+    Start-Sleep -Milliseconds 1000
+} While ($true)
+{{ if eq $length 1 }}$wmi = $wmi[0]{{ end }}
+{{ else }}
+Do {
+    Start-Sleep -Milliseconds 1000
+    $wmi = gwmi win32_NetworkAdapterConfiguration -Filter 'ipenabled = "true"' | sort -Property Description
+    $retryCount++
+    if ($retryCount -ge $maxRetries) {
+        Write-Host "Timeout waiting for IP-enabled network adapters"
+        exit 1
+    }
+} While ($wmi -eq $null -or @($wmi).Count -lt {{ $length }})
+{{ end }}
 
 {{ range $idx, $iface := .Node.Network.Interfaces }}
     {{ if and (eq $iface.Proto "static") (not $iface.QinQ) }}
@@ -142,16 +162,20 @@ Set-DnsClientServerAddress -InterfaceIndex $adapters[0].ifIndex -ServerAddresses
 echo 'Done configuring network interfaces'
 Start-Sleep -s 5
 
+{{ if .Metadata.domain_controller }}
+# Checked before the hostname: after the join, Windows can report the hostname
+# in another case, and the rename below would then reboot at every boot.
+if (Phenix-StartupStatusIs('joined-domain')) {
+    echo 'Startup script complete!'
+    Phenix-SetStartupStatus('done')
+    exit
+}
+{{ end }}
+
 # FIX: -c needed to ensure case-sensitive comparison of hostnames
 $host_name = hostname
 if ({{ if .SetHostname }}$host_name -ceq "{{ .Node.General.Hostname }}"{{ else }}$true{{ end }}) {
 {{ if .Metadata.domain_controller }}
-    if (Phenix-StartupStatusIs('joined-domain')) {
-        echo 'Startup script complete!'
-        Phenix-SetStartupStatus('done')
-        exit
-    }
-
     $domain = "{{ index .Metadata "domain_controller" "domain" }}"
     $username = "{{ index .Metadata "domain_controller" "username" }}"
     $password = {{ psQuote (index .Metadata "domain_controller" "password") }} | ConvertTo-SecureString -AsPlainText -Force
