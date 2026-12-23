@@ -9,10 +9,14 @@
 2. The frontmatter of each SKILL.md has no XML tag, such as <name>.
 3. The root AGENTS.md and each AGENTS.md below it stay, together, under the
    size at which an agent stops reading instruction files.
+4. The Claude Code plugin (.claude-plugin/marketplace.json) lists each skill
+   directory, and no directory that is not a skill. Its source is not the
+   repository root.
 
 Usage: scripts/check-agent-docs.py  (from any directory; takes no arguments)
 """
 
+import json
 import pathlib
 import re
 import subprocess
@@ -176,8 +180,39 @@ def check_agents_size():
     return problems
 
 
+def check_plugin_skills():
+    manifest = ROOT / ".claude-plugin" / "marketplace.json"
+    name = manifest.relative_to(ROOT)
+    try:
+        plugins = json.loads(manifest.read_text(encoding="utf-8"))["plugins"]
+        # A skill path is relative to the `source` directory of its plugin.
+        listed = {
+            pathlib.PurePosixPath(plugin.get("source", ".")) / skill
+            for plugin in plugins
+            for skill in plugin.get("skills", [])
+        }
+        at_root = [
+            plugin.get("name")
+            for plugin in plugins
+            # A source that is not a path, such as another repository, is an object.
+            if isinstance(plugin.get("source", "."), str)
+            and pathlib.PurePosixPath(plugin.get("source", ".")) == pathlib.PurePosixPath(".")
+        ]
+    except (OSError, ValueError, LookupError, TypeError, AttributeError) as error:
+        return [f"{name}: cannot read the `skills` list of each plugin: {error!r}"]
+    found = {pathlib.PurePosixPath("skills") / path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
+    problems = [f"{name}: the skill {skill} is not in a `skills` list" for skill in sorted(found - listed)]
+    problems += [f"{name}: {skill} is in a `skills` list, and has no SKILL.md" for skill in sorted(listed - found)]
+    problems += [
+        f"{name}: the `source` of the plugin {plugin} is the repository root, "
+        "so an install copies the whole repository"
+        for plugin in at_root
+    ]
+    return problems
+
+
 def main():
-    problems = check_skill_links() + check_skill_frontmatter() + check_agents_size()
+    problems = check_skill_links() + check_skill_frontmatter() + check_agents_size() + check_plugin_skills()
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0
