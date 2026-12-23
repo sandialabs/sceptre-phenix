@@ -62,6 +62,16 @@ under `src/js/`: the Vue 3 UI, its tests, and its build. For Builder code
 | What a component or a page draws and emits. Also a suite that mocks a module, stubs a global, or leaves storage, timers, or module state behind | Any other `test/**/*.test.js`: the Vitest `unit` project. It runs in happy-dom, each file in its own worker                                                                                                       |
 | Sizes, positions, CSS layout, the Vue Flow canvas, a journey across views                                                                       | A Playwright spec in `e2e/tests/`: happy-dom has no layout                                                                                                                                                        |
 
+- Test each rule one time, at the lowest layer that can show it. A page or
+  component test keeps one wiring test for each path, plus the tests of
+  races and focus flows.
+- Do not write a test that only restates a literal, such as hint text, the
+  order of labels, or a message string. Keep the tests of accessible names,
+  ARIA wiring, error text that a user or the server reads, and the corpora
+  that Go and JS share.
+- A test for a bug that was on `main` has a one-line comment that names the
+  bug.
+
 ### Vitest
 
 - A `unit` file that needs no DOM starts with `// @vitest-environment node`.
@@ -72,6 +82,9 @@ under `src/js/`: the Vue 3 UI, its tests, and its build. For Builder code
   page, mock what it reaches with `test/helpers/mocks.js`, and add each
   stand-in there, not in one test file. Builder tests have their own helpers
   in `test/builder/`.
+- To test one Inspector control, mount it on a small schema with
+  `mountControl` (`test/builder/inspector-mount.js`), not in the full
+  Inspector. Do not share a mount between tests through `beforeAll`.
 - Act as a user: click and type, then assert on the DOM and on `emitted()`,
   not on a method that the test calls. Use the server render for static
   output only, and keep each file in one environment.
