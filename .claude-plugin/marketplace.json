@@ -1,0 +1,21 @@
+{
+  "name": "sceptre-phenix",
+  "owner": {
+    "name": "Sandia National Laboratories"
+  },
+  "metadata": {
+    "description": "Agent skills for phēnix, the tool that defines, deploys, and manages cyber experiments on minimega"
+  },
+  "plugins": [
+    {
+      "name": "phenix",
+      "source": "./skills",
+      "description": "Skills for phēnix: run and debug experiments with the CLI and the REST API, and build disk images with phenix image",
+      "strict": false,
+      "skills": [
+        "./phenix",
+        "./phenix-image"
+      ]
+    }
+  ]
+}
