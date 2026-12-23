@@ -443,9 +443,10 @@ func SnapshotDisk(w http.ResponseWriter, r *http.Request) error {
 
 // RebaseDisk - POST /disks/rebase?disk={disk}&backing={backing}&unsafe={unsafe}
 //
-// disk and backing (empty to make disk independent) are relative to the
-// minimega files directory, or absolute, and must be inside it. The role must
-// be allowed to get backing, as disk then shows what backing holds.
+// disk and backing (empty to make disk independent, which needs unsafe=false)
+// are relative to the minimega files directory, or absolute, and must be inside
+// it. The role must be allowed to get backing, as disk then shows what backing
+// holds.
 func RebaseDisk(w http.ResponseWriter, r *http.Request) error {
 	role, _ := r.Context().Value(middleware.ContextKeyRole).(rbac.Role)
 
@@ -756,7 +757,7 @@ func diskError(err error) error {
 
 	switch {
 	case errors.Is(err, disk.ErrNotManaged), errors.Is(err, disk.ErrUnsafeName), errors.Is(err, disk.ErrWrongExtension),
-		errors.Is(err, disk.ErrInvalidSize):
+		errors.Is(err, disk.ErrInvalidSize), errors.Is(err, disk.ErrLosesData):
 		status = http.StatusBadRequest
 	case errors.Is(err, disk.ErrExists):
 		status = http.StatusConflict

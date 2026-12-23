@@ -1781,6 +1781,11 @@ func TestDiskChangesRefuseAndFail(t *testing.T) {
 		"rebase an image outside": {
 			target: "/rebase?unsafe=true&backing=&disk=" + q("/tmp/x.qc2"), role: all, wantCode: http.StatusBadRequest,
 		},
+		"rebase to independent without its data": {
+			target: "/rebase?disk=child.qc2&backing=&unsafe=true", role: all, wantCode: http.StatusBadRequest,
+			wantMessage: disk.ErrLosesData.Error(), wantAudit: "failure",
+			wantFields: map[string]any{"file.path": "{dir}/child.qc2", "phenix.disk.unsafe": true},
+		},
 		"rebase failing": {
 			target: "/rebase?disk=child.qc2&backing=base.qc2&unsafe=false", role: all, failing: true,
 			wantCode: http.StatusInternalServerError, wantMessage: qemuFailed, wantAudit: "failure",

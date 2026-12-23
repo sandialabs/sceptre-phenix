@@ -9086,7 +9086,7 @@ paths:
           in: query
           description: >-
             the new backing image, as for `disk` (empty makes the image
-            independent)
+            independent, which needs `unsafe` false)
           required: true
           example: ubuntu/base.qcow2
           schema:
@@ -9113,6 +9113,8 @@ paths:
             name minimega cannot use, or an `unsafe` that is not a boolean. Such
             a name has white space, quotes, a backslash, `#`, `$`, `,`, glob
             characters or a control character.
+            Also `unsafe` is true and `backing` is empty: the image would lose
+            the data of its backing image.
             Also a required query parameter is missing.
           content:
             application/json:

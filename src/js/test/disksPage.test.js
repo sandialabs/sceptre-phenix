@@ -1271,6 +1271,30 @@ describe('disk action requests', () => {
     });
   });
 
+  it('changes only the reference when the rebase has a new backing image', async () => {
+    axios.request.mockResolvedValue({});
+    const { wrapper, details } = await opened();
+    await runAction(details, 'Rebase');
+
+    const rebase = actionWindow(wrapper);
+    const referenceOnly = rebase.find('input[type="checkbox"]');
+    expect(referenceOnly.element.disabled).toBe(true);
+
+    await rebase.find('select').setValue(target.fullPath);
+    expect(referenceOnly.element.disabled).toBe(false);
+    await referenceOnly.setValue(true);
+
+    await rebase.find('select').setValue('');
+    expect(referenceOnly.element.disabled).toBe(true);
+    expect(referenceOnly.element.checked).toBe(false);
+    await rebase.findAll('footer button').at(-1).trigger('click');
+    expect(query(axios.request.mock.lastCall[0])).toEqual({
+      disk: path,
+      backing: '',
+      unsafe: 'false',
+    });
+  });
+
   it.each([
     ['Commit', 'post'],
     ['Rebase', 'request'],
