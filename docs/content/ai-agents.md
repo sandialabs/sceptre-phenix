@@ -118,3 +118,13 @@ something or stop a VM take, `-o json` output, and
 and `image build`, `--dry-run` has another meaning: a restart with it still
 stops the experiment. A running server has the OpenAPI document of its own
 build at `/docs/openapi.yml`, with no token.
+
+## This Documentation for Agents
+
+This site follows the [llms.txt](https://llmstxt.org) convention:
+
+* <https://phenix.sceptre.dev/llms.txt> is an index of the pages.
+* Each page is also there as Markdown: add `index.md` to its address, such
+  as <https://phenix.sceptre.dev/latest/doctor/index.md>.
+* <https://phenix.sceptre.dev/latest/llms-full.txt> is every page in one
+  file. It is large.
