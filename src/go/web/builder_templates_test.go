@@ -1330,28 +1330,10 @@ func TestBuilderTemplateRacingReplace(t *testing.T) {
 	}
 }
 
-// builderTemplateFailingStore fails each read of the template library.
-type builderTemplateFailingStore struct {
-	*memrecord.Store
-}
-
-func (s *builderTemplateFailingStore) GetRecord(namespace, key string) (store.Record, error) {
-	if namespace == bapi.NamespaceTemplates {
-		return store.Record{}, errors.New("store offline")
-	}
-
-	return s.Store.GetRecord(namespace, key) //nolint:wrapcheck // the wrapped store's answer
-}
-
 // TestBuilderTemplateListingFailure answers 500 when the store cannot read
 // the template library, which is not a damaged library.
 func TestBuilderTemplateListingFailure(t *testing.T) {
-	service, err := bapi.New(bapi.WithStore(&builderTemplateFailingStore{Store: memrecord.New()}))
-	if err != nil {
-		t.Fatalf("bapi.New returned error: %v", err)
-	}
-
-	harness := newBuilderHarnessWith(t, []builderOption{withBuilderService(service)})
+	harness := newBuilderFailingHarness(t)
 
 	recorder := harness.library(http.MethodGet, builderTemplatesRoute, builderAlice, "", "")
 	if err := builderStatusError(recorder, http.StatusInternalServerError); err != nil {

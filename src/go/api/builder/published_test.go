@@ -100,10 +100,7 @@ func TestPublishedDocumentReferenceRoundTrip(t *testing.T) {
 		t.Errorf("Reference() mismatch (-want +got):\n%s", diff)
 	}
 
-	encoded, err := ref.EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference returned error: %v", err)
-	}
+	encoded := ref.EncodeReference()
 
 	// The annotation value is the compact JSON of the reference.
 	if diff := cmp.Diff(`{"digest":"`+doc.Digest+`","id":"`+doc.ID+`"}`, encoded); diff != "" {
@@ -446,6 +443,20 @@ func TestDeletingPublishedDocumentKeepsConcurrentCopies(t *testing.T) {
 	if _, _, err := h.service.GetPublishedDocumentData(ctx, third.ID); err != nil {
 		t.Errorf("GetPublishedDocumentData(%s) of the copy stored after the listing returned error: %s",
 			third.ID, fmtErr(err))
+	}
+
+	// Another process removes the listed documents first. That is no error,
+	// and nothing is counted as removed.
+	h.store.FailDelete = func(namespace, key string) error {
+		if namespace == NamespacePublished {
+			h.store.Drop(namespace, key)
+		}
+
+		return nil
+	}
+
+	if removed, err := h.service.DeleteTargetDocuments(ctx, "topo"); err != nil || removed != 0 {
+		t.Errorf("DeleteTargetDocuments(topo) of documents that are gone = %d, %s; want 0 and no error", removed, fmtErr(err))
 	}
 }
 
@@ -1031,6 +1042,13 @@ func TestPublishedDocumentValidation(t *testing.T) {
 					tt.req.Target, tt.req.Kind, tt.req.Actor, fmtErr(err))
 			}
 		})
+	}
+
+	// The limit is on the document as it is stored, not as it was sent.
+	if _, err := h.service.PutPublishedDocument(ctx, PutPublishedDocumentRequest{
+		Target: "topo", Kind: "Topology", Actor: testActor, Document: expandingDocument(t),
+	}); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("PutPublishedDocument of a document too large when encoded error = %s, want ErrTooLarge", fmtErr(err))
 	}
 
 	if keys := h.store.Keys(NamespacePublished); len(keys) != 0 {

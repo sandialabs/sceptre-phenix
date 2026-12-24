@@ -330,7 +330,8 @@ func TestEncodeDocumentValidates(t *testing.T) {
 }
 
 // TestEncodeDocumentOfAnUnencodableSpec encodes a valid document whose device
-// spec holds a value JSON has no encoding for: EncodeDocument says why.
+// spec holds a value JSON has no encoding for: EncodeDocument, and the
+// encoding of a snapshot, say why.
 func TestEncodeDocumentOfAnUnencodableSpec(t *testing.T) {
 	doc := builder.NewDocument("topo")
 	doc.Nodes = append(doc.Nodes, builder.Node{
@@ -347,6 +348,13 @@ func TestEncodeDocumentOfAnUnencodableSpec(t *testing.T) {
 	data, err := EncodeDocument(doc)
 	if data != nil || err == nil || !strings.Contains(err.Error(), "unsupported value: NaN") {
 		t.Errorf("EncodeDocument(spec with NaN) = %q, %v; want nil and an unsupported value error", data, err)
+	}
+
+	var unsupported *json.UnsupportedValueError
+
+	load, err := encodePayload(doc)
+	if load != nil || !errors.Is(err, ErrInvalid) || !errors.As(err, &unsupported) {
+		t.Errorf("encodePayload(spec with NaN) = %+v, %s; want nil and ErrInvalid with the unsupported value", load, fmtErr(err))
 	}
 }
 

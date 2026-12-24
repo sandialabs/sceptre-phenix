@@ -249,6 +249,13 @@ func TestBuiltinLayerSetIsReadOnly(t *testing.T) {
 		t.Errorf("DeleteLayerSet(%s) = %v, want ErrForbidden", purdue.ID, err)
 	}
 
+	// No stored set can take the ID of a built-in one.
+	for _, set := range builder.BuiltinLayerSets() {
+		if ValidID(set.ID) {
+			t.Errorf("ValidID(%q) of a built-in set = true, want false", set.ID)
+		}
+	}
+
 	if h.store.Count(NamespaceLayerSets) != 0 {
 		t.Errorf("layer set records after reading the built-in set = %v, want none", h.store.Keys(NamespaceLayerSets))
 	}
@@ -366,6 +373,8 @@ func TestLayerSetLibrarySkipsDamagedRecords(t *testing.T) {
 		"set/version": `{"id":"version","name":"x","layers":[{"id":1,"label":"a"}],"version":0}`,
 		"set/invalid": `{"id":"invalid","name":"x","layers":[],"version":1}`,
 		"set/user":    `{"id":"user","name":"x","layers":[{"id":1,"label":"a"}],"version":1,"createdBy":"a\nb"}`,
+		"set/updater": `{"id":"updater","name":"x","layers":[{"id":1,"label":"a"}],"version":1,"updatedBy":"a\nb"}`,
+		"set/_id":     `{"id":"_id","name":"x","layers":[{"id":1,"label":"a"}],"version":1}`,
 	} {
 		if _, err := h.store.CreateRecord(NamespaceLayerSets, key, []byte(value)); err != nil {
 			t.Fatalf("CreateRecord(%s) returned error: %v", key, err)
@@ -377,8 +386,8 @@ func TestLayerSetLibrarySkipsDamagedRecords(t *testing.T) {
 		t.Fatalf("ListLayerSets returned error: %v", err)
 	}
 
-	if damaged != 6 {
-		t.Errorf("ListLayerSets damaged = %d, want 6", damaged)
+	if damaged != 8 {
+		t.Errorf("ListLayerSets damaged = %d, want 8", damaged)
 	}
 
 	if diff := cmp.Diff([]string{builder.BuiltinPurdueLayerSetID, created.ID}, layerSetIDs(sets)); diff != "" {
@@ -387,6 +396,32 @@ func TestLayerSetLibrarySkipsDamagedRecords(t *testing.T) {
 
 	if _, err := h.service.GetLayerSet(ctx, "broken"); !errors.Is(err, ErrCorrupt) {
 		t.Errorf("GetLayerSet(broken) = %v, want ErrCorrupt", err)
+	}
+
+	// The tag of the refused delete is the one that deletes the record.
+	var stale *LayerSetStaleError
+	if err := h.service.DeleteLayerSet(ctx, "broken", `"1"`); !errors.As(err, &stale) {
+		t.Fatalf("DeleteLayerSet(broken) with another tag = %v, want a LayerSetStaleError", err)
+	}
+
+	if err := h.service.DeleteLayerSet(ctx, "broken", stale.ETag); err != nil {
+		t.Errorf("DeleteLayerSet(broken, %s) returned error: %v", stale.ETag, err)
+	}
+
+	if _, err := h.service.GetLayerSet(ctx, "broken"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("GetLayerSet(broken) after the delete = %v, want ErrNotFound", err)
+	}
+
+	// A default whose set cannot be read is no default, with its own tag.
+	chosen, err := h.service.SetDefaultLayerSet(ctx, created.ID, RevisionETag(0))
+	if err != nil {
+		t.Fatalf("SetDefaultLayerSet(%s) returned error: %v", created.ID, err)
+	}
+
+	h.store.SetValue(NamespaceLayerSets, layerSetKey(created.ID), []byte("{"))
+
+	if got, err := h.service.DefaultLayerSet(ctx); err != nil || got != (LayerSetDefault{ID: "", ETag: chosen.ETag}) {
+		t.Errorf("DefaultLayerSet() of a damaged set = %+v, %v; want no ID and the tag %s", got, err, chosen.ETag)
 	}
 }
 
@@ -817,48 +852,109 @@ func TestLayerSetWritesThatFail(t *testing.T) {
 	}
 }
 
-// TestSetDefaultLayerSetLosesToAnotherChoice makes another writer choose a
-// default between the read and the write. The choice is refused with the tag
-// of the other one, which stays.
-func TestSetDefaultLayerSetLosesToAnotherChoice(t *testing.T) {
-	h := newHarness(t)
-	ctx := context.Background()
+// TestSetDefaultLayerSetLosesToAnotherWriter makes another writer choose,
+// change or remove the default between the read and the write. The choice is
+// refused with the tag of what the other writer left, which stays.
+func TestSetDefaultLayerSetLosesToAnotherWriter(t *testing.T) {
+	purdue := []byte(`{"layerSet":"` + builder.BuiltinPurdueLayerSetID + `"}`)
 
-	created, err := h.service.CreateLayerSet(ctx, testActor, testLayerSet("Plant"))
-	if err != nil {
-		t.Fatalf("CreateLayerSet(Plant) returned error: %v", err)
+	for _, tt := range []struct {
+		name string
+		// chosen is set when there is a default before both writers.
+		chosen bool
+		other  func(h *testHarness) error
+		// want is the default the other writer leaves.
+		want string
+	}{
+		{
+			name: "chooses",
+			other: func(h *testHarness) error {
+				_, err := h.store.CreateRecord(NamespaceLayerSets, layerSetDefaultKey, purdue)
+
+				return err
+			},
+			want: builder.BuiltinPurdueLayerSetID,
+		},
+		{
+			name: "changes", chosen: true,
+			other: func(h *testHarness) error {
+				_, err := h.store.UpdateRecord(NamespaceLayerSets, layerSetDefaultKey, purdue, store.AnyRevision)
+
+				return err
+			},
+			want: builder.BuiltinPurdueLayerSetID,
+		},
+		{
+			name: "removes", chosen: true,
+			other: func(h *testHarness) error {
+				return h.store.DeleteRecord(NamespaceLayerSets, layerSetDefaultKey, store.AnyRevision)
+			},
+			want: "",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			ctx := t.Context()
+
+			created, err := h.service.CreateLayerSet(ctx, testActor, testLayerSet("Plant"))
+			if err != nil {
+				t.Fatalf("CreateLayerSet(Plant) returned error: %v", err)
+			}
+
+			before := LayerSetDefault{ID: "", ETag: RevisionETag(0)}
+
+			if tt.chosen {
+				if before, err = h.service.SetDefaultLayerSet(ctx, created.ID, before.ETag); err != nil {
+					t.Fatalf("SetDefaultLayerSet(%s) returned error: %v", created.ID, err)
+				}
+			}
+
+			written := false
+			interleave := func(namespace, key string) error {
+				if namespace != NamespaceLayerSets || key != layerSetDefaultKey || written {
+					return nil
+				}
+
+				written = true
+
+				return tt.other(h)
+			}
+
+			h.store.BeforeCreate, h.store.BeforeUpdate = interleave, interleave
+
+			_, err = h.service.SetDefaultLayerSet(ctx, created.ID, before.ETag)
+
+			left, readErr := h.service.DefaultLayerSet(ctx)
+			if readErr != nil || !written || left.ID != tt.want || left.ETag == before.ETag {
+				t.Errorf("DefaultLayerSet() after the lost choice = %+v, %v; want %q with a new tag", left, readErr, tt.want)
+			}
+
+			var stale *LayerSetStaleError
+			if !errors.As(err, &stale) {
+				t.Fatalf("SetDefaultLayerSet(%s) racing another writer = %v, want a LayerSetStaleError", created.ID, err)
+			}
+
+			if diff := cmp.Diff(LayerSetStaleError{ID: layerSetDefaultKey, ETag: left.ETag}, *stale); diff != "" {
+				t.Errorf("SetDefaultLayerSet(%s) racing another writer refusal mismatch (-want +got):\n%s", created.ID, diff)
+			}
+		})
+	}
+}
+
+// TestLayerSetReadsThatFail asserts a library that cannot be read is neither
+// an empty library nor one without a default.
+func TestLayerSetReadsThatFail(t *testing.T) {
+	failure := errors.New("disk failure")
+	service, faults := newCleanupFaultService(t, newHarness(t))
+	faults.failList = func(string) error { return failure }
+	faults.failGet = func(string, string) error { return failure }
+
+	if sets, _, err := service.ListLayerSets(t.Context()); !errors.Is(err, failure) || sets != nil {
+		t.Errorf("ListLayerSets = %v, %v; want no sets and %v", layerSetIDs(sets), err, failure)
 	}
 
-	var other store.Record
-
-	writing := false
-	h.store.BeforeCreate = func(namespace, at string) error {
-		if namespace != NamespaceLayerSets || at != layerSetDefaultKey || writing {
-			return nil
-		}
-
-		writing = true
-
-		record, err := h.store.CreateRecord(namespace, at, []byte(`{"layerSet":"`+builder.BuiltinPurdueLayerSetID+`"}`))
-		other = record
-
-		return err
-	}
-
-	_, err = h.service.SetDefaultLayerSet(ctx, created.ID, `"0"`)
-
-	var stale *LayerSetStaleError
-	if !errors.As(err, &stale) {
-		t.Fatalf("SetDefaultLayerSet(%s) racing another choice = %v, want a LayerSetStaleError", created.ID, err)
-	}
-
-	if diff := cmp.Diff(LayerSetStaleError{ID: layerSetDefaultKey, ETag: RevisionETag(other.Revision)}, *stale); diff != "" {
-		t.Errorf("SetDefaultLayerSet(%s) racing another choice refusal mismatch (-want +got):\n%s", created.ID, diff)
-	}
-
-	want := LayerSetDefault{ID: builder.BuiltinPurdueLayerSetID, ETag: RevisionETag(other.Revision)}
-	if got, err := h.service.DefaultLayerSet(ctx); err != nil || got != want {
-		t.Errorf("DefaultLayerSet() after the lost choice = %+v, %v; want %+v, nil", got, err, want)
+	if choice, err := service.DefaultLayerSet(t.Context()); !errors.Is(err, failure) || choice != (LayerSetDefault{}) {
+		t.Errorf("DefaultLayerSet() = %+v, %v; want no choice and %v", choice, err, failure)
 	}
 }
 

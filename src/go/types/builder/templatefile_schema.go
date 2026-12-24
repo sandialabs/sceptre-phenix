@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -16,20 +15,14 @@ const exampleCollectionName = "Plant floor"
 
 // TemplateFileSchema returns the self-contained JSON Schema of a template file (see [TemplateFile]) as a freshly built map.
 // [TemplateFile.Validate] checks what JSON Schema cannot express: names that differ only in case, and icon PNG bytes.
-func TemplateFileSchema() (map[string]any, error) {
-	defs, err := PhenixDefs()
-	if err != nil {
-		return nil, err
-	}
-
+func TemplateFileSchema() map[string]any {
+	defs := PhenixDefs()
 	pool := builderDefs()
 	pool[defTemplateFileTemplate] = templateFileTemplateDef()
 
 	root := objectDef([]string{schemaKey, keyName, keyTemplates}, templateFileProperties())
 
-	if err := addReferencedDefs(defs, pool, root); err != nil {
-		return nil, fmt.Errorf("building the template file schema: %w", err)
-	}
+	addReferencedDefs(defs, pool, root)
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = TemplateFileSchemaURI
@@ -38,32 +31,27 @@ func TemplateFileSchema() (map[string]any, error) {
 		"reads it from its template directory at start."
 	root["$defs"] = defs
 
-	return root, nil
+	return root
 }
 
 // addReferencedDefs copies into defs each definition of pool that value refers to, directly or through other definitions.
-// A name that defs already holds stays. A reference to a definition that neither map holds is an error.
-func addReferencedDefs(defs, pool map[string]any, value any) error {
+// A name that defs already holds stays. A reference to a definition that neither map holds adds nothing:
+// TestSchemaHasNoUnresolvedReferences finds one in a Builder schema.
+func addReferencedDefs(defs, pool map[string]any, value any) {
 	pending := localRefs(value, nil)
 
 	for len(pending) > 0 {
 		name := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
 
-		if _, held := defs[name]; held {
-			continue
-		}
-
 		def, found := pool[name]
-		if !found {
-			return fmt.Errorf("a reference names $defs/%s, which no definition has", name)
+		if _, held := defs[name]; held || !found {
+			continue
 		}
 
 		defs[name] = def
 		pending = localRefs(def, pending)
 	}
-
-	return nil
 }
 
 // localRefs appends to names the definition name of every local reference
@@ -91,18 +79,8 @@ func localRefs(value any, names []string) []string {
 
 // TemplateFileSchemaJSON returns [TemplateFileSchema] as deterministic,
 // indented JSON.
-func TemplateFileSchemaJSON() ([]byte, error) {
-	schema, err := TemplateFileSchema()
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := json.MarshalIndent(schema, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("marshaling the template file schema: %w", err)
-	}
-
-	return data, nil
+func TemplateFileSchemaJSON() []byte {
+	return schemaJSON(TemplateFileSchema())
 }
 
 // templateFileProperties returns the schemas of the fields of a template

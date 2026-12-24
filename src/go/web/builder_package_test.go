@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	bapi "phenix/api/builder"
 	"phenix/api/disk"
 	"phenix/store"
 	bdoc "phenix/types/builder"
@@ -477,6 +479,91 @@ func TestBuilderBuildPackageLeavesOutWhatCannotBeListed(t *testing.T) {
 	}
 }
 
+// TestBuilderPackageOfAPlainDocument packages and resolves a document that
+// has no source, scenario, app or disk image.
+func TestBuilderPackageOfAPlainDocument(t *testing.T) {
+	harness := newBuilderHarnessWith(t, []builderOption{withBuilderApps(func() []string {
+		t.Error("the server listed its apps for a package that needs none")
+
+		return nil
+	})})
+
+	document := bdoc.NewDocument("plain")
+	document.Source = nil
+
+	status, response := buildBuilderPackage(t, harness, nil, document, "scenarios", "topologies", "images")
+	if status != http.StatusOK {
+		t.Fatalf("POST /builder/package of a plain document: status = %d, want %d", status, http.StatusOK)
+	}
+
+	if len(response.Warnings) != 0 {
+		t.Errorf("POST /builder/package of a plain document: warnings = %+v, want none", response.Warnings)
+	}
+
+	if status, dependencies := resolveBuilderPackage(t, harness, nil, response.Package); status != http.StatusOK || len(dependencies) != 0 {
+		t.Errorf("POST /builder/package/resolve of a plain document = %d %+v, want %d and nothing", status, dependencies, http.StatusOK)
+	}
+}
+
+// TestBuilderPackageReadFailures answers 500, and not that the server lacks
+// it, when a config or an icon that a package names cannot be read.
+func TestBuilderPackageReadFailures(t *testing.T) {
+	document := builderPackageDocument(t, []string{"pkg-sc"}, []string{"pkg-inc"})
+	bodies := map[string]string{
+		"/builder/package": builderJSON(t, map[string]any{
+			"document": document, "include": []string{builderPackageScenarios, builderPackageTopologies, builderPackageIcons},
+		}),
+		"/builder/package/resolve": builderJSON(t, bdoc.NewPackage(document, bdoc.PackageContents{})),
+	}
+
+	for _, tt := range []struct {
+		// config is the config that cannot be read, or "" for the icons.
+		config, message string
+	}{
+		{config: "Scenario/pkg-sc", message: "unable to inspect config Scenario/pkg-sc"},
+		{config: "Topology/pkg-inc", message: "unable to inspect config Topology/pkg-inc"},
+		{config: "", message: "unable to read custom icon " + builderPackageIcon},
+	} {
+		harness := newBuilderHarness(t)
+
+		if tt.config == "" {
+			harness.records.beforeRead = builderRecordsDown(bapi.NamespaceIcons)
+		}
+
+		harness.reroute(withBuilderConfigs(harness.listConfigs, func(name string) (*store.Config, error) {
+			if name == tt.config {
+				return nil, errors.New("the config store is down")
+			}
+
+			return nil, store.ErrNotExist
+		}))
+
+		for path, body := range bodies {
+			status, refusal := builderPackageRefusal(t, harness, path, body)
+			if status != http.StatusInternalServerError || refusal.Message != tt.message {
+				t.Errorf("POST %s = %d %q, want %d %q", path, status, refusal.Message, http.StatusInternalServerError, tt.message)
+			}
+		}
+	}
+}
+
+// TestBuilderBuildPackageThatDoesNotEncode answers 500 for a stored scenario
+// that holds a value no JSON can.
+func TestBuilderBuildPackageThatDoesNotEncode(t *testing.T) {
+	scenario := namedScenario(t, "pkg-nan", "")
+	scenario.Spec = map[string]any{"apps": []any{map[string]any{"name": "app", "metadata": map[string]any{"rate": math.NaN()}}}}
+
+	harness := newBuilderHarness(t, scenario)
+	body := builderJSON(t, map[string]any{
+		"document": builderPackageDocument(t, []string{"pkg-nan"}, nil), "include": []string{"scenarios"},
+	})
+
+	status, refusal := builderPackageRefusal(t, harness, "/builder/package", body)
+	if want := "unable to encode the Builder package"; status != http.StatusInternalServerError || refusal.Message != want {
+		t.Errorf("packaging pkg-nan = %d %q, want %d %q", status, refusal.Message, http.StatusInternalServerError, want)
+	}
+}
+
 // bapiDocumentAnnotationForTest is the Builder's own annotation a stored
 // topology names its published document by.
 const bapiDocumentAnnotationForTest = "builder-doc"
@@ -534,7 +621,7 @@ func builderResolvePackage(t *testing.T, harness *builderHarness) *bdoc.Package 
 	topology := builderConfig(t, builderKindTopology, "pkg-inc")
 
 	document := builderPackageDocument(t,
-		[]string{"pkg-same", "pkg-diff", "pkg-new", "pkg-listed"}, []string{"pkg-inc"})
+		[]string{"pkg-same", "pkg-diff", "pkg-new", "pkg-listed", "pkg-held"}, []string{"pkg-inc"})
 	document.Icons = map[string]bdoc.Icon{
 		builderPackageIcon: {Data: base64.StdEncoding.EncodeToString(builderIconPNG(t, 4, 4, 7))},
 		"pkg-other":        {Data: base64.StdEncoding.EncodeToString(builderIconPNG(t, 4, 4, 9))},
@@ -554,7 +641,7 @@ func builderResolvePackage(t *testing.T, harness *builderHarness) *bdoc.Package 
 		Images:         true,
 	})
 
-	pkg.Requirements.Icons = []string{builderPackageIcon, "pkg-other", "pkg-absent", "pkg-unknown"}
+	pkg.Requirements.Icons = []string{builderPackageIcon, "pkg-other", "pkg-absent", "pkg-unknown", "pkg-held"}
 	pkg.Requirements.Templates = []string{"Edge router"}
 	pkg.Requirements.Apps = []string{"pkg-app", "ghost-app"}
 	pkg.Requirements.Files = []string{"/phenix/injects/a.boot"}
@@ -592,9 +679,9 @@ func newBuilderResolveHarnessWith(t *testing.T, disks func() ([]disk.Details, er
 	harness := newBuilderHarnessWith(t, []builderOption{
 		withBuilderDisks(disks),
 		withBuilderApps(func() []string { return []string{"pkg-app", "ntp"} }),
-	}, namedScenario(t, "pkg-same", "topo"), namedScenario(t, "pkg-diff", "topo"))
+	}, namedScenario(t, "pkg-same", "topo"), namedScenario(t, "pkg-diff", "topo"), namedScenario(t, "pkg-held", "topo"))
 
-	for name, seed := range map[string]int{builderPackageIcon: 7, "pkg-other": 8} {
+	for name, seed := range map[string]int{builderPackageIcon: 7, "pkg-other": 8, "pkg-held": 9} {
 		if recorder := harness.postIcon(builderAlice, name, builderIconPNG(t, 4, 4, seed)); recorder.Code != http.StatusCreated {
 			t.Fatalf("adding icon %s: status = %d", name, recorder.Code)
 		}
@@ -606,6 +693,7 @@ func newBuilderResolveHarnessWith(t *testing.T, disks func() ([]disk.Details, er
 func TestBuilderResolvePackage(t *testing.T) {
 	harness := newBuilderResolveHarness(t, nil)
 	pkg := builderResolvePackage(t, harness)
+	pkg.Requirements.Images = append(pkg.Requirements.Images, bdoc.PackageImage{Name: "spare.qc2", UsedBy: []string{}})
 
 	status, dependencies := resolveBuilderPackage(t, harness, nil, pkg)
 	if status != http.StatusOK {
@@ -622,14 +710,17 @@ func TestBuilderResolvePackage(t *testing.T) {
 		"scenario/pkg-diff":            {builderDependencyDifferent, true},
 		"scenario/pkg-new":             {builderDependencyMissing, true},
 		"scenario/pkg-listed":          {builderDependencyMissing, false},
+		"scenario/pkg-held":            {builderDependencyPresent, false},
 		"topology/pkg-inc":             {builderDependencyMissing, true},
 		"template/Edge router":         {builderDependencyPresent, true},
 		"icon/pkg-icon":                {builderDependencyPresent, true},
 		"icon/pkg-other":               {builderDependencyDifferent, true},
 		"icon/pkg-absent":              {builderDependencyMissing, true},
 		"icon/pkg-unknown":             {builderDependencyMissing, false},
+		"icon/pkg-held":                {builderDependencyPresent, false},
 		"image//phenix/images/pkg.qc2": {builderDependencyPresent, false},
 		"image/gone.qc2":               {builderDependencyMissing, false},
+		"image/spare.qc2":              {builderDependencyMissing, false},
 		"app/pkg-app":                  {builderDependencyPresent, false},
 		"app/ghost-app":                {builderDependencyMissing, false},
 		"file//phenix/injects/a.boot":  {builderDependencyUnknown, false},
@@ -646,9 +737,14 @@ func TestBuilderResolvePackage(t *testing.T) {
 		t.Errorf("POST /builder/package/resolve: dependencies mismatch (-want +got):\n%s", diff)
 	}
 
-	// The detail names the device that uses the image.
-	if got, want := dependencies["image//phenix/images/"+builderPackageImage].Detail, "Devices that use it: "+builderPackageHost+"."; got != want {
-		t.Errorf("POST /builder/package/resolve: detail of image /phenix/images/%s = %q, want %q", builderPackageImage, got, want)
+	// The detail names the devices that use the image, when there are any.
+	for name, want := range map[string]string{
+		"/phenix/images/" + builderPackageImage: "Devices that use it: " + builderPackageHost + ".",
+		"spare.qc2":                             "This server has no disk image of this name.",
+	} {
+		if got := dependencies["image/"+name].Detail; got != want {
+			t.Errorf("POST /builder/package/resolve: detail of image %s = %q, want %q", name, got, want)
+		}
 	}
 
 	if harness.configWrites != 0 {
@@ -707,6 +803,13 @@ func TestBuilderResolvePackageAsTheRoleMayList(t *testing.T) {
 			want: map[string][2]string{
 				"icon/" + builderPackageIcon: {builderDependencyPresent}, "icon/pkg-other": {builderDependencyDifferent},
 				"icon/pkg-absent": {builderDependencyMissing}, "scenario/pkg-same": {builderDependencyPresent},
+			},
+		},
+		"without the list permission of the kinds": {
+			role: builderRole(configs),
+			want: map[string][2]string{
+				"scenario/pkg-same": {builderDependencyUnknown, "Your role cannot read the Scenario config of this name."},
+				"topology/pkg-inc":  {builderDependencyUnknown, "Your role cannot read the Topology config of this name."},
 			},
 		},
 		"images and apps not allowed by name": {
@@ -988,6 +1091,7 @@ func TestSameBuilderSpec(t *testing.T) {
 		{name: "another value", left: map[string]any{"n": 1}, right: map[string]any{"n": 2}},
 		{name: "another key", left: map[string]any{"n": 1}, right: map[string]any{"m": 1}},
 		{name: "a value JSON cannot encode", left: map[string]any{"f": func() {}}, right: map[string]any{"f": func() {}}},
+		{name: "such a value on one side", left: map[string]any{}, right: map[string]any{"f": func() {}}},
 	}
 
 	for _, tt := range tests {
@@ -999,11 +1103,16 @@ func TestSameBuilderSpec(t *testing.T) {
 	}
 }
 
-// TestBuilderConfigDependencyOfNoConfigName checks no config for a name that
-// cannot be the name of one, and reads nothing.
+// TestBuilderConfigDependencyOfNoConfigName checks and packages no config for a
+// name that cannot be the name of one, and reads nothing.
 func TestBuilderConfigDependencyOfNoConfigName(t *testing.T) {
 	api := &builderAPI{}
 	actor := builderActor{user: builderAlice, role: *builderFullRole()}
+
+	config, err := api.packagedConfig(actor, builderKindTopology, builderTopologies, "two words")
+	if !errors.Is(err, errBuilderPackageUnreadable) || config != nil {
+		t.Errorf("packagedConfig(Topology two words) = %v, %v, want nil and %v", config, err, errBuilderPackageUnreadable)
+	}
 
 	for _, kind := range []string{builderSourceScenario, builderSourceTopology} {
 		got, err := api.configDependency(actor, kind, "two words", nil)

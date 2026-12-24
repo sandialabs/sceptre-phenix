@@ -444,6 +444,73 @@ func TestDesignWarningsSkipInterfacesWithoutIPv4(t *testing.T) {
 	}
 }
 
+// A network gets the warning that no interface owns its gateway only for an IPv4 gateway that its
+// subnet, when it has one, can hold. Validate refuses each other gateway.
+func TestDesignWarningsGatewayWithoutOwner(t *testing.T) {
+	for name, test := range map[string]struct {
+		subnet, gateway string
+		want            bool
+	}{
+		"in the subnet":                  {subnet: "10.0.0.0/24", gateway: "10.0.0.9", want: true},
+		"outside the subnet":             {subnet: "10.0.0.0/24", gateway: "10.0.1.9", want: false},
+		"a subnet that is not a network": {subnet: "10.0.0.5/24", gateway: "10.0.0.9", want: false},
+		"no subnet":                      {subnet: "", gateway: "10.0.0.9", want: true},
+		"IPv6":                           {subnet: "", gateway: "2001:db8::9", want: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			doc := loadDocumentFixture(t, "document.json")
+			doc.Networks[0].Subnet = test.subnet
+			doc.Networks[0].Gateway = test.gateway
+
+			got := len(warningFields(doc, builder.CodeNetworkGatewayUnowned)) == 1
+			if got != test.want {
+				t.Errorf("DesignWarnings() of gateway %q and subnet %q has %s = %t, want %t",
+					test.gateway, test.subnet, builder.CodeNetworkGatewayUnowned, got, test.want)
+			}
+		})
+	}
+}
+
+// Nodes without their payload, and connections that lead nowhere, change no warning about the other
+// nodes of a document that Validate refuses.
+func TestDesignWarningsOfBrokenNodes(t *testing.T) {
+	doc := loadDocumentFixture(t, "document.json")
+	router := nodeByHostname(t, doc, "router")
+	router.Device.Spec["type"] = "Router"
+	router.Device.Spec["hardware"].(map[string]any)["os_type"] = "vyatta"
+	router.Device.Spec["labels"] = map[string]any{"ntp-server": "eth0"}
+
+	want := doc.DesignWarnings()
+	if len(want) == 0 {
+		t.Fatal("DesignWarnings() = none, want warnings about the router")
+	}
+
+	doc.Nodes = append(doc.Nodes,
+		builder.Node{ID: "no-device", Kind: builder.NodeKindDevice},
+		builder.Node{ID: "no-switch", Kind: builder.NodeKindSwitch},
+		builder.Node{ID: "lost-switch", Kind: builder.NodeKindSwitch, Switch: &builder.Switch{NetworkID: "missing"}},
+	)
+	doc.Edges = append(doc.Edges,
+		builder.Edge{ID: "no-source", SourceNodeID: "missing", TargetNodeID: idSwExp, NetworkID: idNetExp},
+		builder.Edge{
+			ID: "lost-network", SourceNodeID: idDevRouter, SourceHandleID: idHRouterEth1,
+			TargetNodeID: "lost-switch", NetworkID: "missing",
+		},
+	)
+
+	if err := doc.Validate(); !errors.Is(err, builder.ErrInvalidDocument) {
+		t.Fatalf("Validate() = %v, want ErrInvalidDocument", err)
+	}
+
+	if diff := cmp.Diff(want, doc.DesignWarnings()); diff != "" {
+		t.Errorf("DesignWarnings() mismatch (-want +got):\n%s", diff)
+	}
+
+	if got := doc.FindDevice("missing"); got != nil {
+		t.Errorf("FindDevice(missing) = %+v, want nil", got)
+	}
+}
+
 // warningFields returns the field of each design warning of doc with the code.
 func warningFields(doc *builder.Document, code builder.Code) []string {
 	fields := []string{}
@@ -574,8 +641,16 @@ func TestDesignWarningsNTPServerReadsPublishedVLANs(t *testing.T) {
 			},
 			want: []string{"spec.labels.ntp-server"},
 		},
+		"a connection of an interface that the spec lacks": {
+			edit: func(doc *builder.Document, ifaces []any) []any {
+				doc.Edges = append(doc.Edges, connection(idSwExp, ""))
+
+				return ifaces[:1]
+			},
+			want: []string{"spec.labels.ntp-server"},
+		},
 		"an interface that is not an object": {
-			edit: func(_ *builder.Document, ifaces []any) []any { return []any{ifaces[0], "mgmt"} },
+			edit: func(_ *builder.Document, ifaces []any) []any { return []any{"mgmt", ifaces[0]} },
 			want: []string{"spec.labels.ntp-server"},
 		},
 	} {

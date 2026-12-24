@@ -211,13 +211,8 @@ func projectedDevice(node *Node) bool {
 
 // locate gives an issue about the spec node at index two values: the path
 // below the document node that the spec node was made from (nodes[3].<below>),
-// and the ID of that document node. An index past the nodes leaves the issue
-// as it is.
+// and the ID of that document node.
 func locate(issue Issue, nodes []specNode, index int, below string) Issue {
-	if index < 0 || index >= len(nodes) {
-		return issue
-	}
-
 	issue.Path = fmt.Sprintf("nodes[%d].%s", nodes[index].index, below)
 	issue.NodeID = nodes[index].id
 
@@ -455,8 +450,8 @@ func checkInterfaceVLANs(spec map[string]any, nodes []specNode) *InterfaceVLANEr
 	)
 
 	for position, entry := range entries {
-		node, ok := entry.(map[string]any)
-		if !ok || node["external"] != nil {
+		node, _ := entry.(map[string]any)
+		if node["external"] != nil {
 			continue
 		}
 
@@ -539,7 +534,7 @@ func hostnameCode(hostname string, refused bool) Code {
 		return CodeNodeHostnameShort
 	case refused && hostname == minimegaWildcardVM:
 		return CodeNodeHostnameReserved
-	case refused && hostname != "" && strings.Trim(hostname, "0123456789") == "":
+	case refused && strings.Trim(hostname, "0123456789") == "":
 		return CodeNodeHostnameNumeric
 	case refused:
 		return CodeNodeHostnameWindows
@@ -742,7 +737,7 @@ func (d *Document) eachAddressUse(use func(addressUse)) {
 
 	for i := range d.Nodes {
 		node := &d.Nodes[i]
-		if node.Kind != NodeKindDevice || node.Device == nil {
+		if node.Kind != NodeKindDevice {
 			continue
 		}
 
@@ -878,19 +873,15 @@ func trimASCIISpace(text string) string {
 }
 
 // specInterfaceVLAN reports whether iface, an interface of a node spec, names a VLAN.
-// An interface that is not an object counts as named: the schema refuses it for its own reason.
+// An interface that is not an object, or whose VLAN is not text, counts as named: the schema refuses it for its own
+// reason. An interface always has a vlan key here (see [fillAbsentVLANs]).
 func specInterfaceVLAN(iface any) bool {
 	asMap, ok := iface.(map[string]any)
 	if !ok {
 		return true
 	}
 
-	value := asMap["vlan"]
-	if value == nil {
-		return false
-	}
-
-	vlan, ok := value.(string)
+	vlan, ok := asMap["vlan"].(string)
 
 	return !ok || strings.TrimSpace(vlan) != ""
 }
@@ -904,8 +895,8 @@ func fillAbsentVLANs(spec map[string]any) {
 	entries, _ := spec[keyNodes].([]any)
 
 	for _, entry := range entries {
-		node, ok := entry.(map[string]any)
-		if !ok || node["external"] != nil {
+		node, _ := entry.(map[string]any)
+		if node["external"] != nil {
 			continue
 		}
 
@@ -952,10 +943,10 @@ func (d *Document) handleNetworks() map[string]*Network {
 			continue
 		}
 
-		device, handle, switchNode, ok := edgeEndpoints(
+		_, handle, switchNode, ok := edgeEndpoints(
 			source, edge.SourceHandleID, target, edge.TargetHandleID,
 		)
-		if !ok || device == nil {
+		if !ok {
 			continue
 		}
 
@@ -973,10 +964,6 @@ func deviceSpec(node *Node, index int, handleNetworks map[string]*Network) (map[
 	spec, err := normalizeSpecMap(node.Device.Spec)
 	if err != nil {
 		return nil, nil, err
-	}
-
-	if spec == nil {
-		spec = map[string]any{}
 	}
 
 	var warnings []Issue
@@ -1021,8 +1008,8 @@ func connectInterfaces(node *Node, index int, spec map[string]any, handleNetwork
 	)
 
 	for position, handle := range node.Device.Interfaces {
-		network, ok := handleNetworks[handle.ID]
-		if !ok || network == nil {
+		network := handleNetworks[handle.ID]
+		if network == nil {
 			continue
 		}
 

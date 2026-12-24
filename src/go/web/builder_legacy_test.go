@@ -452,6 +452,11 @@ func TestBuilderConvertLegacyRequests(t *testing.T) {
 			message: "name must be at most 512 bytes and must not contain control characters",
 		},
 		{
+			name: "a name with a DEL character", body: `{"content":"<root/>","name":"a\u007fb"}`,
+			status:  http.StatusBadRequest,
+			message: "name must be at most 512 bytes and must not contain control characters",
+		},
+		{
 			name: "content beyond the limit", content: "<root>" + strings.Repeat(" ", bdoc.MaxLegacyBytes) + "</root>",
 			status: http.StatusRequestEntityTooLarge, message: "the legacy diagram is larger than 5242880 bytes",
 		},
@@ -1171,6 +1176,18 @@ func TestBuilderConvertDiagram(t *testing.T) {
 			name: "XML that is not well formed", content: "<mxGraphModel>\n<root>", status: http.StatusUnprocessableEntity,
 			message: "the legacy diagram is not well-formed XML (line 2)",
 		},
+	}
+
+	if refusal := builderLegacyUnreadable(errors.New("reading <secret/>")); refusal.Status != http.StatusUnprocessableEntity ||
+		refusal.Message != "unable to read the legacy diagram" || refusal.Cause != "" {
+		t.Errorf("builderLegacyUnreadable(another error) = %d %q, cause %q, want %d with fixed words",
+			refusal.Status, refusal.Message, refusal.Cause, http.StatusUnprocessableEntity)
+	}
+
+	// The route refuses such a name before it converts.
+	_, _, err = builderConvertDiagram(`<mxGraphModel><root><mxCell id="0"/></root></mxGraphModel>`, "a\x07b")
+	if status := builderWebStatus(err); status != http.StatusUnprocessableEntity {
+		t.Errorf("builderConvertDiagram(a name with a control character) error = %v, want status %d", err, http.StatusUnprocessableEntity)
 	}
 
 	for _, tt := range tests {

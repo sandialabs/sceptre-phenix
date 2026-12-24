@@ -34,11 +34,8 @@ const (
 // Schema returns the standalone Builder v1 JSON Schema as a freshly built map.
 // It is self contained: it holds the phenix v1 component schemas under $defs and rewrites their references to "#/$defs/...".
 // JSON Schema cannot express referential integrity between edges, nodes and networks. [Document.Validate] enforces it.
-func Schema() (map[string]any, error) {
-	defs, err := PhenixDefs()
-	if err != nil {
-		return nil, err
-	}
+func Schema() map[string]any {
+	defs := PhenixDefs()
 
 	maps.Copy(defs, builderDefs())
 
@@ -57,7 +54,7 @@ func Schema() (map[string]any, error) {
 		"Builder saves, downloads and uploads it."
 	root["$defs"] = defs
 
-	return root, nil
+	return root
 }
 
 // rootProperties returns the schemas of the document's own fields.
@@ -138,31 +135,28 @@ func rootProperties() map[string]any {
 // SchemaJSON returns the Builder v1 JSON Schema as deterministic, indented
 // JSON. encoding/json sorts object keys, so repeated calls are byte
 // identical.
-func SchemaJSON() ([]byte, error) {
-	schema, err := Schema()
-	if err != nil {
-		return nil, err
-	}
+func SchemaJSON() []byte {
+	return schemaJSON(Schema())
+}
 
-	data, err := json.MarshalIndent(schema, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("marshaling builder schema: %w", err)
-	}
+// schemaJSON encodes a schema as deterministic, indented JSON.
+func schemaJSON(schema map[string]any) []byte {
+	// A schema holds only text, numbers, bools, lists and maps, so this cannot fail.
+	data, _ := json.MarshalIndent(schema, "", "  ")
 
-	return data, nil
+	return data
 }
 
 // PhenixDefs returns the phenix v1 OpenAPI component schemas prepared for
 // inclusion in a JSON Schema $defs map: keys are namespaced with
 // [PhenixDefPrefix] and OpenAPI component references are rewritten to local
 // $defs references.
-func PhenixDefs() (map[string]any, error) {
-	doc, err := version.ReadSchemaFile("v1")
-	if err != nil {
-		return nil, err
-	}
+func PhenixDefs() map[string]any {
+	// The schema file is embedded, and TestPhenixDefsRewritesReferences reads it, so this cannot fail.
+	doc, _ := version.ReadSchemaFile("v1")
+	defs, _ := BundleOpenAPIDefs(doc, PhenixDefPrefix)
 
-	return BundleOpenAPIDefs(doc, PhenixDefPrefix)
+	return defs
 }
 
 // BundleOpenAPIDefs converts the component schemas of an OpenAPI document into

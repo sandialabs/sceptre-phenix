@@ -46,10 +46,8 @@ func TopologyHoldsDocument(data []byte, topology *store.Config) (bool, error) {
 		return false, nil //nolint:nilerr // nor can one that no longer projects
 	}
 
-	want, err := builder.SourceDigest(*published)
-	if err != nil {
-		return false, nil //nolint:nilerr // nor can one that cannot be digested
-	}
+	// The document was decoded from JSON, so what it publishes encodes again.
+	want, _ := builder.SourceDigest(*published)
 
 	got, err := builder.SourceDigest(*topology)
 	if err != nil {

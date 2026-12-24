@@ -76,7 +76,7 @@ func (b *builderAPI) sweepEvery(ctx context.Context, every time.Duration) {
 // The server runs it at start and then every [builderSweepEvery].
 func (b *builderAPI) sweepStorage(ctx context.Context) {
 	live, complete, err := b.liveDocuments()
-	orphans := b.removeOrphans(ctx, live, complete && err == nil, false)
+	orphans := b.removeOrphans(ctx, live, complete, false)
 
 	if err := errors.Join(err, orphans.err); err != nil {
 		plog.Error(plog.TypeSystem, "cleaning up orphaned builder storage", "err", err)
@@ -113,8 +113,9 @@ func (b *builderAPI) removeOrphans(
 }
 
 // liveDocuments returns the published document that the reference of each
-// topology names. It also reports whether every reference decoded. When one
-// does not, the documents it returns are those of the other topologies.
+// topology names. It also reports whether every reference decoded, which is
+// false with an error. When one does not, the documents it returns are those
+// of the other topologies.
 func (b *builderAPI) liveDocuments() ([]bapi.LiveDocument, bool, error) {
 	topologies, err := b.listConfigs(builderKindTopology)
 	if err != nil {

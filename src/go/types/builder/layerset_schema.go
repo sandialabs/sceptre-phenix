@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"encoding/json"
 	"fmt"
 )
 
@@ -185,14 +184,12 @@ func exampleDocumentLayerSet() map[string]any {
 // self contained: it holds every Builder definition that the parts of the
 // file refer to. The editor checks what JSON Schema cannot express: layer IDs
 // that repeat, patterns that do not compile, and that an icon is an accepted PNG.
-func LayerSetFileSchema() (map[string]any, error) {
+func LayerSetFileSchema() map[string]any {
 	defs := map[string]any{}
 
 	root := objectDef([]string{schemaKey, keyName, keyLayers}, layerSetFileProperties())
 
-	if err := addReferencedDefs(defs, builderDefs(), root); err != nil {
-		return nil, fmt.Errorf("building the layer set file schema: %w", err)
-	}
+	addReferencedDefs(defs, builderDefs(), root)
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = LayerSetFileSchemaURI
@@ -200,23 +197,13 @@ func LayerSetFileSchema() (map[string]any, error) {
 	root[keyDescription] = "One Builder layer set: its layers and their options. Builder downloads and uploads it."
 	root["$defs"] = defs
 
-	return root, nil
+	return root
 }
 
 // LayerSetFileSchemaJSON returns [LayerSetFileSchema] as deterministic,
 // indented JSON.
-func LayerSetFileSchemaJSON() ([]byte, error) {
-	schema, err := LayerSetFileSchema()
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := json.MarshalIndent(schema, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("marshaling the layer set file schema: %w", err)
-	}
-
-	return data, nil
+func LayerSetFileSchemaJSON() []byte {
+	return schemaJSON(LayerSetFileSchema())
 }
 
 // layerSetFileProperties returns the schemas of the fields of a layer set

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -669,6 +670,21 @@ func TestBuilderGenerateRequests(t *testing.T) {
 		kindOrName  = "the config file is missing a known kind or a name"
 	)
 
+	// A topology file of one device with this many interfaces, each on a VLAN of its own.
+	wide := func(count int) string {
+		interfaces := make([]any, count)
+		for i := range interfaces {
+			interfaces[i] = map[string]any{"name": "eth" + strconv.Itoa(i), "vlan": "vlan" + strconv.Itoa(i)}
+		}
+
+		topology := builderConfig(t, builderKindTopology, "wide")
+		topology.Spec = map[string]any{"nodes": []any{map[string]any{
+			"general": map[string]any{"hostname": "wide"}, "network": map[string]any{"interfaces": interfaces},
+		}}}
+
+		return builderJSON(t, map[string]string{"content": builderJSON(t, topology)})
+	}
+
 	configs, limited := includeSourceFixture(t)
 	harness := newBuilderHarness(t, append(configs,
 		builderConfig(t, kindExperiment, "exp"),
@@ -697,6 +713,15 @@ func TestBuilderGenerateRequests(t *testing.T) {
 		{name: "unknown kind", body: `{"source":"Nope/topo"}`, status: http.StatusBadRequest},
 		{name: "missing source", body: `{"source":"Topology/missing"}`, status: http.StatusNotFound},
 		{name: "scenario source", body: `{"source":"Scenario/scenario"}`, status: http.StatusUnprocessableEntity},
+		{
+			name: "user source", body: `{"source":"user/alice"}`,
+			status: http.StatusUnprocessableEntity, message: "cannot open User configs",
+		},
+		{
+			// A network and an edge for each interface make the document many times the size of the file.
+			name: "a config file whose document is beyond the limit", body: wide(6500),
+			status: http.StatusRequestEntityTooLarge, message: "unable to encode the generated Builder document",
+		},
 		{name: "image source", body: `{"source":"Image/image"}`, status: http.StatusUnprocessableEntity},
 		{
 			name: "unparsable config file", body: `{"content":"\tnot: [valid"}`,
@@ -1274,10 +1299,7 @@ func TestBuilderListDocumentsReadsEachKindOnce(t *testing.T) {
 	documents = append(documents, experiment)
 	current[experiment.ID] = true
 
-	reference, err := experiment.Reference().EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference returned error: %v", err)
-	}
+	reference := experiment.Reference().EncodeReference()
 
 	config := builderConfig(t, kindExperiment, "exp")
 	config.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: reference}
@@ -1422,10 +1444,7 @@ func (h *builderHarness) publishTopology(target string) []*bapi.PublishedDocumen
 		documents = append(documents, builderPutDocument(h.t, h, builderKindTopology, target, content))
 	}
 
-	reference, err := documents[1].Reference().EncodeReference()
-	if err != nil {
-		h.t.Fatalf("EncodeReference returned error: %v", err)
-	}
+	reference := documents[1].Reference().EncodeReference()
 
 	config := builderConfig(h.t, builderKindTopology, target)
 	config.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: reference}
@@ -1763,10 +1782,7 @@ func TestBuilderDeleteDocumentRefusals(t *testing.T) {
 				current = builderPutDocument(t, harness, kind, "topo", "republished")
 			}
 
-			reference, err := current.Reference().EncodeReference()
-			if err != nil {
-				t.Fatalf("EncodeReference returned error: %v", err)
-			}
+			reference := current.Reference().EncodeReference()
 
 			config := builderConfig(t, kind, "topo")
 			config.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: reference}

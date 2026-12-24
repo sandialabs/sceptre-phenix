@@ -194,18 +194,23 @@ func TestDeletePublishedDrafts(t *testing.T) {
 }
 
 // TestDeletePublishedDraftsSkipsADraftChangedSinceTheListing changes a
-// listed draft before its delete: the delete names the revision it listed,
-// so the changed draft stays.
+// listed draft before its delete, and removes another: the delete names the
+// revision it listed, so the changed draft stays. Neither is an error.
 func TestDeletePublishedDraftsSkipsADraftChangedSinceTheListing(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 
 	meta := publishTestDraft(t, h, createTestDraft(t, h, "topo"))
+	gone := publishTestDraft(t, h, createTestDraft(t, h, "gone"))
 
 	var edited bool
 
-	h.store.FailDelete = func(namespace, _ string) error {
-		if namespace == NamespaceDrafts && !edited {
+	h.store.FailDelete = func(namespace, key string) error {
+		switch {
+		case namespace != NamespaceDrafts:
+		case key == gone.ID:
+			h.store.Drop(namespace, key)
+		case !edited:
 			edited = true
 			appendTestSnapshot(t, h, meta, "topo-v2", testPeer)
 		}
@@ -221,7 +226,7 @@ func TestDeletePublishedDraftsSkipsADraftChangedSinceTheListing(t *testing.T) {
 	case err != nil:
 		t.Errorf("DeletePublishedDrafts returned error: %s", fmtErr(err))
 	case len(removed) != 0:
-		t.Errorf("DeletePublishedDrafts = %q, want the changed draft kept", removed)
+		t.Errorf("DeletePublishedDrafts = %q, want no draft: one was changed, and one was gone", removed)
 	}
 
 	if _, err := h.service.GetDraft(ctx, meta.ID); err != nil {
@@ -428,7 +433,7 @@ func TestCleanupOrphanedContentReportsEachKey(t *testing.T) {
 
 	key := func(snapshot string) string { return snapshotKey("vanished-draft", snapshot) }
 
-	for i, snapshot := range []string{"removed", "unreadable", "vanished", "undeletable", "rewritten"} {
+	for i, snapshot := range []string{"removed", "unreadable", "vanished", "undeletable", "rewritten", "dropped"} {
 		storePayload(t, h, key(snapshot), []byte(randomText(int64(20+i), 500)))
 	}
 
@@ -459,6 +464,8 @@ func TestCleanupOrphanedContentReportsEachKey(t *testing.T) {
 		case namespace != NamespaceContent:
 		case got == key("undeletable"):
 			return deleteFailure
+		case got == key("dropped"):
+			h.store.Drop(namespace, got)
 		case got == key("rewritten"):
 			if _, err := h.store.UpdateRecord(namespace, got, []byte("new content"), store.AnyRevision); err != nil {
 				t.Errorf("UpdateRecord(%s) returned error: %v", got, err)

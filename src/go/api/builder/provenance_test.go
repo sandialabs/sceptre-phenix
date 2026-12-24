@@ -651,6 +651,16 @@ func TestStampCountsTowardsTheDocumentLimit(t *testing.T) {
 		t.Errorf("drafts and content records stored = %d, want none", got)
 	}
 
+	// So is a copy of an origin that is too large before any stamp.
+	expanding := expandingDocument(t)
+
+	_, err = h.service.CreateDraft(ctx, CreateDraftRequest{
+		Actor: testActor, Origin: originOf(expanding), Document: expanding,
+	})
+	if !errors.Is(err, ErrTooLarge) {
+		t.Errorf("CreateDraft of a copy that is too large when encoded = %s, want ErrTooLarge", fmtErr(err))
+	}
+
 	// The same document is stored when it is the unchanged copy of an
 	// origin, which is not stamped.
 	copied, err := h.service.CreateDraft(ctx, CreateDraftRequest{
@@ -763,17 +773,33 @@ func TestPutPublishedDocumentNeverStamps(t *testing.T) {
 	}
 }
 
-// TestCloneCopiesTheStamp checks that a copy of the metadata does not share
-// its stamp.
-func TestCloneCopiesTheStamp(t *testing.T) {
-	meta := createTestDraft(t, newHarness(t), "topo")
+// TestCloneSharesNothing checks that a copy of the metadata is equal to it, and
+// that a change of the copy does not change it.
+func TestCloneSharesNothing(t *testing.T) {
+	made := func() *DraftMetadata {
+		return &DraftMetadata{
+			ID: "draft", Title: "topo", Cursor: 0, Revision: 3,
+			History:     []SnapshotManifest{{ID: "snap-1", Summary: "initial"}},
+			Publication: &PublicationState{TopologyTarget: "topo", SnapshotID: "snap-1"},
+			Forked:      &ForkedPublication{DocumentID: "doc-1", TopologyTarget: "origin"},
+			Stamp:       &builder.Provenance{CreatedBy: testActor},
+		}
+	}
 
+	meta := made()
 	clone := meta.Clone()
+
+	if diff := cmp.Diff(meta, clone); diff != "" {
+		t.Errorf("Clone() mismatch (-want +got):\n%s", diff)
+	}
+
+	clone.History[0].Summary = "changed"
+	clone.Publication.TopologyTarget = "changed"
+	clone.Forked.TopologyTarget = "changed"
 	clone.Stamp.CreatedBy = "changed"
 
-	if meta.Stamp.CreatedBy != testActor {
-		t.Errorf("after changing the stamp of a Clone, the original stamp creator = %q, want %q",
-			meta.Stamp.CreatedBy, testActor)
+	if diff := cmp.Diff(made(), meta); diff != "" {
+		t.Errorf("metadata after a change of its Clone() mismatch (-want +got):\n%s", diff)
 	}
 }
 

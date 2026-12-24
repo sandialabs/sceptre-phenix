@@ -688,6 +688,28 @@ func TestFromConfigChecksKind(t *testing.T) {
 	}
 }
 
+func TestFromConfigRefusesLongName(t *testing.T) {
+	config := loadConfig(t, "topology.json")
+	config.Metadata.Name = strings.Repeat("a", builder.MaxNameBytes+1)
+
+	if _, _, err := builder.FromConfig(config); !errors.Is(err, builder.ErrInvalidDocument) {
+		t.Errorf("FromConfig(name over the limit) error = %v, want ErrInvalidDocument", err)
+	}
+}
+
+// Networks sort by name in any case, and names that differ only by case by their exact text.
+func TestNetworkBefore(t *testing.T) {
+	names := []string{"dmz", "EXP", "Exp", "exp", "MGMT"}
+
+	for i, first := range names {
+		for j, second := range names {
+			if got := builder.NetworkBefore(first, second); got != (i < j) {
+				t.Errorf("NetworkBefore(%s, %s) = %t, want %t", first, second, got, i < j)
+			}
+		}
+	}
+}
+
 func TestFromConfigEmptyTopology(t *testing.T) {
 	for name, spec := range map[string]map[string]any{"an empty spec": {}, "no spec": nil} {
 		t.Run(name, func(t *testing.T) {
@@ -1152,16 +1174,18 @@ func TestFromTopologyConfigSkipsInvalidIncludeNames(t *testing.T) {
 // loader gives no topology for, and the nodes of an include it cannot add.
 func TestFromTopologyConfigReportsUnusableIncludes(t *testing.T) {
 	root := loadConfig(t, "topology.json")
-	root.Spec["includeTopologies"] = []any{"empty", "scenario", "old", "nameless", "nameless", "nameless"}
+	root.Spec["includeTopologies"] = []any{"empty", "scenario", "experiment", "old", "nameless", "nameless", "nameless"}
 
 	scenario := store.Config{Version: "phenix.sandia.gov/v2", Kind: "Scenario", Metadata: store.ConfigMetadata{Name: "scenario"}}
+	experiment := loadConfig(t, "experiment.json")
+	experiment.Metadata.Name = "experiment"
 	old := includeFixture("old", nil, map[string]string{"old-node": "EXP"})
 	old.Version = "phenix.sandia.gov/v0"
 
 	nameless := includeFixture("nameless", nil, map[string]string{"named": "EXP"})
 	nameless.Spec["nodes"] = append(nameless.Spec["nodes"].([]any), map[string]any{"general": map[string]any{}})
 
-	configs := storeLoader(scenario, old, nameless)
+	configs := storeLoader(scenario, experiment, old, nameless)
 	load := func(name string) (*store.Config, error) {
 		if name == "empty" {
 			return nil, nil //nolint:nilnil // a loader that breaks its contract
@@ -1175,6 +1199,7 @@ func TestFromTopologyConfigReportsUnusableIncludes(t *testing.T) {
 	for _, want := range []string{
 		`could not read included topology "empty": the loader returned no topology`,
 		`could not read included topology "scenario": Scenario is not a topology`,
+		`could not read included topology "experiment": Experiment is not a topology`,
 		`could not read included topology "old": ` + builder.ErrUnsupportedVersion.Error(),
 		`node at index 1 of included topology "nameless" has no hostname and was skipped`,
 		`included topology "nameless" is included more than once (through builder-fixture 3 times)`,
@@ -1185,7 +1210,7 @@ func TestFromTopologyConfigReportsUnusableIncludes(t *testing.T) {
 		}
 	}
 
-	if diff := cmp.Diff([]string{"empty", "scenario", "old"}, doc.Source.UnresolvedIncludes); diff != "" {
+	if diff := cmp.Diff([]string{"empty", "scenario", "experiment", "old"}, doc.Source.UnresolvedIncludes); diff != "" {
 		t.Errorf("FromConfig() unresolved includes mismatch (-want +got):\n%s", diff)
 	}
 
@@ -1209,6 +1234,8 @@ func TestFromExperimentConfigMatchesIncludedNodes(t *testing.T) {
 		configs  []store.Config
 		want     map[string]string
 		warnings []string
+		// unwanted is text that no warning has, or "".
+		unwanted string
 	}{
 		{
 			name:     "two includes that define one node",
@@ -1218,6 +1245,16 @@ func TestFromExperimentConfigMatchesIncludedNodes(t *testing.T) {
 			warnings: []string{
 				`included topology "more-sensors" defines node "sensor", which duplicates a hostname in included topology "sensors"`,
 			},
+		},
+		{
+			name:     "an include that defines one node twice",
+			includes: []string{"sensors"},
+			configs: []store.Config{
+				ownRoot, includeFixture("sensors", nil, map[string]string{"SENSOR": "SENSOR", "sensor": "SENSOR"}),
+			},
+			want:     map[string]string{"router": "", "host-a": "", "sensor": "sensors"},
+			warnings: []string{"marked 1 experiment node as included from topology sensors"},
+			unwanted: "duplicates a hostname",
 		},
 		{
 			name:     "two unreadable includes",
@@ -1274,6 +1311,10 @@ func TestFromExperimentConfigMatchesIncludedNodes(t *testing.T) {
 				if !containsSubstring(warnings, want) {
 					t.Errorf("FromConfig() warnings = %q, want one containing %q", warnings, want)
 				}
+			}
+
+			if test.unwanted != "" && containsSubstring(warnings, test.unwanted) {
+				t.Errorf("FromConfig() warnings = %q, want none containing %q", warnings, test.unwanted)
 			}
 
 			for hostname, want := range test.want {
@@ -1610,6 +1651,7 @@ func TestCheckIncludes(t *testing.T) {
 		"nodes": []any{
 			map[string]any{"general": map[string]any{"hostname": "web"}},
 			map[string]any{"general": map[string]any{"hostname": "db"}},
+			map[string]any{"general": map[string]any{}},
 		},
 		// As a projection writes them.
 		"includeTopologies": []string{"services", "missing"},
@@ -1617,6 +1659,8 @@ func TestCheckIncludes(t *testing.T) {
 
 	services := includeFixture("services", []string{"storage"}, map[string]string{"dns": "EXP", "DB": "EXP", "x": "EXP"})
 	storage := includeFixture("storage", []string{"root"}, map[string]string{"web": "EXP", "nas": "EXP", "007": "EXP"})
+	services.Spec["nodes"] = append(services.Spec["nodes"].([]any),
+		"a node that is not an object", map[string]any{"external": true, "general": map[string]any{"hostname": " "}})
 
 	report, err := builder.CheckIncludes("root", spec, storeLoader(services, storage))
 	if err != nil {

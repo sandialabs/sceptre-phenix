@@ -526,7 +526,8 @@ func repeatAt(pattern string, at int) patternRepeat {
 }
 
 // escapeEnd returns the index after the escape at pattern[at], a backslash:
-// \Q to \E, \x{...}, \p{...} and \pL, or the backslash and one byte.
+// \Q to \E, \x{...}, or the backslash and one byte. What follows \p is the
+// name of a class, which reads as text: it holds only letters and "_".
 func escapeEnd(pattern string, at int) int {
 	rest := pattern[at+1:]
 
@@ -537,12 +538,10 @@ func escapeEnd(pattern string, at int) int {
 		}
 
 		return len(pattern)
-	case strings.HasPrefix(rest, "x{"), strings.HasPrefix(rest, "p{"), strings.HasPrefix(rest, "P{"):
+	case strings.HasPrefix(rest, "x{"):
 		if end := strings.IndexByte(rest, '}'); end >= 0 {
 			return at + 1 + end + 1
 		}
-	case strings.HasPrefix(rest, "p"), strings.HasPrefix(rest, "P"):
-		return min(at+len(`\pL`), len(pattern))
 	}
 
 	return min(at+len(`\.`), len(pattern))

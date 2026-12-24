@@ -252,25 +252,20 @@ func RunPreflight(
 
 	group.Wait()
 
-	report := PreflightReport{
-		Checks:      results,
-		Passed:      []PreflightCheck{},
-		Failed:      []PreflightCheck{},
-		Unavailable: []PreflightCheck{},
+	named := map[PreflightStatus][]PreflightCheck{
+		PreflightPassed: {}, PreflightFailed: {}, PreflightUnavailable: {},
 	}
 
 	for _, result := range results {
-		switch result.Status {
-		case PreflightPassed:
-			report.Passed = append(report.Passed, result.Name)
-		case PreflightFailed:
-			report.Failed = append(report.Failed, result.Name)
-		case PreflightUnavailable:
-			report.Unavailable = append(report.Unavailable, result.Name)
-		}
+		named[result.Status] = append(named[result.Status], result.Name)
 	}
 
-	return report
+	return PreflightReport{
+		Checks:      results,
+		Passed:      named[PreflightPassed],
+		Failed:      named[PreflightFailed],
+		Unavailable: named[PreflightUnavailable],
+	}
 }
 
 // runPreflightCheck makes one check, and reports it unavailable when it takes
@@ -904,14 +899,14 @@ func wantedBridges(
 ) map[string]*preflightBridgeUse {
 	wanted := make(map[string]*preflightBridgeUse, len(uses))
 
+	if _, used := uses[""]; used && known {
+		wanted[defaultBridge] = nil
+	}
+
+	// An interface can also name the default bridge.
 	for name, use := range uses {
-		switch {
-		case name != "":
+		if name != "" {
 			wanted[name] = use
-		case known:
-			if _, ok := wanted[defaultBridge]; !ok {
-				wanted[defaultBridge] = nil
-			}
 		}
 	}
 

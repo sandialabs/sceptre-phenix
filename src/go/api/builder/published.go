@@ -76,13 +76,11 @@ func PublishedDocumentID(target, digest string) string {
 // EncodeReference returns the compact JSON encoding of a document reference:
 // the value of a config's [DocumentAnnotation] annotation. A sub-key that is
 // empty is left out.
-func (r DocumentReference) EncodeReference() (string, error) {
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", fmt.Errorf("encoding builder document reference: %w", err)
-	}
+func (r DocumentReference) EncodeReference() string {
+	// A reference holds only text, so marshaling it cannot fail.
+	data, _ := json.Marshal(r)
 
-	return string(data), nil
+	return string(data)
 }
 
 // The sub-keys of a document reference.
@@ -206,12 +204,12 @@ func (s *Service) PutPublishedDocument(ctx context.Context, req PutPublishedDocu
 		return nil, err
 	}
 
-	canonical, parsed, err := canonicalDocument(req.Document)
+	parsed, err := parseDocument(req.Document)
 	if err != nil {
 		return nil, err
 	}
 
-	load, err := buildPayload(canonical)
+	load, err := encodePayload(parsed)
 	if err != nil {
 		return nil, err
 	}

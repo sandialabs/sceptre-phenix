@@ -152,6 +152,26 @@ func TestToTopologyVLANAliases(t *testing.T) {
 	}
 }
 
+func TestToTopologyWithoutSource(t *testing.T) {
+	doc := loadDocumentFixture(t, "document.json")
+
+	want, err := doc.ToTopology()
+	if err != nil {
+		t.Fatalf("ToTopology(): %v", err)
+	}
+
+	doc.Source = nil
+
+	got, err := doc.ToTopology()
+	if err != nil {
+		t.Fatalf("ToTopology() without a source: %v", err)
+	}
+
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("ToTopology() without a source mismatch (-want +got):\n%s", diff)
+	}
+}
+
 func TestToTopologyWarnsOnHandleWithoutInterface(t *testing.T) {
 	doc := loadDocumentFixture(t, "document.json")
 
@@ -1564,6 +1584,24 @@ func TestPublishTopologyChecksHostnamesAfterInterfaces(t *testing.T) {
 	}
 }
 
+// An export names every refused hostname when any of them is a single character, which the schema
+// refuses too.
+func TestExportTopologyConfigNamesEveryRefusedHostname(t *testing.T) {
+	doc := renamedHost(t, "42", "linux")
+	router := nodeByHostname(t, doc, "router")
+	router.Device.Hostname = "r"
+	router.Device.Spec["general"].(map[string]any)["hostname"] = "r"
+
+	_, err := doc.ExportTopologyConfig("hostnames")
+
+	var hostnameErr *builder.NodeHostnameError
+	if !errors.As(err, &hostnameErr) || len(hostnameErr.Problems) != 2 ||
+		!strings.HasPrefix(hostnameErr.Problems[0], "hostname 'r' is 1 character long") ||
+		!strings.HasPrefix(hostnameErr.Problems[1], "hostname '42' is all digits") {
+		t.Errorf("ExportTopologyConfig(hostnames) error = %v, want a NodeHostnameError about r, then 42", err)
+	}
+}
+
 func TestTopologyNameMatchesPublishDialog(t *testing.T) {
 	t.Parallel()
 
@@ -1861,12 +1899,13 @@ func TestSpecV1RefusesMistypedSpec(t *testing.T) {
 	}
 }
 
-// A spec interface that is not an object is no publish blocker. It is the phenix schema's to refuse.
+// A spec interface that is not an object, or whose VLAN is not text, is no publish blocker. It is the
+// phenix schema's to refuse.
 func TestPublishTopologyLeavesMistypedInterfacesToTheSchema(t *testing.T) {
 	doc := loadDocumentFixture(t, "strict-document.json")
 	network, _ := nodeByHostname(t, doc, "host-a").Device.Spec["network"].(map[string]any)
 	ifaces, _ := network["interfaces"].([]any)
-	network["interfaces"] = append([]any{"eth9"}, ifaces...)
+	network["interfaces"] = append([]any{"eth9", map[string]any{"name": "eth8", "vlan": 5}}, ifaces...)
 
 	if blockers, err := doc.PublishBlockers("mistyped"); err != nil || len(blockers) != 0 {
 		t.Errorf("PublishBlockers(mistyped) = %v, %v, want none", blockers, err)

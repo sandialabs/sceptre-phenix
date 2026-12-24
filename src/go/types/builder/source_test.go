@@ -439,6 +439,23 @@ func TestFromExperimentWarnsOfScenarioNotStored(t *testing.T) {
 	}
 }
 
+// TestFromConfigNamesEachAnnotationItLeavesOut lists the keys of a few
+// annotations in full, with no count of more.
+func TestFromConfigNamesEachAnnotationItLeavesOut(t *testing.T) {
+	config := loadConfig(t, "topology.json")
+	config.Metadata.Annotations = store.Annotations{" ": "blank key", "bad\nkey": "control character", "topology": "kept"}
+
+	doc, warnings := documentFromConfig(t, config)
+
+	if diff := cmp.Diff(map[string]string{"topology": "kept"}, doc.Source.Annotations); diff != "" {
+		t.Errorf("FromConfig annotations mismatch (-want +got):\n%s", diff)
+	}
+
+	if want := `the source config has annotations " " and "bad\nkey" that the diagram does not keep.`; !containsSubstring(warnings, want) {
+		t.Errorf("FromConfig warnings = %q, want one containing %q", warnings, want)
+	}
+}
+
 // TestFromExperimentScenarioLookups checks which scenario names generation
 // looks up: only a config name, and only for an experiment that names one.
 func TestFromExperimentScenarioLookups(t *testing.T) {
@@ -531,5 +548,11 @@ func TestSourceDigestOfMapsOfAnyKeys(t *testing.T) {
 
 	if got, err := builder.SourceDigest(config); err != nil || got != want {
 		t.Errorf("SourceDigest(any keys) = %q, %v, want %q", got, err, want)
+	}
+
+	config.Spec["extra"] = map[any]any{"outer": map[any]any{1: "x"}}
+
+	if got, err := builder.SourceDigest(config); err == nil {
+		t.Errorf("SourceDigest(a key that is not text) = %q, nil, want an error", got)
 	}
 }

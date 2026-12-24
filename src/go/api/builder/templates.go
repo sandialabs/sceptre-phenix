@@ -575,10 +575,8 @@ func (s *Service) libraryForUpdate() (*TemplateLibrary, *TemplateLibrary, error)
 		return nil, nil, err
 	}
 
-	library, err := decodeLibrary(record)
-	if err != nil {
-		return nil, nil, err
-	}
+	// These bytes decoded just above, so they decode again.
+	library, _ := decodeLibrary(record)
 
 	return before, library, nil
 }
@@ -600,10 +598,8 @@ func (s *Service) settleLibrary(before, library *TemplateLibrary, actor string) 
 	// nothing must not touch these fields.
 	library.Updated, library.UpdatedBy = before.Updated, before.UpdatedBy
 
-	was, err := encodeLibrary(before)
-	if err != nil {
-		return nil, false, err
-	}
+	// When the library before does not encode, the change is written.
+	was, _ := encodeLibrary(before)
 
 	value, err := encodeLibrary(library)
 	if err != nil {

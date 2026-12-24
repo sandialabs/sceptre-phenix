@@ -228,16 +228,17 @@ func TestDeleteSnapshotRefusals(t *testing.T) {
 }
 
 // TestDraftMetadataWithoutACurrentSnapshot asks metadata whose cursor names
-// no snapshot for its current snapshot: there is none, and it is dirty.
+// no snapshot for its current snapshot: there is none, and it is dirty. Such a
+// draft is corrupt. It has no document, and no publication of it is recorded.
 func TestDraftMetadataWithoutACurrentSnapshot(t *testing.T) {
 	t.Parallel()
 
 	manifest := SnapshotManifest{ID: "snap-1", Digest: digestOf([]byte("content")), Size: 7, CompressedSize: 1}
 
 	for name, meta := range map[string]*DraftMetadata{
-		"no history":                {History: nil, Cursor: 0},
-		"a cursor before the start": {History: []SnapshotManifest{manifest}, Cursor: -1},
-		"a cursor past the end":     {History: []SnapshotManifest{manifest}, Cursor: 1},
+		"no history":                {ID: "draft", History: nil, Cursor: 0},
+		"a cursor before the start": {ID: "draft", History: []SnapshotManifest{manifest}, Cursor: -1},
+		"a cursor past the end":     {ID: "draft", History: []SnapshotManifest{manifest}, Cursor: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -249,11 +250,80 @@ func TestDraftMetadataWithoutACurrentSnapshot(t *testing.T) {
 			if !meta.Dirty() {
 				t.Error("Dirty() = false, want true")
 			}
+
+			want := &CorruptError{Kind: kindDraft, ID: "draft", Reason: "history is empty"}
+			request := MarkPublishedRequest{DraftID: "draft", SnapshotID: "snap-1"}
+
+			_, readErr := new(Service).currentSnapshot(meta)
+			_, snapshotErr := publishedSnapshot(meta, request)
+
+			for call, err := range map[string]error{"currentSnapshot": readErr, "publishedSnapshot": snapshotErr} {
+				var corrupt *CorruptError
+				if !errors.As(err, &corrupt) {
+					t.Errorf("%s error = %s, want a *CorruptError", call, fmtErr(err))
+				} else if diff := cmp.Diff(want, corrupt); diff != "" {
+					t.Errorf("%s error mismatch (-want +got):\n%s", call, diff)
+				}
+			}
+
+			meta.Publication = &PublicationState{SnapshotID: "snap-1", Digest: manifest.Digest}
+			if isPublishRetry(meta, request) {
+				t.Error("isPublishRetry() = true, want false")
+			}
 		})
 	}
 }
 
-func TestCreateDraftRejectsMetadataOverLimit(t *testing.T) {
+// TestDraftMetadataState asks metadata with one published snapshot, and with a
+// second one after it, whether it is dirty and where its cursor can move.
+func TestDraftMetadataState(t *testing.T) {
+	t.Parallel()
+
+	first := SnapshotManifest{ID: "snap-1", Digest: digestOf([]byte("first")), Size: 5, CompressedSize: 1}
+	second := SnapshotManifest{ID: "snap-2", Digest: digestOf([]byte("second")), Size: 6, CompressedSize: 1}
+
+	type state struct{ Dirty, CanUndo, CanRedo bool }
+
+	for _, tt := range []struct {
+		name      string
+		history   []SnapshotManifest
+		cursor    int
+		published PublicationState
+		want      state
+	}{
+		{
+			name: "the only snapshot is published", history: []SnapshotManifest{first},
+			published: PublicationState{SnapshotID: first.ID, Digest: first.Digest}, want: state{},
+		},
+		{
+			name: "a publication with the digest of another document", history: []SnapshotManifest{first},
+			published: PublicationState{SnapshotID: first.ID, Digest: second.Digest}, want: state{Dirty: true},
+		},
+		{
+			name: "the first of two", history: []SnapshotManifest{first, second},
+			published: PublicationState{SnapshotID: first.ID, Digest: first.Digest}, want: state{CanRedo: true},
+		},
+		{
+			name: "the second of two", history: []SnapshotManifest{first, second}, cursor: 1,
+			published: PublicationState{SnapshotID: first.ID, Digest: first.Digest}, want: state{Dirty: true, CanUndo: true},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			meta := &DraftMetadata{History: tt.history, Cursor: tt.cursor, Publication: &tt.published}
+
+			got := state{Dirty: meta.Dirty(), CanUndo: meta.CanUndo(), CanRedo: meta.CanRedo()}
+			if got != tt.want {
+				t.Errorf("draft with cursor %d = %+v, want %+v", tt.cursor, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestEncodeDraftLimits refuses to encode metadata a read would refuse, or
+// that is larger than a record may be.
+func TestEncodeDraftLimits(t *testing.T) {
 	meta := &DraftMetadata{
 		ID: "draft", CreatedBy: testActor, Title: "", SourceToken: "",
 		Created: memrecord.Time(1), Updated: memrecord.Time(1), LastModifiedBy: testActor,
@@ -273,5 +343,20 @@ func TestCreateDraftRejectsMetadataOverLimit(t *testing.T) {
 	if _, err := encodeDraft(meta); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("encodeDraft(%d snapshots of %d byte summaries) error = %s, want ErrTooLarge for metadata past %d bytes",
 			MaxSnapshots, len(summary), fmtErr(err), MaxMetadataBytes)
+	}
+
+	meta.History = []SnapshotManifest{{ID: "snap", Digest: digest, Size: MaxDraftHistoryBytes, CompressedSize: 1}}
+
+	if _, err := encodeDraft(meta); err != nil {
+		t.Errorf("encodeDraft(history of %d bytes) returned error: %s", meta.HistoryBytes(), fmtErr(err))
+	}
+
+	meta.History[0].Size++
+
+	var tooLarge *TooLargeError
+	if _, err := encodeDraft(meta); !errors.As(err, &tooLarge) {
+		t.Errorf("encodeDraft(history of %d bytes) error = %s, want a *TooLargeError", meta.HistoryBytes(), fmtErr(err))
+	} else if tooLarge.Limit != MaxDraftHistoryBytes {
+		t.Errorf("encodeDraft(history of %d bytes) limit = %d, want %d", meta.HistoryBytes(), tooLarge.Limit, MaxDraftHistoryBytes)
 	}
 }

@@ -179,15 +179,10 @@ func (d *Document) networkMembers() map[string][]networkMember {
 	exact := make(map[string]string, len(d.Networks))
 	folded := make(map[string]string, len(d.Networks))
 
-	for i := range d.Networks {
-		network := &d.Networks[i]
-		if _, ok := exact[network.Name]; !ok {
-			exact[network.Name] = network.ID
-		}
-
-		if _, ok := folded[strings.ToLower(network.Name)]; !ok {
-			folded[strings.ToLower(network.Name)] = network.ID
-		}
+	// From the last network to the first, so the first of two names wins.
+	for _, network := range slices.Backward(d.Networks) {
+		exact[network.Name] = network.ID
+		folded[strings.ToLower(network.Name)] = network.ID
 	}
 
 	members := make(map[string][]networkMember)

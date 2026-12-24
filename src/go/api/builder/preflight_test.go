@@ -156,12 +156,7 @@ func capacityDocument() *builder.Document {
 // schema. The editor header uses the same defaults (resources.js), and its
 // test checks them against the schema bundle.
 func TestPreflightDefaultsMatchSchema(t *testing.T) {
-	defs, err := builder.PhenixDefs()
-	if err != nil {
-		t.Fatalf("PhenixDefs() error = %v", err)
-	}
-
-	node, _ := defs[builder.PhenixDefPrefix+"minimega_node"].(map[string]any)
+	node, _ := builder.PhenixDefs()[builder.PhenixDefPrefix+"minimega_node"].(map[string]any)
 	properties, _ := node["properties"].(map[string]any)
 	hardware, _ := properties["hardware"].(map[string]any)
 	fields, _ := hardware["properties"].(map[string]any)
@@ -480,13 +475,31 @@ func TestPreflightNetworkRange(t *testing.T) {
 	}
 }
 
+// The issue of a missing default bridge is located at the interface that names
+// it, if one does, whatever other interfaces use it without its name.
+func TestPreflightNetworkNamedDefaultBridge(t *testing.T) {
+	doc := builder.NewDocument("bridges")
+	doc.Nodes = []builder.Node{preflightNode("n-a", "a", map[string]any{"network": map[string]any{"interfaces": []any{
+		map[string]any{"name": "eth0"}, map[string]any{"name": "eth1", "bridge": "mine"},
+	}}})}
+
+	env := &fakePreflight{
+		experiment: PreflightExperiment{DefaultBridge: "mine"}, bridges: map[string][]string{"h1": {"phenix"}},
+	}
+
+	want := PreflightResult{Name: PreflightNetwork, Status: PreflightPassed, Issues: []builder.Issue{labBridgeIssue()}}
+	if diff := resultDiff(want, runOne(t, doc, PreflightNetwork, "exp", env)); diff != "" {
+		t.Errorf("RunPreflight(network) mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // A part of the network check that cannot be read leaves the check unavailable.
 // The other parts are still checked.
 func TestPreflightNetworkPartlyUnavailable(t *testing.T) {
 	env := &fakePreflight{
 		experimentErr: NewPreflightUnavailable("experiment exp does not exist, or your role cannot read it"),
 		vlansErr:      NewPreflightUnavailable("your role cannot list experiments"),
-		bridges:       map[string][]string{"h1": {"phenix"}},
+		bridges:       map[string][]string{"h1": {"other"}},
 	}
 
 	result := runOne(t, networkDocument(), PreflightNetwork, "exp", env)
@@ -592,6 +605,19 @@ func TestPreflightDisks(t *testing.T) {
 	}
 }
 
+// A diagram whose devices name no drive image passes the disks check.
+func TestPreflightDisksWithoutDrives(t *testing.T) {
+	doc := builder.NewDocument("diskless")
+	doc.Nodes = []builder.Node{preflightNode("n-a", "a", map[string]any{})}
+
+	env := &fakePreflight{images: []PreflightImage{{Name: "base.qc2", Kind: PreflightImageVM}}}
+
+	want := PreflightResult{Name: PreflightDisks, Status: PreflightPassed, Summary: "No device names a drive image."}
+	if diff := cmp.Diff(want, runOne(t, doc, PreflightDisks, "", env), cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("RunPreflight(disks) mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // The disks check is unavailable without the permission, when the images cannot
 // be read, and when the server lists none.
 func TestPreflightDisksUnavailable(t *testing.T) {
@@ -659,6 +685,13 @@ func TestPreflightApps(t *testing.T) {
 		if message, want := result.Issues[2].Message, "your role cannot read scenario hidden"; message != want {
 			t.Errorf("RunPreflight(apps) unread scenario issue message = %q, want %q", message, want)
 		}
+	}
+
+	doc.Scenarios = []string{"s1"}
+
+	want = PreflightResult{Name: PreflightApps, Status: PreflightPassed, Summary: "Found: 2 of 2 apps in 1 scenario."}
+	if diff := cmp.Diff(want, runOne(t, doc, PreflightApps, "", env), cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("RunPreflight(apps) with every app found mismatch (-want +got):\n%s", diff)
 	}
 
 	doc.Scenarios = []string{"s1", "hidden"}
@@ -904,7 +937,8 @@ func TestPreflightImageKinds(t *testing.T) {
 }
 
 // TestPreflightNetworkNeeds reads the VLANs and bridges of interfaces that are
-// connected, connected under a name in another case, and not connected.
+// connected, connected under a name in another case, and not connected. The
+// document has a device node without a device, which no valid document has.
 func TestPreflightNetworkNeeds(t *testing.T) {
 	doc := builder.NewDocument("needs")
 	doc.Networks = []builder.Network{{ID: "net-a", Name: "A"}, {ID: "net-b", Name: "B"}}
@@ -915,23 +949,29 @@ func TestPreflightNetworkNeeds(t *testing.T) {
 			map[string]any{"name": "ETH0", "vlan": "X", "bridge": "phenix"},
 			map[string]any{"name": "Eth0", "vlan": "Y", "bridge": " lab "},
 			map[string]any{"name": "eth9", "vlan": " Z "},
+			map[string]any{"name": "eth10"},
 		}}},
 			builder.InterfaceHandle{ID: "h-1", Name: "eth0", Index: 0},
 			builder.InterfaceHandle{ID: "h-2", Name: "ETH0", Index: 1},
-			builder.InterfaceHandle{ID: "h-3", Name: "eth9", Index: 2},
+			builder.InterfaceHandle{ID: "", Name: "eth9", Index: 2},
 		),
+		{ID: "n-bare", Kind: builder.NodeKindDevice, Device: nil},
 	}
 	doc.Edges = []builder.Edge{
 		{ID: "e1", SourceNodeID: "n-1", SourceHandleID: "h-1", TargetNodeID: "n-sw", NetworkID: "net-a"},
 		// The device is the target of this edge.
 		{ID: "e2", SourceNodeID: "n-sw", TargetNodeID: "n-1", TargetHandleID: "h-2", NetworkID: "net-b"},
 		{ID: "e3", SourceNodeID: "n-1", SourceHandleID: "h-1", TargetNodeID: "n-sw", NetworkID: "net-gone"},
+		// An edge that names no connection point connects none.
+		{ID: "e4", SourceNodeID: "n-1", TargetNodeID: "n-sw", NetworkID: "net-a"},
+		{ID: "e5", SourceNodeID: "n-sw", TargetNodeID: "n-1", NetworkID: "net-b"},
 	}
 
 	needs := networkNeeds(doc)
 
 	// ETH0 is on B through the handle of its exact name. Eth0 is on A through
-	// the first handle of its name in another case. eth9 is not connected.
+	// the first handle of its name in another case. eth9 and eth10 are not
+	// connected, and eth10 names no VLAN.
 	if diff := cmp.Diff([]string{"A", "B", "Z"}, needs.vlans); diff != "" {
 		t.Errorf("networkNeeds VLANs mismatch (-want +got):\n%s", diff)
 	}
@@ -993,6 +1033,15 @@ func TestPreflightNetworkEdgeCases(t *testing.T) {
 			text: "The check compared 2 VLAN aliases with running experiments",
 		},
 		{
+			name: "a VLAN that two experiments use", doc: networkDocument(),
+			env: &fakePreflight{
+				vlans:   []PreflightVLAN{{ID: 300, Alias: "M", Experiment: "first"}, {ID: 300, Alias: "N", Experiment: "second"}},
+				bridges: map[string][]string{"h1": {"lab", "phenix"}},
+			},
+			status: PreflightFailed, issues: []builder.Code{builder.CodePreflightNetworkAliasInUse},
+			text: `which running experiment first uses for VLAN "M"`,
+		},
+		{
 			// The check said that the experiment sets no VLAN range.
 			name: "an experiment with only a lowest VLAN ID", doc: networkDocument(), experiment: "exp",
 			env: &fakePreflight{
@@ -1010,6 +1059,15 @@ func TestPreflightNetworkEdgeCases(t *testing.T) {
 			},
 			status: PreflightFailed, issues: []builder.Code{builder.CodePreflightNetworkVLANRange},
 			text: `network "MGMT" has VLAN alias 300, outside experiment exp's VLAN range 1 to 200`,
+		},
+		{
+			name: "aliases below, in and without the VLAN range", doc: unaliased, experiment: "exp",
+			env: &fakePreflight{
+				experiment: PreflightExperiment{VLANMin: 200, VLANMax: 300},
+				bridges:    map[string][]string{"h1": {"lab", "phenix"}},
+			},
+			status: PreflightFailed, issues: []builder.Code{builder.CodePreflightNetworkVLANRange},
+			text: `network "EXP" has VLAN alias 101, outside experiment exp's VLAN range 200 to 300`,
 		},
 		{
 			name: "a bridge missing on many hosts", doc: networkDocument(),

@@ -62,7 +62,7 @@ func setBuilderTopologyReference(t *testing.T, harness *builderHarness, name str
 		if reference == (bapi.DocumentReference{}) {
 			delete(annotations, bapi.DocumentAnnotation)
 		} else {
-			annotations[bapi.DocumentAnnotation] = encodeBuilderReference(t, reference)
+			annotations[bapi.DocumentAnnotation] = reference.EncodeReference()
 		}
 
 		harness.configs[i].Metadata.Annotations = annotations
@@ -71,18 +71,6 @@ func setBuilderTopologyReference(t *testing.T, harness *builderHarness, name str
 	}
 
 	t.Fatalf("topology %s missing", name)
-}
-
-// encodeBuilderReference returns ref as a topology's annotation holds it.
-func encodeBuilderReference(t *testing.T, ref bapi.DocumentReference) string {
-	t.Helper()
-
-	encoded, err := ref.EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference returned error: %v", err)
-	}
-
-	return encoded
 }
 
 // listedBuilderDocuments returns what GET /builder/documents lists.
@@ -170,6 +158,13 @@ func TestBuilderDocumentsByReferenceForm(t *testing.T) {
 				t.Fatalf("GET /builder/documents/%s: status = %d, want %d: %s", published.ID, recorder.Code, want, recorder.Body)
 			}
 
+			// The topology's own route finds the same document.
+			if want := map[bool]int{true: http.StatusOK, false: http.StatusNotFound}[test.listed]; !test.file {
+				if err := builderStatusError(harness.getTopologyDocument("site"), want); err != nil {
+					t.Errorf("GET topology site document: %v", err)
+				}
+			}
+
 			if !test.listed {
 				return
 			}
@@ -203,7 +198,7 @@ func TestBuilderPublishKeepsReferencePath(t *testing.T) {
 	site.Spec = map[string]any{"nodes": []any{includeNode("aa")}}
 	site.Metadata.Annotations = store.Annotations{
 		"keep":                  "value",
-		bapi.DocumentAnnotation: encodeBuilderReference(t, bapi.DocumentReference{Path: builderTestFile}),
+		bapi.DocumentAnnotation: bapi.DocumentReference{Path: builderTestFile}.EncodeReference(),
 	}
 
 	broken := builderConfig(t, builderKindTopology, "broken")
@@ -434,7 +429,7 @@ func TestBuilderCleanupKeepsOnlyATopologysOwnDocument(t *testing.T) {
 
 	topology := builderConfig(t, builderKindTopology, "kept")
 	topology.Metadata.Annotations = store.Annotations{
-		bapi.DocumentAnnotation: encodeBuilderReference(t, bapi.DocumentReference{ID: kept.ID}),
+		bapi.DocumentAnnotation: bapi.DocumentReference{ID: kept.ID}.EncodeReference(),
 	}
 	broken := builderConfig(t, builderKindTopology, "broken")
 	broken.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: `{"id":"` + kept.ID + `","extra":"x"}`}
@@ -508,7 +503,7 @@ func TestConfigRoutesShowBuilderDocumentAsMap(t *testing.T) {
 	want := map[string]any{"keep": "v", "builder-doc": map[string]any{"digest": digest, "path": builderTestFile}}
 	wantViews := views{
 		Get: want, Listed: []map[string]any{want},
-		Stored: encodeBuilderReference(t, bapi.DocumentReference{Digest: digest, Path: builderTestFile}),
+		Stored: bapi.DocumentReference{Digest: digest, Path: builderTestFile}.EncodeReference(),
 	}
 
 	// shownViews returns the annotations GET /configs/topology/site and
