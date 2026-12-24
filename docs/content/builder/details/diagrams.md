@@ -71,10 +71,9 @@ to the first switch of that network:
 - The interfaces of an external device are always static.
 - `Generate a random MAC address` writes a locally administered unicast
   address that no other interface in the diagram uses.
-- The `vrouter` app configures the interfaces, routes and rulesets of a
-  Router or Firewall only (see [vrouter App](../../apps.md#vrouter-app)).
-  For a VyOS router such as `edge-rtr`, set `OS Type` to `vyos` and the
-  drive's `Image` to `vyos.qc2`.
+- For the [`vrouter` app](../../apps.md#vrouter-app) to configure a VyOS
+  router such as `edge-rtr`, set `OS Type` to `vyos` and the drive's `Image`
+  to `vyos.qc2`.
 
 Builder reads an annotation value as YAML: `true`, `false` and numbers
 become those values, and `["8080:80"]` is a list. Apps read annotations to
@@ -124,7 +123,7 @@ the line to add a bend. A clicked handle also moves with the arrow keys,
 and <kbd>Delete</kbd> removes its point. Without a mouse, edit the `Points`
 in the Inspector.
 
-## Colors
+## Colors and Line Styles
 
 - `Edge Color` of a switch colors the network: its connections, and the
   outline of its switches. The `Color` of a connection replaces it for that
@@ -141,17 +140,14 @@ color in a diagram that [colors outlines by layer](layers.md#layers) and,
 for a switch, its network's color. A new network gets the suggested color
 that the fewest networks use.
 
-## Line Styles
-
-On a connection, `Auto` follows its network. A pattern can repeat on
-several networks, but a connection's label and switch still name its
-network.
+On a connection, a `Line Style` of `Auto` follows its network. A pattern can
+repeat on several networks, but a connection's label and switch still name
+its network.
 
 ## Layouts
 
 The layout menu shows the layout that last arranged the draft. Imported,
-uploaded and blank drafts start at `Default`, and an import puts its
-devices in rows on a grid, with the switches below them.
+uploaded and blank drafts start at `Default`.
 
 ![The layout menu, with a check mark at ELK layered.](../../images/builder/layout-menu.png){ width="296" }
 
@@ -170,9 +166,8 @@ Here's Metro Campus
 
 ### By Layer
 
-`By layer` stacks the diagram by [layer](layers.md#layers), highest ID at
-the top. Only IDs count, so an ID that isn't in the diagram's layer list
-works too.
+For `By layer`, only the [layer](layers.md#layers) IDs count, so an ID that
+isn't in the diagram's layer list works too.
 
 - A device or switch without a layer goes to the layer of the nearest
   connected node that has one, the higher one on a tie.
@@ -199,7 +194,7 @@ Nodes moved with <kbd>Shift</kbd> and an arrow key don't snap to the grid,
 and holding the keys down makes one `Undo` step. A move by hand doesn't
 change the layout shown in the layout menu.
 
-## Copy, Paste, Duplicate and Delete
+## Copy, Paste, Duplicate, Delete and Undo
 
 `Copy` and `Paste` use Builder's own clipboard, not the system clipboard,
 and `Duplicate` leaves that clipboard as it is.
@@ -210,16 +205,10 @@ and `Duplicate` leaves that clipboard as it is.
 - `Duplicate` with only connections selected does nothing.
 - Copying a group copies the nodes in it.
 
-## Undo and Redo
-
 Each change is a snapshot of the draft on the server, so `Undo` moves the
-draft itself back. `Undo` and `Redo` don't reach past your last restore
-from [Draft History](drafts.md#draft-history).
-
-!!! warning
-    After an undo, a new change deletes the snapshots that you undid,
-    including any that other users saved after them (see
-    [Draft History](../drafts.md#draft-history)).
+draft itself back, and a change after an undo
+[deletes the newer snapshots](../drafts.md#draft-history). `Undo` and `Redo`
+don't reach past your last restore from `Draft History`.
 
 ## See Also
 

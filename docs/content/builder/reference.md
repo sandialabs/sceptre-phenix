@@ -18,7 +18,7 @@ The save state is next to `Draft History` in the editor toolbar.
 | Merging your changes with the server version… | Another save reached the server first, and Builder is merging the server version with your changes. |
 | This draft changed on the server | The server version clashes with your changes, or merging isn't available. See [Draft merging](details/drafts.md#draft-merging). |
 | Could not save: someone deleted this draft from the server. … | To keep working, click `Download`, then upload the file as a new draft. |
-| You cannot save changes to this draft | Your role no longer includes Builder. Click `Download` to keep a copy, and ask an administrator for access (see [Permissions](details/administration.md#permissions)). |
+| You cannot save changes to this draft | Your role no longer includes Builder. Click `Download` to keep a copy, and ask an administrator for access (see [Permissions](administration.md#permissions)). |
 | Could not save your last change. … Saving resumes when you fix the diagram. | The server refused the diagram, for example for two devices with one hostname. The message names the error. |
 | Could not save your last undo or redo: the server no longer has that snapshot. … | You undid or redid to a snapshot that the server deleted, such as one past the limit of 50. Your next change saves the diagram as shown. |
 | Could not save. … Delete part of the diagram, or select Download to keep a copy. | The diagram is too large for the server to save. |
@@ -86,9 +86,9 @@ The keys from `Delete selection` to the end of the last table are fixed. To
 give another command other keys, see
 [Customizing shortcuts](details/palette-and-shortcuts.md#customizing-shortcuts).
 <kbd>?</kbd>, <kbd>N</kbd>, <kbd>=</kbd>, <kbd>+</kbd>, <kbd>−</kbd> and
-<kbd>Shift</kbd>+<kbd>1</kbd> work without <kbd>Ctrl</kbd> or <kbd>⌘</kbd>
-until you turn off `Single-key shortcuts` (see
-[Single-key shortcuts](details/palette-and-shortcuts.md#single-key-shortcuts)).
+<kbd>Shift</kbd>+<kbd>1</kbd> are the
+[single-key shortcuts](details/palette-and-shortcuts.md#single-key-shortcuts),
+which you can turn off.
 
 What the tables don't show:
 
@@ -136,9 +136,8 @@ under `Experiment Name` works the same way.
 | `draft` | The draft records what it published | `ok` |
 
 A stage that fails shows `failed`, and the headline is "Publish finished
-with failures. …": the server wrote the stages before it. Fix the cause,
-click `Back`, and publish again with the same names. A stage that is already
-done shows `skipped`.
+with failures. …": the server wrote the stages before it. To finish the
+publish, see [The Result](publishing.md#the-result).
 
 When the server refuses the publish before it writes anything, the form
 stays open and gives the reason after "Could not publish the diagram."
@@ -213,7 +212,7 @@ hyphen.
 
 | File | Starts with | Size limit | Where to use it | JSON Schema |
 |---|---|---|---|---|
-| Builder document (JSON or YAML) | `$schema: https://phenix.sandia.gov/schemas/builder/v1` and `revision: 1` | 5 MiB | `Upload` on the drafts page or in the editor, the [REST API](details/administration.md#api), or a [Builder file](details/administration.md#the-builder-doc-annotation) on the server | `/api/v1/schemas/builder/v1` |
+| Builder document (JSON or YAML) | `$schema: https://phenix.sandia.gov/schemas/builder/v1` and `revision: 1` | 5 MiB | `Upload` on the drafts page or in the editor, the [REST API](details/administration.md#api), or a [Builder file](details/administration.md#builder-documents-in-files) on the server | `/api/v1/schemas/builder/v1` |
 | Builder package (`.package.json` or `.package.yaml`) | `$schema: https://phenix.sandia.gov/schemas/builder/package/v1` | 5 MiB | `Upload` | `/api/v1/schemas/builder/package/v1` |
 | Template file (`.templates.yaml`) | `$schema: https://phenix.sandia.gov/schemas/builder/templates/v1` | 8 MiB, 1 to 200 templates, 50 custom icons | `Import templates` on the `Node Templates` tab, or the template directory of the server | `/api/v1/schemas/builder/templates/v1` |
 | Layer set file (`.layers.yaml`) | `$schema: https://phenix.sandia.gov/schemas/builder/layersets/v1` | 4 MiB | `Upload layer set…` on the `Layers` tab | `/api/v1/schemas/builder/layersets/v1` |
@@ -255,7 +254,7 @@ The size limit of each file is in [File Formats](#file-formats).
 | | A template's device, as JSON | 16 KiB |
 | | Template files that the server reads | 50 |
 | | Custom icons that a diagram holds | 50 |
-| | Icons on the server | 2,000, at most 1,000 of them from template files. An icon is a PNG of at most 96 × 96 pixels and 40,960 bytes, from a file of at most 5 MiB. An icon keeps at most 16 old names |
+| | Custom icons on the server | 2,000, at most 1,000 of them from template files. An icon is a PNG of at most 96 × 96 pixels and 40,960 bytes, from a file of at most 5 MiB. An icon keeps at most 16 old names |
 | | Custom icon name | 1 to 64 letters, digits, `_`, `@`, `.` or `-` |
 | [Files](details/import-upload-download.md) | Annotations that a draft keeps from an imported config | 100, at most 256 KiB in total |
 | | Package requirements | 1000 entries of each kind, each at most 4096 bytes |

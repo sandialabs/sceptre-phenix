@@ -12,9 +12,6 @@ each code.
   an error, and an address that it also uses is a warning.
 - A drive image that the server doesn't have is a warning. If the server
   doesn't list its disk images, the checks skip the images.
-- The `Publish Diagram` dialog shows the warnings that block publishing as
-  errors (see
-  [What Blocks Publishing](publishing.md#what-blocks-publishing)).
 - An issue about the whole diagram, or about a network with no switch, has
   no `Go to`.
 
@@ -36,7 +33,8 @@ download list them too.
 phēnix apps don't apply these device settings the way the diagram shows
 them. The Inspector shows these warnings at the field, and `Publish` and
 the Topology YAML download list them too. The three that stop the device
-or the experiment from starting also block publishing.
+or the experiment from starting also
+[block publishing](../publishing.md#what-blocks-publishing).
 
 | Code | What happens |
 | --- | --- |

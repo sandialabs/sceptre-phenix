@@ -55,12 +55,12 @@ it.
 
 ## Side Columns
 
-Double-click the splitter beside a side column (`Nodes & Templates` or the
-Inspector) to restore its default width. Selecting something on the canvas
-shows a hidden Inspector. In a narrow window, or at a high browser zoom,
-the columns stack and the page scrolls.
+Double-click the splitter beside a side column to restore its default
+width. Selecting something on the canvas shows a hidden Inspector. In a
+narrow window, or at a high browser zoom, the columns stack and the page
+scrolls.
 
-![The editor in an 820-pixel window: the header wraps, and the toolbar and Nodes & Templates stack above the canvas and the Inspector.](../../images/builder/narrow-layout.png)
+![The editor in an 820-pixel window: the header wraps, and the toolbar and Nodes & Objects stack above the canvas and the Inspector.](../../images/builder/narrow-layout.png)
 
 ## Inspector
 
@@ -71,8 +71,8 @@ uses, such as `Default (kvm)` for `VM Type`. `Memory` and `VCPUs` can hold
 template text, such as `{{ .Memory }}`, until you enter a number.
 
 When the diagram changes while you edit, the Inspector keeps your unapplied
-changes. When you leave, publish or download the draft, Builder applies and
-saves them.
+changes. Builder [saves them](../drafts.md#draft-history) when you leave,
+publish or download the draft.
 
 A collapsed section, list or entry that holds a field with an error shows a
 cross. If `Apply` or `Save now` stops because of the error, it expands.
@@ -87,27 +87,23 @@ still shows the description, but PNG, SVG and draw.io downloads don't.
 ### The Inspector Header
 
 With one node selected, the Inspector header names it, such as
-`Device edge-rtr`, and has up to three buttons:
+`Device edge-rtr`, and has up to three buttons: `Add connection`,
+`Move to group` and `Open Node Editor`.
 
-- `Add connection` connects a device to a switch without a drag. It shows
-  for a device or a switch, but not for a device from an included topology.
-- `Move to group` puts the node in a group, or takes it out of its group.
-- `Open Node Editor` opens the [Node Editor](#node-editor).
-
-The first two have no keys until you
-[set some](palette-and-shortcuts.md#customizing-shortcuts), and a published
-diagram doesn't show them.
+`Add connection` connects a device to a switch without a drag. It shows for
+a device or a switch, but not for a device from an included topology.
+`Move to group` also takes a node out of its group. Neither button has keys
+until you [set some](palette-and-shortcuts.md#customizing-shortcuts), and a
+published diagram shows neither.
 
 ### With Nothing Selected
 
 ![The Inspector with nothing selected, showing the Diagram section of Riverside Water.](../../images/builder/inspector-diagram.png){ width="352" }
 
-The `Diagram` section has the fields of the diagram itself. `Notes` holds
-text about the whole diagram: at most 100 notes of at most 4096 bytes each,
-in UTF-8, with no control character other than a line break or a tab.
-Leaving the box of a note saves the note, and an empty box removes it.
-Builder JSON and YAML downloads keep the notes, but publishing doesn't
-write them.
+`Notes`, in the `Diagram` section, holds text about the whole diagram, with
+no control character other than a line break or a tab. Leaving the box of a
+note saves the note, and an empty box removes it. Builder JSON and YAML
+downloads keep the notes, but publishing doesn't write them.
 
 ### Fields That Apply Immediately
 
@@ -144,7 +140,7 @@ an empty box.
 each setting, but not these rules:
 
 - A `Custom` percentage of `Zoom When a Diagram Opens` is rounded to a
-  multiple of 5. `Reset view` uses this zoom too.
+  multiple of 5.
 - `Reset to defaults` doesn't reset the layers of a diagram, the default
   layer set or your shortcut keys.
 - `Clean up…` saves the open draft first. If that save fails, or a draft
@@ -158,11 +154,10 @@ each setting, but not these rules:
 
 ## Layers Editor
 
-`Edit layers…` opens `Layers of This Diagram`, which changes the layers of
-the open diagram. Each change is one `Undo` step. A diagram with the
-placeholder layers saves them with your first change, and a published
-diagram shows its layers read-only. The rules of layers, node matchers and
-layer sets are in [Layers](layers.md).
+In `Layers of This Diagram`, which `Edit layers…` opens, each change is one
+`Undo` step. A diagram with the placeholder layers saves them with your
+first change, and a published diagram shows its layers read-only.
+[Layers](layers.md) has the rules of layers, node matchers and layer sets.
 
 ## Focus Mode
 
@@ -175,8 +170,9 @@ the editor. To end it, use its button or keys, or leave Builder.
 
 ![The Builder editor in the light theme with the Riverside Water diagram.](../../images/builder/editor-light.png)
 
-PNG and SVG downloads use the background of the theme in use, but a draw.io
-download always has the colors of the light theme.
+A [PNG or SVG](import-upload-download.md#png-and-svg) download has the
+background of the theme in use, but a draw.io download always has the
+colors of the light theme.
 
 ## See Also
 

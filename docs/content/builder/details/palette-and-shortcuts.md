@@ -43,14 +43,11 @@ alone, for any value.
 
 ### Finding Templates, Collections and Icons
 
-`t:`, `c:` and `i:` find node templates, template collections and custom
-icons. A template or a collection is also found by its source, such as
-`Library` or `Server`.
-
-In the editor, a template adds a device. On the drafts page, it opens in
-the template editor. A collection opens on the `Node Templates` tab, and an
-icon on the `Icons` tab. From the editor, either one closes the editor
-first.
+A template or a collection is also found by its source, such as `Library`
+or `Server`. In the editor, a template adds a device. On the drafts page, it
+opens in the template editor. A collection opens on the `Node Templates`
+tab, and an icon on the `Icons` tab. From the editor, either one closes the
+editor first.
 
 ## Keyboard Shortcuts
 
@@ -60,9 +57,8 @@ you [set some](#customizing-shortcuts).
 
 ### Keys on the Canvas
 
-The diagram is one <kbd>Tab</kbd> stop. The canvas keys of the
-[Reference](../reference.md#keyboard-shortcuts) work on the canvas, its
-nodes and its connections, but not on the zoom buttons.
+The diagram is one <kbd>Tab</kbd> stop, and the
+[Reference](../reference.md#keyboard-shortcuts) lists its keys.
 
 - While the connections are hidden, the arrow keys go only to nodes, and
   <kbd>PgDn</kbd> and <kbd>PgUp</kbd> tell you the keys that show the
@@ -82,17 +78,15 @@ and the buttons still run those commands.
 
 ### Customizing Shortcuts
 
-You can give any command other keys, or no keys. In the shortcuts sheet,
-click `Change shortcuts`, then `Change` on the row of a command. Press the
-new keys, then click `Keep`.
+You can give a command other keys, or no keys, except the canvas commands
+with [fixed keys](../reference.md#keyboard-shortcuts). In the shortcuts
+sheet, click `Change shortcuts`, then `Change` on the row of a command.
+Press the new keys, then click `Keep`.
 
 - If another command already uses the keys, the row says so. `Use for` and
   the command name moves the keys to this command.
-- You can't choose keys that the browser keeps for itself, such as
-  <kbd>Ctrl</kbd>+<kbd>T</kbd>.
 - `Remove` leaves a command with no keys, and `Reset` gives it its default
   keys. `Reset all shortcuts` resets each command.
-- Your keys belong to this browser, and stay after you log out.
 
 ![The Change Keyboard Shortcuts sheet filtered by reset view: the Reset view row shows Alt+Shift+R, with Keep and Cancel.](../../images/builder/shortcuts-customize.png)
 
@@ -100,5 +94,5 @@ new keys, then click `Keep`.
 
 - [The Editor: Details](editor.md): the parts of the editor that these
   commands act on.
-- [Templates and Icons](../templates.md): node templates, collections and
+- [Templates and Icons](../templates.md): device templates, collections and
   custom icons.

@@ -47,7 +47,7 @@ bytes, and can't be the name of an existing topology.
 
 | Topology | Tag | Viewer button | What opens |
 |---|---|---|---|
-| Has a Builder diagram (`builder-doc`) | `builder` | `Open in Builder` | The diagram, in a [draft](drafts.md#published-diagrams) |
+| Has a Builder diagram (`builder-doc`) | `builder` | `Open in Builder` | The diagram, in a [draft](../drafts.md#the-published-diagrams-tab) |
 | Has a legacy Builder diagram (`builder-xml`) | `builder legacy` | `Import into Builder` | The `Import` dialog, set to the topology |
 | Has no diagram | None | `Import into Builder` | The `Import` dialog, set to the topology |
 
@@ -57,21 +57,20 @@ topologies, `builder legacy` ones included, open in the text editor.
 
 ### What an Import Keeps
 
-- The node order: the devices of the config first, then those of each
-  included topology. Publishing writes the nodes in this order, which is the
-  order in which phēnix starts the VMs.
-- A network for each VLAN that the interfaces use. An interface without a
-  VLAN, or with white space in its VLAN, isn't connected, because a network
-  name can't contain white space.
-- The annotations of the config, except `phenix/vm-defaults` and those whose
-  names start with `builder-`. A draft keeps at most 100 annotations and
+- The devices of each included topology come after those of the config.
+  Publishing writes the nodes in this order, which is the order in which
+  phēnix starts the VMs.
+- An interface without a VLAN, or with white space in its VLAN, isn't
+  connected, because a network name can't contain white space.
+- The annotation `phenix/vm-defaults`, and those whose names start with
+  `builder-`, aren't kept. A draft keeps at most 100 annotations and
   256 KiB of them, and the import warns about the rest.
 
 ## Uploading a Builder Document
 
 A Builder document keeps everything, so a download and an upload give the
 same diagram. The `Published diagram` source opens the same draft as
-`Edit as a draft` (see [Published Diagrams](drafts.md#published-diagrams)).
+[`Edit as a draft`](../drafts.md#the-published-diagrams-tab).
 For the `Legacy Builder diagram or Topology` source, see
 [Converting a File](../legacy.md#converting-a-file).
 
@@ -107,7 +106,7 @@ diagram.
 ### Topology YAML
 
 `Topology YAML` is the Topology config that `Publish` writes for the diagram
-(see [What the Topology Holds](../publishing.md#what-the-topology-holds)).
+(see [What a Diagram Is](../diagrams.md#what-a-diagram-is)).
 The server makes and checks it the same way, but stores nothing. In the
 file, `metadata.name` is the name that the Publish dialog proposes, and the
 metadata has no annotations. `nodes` leaves out the devices of included
@@ -130,12 +129,11 @@ whose image Builder can't read. The SVG holds the diagram as HTML in
 
 ### draw.io
 
-The file has one page, in the light theme's colors, and changes in
-[draw.io](https://www.drawio.com/) don't come back to the diagram. Groups
-are containers whose nodes move with them, and connections keep their
-labels, colors, line styles and layout routes. The file includes the custom
-icons, and `Show node icons`, `Show node descriptions` and `Node Icon Size`
-apply.
+The file has one page, and changes in [draw.io](https://www.drawio.com/)
+don't come back to the diagram. Groups are containers whose nodes move with
+them, and connections keep their labels, colors, line styles and layout
+routes. The file includes the custom icons, and `Show node icons`,
+`Show node descriptions` and `Node Icon Size` apply.
 
 Each device holds `hostname`, `type`, `os_type`, `image` (the first disk
 image), `vcpus`, `memory` and `interfaces` as data (in draw.io, `Edit` >

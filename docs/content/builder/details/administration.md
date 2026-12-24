@@ -2,8 +2,8 @@
 
 ## Availability
 
-Every phēnix server has Builder, and no setting turns it on or off. The
-editor is at `/builder`, and its API is under `/api/v1/builder`.
+No setting turns Builder on or off. The editor is at `/builder`, and its
+API is under `/api/v1/builder`.
 
 phēnix sets no `Content-Security-Policy` on the application page. If a proxy
 in front of phēnix adds one, it must allow workers from the phēnix origin
@@ -55,12 +55,12 @@ script calls for the task, under `/api/v1`.
 
 ## Storage
 
-Drafts, published documents and the three libraries are records in the
-phēnix store (the `store.endpoint` setting), in namespaces that start with
-`builder.`. The built-in templates and layer set are part of phēnix, not
-store records, and phēnix keeps the collections of template files in memory
-only. When someone deletes a user account, its icons, templates and layer
-sets stay, and `createdBy` and `updatedBy` keep the user name.
+The Builder records are in the phēnix store (the `store.endpoint` setting),
+in namespaces that start with `builder.`. The built-in templates and layer
+set are part of phēnix, not store records, and phēnix keeps the collections
+of template files in memory only. When someone deletes a user account, its
+icons, templates and layer sets stay, and `createdBy` and `updatedBy` keep
+the user name.
 
 The browser keeps unsaved changes in the IndexedDB database
 `phenix-builder`, and preferences in localStorage keys that start with
@@ -101,9 +101,9 @@ that is in progress.
 
 phēnix reads at most 50 files directly in the
 [template directory](../administration.md#template-files-on-the-server), in
-name order: names that end in `.yaml`, `.yml` or `.json` in any letter case,
-and that don't start with `.`. A file must be a regular file of at most
-8 MiB, and phēnix only follows a symbolic link that stays in the directory.
+name order. It matches the extension in any letter case, and skips a name
+that starts with `.`. A file must be a regular file of at most 8 MiB, and
+phēnix only follows a symbolic link that stays in the directory.
 If the directory doesn't exist or can't be read, phēnix has no
 [server collections](templates.md#server-collections) and Builder still
 starts.
@@ -205,7 +205,7 @@ A publish keeps the `path` beside the new `digest` and `id` for another
 phēnix server that gets this config without the published document: that
 server reads its own file, which must match the `digest`.
 
-### Which Files phenix Reads
+### Which Files phēnix Reads { #which-files-phenix-reads }
 
 phēnix reads a Builder file only when all of these are true:
 
@@ -237,11 +237,10 @@ in `${BRANCH_NAME}`. phēnix doesn't fill in `${NAME}` in the Builder file.
 ### Who Can Read a Builder File
 
 Anyone whose role has `configs` `get` on the topology can open its diagram,
-and anyone who can list the config can see the `path`. The name of the
-topology doesn't protect the file (see the warning in
-[A Builder file beside a topology](../administration.md#a-builder-file-beside-a-topology)):
-a role limited to `Topology/teama-*` can store `teama-x` with the `path` of
-a team B Builder file, and then open it. A fixed layout such as
+and anyone who can list the config can see the `path`. As the
+[warning in the guide](../administration.md#a-builder-file-beside-a-topology)
+says, a role limited to `Topology/teama-*` can store `teama-x` with the
+`path` of a team B Builder file, and then open it. A fixed layout such as
 `/phenix/topologies/<name>/` makes the path easy to guess. A published
 document doesn't have this problem, because it belongs to its topology.
 

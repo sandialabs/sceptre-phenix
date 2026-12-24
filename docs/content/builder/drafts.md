@@ -14,7 +14,8 @@ The `Drafts` tab lists every user's drafts, most recently changed first, and
 any Builder user can open, change and delete any of them. To find a draft,
 type part of its name or a user name in `Filter Drafts`. `Publish` on a card
 opens the `Publish Diagram` dialog without the editor. While a draft is open,
-the address bar shows a link to it that works for any Builder user.
+the address bar has its link, `/builder?draft=<id>`, which works for any
+Builder user.
 
 The `Node Templates` and `Icons` tabs are covered in
 [Templates and Icons](templates.md).
@@ -105,9 +106,9 @@ the diagram read-only.
 
 To change it, click `Edit as a draft` (the `builder` tag on the `Configs`
 page does the same). Builder opens the draft that already published the
-diagram or was made from it, or else makes a new one. That draft can publish
-to the topology again. For a diagram published with an experiment, `Exp` on
-the card and in the editor toolbar opens the experiment.
+diagram or was made from it, whoever created it, or else makes a new one.
+That draft can publish to the topology again. For a diagram published with an
+experiment, `Exp` on the card and in the editor toolbar opens the experiment.
 
 `Delete` on a card deletes the Topology config from phēnix, but not the
 drafts and experiments made from it. A card tagged `File` gets its diagram
@@ -118,13 +119,10 @@ and has no `Delete`.
 
 ![The Layers tab with the cards Purdue Model, which is built in, and Lakeside plant zones, which is the default set.](../images/builder/drafts-layers-tab.png)
 
-This tab is the server's
-[library of layer sets](details/layers.md#the-layers-tab), shared by all
-users. A layer set is a named list of [layers](diagrams.md#layers) and their
-options. The built-in `Purdue Model` set has the seven Purdue levels, from
-L0 Process to L5 Enterprise. To change it, `Duplicate` it and change the
-copy. `Set default` makes a set the server's default, and each
-`Blank diagram` then starts with a copy of it.
+This tab is the server's [library](details/layers.md#the-layers-tab) of
+[layer sets](diagrams.md#layers). To change the built-in `Purdue Model` set,
+`Duplicate` it and change the copy. `Set default` makes a set the server's
+default, and each `Blank diagram` then starts with a linked copy of it.
 
 ## Advanced
 
@@ -135,8 +133,8 @@ copy. `Set default` makes a set the server's default, and each
   Builder [merges](details/drafts.md#draft-merging) their changes with yours,
   field by field. For changes that clash, it shows
   `This draft changed on the server` and you pick which ones to keep.
-- At its [draft limit](details/drafts.md#limits), the server refuses new
-  drafts. To make space, delete drafts or click `Clean up…` in `Settings`.
+- At its [draft limit](reference.md#limits), the server refuses new drafts.
+  To make space, delete drafts or click `Clean up…` in `Settings`.
 
 ## See Also
 

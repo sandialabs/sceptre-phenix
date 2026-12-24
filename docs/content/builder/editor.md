@@ -29,10 +29,8 @@ The diagram name isn't the topology name, which you pick in the
 ![The editor toolbar from Undo to Draft History, with the layout menu set to ELK layered and the save state All changes saved.](../images/builder/editor-toolbar.png)
 
 `Exp` opens the experiment that this diagram published, and shows only
-while that experiment exists. The
-[save state](drafts.md#how-drafts-save) comes last, for example
-`All changes saved`, and `Retry saving` shows up next to it after a failed
-save.
+while that experiment exists. The [save state](drafts.md#how-drafts-save)
+comes last.
 
 ## Canvas
 
@@ -53,8 +51,8 @@ diagram.
 
 Click an item in `Nodes & Objects` to add it, or drag it onto the canvas.
 `Templates`, below the items, lists the [device templates](templates.md).
-You can [widen, hide or resize](details/editor.md#side-columns) this column
-and the Inspector.
+The two toggles and the [splitter](details/editor.md#side-columns) beside
+this column, and beside the Inspector, widen, hide and resize it.
 
 ## Inspector
 
@@ -79,8 +77,9 @@ changes, or drops them all if one of them has an error. `Icon`, the colors
 and `Layer` don't wait for `Apply`: they
 [take effect right away](details/editor.md#fields-that-apply-immediately).
 
-You can move a device from an included topology, but you can't change it,
-and nothing in a published diagram can change.
+The fields of a device from an
+[included topology](diagrams.md#included-topologies) are read-only, and so is
+everything in a published diagram.
 
 ## Node Editor
 
@@ -159,8 +158,8 @@ things:
   hostname, address, VLAN, label or description.
 - `#` finds a network by its name or VLAN alias.
 - `l:` selects the devices with a label, for example `role=plc`.
-- `t:`, `c:` and `i:` find node templates, template collections and custom
-  icons.
+- `t:`, `c:` and `i:` find device templates, template collections and
+  custom icons.
 - `?` lists all the prefixes.
 
 ## Keyboard Shortcuts
@@ -171,11 +170,7 @@ To see all the shortcuts, click `Shortcuts` in the header, or press
 <kbd>?</kbd> outside a text field. The
 [Reference](reference.md#keyboard-shortcuts) lists the default keys, and
 `Change shortcuts` in the sheet
-[gives any command other keys](details/palette-and-shortcuts.md#customizing-shortcuts).
-
-<kbd>?</kbd>, <kbd>N</kbd> (add a device) and the zoom keys work without
-<kbd>Ctrl</kbd> until you turn off
-[`Single-key shortcuts`](details/palette-and-shortcuts.md#single-key-shortcuts).
+[gives most commands other keys](details/palette-and-shortcuts.md#customizing-shortcuts).
 
 ## Settings
 
@@ -185,7 +180,7 @@ To open `Builder Settings`, click `Settings` in the header, or press
 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>
 (<kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>S</kbd> on macOS). The
 [settings](details/editor.md#settings) belong to your browser, not to the
-diagram, and stay after you log out.
+diagram.
 
 Two more header buttons change only your view. `Focus mode` hides the phēnix
 navigation bar, so Builder fills the window

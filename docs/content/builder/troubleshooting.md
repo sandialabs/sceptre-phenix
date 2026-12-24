@@ -9,7 +9,7 @@ The save states, codes and limits are in the [Reference](reference.md).
 | What you see | Why | What to do |
 |---|---|---|
 | No `Builder` link in the navigation bar, "Your role does not include Builder.", or "Only Builder can edit this configuration" on the `Configs` page | Your role has no `builder` `use` permission. | Ask an administrator for the `Builder` role or the `builder` policy (see [Permissions](administration.md#permissions)). |
-| `Publish` or another button is missing or grayed out, or "Your role cannot publish diagrams." in the command palette | Your role doesn't allow that task (publishing needs `configs` `update`), or it's a published diagram, which opens read-only. | See [What each task needs](details/administration.md#what-each-task-needs) and [Published diagrams](details/drafts.md#published-diagrams). |
+| `Publish` or another button is missing or grayed out, or "Your role cannot publish diagrams." in the command palette | Your role doesn't allow that task (publishing needs `configs` `update`), or it's a published diagram, which opens read-only. | See [What each task needs](details/administration.md#what-each-task-needs) and [The Published Diagrams tab](drafts.md#the-published-diagrams-tab). |
 | "Topology … does not exist, or your role cannot read it." | The topology was deleted, or your role can't list it. | Ask for `configs` `list` and `topologies` `list` on it. |
 
 ## Saving
@@ -42,7 +42,7 @@ The save state in the editor toolbar names each problem with a save.
 | A package upload shows `Missing`, `Different` or `Not checked` items | The server lacks the item, has another version, or can't check it. | Select `Create on this server` for a missing config in the package. Builder adds missing custom icons itself. Add other items yourself. See [Uploading a package](details/import-upload-download.md#uploading-a-package). |
 | "A newer version of phēnix may have saved it." on a draft card, the template library or a layer set | This phēnix can't read it, for example because a newer phēnix saved it. | Use the version that saved it. You can also delete a draft: see [Deleting a draft](details/drafts.md#deleting-a-draft). |
 | "Auto layout failed. The layout engine could not start.", "Could not load the layout engine. …", or "Could not check the pattern. …" in `Auto-group` | A proxy or content security policy may be blocking the layout engine. | If a reload doesn't help, ask the administrator to let the proxy serve the phēnix scripts and allow same-origin workers (see [Availability](details/administration.md#availability)). |
-| A Preflight check shows `Unavailable` | Your role lacks its permission, Builder can't reach minimega, the server lists no disk images, or the check took over 20 seconds. | Read the cause under the check. The other checks still run. See [Preflight](details/checks.md#preflight). |
+| A Preflight check shows `Unavailable` | The server couldn't do the check, and the report gives the cause. | The other checks still run. See [Preflight](details/checks.md#preflight) for each cause. |
 | `Icon` shows "(custom icon not found: the node shows its built-in icon)" | The icon was deleted, or the diagram came from another server. | Upload an icon with that name. See [Custom icons](templates.md#custom-icons). |
 | "The layer set has a newer version. Update from the layer set first." | Someone saved the layer set after the diagram copied it. | Click `Update from layer set` (this replaces your changes to the copy), redo your changes, then `Save to layer set`. |
 

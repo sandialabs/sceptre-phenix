@@ -45,10 +45,11 @@ as topologies. Besides `builder` `use`, it has every `configs` verb on
 Builder uses (see
 [Builder (`builder`)](../user-administration.md#builder-builder)).
 
-Each time `phenix ui` starts, it makes sure that the role exists and has
-`builder` `use`. It doesn't touch other roles, so add the `builder` policy
-to each other role that needs Builder, then assign roles on the `Users` page
-(see [Updating Users](../user-administration.md#updating-users)).
+Each time `phenix ui` starts, it
+[makes sure](details/administration.md#the-builder-role) that the role exists
+and has `builder` `use`. It doesn't touch other roles, so add the `builder`
+policy to each other role that needs Builder, then assign roles on the
+`Users` page (see [Updating Users](../user-administration.md#updating-users)).
 
 ### Example Role
 
@@ -87,18 +88,18 @@ Drafts, published documents and the libraries are records in the phēnix
 store, not configs, so `phenix config list` and the `Configs` page don't
 list them. Their limits are in [Limits](reference.md#limits).
 
-At start and every hour, phēnix deletes the published and stored documents
-that nothing references anymore. `Clean up…` in the Builder settings does
-the same right away, and also deletes each draft with no change since its
-last publish. It shows what it would delete and asks first (see
-[Cleaning up storage](details/administration.md#cleaning-up-storage)).
+phēnix deletes the published and stored documents that nothing references
+anymore, [on a schedule](details/administration.md#cleaning-up-storage).
+`Clean up…` in the Builder settings does the same right away, and also
+deletes each draft with no change since its last publish. It shows what it
+would delete and asks first.
 
 ## Template Files on the Server
 
-To give all users the same node templates, put template files in the
-template directory of the server. When `phenix ui` starts, it reads each
-file as one read-only collection. A file has the format that the
-`Node Templates` tab downloads (see the example
+To give all users the same device templates, put template files in the
+template directory of the server. `phenix ui` reads each file as one
+read-only collection. A file has the format that the `Node Templates` tab
+downloads (see the example
 [node-templates.yaml](examples/node-templates.yaml)).
 
 The directory is `<base-dir.phenix>/builder/templates`, by default
@@ -120,11 +121,9 @@ server icons, which no user can rename or delete (see
 
 ## A Builder File Beside a Topology
 
-A Topology config names its diagram in the
-[builder-doc annotation](details/administration.md#the-builder-doc-annotation).
-`Publish` writes its `digest` and `id` keys, which name a published
-document. A topology in a repository can keep its diagram in the repository
-too, as a Builder JSON or YAML file: write the `path` key yourself.
+A topology in a repository can keep its diagram in the repository too, as a
+Builder JSON or YAML file. Name the file in the `path` key of the topology's
+[builder-doc annotation](details/administration.md#the-builder-doc-annotation):
 
 ```yaml
 apiVersion: phenix.sandia.gov/v1
@@ -149,9 +148,8 @@ To make such a config:
 The `Published Diagrams` tab then lists the topology with the `File` tag.
 phēnix reads the file each time someone opens the diagram, so a `git pull`
 that changes the file changes the diagram. The file must be below the base
-directory (`/phenix`, or the `base-dir.phenix` setting) and outside the VM
-mount directory (see
-[Which files phenix reads](details/administration.md#which-files-phenix-reads)).
+directory and outside the VM mount directory (see
+[Which files phēnix reads](details/administration.md#which-files-phenix-reads)).
 
 !!! warning
     The name of a topology doesn't protect its Builder file. A user who has

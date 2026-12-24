@@ -3,8 +3,7 @@
 ## How Drafts Save
 
 Besides sending pending changes, `Save now` applies the valid Inspector
-changes that you haven't applied with `Apply`. For every save state, see
-[Save States](../reference.md#save-states).
+changes that you haven't applied with `Apply`.
 
 ### Working Offline
 
@@ -29,37 +28,21 @@ a restore, a deleted snapshot or a publish. It can differ from `Last Edited`
 in the [Inspector](editor.md#with-nothing-selected), which shows the last
 save of the content.
 
-### Limits
-
-The server holds at most 2,000 drafts for all users, damaged drafts included.
-A draft keeps at most 50 snapshots and 50 MiB of them, and Builder deletes
-the oldest past either limit (see [Limits](../reference.md#limits)).
-
 ## Published Diagrams
 
-![The Published Diagrams tab with the cards riverside-water and pump-station, which has the tag File.](../../images/builder/published-diagrams.png)
-
-`Edit as a draft`, and the `builder` tag and the other Builder controls on
-the `Configs` page, open the first of these, whoever created the draft:
-
-1. The draft that published the topology.
-2. An earlier draft of the published diagram.
-3. A new draft of the published diagram.
-
-![The published diagram Riverside Water open read-only, with a notice and the Edit as a draft button above the toolbar.](../../images/builder/published-view.png)
-
-`Exp` shows only while the published experiment exists and your role can
-view it, and it follows a renamed experiment. It doesn't show for an
-experiment that you made from the topology yourself. For a draft that
-published more than one experiment, `Exp` opens one of them.
+`Exp` shows only for a role that can view the published experiment, and it
+follows a renamed experiment. It doesn't show for an experiment that you made
+from the topology yourself. For a draft that published more than one
+experiment, `Exp` opens one of them.
 
 ### Diagrams Read from a File
+
+![The Published Diagrams tab with the cards riverside-water and pump-station, which has the tag File.](../../images/builder/published-diagrams.png)
 
 An administrator can name a Builder file on the phēnix server as the diagram
 of a topology, without a publish (see
 [Builder documents in files](administration.md#builder-documents-in-files)).
-The card of such a topology has no `Delete`, so delete the topology on the
-`Configs` page.
+Delete such a topology on the `Configs` page.
 
 `Edit as a draft` opens the same draft again while the file holds the same
 diagram, and makes a new draft after the file changes. For the cases in
@@ -123,19 +106,16 @@ shortcuts and settings (see [Storage](administration.md#storage)).
 
 ![The notice This draft is also open in another tab, where all changes are saved. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.](../../images/builder/two-tabs-warning.png)
 
-Builder can save the unsaved changes of only one tab. If more than one tab of
-this browser holds unsaved changes to a draft, for example after offline
-work, the `Choose Which Changes to Save` dialog asks which tab to save.
-Builder saves the changes of each other tab as a new draft with
-" (local copy)" after its name, and that tab switches to the new draft.
+If more than one tab of this browser holds unsaved changes to a draft, for
+example after offline work, the `Choose Which Changes to Save` dialog asks
+which tab to save. Builder saves the changes of each other tab as a new draft
+with " (local copy)" after its name, and that tab switches to the new draft.
 `Decide later` sends nothing until you choose.
 
 ## Draft Merging
 
-If another user saves the draft before your changes reach the server, Builder
-merges their changes with yours, field by field, and saves the result on top
-of theirs. `Draft History` lists it as "Merged changes from alice", and `Undo`
-goes back to alice's snapshot.
+A merge saves on top of the other user's snapshot: `Draft History` lists it
+as "Merged changes from alice", and `Undo` goes back to alice's snapshot.
 
 - A change that only one of you made stays, even on different fields of one
   device.
@@ -168,8 +148,9 @@ unsaved changes stay in this browser, and new edits don't save until you
 choose: merge, save your history as a new draft, or discard it.
 
 Merging needs the snapshot that your changes started from. If the server no
-longer keeps that snapshot (see [Limits](#limits)), can't read it, or doesn't
-send it within 15 seconds, the panel has no `Review and merge`.
+longer keeps that snapshot (see [Limits](../reference.md#limits)), can't read
+it, or doesn't send it within 15 seconds, the panel has no
+`Review and merge`.
 
 ## See Also
 

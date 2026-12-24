@@ -5,10 +5,9 @@ These are the rules of scenarios and included topologies that
 
 ## Scenarios
 
-Publishing adds the topology to the `topology` annotation of each scenario
-that the diagram lists (see [Scenarios](publishing.md#scenarios)).
 `Scenarios of This Diagram` lists the scenarios on the server, and marks a
-scenario that the diagram lists but the server doesn't have.
+scenario that the diagram lists but the server doesn't have, which
+[stops a publish](publishing.md#scenarios).
 
 ### Viewing and Editing a Scenario
 
@@ -21,7 +20,7 @@ use `Create new scenario`.
 `Create new scenario` starts from a Scenario config with no apps, named
 after the diagram plus `-scenario` (such as `Riverside-Water-scenario`).
 Its `topology` annotation names the topology that the
-[Publish dialog](publishing.md#scenarios) offers first.
+[Publish dialog](publishing.md#publishing-a-topology) offers first.
 
 ### Uploading a Scenario File
 
@@ -36,13 +35,10 @@ keeps each topology that it named, so their experiments can still use it.
 
 ## Included Topologies
 
-You can't delete the connections of an included device, or rename or remove
-its network, but you can change the other fields of that network. The
-checks give included devices no warnings, but they check the diagram's own
-devices against them (see
-[Checks and Warnings](checks.md#checks-and-warnings)). Publishing doesn't
-copy included devices (see
-[What a Diagram Is](../diagrams.md#what-a-diagram-is)).
+You can't delete the connections of an included device or remove its
+network, but you can change that network's fields other than its name. The
+[checks](checks.md#checks-and-warnings) compare the diagram's own devices
+with the included ones.
 
 ### Making Included Devices Editable
 

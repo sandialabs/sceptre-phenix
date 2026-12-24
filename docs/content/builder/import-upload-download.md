@@ -25,7 +25,10 @@ config, [publish](publishing.md) the draft.
 ![The Import dialog: Stored config, Source Kind Topology, Source Name riverside-water, and the import options.](../images/builder/quickstart-import-dialog.png)
 
 The draft gets the name of the config. An import without warnings opens the
-editor straight away.
+editor straight away. On the `Configs` page, `Import into Builder` in the
+viewer of a topology with no Builder diagram
+[opens the same dialog](details/import-upload-download.md#from-the-configs-page),
+set to that topology.
 
 ## Import an Experiment
 
@@ -64,13 +67,6 @@ it also offers `Create a new topology as a copy`.
 
 A copy or a combined import proposes a `New Topology Name` ending in `-copy`
 or `-combined`, and its draft can't update the source topology.
-
-## From the Configs Page
-
-On the `Configs` page, the tag `builder` marks a topology with a Builder
-diagram and opens it in Builder. A topology with no diagram, or with the
-tag `builder legacy`, has `Import into Builder` in its viewer, which opens
-the `Import` dialog set to that topology.
 
 ## What an Import Keeps
 

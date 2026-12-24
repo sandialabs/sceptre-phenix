@@ -21,7 +21,7 @@ topology don't change.
 
 With `Color node outlines with the layer color` (off by default), a device
 or a switch with no `Outline Color` of its own takes the color of its layer
-(see [Colors](diagrams.md#colors)).
+(see [Colors](diagrams.md#colors-and-line-styles)).
 
 ## Node Matchers
 
@@ -64,17 +64,16 @@ and the lowest layer ID wins by default.
 
 ## Layer Sets
 
-A layer set is a list of layers, plus the two options, in the server's
-library. A diagram holds its own copy of a set's layers and options,
-linked to the set and the version it came from, so changing the diagram's
-layers changes only the copy.
+A layer set holds its layers and the two options, `Match Conflict Rule` and
+`Color node outlines with the layer color`. A diagram's copy is linked to
+the set and the version it came from, so changing the diagram's layers
+changes only the copy.
 
 - When the set has a newer version, `Update from layer set` copies that
   version, replacing your changes.
-- When you've changed the copy and the set has no newer version,
-  `Save to layer set` saves your layers and options as the set's next
-  version. It also adds the custom icons of the layers that the server's
-  icon library doesn't have.
+- `Save to layer set` needs a changed copy and a set with no newer version.
+  It also adds the custom icons of the layers that the server's icon library
+  doesn't have.
 
 ### The Layers Tab
 
@@ -84,10 +83,9 @@ The `Layers` tab of the drafts page is the library. Each save of a set
 there gives the set its next version, and any Builder user can change the
 server's default set.
 
-Each `Blank diagram` starts with a linked copy of the default set. With no
-default set, it starts with the placeholder layers. An imported or uploaded
-diagram never uses the default set: it has the layers of its file, or the
-placeholders.
+With no default set, a `Blank diagram` starts with the placeholder layers.
+An imported or uploaded diagram never uses the default set: it has the
+layers of its file, or the placeholders.
 
 ## Layer Set Files
 
@@ -117,8 +115,7 @@ layers:
     color: '#dc2626'
 ```
 
-- `$schema` (required) names the format. Its JSON Schema is at
-  `/api/v1/schemas/builder/layersets/v1`.
+- `$schema` (required) names the format.
 - `name` (required), `description`, `iconKey` (a built-in icon) and `icon`
   (a custom icon) describe the set. The file leaves out the set's ID,
   version, times and users.
@@ -136,5 +133,7 @@ layers:
 
 - [Diagrams](../diagrams.md#example-the-purdue-model): a diagram that uses
   the built-in `Purdue Model` set.
-- [Limits](../reference.md#limits): every Builder limit in one table.
-- [Icons](templates.md#icons): the custom icons a layer can use.
+- [File Formats](../reference.md#file-formats): the size limit and the JSON
+  Schema of a layer set file.
+- [Custom Icons](templates.md#custom-icons): the custom icons a layer can
+  use.

@@ -1,9 +1,11 @@
 # Publishing
 
 Publishing turns a draft into a Topology config, and optionally an
-Experiment config with one of the scenarios that the diagram lists. Builder
-publishes the last saved snapshot, and the server checks it again before it
-writes anything.
+Experiment config with one of the scenarios that the diagram lists. The
+Topology config holds the devices and their interfaces, and
+[the rest of the diagram](diagrams.md#what-a-diagram-is) stays in Builder.
+Builder publishes the last saved snapshot, and the server checks it again
+before it writes anything.
 
 Before you publish, fix the errors, and the warnings that
 [block publishing](#what-blocks-publishing). `Publish` applies and saves the
@@ -26,19 +28,14 @@ To update the topology `riverside-water` from the Riverside Water draft:
 7. Click `Update topology` again.
 8. Click `Close`.
 
-### What the Topology Holds
-
-The Topology config holds the settings of each device, and the network of
-each connected interface as its `vlan`.
-[Everything else](diagrams.md#what-a-diagram-is) stays in Builder, including
-the `Subnet` and `Gateway` of a network.
+![The question Replace Topology riverside-water?, which says that you cannot undo this, with Cancel and Update topology.](../images/builder/quickstart-publish-confirm.png)
 
 ### Create or Update
 
-The [hint](reference.md#publish-hints-and-buttons) under `Topology Name`
-says whether publishing creates or updates that topology, and the button
-names the action. `What Publishing Changes`, above the buttons, previews the
-effect on the server.
+The dialog says whether publishing
+[creates or updates](reference.md#publish-hints-and-buttons) the topology,
+and `What Publishing Changes`, above the buttons, previews the effect on the
+server.
 
 ![What Publishing Changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and the disk images that are still used.](../images/builder/publish-preview.png)
 
@@ -78,9 +75,9 @@ The button then says `Update topology and create experiment`.
 ![The Publish Diagram dialog set to Topology and an experiment, with the names, the scenario and What Publishing Changes.](../images/builder/publish-experiment.png)
 
 Publish writes the `VLAN Alias` of each network to `vlans.aliases` of the
-experiment. The
-[name of a new experiment](details/publishing.md#publishing-a-topology-and-an-experiment) can't be
-`all`, and on some servers it can have at most 15 characters.
+experiment, and
+[limits the name](details/publishing.md#publishing-a-topology-and-an-experiment)
+of a new experiment.
 
 A draft can only update the experiment it comes from, or the one it
 published. Stop the experiment first, because Builder refuses to publish to
@@ -130,18 +127,10 @@ the top. To keep your work:
 
 1. Make a draft of the config as it is now. Click the edit button of the
    topology on the `Configs` page, or import it again.
-2. Copy the changed devices from the old draft, and paste them into the new
-   draft.
+2. In the same browser tab, copy the changed devices from the old draft and
+   paste them into the new draft.
 3. Connect the pasted devices again. A pasted device keeps its settings but
    not its connections.
-
-## Included Topologies
-
-The published topology names an included topology, such as
-`corp-services`, without copying its devices. A diagram imported with
-`Combine into one new topology` publishes them as its own. Publish
-[refuses a hostname](details/publishing.md#what-blocks-publishing) that both
-the diagram and an included topology use.
 
 ## See Also
 

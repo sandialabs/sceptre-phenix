@@ -47,7 +47,7 @@ again. To open the old editor, use phēnix 1.0.0 or an earlier release.
 Only the draft imported from the topology itself can replace its legacy
 diagram. Any other draft has to publish under a new name. If the topology or
 its legacy diagram changes after the import, publishing is refused (see
-[When the source config changed](details/publishing.md#when-the-source-config-changed)).
+[When the source config changed](publishing.md#when-the-source-config-changed)).
 
 ## Converting a File
 

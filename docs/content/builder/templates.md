@@ -18,7 +18,7 @@ on a device, a group or an icon drawing.
 Under `Templates` in `Nodes & Objects`, click a template or drag it onto the
 canvas.
 
-![Nodes & Objects with the Templates sections This Diagram, Riverside lab and Server: Example Plant Templates, and the menu of a template open.](../images/builder/palette-templates.png){ width="240" }
+![Templates with the sections This Diagram, Riverside lab, Server: Example Plant Templates and Built-In, and the menu of a template open.](../images/builder/palette-templates.png){ width="240" }
 
 The new device gets the template's hostname (with a number after a name that
 is taken, such as `plc-2`), icon, icon size and layer, and a connection point
@@ -106,7 +106,7 @@ All users of the server share one icon library. To use a custom icon:
    `Upload icon…` and select an image file.
 5. For an upload, enter the icon name, then click `Add icon`.
 
-![The Custom Icons dialog with Upload icon… and the server icons plc, pump and valve, each with Use and Rename.](../images/builder/custom-icons-dialog.png){ width="624" }
+![The Custom Icons dialog with Upload icon… and five server icons, such as plc, pump and valve, each with Use and Rename.](../images/builder/custom-icons-dialog.png){ width="624" }
 
 A custom icon keeps its own colors in both themes, so use an image that is
 clear on light and dark backgrounds.
@@ -124,8 +124,8 @@ that the diagram names, so it shows them on another server.
 
 ## See Also
 
-- [Node Templates: Details](details/templates.md): the rules and the less
-  common operations.
+- [Templates and Icons: Details](details/templates.md): the rules and the
+  less common operations.
 - [Limits](reference.md#limits): how many templates, collections and icons
   fit in a diagram, the library and a template file.
 - [Diagrams](diagrams.md#add-devices): the other ways to add devices.

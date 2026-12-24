@@ -33,8 +33,9 @@ the Inspector, and click `Apply`. Renaming a network changes the VLAN of each
 interface on it.
 
 A network can also have a `Subnet`, a `Gateway`, and a `VLAN Alias` (1 to
-4094), which publishing writes to `vlans.aliases` of an experiment. A new
-network gets a suggested subnet, which you can change or clear. With a
+4094) for a
+[published experiment](publishing.md#publish-a-topology-and-an-experiment). A
+new network gets a suggested subnet, which you can change or clear. With a
 subnet, each static interface you connect gets the
 [next free address](details/diagrams.md#subnets-and-addresses), and
 `Assign addresses` fills in the ones that have none.
@@ -96,20 +97,20 @@ enter.
 ## Notes and Drawings
 
 A note is text on the canvas. Rectangles, circles, icons and lines are
-drawings, and they take no connections. Publishing ignores them all. Add one
-under `Nodes & Objects`, then set the `Text` of a note, or the `Label` and
-[other fields](details/diagrams.md#shapes-icons-and-lines) of a drawing, in
-the Inspector.
+[drawings](details/diagrams.md#shapes-icons-and-lines), and they take no
+connections. Publishing ignores them all. Add one under `Nodes & Objects`,
+then set the `Text` of a note, or the `Label` and other fields of a drawing,
+in the Inspector.
 
 ![The pump station with drawings: a labeled rectangle and circle, a Cell tower icon, and two labeled lines.](../images/builder/drawings.png)
 
 ## Colors, Line Styles and Icons
 
 Most things on the canvas have
-[color fields](details/diagrams.md#colors) in the Inspector, and a switch's
-`Edge Color` colors its whole network. A `Line Style` of `Auto`, on a network
-or a single connection, picks a pattern from the network's order in the
-diagram, so networks differ even without color.
+[color fields](details/diagrams.md#colors-and-line-styles) in the Inspector,
+and a switch's `Edge Color` colors its whole network. A `Line Style` of
+`Auto`, on a network or a single connection, picks a pattern from the
+network's order in the diagram, so networks differ even without color.
 
 ![The Icon menu of edge-rtr, with the built-in icons and a check mark on Router.](../images/builder/icon-menu.png){ width="352" }
 

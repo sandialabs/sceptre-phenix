@@ -20,15 +20,9 @@ A draft can update a topology in the cases that the
 - The draft is an import of an experiment made from the topology, and the
   topology has no legacy Builder diagram.
 
-Before an update, Builder asks you to confirm:
-
-![The question Replace Topology riverside-water?, which says that you cannot undo this, with Cancel and Update topology.](../../images/builder/quickstart-publish-confirm.png)
-
-For each hint, button and result, see
-[Publish Hints and Buttons](../reference.md#publish-hints-and-buttons) and
-[Publish Results](../reference.md#publish-results). After a failed publish,
-the button can say `Update` for a config that the failed attempt created.
-Closing the dialog doesn't stop a publish in progress.
+After a failed publish, the button can say `Update` for a config that the
+failed attempt created. Closing the dialog doesn't stop a publish in
+progress.
 
 A new topology gets only the `builder-doc` annotation, which names the
 published diagram (see
@@ -52,11 +46,8 @@ available.
 
 ## Publishing a Topology and an Experiment
 
-A draft can update an experiment that it was
-[imported from](import-upload-download.md#importing-an-experiment) or
-published to, but not one created outside Builder. Stop the experiment
-first: Builder refuses to publish to a running experiment, and writes
-nothing. An update runs the configure stage of the apps, like any save of an
+When Builder refuses to publish to a running experiment, it writes nothing.
+An update runs the configure stage of the apps, like any save of an
 Experiment config. If the configure stage fails, the experiment doesn't
 change.
 
@@ -73,9 +64,8 @@ annotation names topologies separated by commas, for example
 
 Publish refuses before it writes anything in these cases: a listed scenario
 doesn't exist, you can't read it, or you can't update a scenario whose
-annotation needs the topology. For a scenario that shows "Not on this
-server" in the `Scenarios` dialog, clear its box and click `Save scenarios`,
-or store the scenario again.
+annotation needs the topology.
+[Troubleshooting](../troubleshooting.md#publishing) has the fixes.
 
 ### Host Pins
 
@@ -132,10 +122,6 @@ diagram that the draft comes from. If the config no longer exists, the draft
 publishes as a new diagram. The draft remembers what it published, even
 after that snapshot leaves `Draft History`.
 
-`Copy` and `Paste` work between drafts that you open one after the other in
-the same browser tab, so you can move your changes to a new draft of the
-config.
-
 ## Publishing to a Topology That Names a Builder File
 
 A draft made with `Edit as a draft` from the diagram of a
@@ -148,11 +134,11 @@ instead. For a file that comes from an import of a config, the rule in
 [When the Source Config Changed](#when-the-source-config-changed) also
 applies.
 
-Publish never writes the file. It stores the published diagram in phēnix,
-the topology shows that diagram from then on, and its card on
-`Published Diagrams` loses the `File` tag. To keep the file and the topology
-the same, replace the file on the server (see
-[A Builder File Beside a Topology](../administration.md#a-builder-file-beside-a-topology)).
+After the publish, the topology shows the published diagram, not the file,
+and its card on `Published Diagrams` loses the `File` tag. To keep the file
+and the topology the same,
+[replace the file](../administration.md#a-builder-file-beside-a-topology) on
+the server.
 
 ## See Also
 
