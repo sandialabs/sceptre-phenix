@@ -60,6 +60,7 @@ var (
 func init() { //nolint:gochecknoinits // config hook
 	config.RegisterConfigHook("Experiment", experimentConfigHook)
 	config.RegisterServerAnnotation(VMDefaultsAnnotation)
+	config.RegisterServerAnnotation(DisabledAppsAnnotation)
 }
 
 func experimentConfigHook(ctx context.Context, stage string, c *store.Config) error {
@@ -196,6 +197,7 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 	}
 
 	recordVMDefaults(c, exp.Spec)
+	dropEnabledApps(c, exp.Spec)
 
 	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 	return nil
@@ -260,7 +262,9 @@ func hookUpdate(exp *types.Experiment, c *store.Config) error {
 		}
 	}
 
-	keepStoredVMDefaults(c)
+	keepStoredAnnotation(c, VMDefaultsAnnotation)
+	keepStoredAnnotation(c, DisabledAppsAnnotation)
+	dropEnabledApps(c, exp.Spec)
 
 	if exp.Spec.ExperimentName() != c.Metadata.Name {
 		exp.Spec.SetBaseDir(renamedBaseDir(exp.Spec.BaseDir(), exp.Spec.ExperimentName(), c.Metadata.Name))
@@ -629,18 +633,17 @@ func processCreateScenario(
 
 	plog.Info(plog.TypeSystem, "Creating custom scenario")
 
-	scenario, err2 := types.MakeCustomScenarioFromConfig(*scenarioC, disabledApps)
-	if err2 != nil {
-		return fmt.Errorf("decoding scenario from config: %w", err2)
-	}
-
-	err = types.MergeScenariosForTopology(scenario, topologyName)
+	scenario, err := types.MakeCustomScenarioFromConfig(*scenarioC, topologyName, disabledApps)
 	if err != nil {
-		return fmt.Errorf("merging scenarios: %w", err)
+		return fmt.Errorf("making scenario from config: %w", err)
 	}
 
 	meta.Annotations["scenario"] = scenarioName
 	specMap["scenario"] = scenario
+
+	if len(disabledApps) > 0 {
+		meta.Annotations[DisabledAppsAnnotation] = strings.Join(disabledApps, ",")
+	}
 
 	return nil
 }

@@ -49,8 +49,11 @@ func DecodeScenarioFromConfig(c store.Config) (ifaces.ScenarioSpec, error) {
 	return spec, nil
 }
 
+// MakeCustomScenarioFromConfig decodes the scenario in c, merges in its
+// fromScenario apps for topology and disables the apps named in disabledApps.
 func MakeCustomScenarioFromConfig(
 	c store.Config,
+	topology string,
 	disabledApps []string,
 ) (ifaces.ScenarioSpec, error) {
 	// Get base spec from config, going to use this to create a custom config
@@ -59,14 +62,24 @@ func MakeCustomScenarioFromConfig(
 		return nil, fmt.Errorf("error make custom scenario: %w", err)
 	}
 
-	// if app name in disabled app list, set to disabled
-	for _, app := range spec.Apps() {
-		if slices.Contains(disabledApps, app.Name()) {
+	// Merge first: it replaces the disabled setting of each fromScenario app.
+	if err := MergeScenariosForTopology(spec, topology); err != nil {
+		return nil, fmt.Errorf("merging scenarios: %w", err)
+	}
+
+	DisableApps(spec, disabledApps)
+
+	return spec, nil
+}
+
+// DisableApps disables the apps of scenario named in names. Call it after
+// [MergeScenariosForTopology], which replaces the settings of fromScenario apps.
+func DisableApps(scenario ifaces.ScenarioSpec, names []string) {
+	for _, app := range scenario.Apps() {
+		if slices.Contains(names, app.Name()) {
 			app.SetDisabled(true)
 		}
 	}
-
-	return spec, nil
 }
 
 // ScenarioHasTopology reports whether annotation, the topology annotation of a
@@ -134,11 +147,7 @@ func MergeScenariosForTopology(scenario ifaces.ScenarioSpec, topology string) er
 
 			for _, fromApp := range fromScenario.Apps() {
 				if fromApp.Name() == app.Name() {
-					app.SetAssetDir(fromApp.AssetDir())
-					app.SetMetadata(fromApp.Metadata())
-					app.SetHosts(fromApp.Hosts())
-					app.SetDisabled(fromApp.Disabled())
-					app.SetRunPeriodically(fromApp.RunPeriodically())
+					app.ReplaceWith(fromApp)
 
 					found = true
 

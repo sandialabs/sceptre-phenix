@@ -9,9 +9,12 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"phenix/api/experiment"
 	"phenix/store"
+	"phenix/util/common"
 	"phenix/util/file"
 	"phenix/util/polltest"
+	"phenix/web/util"
 )
 
 // experimentsStoreFails makes the store fail every read of an experiment config, and returns path.
@@ -197,5 +200,62 @@ func TestExperimentsFilesEmptyList(t *testing.T) {
 				t.Errorf("GET %s%s body mismatch (-want +got):\n%s", url, query, diff)
 			}
 		})
+	}
+}
+
+// The UI sends the apps that the user turns off as disabled_apps. An app that
+// comes from another scenario stays off too, and the experiment names each scenario.
+func TestCreateExperimentDisablesAppsOfSourceScenarios(t *testing.T) {
+	scenario := func(name string, apps ...any) store.Config {
+		c := namedScenario(t, name, "other,plant")
+		c.Spec = map[string]any{"apps": apps}
+
+		return c
+	}
+
+	topology := builderConfig(t, builderKindTopology, "plant")
+	topology.Spec = map[string]any{"nodes": []any{includeNode("hmi"), includeNode("ids")}}
+
+	useTestStore(t, topology,
+		scenario("base", map[string]any{"name": "caldera"}, map[string]any{"name": "protonuke"}),
+		scenario("nids", map[string]any{"name": "packetbeat"}),
+		scenario("soar",
+			map[string]any{"name": "caldera", "fromScenario": "base"},
+			map[string]any{"name": "protonuke", "fromScenario": "base"},
+			map[string]any{"name": "packetbeat", "fromScenario": "nids"},
+			map[string]any{"name": "windy"}),
+	)
+
+	originalBase := common.PhenixBase
+	common.PhenixBase = t.TempDir() //nolint:reassign // experiment files go to a temporary tree
+
+	t.Cleanup(func() { common.PhenixBase = originalBase }) //nolint:reassign // restore
+
+	url := serveAs(t, "alice", adminRole()).URL + "/api/v1/experiments"
+
+	resp := do(t, http.MethodPost, url,
+		`{"name":"drill","topology":"plant","scenario":"soar","disabled_apps":["caldera","packetbeat","windy"]}`)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("POST %s = %d, want %d: %s", url, resp.StatusCode, http.StatusNoContent, readBody(t, resp))
+	}
+
+	exp, err := experiment.Get("drill")
+	if err != nil {
+		t.Fatalf("experiment.Get(drill) error = %v", err)
+	}
+
+	got := map[string]bool{}
+	for _, app := range exp.Spec.Scenario().Apps() {
+		got[app.Name()] = app.Disabled()
+	}
+
+	want := map[string]bool{"caldera": true, "protonuke": false, "packetbeat": true, "windy": true}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("disabled apps of drill (-want +got):\n%s", diff)
+	}
+
+	wantScenarios := []string{"soar", "base", "nids"}
+	if diff := cmp.Diff(wantScenarios, util.ExperimentToProtobuf(*exp, "", nil).GetScenarios()); diff != "" {
+		t.Errorf("scenarios of drill (-want +got):\n%s", diff)
 	}
 }

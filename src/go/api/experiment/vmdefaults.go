@@ -91,30 +91,6 @@ func recordVMDefaults(c *store.Config, spec ifaces.ExperimentSpec) {
 	c.Metadata.Annotations[VMDefaultsAnnotation] = string(encoded)
 }
 
-// keepStoredVMDefaults gives c, a config about to replace c.Stored, the
-// [VMDefaultsAnnotation] of c.Stored. It removes the annotation from c when
-// c.Stored has none or is nil, so that an update cannot add or change the
-// saved settings.
-func keepStoredVMDefaults(c *store.Config) {
-	var stored store.Annotations
-	if c.Stored != nil {
-		stored = c.Stored.Metadata.Annotations
-	}
-
-	value, ok := stored[VMDefaultsAnnotation]
-	if !ok {
-		delete(c.Metadata.Annotations, VMDefaultsAnnotation)
-
-		return
-	}
-
-	if c.Metadata.Annotations == nil {
-		c.Metadata.Annotations = store.Annotations{}
-	}
-
-	c.Metadata.Annotations[VMDefaultsAnnotation] = value
-}
-
 // VMDefaultsOf returns the saved settings of each VM, by name, from the
 // annotations of an experiment. It returns nil and no error when the
 // experiment saved none.

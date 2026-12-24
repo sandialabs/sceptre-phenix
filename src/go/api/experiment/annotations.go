@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"phenix/store"
 	ifaces "phenix/types/interfaces"
 )
 
@@ -20,19 +21,41 @@ func validateCreateAnnotations(annotations map[string]string, nodeAnnotations ma
 	return ValidateNodeAnnotations(nodeAnnotations)
 }
 
-// validateAnnotations rejects experiment annotations that phenix sets itself
-// from the experiment's topology and scenario.
+// validateAnnotations rejects experiment annotations that phenix sets itself.
 func validateAnnotations(annotations map[string]string) error {
 	for _, key := range slices.Sorted(maps.Keys(annotations)) {
 		switch {
 		case strings.TrimSpace(key) == "":
 			return errors.New("experiment annotation keys cannot be empty")
-		case key == "topology", key == "scenario", key == VMDefaultsAnnotation:
+		case key == "topology", key == "scenario", key == VMDefaultsAnnotation, key == DisabledAppsAnnotation:
 			return fmt.Errorf("phenix sets experiment annotation %q, so you cannot set it", key)
 		}
 	}
 
 	return nil
+}
+
+// keepStoredAnnotation gives c, a config about to replace c.Stored, the
+// annotation key of c.Stored. It removes the annotation from c when c.Stored
+// has none or is nil, so that an update cannot add or change it.
+func keepStoredAnnotation(c *store.Config, key string) {
+	var stored store.Annotations
+	if c.Stored != nil {
+		stored = c.Stored.Metadata.Annotations
+	}
+
+	value, ok := stored[key]
+	if !ok {
+		delete(c.Metadata.Annotations, key)
+
+		return
+	}
+
+	if c.Metadata.Annotations == nil {
+		c.Metadata.Annotations = store.Annotations{}
+	}
+
+	c.Metadata.Annotations[key] = value
 }
 
 // ValidateNodeAnnotations rejects empty keys, null values, and values of the

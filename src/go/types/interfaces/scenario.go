@@ -16,11 +16,9 @@ type ScenarioApp interface { //nolint:interfacebloat // legacy interface
 	RunPeriodically() string
 	Disabled() bool
 
-	SetAssetDir(string)
+	ReplaceWith(ScenarioApp)
 	SetMetadata(map[string]any)
-	SetHosts([]ScenarioAppHost)
 	AddHost(string) ScenarioAppHost
-	SetRunPeriodically(string)
 	SetDisabled(bool)
 
 	ParseMetadata(any) error

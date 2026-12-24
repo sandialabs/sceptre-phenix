@@ -398,6 +398,9 @@ doesn't rename the experiment. It's an error when it names an existing
 experiment that isn't mapped, so don't put an `Experiment` config by that name
 in `phenix-configs/`.
 
+An update reads the scenario again, so its changes reach the experiment. The
+apps that you disabled when you created the experiment stay disabled.
+
 A `restart` runs the start's
 [disk check](experiments.md#disk-check-before-a-start) first: if the start
 would fail, the apply fails and the experiment keeps running. After a start,

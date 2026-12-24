@@ -109,7 +109,7 @@ editor (see [Legacy Builder](../legacy.md#what-changed)).
   VLAN, or with white space in its VLAN, isn't connected, and white space
   gets a warning, because a network name can't contain it.
 - Annotations of the config, such as `maintainer: range-team`, except
-  `phenix/vm-defaults` and those whose names start with `builder-`. A draft keeps at most 100 annotations,
+  `phenix/vm-defaults`, `phenix/disabled-apps` and those whose names start with `builder-`. A draft keeps at most 100 annotations,
   and at most 256 KiB of them, and the import warns about the rest.
 - No positions: an import always uses the `Default` layout (see
   [Layouts](diagrams.md#layouts)).

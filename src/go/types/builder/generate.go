@@ -1249,13 +1249,16 @@ func IsBuilderAnnotation(key string) bool {
 	return strings.HasPrefix(key, builderAnnotationPrefix)
 }
 
-// vmDefaultsAnnotation is the annotation in which phenix saves each VM's
-// settings when it creates an experiment. Only phenix writes it, so an import
-// does not keep it.
-const vmDefaultsAnnotation = "phenix/vm-defaults"
+// vmDefaultsAnnotation and disabledAppsAnnotation are the annotations in which
+// phenix saves each VM's settings and the apps that the user disabled when it
+// creates an experiment. phenix writes them, so an import does not keep them.
+const (
+	vmDefaultsAnnotation   = "phenix/vm-defaults"
+	disabledAppsAnnotation = "phenix/disabled-apps"
+)
 
 // importAnnotations keeps the source config's annotations, other than the
-// Builders' own and the one phenix writes itself, on the document's source. In key order, it keeps those that
+// Builders' own and those phenix writes itself, on the document's source. In key order, it keeps those that
 // fit the bounds [Document.Validate] puts on them, and warns about the rest.
 func (g *generator) importAnnotations(annotations map[string]string) {
 	var (
@@ -1265,7 +1268,7 @@ func (g *generator) importAnnotations(annotations map[string]string) {
 	)
 
 	for _, key := range slices.Sorted(maps.Keys(annotations)) {
-		if IsBuilderAnnotation(key) || key == vmDefaultsAnnotation {
+		if IsBuilderAnnotation(key) || key == vmDefaultsAnnotation || key == disabledAppsAnnotation {
 			continue
 		}
 

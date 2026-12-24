@@ -94,23 +94,18 @@ func (sa ScenarioApp) Disabled() bool {
 	return sa.DisabledF
 }
 
-func (sa *ScenarioApp) SetAssetDir(dir string) {
-	sa.AssetDirF = dir
+// ReplaceWith replaces every setting of the app but its fromScenario with those
+// of other.
+func (sa *ScenarioApp) ReplaceWith(other ifaces.ScenarioApp) {
+	from := sa.FromScenarioF
+
+	o, _ := other.(*ScenarioApp)
+	*sa = *o
+	sa.FromScenarioF = from
 }
 
 func (sa *ScenarioApp) SetMetadata(md map[string]any) {
 	sa.MetadataF = md
-}
-
-func (sa *ScenarioApp) SetHosts(hosts []ifaces.ScenarioAppHost) {
-	h := make([]*ScenarioAppHost, len(hosts))
-
-	for i, j := range hosts {
-		host, _ := j.(*ScenarioAppHost)
-		h[i] = host
-	}
-
-	sa.HostsF = h
 }
 
 func (sa *ScenarioApp) AddHost(hostname string) ifaces.ScenarioAppHost {
@@ -121,10 +116,6 @@ func (sa *ScenarioApp) AddHost(hostname string) ifaces.ScenarioAppHost {
 	sa.HostsF = append(sa.HostsF, h)
 
 	return h
-}
-
-func (sa *ScenarioApp) SetRunPeriodically(d string) {
-	sa.RunPeriodicallyF = d
 }
 
 func (sa *ScenarioApp) SetDisabled(d bool) {
