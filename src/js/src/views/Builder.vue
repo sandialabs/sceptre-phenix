@@ -45,7 +45,7 @@
       aria-labelledby="builder-no-access-title"
       data-testid="builder-no-access">
       <h1 id="builder-no-access-title">Builder</h1>
-      <p>Your role does not include the Builder.</p>
+      <p>Your role does not include Builder.</p>
     </section>
 
     <template v-else-if="!editing">
@@ -276,8 +276,8 @@
              below changes with every edit and must not be re-announced. -->
         <p role="alert">{{ conflictMessage }}</p>
         <p>
-          {{ unsavedSummary }}. Choose how to keep your work. The Builder does
-          not save the edits you make now until you choose.
+          {{ unsavedSummary }}. Choose how to keep your work. Edits that you
+          make now are not saved until you choose.
         </p>
         <!-- Why the changes were not merged on their own: some fields
              clash, or merging is not available. -->
@@ -319,8 +319,8 @@
       <builder-confirm
         v-if="confirmingDiscard"
         id="conflict-discard"
-        title="Discard your unsaved changes?"
-        :message="`${unsavedSummary}. Discarding deletes that work and loads the server version. You cannot undo this. To keep your work, cancel and select Save my history as a new draft.`"
+        title="Discard Your Unsaved Changes?"
+        :message="`This will discard your ${count(store.saveState.pending, 'unsaved change')} and load the server version. You cannot undo this. To keep your work, cancel and select Save my history as a new draft.`"
         confirm-label="Discard and load the server version"
         @cancel="confirmingDiscard = false"
         @confirm="discardLocal" />
@@ -335,11 +335,11 @@
           <template v-if="store.published.source === 'file'">
             You are viewing the diagram of topology
             {{ store.published.target }}, read from
-            {{ store.published.path }} on the phenix server.
+            {{ store.published.path }} on the phēnix server.
             <template v-if="store.published.topologyDiffers">
-              It differs from topology {{ store.published.target }} as stored.
-              You can publish a draft made from it as a new topology, not as an
-              update of {{ store.published.target }}.
+              It differs from the stored topology, so a draft made from it can
+              be published only as a new topology, not as an update of
+              {{ store.published.target }}.
             </template>
           </template>
           <template v-else>
@@ -508,7 +508,7 @@
       <builder-confirm
         v-if="leaving"
         id="leave-unsaved"
-        title="Leave with unsaved changes?"
+        title="Leave with Unsaved Changes?"
         :message="leaveMessage"
         :confirm-label="unsaveable ? 'Leave without them' : 'Leave anyway'"
         cancel-label="Stay"
@@ -898,14 +898,14 @@
     }
   });
 
-  // "This device keeps your 2 unsaved changes"
+  // "Your 2 unsaved changes are kept in this browser"
   const unsavedSummary = computed(() => {
     const pending = store.saveState.pending;
-    const keeper = store.saveState.storageFailed
-      ? 'Only this tab keeps'
-      : 'This device keeps';
+    const kept = store.saveState.storageFailed
+      ? 'kept only in this tab'
+      : 'kept in this browser';
 
-    return `${keeper} your ${count(pending, 'unsaved change')}`;
+    return `Your ${count(pending, 'unsaved change')} ${pending === 1 ? 'is' : 'are'} ${kept}`;
   });
 
   // A conflict blocks every save, so it takes focus: the choices are then
@@ -963,7 +963,7 @@
   // Without sign-in everyone is the same user, so no one is named.
   const conflictMessage = computed(() =>
     store.saveState.otherTab
-      ? 'The Builder cannot save the changes here to this draft, because you chose to save the changes from another tab.'
+      ? 'Cannot save the changes in this tab to this draft, because you chose to save the changes from another tab.'
       : describeConflict(
           signedIn() ? store.saveState.lastModifiedBy : '',
           usePhenixStore().username,
@@ -972,7 +972,7 @@
 
   // Why the open diagram is read only, when no panel of its own says so.
   const readOnlyMessage =
-    'You can view this diagram but not change it. Select Download to keep a copy.';
+    'This diagram is read-only. Select Download to keep a copy.';
 
   const diagramName = computed(
     () => store.doc.metadata?.name || 'Untitled diagram',
@@ -1811,18 +1811,16 @@
     const one = store.saveState.pending === 1;
     const queued =
       leavingScope.value !== 'close' && unsavedWork()
-        ? `${unsavedSummary.value}. ${
-            store.saveState.storageFailed
-              ? `Leaving loses ${one ? 'it' : 'them'}.`
-              : `The Builder saves ${one ? 'it' : 'them'} when you next open this draft in this browser, unless you log out first.`
-          }`
+        ? store.saveState.storageFailed
+          ? `${unsavedSummary.value}, so leaving loses ${one ? 'it' : 'them'}.`
+          : `${unsavedSummary.value} and saved when you next open this draft, unless you log out first.`
         : '';
     const { changes, drafts: closed } =
       leavingScope.value === 'all'
         ? backgroundPending.value
         : { changes: 0, drafts: 0 };
     const behind = changes
-      ? `This device keeps your ${count(changes, 'unsaved change')} to ${closed === 1 ? 'a draft you closed' : 'drafts you closed'}. The Builder saves ${changes === 1 ? 'it' : 'them'} when you next open ${closed === 1 ? 'that draft' : 'those drafts'} in this browser, unless you log out first.`
+      ? `Your ${count(changes, 'unsaved change')} to ${closed === 1 ? 'a draft you closed' : 'drafts you closed'} ${changes === 1 ? 'is' : 'are'} kept in this browser and saved when you next open ${closed === 1 ? 'that draft' : 'those drafts'}, unless you log out first.`
       : '';
 
     return [unsaveable.value && unappliedText(unsaveable.value), queued, behind]
@@ -2442,7 +2440,7 @@
     // A failure the page alert has said already leaves no outcome.
     if (outcome?.failed.length > 0) {
       store.setError(
-        'Could not save the changes a closed tab left as a new draft. This browser keeps them.',
+        'Could not save the changes a closed tab left as a new draft. They are kept in this browser.',
       );
     } else if (outcome?.kept.length > 0) {
       store.announce(
@@ -2474,10 +2472,8 @@
   // Per button: the tooltip's text, the description screen readers get in its
   // place, and aria-keyshortcuts.
   const RESET_TIP = 'Reset column widths, zoom, minimap and scrolling';
-  const DRAFTS_TIP =
-    'Return to the Drafts page. The Builder saves your work automatically, so you do not lose it.';
-  const CHECKS_TIP =
-    'Diagram checks: the errors and warnings in this diagram. Select to see the list.';
+  const DRAFTS_TIP = 'Back to Drafts. Your work is saved.';
+  const CHECKS_TIP = 'Diagram checks: errors, warnings and Preflight';
   const FOCUS_TIPS = {
     enter: 'Hide the navigation bar and fill the screen',
     exit: 'Show the navigation bar again',
@@ -2742,9 +2738,9 @@
     if (published) {
       await openListed(published, `topology ${topology}`, () =>
         store.openPublishedDocument(published.id, {
-          announcement: `Opened topology ${topology} in the Builder as a new draft.`,
-          resumed: `Opened topology ${topology} in the Builder, in its existing draft.`,
-          publisher: `Opened topology ${topology} in the Builder, in the draft that published it.`,
+          announcement: `Opened topology ${topology} as a new draft.`,
+          resumed: `Opened topology ${topology} in its existing draft.`,
+          publisher: `Opened topology ${topology} in the draft that published it.`,
         }),
       );
 

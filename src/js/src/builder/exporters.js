@@ -29,14 +29,14 @@ export function downloadDocument(doc, library = null) {
   if (missing.length > 0) {
     notes.push(
       missing.length === 1
-        ? `It does not carry the custom icon ${missing[0]}. The server's icon library does not have it. The nodes that name it show their built-in icon.`
-        : `It does not carry the custom icons ${listOf(missing)}. The server's icon library does not have them. The nodes that name them show their built-in icon.`,
+        ? `It does not carry the custom icon ${missing[0]}, because the server's icon library does not have it. Nodes that use it show their built-in icon.`
+        : `It does not carry the custom icons ${listOf(missing)}, because the server's icon library does not have them. Nodes that use them show their built-in icon.`,
     );
   }
 
   if (left.length > 0) {
     notes.push(
-      `It carries at most ${MAX_DOCUMENT_ICONS} custom icons. It does not carry ${listOf(left)}.`,
+      `It carries at most ${MAX_DOCUMENT_ICONS} custom icons, so it does not carry ${listOf(left)}.`,
     );
   }
 
@@ -66,8 +66,8 @@ export function pictureIconNote(
   }
 
   return unread.length === 1
-    ? `The Builder could not read the image of the custom icon ${unread[0]}. The ${subject} does not show it. Try again later.`
-    : `The Builder could not read the images of the custom icons ${listOf(unread)}. The ${subject} does not show them. Try again later.`;
+    ? `Could not read the image of the custom icon ${unread[0]}, so the ${subject} does not show it. Try again later.`
+    : `Could not read the images of the custom icons ${listOf(unread)}, so the ${subject} does not show them. Try again later.`;
 }
 
 /**
@@ -372,7 +372,7 @@ export async function exportImage(params) {
   } = params;
 
   if (!element) {
-    throw new Error('No canvas element to download.');
+    throw new Error('The canvas is not ready.');
   }
 
   const viewport = computeExportViewport(documentBounds(doc));

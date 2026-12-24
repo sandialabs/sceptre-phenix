@@ -7,8 +7,7 @@ import { getControlPath } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
 
 import { drawnColor } from '@/builder/colors.js';
-import { itemNoun } from '@/builder/form-validator.js';
-import { lowerFirst } from '@/builder/text.js';
+import { inSentence, itemNoun } from '@/builder/form-validator.js';
 
 // Provided by BuilderInspector: announces a message in the Builder's live
 // region. Renderers rendered anywhere else do nothing.
@@ -703,7 +702,7 @@ export function useDefaultReset(input, { fallback, locked }) {
 export function useListControl(control, fallbackLabel) {
   const label = computed(() => control.value.label || fallbackLabel);
   const noun = computed(() => itemNoun(label.value));
-  const plural = computed(() => lowerFirst(label.value));
+  const plural = computed(() => inSentence(label.value));
   const baseId = computed(
     () => control.value.id || `field-${control.value.path}`,
   );

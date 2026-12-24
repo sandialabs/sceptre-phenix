@@ -2,7 +2,7 @@
      (POST /builder/legacy) or a Builder package. Configs go through Import. -->
 <template>
   <builder-dialog
-    title="Upload diagram"
+    title="Upload Diagram"
     title-id="upload-dialog-title"
     @close="requestClose">
     <import-warnings
@@ -61,7 +61,7 @@
       </fieldset>
 
       <div v-if="form.source === 'file'" class="builder-field">
-        <label for="upload-file">Builder document file</label>
+        <label for="upload-file">Builder Document File</label>
         <input
           id="upload-file"
           type="file"
@@ -71,12 +71,12 @@
           data-testid="upload-file"
           @change="onFile" />
         <p id="upload-file-hint" class="builder-hint">
-          JSON or YAML, up to 5 MiB.
+          JSON or YAML, at most 5 MiB.
         </p>
       </div>
 
       <div v-else-if="form.source === 'text'" class="builder-field">
-        <label for="upload-text">Document text (JSON or YAML)</label>
+        <label for="upload-text">Document Text (JSON or YAML)</label>
         <textarea
           id="upload-text"
           v-model="form.text"
@@ -87,7 +87,7 @@
       </div>
 
       <div v-else-if="form.source === 'legacy'" class="builder-field">
-        <label for="upload-legacy-file">Legacy diagram or Topology file</label>
+        <label for="upload-legacy-file">Legacy Diagram or Topology File</label>
         <input
           id="upload-legacy-file"
           type="file"
@@ -97,17 +97,16 @@
           data-testid="upload-legacy-file"
           @change="onLegacyFile" />
         <p id="upload-legacy-file-hint" class="builder-hint">
-          A diagram saved by the legacy Builder (XML), or a Topology config that
-          has the builder-xml annotation (YAML or JSON). Up to 5 MiB.
+          A diagram from the legacy Builder (XML), or a Topology config with the
+          builder-xml annotation (YAML or JSON), at most 5 MiB.
         </p>
         <p class="builder-hint">
-          Convert makes a new draft from the diagram. It does not change the
-          file or any stored topology.
+          Convert creates a new draft. It does not change any stored topology.
         </p>
       </div>
 
       <div v-else class="builder-field">
-        <label for="upload-published">Published diagram</label>
+        <label for="upload-published">Published Diagram</label>
         <select
           id="upload-published"
           v-model="form.documentId"
@@ -514,10 +513,7 @@
     try {
       pkg = decodePackage(value);
     } catch (err) {
-      fail(
-        `The Builder cannot open this Builder package. ${err.message}`,
-        form.source,
-      );
+      fail(`Could not open this Builder package. ${err.message}`, form.source);
 
       return;
     }
@@ -729,7 +725,7 @@
 
     if (carriesIcons(result.document)) {
       busy.value = true;
-      status.set('Adding the custom icons of the diagram to the server…');
+      status.set("Adding the diagram's custom icons to the server…");
 
       try {
         const ingested = await ingestIcons(result.document, iconLibrary);

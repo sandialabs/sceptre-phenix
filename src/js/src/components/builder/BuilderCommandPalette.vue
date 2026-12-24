@@ -3,7 +3,7 @@
      a command runs, so focus and announcements land outside the modal. -->
 <template>
   <builder-dialog
-    title="Command palette"
+    title="Command Palette"
     title-id="command-palette-title"
     hide-header
     class="builder-command-palette"
@@ -159,7 +159,7 @@
       v-if="results.more"
       class="builder-command-palette__more builder-command-palette__detail">
       Showing {{ results.total - results.more }} of
-      {{ countOf(results.total) }}. Type more to narrow them.
+      {{ countOf(results.total) }}. Enter more text to narrow the list.
     </p>
 
     <!-- Rendered empty from the start, so screen readers know it before its
@@ -225,6 +225,7 @@
     paletteResults,
     selectionSummary,
     stepCount,
+    stepPrompt,
   } from '@/builder/commandSearch.js';
   import { highlightParts } from '@/builder/fuzzy.js';
   import { iconLibrary } from '@/builder/iconLibrary.js';
@@ -372,7 +373,7 @@
 
   const fieldLabel = computed(() =>
     step.value
-      ? `${stepPath.value}: choose a ${stepName.value.toLowerCase()}`
+      ? `${stepPath.value}: ${stepPrompt(stepName.value).toLowerCase()}`
       : 'Search commands',
   );
 
@@ -382,8 +383,8 @@
     }
 
     return editing.value
-      ? 'Type a command, @ for nodes, # for networks, l: for labels'
-      : 'Type a command or a draft name';
+      ? 'Search commands, @ for nodes, # for networks, l: for labels'
+      : 'Search commands and draft names';
   });
 
   const listLabel = computed(() => {
@@ -409,13 +410,13 @@
       step.value &&
         'Backspace in the empty field returns to the previous step.',
       results.value.mode === '@' &&
-        'Shift+Enter adds a node to the selection, or removes it from the selection. When several nodes match, Select all is above the first one.',
+        'Shift+Enter adds a node to the selection or removes it. When several nodes match, Select all is above the first one.',
       results.value.mode === 'l:' &&
         'Shift+Enter adds the devices with a label to the selection.',
       !step.value &&
         (editing.value
-          ? 'Type @ to find a node, # a network, l: a label, t: a template, c: a collection, i: an icon, or ? for help.'
-          : 'Type t: to find a template, c: a collection, i: an icon, or ? for help.'),
+          ? 'Start the search with @ to find a node, # a network, l: a label, t: a template, c: a collection, i: an icon, or ? for help.'
+          : 'Start the search with t: to find a template, c: a collection, i: an icon, or ? for help.'),
     ]
       .filter(Boolean)
       .join(' '),

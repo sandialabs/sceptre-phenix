@@ -51,7 +51,7 @@ export function emptyLayerSets() {
 // Why a delete or a choice of the default was not made: someone changed the
 // library after it was read.
 const LIBRARY_CHANGED =
-  'Someone changed it after the Builder read the list. The list now shows it as it is. Check it, and then try again.';
+  'Someone changed it after the list loaded. Check the updated list, then try again.';
 
 const NOT_IN_LIBRARY = 'The library does not have this layer set.';
 
@@ -225,7 +225,7 @@ export const layerSetActions = {
     }
 
     if (serverCode(error) === 'layerset.stale') {
-      return `Could not ${action}. Someone changed the layer set after the Builder read it. Read it again, and then make your change again.`;
+      return `Could not ${action}. The layer set changed on the server. Close and reopen this dialog, then make your change again.`;
     }
 
     return `Could not ${action}. ${libraryErrorMessage(error)}`;
@@ -440,7 +440,7 @@ export const layerSetActions = {
 
     return this.commit(
       next,
-      `Removed the link to layer set ${name || source.id}`,
+      `Unlinked the layers from layer set ${name || source.id}`,
     );
   },
 
@@ -455,7 +455,7 @@ export const layerSetActions = {
 
     if (!set) {
       throw new LayerSetError(
-        'The layers are not linked to a layer set of the library. Save them as a new layer set.',
+        'The layers are not linked to a layer set in the library. Save them as a new layer set.',
       );
     }
 
@@ -535,7 +535,7 @@ export const layerSetActions = {
     const label =
       'layerOutlines' in changes
         ? `Turned ${layerOutlines ? 'on' : 'off'} layer colors for node outlines`
-        : `Matched nodes go to the ${matchConflict === MATCH_CONFLICT_HIGHEST ? 'highest' : 'lowest'} layer ID`;
+        : `Set the match conflict rule to ${matchConflict === MATCH_CONFLICT_HIGHEST ? 'highest' : 'lowest'} layer ID`;
 
     return this.commit(next, label);
   },

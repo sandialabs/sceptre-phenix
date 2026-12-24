@@ -2,7 +2,7 @@
      changed (see merge.js). Save merged waits until each field has a choice. -->
 <template>
   <builder-dialog
-    :title="`Merge changes from ${from}`"
+    title="Merge Changes"
     title-id="merge-dialog-title"
     describedby="merge-dialog-intro"
     class="builder-merge"
@@ -10,13 +10,13 @@
     @close="$emit('close')">
     <p id="merge-dialog-intro" class="builder-merge__intro">
       <template v-if="clashes.length">
-        You and {{ from }} changed these fields differently. Choose the version
-        to keep for each field. Save merged keeps every other change, yours and
-        theirs, as it is. It saves the merged diagram on top of their version.
+        You and {{ from }} changed these fields differently. Choose mine or
+        theirs for each field. Save merged keeps all other changes, yours and
+        theirs.
       </template>
       <template v-else>
-        You and {{ from }} made no changes that clash. There is nothing to
-        choose. But the Builder cannot save the merged diagram as it is.
+        You and {{ from }} made no changes that clash, so there is nothing to
+        choose.
       </template>
     </p>
 
@@ -172,8 +172,8 @@
     issues.value = found;
     error.set(
       clashes.length
-        ? 'The Builder cannot save the merged diagram. Make different choices, or select Cancel. After Cancel, you can save your history as a new draft or discard it.'
-        : 'The Builder cannot save the merged diagram because of the problems listed below. After Cancel, you can save your history as a new draft or discard it.',
+        ? 'Could not save the merged diagram. Change your choices, or cancel to save your history as a new draft or discard it.'
+        : 'Could not save the merged diagram because of the problems below. Cancel to save your history as a new draft or discard it.',
     );
   }
 
@@ -197,7 +197,7 @@
     if (!ready.value) {
       issues.value = [];
       error.set(
-        `Choose the version to keep for each field. You chose ${chosen.value} of ${clashes.length}.`,
+        `Choose mine or theirs for each field. You chose ${chosen.value} of ${clashes.length}.`,
       );
       focusUnchosen();
 
@@ -231,7 +231,7 @@
     // chose). Nothing is saved, and the dialog closes when the review it
     // shows is no longer offered (see mergeReview in Builder.vue).
     if (result.busy) {
-      error.set('Another change arrived. The Builder starts the merge again.');
+      error.set('Another change arrived, so the merge starts again.');
 
       return;
     }
@@ -240,7 +240,7 @@
     // choices can be saved again.
     if (result.error) {
       error.set(
-        `${result.error} Try again, or select Cancel. After Cancel, you can save your history as a new draft or discard it.`,
+        `${result.error} Try again, or cancel to save your history as a new draft or discard it.`,
       );
 
       return;

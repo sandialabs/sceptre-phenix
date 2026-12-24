@@ -66,7 +66,7 @@ export const GROUPS = [
   'Selection',
   'Structure',
   'Add',
-  'Go to',
+  'Go To',
   'View',
   'Draft',
   'Drafts',
@@ -188,7 +188,7 @@ export const VIEW_API = [
   'icons',
 ];
 
-export const READ_ONLY = 'This draft is read-only.';
+export const READ_ONLY = 'This diagram is read-only.';
 
 /**
  * The context that commands run with: the Builder store and the view adapter
@@ -713,7 +713,7 @@ export function nodeChoices(doc, ids = null) {
       node.kind === 'device' && (image || 'no image'),
       parent && `in ${nodeLabel(parent)}`,
       networks.map((network) => network.name).join(', '),
-      from && `included from ${from}, read only`,
+      from && `included from ${from}, read-only`,
     ].filter(Boolean);
     const fields = nodeFields(node, networks, interfaces, image);
 
@@ -1125,7 +1125,7 @@ function nodeIconSizeChoice(value, title) {
     detail: () =>
       value === 'off'
         ? 'Use the icon sizes of the diagram'
-        : 'Every icon on your canvas. The diagram does not change.',
+        : 'Every icon on your canvas, not in the diagram',
     run: ({ view }) => view.setNodeIconSize(value),
   };
 }
@@ -1361,7 +1361,7 @@ export const COMMANDS = [
       return ctx.store.selection.nodes.length > 0 || DUPLICATE_NEEDS_NODES;
     },
     detail: () =>
-      'Pastes a copy of the selected nodes beside them and does not change the clipboard',
+      'Copies the selected nodes beside them without changing the clipboard',
     run: ({ store }) => store.duplicate(),
   },
   {
@@ -1601,8 +1601,7 @@ export const COMMANDS = [
   },
   {
     id: 'selection.toggle',
-    title:
-      'Add the focused item to the selection, or remove it from the selection',
+    title: 'Add the focused item to the selection, or remove it',
     group: 'Selection',
     keys: ['Shift+Enter'],
     scope: 'canvas',
@@ -1614,8 +1613,9 @@ export const COMMANDS = [
     // The canvas is one Tab stop. These commands move focus inside it
     // (BuilderCanvas.vue).
     id: 'canvas.move',
-    title: 'Move to the nearest node in the direction of the arrow key',
+    title: 'Move to the nearest node in that direction',
     group: 'Selection',
+    keywords: ['arrow keys'],
     keys: ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'],
     scope: 'canvas',
     local: true,
@@ -2006,17 +2006,17 @@ export const COMMANDS = [
     // draft goes as the Drafts button does.
     id: 'templates.library',
     title: 'Open Node Templates library',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['template', 'library', 'collection'],
     detail: () => 'On the Drafts page',
     run: ({ view }) => view.openTemplateLibrary(),
   },
 
-  // --- Go to
+  // --- Go To
   {
     id: 'goto.node',
     title: 'Go to node',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['find', 'search', 'jump', 'select'],
     keys: ['Mod+Shift+O'],
     scope: 'editor',
@@ -2034,7 +2034,7 @@ export const COMMANDS = [
   {
     id: 'goto.network',
     title: 'Go to network',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['vlan', 'find', 'switch'],
     prefix: '#',
     steps: ['Network'],
@@ -2065,7 +2065,7 @@ export const COMMANDS = [
     // in the template editor.
     id: 'goto.template',
     title: 'Find template',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['search', 'collection'],
     views: BOTH,
     prefix: 't:',
@@ -2092,7 +2092,7 @@ export const COMMANDS = [
     // Node Templates library does.
     id: 'goto.collection',
     title: 'Find collection',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['search', 'template'],
     views: BOTH,
     prefix: 'c:',
@@ -2108,7 +2108,7 @@ export const COMMANDS = [
     // i: in the palette. From the editor, the editor closes first.
     id: 'goto.icon',
     title: 'Find icon',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['search', 'custom icon', 'owner'],
     views: BOTH,
     prefix: 'i:',
@@ -2122,21 +2122,21 @@ export const COMMANDS = [
   {
     id: 'goto.canvas',
     title: 'Focus canvas',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['diagram'],
     run: ({ view }) => view.focusCanvas(),
   },
   {
     id: 'goto.inspector',
     title: 'Focus Inspector',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['properties', 'fields'],
     run: ({ view }) => view.focusInspector({ field: false }),
   },
   {
     id: 'goto.drafts',
     title: 'Go to the Drafts page',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['back', 'close', 'landing', 'list'],
     run: ({ view }) => view.closeEditor(),
   },
@@ -2281,8 +2281,8 @@ export const COMMANDS = [
     label: ({ view }) => (view.focusMode ? 'Exit focus mode' : 'Focus mode'),
     detail: ({ view }) =>
       view.focusMode
-        ? 'Show the phenix navigation bar again'
-        : 'Hide the phenix navigation bar and fill the screen',
+        ? 'Show the phēnix navigation bar again'
+        : 'Hide the phēnix navigation bar and fill the screen',
     run: ({ view }) => view.toggleFocusMode(),
   },
   theme('system', 'System'),
@@ -2343,7 +2343,7 @@ export const COMMANDS = [
   downloadAs(
     'topology',
     'Topology YAML',
-    'The phenix Topology config Publish would write',
+    'The phēnix Topology config that Publish would write',
     ['config', 'phenix'],
   ),
   downloadAs('png', 'PNG', 'A picture of the whole diagram', [
@@ -2982,9 +2982,9 @@ export function canvasHints({ readOnly, platform = currentPlatform() }) {
   const sheet = shortcutLabel('shortcuts.open', { platform, spoken: true });
   const canvas =
     `Arrow keys move to the nodes. ${first('selection.press')} ` +
-    'selects the focused one. With a screen reader, use its focus mode ' +
-    '(forms mode in JAWS) for these keys. You can also find a node with ' +
-    'Go to node in the command palette. ' +
+    'selects the focused one. With a screen reader, use focus mode ' +
+    '(forms mode in JAWS) for these keys. Go to node in the command ' +
+    'palette also finds a node. ' +
     (sheet
       ? `${sheet} lists every shortcut.`
       : 'Shortcuts in the header lists every shortcut.');

@@ -2,20 +2,19 @@
      of this browser holds some (see tabs.js). The others become new drafts. -->
 <template>
   <builder-dialog
-    title="Choose which changes to save"
+    title="Choose Which Changes to Save"
     title-id="tabs-choice-title"
     describedby="tabs-choice-message"
     data-testid="tabs-choice"
     @close="$emit('close')">
     <p id="tabs-choice-message">
-      Changes to this draft in more than one tab are not saved yet. The Builder
-      can save only one version to the draft. The Builder saves the others as
-      new drafts.
+      More than one tab has unsaved changes to this draft. Only one version can
+      be saved to it, and the others become new drafts.
     </p>
 
     <form ref="form" @submit.prevent="choose">
       <fieldset class="builder-field">
-        <legend>Version to save</legend>
+        <legend>Version to Save</legend>
         <div
           v-for="row in rows"
           :key="row.id"
@@ -177,7 +176,7 @@
     }
 
     status.value = file
-      ? `Saved ${download(file)}.`
+      ? `Downloaded ${download(file)}.`
       : 'This browser no longer holds these changes.';
   }
 

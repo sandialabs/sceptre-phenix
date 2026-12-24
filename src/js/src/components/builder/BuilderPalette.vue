@@ -273,11 +273,11 @@
   const libraryLoading = computed(() => store.templates.status === 'loading');
   const libraryNote = computed(() => {
     if (store.templates.error) {
-      return 'The Builder could not load the template library.';
+      return 'Could not load the template library.';
     }
 
     if (store.templates.damaged) {
-      return 'The Builder cannot read the template library. A newer version of phenix may have saved it.';
+      return 'Could not read the template library. A newer version of phēnix may have saved it.';
     }
 
     return libraryLoading.value && !store.templates.loaded
@@ -287,7 +287,7 @@
 
   // Why "+" does nothing, or '' when it opens the template editor.
   const newBlocked = computed(() =>
-    store.readOnly ? 'This diagram is read only.' : templatesFull(store.doc),
+    store.readOnly ? 'This diagram is read-only.' : templatesFull(store.doc),
   );
 
   // "Router device", but "External device" rather than "External device

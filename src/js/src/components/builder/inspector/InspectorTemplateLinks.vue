@@ -8,7 +8,7 @@
     class="inspector-diagram inspector-template-links"
     aria-labelledby="inspector-template-links-title"
     data-testid="inspector-template-links">
-    <h3 id="inspector-template-links-title">Template updates</h3>
+    <h3 id="inspector-template-links-title">Template Updates</h3>
     <p
       class="inspector-diagram__none"
       data-testid="inspector-template-links-summary">

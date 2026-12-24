@@ -412,7 +412,7 @@
     const mac = randomMac();
 
     if (!mac) {
-      announce('The Builder found no free MAC address. Select Generate again.');
+      announce('Could not find a free MAC address. Try again.');
 
       return;
     }

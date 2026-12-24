@@ -58,7 +58,7 @@ export const LAYOUT_ALGORITHMS = Object.freeze([
     label: 'Standard',
     summary: 'Devices above switches, top to bottom',
     description:
-      'The Builder’s original Auto layout: dagre from top to bottom, every device in a row above the switches.',
+      'The original Builder layout: Dagre from top to bottom, with every device in a row above the switches.',
   },
 ]);
 

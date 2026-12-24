@@ -2,7 +2,7 @@
      draft cursor, so the dialog never sends the document. An update asks first. -->
 <template>
   <builder-dialog
-    :title="landing && name ? `Publish ${name}` : 'Publish diagram'"
+    :title="landing && name ? `Publish ${name}` : 'Publish Diagram'"
     title-id="publish-dialog-title"
     :describedby="unapplied ? 'publish-unapplied' : ''"
     @close="$emit('close')">
@@ -20,7 +20,7 @@
       </div>
 
       <fieldset class="builder-field">
-        <legend>What to publish</legend>
+        <legend>What to Publish</legend>
         <label class="builder-choice">
           <input
             v-model="form.mode"
@@ -41,7 +41,7 @@
       </fieldset>
 
       <div class="builder-field">
-        <label for="publish-name">Topology name</label>
+        <label for="publish-name">Topology Name</label>
         <input
           id="publish-name"
           ref="topologyInput"
@@ -100,7 +100,7 @@
       </div>
 
       <div v-if="form.mode === 'topology-experiment'" class="builder-field">
-        <label for="publish-experiment">Experiment name</label>
+        <label for="publish-experiment">Experiment Name</label>
         <input
           id="publish-experiment"
           ref="experimentInput"
@@ -161,7 +161,7 @@
         class="builder-field"
         data-testid="publish-scenario">
         <template v-if="form.mode === 'topology-experiment'">
-          <label for="publish-scenario">Experiment scenario</label>
+          <label for="publish-scenario">Experiment Scenario</label>
           <select
             id="publish-scenario"
             v-model="form.scenarioName"
@@ -207,7 +207,7 @@
           v-if="landing && failed"
           class="builder-hint"
           data-testid="publish-open-hint">
-          Open the draft to fix the errors. Then publish it.
+          Open the draft to fix the errors, then publish.
         </p>
       </div>
 
@@ -242,7 +242,7 @@
         <!-- A ring turns beside the heading while the server works it out
              again. -->
         <h3 id="publish-preview-title">
-          What publishing changes
+          What Publishing Changes
           <span
             v-if="preview.loading"
             class="builder-toolbar__spinner builder-publish-preview__spinner"
@@ -285,9 +285,7 @@
                 </li>
               </ul>
             </div>
-            <p v-if="!changedItems(preview.changes)">
-              Nothing outside the Topology changes.
-            </p>
+            <p v-if="!changedItems(preview.changes)">Nothing else changes.</p>
           </template>
           <!-- Why the server would refuse to publish, or what publishing
                would warn of, such as a legacy diagram it replaces: only
@@ -305,7 +303,7 @@
               v-if="previewRefuses"
               class="builder-hint"
               data-testid="publish-preview-refuses">
-              The server would refuse this.
+              The server would refuse to publish.
             </p>
           </template>
           <p
@@ -317,8 +315,8 @@
             v-else-if="!preview.changes && sourceChanged"
             class="builder-hint"
             data-testid="publish-preview-source-changed">
-            The server refuses to publish this draft. The warning at the top of
-            this dialog says why.
+            The server refuses to publish this draft. The warning at the top
+            says why.
           </p>
         </template>
         <!-- Polite, as the dialog's own status line is, but no second
@@ -814,8 +812,8 @@
       : `${devices} or ${links}`;
 
     return (
-      `${ready} Publishing does not copy ${notCopied}. ` +
-      'The topology includes them by reference.'
+      `${ready} Publishing does not copy ${notCopied}, ` +
+      'because the topology includes them by reference.'
     );
   });
 
@@ -923,7 +921,7 @@
       // exists after all. The list is read again, so the form now says so.
       // Changes the server does not hold (a conflict, a save that failed)
       // are settled in the editor, which the drafts page says how to reach.
-      const reason = store.error || 'Publish failed.';
+      const reason = store.error || 'Could not publish the diagram.';
 
       fail(
         props.landing && notSaved() ? `${reason} ${OPEN_TO_RESOLVE}` : reason,

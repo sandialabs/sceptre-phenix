@@ -54,8 +54,8 @@
         :id="`${ids.select}-matched`"
         class="builder-inspector__hint"
         data-testid="inspector-layer-matched">
-        Its fields match {{ matchedTitle }} ({{ matched.path }}). The layer that
-        you chose goes first.
+        Its fields match {{ matchedTitle }} ({{ matched.path }}), but the layer
+        that you chose overrides it.
       </p>
       <button
         v-if="!locked"

@@ -550,7 +550,7 @@ function choiceText(path, value, nodes) {
 
 // What the group `id` is called, from `nodes`.
 function groupName(nodes, id) {
-  return nodeLabel(nodes.get(id)) || 'a removed group';
+  return nodeLabel(nodes.get(id)) || 'a deleted group';
 }
 
 function describeClash(key, base, mine, theirs, at, nodes) {
@@ -577,7 +577,7 @@ function describeClash(key, base, mine, theirs, at, nodes) {
     const { side, count: uses } = at.connected;
     const whose = side === 'mine' ? 'your' : 'their';
     const links = `${whose} ${uses === 1 ? 'connection' : 'connections'}`;
-    const drop = `${undo} ${label} and drop ${links} to it`;
+    const drop = `${undo} ${label} and ${links} to it`;
     const keptWith = at.changed ? `${whose} changes` : links;
     const keep = `keep ${label} with ${keptWith}`;
     const changed = whatChanged(at, base, side === 'mine' ? mine : theirs);
@@ -619,7 +619,7 @@ function describeClash(key, base, mine, theirs, at, nodes) {
     const group = groupName(nodes, parent);
     const [doer, other] = side === 'mine' ? ['You', 'They'] : ['They', 'You'];
 
-    summary = `${doer} put ${at.element} in ${group}. ${other} put ${group} inside ${at.element}. Builder cannot keep both.`;
+    summary = `${doer} put ${at.element} in ${group}. ${other} put ${group} inside ${at.element}. Only one can be kept.`;
   } else if (mine === undefined && base !== undefined) {
     kind = 'removed-mine';
     mineText = `${undo} ${label}`;
@@ -673,7 +673,7 @@ function elementName(list, item, run) {
   const nodeName = (id) => {
     const node = run.nodes.get(id);
 
-    return node ? nodeLabel(node) : 'a removed node';
+    return node ? nodeLabel(node) : 'a deleted node';
   };
 
   switch (list) {
@@ -1468,8 +1468,8 @@ export function droppedText(dropped = []) {
   const which = listOf(dropped.map((entry) => `the ${entry.label}`));
 
   return dropped.length === 1
-    ? `Dropped ${which}: someone deleted the device or interface that it connects.`
-    : `Dropped ${which}: someone deleted the devices or interfaces that they connect.`;
+    ? `Deleted ${which}: someone deleted the device or interface that it connects.`
+    : `Deleted ${which}: someone deleted the devices or interfaces that they connect.`;
 }
 
 /** What a merge says about the nodes it moved out of a group, or ''. */
@@ -1561,8 +1561,8 @@ export function possessive(from) {
 // panel counts unsaved changes in another unit (one Apply).
 export function clashNote(clashes, from) {
   if (clashes > 0) {
-    return `You and ${from} changed ${count(clashes, 'field')} differently. Review and merge to choose which version to keep.`;
+    return `You and ${from} changed ${count(clashes, 'field')} differently. Select Review and merge to choose which to keep.`;
   }
 
-  return `Builder cannot merge your changes and ${possessive(from)} as they are. Review and merge shows why.`;
+  return `Your changes and ${possessive(from)} cannot be merged as they are. Review and merge shows why.`;
 }

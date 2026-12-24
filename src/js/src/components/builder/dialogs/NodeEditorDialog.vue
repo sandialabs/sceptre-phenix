@@ -242,12 +242,11 @@
       store.readOnly || gone.value || inspectorLock(store.doc, selection).all,
   );
 
-  // "Edit device plc-01", or "Device plc-01" when it opens read only. Named
+  // "Edit Device plc-01", or "Device plc-01" when it opens read only. Named
   // as it opened: a rename shows once it is applied, as the dialog closes.
   const name = inspectorName(store.doc, selection);
-  const title = viewing.value
-    ? `${name[0].toUpperCase()}${name.slice(1)}`
-    : `Edit ${name}`;
+  const subject = `${name[0].toUpperCase()}${name.slice(1)}`;
+  const title = viewing.value ? subject : `Edit ${subject}`;
 
   // What the store announces while the dialog is open: what the actions
   // that act at once did (Move, Add connection point, Layer, a
@@ -876,7 +875,7 @@
   }
 
   /* The headers of the node's sections (General, Hardware, Network) and of
-     More settings stay at the top of the fields as they scroll, over them.
+     More Settings stay at the top of the fields as they scroll, over them.
      A floated legend is not the fieldset's rendered legend, so it is a row
      of the fieldset's grid (see builder.css) that can stick. */
   .builder-node-editor__body

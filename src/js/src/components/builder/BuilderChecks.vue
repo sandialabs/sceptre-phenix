@@ -26,7 +26,7 @@
 
   <builder-dialog
     v-if="open"
-    title="Diagram checks"
+    title="Diagram Checks"
     title-id="builder-checks-title"
     data-testid="checks-dialog"
     @close="open = false">
@@ -34,8 +34,7 @@
       {{ summary }}
     </p>
     <p v-if="store.disks === null" class="builder-hint">
-      The Builder does not check drive images, because the server did not list
-      its disk images.
+      Drive images are not checked: the server did not list its disk images.
     </p>
 
     <builder-issue-list
@@ -61,13 +60,12 @@
         Preflight
       </h3>
       <p class="builder-hint">
-        Checks the saved draft against this phenix server and its cluster before
-        you start an experiment from it. Preflight does not start or change
-        anything.
+        Checks the saved draft against this phēnix server and its cluster, and
+        starts or changes nothing.
       </p>
 
       <fieldset class="builder-field builder-preflight__checks">
-        <legend>Checks to run</legend>
+        <legend>Checks to Run</legend>
         <div
           v-for="check in PREFLIGHT_CHECKS"
           :key="check.id"

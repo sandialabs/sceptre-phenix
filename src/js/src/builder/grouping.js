@@ -297,8 +297,7 @@ export function nothingToGroup(strategy, { selected = false } = {}) {
 
 const PATTERN_ERRORS = {
   slow: 'This pattern takes too long to match. Use a simpler one.',
-  worker:
-    'The Builder could not check the pattern. Reload the page to try again.',
+  worker: 'Could not check the pattern. Reload the page to try again.',
 };
 
 /**

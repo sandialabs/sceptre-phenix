@@ -163,7 +163,7 @@ export function readScenarioText(text, { name = '' } = {}) {
     if (error instanceof AliasError) {
       return {
         error:
-          'The Builder does not support YAML aliases (*name). Replace each alias with the value it repeats.',
+          'Builder does not support YAML aliases (*name). Replace each alias with the value it repeats.',
       };
     }
 
@@ -182,7 +182,7 @@ export function readScenarioText(text, { name = '' } = {}) {
 
   if (value.apiVersion !== SCENARIO_API_VERSION) {
     return {
-      error: `The apiVersion must be ${SCENARIO_API_VERSION}. The Builder stores only ${SCENARIO_API_VERSION} scenarios.`,
+      error: `The apiVersion must be ${SCENARIO_API_VERSION}.`,
     };
   }
 

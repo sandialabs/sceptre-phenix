@@ -13,7 +13,7 @@
       class="builder-hint builder-layer-rows__hint">
       A node matcher puts a device at its layer when the pattern, a regular
       expression, matches a field of the device, such as general.hostname. A
-      layer that you choose for a device goes first.
+      layer that you choose for a device overrides it.
     </p>
     <div class="builder-layer-rows__head" aria-hidden="true">
       <span>ID</span>
@@ -707,7 +707,7 @@
     if (matcherRows(row).length >= MAX_LAYER_MATCHERS) {
       emit(
         'status',
-        `A layer has at most ${MAX_LAYER_MATCHERS} node matchers.`,
+        `A layer can have at most ${MAX_LAYER_MATCHERS} node matchers.`,
       );
 
       return;

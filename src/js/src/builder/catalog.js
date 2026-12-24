@@ -155,21 +155,21 @@ export const PALETTE = [
     id: 'switch',
     label: 'Switch',
     iconKey: 'switch',
-    hint: 'A visual hub bound to exactly one network',
+    hint: 'One network that devices connect to',
   },
   {
     kind: 'note',
     id: 'note',
     label: 'Note',
     iconKey: 'sticky-note',
-    hint: 'Free-form annotation with no phenix semantics',
+    hint: 'Text on the canvas that phēnix ignores',
   },
   {
     kind: 'group',
     id: 'group',
     label: 'Group',
     iconKey: 'container',
-    hint: 'A container that visually groups member nodes',
+    hint: 'A box that holds other nodes',
   },
   // Drawings: shapes, icons and lines with no phenix semantics. Each of the
   // two figures of a shape is a separate entry, so each is one click away.
@@ -181,7 +181,7 @@ export const PALETTE = [
     label: 'Rectangle',
     iconKey: 'rectangle',
     options: { shape: 'rectangle' },
-    hint: 'A rectangle drawn on the canvas, with no phenix semantics',
+    hint: 'A drawing that phēnix ignores',
   },
   {
     kind: 'shape',
@@ -189,21 +189,21 @@ export const PALETTE = [
     label: 'Circle',
     iconKey: 'circle',
     options: { shape: 'circle' },
-    hint: 'A circle drawn on the canvas, with no phenix semantics',
+    hint: 'A drawing that phēnix ignores',
   },
   {
     kind: 'icon',
     id: 'icon',
     label: 'Icon',
     iconKey: 'external',
-    hint: 'A built-in or custom icon drawn on the canvas, with no phenix semantics',
+    hint: 'A built-in or custom icon that phēnix ignores',
   },
   {
     kind: 'line',
     id: 'line',
     label: 'Line',
     iconKey: 'line',
-    hint: 'A line drawn on the canvas, joined to no node or network, with optional arrowheads',
+    hint: 'A line with optional arrowheads, not a connection',
   },
 ];
 

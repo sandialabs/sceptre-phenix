@@ -23,13 +23,13 @@ function blockedMessage(kind, reason) {
 
   switch (kind) {
     case 'invalid':
-      return `Could not save your last change. ${why} When you fix the diagram, the Builder saves it again.`;
+      return `Could not save your last change. ${why} Fix the diagram to save it again.`;
     case 'missing':
       return 'Could not save: someone deleted this draft from the server. Select Download to keep a copy of the diagram.';
     case 'pruned':
-      return 'Could not save your last undo or redo: the server no longer keeps that step. Your next edit saves the diagram as it is shown.';
+      return 'Could not save your last undo or redo: the server no longer has that snapshot. Your next change saves the diagram as shown.';
     default:
-      return `Could not save. ${why} Remove part of the diagram, or select Download to keep a copy.`;
+      return `Could not save. ${why} Delete part of the diagram, or select Download to keep a copy.`;
   }
 }
 
@@ -273,8 +273,8 @@ export function describeState(state) {
       }
 
       return state.storageFailed
-        ? `Offline: ${count(state.pending, 'change')} not stored anywhere yet. Keep this tab open. Saving retries automatically.`
-        : `Offline: ${count(state.pending, 'change')} kept on this device. Saving retries automatically.`;
+        ? `Offline: ${count(state.pending, 'change')} kept only in this tab. Keep it open. Saving retries automatically.`
+        : `Offline: ${count(state.pending, 'change')} kept in this browser. Saving retries automatically.`;
     case 'conflict':
       return state.otherTab
         ? "Not saved: you chose another tab's changes"
