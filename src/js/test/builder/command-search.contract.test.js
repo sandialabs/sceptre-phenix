@@ -302,6 +302,15 @@ describe('a command search', () => {
     }
   });
 
+  test.each(['compare', 'diff', 'changes'])(
+    '%s finds Draft History, which compares snapshots',
+    (query) => {
+      const [best] = paletteResults(context(), { query }).groups;
+
+      expect(titles(best)[0]).toBe('Draft History…');
+    },
+  );
+
   // Open experiment and Combine included nodes are offered only by a draft
   // with an experiment or included nodes, and only their own words find them.
   test('a draft with an experiment and included nodes lists as many downloads and group commands', () => {

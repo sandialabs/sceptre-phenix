@@ -499,6 +499,17 @@ test.describe('Builder persistence', () => {
       table.getByRole('button', { name: /^Restore Added switch, / }),
     ).toBeVisible();
 
+    await test.step('Compare counts what changed between two ticked snapshots', async () => {
+      const compare = page.getByTestId('history-compare');
+      await expect.soft(compare).toBeDisabled();
+      await table.getByRole('checkbox', { name: /Added switch/ }).check();
+      await table.getByRole('checkbox', { name: /Draft created/ }).check();
+      await compare.click();
+      await expect(
+        page.getByTestId('history-changes').getByRole('listitem'),
+      ).toHaveText(['2 nodes added', '1 network added']);
+    });
+
     // Clicking a snapshot's name restores it, as its Restore does.
     await table
       .getByTestId('history-name')

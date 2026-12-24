@@ -2305,7 +2305,8 @@ export const COMMANDS = [
     id: 'draft.history',
     title: 'Draft History…',
     group: 'Draft',
-    keywords: ['snapshot', 'restore', 'version'],
+    aliases: ['compare', 'diff'],
+    keywords: ['snapshot', 'restore', 'version', 'changes'],
     run: ({ view }) => view.openHistory(),
   },
   {

@@ -697,7 +697,7 @@ describe('the History dialog', () => {
     const html = await renderDialog(HistoryDialog, {}, (store) => {
       store.serverHistory = history;
     });
-    const names = cells(html).map((row) => row[1]);
+    const names = cells(html).map((row) => row[2]);
 
     expect(names).toHaveLength(3);
     expect(names[1]).toBe('Saved unapplied changes to Device alpha, Automatic');
@@ -707,7 +707,7 @@ describe('the History dialog', () => {
     expect(html).toContain('data-testid="history-automatic-hint"');
   });
 
-  test('is a table of number, name, date and user, newest first, with actions named for their row', async () => {
+  test('is a table of number, name, date and user, newest first, with a tick and actions named for their row', async () => {
     const html = await renderDialog(HistoryDialog, {}, (store) => {
       store.serverHistory = history.map((entry, index) => ({
         ...entry,
@@ -724,13 +724,21 @@ describe('the History dialog', () => {
     expect(tags(html, 'h2')[0]).toContain('id="history-dialog-title"');
     expect(html).toMatch(/<h2 id="history-dialog-title"[^>]*>Draft History</);
     expect(table).toContain('aria-labelledby="history-dialog-title"');
-    expect(headers).toEqual(['# Number', 'Name', 'Date', 'User', 'Actions']);
+    expect(headers).toEqual([
+      'Compare',
+      '# Number',
+      'Name',
+      'Date',
+      'User',
+      'Actions',
+    ]);
+    expect(rows[2][0]).toMatch(/^Compare Draft created, /);
     // Numbered from the oldest, which is the draft as created.
-    expect(rows.map((row) => row[0])).toEqual(['3', '2', '1']);
-    expect(rows[2][1]).toBe('Draft created');
-    expect(rows[0][1]).toBe('Applied changes to Device alpha');
-    expect(rows[1][1]).toMatch(/, Current$/);
-    expect(rows.map((row) => row[3])).toEqual(['bob', 'alice', 'alice']);
+    expect(rows.map((row) => row[1])).toEqual(['3', '2', '1']);
+    expect(rows[2][2]).toBe('Draft created');
+    expect(rows[0][2]).toBe('Applied changes to Device alpha');
+    expect(rows[1][2]).toMatch(/, Current$/);
+    expect(rows.map((row) => row[4])).toEqual(['bob', 'alice', 'alice']);
     expect(html).toContain('<time datetime="2026-09-27T10:02:00Z"');
 
     // The name restores too, from a click: the row's Restore is the
@@ -786,7 +794,7 @@ describe('the History dialog', () => {
     expect(html).not.toContain('history-restore');
     expect(html).not.toContain('history-delete');
     expect(tags(html, 'button').join('')).not.toContain('history-name');
-    expect(cells(html)[0]).toHaveLength(4);
+    expect(cells(html)[0]).toHaveLength(5);
   });
 
   test('says nothing of them when none are listed', async () => {
