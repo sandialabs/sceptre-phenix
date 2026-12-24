@@ -152,7 +152,7 @@ func builderNotModified(w http.ResponseWriter, etag string) error {
 // builderIconNotFound is the 404 of a name that names no icon. It never
 // repeats the path it was asked for.
 func builderIconNotFound() *weberror.WebError {
-	return weberror.NewWebError(nil, "phenix cannot find the icon").SetStatus(http.StatusNotFound)
+	return weberror.NewWebError(nil, "icon not found").SetStatus(http.StatusNotFound)
 }
 
 // builderIconError maps a refusal of the icon library to its answer. The

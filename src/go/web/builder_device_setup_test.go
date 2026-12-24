@@ -14,7 +14,7 @@ import (
 // with it as a publish blocker.
 func TestBuilderPublishRefusesDeviceSetupErrors(t *testing.T) {
 	const (
-		refusal = "phenix cannot publish topology ntp: "
+		refusal = "cannot publish topology ntp: "
 		problem = `the ntp-server label of "clock" is "eth9", which names no interface of the device, so the ` +
 			`experiment will not start. Set the label to the name of an interface with an IP address`
 	)

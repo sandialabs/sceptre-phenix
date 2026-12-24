@@ -29,7 +29,7 @@ func builderTemplatesCheck(in *doctorInput) doctorCheck {
 
 	switch {
 	case errors.Is(err, os.ErrNotExist) && value == "":
-		return passCheck(dir + " does not exist, so the Builder has no server templates")
+		return passCheck(dir + " does not exist, so Builder has no server templates")
 	case errors.Is(err, os.ErrNotExist):
 		return warnCheck(dir + " does not exist, so phenix ui reads no template files")
 	case err != nil:

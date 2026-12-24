@@ -346,7 +346,7 @@ func builderDraftCreateError(err error) error {
 
 	if errors.As(err, &full) {
 		return weberror.NewWebError(
-			nil, "the server holds %d drafts, the most it can hold. Delete drafts, or run Clean up in the Builder settings",
+			nil, "the server can have at most %d drafts. Delete drafts, or select Clean up in Builder settings",
 			full.Limit,
 		).SetStatus(http.StatusRequestEntityTooLarge).WithCode(weberror.Code(bdoc.CodeDraftLimit))
 	}
@@ -558,7 +558,7 @@ func (b *builderAPI) deleteSnapshot(w http.ResponseWriter, r *http.Request) erro
 	case manifest == nil:
 		return builderNotFound("snapshot", requested)
 	case manifest.ID == meta.Current().ID:
-		return weberror.NewWebError(nil, "You cannot delete the current version.").
+		return weberror.NewWebError(nil, "you cannot delete the current snapshot").
 			SetStatus(http.StatusConflict).WithCode(weberror.Code(bdoc.CodeDraftSnapshotCurrent))
 	}
 

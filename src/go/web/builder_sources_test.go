@@ -589,7 +589,7 @@ func TestBuilderGenerateResolvesIncludes(t *testing.T) {
 		`could not read included topology "secret": you do not have permission to read it. ` +
 			"The diagram does not show its nodes",
 		`could not read included topology "../outside.yml": ` +
-			`the Builder reads included topologies from the config store only, not from files. ` +
+			`included topologies are read from the config store only, not from files. ` +
 			"The diagram does not show its nodes",
 		"Added 1 node from included topology visible (1 node).",
 	} {
@@ -763,17 +763,17 @@ func TestBuilderGenerateRequests(t *testing.T) {
 		{
 			name:   "a scenario file is refused for its kind, not for a name",
 			body:   `{"content":"apiVersion: phenix.sandia.gov/v2\nkind: Scenario\nmetadata:\n  name: a b\n","copy":true}`,
-			status: http.StatusUnprocessableEntity, message: "the Builder cannot open Scenario configs",
+			status: http.StatusUnprocessableEntity, message: "cannot open Scenario configs",
 		},
 		{
 			name:   "an image file",
 			body:   `{"content":"apiVersion: phenix.sandia.gov/v1\nkind: Image\nmetadata:\n  name: img\n"}`,
-			status: http.StatusUnprocessableEntity, message: "the Builder cannot open Image configs",
+			status: http.StatusUnprocessableEntity, message: "cannot open Image configs",
 		},
 		{
 			name:   "a topology file at another version",
 			body:   `{"content":"apiVersion: phenix.sandia.gov/v0\nkind: Topology\nmetadata:\n  name: lab\nspec:\n  nodes: []\n"}`,
-			status: http.StatusUnprocessableEntity, message: "the Builder cannot open Topology configs at version v0",
+			status: http.StatusUnprocessableEntity, message: "cannot open Topology configs at version v0",
 		},
 		{
 			name:   "an experiment file no document can be made from",
@@ -997,7 +997,7 @@ func TestBuilderGenerateCombine(t *testing.T) {
 		`could not read included topology "secret": you do not have permission to read it. ` +
 			"The diagram does not show its nodes",
 		`could not read included topology "../outside.yml": ` +
-			`the Builder reads included topologies from the config store only, not from files. ` +
+			`included topologies are read from the config store only, not from files. ` +
 			"The diagram does not show its nodes",
 		"Copied 1 node from included topology visible (1 node). They are now ordinary nodes of this diagram: " +
 			"changes here do not reach that topology, and later changes there do not reach this diagram.",
@@ -1542,7 +1542,7 @@ func TestBuilderDeleteDocumentWarnsWithConfigHook(t *testing.T) {
 		ifMatch: harness.documentTag(documents[1].ID),
 	}, http.StatusNoContent, nil)
 
-	const warning = `199 phenix "delete published topology succeeded, but phenix could not remove the superseded content"`
+	const warning = `199 phenix "delete published topology succeeded, but the server could not remove the superseded content"`
 
 	if got := recorder.Header().Get("Warning"); got != warning {
 		t.Errorf("DELETE /builder/documents/%s: Warning = %q, want %q", documents[1].ID, got, warning)

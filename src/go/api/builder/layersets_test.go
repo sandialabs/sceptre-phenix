@@ -565,7 +565,7 @@ func TestLayerSetErrorMessages(t *testing.T) {
 		{
 			name: "limit",
 			err:  &LayerSetLimitError{Limit: MaxLayerSets},
-			want: "builder: payload too large: the layer set library holds at most 200 sets",
+			want: "builder: payload too large: the layer set library can have at most 200 sets",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

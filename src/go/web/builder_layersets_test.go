@@ -530,7 +530,7 @@ func TestBuilderLayerSetErrorStatus(t *testing.T) {
 			name: "a full library", err: &bapi.LayerSetLimitError{Limit: 2},
 			want: answer{
 				Status: http.StatusRequestEntityTooLarge, Code: string(bdoc.CodeLayerSetLibraryFull),
-				Message: "the layer set library holds 2 sets, the most it can hold",
+				Message: "the layer set library can have at most 2 sets",
 			},
 		},
 		{
@@ -539,11 +539,11 @@ func TestBuilderLayerSetErrorStatus(t *testing.T) {
 		},
 		{
 			name: "a set nobody has", err: fmt.Errorf("get: %w", bapi.ErrNotFound),
-			want: answer{Status: http.StatusNotFound, Message: "phenix cannot find layer set ls-1"},
+			want: answer{Status: http.StatusNotFound, Message: "layer set ls-1 not found"},
 		},
 		{
 			name: "a record this version cannot read", err: fmt.Errorf("get: %w", bapi.ErrCorrupt),
-			want: answer{Status: http.StatusConflict, Message: "this version of phenix cannot read layer set ls-1"},
+			want: answer{Status: http.StatusConflict, Message: "this version of phēnix cannot read layer set ls-1"},
 		},
 		{
 			name: "a busy store", err: fmt.Errorf("update: %w", bapi.ErrBusy),

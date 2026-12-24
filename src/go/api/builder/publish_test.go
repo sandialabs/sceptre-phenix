@@ -118,7 +118,7 @@ func TestReplaceLegacyDiagram(t *testing.T) {
 		"a legacy diagram the server cannot read": {
 			annotations: store.Annotations{builder.LegacyXMLAnnotation: "<mxGraphModel", "other": "kept"},
 			want: builder.NewIssue(builder.CodePublishLegacyRemoved, "",
-				"The server could not read the legacy Builder diagram of topology topo. The server removed it."),
+				"The server could not read the legacy Builder diagram of topology topo and removed it."),
 			replaced: true,
 		},
 	}

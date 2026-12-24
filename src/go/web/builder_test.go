@@ -704,7 +704,7 @@ func TestBuilderCreateDraftFromPublishedDocument(t *testing.T) {
 					tt.id, recorder.Code, http.StatusNotFound, recorder.Body)
 			}
 
-			if want := "phenix cannot find document " + tt.id; !strings.Contains(recorder.Body.String(), want) {
+			if want := "document " + tt.id + " not found"; !strings.Contains(recorder.Body.String(), want) {
 				t.Errorf("POST /builder/drafts from document %s = %s, want %q", tt.id, recorder.Body, want)
 			}
 		})
@@ -1843,7 +1843,7 @@ func TestBuilderDraftLimit(t *testing.T) {
 		t.Errorf("POST /builder/drafts past the limit: code = %q, want %q", refusal.Code, bdoc.CodeDraftLimit)
 	}
 
-	if want := "Clean up in the Builder settings"; !strings.Contains(refusal.Message, want) {
+	if want := "Clean up in Builder settings"; !strings.Contains(refusal.Message, want) {
 		t.Errorf("POST /builder/drafts past the limit: message = %q, want it to name %q", refusal.Message, want)
 	}
 

@@ -132,7 +132,7 @@ func TestReadPayloadDetectsDamagedContent(t *testing.T) {
 
 				h.store.SetValue(NamespaceContent, key, modified)
 			},
-			reason: "phenix cannot decompress the payload",
+			reason: "could not decompress the payload",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -289,7 +289,7 @@ func TestDecompressRejects(t *testing.T) {
 		reason     string
 	}{
 		{name: "data that is not gzip", compressed: []byte("not gzip"), size: 8, reason: "not valid gzip"},
-		{name: "a truncated stream", compressed: load.compressed[:len(load.compressed)-16], size: 4096, reason: "cannot decompress"},
+		{name: "a truncated stream", compressed: load.compressed[:len(load.compressed)-16], size: 4096, reason: "could not decompress"},
 		{name: "fewer bytes than declared", compressed: load.compressed, size: 4097, reason: "is 4096 bytes, expected 4097"},
 		{name: "more bytes than declared", compressed: load.compressed, size: 4095, reason: "is 4096 bytes, expected 4095"},
 		{

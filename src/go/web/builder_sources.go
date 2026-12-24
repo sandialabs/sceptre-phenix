@@ -329,10 +329,10 @@ func (b *builderAPI) generateDocument(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		switch {
 		case errors.Is(err, bdoc.ErrUnsupportedKind):
-			return weberror.NewWebError(err, "the Builder cannot open %s configs", config.Kind).
+			return weberror.NewWebError(err, "cannot open %s configs", config.Kind).
 				SetStatus(http.StatusUnprocessableEntity)
 		case errors.Is(err, bdoc.ErrUnsupportedVersion):
-			return weberror.NewWebError(err, "the Builder cannot open %s configs at version %s", config.Kind, config.APIVersion()).
+			return weberror.NewWebError(err, "cannot open %s configs at version %s", config.Kind, config.APIVersion()).
 				SetStatus(http.StatusUnprocessableEntity)
 		case errors.Is(err, bdoc.ErrCombineExperiment):
 			return builderGenerateOnlyTopology()
@@ -523,7 +523,7 @@ func (b *builderAPI) storedScenarioResolver(actor builderActor) bdoc.ScenarioRes
 // this server. The scenario in the file is not imported, and may differ.
 func uploadedExperimentScenarioWarning(document *bdoc.Document, warnings []string) []string {
 	warnings = append(warnings, fmt.Sprintf(
-		"scenario %q is this server's Scenario config of that name, not the copy the experiment file holds",
+		"scenario %q is this server's Scenario config of that name, not the copy in the experiment file",
 		document.Scenarios[0],
 	))
 	document.Source.Warnings = warnings
@@ -546,7 +546,7 @@ func (b *builderAPI) storedSource(
 
 	entry, known := builderSourceKindFor(kind)
 	if !known || !entry.generatable {
-		return nil, weberror.NewWebError(nil, "the Builder cannot open %s configs", kind).
+		return nil, weberror.NewWebError(nil, "cannot open %s configs", kind).
 			SetStatus(http.StatusUnprocessableEntity)
 	}
 
@@ -581,7 +581,7 @@ var errBuilderIncludeForbidden = errors.New("you do not have permission to read 
 func (b *builderAPI) includedTopologyLoader(actor builderActor) bdoc.TopologyLoader {
 	return func(name string) (*store.Config, error) {
 		if strings.ContainsAny(name, `/\`) {
-			return nil, errors.New("the Builder reads included topologies from the config store only, not from files")
+			return nil, errors.New("included topologies are read from the config store only, not from files")
 		}
 
 		full := builderKindTopology + "/" + name

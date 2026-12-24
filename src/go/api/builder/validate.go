@@ -65,7 +65,7 @@ func parseDocument(data []byte) (*builder.Document, error) {
 func encodeDocument(doc *builder.Document) ([]byte, error) {
 	canonical, err := builder.Encode(doc)
 	if err != nil {
-		return nil, newValidationCause("document", "phenix cannot encode it in canonical form", err)
+		return nil, newValidationCause("document", "cannot be encoded in canonical form", err)
 	}
 
 	if int64(len(canonical)) > MaxDocumentBytes {

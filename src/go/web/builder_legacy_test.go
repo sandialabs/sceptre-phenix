@@ -469,7 +469,7 @@ func TestBuilderConvertLegacyRequests(t *testing.T) {
 		{
 			name: "an Experiment config", content: config("Experiment", "exp", "spec: {}\n"),
 			status:  http.StatusUnprocessableEntity,
-			message: "only a Topology config can hold a legacy Builder diagram, not a Experiment config",
+			message: "only a Topology config can have a legacy Builder diagram, not a Experiment config",
 		},
 		{
 			name: "a Topology without a legacy diagram", content: config("topology", "plain", "spec:\n  nodes: []\n"),
@@ -866,7 +866,7 @@ func TestBuilderPublishReplacesLegacyDiagram(t *testing.T) {
 func TestBuilderPublishRemovesUnreadableLegacyDiagram(t *testing.T) {
 	const (
 		unread  = "Could not read the legacy diagram of topology sample ("
-		removed = "The server could not read the legacy Builder diagram of topology sample. The server removed it."
+		removed = "The server could not read the legacy Builder diagram of topology sample and removed it."
 	)
 
 	topology := legacySampleTopology(t)
@@ -928,10 +928,9 @@ func TestBuilderPublishKeepsLegacyTopology(t *testing.T) {
 	const (
 		update    = `{"mode":"topology","topology":{"name":"sample","action":"update"}}`
 		notSource = "topology sample is not the source of this draft"
-		changed   = "this diagram comes from topology sample. That topology changed on the server " +
-			"after Builder made the diagram. Publish refuses this diagram under any name. To continue, " +
-			"make a new draft of topology sample: import it again or open its published diagram. " +
-			"Then copy your changes to the new draft"
+		changed   = "topology sample changed on the server after this diagram was made from it, " +
+			"so the diagram cannot be published under any name. " +
+			"Import it again or open its published diagram, then copy your changes to the new draft"
 	)
 
 	experiment := func(t *testing.T) store.Config {

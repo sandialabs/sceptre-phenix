@@ -779,7 +779,7 @@ func TestIconLibraryHoldsAtMost2000Icons(t *testing.T) {
 
 	if !errors.As(err, &invalid) {
 		t.Errorf("AddIcon(one-too-many) error = %v, want a ValidationError", err)
-	} else if want := "is full: it holds at most 2000 icons"; invalid.Reason != want {
+	} else if want := "can have at most 2000 icons"; invalid.Reason != want {
 		t.Errorf("AddIcon(one-too-many) refused because it %q, want %q", invalid.Reason, want)
 	}
 
