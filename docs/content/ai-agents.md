@@ -88,10 +88,20 @@ is right.
     boundary: it runs privileged.
 
 Watch an agent that works on the phēnix host, or approve each command that
-changes something. Give an agent that works on its own the
-[REST API](api.md), and no shell. Give it the token of a user whose
-[role](user-administration.md#roles) allows only what the task needs. Before
-you create the token:
+changes something. Also:
+
+* **Use a host that you can lose**, such as a test host or a VM.
+* **Name the commands to ask about first.** Some reach past one experiment:
+  `phenix mm`, `phenix config delete all`, and `all` in place of an experiment
+  name, such as `phenix experiment stop all`.
+* **Ask for a dry run.** Most commands that delete something or stop a VM
+  take `--dry-run`, but `experiment stop` doesn't. On `experiment start`,
+  `experiment restart`, and `image build` it has another meaning: a restart
+  with it still stops the experiment.
+
+Give an agent that works on its own the [REST API](api.md), and no shell.
+Give it the token of a user whose [role](user-administration.md#roles) allows
+only what the task needs. Before you create the token:
 
 * Set `ui.jwt-signing-key`, which is the
   [`enabled` mode](user-administration.md#enabled-mode). With the empty
@@ -99,7 +109,8 @@ you create the token:
 * Set `ui.tls-cert` and `ui.tls-key`, or the token crosses the network in
   clear text.
 * Keep the minimega socket and the minimega mesh port (9000 by default) out
-  of the reach of the agent. minimega has no authentication.
+  of the reach of the agent.
+  [minimega has no authentication](https://sandia-minimega.github.io/minimega/articles/ai-agents/#give-an-agent-safe-access).
 
 Then create the user and the token on the phēnix host:
 
@@ -111,13 +122,6 @@ printf '%s\n' "$PASSWORD" | phenix admin user create agent --role experiment-use
 # A token for that user, valid for 12 hours
 TOKEN=$(phenix admin token create agent --lifetime 12h --description "AI agent")
 ```
-
-The skills teach the agent `--dry-run`, which most commands that delete
-something or stop a VM take, `-o json` output, and
-[`phenix doctor`](doctor.md). On `experiment start`, `experiment restart`,
-and `image build`, `--dry-run` has another meaning: a restart with it still
-stops the experiment. A running server has the OpenAPI document of its own
-build at `/docs/openapi.yml`, with no token.
 
 ## This Documentation for Agents
 

@@ -85,6 +85,14 @@ such as `spec.nodes[general.hostname=plc1].hardware.memory=4096`.
 
 ## Gotchas
 
+- **Some commands reach past one experiment.** `all` in place of the name in
+  `phenix experiment start|stop|restart|reconfigure|delete|trigger` selects
+  every experiment, and `stop` has no `--dry-run`. `phenix config delete all`
+  also deletes the users and the roles. `phenix mm` gives minimega any command:
+  `nuke` and `clear all` destroy the VMs of every experiment, and `shell`,
+  `background`, and `mesh send` run commands on the cluster hosts. Run one of
+  these only when the user agrees, or when it only reads state, such as
+  `phenix mm vm info`.
 - **`experiment create -t` and `-s` take a config name or a file.** A value
   with a file extension is a file: phenix validates and stores it, then uses
   it. A value with no extension is the name of a stored config.
