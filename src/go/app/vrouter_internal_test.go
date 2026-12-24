@@ -624,6 +624,54 @@ func TestVrouterPreStartNTP(t *testing.T) {
 	}
 }
 
+// Guards against a bug where each router got the ntp app source of the first one.
+func TestVrouterPreStartNTPSourcePerRouter(t *testing.T) {
+	t.Parallel()
+
+	source := func(client, addr string) map[string]any {
+		return map[string]any{"client": client, "source": map[string]any{"address": addr}}
+	}
+
+	ntpApp := &v2.ScenarioApp{
+		NameF:     appNameNTP,
+		MetadataF: map[string]any{"defaultSource": map[string]any{"address": "10.9.9.9"}},
+		HostsF: []*v2.ScenarioAppHost{
+			{HostnameF: "rtr1", MetadataF: source("ntp", "10.1.1.1")},
+			{HostnameF: "rtr2", MetadataF: source("NTP", "10.2.2.2")},
+		},
+	}
+
+	exp := vrouterExperiment(t, vrouterScenario(ntpApp),
+		vrouterNode("rtr1", osTypeVyos), vrouterNode("rtr2", osTypeVyos), vrouterNode("unlisted", osTypeVyos),
+	)
+
+	var v Vrouter
+	if err := v.PreStart(t.Context(), exp); err != nil {
+		t.Fatalf("PreStart() error = %v", err)
+	}
+
+	for name, want := range map[string]string{
+		"rtr1":     "set service ntp server 10.1.1.1 prefer\n",
+		"rtr2":     "set service ntp server 10.2.2.2 prefer\n",
+		"unlisted": "delete service ntp\n",
+	} {
+		got, err := os.ReadFile(filepath.Join(exp.Spec.BaseDir(), "vrouter", name+".boot"))
+		if err != nil {
+			t.Fatalf("reading rendered config: %v", err)
+		}
+
+		if !strings.Contains(string(got), want) {
+			t.Errorf("rendered config of %s does not contain %q:\n%s", name, want, got)
+		}
+	}
+
+	ntpApp.HostsF[1].MetadataF = map[string]any{"client": "chrony"}
+
+	if err := v.PreStart(t.Context(), exp); err == nil {
+		t.Error("PreStart() error = nil for a later router with another client, want an error")
+	}
+}
+
 func TestVrouterConfigure(t *testing.T) {
 	t.Parallel()
 

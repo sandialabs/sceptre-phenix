@@ -487,25 +487,18 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 			"", "",
 		)
 
-		if ntpAddr == "" {
-			var err error
-
-			if ntpAddr, err = configureNTP(
-				exp,
-				node.General().Hostname(),
-			); err != nil &&
-				!errors.Is(err, ErrNTPConfigNotFound) {
-				return fmt.Errorf("configuring NTP for host %s: %w", node.General().Hostname(), err)
-			}
-		}
-
-		// The NTP server itself can have a source in the ntp app metadata. If it
-		// has none, or the metadata is not valid for a router, it keeps ntpAddr.
 		routerNTPAddr := ntpAddr
 
-		if len(ntpServers) != 0 && node == ntpServers[0] {
-			if source, err := configureNTP(exp, node.General().Hostname()); err == nil {
+		// With a labeled server, only the server itself reads the ntp app metadata,
+		// and it keeps ntpAddr when the metadata has no valid source for it.
+		if len(ntpServers) == 0 || node == ntpServers[0] {
+			source, err := configureNTP(exp, node.General().Hostname())
+
+			switch {
+			case err == nil:
 				routerNTPAddr = source
+			case len(ntpServers) == 0 && !errors.Is(err, ErrNTPConfigNotFound):
+				return fmt.Errorf("configuring NTP for host %s: %w", node.General().Hostname(), err)
 			}
 		}
 
@@ -1122,7 +1115,7 @@ func configureNTP(exp *types.Experiment, hostname string) (string, error) {
 
 				source := hmd.Source.IPAddress(exp)
 
-				if hmd.Client == appNameNTP {
+				if strings.EqualFold(hmd.Client, appNameNTP) {
 					if source == "" {
 						if defaultSource == "" {
 							return "", fmt.Errorf(
