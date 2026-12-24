@@ -645,6 +645,16 @@ describe('the open diagram’s copy of a layer set', () => {
     expect(api.updateLayerSet).not.toHaveBeenCalled();
   });
 
+  test('a save that the server refuses as stale says to update from the set', async () => {
+    store.applyLayerSet('plant');
+    store.commit(setLayers(store.doc, [{ id: 2, label: 'Two' }]), 'Layers');
+    api.updateLayerSet.mockRejectedValueOnce(httpError(412, 'layerset.stale'));
+
+    await expect(store.saveToLayerSet()).rejects.toThrow(
+      'The layer set has a newer version. Update from the layer set first.',
+    );
+  });
+
   test('cannot save to no set, or to a built-in set', async () => {
     await expect(store.saveToLayerSet()).rejects.toThrow(/not linked/);
     store.applyLayerSet('builtin:purdue');

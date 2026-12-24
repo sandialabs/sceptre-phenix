@@ -54,6 +54,8 @@ const LIBRARY_CHANGED =
   'Someone changed it after the list loaded. Check the updated list, then try again.';
 
 const NOT_IN_LIBRARY = 'The library does not have this layer set.';
+const NEWER_VERSION =
+  'The layer set has a newer version. Update from the layer set first.';
 
 /** Why Delete selected left a built-in set as it is. */
 export const BUILTIN_NOT_DELETED = 'You cannot delete a built-in layer set.';
@@ -473,9 +475,7 @@ export const layerSetActions = {
     // The copy starts from the version it is linked to. A later version
     // is someone else's change, which the save must not overwrite.
     if (Number.isInteger(set.version) && set.version > source.version) {
-      throw new LayerSetError(
-        'The layer set has a newer version. Update from the layer set first.',
-      );
+      throw new LayerSetError(NEWER_VERSION);
     }
 
     const content = contentOf(set, layerSetContentOf(this.doc));
@@ -484,7 +484,15 @@ export const layerSetActions = {
       iconLibrary,
       { from: 'diagram' },
     );
-    const saved = await this.saveLayerSet(set.id, content);
+    let saved;
+
+    try {
+      saved = await this.saveLayerSet(set.id, content);
+    } catch (error) {
+      throw serverCode(error) === 'layerset.stale'
+        ? new LayerSetError(NEWER_VERSION)
+        : error;
+    }
 
     return { entry: this.linkLayerSet(saved), set: saved, warnings };
   },

@@ -5380,10 +5380,7 @@ describe('the diagram of a topology read from its Builder file', () => {
       422,
       'Builder file /srv/plant.builder.json is outside /phenix, the directory that phēnix reads Builder files from.',
     ],
-    [
-      413,
-      'Builder file /phenix/plant.builder.json is larger than the 5 MiB limit.',
-    ],
+    [413, 'Builder file /phenix/plant.builder.json is larger than 5 MiB.'],
     [
       422,
       'Builder file /phenix/plant.builder.json is not a valid Builder document. Upload it in Builder to see why.',

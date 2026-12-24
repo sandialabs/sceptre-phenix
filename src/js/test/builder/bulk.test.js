@@ -22,6 +22,10 @@ describe('the question Delete selected asks of icons', () => {
     expect(iconsDeleteMessage(['plc', 'pump'])).toBe(
       'This will delete plc and pump from the server. Diagrams, templates and layer sets that use them will no longer show them, except diagrams with their own copies.',
     );
+    // The other selected icons can be ones that cannot be deleted.
+    expect(iconsDeleteMessage(['plc'])).toBe(
+      'This will delete plc from the server. Diagrams, templates and layer sets that use it will no longer show it, except diagrams with their own copy.',
+    );
     expect(iconsDeleteMessage(['a', 'b', 'c', 'd'])).toMatch(
       /^This will delete a, b and 2 others from the server\./,
     );

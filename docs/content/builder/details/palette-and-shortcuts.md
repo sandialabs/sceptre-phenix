@@ -48,7 +48,7 @@ field, for example `Updated by: bob` or `In collection: Pumps`.
 
 | Prefix | Finds | Fields |
 |---|---|---|
-| `t:` | Node templates | Description, icon, custom icon, layer, type, hostname, image, collection, who created or updated it, and its source (`Library`, `Server` or `Built-in`, or in the editor, its section in `Nodes & Templates`) |
+| `t:` | Node templates | Description, icon, custom icon, layer, type, hostname, image, collection, who created or updated it, and its source (`Library`, `Server` or `Built-In`, or in the editor, its section in `Nodes & Templates`) |
 | `c:` | Template collections | Description, the names of its templates, who created or updated it, and its source (`Library collections` or `Server`) |
 | `i:` | Custom icons | Other names, size, who created or updated it, and its source (the user who uploaded it, or `Server`) |
 

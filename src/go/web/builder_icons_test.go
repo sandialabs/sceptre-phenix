@@ -418,7 +418,7 @@ func TestBuilderIconLibraryIsBounded(t *testing.T) {
 			builderIconsRoute, recorder.Code, http.StatusUnprocessableEntity, recorder.Body)
 	}
 
-	const message = "icon library can have at most 2000 icons"
+	const message = "the icon library can have at most 2000 icons"
 
 	if got := builderRefusal(t, recorder).Message; got != message {
 		t.Errorf("POST %s (the 2001st icon): message = %q, want %q", builderIconsRoute, got, message)

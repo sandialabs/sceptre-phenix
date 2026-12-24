@@ -137,7 +137,10 @@ export function topologiesDeleteMessage(names) {
  * The text of the one confirmation for the deletion of several library icons.
  */
 export function iconsDeleteMessage(names) {
-  return `This will delete ${describeNames(names)} from the server. Diagrams, templates and layer sets that use them will no longer show them, except diagrams with their own copies.`;
+  const [them, copies] =
+    names.length === 1 ? ['it', 'copy'] : ['them', 'copies'];
+
+  return `This will delete ${describeNames(names)} from the server. Diagrams, templates and layer sets that use ${them} will no longer show ${them}, except diagrams with their own ${copies}.`;
 }
 
 /**

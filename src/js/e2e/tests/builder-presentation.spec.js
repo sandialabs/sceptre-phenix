@@ -2883,7 +2883,7 @@ test('a copy of a custom icon a diagram carries is removed and undone, copied wi
         ? route.fulfill({
             status: 413,
             json: {
-              message: 'icon library can have at most 2000 icons',
+              message: 'the icon library can have at most 2000 icons',
               cause: 'builder: too large: icon library',
             },
           })
@@ -2901,7 +2901,7 @@ test('a copy of a custom icon a diagram carries is removed and undone, copied wi
       iconName('one-more'),
     );
     await expect(icons.error).toHaveText(
-      'Icon library can have at most 2000 icons.',
+      'The icon library can have at most 2000 icons.',
     );
     await expect.soft(icons.status).toHaveCount(0);
     await expect.soft(icons.uploadName).toBeVisible();

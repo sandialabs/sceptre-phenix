@@ -126,7 +126,7 @@ The command palette has `Open Node Templates library` in the editor and
 opens a template in the template editor.
 
 `Filter Templates` finds a template by its name, by the fields that `t:`
-finds, and by its source (Library, Server or Built-in). The text stays when
+finds, and by its source (Library, Server or Built-In). The text stays when
 you change `Show` (see [Filtering the Lists](drafts.md#filtering-the-lists)).
 
 `New template` opens the template editor on a plain device with no name.

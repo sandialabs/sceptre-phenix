@@ -219,7 +219,7 @@ func (s *Service) AddIcon(ctx context.Context, owner, name string, upload []byte
 	}
 
 	if len(icons) >= MaxIcons {
-		return nil, false, newValidationError("icon library", fmt.Sprintf("can have at most %d icons", MaxIcons))
+		return nil, false, newValidationError("the icon library", fmt.Sprintf("can have at most %d icons", MaxIcons))
 	}
 
 	return s.createIcon(owner, name, data, width, height)

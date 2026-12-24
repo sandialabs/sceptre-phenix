@@ -986,8 +986,8 @@ test('a scenario file replaces a stored scenario only once confirmed, and a topo
     await expect
       .soft(error)
       .toHaveText(
-        'This scenario is phenix.sandia.gov/v1, and Builder stores ' +
-          `only ${V2} scenarios. Upgrade it to ${V2}, then upload it again.`,
+        'This scenario is phenix.sandia.gov/v1, and ' +
+          `only ${V2} scenarios can be stored. Upgrade it to ${V2}, then upload it again.`,
       );
     await expect.soft(file).toHaveAttribute('aria-invalid', 'true');
     await expect

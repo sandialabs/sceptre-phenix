@@ -776,6 +776,12 @@
       document.querySelector('[data-testid="layers-save-new"]')?.focus();
     } catch (caught) {
       error.set(store.describeLayerSetError(caught, 'save the layer set'));
+      await nextTick();
+
+      // The button goes when the library has a newer version of the set.
+      if (focusLost()) {
+        document.querySelector('[data-testid="layers-update"]')?.focus();
+      }
     } finally {
       busy.value = '';
     }
