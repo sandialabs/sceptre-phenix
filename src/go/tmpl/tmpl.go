@@ -2,6 +2,7 @@ package tmpl
 
 import (
 	"embed"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net"
@@ -31,18 +32,6 @@ func escapeQuoted(s string) string {
 // shellQuote returns v as one single-quoted POSIX shell word, so the shell reads it literally.
 func shellQuote(v any) string {
 	return "'" + strings.ReplaceAll(fmt.Sprint(v), "'", `'\''`) + "'"
-}
-
-// psQuote returns v as a single-quoted PowerShell string, which PowerShell does not expand.
-// PowerShell also ends such a string at the curly single quotes, so they are doubled too.
-func psQuote(v any) string {
-	return "'" + strings.NewReplacer(
-		"'", "''",
-		"\u2018", "\u2018\u2018",
-		"\u2019", "\u2019\u2019",
-		"\u201a", "\u201a\u201a",
-		"\u201b", "\u201b\u201b",
-	).Replace(fmt.Sprint(v)) + "'"
 }
 
 // templateFuncs returns the functions that GenerateFromTemplate gives to each template.
@@ -89,7 +78,9 @@ func templateFuncs() template.FuncMap {
 		"stringsJoin":  strings.Join,
 		"escapeQuoted": escapeQuoted,
 		"shellQuote":   shellQuote,
-		"psQuote":      psQuote,
+		"base64": func(v any) string {
+			return base64.StdEncoding.EncodeToString(fmt.Append(nil, v))
+		},
 	}
 }
 

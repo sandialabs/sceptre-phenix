@@ -77,6 +77,16 @@ A host with no `domain_controller` metadata does not join a domain. If
 `domain_controller` is set and one of its fields is missing, pre-start fails
 with an error that names the host and the field.
 
+On Windows, the startup script reads the passwords from a separate file,
+`C:\phenix\startup\20-startup.txt`, so that PowerShell logging does not record
+them. The script deletes the file after the domain join, or after it configures
+automatic logon on a host that joins no domain. C2 delivery sends the file again
+each time the guest restarts, and the script then deletes it again.
+
+Automatic logon needs its password after that. Windows keeps it as plain text in
+the registry (`DefaultPassword` in the `Winlogon` key), where the users of the
+guest can read it.
+
 ##### Linux Domain Join
 
 The Linux guest must provide the `realm` command and any packages required to

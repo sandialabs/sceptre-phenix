@@ -133,7 +133,7 @@ func TestHookDeleteRemovesStagedStartupScripts(t *testing.T) { //nolint:parallel
 
 	for _, want := range []string{
 		"test-exp/vm-one-hostname.sh", "test-exp/vm-one-timezone.sh", "test-exp/vm-one-interfaces.sh",
-		"test-exp/vm-one-domain.sh", "test-exp/vm-one-startup.ps1", "headnode_test-exp_vm-one_snapshot",
+		"test-exp/vm-one-domain.sh", "test-exp/vm-one-startup.txt", "test-exp/vm-one-startup.ps1", "headnode_test-exp_vm-one_snapshot",
 	} {
 		if !slices.Contains(clusterFiles.deleted, want) {
 			t.Errorf("hookDelete() deleted %v, which lacks %s", clusterFiles.deleted, want)

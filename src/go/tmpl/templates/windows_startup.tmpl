@@ -70,6 +70,31 @@ echo 'Killing Windows Software Licensing UI'
 taskkill.exe /IM "slui.exe" /F
 {{ end }}
 
+{{ if or .Metadata.domain_controller .Metadata.auto_logon }}
+# Windows logs the text of this script and the arguments of its cmdlets, so the passwords are in
+# a file next to it (base64, domain_controller then auto_logon) and go to no cmdlet as plain text.
+$password_file = [IO.Path]::ChangeExtension($MyInvocation.MyCommand.Path, 'txt')
+
+function Phenix-ReadPasswords {
+    foreach ($line in [IO.File]::ReadAllLines($password_file)) {
+        [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line))
+    }
+}
+
+function Phenix-DeletePasswords {
+    try {
+        [IO.File]::Delete($password_file)
+    } catch {
+        echo "Could not delete ${password_file}: $_"
+    }
+}
+
+# C2 delivery sends the file again after each restart, even when it is no longer needed.
+if ((Phenix-StartupStatusIs('joined-domain')) -or (Phenix-StartupStatusIs('auto-logon')) -or (Phenix-StartupStatusIs('done'))) {
+    Phenix-DeletePasswords
+}
+{{ end }}
+
 if (Phenix-StartupStatusIs('done')) {
     exit
 }
@@ -154,7 +179,9 @@ if ({{ if .SetHostname }}$host_name -ceq "{{ .Node.General.Hostname }}"{{ else }
 
     $domain = "{{ index .Metadata "domain_controller" "domain" }}"
     $username = "{{ index .Metadata "domain_controller" "username" }}"
-    $password = {{ psQuote (index .Metadata "domain_controller" "password") }} | ConvertTo-SecureString -AsPlainText -Force
+    $passwords = Phenix-ReadPasswords
+    $password = New-Object System.Security.SecureString
+    foreach ($char in $passwords[0].ToCharArray()) { $password.AppendChar($char) }
     $credential = New-Object System.Management.Automation.PSCredential($username,$password)
 
     echo 'Joining $domain domain'
@@ -164,7 +191,7 @@ if ({{ if .SetHostname }}$host_name -ceq "{{ .Node.General.Hostname }}"{{ else }
     echo 'Adding auto logon'
     $path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
     Set-ItemProperty -Path $path -Name DefaultUserName -Value "{{ index .Metadata "auto_logon" "username" }}"
-    Set-ItemProperty -Path $path -Name DefaultPassword -Value {{ psQuote (index .Metadata "auto_logon" "password") }}
+    [Microsoft.Win32.Registry]::SetValue($path.Replace('HKLM:', 'HKEY_LOCAL_MACHINE'), 'DefaultPassword', $passwords[1])
         {{ if index .Metadata "auto_logon" "local" }}
     Set-ItemProperty -Path $path -Name DefaultDomainName -Value "."
         {{ else }}
@@ -175,6 +202,7 @@ if ({{ if .SetHostname }}$host_name -ceq "{{ .Node.General.Hostname }}"{{ else }
 
     echo 'Domain joined. Restarting...'
     Phenix-SetStartupStatus('joined-domain')
+    Phenix-DeletePasswords
     Restart-Computer -Force
 {{ else if .Metadata.auto_logon }}
     if (Phenix-StartupStatusIs('auto-logon')) {
@@ -184,13 +212,15 @@ if ({{ if .SetHostname }}$host_name -ceq "{{ .Node.General.Hostname }}"{{ else }
     }
 
     echo 'Adding auto logon'
+    $passwords = Phenix-ReadPasswords
     $path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
     Set-ItemProperty -Path $path -Name DefaultUserName -Value "{{ index .Metadata "auto_logon" "username" }}"
-    Set-ItemProperty -Path $path -Name DefaultPassword -Value {{ psQuote (index .Metadata "auto_logon" "password") }}
+    [Microsoft.Win32.Registry]::SetValue($path.Replace('HKLM:', 'HKEY_LOCAL_MACHINE'), 'DefaultPassword', $passwords[1])
     Set-ItemProperty -Path $path -Name DefaultDomainName -Value "."
     Set-ItemProperty -Path $path -Name AutoAdminLogon -Value 1
 
     Phenix-SetStartupStatus('auto-logon')
+    Phenix-DeletePasswords
     Restart-Computer -Force
 {{ else }}
     echo 'Startup script complete!'

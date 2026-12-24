@@ -430,7 +430,10 @@ func TestDeleteHookDeletesTheExperimentFiles(t *testing.T) { //nolint:parallelte
 				t.Errorf("experimentConfigHook(delete) errors mismatch (-want +got):\n%s", diff)
 			}
 
-			scripts := []string{"exp/a-hostname.sh", "exp/a-timezone.sh", "exp/a-interfaces.sh", "exp/a-domain.sh", "exp/a-startup.ps1"}
+			scripts := []string{
+				"exp/a-hostname.sh", "exp/a-timezone.sh", "exp/a-interfaces.sh", "exp/a-domain.sh", "exp/a-startup.txt",
+				"exp/a-startup.ps1",
+			}
 
 			wantDeleted := append([]string{"exp/miniccc_responses", "head_exp_a_snapshot"}, scripts...)
 			if tc.err != nil {
