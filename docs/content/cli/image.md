@@ -235,6 +235,9 @@ Inject a minimega executable into a disk image
   at the end of the path using a colon (for example, /phenix/images/foo.qc2:2).
   If not specified, partition 1 will be assumed.
 
+  The path to the executable is read by minimega, not by phenix. If they run in
+  separate containers, it must exist in minimega's container.
+
   In a Windows disk image, the minimega executable will be injected into
   C:\minimega\[miniccc,protonuke]. A scheduler command will be placed into the
   Windows Startup directory for miniccc if '--init-system=startup' is provided,
