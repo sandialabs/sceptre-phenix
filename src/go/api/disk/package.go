@@ -31,7 +31,7 @@ type DiskFiles interface {
 	SnapshotDisk(src, dst string) error
 	// rebases disk at `src` onto `dst`. Any difference between the old backing file and `dst` is written to `src`
 	// when `unsafe` is true, will only change the reference to the backing file rather than actually moving contents
-	// dst can be left blank to make `src` into an independent image
+	// dst can be left blank to make `src` into an independent image, unless `unsafe` is true
 	RebaseDisk(src, dst string, unsafe bool) error
 	// resizes the specified disk.
 	// size is suffixed with one of "K,M,G,T,P,E" and can be absolute or relative with a +/-
@@ -134,6 +134,8 @@ func SnapshotDisk(src, dst string) error {
 // RebaseDisk rebases the image at src onto the image at dst, or makes it
 // independent when dst is "". Unless unsafe, qemu writes into src what it
 // reads from both backing chains, so both must stay in the files directory.
+// An unsafe rebase needs a dst: without one, src would lose the data that only
+// its backing chain holds.
 func RebaseDisk(src, dst string, unsafe bool) error {
 	src, dst, err := CheckRebaseDisk(src, dst, unsafe)
 	if err != nil {
@@ -149,6 +151,10 @@ func CheckRebaseDisk(src, dst string, unsafe bool) (string, string, error) {
 	src, err := minimegaImage(src)
 	if err != nil {
 		return "", "", err
+	}
+
+	if unsafe && dst == "" {
+		return "", "", fmt.Errorf("%w: give a new backing image, or copy the data too", ErrLosesData)
 	}
 
 	if dst != "" {

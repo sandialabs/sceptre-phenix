@@ -38,6 +38,10 @@ var (
 	// extension does not agree with the format the new image keeps.
 	ErrWrongExtension = errors.New("wrong image extension")
 
+	// ErrLosesData is returned for a rebase that would remove the backing image
+	// without its data.
+	ErrLosesData = errors.New("the image would lose the data of its backing image")
+
 	depthWarned atomic.Bool //nolint:gochecknoglobals // warn once per process
 )
 

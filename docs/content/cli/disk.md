@@ -209,7 +209,7 @@ Change the backing image of a disk image
   directory. With --unsafe, only the name of the backing image changes: use
   it only when the new backing image holds the same data. Give --independent
   in place of <backing> to copy all data into <disk> and remove its backing
-  image.
+  image. That copy is necessary, so --independent does not work with --unsafe.
 ```
 
 ```text
