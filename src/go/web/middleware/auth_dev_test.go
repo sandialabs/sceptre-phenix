@@ -10,7 +10,8 @@ import (
 )
 
 // A dev key names a user and a role in exactly three fields; Auth refuses
-// every request for any other dev| key, and Authenticator accepts none.
+// every request for any other dev| key, and Authenticator accepts none. No
+// user signs in with a dev| key, well formed or not.
 func TestDevAuthKey(t *testing.T) {
 	t.Parallel()
 
@@ -38,6 +39,10 @@ func TestDevAuthKey(t *testing.T) {
 
 			if got := Authenticator(tc.key, "")(httptest.NewRequest(http.MethodGet, "/", nil)); got != tc.ok {
 				t.Errorf("Authenticator(%q)(GET /) = %t, want %t", tc.key, got, tc.ok)
+			}
+
+			if SignsIn(tc.key) {
+				t.Errorf("SignsIn(%q) = true, want false", tc.key)
 			}
 
 			if tc.ok {
