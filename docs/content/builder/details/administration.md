@@ -39,7 +39,7 @@ script calls for the task, under `/api/v1`.
 | Delete a published topology | `DELETE /builder/documents/{document}` | `configs` `get` and `delete` on `Topology/<name>` |
 | Open a topology in Builder from the `Configs` page | | `configs` `list`, and `get` on the topology (`create` to import it) |
 | See `Exp`, which opens the experiment of a publication | | `experiments` `get` on that experiment |
-| Import a stored config | `POST /builder/generate` | `configs` `get` on the config, and `topologies` `list` (or `experiments` `list`) on its name |
+| Import a stored config | `POST /builder/generate` | `configs` `get` on the config (`list` too, to choose it in the dialog), and `topologies` `list` (or `experiments` `list`) on its name |
 | Import a config file, or convert a legacy Builder diagram | `POST /builder/generate`, `POST /builder/legacy` | `configs` `get` and `create` |
 | Read an included topology, such as `corp-services`, in an import or a publish | | `configs` `get` and `topologies` `list` on it (otherwise a warning) |
 | Download `Topology YAML` or a package | `POST /builder/export/topology`, `POST /builder/package` | `configs` `get`, and for each config in a package, `scenarios` or `topologies` `list` on it |
@@ -198,8 +198,9 @@ the diagram, makes a draft from it, or publishes that draft, and at no other
 time: `Published Diagrams` shows a
 [card](drafts.md#diagrams-read-from-a-file) for a missing or invalid file,
 and no config change or `phenix` command reads the file. A changed file
-doesn't change the stored Topology config. To make the two match again,
-create the config again, or publish a draft made from the file.
+doesn't change the stored Topology config. To make the two match again, make
+the config from the new file with the same steps, and store it with
+`phenix config apply`.
 
 A publish keeps the `path` beside the new `digest` and `id` for another
 phēnix server that gets this config without the published document: that

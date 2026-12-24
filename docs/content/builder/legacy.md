@@ -26,10 +26,12 @@ experiment. Convert one only if you want to edit it as a diagram.
 `Import` converts the diagram of a stored topology that has `builder-xml` and
 no `builder-doc`:
 
-1. Click `Import`, and choose the topology in `Source Name`. Its name ends
-   in "(legacy Builder diagram)".
+1. Click `Import`, choose the topology in `Source Name`, where its name ends
+   in "(legacy Builder diagram)", and click `Import`. If the dialog lists
+   warnings, click `Continue to editor`.
 2. Edit the draft as needed.
 3. Click `Publish`, and enter the name of the topology in `Topology Name`.
+4. Click `Update topology`, and click it again to confirm.
 
 On the `Configs` page, the `builder legacy` tag and the viewer's
 `Import into Builder` button open the same dialog.

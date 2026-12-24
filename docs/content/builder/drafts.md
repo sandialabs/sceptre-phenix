@@ -13,7 +13,7 @@ Click `Builder` in the navigation bar to open the drafts page.
 The `Drafts` tab lists every user's drafts, most recently changed first, and
 any Builder user can open, change and delete any of them. To find a draft,
 type part of its name or a user name in `Filter Drafts`. `Publish` on a card
-opens the `Publish Diagram` dialog without the editor. While a draft is open,
+opens the publish dialog without the editor. While a draft is open,
 the address bar has its link, `/builder?draft=<id>`, which works for any
 Builder user.
 
@@ -107,8 +107,9 @@ the diagram read-only.
 To change it, click `Edit as a draft` (the `builder` tag on the `Configs`
 page does the same). Builder opens the draft that already published the
 diagram or was made from it, whoever created it, or else makes a new one.
-That draft can publish to the topology again. For a diagram published with an
-experiment, `Exp` on the card and in the editor toolbar opens the experiment.
+That draft can publish to the topology again if the topology still matches the
+diagram. For a diagram published with an experiment, `Exp` on the card and in
+the editor toolbar opens the experiment.
 
 `Delete` on a card deletes the Topology config from phēnix, but not the
 drafts and experiments made from it. A card tagged `File` gets its diagram

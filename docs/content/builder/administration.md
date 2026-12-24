@@ -23,10 +23,15 @@ permission. With authentication disabled, all users work as `global-admin`.
 
 `builder` `use` alone covers all work on drafts, the libraries, the
 Inspector fields, and `Upload` of a Builder document. It gives no access to
-configs, so other tasks also need `configs` permissions: `get` to import a
-stored config, `get` and `create` to import a config file, and `update` to
-use `Publish`, with `create` (new) or `update` (existing) on each config
-that it writes.
+configs, so other tasks need more:
+
+- **Import a stored config:** `configs` `list` and `get`, and `list` on
+  `topologies` or `experiments`.
+- **Import a config file:** `configs` `get` and `create`.
+- **Publish:** `configs` `update` to use `Publish`, and `create` (new) or
+  `update` (existing) on each config that it writes. An experiment needs the
+  same on `experiments`.
+
 [What each task needs](details/administration.md#what-each-task-needs) has
 every task and its REST route.
 

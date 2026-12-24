@@ -73,8 +73,9 @@ can't reverse it. `Delete` deletes the template for all users. Diagrams keep
 their copies, which then show `Deleted from library`.
 
 A collection is a named group of library templates, and a template can be in
-several. To fill a new collection, select templates under
-`All library templates`, then pick the collection in `Add to collection`.
+several. To make one, click `New collection`. To fill it, select templates
+under `All library templates`, then pick the collection in
+`Add to collection`.
 `Delete collection` keeps the templates.
 
 ## Template Files

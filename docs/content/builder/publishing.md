@@ -21,8 +21,8 @@ To update the topology `riverside-water` from the Riverside Water draft:
 1. Open the draft.
 2. Click `Publish`.
 3. Under `What to Publish`, keep `Topology only`.
-4. Below `Topology Name`, click `Use riverside-water`, the topology that
-   this draft can update.
+4. Set `Topology Name` to `riverside-water`, the topology that this draft
+   can update.
 5. Read `Checks`. It says what is ready to publish.
 6. Click `Update topology`. Builder asks before it replaces the topology.
 7. Click `Update topology` again.
@@ -114,10 +114,11 @@ has an interface with no VLAN.
 
 After each set of edits, publish again with the same names. Builder refuses
 after another draft published the topology, or after someone changed it
-outside Builder (with `phenix config edit`, for example). The hint under
-`Topology Name` says which. Either way, edit a
-[draft of the topology as it is now](drafts.md#the-published-diagrams-tab),
-or publish under another name.
+outside Builder (with `phenix config edit`, for example). If another draft
+published it, open [that draft](drafts.md#the-published-diagrams-tab). If it
+changed outside Builder,
+[import the topology](import-upload-download.md#import-a-stored-topology)
+again.
 
 ### When the Source Config Changed
 
@@ -125,11 +126,12 @@ If the config a draft comes from changed after Builder made the draft,
 Publish refuses the draft under any name, and the dialog shows a warning at
 the top. To keep your work:
 
-1. Make a draft of the config as it is now. Click the edit button of the
-   topology on the `Configs` page, or import it again.
-2. In the same browser tab, copy the changed devices from the old draft and
-   paste them into the new draft.
-3. Connect the pasted devices again. A pasted device keeps its settings but
+1. [Import the config](import-upload-download.md) again, to make a draft of
+   it as it is now.
+2. In the new draft, delete the devices that you changed in the old one.
+3. In the same browser tab, copy those devices from the old draft and paste
+   them into the new draft.
+4. Connect the pasted devices again. A pasted device keeps its settings but
    not its connections.
 
 ## See Also

@@ -75,8 +75,8 @@ to the first switch of that network:
   router such as `edge-rtr`, set `OS Type` to `vyos` and the drive's `Image`
   to `vyos.qc2`.
 
-Builder reads an annotation value as YAML: `true`, `false` and numbers
-become those values, and `["8080:80"]` is a list. Apps read annotations to
+An annotation value of `true`, `false`, a number or JSON keeps its type, so
+`["8080:80"]` is a list. Any other value is text. Apps read annotations to
 configure a node (see [Apps](../../apps.md)).
 
 ![The Labels and Annotations of web-01: the labels role web and zone dmz, and the annotation phenix/startup-autotunnel with 8080:80.](../../images/builder/inspector-labels.png)
@@ -146,8 +146,9 @@ its network.
 
 ## Layouts
 
-The layout menu shows the layout that last arranged the draft. Imported,
-uploaded and blank drafts start at `Default`.
+The layout menu shows the layout that last arranged the draft. Imported
+and blank drafts start at `Default`, and an uploaded Builder document keeps
+its layout.
 
 ![The layout menu, with a check mark at ELK layered.](../../images/builder/layout-menu.png){ width="296" }
 

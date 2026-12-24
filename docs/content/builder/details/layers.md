@@ -2,8 +2,8 @@
 
 ## Layers
 
-A device or a switch is at one layer: the one you pick for it or, for a
-device, the one that its fields match (see [Node Matchers](#node-matchers)).
+A device or a switch is at one layer at most: the one you pick for it or, for
+a device, the one that its fields match (see [Node Matchers](#node-matchers)).
 A layer you pick beats a matched one. A matched layer counts everywhere a
 picked one does: in the [By layer](diagrams.md#by-layer) layout, the node
 counts of each layer, `Select nodes on layer` and the layer outlines. For
@@ -71,8 +71,8 @@ changes only the copy.
 
 - When the set has a newer version, `Update from layer set` copies that
   version, replacing your changes.
-- `Save to layer set` needs a changed copy and a set with no newer version.
-  It also adds the custom icons of the layers that the server's icon library
+- `Save to layer set` needs a changed copy of a set that isn't built in and
+  has no newer version. It also adds the custom icons of the layers that the server's icon library
   doesn't have.
 
 ### The Layers Tab

@@ -73,7 +73,8 @@ A field marked \* is required, and a field that isn't at its default has a
    diagram and saves it.
 
 If you select another node without applying, the Inspector applies your
-changes, or drops them all if one of them has an error. `Icon`, the colors
+changes. It drops them all if one of them has an error, or if you can still
+`Redo`. `Icon`, the colors
 and `Layer` don't wait for `Apply`: they
 [take effect right away](details/editor.md#fields-that-apply-immediately).
 

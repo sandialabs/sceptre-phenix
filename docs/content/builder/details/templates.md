@@ -84,9 +84,9 @@ the link.
   tells you. Click `Save` again to replace their version, or `Cancel` to
   keep it.
 - `Delete` also takes the template out of each collection. If someone
-  changed the library after the tab read it, `Delete`, `Delete collection`
-  and `Delete selected` delete nothing, and the tab shows the library as it
-  is now. Look at it, then delete again.
+  changed an item you are deleting after the tab read it, `Delete`,
+  `Delete collection` and `Delete selected` delete nothing, and the tab
+  shows the library as it is now. Look at it, then delete again.
 
 The `Node Templates` tab compares each template's drive images with the
 server's disk images by file name, with the same case, as the drive image
@@ -155,7 +155,8 @@ at their sizes, or at your `Node Icon Size` setting.
 ### Custom Icons
 
 A switch or a note can't show a custom icon. A node stores only the name of
-its custom icon, and shows the server's icon of that name.
+its custom icon. It shows the diagram's own copy of that icon, or else the
+server's.
 
 ![The Custom Icons dialog with Upload icon…, Filter Icons, and five server icons, such as plc, pump and valve, each with Use and Rename.](../../images/builder/custom-icons-dialog.png){ width="624" }
 
@@ -179,7 +180,7 @@ different image, and names the uploader.
 ### The Diagram and Its Icons
 
 A draft normally only names its icons. A Builder JSON or YAML download
-leaves out an icon that the server doesn't have, and says so.
+leaves out an icon that neither the draft nor the server has, and says so.
 
 An upload of a file that carries icons adds each icon that the server
 doesn't have to the library, as uploaded by you. So does `Edit as a draft`

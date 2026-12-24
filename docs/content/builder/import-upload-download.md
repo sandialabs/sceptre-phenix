@@ -94,8 +94,8 @@ A Builder document is the file that `Download` > `Builder JSON` or
 
 `Source` can also be `Paste text`, `Published diagram`, or
 `Legacy Builder diagram or Topology`, which converts a diagram of the
-[legacy Builder](legacy.md). `Upload` refuses a config, which `Import` takes,
-and a file over 5 MiB.
+[legacy Builder](legacy.md). `Upload` refuses any other config, and a
+file over 5 MiB. For a Topology or Experiment config, use `Import`.
 
 ## Download
 
