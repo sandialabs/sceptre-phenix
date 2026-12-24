@@ -109,7 +109,7 @@ All applications (Go or Python) running under phēnix must adhere to the followi
     * `traceback`: For exceptions/panics (string).
 
 !!! tip
-    Check out the [Example Applications](examples.md#example-applications) for complete, runnable reference implementations in Go and Python.
+    Check out the [Example Applications](examples.md#example-applications) for a complete, runnable Go app and a Python app to start from.
 
 ### Python Apps
 

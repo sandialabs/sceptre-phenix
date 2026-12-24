@@ -20,10 +20,10 @@ documentation is <https://phenix.sceptre.dev/latest/apps/>.
   none of them.
 - **Other built-in apps** run only when the scenario lists them: `scorch`,
   `soh`, and `tap`.
-- **User apps** are executables named `phenix-app-<name>`. The
-  [sceptre-phenix-apps](https://github.com/sandialabs/sceptre-phenix-apps)
-  repository has many, such as `caldera`, `ot-sim`, `scale`, `sceptre`, and
-  `wireguard`.
+- **User apps** are executables named `phenix-app-<name>`. The phenix image has
+  many, such as `caldera`, `ot-sim`, `scale`, `sceptre`, and `wireguard`. Most
+  are Python apps, with their source in
+  <https://github.com/sandialabs/sceptre-phenix/tree/main/src/python>.
 
 `phenix experiment apps` lists the apps that a scenario can add.
 
@@ -73,12 +73,14 @@ phenix finds a user app only when all of these are true:
 
 1. The executable is named `phenix-app-<name>`, where `<name>` is the
    `apps[].name` of the scenario.
-2. It is on the `PATH` of the phenix process (inside the container, for
-   Docker).
+2. It is in `<base-dir.apps>/bin` (`/phenix/apps/bin` by default), which
+   phenix searches first, or on the `PATH` of the phenix process (inside the
+   container, for Docker).
 3. It is executable.
 
 Otherwise the stage fails with `external user app phenix-app-<name> does not
-exist in your path`.
+exist in <base-dir.apps>/bin or in your path`. To add an app to a running
+phenix, see <https://phenix.sceptre.dev/latest/apps/#adding-apps-at-runtime>.
 
 The contract:
 
@@ -108,8 +110,11 @@ phenix util scheduler-json my-exp
 phenix util scorch-json my-exp <component>
 ```
 
-The repository has a Go and a Python example app with a tutorial:
-<https://github.com/sandialabs/sceptre-phenix/tree/main/examples>.
+Your shell does not search `<base-dir.apps>/bin`: give the full path of a
+program that is only there, or you test another copy.
+
+The repository has a Go example app, and a tutorial that also uses the Python
+app `protonuke`: <https://github.com/sandialabs/sceptre-phenix/tree/main/examples>.
 
 ## Environment of an app
 

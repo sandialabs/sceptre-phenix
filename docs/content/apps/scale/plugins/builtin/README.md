@@ -1,0 +1,1 @@
+--8<-- "src/python/phenix_apps/apps/scale/plugins/builtin/README.md"

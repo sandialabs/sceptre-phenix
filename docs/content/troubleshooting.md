@@ -176,15 +176,18 @@ file another user owns.
 ### An App or SCORCH Component Is Not Found
 
 phēnix runs an app that isn't built in as `phenix-app-<app>` on `PATH`, and a
-SCORCH component as `phenix-scorch-component-<type>`. If the program isn't on
-`PATH`, or this user can't run it, the start or SCORCH run fails:
+SCORCH component as `phenix-scorch-component-<type>`. It looks in
+`<base-dir.apps>/bin` (default `/phenix/apps/bin`) first. If the program is in
+neither place, or this user can't run it, the start or SCORCH run fails:
 
 ```text
-external user app phenix-app-foo does not exist in your path: user app not found
+external user app phenix-app-foo does not exist in /phenix/apps/bin or in your path: user app not found
 ```
 
-Install it (in Docker, in the image) or add its directory to `PATH` for the
-user that runs `phenix ui`, and make it executable with `chmod +x <path>`. If
+Copy it to `<base-dir.apps>/bin`, or install its Python package with
+`pip install --user` (see [Adding Apps at Runtime](apps.md#adding-apps-at-runtime)).
+You can also install it in the image, or add its directory to `PATH` for the
+user that runs `phenix ui`. Make it executable with `chmod +x <path>`. If
 its `#!` line names a missing interpreter, install the interpreter, and if the
 line ends in a carriage return, run `dos2unix <path>`.
 

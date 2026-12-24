@@ -1,4 +1,4 @@
-.PHONY: all api-docs build check check-generated clean cli-docs deadcode deb dev docker docs-build docs-screenshots docs-serve examples example-go example-python generate generate-go help help-all install-dev install-wrapper uninstall-wrapper lint prek run-examples test tunneler ui version
+.PHONY: all api-docs build check check-generated clean cli-docs deadcode deb dev docker docs-build docs-screenshots docs-serve examples example-go generate generate-go help help-all install-dev install-wrapper uninstall-wrapper lint prek run-examples test tunneler ui version
 .DEFAULT_GOAL := help
 
 DOCKER_TAG ?= latest
@@ -119,6 +119,7 @@ clean:
 	$(RM) -r docs/site
 	$(MAKE) -C src/go clean
 	$(MAKE) -C src/js clean
+	$(MAKE) -C src/python clean
 	$(MAKE) -C examples clean
 
 # Linting, formatting, and other static checks are handled entirely by prek.
@@ -171,7 +172,6 @@ install-dev:
 	prek install
 	$(MAKE) -C src/go install-dev
 	$(MAKE) -C src/js install-dev
-	$(MAKE) -C examples install-dev
 
 install-wrapper:
 	@echo "Installing wrapper script to /usr/local/bin/phenix (requires sudo)..."
@@ -196,8 +196,8 @@ uninstall-wrapper:
 tunneler:
 	$(MAKE) -C src/go phenix-tunneler
 
-# The documentation site uses its own virtual environment so the pinned MkDocs
-# dependencies stay separate from the examples' environment.
+# The documentation site uses its own virtual environment for the pinned MkDocs
+# dependencies.
 $(DOCS_VENV)/bin/mkdocs: docs/requirements.txt
 	$(call check-command,$(SYSTEM_PYTHON),Please install Python 3.12+ or set SYSTEM_PYTHON variable)
 	$(SYSTEM_PYTHON) -m venv $(DOCS_VENV)
@@ -233,9 +233,6 @@ examples: generate-go
 example-go: generate-go
 	$(MAKE) -C examples example-go
 
-example-python:
-	$(MAKE) -C examples example-python
-
 run-examples: generate-go
 	$(MAKE) -C examples run
 
@@ -248,6 +245,10 @@ help-all: help
 	@echo "----------------------------------------------------------------"
 	@echo "src/js targets:"
 	@$(MAKE) -C src/js help
+	@echo ""
+	@echo "----------------------------------------------------------------"
+	@echo "src/python targets:"
+	@$(MAKE) -C src/python help
 	@echo ""
 	@echo "----------------------------------------------------------------"
 	@echo "examples targets:"

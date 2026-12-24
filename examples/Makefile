@@ -1,16 +1,10 @@
-.PHONY: all build clean clean-venv example-go example-python help install-dev run run-go run-python test
+.PHONY: all build clean example-go help run run-go test
 .DEFAULT_GOAL := help
 
-# NOTE: Linting/formatting (golangci-lint for go/, ruff for python/)
-# is handled by `prek` from the repository root, not by this Makefile.
+# NOTE: Linting/formatting (golangci-lint) is handled by `prek` from the repository root, not by this Makefile.
 # Run `make lint` (or `prek run --all-files`) from the repo root.
 
 GO ?= go
-SYSTEM_PYTHON ?= python3
-VENV := .venv
-PYTHON := $(VENV)/bin/python
-PIP := $(VENV)/bin/pip
-PYTEST := $(VENV)/bin/pytest
 
 all: test run
 
@@ -24,39 +18,21 @@ help:
 	@echo "Available targets:"
 	@echo ""
 	@echo "Development:"
-	@echo "  all            - Run tests and example apps"
-	@echo "  test           - Run tests for all examples"
-	@echo ""
-	@echo "Installation:"
-	@echo "  install-dev    - Install development dependencies"
+	@echo "  all            - Run the tests and the example app"
+	@echo "  test           - Run the tests of the example"
 	@echo ""
 	@echo "Examples:"
 	@echo "  example-go     - Build and test Go example"
-	@echo "  example-python - Build and test Python example"
 	@echo "  run-go         - Run Go example with dummy input"
-	@echo "  run-python     - Run Python example with dummy input"
-	@echo "  run            - Run both Go and Python examples"
+	@echo "  run            - Run the Go example"
 	@echo ""
 	@echo "Cleanup:"
 	@echo "  clean          - Clean build artifacts"
-	@echo "  clean-venv     - Remove the virtual environment"
 	@echo ""
 	@echo "Help:"
 	@echo "  help           - Show this help message"
 
-build: example-go example-python
-
-# Ensure venv exists and is up to date
-$(VENV)/bin/activate: python/requirements.txt
-	$(call check-command,$(SYSTEM_PYTHON),Please install Python 3.12+ or set SYSTEM_PYTHON variable)
-	@echo "Setting up virtual environment..."
-	@if ! $(SYSTEM_PYTHON) -c "import ensurepip" > /dev/null 2>&1; then \
-		echo "Error: Python 'venv' module is not available. On Debian/Ubuntu, please run: sudo apt install python3-venv"; \
-		exit 1; \
-	fi
-	$(SYSTEM_PYTHON) -m venv $(VENV)
-	$(PIP) install -r python/requirements.txt
-	touch $(VENV)/bin/activate
+build: example-go
 
 example-go:
 	@echo "Building go example"
@@ -64,11 +40,6 @@ example-go:
 	cd go && $(GO) mod tidy
 	cd go && $(GO) build -v -o example-app .
 	cd go && $(GO) test -v .
-
-example-python: $(VENV)/bin/activate
-	@echo "Building python example"
-	$(PYTHON) -m py_compile python/app.py
-	PYTHONPATH=python $(PYTHON) -m pytest python/test_app.py
 
 run-go: example-go
 	@echo ""
@@ -80,27 +51,9 @@ run-go: example-go
 	@echo '{"apiVersion": "phenix.sandia.gov/v1", "kind": "Experiment", "spec": {"experimentName": "manual-run", "baseDir": "/tmp/manual-run", "scenario": {"apps": [{"name": "example", "hosts": []}]}}}' | ./go/example-app running
 	@echo ""
 
-run: run-go run-python
+run: run-go
 
-run-python: $(VENV)/bin/activate
-	@echo ""
-	@echo "Running python example with dummy input..."
-	@echo "----------------------------------------------------------------"
-	@echo "NOTE: An ERROR log is expected below; this demonstrates structured error logging."
-	@echo "The Python app does NOT modify the JSON on STDOUT in the 'running' stage."
-	@echo "All log messages are written to STDERR."
-	@echo "----------------------------------------------------------------"
-	@echo '{"apiVersion": "phenix.sandia.gov/v1", "kind": "Experiment", "spec": {"experimentName": "manual-run", "baseDir": "/tmp/manual-run", "scenario": {"apps": [{"name": "example", "hosts": []}]}}}' | PHENIX_LOG_FILE=stderr $(PYTHON) python/app.py running
-	@echo ""
-
-clean: clean-venv
+clean:
 	$(RM) go/example-app
-	$(RM) -r python/__pycache__
-	$(RM) -r python/.pytest_cache
 
-clean-venv:
-	$(RM) -r $(VENV)
-
-install-dev: $(VENV)/bin/activate
-
-test: example-go example-python
+test: example-go

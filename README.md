@@ -45,6 +45,14 @@ The compose file checks the `phenix` container's health with `phenix healthcheck
 
 To check the configuration without the server, run `docker exec phenix phenix doctor`. `phenix doctor --report` prints the same result with host names and secrets replaced, ready to paste into a bug report. See [Checking the Configuration](https://phenix.sceptre.dev/latest/doctor/).
 
+To add a custom app without a new image or a restart, copy it to `/phenix/apps/bin`, or install its Python package there. See [Adding Apps at Runtime](https://phenix.sceptre.dev/latest/apps/#adding-apps-at-runtime).
+
+```bash
+docker exec phenix mkdir -p /phenix/apps/bin
+docker cp phenix-app-mine phenix:/phenix/apps/bin/
+docker exec phenix pip install --user my-phenix-app
+```
+
 ### Native Installation (.deb)
 
 As an alternative to running phēnix using Docker, you can build a native Debian package (`.deb`) which installs the binaries and dependencies directly onto your system.
@@ -59,7 +67,7 @@ Once the build is complete, you can install the generated package:
 sudo apt install ./build/deb/phenix_<version>_amd64.deb
 ```
 
-Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases) also attaches the `.deb` and SPDX JSON software bills of materials (SBOMs) of it and of the phenix and JIT UI container images. The Debian package is for amd64 only. On arm64, run phēnix from the container image.
+Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases) also attaches the `.deb` and SPDX JSON software bills of materials (SBOMs) of it and of the phenix and JIT UI container images. It also attaches the `phenix-apps` Python wheel of the official user apps. The Debian package is for amd64 only. On arm64, run phēnix from the container image.
 
 ### Shell Completion
 
@@ -179,14 +187,14 @@ The UI source tree has a `.nvmrc`, so `nvm use` (or `nvm install`) run from
 installed with `npm ci` from `src/js` (one-off tools like `prettier` can be
 run with `npx` without a global install).
 
-On older Ubuntu releases (<24.04), Python 3.12+ will need to be manually installed and pointed to with `SYSTEM_PYTHON`:
+On older Ubuntu releases (<24.04), Python 3.12+ will need to be manually installed and pointed to with `SYSTEM_PYTHON`, for example for the docs build:
 
 ```shell
 sudo apt install -y software-properties-common
 sudo add-apt-repository -y ppa:deadsnakes/ppa
 sudo apt install python3.12 python3.12-venv
 
-SYSTEM_PYTHON=/usr/bin/python3.12 make install-dev
+SYSTEM_PYTHON=/usr/bin/python3.12 make docs-build
 ```
 
 ### Makefile
@@ -283,7 +291,8 @@ directory on `PATH`. The `python3` of macOS is too old, so point
 ```bash
 brew install go protobuf node@24 python@3.12
 export PATH="$(brew --prefix node@24)/bin:$PATH"
-SYSTEM_PYTHON=python3.12 make install-dev
+make install-dev
+SYSTEM_PYTHON=python3.12 make docs-build
 ```
 
 ## Logging & Configuration
@@ -357,6 +366,7 @@ Logging settings are managed via the `phenix settings` command, which modifies t
 | `base-dir.injects` | `PHENIX_BASE_DIR_INJECTS` | `<base-dir.phenix>/injects` | Directory that `phenix workflow apply` stages a topology directory's `phenix-injects/` into, as `<base-dir.injects>/<name>`. The `phenix ui` server's value is used unless `--base-dir.injects` is given. Use an absolute path. **(Restart Required)** |
 | `base-dir.topologies` | `PHENIX_BASE_DIR_TOPOLOGIES` | `<base-dir.phenix>/topologies` | Directory where `phenix workflow apply NAME` looks for `NAME` when it isn't an existing path. Use an absolute path. |
 | `base-dir.builder-templates` | `PHENIX_BASE_DIR_BUILDER_TEMPLATES` | `<base-dir.phenix>/builder/templates` | Directory of Builder node template files that `phenix ui` reads at start as read-only server collections. Use an absolute path. **(Restart Required)** |
+| `base-dir.apps` | `PHENIX_BASE_DIR_APPS` | `<base-dir.phenix>/apps` | Directory whose `bin` directory holds user apps, user schedulers, and SCORCH components that phēnix finds before `PATH`. A new program is used at once. Use an absolute path. **(Restart Required)** |
 
 #### Configuration Precedence
 
@@ -392,7 +402,7 @@ phenix settings unset --all
 ### 👨‍💻 Developer Guide
 
 > [!TIP]
-> Check out the [Example Applications](examples/README.md) for complete, runnable reference implementations in Go and Python.
+> Check out the [Example Applications](examples/README.md) for a complete, runnable Go app and a Python app to start from.
 
 #### The Logging Contract
 

@@ -19,7 +19,7 @@ The user documentation has more cases, by symptom, at
 |---|---|
 | `create` works, but `start` boots no VMs | Read the minimega commands of the start in `/phenix/experiments/<exp>/mm_files/<exp>.mm`. Check `phenix vm info <exp>`. Ask minimega directly with `phenix mm <command>`. Check that the disk images of the topology exist with `phenix disk list`. |
 | `unable to start the <exp> experiment: qemu cannot open N disks on M VMs` | A disk image, a file in its backing chain, or a CD-ROM image is missing on the head node, or qemu cannot open it. phenix checks this before minimega launches anything, so the experiment stays stopped. Restore the file that the error names, or change the topology. For a file that is only on the compute nodes, set `experiment.disk-check: warn`. The REST API answers 400 with the code `broken_disks`. See <https://phenix.sceptre.dev/latest/experiments/#disk-check-before-a-start> and <https://phenix.sceptre.dev/latest/disks/#image-format-versions>. |
-| `external user app phenix-app-<name> does not exist in your path` | The executable of a scenario app is not on the `PATH` of the phenix process. See [apps.md](apps.md#writing-a-user-app). |
+| `external user app phenix-app-<name> does not exist in <base-dir.apps>/bin or in your path` | The executable of a scenario app is not in `<base-dir.apps>/bin` and not on the `PATH` of the phenix process. See [apps.md](apps.md#writing-a-user-app). |
 
 ## `phenix workflow apply`
 
