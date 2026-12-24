@@ -33,9 +33,9 @@ const HOSTNAMES = [
 
 // What the conversion of SAMPLE says it changed or left out.
 const WARNINGS = [
-  'The Builder added a switch for 1 network that had none in the legacy diagram: b.',
-  'The Builder did not import 1 line that was not a network link.',
-  'The Builder kept text and containers as notes and groups. The Builder did not convert their colors, fonts and other formatting.',
+  'Added a switch for 1 network that had none in the legacy diagram: b.',
+  '1 line was not imported, because it was not a network connection.',
+  'Text and containers became notes and groups, without their colors, fonts and other formatting.',
 ];
 
 // The node type each device of SAMPLE shows on the canvas, from the
@@ -249,7 +249,9 @@ test('Upload converts a legacy diagram file by keyboard, after its warnings, int
     await expect.soft(file).toBeFocused();
     await expect
       .soft(file)
-      .toHaveAccessibleDescription(/Up to 5 MiB\. Choose a file to convert\.$/);
+      .toHaveAccessibleDescription(
+        /at most 5 MiB\. Choose a file to convert\.$/,
+      );
   });
 
   await test.step("a file that is no diagram is refused in the server's words, on the field", async () => {
@@ -410,7 +412,7 @@ test('a converted legacy diagram shows what it held, publishes a new topology, a
     expect.soft(await tooltipRows(tooltip)).toEqual([
       ['Description', ['None']],
       ['Interfaces', ['eth0 — DHCP', 'eth1 — DHCP']],
-      ['OS type', ['linux']],
+      ['OS Type', ['linux']],
     ]);
 
     // The switch the conversion added for VLAN b, between its devices.
@@ -420,10 +422,10 @@ test('a converted legacy diagram shows what it held, publishes a new topology, a
     await expect(tooltip).toBeVisible();
     expect.soft(await tooltipRows(tooltip)).toEqual([
       ['Network', ['b']],
-      ['VLAN alias', ['no alias']],
+      ['VLAN Alias', ['None']],
       ['Description', ['None']],
       [
-        'Connected devices (2)',
+        'Connected Devices (2)',
         ['firewall-device-1 — DHCP', 'router-device-0 — DHCP'],
       ],
     ]);
@@ -603,7 +605,7 @@ test('a topology with a legacy diagram converts from a file and from the store, 
     await expect
       .soft(page.locator('#publish-topology-action-hint'))
       .toHaveText(
-        /^A topology with this name already exists\. This diagram cannot update it\. /,
+        /^A topology with this name already exists, and this draft cannot update it\. /,
       );
     await expect
       .soft(page.getByTestId('publish-submit'))
@@ -700,7 +702,7 @@ test('a topology with a legacy diagram converts from a file and from the store, 
         'A topology with this name exists. Publishing updates it. ' +
           'This diagram replaces its legacy Builder diagram.',
       );
-    // What publishing changes lists the warning the publication gives,
+    // What Publishing Changes lists the warning the publication gives,
     // with its code, before anything is written.
     const previewWarning = page
       .getByTestId('publish-preview-issues-warning')
@@ -721,7 +723,7 @@ test('a topology with a legacy diagram converts from a file and from the store, 
     await submit.click();
     // Replacing a config cannot be undone, so Publish asks first.
     const confirm = page.getByRole('alertdialog');
-    await expect(confirm).toContainText(`Replace topology ${name}?`);
+    await expect(confirm).toContainText(`Replace Topology ${name}?`);
     await page.getByTestId('confirm-accept').click();
     const response = await published;
     expect(response.status(), await response.text()).toBe(200);
@@ -791,8 +793,8 @@ test('a topology with a legacy diagram converts from a file and from the store, 
       dialog.getByTestId('import-warnings').locator('li').first(),
     ).toHaveText(
       new RegExp(
-        `^Warning: The Builder could not read the legacy diagram of topology ${unread} \\(.*\\)\\. ` +
-          'The Builder did not use its layout\\. The Builder placed the nodes automatically\\.$',
+        `^Warning: Could not read the legacy diagram of topology ${unread} \\(.*\\), ` +
+          'so its layout was not used and the nodes were placed automatically\\.$',
       ),
     );
 
@@ -808,7 +810,7 @@ test('a topology with a legacy diagram converts from a file and from the store, 
       .soft(page.locator('#publish-topology-action-hint'))
       .toHaveText(
         'A topology with this name exists. Publishing updates it. ' +
-          'Builder could not read its legacy Builder diagram. Publishing removes it.',
+          'The import could not read its legacy Builder diagram, so publishing removes it.',
       );
 
     const published = page.waitForResponse(isPublishResponse);

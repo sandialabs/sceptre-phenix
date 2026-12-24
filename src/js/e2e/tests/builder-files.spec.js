@@ -213,12 +213,12 @@ test('a topology that names a Builder file is listed as a file, opens read only,
     await expect
       .soft(banner(page))
       .toHaveText(
-        `You are viewing the diagram of topology ${name}, read from ${file} on the phenix server. ` +
+        `You are viewing the diagram of topology ${name}, read from ${file} on the phēnix server. ` +
           'Edit it as a draft to make changes.',
       );
     await expect
       .soft(builder)
-      .toHaveAnnounced(`Opened the diagram of topology ${name}, read only.`);
+      .toHaveAnnounced(`Opened the diagram of topology ${name}, read-only.`);
     await expect.soft(page.getByTestId('builder-name')).toHaveText(name);
     await builder.expectCounts(
       { devices: 2, switches: 1, networks: 1, links: 2 },
@@ -565,9 +565,9 @@ test('a draft of a Builder file that differs from its topology cannot update the
   await openPublishedTab(builder);
   await viewFile(builder, name);
   await expect(banner(page)).toHaveText(
-    `You are viewing the diagram of topology ${name}, read from ${file} on the phenix server. ` +
-      `It differs from topology ${name} as stored. You can publish a draft made from it ` +
-      `as a new topology, not as an update of ${name}. ` +
+    `You are viewing the diagram of topology ${name}, read from ${file} on the phēnix server. ` +
+      `It differs from the stored topology, so a draft made from it can be published ` +
+      `only as a new topology, not as an update of ${name}. ` +
       'Edit it as a draft to make changes.',
   );
   // The server does not stamp a file's document.
@@ -657,7 +657,7 @@ test(
     await test.step('the read-only view, its banner and its Details', async () => {
       await viewFile(builder, name);
       await expect(banner(page)).toContainText(
-        `It differs from topology ${name} as stored.`,
+        `It differs from the stored topology, so a draft made from it can be published only as a new topology, not as an update of ${name}.`,
       );
       await expect(page.getByTestId('inspector-created')).toBeVisible();
       await expect(page.getByTestId('published-edit')).not.toHaveAttribute(

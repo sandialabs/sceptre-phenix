@@ -460,14 +460,14 @@ test('a template adds a device with no description', async ({
     });
   });
 
-  await test.step('the Inspector shows the Firewall template’s OS type and image', async () => {
+  await test.step('the Inspector shows the Firewall template’s OS Type and image', async () => {
     await builder.selectNode('firewall');
     const hardware = specGroup(builder, 'Hardware');
 
     await expect
       .soft(builder.inspector.getByLabel(/^Type/))
       .toHaveValue('Firewall');
-    await expect.soft(hardware.getByLabel(/^OS type/)).toHaveValue('vyos');
+    await expect.soft(hardware.getByLabel(/^OS Type/)).toHaveValue('vyos');
     await expect.soft(hardware.getByLabel(/^Image/)).toHaveValue('vyos.qc2');
     await expect
       .soft(specGroup(builder, 'General').getByLabel(/^Description/))
@@ -722,7 +722,7 @@ test(
       const rows = await rowsOf(tooltip);
       expect
         .soft(rows.map(([label]) => label))
-        .toEqual(['Description', 'Interfaces', 'OS type']);
+        .toEqual(['Description', 'Interfaces', 'OS Type']);
       expect.soft(rows[1][1][0]).toMatch(/^eth0 — (10\.0\.0\.\d\/24|DHCP)$/);
       await expect
         .soft(focused)
@@ -827,7 +827,7 @@ test('a device takes an outline and a fill at once, the text on a fill stays rea
     (node) => getComputedStyle(node).backgroundColor,
   );
 
-  await test.step('a device has Outline Color and Fill Color under its Icon and its Icon size, each with its own picker', async () => {
+  await test.step('a device has Outline Color and Fill Color under its Icon and its Icon Size, each with its own picker', async () => {
     await builder.selectNode('web-01');
     await expect
       .soft(
@@ -838,7 +838,7 @@ test('a device takes an outline and a fill at once, the text on a fill stays rea
       .toHaveText([
         /^Hostname/,
         /^Icon/,
-        /^Icon size/,
+        /^Icon Size/,
         /^Outline Color/,
         /^Fill Color/,
       ]);
@@ -848,18 +848,13 @@ test('a device takes an outline and a fill at once, the text on a fill stays rea
       .toHaveCount(2);
     await expect
       .soft(outline.picker)
-      .toHaveAccessibleName('Choose outline Color');
-    await expect.soft(fill.picker).toHaveAccessibleName('Choose fill Color');
+      .toHaveAccessibleName('Choose outline color');
+    await expect.soft(fill.picker).toHaveAccessibleName('Choose fill color');
     await expect.soft(fill.picker).toHaveAccessibleDescription('No color');
     await expect
       .soft(fill.text)
       .toHaveAccessibleDescription(
         /Text and icon turn black or white to stay readable\.$/,
-      );
-    await expect
-      .soft(outline.text)
-      .toHaveAccessibleDescription(
-        /^Border color of the node on the canvas\.$/,
       );
   });
 
@@ -1103,7 +1098,7 @@ test('a switch’s network color is Edge Color, and its own outline and fill app
 
     await builder.selectNode('EXP');
     await expect.soft(edge.label).toHaveText(/^Edge Color/);
-    await expect.soft(edge.picker).toHaveAccessibleName('Choose edge Color');
+    await expect.soft(edge.picker).toHaveAccessibleName('Choose edge color');
     await expect
       .soft(builder.inspector.getByTestId('inspector-color-picker'))
       .toHaveCount(3);
@@ -1328,7 +1323,7 @@ test('a network and a connection take a line style, a group a description, a bor
       .toHaveAttribute('data-pattern', 'dashed');
 
     await builder.selectNode('MGMT');
-    await expect.soft(lineStyle.label).toHaveText(/^Line style/);
+    await expect.soft(lineStyle.label).toHaveText(/^Line Style/);
     expect
       .soft(await choicesOf(lineStyle.select))
       .toEqual(['Auto (Dashed)', ...PATTERNS]);
@@ -1342,7 +1337,7 @@ test('a network and a connection take a line style, a group a description, a bor
     await expect
       .soft(lineStyle.select)
       .toHaveAccessibleDescription(
-        /Auto selects one from the network's position in the diagram, so networks look different without color\./,
+        /Auto selects one from the network's order in the diagram, so networks look different without color\./,
       );
   });
 
@@ -1383,7 +1378,7 @@ test('a network and a connection take a line style, a group a description, a bor
     await selectLine('web-01 to EXP');
     await expect
       .soft(builder.inspector.locator('form label.label'))
-      .toHaveText([/^Label/, /^Color/, /^Line style/]);
+      .toHaveText([/^Label/, /^Color/, /^Line Style/]);
     // Auto is its network's style, chosen or not.
     expect
       .soft(await choicesOf(lineStyle.select))
@@ -1391,7 +1386,7 @@ test('a network and a connection take a line style, a group a description, a bor
     await expect
       .soft(lineStyle.select)
       .toHaveAccessibleDescription(
-        /Its label and the switch it joins still name the network\./,
+        /^Dash pattern, in place of the network's\./,
       );
 
     // A connection's line style applies at once, without Apply.
@@ -1454,9 +1449,9 @@ test('a network and a connection take a line style, a group a description, a bor
         /^Title/,
         /^Description/,
         /^Color/,
-        /^Border pattern/,
+        /^Border Pattern/,
         /^Icon/,
-        /^Icon size/,
+        /^Icon Size/,
       ]);
     expect
       .soft(await choicesOf(field('borderStyle').select))
@@ -1659,7 +1654,7 @@ async function expectLaidOut(node, message) {
 }
 
 // Opens a draft of styledDocument() at `iconSize`, with a smallest group Edge.
-// Returns its nodes by kind and the diagram's Icon size field.
+// Returns its nodes by kind and the diagram's Icon Size field.
 async function openIconSizeDraft(builder, testInfo, iconSize) {
   const { edgeIds: _, ...document } = styledDocument(
     `icon-size-${testInfo.project.name}-${Date.now()}`,
@@ -1692,7 +1687,7 @@ async function openIconSizeDraft(builder, testInfo, iconSize) {
 
 // The sizes, the settings and the Inspector rules are in
 // test/builder/icon-size.test.js. This test checks what the browser draws.
-test('node icons draw at the diagram’s size, a node’s own size or the Node icon size setting, keep their node boxes, hide with Show node icons, and download as drawn', async ({
+test('node icons draw at the diagram’s size, a node’s own size or the Node Icon Size setting, keep their node boxes, hide with Show node icons, and download as drawn', async ({
   page,
   builder,
   issues,
@@ -1897,7 +1892,7 @@ test('node icons draw at the diagram’s size, a node’s own size or the Node i
     await expectLaidOut(web02, 'selected web-02 in the dark theme');
   });
 
-  await test.step('the Node icon size setting draws every icon at its size, and the draft keeps its sizes', async () => {
+  await test.step('the Node Icon Size setting draws every icon at its size, and the draft keeps its sizes', async () => {
     await page.getByTestId('editor-settings').click();
     const settings = page.getByTestId('settings-dialog');
 
@@ -1986,7 +1981,7 @@ function hostileSVG(color, origin) {
   ].join('');
 }
 
-// The Icon field of the Inspector, and the Custom icons dialog that its
+// The Icon field of the Inspector, and the Custom Icons dialog that its
 // menu opens.
 function iconField(page, builder) {
   const field = builder.inspector.locator('[data-path="iconKey"]');
@@ -2039,7 +2034,7 @@ function iconField(page, builder) {
   };
 }
 
-// Chooses `file` in the open Custom icons dialog and uploads it under `name`
+// Chooses `file` in the open Custom Icons dialog and uploads it under `name`
 // (or the proposed name). Returns the POST's response.
 async function uploadIcon(page, icons, file, name) {
   await icons.file.setInputFiles(file);
@@ -2081,7 +2076,7 @@ function watchPictureEffects(page) {
 }
 
 test(
-  'the Icon field shows the icon and opens the Custom icons dialog from its menu, and one click lands on it while the Hostname above is refused',
+  'the Icon field shows the icon and opens the Custom Icons dialog from its menu, and one click lands on it while the Hostname above is refused',
   { tag: '@cross-browser' },
   async ({ page, builder, issues }, testInfo) => {
     const { draft } = await seedStyled(builder, testInfo);
@@ -2090,7 +2085,7 @@ test(
 
     await builder.openDraft(draft);
 
-    await test.step('the Icon field shows the built-in icon, and Custom icon… in its menu opens the Custom icons dialog', async () => {
+    await test.step('the Icon field shows the built-in icon, and Custom icon… in its menu opens the Custom Icons dialog', async () => {
       await builder.selectNode('web-01');
       await expect.soft(icons.label).toHaveText(/^Icon/);
       await expect.soft(icons.name).toHaveText('Linux');
@@ -2099,7 +2094,7 @@ test(
       await expect
         .soft(icons.button)
         .toHaveAccessibleDescription(
-          "Icon of the node on the canvas. Choose Custom icon… to use an image of the server's icon library.",
+          "Select Custom icon… to use an image from the server's icon library.",
         );
       await expect.soft(customIcon(web01)).toHaveCount(0);
 
@@ -2112,17 +2107,17 @@ test(
       await expect.soft(icons.custom).toHaveAttribute('aria-checked', 'false');
       await page.keyboard.press('Enter');
       await expect(icons.dialog).toBeVisible();
-      await expect.soft(icons.dialog).toHaveAccessibleName('Custom icons');
+      await expect.soft(icons.dialog).toHaveAccessibleName('Custom Icons');
       await expect
         .soft(icons.dialog)
         .toContainText(
-          'PNG, JPEG, GIF, WebP and SVG files are converted to a PNG of at most 96 by 96 pixels.',
+          'A PNG, JPEG, GIF, WebP or SVG file is converted to a PNG of at most 96 by 96 pixels.',
         );
       // Other tests may have icons in the library, so the counts vary.
       // The text is matched trimmed, as the template keeps white space.
       await expect
         .soft(icons.heading)
-        .toHaveText(/^\s*Server icons \(\d+\)\s*$/);
+        .toHaveText(/^\s*Server Icons \(\d+\)\s*$/);
       await expect
         .soft(icons.usage)
         .toHaveText(/^\s*The library holds \d+ of 2000 icons\.\s*$/);
@@ -2219,7 +2214,7 @@ test(
 
     await test.step('a PNG file is drawn by the browser, named, and sent as a PNG of at most 96 pixels a side', async () => {
       await icons.choose();
-      await expect(icons.heading).toHaveText(/Server icons \(/);
+      await expect(icons.heading).toHaveText(/Server Icons \(/);
 
       const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
@@ -2246,7 +2241,7 @@ test(
       await expect
         .soft(icons.uploadName)
         .toHaveAccessibleDescription(
-          /^Nodes and templates name the icon by it\./,
+          /^Nodes and templates refer to the icon by this name\./,
         );
 
       // A name that breaks the rule is refused before anything is sent.
@@ -2441,7 +2436,7 @@ test(
     await builder.openDraft(draft);
     await builder.selectNode('web-01');
     await icons.choose();
-    await expect(icons.heading).toHaveText(/Server icons \(/);
+    await expect(icons.heading).toHaveText(/Server Icons \(/);
 
     const src = () => `data:image/png;base64,${pump.data}`;
 
@@ -2511,10 +2506,10 @@ test(
       await expect
         .soft(icons.button)
         .toHaveAccessibleDescription(
-          /Choose Custom icon… to use an image of the server's icon library\.$/,
+          /Select Custom icon… to use an image from the server's icon library\.$/,
         );
       await icons.choose();
-      await expect(icons.heading).toHaveText(/Server icons \(/);
+      await expect(icons.heading).toHaveText(/Server Icons \(/);
       await expect
         .soft(icons.dialog.getByTestId('icon-diagram-list'))
         .toHaveCount(0);
@@ -2567,7 +2562,7 @@ test(
       await expect
         .soft(icons.renameName)
         .toHaveAccessibleDescription(
-          new RegExp(`^The old name, ${names.pump}, keeps working`),
+          new RegExp(`^The old name, ${names.pump}, still works`),
         );
       // Cancel keeps the name, and focus goes back to Rename.
       await icons.renameCancel.click();
@@ -2589,7 +2584,7 @@ test(
       });
       expect.soft((await response.json()).aliases).toEqual([names.pump]);
       await expect(icons.status).toHaveText(
-        `Renamed ${names.pump} to ${names.renamed}. ${names.pump} keeps working as another name of it.`,
+        `Renamed ${names.pump} to ${names.renamed}. ${names.pump} still works as another name.`,
       );
 
       const moved = icons.inLibrary(names.renamed);
@@ -2610,7 +2605,7 @@ test(
     });
 
     await test.step('Delete on the Icons tab asks first, and the group that names the icon shows its built-in icon', async () => {
-      // The Custom icons dialog does not delete icons. The Icons tab does.
+      // The Custom Icons dialog does not delete icons. The Icons tab does.
       await builder.waitSaved();
       await builder.open();
       await page.getByTestId('drafts-tab-icons').click();
@@ -2631,11 +2626,11 @@ test(
       await expect(confirm).toBeVisible();
       await expect
         .soft(confirm)
-        .toHaveAccessibleName('Delete Icon ${deleting.icon.name}?');
+        .toHaveAccessibleName(`Delete Icon ${names.plc}?`);
       await expect
         .soft(confirm)
         .toContainText(
-          `Delete ${names.plc} from the server? Diagrams and templates that use it, by any of its names, will show their built-in icon instead.`,
+          'This will delete the icon from the server. Nodes that use it show their built-in icon.',
         );
       // Cancel is where focus starts, and keeps the icon.
       await expect.soft(confirm.getByTestId('confirm-cancel')).toBeFocused();
@@ -2650,7 +2645,7 @@ test(
       expect((await deleted).status()).toBe(204);
       await expect
         .soft(page.getByTestId('icons-tab-status'))
-        .toHaveText(`Deleted ${names.plc} from the server.`);
+        .toHaveText(`Deleted icon ${names.plc}.`);
       await expect(card).toHaveCount(0);
 
       // The group keeps the name. Nothing resolves it now.
@@ -2851,9 +2846,9 @@ test('a copy of a custom icon a diagram carries is removed and undone, copied wi
   await test.step('what cannot be made an icon is said in the dialog, and nothing is added', async () => {
     await builder.selectNode('web-01');
     await icons.choose();
-    await expect(icons.heading).toHaveText(/Server icons \(/);
+    await expect(icons.heading).toHaveText(/Server Icons \(/);
     await expect
-      .soft(icons.dialog.getByRole('heading', { name: 'In this diagram (1)' }))
+      .soft(icons.dialog.getByRole('heading', { name: 'In This Diagram (1)' }))
       .toBeVisible();
     await expect
       .soft(icons.inDiagram(plc.name))
@@ -2941,7 +2936,7 @@ test('a copy of a custom icon a diagram carries is removed and undone, copied wi
     await expect(
       icons.dialog.getByRole('alert').filter({ hasText: 'Unable' }),
     ).toHaveText('Unable to list the icons.');
-    await expect.soft(icons.heading).toHaveText('Server icons (0)');
+    await expect.soft(icons.heading).toHaveText('Server Icons (0)');
     // The diagram's copies need no library, but cannot be added to it.
     await expect
       .soft(icons.inDiagram(plc.name).getByTestId('icon-use'))
@@ -2952,7 +2947,7 @@ test('a copy of a custom icon a diagram carries is removed and undone, copied wi
 
     await page.unroute('**/api/v1/builder/icons', fail);
     await icons.dialog.getByTestId('icon-retry').click();
-    await expect(icons.heading).toHaveText(/^\s*Server icons \(\d+\)\s*$/);
+    await expect(icons.heading).toHaveText(/^\s*Server Icons \(\d+\)\s*$/);
     await expect
       .soft(icons.inDiagram(plc.name).getByTestId('icon-add-to-server'))
       .toBeVisible();
@@ -3023,9 +3018,9 @@ test('several custom icons are selected by keyboard, added to the server at once
   await builder.selectNode('plc-00');
   await field.choose();
   await expect(
-    field.dialog.getByRole('heading', { name: 'In this diagram (3)' }),
+    field.dialog.getByRole('heading', { name: 'In This Diagram (3)' }),
   ).toBeVisible();
-  await expect(field.heading).toHaveText(/^\s*Server icons \(\d+\)\s*$/);
+  await expect(field.heading).toHaveText(/^\s*Server Icons \(\d+\)\s*$/);
 
   await test.step('the copies are selected with Space and Shift and the arrow keys, and Escape keeps the dialog open', async () => {
     await expect(
@@ -3122,7 +3117,7 @@ test('several custom icons are selected by keyboard, added to the server at once
   });
 
   await test.step('on the Icons tab, Mod+A selects the server icons, and Delete deletes them after one question', async () => {
-    // The Custom icons dialog does not delete icons. The Icons tab does.
+    // The Custom Icons dialog does not delete icons. The Icons tab does.
     await field.close.click();
     await builder.waitSaved();
     await builder.open();
@@ -3141,16 +3136,16 @@ test('several custom icons are selected by keyboard, added to the server at once
 
     await page.keyboard.press('Delete');
     const confirm = page.getByRole('alertdialog');
-    await expect(confirm).toHaveAccessibleName('Delete 3 icons?');
+    await expect(confirm).toHaveAccessibleName('Delete 3 Icons?');
     await expect(confirm.locator('p')).toHaveText(
-      `Delete ${icons[0].name}, ${icons[1].name} and ${icons[2].name} from the server? Diagrams and templates that use them, by any of their names, will show their built-in icon instead.`,
+      `This will delete ${icons[0].name}, ${icons[1].name} and ${icons[2].name} from the server. Nodes that use them show their built-in icon.`,
     );
     await expect(confirm.getByTestId('confirm-accept')).toHaveText(
       'Delete 3 icons',
     );
     await confirm.getByTestId('confirm-accept').click();
     await expect(page.getByTestId('icons-tab-status')).toHaveText(
-      'Deleted 3 icons from the server.',
+      'Deleted 3 icons.',
     );
     await expect(cards).toHaveCount(0);
     await expect(page.getByTestId('icons-tab-upload')).toBeFocused();
@@ -3165,7 +3160,7 @@ test('several custom icons are selected by keyboard, added to the server at once
 // Custom icons keep their own colors, on nodes and in the dialog. The
 // diagram carries as many copies as a document holds.
 test(
-  'axe finds no serious violations in the Custom icons dialog and on a canvas of custom icons, and on that canvas and a node tooltip in the dark theme',
+  'axe finds no serious violations in the Custom Icons dialog and on a canvas of custom icons, and on that canvas and a node tooltip in the dark theme',
   { tag: '@axe' },
   async ({ page, builder, issues }, testInfo) => {
     await page.emulateMedia({ colorScheme: 'light' });
@@ -3227,17 +3222,17 @@ test(
     await field.choose();
     await expect(
       field.dialog.getByRole('heading', {
-        name: `In this diagram (${MAX_DOCUMENT_ICONS})`,
+        name: `In This Diagram (${MAX_DOCUMENT_ICONS})`,
       }),
     ).toBeVisible();
-    await expect(field.heading).toHaveText('Server icons (3)');
+    await expect(field.heading).toHaveText('Server Icons (3)');
 
     // The rename form, open in the dialog.
     await field.inLibrary(spare.name).getByTestId('icon-rename').click();
     await expect(field.renameName).toBeFocused();
     await expectAccessible(page, {
       soft: true,
-      label: 'axe on the Custom icons dialog, renaming an icon (light)',
+      label: 'axe on the Custom Icons dialog, renaming an icon (light)',
     });
     await field.renameCancel.click();
     await expect(field.renameName).toHaveCount(0);
@@ -3250,7 +3245,7 @@ test(
     ).toHaveText(`2 of ${MAX_DOCUMENT_ICONS - 1} selected`);
     await expectAccessible(page, {
       soft: true,
-      label: 'axe on the Custom icons dialog with icons selected (light)',
+      label: 'axe on the Custom Icons dialog with icons selected (light)',
     });
 
     // The server refuses both copies, and the summary lists them. No real
@@ -3533,7 +3528,7 @@ test('the Icons tab shows and counts the built-in icons, which cannot be deleted
     await expect
       .soft(by('icons-tab-builtin-note'))
       .toHaveText(
-        'These icons are part of phenix. You cannot delete or rename them. Download saves an icon as a PNG file of 96 by 96 pixels.',
+        'Built-in icons are read-only. Download saves one as a PNG of 96 by 96 pixels.',
       );
     await expect.soft(by('drafts-tab-icons')).toHaveText(/^Icons \(\d+\)$/);
 
@@ -3585,7 +3580,9 @@ test('the Icons tab shows and counts the built-in icons, which cannot be deleted
 
     expect.soft(bytes.subarray(0, 8)).toEqual(PNG_SIGNATURE);
     expect.soft(pngSize(bytes)).toEqual([96, 96]);
-    await expect.soft(by('icons-tab-status')).toHaveText('Saved firewall.png.');
+    await expect
+      .soft(by('icons-tab-status'))
+      .toHaveText('Downloaded firewall.png.');
 
     // The file draws the icon, in its fixed color.
     const painted = await page.evaluate(async (text) => {
@@ -3736,7 +3733,7 @@ test('the Icons tab lists the server’s icons, previews and downloads one, uplo
     ]);
     await expect
       .soft(dialog.getByTestId('icon-preview-status'))
-      .toHaveText(`Saved ${wide.name}.png.`);
+      .toHaveText(`Downloaded ${wide.name}.png.`);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect.soft(preview).toBeFocused();
@@ -3754,7 +3751,7 @@ test('the Icons tab lists the server’s icons, previews and downloads one, uplo
     );
     await expect
       .soft(by('icons-tab-status'))
-      .toHaveText(`Saved ${wide.name}.png.`);
+      .toHaveText(`Downloaded ${wide.name}.png.`);
   });
 
   await test.step('Upload icon… names the new icon, which gets a card and focus', async () => {
@@ -3790,13 +3787,11 @@ test('the Icons tab lists the server’s icons, previews and downloads one, uplo
     await expect.soft(by('bulk-count-icons')).toContainText('2 of');
     await by('bulk-delete-icons').click();
     await expect(confirm).toBeVisible();
-    await expect.soft(confirm).toHaveAccessibleName('Delete 2 icons?');
+    await expect.soft(confirm).toHaveAccessibleName('Delete 2 Icons?');
     await confirm.getByRole('button', { name: 'Delete 2 icons' }).click();
     await expect(card(wide.name)).toHaveCount(0);
     await expect(card(small.name)).toHaveCount(0);
-    await expect
-      .soft(by('icons-tab-status'))
-      .toHaveText('Deleted 2 icons from the server.');
+    await expect.soft(by('icons-tab-status')).toHaveText('Deleted 2 icons.');
     for (const icon of [wide, small]) {
       expect((await request.get(iconPath(icon.name))).status()).toBe(404);
     }

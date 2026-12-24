@@ -149,7 +149,7 @@ test.describe('command palette', () => {
         await expect
           .soft(
             commands.dialog
-              .getByRole('group', { name: /^Go to$/i })
+              .getByRole('group', { name: /^Go To$/i })
               .getByRole('option', { name: 'Focus canvas' }),
           )
           .toHaveCount(1);
@@ -645,7 +645,7 @@ test.describe('default keys', () => {
         await expect
           .soft(autoGroup)
           .toHaveAccessibleDescription(
-            `Group the ungrouped nodes automatically. ${spoken('G')} groups by network`,
+            `Group the ungrouped nodes (${spoken('G')} groups by network)`,
           );
         // From a node on the canvas, as from anywhere in the editor but a
         // text field.
@@ -746,7 +746,7 @@ test.describe('keyboard shortcut sheet', () => {
     await test.step('a new shortcut applies at once, everywhere', async () => {
       await sheet.getByRole('button', { name: 'Change shortcuts' }).click();
       await expect(
-        sheet.getByRole('heading', { name: 'Change keyboard shortcuts' }),
+        sheet.getByRole('heading', { name: 'Change Keyboard Shortcuts' }),
       ).toBeVisible();
 
       await row('view.minimap')
@@ -882,7 +882,7 @@ test.describe('keyboard shortcut sheet', () => {
       // Settings and the button that opened it.
       await change.press('Enter');
       await expect(
-        sheet.getByRole('heading', { name: 'Change keyboard shortcuts' }),
+        sheet.getByRole('heading', { name: 'Change Keyboard Shortcuts' }),
       ).toBeVisible();
       await expect(sheet.getByLabel('Filter Shortcuts')).toBeFocused();
       await sheet.getByRole('button', { name: 'Done' }).click();
@@ -961,7 +961,7 @@ test.describe('keyboard shortcut sheet', () => {
             'Selection',
             'Structure',
             'Add',
-            'Go to',
+            'Go To',
             'View',
             'Draft',
           ]);
@@ -1002,7 +1002,7 @@ test.describe('keyboard shortcut sheet', () => {
         // The customization is one column, at the dialogs' usual width.
         await sheet.getByRole('button', { name: 'Change shortcuts' }).click();
         await expect(
-          sheet.getByRole('heading', { name: 'Change keyboard shortcuts' }),
+          sheet.getByRole('heading', { name: 'Change Keyboard Shortcuts' }),
         ).toBeVisible();
         const edit = await layout();
         expect.soft(edit.columns, 'customization columns').toBe(1);

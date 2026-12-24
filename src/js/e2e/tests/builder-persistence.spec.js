@@ -534,12 +534,12 @@ test.describe('Builder persistence', () => {
     await builder.openDraft(draft);
     await builder.expectCounts({ devices: 1, switches: 0 });
 
-    await test.step('a notice says what the next change removes, and Return to latest shows the newest snapshot again', async () => {
+    await test.step('a notice says what the next change deletes, and Return to latest shows the newest snapshot again', async () => {
       const notice = page.getByTestId('builder-newer-history');
       await expect(page.getByTestId('newer-history-text')).toHaveText(
-        /^Your next change removes 1 newer snapshot \(latest by .+, .+\)\.$/,
+        /^Your next change deletes 1 newer snapshot \(latest by .+, .+\)\.$/,
       );
-      await expect(builder).toHaveAnnounced('Your next change removes 1 newer');
+      await expect(builder).toHaveAnnounced('Your next change deletes 1 newer');
       await page.getByTestId('newer-history-latest').click();
       await expect(notice).toHaveCount(0);
       await builder.expectCounts({ devices: 1, switches: 1, networks: 1 });
@@ -606,7 +606,7 @@ test.describe('Builder persistence', () => {
       await addDevices(builder, 2);
       await expect
         .soft(builder.saveState)
-        .toHaveText(/Offline: 2 changes kept on this device/);
+        .toHaveText(/Offline: 2 changes kept in this browser/);
       await expectServerCounts(builder, draft, { devices: 2 });
 
       await page.unroute(DRAFT_ROUTES);
@@ -630,7 +630,7 @@ test.describe('Builder persistence', () => {
       await builder.palette('device').click();
       await expect
         .soft(builder.saveState)
-        .toHaveText(/Offline: 1 change kept on this device/);
+        .toHaveText(/Offline: 1 change kept in this browser/);
       await page.unroute(DRAFT_ROUTES);
 
       // The toolbar has no Save button: edits save as they are made.
@@ -707,7 +707,7 @@ test.describe('Builder persistence', () => {
       await expect
         .soft(builder.saveState)
         .toContainText(
-          'Could not save your last change. The document is not valid. When you fix the diagram, the Builder saves it again.',
+          'Could not save your last change. The document is not valid. Fix the diagram to save it again.',
         );
       await page.clock.runFor(1000);
       await expect.soft(builder).toHaveAnnounced('The document is not valid.');
@@ -778,10 +778,12 @@ test.describe('Builder persistence', () => {
     await expect(banner).toHaveRole('region');
     await expect
       .soft(banner.getByRole('alert'))
-      .toContainText('Your changes cannot replace it');
+      .toContainText(
+        'Someone else saved changes to this draft, so yours are not saved.',
+      );
     await expect
       .soft(banner)
-      .toContainText('This device keeps your 1 unsaved change.');
+      .toContainText('Your 1 unsaved change is kept in this browser.');
     await expect(
       banner.getByRole('heading', { name: 'This draft changed on the server' }),
     ).toBeFocused();
@@ -868,7 +870,7 @@ test.describe('Builder persistence', () => {
 
     const panel = page.getByTestId('builder-conflict');
     await expect(panel.getByTestId('conflict-merge-note')).toHaveText(
-      'You and another editor changed 1 field differently. Review and merge to choose which version to keep.',
+      'You and another editor changed 1 field differently. Select Review and merge to choose which to keep.',
     );
     await panel.getByTestId('conflict-merge').click();
     const dialog = page.getByTestId('merge-dialog');
@@ -970,9 +972,7 @@ test.describe('Builder persistence', () => {
 
     await expect(builder.page.getByTestId('builder-conflict')).toHaveCount(0);
     await builder.waitSaved();
-    await expect(builder).toHaveAnnounced(
-      /Saved your local history as a new draft/,
-    );
+    await expect(builder).toHaveAnnounced(/Saved your history as a new draft/);
     await builder.expectCounts({ devices: 2 });
 
     await test.step('the fork is titled as a local copy', async () => {
@@ -1043,7 +1043,7 @@ test.describe('Builder persistence', () => {
     const tooltip = page.getByTestId('history-tooltip');
     // The oldest of three: a change after its restore removes the others.
     const RESTORE_OLDEST =
-      'Restore. Your next change after this restore removes 2 newer snapshots';
+      'Restore. Your next change after this restore deletes 2 newer snapshots';
     await expect(rows).toHaveCount(3);
 
     await test.step('no row shows or reads a raw id', async () => {
@@ -1233,7 +1233,7 @@ test.describe('Builder persistence', () => {
       },
       expectSaved: async () => {
         await expect(builder.saveState).toHaveText(
-          /Offline: 2 changes kept on this device/,
+          /Offline: 2 changes kept in this browser/,
         );
 
         // Each edit's snapshot is a record of its own, written once. The
@@ -1322,7 +1322,7 @@ test.describe('Builder persistence', () => {
         expectSaved: async () => {
           await builder.expectCounts({ devices: 3 });
           await expect(builder.saveState).toHaveText(
-            /Offline: 1 change kept on this device/,
+            /Offline: 1 change kept in this browser/,
           );
         },
         offline: DRAFT_ROUTES,
@@ -1436,17 +1436,17 @@ test.describe('Builder persistence', () => {
         await page.context().setOffline(true);
         await addDevices(builder, 1);
         await expect(builder.saveState).toHaveText(
-          /Offline: 1 change kept on this device/,
+          /Offline: 1 change kept in this browser/,
         );
         await addDevices(other, 2);
         await expect(other.saveState).toHaveText(
-          /Offline: 2 changes kept on this device/,
+          /Offline: 2 changes kept in this browser/,
         );
         await expect(notice(builder)).toContainText(
-          'This draft is also open in another tab, which has 2 changes not saved yet.',
+          'This draft is also open in another tab, which has 2 unsaved changes.',
         );
         await expect(notice(other)).toContainText(
-          'which has 1 change not saved yet.',
+          'which has 1 unsaved change.',
         );
         // A queue per tab on this device: neither replaced the other's.
         await expect
@@ -1466,7 +1466,7 @@ test.describe('Builder persistence', () => {
         await expect(choice(other)).toBeVisible();
         await expect
           .soft(builder.saveState)
-          .toHaveText('1 change not saved yet. Choose Which Changes to Save.');
+          .toHaveText('1 change not saved yet. Choose which changes to save.');
         const group = dialog.getByRole('group', { name: 'Version to Save' });
         await expect(group.getByRole('radio')).toHaveCount(2);
         const mine = group.getByRole('radio', {
@@ -1544,14 +1544,14 @@ test.describe('Builder persistence', () => {
       await page.context().setOffline(true);
       await addDevices(builder, 1);
       await expect(builder.saveState).toHaveText(
-        /Offline: 1 change kept on this device/,
+        /Offline: 1 change kept in this browser/,
       );
       await addDevices(other, 2);
       await expect(other.saveState).toHaveText(
-        /Offline: 2 changes kept on this device/,
+        /Offline: 2 changes kept in this browser/,
       );
       await expect(page.getByTestId('builder-tabs')).toContainText(
-        'which has 2 changes not saved yet.',
+        'which has 2 unsaved changes.',
       );
       await page.context().setOffline(false);
       await expect(page.getByTestId('tabs-choice')).toBeVisible();
@@ -1598,7 +1598,7 @@ test.describe('Builder persistence', () => {
     await page.route(DRAFT_ROUTES, (route) => route.abort());
     await addDevices(builder, 1);
     await expect(builder.saveState).toHaveText(
-      /Offline: 1 change kept on this device/,
+      /Offline: 1 change kept in this browser/,
     );
 
     const back = page.getByRole('button', { name: 'Drafts', exact: true });
@@ -1613,7 +1613,7 @@ test.describe('Builder persistence', () => {
       const open = page.getByTestId(`draft-open-${draft.id}`);
       await expect
         .soft(page.getByTestId(`draft-save-${draft.id}`))
-        .toHaveText(/^Offline: 1 change kept on this device/);
+        .toHaveText(/^Offline: 1 change kept in this browser/);
       // Focus goes to the card, whose Open is the way back to the change.
       await expect.soft(open).toBeFocused();
     });
@@ -1625,7 +1625,7 @@ test.describe('Builder persistence', () => {
       await expect
         .soft(confirm)
         .toHaveAccessibleDescription(
-          'This device keeps your 1 unsaved change to a draft you closed. The Builder saves it when you next open that draft in this browser, unless you log out first.',
+          'Your 1 unsaved change to a draft you closed is kept in this browser and saved when you next open that draft, unless you log out first.',
         );
       // Focus starts on the choice that keeps the work.
       await expect
@@ -1953,9 +1953,7 @@ test.describe('Builder persistence', () => {
     expect.soft(draft.sourceToken).toBe(`builder-doc/${documentId}`);
     await expect
       .soft(builder)
-      .toHaveAnnounced(
-        `Opened topology ${target} in the Builder as a new draft.`,
-      );
+      .toHaveAnnounced(`Opened topology ${target} as a new draft.`);
     const namesDraft = (url) => url.searchParams.get('draft') === draft.id;
     // The address names the draft now, not the published diagram.
     await expect.soft(page).toHaveURL(namesDraft);
@@ -1978,9 +1976,7 @@ test.describe('Builder persistence', () => {
       await builder.expectCounts({ devices: 1 });
       await expect
         .soft(builder)
-        .toHaveAnnounced(
-          `Opened topology ${target} in the Builder, in its existing draft.`,
-        );
+        .toHaveAnnounced(`Opened topology ${target} in its existing draft.`);
       await expect.soft(page).toHaveURL(namesDraft);
       expect
         .soft(await drafts(), 'drafts of the published diagram')
@@ -2013,7 +2009,7 @@ test.describe('Builder persistence', () => {
       await expect
         .soft(builder)
         .toHaveAnnounced(
-          `Opened topology ${target} in the Builder, in the draft that published it.`,
+          `Opened topology ${target} in the draft that published it.`,
         );
       await expect.soft(page).toHaveURL(namesDraft);
       // No second draft was made from the new document.

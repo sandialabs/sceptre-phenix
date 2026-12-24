@@ -103,7 +103,7 @@ test.describe('the Layers tab', () => {
         .toHaveText(/Purdue Model\s*Built-in/);
       await expect
         .soft(purdue.getByTestId('layer-set-count'))
-        .toHaveText('7 layers. Read only.');
+        .toHaveText('7 layers. Read-only.');
       await expect
         .soft(purdue.getByTestId('layer-set-layers').getByRole('listitem'))
         .toHaveText([
@@ -128,7 +128,7 @@ test.describe('the Layers tab', () => {
 
       await purdue.getByRole('button', { name: 'View Purdue Model' }).click();
       await expect(dialog).toBeVisible();
-      await expect.soft(dialog).toHaveAccessibleName('Layer set Purdue Model');
+      await expect.soft(dialog).toHaveAccessibleName('Layer Set Purdue Model');
       await expect.soft(dialog.getByTestId('layers-builtin')).toBeVisible();
       await expect
         .soft(dialog.getByTestId('layers-set-name'))
@@ -142,7 +142,7 @@ test.describe('the Layers tab', () => {
     await test.step('New layer set starts with the placeholder layers, and Save adds it', async () => {
       await page.getByTestId('layer-sets-new').click();
       await expect(dialog).toBeVisible();
-      await expect.soft(dialog).toHaveAccessibleName('New layer set');
+      await expect.soft(dialog).toHaveAccessibleName('New Layer Set');
       await expect.soft(dialog.getByTestId('layer-row')).toHaveCount(7);
 
       // A set needs a name.
@@ -218,7 +218,7 @@ test.describe('the Layers tab', () => {
     await test.step('Edit changes the set, which takes its next version', async () => {
       await tab.named(name).getByTestId('layer-set-edit').click();
       await expect(dialog).toBeVisible();
-      await expect.soft(dialog).toHaveAccessibleName(`Edit layer set ${name}`);
+      await expect.soft(dialog).toHaveAccessibleName(`Edit Layer Set ${name}`);
       await dialog.getByTestId('layers-set-description').fill('Our plant.');
       await dialog.getByTestId('layers-outlines').click();
 
@@ -270,14 +270,14 @@ test.describe('the Layers tab', () => {
       const confirm = page.getByTestId('builder-confirm');
       await expect
         .soft(confirm)
-        .toHaveAccessibleName('Delete Layer Set ${deleting.set.name}?');
+        .toHaveAccessibleName(`Delete Layer Set ${name} (2)?`);
       await expect
         .soft(confirm)
         .toContainText('Diagrams keep their copies of its layers.');
       await confirm.getByTestId('confirm-accept').click();
       await expect
         .soft(tab.status)
-        .toHaveText(`Deleted layer set ${name} (2) from the server.`);
+        .toHaveText(`Deleted layer set ${name} (2).`);
       await expect.soft(copy).toHaveCount(0);
       await expect
         .soft(page.locator(':focus'))
@@ -809,7 +809,7 @@ test.describe('the layers of a diagram', () => {
     // The diagram's copy now differs from the set.
     await expect
       .soft(dialog.getByTestId('layers-link'))
-      .toContainText('You changed the layers in this diagram after the copy.');
+      .toContainText('with changes in this diagram.');
     await dialog.getByTestId('layers-done').click();
 
     await expect.poll(() => outlineOf(first)).toBe('#0f766e');
@@ -873,7 +873,7 @@ test.describe('the layers of a diagram', () => {
       await expect
         .soft(dialog.getByTestId('layers-link'))
         .toHaveText(
-          `Layer set ${name} has a newer version, 2. This diagram has a copy of version 1.`,
+          `Layer set ${name} has a newer version, 2. This diagram has version 1.`,
         );
       await dialog.getByTestId('layers-done').click();
 
@@ -907,7 +907,7 @@ test.describe('the layers of a diagram', () => {
       await expect
         .soft(dialog.getByTestId('layers-link'))
         .toHaveText(
-          `Linked to layer set ${name}, version 2. You changed the layers in this diagram after the copy.`,
+          `Linked to layer set ${name}, version 2, with changes in this diagram.`,
         );
       await dialog.getByTestId('layers-save-to-set').click();
       await expect

@@ -96,7 +96,7 @@ test('a new network gets a subnet, and a device connected to it gets its next fr
     const eth0 = interfaceGroup(builder, 1, 'eth0');
 
     await expect
-      .soft(eth0.getByLabel('Interface kind', { exact: true }))
+      .soft(eth0.getByLabel('Interface Kind', { exact: true }))
       .toHaveValue('0');
     await expect.soft(eth0.getByLabel(/^Address/)).toHaveValue('10.1.0.2');
     await expect.soft(eth0.getByLabel(/^Mask/)).toHaveValue('24');
@@ -193,7 +193,7 @@ test('Assign addresses gives the static interfaces of a network the next free ad
     await expect
       .soft(assign)
       .toHaveAccessibleDescription(
-        'Select Assign addresses to give each static interface on this network that has no address the next free address in 192.0.2.0/29.',
+        'Assign addresses gives each static interface on this network without an address the next free one in 192.0.2.0/29.',
       );
     await assign.click();
     await expect

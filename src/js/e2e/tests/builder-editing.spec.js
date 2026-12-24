@@ -1383,7 +1383,7 @@ test.describe('Builder canvas editing', () => {
       );
     });
 
-    await test.step('Move to a group, from the keyboard, moves a member out of its group and back, and Alt+Shift+arrows resize the group', async () => {
+    await test.step('Move to a Group, from the keyboard, moves a member out of its group and back, and Alt+Shift+arrows resize the group', async () => {
       // The Inspector's Move to group, for the selected group.
       const opener = builder.inspectorButton('regroup');
       const dialog = page.getByTestId('regroup-dialog');
@@ -1432,7 +1432,7 @@ test.describe('Builder canvas editing', () => {
       await expect.soft(opener).toHaveAttribute('aria-haspopup', 'dialog');
       await opener.press('Enter');
       await expect(dialog).toBeVisible();
-      await expect.soft(dialog).toHaveAccessibleName('Move to a group');
+      await expect.soft(dialog).toHaveAccessibleName('Move to a Group');
       await expect.soft(dialog).toBeFocused();
       await expect.soft(node).toHaveValue(groupId);
       await expect.soft(group).toHaveValue('');
@@ -1470,7 +1470,7 @@ test.describe('Builder canvas editing', () => {
       await node.selectOption({ label: 'node-2 (device)' });
       await expect.soft(group).toHaveValue('');
       await move.press('Enter');
-      await expect.soft(alert).toHaveText('node-2 is in no group already.');
+      await expect.soft(alert).toHaveText('node-2 is not in a group.');
       await expect.soft(dialog).toBeVisible();
       await expect.soft(move).toBeFocused();
 
@@ -1805,7 +1805,7 @@ test.describe('Builder canvas editing', () => {
     // description says so, and where every shortcut is listed.
     await expect(page.getByTestId('canvas-help')).toHaveCount(0);
     await expect(builder.canvas).toHaveAccessibleDescription(
-      /With a screen reader, use its focus mode \(forms mode in JAWS\) for these keys\. You can also find a node with Go to node in the command palette\. \? lists every shortcut\.$/,
+      /With a screen reader, use focus mode \(forms mode in JAWS\) for these keys\. Go to node in the command palette also finds a node\. \? lists every shortcut\.$/,
     );
     // From the canvas itself, as after the skip link, Shift and the arrows move
     // the selection and leave the view alone.
@@ -1944,7 +1944,7 @@ test.describe('Builder canvas editing', () => {
     await test.step("on: a drag lands on the diagram's own grid size", async () => {
       const field = builder.inspector
         .getByTestId('inspector-grid-size')
-        .getByRole('textbox', { name: 'Grid size' });
+        .getByRole('textbox', { name: 'Grid Size' });
       await builder.canvas.focus();
       await page.keyboard.press('Escape');
       await field.fill('24');
@@ -2019,14 +2019,14 @@ test.describe('Builder canvas editing', () => {
     expectNoFatal(issues);
   });
 
-  test("the Inspector's Grid size changes the diagram's grid, which the canvas draws and the server keeps", async ({
+  test("the Inspector's Grid Size changes the diagram's grid, which the canvas draws and the server keeps", async ({
     page,
     builder,
     issues,
   }) => {
     const draft = await blankDraft(builder);
     const section = builder.inspector.getByTestId('inspector-grid-size');
-    const field = section.getByRole('textbox', { name: 'Grid size' });
+    const field = section.getByRole('textbox', { name: 'Grid Size' });
     const gap = () =>
       page.locator('.vue-flow__background pattern').getAttribute('width');
     const size = (doc) => doc.grid.size;
@@ -2137,13 +2137,13 @@ test.describe('Builder canvas editing', () => {
     // A menu button named after the layout that made the positions:
     // Default while the draft has none, as when placed by hand.
     const layoutButton = builder.toolbar('layout');
-    const menu = page.getByRole('menu', { name: 'Default Layout' });
+    const menu = page.getByRole('menu', { name: 'Default layout' });
     const item = (name) =>
       page.getByRole('menuitemradio', { name, exact: true });
     const restore = page.getByRole('menuitem', {
       name: 'Restore previous layout',
     });
-    await expect(layoutButton).toHaveAccessibleName('Default Layout');
+    await expect(layoutButton).toHaveAccessibleName('Default layout');
     // The one label shown. The others only hold the button's width.
     const shown = layoutButton.locator('.builder-button__swap > :not(.is-off)');
     await expect(shown).toHaveText('Default');
@@ -2263,7 +2263,7 @@ test.describe('Builder canvas editing', () => {
       .toHaveAccessibleDescription('Move every node to where it was');
     await page.keyboard.press('Enter');
     await expect(builder).toHaveAnnounced('Restored previous layout');
-    await expect(layoutButton).toHaveAccessibleName('Default Layout');
+    await expect(layoutButton).toHaveAccessibleName('Default layout');
     await builder.persisted(draft, positions, initial);
     await expect
       .poll(async () => (await builder.serverDocument(draft)).layout)
@@ -2479,7 +2479,7 @@ test.describe('Builder canvas editing', () => {
       await expect
         .soft(field)
         .toHaveAccessibleDescription(
-          /^The pattern is a regular expression\. The Builder matches it against each name and ignores case\. .* For example, \^\[a-z\]\+ puts web-01 and web-02 in a group named web\.$/,
+          /^A regular expression that ignores case\. .* For example, \^\[a-z\]\+ puts web-01 and web-02 in a group named web\.$/,
         );
 
       // No regular expression: the field is invalid, keeps focus, and
@@ -2538,7 +2538,7 @@ test.describe('Builder canvas editing', () => {
       const search = page.getByRole('combobox', { name: /Search commands/ });
       await search.fill('name pattern');
       const option = page.getByRole('option', {
-        name: /^Auto-Group by Name Pattern…/,
+        name: /^Auto-group by name pattern…/,
       });
       await expect(option).toHaveCount(1);
       await expect

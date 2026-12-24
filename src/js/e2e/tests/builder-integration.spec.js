@@ -246,7 +246,7 @@ test.describe('Configs page', () => {
       await expect
         .soft(converts)
         .toHaveAccessibleName(
-          `builder legacy: import Topology ${legacy} into the Builder`,
+          `builder legacy: import Topology ${legacy} into Builder`,
         );
       await expect.soft(converts).toHaveText('builder legacy');
       await expect
@@ -263,7 +263,7 @@ test.describe('Configs page', () => {
       const opens = builderTag(page, built);
       await expect
         .soft(opens)
-        .toHaveAccessibleName(`builder: open Topology ${built} in the Builder`);
+        .toHaveAccessibleName(`builder: open Topology ${built} in Builder`);
       await expect.soft(opens).toHaveText('builder');
       await expect.soft(opens).toHaveClass(/\btag\b/);
       await expect
@@ -659,7 +659,7 @@ test.describe('Configs page', () => {
       await expect
         .soft(builder)
         .toHaveAnnounced(
-          `Opened topology ${built} in the Builder, in the draft that published it.`,
+          `Opened topology ${built} in the draft that published it.`,
         );
       await builder.waitSaved();
       expect.soft(creates.slice(before), 'draft creates').toEqual([]);
@@ -691,9 +691,7 @@ test.describe('Configs page', () => {
       await expect.soft(builder.node('host-o', 'device')).toBeVisible();
       await expect
         .soft(builder)
-        .toHaveAnnounced(
-          `Opened topology ${orphan} in the Builder as a new draft.`,
-        );
+        .toHaveAnnounced(`Opened topology ${orphan} as a new draft.`);
       await builder.waitSaved();
 
       const stored = await builder.serverDraft(draft);
@@ -760,7 +758,7 @@ test.describe('Configs page', () => {
       );
       await expect
         .soft(builder)
-        .toHaveAnnounced(`Opened published diagram ${later}, read only.`);
+        .toHaveAnnounced(`Opened published diagram ${later}, read-only.`);
       await expect
         .soft(builder.toolbar('publish'))
         .toHaveAttribute('aria-disabled', 'true');
