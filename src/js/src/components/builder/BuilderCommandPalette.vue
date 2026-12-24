@@ -144,6 +144,7 @@
             </span>
           </template>
           {{ ' ' }}
+          <builder-icon v-if="isSelected(item)" name="check" :size="16" />
           <span
             v-if="item.next || item.hint"
             class="builder-command-palette__next"
@@ -157,8 +158,8 @@
     <p
       v-if="results.more"
       class="builder-command-palette__more builder-command-palette__detail">
-      Showing {{ options.length }} of {{ countOf(results.total) }}. Type more to
-      narrow them.
+      Showing {{ results.total - results.more }} of
+      {{ countOf(results.total) }}. Type more to narrow them.
     </p>
 
     <!-- Rendered empty from the start, so screen readers know it before its
@@ -256,7 +257,7 @@
   const trail = [];
   const recent = ref(readRecent());
   // The highlighted option, by key: it stays on the same option while the
-  // list changes under it, and goes back to the first when nothing matches.
+  // list changes under it, and goes back to the first match when it is gone.
   const activeKey = ref('');
   const message = useMessage();
   const countText = ref('');
@@ -280,12 +281,30 @@
     results.value.groups.flatMap((group) => group.items),
   );
 
+  // Where a list starts: at its best match, below Select all.
+  function firstOf(items) {
+    return items.find((item) => item.kind !== 'all') || null;
+  }
+
   const activeItem = computed(
     () =>
       options.value.find((item) => item.key === activeKey.value) ||
-      options.value[0] ||
-      null,
+      firstOf(options.value),
   );
+
+  const selectedNodes = computed(
+    () => new Set(props.context.store.selection.nodes),
+  );
+
+  // Whether an option is a node of the selection. aria-selected does not say
+  // so: it is the highlighted option.
+  function isSelected(item) {
+    return (
+      item.kind === 'choice' &&
+      item.command.id === 'goto.node' &&
+      selectedNodes.value.has(item.choice.value)
+    );
+  }
 
   // Each option key gets its id once, so aria-activedescendant names an
   // option, not a position that another option may take.
@@ -305,7 +324,8 @@
   }
 
   // An option's name is what it shows, in its order (WCAG 2.5.3): the title,
-  // the detail, the key caps and a hint that has letters, such as "t:".
+  // the detail, the key caps and a hint that has letters, such as "t:". The
+  // word for the check comes last.
   function optionName(item) {
     const detail = item.disabled
       ? `Unavailable: ${item.disabled}`
@@ -318,6 +338,7 @@
       detail,
       item.keys.length ? keyLabel(item.keys[0]) : '',
       /[\p{L}\p{N}]/u.test(item.hint) ? item.hint : '',
+      isSelected(item) ? 'selected' : '',
     ]
       .filter(Boolean)
       .join(', ');
@@ -388,7 +409,7 @@
       step.value &&
         'Backspace in the empty field returns to the previous step.',
       results.value.mode === '@' &&
-        'Shift+Enter adds a node to the selection, or removes it from the selection.',
+        'Shift+Enter adds a node to the selection, or removes it from the selection. When several nodes match, Select all is above the first one.',
       results.value.mode === 'l:' &&
         'Shift+Enter adds the devices with a label to the selection.',
       !step.value &&
@@ -471,11 +492,11 @@
     );
 
     if (groups.length) {
-      show(groups[(index + by + groups.length) % groups.length].items[0]);
+      show(firstOf(groups[(index + by + groups.length) % groups.length].items));
     }
   }
 
-  // Something new to search: the highlight goes back to the first option.
+  // Something new to search: the highlight goes back to the first match.
   function reset(text) {
     query.value = text;
     activeKey.value = '';
@@ -582,7 +603,8 @@
     say(`${text}.`);
   }
 
-  // Shift+Enter on a label: its devices are added, as toggleNode adds a node.
+  // Shift+Enter on a label or on Select all: its nodes are added, as
+  // toggleNode adds one.
   function addNodes(ids, noun) {
     toggled = true;
     const { store } = props.context;
@@ -616,7 +638,11 @@
         reset(item.query);
         break;
       case 'recent':
-        run(command, item.choice, item.picked);
+        if (additive && command.id === 'selection.label') {
+          addNodes(item.choice.value, 'device');
+        } else {
+          run(command, item.choice, item.picked);
+        }
         break;
       case 'command':
         if (command.prefix) {
@@ -625,6 +651,13 @@
           enterStep(command, item.picked);
         } else {
           run(command);
+        }
+        break;
+      case 'all':
+        if (additive) {
+          addNodes(item.value, 'node');
+        } else {
+          run(command, { value: item.value });
         }
         break;
       case 'choice': {

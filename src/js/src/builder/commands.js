@@ -863,8 +863,15 @@ function labelDeviceChoices(doc) {
   ].sort((a, b) => a.title.localeCompare(b.title));
 }
 
-// Selects the devices of a choice, says how many and why, and brings them
-// into view, as Select nodes on layer does.
+// Selects nodes, says what they are, and brings them into view, as Select
+// nodes on layer does.
+function selectNodes(ctx, ids, what) {
+  ctx.store.select({ nodes: ids, edges: [] });
+  ctx.store.announce(`Selected ${what}`);
+  ctx.view.revealNode?.(ids);
+}
+
+// Selects the devices of a choice, and says how many and why.
 function selectDevices(ctx, ids, where) {
   if (!ids.length) {
     ctx.store.announce(`No device ${where}.`);
@@ -872,9 +879,7 @@ function selectDevices(ctx, ids, where) {
     return;
   }
 
-  ctx.store.select({ nodes: ids, edges: [] });
-  ctx.store.announce(`Selected ${count(ids.length, 'device')} ${where}`);
-  ctx.view.revealNode?.(ids);
+  selectNodes(ctx, ids, `${count(ids.length, 'device')} ${where}`);
 }
 
 // The templates of the palette's sections, as choices of Add device. A
@@ -2020,7 +2025,11 @@ export const COMMANDS = [
     nameFirst: true,
     when: ({ store }) => store.doc.nodes.length > 0 || 'The diagram is empty.',
     choices: ({ store }) => nodeChoices(store.doc),
-    run: (ctx, choice) => goToNode(ctx, choice.value),
+    // Select all of the palette gives the ids of every match.
+    run: (ctx, { value }) =>
+      Array.isArray(value)
+        ? selectNodes(ctx, value, count(value.length, 'node'))
+        : goToNode(ctx, value),
   },
   {
     id: 'goto.network',

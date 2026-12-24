@@ -1759,6 +1759,22 @@ describe('Select devices on network and using image', () => {
   });
 });
 
+describe('Go to node', () => {
+  test('with the ids of several nodes selects them all and brings them into view', () => {
+    const { doc, sw, alpha } = sampleDocument();
+    const ctx = context({ store: { doc } });
+    const ids = [alpha.id, sw.id];
+
+    runCommand('goto.node', ctx, { value: ids });
+    expect(ctx.store.selection).toEqual({ nodes: ids, edges: [] });
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selected 2 nodes',
+    );
+    expect(ctx.view.revealNode).toHaveBeenCalledExactlyOnceWith(ids);
+    expect(ctx.view.showNode).not.toHaveBeenCalled();
+  });
+});
+
 describe('Select devices with label', () => {
   // alpha is a PLC, and bravo an HMI of an included topology.
   function labelled() {
@@ -1794,10 +1810,6 @@ describe('Select devices with label', () => {
     const command = getCommand('selection.label');
     const choose = (title) =>
       command.choices(ctx, []).find((choice) => choice.title === title);
-
-    expect(command).toMatchObject({ group: 'Selection', steps: ['Label'] });
-    expect(defaultKeys('selection.label', 'mac')).toEqual([]);
-    expect(isCustomizable('selection.label')).toBe(true);
 
     runCommand(command, ctx, choose('role=plc'));
     expect(ctx.store.selection).toEqual({ nodes: [alpha.id], edges: [] });

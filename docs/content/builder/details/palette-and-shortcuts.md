@@ -22,8 +22,8 @@ doesn't apply says why, for example
   <kbd>Backspace</kbd> to go back a step.
 - Without a prefix, the palette also shows up to three matching templates,
   collections and icons.
-- On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection. On a
-  label, it adds the label's devices.
+- On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection, or
+  removes it. On a label, it adds the label's devices. The palette stays open.
 
 Some useful commands:
 
@@ -65,6 +65,10 @@ the name doesn't, the second line shows it, for example
 `eth0 IP address 10.10.30.20` or `label role=historian`.
 
 ![The command palette with @10.10.20: seven nodes, each with the matched address underlined on its second line.](../../images/builder/command-palette-search.png){ width="592" }
+
+Selected nodes have a checkmark. When two or more nodes match, the line above
+them, for example `Select all 7 matches`, selects every one, even when the
+list shows only the first 50.
 
 To find the historian by name:
 

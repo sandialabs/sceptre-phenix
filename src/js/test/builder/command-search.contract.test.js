@@ -79,6 +79,9 @@ function addressed() {
 
 const titles = (group) => group.items.map((item) => item.title);
 const labels = (results) => results.groups.map((group) => group.label);
+// The nodes that a search with @ lists, without its Select all.
+const nodesOf = (results) =>
+  results.groups[0].items.filter((item) => item.kind === 'choice');
 
 test('parseQuery splits off @, #, l:, t:, c:, i: and ?, and ignores >', () => {
   expect(parseQuery('@plc')).toEqual({ prefix: '@', text: 'plc' });
@@ -447,7 +450,7 @@ describe('@ nodes', () => {
     const results = paletteResults(context({ store: { doc } }), {
       query: `@${text}`,
     });
-    const found = results.groups[0].items.find(
+    const found = nodesOf(results).find(
       (item) => item.choice.value === alpha.id,
     );
 
@@ -501,7 +504,7 @@ describe('@ nodes', () => {
   }
 
   const found = (doc, query) =>
-    paletteResults(context({ store: { doc } }), { query }).groups[0].items;
+    nodesOf(paletteResults(context({ store: { doc } }), { query }));
 
   test('list a match in the name first, then by the field that matched', () => {
     // Added last field first, so the order is not the document's.
@@ -734,9 +737,78 @@ describe('@ nodes', () => {
       query: '@host',
     });
 
-    expect(results.groups[0].items).toHaveLength(CHOICE_LIMIT);
+    expect(nodesOf(results)).toHaveLength(CHOICE_LIMIT);
     expect(results.total).toBe(CHOICE_LIMIT + 10);
     expect(results.more).toBe(10);
+  });
+
+  // pump-1, pump-2 and so on, and the other nodes of the sample.
+  const pumps = (size) =>
+    withDevices(
+      Array.from({ length: size }, (_, i) => [
+        `p${i + 1}`,
+        `pump-${i + 1}`,
+        {},
+      ]),
+    );
+
+  test.each([2, 60])(
+    'Select all is the first of %i matches, has them all, and is not counted',
+    (size) => {
+      const results = paletteResults(context({ store: { doc: pumps(size) } }), {
+        query: '@pump',
+      });
+      const [all, best] = results.groups[0].items;
+
+      expect(all).toMatchObject({
+        key: 'all:nodes',
+        kind: 'all',
+        title: `Select all ${size} matches`,
+      });
+      expect([...all.value].sort()).toEqual(
+        Array.from({ length: size }, (_, i) => `p${i + 1}`).sort(),
+      );
+      expect(best.title).toBe('pump-1');
+      expect(results.total).toBe(size);
+      expect(results.more).toBe(Math.max(size - CHOICE_LIMIT, 0));
+      expect(nodesOf(results)).toHaveLength(Math.min(size, CHOICE_LIMIT));
+    },
+  );
+
+  test('there is no Select all for one match or none, before a search, or outside @', () => {
+    const doc = pumps(3);
+    const ctx = context({
+      store: {
+        doc: {
+          ...doc,
+          networks: [
+            ...doc.networks,
+            { ...doc.networks[0], id: 'n-2', name: 'EXP-2' },
+          ],
+        },
+      },
+    });
+
+    expect(paletteResults(ctx, { query: '#e' }).total).toBe(2);
+
+    for (const query of ['@pump-1', '@zzz', '@', '@  ', '#e', 'pump']) {
+      const kinds = paletteResults(ctx, { query }).groups.flatMap((group) =>
+        group.items.map((item) => item.kind),
+      );
+
+      expect(kinds, query).not.toContain('all');
+    }
+
+    const step = paletteResults(ctx, {
+      command: getCommand('node.edit'),
+      query: 'pump',
+    });
+
+    expect(step.groups[0].items.map((item) => item.kind)).toEqual([
+      'choice',
+      'choice',
+      'choice',
+    ]);
   });
 
   test('nothing found, or no diagram to search, is said', () => {
@@ -789,9 +861,9 @@ test('the second line shows a matched field, in place or named first', () => {
     { text: ' · Device · ubuntu.qc2 · EXP', match: false },
   ]);
 
-  const [image] = paletteResults(context({ store: { doc } }), {
-    query: '@ubuntu',
-  }).groups[0].items;
+  const [image] = nodesOf(
+    paletteResults(context({ store: { doc } }), { query: '@ubuntu' }),
+  );
   expect(detailParts(image)).toEqual([
     { text: 'Device · ', match: false },
     { text: 'ubuntu', match: true },
@@ -1096,6 +1168,22 @@ test('a layer step keeps each layer, to show its icon and color', () => {
   expect(commands.map((item) => item.title)).toEqual(
     expect.arrayContaining(['Set layer of selection', 'Select nodes on layer']),
   );
+});
+
+test('Try instead offers the searches of a diagram only in the editor', () => {
+  const offered = (view) =>
+    paletteResults(context({ view }), { query: 'zzqqxx' })
+      .groups.find((group) => group.id === 'instead')
+      .items.map((item) => item.query);
+  const libraries = ['t:zzqqxx', 'c:zzqqxx', 'i:zzqqxx'];
+
+  expect(offered({ editing: false })).toEqual(libraries);
+  expect(offered({ editing: true })).toEqual([
+    '@zzqqxx',
+    '#zzqqxx',
+    'l:zzqqxx',
+    ...libraries,
+  ]);
 });
 
 test('on the landing, drafts are found by name', () => {
@@ -1585,7 +1673,7 @@ describe('a large diagram', () => {
     }
 
     const results = paletteResults(ctx, { query: '@net-7', cache });
-    const [first] = results.groups[0].items;
+    const [first] = nodesOf(results);
 
     // The switch of net-7 matches by network and its devices by VLAN. Both rank
     // alike, so the switch, after the devices, is not in the first 50.
@@ -1606,10 +1694,9 @@ describe('a large diagram', () => {
       paletteResults(ctx, { query, cache });
     }
     expect(
-      titles(paletteResults(ctx, { query: '@host-12', cache }).groups[0]).slice(
-        0,
-        3,
-      ),
+      nodesOf(paletteResults(ctx, { query: '@host-12', cache }))
+        .slice(0, 3)
+        .map((item) => item.title),
     ).toEqual(['host-12', 'host-120', 'host-121']);
     expect(reads.edges).toBe(size);
 

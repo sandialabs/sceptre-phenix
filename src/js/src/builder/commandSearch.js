@@ -261,6 +261,26 @@ function choiceItem(command, choice, picked, match = null) {
   };
 }
 
+// The first line of a search for nodes: every match, also those that the list
+// leaves out.
+function allItem(command, choices) {
+  return {
+    key: 'all:nodes',
+    kind: 'all',
+    command,
+    value: choices.map((choice) => choice.value),
+    title: `Select all ${choices.length} matches`,
+    ranges: [],
+    field: null,
+    detail: '',
+    disabled: '',
+    icon: commandIcon(command),
+    keys: [],
+    next: '',
+    hint: '',
+  };
+}
+
 function prefixItem(query, title, detail) {
   return {
     key: `prefix:${query}`,
@@ -278,8 +298,8 @@ function prefixItem(query, title, detail) {
   };
 }
 
-// The choices that match, best first when something is typed, and how many
-// matched in all. `fields: false` matches the names only. A command with
+// The choices that match, best first when something is typed: the items shown,
+// and all that matched. `fields: false` matches the names only. A command with
 // `nameFirst` lists every name match, also letter by letter, before the
 // choices that a field finds.
 function matchChoices(command, choices, picked, text, limit, fields = true) {
@@ -314,6 +334,7 @@ function matchChoices(command, choices, picked, text, limit, fields = true) {
       .slice(0, limit)
       .map(({ choice, match }) => choiceItem(command, choice, picked, match)),
     total: matched.length,
+    matched: matched.map(({ choice }) => choice),
   };
 }
 
@@ -377,7 +398,7 @@ function prefixResults(ctx, prefix, text, cache) {
     return result(prefix, [], { empty: { title: state, tip: '' }, noun });
   }
 
-  const { items, total } = matchChoices(
+  const { items, total, matched } = matchChoices(
     command,
     prefix === '@' && cache
       ? cache.nodes(ctx.store.doc)
@@ -387,12 +408,21 @@ function prefixResults(ctx, prefix, text, cache) {
     CHOICE_LIMIT,
   );
 
-  return result(prefix, items.length ? [{ id: prefix, label, items }] : [], {
-    total,
-    more: total - items.length,
-    noun,
-    empty: items.length ? null : { title: nothingMatches(text), tip },
-  });
+  const listed =
+    prefix === '@' && text.trim() && total > 1
+      ? [allItem(command, matched), ...items]
+      : items;
+
+  return result(
+    prefix,
+    listed.length ? [{ id: prefix, label, items: listed }] : [],
+    {
+      total,
+      more: total - items.length,
+      noun,
+      empty: items.length ? null : { title: nothingMatches(text), tip },
+    },
+  );
 }
 
 // --- ? help ------------------------------------------------------------------------
@@ -919,9 +949,9 @@ export function detailParts(item) {
 }
 
 /**
- * What the palette lists. `total` counts every match (suggestions are not
- * matches). `more` counts the matches left out of a long list, and `noun`
- * names them.
+ * What the palette lists. `total` counts every match (suggestions and Select
+ * all are not matches). `more` counts the matches left out of a long list, and
+ * `noun` names them.
  */
 export function paletteResults(
   ctx,
