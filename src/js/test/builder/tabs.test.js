@@ -269,7 +269,7 @@ describe('two tabs with one draft open', () => {
       expect.objectContaining({ tab: 'A', pending: 2 }),
     ]);
     expect(tabsNotice(a.state)).toBe(
-      'This draft is also open in another tab, which has 1 change not saved yet. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.',
+      'This draft is also open in another tab, which has 1 unsaved change. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.',
     );
     expect(tabsNotice({ tabs: [{ open: true, pending: 0 }] })).toBe(
       'This draft is also open in another tab, where all changes are saved. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.',
@@ -278,7 +278,7 @@ describe('two tabs with one draft open', () => {
     // is not open there.
     expect(tabsNotice({ tabs: [{ open: false, pending: 0 }] })).toBe('');
     expect(tabsNotice({ tabs: [{ open: false, pending: 3 }] })).toBe(
-      'Another tab has 3 changes to this draft not saved yet.',
+      'Another tab has 3 unsaved changes to this draft.',
     );
   });
 
@@ -296,10 +296,10 @@ describe('two tabs with one draft open', () => {
       expect(needsChoice(queue.state)).toBe(true);
     }
     expect(describeState(a.state)).toBe(
-      '2 changes not saved yet. Choose Which Changes to Save.',
+      '2 changes not saved yet. Choose which changes to save.',
     );
     expect(tabsNotice(a.state)).toContain(
-      'Builder does not send your 2 changes here until you choose which to save.',
+      'Your 2 changes here are not saved until you choose which to save.',
     );
   });
 

@@ -418,7 +418,7 @@ describe('the Node Templates tab', () => {
     const block = element(html, 'collection-block');
 
     expect(textOf(block.match(/<h2[^>]*>[\s\S]*?<\/h2>/)[0])).toBe(
-      'Edge kit Read only',
+      'Edge kit Read-only',
     );
     expect(textOf(element(block, 'collection-preloaded'))).toBe(
       'Read from a template file on the phēnix server. To change a template, select Duplicate to add a copy to the library.',
@@ -546,7 +546,7 @@ describe('the collection dialog', () => {
     const [title] = html.match(/<h2[^>]*>[\s\S]*?<\/h2>/);
 
     expect(dialog).toContain('aria-labelledby="collection-dialog-title"');
-    expect(textOf(title)).toBe('New collection');
+    expect(textOf(title)).toBe('New Collection');
     expect(labelOf(html, 'collection-name')).toBe('Name *');
     expect(labelOf(html, 'collection-description')).toBe('Description');
     expect(element(html, 'collection-name')).toContain('required');
@@ -575,7 +575,7 @@ describe('the collection dialog', () => {
       'The new collection starts with the selected template.',
     );
     expect(textOf(element(three.html, 'collection-members'))).toBe(
-      'Create collection adds the 3 selected templates to the new collection.',
+      'The new collection starts with the 3 selected templates.',
     );
   });
 
@@ -595,7 +595,7 @@ describe('the collection dialog', () => {
     );
 
     expect(textOf(html.match(/<h2[^>]*>[\s\S]*?<\/h2>/)[0])).toBe(
-      'Edit collection Plant floor',
+      'Edit Collection Plant floor',
     );
     expect(element(html, 'collection-name')).toContain('value="Plant floor"');
     expect(element(html, 'collection-description')).toContain(
@@ -690,7 +690,7 @@ describe('the palette’s library', () => {
     });
     const list = listOf(html, 'library');
 
-    expect(groupNames(html)).toEqual(['Library', 'Built-in']);
+    expect(groupNames(html)).toEqual(['Library', 'Built-In']);
     expect(list).toContain('aria-label="Library"');
     expect(buttonIds(list)).toEqual([
       'palette-template-server',
@@ -728,7 +728,7 @@ describe('the palette’s library', () => {
       store.templates = library();
     });
 
-    expect(groupNames(html)).toEqual(['This diagram', 'Library', 'Built-in']);
+    expect(groupNames(html)).toEqual(['This Diagram', 'Library', 'Built-In']);
     expect(html.indexOf('palette-templates-diagram')).toBeLessThan(
       html.indexOf('palette-templates-library'),
     );
@@ -755,7 +755,7 @@ describe('the palette’s library', () => {
     });
     const list = listOf(html, 'preloaded:srv');
 
-    expect(groupNames(html)).toEqual(['Server: Edge kit', 'Built-in']);
+    expect(groupNames(html)).toEqual(['Server: Edge kit', 'Built-In']);
     expect(buttonIds(list)).toEqual(['palette-template-preloaded-fw']);
     expect(
       textOf(
@@ -763,9 +763,7 @@ describe('the palette’s library', () => {
           /<span id="palette-template-preloaded-fw-hint"[^>]*>[\s\S]*?<\/span>/,
         )[0],
       ),
-    ).toBe(
-      'Edge firewall From the server collection Edge kit, which is read only.',
-    );
+    ).toBe('Edge firewall From the read-only server collection Edge kit.');
   });
 
   test('each collection is a section whose header collapses it, and the palette remembers the collapsed ones', async () => {
@@ -793,7 +791,7 @@ describe('the palette’s library', () => {
       'Other Library Templates',
       'Plant',
       'One',
-      'Built-in',
+      'Built-In',
     ]);
     // The header is a button that names its section and counts its
     // templates, and says whether its list shows.
@@ -844,7 +842,7 @@ describe('the palette’s library', () => {
       store.templates = library();
     });
 
-    expect(groupNames(html)).toEqual(['This diagram', 'Library', 'Built-in']);
+    expect(groupNames(html)).toEqual(['This Diagram', 'Library', 'Built-In']);
     expect(element(html, 'palette-section-diagram')).toContain(
       'aria-expanded="true"',
     );
@@ -880,7 +878,7 @@ describe('the palette’s library', () => {
       };
     });
 
-    expect(groupNames(html)).toEqual(['This diagram', 'Built-in']);
+    expect(groupNames(html)).toEqual(['This Diagram', 'Built-In']);
     expect(textOf(element(html, 'palette-library-note'))).toBe(
       'Could not load the template library.',
     );
@@ -1125,7 +1123,7 @@ describe('the template editor on a template of the library', () => {
   const saveText = (html) => textOf(element(html, 'template-save'));
   const titleOf = (html) => textOf(html.match(/<h2[^>]*>[\s\S]*?<\/h2>/)[0]);
 
-  test('a new one: New library template, and Save to library', async () => {
+  test('a new one: New Library Template, and Save to library', async () => {
     const { html } = await render(TemplateDialog, {
       mode: 'library-new',
       template: blankTemplate(),
@@ -1160,7 +1158,7 @@ describe('the template editor on a template of the library', () => {
       },
     );
 
-    expect(titleOf(html)).toBe('Edit template PLC');
+    expect(titleOf(html)).toBe('Edit Template PLC');
     expect(saveText(html)).toBe('Save');
     expect(element(html, 'template-name')).toContain('value="PLC"');
     expect(element(html, 'template-description')).toContain(
@@ -1214,7 +1212,7 @@ describe('the library commands', () => {
 
     expect(command).toMatchObject({
       title: 'Open Node Templates library',
-      group: 'Go to',
+      group: 'Go To',
       keywords: ['template', 'library', 'collection'],
     });
     expect(command.keys).toBeUndefined();
@@ -1302,7 +1300,7 @@ describe('the library commands', () => {
       choices.slice(0, 4).map((choice) => [choice.title, choice.detail]),
     ).toEqual([
       ['Device', 'A virtual machine, container or external device'],
-      ['HMI', 'Other library templates · hmi.qc2'],
+      ['HMI', 'Other Library Templates · hmi.qc2'],
       ['PLC', 'Plant · plc.qc2'],
       ['FW', 'Server: Edge · no image'],
     ]);

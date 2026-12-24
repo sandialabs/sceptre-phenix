@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The Icon size selects, mounted and chosen from: the diagram's, in the
+// The Icon Size selects, mounted and chosen from: the diagram's, in the
 // Diagram section, and a device's, in its form. A size chosen with the
 // pointer applies at once, one stepped to with keys once the choice is made.
 
@@ -13,7 +13,7 @@ import { findNode, setIconSize } from '@/builder/model.js';
 import { sampleDocument } from './fixtures.js';
 import { actionsShown, fieldAt, mountInspector } from './inspector-mount.js';
 
-// The Diagram section on `doc`, and its Icon size select.
+// The Diagram section on `doc`, and its Icon Size select.
 async function openDiagram(doc) {
   const { wrapper, store } = await mountInspector({
     doc,
@@ -27,7 +27,7 @@ async function openDiagram(doc) {
   };
 }
 
-describe('the Inspector’s diagram Icon size', () => {
+describe('the Inspector’s diagram Icon Size', () => {
   test('chosen with the pointer applies at once, and stepped to with keys once the choice is made', async () => {
     const { doc } = sampleDocument();
     const { store, select } = await openDiagram(doc);
@@ -130,7 +130,7 @@ describe('the Inspector’s diagram Icon size', () => {
   });
 });
 
-describe('a node’s Icon size in the Inspector', () => {
+describe('a node’s Icon Size in the Inspector', () => {
   test('of a device stepped to with keys is applied once the choice is made, Diagram default too', async () => {
     const { doc, alpha } = sampleDocument();
     const { wrapper, store } = await mountInspector({ doc, element: alpha });

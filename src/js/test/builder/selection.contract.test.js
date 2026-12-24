@@ -208,7 +208,7 @@ describe('pressing one of the header’s counts', () => {
 
     expect(kindSelection(layered, 'layers')).toEqual({
       selection: null,
-      message: 'No node is on a layer. There is nothing to select.',
+      message: 'Nothing to select: no node is on a layer.',
     });
 
     // A node may name a layer that the diagram does not define.
@@ -275,7 +275,7 @@ describe('pressing one of the header’s counts', () => {
     expect(bare.networks.map((network) => network.name)).toEqual(['OT']);
     expect(kindSelection(bare, 'networks')).toEqual({
       selection: null,
-      message: 'No switch shows a network. There is nothing to select.',
+      message: 'Nothing to select: no switch shows a network.',
     });
     expect(kindSelection(bare, 'switches')).toEqual({
       selection: null,

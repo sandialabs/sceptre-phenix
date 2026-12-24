@@ -87,7 +87,7 @@ If you select another node without applying, the Inspector applies the
 valid changes and drops the rest. `Icon`, the colors and `Layer` take effect
 right away, without `Apply` (see
 [Fields That Take Effect at Once](details/editor.md#fields-that-take-effect-at-once)).
-`Custom icon…`, at the end of the `Icon` list, opens the `Custom icons`
+`Custom icon…`, at the end of the `Icon` list, opens the `Custom Icons`
 dialog (see [Templates and Icons](templates.md)).
 
 You can move a device from an included topology, but you can't change it,
@@ -121,11 +121,11 @@ Builder checks the diagram as you edit it. Each node and connection with an
 issue gets a mark on the canvas: a cross for an error, or a triangle for
 warnings only.
 
-![The Diagram checks dialog with 1 warning about eth0 of historian-01-2, with its code and Go to, above the Preflight section.](../images/builder/checks-dialog.png)
+![The Diagram Checks dialog with 1 warning about eth0 of historian-01-2, with its code and Go to, above the Preflight section.](../images/builder/checks-dialog.png)
 
 To fix an issue:
 
-1. Click the checks button. The `Diagram checks` dialog lists the errors,
+1. Click the checks button. The `Diagram Checks` dialog lists the errors,
    then the warnings.
 2. Click `Go to` beside the issue. The canvas selects its node, and the
    Inspector shows it.
@@ -144,7 +144,7 @@ way the diagram shows them (see
 
 ## Preflight
 
-`Preflight`, at the bottom of `Diagram checks`, asks the phēnix server to
+`Preflight`, at the bottom of `Diagram Checks`, asks the phēnix server to
 check the saved draft against the server and its cluster. Its four checks
 (`Host capacity`, `Networks`, `Disk images` and `Scenario apps`) write
 nothing and start no VMs or experiments.
@@ -179,7 +179,7 @@ The command palette runs commands and finds things. To open it, click
 
 ## Keyboard Shortcuts
 
-![The Keyboard shortcuts sheet with Single-key shortcuts on, Change shortcuts, Filter shortcuts, and the shortcut groups in three columns with the keys of the platform.](../images/builder/shortcuts-sheet.png)
+![The Keyboard Shortcuts sheet with Single-key shortcuts on, Change shortcuts, Filter Shortcuts, and the shortcut groups in three columns with the keys of the platform.](../images/builder/shortcuts-sheet.png)
 
 To see all the shortcuts, click `Shortcuts` in the header, or press
 <kbd>?</kbd> outside a text field. The ones you'll use most are
@@ -192,9 +192,9 @@ sheet gives any command other keys (see
 
 ## Settings
 
-![The Builder settings dialog with its Appearance, Canvas, Editing, Keyboard, Layers and Storage groups, and Reset to defaults and Done.](../images/builder/settings-dialog.png)
+![The Builder Settings dialog with its Appearance, Canvas, Editing, Keyboard, Layers and Storage groups, and Reset to defaults and Done.](../images/builder/settings-dialog.png)
 
-To open `Builder settings`, click `Settings` in the header, or press
+To open `Builder Settings`, click `Settings` in the header, or press
 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>
 (<kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>S</kbd> on macOS). Changes apply right
 away. The settings belong to your browser, not to the diagram, and stay
@@ -206,10 +206,10 @@ after you log out. For each setting and its default, see
 - <kbd>?</kbd>, <kbd>N</kbd> and the zoom keys work without <kbd>Ctrl</kbd>
   until you turn off `Single-key shortcuts` (see
   [Single-Key Shortcuts](details/palette-and-shortcuts.md#single-key-shortcuts)).
-- `Clean up…`, in `Builder settings`, deletes the published, unchanged
+- `Clean up…`, in `Builder Settings`, deletes the published, unchanged
   drafts of all users and the stored data that nothing uses (see
   [Administration](administration.md)).
-- `Edit layers…`, in the Inspector, the Node Editor, `Builder settings` and
+- `Edit layers…`, in the Inspector, the Node Editor, `Builder Settings` and
   the command palette, opens the
   [layers editor](details/editor.md#layers-editor) for the open diagram.
 - Focus mode hides the phēnix navigation bar, so Builder fills the window.

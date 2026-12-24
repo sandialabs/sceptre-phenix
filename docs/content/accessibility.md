@@ -70,7 +70,7 @@ a narrower window:
 
 The web UI follows your device's setting for reduced motion: animations and
 transitions stop, and a loading spinner stays on screen but doesn't turn.
-Builder also has `Reduce motion` in `Builder settings` (off by default), for
+Builder also has `Reduce motion` in `Builder Settings` (off by default), for
 when your device doesn't ask.
 
 ### Text Size
@@ -79,7 +79,7 @@ Besides browser zoom, the [minimega console](minimega.md#web-ui)
 has `Text size` buttons (10 to 24 pixels), and a
 [VM console](vms.md#the-console-page) shows the VM's screen at 50% to 200%
 with `Actual` in its `View` panel. Builder has zoom buttons on its canvas, and
-`Node icon size` in [Settings](builder/details/editor.md#settings).
+`Node Icon Size` in [Settings](builder/details/editor.md#settings).
 
 ## Builder
 

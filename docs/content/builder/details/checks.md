@@ -8,7 +8,7 @@
 
 `Go to` on an issue about a network goes to its switch. An issue about the
 whole diagram, or about a network with no switch, has no `Go to`. The
-`Publish diagram` dialog shows the warnings that block publishing as errors
+`Publish Diagram` dialog shows the warnings that block publishing as errors
 (see
 [What blocks publishing](publishing.md#what-blocks-publishing)). For the code
 and default severity of each issue, see [Codes](../reference.md#codes).
@@ -18,7 +18,7 @@ their own topology. A hostname that an included device also uses is still an
 error, though, and an address that it also uses is a warning.
 
 When the server doesn't list its disk images, the dialog says
-`The Builder does not check drive images, because the server did not list its disk images.`
+`Drive images are not checked: the server did not list its disk images.`
 Otherwise, a drive image that the server doesn't have is a warning.
 
 ### Rulesets and Addresses
@@ -30,7 +30,7 @@ YAML download list them too.
 | Warning | Code | Go to opens |
 | --- | --- | --- |
 | A device that isn't a Router or a Firewall has firewall rulesets, or an interface that names one. The `vrouter` app ignores them. | `device.rulesets.ignored` | The `Type` of the device |
-| An `Inbound ruleset` or `Outbound ruleset` of an interface names no ruleset of its device, so the `vrouter` app applies no firewall to that interface. | `interface.ruleset.unknown` | The ruleset field |
+| An `Inbound Ruleset` or `Outbound Ruleset` of an interface names no ruleset of its device, so the `vrouter` app applies no firewall to that interface. | `interface.ruleset.unknown` | The ruleset field |
 | An interface's address isn't a host address of its network's subnet. | `interface.ip.outside-subnet` | The `Address` |
 | No interface on a network has the network's gateway address. Interfaces of external devices and of included topologies count. | `network.gateway.unowned` | The `Gateway` of the network |
 | The subnets of two networks overlap. | `network.subnet.overlap` | The `Subnet` of the network |
@@ -54,10 +54,10 @@ the phēnix apps, so it gets no warning about its OS type, interfaces, OSPF or
 | Warning | Code | Go to opens |
 | --- | --- | --- |
 | A device has no drive under `Drives`. phēnix needs a drive to start it. This blocks publishing. | `device.drives.none` | `Add drive` under `Drives` |
-| A Router or Firewall has an OS type other than `vyatta`, `vyos` or `minirouter`, so phēnix doesn't configure its routing or firewall. phēnix still configures `linux` as Vyatta, but this is deprecated. | `device.router-os.unsupported` | `OS type` |
-| A device that isn't a Router or Firewall has static interfaces, and an OS type other than `linux`, `rhel`, `centos` or `windows`, for example `other`. phēnix writes no interface configuration for it. | `device.interfaces.unconfigured` | `OS type` |
-| A device has serial interfaces, but its OS type isn't exactly `linux`, the only one on which phēnix sets them up. | `device.serial.unconfigured` | `OS type` |
-| A device has file injections or deletions, but `Snapshot` is off, or the `Inject partition` of its first drive is 0, so phēnix doesn't apply them. | `device.injections.unapplied` | `Snapshot`, or the `Inject partition` of the drive |
+| A Router or Firewall has an OS type other than `vyatta`, `vyos` or `minirouter`, so phēnix doesn't configure its routing or firewall. phēnix still configures `linux` as Vyatta, but this is deprecated. | `device.router-os.unsupported` | `OS Type` |
+| A device that isn't a Router or Firewall has static interfaces, and an OS type other than `linux`, `rhel`, `centos` or `windows`, for example `other`. phēnix writes no interface configuration for it. | `device.interfaces.unconfigured` | `OS Type` |
+| A device has serial interfaces, but its OS type isn't exactly `linux`, the only one on which phēnix sets them up. | `device.serial.unconfigured` | `OS Type` |
+| A device has file injections or deletions, but `Snapshot` is off, or the `Inject Partition` of its first drive is 0, so phēnix doesn't apply them. | `device.injections.unapplied` | `Snapshot`, or the `Inject Partition` of the drive |
 | A Vyatta or VyOS router (OS type `vyatta`, `vyos` or `linux`) has an `ospf` interface but no `network.ospf`. The experiment doesn't start. This blocks publishing. | `device.ospf.missing` | The `Protocol` of the interface |
 | An `ospf` interface of a minirouter has an address in no area network of its `network.ospf`, or the device has no `network.ospf`. The interface is in no OSPF area. | `interface.ospf.outside-area` | The `Address` of the interface |
 | An area network of a minirouter holds the address of none of its `ospf` interfaces, so minirouter doesn't advertise it. | `device.ospf-network.unused` | The area network |

@@ -249,9 +249,9 @@ describe('Delete selected on the Layers tab', () => {
     expect(
       document.getElementById(confirm.attributes('aria-labelledby'))
         .textContent,
-    ).toBe('Delete 2 layer sets?');
+    ).toBe('Delete 2 Layer Sets?');
     expect(confirm.text()).toContain(
-      'Delete Plant zones and Office from the server? Diagrams keep their copies of the layers. You cannot undo this. Purdue Model stays because you cannot delete a built-in layer set.',
+      'This will delete Plant zones and Office from the server. Diagrams keep their copies of the layers. You cannot undo this. Purdue Model stays because you cannot delete a built-in layer set.',
     );
     expect(get(wrapper, 'confirm-accept').text()).toBe('Delete 2 layer sets');
 
@@ -345,9 +345,9 @@ describe('Delete selected on the Layers tab', () => {
     expect(
       document.getElementById(confirm.attributes('aria-labelledby'))
         .textContent,
-    ).toBe('Delete Layer Set ${deleting.set.name}?');
+    ).toBe('Delete Layer Set Plant zones?');
     expect(confirm.text()).toContain(
-      'Delete Plant zones from the server? Diagrams keep their copies of its layers.',
+      'This will delete the layer set from the server. Diagrams keep their copies of its layers.',
     );
   });
 });

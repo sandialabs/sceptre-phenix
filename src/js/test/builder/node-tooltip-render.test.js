@@ -66,7 +66,7 @@ describe('the node info tooltip', () => {
     expect(texts(wrapper, '.builder-info__label')).toEqual([
       'Description',
       'Interfaces',
-      'OS type',
+      'OS Type',
     ]);
     expect(texts(wrapper, '.builder-info__line')).toEqual([
       'Jump <host> & bastion',

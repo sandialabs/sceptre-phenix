@@ -338,7 +338,7 @@ describe('a draft card', () => {
     expect(buttons(card)).toEqual(['draft-delete']);
     expect(card).toContain('Created by erin');
     expect(card).toMatch(
-      /data-testid="draft-damaged-x1"[\s\S]*?You cannot open this draft, because the Builder cannot read it\./,
+      /data-testid="draft-damaged-x1"[\s\S]*?Cannot open this draft\. A newer version of phēnix may have saved it\./,
     );
     expect(tag(panel, 'data-testid="draft-delete-x2"')).toContain(
       'aria-label="Delete Damaged draft"',

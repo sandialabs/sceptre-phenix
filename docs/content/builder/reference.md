@@ -14,8 +14,8 @@ The save state sits next to `Draft History` in the editor toolbar (see
 | All changes saved | The server has all your changes. | Nothing. |
 | Saving changes, Saving 2 changes | Builder is sending changes. | Wait. |
 | 2 unsaved changes | Changes are waiting to be sent. | Wait, or press <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on macOS) to `Save now`. |
-| Offline: 1 change kept on this device. Saving retries automatically. | The server can't be reached or didn't answer in time. This browser keeps your changes. | Keep working. See [Working offline](details/drafts.md#working-offline). |
-| Offline: 2 changes not stored anywhere yet. Keep this tab open. Saving retries automatically. | The server can't be reached, and the browser can't store the changes. | Keep the tab open until it says All changes saved. |
+| Offline: 1 change kept in this browser. Saving retries automatically. | The server can't be reached or didn't answer in time. This browser keeps your changes. | Keep working. See [Working offline](details/drafts.md#working-offline). |
+| Offline: 2 changes kept only in this tab. Keep it open. Saving retries automatically. | The server can't be reached, and the browser can't store the changes. | Keep the tab open until it says All changes saved. |
 | Offline: no unsaved changes | The server can't be reached, and nothing is waiting. | Nothing. |
 | 1 change not saved yet. Choose which changes to save. | Another tab of this browser has changes to this draft. | See [Same draft in multiple tabs](details/drafts.md#same-draft-in-multiple-tabs). |
 | Merging your changes with the server version… | Someone saved a newer version first, and Builder is merging it with yours. | Wait. See [Draft merging](details/drafts.md#draft-merging). |
@@ -23,15 +23,15 @@ The save state sits next to `Draft History` in the editor toolbar (see
 | Not saved: you chose another tab's changes | In another tab of this browser, you chose to save that tab's changes. | Nothing. Builder keeps this tab's changes as a new draft. |
 | Could not save: someone deleted this draft from the server. Select Download to keep a copy of the diagram. | Another user deleted the draft. | Click `Download` (see [Downloading](details/import-upload-download.md#downloading)), then upload the file as a new draft. |
 | You cannot save changes to this draft | Your role no longer includes Builder. | Ask an administrator for Builder access (see [Permissions](details/administration.md#permissions)). Click `Download` to keep a copy. |
-| Could not save your last change. … When you fix the diagram, the Builder saves it again. | The server refused the diagram, for example for two devices with one hostname. The message names the error. | Fix it (see [Checks and warnings](details/checks.md#checks-and-warnings)). The next change saves the diagram. |
-| Could not save your last undo or redo: the server no longer keeps that step. … | You undid or redid to a snapshot that the server deleted, such as one past the limit of 50. | Nothing. Your next edit saves the diagram as shown. |
-| Could not save. … Remove part of the diagram, or select Download to keep a copy. | The diagram is too large for the server to save. The message says why. | Remove part of the diagram, or click `Download` to keep a copy. |
+| Could not save your last change. … Fix the diagram to save it again. | The server refused the diagram, for example for two devices with one hostname. The message names the error. | Fix it (see [Checks and warnings](details/checks.md#checks-and-warnings)). The next change saves the diagram. |
+| Could not save your last undo or redo: the server no longer has that snapshot. … | You undid or redid to a snapshot that the server deleted, such as one past the limit of 50. | Nothing. Your next edit saves the diagram as shown. |
+| Could not save. … Delete part of the diagram, or select Download to keep a copy. | The diagram is too large for the server to save. The message says why. | Remove part of the diagram, or click `Download` to keep a copy. |
 | Could not save your changes. … Saving retries automatically. | The server refused the save for another reason, which the message names. | Wait, or click `Retry saving`. |
 
 `Retry saving` shows up when you're offline, or when another try can fix a
 failed save. It sends the waiting changes right away.
 
-![The toolbar with the save state Offline: 1 change kept on this device. Saving retries automatically., and the Retry saving button.](../images/builder/save-state-offline.png)
+![The toolbar with the save state Offline: 1 change kept in this browser. Saving retries automatically., and the Retry saving button.](../images/builder/save-state-offline.png)
 
 ## Keyboard Shortcuts
 
@@ -57,8 +57,8 @@ can give any command other keys (see
 | Select all | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>A</kbd> | <kbd>⌘</kbd>+<kbd>A</kbd> |
 | Clear selection | Canvas | <kbd>Esc</kbd> | <kbd>esc</kbd> |
 | Select or deselect the focused item | Canvas | <kbd>Enter</kbd> or <kbd>Space</kbd> | <kbd>↩</kbd> or <kbd>Space</kbd> |
-| Add the focused item to the selection, or remove it from the selection | Canvas | <kbd>Shift</kbd>+<kbd>Enter</kbd> | <kbd>⇧</kbd>+<kbd>↩</kbd> |
-| Move to the nearest node in the direction of the arrow key | Canvas | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> |
+| Add the focused item to the selection, or remove it | Canvas | <kbd>Shift</kbd>+<kbd>Enter</kbd> | <kbd>⇧</kbd>+<kbd>↩</kbd> |
+| Move to the nearest node in that direction | Canvas | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> |
 | Move through the connections of the focused node | Canvas | <kbd>PgDn</kbd> or <kbd>PgUp</kbd> | <kbd>⇟</kbd> or <kbd>⇞</kbd> |
 | Move the selected nodes 10 pixels | Canvas | <kbd>Shift</kbd> with an arrow key | <kbd>⇧</kbd> with an arrow key |
 | Resize the selected group, note, shape or icon 10 pixels | Canvas | <kbd>Alt</kbd>+<kbd>Shift</kbd> with an arrow key | <kbd>⌥</kbd>+<kbd>⇧</kbd> with an arrow key |
@@ -103,25 +103,25 @@ drafts page, see
 
 ## Publish Hints and Buttons
 
-In the `Publish diagram` dialog, the hint under `Topology name` says what
+In the `Publish Diagram` dialog, the hint under `Topology Name` says what
 publishing will do with that name, and the button names the action. The hint
-under `Experiment name` works the same way (see
+under `Experiment Name` works the same way (see
 [Create or update](details/publishing.md#create-or-update)).
 
 | Hint | Button |
 |---|---|
 | "Publishing creates a new topology." | `Create topology` |
 | "A topology with this name exists. Publishing updates it." | `Update topology` |
-| "A topology with this name already exists. This diagram cannot update it. …" | None: Builder won't publish. Enter another name. |
-| "A topology with this name changed after this diagram published it. Publishing would overwrite that change. …" | None: Builder won't publish. See [Publishing again](details/publishing.md#publishing-again). |
-| "… This diagram replaces its legacy Builder diagram." or "… Builder could not read its legacy Builder diagram. Publishing removes it." | `Update topology`. See [Replacing a legacy Builder diagram](details/publishing.md#replacing-a-legacy-builder-diagram). |
+| "A topology with this name already exists, and this draft cannot update it. …" | None: Builder won't publish. Enter another name. |
+| "A topology with this name changed after this draft published it, so publishing would overwrite that change. …" | None: Builder won't publish. See [Publishing again](details/publishing.md#publishing-again). |
+| "… This diagram replaces its legacy Builder diagram." or "… The import could not read its legacy Builder diagram, so publishing removes it." | `Update topology`. See [Replacing a legacy Builder diagram](details/publishing.md#replacing-a-legacy-builder-diagram). |
 
 ## Publish Results
 
 After a publish, the dialog lists each stage and its result (see
 [The result](details/publishing.md#the-result)).
 
-![The Publish diagram dialog after publishing: Published. Every stage succeeded., with the document, topology, scenario and draft stages, and Close.](../images/builder/publish-result.png)
+![The Publish Diagram dialog after publishing: Published. Every stage succeeded., with the document, topology, scenario and draft stages, and Close.](../images/builder/publish-result.png)
 
 | Stage | What it is | Results |
 |---|---|---|
@@ -304,7 +304,7 @@ Each warning and error is an issue with these fields:
 [Codes](#codes) gives the default severity of each code. Some issues block
 only publishing, such as an interface without a VLAN. A draft may keep them,
 so the editor shows them as warnings on the canvas, and the
-`Publish diagram` dialog shows them as errors.
+`Publish Diagram` dialog shows them as errors.
 
 An unknown key in an object of the document (`document.field.unknown`) is an
 issue at its path. A value of the wrong type is an issue only where the
@@ -322,13 +322,13 @@ When a Builder route refuses a request, the JSON body gives the code in
 ```json
 {
   "code": "publish.blocked",
-  "message": "topology lab cannot be published: interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or type a VLAN for it",
-  "cause": "validating topology projection: interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or type a VLAN for it",
+  "message": "cannot publish topology lab: Interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or enter a VLAN for it",
+  "cause": "validating topology projection: interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or enter a VLAN for it",
   "issues": [
     {
       "code": "interface.vlan.missing",
       "severity": "error",
-      "message": "interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or type a VLAN for it",
+      "message": "interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or enter a VLAN for it",
       "path": "nodes[2].device.spec.network.interfaces[1]",
       "nodeId": "4113dfc0-f4be-57f9-8115-6cecd1f1aea3",
       "field": "spec.network.interfaces.1.vlan"

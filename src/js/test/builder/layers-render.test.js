@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import BuilderLayerSets from '@/components/builder/BuilderLayerSets.vue';
 import LayersDialog from '@/components/builder/dialogs/LayersDialog.vue';
+import { formatTimestamp } from '@/builder/format.js';
 
 import { attribute, sampleDocument, tagOf, tags, textOf } from './fixtures.js';
 import { renderWithStore } from './render.js';
@@ -113,7 +114,7 @@ describe('the layers editor of a diagram', () => {
     const update = await render(LayersDialog, { doc, sets: [PLANT] });
 
     expect(textOf(update)).toContain(
-      'Layer set Plant has a newer version, 3. This diagram has a copy of version 2.',
+      'Layer set Plant has a newer version, 3. This diagram has version 2.',
     );
     expect(tagOf(update, 'layers-update')).toBeTruthy();
     expect(tagOf(update, 'layers-unlink')).toBeTruthy();
@@ -129,7 +130,7 @@ describe('the layers editor of a diagram', () => {
     });
 
     expect(textOf(changed)).toContain(
-      'Linked to layer set Plant, version 3. You changed the layers in this diagram after the copy.',
+      'Linked to layer set Plant, version 3, with changes in this diagram.',
     );
     expect(tagOf(changed, 'layers-save-to-set')).toBeTruthy();
     expect(tagOf(changed, 'layers-update')).toBeFalsy();
@@ -187,7 +188,7 @@ describe('the layers editor of a layer set', () => {
       sets: [PURDUE],
     });
 
-    expect(textOf(html)).toContain('Layer set Purdue Model');
+    expect(textOf(html)).toContain('Layer Set Purdue Model');
     expect(tagOf(html, 'layers-builtin')).toBeTruthy();
     expect(tagOf(html, 'layers-set-name')).toContain('readonly');
     expect(tagOf(html, 'layers-save')).toBeFalsy();
@@ -202,7 +203,7 @@ describe('the layers editor of a layer set', () => {
       sets: [PLANT],
     });
 
-    expect(textOf(html)).toContain('Edit layer set Plant');
+    expect(textOf(html)).toContain('Edit Layer Set Plant');
     expect(attribute(tagOf(html, 'layers-set-name'), 'value')).toBe('Plant');
     expect(attribute(tagOf(html, 'layers-set-icon'), 'aria-label')).toBe(
       'Icon of the layer set: PLC',
@@ -224,7 +225,7 @@ describe('the layers editor of a layer set', () => {
       sets: [],
     });
 
-    expect(textOf(html)).toContain('New layer set');
+    expect(textOf(html)).toContain('New Layer Set');
     expect(html.match(/data-testid="layer-row"/g)).toHaveLength(7);
     expect(attribute(tagOf(html, 'layers-set-name'), 'value') || '').toBe('');
   });
@@ -253,7 +254,7 @@ describe('the Layers tab', () => {
     const plant = cardOf(html, 'plant');
 
     expect(textOf(purdue)).toContain('Purdue Model Built-in');
-    expect(textOf(purdue)).toContain('2 layers. Read only.');
+    expect(textOf(purdue)).toContain('2 layers. Read-only.');
     expect(textOf(purdue)).toContain('L5 Enterprise L0 Process');
     expect(textOf(purdue)).not.toContain('6 – ');
     expect(purdue).toContain('aria-label="View Purdue Model"');
@@ -261,7 +262,9 @@ describe('the Layers tab', () => {
     expect(purdue).toContain('aria-label="Set default: Purdue Model"');
 
     expect(textOf(plant)).toContain('Plant Default');
-    expect(textOf(plant)).toContain('Changed by bob on');
+    expect(textOf(plant)).toContain(
+      `Updated ${formatTimestamp(PLANT.updated)} by bob`,
+    );
     expect(plant).toContain('aria-label="Edit Plant"');
     expect(plant).toContain('aria-label="Delete Plant"');
     expect(plant).toContain('aria-label="Clear default: Plant"');

@@ -395,7 +395,9 @@ describe('the layer set library in the store', () => {
         httpError(412, 'layerset.stale'),
         'save the layer set',
       ),
-    ).toMatch(/^Could not save the layer set\. Someone changed the layer set/);
+    ).toMatch(
+      /^Could not save the layer set\. The layer set changed on the server\./,
+    );
     expect(
       store.describeLayerSetError(new LayerSetError('No.'), 'save it'),
     ).toBe('Could not save it. No.');
@@ -572,7 +574,7 @@ describe('the open diagram’s copy of a layer set', () => {
   test('is unlinked in one step, and keeps its layers', () => {
     store.applyLayerSet('plant');
     expect(store.unlinkLayerSet()).not.toBeNull();
-    expect(announced.at(-1)).toBe('Removed the link to layer set Plant');
+    expect(announced.at(-1)).toBe('Unlinked the layers from layer set Plant');
     expect(store.layerSetLink.status).toBe('unlinked');
     expect(store.doc.layers).toHaveLength(2);
     expect(store.unlinkLayerSet()).toBeNull();

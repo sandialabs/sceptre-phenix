@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The Custom icons dialog and its Upload icon…, mounted and used: Use,
+// The Custom Icons dialog and its Upload icon…, mounted and used: Use,
 // Rename, Add to server, the rows' keys and selection, the batches, and an
 // upload.
 
@@ -138,7 +138,7 @@ const svgFile = (name) =>
     type: 'image/svg+xml',
   });
 
-describe('the Custom icons dialog', () => {
+describe('the Custom Icons dialog', () => {
   test('reads the library when it opens, and Use gives the field the chosen icon', async () => {
     const { wrapper, library } = openDialog();
 
@@ -209,7 +209,7 @@ describe('the Custom icons dialog', () => {
 
     expect(library.rename).toHaveBeenCalledWith('hmi', 'panel');
     expect(statusOf(wrapper)).toBe(
-      'Renamed hmi to panel. hmi keeps working as another name of it.',
+      'Renamed hmi to panel. hmi still works as another name.',
     );
     expect(document.activeElement).toBe(
       button(wrapper, 'Rename panel').element,
@@ -273,7 +273,7 @@ describe('the Custom icons dialog', () => {
   });
 });
 
-describe('the Custom icons dialog’s lists', () => {
+describe('the Custom Icons dialog’s lists', () => {
   // Three copies that the server lacks, so each can be selected.
   const COPIES = ['plc', 'rtu', 'tank'].map((name) => ({ name, data: OTHER }));
 

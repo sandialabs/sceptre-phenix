@@ -366,7 +366,7 @@ describe('the custom icons a Builder file carries', () => {
 
     expect(one.doc).not.toHaveProperty('icons');
     expect(one.note).toBe(
-      "It does not carry the custom icon plc. The server's icon library does not have it. The nodes that name it show their built-in icon.",
+      "It does not carry the custom icon plc, because the server's icon library does not have it. Nodes that use it show their built-in icon.",
     );
 
     // Without a library, only the diagram's own copies are carried.
@@ -377,7 +377,7 @@ describe('the custom icons a Builder file carries', () => {
 
     expect(two.doc.icons).toEqual({ valve: { data: OWN } });
     expect(two.note).toBe(
-      "It does not carry the custom icons plc and hmi. The server's icon library does not have them. The nodes that name them show their built-in icon.",
+      "It does not carry the custom icons plc and hmi, because the server's icon library does not have them. Nodes that use them show their built-in icon.",
     );
   });
 
@@ -392,7 +392,7 @@ describe('the custom icons a Builder file carries', () => {
     const doc = devicesNaming(['plc', 'hmi', 'gone']);
 
     expect(pictureIconNote(doc, library)).toBe(
-      'The Builder could not read the image of the custom icon hmi. The picture does not show it. Try again later.',
+      'Could not read the image of the custom icon hmi, so the picture does not show it. Try again later.',
     );
     // The diagram's own copy is drawn.
     expect(
@@ -408,18 +408,18 @@ describe('the custom icons a Builder file carries', () => {
     };
 
     expect(pictureIconNote(withIconNode, library)).toBe(
-      'The Builder could not read the images of the custom icons hmi and valve. The picture does not show them. Try again later.',
+      'Could not read the images of the custom icons hmi and valve, so the picture does not show them. Try again later.',
     );
     // Without node icons, only icon nodes draw theirs.
     expect(
       pictureIconNote(withIconNode, library, { showNodeIcons: false }),
     ).toBe(
-      'The Builder could not read the image of the custom icon valve. The picture does not show it. Try again later.',
+      'Could not read the image of the custom icon valve, so the picture does not show it. Try again later.',
     );
     expect(pictureIconNote(doc, library, { showNodeIcons: false })).toBe('');
     // A draw.io download names the file.
     expect(pictureIconNote(doc, library, { subject: 'file' })).toBe(
-      'The Builder could not read the image of the custom icon hmi. The file does not show it. Try again later.',
+      'Could not read the image of the custom icon hmi, so the file does not show it. Try again later.',
     );
   });
 
@@ -437,8 +437,8 @@ describe('the custom icons a Builder file carries', () => {
 
     expect(Object.keys(doc.icons)).toEqual(names.slice(0, MAX_DOCUMENT_ICONS));
     expect(note).toBe(
-      "It does not carry the custom icon gone. The server's icon library does not have it. The nodes that name it show their built-in icon. " +
-        `It carries at most ${MAX_DOCUMENT_ICONS} custom icons. It does not carry ${first} and ${second}.`,
+      "It does not carry the custom icon gone, because the server's icon library does not have it. Nodes that use it show their built-in icon. " +
+        `It carries at most ${MAX_DOCUMENT_ICONS} custom icons, so it does not carry ${first} and ${second}.`,
     );
   });
 });
@@ -958,7 +958,7 @@ describe('savers', () => {
 
   test('an image is refused without a canvas element', async () => {
     await expect(exportImage({ doc: {}, toPng: vi.fn() })).rejects.toThrow(
-      'No canvas element to download.',
+      'The canvas is not ready.',
     );
   });
 
@@ -1047,13 +1047,13 @@ describe('savers', () => {
         fileName: 'lab.topology.yaml',
         warnings: ['device "a" carries a node spec with hostname "b"'],
         publishBlockers: [
-          'interface "eth1" of device "a" has no VLAN: connect it to a network, or type a VLAN for it',
+          'interface "eth1" of device "a" has no VLAN: connect it to a network, or enter a VLAN for it',
         ],
       }),
     ).toBe(
       'Saved lab.topology.yaml. Device "a" carries a node spec with hostname "b". ' +
         'You cannot publish this topology yet. Interface "eth1" of device "a" has no VLAN: ' +
-        'connect it to a network, or type a VLAN for it.',
+        'connect it to a network, or enter a VLAN for it.',
     );
   });
 
@@ -1062,14 +1062,14 @@ describe('savers', () => {
       describeTopologyExport({
         fileName: 'lab.topology.yaml',
         publishBlockers: [
-          'interface "eth1" of device "a" has no VLAN: connect it to a network, or type a VLAN for it',
+          'interface "eth1" of device "a" has no VLAN: connect it to a network, or enter a VLAN for it',
           'IP address 10.0.0.5 is used by interface "eth0" of device "a" and interface "eth0" of device "b"',
         ],
       }),
     ).toBe(
       'Saved lab.topology.yaml. ' +
         'You cannot publish this topology yet. Interface "eth1" of device "a" has no VLAN: ' +
-        'connect it to a network, or type a VLAN for it. ' +
+        'connect it to a network, or enter a VLAN for it. ' +
         'IP address 10.0.0.5 is used by interface "eth0" of device "a" and interface "eth0" of device "b".',
     );
   });

@@ -25,9 +25,9 @@ users work as `global-admin`.
 Builder hides or disables each control that a role doesn't allow, and the
 server checks each request anyway. Without `builder` `use`, there's no
 `Builder` link in the navigation bar, and `/builder` says "Your role does
-not include the Builder."
+not include Builder."
 
-![The Builder page of a role without Builder: Your role does not include the Builder.](../images/builder/no-builder.png)
+![The Builder page of a role without Builder: Your role does not include Builder.](../images/builder/no-builder.png)
 
 ### The Builder Role
 

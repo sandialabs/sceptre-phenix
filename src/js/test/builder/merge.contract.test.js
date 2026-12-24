@@ -778,7 +778,7 @@ describe('mergeDocuments', () => {
     expect(Object.fromEntries(labels)).toEqual({
       'grid.size': 'Grid size',
       layout: 'Diagram layout',
-      'source.name': 'Source Name',
+      'source.name': 'Source name',
     });
     // What only one side changed merges.
     expect(result.doc.grid.enabled).toBe(false);
@@ -1006,7 +1006,7 @@ describe('interfaces and the connections that use them', () => {
       kind: 'removed-theirs',
       label: 'bravo',
       mineText: 'keep bravo with your changes',
-      theirsText: 'delete bravo and drop your connection to it',
+      theirsText: 'delete bravo and your connection to it',
       summary: expect.stringMatching(
         /^They deleted bravo\. You changed .+ and connected it\.$/,
       ),
@@ -1028,7 +1028,7 @@ describe('interfaces and the connections that use them', () => {
       },
     ]);
     expect(droppedText(dropped.dropped)).toBe(
-      `Dropped the connection from bravo to ${nodeLabel(sw)}: someone deleted the device or interface that it connects.`,
+      `Deleted the connection from bravo to ${nodeLabel(sw)}: someone deleted the device or interface that it connects.`,
     );
     // theirs is what a merge with no choice keeps.
     expect(result.dropped).toEqual(dropped.dropped);
@@ -1048,7 +1048,7 @@ describe('interfaces and the connections that use them', () => {
 
     expect(mirrored).toMatchObject({
       kind: 'removed-mine',
-      mineText: 'delete bravo and drop their connection to it',
+      mineText: 'delete bravo and their connection to it',
       theirsText: 'keep bravo with their changes',
     });
   });
@@ -1066,7 +1066,7 @@ describe('interfaces and the connections that use them', () => {
 
     expect(clash).toMatchObject({
       kind: 'removed-mine',
-      mineText: `delete ${name} and drop their connection to it`,
+      mineText: `delete ${name} and their connection to it`,
       theirsText: `keep ${name} with their connection`,
       summary: `You deleted ${name}. They connected it.`,
     });
@@ -1091,7 +1091,7 @@ describe('interfaces and the connections that use them', () => {
       kind: 'removed-theirs',
       label: 'bravo interface eth0',
       mineText: 'keep bravo interface eth0 with your connection',
-      theirsText: 'remove bravo interface eth0 and drop your connection to it',
+      theirsText: 'remove bravo interface eth0 and your connection to it',
       summary: 'They removed bravo interface eth0. You connected it.',
     });
 
@@ -1279,16 +1279,14 @@ describe('groups and the nodes in them', () => {
         label: 'A group',
         mineText: 'B',
         theirsText: 'no group',
-        summary:
-          'You put A in B. They put B inside A. Builder cannot keep both.',
+        summary: 'You put A in B. They put B inside A. Only one can be kept.',
       }),
       expect.objectContaining({
         key: keyB,
         label: 'B group',
         mineText: 'no group',
         theirsText: 'A',
-        summary:
-          'They put B in A. You put A inside B. Builder cannot keep both.',
+        summary: 'They put B in A. You put A inside B. Only one can be kept.',
       }),
     ]);
 
@@ -1347,7 +1345,7 @@ describe('groups and the nodes in them', () => {
         ],
       }),
     ).toBe(
-      'Dropped the connection from a to b: someone deleted the device or interface that it connects. Moved x out of G and y out of H: someone deleted their groups. Moved G out of H: groups cannot be inside each other.',
+      'Deleted the connection from a to b: someone deleted the device or interface that it connects. Moved x out of G and y out of H: someone deleted their groups. Moved G out of H: groups cannot be inside each other.',
     );
   });
 });
@@ -1392,14 +1390,14 @@ describe('merge helpers', () => {
   // conflict note counts fields, as the merge dialog does.
   test('the conflict note counts the fields that clash, not changes', () => {
     expect(clashNote(2, 'alice')).toBe(
-      'You and alice changed 2 fields differently. Review and merge to choose which version to keep.',
+      'You and alice changed 2 fields differently. Select Review and merge to choose which to keep.',
     );
     expect(clashNote(1, 'another editor')).toBe(
-      'You and another editor changed 1 field differently. Review and merge to choose which version to keep.',
+      'You and another editor changed 1 field differently. Select Review and merge to choose which to keep.',
     );
     expect(clashNote(2, 'alice')).not.toMatch(/\bchanges?\b/);
     expect(clashNote(0, 'another tab')).toBe(
-      "Builder cannot merge your changes and another tab's as they are. Review and merge shows why.",
+      "Your changes and another tab's cannot be merged as they are. Review and merge shows why.",
     );
   });
 });

@@ -125,7 +125,7 @@ describe('diagram checks', () => {
     };
     const issues = validateDocument(doc);
     const of = (hostname, other) =>
-      `IP address 10.0.0.5 of interface "eth0" of "${hostname}" on VLAN "EXP" is also the address of interface "eth0" of "${other}"`;
+      `interface "eth0" of "${hostname}" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "${other}"`;
 
     expect(nodeIssueSummaries(doc, issues).get(alpha.id)).toEqual({
       level: 'warning',
@@ -169,7 +169,7 @@ describe('diagram checks', () => {
       level: 'error',
       text:
         '1 error: duplicate hostname "alpha" (also device alpha #1). ' +
-        '1 warning: interface "eth0" of "alpha" is not connected to a network and has no VLAN. Thus you cannot publish the interface. Connect it, or type a VLAN for it.',
+        '1 warning: interface "eth0" of "alpha" is not connected to a network and has no VLAN, which blocks publishing. Connect it, or enter a VLAN for it.',
     });
     expect(marks.get(alpha.id)).toEqual({
       level: 'warning',
@@ -356,7 +356,7 @@ describe('the one shape of an issue', () => {
     expect(
       responseIssues({
         code: 'invalid-document',
-        message: 'invalid builder document',
+        message: 'invalid Builder document',
         issues: [
           {
             path: 'nodes[1].device.hostname',
@@ -656,7 +656,7 @@ describe('the lists of checks', () => {
     // publishing refuses the topology (builderCodedError in web/builder.go).
     const body = {
       cause: `validating topology projection: ${message}`,
-      message: `phenix cannot publish topology Sample: ${message}`,
+      message: `cannot publish topology Sample: ${message}`,
       code: 'publish.blocked',
       issues: [
         {
@@ -716,7 +716,7 @@ describe('what a dry run of a publication adds to the checks', () => {
       code: 'interface.vlan.missing',
       severity: 'error',
       message:
-        'interface "eth0" of device "bravo" has no VLAN: connect it to a network, or type a VLAN for it',
+        'interface "eth0" of device "bravo" has no VLAN: connect it to a network, or enter a VLAN for it',
       path: `nodes[${index}].device.spec.network.interfaces[0]`,
       nodeId: bravo.id,
       field: 'spec.network.interfaces.0.vlan',

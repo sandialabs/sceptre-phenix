@@ -81,7 +81,7 @@ describe('the Download dialog', () => {
     }));
 
     expect(textOf(fieldset)).toMatch(
-      /^Builder package The package is one file\. It holds the diagram/,
+      /^Builder Package One file with the diagram and a list of what it needs/,
     );
     expect(ticks).toEqual([
       {
@@ -106,7 +106,7 @@ describe('the Download dialog', () => {
       },
     ]);
     expect(fieldset).toMatch(
-      /<label for="download-package-format"[^>]*>Package format<\/label>/,
+      /<label for="download-package-format"[^>]*>Package Format<\/label>/,
     );
     expect(
       [...fieldset.matchAll(/<option value="([a-z]+)"/g)].map(

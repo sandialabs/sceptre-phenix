@@ -14,7 +14,7 @@ doesn't apply says why, for example
 `Unavailable: There is no earlier layout to restore.`
 
 - Some commands also match other words. For example, type `export` to see
-  every download format. Each one opens the `Download diagram` dialog and
+  every download format. Each one opens the `Download Diagram` dialog and
   starts that download (see
   [Downloading](import-upload-download.md#downloading)).
 - A command marked `›` has a second step. For example, `Add device` then
@@ -78,7 +78,7 @@ To find the historian by name:
    Inspector shows it.
 
 If the zoom is below 60% when you go to a node, the canvas zooms to 100%, or
-to your `Zoom when a diagram opens` percentage when that's larger. From 60%
+to your `Zoom When a Diagram Opens` percentage when that's larger. From 60%
 up, the zoom stays the same, and the canvas only moves the node into view.
 `Go to network` and `Go to` in the checks work the same way.
 
@@ -97,7 +97,7 @@ select its devices.
 
 The default shortcuts are in the
 [Reference](../reference.md#keyboard-shortcuts). In the shortcuts sheet, type
-in `Filter shortcuts` to find an action or a key, such as `G`.
+in `Filter Shortcuts` to find an action or a key, such as `G`.
 
 <kbd>N</kbd> on the canvas adds a plain device in the visible part of the
 canvas, and moves focus to it. Commands such as `Reset view` have no keys
@@ -144,8 +144,8 @@ You can give any command other keys, or no keys. For example, to run
 
 1. Click `Shortcuts` in the header.
 2. Click `Change shortcuts`. The sheet changes to
-   `Change keyboard shortcuts` and lists all commands.
-3. In `Filter shortcuts`, type `reset view`.
+   `Change Keyboard Shortcuts` and lists all commands.
+3. In `Filter Shortcuts`, type `reset view`.
 4. On the `Reset view` row, click `Change`. The row says
    `Press the new shortcut`.
 5. Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. The row shows the
@@ -153,7 +153,7 @@ You can give any command other keys, or no keys. For example, to run
 6. Press <kbd>Enter</kbd>, or click `Keep`.
 7. Click `Done`, then close the sheet.
 
-![The Change keyboard shortcuts sheet filtered by reset view: the Reset view row shows Option Shift R, with Keep and Cancel.](../../images/builder/shortcuts-customize.png)
+![The Change Keyboard Shortcuts sheet filtered by reset view: the Reset view row shows Option Shift R, with Keep and Cancel.](../../images/builder/shortcuts-customize.png)
 
 If another command already uses the keys, the row says so, for example that
 <kbd>Ctrl</kbd>+<kbd>G</kbd> already runs `Group selection`. Click

@@ -172,7 +172,7 @@ describe('the layers of a diagram', () => {
     expect(layerLabelProblem(undefined)).toBe('Enter a label for the layer.');
     expect(layerLabelProblem('é'.repeat(32))).toBe('');
     expect(layerLabelProblem('é'.repeat(33))).toBe(
-      'A layer label holds at most 64 bytes in UTF-8.',
+      'A layer label can be at most 64 bytes.',
     );
     expect(layerLabelProblem('Basic\tcontrol')).toBe(
       'A layer label cannot contain control characters, such as a tab.',
@@ -188,7 +188,7 @@ describe('the layers of a diagram', () => {
           label: `L${id}`,
         })),
       ),
-    ).toBe('A diagram has at most 32 layers.');
+    ).toBe('A diagram can have at most 32 layers.');
     expect(layersProblem([{ id: 100, label: 'Top' }])).toBe(
       'A layer ID is an integer from 0 to 99.',
     );

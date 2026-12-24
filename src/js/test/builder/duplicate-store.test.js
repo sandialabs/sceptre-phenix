@@ -146,9 +146,7 @@ describe('Duplicate draft', () => {
   test('says why a draft that cannot be read is not copied, and changes nothing', async () => {
     const before = store.doc;
 
-    api.getDraft.mockRejectedValueOnce(
-      refusal(404, 'phenix cannot find draft d1'),
-    );
+    api.getDraft.mockRejectedValueOnce(refusal(404, 'draft d1 not found'));
 
     expect(await store.duplicateDraft({ id: 'd1' })).toBeNull();
     expect(store.error).toMatch(/^Could not read the draft to copy\./);

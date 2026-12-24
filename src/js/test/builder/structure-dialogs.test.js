@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The Add a connection and Move to a group forms (structureForms.js) and
+// The Add a Connection and Move to a Group forms (structureForms.js) and
 // dialogs, rendered on the server. Focus and keys are left to e2e.
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -126,7 +126,7 @@ describe('the commands that open the dialogs', () => {
   });
 });
 
-describe('the Add a connection form', () => {
+describe('the Add a Connection form', () => {
   test('starts from the selection: a selected device and a selected switch', () => {
     const { doc, sw, bravo } = sampleDocument();
     const { form } = useConnectForm(
@@ -173,12 +173,12 @@ describe('the Add a connection form', () => {
       useConnectForm(store);
 
     expect(submit()).toEqual({ done: false, focus: 'connect-device' });
-    expect(message.value).toBe('Choose a device and a switch.');
+    expect(message.value).toBe('Select a device and a switch.');
     expect([missingDevice.value, missingSwitch.value]).toEqual([true, true]);
 
     // The message follows the fields as they are filled in.
     form.deviceId = bravo.id;
-    expect(message.value).toBe('Choose a switch.');
+    expect(message.value).toBe('Select a switch.');
     expect(missingDevice.value).toBe(false);
     expect(submit()).toEqual({ done: false, focus: 'connect-switch' });
     expect(store.connect).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe('the Add a connection form', () => {
 
     noSwitch.submit();
     expect(noSwitch.message.value).toBe(
-      'Choose a device. Add a switch to the diagram first.',
+      'Select a device. Add a switch to the diagram first.',
     );
   });
 
@@ -274,7 +274,7 @@ describe('the Add a connection form', () => {
   });
 });
 
-describe('the Move to a group form', () => {
+describe('the Move to a Group form', () => {
   test('starts on the first selected node, in the group it is in', () => {
     const { doc, alpha, group } = groupedDocument();
     const { form } = useRegroupForm(formStore(doc, { selected: [alpha.id] }));
@@ -323,7 +323,7 @@ describe('the Move to a group form', () => {
     const { form, submit, error } = useRegroupForm(store);
 
     expect(submit()).toEqual({ done: false, focus: '' });
-    expect(error.text).toBe('alpha is in Lab already.');
+    expect(error.text).toBe('alpha is already in Lab.');
 
     // Choosing another node shows the group it is in, none, and takes the
     // message away.
@@ -332,7 +332,7 @@ describe('the Move to a group form', () => {
     expect(form.groupId).toBe('');
     expect(error.text).toBe('');
     submit();
-    expect(error.text).toBe('bravo is in no group already.');
+    expect(error.text).toBe('bravo is not in a group.');
     expect(store.setParent).not.toHaveBeenCalled();
   });
 
@@ -380,7 +380,7 @@ describe('the Move to a group form', () => {
     store.editRefusal = '';
     store.setParent.mockReturnValueOnce(null);
     expect(submit().done).toBe(false);
-    expect(error.text).toBe('The Builder did not move bravo.');
+    expect(error.text).toBe('Could not move bravo.');
     expect(error.seq).toBe(seq + 1);
     expect(store.doc).toEqual(doc);
   });
@@ -656,7 +656,7 @@ describe('Add connection and Move to group', () => {
 });
 
 describe('the dialogs, as rendered', () => {
-  test('Add a connection is a labelled dialog that starts from the selection', async () => {
+  test('Add a Connection is a labelled dialog that starts from the selection', async () => {
     const { doc, sw, bravo } = sampleDocument();
     const html = await render(ConnectDialog, (store) => {
       store.doc = doc;
@@ -671,7 +671,7 @@ describe('the dialogs, as rendered', () => {
     expect(dialog).toContain('aria-modal="true"');
     expect(dialog).toContain('aria-labelledby="connect-dialog-title"');
     expect(html).toMatch(
-      /<h2 id="connect-dialog-title"[^>]*>Add a connection<\/h2>/,
+      /<h2 id="connect-dialog-title"[^>]*>Add a Connection<\/h2>/,
     );
     for (const [id, label] of [
       ['connect-device', 'Device'],
@@ -709,7 +709,7 @@ describe('the dialogs, as rendered', () => {
     expect(html).toMatch(/<p id="connect-error"[^>]*role="alert"[^>]*>\s*<!--/);
   });
 
-  test('Move to a group is a labelled dialog that names each node’s kind', async () => {
+  test('Move to a Group is a labelled dialog that names each node’s kind', async () => {
     const { doc, group } = groupedDocument();
     const html = await render(RegroupDialog, (store) => {
       store.doc = doc;
@@ -721,7 +721,7 @@ describe('the dialogs, as rendered', () => {
     expect(dialog).toContain('aria-modal="true"');
     expect(dialog).toContain('aria-labelledby="regroup-dialog-title"');
     expect(html).toMatch(
-      /<h2 id="regroup-dialog-title"[^>]*>Move to a group<\/h2>/,
+      /<h2 id="regroup-dialog-title"[^>]*>Move to a Group<\/h2>/,
     );
     expect(options(html, 'regroup-node')).toEqual(
       expect.arrayContaining([
@@ -738,7 +738,7 @@ describe('the dialogs, as rendered', () => {
     expect(html).toMatch(/<p id="regroup-error"[^>]*role="alert"[^>]*>\s*<!--/);
   });
 
-  test('Move to a group names two unlabelled lines apart', async () => {
+  test('Move to a Group names two unlabelled lines apart', async () => {
     const one = addNode(groupedDocument().doc, {
       kind: 'line',
       position: { x: 0, y: 400 },

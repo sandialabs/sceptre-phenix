@@ -63,7 +63,7 @@ function open({
 
 const byId = (wrapper, testId) => wrapper.find(`[data-testid="${testId}"]`);
 
-// What publishing changes, as its section shows it.
+// What Publishing Changes, as its section shows it.
 const section = (wrapper) => byId(wrapper, 'publish-preview');
 
 // Resolves to a promise the test settles, and the function that settles it.
@@ -275,7 +275,7 @@ describe('what publishing changes', () => {
           code: 'interface.vlan.missing',
           severity: 'error',
           message:
-            'interface "eth0" of device "bravo" has no VLAN: connect it to a network, or type a VLAN for it',
+            'interface "eth0" of device "bravo" has no VLAN: connect it to a network, or enter a VLAN for it',
           nodeId: bravo.id,
         },
         clash,
@@ -644,7 +644,7 @@ describe('a source config that changed', () => {
         wrapper.find('fieldset').element,
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    // What publishing changes does not list it a second time.
+    // What Publishing Changes does not list it a second time.
     expect(byId(section(wrapper), 'publish-preview-issues').exists()).toBe(
       false,
     );

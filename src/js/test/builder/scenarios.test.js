@@ -216,7 +216,7 @@ describe('readScenarioText', () => {
       error: 'The scenario config must be a YAML object.',
     });
     expect(readScenarioText('a: &x 1\nb: *x').error).toMatch(
-      /^The Builder does not support YAML aliases \(\*name\)\./,
+      /^Builder does not support YAML aliases \(\*name\)\./,
     );
   });
 
@@ -227,7 +227,7 @@ describe('readScenarioText', () => {
     expect(
       readScenarioText(text(valid).replace(V2, 'phenix.sandia.gov/v1')),
     ).toEqual({
-      error: `The apiVersion must be ${V2}. The Builder stores only ${V2} scenarios.`,
+      error: `The apiVersion must be ${V2}.`,
     });
     expect(
       readScenarioText(text(valid.slice(0, 2).concat(valid.slice(4)))),

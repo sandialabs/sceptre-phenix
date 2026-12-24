@@ -178,7 +178,7 @@ describe('Collapse all and Expand all', () => {
 
     expect(states().length).toBeGreaterThan(3);
     expect(new Set(states())).toEqual(new Set(['true']));
-    // More settings starts closed: it is opened first.
+    // More Settings starts closed: it is opened first.
     await wrapper
       .get('[data-testid="inspector-section"] > summary')
       .trigger('click');

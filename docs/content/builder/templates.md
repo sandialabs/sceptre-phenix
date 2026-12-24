@@ -10,9 +10,9 @@ operations, see [Node Templates: Details](details/templates.md) and
 
 | Place | What it is |
 |---|---|
-| `This diagram` | Templates saved in the diagram, which go everywhere the diagram goes. |
+| `This Diagram` | Templates saved in the diagram, which go everywhere the diagram goes. |
 | `Library` | One library on the phēnix server, shared by all its users. |
-| `Built-in` | Five read-only templates (see [Built-in Templates](reference.md#built-in-templates)). |
+| `Built-In` | Five read-only templates (see [Built-in Templates](reference.md#built-in-templates)). |
 | `Server` | Read-only collections from template files that an administrator put on the server. |
 
 ## Add a Device From a Template
@@ -20,13 +20,13 @@ operations, see [Node Templates: Details](details/templates.md) and
 Under `Templates` in `Nodes & Objects`, click a template or drag it onto the
 canvas.
 
-![Nodes & Objects with the Templates sections This diagram, Riverside lab and Server: Example Plant Templates, and the menu of a template open.](../images/builder/palette-templates.png){ width="240" }
+![Nodes & Objects with the Templates sections This Diagram, Riverside lab and Server: Example Plant Templates, and the menu of a template open.](../images/builder/palette-templates.png){ width="240" }
 
 The new device gets the template's hostname (numbered when the name is
 taken, such as `plc-2`), icon, icon size and layer, and a connection point
 for each interface, but no connections. Later changes to the template don't
 change the device. A library or server template also adds a linked copy of
-itself to `This diagram`.
+itself to `This Diagram`.
 
 ## Make a Diagram Template
 
@@ -42,7 +42,7 @@ The template keeps everything of the device except its connections, and
 `Undo` reverses the save. With no device, or several nodes, selected, it
 starts from a plain device.
 
-![The New device template editor made from ws-01, with its template fields, Node fields and Save to diagram.](../images/builder/template-editor.png)
+![The New Device Template editor made from ws-01, with its template fields, Node Fields and Save to diagram.](../images/builder/template-editor.png)
 
 In the template's menu, `Save to library` adds a copy to the library and
 links the template to it. `Delete` doesn't ask first, but `Undo` brings the
@@ -106,7 +106,7 @@ one. To import one:
    templates and 1 custom icon."
 3. Click `Import`.
 
-![The Import templates dialog with node-templates.yaml as the Template file, the description of the file, and Cancel and Import.](../images/builder/template-import.png){ width="592" }
+![The Import Templates dialog with node-templates.yaml as the Template File, the description of the file, and Cancel and Import.](../images/builder/template-import.png){ width="592" }
 
 The templates go into a new collection named after the `name` in the file.
 For the format, see [File Formats](reference.md#file-formats) and the example
@@ -126,11 +126,11 @@ All users of the server share one icon library. To use a custom icon:
 1. Select the device, the group or the icon drawing.
 2. In the Inspector, click `Icon`.
 3. Select `Custom icon…` at the end of the list.
-4. In the `Custom icons` dialog, click `Use` on a listed icon, or click
+4. In the `Custom Icons` dialog, click `Use` on a listed icon, or click
    `Upload icon…` and select an image file.
 5. For an upload, enter the icon name, then click `Add icon`.
 
-![The Custom icons dialog with Upload icon… and the server icons plc, pump and valve, each with Use and Rename.](../images/builder/custom-icons-dialog.png){ width="624" }
+![The Custom Icons dialog with Upload icon… and the server icons plc, pump and valve, each with Use and Rename.](../images/builder/custom-icons-dialog.png){ width="624" }
 
 A custom icon keeps its own colors in both themes, so use an image that is
 clear on light and dark backgrounds. For the files that `Upload icon…`
@@ -138,7 +138,7 @@ takes, see [Uploading an Icon](details/icons.md#uploading-an-icon).
 
 The `Icons` tab of the drafts page lists the built-in and server icons. You
 can view and download them there, and delete the ones that users uploaded.
-`Rename` in the `Custom icons` dialog renames an uploaded icon, and the old
+`Rename` in the `Custom Icons` dialog renames an uploaded icon, and the old
 name keeps working. Deleting an icon changes no diagram: its nodes show their
 built-in icon until someone uploads an icon of that name.
 

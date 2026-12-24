@@ -20,10 +20,10 @@ import {
 describe('the question Delete selected asks of icons', () => {
   test('names the icons, and what diagrams and templates then show', () => {
     expect(iconsDeleteMessage(['plc', 'pump'])).toBe(
-      'Delete plc and pump from the server? Diagrams and templates that use them, by any of their names, will show their built-in icon instead.',
+      'This will delete plc and pump from the server. Nodes that use them show their built-in icon.',
     );
     expect(iconsDeleteMessage(['a', 'b', 'c', 'd'])).toMatch(
-      /^Delete a, b and 2 others from the server\?/,
+      /^This will delete a, b and 2 others from the server\./,
     );
   });
 });
@@ -240,28 +240,28 @@ describe('what a run came to', () => {
 describe('the question a batch delete asks', () => {
   test('names up to three drafts, and says what goes with them', () => {
     expect(draftsDeleteMessage(['Lab', 'Core'])).toBe(
-      'Lab and Core. The Builder removes the drafts and their whole histories from the server. You cannot undo this.',
+      'Lab and Core. This will delete the drafts and their histories. You cannot undo this.',
     );
     expect(draftsDeleteMessage(['Lab', 'Core', 'Edge', 'Site', 'Plant'])).toBe(
-      'Lab, Core and 3 others. The Builder removes the drafts and their whole histories from the server. You cannot undo this.',
+      'Lab, Core and 3 others. This will delete the drafts and their histories. You cannot undo this.',
     );
   });
 
   test('names the topologies, and what is left as it was', () => {
     expect(topologiesDeleteMessage(['lab', 'core'])).toBe(
-      'lab and core. The Builder deletes the topologies from phēnix. It does not change the drafts and experiments made from them.',
+      'lab and core. This will delete the topologies from phēnix. Drafts and experiments made from them are not changed.',
     );
     expect(topologiesDeleteMessage(['a', 'b', 'c', 'd'])).toBe(
-      'a, b and 2 others. The Builder deletes the topologies from phēnix. It does not change the drafts and experiments made from them.',
+      'a, b and 2 others. This will delete the topologies from phēnix. Drafts and experiments made from them are not changed.',
     );
   });
 
   test('names the layer sets, and says which built-in sets stay', () => {
     expect(layerSetsDeleteMessage(['Plant', 'Office'])).toBe(
-      'Delete Plant and Office from the server? Diagrams keep their copies of the layers. You cannot undo this.',
+      'This will delete Plant and Office from the server. Diagrams keep their copies of the layers. You cannot undo this.',
     );
     expect(layerSetsDeleteMessage(['Plant', 'Office'], ['Purdue Model'])).toBe(
-      'Delete Plant and Office from the server? Diagrams keep their copies of the layers. You cannot undo this. Purdue Model stays because you cannot delete a built-in layer set.',
+      'This will delete Plant and Office from the server. Diagrams keep their copies of the layers. You cannot undo this. Purdue Model stays because you cannot delete a built-in layer set.',
     );
     expect(layerSetsDeleteMessage(['Plant'], ['A', 'B'])).toMatch(
       /A and B stay because you cannot delete a built-in layer set\.$/,

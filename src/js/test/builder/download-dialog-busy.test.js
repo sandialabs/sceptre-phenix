@@ -234,7 +234,7 @@ describe('the Download dialog while a format is made', () => {
       await vi.waitFor(() => expect(exporters.saveText).toHaveBeenCalledOnce());
       await vi.waitFor(() =>
         expect(statusOf(wrapper)).toBe(
-          `Saved ${exportFileName(store.doc, 'drawio')}. The Builder could not read the image of the custom icon plc. The file does not show it. Try again later.`,
+          `Saved ${exportFileName(store.doc, 'drawio')}. Could not read the image of the custom icon plc, so the file does not show it. Try again later.`,
         ),
       );
     } finally {
@@ -304,7 +304,7 @@ describe('the Download dialog while a format is made', () => {
     await button(wrapper, 'mermaid').trigger('click');
     await vi.waitFor(() =>
       expect(wrapper.get('[role="alert"]').text()).toBe(
-        'Mermaid download failed: the disk is full',
+        'Could not download the Mermaid file. the disk is full',
       ),
     );
     expect(statusOf(wrapper)).toBe('');

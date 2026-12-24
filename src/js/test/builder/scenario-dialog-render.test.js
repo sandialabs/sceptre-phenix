@@ -94,11 +94,11 @@ describe('the list', () => {
       tag.includes('type="file"'),
     );
 
-    expect(html).not.toContain('that this diagram uses');
+    expect(html).not.toContain('This diagram uses the selected scenarios.');
     expect(html).not.toContain('scenario-file-hint');
     expect(html).not.toContain('5 MiB');
     expect(html).toMatch(
-      /<legend id="scenario-file-legend"[^>]*>\s*Upload a scenario \(YAML or JSON\)\s*<\/legend>/,
+      /<legend id="scenario-file-legend"[^>]*>\s*Upload a Scenario \(YAML or JSON\)\s*<\/legend>/,
     );
     expect(html).not.toContain('<label for="scenario-file"');
     expect(file).toContain('aria-labelledby="scenario-file-legend"');
@@ -195,9 +195,9 @@ describe('the scenario editor', () => {
     });
     const [field] = tags(html, 'textarea');
 
-    expect(html).toMatch(/Edit scenario plant-ntp<\/h2>/);
+    expect(html).toMatch(/Edit Scenario plant-ntp<\/h2>/);
     expect(html).toMatch(
-      /<label for="scenario-editor-text"[^>]*>Scenario config \(YAML\)<\/label>/,
+      /<label for="scenario-editor-text"[^>]*>Scenario Config \(YAML\)<\/label>/,
     );
     expect(field).toContain('id="scenario-editor-text"');
     expect(field).toContain('spellcheck="false"');
@@ -207,7 +207,7 @@ describe('the scenario editor', () => {
     expect(html).toMatch(/scenario-editor-save[^>]*>[\s\S]*?Save scenario/);
   });
 
-  test('Create new scenario says Create scenario', async () => {
+  test('Create New Scenario says Create scenario', async () => {
     const { html } = await openEditor({
       mode: 'create',
       name: 'plant-scenario',
@@ -215,7 +215,7 @@ describe('the scenario editor', () => {
       save: vi.fn(),
     });
 
-    expect(html).toMatch(/Create new scenario<\/h2>/);
+    expect(html).toMatch(/Create New Scenario<\/h2>/);
     expect(html).not.toContain('scenario-editor-hint');
     expect(html).not.toContain('as necessary');
     expect(html).toMatch(/scenario-editor-save[^>]*>[\s\S]*?Create scenario/);

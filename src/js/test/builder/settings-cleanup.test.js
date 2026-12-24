@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Clean up… in the Builder settings, mounted and used: the dry run, the
+// Clean up… in the Builder Settings, mounted and used: the dry run, the
 // confirmation over the settings, the cleanup, the spinner and what the
 // settings' status region says.
 
@@ -55,7 +55,7 @@ const question = () =>
   document.getElementById(confirm().getAttribute('aria-describedby'))
     .textContent;
 
-describe('Clean up… in the Builder settings', () => {
+describe('Clean up… in the Builder Settings', () => {
   test('is a button under Storage that says what it deletes', () => {
     const { wrapper } = openSettings();
     const headings = wrapper.findAll('h3').map((heading) => heading.text());
@@ -68,7 +68,7 @@ describe('Clean up… in the Builder settings', () => {
       document.getElementById(cleanup.attributes('aria-describedby'))
         .textContent,
     ).toMatch(
-      /^\s*Deletes the drafts of all users that are published and unchanged, and\s+the data the server stores that nothing uses\. Published topologies\s+stay\. The server holds at most 2000 drafts\.\s*$/,
+      /^\s*Deletes the published, unchanged drafts of all users, and stored data\s+that nothing uses\. Published topologies\s+stay\. The server stores at most 2000 drafts\.\s*$/,
     );
   });
 
@@ -104,7 +104,7 @@ describe('Clean up… in the Builder settings', () => {
 
     expect(button(wrapper).attributes('aria-busy')).toBeUndefined();
     expect(question()).toBe(
-      'Delete 2 published, unchanged drafts and 3 unused stored items? They can be drafts of any user. Their published topologies stay.',
+      'This will delete 2 published, unchanged drafts and 3 unused stored items. The drafts can belong to any user, and their published topologies stay.',
     );
     // Focus starts on the button that deletes nothing.
     expect(document.activeElement).toBe(confirmButton('confirm-cancel'));
@@ -152,7 +152,7 @@ describe('Clean up… in the Builder settings', () => {
     await flushPromises();
 
     expect(question()).toBe(
-      'Delete 2 published, unchanged drafts and 3 unused stored items? The open draft is one of them. They can be drafts of any user. Their published topologies stay.',
+      'This will delete 2 published, unchanged drafts and 3 unused stored items. The open draft is one of them. The drafts can belong to any user, and their published topologies stay.',
     );
 
     confirmButton('confirm-accept').click();
@@ -171,7 +171,7 @@ describe('Clean up… in the Builder settings', () => {
     await button(wrapper).trigger('click');
     await flushPromises();
 
-    expect(question()).toBe('Delete 1 unused stored item?');
+    expect(question()).toBe('This will delete 1 unused stored item.');
   });
 
   test('says when the open draft must save first, or a part failed', async () => {
@@ -219,7 +219,7 @@ describe('Clean up… in the Builder settings', () => {
       await flushPromises();
 
       expect(status(wrapper)).toBe(
-        `Clean up deleted nothing, because ${said} on this device that are not saved yet. Wait for the saves to finish, and try again.`,
+        `Clean up deleted nothing, because ${said} in this browser that are not saved yet. Wait for the saves to finish, and try again.`,
       );
     }
   });

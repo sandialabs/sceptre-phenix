@@ -1866,7 +1866,7 @@ describe('refused snapshots', () => {
 
     expect(state.status).toBe('error');
     expect(describeState(state)).toBe(
-      'Could not save your last change. Duplicate hostname "node-2". When you fix the diagram, the Builder saves it again.',
+      'Could not save your last change. Duplicate hostname "node-2". Fix the diagram to save it again.',
     );
     expect(describeState(state)).not.toMatch(/e11aa62f/);
     // Sending it again cannot help, so Retry saving is not offered.
@@ -1924,7 +1924,7 @@ describe('refused snapshots', () => {
     expect(state.status).toBe('error');
     expect(state.retryable).toBe(false);
     expect(timers).toHaveLength(0);
-    expect(describeState(state)).toMatch(/Remove part of the diagram/);
+    expect(describeState(state)).toMatch(/Delete part of the diagram/);
 
     // After a reload the queue still says why it is blocked, without asking
     // the server again.
@@ -1932,7 +1932,7 @@ describe('refused snapshots', () => {
     state = await reloaded.queue.flush();
 
     expect(describeState(state)).toMatch(
-      /too large.*Remove part of the diagram/,
+      /too large.*Delete part of the diagram/,
     );
     expect(api.appendSnapshot).toHaveBeenCalledTimes(1);
 
@@ -1964,7 +1964,7 @@ describe('refused snapshots', () => {
     expect(state.status).toBe('error');
     expect(state.retryable).toBe(false);
     expect(describeState(state)).toMatch(
-      /the server no longer keeps that step\. Your next edit saves the diagram as it is shown\.$/,
+      /the server no longer has that snapshot\. Your next change saves the diagram as shown\.$/,
     );
 
     state = await queue.commit({ id: 'c1', label: 'Added', snapshot: doc });
@@ -1987,8 +1987,8 @@ describe('local storage', () => {
     const state = await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
 
     expect(state.storageFailed).toBe(true);
-    expect(describeState(state)).toMatch(/not stored anywhere yet/);
-    expect(describeState(state)).not.toMatch(/kept on this device/);
+    expect(describeState(state)).toMatch(/kept only in this tab/);
+    expect(describeState(state)).not.toMatch(/kept in this browser/);
   });
 
   test('a retry the user did not start keeps the problem text steady', async () => {
@@ -2477,7 +2477,7 @@ describe('state descriptions', () => {
     expect(describeState({ status: 'conflict' })).toMatch(/conflict|changed/i);
     expect(describeState({ status: 'offline' })).toMatch(/offline|device/i);
     expect(describeState({ status: 'offline', pending: 1 })).toMatch(
-      /^Offline: 1 change kept on this device/,
+      /^Offline: 1 change kept in this browser/,
     );
   });
 

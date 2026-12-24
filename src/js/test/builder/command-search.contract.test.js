@@ -170,7 +170,7 @@ describe('a command search', () => {
       'Group selection',
       'Auto-group by network',
       'Auto-group by name',
-      'Auto-Group by Name Pattern…',
+      'Auto-group by name pattern…',
       'Move to a group…',
       'Ungroup',
     ]);
@@ -191,7 +191,7 @@ describe('a command search', () => {
       'Ungroup',
       'Auto-group by network',
       'Auto-group by name',
-      'Auto-Group by Name Pattern…',
+      'Auto-group by name pattern…',
       'Move to a group…',
     ]);
 
@@ -200,7 +200,7 @@ describe('a command search', () => {
       expect(
         titles(paletteResults(context(), { query }).groups[0]),
         query,
-      ).toEqual(['Auto-Group by Name Pattern…']);
+      ).toEqual(['Auto-group by name pattern…']);
     }
 
     const [layout] = paletteResults(context(), { query: 'arrange' }).groups;
@@ -414,7 +414,7 @@ describe('a command search', () => {
 
   test('adds up to three nodes whose names match', () => {
     const results = paletteResults(context(), { query: 'a' });
-    const named = results.groups.find((group) => group.label === 'Go to node');
+    const named = results.groups.find((group) => group.label === 'Go to Node');
 
     expect(named.items.length).toBeLessThanOrEqual(3);
     expect(titles(named)).toContain('alpha');
@@ -1100,7 +1100,7 @@ test('the help of @ names every field that finds a node', () => {
     expect(NODE_SEARCH.toLowerCase()).toContain(label.toLowerCase());
   }
 
-  // The short help of ? and of Try instead names them in fewer words.
+  // The short help of ? and of Try Instead names them in fewer words.
   for (const detail of [short('?'), short('zzqqxx')]) {
     expect(detail).toMatch(
       /name, hostname, IP or MAC address, VLAN, network, annotation, label or description$/,
@@ -1114,7 +1114,7 @@ describe('a step', () => {
     const all = paletteResults(context(), { command });
 
     expect(all.mode).toBe('step');
-    expect(all.groups[0].label).toBe('Choose a template');
+    expect(all.groups[0].label).toBe('Choose a Template');
     expect(titles(all.groups[0])).toContain('Router');
 
     const [router] = paletteResults(context(), {
@@ -1136,9 +1136,9 @@ describe('a step', () => {
     const first = paletteResults(ctx, { command });
     const second = paletteResults(ctx, { command, picked: [device] });
 
-    expect(first.groups[0].label).toBe('Choose a device');
+    expect(first.groups[0].label).toBe('Choose a Device');
     expect(first.groups[0].items[0].next).toBe('step');
-    expect(second.groups[0].label).toBe('Choose a switch');
+    expect(second.groups[0].label).toBe('Choose a Switch');
     expect(titles(second.groups[0])).toEqual(['EXP']);
   });
 });
@@ -1158,7 +1158,7 @@ test('a layer step keeps each layer, to show its icon and color', () => {
   });
   const [step] = results.groups;
 
-  expect(step.label).toBe('Choose a layer');
+  expect(step.label).toBe('Choose a Layer');
   expect(titles(step)).toEqual(['Control', 'Field', 'No layer']);
   expect(step.items[0].layer).toEqual(
     expect.objectContaining({ id: 3, iconKey: 'plc', color: '#15803d' }),
@@ -1183,7 +1183,7 @@ test('a layer step keeps each layer, to show its icon and color', () => {
   );
 });
 
-test('Try instead offers the searches of a diagram only in the editor', () => {
+test('Try Instead offers the searches of a diagram only in the editor', () => {
   const offered = (view) =>
     paletteResults(context({ view }), { query: 'zzqqxx' })
       .groups.find((group) => group.id === 'instead')
@@ -1209,7 +1209,7 @@ test('on the landing, drafts are found by name', () => {
     },
   });
   const results = paletteResults(ctx, { query: 'substation' });
-  const named = results.groups.find((group) => group.label === 'Open draft');
+  const named = results.groups.find((group) => group.label === 'Open Draft');
 
   expect(titles(named)).toEqual(['Substation lab']);
   expect(named.items[0].command.id).toBe('drafts.open');
@@ -1667,7 +1667,7 @@ describe('a large diagram', () => {
     const results = paletteResults(context({ store: { doc } }), {
       query: 'host-12',
     });
-    const named = results.groups.find((group) => group.label === 'Go to node');
+    const named = results.groups.find((group) => group.label === 'Go to Node');
 
     expect(titles(named)).toEqual(['host-12', 'host-120', 'host-121']);
     expect(named.items[0].detail).toBe('Device · ubuntu.qc2 · net-2');

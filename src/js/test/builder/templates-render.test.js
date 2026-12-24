@@ -79,7 +79,7 @@ describe('the palette’s device templates', () => {
       /<ul[^>]*data-testid="palette-templates-builtin"[\s\S]*?<\/ul>/,
     );
 
-    expect(list).toContain('aria-label="Built-in"');
+    expect(list).toContain('aria-label="Built-In"');
     expect(
       [...list.matchAll(/data-testid="(palette-template-[a-z]+)"/g)].map(
         (match) => match[1],
@@ -116,8 +116,8 @@ describe('the palette’s device templates', () => {
     // parentheses after the name.
     expect(
       headers.map((inner) => inner.match(/aria-label="([^"]*)"/)?.[1]),
-    ).toEqual(['This diagram, 1 template', 'Built-in, 5 templates']);
-    expect(headers.map(textOf)).toEqual(['This diagram (1)', 'Built-in (5)']);
+    ).toEqual(['This Diagram, 1 template', 'Built-In, 5 templates']);
+    expect(headers.map(textOf)).toEqual(['This Diagram (1)', 'Built-In (5)']);
     expect(html).not.toContain('builder-palette__group-count');
     expect(html.indexOf('palette-templates-diagram')).toBeLessThan(
       html.indexOf('palette-templates-builtin'),
@@ -127,7 +127,7 @@ describe('the palette’s device templates', () => {
       /<ul[^>]*data-testid="palette-templates-diagram"[\s\S]*?<\/ul>/,
     );
 
-    expect(list).toContain('aria-label="This diagram"');
+    expect(list).toContain('aria-label="This Diagram"');
     expect(list).toContain(`data-testid="palette-template-diagram-${id}"`);
     expect(list).toContain('aria-label="Add PLC device"');
     // Its description is the entry's, by a hidden element.
@@ -228,7 +228,7 @@ describe('the template editor', () => {
 
     expect(dialog).toContain('builder-template-editor');
     expect(dialog).toContain('aria-labelledby="template-dialog-title"');
-    expect(textOf(title)).toBe('New device template');
+    expect(textOf(title)).toBe('New Device Template');
     expect(
       [...html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/g)].map(([, inner]) =>
         textOf(inner),
@@ -268,7 +268,7 @@ describe('the template editor', () => {
     expect(section).toContain('aria-labelledby="template-fields-title"');
     expect(html).toContain('id="template-fields-title"');
     expect(html).toContain('Hostname');
-    // The layer, a field under Node fields, after the colors.
+    // The layer, a field under Node Fields, after the colors.
     expect(html).toMatch(
       /<label for="template-layer-select"[^>]*>Layer<\/label>/,
     );
@@ -277,7 +277,7 @@ describe('the template editor', () => {
       html.indexOf('Fill Color'),
     );
     expect(html).not.toContain('data-testid="inspector-actions"');
-    expect(html).not.toContain('Connection points');
+    expect(html).not.toContain('Connection Points');
 
     const [save] = tags(html, 'button').filter((tag) =>
       tag.includes('data-testid="template-save"'),
@@ -312,7 +312,7 @@ describe('the template editor', () => {
       tag.includes('id="template-description"'),
     );
 
-    expect(textOf(title)).toBe('Edit template PLC');
+    expect(textOf(title)).toBe('Edit Template PLC');
     expect(textOf(saveText)).toBe('Save');
     expect(name).toContain('value="PLC"');
     expect(description).toContain('value="A controller"');
@@ -439,12 +439,12 @@ describe('the template commands', () => {
 
     expect(choices.map((choice) => [choice.title, choice.detail])).toEqual([
       ['Device', 'A virtual machine, container or external device'],
-      ['PLC', 'This diagram · plc.qc2'],
-      ['Server', 'Built-in · ubuntu.qc2'],
-      ['Workstation', 'Built-in · windows10.qc2'],
-      ['Router', 'Built-in · minirouter.qc2'],
-      ['Firewall', 'Built-in · vyos.qc2'],
-      ['External device', 'Built-in · no image'],
+      ['PLC', 'This Diagram · plc.qc2'],
+      ['Server', 'Built-In · ubuntu.qc2'],
+      ['Workstation', 'Built-In · windows10.qc2'],
+      ['Router', 'Built-In · minirouter.qc2'],
+      ['Firewall', 'Built-In · vyos.qc2'],
+      ['External device', 'Built-In · no image'],
     ]);
     expect(choices[1]).toMatchObject({
       id: `diagram:${template.id}`,

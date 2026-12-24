@@ -41,13 +41,13 @@ and [node-templates.yaml](examples/node-templates.yaml).
 
 1. Click `Builder` in the navigation bar. The drafts page opens.
 2. Click `Import`.
-3. In the `Import topology or experiment` dialog, select `riverside-water`
-   under `Source name`. Leave the other fields as they are.
+3. In the `Import Topology or Experiment` dialog, select `riverside-water`
+   under `Source Name`. Leave the other fields as they are.
 4. Click `Import`. The dialog says "This import has 1 warning.": `dns-01` and
    `ntp-01` come from the included topology `corp-services` and are read only.
 5. Click `Continue to editor`.
 
-![The Import topology or experiment dialog with Stored config, Source kind Topology and Source name riverside-water selected.](../images/builder/quickstart-import-dialog.png)
+![The Import Topology or Experiment dialog with Stored config, Source Kind Topology and Source Name riverside-water selected.](../images/builder/quickstart-import-dialog.png)
 
 A new draft named `riverside-water` opens in the editor. From now on Builder
 saves every change, and the toolbar shows the save state, for example
@@ -74,7 +74,7 @@ The two devices with a dashed border, `dns-01` and `ntp-01`, come from
 2. In the Inspector, set `Hostname` to `ws-03` and `Description` to
    `Engineering workstation`.
 3. Under `Network`, click `Add interface`. The new interface is `eth0`, with
-   `Interface kind` set to `Static or OSPF` and `Mask` set to `24`.
+   `Interface Kind` set to `Static or OSPF` and `Mask` set to `24`.
 4. Enter `Address` `10.10.20.103`, `Gateway` `10.10.20.1` and `VLAN` `CORP`.
 5. Click `Apply`.
 
@@ -98,12 +98,12 @@ image it doesn't have, but that warning doesn't block publishing.
 2. Press <kbd>Ctrl</kbd>+<kbd>D</kbd> (<kbd>⌘</kbd>+<kbd>D</kbd> on macOS). A
    copy named `historian-01-2` appears with an interface that isn't connected,
    and the header says `1 warning`.
-3. Click `1 warning`. The `Diagram checks` dialog says that `eth0` of
+3. Click `1 warning`. The `Diagram Checks` dialog says that `eth0` of
    `historian-01-2` has no VLAN.
 4. Click `Go to` beside the warning. The canvas selects the copy.
 5. Click `Delete` in the toolbar. The header says `No issues` again.
 
-![The Diagram checks dialog with 1 warning: eth0 of historian-01-2 has no VLAN, with its code and a Go to button.](../images/builder/tutorial-checks-warning.png)
+![The Diagram Checks dialog with 1 warning: eth0 of historian-01-2 has no VLAN, with its code and a Go to button.](../images/builder/tutorial-checks-warning.png)
 
 A warning like this one blocks publishing, because the experiment would fail
 or misbehave with it. Other warnings are only for your information (see
@@ -114,30 +114,30 @@ or misbehave with it. Other warnings are only for your information (see
 To publish an experiment with a scenario, add the scenario to the diagram:
 
 1. Click `Scenarios` in the toolbar.
-2. Under `Scenarios of this diagram`, check `riverside-water`.
+2. Under `Scenarios of This Diagram`, check `riverside-water`.
 3. Click `Save scenarios`.
 
 ![The Scenarios dialog with four scenarios, each with a checkbox, View and Edit.](../images/builder/scenario-dialog.png)
 
 ## Step 6: Publish
 
-1. Click `Publish` in the toolbar. The `Publish diagram` dialog opens.
-2. Under `What to publish`, select `Topology and an experiment`.
-3. Keep `Topology name` `riverside-water`. The hint says "A topology with this
+1. Click `Publish` in the toolbar. The `Publish Diagram` dialog opens.
+2. Under `What to Publish`, select `Topology and an experiment`.
+3. Keep `Topology Name` `riverside-water`. The hint says "A topology with this
    name exists. Publishing updates it."
-4. Enter `Experiment name` `riverside-lab`.
-5. Keep `Experiment scenario` `riverside-water`.
+4. Enter `Experiment Name` `riverside-lab`.
+5. Keep `Experiment Scenario` `riverside-water`.
 6. Read `Checks`. It says that 11 devices, 4 switches, 4 networks and 14
    connections are ready to publish. The two included devices aren't copied,
    because the topology includes `corp-services` by reference.
 7. Click `Update topology and create experiment`. Builder asks "Replace
-   topology riverside-water?".
+   Topology riverside-water?".
 8. Click `Update topology and create experiment` again.
 9. The dialog says "Published. Every stage succeeded." Click `Close`.
 
-![The Publish diagram dialog set to Topology and an experiment, with Topology name riverside-water, Experiment name riverside-lab and Experiment scenario riverside-water.](../images/builder/publish-experiment.png)
+![The Publish Diagram dialog set to Topology and an experiment, with Topology Name riverside-water, Experiment Name riverside-lab and Experiment Scenario riverside-water.](../images/builder/publish-experiment.png)
 
-![The Publish diagram dialog after publishing: Published. Every stage succeeded, with the result of each stage, and Close.](../images/builder/tutorial-publish-result.png)
+![The Publish Diagram dialog after publishing: Published. Every stage succeeded, with the result of each stage, and Close.](../images/builder/tutorial-publish-result.png)
 
 phēnix keeps no earlier version of a config, so Builder always asks before it
 replaces one (see [Publishing](publishing.md)).
@@ -161,7 +161,7 @@ replaces one (see [Publishing](publishing.md)).
 2. Click `PNG`. The browser saves `riverside-water.png`.
 3. Click `Close`.
 
-![The Download diagram dialog with the formats Builder JSON, Builder YAML, Topology YAML, PNG, SVG, draw.io, Gephi (GEXF) and Mermaid, and the Builder package options.](../images/builder/download-options.png){ width="480" }
+![The Download Diagram dialog with the formats Builder JSON, Builder YAML, Topology YAML, PNG, SVG, draw.io, Gephi (GEXF) and Mermaid, and the Builder Package options.](../images/builder/download-options.png){ width="480" }
 
 The same dialog saves `Builder JSON`, which `Upload` opens again, and
 `Topology YAML`, the Topology config that Publish would write. To move the

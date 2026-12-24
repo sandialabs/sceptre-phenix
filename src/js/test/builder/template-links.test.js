@@ -363,9 +363,9 @@ describe('how a copy stands against the library', () => {
     expect(
       templateUpdateQuestion([{ ...templateLink(template, latest), template }]),
     ).toEqual({
-      title: 'Update template PLC?',
+      title: 'Update Template PLC?',
       message:
-        'The template in this diagram gets version 3 from the library. Devices made from it are not changed. You can undo this.',
+        'This will update the template in this diagram to version 3 from the library. Devices made from it are not changed. You can undo this.',
       confirmLabel: 'Update template',
     });
     expect(
@@ -373,7 +373,7 @@ describe('how a copy stands against the library', () => {
         { ...templateLink(edited, latest), template: edited },
       ]).message,
     ).toBe(
-      'The template in this diagram gets version 3 from the library. Devices made from it are not changed. Changes made to it in this diagram will be lost. You can undo this.',
+      'This will update the template in this diagram to version 3 from the library. Devices made from it are not changed. Changes made to it in this diagram will be lost. You can undo this.',
     );
 
     const several = (links) => templateUpdateQuestion(links);
@@ -381,7 +381,7 @@ describe('how a copy stands against the library', () => {
     const changed = { ...templateLink(edited, latest), template: edited };
 
     expect(several([plain, plain])).toEqual({
-      title: 'Update 2 templates?',
+      title: 'Update 2 Templates?',
       message:
         'This will update the templates in this diagram to their newest versions. Devices made from them are not changed. You can undo this.',
       confirmLabel: 'Update templates',
@@ -390,7 +390,7 @@ describe('how a copy stands against the library', () => {
       'Changes made to 1 of them in this diagram will be lost.',
     );
     expect(several([changed, changed]).message).toContain(
-      '2 of these templates have changes in the diagram.',
+      'Changes made to 2 of them in this diagram will be lost.',
     );
     expect(templatesUpdatedLabel([template])).toBe(
       'Updated template PLC from the library',
@@ -753,7 +753,7 @@ describe('what the Node Templates tab lists', () => {
     // The server's templates do not count.
     expect(copyProblem({ ...lib, limits: { templates: 3 } }, 1)).toBe('');
     expect(copyProblem({ ...lib, limits: { templates: 3 } }, 2)).toBe(
-      'The library holds 3 templates, the most it can. Delete some first.',
+      'The library can hold at most 3 templates. Delete some first.',
     );
     expect(copiedMessage([listed('plc')])).toBe(
       'Added a copy of PLC to the library.',

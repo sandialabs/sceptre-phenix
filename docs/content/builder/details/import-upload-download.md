@@ -13,7 +13,7 @@ would read from the config.
 
 ### From a Stored Config
 
-In `Source name`, "(legacy Builder diagram)" marks a topology that the
+In `Source Name`, "(legacy Builder diagram)" marks a topology that the
 legacy Builder saved. The import converts its diagram, and publishing the
 draft to the same topology replaces the legacy diagram (see
 [Converting a Stored Topology](../legacy.md#converting-a-stored-topology)).
@@ -74,7 +74,7 @@ store: the draft keeps that include, and the import warns. With
 the included nodes of a draft editable later, see
 [Making Included Devices Editable](scenarios.md#making-included-devices-editable).
 
-`New topology name` proposes the source name with `-copy` or `-combined`,
+`New Topology Name` proposes the source name with `-copy` or `-combined`,
 such as `riverside-water-copy`, numbered when a topology has that name. It
 follows the config name rule (see
 [Publishing a Topology](publishing.md#publishing-a-topology)), is at most 512
@@ -126,13 +126,13 @@ same diagram, with the maker and creation time that the document names (see
 
 The other sources:
 
-- `Paste text`: paste the document into `Document text (JSON or YAML)`. The
+- `Paste text`: paste the document into `Document Text (JSON or YAML)`. The
   draft has no source file.
 - `Published diagram`: choose a diagram, then click `Open`. This opens the
   same draft as `Edit as a draft` (see
   [Published Diagrams](drafts.md#published-diagrams)). "(File)" after a
   topology name marks a diagram that phēnix reads from a file on the server.
-- `Legacy Builder diagram or Topology`: in `Legacy diagram or Topology file`,
+- `Legacy Builder diagram or Topology`: in `Legacy Diagram or Topology File`,
   choose a legacy Builder diagram file, or a Topology config file that holds
   one in its `builder-xml` annotation, then click `Convert` (see
   [Converting a File](../legacy.md#converting-a-file)).
@@ -237,7 +237,7 @@ and lists each problem that publishing would report (see
 [What Blocks Publishing](publishing.md#what-blocks-publishing)). When phēnix
 can't accept the config at all, it shows the error and saves nothing.
 
-![The Download diagram dialog: riverside-water-expansion.topology.yaml was saved, but it cannot be published yet, because interface eth0 of device historian-01-2 has no VLAN.](../../images/builder/download-topology-blockers.png)
+![The Download Diagram dialog: riverside-water-expansion.topology.yaml was saved, but it cannot be published yet, because interface eth0 of device historian-01-2 has no VLAN.](../../images/builder/download-topology-blockers.png)
 
 ### PNG and SVG
 
@@ -260,7 +260,7 @@ diagram. The file has one page, in the light theme's colors:
 - Devices and switches are boxes, groups are containers whose nodes move
   with them, and notes, shapes, icons and lines are separate shapes.
 - Connections keep their labels, colors, line styles and layout routes.
-- `Show node icons`, `Show node descriptions` and `Node icon size` apply
+- `Show node icons`, `Show node descriptions` and `Node Icon Size` apply
   (see [Settings](editor.md#settings)).
 - Custom icons are included. If Builder can't read one, the file shows the
   built-in icon and the dialog says so.
@@ -328,7 +328,7 @@ The server serves the JSON Schema of the package format at
 
 ### Downloading a Package
 
-The ticks under `Builder package` choose what the file carries:
+The ticks under `Builder Package` choose what the file carries:
 
 - `Scenario configs`: the Scenario configs that the diagram names.
 - `Included topologies`: the Topology configs that the diagram includes. An
@@ -354,7 +354,7 @@ entry it leaves out, with its [error code](../reference.md#error-codes).
 
 ### Uploading a Package
 
-![The Upload diagram dialog for pump-station.package.yaml: pump-station-ntp is Missing and in the package, with a clear Create on this server checkbox. Three disk images are Missing, and the app ntp is Present.](../../images/builder/package-upload.png)
+![The Upload Diagram dialog for pump-station.package.yaml: pump-station-ntp is Missing and in the package, with a clear Create on this server checkbox. Three disk images are Missing, and the app ntp is Present.](../../images/builder/package-upload.png)
 
 Each entry shows its status, and "in the package" when the file carries it:
 
@@ -451,7 +451,7 @@ A Builder document isn't a config. `phenix config create`,
 
 ```console
 $ phenix config create pump-station.builder.json
-Error: pump-station.builder.json is a Builder document, not a configuration. Upload it in the Builder or send it to the Builder REST API (/api/v1/builder/drafts). Then publish it to create its topology
+Error: pump-station.builder.json is a Builder document, not a configuration. Upload it in Builder or send it to the Builder REST API (/api/v1/builder/drafts). Then publish it to create its topology
 ```
 
 These commands take files only, so `examples/*` in a shell gives them each
@@ -463,11 +463,11 @@ They refuse a template file, a Builder package and a layer set file too:
 
 ```console
 $ phenix config create node-templates.yaml
-Error: node-templates.yaml is a Builder template file, not a configuration. To add its Node Templates, use Import templates in the Builder or the Builder REST API (POST /api/v1/builder/templates/items)
+Error: node-templates.yaml is a Builder template file, not a configuration. To add its Node Templates, use Import templates in Builder or the Builder REST API (POST /api/v1/builder/templates/items)
 $ phenix config create pump-station.package.yaml
-Error: pump-station.package.yaml is a Builder package, not a configuration. Upload it in the Builder to open its diagram
+Error: pump-station.package.yaml is a Builder package, not a configuration. Upload it in Builder to open its diagram
 $ phenix config create purdue-model.layers.yaml
-Error: purdue-model.layers.yaml is a Builder layer set file, not a configuration. Use Upload layer set on the Layers tab of the Builder to add its layer set
+Error: purdue-model.layers.yaml is a Builder layer set file, not a configuration. Use Upload layer set on the Layers tab in Builder to add its layer set
 ```
 
 In `examples/*`, `examples` holds the

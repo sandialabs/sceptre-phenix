@@ -170,7 +170,7 @@ describe('the Icons tab', () => {
     expect(html).toContain('aria-label="Bulk actions: Icons"');
     // Why some icons have no Delete.
     expect(textOf(html)).toMatch(
-      /You cannot delete icons from the server(’|')s template files\./,
+      /You cannot delete icons that come from a template file on the server\./,
     );
     expect(textOf(html)).not.toContain('builder-icons');
 
@@ -283,7 +283,7 @@ describe('the built-in icons in the Icons tab', () => {
       `aria-labelledby="builtin-icon-name-${at} builtin-icon-state-${at}"`,
     );
     expect(textOf(html)).toContain(
-      'Download saves an icon as a PNG file of 96 by 96 pixels.',
+      'Built-in icons are read-only. Download saves one as a PNG of 96 by 96 pixels.',
     );
     expect(textOf(html)).toContain(
       `0 of ${builtinIcons().length} selected Download selected Delete selected`,
@@ -363,7 +363,7 @@ describe('the icon preview', () => {
         ),
       ),
     ).toMatch(
-      /^Name valve Other names tap, faucet Source Uploaded by bob Size 3 × 2 pixels, 80 bytes Download Close/,
+      /^Name valve Other Names tap, faucet Source Uploaded by bob Size 3 × 2 pixels, 80 bytes Download Close/,
     );
     expect(html).toContain('aria-label="Download valve"');
   });

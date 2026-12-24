@@ -102,7 +102,7 @@ describe('decoding and validation', () => {
       expect.objectContaining({
         path: 'nodes[2].device.includedFrom',
         message:
-          'device is from included topology "shared", but the document includes no topologies',
+          'device is from included topology "shared", but the diagram includes no topologies',
       }),
     ]);
 
@@ -144,7 +144,7 @@ describe('model', () => {
   test('an included device is never connected differently', () => {
     const { doc, alpha, bravo, sw } = includedDocument();
     const reason =
-      'Included topology shared defines bravo. This device is read only here. Change it in shared.';
+      'Included topology shared defines bravo, so it is read-only here. Change it in shared.';
 
     expect(
       canConnect(doc, { sourceNodeId: bravo.id, targetNodeId: sw.id }),
@@ -229,7 +229,7 @@ describe('model', () => {
     expect(errorsOf(next)).toEqual([]);
     // The member it keeps counts, although only its group was selected.
     expect(removalKept(nested, selection)).toEqual([
-      'Included topology shared defines bravo. This device is read only here. Change it in shared.',
+      'Included topology shared defines bravo, so it is read-only here. Change it in shared.',
     ]);
 
     // With both groups gone it has no group left.
@@ -283,7 +283,7 @@ describe('presentation', () => {
     const { doc, bravo, bravoEdge } = includedDocument();
 
     expect(nodeAccessibleName(doc, bravo)).toBe(
-      'Device bravo, Included from shared, 1 interface, read only, 1 connection, on EXP',
+      'Device bravo, Included from shared, 1 interface, read-only, 1 connection, on EXP',
     );
     // The palette's Disconnect offers its connection, but refuses it.
     expect(
@@ -308,10 +308,9 @@ describe('presentation', () => {
       all: true,
       fields: [],
       note:
-        'Included topology shared defines this device. It is read only ' +
-        'here. Change it in shared, and then import again. You can also ' +
-        'combine the included nodes into a new draft to edit them here. ' +
-        'You can still move it.',
+        'This device comes from included topology shared, so it is ' +
+        'read-only here. Change it in shared and import again, or combine ' +
+        'the included nodes into a new draft. You can still move it.',
     });
 
     const network = inspectorLock(doc, { type: 'node', id: sw.id });
@@ -466,7 +465,7 @@ describe('store', () => {
     expect(store.remove({ nodes: [fixture.bravo.id], edges: [] })).toBe(false);
     expect(store.doc).toBe(before);
     expect(store.notice.text).toBe(
-      'Included topology shared defines bravo. This device is read only here. Change it in shared.',
+      'Included topology shared defines bravo, so it is read-only here. Change it in shared.',
     );
     expect(store.announcement).toBe(store.notice.text);
   });

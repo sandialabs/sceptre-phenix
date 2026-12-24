@@ -17,7 +17,7 @@ describe('draft messages', () => {
 
   test('who saved the newer version a conflict is with', () => {
     expect(conflictMessage('bob', 'alice')).toBe(
-      'bob saved a newer version of this draft. Your changes cannot replace it.',
+      'bob saved changes to this draft, so yours are not saved.',
     );
     expect(conflictMessage('alice', 'alice')).toBe(
       'You saved changes to this draft in another tab or window, so the changes here are not saved.',

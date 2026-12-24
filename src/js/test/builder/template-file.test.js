@@ -193,14 +193,13 @@ describe('the server’s collections', () => {
       ['library', 'Library'],
       ['preloaded:server-a', 'Server: NLR Node Templates'],
       ['preloaded:server-b', 'Server: Sandia Node Templates'],
-      ['builtin', 'Built-in'],
+      ['builtin', 'Built-In'],
     ]);
     expect(groups[1].entries[0]).toMatchObject({
       key: 'preloaded:server-t1',
       source: 'preloaded',
       testid: 'palette-template-preloaded-server-t1',
-      description:
-        'From the server collection NLR Node Templates, which is read only.',
+      description: 'From the read-only server collection NLR Node Templates.',
     });
     expect(preloadedGroupLabel('')).toBe(PRELOADED_GROUP_LABEL);
     expect(templateByKey(null, 'preloaded:server-t3', library).id).toBe(
@@ -755,7 +754,7 @@ describe('importing a template file in the store', () => {
       collection: 'Plant floor (2)',
       templates: 2,
       warnings: [
-        "The server already has an icon named taken that differs from this file's. The imported templates show the server's icon.",
+        "The server has a different icon named taken. The imported templates show the server's icon.",
       ],
     });
     expect(api.createTemplates).toHaveBeenCalledExactlyOnceWith({
@@ -836,7 +835,7 @@ describe('importing a template file in the store', () => {
     // A server collection's name is not one of the library's.
     expect(imported.collection).toBe('Server floor');
     expect(imported.warnings).toEqual([
-      "The Builder could not add custom icon new-icon to the server's icon library: the icon library is full. The imported templates that name it show their built-in icon.",
+      'Could not add custom icon new-icon to the server: the icon library is full. Imported templates that use it show their built-in icon.',
     ]);
     expect(api.createTemplates).toHaveBeenCalledTimes(1);
   });
@@ -953,14 +952,14 @@ describe('saving a template of the diagram to the library', () => {
         library: refusing,
       }),
     ).toEqual([
-      "The Builder could not add custom icon plc-icon to the server's icon library: the icon library is full. The saved template shows its built-in icon.",
+      'Could not add custom icon plc-icon to the server: the icon library is full. The saved template shows its built-in icon.',
     ]);
     expect(
       await store.saveTemplateToLibrary(diagramTemplate('plc-icon'), {
         library: fakeLibrary({ 'plc-icon': 'other bytes' }),
       }),
     ).toEqual([
-      "The server already has an icon named plc-icon that differs from this diagram's. The saved template shows the server's icon.",
+      "The server has a different icon named plc-icon. The saved template shows the server's icon.",
     ]);
     expect(api.createTemplates).toHaveBeenCalledTimes(2);
   });

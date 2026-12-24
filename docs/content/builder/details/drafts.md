@@ -15,15 +15,15 @@ come last on the `Drafts` tab.
 
 "Updated" on a draft card, for example "Updated Sep 29, 2026, 1:02 PM by
 alice", counts any activity on the draft: an edit, an undo, a restore, a
-deleted snapshot or a publish. That's why it can differ from `Last edited` in
+deleted snapshot or a publish. That's why it can differ from `Last Edited` in
 the [Inspector](editor.md#with-nothing-selected), which shows when the
 content was saved.
 
 ### Filtering the Lists
 
-`Filter drafts` and `Filter published diagrams` match the name, or the user
-who created or last changed the item. `Filter layer sets` matches the name or
-description, and `Filter templates` matches the name and whatever `t:` finds
+`Filter Drafts` and `Filter Published Diagrams` match the name, or the user
+who created or last changed the item. `Filter Layer Sets` matches the name or
+description, and `Filter Templates` matches the name and whatever `t:` finds
 in the command palette (see
 [The Node Templates tab](templates.md#the-node-templates-tab)).
 
@@ -58,7 +58,7 @@ draft.
 
 ## Publishing from the Drafts Page
 
-`Publish` on a card opens the `Publish diagram` dialog without the editor (see
+`Publish` on a card opens the `Publish Diagram` dialog without the editor (see
 [Publishing](publishing.md)). If the diagram has errors, the dialog lists them
 and won't publish; click `Open draft` to fix them. Closing the dialog doesn't
 stop a running publish, and pending changes keep saving.
@@ -72,7 +72,7 @@ you haven't applied with `Apply`. For every save state, see
 
 ### Working Offline
 
-![The toolbar with the save state Offline: 1 change kept on this device. Saving retries automatically., and the Retry saving button.](../../images/builder/save-state-offline.png)
+![The toolbar with the save state Offline: 1 change kept in this browser. Saving retries automatically., and the Retry saving button.](../../images/builder/save-state-offline.png)
 
 Unsent changes stay in this browser even after you close the tab, and Builder
 sends them the next time you open the draft in the same browser.
@@ -97,12 +97,12 @@ result counts the changes from the older snapshot to the newer one, such as
 ### Newer Snapshots
 
 While you're on an older snapshot, the notice above the toolbar reads like
-"Your next change removes 2 newer snapshots (latest by bob, Oct 26, 2026,
+"Your next change deletes 2 newer snapshots (latest by bob, Oct 26, 2026,
 10:00 AM)."
 
 - After `Undo`, `Return to latest` works like `Redo` and keeps your undo
   steps. Otherwise it restores the newest snapshot.
-- `Save newer history as a new draft` copies the newest snapshot to a new,
+- `Save the latest snapshot as a new draft` copies the newest snapshot to a new,
   unpublished draft, for example "Riverside Water (copy)". Like
   [a duplicate](#duplicating-a-draft), it publishes as a new topology.
 
@@ -311,13 +311,13 @@ shortcuts and settings (see [Storage](administration.md#storage)).
 When a draft is open in more than one browser tab, each tab shows a notice
 under the header:
 
-![The notice This draft is also open in another tab, where all changes are saved. Changes made in both tabs cannot both be kept.](../../images/builder/two-tabs-warning.png)
+![The notice This draft is also open in another tab, where all changes are saved. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.](../../images/builder/two-tabs-warning.png)
 
 If more than one tab holds unsaved changes, for example after offline work,
 Builder can save only one tab's changes, so it opens the
-`Choose which changes to save` dialog:
+`Choose Which Changes to Save` dialog:
 
-1. Under `Version to save`, choose a version, for example "This tab: 1
+1. Under `Version to Save`, choose a version, for example "This tab: 1
    change, last at Sep 29, 2026, 1:01:26 PM". `Download` saves this tab's
    version as a file.
 2. Click `Save this version`.
@@ -370,7 +370,7 @@ devices with one hostname, the `This draft changed on the server` panel opens
 under the header. Your unsaved changes stay on this device, and new edits
 don't save until you choose:
 
-- `Review and merge` opens the `Merge changes from alice` dialog.
+- `Review and merge` opens the `Merge Changes` dialog.
 - `Save my history as a new draft` saves your version as a new draft, for
   example "Riverside Water (local copy)", and opens it. If that save stops
   partway, Builder deletes the incomplete draft.
@@ -378,7 +378,7 @@ don't save until you choose:
   changes for good. If Builder can't read the newer version, it keeps your
   changes.
 
-![The Merge changes from alice dialog with Keep mine chosen for the ws-01 name, and no choice yet for its description.](../../images/builder/merge-dialog.png)
+![The Merge Changes dialog with Keep mine chosen for the ws-01 name, and no choice yet for its description.](../../images/builder/merge-dialog.png)
 
 In the dialog, pick `Keep mine` or `Keep theirs` for each clash, or click
 `Keep all mine` or `Keep all theirs`. `Save merged` saves the result, with

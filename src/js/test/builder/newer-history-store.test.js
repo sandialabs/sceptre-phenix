@@ -432,7 +432,7 @@ describe('saveNewerAsDraft', () => {
 
     await expect(store.saveNewerAsDraft()).resolves.toBeNull();
     expect(store.error).toMatch(
-      /^Could not save the newer history as a new draft\./,
+      /^Could not save the latest snapshot as a new draft\./,
     );
     expect(store.newerSaved).toBeNull();
   });

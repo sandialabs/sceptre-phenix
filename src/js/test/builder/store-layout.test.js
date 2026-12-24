@@ -326,7 +326,7 @@ describe('automatic layout in the store', () => {
     try {
       expect(await store.layout({ algorithm: 'elk', elk: broken })).toBeNull();
       expect(store.error).toBe(
-        'Auto layout failed. Builder could not compute the layout.',
+        'Auto layout failed. Could not compute the layout.',
       );
       expect(logged).toHaveBeenCalledWith('Auto layout failed.', thrown);
     } finally {

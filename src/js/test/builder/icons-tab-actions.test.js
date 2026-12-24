@@ -182,7 +182,7 @@ describe('the Icons tab, used', () => {
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(
       bytesOf(ICON_DATA),
     );
-    expect(statusOf(wrapper)).toBe('Saved hmi.png.');
+    expect(statusOf(wrapper)).toBe('Downloaded hmi.png.');
   });
 
   test('View opens the preview of its icon, which Close closes', async () => {
@@ -372,7 +372,7 @@ describe('selecting and deleting the Icons tab’s icons', () => {
 
     remove.element.focus();
     await remove.trigger('click');
-    expect(confirmName(wrapper)).toBe('Delete Icon ${deleting.icon.name}?');
+    expect(confirmName(wrapper)).toBe('Delete Icon hmi?');
     expect(document.activeElement).toBe(
       wrapper.get('[data-testid="confirm-cancel"]').element,
     );
@@ -389,7 +389,7 @@ describe('selecting and deleting the Icons tab’s icons', () => {
     expect(icons.remove).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'hmi' }),
     );
-    expect(statusOf(wrapper)).toBe('Deleted hmi from the server.');
+    expect(statusOf(wrapper)).toBe('Deleted icon hmi.');
     expect(wrapper.find('[data-testid="icon-card-hmi"]').exists()).toBe(false);
     expect(document.activeElement).toBe(card(wrapper, 'valve').element);
   });
@@ -408,7 +408,7 @@ describe('selecting and deleting the Icons tab’s icons', () => {
 
     remove.element.focus();
     await remove.trigger('click');
-    expect(confirmName(wrapper)).toBe('Delete 3 icons?');
+    expect(confirmName(wrapper)).toBe('Delete 3 Icons?');
 
     await wrapper.get('[data-testid="confirm-accept"]').trigger('click');
     await flushPromises();
@@ -420,7 +420,7 @@ describe('selecting and deleting the Icons tab’s icons', () => {
     ]);
     // Each delete takes the server's answer into the list: none reads it.
     expect(icons.load).not.toHaveBeenCalled();
-    expect(statusOf(wrapper)).toBe('Deleted 3 icons from the server.');
+    expect(statusOf(wrapper)).toBe('Deleted 3 icons.');
     expect(countOf(wrapper)).toBe('0 of 1 selected');
     // The row stays for the icon left, so Delete selected keeps focus.
     expect(document.activeElement).toBe(
@@ -436,8 +436,10 @@ describe('selecting and deleting the Icons tab’s icons', () => {
 
     await card(wrapper, 'pump').trigger('keydown', { key: ' ' });
     await card(wrapper, 'pump').trigger('keydown', { key: 'Delete' });
-    expect(confirmName(wrapper)).toBe('Delete Icon ${deleting.icon.name}?');
-    expect(confirmOf(wrapper).text()).toContain('Delete pump from the server?');
+    expect(confirmName(wrapper)).toBe('Delete Icon pump?');
+    expect(confirmOf(wrapper).text()).toContain(
+      'This will delete the icon from the server.',
+    );
   });
 
   test('what a batch left undone is listed, with focus, and Dismiss moves focus to Select all', async () => {
@@ -528,7 +530,7 @@ describe('the Icons tab’s PNG files and the built-in icons in a batch', () => 
     expect(fileName).toBe('firewall.png');
     expect(blob.type).toBe('image/png');
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytesOf(PNG));
-    expect(statusOf(wrapper)).toBe('Saved firewall.png.');
+    expect(statusOf(wrapper)).toBe('Downloaded firewall.png.');
   });
 
   test('a built-in icon the browser cannot draw is not saved, and the error says so', async () => {
@@ -543,7 +545,7 @@ describe('the Icons tab’s PNG files and the built-in icons in a batch', () => 
 
     expect(save).not.toHaveBeenCalled();
     expect(errorOf(wrapper)).toBe(
-      'Could not save Firewall: the Builder could not draw it as a PNG file.',
+      'Could not download Firewall: it could not be drawn as a PNG file.',
     );
   });
 
@@ -686,7 +688,7 @@ describe('the Icons tab’s PNG files and the built-in icons in a batch', () => 
 
     const confirm = wrapper.get('[data-testid="builder-confirm"]');
 
-    expect(confirm.text()).toContain('Delete 2 icons?');
+    expect(confirm.text()).toContain('Delete 2 Icons?');
     expect(confirm.text()).toContain(
       'You cannot delete 1 other selected icon.',
     );

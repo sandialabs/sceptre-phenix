@@ -274,7 +274,7 @@ describe('View, Edit and Create new scenario', () => {
 
     const field = byId(wrapper, 'scenario-editor-text');
 
-    expect(editorOf(wrapper).get('h2').text()).toBe('Edit scenario plant-ntp');
+    expect(editorOf(wrapper).get('h2').text()).toBe('Edit Scenario plant-ntp');
     expect(field.element.value).not.toContain('created');
     expect(document.activeElement).toBe(field.element);
 
@@ -335,7 +335,7 @@ describe('View, Edit and Create new scenario', () => {
 
     const field = byId(wrapper, 'scenario-editor-text');
 
-    expect(editorOf(wrapper).get('h2').text()).toBe('Create new scenario');
+    expect(editorOf(wrapper).get('h2').text()).toBe('Create New Scenario');
     expect(field.element.value).toBe(
       [
         'apiVersion: phenix.sandia.gov/v2',
@@ -374,7 +374,7 @@ describe('View, Edit and Create new scenario', () => {
     expect(box(wrapper, 'Sample-scenario-2').element.checked).toBe(true);
     expect(textOf(wrapper, 'scenario-status')).toBe(
       'Created scenario Sample-scenario-2 on the server and added it to the ' +
-        'list. Save scenarios to keep the list in this diagram.',
+        'list. Select Save scenarios to keep the list in this diagram.',
     );
     expect(document.activeElement).toBe(create.element);
     // Only Save scenarios writes the list into the diagram.
@@ -431,7 +431,7 @@ describe('uploading a scenario file', () => {
     expect(nameField(wrapper).exists()).toBe(false);
     expect(textOf(wrapper, 'scenario-status')).toBe(
       'Stored scenario plant-ntp on the server and added it to the list. ' +
-        'Save scenarios to keep the list in this diagram.',
+        'Select Save scenarios to keep the list in this diagram.',
     );
     // The name field is gone: focus goes back to the file field.
     expect(document.activeElement?.id).toBe('scenario-file');
@@ -459,13 +459,12 @@ describe('uploading a scenario file', () => {
     // stored scenario's annotations, its topologies among them.
     const confirm = byId(wrapper, 'builder-confirm');
 
-    expect(confirm.get('h2').text()).toBe('Replace scenario plant-ntp?');
+    expect(confirm.get('h2').text()).toBe('Replace Scenario plant-ntp?');
     expect(confirm.get('#scenario-confirm-message').text()).toBe(
-      'Storing this file replaces the spec of the scenario "plant-ntp" on ' +
-        'the server, for every diagram and experiment that uses it. The ' +
-        'scenario keeps its annotations and also gets those of the file. ' +
-        'Thus its topology annotation keeps every topology name that it ' +
-        'has. You cannot undo this.',
+      'This will replace the spec of the scenario "plant-ntp" on the ' +
+        'server, for every diagram and experiment that uses it. The ' +
+        'scenario keeps its annotations and its topology names, and adds ' +
+        'the annotations of the file. You cannot undo this.',
     );
     expect(textOf(wrapper, 'confirm-accept')).toBe('Replace scenario');
     expect(document.activeElement).toBe(
@@ -488,7 +487,7 @@ describe('uploading a scenario file', () => {
     expect(byId(wrapper, 'builder-confirm').exists()).toBe(false);
     expect(textOf(wrapper, 'scenario-status')).toBe(
       'Replaced scenario plant-ntp on the server and added it to the list. ' +
-        'Save scenarios to keep the list in this diagram.',
+        'Select Save scenarios to keep the list in this diagram.',
     );
     expect(document.activeElement?.id).toBe('scenario-file');
     expect(await saved(wrapper, store)).toEqual(['plant-ntp']);
@@ -510,7 +509,7 @@ describe('uploading a scenario file', () => {
     expect(await saved(wrapper, store)).toEqual(['plant-ntp', 'plant-dns']);
     expect(textOf(wrapper, 'scenario-status')).toBe(
       'Stored scenario plant-ntp on the server, and the list names it ' +
-        'plant-ntp in place of Plant-NTP. Save scenarios to keep the list ' +
+        'plant-ntp in place of Plant-NTP. Select Save scenarios to keep the list ' +
         'in this diagram.',
     );
 
@@ -585,7 +584,7 @@ describe('uploading a scenario file', () => {
       SCENARIO_FILE.replace('phenix.sandia.gov/v2', 'phenix.sandia.gov/v1'),
     );
     expect(textOf(wrapper, 'scenario-error')).toMatch(
-      /^This scenario is phenix\.sandia\.gov\/v1\. The Builder stores only phenix\.sandia\.gov\/v2 scenarios\./,
+      /^This scenario is phenix\.sandia\.gov\/v1, and Builder stores only phenix\.sandia\.gov\/v2 scenarios\./,
     );
     expect(nameField(wrapper).exists()).toBe(false);
 
@@ -759,7 +758,7 @@ describe('the scenario editor', () => {
 
     expect(confirm.exists()).toBe(true);
     expect(confirm.get('#scenario-editor-confirm-message').text()).toBe(
-      'You changed scenario plant-ntp. If you close the editor, you lose your changes.',
+      'This will discard your changes to scenario plant-ntp.',
     );
     expect(document.activeElement).toBe(
       byId(wrapper, 'confirm-cancel').element,

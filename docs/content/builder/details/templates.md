@@ -6,10 +6,10 @@
 
 ## Templates in the Editor
 
-![Nodes & Objects with the Templates sections This diagram, Riverside lab and Server: Example Plant Templates. The menu of Engineering workstation is open, with Edit, Save to library and Delete.](../../images/builder/palette-templates.png){ width="240" }
+![Nodes & Objects with the Templates sections This Diagram, Riverside lab and Server: Example Plant Templates. The menu of Engineering workstation is open, with Edit, Save to library and Delete.](../../images/builder/palette-templates.png){ width="240" }
 
 Under `Templates`, `Library` holds the library templates that are in no
-collection, and is called `Other library templates` when the library has
+collection, and is called `Other Library Templates` when the library has
 collections. A template in two collections shows in both, and an empty
 collection doesn't show. In the command palette, `Add device` lists each
 template once, and `t:` finds a template by its other fields (see
@@ -32,13 +32,12 @@ when the diagram already holds 50 templates (it says so).
 
 ### When the Library Cannot Be Loaded
 
-When Builder can't read the library, `Templates` says "The Builder could not
-load the template library." with a `Retry` button. The diagram and built-in
+When Builder can't read the library, `Templates` says "Could not load the
+template library." with a `Retry` button. The diagram and built-in
 templates stay listed, and so do the templates of the last read that worked.
 
-A library that a newer version of phēnix saved gives "The Builder cannot read
-the template library. A newer version of phenix may have saved it." with no
-`Retry`. The `Node Templates` tab says the same, but still lists the
+A library that a newer version of phēnix saved gives "Could not read the template
+library. A newer version of phēnix may have saved it." with no `Retry`. The `Node Templates` tab says the same, but still lists the
 built-in templates and the server collections. Open the library with the
 phēnix version that saved it.
 
@@ -64,18 +63,18 @@ fails, Builder still saves the template and tells you why.
 
 ### The Template Editor
 
-![The New device template editor made from ws-01: the template fields on the left, the Node fields on the right, and Save to diagram.](../../images/builder/template-editor.png)
+![The New Device Template editor made from ws-01: the template fields on the left, the Node Fields on the right, and Save to diagram.](../../images/builder/template-editor.png)
 
 `Template Name` (required) and `Template Description` are one line each: a
 pasted line break or tab becomes a space. Two templates can share a name,
 but the field then shows a note.
 
-`Node fields` has the Inspector's fields, with the same checks (see
+`Node Fields` has the Inspector's fields, with the same checks (see
 [Editing a Node](editor.md#editing-a-node)), and the rarely used ones are
-under `More settings`. `Hostname` is the name that new devices start from.
+under `More Settings`. `Hostname` is the name that new devices start from.
 A few fields work differently:
 
-- `Icon size` `Diagram default` uses the size of the diagram that the
+- `Icon Size` `Diagram default` uses the size of the diagram that the
   device goes into. In a diagram template it names that size, for example
   "Diagram default (Large)".
 - `Layer` offers the diagram's layers for a diagram template. For a library
@@ -97,12 +96,12 @@ marks it when something changed:
 | `Deleted from library` | A user deleted the library template. | `Unlink` |
 | `Removed from server` | The server collection no longer has the template. | `Unlink` |
 
-![Templates with the section This diagram (2): Workstation and Server, each with the mark Update available and an Update button.](../../images/builder/palette-template-update.png){ width="240" }
+![Templates with the section This Diagram (2): Workstation and Server, each with the mark Update available and an Update button.](../../images/builder/palette-template-update.png){ width="240" }
 
-With nothing selected, the Inspector lists them under `Template updates`
+With nothing selected, the Inspector lists them under `Template Updates`
 (see [With Nothing Selected](editor.md#with-nothing-selected)).
 
-![The Template updates notice in the Inspector: the library has a newer version of 2 templates. Workstation and Server each have an Update button, and Update all is below them.](../../images/builder/inspector-template-updates.png){ width="352" }
+![The Template Updates notice in the Inspector: the library has a newer version of 2 templates. Workstation and Server each have an Update button, and Update all is below them.](../../images/builder/inspector-template-updates.png){ width="352" }
 
 An update gives the diagram template the name, description and device
 fields of its source, as one change that `Undo` can reverse. `Update all`
@@ -120,19 +119,19 @@ built-in templates and the server collections are read only.
 
 ### The Node Templates Tab
 
-![The Node Templates tab showing the collection Riverside lab, with its buttons, Filter templates, the selection row and five template cards. Workstation and Firewall are selected.](../../images/builder/node-templates-tab.png)
+![The Node Templates tab showing the collection Riverside lab, with its buttons, Filter Templates, the selection row and five template cards. Workstation and Firewall are selected.](../../images/builder/node-templates-tab.png)
 
 The command palette has `Open Node Templates library` in the editor and
 `Show Node Templates` on the drafts page. `c:` shows a collection, and `t:`
 opens a template in the template editor.
 
-`Filter templates` finds a template by its name, by the fields that `t:`
+`Filter Templates` finds a template by its name, by the fields that `t:`
 finds, and by its source (Library, Server or Built-in). The text stays when
 you change `Show` (see [Filtering the Lists](drafts.md#filtering-the-lists)).
 
 `New template` opens the template editor on a plain device with no name.
 When a save fails, the editor stays open with the reason, for example "Could
-not save the template. A library holds at most 200 templates." If someone
+not save the template. A library can have at most 200 templates." If someone
 changed the template after you opened it, the editor tells you: click `Save`
 again to replace their version, or `Cancel` to keep it.
 
@@ -249,7 +248,7 @@ limits, see [Limits](#limits).
 
 ### Importing
 
-For a file that it can't import, the `Import templates` dialog lists each
+For a file that it can't import, the `Import Templates` dialog lists each
 problem and where it is in the file. The new collection takes the file's
 name and description, with a number when the library already has that name,
 such as "Plant floor (2)", and the dialog tells you before you import.

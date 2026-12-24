@@ -109,7 +109,7 @@ describe('the library’s cards', () => {
     expect(
       document.getElementById(confirm.attributes('aria-labelledby'))
         .textContent,
-    ).toBe('Delete 4 templates?');
+    ).toBe('Delete 4 Templates?');
     expect(confirm.attributes('role')).toBe('alertdialog');
 
     await wrapper.get('[data-testid="confirm-cancel"]').trigger('click');

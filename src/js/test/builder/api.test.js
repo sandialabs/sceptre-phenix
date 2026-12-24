@@ -189,7 +189,7 @@ describe('error classification', () => {
   test('messages explain what happened', () => {
     expect(errorMessage('conflict')).toMatch(/changed on the server/i);
     // Nothing here knows whether work was kept locally, so it never says so.
-    expect(errorMessage('offline')).not.toMatch(/kept on this device/i);
+    expect(errorMessage('offline')).not.toMatch(/kept in this browser/i);
     expect(errorMessage('offline')).toMatch(/could not reach the server/i);
     // The server's reason is shown as a sentence.
     expect(
@@ -226,11 +226,11 @@ describe('error classification', () => {
     expect(
       serverReason(
         rejected({
-          message: 'the Builder cannot open Scenario configs',
-          cause: 'unsupported config kind for builder document: "Scenario"',
+          message: 'cannot open Scenario configs',
+          cause: 'unsupported config kind for a Builder document: "Scenario"',
         }),
       ),
-    ).toBe('The Builder cannot open Scenario configs.');
+    ).toBe('Cannot open Scenario configs.');
     expect(
       serverReason(
         rejected({ message: 'the config file is not valid JSON or YAML' }),
@@ -248,11 +248,10 @@ describe('error classification', () => {
     expect(
       serverReason(
         rejected({
-          message:
-            'phenix cannot find draft e11aa62f-3289-4051-a661-bc2fa63429ba',
+          message: 'draft e11aa62f-3289-4051-a661-bc2fa63429ba not found',
         }),
       ),
-    ).toBe('Phenix cannot find draft.');
+    ).toBe('Draft not found.');
     // An id inside a longer path takes nothing before it along.
     expect(
       serverReason(
@@ -286,9 +285,9 @@ describe('error classification', () => {
     expect(serverReason(missing)).not.toContain('0f8fad5b');
     expect(
       serverSentence(
-        refused(404, 'phenix cannot find Builder document of topology core'),
+        refused(404, 'Builder document of topology core not found'),
       ),
-    ).toBe('Phenix cannot find Builder document of topology core.');
+    ).toBe('Builder document of topology core not found.');
     expect(serverSentence(refused(500, ''))).toBe('');
     expect(serverSentence(new Error('offline'))).toBe('');
     expect(
@@ -299,22 +298,22 @@ describe('error classification', () => {
   test('a refused publish says what to fix', () => {
     const rejected = (data) => ({ response: { status: 422, data } });
     const vlan =
-      'interface "eth1" of device "server" has no VLAN: connect it to a network, or type a VLAN for it';
+      'interface "eth1" of device "server" has no VLAN: connect it to a network, or enter a VLAN for it';
 
     expect(
       errorMessage(
         'invalid',
         rejected({
-          message: `phenix cannot publish topology lab: ${vlan}`,
+          message: `cannot publish topology lab: ${vlan}`,
           cause: `validating topology projection: ${vlan}`,
         }),
       ),
-    ).toBe(`Phenix cannot publish topology lab: ${vlan}.`);
+    ).toBe(`Cannot publish topology lab: ${vlan}.`);
     expect(
       serverReason(
         rejected({
           message: 'Builder document cannot be published as topology lab',
-          cause: `validating topology projection: ${vlan}. interface #2 of device "client" has no VLAN: connect it to a network, or type a VLAN for it`,
+          cause: `validating topology projection: ${vlan}. interface #2 of device "client" has no VLAN: connect it to a network, or enter a VLAN for it`,
         }),
       ),
     ).toBe(`I${vlan.slice(1)} (and 1 more problem).`);
@@ -497,7 +496,7 @@ describe('client', () => {
           .appendSnapshot('d1', { document: big }, '"1"')
           .catch((failure) => failure),
       ),
-    ).toBe('This diagram is larger than the 5 MiB the server accepts.');
+    ).toBe('This diagram is larger than the 5 MiB limit.');
     expect(
       errorMessage(
         'too-large',
@@ -505,7 +504,7 @@ describe('client', () => {
           .generate({ content: 'y'.repeat(MAX_DOCUMENT_BYTES + 1) })
           .catch((failure) => failure),
       ),
-    ).toBe('The config file is larger than the 5 MiB the server accepts.');
+    ).toBe('The config file is larger than the 5 MiB limit.');
     expect(
       errorMessage(
         'too-large',
@@ -516,7 +515,7 @@ describe('client', () => {
           })
           .catch((failure) => failure),
       ),
-    ).toBe('The legacy diagram is larger than the 5 MiB the server accepts.');
+    ).toBe('The legacy diagram is larger than the 5 MiB limit.');
     expect(MAX_REQUEST_BYTES).toBe(MAX_DOCUMENT_BYTES + 1024 * 1024);
 
     // Just under the limit, it is sent.

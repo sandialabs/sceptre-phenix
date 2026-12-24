@@ -267,7 +267,7 @@ function fakeApi(icons = [], { refuse = {} } = {}) {
       const icon = named(name);
 
       if (!icon) {
-        throw refusal(404, 'phenix cannot find the icon');
+        throw refusal(404, 'icon not found');
       }
 
       return { ...icon };
@@ -566,7 +566,7 @@ describe('the library the Builder keeps of the server’s icons', () => {
   });
 
   test('a delete of an icon that is gone already takes it out of the list', async () => {
-    const gone = refusal(404, 'phenix cannot find the icon');
+    const gone = refusal(404, 'icon not found');
     const api = fakeApi([stored], { refuse: { plc: gone } });
     const library = createIconLibrary(api);
 
@@ -619,7 +619,7 @@ describe('the library the Builder keeps of the server’s icons', () => {
       'Icon is larger than 65536 bytes.',
     ],
     [400, 'icon data is not base64', 'Icon data is not base64.'],
-    [404, 'phenix cannot find the icon', 'Phenix cannot find the icon.'],
+    [404, 'icon not found', 'Icon not found.'],
   ])('a %i says what the server said: %s', (status, message, said) => {
     expect(
       iconLibraryFailure(
@@ -677,8 +677,8 @@ describe('an uploaded document’s icons go to the server', () => {
       hmi: { data: THIRD_DATA },
     });
     expect(warnings).toEqual([
-      "The Builder could not add custom icon full to the server's icon library: Icon library is full: no. The diagram keeps its own copy.",
-      "The server already has an icon named hmi that differs from this diagram's. The diagram keeps its own copy, which it shows in place of the server's.",
+      'Could not add custom icon full to the server: Icon library is full: no. The diagram keeps its own copy.',
+      'The server has a different icon named hmi. The diagram keeps its own copy.',
     ]);
     // The copies are compared by their image IDs, and the list is not read
     // again after the uploads. A lookup reads the image it finds, for the
@@ -722,7 +722,7 @@ describe('an uploaded document’s icons go to the server', () => {
 
     expect(ingested).toBe(doc);
     expect(warnings).toEqual([
-      "The Builder could not read the server's icon library. The diagram keeps its custom icon. Listing Builder icons: user bob does not have permission.",
+      "Could not read the server's icon library, so the diagram keeps its custom icon. Listing Builder icons: user bob does not have permission.",
     ]);
   });
 });

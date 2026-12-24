@@ -184,7 +184,7 @@ describe('decodePackage', () => {
       (value) => {
         value.requirements.files = entries('/phenix/f', 1001);
       },
-      'requirements.files: the list holds at most 1000 entries, not 1001',
+      'requirements.files: the list can have at most 1000 entries, not 1001',
     ],
     [
       'more disk images than a package lists',
@@ -194,7 +194,7 @@ describe('decodePackage', () => {
           usedBy: [],
         }));
       },
-      'requirements.images: the list holds at most 1000 entries, not 1001',
+      'requirements.images: the list can have at most 1000 entries, not 1001',
     ],
     [
       'an entry longer than a package lists, in bytes',
@@ -344,8 +344,8 @@ describe('what the diagram needs', () => {
     ]);
 
     expect(groups.map((group) => [group.label, group.items.length])).toEqual([
-      ['Scenario configs', 2],
-      ['Disk images', 1],
+      ['Scenario Configs', 2],
+      ['Disk Images', 1],
       ['Files', 1],
     ]);
   });
@@ -492,9 +492,9 @@ describe('the package list of the Upload dialog', () => {
     ]);
 
     expect(texts(html, /<h3\b[^>]*>([\s\S]*?)<\/h3>/g)).toEqual([
-      'Scenario configs',
-      'Included topologies',
-      'Disk images',
+      'Scenario Configs',
+      'Included Topologies',
+      'Disk Images',
       'Apps',
       'Files',
     ]);
@@ -532,7 +532,7 @@ describe('the package list of the Upload dialog', () => {
     );
     expect(item('upload-package-item-file-/etc/x')).toBe('/etc/x: Not checked');
     expect(textOf(html)).toMatch(
-      /^The diagram needs 8 items\. 4 of them are missing on this server\. Tick each missing config that the package carries to create it on this server\. The Builder does not replace anything on the server\./,
+      /^The diagram needs 8 items\. 4 are missing on this server\. Select the configs to create\. Nothing on the server is replaced\./,
     );
   });
 

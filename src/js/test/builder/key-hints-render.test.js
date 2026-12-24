@@ -150,8 +150,7 @@ describe('the toolbar’s menus', () => {
 
     expect(mac).toEqual({
       layout: 'Change layout (Option+Shift+L)',
-      autoGroup:
-        'Group the ungrouped nodes automatically. Option+Shift+G groups by network',
+      autoGroup: 'Group the ungrouped nodes (Option+Shift+G groups by network)',
     });
     expect(all).toContain('Shift+Command+Z');
     for (const text of all) {
@@ -161,8 +160,7 @@ describe('the toolbar’s menus', () => {
     setPlatform('other');
     expect(await tips()).toMatchObject({
       layout: 'Change layout (Alt+Shift+L)',
-      autoGroup:
-        'Group the ungrouped nodes automatically. Alt+Shift+G groups by network',
+      autoGroup: 'Group the ungrouped nodes (Alt+Shift+G groups by network)',
     });
   });
 
@@ -174,7 +172,7 @@ describe('the toolbar’s menus', () => {
     });
 
     expect(selected.autoGroup).toBe(
-      'Group the selected nodes automatically. Option+Shift+G groups by network',
+      'Group the selected nodes (Option+Shift+G groups by network)',
     );
 
     // Without keys, the tooltips say only what the menus do.
@@ -182,7 +180,7 @@ describe('the toolbar’s menus', () => {
     setShortcut('structure.autoGroup.network', [], memoryStorage());
     expect(await tips()).toMatchObject({
       layout: 'Change layout',
-      autoGroup: 'Group the ungrouped nodes automatically',
+      autoGroup: 'Group the ungrouped nodes',
     });
 
     setShortcut(
@@ -191,7 +189,7 @@ describe('the toolbar’s menus', () => {
       memoryStorage(),
     );
     expect((await tips()).autoGroup).toBe(
-      'Group the ungrouped nodes automatically. Shift+Command+U groups by network',
+      'Group the ungrouped nodes (Shift+Command+U groups by network)',
     );
 
     // The layout's description gives the user's keys for Auto layout.
