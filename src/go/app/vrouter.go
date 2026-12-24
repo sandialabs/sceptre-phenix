@@ -47,6 +47,8 @@ var (
 	// ErrHostInterfaceAddress is the error for a hostname|iface value that
 	// names no interface address in the topology.
 	ErrHostInterfaceAddress = errors.New("hostname|iface address not found")
+
+	ErrNTPServerAddressNotFound = errors.New("ntp server address not found")
 )
 
 type ACLConfig struct {
@@ -413,12 +415,16 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 
 	if len(ntpServers) != 0 {
 		// Just take first server if more than one are labeled.
-		for _, iface := range ntpServers[0].Network().Interfaces() {
-			if strings.EqualFold(iface.VLAN(), "mgmt") {
-				ntpAddr = iface.Address()
+		server := ntpServers[0]
+		ifaceName := server.Labels()["ntp-server"]
 
-				break
-			}
+		if ntpAddr = server.Network().InterfaceAddress(ifaceName); ntpAddr == "" {
+			return fmt.Errorf(
+				"interface %q named by ntp-server label on node %s does not exist or has no IP address: %w",
+				ifaceName,
+				server.General().Hostname(),
+				ErrNTPServerAddressNotFound,
+			)
 		}
 	}
 
@@ -481,21 +487,24 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 			"", "",
 		)
 
-		if ntpAddr == "" {
-			var err error
+		routerNTPAddr := ntpAddr
 
-			if ntpAddr, err = configureNTP(
-				exp,
-				node.General().Hostname(),
-			); err != nil &&
-				!errors.Is(err, ErrNTPConfigNotFound) {
+		// With a labeled server, only the server itself reads the ntp app metadata,
+		// and it keeps ntpAddr when the metadata has no valid source for it.
+		if len(ntpServers) == 0 || node == ntpServers[0] {
+			source, err := configureNTP(exp, node.General().Hostname())
+
+			switch {
+			case err == nil:
+				routerNTPAddr = source
+			case len(ntpServers) == 0 && !errors.Is(err, ErrNTPConfigNotFound):
 				return fmt.Errorf("configuring NTP for host %s: %w", node.General().Hostname(), err)
 			}
 		}
 
 		data := map[string]any{
 			"node":     node,
-			"ntp-addr": ntpAddr,
+			"ntp-addr": routerNTPAddr,
 			osTypeVyos: isVyos,
 		}
 
@@ -1106,7 +1115,7 @@ func configureNTP(exp *types.Experiment, hostname string) (string, error) {
 
 				source := hmd.Source.IPAddress(exp)
 
-				if hmd.Client == appNameNTP {
+				if strings.EqualFold(hmd.Client, appNameNTP) {
 					if source == "" {
 						if defaultSource == "" {
 							return "", fmt.Errorf(

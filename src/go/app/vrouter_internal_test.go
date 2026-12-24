@@ -510,11 +510,33 @@ func TestVrouterPreStartNTP(t *testing.T) {
 	tests := []struct {
 		name     string
 		labelled bool
+		isServer bool // rtr has the label, and rtr2 is after it in the topology
 		scenario *v2.ScenarioSpec
 		want     string
 		wantErr  bool
 	}{
-		{name: "labelled NTP server", labelled: true, want: "set service ntp server 172.20.0.5 prefer\n"},
+		{name: "labelled NTP server", labelled: true, want: "set service ntp server 10.0.0.5 prefer\n"},
+		{
+			name:     "labelled router with a source",
+			isServer: true,
+			scenario: vrouterScenario(ntpApp(map[string]any{"client": "ntp", "source": map[string]any{"address": "10.1.1.1"}})),
+			want:     "set service ntp server 10.1.1.1 prefer\n",
+		},
+		{
+			name:     "labelled router that the ntp app does not list",
+			isServer: true,
+			scenario: vrouterScenario(&v2.ScenarioApp{
+				NameF:     appNameNTP,
+				MetadataF: map[string]any{"defaultSource": map[string]any{"address": "10.9.9.9"}},
+			}),
+			want: "set service ntp server 10.0.0.1 prefer\n",
+		},
+		{
+			name:     "labelled router with another client",
+			isServer: true,
+			scenario: vrouterScenario(ntpApp(map[string]any{"client": "chrony"})),
+			want:     "set service ntp server 10.0.0.1 prefer\n",
+		},
 		{
 			name:     "ntp app host source",
 			scenario: vrouterScenario(ntpApp(map[string]any{"client": "ntp", "source": map[string]any{"address": "10.1.1.1"}})),
@@ -559,13 +581,18 @@ func TestVrouterPreStartNTP(t *testing.T) {
 			if tt.labelled {
 				nodes = append(nodes, &v1.Node{
 					TypeF:    "VirtualMachine",
-					LabelsF:  map[string]string{"ntp-server": "true"},
+					LabelsF:  map[string]string{"ntp-server": "eth0"},
 					GeneralF: &v1.General{HostnameF: "ntp"},
 					NetworkF: &v1.Network{InterfacesF: []*v1.Interface{
 						{NameF: "eth0", VLANF: "inside", AddressF: "10.0.0.5"},
 						{NameF: "mgmt", VLANF: "MGMT", AddressF: "172.20.0.5"},
 					}},
 				})
+			}
+
+			if tt.isServer {
+				nodes[0].LabelsF = map[string]string{"ntp-server": "eth0"}
+				nodes = append(nodes, vrouterNode("rtr2", osTypeVyos))
 			}
 
 			exp := vrouterExperiment(t, tt.scenario, nodes...)
@@ -582,7 +609,66 @@ func TestVrouterPreStartNTP(t *testing.T) {
 			if got := renderVrouter(t, exp); !strings.Contains(got, tt.want) {
 				t.Errorf("rendered config does not contain %q:\n%s", tt.want, got)
 			}
+
+			if tt.isServer {
+				got, err := os.ReadFile(filepath.Join(exp.Spec.BaseDir(), "vrouter", "rtr2.boot"))
+				if err != nil {
+					t.Fatalf("reading rendered config: %v", err)
+				}
+
+				if want := "set service ntp server 10.0.0.1 prefer\n"; !strings.Contains(string(got), want) {
+					t.Errorf("rendered config of rtr2 does not contain %q:\n%s", want, got)
+				}
+			}
 		})
+	}
+}
+
+// Guards against a bug where each router got the ntp app source of the first one.
+func TestVrouterPreStartNTPSourcePerRouter(t *testing.T) {
+	t.Parallel()
+
+	source := func(client, addr string) map[string]any {
+		return map[string]any{"client": client, "source": map[string]any{"address": addr}}
+	}
+
+	ntpApp := &v2.ScenarioApp{
+		NameF:     appNameNTP,
+		MetadataF: map[string]any{"defaultSource": map[string]any{"address": "10.9.9.9"}},
+		HostsF: []*v2.ScenarioAppHost{
+			{HostnameF: "rtr1", MetadataF: source("ntp", "10.1.1.1")},
+			{HostnameF: "rtr2", MetadataF: source("NTP", "10.2.2.2")},
+		},
+	}
+
+	exp := vrouterExperiment(t, vrouterScenario(ntpApp),
+		vrouterNode("rtr1", osTypeVyos), vrouterNode("rtr2", osTypeVyos), vrouterNode("unlisted", osTypeVyos),
+	)
+
+	var v Vrouter
+	if err := v.PreStart(t.Context(), exp); err != nil {
+		t.Fatalf("PreStart() error = %v", err)
+	}
+
+	for name, want := range map[string]string{
+		"rtr1":     "set service ntp server 10.1.1.1 prefer\n",
+		"rtr2":     "set service ntp server 10.2.2.2 prefer\n",
+		"unlisted": "delete service ntp\n",
+	} {
+		got, err := os.ReadFile(filepath.Join(exp.Spec.BaseDir(), "vrouter", name+".boot"))
+		if err != nil {
+			t.Fatalf("reading rendered config: %v", err)
+		}
+
+		if !strings.Contains(string(got), want) {
+			t.Errorf("rendered config of %s does not contain %q:\n%s", name, want, got)
+		}
+	}
+
+	ntpApp.HostsF[1].MetadataF = map[string]any{"client": "chrony"}
+
+	if err := v.PreStart(t.Context(), exp); err == nil {
+		t.Error("PreStart() error = nil for a later router with another client, want an error")
 	}
 }
 
