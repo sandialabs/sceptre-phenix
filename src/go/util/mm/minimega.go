@@ -2220,11 +2220,8 @@ func (m Minimega) ExecC2Command(opts ...C2Option) (string, error) { //nolint:fun
 		return postedID(id, cmd, vmName)
 	}
 
-	// wait waits for a posted command's response, then deletes the command
-	// (see deleteC2Command) whether or not a response came.
+	// wait waits for a posted command's response.
 	wait := func(id string) error {
-		defer deleteC2Command(o.ns, target.host, id)
-
 		err := waitForResponse(o.ctx, ccCommand{
 			ns: o.ns, id: id, host: target.host, uuid: vmUUID, appearGrace: o.appearGrace, clientGrace: o.clientGrace,
 		}, o.timeout)
@@ -2292,7 +2289,7 @@ func (m Minimega) ExecC2Command(opts ...C2Option) (string, error) { //nolint:fun
 	}
 
 	if o.command != "" {
-		cmd := "cc exec " + o.command
+		cmd := "cc exec-once " + o.command
 
 		id, err := exec(cmd)
 		if err != nil {
@@ -2468,16 +2465,14 @@ func (Minimega) WaitForC2Response(opts ...C2Option) (string, error) {
 	o := NewC2Options(opts...)
 
 	target, err := c2CommandTarget(o)
-	if err == nil {
-		err = waitForResponse(o.ctx, ccCommand{
-			ns: o.ns, id: o.commandID, host: target.host, uuid: target.uuid,
-			appearGrace: o.appearGrace, clientGrace: o.clientGrace,
-		}, o.timeout)
+	if err != nil {
+		return "", err
 	}
 
-	// Done waiting either way; the response itself is kept.
-	deleteC2Command(o.ns, target.host, o.commandID)
-
+	err = waitForResponse(o.ctx, ccCommand{
+		ns: o.ns, id: o.commandID, host: target.host, uuid: target.uuid,
+		appearGrace: o.appearGrace, clientGrace: o.clientGrace,
+	}, o.timeout)
 	if err != nil {
 		return "", err
 	}
@@ -2806,29 +2801,6 @@ func getResponse(ctx context.Context, ns, host, id string) (string, error) {
 	}
 
 	return resp, nil
-}
-
-// deleteC2Command deletes a cc command phenix is done waiting on, keeping its responses, so a restarted miniccc does not
-// run it again (`cc exec-once` is marked sent before a filtered client connects, so it is no alternative). The ID is
-// that of host, which gets the delete alone: another host's command of the same ID is not this one. An empty host or
-// the headnode, which `mesh send` cannot address, gets it on every host. A failed delete is logged rather than returned.
-func deleteC2Command(ns, host, id string) {
-	if _, err := strconv.Atoi(id); err != nil {
-		plog.Warn(plog.TypeSystem, "not deleting C2 command with a malformed ID", "ns", ns, "id", id)
-
-		return
-	}
-
-	cmd := mmcli.NewNamespacedCommand(ns)
-	cmd.Command = "cc delete command " + id
-
-	if host != "" && !IsHeadnode(host) {
-		cmd.Command = fmt.Sprintf("mesh send %s namespace %s %s", host, ns, cmd.Command)
-	}
-
-	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
-		plog.Warn(plog.TypeSystem, "deleting C2 command", "ns", ns, "host", host, "id", id, "err", err)
-	}
 }
 
 // flushVM discards minimega's record of one killed VM. A bare `vm flush` would

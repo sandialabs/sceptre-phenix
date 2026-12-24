@@ -62,7 +62,7 @@ func (m *execMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 		}
 
 		return []*minicli.Response{mmtest.Tabular("head", []string{"host", "id", "responses", "filter"}, rows...)}
-	case strings.HasPrefix(base, "cc exec "), strings.HasPrefix(base, "cc send "), strings.HasPrefix(base, "cc recv "):
+	case strings.HasPrefix(base, "cc exec-once "), strings.HasPrefix(base, "cc send "), strings.HasPrefix(base, "cc recv "):
 		return m.post(base)
 	case strings.HasPrefix(base, "cc response "):
 		id := strings.Fields(base)[2]
@@ -96,8 +96,8 @@ func (m *execMinimega) post(base string) []*minicli.Response {
 
 		m.sent[name] = string(content)
 		m.inVM["/tmp/miniccc/files/"+name] = string(content)
-	case strings.HasPrefix(base, "cc exec mv -f -- "):
-		args := strings.Fields(strings.TrimPrefix(base, "cc exec mv -f -- "))
+	case strings.HasPrefix(base, "cc exec-once mv -f -- "):
+		args := strings.Fields(strings.TrimPrefix(base, "cc exec-once mv -f -- "))
 		m.inVM[args[1]] = m.inVM[args[0]]
 		delete(m.inVM, args[0])
 	case strings.HasPrefix(base, "cc recv "):
@@ -163,7 +163,7 @@ func TestExec(t *testing.T) { //nolint:paralleltest // shares the fake minimega 
 				t.Errorf("Exec() mismatch (-want +got):\n%s", diff)
 			}
 
-			if diff := cmp.Diff([]string{"cc exec cat '/tmp/my file'"}, fake.commands); diff != "" {
+			if diff := cmp.Diff([]string{"cc exec-once cat '/tmp/my file'"}, fake.commands); diff != "" {
 				t.Errorf("Exec() posted cc commands mismatch (-want +got):\n%s", diff)
 			}
 
@@ -296,7 +296,7 @@ func TestCopyToVMWindows(t *testing.T) { //nolint:paralleltest // shares the fak
 	}
 
 	staged := "/tmp/miniccc/files/" + strings.TrimPrefix(fake.commands[0], "cc send ")
-	want := `cc exec powershell -NoProfile -NonInteractive -Command "Move-Item -LiteralPath '` + staged +
+	want := `cc exec-once powershell -NoProfile -NonInteractive -Command "Move-Item -LiteralPath '` + staged +
 		`' -Destination 'C:\\Users\\it''s\\x.ps1' -Force"`
 
 	if fake.commands[1] != want {

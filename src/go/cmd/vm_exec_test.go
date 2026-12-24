@@ -250,7 +250,7 @@ func vmExecCmdMinimega(out, errOut, code string) mmtest.Handler {
 		case cmd.Base == "cc commands":
 			return []*minicli.Response{mmtest.Tabular("head", []string{"host", "id", "responses", "filter"},
 				[]string{"head", "1", "1", "uuid=" + uuid})}
-		case strings.HasPrefix(cmd.Base, "cc exec "):
+		case strings.HasPrefix(cmd.Base, "cc exec-once "):
 			return []*minicli.Response{{Host: "head", Data: 1}}
 		case cmd.Base == "cc response 1":
 			return []*minicli.Response{mmtest.Text("head", "1/"+uuid+"/stdout:\n"+out+"\n1/"+uuid+"/stderr:\n"+errOut+"\n")}
@@ -319,8 +319,8 @@ func TestVMExecCmd(t *testing.T) { //nolint:paralleltest // replaces the store a
 				t.Errorf("vm exec printed %q and %q, want %q and %q", stdout.String(), stderr.String(), "hello\n", "warning\n")
 			}
 
-			if got := mmtest.Count(received(), "cc exec ls -la"); got != 1 {
-				t.Errorf("vm exec sent %d cc exec ls -la commands, want 1", got)
+			if got := mmtest.Count(received(), "cc exec-once ls -la"); got != 1 {
+				t.Errorf("vm exec sent %d cc exec-once ls -la commands, want 1", got)
 			}
 		})
 	}
