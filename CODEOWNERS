@@ -6,6 +6,7 @@
 *                       @GhostofGoes @cmulk @nblair2 @glattercj @activeshadow @jacdavi @mgaliar
 
 # Repository files
+/.agnix.toml            @GhostofGoes
 /.editorconfig          @GhostofGoes
 /.gitignore             @glattercj @GhostofGoes @activeshadow @cmulk
 /.yamllint.yml          @GhostofGoes

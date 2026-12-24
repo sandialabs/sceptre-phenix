@@ -40,9 +40,9 @@ repository root.
   file changes, it fails.
 - Pin the version of each generator tool. `scripts/api-docs.sh` is the only
   place that pins the Redocly CLI.
-- Under `web/public/`, only `web/public/docs/openapi.yml` is tracked. The
-  rest is build output that `web/assets.go` embeds, so a change there shows
-  only after a rebuild of the binary.
+- Under `web/public/`, only `docs/openapi.yml` is tracked. The rest is build
+  output that `web/assets.go` embeds, so a change there shows only after a
+  rebuild of the binary.
 
 ## Config schemas
 
