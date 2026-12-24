@@ -90,27 +90,54 @@ func TestRouterServesTheUI(t *testing.T) {
 }
 
 // A root path with a trailing "/" that no route has gets the UI page, not a
-// redirect to the route without the "/".
-func TestRouterServesTheUIForATrailingSlash(t *testing.T) {
+// redirect to the route without the "/". The path of a health probe gets a 404,
+// because a probe takes the 200 of the page for a healthy server.
+func TestRouterAnswersATrailingSlash(t *testing.T) {
 	server := serveRouter(t, testPublic(), testJWTKey)
-
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/version/", nil)
-	if err != nil {
-		t.Fatalf("http.NewRequestWithContext(GET /version/) error = %v", err)
-	}
-
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatalf("GET /version/ error = %v", err)
+	const (
+		html     = "text/html; charset=utf-8"
+		page     = "<!DOCTYPE html><title>phenix</title>"
+		notFound = "no route matches this request"
+	)
+
+	tests := []struct {
+		method, path       string
+		wantStatus         int
+		wantType, wantBody string
+	}{
+		{http.MethodGet, "/version/", http.StatusOK, html, page},
+		{http.MethodGet, "/healthz/x", http.StatusOK, html, page},
+		{http.MethodGet, "/healthz/", http.StatusNotFound, mimeJSON, notFound},
+		{http.MethodHead, "/healthz/", http.StatusNotFound, mimeJSON, ""},
+		{http.MethodGet, "/readyz/", http.StatusNotFound, mimeJSON, notFound},
+		{http.MethodHead, "/readyz/", http.StatusNotFound, mimeJSON, ""},
 	}
 
-	t.Cleanup(func() { resp.Body.Close() })
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), tt.method, server.URL+tt.path, nil)
+			if err != nil {
+				t.Fatalf("http.NewRequestWithContext(%s %s) error = %v", tt.method, tt.path, err)
+			}
 
-	got := []any{resp.StatusCode, resp.Header.Get("Location"), readBody(t, resp)}
-	if diff := cmp.Diff([]any{http.StatusOK, "", "<!DOCTYPE html><title>phenix</title>"}, got); diff != "" {
-		t.Errorf("GET /version/ mismatch (-want +got):\n%s", diff)
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Fatalf("%s %s error = %v", tt.method, tt.path, err)
+			}
+
+			t.Cleanup(func() { resp.Body.Close() })
+
+			got := []any{resp.StatusCode, resp.Header.Get("Location"), resp.Header.Get("Content-Type")}
+			if diff := cmp.Diff([]any{tt.wantStatus, "", tt.wantType}, got); diff != "" {
+				t.Errorf("%s %s status, Location and Content-Type mismatch (-want +got):\n%s", tt.method, tt.path, diff)
+			}
+
+			if body := readBody(t, resp); !strings.Contains(body, tt.wantBody) {
+				t.Errorf("%s %s = %q, want it to contain %q", tt.method, tt.path, body, tt.wantBody)
+			}
+		})
 	}
 }
 
@@ -217,17 +244,27 @@ func TestUnknownRoutesLogNoToken(t *testing.T) {
 	}
 }
 
-// The API middleware runs in order: compression first, then Auth, then the
-// sequence number, the version and the request log.
+// The API middleware runs in order: the Builder headers and compression first,
+// then Auth, then the sequence number, the version and the request log.
 func TestAPIMiddlewareOrder(t *testing.T) {
 	saved := o
 	t.Cleanup(func() { o = saved })
 
-	refused := do(t, http.MethodGet, serveRouter(t, testPublic(), testJWTKey).URL+"/api/v1/options", "")
+	server := serveRouter(t, testPublic(), testJWTKey).URL
+	refused := do(t, http.MethodGet, server+"/api/v1/options", "")
 
-	got := []string{refused.Status, refused.Header.Get("X-Phenix-Seq"), refused.Header.Get("Vary")}
-	if diff := cmp.Diff([]string{"403 Forbidden", "", "Accept-Encoding"}, got); diff != "" {
-		t.Errorf("GET /api/v1/options without a token: status, X-Phenix-Seq and Vary mismatch (-want +got):\n%s", diff)
+	got := []string{
+		refused.Status, refused.Header.Get("X-Phenix-Seq"), refused.Header.Get("X-Phenix-Version"), refused.Header.Get("Vary"),
+	}
+	if diff := cmp.Diff([]string{"403 Forbidden", "", "", "Accept-Encoding"}, got); diff != "" {
+		t.Errorf("GET /api/v1/options without a token: status, X-Phenix-Seq, X-Phenix-Version and Vary mismatch (-want +got):\n%s", diff)
+	}
+
+	refused = do(t, http.MethodGet, server+"/api/v1/builder/icons/x", "")
+
+	got = []string{refused.Status, refused.Header.Get("Cache-Control"), refused.Header.Get("Content-Security-Policy")}
+	if diff := cmp.Diff([]string{"403 Forbidden", builderNoStore, builderIconCSP}, got); diff != "" {
+		t.Errorf("GET /api/v1/builder/icons/x without a token: status, Cache-Control and CSP mismatch (-want +got):\n%s", diff)
 	}
 
 	// the log record of each mode shows where its logger runs
