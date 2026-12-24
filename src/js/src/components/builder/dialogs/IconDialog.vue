@@ -47,7 +47,7 @@
       <builder-bulk-bar
         v-if="copies.total"
         id="icons-diagram"
-        label="In this diagram"
+        label="In This Diagram"
         :count="copies.count"
         :total="copies.total"
         :state="copies.state"

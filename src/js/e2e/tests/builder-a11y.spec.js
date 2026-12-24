@@ -2107,7 +2107,7 @@ function keyboardChecks() {
         await expect.soft(back.locator('svg.builder-icon')).toHaveCount(1);
         // The Drafts button and the checks button keep their names. Their
         // tooltips, which are also their descriptions, say what they do.
-        const draftsTip = 'Back to Drafts. Your work is saved.';
+        const draftsTip = 'Back to Drafts';
         await expect.soft(back).toHaveAccessibleDescription(draftsTip);
         await back.focus();
         await expect

@@ -301,6 +301,9 @@ describe('two tabs with one draft open', () => {
     expect(tabsNotice(a.state)).toContain(
       'Your 2 changes here are not saved until you choose which to save.',
     );
+    expect(tabsNotice({ ...a.state, pending: 1 })).toContain(
+      'Your 1 change here is not saved until you choose which to save.',
+    );
   });
 
   test('an edit while another tab holds changes waits too, until the user chooses', async () => {

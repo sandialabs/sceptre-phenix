@@ -11865,7 +11865,7 @@ paths:
       summary: List the configs Builder can use as sources
       description: >
         Lists the Topology and Experiment configs that POST /builder/generate
-        can import, and the Scenario and Image configs that a diagram can name.
+        can import, and the Scenario and Image configs, which it cannot import.
         The list has only the configs that the caller has `configs` `list` for
         and, for a topology, experiment or scenario, the `list` permission of
         that resource. Needs `builder` `use` and `configs` `list`.
@@ -12113,9 +12113,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: >-
-            The package does not validate against the package schema, has an
-            unknown field, or has a config with a `builder-*` annotation
-            (`package.invalid`, with each problem in `issues`).
+            The package does not validate against the package schema, breaks a
+            package or diagram rule that the schema cannot express (for
+            example, the requirements do not name a config that the package
+            contains), has an unknown field, or has a config with a
+            `builder-*` annotation (`package.invalid`, with each problem in
+            `issues`).
           content:
             application/json:
               schema:
@@ -12130,7 +12133,8 @@ paths:
       description: >-
         Deletes every draft that is published and not changed since, then the
         stored documents and content that nothing references. The server also
-        deletes those when it starts and every hour after that. With
+        deletes such documents and content when it starts and every hour after
+        that. With
         `dryRun=true`, it deletes nothing and returns what it would delete. The
         request has no body. Needs `builder` `use`.
 
@@ -12522,8 +12526,8 @@ paths:
       description: >
         Renames the icon. The old name becomes an alias, so diagrams and
         templates that use it still show the icon. A rename to one of its
-        aliases makes that alias the name again, and a change of letter case
-        only adds no alias. An icon keeps at most 16 aliases: a rename past
+        aliases makes that alias the name again, and a change of only the
+        letter case adds no alias. An icon keeps at most 16 aliases: a rename past
         that gets 422 and changes nothing. An icon of the server template files
         gets 403. Needs `builder` `use`.
       operationId: renameBuilderIcon
@@ -12839,9 +12843,9 @@ paths:
         safe. A built-in template or an item of a template file gets 409. Needs
         `builder` `use`.
 
-        A deleted template is removed from every collection, and a deleted
-        collection keeps its templates. The copy of a deleted template in a
-        diagram stays.
+        A deleted template is removed from every collection. Deleting a
+        collection does not delete its templates. The copy of a deleted
+        template in a diagram stays.
       operationId: deleteBuilderTemplates
       requestBody:
         required: true
@@ -15524,10 +15528,10 @@ components:
         annotation. It has at least one sub-key. Publish writes `digest` and
         `id`, and keeps a `path` that the topology already has. The server
         refuses a config whose reference is not valid. A renamed or copied
-        topology can have the `id` of a document that was published under
-        another topology name. When a caller creates or updates a
-        topology with such an `id`, the server removes the `id`. It also
-        removes the `digest`, unless the reference has a `path`.
+        topology can have a reference whose `id` does not match its `digest`
+        and the topology name. When a caller creates or updates a topology with
+        such a reference, the server removes the `id`. It also removes the
+        `digest`, unless the reference has a `path`.
       type: object
       minProperties: 1
       additionalProperties: false
@@ -18921,9 +18925,10 @@ components:
           title: Custom Icons
           description: >
             copies of the custom icons that the nodes, templates and layers
-            name, at most 50, each as base64 PNG data under its icon name. A
-            draft on a server has none, because the icon library has them. A
-            downloaded document has every icon that it uses.
+            name, at most 50, each as base64 PNG data under its icon name. The
+            editor removes from a draft each copy that the icon library has
+            with the same name and bytes. A downloaded document has every icon
+            that it uses.
           type: object
           maxProperties: 50
           additionalProperties:

@@ -13,7 +13,7 @@
         class="scenario-code"
         tabindex="0"
         role="region"
-        aria-label="Scenario config (YAML)"
+        aria-label="Scenario Config (YAML)"
         data-testid="scenario-editor-view"><code>{{ text }}</code></pre>
     </template>
 

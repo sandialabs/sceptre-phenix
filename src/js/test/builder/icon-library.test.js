@@ -605,8 +605,8 @@ describe('the library the Builder keeps of the server’s icons', () => {
     ],
     [
       422,
-      'icon library is full: it holds at most 2000 icons',
-      'Icon library is full: it holds at most 2000 icons.',
+      'icon library can have at most 2000 icons',
+      'Icon library can have at most 2000 icons.',
     ],
     [
       409,
@@ -652,7 +652,9 @@ describe('an uploaded document’s icons go to the server', () => {
 
   test('each of the four cases', async () => {
     const api = fakeApi([stored, { name: 'hmi', data: OTHER_DATA }], {
-      refuse: { full: refusal(422, 'icon library is full: no') },
+      refuse: {
+        full: refusal(422, 'icon library can have at most 2000 icons'),
+      },
     });
     const library = createIconLibrary(api);
     const doc = {
@@ -677,7 +679,7 @@ describe('an uploaded document’s icons go to the server', () => {
       hmi: { data: THIRD_DATA },
     });
     expect(warnings).toEqual([
-      'Could not add custom icon full to the server: Icon library is full: no. The diagram keeps its own copy.',
+      'Could not add custom icon full to the server: Icon library can have at most 2000 icons. The diagram keeps its own copy.',
       'The server has a different icon named hmi. The diagram keeps its own copy.',
     ]);
     // The copies are compared by their image IDs, and the list is not read

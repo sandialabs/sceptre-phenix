@@ -2472,7 +2472,7 @@
   // Per button: the tooltip's text, the description screen readers get in its
   // place, and aria-keyshortcuts.
   const RESET_TIP = 'Reset column widths, zoom, minimap and scrolling';
-  const DRAFTS_TIP = 'Back to Drafts. Your work is saved.';
+  const DRAFTS_TIP = 'Back to Drafts';
   const CHECKS_TIP = 'Diagram checks: errors, warnings and Preflight';
   const FOCUS_TIPS = {
     enter: 'Hide the navigation bar and fill the screen',

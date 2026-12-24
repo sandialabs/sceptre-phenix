@@ -132,7 +132,7 @@ describe('the Download dialog while a format is made', () => {
     await flushPromises();
 
     expect(statusOf(wrapper)).toBe(
-      `Saved ${exportFileName(store.doc, 'png')}.`,
+      `Downloaded ${exportFileName(store.doc, 'png')}.`,
     );
     expect(png.attributes('aria-busy')).toBeUndefined();
     expect(png.find('.builder-icon').exists()).toBe(true);
@@ -177,7 +177,7 @@ describe('the Download dialog while a format is made', () => {
     await vi.waitFor(() =>
       expect(json.attributes('aria-busy')).toBeUndefined(),
     );
-    expect(statusOf(wrapper)).toMatch(/^Saved .*\.json\./);
+    expect(statusOf(wrapper)).toMatch(/^Downloaded .*\.json\./);
   });
 
   test('draw.io saves the diagram as an mxfile in the light colors, with the node icon setting', async () => {
@@ -205,7 +205,7 @@ describe('the Download dialog while a format is made', () => {
       await vi.waitFor(() =>
         expect(drawio.attributes('aria-busy')).toBeUndefined(),
       );
-      expect(statusOf(wrapper)).toBe(`Saved ${fileName}.`);
+      expect(statusOf(wrapper)).toBe(`Downloaded ${fileName}.`);
     } finally {
       builderSettings.showNodeIcons = true;
     }
@@ -234,7 +234,7 @@ describe('the Download dialog while a format is made', () => {
       await vi.waitFor(() => expect(exporters.saveText).toHaveBeenCalledOnce());
       await vi.waitFor(() =>
         expect(statusOf(wrapper)).toBe(
-          `Saved ${exportFileName(store.doc, 'drawio')}. Could not read the image of the custom icon plc, so the file does not show it. Try again later.`,
+          `Downloaded ${exportFileName(store.doc, 'drawio')}. Could not read the image of the custom icon plc, so the file does not show it. Try again later.`,
         ),
       );
     } finally {
@@ -260,7 +260,7 @@ describe('the Download dialog while a format is made', () => {
       saveAs: expect.any(Function),
     });
     expect(statusOf(wrapper)).toBe(
-      'Saved sample.mmd: 2 devices, 1 network and 1 connection.',
+      'Downloaded sample.mmd: 2 devices, 1 network and 1 connection.',
     );
   });
 
@@ -288,7 +288,7 @@ describe('the Download dialog while a format is made', () => {
     await button(wrapper, 'mermaid').trigger('click');
     await vi.waitFor(() =>
       expect(statusOf(wrapper)).toBe(
-        'Saved sample.mmd: 2 devices, 1 network and 501 connections. Some Mermaid tools refuse a diagram of this size.',
+        'Downloaded sample.mmd: 2 devices, 1 network and 501 connections. Some Mermaid tools refuse a diagram of this size.',
       ),
     );
     expect(exporters.saveText).toHaveBeenCalledOnce();

@@ -394,7 +394,7 @@
     });
 
     status.set(
-      [`Saved ${exportFileName(doc, map.ext)}.`, note]
+      [`Downloaded ${exportFileName(doc, map.ext)}.`, note]
         .filter(Boolean)
         .join(' '),
     );
@@ -434,7 +434,7 @@
       saveAs,
     });
 
-    status.set(`Saved ${fileName}.`);
+    status.set(`Downloaded ${fileName}.`);
   }
 
   // The Builder package of the diagram, with the sections ticked. When it
@@ -528,7 +528,7 @@
       });
 
       status.set(
-        [`Saved ${exportFileName(store.doc, format)}.`, note]
+        [`Downloaded ${exportFileName(store.doc, format)}.`, note]
           .filter(Boolean)
           .join(' '),
       );
@@ -567,7 +567,7 @@
         subject: 'file',
       });
 
-      status.set([`Saved ${fileName}.`, note].filter(Boolean).join(' '));
+      status.set([`Downloaded ${fileName}.`, note].filter(Boolean).join(' '));
     } catch (err) {
       status.clear();
       error.set(`Could not download the draw.io file. ${err.message}`);
@@ -589,7 +589,7 @@
 
   // What the status says of a saved graph or flowchart.
   function savedGraph(fileName, graph) {
-    return `Saved ${fileName}: ${listOf([
+    return `Downloaded ${fileName}: ${listOf([
       count(graph.devices, 'device'),
       count(graph.networks, 'network'),
       count(graph.connections, 'connection'),

@@ -238,7 +238,7 @@ function savedChecker(dialog, title) {
   return async (file, extension) => {
     const fileName = downloadFileName(title, extension);
     expect.soft(file.name, `${extension} file name`).toBe(fileName);
-    await expect.soft(status).toHaveText(`Saved ${fileName}.`);
+    await expect.soft(status).toHaveText(`Downloaded ${fileName}.`);
     await expect
       .soft(downloadError, `${extension} download error`)
       .toHaveCount(0);
@@ -612,7 +612,7 @@ test.describe('download and upload', () => {
         await expect
           .soft(status)
           .toHaveText(
-            `Saved ${fileName}: 1 device, 1 network and 1 connection.`,
+            `Downloaded ${fileName}: 1 device, 1 network and 1 connection.`,
           );
         await expect.soft(downloadError).toHaveCount(0);
 
@@ -648,7 +648,7 @@ test.describe('download and upload', () => {
         await expect
           .soft(status)
           .toHaveText(
-            `Saved ${fileName}: 1 device, 1 network and 1 connection.`,
+            `Downloaded ${fileName}: 1 device, 1 network and 1 connection.`,
           );
         await expect.soft(downloadError).toHaveCount(0);
 
@@ -1212,7 +1212,7 @@ test.describe('download and upload', () => {
         await expect
           .soft(dialog.getByRole('status'))
           .toHaveText(
-            `Saved ${file.name}. It does not carry the custom icon ${gone.name}, because the server's icon library does not have it. Nodes that use it show their built-in icon.`,
+            `Downloaded ${file.name}. It does not carry the custom icon ${gone.name}, because the server's icon library does not have it. Nodes that use it show their built-in icon.`,
           );
         // The draft itself still carries no image.
         expect
@@ -1723,7 +1723,7 @@ test.describe('import', () => {
       const dialog = await builder.openDialog('download');
       const status = dialog.getByRole('status');
       const fileName = downloadFileName(experiment, 'gexf');
-      const saved = `Saved ${fileName}: 4 devices, 2 networks and 5 connections.`;
+      const saved = `Downloaded ${fileName}: 4 devices, 2 networks and 5 connections.`;
       const isRead = (url) =>
         url.pathname.endsWith(`${API}/configs/Scenario/${scenario}`);
       // The document names the scenario only: each download reads it.
@@ -1831,7 +1831,6 @@ test.describe('import', () => {
       await expect
         .soft(section.getByRole('heading', { level: 4, name: named }))
         .toBeVisible();
-      await expect.soft(section).not.toContainText('Apps and their hosts');
       const apps = section.getByTestId('inspector-scenario-apps');
       await expect
         .soft(apps.getByTestId('inspector-scenario-app-name'))
@@ -1925,8 +1924,7 @@ test.describe('import', () => {
       await expect
         .soft(dialog.getByTestId('import-error'))
         .toHaveText(
-          'Could not import the diagram. ' +
-            'The Builder cannot open Scenario configs.',
+          'Could not import the diagram. ' + 'Cannot open Scenario configs.',
         );
       await expect(dialog).toBeVisible();
       // The refusal is about the chosen file, so it is reported there.
@@ -1935,9 +1933,7 @@ test.describe('import', () => {
       await expect.soft(file).toBeFocused();
       await expect
         .soft(file)
-        .toHaveAccessibleDescription(
-          /The Builder cannot open Scenario configs\.$/,
-        );
+        .toHaveAccessibleDescription(/Cannot open Scenario configs\.$/);
       await expect.soft(dialog.getByTestId('import-submit')).toBeEnabled();
       expect.soft(creates, 'draft creates').toEqual([]);
 

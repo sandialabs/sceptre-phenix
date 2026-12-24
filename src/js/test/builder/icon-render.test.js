@@ -554,7 +554,7 @@ describe('the Custom Icons dialog', () => {
       tag.includes('data-testid="bulk-add-icons-diagram"'),
     );
 
-    expect(html).toContain('aria-label="Bulk actions: In this diagram"');
+    expect(html).toContain('aria-label="Bulk actions: In This Diagram"');
     expect(html).not.toContain('aria-label="Bulk actions: Server icons"');
     expect(html).not.toContain('bulk-delete-icons-library');
     expect(html).toMatch(

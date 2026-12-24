@@ -823,7 +823,7 @@ test('a topology with a legacy diagram converts from a file and from the store, 
     await expect
       .soft(result)
       .toContainText(
-        `Warning: The server could not read the legacy Builder diagram of topology ${unread}. The server removed it.`,
+        `Warning: The server could not read the legacy Builder diagram of topology ${unread} and removed it.`,
       );
     await expect.soft(result).not.toContainText('This diagram replaced');
 

@@ -1134,7 +1134,7 @@ describe('publish refusals', () => {
     expect(
       scenario(
         'publish.scenario.not-listed',
-        'Scenario lab is not one of the scenarios this draft lists.',
+        'Scenario lab is not in this diagram.',
         'lab',
       ).field,
     ).toBe('scenarioName');

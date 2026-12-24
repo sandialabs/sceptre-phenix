@@ -1108,7 +1108,8 @@ func iconsDef() map[string]any {
 		"Custom Icons",
 		fmt.Sprintf(
 			"Copies of the custom icons that the nodes, templates and layers name, at most %d, each under its icon "+
-				"name. A downloaded document has every icon that it uses, and a draft on the server has none. "+
+				"name. The editor removes from a draft each copy that the icon library has with the same name "+
+				"and bytes. A downloaded document has every icon that it uses. "+
 				"A publish never writes them.",
 			MaxDocumentIcons,
 		),

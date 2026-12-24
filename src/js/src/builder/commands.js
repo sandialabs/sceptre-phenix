@@ -1125,7 +1125,7 @@ function nodeIconSizeChoice(value, title) {
     detail: () =>
       value === 'off'
         ? 'Use the icon sizes of the diagram'
-        : 'Every icon on your canvas, not in the diagram',
+        : 'Every icon on your canvas. The diagram does not change',
     run: ({ view }) => view.setNodeIconSize(value),
   };
 }
@@ -2410,7 +2410,7 @@ export const COMMANDS = [
       'includeTopologies',
       'flatten',
       'merge',
-      'read only',
+      'read-only',
       'editable',
       'unlock',
     ],
@@ -2982,8 +2982,8 @@ export function canvasHints({ readOnly, platform = currentPlatform() }) {
   const sheet = shortcutLabel('shortcuts.open', { platform, spoken: true });
   const canvas =
     `Arrow keys move to the nodes. ${first('selection.press')} ` +
-    'selects the focused one. With a screen reader, use focus mode ' +
-    '(forms mode in JAWS) for these keys. Go to node in the command ' +
+    'selects the focused one. With a screen reader, use its focus ' +
+    'mode (forms mode in JAWS) for these keys. Go to node in the command ' +
     'palette also finds a node. ' +
     (sheet
       ? `${sheet} lists every shortcut.`

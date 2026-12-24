@@ -121,8 +121,9 @@ func TestFromTopologyConfigPreservesIncludedTopologies(t *testing.T) {
 		t.Errorf("FromConfig() unresolved includes mismatch (-want +got):\n%s", diff)
 	}
 
-	if len(warnings) != 1 {
-		t.Errorf("FromConfig() warnings = %q, want one visualization warning", warnings)
+	const unresolved = "topology includes 2 other topologies that were not resolved"
+	if len(warnings) != 1 || !containsSubstring(warnings, unresolved) {
+		t.Errorf("FromConfig() warnings = %q, want one containing %q", warnings, unresolved)
 	}
 
 	topology, err := doc.ToTopology()
@@ -1546,8 +1547,8 @@ func TestFromExperimentConfigWithoutRootTopology(t *testing.T) {
 		`could not read topology "builder-fixture", which the experiment was created from: ` +
 			store.ErrNotExist.Error() + ". The experiment nodes are matched to included topologies only by hostname",
 		`could not read included topology "missing": ` + store.ErrNotExist.Error() +
-			". Without the topology that the experiment was created from, the diagram shows its nodes " +
-			"as the topology's own, and publishing the topology copies them into it",
+			". Without the topology that the experiment was created from, the diagram shows the nodes " +
+			"of that include as the topology's own, and publishing the topology copies them into it",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig(builder-experiment) warnings = %q, want one containing %q", warnings, want)

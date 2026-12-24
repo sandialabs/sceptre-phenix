@@ -1283,13 +1283,13 @@ describe('keys and hints', () => {
     );
     expect(hints.canvas).toBe(
       'Arrow keys move to the nodes. Enter selects the focused one. ' +
-        'With a screen reader, use focus mode (forms mode in JAWS) ' +
+        'With a screen reader, use its focus mode (forms mode in JAWS) ' +
         'for these keys. Go to node in the command palette also finds a ' +
         'node. ? lists every shortcut.',
     );
     expect(canvasHints({ readOnly: false, platform: 'mac' }).canvas).toBe(
       'Arrow keys move to the nodes. Return selects the focused one. ' +
-        'With a screen reader, use focus mode (forms mode in JAWS) ' +
+        'With a screen reader, use its focus mode (forms mode in JAWS) ' +
         'for these keys. Go to node in the command palette also finds a ' +
         'node. ? lists every shortcut.',
     );

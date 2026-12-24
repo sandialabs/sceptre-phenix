@@ -3428,7 +3428,7 @@ export const useBuilderStore = defineStore('builder', {
         this.publishing = false;
         this.setError(
           state.status === 'conflict'
-            ? 'This draft changed on the server. Resolve the conflict before publishing.'
+            ? 'This draft has a conflict. Resolve it before publishing.'
             : 'Your latest changes are not saved yet, so publishing would leave them out. Wait for the save to finish, or select Retry saving.',
         );
         this.announce(this.error);

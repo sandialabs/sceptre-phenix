@@ -213,7 +213,7 @@ describe('error classification', () => {
           message:
             'unable to save Builder draft e11aa62f-3289-4051-a661-bc2fa63429ba',
           cause:
-            'builder: invalid request: document: is not a valid builder document: invalid builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
+            'builder: invalid request: document: is not a valid builder document: invalid Builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
         }),
       ),
     ).toBe('Duplicate hostname "node-2".');
@@ -276,11 +276,11 @@ describe('error classification', () => {
       '/phenix/topologies/0f8fad5b-d9cb-469f-a165-70867728950e/lab.builder.json';
     const missing = refused(
       404,
-      `Builder file ${path} does not exist on this phenix server.`,
+      `Builder file ${path} does not exist on this server.`,
     );
 
     expect(serverSentence(missing)).toBe(
-      `Builder file ${path} does not exist on this phenix server.`,
+      `Builder file ${path} does not exist on this server.`,
     );
     expect(serverReason(missing)).not.toContain('0f8fad5b');
     expect(
@@ -334,7 +334,7 @@ describe('error classification', () => {
         rejected({
           message: 'Builder document cannot be projected',
           cause:
-            'invalid builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
+            'invalid Builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
         }),
       ),
     ).toBe('Duplicate hostname "node-2".');

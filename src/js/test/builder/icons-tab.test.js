@@ -372,7 +372,7 @@ describe('the icon preview', () => {
     const quiet = await render(IconPreviewDialog, { icon: ICONS[1] });
     const { html } = await render(IconPreviewDialog, {
       icon: ICONS[1],
-      status: { text: 'Saved valve.png.', key: 1 },
+      status: { text: 'Downloaded valve.png.', key: 1 },
       error: { text: 'valve cannot be saved.', key: 1 },
     });
 
@@ -380,7 +380,7 @@ describe('the icon preview', () => {
     expect(tags(quiet.html, 'p').join()).toContain('role="alert"');
     expect(quiet.html).not.toContain('icon-preview-status');
     expect(html).toMatch(
-      /data-testid="icon-preview-status"[^>]*>Saved valve\.png\.</,
+      /data-testid="icon-preview-status"[^>]*>Downloaded valve\.png\.</,
     );
     expect(html).toMatch(
       /data-testid="icon-preview-error"[^>]*>valve cannot be saved\.</,

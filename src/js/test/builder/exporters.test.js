@@ -1040,7 +1040,7 @@ describe('savers', () => {
 
   test('a saved topology says what keeps it from being published yet', () => {
     expect(describeTopologyExport({ fileName: 'lab.topology.yaml' })).toBe(
-      'Saved lab.topology.yaml.',
+      'Downloaded lab.topology.yaml.',
     );
     expect(
       describeTopologyExport({
@@ -1051,7 +1051,7 @@ describe('savers', () => {
         ],
       }),
     ).toBe(
-      'Saved lab.topology.yaml. Device "a" carries a node spec with hostname "b". ' +
+      'Downloaded lab.topology.yaml. Device "a" carries a node spec with hostname "b". ' +
         'You cannot publish this topology yet. Interface "eth1" of device "a" has no VLAN: ' +
         'connect it to a network, or enter a VLAN for it.',
     );
@@ -1067,7 +1067,7 @@ describe('savers', () => {
         ],
       }),
     ).toBe(
-      'Saved lab.topology.yaml. ' +
+      'Downloaded lab.topology.yaml. ' +
         'You cannot publish this topology yet. Interface "eth1" of device "a" has no VLAN: ' +
         'connect it to a network, or enter a VLAN for it. ' +
         'IP address 10.0.0.5 is used by interface "eth0" of device "a" and interface "eth0" of device "b".',

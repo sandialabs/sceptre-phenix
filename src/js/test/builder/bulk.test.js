@@ -20,7 +20,7 @@ import {
 describe('the question Delete selected asks of icons', () => {
   test('names the icons, and what diagrams and templates then show', () => {
     expect(iconsDeleteMessage(['plc', 'pump'])).toBe(
-      'This will delete plc and pump from the server. Nodes that use them show their built-in icon.',
+      'This will delete plc and pump from the server. Diagrams, templates and layer sets that use them will no longer show them, except diagrams with their own copies.',
     );
     expect(iconsDeleteMessage(['a', 'b', 'c', 'd'])).toMatch(
       /^This will delete a, b and 2 others from the server\./,

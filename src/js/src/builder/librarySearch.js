@@ -19,7 +19,7 @@ import {
 const TEMPLATE_SOURCES = {
   library: 'Library',
   preloaded: 'Server',
-  builtin: 'Built-in',
+  builtin: 'Built-In',
 };
 
 // What the Node Templates tab's Show field calls the collections of each

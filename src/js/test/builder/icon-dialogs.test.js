@@ -102,7 +102,7 @@ describe('the Download dialog', () => {
       plc: { data: ICON_DATA },
       hmi: { data: THEIRS },
     });
-    expect(statusOf(wrapper)).toBe('Saved sample.json.');
+    expect(statusOf(wrapper)).toBe('Downloaded sample.json.');
   });
 
   test('a library that cannot be read leaves out the icons the diagram has no copy of, and says so', async () => {
@@ -121,7 +121,7 @@ describe('the Download dialog', () => {
     expect(saved.files[0].fileName).toBe('sample.yaml');
     expect(file.icons).toEqual({ hmi: { data: OURS } });
     expect(statusOf(wrapper)).toBe(
-      "Saved sample.yaml. It does not carry the custom icon plc, because the server's icon library does not have it. Nodes that use it show their built-in icon.",
+      "Downloaded sample.yaml. It does not carry the custom icon plc, because the server's icon library does not have it. Nodes that use it show their built-in icon.",
     );
     expect(wrapper.find('[data-testid="download-error"]').exists()).toBe(false);
   });

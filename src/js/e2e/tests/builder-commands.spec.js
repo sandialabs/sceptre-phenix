@@ -274,7 +274,7 @@ test.describe('command palette', () => {
         expect.soft(file.suggestedFilename()).toBe(`${name}.png`);
         await expect
           .soft(dialog.getByRole('status'))
-          .toHaveText(`Saved ${name}.png.`);
+          .toHaveText(`Downloaded ${name}.png.`);
         await expect.soft(dialog.getByTestId('download-png')).toBeFocused();
         await expect.soft(dialog.getByTestId('download-error')).toHaveCount(0);
         await page.keyboard.press('Escape');

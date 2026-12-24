@@ -164,7 +164,7 @@ test.describe('Builder packages', () => {
         expect(saved.requirements.scenarios).toEqual([missing, changed]);
         await expect
           .soft(dialog.getByRole('status'))
-          .toHaveText(`Saved ${file.name}.`);
+          .toHaveText(`Downloaded ${file.name}.`);
         await dialog
           .getByRole('button', { name: 'Close', exact: true })
           .click();

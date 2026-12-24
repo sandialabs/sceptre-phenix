@@ -944,11 +944,11 @@ describe('the template library in the store', () => {
   test('a failure is said in the server’s words', () => {
     expect(
       store.describeLibraryError(
-        failure(413, 'a library holds at most 200 templates'),
+        failure(413, 'a library can have at most 200 templates'),
         'save the template',
       ),
     ).toBe(
-      'Could not save the template. A library holds at most 200 templates.',
+      'Could not save the template. A library can have at most 200 templates.',
     );
     expect(
       store.describeLibraryError(failure(401), 'delete the template'),
@@ -1114,7 +1114,7 @@ describe('the template library in the store', () => {
     test('any other refusal is not tried again', async () => {
       api.listTemplates.mockClear();
       api.updateTemplateCollection.mockRejectedValue(
-        failure(413, 'a collection holds at most 200 templates'),
+        failure(413, 'a collection can have at most 200 templates'),
       );
 
       const refused = await store

@@ -329,7 +329,7 @@
       v-if="deleting"
       id="icon-delete"
       :title="`Delete Icon ${deleting.icon.name}?`"
-      message="This will delete the icon from the server. Nodes that use it show their built-in icon."
+      message="This will delete the icon from the server. Diagrams, templates and layer sets that use it will no longer show it, except diagrams with their own copy."
       confirm-label="Delete icon"
       action="delete"
       @cancel="deleting = null"

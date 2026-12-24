@@ -1805,7 +1805,7 @@ test.describe('Builder canvas editing', () => {
     // description says so, and where every shortcut is listed.
     await expect(page.getByTestId('canvas-help')).toHaveCount(0);
     await expect(builder.canvas).toHaveAccessibleDescription(
-      /With a screen reader, use focus mode \(forms mode in JAWS\) for these keys\. Go to node in the command palette also finds a node\. \? lists every shortcut\.$/,
+      /With a screen reader, use its focus mode \(forms mode in JAWS\) for these keys\. Go to node in the command palette also finds a node\. \? lists every shortcut\.$/,
     );
     // From the canvas itself, as after the skip link, Shift and the arrows move
     // the selection and leave the view alone.

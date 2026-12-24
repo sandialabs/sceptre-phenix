@@ -1810,7 +1810,7 @@ function partialAnswer(topology) {
       {
         name: 'document',
         status: 'created',
-        message: 'phenix stored the immutable Builder document',
+        message: 'stored the Builder document',
       },
       {
         name: 'topology',
@@ -1842,7 +1842,7 @@ const RESERVED =
 // The 422 answer that refuses node `nodeId` for RESERVED.
 function refusalAnswer(topology, nodeId) {
   return {
-    message: `phenix cannot publish topology ${topology}: ${RESERVED}`,
+    message: `cannot publish topology ${topology}: ${RESERVED}`,
     code: 'publish.blocked',
     errors: [
       {

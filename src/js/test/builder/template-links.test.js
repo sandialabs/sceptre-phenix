@@ -373,7 +373,7 @@ describe('how a copy stands against the library', () => {
         { ...templateLink(edited, latest), template: edited },
       ]).message,
     ).toBe(
-      'This will update the template in this diagram to version 3 from the library. Devices made from it are not changed. Changes made to it in this diagram will be lost. You can undo this.',
+      'This will update the template in this diagram to version 3 from the library. Devices made from it are not changed. The update replaces the changes made to it in this diagram. You can undo this.',
     );
 
     const several = (links) => templateUpdateQuestion(links);
@@ -387,10 +387,10 @@ describe('how a copy stands against the library', () => {
       confirmLabel: 'Update templates',
     });
     expect(several([plain, changed]).message).toContain(
-      'Changes made to 1 of them in this diagram will be lost.',
+      'The update replaces the changes made to 1 of them in this diagram.',
     );
     expect(several([changed, changed]).message).toContain(
-      'Changes made to 2 of them in this diagram will be lost.',
+      'The update replaces the changes made to 2 of them in this diagram.',
     );
     expect(templatesUpdatedLabel([template])).toBe(
       'Updated template PLC from the library',

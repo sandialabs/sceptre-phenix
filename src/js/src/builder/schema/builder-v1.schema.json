@@ -4626,7 +4626,7 @@
       "additionalProperties": {
         "$ref": "#/$defs/icon"
       },
-      "description": "Copies of the custom icons that the nodes, templates and layers name, at most 50, each under its icon name. A downloaded document has every icon that it uses, and a draft on the server has none. A publish never writes them.",
+      "description": "Copies of the custom icons that the nodes, templates and layers name, at most 50, each under its icon name. The editor removes from a draft each copy that the icon library has with the same name and bytes. A downloaded document has every icon that it uses. A publish never writes them.",
       "examples": [
         {
           "plc": {

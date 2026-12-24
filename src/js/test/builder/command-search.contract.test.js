@@ -9,6 +9,7 @@ import {
   paletteResults,
   parseQuery,
   selectionSummary,
+  stepPrompt,
 } from '@/builder/commandSearch.js';
 import {
   NODE_FIELD_RANKS,
@@ -1115,6 +1116,8 @@ describe('a step', () => {
 
     expect(all.mode).toBe('step');
     expect(all.groups[0].label).toBe('Choose a Template');
+    // The step of an image was "Choose a image".
+    expect(stepPrompt('Image')).toBe('Choose an Image');
     expect(titles(all.groups[0])).toContain('Router');
 
     const [router] = paletteResults(context(), {
@@ -1470,7 +1473,7 @@ describe('templates, collections and icons', () => {
       'Library · plc.qc2',
       'Library · no image',
       'Server · no image',
-      'Built-in · ubuntu.qc2',
+      'Built-In · ubuntu.qc2',
     ]);
   });
 

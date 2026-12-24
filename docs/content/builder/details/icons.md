@@ -142,9 +142,10 @@ old names; past that, the server refuses a new name, so upload the image
 under the new name instead. Renaming back to an old name still works.
 
 !!! warning
-    Deleting an icon also deletes its old names. Every diagram and template
-    that uses it, by any name, then shows its built-in icon. The nodes keep
-    the name, so uploading an icon under that name brings it back.
+    Deleting an icon also deletes its old names. Diagrams, templates and
+    layer sets that use it, by any name, no longer show it, except diagrams
+    with their own copy. The nodes keep the name, so uploading an icon under
+    that name brings it back.
 
 ### Several Icons at Once
 

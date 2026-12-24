@@ -956,7 +956,7 @@ function kindSchema(bundle, kind, context = {}) {
             ...choiceField(defs.lineStyle, LINE_STYLES, LINE_STYLE_TITLES),
             title: 'Line Style',
             description:
-              "Dash pattern of this network's connection lines. Auto selects one from the network's order in the diagram, so networks look different without color.",
+              "Dash pattern of this network's connection lines, to tell networks apart without color.",
             [UNSET_KEYWORD]: 'Auto',
           },
           outlineColor: {

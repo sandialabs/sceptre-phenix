@@ -499,7 +499,9 @@ export function templateUpdateQuestion(links) {
           ? `This will update the template in this diagram to version ${versionOf(link.latest)} from the library.`
           : 'This will update the template in this diagram to the newest version from the server.',
         'Devices made from it are not changed.',
-        edited ? 'Changes made to it in this diagram will be lost.' : '',
+        edited
+          ? 'The update replaces the changes made to it in this diagram.'
+          : '',
         'You can undo this.',
       ]
         .filter(Boolean)
@@ -514,10 +516,10 @@ export function templateUpdateQuestion(links) {
       'This will update the templates in this diagram to their newest versions.',
       'Devices made from them are not changed.',
       edited === 1
-        ? 'Changes made to 1 of them in this diagram will be lost.'
+        ? 'The update replaces the changes made to 1 of them in this diagram.'
         : '',
       edited > 1
-        ? `Changes made to ${edited} of them in this diagram will be lost.`
+        ? `The update replaces the changes made to ${edited} of them in this diagram.`
         : '',
       'You can undo this.',
     ]

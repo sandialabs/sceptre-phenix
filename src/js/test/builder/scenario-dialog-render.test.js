@@ -174,7 +174,7 @@ describe('the scenario editor', () => {
       /<h2 id="scenario-editor-title"[^>]*>Scenario plant-ntp<\/h2>/,
     );
     expect(html).toMatch(
-      /<pre[^>]*tabindex="0"[^>]*role="region"[^>]*aria-label="Scenario config \(YAML\)"/,
+      /<pre[^>]*tabindex="0"[^>]*role="region"[^>]*aria-label="Scenario Config \(YAML\)"/,
     );
     // The text is shown as it is, and escaped.
     expect(html).toContain(

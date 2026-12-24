@@ -384,7 +384,7 @@ describe('a publication that fails part way', () => {
       {
         name: 'document',
         status: 'created',
-        message: 'phenix stored the immutable Builder document',
+        message: 'stored the Builder document',
       },
       { name: 'topology', status: 'created', config: `Topology/${topology}` },
       {
@@ -602,10 +602,8 @@ describe('a source config that changed', () => {
     code: 'publish.source.changed',
     severity: 'error',
     message:
-      'this diagram comes from topology lab. That topology changed on the server after Builder made the diagram. ' +
-      'Publish refuses this diagram under any name. ' +
-      'To continue, make a new draft of topology lab: import it again or open its published diagram. ' +
-      'Then copy your changes to the new draft',
+      'topology lab changed on the server after this diagram was made from it, so the diagram cannot be published under any name. ' +
+      'Import it again or open its published diagram, then copy your changes to the new draft',
   };
 
   test('the dialog warns of the refusal before Publish, first and only once', async () => {
@@ -630,10 +628,8 @@ describe('a source config that changed', () => {
     const warning = byId(wrapper, 'publish-source-changed');
 
     expect(warning.text()).toBe(
-      'This diagram comes from topology lab. That topology changed on the server after Builder made the diagram. ' +
-        'Publish refuses this diagram under any name. ' +
-        'To continue, make a new draft of topology lab: import it again or open its published diagram. ' +
-        'Then copy your changes to the new draft.',
+      'Topology lab changed on the server after this diagram was made from it, so the diagram cannot be published under any name. ' +
+        'Import it again or open its published diagram, then copy your changes to the new draft.',
     );
     expect(warning.classes()).toContain('builder-hint--warning');
     expect(

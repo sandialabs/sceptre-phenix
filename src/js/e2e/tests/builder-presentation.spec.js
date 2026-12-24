@@ -1336,9 +1336,7 @@ test('a network and a connection take a line style, a group a description, a bor
     await expect.soft(lineStyle.select).toHaveValue('');
     await expect
       .soft(lineStyle.select)
-      .toHaveAccessibleDescription(
-        /Auto selects one from the network's order in the diagram, so networks look different without color\./,
-      );
+      .toHaveAccessibleDescription(/to tell networks apart without color\./);
   });
 
   await test.step('Dotted on a network draws every line of it dotted at once, and leaves the other network', async () => {
@@ -2630,7 +2628,7 @@ test(
       await expect
         .soft(confirm)
         .toContainText(
-          'This will delete the icon from the server. Nodes that use it show their built-in icon.',
+          'This will delete the icon from the server. Diagrams, templates and layer sets that use it will no longer show it, except diagrams with their own copy.',
         );
       // Cancel is where focus starts, and keeps the icon.
       await expect.soft(confirm.getByTestId('confirm-cancel')).toBeFocused();
@@ -2885,7 +2883,7 @@ test('a copy of a custom icon a diagram carries is removed and undone, copied wi
         ? route.fulfill({
             status: 413,
             json: {
-              message: 'icon library is full: it holds at most 2000 icons',
+              message: 'icon library can have at most 2000 icons',
               cause: 'builder: too large: icon library',
             },
           })
@@ -2903,7 +2901,7 @@ test('a copy of a custom icon a diagram carries is removed and undone, copied wi
       iconName('one-more'),
     );
     await expect(icons.error).toHaveText(
-      'Icon library is full: it holds at most 2000 icons.',
+      'Icon library can have at most 2000 icons.',
     );
     await expect.soft(icons.status).toHaveCount(0);
     await expect.soft(icons.uploadName).toBeVisible();
@@ -3025,7 +3023,7 @@ test('several custom icons are selected by keyboard, added to the server at once
   await test.step('the copies are selected with Space and Shift and the arrow keys, and Escape keeps the dialog open', async () => {
     await expect(
       field.dialog.getByTestId('bulk-bar-icons-diagram'),
-    ).toHaveAccessibleName('Bulk actions: In this diagram');
+    ).toHaveAccessibleName('Bulk actions: In This Diagram');
     await expect(count('icons-diagram')).toHaveText('0 of 3 selected');
     await copies.first().focus();
     await expect(copies.first()).toHaveAccessibleName(
@@ -3138,7 +3136,7 @@ test('several custom icons are selected by keyboard, added to the server at once
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toHaveAccessibleName('Delete 3 Icons?');
     await expect(confirm.locator('p')).toHaveText(
-      `This will delete ${icons[0].name}, ${icons[1].name} and ${icons[2].name} from the server. Nodes that use them show their built-in icon.`,
+      `This will delete ${icons[0].name}, ${icons[1].name} and ${icons[2].name} from the server. Diagrams, templates and layer sets that use them will no longer show them, except diagrams with their own copies.`,
     );
     await expect(confirm.getByTestId('confirm-accept')).toHaveText(
       'Delete 3 icons',

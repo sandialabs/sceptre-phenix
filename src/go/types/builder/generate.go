@@ -573,8 +573,8 @@ func (g *generator) markUnreadable(spec map[string]any, root string, own map[str
 		switch {
 		case own == nil:
 			g.warnf(
-				"%s. Without the topology that the experiment was created from, the diagram shows its nodes "+
-					"as the topology's own, and publishing the topology copies them into it",
+				"%s. Without the topology that the experiment was created from, the diagram shows the nodes "+
+					"of that include as the topology's own, and publishing the topology copies them into it",
 				reason,
 			)
 		case problem.Name != first:

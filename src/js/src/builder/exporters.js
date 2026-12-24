@@ -449,7 +449,7 @@ export function describeTopologyExport(saved) {
     ? `You cannot publish this topology yet. ${publishBlockers.map(sentence).join(' ')}`
     : '';
 
-  return [`Saved ${fileName}.`, ...warnings.map(sentence), blocked]
+  return [`Downloaded ${fileName}.`, ...warnings.map(sentence), blocked]
     .filter(Boolean)
     .join(' ');
 }

@@ -3825,14 +3825,14 @@ describe('server data', () => {
       Object.assign(new Error('refused'), {
         response: {
           status: 422,
-          data: { message: 'the Builder cannot open Scenario configs' },
+          data: { message: 'cannot open Scenario configs' },
         },
       });
 
     api.generate.mockRejectedValueOnce(refusal());
     await store.generate({ content: 'kind: Scenario' });
     expect(store.error).toBe(
-      'Could not import the diagram. The Builder cannot open Scenario configs.',
+      'Could not import the diagram. Cannot open Scenario configs.',
     );
     expect(store.errorField).toBe('content');
 
@@ -5374,20 +5374,20 @@ describe('the diagram of a topology read from its Builder file', () => {
   test.each([
     [
       404,
-      'Builder file /phenix/topologies/0f8fad5b-d9cb-469f-a165-70867728950e/plant.builder.json does not exist on this phenix server.',
+      'Builder file /phenix/topologies/0f8fad5b-d9cb-469f-a165-70867728950e/plant.builder.json does not exist on this server.',
     ],
     [
       422,
-      'Builder file /srv/plant.builder.json is outside /phenix, the directory phenix reads Builder files from.',
+      'Builder file /srv/plant.builder.json is outside /phenix, the directory that phēnix reads Builder files from.',
     ],
     [413, 'Builder file /phenix/plant.builder.json is larger than 5 MiB.'],
     [
       422,
-      'Builder file /phenix/plant.builder.json is not a valid Builder document. Upload it in the Builder to see why.',
+      'Builder file /phenix/plant.builder.json is not a valid Builder document. Upload it in Builder to see why.',
     ],
     [
       422,
-      'Builder file /phenix/plant.builder.json does not match the digest topology plant records for it.',
+      'Builder file /phenix/plant.builder.json does not match the digest that topology plant records for it.',
     ],
   ])(
     'a file the server cannot use (%i) is reported in its words',
