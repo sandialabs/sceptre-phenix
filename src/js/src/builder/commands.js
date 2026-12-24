@@ -611,17 +611,21 @@ export const NODE_FIELD_RANKS = {
   Image: 7,
 };
 
-// An annotation's value as text: phenix keeps any JSON value there.
+// The value of an annotation or a label as text: a document can hold any JSON
+// value there.
 function annotationText(value) {
   return value !== null && typeof value === 'object'
     ? JSON.stringify(value)
     : String(value ?? '');
 }
 
-// The key=value text of each entry of a map (labels, annotations).
-function entryTexts(map, text = String) {
+// Each entry of a map (labels, annotations): its key, and key=value as text.
+function entryTexts(map) {
   return isPlainObject(map)
-    ? Object.entries(map).map(([key, value]) => `${key}=${text(value)}`)
+    ? Object.entries(map).map(([key, value]) => ({
+        key,
+        text: `${key}=${annotationText(value)}`,
+      }))
     : [];
 }
 
@@ -662,12 +666,12 @@ function nodeFields(node, networks, interfaces, image) {
       ['Network', !vlans.has(foldKey(network.name)) && network.name],
       ['VLAN', network.alias && `VLAN ${network.alias}`],
     ]),
-    ...entryTexts(spec?.annotations, annotationText).map((text) => [
+    ...entryTexts(spec?.annotations).map(({ text }) => [
       'Annotation',
       text,
       'annotation',
     ]),
-    ...entryTexts(spec?.labels).map((text) => ['Label', text, 'label']),
+    ...entryTexts(spec?.labels).map(({ text }) => ['Label', text, 'label']),
     ['Description', description, 'description'],
     ['Image', image],
   ];
@@ -819,6 +823,44 @@ function imageDeviceChoices(doc) {
       detail: count(ids.size, 'device'),
       value: [...ids],
     }));
+}
+
+// Each label of the devices once, sorted, as choices of Select devices with
+// label: the ids of its devices are the value. A key with several values comes
+// before them as a choice too. Labels that read the same are one choice.
+function labelDeviceChoices(doc) {
+  const labels = new Map();
+  const keys = new Map();
+
+  for (const { id, device } of toRaw(doc).nodes || []) {
+    for (const { key, text } of entryTexts(device?.spec?.labels)) {
+      const named = keys.get(key) || { ids: new Set(), texts: new Set() };
+
+      named.ids.add(id);
+      named.texts.add(text);
+      keys.set(key, named);
+      labels.set(text, (labels.get(text) || new Set()).add(id));
+    }
+  }
+
+  return [
+    ...[...keys]
+      .filter(([key, { texts }]) => key && texts.size > 1)
+      .map(([key, { ids }]) => ({
+        id: `key:${key}`,
+        title: key,
+        detail: `any value, ${count(ids.size, 'device')}`,
+        icon: 'tag',
+        value: [...ids],
+      })),
+    ...[...labels].map(([text, ids]) => ({
+      id: `label:${text}`,
+      title: text,
+      detail: count(ids.size, 'device'),
+      icon: 'tag',
+      value: [...ids],
+    })),
+  ].sort((a, b) => a.title.localeCompare(b.title));
 }
 
 // Selects the devices of a choice, says how many and why, and brings them
@@ -1522,6 +1564,25 @@ export const COMMANDS = [
     choices: ({ store }) => imageDeviceChoices(store.doc),
     run: (ctx, choice) =>
       selectDevices(ctx, choice.value || [], `using image ${choice.title}`),
+  },
+  {
+    // l: in the palette. Selects every device with a label, or with a label
+    // key at any value. No keys by default: users can give it some.
+    id: 'selection.label',
+    title: 'Select devices with label',
+    group: 'Selection',
+    // minimega calls the labels of a VM tags.
+    aliases: ['tag', 'tags'],
+    keywords: ['labels', 'key', 'value', 'role'],
+    prefix: 'l:',
+    remember: true,
+    steps: ['Label'],
+    when: ({ store }) =>
+      labelDeviceChoices(store.doc).length > 0 || 'No device has a label.',
+    detail: () => 'Choose a label',
+    choices: ({ store }) => labelDeviceChoices(store.doc),
+    run: (ctx, choice) =>
+      selectDevices(ctx, choice.value, `with label ${choice.title}`),
   },
   {
     id: 'selection.press',

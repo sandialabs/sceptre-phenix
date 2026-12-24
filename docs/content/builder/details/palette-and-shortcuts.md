@@ -22,7 +22,8 @@ doesn't apply says why, for example
   <kbd>Backspace</kbd> to go back a step.
 - Without a prefix, the palette also shows up to three matching templates,
   collections and icons.
-- On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection.
+- On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection. On a
+  label, it adds the label's devices.
 
 Some useful commands:
 
@@ -34,6 +35,7 @@ Some useful commands:
 | `Select nodes on layer` | Selection | Selects each node at a layer, chosen for the node or matched by its fields. |
 | `Select devices on network` | Selection | Selects each device with an interface on a network: connected to one of its switches, or, with no connection, naming the network in its VLAN. |
 | `Select devices using image` | Selection | Selects each device with a drive of a disk image. |
+| `Select devices with label` | Selection | Selects each device with a label (see [Finding Devices by Label](#finding-devices-by-label)). |
 | `Assign addresses` | Structure | Assigns addresses on a network with a subnet (see [Addresses of a Network](editor.md#addresses-of-a-network)). |
 | `Add a connection…`, `Move to a group…` | Add, Structure | Opens the dialog of the [Inspector header](editor.md#the-inspector-header). |
 | `Show or hide connections` | View | Hides or shows the connections on your canvas. |
@@ -79,6 +81,13 @@ up, the zoom stays the same, and the canvas only moves the node into view.
 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>
 (<kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>O</kbd> on macOS) opens the palette at
 `Go to node`, which lists all nodes.
+
+### Finding Devices by Label
+
+Type `l:` to list the labels of your devices, for example `role=plc`, with
+the number of devices that have each one. When a key has several values, the
+key is also listed alone, for any value. Press <kbd>Enter</kbd> on a label to
+select its devices.
 
 ## Keyboard Shortcuts
 

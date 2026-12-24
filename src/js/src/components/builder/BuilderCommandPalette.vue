@@ -220,6 +220,7 @@
   import {
     createChoiceCache,
     detailParts,
+    isRemembered,
     paletteResults,
     selectionSummary,
     stepCount,
@@ -234,7 +235,7 @@
   } from '@/builder/keymap.js';
   import { hasLayerLook } from '@/builder/layerLook.js';
   import { readRecent, rememberCommand } from '@/builder/recent.js';
-  import { pressSelection } from '@/builder/selection.js';
+  import { addToSelection, pressSelection } from '@/builder/selection.js';
 
   const props = defineProps({
     // The command context (createCommandContext), shared with the view.
@@ -360,7 +361,7 @@
     }
 
     return editing.value
-      ? 'Type a command, @ for nodes, # for networks'
+      ? 'Type a command, @ for nodes, # for networks, l: for labels'
       : 'Type a command or a draft name';
   });
 
@@ -373,6 +374,7 @@
       {
         '@': 'Nodes',
         '#': 'Networks',
+        'l:': 'Labels',
         't:': 'Templates',
         'c:': 'Collections',
         'i:': 'Icons',
@@ -387,9 +389,11 @@
         'Backspace in the empty field returns to the previous step.',
       results.value.mode === '@' &&
         'Shift+Enter adds a node to the selection, or removes it from the selection.',
+      results.value.mode === 'l:' &&
+        'Shift+Enter adds the devices with a label to the selection.',
       !step.value &&
         (editing.value
-          ? 'Type @ to find a node, # a network, t: a template, c: a collection, i: an icon, or ? for help.'
+          ? 'Type @ to find a node, # a network, l: a label, t: a template, c: a collection, i: an icon, or ? for help.'
           : 'Type t: to find a template, c: a collection, i: an icon, or ? for help.'),
     ]
       .filter(Boolean)
@@ -402,7 +406,7 @@
       { keys: ['Enter'], text: step.value ? 'choose' : 'run' },
     ];
 
-    if (results.value.mode === '@') {
+    if (['@', 'l:'].includes(results.value.mode)) {
       hints.push({ keys: ['Shift+Enter'], text: 'add to selection' });
     }
 
@@ -536,7 +540,7 @@
   // Closes first: the view's dialog is gone and focus is back where it was
   // when the command runs.
   async function run(command, choice, picked = []) {
-    if (!command.prefix) {
+    if (isRemembered(command)) {
       recent.value = rememberCommand(
         command.id,
         picked.map((entry) => entry.id),
@@ -578,6 +582,20 @@
     say(`${text}.`);
   }
 
+  // Shift+Enter on a label: its devices are added, as toggleNode adds a node.
+  function addNodes(ids, noun) {
+    toggled = true;
+    const { store } = props.context;
+    const { selection, message: text } = addToSelection(
+      store.selection,
+      ids,
+      noun,
+    );
+
+    store.select(selection);
+    say(`${text}.`);
+  }
+
   function choose(item, { additive = false } = {}) {
     if (!item) {
       return;
@@ -616,6 +634,8 @@
           enterStep(command, picked);
         } else if (additive && command.id === 'goto.node') {
           toggleNode(item);
+        } else if (additive && command.id === 'selection.label') {
+          addNodes(item.choice.value, 'device');
         } else {
           run(command, item.choice, picked);
         }

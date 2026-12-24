@@ -14,6 +14,7 @@ import {
 } from '@/builder/keymap.js';
 import { RECENT_STORAGE_KEY } from '@/builder/recent.js';
 import { COUNT_DELAY_MS } from '@/builder/announce.js';
+import { addNode } from '@/builder/model.js';
 
 import { context } from './command-context.js';
 import { memoryStorage } from '../helpers/storage.js';
@@ -432,6 +433,127 @@ describe('the command palette', () => {
 
     expect(wrapper.emitted('close')).toBeUndefined();
     expect(ctx.store.undo).not.toHaveBeenCalled();
+  });
+});
+
+describe('labels in the palette', () => {
+  // The sample with a third device. alpha and bravo have the role plc, and
+  // charlie has the role hmi.
+  function labelled() {
+    const sample = sampleDocument();
+    const added = addNode(sample.doc, {
+      kind: 'device',
+      hostname: 'charlie',
+      position: { x: 400, y: 400 },
+    });
+    const roles = {
+      [sample.alpha.id]: 'plc',
+      [sample.bravo.id]: 'plc',
+      [added.node.id]: 'hmi',
+    };
+
+    return {
+      ...sample,
+      charlie: added.node,
+      doc: {
+        ...added.doc,
+        nodes: added.doc.nodes.map((node) =>
+          roles[node.id]
+            ? {
+                ...node,
+                device: {
+                  ...node.device,
+                  spec: {
+                    ...node.device.spec,
+                    labels: { role: roles[node.id] },
+                  },
+                },
+              }
+            : node,
+        ),
+      },
+    };
+  }
+
+  test('Enter on the command asks for a label, and Enter on a label selects its devices', async () => {
+    const { doc, alpha, bravo } = labelled();
+    const { wrapper, ctx, field } = open({ store: { doc } });
+
+    await field.setValue('tag');
+    expect(highlighted(wrapper)).toBe('Select devices with label');
+    await press(field, 'Enter');
+    expect(field.element.value).toBe('l:');
+    expect(wrapper.get('[role="listbox"]').attributes('aria-label')).toBe(
+      'Labels',
+    );
+    expect(titles(wrapper)).toEqual(['role', 'role=hmi', 'role=plc']);
+
+    await field.setValue('l:plc');
+    await press(field, 'Enter');
+    await flushPromises();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+    expect(ctx.store.selection).toEqual({
+      nodes: [alpha.id, bravo.id],
+      edges: [],
+    });
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selected 2 devices with label role=plc',
+    );
+  });
+
+  test('a chosen label is a recent command', async () => {
+    const { doc, charlie } = labelled();
+    const first = open({ store: { doc }, request: { query: 'l:hmi' } });
+
+    await flushPromises();
+    await press(first.field, 'Enter');
+    await flushPromises();
+    first.wrapper.unmount();
+
+    const second = open({ store: { doc } });
+
+    expect(titles(second.wrapper)[0]).toBe(
+      'Select devices with label › role=hmi',
+    );
+    await press(second.field, 'Enter');
+    await flushPromises();
+    expect(second.wrapper.emitted('close')).toHaveLength(1);
+    expect(second.ctx.store.selection.nodes).toEqual([charlie.id]);
+  });
+
+  test('Shift+Enter adds the devices of a label, removes none, and stays open', async () => {
+    const { doc, alpha, bravo, charlie, edge } = labelled();
+    const { wrapper, ctx, field } = open({
+      store: { doc, selection: { nodes: [alpha.id], edges: [edge.id] } },
+      request: { query: 'l:plc' },
+    });
+
+    await flushPromises();
+    await press(field, 'Enter', { shiftKey: true });
+    expect(ctx.store.selection).toEqual({
+      nodes: [alpha.id, bravo.id],
+      edges: [edge.id],
+    });
+    expect(said(wrapper)).toBe(
+      'Added 1 device to the selection, 3 items selected.',
+    );
+
+    // Again: nothing is removed.
+    await press(field, 'Enter', { shiftKey: true });
+    expect(ctx.store.selection.nodes).toEqual([alpha.id, bravo.id]);
+    expect(said(wrapper)).toBe('2 devices already selected, 3 items selected.');
+
+    await field.setValue('l:hmi');
+    await wrapper.get('[role="option"]').trigger('click', { shiftKey: true });
+    expect(ctx.store.selection.nodes).toEqual([alpha.id, bravo.id, charlie.id]);
+    expect(wrapper.emitted('close')).toBeUndefined();
+    expect(ctx.store.announce).not.toHaveBeenCalled();
+
+    await press(field, 'Escape');
+    wrapper.unmount();
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selected alpha, bravo, charlie and 1 connection.',
+    );
   });
 });
 

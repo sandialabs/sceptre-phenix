@@ -80,9 +80,11 @@ function addressed() {
 const titles = (group) => group.items.map((item) => item.title);
 const labels = (results) => results.groups.map((group) => group.label);
 
-test('parseQuery splits off @, #, t:, c:, i: and ?, and ignores >', () => {
+test('parseQuery splits off @, #, l:, t:, c:, i: and ?, and ignores >', () => {
   expect(parseQuery('@plc')).toEqual({ prefix: '@', text: 'plc' });
   expect(parseQuery('#101')).toEqual({ prefix: '#', text: '101' });
+  expect(parseQuery('l:role')).toEqual({ prefix: 'l:', text: 'role' });
+  expect(parseQuery('L:Role')).toEqual({ prefix: 'l:', text: 'Role' });
   expect(parseQuery('t:pump')).toEqual({ prefix: 't:', text: 'pump' });
   expect(parseQuery('C:pumps')).toEqual({ prefix: 'c:', text: 'pumps' });
   expect(parseQuery('i:')).toEqual({ prefix: 'i:', text: '' });
@@ -422,6 +424,7 @@ describe('a command search', () => {
     expect(results.groups[0].items.map((item) => item.query)).toEqual([
       '@vlan 4095',
       '#vlan 4095',
+      'l:vlan 4095',
       't:vlan 4095',
       'c:vlan 4095',
       'i:vlan 4095',
@@ -799,12 +802,189 @@ test('the second line shows a matched field, in place or named first', () => {
   ]);
 });
 
+describe('l: labels', () => {
+  // A copy of sampleDocument's first device for each map of labels, with the
+  // ids d1, d2 and so on.
+  function labelled(maps) {
+    const { doc } = sampleDocument();
+    const model = doc.nodes.find((node) => node.kind === 'device');
+
+    return {
+      ...doc,
+      nodes: maps.map((labels, index) => ({
+        ...model,
+        id: `d${index + 1}`,
+        device: { ...model.device, spec: { ...model.device.spec, labels } },
+      })),
+    };
+  }
+
+  const search = (maps, query = 'l:', options = {}) =>
+    paletteResults(context({ store: { doc: labelled(maps) } }), {
+      query,
+      ...options,
+    });
+  const rows = (results) =>
+    results.groups
+      .flatMap((group) => group.items)
+      .map((item) => [item.title, item.detail, item.choice.value]);
+
+  const ROLES = [
+    { site: 'east', role: 'plc' },
+    { role: 'plc' },
+    { role: 'hmi', site: 'east' },
+    {},
+    null,
+  ];
+
+  test('lists each label with its devices, and a key with several values also for any value', () => {
+    const results = search(ROLES);
+
+    expect(results.mode).toBe('l:');
+    expect(labels(results)).toEqual(['Labels']);
+    expect(rows(results)).toEqual([
+      ['role', 'any value, 3 devices', ['d1', 'd2', 'd3']],
+      ['role=hmi', '1 device', ['d3']],
+      ['role=plc', '2 devices', ['d1', 'd2']],
+      ['site=east', '2 devices', ['d1', 'd3']],
+    ]);
+    expect(results.total).toBe(4);
+    expect(results.noun).toBe('label');
+  });
+
+  test('are found by key, by value or by both, in upper case too', () => {
+    const found = (query) => rows(search(ROLES, query)).map(([title]) => title);
+
+    expect(found('l:role')).toEqual(['role', 'role=hmi', 'role=plc']);
+    expect(found('l:PLC')).toEqual(['role=plc']);
+    expect(found('L:role=h')).toEqual(['role=hmi']);
+    expect(found('l:east')).toEqual(['site=east']);
+  });
+
+  test.each([
+    [
+      'an empty value and null',
+      [{ role: '' }, { role: null }],
+      [['role=', '2 devices', ['d1', 'd2']]],
+    ],
+    [
+      'a number and its text',
+      [{ rack: 7 }, { rack: '7' }],
+      [['rack=7', '2 devices', ['d1', 'd2']]],
+    ],
+    [
+      'an object',
+      [{ site: { name: 'north' } }, { site: { name: 'north' } }],
+      [['site={"name":"north"}', '2 devices', ['d1', 'd2']]],
+    ],
+    [
+      'a key with =, which reads as another label',
+      [{ 'a=b': 'c' }, { a: 'b=c' }, { 'a=b': 'c', a: 'b=c' }],
+      [['a=b=c', '3 devices', ['d1', 'd2', 'd3']]],
+    ],
+    [
+      'a key with several values that reads as another label',
+      [{ 'a=b': 'x' }, { 'a=b': 'y' }, { a: 'b' }],
+      [
+        ['a=b', 'any value, 2 devices', ['d1', 'd2']],
+        ['a=b', '1 device', ['d3']],
+        ['a=b=x', '1 device', ['d1']],
+        ['a=b=y', '1 device', ['d2']],
+      ],
+    ],
+    [
+      'keys that name a property of every object',
+      [JSON.parse('{"__proto__":"x","constructor":"y"}')],
+      [
+        ['__proto__=x', '1 device', ['d1']],
+        ['constructor=y', '1 device', ['d1']],
+      ],
+    ],
+    [
+      'an empty key, which has no name to list for any value',
+      [{ '': 'x' }, { '': 'y' }],
+      [
+        ['=x', '1 device', ['d1']],
+        ['=y', '1 device', ['d2']],
+      ],
+    ],
+    ['labels that are not a map', [['plc'], 'plc'], []],
+  ])('lists once %s', (_, maps, expected) => {
+    const results = search(maps);
+    const keys = results.groups.flatMap((g) => g.items.map(({ key }) => key));
+
+    expect(rows(results)).toEqual(expected);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  test('@ finds a node by the text that l: lists', () => {
+    const maps = [{ site: { name: 'north' } }, { role: null }];
+    const listed = rows(search(maps));
+
+    expect(listed).toHaveLength(2);
+    for (const [title, , ids] of listed) {
+      const [node] = search(maps, `@${title}`).groups[0].items;
+
+      expect([node.field.value, node.choice.value]).toEqual([title, ids[0]]);
+    }
+  });
+
+  test('a recent choice of a label is listed until the label is gone', () => {
+    const recent = search(ROLES).groups[0].items.map(({ command, choice }) => ({
+      id: command.id,
+      choices: [choice.id],
+    }));
+    const listed = (maps) =>
+      titles(
+        search(maps, '', { recent }).groups.find(
+          (group) => group.label === 'Recent',
+        ) || { items: [] },
+      );
+
+    expect(listed(ROLES)).toEqual([
+      'Select devices with label › role',
+      'Select devices with label › role=hmi',
+      'Select devices with label › role=plc',
+      'Select devices with label › site=east',
+    ]);
+    expect(listed([{ role: 'plc' }])).toEqual([
+      'Select devices with label › role=plc',
+    ]);
+    expect(listed([{ zone: 'dmz' }])).toEqual([]);
+  });
+
+  test('the command is found by "tag", and no label is listed without the prefix', () => {
+    const results = search(ROLES, 'tag');
+    const items = results.groups.flatMap((group) => group.items);
+
+    expect(items[0].title).toBe('Select devices with label');
+    expect(labels(search(ROLES, 'plc'))).not.toContain('Labels');
+  });
+
+  test('says why there is nothing to select', () => {
+    expect(search([{}]).empty).toEqual({
+      title: 'No device has a label.',
+      tip: '',
+    });
+    expect(search(ROLES, 'l:zzz').empty).toEqual({
+      title: 'Nothing matches “zzz”.',
+      tip: 'Labels are found by key or value.',
+    });
+    // The drafts page has no devices.
+    expect(
+      paletteResults(context({ view: { editing: false } }), { query: 'l:' })
+        .empty.title,
+    ).toBe('Open a draft first.');
+  });
+});
+
 test('? lists the prefixes and the help', () => {
   const results = paletteResults(context(), { query: '?' });
 
   expect(results.groups.flatMap(titles)).toEqual([
     '@ Go to a node',
     '# Go to a network',
+    'l: Select devices with a label',
     't: Find a template',
     'c: Find a collection',
     'i: Find an icon',

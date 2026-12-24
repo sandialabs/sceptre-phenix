@@ -102,6 +102,7 @@ const FOR_SELECTION = [
 export const NODE_SEARCH =
   'Nodes are found by name, hostname, IP address, MAC address, VLAN or network, annotation, label, description and image. Matches show in that order.';
 const NETWORK_SEARCH = 'Networks are found by name or VLAN alias.';
+const LABEL_SEARCH = 'Labels are found by key or value.';
 export const TEMPLATE_SEARCH =
   'Templates are found by name, description, icon, layer, type, hostname, image, collection and who created or updated them.';
 const COLLECTION_SEARCH =
@@ -118,6 +119,12 @@ const SEARCHES = {
     label: 'Networks',
     noun: 'network',
     tip: NETWORK_SEARCH,
+  },
+  'l:': {
+    command: 'selection.label',
+    label: 'Labels',
+    noun: 'label',
+    tip: LABEL_SEARCH,
   },
   't:': {
     command: 'goto.template',
@@ -141,10 +148,12 @@ const SEARCHES = {
 
 // The prefixes of the libraries, in the order a command search lists them.
 const LIBRARY_PREFIXES = ['t:', 'c:', 'i:'];
+// The prefixes that are a letter and a colon.
+const LETTER_PREFIXES = ['l:', ...LIBRARY_PREFIXES];
 
 /**
  * Splits off the prefix. '>' is accepted and ignored for VS Code habits. A
- * letter prefix (t:, c:, i:) is also found in upper case.
+ * letter prefix (l:, t:, c:, i:) is also found in upper case.
  */
 export function parseQuery(query) {
   const text = String(query || '');
@@ -155,7 +164,7 @@ export function parseQuery(query) {
     return { prefix: first, text: text.slice(1) };
   }
 
-  if (LIBRARY_PREFIXES.includes(letter)) {
+  if (LETTER_PREFIXES.includes(letter)) {
     return { prefix: letter, text: text.slice(2) };
   }
 
@@ -176,6 +185,14 @@ function commandIcon(command) {
  */
 export function stepCount(command) {
   return command.choices ? command.steps?.length || 1 : 0;
+}
+
+/**
+ * Whether the recent list keeps a command. One with a prefix finds a place, so
+ * it is not kept unless it has `remember`.
+ */
+export function isRemembered(command) {
+  return !command.prefix || Boolean(command.remember);
 }
 
 /**
@@ -349,7 +366,7 @@ function stepResults(ctx, command, picked, text) {
   );
 }
 
-// --- @ nodes, # networks, t: templates, c: collections and i: icons ---------------
+// --- @ nodes, # networks, l: labels, and t:, c: and i: of the libraries -----------
 
 function prefixResults(ctx, prefix, text, cache) {
   const { label, noun, tip, ...search } = SEARCHES[prefix];
@@ -391,6 +408,12 @@ function helpResults(ctx) {
       ),
     editing &&
       prefixItem('#', '# Go to a network', 'Type # and a name or VLAN alias'),
+    editing &&
+      prefixItem(
+        'l:',
+        'l: Select devices with a label',
+        'Type l: and part of a key or value, for example role=plc',
+      ),
     prefixItem(
       't:',
       't: Find a template',
@@ -509,7 +532,7 @@ function recentItem(entry, ctx, listed, index) {
 
   if (
     !command ||
-    command.prefix ||
+    !isRemembered(command) ||
     !listed.includes(command) ||
     availability(command, ctx) !== true
   ) {
@@ -793,6 +816,12 @@ function searchResults(ctx, text, recent) {
               `#${typed}`,
               `Search networks for “${typed}”`,
               'By name or VLAN alias',
+            ),
+          editing &&
+            prefixItem(
+              `l:${typed}`,
+              `Search labels for “${typed}”`,
+              'By key or value',
             ),
           prefixItem(
             `t:${typed}`,
