@@ -531,3 +531,18 @@ func TestDesignWarningsOSPFSkipInterfacesWithoutAddress(t *testing.T) {
 		})
 	}
 }
+
+// Guards against the false warning that routers get no NTP server from a device off VLAN mgmt.
+func TestDesignWarningsNTPServerOffMgmt(t *testing.T) {
+	doc := loadDocumentFixture(t, "document.json")
+	router := nodeByHostname(t, doc, "router")
+	router.Device.Spec["type"] = "Router"
+	router.Device.Spec["hardware"].(map[string]any)["os_type"] = "vyatta"
+	nodeByHostname(t, doc, "host-a").Device.Spec["labels"] = map[string]any{"ntp-server": "eth0"}
+
+	for _, warning := range doc.DesignWarnings() {
+		if warning.Field == "spec.labels.ntp-server" {
+			t.Errorf("DesignWarnings() has %+v, want no warning about the ntp-server label", warning)
+		}
+	}
+}
