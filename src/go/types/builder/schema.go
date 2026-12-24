@@ -52,8 +52,9 @@ func Schema() (map[string]any, error) {
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = SchemaURI
-	root[keyTitle] = "phenix builder document"
-	root[keyDescription] = "Library independent document model of the phenix topology builder."
+	root[keyTitle] = "phenix Builder document"
+	root[keyDescription] = "One Builder diagram: its nodes, networks and connections, and how the canvas shows them. " +
+		"Builder saves, downloads and uploads it."
 	root["$defs"] = defs
 
 	return root, nil
@@ -74,7 +75,7 @@ func rootProperties() map[string]any {
 		),
 		keyMetadata: documented(
 			ref(keyMetadata), "Metadata",
-			"What the document says about itself: its identifier, name, description, provenance and notes.",
+			"Identifier, name, description, provenance and notes of the document.",
 			[]any{exampleMetadata()},
 		),
 		keyNodes: documented(
@@ -102,31 +103,30 @@ func rootProperties() map[string]any {
 		),
 		keyGrid: documented(
 			ref(keyGrid), "Grid",
-			"Grid the canvas draws. Nodes snap to it while the user's Snap to grid setting is on.",
+			"Grid of the canvas. Nodes snap to it while the user's Snap to grid setting is on.",
 			[]any{exampleGrid()},
 		),
 		keyScenarios: scenariosDef(),
 		keySource: documented(
 			ref(keySource), "Source",
-			"Where the document came from, and the warnings from its generation.",
+			"Where the document came from, and the warnings from its import.",
 			[]any{exampleSource()},
 		),
 		keyLayout: documented(
 			stringDef(), "Layout",
-			"Automatic layout that last arranged the document. The editor names it in its layout menu. "+
-				"Empty, or an id that the editor does not know, means that no layout made the positions.",
+			"ID of the automatic layout that last arranged the diagram, which the layout menu shows as current. Empty "+
+				"or an unknown ID means that no layout set the positions.",
 			[]any{"elk"},
 		),
 		keyIconSize: documentedRef(
 			keyIconSize, "Icon Size",
-			"Size at which the canvas draws the icons of devices, switches and groups, unless a node names its "+
-				"own size. Empty is small.",
+			"Icon size of the devices, switches and groups that do not set their own. Empty means small.",
 			[]any{IconSizeLarge},
 		),
 		keyLayers: layersDef(),
 		keyLayerSet: documentedRef(
 			keyLayerSet, "Layer Set Options",
-			"Options of the layer set that the layers came from, and the layer set of the server that they link "+
+			"Options of the layer set that the layers came from, and the layer set on the server that they link "+
 				"to. A publish never writes them.",
 			[]any{exampleDocumentLayerSet()},
 		),
@@ -549,7 +549,7 @@ func builderDefs() map[string]any {
 		defIdentifier: identifierDef(),
 		keyIconKey: documented(
 			enumDef(iconKeyEnum()), "Icon Key",
-			"Built-in icon that a node shows, from the icon registry of the Builder. Empty selects the default icon.",
+			"Built-in icon that a node shows. Empty selects the default icon.",
 			[]any{exampleIconKey},
 		),
 		defHexColor: hexColorDef(),
@@ -565,7 +565,7 @@ func builderDefs() map[string]any {
 		),
 		keyIconSize: documented(
 			enumDef(styleEnum(iconSizes)), "Icon Size",
-			"Size at which the canvas draws a node icon: small (16 pixels), medium (24) or large (32). Empty "+
+			"Size of a node icon: small (16 pixels), medium (24) or large (32). Empty "+
 				"selects the default: the icon size of the document for a node, and small for the document.",
 			[]any{IconSizeMedium},
 		),
@@ -610,7 +610,7 @@ func identifierDef() map[string]any {
 	return documented(
 		def, "Identifier",
 		"Stable RFC 4122 UUID. Two identifiers that differ only by case are duplicates. Every reference repeats "+
-			"the identifier exactly. The front end makes random (version 4) UUIDs.",
+			"the identifier exactly. The editor makes random (version 4) UUIDs.",
 		[]any{exampleDeviceID},
 	)
 }
@@ -660,14 +660,14 @@ func metadataDef() map[string]any {
 			),
 			keyCreatedBy: documented(
 				userDef(), "Created By",
-				"User who first made the document. When the server creates a draft from a document that names no such "+
-					"user, it sets this field. The server keeps the value in every later save of that draft.",
+				"User who first made the document. The server sets it when it creates a draft from a document that has "+
+					"none, and keeps it in every later save of that draft.",
 				[]any{exampleCreatedBy},
 			),
 			keyCreatedAt: documented(
 				timeDef(), "Created At",
-				"When the document was first made, as RFC 3339 in UTC with whole seconds (YYYY-MM-DDTHH:MM:SSZ). "+
-					"As for createdBy, the server sets and keeps it.",
+				"When the document was first made, as RFC 3339 in UTC with whole seconds (YYYY-MM-DDTHH:MM:SSZ). The "+
+					"server sets and keeps it, as it does createdBy.",
 				[]any{exampleCreatedAt},
 			),
 			keyUpdatedBy: documented(
@@ -684,8 +684,8 @@ func metadataDef() map[string]any {
 			keyNotes: documented(
 				notes, "Notes",
 				fmt.Sprintf(
-					"Free text notes about the diagram as a whole, at most %d. Each note is at most %d bytes in UTF-8. "+
-						"A note is not only white space, and it has no control characters other than newlines and tabs. "+
+					"Free text notes about the diagram as a whole, at most %d. Each note is at most %d bytes in UTF-8, "+
+						"is not only white space and has no control characters other than newlines and tabs. "+
 						"maxLength counts characters, so outside ASCII the byte limit is the stricter limit.",
 					MaxDiagramNotes, MaxDiagramNoteBytes,
 				),
@@ -742,14 +742,14 @@ func viewportDef() map[string]any {
 func gridDef() map[string]any {
 	return documented(
 		objectDef([]string{"enabled", keySize}, map[string]any{
-			"enabled": documented(boolDef(), "Grid Shown", "Whether the canvas draws the grid.", []any{true}),
+			"enabled": documented(boolDef(), "Grid Shown", "Whether to show the grid.", []any{true}),
 			keySize: documented(
 				map[string]any{keyType: "integer", "minimum": MinGridSize, "maximum": MaxGridSize},
 				"Grid Size", "Spacing of the grid in canvas pixels, a whole number from 4 to 200.",
 				[]any{defaultGridSize},
 			),
 		}),
-		"Grid", "Grid the canvas draws. Nodes snap to it while the user's Snap to grid setting is on.",
+		"Grid", "Grid of the canvas. Nodes snap to it while the user's Snap to grid setting is on.",
 		[]any{exampleGrid()},
 	)
 }
@@ -760,7 +760,7 @@ func interfaceHandleDef() map[string]any {
 	return documented(
 		objectDef([]string{keyID, keyName, "index"}, map[string]any{
 			keyID: documentedRef(
-				defIdentifier, "Handle ID", "Identifier of the connection handle, which connections name.",
+				defIdentifier, "Connection Point ID", "Identifier of the connection point, which connections name.",
 				[]any{exampleHandleID},
 			),
 			keyName: documented(
@@ -769,12 +769,11 @@ func interfaceHandleDef() map[string]any {
 			),
 			"index": documented(
 				index, "Interface Index",
-				"Position of the interface in the interface list of the spec when Builder made the connection point. "+
-					"For ordering only.",
+				"Position of the interface in the interface list of the spec when the connection point was made. For ordering only.",
 				[]any{0},
 			),
 		}),
-		"Connection Point", "Stable map from a connection point on the canvas to a named interface of the device spec.",
+		"Connection Point", "Ties a connection point on the canvas to a named interface of the device spec.",
 		[]any{exampleHandle()},
 	)
 }
@@ -790,7 +789,7 @@ func nodeSpecDef() map[string]any {
 			},
 		},
 		"Node Spec",
-		"Complete phenix topology node spec, in the stored snake_case form. A publish writes it to the topology.",
+		"Complete phēnix topology node spec, in the stored snake_case form. A publish writes it to the topology.",
 		[]any{exampleSpec()},
 	)
 }
@@ -804,16 +803,15 @@ func deviceDef() map[string]any {
 				[]any{exampleHostname},
 			),
 			keyIconKey: documentedRef(
-				keyIconKey, "Icon", "Built-in icon the canvas draws for the device.", []any{exampleIconKey},
+				keyIconKey, "Icon", "Built-in icon of the device.", []any{exampleIconKey},
 			),
 			keyIcon: documentedRef(
-				defIconRef, "Custom Icon", "Name of the custom icon that the canvas draws in place of the built-in icon. "+
+				defIconRef, "Custom Icon", "Name of the custom icon to show in place of the built-in icon. "+
 					"Empty for none.",
 				[]any{exampleIconName},
 			),
 			keyIconSize: documentedRef(
-				keyIconSize, "Icon Size", "Size at which the canvas draws the icon of the device. Empty uses the icon "+
-					"size of the document.",
+				keyIconSize, "Icon Size", "Icon size of the device. Empty uses the icon size of the document.",
 				[]any{IconSizeLarge},
 			),
 			keyOutlineColor: documentedRef(
@@ -824,13 +822,12 @@ func deviceDef() map[string]any {
 			),
 			keyHideDescription: documented(
 				boolDef(), "Hide Description",
-				"Whether the canvas hides the description in the spec of the device. Absent or false shows it.",
+				"Whether to hide the description in the spec of the device on the canvas. Absent or false shows it.",
 				[]any{true},
 			),
 			keyLayer: documentedRef(
 				defLayerID, "Layer",
-				"ID of the layer of the device, which the layered layout reads. The document need not define the "+
-					"layer. A publish never writes it.",
+				"ID of the layer that the device is in. The document need not define the layer. A publish never writes it.",
 				[]any{exampleLayerID},
 			),
 			keySpec: nodeSpecDef(),
@@ -842,11 +839,11 @@ func deviceDef() map[string]any {
 			"includedFrom": documented(
 				nameDef(), "Included From",
 				"Topology that defines the device, when the device came from an included topology. Such a device is "+
-					"read only, and a publish does not write it.",
+					"read-only, and a publish does not write it.",
 				[]any{exampleInclude},
 			),
 		}),
-		"Device", "Payload of a device node: a phenix topology node and how the canvas draws it.",
+		"Device", "Payload of a device node: a phēnix topology node and how the canvas draws it.",
 		[]any{exampleDevice()},
 	)
 }
@@ -865,18 +862,17 @@ func switchDef() map[string]any {
 				defHexColor, "Fill Color", "Background color of the switch on the canvas.", []any{exampleFillColor},
 			),
 			keyIconSize: documentedRef(
-				keyIconSize, "Icon Size", "Size at which the canvas draws the icon of the switch. Empty uses the icon "+
-					"size of the document.",
+				keyIconSize, "Icon Size", "Icon size of the switch. Empty uses the icon size of the document.",
 				[]any{IconSizeMedium},
 			),
 			keyLayer: documentedRef(
 				defLayerID, "Layer",
-				"ID of the layer of the network of the switch, which the layered layout reads. The document need not "+
+				"ID of the layer that the network of the switch is in. The document need not "+
 					"define the layer. A publish never writes it.",
 				[]any{exampleLayerID + 1},
 			),
 		}),
-		"Switch", "Payload of a switch node: a visual hub bound to exactly one network.",
+		"Switch", "Payload of a switch node, which draws one network.",
 		[]any{exampleSwitch()},
 	)
 }
@@ -889,7 +885,7 @@ func noteDef() map[string]any {
 				stringDef(), "Color", "Background color of the note, as CSS color text.", []any{"#ffd"},
 			),
 		}),
-		"Note", "Payload of a note node: free text on the canvas, with no phenix meaning.",
+		"Note", "Payload of a note node: free text on the canvas, with no meaning in phēnix.",
 		[]any{exampleNote()},
 	)
 }
@@ -908,29 +904,28 @@ func groupDef() map[string]any {
 				stringDef(), "Color", "Background color of the group, as CSS color text.", []any{"#eef"},
 			),
 			keyBorderStyle: documentedRef(
-				keyBorderStyle, "Border Pattern", "Pattern of the border of the group.", []any{"double"},
+				keyBorderStyle, "Border Pattern", "Border pattern of the group.", []any{"double"},
 			),
 			keyIconKey: documentedRef(
 				keyIconKey, "Icon", "Built-in icon next to the title of the group.", []any{"server"},
 			),
 			keyIcon: documentedRef(
-				defIconRef, "Custom Icon", "Name of the custom icon that the canvas draws in place of the built-in icon. "+
+				defIconRef, "Custom Icon", "Name of the custom icon to show in place of the built-in icon. "+
 					"Empty for none.",
 				[]any{exampleIconName},
 			),
 			keyIconSize: documentedRef(
-				keyIconSize, "Icon Size", "Size at which the canvas draws the icon of the group. Empty uses the icon "+
-					"size of the document.",
+				keyIconSize, "Icon Size", "Icon size of the group. Empty uses the icon size of the document.",
 				[]any{IconSizeLarge},
 			),
 			"collapsed": documented(boolDef(), "Collapsed", "Whether the group is collapsed.", []any{false}),
 			keyHideDescription: documented(
 				boolDef(), "Hide Description",
-				"Whether the canvas hides the description of the group. Absent or false shows it.",
+				"Whether to hide the description of the group on the canvas. Absent or false shows it.",
 				[]any{true},
 			),
 		}),
-		"Group", "Payload of a group node: a visual container that other nodes can belong to, with no phenix meaning.",
+		"Group", "Payload of a group node: a visual container that other nodes can belong to, with no meaning in phēnix.",
 		[]any{exampleGroup()},
 	)
 }
@@ -951,10 +946,10 @@ func shapeDef() map[string]any {
 				defHexColor, "Fill Color", "Color inside the figure.", []any{exampleFillColor},
 			),
 			keyOutlineColor: documentedRef(
-				defHexColor, "Outline Color", "Color of the border of the figure.", []any{exampleOutlineColor},
+				defHexColor, "Outline Color", "Border color of the figure.", []any{exampleOutlineColor},
 			),
 			keyBorderStyle: documentedRef(
-				keyBorderStyle, "Border Pattern", "Pattern of the border of the figure. Empty is solid.", []any{"dashed"},
+				keyBorderStyle, "Border Pattern", "Border pattern of the figure. Empty means solid.", []any{"dashed"},
 			),
 		}),
 		"Shape", "Payload of a shape node: a rectangle or a circle drawn on the canvas. A publish never writes it.",
@@ -967,11 +962,11 @@ func shapeDef() map[string]any {
 func iconNodeDef() map[string]any {
 	def := objectDef(nil, map[string]any{
 		keyIconKey: documentedRef(
-			keyIconKey, "Icon", "Built-in icon that the canvas draws when the node names no custom icon.",
+			keyIconKey, "Icon", "Built-in icon of the node, when it names no custom icon.",
 			[]any{exampleIconNodeKey},
 		),
 		keyIcon: documentedRef(
-			defIconRef, "Custom Icon", "Name of the custom icon that the canvas draws when the node names no built-in icon.",
+			defIconRef, "Custom Icon", "Name of the custom icon of the node, when it names no built-in icon.",
 			[]any{exampleIconName},
 		),
 		keyLabel: documented(stringDef(), "Label", "Text shown below the icon.", []any{exampleIconLabel}),
@@ -988,7 +983,7 @@ func iconNodeDef() map[string]any {
 
 	return documented(
 		def, "Icon Node",
-		"Payload of an icon node. It has exactly one of a built-in icon and a custom icon, scaled to the box of "+
+		"Payload of an icon node: either a built-in icon or a custom icon, scaled to the box of "+
 			"the node, with an optional label below it. A publish never writes it.",
 		[]any{exampleIconMark()},
 	)
@@ -1017,13 +1012,13 @@ func lineDef() map[string]any {
 			),
 			keyColor: documentedRef(defHexColor, "Color", "Color of the line.", []any{exampleLineColor}),
 			keyLineStyle: documentedRef(
-				keyLineStyle, "Line Style", "Dash pattern of the line. Empty is solid.", []any{"dashed"},
+				keyLineStyle, "Line Style", "Dash pattern of the line. Empty means solid.", []any{"dashed"},
 			),
 			"startArrow": documented(
-				boolDef(), "Start Arrow", "Whether the canvas draws an arrowhead at the first point.", []any{false},
+				boolDef(), "Start Arrow", "Whether the line has an arrowhead at its first point.", []any{false},
 			),
 			"endArrow": documented(
-				boolDef(), "End Arrow", "Whether the canvas draws an arrowhead at the last point.", []any{true},
+				boolDef(), "End Arrow", "Whether the line has an arrowhead at its last point.", []any{true},
 			),
 		}),
 		"Line",
@@ -1065,8 +1060,8 @@ func iconRefDef() map[string]any {
 
 	return documented(
 		def, "Custom Icon Reference",
-		"Name of a custom icon. It names a copy in the icons of the document or, if none, the icon of that name "+
-			"in the icon library of the server. Empty for none. Without either, the node shows its built-in icon.",
+		"Name of a custom icon: a copy in the icons of the document or, without one, the icon of that name "+
+			"in the server's icon library. With neither, the node shows its built-in icon. Empty for none.",
 		[]any{exampleIconName},
 	)
 }
@@ -1112,9 +1107,9 @@ func iconsDef() map[string]any {
 		},
 		"Custom Icons",
 		fmt.Sprintf(
-			"Copies of the custom icons that the nodes, templates and layers name, at most %d, each by its icon "+
-				"name. A downloaded document holds every icon it uses. A draft on a server holds none. A publish never "+
-				"writes them.",
+			"Copies of the custom icons that the nodes, templates and layers name, at most %d, each under its icon "+
+				"name. A downloaded document has every icon that it uses, and a draft on the server has none. "+
+				"A publish never writes them.",
 			MaxDocumentIcons,
 		),
 		[]any{map[string]any{exampleIconName: exampleIcon()}},
@@ -1162,7 +1157,7 @@ func templateDef() map[string]any {
 				keyDescription: documented(
 					description, "Template Description",
 					fmt.Sprintf(
-						"Text shown with the template, at most %d bytes on one line. Builder never writes it into a node.",
+						"Text shown with the template, at most %d bytes on one line. A device made from the template does not get it.",
 						MaxTemplateDescriptionBytes,
 					),
 					[]any{"VyOS router with one static interface"},
@@ -1173,7 +1168,7 @@ func templateDef() map[string]any {
 				),
 				keySource: documentedRef(
 					"templateSource", "Template Source",
-					"Library template that this template is a copy of. Leave it out for a template that the diagram made.",
+					"Library template that this template is a copy of. Leave it out for a template made in the diagram.",
 					[]any{exampleTemplateSource()},
 				),
 			},
@@ -1205,31 +1200,29 @@ func templateSourceDef() map[string]any {
 			map[string]any{
 				"kind": documented(
 					enumDef(anyStrings(kindValues)), "Source Kind",
-					"Where the server keeps the library template. The value is library (the template library of the "+
-						"server), builtin (a built-in template) or preloaded (a template file of the server). Only library "+
-						"templates change.",
+					"Where the server keeps the library template: library (the server's template library), builtin "+
+						"(a built-in template) or preloaded (a template file on the server). Only library templates change.",
 					[]any{string(TemplateSourceLibrary)},
 				),
 				keyID: documented(
 					id, "Source Template ID",
 					fmt.Sprintf(
-						"ID of the library template, 1 to %d letters, digits, periods, hyphens or underscores. "+
-							"It starts with a letter or a digit.",
+						"ID of the library template: 1 to %d letters, digits, periods, hyphens or underscores, "+
+							"starting with a letter or a digit.",
 						MaxTemplateSourceIDBytes,
 					),
 					[]any{exampleTemplateSourceID},
 				),
 				"version": documented(
 					version, "Source Version",
-					"Version of the library template when the diagram copied it. When the library holds a later "+
+					"Version of the library template when the diagram copied it. When the library has a later "+
 						"version, the editor offers to update the copy. Devices made from the template do not change.",
 					[]any{exampleTemplateSourceVersion},
 				),
 				"digest": documented(
 					digestDef(), "Copy Digest",
-					"Content digest of the name, the description and the device of the copy when the diagram copied "+
-						"or updated it. The editor uses it to tell whether the copy changed after that. Leave it out "+
-						"when not known.",
+					"Digest of the name, description and device of the copy when the diagram copied or updated it, "+
+						"which shows whether the copy changed after that. Leave it out when it is not known.",
 					[]any{exampleTemplateSourceDigest},
 				),
 			},
@@ -1270,7 +1263,7 @@ func templateDeviceDef() map[string]any {
 				),
 				keyHideDescription: documented(
 					boolDef(), "Hide Description",
-					"Whether the canvas hides the description of the devices made from the template.",
+					"Whether to hide the description of the devices made from the template on the canvas.",
 					[]any{true},
 				),
 				keyLayer: documentedRef(
@@ -1305,7 +1298,7 @@ func nodeDef() map[string]any {
 				[]any{exampleDeviceID},
 			),
 			keyKind: documented(
-				enumDef(enum), "Node Kind", "What the node is. It names the payload that the node holds.",
+				enumDef(enum), "Node Kind", "Kind of the node, which is also the key of its payload.",
 				[]any{string(NodeKindDevice)},
 			),
 			keyLabel: documented(stringDef(), "Label", "Text shown on the node.", []any{exampleHostname}),
@@ -1418,7 +1411,7 @@ func networkDef() map[string]any {
 				),
 				"subnet": documented(
 					subnetDef(), "Subnet",
-					"Optional IPv4 network of the network, in CIDR form without host bits. The editor gives "+
+					"Optional IPv4 subnet of the network, in CIDR form without host bits. The editor gives "+
 						"interfaces on the network their addresses from it. A publish does not write it.",
 					[]any{exampleSubnet},
 				),
@@ -1430,7 +1423,7 @@ func networkDef() map[string]any {
 				),
 			},
 		),
-		"Network", "Canonical phenix network (VLAN).",
+		"Network", "Network of the diagram: a VLAN in phēnix.",
 		[]any{exampleNetwork()},
 	)
 }
@@ -1448,7 +1441,7 @@ func edgeDef() map[string]any {
 					[]any{exampleDeviceID},
 				),
 				"sourceHandleId": documented(
-					refDef(defIdentifier), "Source Handle", "Connection point of the source node, when it is a device.",
+					refDef(defIdentifier), "Source Connection Point", "Connection point of the source node, when it is a device.",
 					[]any{exampleHandleID},
 				),
 				"targetNodeId": documentedRef(
@@ -1456,7 +1449,7 @@ func edgeDef() map[string]any {
 					[]any{exampleSwitchID},
 				),
 				"targetHandleId": documented(
-					refDef(defIdentifier), "Target Handle", "Connection point of the target node, when it is a device.",
+					refDef(defIdentifier), "Target Connection Point", "Connection point of the target node, when it is a device.",
 					[]any{exampleHandleID},
 				),
 				keyNetworkID: documentedRef(
@@ -1476,8 +1469,8 @@ func edgeDef() map[string]any {
 			},
 		),
 		"Connection",
-		"Attaches a device connection point to a switch, and thus to its network. The server checks the nodes, "+
-			"connection points and network that it names. This schema cannot check them.",
+		"Attaches a device connection point to a switch, and so to the network of the switch. The server checks "+
+			"the nodes, connection points and network that the connection names, because this schema cannot.",
 		[]any{exampleEdge()},
 	)
 }
@@ -1514,9 +1507,9 @@ func scenariosDef() map[string]any {
 	return documented(
 		def, "Scenarios",
 		fmt.Sprintf(
-			"Names of the Scenario configs on the server for the diagram, at most %d. Each is a config name of at "+
+			"Names of the Scenario configs to use with the diagram, at most %d. Each is a config name of at "+
 				"most %d bytes, and no name occurs twice, ignoring case. A publish adds the topology to the topology "+
-				"annotation of each. An experiment that a publish writes with the topology uses one of them.",
+				"annotation of each, and an experiment that it writes can use one of them.",
 			MaxScenarios, MaxScenarioNameBytes,
 		),
 		[]any{[]any{exampleScenarioName, exampleScenarioName + "-attack"}},
@@ -1530,7 +1523,7 @@ func layerIDDef() map[string]any {
 		map[string]any{keyType: "integer", "minimum": 0, "maximum": MaxLayerID},
 		"Layer ID",
 		fmt.Sprintf(
-			"ID of a layer, an integer from 0 to %d. The layered layout puts a higher ID nearer the top.", MaxLayerID,
+			"ID of a layer, an integer from 0 to %d. The By layer layout puts a higher ID nearer the top.", MaxLayerID,
 		),
 		[]any{exampleLayerID},
 	)
@@ -1553,33 +1546,31 @@ func layerDef() map[string]any {
 			keyLabel: documented(
 				label, "Layer Label",
 				fmt.Sprintf(
-					"Name that the editor shows for the layer. It is not only white space, is at most %d bytes, and "+
-						"has no control characters.",
+					"Name of the layer: at most %d bytes, not only white space and without control characters.",
 					MaxLayerLabelBytes,
 				),
 				[]any{exampleLayerLabel},
 			),
 			keyIconKey: documentedRef(
 				keyIconKey, "Layer Icon Key",
-				"Built-in icon that the editor shows to the left of the layer label. Empty for none.",
+				"Built-in icon shown to the left of the layer label. Empty for none.",
 				[]any{exampleIconKey},
 			),
 			keyIcon: documentedRef(
 				defIconRef, "Layer Custom Icon",
-				"Custom icon that the editor shows in place of the built-in icon of the layer. Empty for none.",
+				"Custom icon shown in place of the built-in icon of the layer. Empty for none.",
 				[]any{exampleIconName},
 			),
 			keyColor: documentedRef(
 				defHexColor, "Layer Color",
-				"Color of the layer. The editor shows the label in this color when the contrast is sufficient. "+
-					"It draws node outlines in this color when the options of the layer set tell it to. Empty for none.",
+				"Color of the layer. The label shows in this color when the contrast is sufficient, and node outlines "+
+					"when the layer outlines option is on. Empty for none.",
 				[]any{exampleLayerColor},
 			),
 			keyMatchers: layerMatchersDef(),
 		}),
 		"Layer",
-		"Layer of the diagram: an ID, the label the editor shows for it, and an optional icon, color and node "+
-			"matchers.",
+		"Layer of the diagram: an ID, a label and an optional icon, color and node matchers.",
 		[]any{exampleLayer(exampleLayerID, exampleLayerLabel), exampleMatchedLayer()},
 	)
 }
@@ -1594,10 +1585,10 @@ func layersDef() map[string]any {
 	return documented(
 		def, "Layers",
 		fmt.Sprintf(
-			"Layers of the diagram, at most %d, each with an ID that no other layer has. Devices and switches name "+
-				"a layer by its ID, and the layered layout puts a higher ID nearer the top. The order of the list is "+
-				"free. The editor writes it with the highest ID first. With no layers, the editor offers the "+
-				"placeholder layers 0 to %d, labeled Layer 0 to Layer %d. A publish never writes them.",
+			"Layers of the diagram, at most %d, each with an ID that no other layer has. Devices and switches name a "+
+				"layer by its ID, and the By layer layout puts a higher ID nearer the top. The list can be in any "+
+				"order, and the editor writes the highest ID first. With no layers, the editor offers the placeholder "+
+				"layers 0 to %d, labeled Layer 0 to Layer %d. A publish never writes them.",
 			MaxLayers, PlaceholderLayers-1, PlaceholderLayers-1,
 		),
 		[]any{exampleLayers()},
@@ -1615,7 +1606,8 @@ func sourceDef() map[string]any {
 						string(SourceKindTopology),
 						string(SourceKindExperiment),
 					}),
-					"Kind", "Source of the document: manual for a document drawn in the editor, a topology or an experiment.",
+					"Kind", "Source of the document: manual for a document drawn in the editor, or topology or "+
+						"experiment for one made from that config.",
 					[]any{string(SourceKindTopology)},
 				),
 				keyName: documented(stringDef(), "Name", "Name of the source config.", []any{exampleTopology}),
@@ -1627,7 +1619,7 @@ func sourceDef() map[string]any {
 					[]any{exampleTopology},
 				),
 				"importedAt": documented(
-					stringDef(), "Imported At", "When Builder generated the document from the source config, as an RFC 3339 time.",
+					stringDef(), "Imported At", "When the document was made from the source config, as an RFC 3339 time.",
 					[]any{exampleCreatedAt},
 				),
 				keyDigest: documented(
@@ -1646,18 +1638,18 @@ func sourceDef() map[string]any {
 				),
 				"unresolvedIncludes": documented(
 					arrayDef(nameDef()), "Unresolved Includes",
-					"Included topologies, at any depth, whose nodes are not in the document because generation could not "+
+					"Included topologies, at any depth, whose nodes are not in the document because the import could not "+
 						"read them.",
 					[]any{[]any{exampleInclude}},
 				),
 				"annotations": annotationsDef(),
 				"warnings": documented(
-					arrayDef(stringDef()), "Warnings", "Warnings from the generation of the document.",
+					arrayDef(stringDef()), "Warnings", "Warnings from the import of the document.",
 					[]any{[]any{exampleWarning()}},
 				),
 			},
 		),
-		"Source", "Where the document came from, and the warnings from its generation.",
+		"Source", "Where the document came from, and the warnings from its import.",
 		[]any{exampleSource()},
 	)
 }
@@ -1680,8 +1672,8 @@ func annotationsDef() map[string]any {
 		},
 		"Annotations",
 		fmt.Sprintf(
-			"metadata.annotations of the source config at import time, without the Builder's own (builder-*). "+
-				"Builder only shows them, and a publish never writes them. At most %d, and %d KiB of keys and values in all.",
+			"metadata.annotations of the source config at import time, without those of Builder (builder-*). They are "+
+				"for display only, and a publish never writes them. At most %d, and %d KiB of keys and values in all.",
 			MaxAnnotations, maxAnnotationKiB,
 		),
 		[]any{map[string]any{"topology": exampleTopology, "scenario": exampleScenarioName}},

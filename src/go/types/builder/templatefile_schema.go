@@ -34,8 +34,8 @@ func TemplateFileSchema() (map[string]any, error) {
 	root[schemaKey] = SchemaDialect
 	root["$id"] = TemplateFileSchemaURI
 	root[keyTitle] = "phenix Builder template file"
-	root[keyDescription] = "One collection of Builder device templates. The Builder exports and imports it, and " +
-		"phenix reads it from its template directory at start."
+	root[keyDescription] = "One collection of Builder device templates. Builder exports and imports it, and phēnix " +
+		"reads it from its template directory at start."
 	root["$defs"] = defs
 
 	return root, nil
@@ -137,8 +137,8 @@ func templateFileProperties() map[string]any {
 		keyName: documented(
 			name, "Collection Name",
 			fmt.Sprintf(
-				"Name of the collection that the file holds, 1 to %d bytes on one line. An import of the file makes "+
-					"a collection of this name. phenix lists a file that it reads at start under this name.",
+				"Name of the collection in the file, 1 to %d bytes on one line. An import of the file makes "+
+					"a collection of this name, and phēnix lists a file that it reads at start under this name.",
 				MaxTemplateNameBytes,
 			),
 			[]any{exampleCollectionName},
@@ -159,8 +159,8 @@ func templateFileProperties() map[string]any {
 		keyIcons: documented(
 			icons, "Custom Icons",
 			fmt.Sprintf(
-				"Copies of the custom icons that the templates name, at most %d, each by its icon name. A template "+
-					"can also name an icon that the icon library of the server holds and the file does not hold.",
+				"Copies of the custom icons that the templates name, at most %d, each under its icon name. A template "+
+					"can also name an icon that is in the server's icon library and not in the file.",
 				MaxDocumentIcons,
 			),
 			[]any{map[string]any{exampleIconName: exampleIcon()}},
@@ -197,7 +197,7 @@ func templateFileTemplateDef() map[string]any {
 				keyDescription: documented(
 					description, "Template Description",
 					fmt.Sprintf(
-						"Text shown with the template, at most %d bytes on one line. Builder never writes it into a node.",
+						"Text shown with the template, at most %d bytes on one line. A device made from the template does not get it.",
 						MaxTemplateDescriptionBytes,
 					),
 					[]any{"VyOS router with one static interface"},
