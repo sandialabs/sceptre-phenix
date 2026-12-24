@@ -84,19 +84,19 @@ describe('diagram checks', () => {
     expect(issueCounts(issues).blocking).toBeGreaterThan(0);
     expect(publishingText({ errors: 0, warnings: 0 })).toBe('');
     expect(publishingText({ errors: 0, warnings: 2 })).toBe(
-      'Warnings do not stop you from publishing the diagram.',
+      'You can still publish it.',
     );
     expect(publishingText({ errors: 1, warnings: 2 })).toBe(
-      'You must fix the errors before you can publish the diagram.',
+      'Fix the error before you publish.',
     );
     expect(publishingText({ errors: 0, warnings: 1, blocking: 1 })).toBe(
-      'You must fix the warning before you can publish the diagram. Publish lists that warning as an error.',
+      'Fix the warning before you publish.',
     );
     expect(publishingText({ errors: 0, warnings: 3, blocking: 1 })).toBe(
-      'You must fix 1 of the warnings before you can publish the diagram. Publish lists that warning as an error.',
+      'Fix 1 of the warnings before you publish. Publish lists that warning as an error.',
     );
     expect(publishingText({ errors: 2, warnings: 2, blocking: 2 })).toBe(
-      'You must fix the errors and the warnings before you can publish the diagram. Publish lists those warnings as errors.',
+      'Fix the errors and the warnings before you publish.',
     );
   });
 
@@ -148,7 +148,7 @@ describe('diagram checks', () => {
       blocking: 2,
     });
     expect(publishingText(issueCounts(issues))).toBe(
-      'You must fix 2 of the warnings before you can publish the diagram. Publish lists those warnings as errors.',
+      'Fix 2 of the warnings before you publish. Publish lists those warnings as errors.',
     );
   });
 

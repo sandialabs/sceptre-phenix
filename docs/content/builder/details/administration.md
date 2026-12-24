@@ -572,7 +572,7 @@ jq '{name: .document.metadata.name, source: .source.fullName, warnings}' generat
   "name": "riverside-water",
   "source": "Topology/riverside-water",
   "warnings": [
-    "Added 2 nodes from included topology corp-services (2 nodes). The diagram shows them read-only: edit them in their own topology. Publishing keeps includeTopologies and does not copy them."
+    "added 2 nodes from included topology corp-services (2 nodes). The diagram shows them read-only: edit them in their own topology. Publishing keeps includeTopologies and does not copy them."
   ]
 }
 ```

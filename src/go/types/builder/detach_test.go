@@ -328,7 +328,7 @@ func TestFromLegacyTopologyCombinesIncludes(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"Copied 2 nodes from included topology shared (2 nodes).",
+		"copied 2 nodes from included topology shared (2 nodes).",
 		"Included topology gone was not combined. It stays in includeTopologies, and publishing keeps the reference.",
 		"1 node of the topology was not in the legacy diagram and was placed below it: mail.",
 	} {

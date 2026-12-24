@@ -355,7 +355,7 @@ func (g *generator) importTopology(spec map[string]any, name string) {
 		owners, resolved := g.experimentIncludes(spec, includes, name)
 
 		g.importNodes(spec, "", owners)
-		g.warnIncluded("Marked %s as included from", "experiment node", resolved)
+		g.warnIncluded("marked %s as included from", "experiment node", resolved)
 
 		return
 	}
@@ -435,7 +435,7 @@ func (g *generator) importIncludes(includes []string, root string) {
 		return
 	}
 
-	g.warnIncluded("Added %s from included", "node", resolved)
+	g.warnIncluded("added %s from included", "node", resolved)
 }
 
 // unresolvedIncludes lists, in first-met order, the includes of root and of
@@ -872,7 +872,7 @@ func (g *generator) warnCombined(resolved []includedTopology) {
 	total, parts := g.includedCounts(resolved)
 
 	g.warnf(
-		"Copied %s from included %s %s. They are now ordinary nodes of this diagram: "+
+		"copied %s from included %s %s. They are now ordinary nodes of this diagram: "+
 			"changes here do not reach %s, and later changes there do not reach this diagram.",
 		countOf(total, "node"), pluralOf(len(parts), "topology", "topologies"), listOf(parts),
 		pluralOf(len(parts), "that topology", "those topologies"),

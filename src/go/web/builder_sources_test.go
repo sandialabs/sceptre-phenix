@@ -591,7 +591,7 @@ func TestBuilderGenerateResolvesIncludes(t *testing.T) {
 		`could not read included topology "../outside.yml": ` +
 			`included topologies are read from the config store only, not from files. ` +
 			"The diagram does not show its nodes",
-		"Added 1 node from included topology visible (1 node).",
+		"added 1 node from included topology visible (1 node).",
 	} {
 		if !slices.ContainsFunc(response.Warnings, func(warning string) bool { return strings.HasPrefix(warning, want) }) {
 			t.Errorf("generating Topology/root: warnings = %q, want one starting with %q", response.Warnings, want)
@@ -999,7 +999,7 @@ func TestBuilderGenerateCombine(t *testing.T) {
 		`could not read included topology "../outside.yml": ` +
 			`included topologies are read from the config store only, not from files. ` +
 			"The diagram does not show its nodes",
-		"Copied 1 node from included topology visible (1 node). They are now ordinary nodes of this diagram: " +
+		"copied 1 node from included topology visible (1 node). They are now ordinary nodes of this diagram: " +
 			"changes here do not reach that topology, and later changes there do not reach this diagram.",
 		"Included topologies secret and ../outside.yml were not combined. They stay in includeTopologies, " +
 			"and publishing keeps the references.",
@@ -1149,7 +1149,7 @@ func TestBuilderGenerateLegacyTopologyChoices(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"Copied 1 node from included topology shared (1 node).",
+		"copied 1 node from included topology shared (1 node).",
 		"Included topology gone was not combined. It stays in includeTopologies, and publishing keeps the reference.",
 		legacyDecorations,
 	} {

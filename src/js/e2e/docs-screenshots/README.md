@@ -1,7 +1,7 @@
 # Docs screenshots
 
 `capture.spec.js` retakes the web UI screenshots in `docs/content/images`, and
-`builder.spec.js` retakes those of the Builder (see
+`builder.spec.js` retakes those of Builder (see
 [The Builder images](#the-builder-images)). Each test is named after the image
 it writes, and it overwrites that image. They run only on demand, never in CI.
 
@@ -90,7 +90,7 @@ that such a server does not have:
 - The name of the other user in `merge-dialog`, and the role in `no-builder`,
   which a server without sign-in does not have.
 
-The tests find the controls of the Builder by test id, by the path of an
+The tests find the controls of Builder by test id, by the path of an
 Inspector field or by their place, not by their text, so that a change of the
 text does not stop them.
 

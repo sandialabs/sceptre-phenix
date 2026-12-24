@@ -1515,7 +1515,7 @@ test.describe('import', () => {
 
     // The nested include is followed, and the warning says what was added.
     const added =
-      `Added 3 nodes from included topologies ${child} (2 nodes) and ` +
+      `added 3 nodes from included topologies ${child} (2 nodes) and ` +
       `${nested} (1 node). The diagram shows them read-only`;
     expect.soft(result.warnings, 'import warnings').toHaveLength(1);
     expect.soft(result.warnings[0]).toContain(added);
@@ -1662,7 +1662,7 @@ test.describe('import', () => {
     await expect
       .soft(dialog.getByTestId('import-warnings'))
       .toContainText(
-        `Marked 2 experiment nodes as included from topologies ${child} (1 node) and ${nested} (1 node).`,
+        `marked 2 experiment nodes as included from topologies ${child} (1 node) and ${nested} (1 node).`,
       );
     await continuePastWarnings(dialog);
     const draft = await (await created).json();
@@ -2259,7 +2259,7 @@ test.describe('import', () => {
 
     const created = waitForApi(page, 'POST', '/builder/drafts');
     await submit.click();
-    const copied = `Copied 1 node from included topology ${child} (1 node). They are now ordinary nodes of this diagram`;
+    const copied = `copied 1 node from included topology ${child} (1 node). They are now ordinary nodes of this diagram`;
     await expect(dialog.getByTestId('import-warnings')).toContainText(copied);
     expect(generates).toEqual([
       { source: `topology/${root}`, includes: 'combine', name: combined },
@@ -2449,7 +2449,7 @@ test.describe('import', () => {
     });
     const { warnings } = await (await generated).json();
     await expect(dialog.getByTestId('import-warnings')).toContainText(
-      `Added 1 node from included topology ${child} (1 node). The diagram shows them read-only`,
+      `added 1 node from included topology ${child} (1 node). The diagram shows them read-only`,
     );
     await continuePastWarnings(dialog);
     const draft = await (await created).json();

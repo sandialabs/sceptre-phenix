@@ -1048,7 +1048,7 @@ func TestFromTopologyConfigAddsIncludedTopologies(t *testing.T) {
 		t.Fatalf("FromConfig(builder-fixture): %v", err)
 	}
 
-	const summary = "Added 3 nodes from included topologies shared-services (2 nodes) and monitoring (1 node)."
+	const summary = "added 3 nodes from included topologies shared-services (2 nodes) and monitoring (1 node)."
 	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], summary) {
 		t.Errorf("FromConfig(builder-fixture) warnings = %q, want one starting %q", warnings, summary)
 	}
@@ -1178,7 +1178,7 @@ func TestFromTopologyConfigReportsUnusableIncludes(t *testing.T) {
 		`could not read included topology "old": ` + builder.ErrUnsupportedVersion.Error(),
 		`node at index 1 of included topology "nameless" has no hostname and was skipped`,
 		`included topology "nameless" is included more than once (through builder-fixture 3 times)`,
-		"Added 1 node from included topology nameless (1 node).",
+		"added 1 node from included topology nameless (1 node).",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig() warnings = %q, want one containing %q", warnings, want)
@@ -1306,7 +1306,7 @@ func TestFromTopologyConfigReportsIncludeProblems(t *testing.T) {
 		`could not read included topology "missing": ` + store.ErrNotExist.Error() + ". The diagram does not show its nodes",
 		`included topology "builder-fixture" includes itself through a cycle`,
 		`included topology "self" includes itself through a cycle`,
-		"Added 3 nodes from included topologies clash (1 node), loop (1 node) and self (1 node).",
+		"added 3 nodes from included topologies clash (1 node), loop (1 node) and self (1 node).",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig(builder-fixture) warnings = %q, want one containing %q", warnings, want)
@@ -1357,7 +1357,7 @@ func TestFromExperimentConfigMarksIncludedNodes(t *testing.T) {
 	doc, warnings := documentFromConfigWith(t, config, builder.WithTopologyLoader(storeLoader(root, sensors)))
 
 	for _, want := range []string{
-		"Marked 1 experiment node as included from topology sensors (1 node).",
+		"marked 1 experiment node as included from topology sensors (1 node).",
 		`included topology "sensors" defines node "router", which duplicates a hostname in the topology itself, ` +
 			"and phēnix rejects duplicate hostnames",
 	} {
@@ -1450,7 +1450,7 @@ func TestFromExperimentConfigMarksIncludedNodes(t *testing.T) {
 					`could not read included topology "../extra.yml": ` + errFromFile.Error() +
 						`. Each experiment node that neither topology "builder-fixture" nor a readable included topology ` +
 						"defines is marked as included from it (1 node)",
-					"Marked 1 experiment node as included from topology sensors (1 node).",
+					"marked 1 experiment node as included from topology sensors (1 node).",
 				},
 			},
 		} {
@@ -1580,7 +1580,7 @@ func TestFromTopologyConfigIncludedTwice(t *testing.T) {
 	want := []string{
 		`included topology "shared" is included more than once (through left and right twice), ` +
 			"which causes duplicate hostnames that phēnix rejects. The diagram shows its nodes only once",
-		"Added 3 nodes from included topologies left (1 node), shared (1 node) and right (1 node).",
+		"added 3 nodes from included topologies left (1 node), shared (1 node) and right (1 node).",
 	}
 
 	// Each warning goes on past the text the test knows, so only its start is compared.
@@ -1730,7 +1730,7 @@ func specString(spec map[string]any, path ...string) string {
 
 // The two warnings a combined import adds, as the Import dialog shows them.
 const (
-	combinedSummary = "Copied 3 nodes from included topologies corp-services (2 nodes) and lab-dns (1 node). " +
+	combinedSummary = "copied 3 nodes from included topologies corp-services (2 nodes) and lab-dns (1 node). " +
 		"They are now ordinary nodes of this diagram: changes here do not reach those topologies, " +
 		"and later changes there do not reach this diagram."
 	combinedKept = "Included topologies site-b and /srv/extra.yml were not combined. They stay in " +
@@ -1835,7 +1835,7 @@ func TestFromTopologyConfigCombinesEveryInclude(t *testing.T) {
 	}
 
 	want := []string{
-		"Copied 1 node from included topology lab-dns (1 node). They are now ordinary nodes of this diagram: " +
+		"copied 1 node from included topology lab-dns (1 node). They are now ordinary nodes of this diagram: " +
 			"changes here do not reach that topology, and later changes there do not reach this diagram.",
 	}
 	if diff := cmp.Diff(want, warnings); diff != "" {
@@ -1923,7 +1923,7 @@ func TestFromTopologyConfigRecordsUnresolvedIncludes(t *testing.T) {
 
 	// A plain import says nothing new: the marks and the summary are as
 	// they were.
-	if !containsSubstring(warnings, "Added 2 nodes from included topologies corp-services (1 node) and lab-dns (1 node).") ||
+	if !containsSubstring(warnings, "added 2 nodes from included topologies corp-services (1 node) and lab-dns (1 node).") ||
 		containsSubstring(warnings, "combined") || containsSubstring(warnings, "Copied") {
 		t.Errorf("FromConfig(site) warnings = %q, want the summary of a plain import", warnings)
 	}

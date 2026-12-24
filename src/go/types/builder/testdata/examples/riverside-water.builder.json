@@ -1246,7 +1246,7 @@
       "purpose": "Water utility training range"
     },
     "warnings": [
-      "Added 2 nodes from included topology corp-services (2 nodes). The diagram shows them read-only: edit them in their own topology. Publishing keeps includeTopologies and does not copy them."
+      "added 2 nodes from included topology corp-services (2 nodes). The diagram shows them read-only: edit them in their own topology. Publishing keeps includeTopologies and does not copy them."
     ]
   },
   "layout": "elk"
