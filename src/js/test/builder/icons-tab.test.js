@@ -391,7 +391,7 @@ describe('the icon preview', () => {
     const { html } = await render(IconPreviewDialog, { icon: ICONS[1] });
 
     expect(textOf(html)).toContain('Source Server');
-    expect(textOf(html)).not.toContain('Other names');
+    expect(textOf(html)).not.toContain('Other Names');
   });
 });
 

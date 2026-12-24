@@ -153,7 +153,7 @@ describe('the template variant', () => {
     const { html } = await openInspector(props(fakeHost(doc, node.id)));
 
     expect(html).toContain(
-      'Name new devices start from. Builder adds a number when another device has the name.',
+      'New devices start with this name, with a number added when the name is taken.',
     );
     expect(html).toContain('Icon drawn on the canvas and under Templates.');
     expect(html).toContain('Save sets it from the Hostname above.');
@@ -170,7 +170,7 @@ describe('the template variant', () => {
 
     expect(canvas).not.toBe(template);
     expect(canvas.properties.hostname.description).toBe(
-      'Unique hostname. Apply also sets it as the node hostname.',
+      'Must be unique in the diagram. Apply also sets it as the Node Hostname.',
     );
     expect(canvas.properties.iconKey.description).toMatch(
       /^Icon of the node on the canvas\./,

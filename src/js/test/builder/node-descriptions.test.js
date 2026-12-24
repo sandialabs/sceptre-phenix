@@ -288,7 +288,7 @@ describe('the Inspector’s toggle', () => {
     setSetting('showNodeDescriptions', false, null);
     await wrapper.vm.$nextTick();
     expect(note().text()).toBe(
-      'Your canvas shows no descriptions, because your Show node descriptions setting is off.',
+      'Your Show node descriptions setting is off, so your canvas hides descriptions.',
     );
     expect(fieldAt(wrapper, 'spec.general.description').element.value).toBe(
       'Front end web server',

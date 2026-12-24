@@ -170,7 +170,7 @@ describe('a command search', () => {
       'Group selection',
       'Auto-group by network',
       'Auto-group by name',
-      'Auto-group by name pattern…',
+      'Auto-Group by Name Pattern…',
       'Move to a group…',
       'Ungroup',
     ]);
@@ -191,7 +191,7 @@ describe('a command search', () => {
       'Ungroup',
       'Auto-group by network',
       'Auto-group by name',
-      'Auto-group by name pattern…',
+      'Auto-Group by Name Pattern…',
       'Move to a group…',
     ]);
 
@@ -200,7 +200,7 @@ describe('a command search', () => {
       expect(
         titles(paletteResults(context(), { query }).groups[0]),
         query,
-      ).toEqual(['Auto-group by name pattern…']);
+      ).toEqual(['Auto-Group by Name Pattern…']);
     }
 
     const [layout] = paletteResults(context(), { query: 'arrange' }).groups;
@@ -435,7 +435,7 @@ describe('a command search', () => {
     expect(results.total).toBe(0);
     expect(results.empty).toEqual({
       title: 'Nothing matches “vlan 4095”.',
-      tip: 'The search included commands, node names, templates, collections and icons.',
+      tip: 'Searched commands, node names, templates, collections and icons.',
     });
     expect(results.groups[0].items.map((item) => item.query)).toEqual([
       '@vlan 4095',

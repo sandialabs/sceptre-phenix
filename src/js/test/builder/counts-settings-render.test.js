@@ -1,5 +1,5 @@
 // The header's counts, resource totals and checks button, the Settings dialog
-// and the Auto-group by name pattern dialog, rendered on the server. e2e
+// and the Auto-Group by Name Pattern dialog, rendered on the server. e2e
 // presses them.
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -404,7 +404,7 @@ describe('the Settings dialog', () => {
   });
 });
 
-describe('the Auto-group by name pattern dialog', () => {
+describe('the Auto-Group by Name Pattern dialog', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -414,7 +414,7 @@ describe('the Auto-group by name pattern dialog', () => {
     const field = tagOf(html, 'group-pattern-field');
 
     expect(html).toMatch(
-      /<h2 id="group-pattern-dialog-title"[^>]*>Auto-group by name pattern<\/h2>/,
+      /<h2 id="group-pattern-dialog-title"[^>]*>Auto-Group by Name Pattern<\/h2>/,
     );
     expect(html).toMatch(
       /<label for="group-pattern"[^>]*>Name pattern<\/label>/,

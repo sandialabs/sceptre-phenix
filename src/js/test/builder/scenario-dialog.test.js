@@ -178,7 +178,7 @@ describe('the list', () => {
     const filter = byId(wrapper, 'scenario-filter');
 
     expect(wrapper.get('label[for="scenario-filter"]').text()).toBe(
-      'Filter scenarios',
+      'Filter Scenarios',
     );
     expect(textOf(wrapper, 'scenario-filter-count')).toBe(
       'Showing all 10 scenarios.',

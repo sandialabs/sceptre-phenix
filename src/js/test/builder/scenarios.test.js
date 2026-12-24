@@ -274,7 +274,7 @@ describe('scenarioErrorText', () => {
       'Could not read scenario plant. The server does not have this scenario.',
     );
     expect(scenarioErrorText(new Error('Network'), 'read scenario plant')).toBe(
-      'Could not read scenario plant. The Builder could not reach the server. Check the connection and try again.',
+      'Could not read scenario plant. Could not reach the server. Check the connection and try again.',
     );
   });
 

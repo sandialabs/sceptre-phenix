@@ -70,7 +70,7 @@ describe('the layers editor of a diagram', () => {
     const html = await render(LayersDialog, { sets: [PURDUE] });
     const rows = html.match(/data-testid="layer-row"/g) || [];
 
-    expect(textOf(html)).toContain('Layers of this diagram');
+    expect(textOf(html)).toContain('Layers of This Diagram');
     expect(tagOf(html, 'layers-placeholders')).toBeTruthy();
     expect(rows).toHaveLength(7);
     expect(attribute(tagOf(html, 'layer-id'), 'aria-label')).toBe('Layer 6 ID');
@@ -361,7 +361,7 @@ describe('the Layers tab', () => {
     );
 
     expect(html).toContain('<label for="layer-sets-filter"');
-    expect(textOf(html)).toContain('Filter layer sets');
+    expect(textOf(html)).toContain('Filter Layer Sets');
     expect(
       attribute(tagOf(html, 'layer-sets-filter'), 'aria-describedby'),
     ).toBe('layer-sets-filter-count');

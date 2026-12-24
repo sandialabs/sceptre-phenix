@@ -111,7 +111,7 @@ describe("the store's setGrid", () => {
     expect(store.setGrid({ size: 0 })).toBeNull();
     store.readOnly = true;
     expect(store.setGrid({ size: 24 })).toBeNull();
-    expect(store.error).toBe('This draft is read only.');
+    expect(store.error).toBe('This diagram is read-only.');
     expect(store.doc.grid.size).toBe(DEFAULT_GRID_SIZE);
     expect(store.history.entries).toHaveLength(steps);
   });

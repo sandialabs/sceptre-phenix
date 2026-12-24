@@ -254,7 +254,7 @@ describe('Import templates', () => {
     await importIt(wrapper);
 
     expect(byId(wrapper, 'template-import-error').text()).toBe(
-      'Could not import the templates. Your role does not include the Builder.',
+      'Could not import the templates. Your role does not include Builder.',
     );
     expect(byId(wrapper, 'template-import-submit').text()).toBe('Import');
     expect(byId(wrapper, 'template-import-summary').exists()).toBe(true);

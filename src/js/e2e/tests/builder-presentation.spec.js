@@ -2618,7 +2618,7 @@ test(
       const panel = page.locator('#panel-icons');
 
       await panel.getByLabel('Show', { exact: true }).selectOption('server');
-      await panel.getByLabel('Filter icons').fill(names.plc);
+      await panel.getByLabel('Filter Icons').fill(names.plc);
 
       const card = page.getByTestId(`icon-card-${names.plc}`);
       const remove = page.getByTestId(`icon-delete-${names.plc}`);
@@ -2629,7 +2629,9 @@ test(
         .toHaveAccessibleName(`Delete ${names.plc} from the server`);
       await remove.click();
       await expect(confirm).toBeVisible();
-      await expect.soft(confirm).toHaveAccessibleName('Delete icon?');
+      await expect
+        .soft(confirm)
+        .toHaveAccessibleName('Delete Icon ${deleting.icon.name}?');
       await expect
         .soft(confirm)
         .toContainText(
@@ -3130,7 +3132,7 @@ test('several custom icons are selected by keyboard, added to the server at once
     const cards = page.getByTestId('icons-list').locator(':scope > li');
 
     await panel.getByLabel('Show', { exact: true }).selectOption('server');
-    await panel.getByLabel('Filter icons').fill(token);
+    await panel.getByLabel('Filter Icons').fill(token);
     await expect(cards).toHaveCount(3);
     await expect(count('icons')).toHaveText('0 of 3 selected');
     await cards.first().focus();
@@ -3406,7 +3408,7 @@ test(
     await expect(by('drafts-tab-icons')).toHaveText(/^Icons \(\d+\)$/);
 
     await expect(show).toHaveValue('builtin');
-    await panel.getByLabel('Filter icons').fill('fire');
+    await panel.getByLabel('Filter Icons').fill('fire');
     await expect(by('builtin-icons-list').locator(':scope > li')).toHaveCount(
       1,
     );
@@ -3425,7 +3427,7 @@ test(
     await expect(preview).toHaveCount(0);
 
     await show.selectOption('server');
-    await panel.getByLabel('Filter icons').fill('');
+    await panel.getByLabel('Filter Icons').fill('');
     await expect(by(`icon-card-${wide.name}`)).toContainText('48 × 24 pixels');
     await expectAccessible(page, { soft: true, label: 'axe on the Icons tab' });
 
@@ -3442,7 +3444,7 @@ test(
     // Delete selected on built-in icons deletes none, and says why. A
     // structural dialog, so it is scanned in the dark theme.
     await show.selectOption('builtin');
-    await panel.getByLabel('Filter icons').fill('');
+    await panel.getByLabel('Filter Icons').fill('');
     await by('builtin-icon-select-router').check();
     await by('builtin-icon-select-switch').check();
     await by('bulk-delete-icons').click();
@@ -3542,7 +3544,7 @@ test('the Icons tab shows and counts the built-in icons, which cannot be deleted
     await expect.soft(cards.last()).toHaveAttribute('tabindex', '0');
     await expect.soft(cards.first()).toHaveAttribute('tabindex', '-1');
 
-    await panel.getByLabel('Filter icons').fill('fire');
+    await panel.getByLabel('Filter Icons').fill('fire');
     await expect(cards).toHaveCount(1);
     await expect
       .soft(cards.first())
@@ -3608,7 +3610,7 @@ test('the Icons tab shows and counts the built-in icons, which cannot be deleted
   });
 
   await test.step('Download selected saves a PNG file of each selected icon, and Delete selected says why it deletes none', async () => {
-    await panel.getByLabel('Filter icons').fill('');
+    await panel.getByLabel('Filter Icons').fill('');
     await by('builtin-icon-select-router').check();
     await by('builtin-icon-select-switch').check();
     await expect(by('bulk-count-icons')).toHaveText(/^2 of \d+ selected$/);
@@ -3693,7 +3695,7 @@ test('the Icons tab lists the server’s icons, previews and downloads one, uplo
     const show = panel.getByLabel('Show', { exact: true });
     await expect.soft(show).toHaveValue('builtin');
     await show.selectOption('server');
-    await panel.getByLabel('Filter icons').fill(token);
+    await panel.getByLabel('Filter Icons').fill(token);
     await expect(cards).toHaveCount(2);
     await expect
       .soft(card(wide.name))

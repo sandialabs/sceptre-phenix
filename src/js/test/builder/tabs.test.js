@@ -269,10 +269,10 @@ describe('two tabs with one draft open', () => {
       expect.objectContaining({ tab: 'A', pending: 2 }),
     ]);
     expect(tabsNotice(a.state)).toBe(
-      'This draft is also open in another tab, which has 1 change not saved yet. If you change this draft in both tabs, Builder cannot keep both sets of changes.',
+      'This draft is also open in another tab, which has 1 change not saved yet. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.',
     );
     expect(tabsNotice({ tabs: [{ open: true, pending: 0 }] })).toBe(
-      'This draft is also open in another tab, where all changes are saved. If you change this draft in both tabs, Builder cannot keep both sets of changes.',
+      'This draft is also open in another tab, where all changes are saved. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.',
     );
     // A draft closed in the other tab, whose changes are still being sent,
     // is not open there.
@@ -296,7 +296,7 @@ describe('two tabs with one draft open', () => {
       expect(needsChoice(queue.state)).toBe(true);
     }
     expect(describeState(a.state)).toBe(
-      '2 changes not saved yet. Choose which changes to save.',
+      '2 changes not saved yet. Choose Which Changes to Save.',
     );
     expect(tabsNotice(a.state)).toContain(
       'Builder does not send your 2 changes here until you choose which to save.',
@@ -496,7 +496,7 @@ describe('two tabs with one draft open', () => {
       expect.objectContaining({ where: 'closed', tab: 'B', changes: 1 }),
     ]);
     expect(tabsNotice(c.state)).toContain(
-      'A closed tab left 1 change to this draft that is not saved yet.',
+      'A closed tab left 1 unsaved change to this draft.',
     );
   });
 

@@ -778,7 +778,7 @@ describe('mergeDocuments', () => {
     expect(Object.fromEntries(labels)).toEqual({
       'grid.size': 'Grid size',
       layout: 'Diagram layout',
-      'source.name': 'Source name',
+      'source.name': 'Source Name',
     });
     // What only one side changed merges.
     expect(result.doc.grid.enabled).toBe(false);

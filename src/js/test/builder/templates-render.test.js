@@ -194,7 +194,7 @@ describe('the palette’s device templates', () => {
     expect(plus).toContain('aria-disabled="true"');
     expect(plus).not.toMatch(/\sdisabled(\s|>|=)/);
     expect(plus).toContain('aria-describedby="palette-new-template-why"');
-    expect(whyOf(html)).toEqual(['hidden', 'This diagram is read only.']);
+    expect(whyOf(html)).toEqual(['hidden', 'This diagram is read-only.']);
     expect(menu).toContain('aria-disabled="true"');
     // Device, Switch, Note, Group, the four drawings, the diagram's
     // template and the five built-in ones.
@@ -233,7 +233,7 @@ describe('the template editor', () => {
       [...html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/g)].map(([, inner]) =>
         textOf(inner),
       ),
-    ).toEqual(['Node fields']);
+    ).toEqual(['Node Fields']);
 
     const [name] = tags(html, 'input').filter((tag) =>
       tag.includes('id="template-name"'),
@@ -258,7 +258,7 @@ describe('the template editor', () => {
       /<label for="template-description"[^>]*>Template Description<\/label>/,
     );
     expect(textOf(html)).toContain(
-      'The Nodes & Templates section shows this text as a tooltip. The template does not copy it to the node.',
+      'Shown as a tooltip in Nodes & Templates. Nodes made from the template do not get it.',
     );
 
     // The Inspector itself, in its template variant, named by the heading.

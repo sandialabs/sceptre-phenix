@@ -117,7 +117,7 @@ describe('the Inspector’s diagram Icon size', () => {
     held.dispatchEvent(new FocusEvent('blur'));
     expect(held.value).toBe('medium');
     expect(store.doc.iconSize).toBe('medium');
-    expect(store.error).toBe('This draft is read only.');
+    expect(store.error).toBe('This diagram is read-only.');
     expect(store.history.entries).toHaveLength(steps);
 
     // A size taken leaves the select as it is: its binding follows.

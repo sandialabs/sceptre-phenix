@@ -227,7 +227,7 @@ describe('Node icon size', () => {
     });
     expect(byId('medium')).toMatchObject({
       disabled: '',
-      detail: 'Every icon on your canvas. The diagram does not change.',
+      detail: 'Every icon on your canvas, not in the diagram',
     });
     // A search lists the current size too, as one that cannot run.
     expect(byId('large')).toMatchObject({

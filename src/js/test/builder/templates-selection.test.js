@@ -145,7 +145,7 @@ describe('the filter of the Node Templates tab', () => {
     const field = wrapper.get('[data-testid="templates-filter"]');
 
     expect(wrapper.get('label[for="templates-filter"]').text()).toBe(
-      'Filter templates',
+      'Filter Templates',
     );
     expect(field.attributes('aria-describedby')).toBe('templates-filter-count');
 

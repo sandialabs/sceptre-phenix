@@ -230,7 +230,7 @@ describe('the server’s collections', () => {
       'plc',
     ]);
     expect(templateOrigin(shown.templates[0])).toBe(
-      'Read from a template file on the phenix server',
+      'Read from a template file on the phēnix server.',
     );
   });
 });

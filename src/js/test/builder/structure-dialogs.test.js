@@ -307,7 +307,7 @@ describe('the Move to a group form', () => {
     const { submit, error, missingNode } = useRegroupForm(store);
 
     expect(submit()).toEqual({ done: false, focus: 'regroup-node' });
-    expect(error.text).toBe('Choose a node.');
+    expect(error.text).toBe('Select a node.');
     expect(missingNode.value).toBe(true);
 
     const blank = useRegroupForm(formStore(createDocument({ id: testId() })));
@@ -366,11 +366,11 @@ describe('the Move to a group form', () => {
 
     form.groupId = group.id;
     store.editRefusal =
-      'Not changed: the conflict is not resolved yet. Edit again after you resolve it.';
+      'Not changed: the conflict is being resolved. Edit again in a moment.';
     store.setParent.mockReturnValueOnce(null);
     expect(submit()).toEqual({ done: false, focus: '' });
     expect(error.text).toBe(
-      'Not changed: the conflict is not resolved yet. Edit again after you resolve it.',
+      'Not changed: the conflict is being resolved. Edit again in a moment.',
     );
 
     // Without a reason from the store, the message still says nothing
@@ -473,7 +473,7 @@ describe('the names of a list of nodes', () => {
 
 describe('an edit the Builder store refuses', () => {
   const RESOLVING =
-    'Not changed: the conflict is not resolved yet. Edit again after you resolve it.';
+    'Not changed: the conflict is being resolved. Edit again in a moment.';
 
   // The Builder store on the grouped sample diagram, with bravo and the
   // switch selected, while a conflict is being resolved.
@@ -536,9 +536,9 @@ describe('an edit the Builder store refuses', () => {
     // A read-only draft is refused the same way.
     store.resolvingConflict = false;
     store.readOnly = true;
-    expect(store.editRefusal).toBe('This draft is read only.');
+    expect(store.editRefusal).toBe('This diagram is read-only.');
     expect(store.connect(connection, { announce: false })).toEqual({
-      error: 'This draft is read only.',
+      error: 'This diagram is read-only.',
     });
     expect(store.setParent(bravo.id, group.id, { announce: false })).toBeNull();
     expect(store.error).toBe('');

@@ -559,7 +559,7 @@ function errorBanner(page) {
 
 async function openUpload(page) {
   await page.getByTestId('drafts-upload').click();
-  const dialog = page.getByRole('dialog', { name: 'Upload diagram' });
+  const dialog = page.getByRole('dialog', { name: 'Upload Diagram' });
   await expect(dialog).toBeVisible();
 
   return dialog;

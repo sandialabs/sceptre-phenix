@@ -277,7 +277,7 @@ describe('the Icons tab, used', () => {
     await wrapper.get('#icons-tab-show').setValue('server');
     expect(countText()).toBe('0 of 2 icons shown.');
     expect(wrapper.get('[data-testid="icons-tab-none-shown"]').text()).toBe(
-      'No icon matches the filter.',
+      'No icons match the filter.',
     );
   });
 });
@@ -372,7 +372,7 @@ describe('selecting and deleting the Icons tab’s icons', () => {
 
     remove.element.focus();
     await remove.trigger('click');
-    expect(confirmName(wrapper)).toBe('Delete icon?');
+    expect(confirmName(wrapper)).toBe('Delete Icon ${deleting.icon.name}?');
     expect(document.activeElement).toBe(
       wrapper.get('[data-testid="confirm-cancel"]').element,
     );
@@ -436,7 +436,7 @@ describe('selecting and deleting the Icons tab’s icons', () => {
 
     await card(wrapper, 'pump').trigger('keydown', { key: ' ' });
     await card(wrapper, 'pump').trigger('keydown', { key: 'Delete' });
-    expect(confirmName(wrapper)).toBe('Delete icon?');
+    expect(confirmName(wrapper)).toBe('Delete Icon ${deleting.icon.name}?');
     expect(confirmOf(wrapper).text()).toContain('Delete pump from the server?');
   });
 
@@ -631,7 +631,7 @@ describe('the Icons tab’s PNG files and the built-in icons in a batch', () => 
       summaryOf(wrapper)
         .findAll('li')
         .map((item) => item.text()),
-    ).toEqual(['pump: The Builder could not read its image.']);
+    ).toEqual(['pump: Its image could not be read.']);
     expect(document.activeElement).toBe(summaryOf(wrapper).element);
   });
 
@@ -706,7 +706,7 @@ describe('the Icons tab’s PNG files and the built-in icons in a batch', () => 
         .findAll('li')
         .map((item) => item.text()),
     ).toEqual([
-      "valve: You cannot delete an icon from the server's template files.",
+      'valve: You cannot delete an icon that comes from a template file on the server.',
     ]);
   });
 

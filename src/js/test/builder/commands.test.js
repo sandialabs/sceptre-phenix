@@ -794,7 +794,7 @@ describe('running', () => {
 
     ctx.store.autoGroup.mockClear();
     expect(pattern).toMatchObject({
-      title: 'Auto-group by name pattern…',
+      title: 'Auto-Group by Name Pattern…',
       group: 'Structure',
     });
     expect(pattern.keywords).toEqual([

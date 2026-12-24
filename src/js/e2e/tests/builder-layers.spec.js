@@ -149,7 +149,7 @@ test.describe('the Layers tab', () => {
       await dialog.getByTestId('layers-save').click();
       await expect
         .soft(dialog.getByTestId('layers-error'))
-        .toHaveText('Type a name for the layer set.');
+        .toHaveText('Enter a name for the layer set.');
       await expect.soft(dialog.getByTestId('layers-set-name')).toBeFocused();
 
       await dialog.getByTestId('layers-set-name').fill(name);
@@ -225,7 +225,7 @@ test.describe('the Layers tab', () => {
       // Cancel asks first, as the copy changed.
       await dialog.getByTestId('layers-cancel').click();
       const confirm = page.getByTestId('builder-confirm');
-      await expect.soft(confirm).toHaveAccessibleName('Close without saving?');
+      await expect.soft(confirm).toHaveAccessibleName('Close Without Saving?');
       await confirm.getByTestId('confirm-cancel').click();
 
       // Save writes a node matcher typed just before it, with no Tab.
@@ -268,7 +268,9 @@ test.describe('the Layers tab', () => {
       const copy = tab.named(`${name} \\(2\\)`);
       await copy.getByTestId('layer-set-delete').click();
       const confirm = page.getByTestId('builder-confirm');
-      await expect.soft(confirm).toHaveAccessibleName('Delete layer set?');
+      await expect
+        .soft(confirm)
+        .toHaveAccessibleName('Delete Layer Set ${deleting.set.name}?');
       await expect
         .soft(confirm)
         .toContainText('Diagrams keep their copies of its layers.');

@@ -61,7 +61,7 @@ describe('the list', () => {
     );
 
     expect(html).toMatch(/<h2 id="scenario-dialog-title"[^>]*>Scenarios<\/h2>/);
-    expect(html).toMatch(/<legend[^>]*>Scenarios of this diagram<\/legend>/);
+    expect(html).toMatch(/<legend[^>]*>Scenarios of This Diagram<\/legend>/);
     expect(
       boxes.map((tag) => tag.match(/data-testid="scenario-check-([^"]+)"/)[1]),
     ).toEqual(['plant-attack', 'plant-ntp']);
@@ -150,9 +150,7 @@ describe('the list', () => {
     );
 
     expect(html).toContain('plant-ntp');
-    expect(html).toContain(
-      'The selected scenarios are the ones that this diagram uses.',
-    );
+    expect(html).toContain('This diagram uses the selected scenarios.');
     expect(boxes).toHaveLength(2);
     boxes.forEach((tag) => expect(tag).toMatch(/\sdisabled/));
     expect(html).toContain('data-testid="scenario-view-plant-ntp"');

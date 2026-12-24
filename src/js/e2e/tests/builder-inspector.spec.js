@@ -242,7 +242,7 @@ function deviceFields(builder) {
     hardware,
     osType: hardware.getByLabel(/^OS type/),
     image: hardware.getByLabel(/^Image/),
-    specHostname: general.getByLabel('Node hostname'),
+    specHostname: general.getByLabel('Node Hostname'),
     snapshot: general.getByLabel('Snapshot', { exact: true }),
   };
 }
@@ -384,7 +384,7 @@ test.describe('Builder inspector', () => {
 
       // Keyboard focus shows it too, and Escape leaves focus where it is. Tab
       // comes to Snapshot from Node hostname.
-      await specGroup(builder, 'General').getByLabel('Node hostname').focus();
+      await specGroup(builder, 'General').getByLabel('Node Hostname').focus();
       await page.keyboard.press('Tab');
       await expect.soft(snapshot).toBeFocused();
       await expect.soft(tip).toHaveText(text);
@@ -839,7 +839,7 @@ test.describe('Builder inspector', () => {
         await panOutOfView(page, wrapper);
 
         await button.click();
-        const dialog = page.getByRole('dialog', { name: 'Diagram checks' });
+        const dialog = page.getByRole('dialog', { name: 'Diagram Checks' });
         await expect(dialog).toBeVisible();
         // Each issue names the device it is about, and so does its Go to.
         await expect
@@ -885,7 +885,7 @@ test.describe('Builder inspector', () => {
 
         await button.click();
         await page
-          .getByRole('dialog', { name: 'Diagram checks' })
+          .getByRole('dialog', { name: 'Diagram Checks' })
           .getByRole('button', {
             name: /^Go to device web01: device "web01" has no interfaces/,
           })
@@ -1490,7 +1490,7 @@ test.describe('Builder inspector', () => {
       // color input commits only on its own change.
       await builder.waitSaved();
       await picker.press('Enter');
-      await popup.getByLabel('Custom color').focus();
+      await popup.getByLabel('Custom Color').focus();
       await page.keyboard.press('ControlOrMeta+s');
       await expect.soft(builder).toHaveAnnounced('No changes to save.');
       await expect.soft(popup).toBeVisible();
@@ -1596,16 +1596,10 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(builder.inspector.getByLabel('X', { exact: true }))
         .toBeFocused();
-      await expect
-        .soft(tip)
-        .toHaveText(
-          'X and Y are in canvas pixels. Select Move to move the node without dragging it.',
-        );
+      await expect.soft(tip).toHaveText('X and Y are in canvas pixels.');
       await expect
         .soft(builder.inspector.getByLabel('X', { exact: true }))
-        .toHaveAccessibleDescription(
-          'X and Y are in canvas pixels. Select Move to move the node without dragging it.',
-        );
+        .toHaveAccessibleDescription('X and Y are in canvas pixels.');
       await page.keyboard.press('Escape');
 
       // An edit left unapplied and the interface added meanwhile are both
@@ -2984,7 +2978,7 @@ test.describe('Builder inspector', () => {
     const status = dialog.getByTestId('layers-status');
     const rows = dialog.getByTestId('layer-row');
     await expect(dialog).toBeVisible();
-    await expect.soft(dialog).toHaveAccessibleName('Layers of this diagram');
+    await expect.soft(dialog).toHaveAccessibleName('Layers of This Diagram');
     await expect.soft(dialog.getByTestId('layers-placeholders')).toBeVisible();
     await expect.soft(rows).toHaveCount(7);
     await expect
@@ -3045,7 +3039,7 @@ test.describe('Builder inspector', () => {
       await label.press('Tab');
       await expect
         .soft(dialog.getByTestId('layer-label-error'))
-        .toHaveText('Type a label for the layer.');
+        .toHaveText('Enter a label for the layer.');
       await label.fill('Operations');
       await label.press('Tab');
       await expect.soft(dialog.getByTestId('layer-label-error')).toHaveCount(0);

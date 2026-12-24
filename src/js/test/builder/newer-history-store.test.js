@@ -1,6 +1,6 @@
 // The newer snapshots that the next change removes, in the store: what
 // newerHistory says after an undo or a restore, and what Return to latest
-// and Save newer history as a new draft do (store.js, newerHistory.js).
+// and Save the latest snapshot as a new draft do (store.js, newerHistory.js).
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';

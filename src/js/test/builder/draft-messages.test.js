@@ -11,7 +11,7 @@ import {
 describe('draft messages', () => {
   test('what deleting a draft does', () => {
     expect(deleteMessage()).toBe(
-      'The Builder removes the draft and its whole history from the server. You cannot undo this.',
+      'This will delete the draft and its history. You cannot undo this.',
     );
   });
 
@@ -20,10 +20,10 @@ describe('draft messages', () => {
       'bob saved a newer version of this draft. Your changes cannot replace it.',
     );
     expect(conflictMessage('alice', 'alice')).toBe(
-      'You saved a newer version of this draft in another tab or window. The changes here cannot replace it.',
+      'You saved changes to this draft in another tab or window, so the changes here are not saved.',
     );
     expect(conflictMessage('', 'alice')).toBe(
-      'Someone else saved a newer version of this draft. Your changes cannot replace it.',
+      'Someone else saved changes to this draft, so yours are not saved.',
     );
   });
 

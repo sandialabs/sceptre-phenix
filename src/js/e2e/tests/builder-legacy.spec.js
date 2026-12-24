@@ -125,7 +125,7 @@ function xmlFile(name, text = SAMPLE) {
 // with its legacy source chosen.
 async function openLegacyUpload(page, opener) {
   await opener.click();
-  const dialog = page.getByRole('dialog', { name: 'Upload diagram' });
+  const dialog = page.getByRole('dialog', { name: 'Upload Diagram' });
   await expect(dialog).toBeVisible();
   await dialog
     .getByLabel('Legacy Builder diagram or Topology', { exact: true })
@@ -202,7 +202,7 @@ test('Upload converts a legacy diagram file by keyboard, after its warnings, int
   const creates = watchDraftCreates(page);
 
   await page.getByTestId('drafts-upload').click();
-  const dialog = page.getByRole('dialog', { name: 'Upload diagram' });
+  const dialog = page.getByRole('dialog', { name: 'Upload Diagram' });
   await expect(dialog).toBeVisible();
   const error = dialog.getByTestId('upload-error');
   const submit = dialog.getByTestId('upload-submit');
@@ -226,11 +226,11 @@ test('Upload converts a legacy diagram file by keyboard, after its warnings, int
     await expect.soft(file).toBeFocused();
     await expect
       .soft(file)
-      .toHaveAccessibleName('Legacy diagram or Topology file');
+      .toHaveAccessibleName('Legacy Diagram or Topology File');
     await expect
       .soft(file)
       .toHaveAccessibleDescription(
-        'A diagram saved by the legacy Builder (XML), or a Topology config that has the builder-xml annotation (YAML or JSON). Up to 5 MiB.',
+        'A diagram from the legacy Builder (XML), or a Topology config with the builder-xml annotation (YAML or JSON), at most 5 MiB.',
       );
     // A file is the only way in: there is no field to paste into.
     await expect.soft(dialog.getByRole('textbox')).toHaveCount(0);
@@ -618,7 +618,7 @@ test('a topology with a legacy diagram converts from a file and from the store, 
   await test.step('Import marks the stored topology, says what its import does and converts it', async () => {
     await page.getByTestId('drafts-import').click();
     const dialog = page.getByRole('dialog', {
-      name: 'Import topology or experiment',
+      name: 'Import Topology or Experiment',
     });
     await expect(dialog).toBeVisible();
     const choices = dialog.getByTestId('import-name');
@@ -780,7 +780,7 @@ test('a topology with a legacy diagram converts from a file and from the store, 
     await builder.open();
     await page.getByTestId('drafts-import').click();
     const dialog = page.getByRole('dialog', {
-      name: 'Import topology or experiment',
+      name: 'Import Topology or Experiment',
     });
     await dialog.getByTestId('import-name').selectOption(unread);
     const generated = waitForApi(page, 'POST', '/builder/generate');

@@ -301,7 +301,7 @@ describe('a pattern', () => {
   test('a problem reads as a sentence for the editor', () => {
     expect(matcherPathProblem('general.hostname')).toBe('');
     expect(matcherPathProblem('')).toBe(
-      'Type a field, such as general.hostname.',
+      'Enter a field, such as general.hostname.',
     );
     expect(matcherPathProblem('host name')).toMatch(/joined by dots/);
     expect(matcherPathProblem('a'.repeat(129))).toBe(
@@ -309,7 +309,7 @@ describe('a pattern', () => {
     );
     expect(matcherPatternProblem('^plc-')).toBe('');
     expect(matcherPatternProblem('')).toBe(
-      'Type a regular expression, such as ^plc-.',
+      'Enter a regular expression, such as ^plc-.',
     );
     expect(matcherPatternProblem('(?=a)')).toMatch(/lookarounds/);
     expect(matcherPatternProblem('(a+)+')).toBe(

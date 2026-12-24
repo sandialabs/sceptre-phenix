@@ -177,7 +177,7 @@ describe('"Create a new topology as a copy"', () => {
   });
 });
 
-describe('"New topology name"', () => {
+describe('"New Topology Name"', () => {
   test('is asked for only with a copy or a combined topology', () => {
     const { options } = optionsFor({ name: 'site' });
 
@@ -454,7 +454,7 @@ describe('the dialog as it opens', () => {
       'aria-describedby="import-includes-hint import-combine-hint"',
     );
     expect(html).toMatch(
-      /data-testid="import-keep"[^>]*>\s*Keep included nodes read only\s*</,
+      /data-testid="import-keep"[^>]*>\s*Keep included nodes read-only\s*</,
     );
     expect(html).toMatch(
       /data-testid="import-combine"[^>]*>\s*Combine into one new topology\s*</,
@@ -515,7 +515,7 @@ describe('the dialog as it opens', () => {
     );
     expect(tag(html, 'value="old"')).toContain('selected');
     expect(textById(html, 'import-legacy-hint')).toBe(
-      'This topology has a legacy Builder diagram. Its layout is converted. Publishing the draft to this topology replaces the legacy diagram.',
+      'This topology has a legacy Builder diagram. Import converts its layout. Publishing the draft to this topology replaces the legacy diagram.',
     );
     // It has no includes: the copy box is the only option.
     expect(html).not.toContain('import-includes');

@@ -24,7 +24,7 @@ const {
 const V2 = 'phenix.sandia.gov/v2';
 // What a partial publication's answer says finishes it (writePublishPartial).
 const RETRY_ADVICE =
-  'Publish again with the same choices to finish. The server skips the steps that are already done.';
+  'Publish again with the same choices to finish. The server skips the stages that are already done.';
 
 // --- local helpers -----------------------------------------------------------
 
@@ -68,7 +68,7 @@ async function openLab(builder, name, document = labDocument(name)) {
 async function openPublish(builder) {
   const dialog = await builder.openDialog('publish');
   await expect(
-    dialog.getByRole('heading', { name: 'Publish diagram' }),
+    dialog.getByRole('heading', { name: 'Publish Diagram' }),
   ).toBeVisible();
 
   return dialog;
@@ -592,7 +592,7 @@ test('topology-only publish writes the diagram, offers an update on reopen, and 
     await expect
       .soft(confirm)
       .toHaveAccessibleDescription(
-        'This deletes the topology from phēnix. It does not change the drafts and experiments made from it.',
+        'This will delete the topology from phēnix. Drafts and experiments made from it are not changed.',
       );
     await expect.soft(confirm.getByTestId('confirm-cancel')).toBeFocused();
 
@@ -859,7 +859,7 @@ test('topology and experiment publish carries the VLAN alias, adds the topology 
           'topology can then use it.',
       );
     await expect
-      .soft(page.getByLabel('Experiment scenario'))
+      .soft(page.getByLabel('Experiment Scenario'))
       .toHaveAccessibleDescription(/Publishing adds this topology/);
     await select.selectOption(stored);
   });
@@ -1304,7 +1304,7 @@ test('the Scenarios dialog shows, edits and creates scenarios', async ({
     // Escape asks before it discards the change. Keep editing keeps it.
     await page.keyboard.press('Escape');
     const discard = page.getByRole('alertdialog', {
-      name: 'Discard your changes?',
+      name: 'Discard Your Changes?',
     });
     await discard.getByRole('button', { name: 'Keep editing' }).click();
     await expect(discard).toHaveCount(0);
@@ -1366,7 +1366,7 @@ test('Enter in the Scenarios filter keeps the dialog open, and Enter in the uplo
 
   await openLab(builder, topology);
   const dialog = await openScenarios(builder);
-  const filter = dialog.getByLabel('Filter scenarios', { exact: true });
+  const filter = dialog.getByLabel('Filter Scenarios', { exact: true });
 
   await test.step('Enter in the filter field filters, and does not save or close', async () => {
     await scenarioBox(dialog, `${base}-4`).check();
@@ -1892,7 +1892,7 @@ test('a partial publication lists the failed stage, says how to finish it and le
   const summary = result.getByTestId('publish-summary');
   // The summary says how to finish, and the issues do not repeat it.
   await expect(summary).toHaveText(
-    `Published with failures. Publish wrote some configs. The list below shows the failed stages. ${RETRY_ADVICE}`,
+    `Published with failures. Publish wrote some configs. ${RETRY_ADVICE}`,
   );
   await expect.soft(summary).toBeFocused();
   expect(await stageStatuses(page)).toEqual({

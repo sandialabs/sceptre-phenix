@@ -561,7 +561,7 @@ describe('the library the Builder keeps of the server’s icons', () => {
     await expect(library.remove(library.state.icons[0])).rejects.toBe(changed);
     expect(api.calls).toEqual(['list', ['delete', 'plc', '"3"'], 'list']);
     expect(library.failure(changed)).toBe(
-      'The icon changed after the Builder read the list. The list now shows it as it is. Check it, and then try again.',
+      'The icon changed after the list loaded. Check the updated list, then try again.',
     );
   });
 
@@ -590,7 +590,7 @@ describe('the library the Builder keeps of the server’s icons', () => {
     // The icons read before are still the server's list.
     expect(library.state.loaded).toBe(true);
     expect(library.state.error).toBe(
-      'The Builder could not reach the server. Check the connection and try again.',
+      'Could not reach the server. Check the connection and try again.',
     );
     expect(library.lookup('plc').name).toBe('plc');
   });
@@ -633,7 +633,7 @@ describe('the library the Builder keeps of the server’s icons', () => {
       'Your session has ended. Log in again.',
     );
     expect(iconLibraryFailure(new Error('Network Error'))).toBe(
-      'The Builder could not reach the server. Check the connection and try again.',
+      'Could not reach the server. Check the connection and try again.',
     );
   });
 

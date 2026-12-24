@@ -1916,7 +1916,7 @@ test.describe('Builder canvas editing', () => {
       await expect
         .soft(toggle)
         .toHaveAccessibleDescription(
-          'Nodes that you drag or drop, new nodes and the points of lines go to the nearest point of the diagram’s grid. When this is off, they go where you put them. Each diagram has its grid size, in the Inspector.',
+          'Nodes that you move or add, and the points of lines, go to the nearest grid point. Each diagram sets its grid size in the Inspector.',
         );
       await toggle.click();
       await expect(toggle).toBeChecked();
@@ -2137,13 +2137,13 @@ test.describe('Builder canvas editing', () => {
     // A menu button named after the layout that made the positions:
     // Default while the draft has none, as when placed by hand.
     const layoutButton = builder.toolbar('layout');
-    const menu = page.getByRole('menu', { name: 'Default layout' });
+    const menu = page.getByRole('menu', { name: 'Default Layout' });
     const item = (name) =>
       page.getByRole('menuitemradio', { name, exact: true });
     const restore = page.getByRole('menuitem', {
       name: 'Restore previous layout',
     });
-    await expect(layoutButton).toHaveAccessibleName('Default layout');
+    await expect(layoutButton).toHaveAccessibleName('Default Layout');
     // The one label shown. The others only hold the button's width.
     const shown = layoutButton.locator('.builder-button__swap > :not(.is-off)');
     await expect(shown).toHaveText('Default');
@@ -2263,7 +2263,7 @@ test.describe('Builder canvas editing', () => {
       .toHaveAccessibleDescription('Move every node to where it was');
     await page.keyboard.press('Enter');
     await expect(builder).toHaveAnnounced('Restored previous layout');
-    await expect(layoutButton).toHaveAccessibleName('Default layout');
+    await expect(layoutButton).toHaveAccessibleName('Default Layout');
     await builder.persisted(draft, positions, initial);
     await expect
       .poll(async () => (await builder.serverDocument(draft)).layout)
@@ -2422,13 +2422,13 @@ test.describe('Builder canvas editing', () => {
       await builder.persisted(draft, groups, []);
     });
 
-    await test.step('Auto-group by name pattern asks for a regular expression, runs it in a worker and says what keeps it from grouping', async () => {
+    await test.step('Auto-Group by Name Pattern asks for a regular expression, runs it in a worker and says what keeps it from grouping', async () => {
       const autoGroup = builder.toolbar('auto-group');
       const groupMenu = page.getByRole('menu', { name: 'Auto-group' });
       const dialog = page.getByRole('dialog', {
-        name: 'Auto-group by name pattern',
+        name: 'Auto-Group by Name Pattern',
       });
-      const field = dialog.getByRole('textbox', { name: 'Name pattern' });
+      const field = dialog.getByRole('textbox', { name: 'Name Pattern' });
       const problem = dialog.getByTestId('group-pattern-error');
       const submit = dialog.getByRole('button', { name: 'Group' });
       const groups = (doc) =>
@@ -2538,7 +2538,7 @@ test.describe('Builder canvas editing', () => {
       const search = page.getByRole('combobox', { name: /Search commands/ });
       await search.fill('name pattern');
       const option = page.getByRole('option', {
-        name: /^Auto-group by name pattern…/,
+        name: /^Auto-Group by Name Pattern…/,
       });
       await expect(option).toHaveCount(1);
       await expect
@@ -2579,9 +2579,9 @@ test.describe('Builder canvas editing', () => {
 
     await test.step('a pattern that takes too long is ended, and the page goes on answering', async () => {
       const dialog = page.getByRole('dialog', {
-        name: 'Auto-group by name pattern',
+        name: 'Auto-Group by Name Pattern',
       });
-      const field = dialog.getByRole('textbox', { name: 'Name pattern' });
+      const field = dialog.getByRole('textbox', { name: 'Name Pattern' });
       const submit = dialog.getByTestId('group-pattern-submit');
 
       // A name of forty letters and one more character takes (a+)+$ an
@@ -2954,7 +2954,7 @@ test.describe('Builder canvas editing', () => {
     await test.step('the Inspector draws an arrowhead at the end', async () => {
       await builder.selectNode('Line');
       await builder.inspector
-        .getByRole('checkbox', { name: 'Arrowhead at the end' })
+        .getByRole('checkbox', { name: 'Arrowhead at the End' })
         .check();
       await builder.apply();
 

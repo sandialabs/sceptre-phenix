@@ -420,7 +420,7 @@ function downloadFileName(title, extension) {
 async function openImport(page) {
   await page.getByTestId('drafts-import').click();
   const dialog = page.getByRole('dialog', {
-    name: 'Import topology or experiment',
+    name: 'Import Topology or Experiment',
   });
   await expect(dialog).toBeVisible();
 
@@ -818,7 +818,7 @@ test.describe('download and upload', () => {
           const uploadDialog = await builder.openDialog('upload');
           await expect
             .soft(uploadDialog)
-            .toHaveAccessibleName('Upload diagram');
+            .toHaveAccessibleName('Upload Diagram');
           await expect
             .soft(uploadDialog.getByTestId('upload-submit'))
             .toHaveText('Upload');
@@ -907,7 +907,7 @@ test.describe('download and upload', () => {
       await expect
         .soft(file)
         .toHaveAccessibleDescription(
-          'JSON or YAML, up to 5 MiB. Choose a file to upload.',
+          'JSON or YAML, at most 5 MiB. Choose a file to upload.',
         );
 
       await file.setInputFiles({
@@ -1103,7 +1103,7 @@ test.describe('download and upload', () => {
       expect.soft(draft.sourceFile).toBe(fileName);
       expect.soft((await builder.serverDraft(draft)).sourceFile).toBe(fileName);
       const row = builder.inspector.getByTestId('inspector-source-file');
-      await expect.soft(row.locator('dt')).toHaveText('Source file');
+      await expect.soft(row.locator('dt')).toHaveText('Source File');
       await expect.soft(row.locator('dd')).toHaveText(fileName);
     });
 
@@ -1502,7 +1502,7 @@ test.describe('import', () => {
       await choices.selectOption(name);
       await expect.soft(choices).toBeFocused();
       await expect
-        .soft(dialog.getByLabel('Keep included nodes read only'))
+        .soft(dialog.getByLabel('Keep included nodes read-only'))
         .toBeChecked();
     });
 
@@ -1677,7 +1677,7 @@ test.describe('import', () => {
     // Default.
     await expect
       .soft(builder.toolbar('layout'))
-      .toHaveAccessibleName('Default layout');
+      .toHaveAccessibleName('Default Layout');
     await expect(
       page.locator(
         '#builder-canvas .vue-flow__node[aria-label^="Switch EXP,"]',
@@ -2194,9 +2194,9 @@ test.describe('import', () => {
     });
     const dialog = await openImport(page);
     await dialog.getByTestId('import-name').selectOption(root);
-    const keep = dialog.getByLabel('Keep included nodes read only');
+    const keep = dialog.getByLabel('Keep included nodes read-only');
     const combine = dialog.getByLabel('Combine into one new topology');
-    const newName = dialog.getByLabel('New topology name');
+    const newName = dialog.getByLabel('New Topology Name');
     const error = dialog.getByTestId('import-error');
     const submit = dialog.getByTestId('import-submit');
 
@@ -2418,7 +2418,7 @@ test.describe('import', () => {
     await dialog.getByTestId('import-name').selectOption(root);
     const copy = dialog.getByLabel('Create a new topology as a copy');
     const combine = dialog.getByLabel('Combine into one new topology');
-    const newName = dialog.getByLabel('New topology name');
+    const newName = dialog.getByLabel('New Topology Name');
 
     await test.step('Space checks the copy box, which asks for a name that follows the choice', async () => {
       await expect
@@ -2439,7 +2439,7 @@ test.describe('import', () => {
       await combine.check();
       await expect.soft(copy).toHaveCount(0);
       await expect.soft(newName).toHaveValue(`${root}-combined`);
-      await dialog.getByLabel('Keep included nodes read only').check();
+      await dialog.getByLabel('Keep included nodes read-only').check();
       await expect.soft(copy).toBeChecked();
       await expect(newName).toHaveValue(copyName);
     });

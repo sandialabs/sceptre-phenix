@@ -291,7 +291,7 @@ describe('the Diagram section’s notes', () => {
     const error = wrapper.get('[data-testid="inspector-note-error-1"]');
 
     expect(error.text()).toBe(
-      'A note cannot hold control characters other than newline and tab. Builder does not save it until you remove them.',
+      'A note cannot contain control characters other than newline and tab. This note is not saved until you remove them.',
     );
     expect(error.attributes('role')).toBe('alert');
     expect(box(1).attributes('aria-invalid')).toBe('true');

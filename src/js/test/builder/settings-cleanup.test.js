@@ -201,7 +201,7 @@ describe('Clean up… in the Builder settings', () => {
     await flushPromises();
 
     expect(status(wrapper)).toBe(
-      'Deleted 1 draft. Clean up could not remove some stored data. Try again later.',
+      'Deleted 1 draft. Clean up could not delete some stored data. Try again later.',
     );
   });
 
@@ -236,7 +236,7 @@ describe('Clean up… in the Builder settings', () => {
 
     expect(confirm()).toBeNull();
     expect(status(wrapper)).toBe(
-      'Could not check the storage. Your role does not include the Builder.',
+      'Could not check the storage. Your role does not include Builder.',
     );
 
     store.cleanUpStorage.mockRejectedValueOnce(
@@ -248,7 +248,7 @@ describe('Clean up… in the Builder settings', () => {
     await flushPromises();
 
     expect(status(wrapper)).toBe(
-      'Could not clean up the storage. The Builder could not reach the server. Check the connection and try again.',
+      'Could not clean up the storage. Could not reach the server. Check the connection and try again.',
     );
     expect(button(wrapper).attributes('aria-busy')).toBeUndefined();
   });

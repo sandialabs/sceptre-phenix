@@ -249,7 +249,7 @@ test.describe('command palette', () => {
         // returns focus to the button. Download answers to "export" as well.
         await commands.field.fill('export');
         await page.keyboard.press('Enter');
-        const download = page.getByRole('dialog', { name: 'Download diagram' });
+        const download = page.getByRole('dialog', { name: 'Download Diagram' });
         await expect(download).toBeVisible();
         await expect.soft(download.getByRole('status')).toHaveText('');
         await page.keyboard.press('Escape');
@@ -269,7 +269,7 @@ test.describe('command palette', () => {
           page.waitForEvent('download'),
           page.keyboard.press('Enter'),
         ]);
-        const dialog = page.getByRole('dialog', { name: 'Download diagram' });
+        const dialog = page.getByRole('dialog', { name: 'Download Diagram' });
         await expect(dialog).toBeVisible();
         expect.soft(file.suggestedFilename()).toBe(`${name}.png`);
         await expect
@@ -736,7 +736,7 @@ test.describe('keyboard shortcut sheet', () => {
       await builder.canvas.focus();
       await page.keyboard.press('?');
       await expect(sheet).toBeVisible();
-      const filter = sheet.getByLabel('Filter shortcuts');
+      const filter = sheet.getByLabel('Filter Shortcuts');
       await expect(filter).toBeFocused();
       await expect(keysOf('edit.undo')).toContainText(
         mac ? 'Command+Z' : 'Ctrl+Z',
@@ -884,7 +884,7 @@ test.describe('keyboard shortcut sheet', () => {
       await expect(
         sheet.getByRole('heading', { name: 'Change keyboard shortcuts' }),
       ).toBeVisible();
-      await expect(sheet.getByLabel('Filter shortcuts')).toBeFocused();
+      await expect(sheet.getByLabel('Filter Shortcuts')).toBeFocused();
       await sheet.getByRole('button', { name: 'Done' }).click();
       await expect(sheet).toBeHidden();
       await expect(change).toBeFocused();

@@ -271,7 +271,7 @@ describe('how a copy stands against the library', () => {
     expect(
       templateUpdateQuestion([{ ...changedLink, template: preloaded }]).message,
     ).toContain(
-      'The template in this diagram gets the newest version from the server.',
+      'This will update the template in this diagram to the newest version from the server.',
     );
     // An update copies the changed content, and the copy is current again.
     const updated = {
@@ -365,7 +365,7 @@ describe('how a copy stands against the library', () => {
     ).toEqual({
       title: 'Update template PLC?',
       message:
-        'The template in this diagram gets version 3 from the library. Devices made from the template do not change. You can undo this.',
+        'The template in this diagram gets version 3 from the library. Devices made from it are not changed. You can undo this.',
       confirmLabel: 'Update template',
     });
     expect(
@@ -373,7 +373,7 @@ describe('how a copy stands against the library', () => {
         { ...templateLink(edited, latest), template: edited },
       ]).message,
     ).toBe(
-      'The template in this diagram gets version 3 from the library. Devices made from the template do not change. This template has changes in the diagram. The update replaces these changes. You can undo this.',
+      'The template in this diagram gets version 3 from the library. Devices made from it are not changed. Changes made to it in this diagram will be lost. You can undo this.',
     );
 
     const several = (links) => templateUpdateQuestion(links);
@@ -383,11 +383,11 @@ describe('how a copy stands against the library', () => {
     expect(several([plain, plain])).toEqual({
       title: 'Update 2 templates?',
       message:
-        'The templates in this diagram get their newest versions from the library. Devices made from the templates do not change. You can undo this.',
+        'This will update the templates in this diagram to their newest versions. Devices made from them are not changed. You can undo this.',
       confirmLabel: 'Update templates',
     });
     expect(several([plain, changed]).message).toContain(
-      '1 of these templates has changes in the diagram. The update replaces these changes.',
+      'Changes made to 1 of them in this diagram will be lost.',
     );
     expect(several([changed, changed]).message).toContain(
       '2 of these templates have changes in the diagram.',
@@ -736,12 +736,12 @@ describe('what the Node Templates tab lists', () => {
   });
 
   test('the editor says where a read-only template comes from', () => {
-    expect(templateOrigin(listed('plc'))).toBe('A template of the library.');
+    expect(templateOrigin(listed('plc'))).toBe('A library template.');
     expect(templateOrigin({ source: 'builtin' })).toBe(
-      'A built-in template, which is read only',
+      'A built-in template, which is read-only.',
     );
     expect(templateOrigin({ source: 'preloaded' })).toBe(
-      'Read from a template file on the phenix server',
+      'Read from a template file on the phēnix server.',
     );
     expect(templateOrigin({ source: 'diagram' })).toBe('');
   });

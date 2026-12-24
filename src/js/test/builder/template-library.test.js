@@ -365,7 +365,7 @@ describe('the library calls of the API client', () => {
       'The server rejected the request.',
     );
     expect(libraryErrorMessage(failure(403))).toBe(
-      'Your role does not include the Builder.',
+      'Your role does not include Builder.',
     );
     expect(
       libraryErrorMessage(failure(403, 'create not allowed for bob')),
@@ -375,7 +375,7 @@ describe('the library calls of the API client', () => {
       'Your session has ended. Log in again.',
     );
     expect(libraryErrorMessage(new Error('network'))).toBe(
-      'The Builder could not reach the server. Check the connection and try again.',
+      'Could not reach the server. Check the connection and try again.',
     );
   });
 });
@@ -422,7 +422,7 @@ describe('the palette’s groups, with a library', () => {
     expect(TEMPLATE_GROUP_LABELS).toEqual({
       diagram: 'This diagram',
       library: 'Library',
-      other: 'Other library templates',
+      other: 'Other Library Templates',
       builtin: 'Built-in',
     });
   });
@@ -466,7 +466,7 @@ describe('the palette’s groups, with a library', () => {
     ).toEqual([
       ['diagram', 'This diagram', ['diagram:d1']],
       // The templates in no collection.
-      ['library', 'Other library templates', ['library:rtu']],
+      ['library', 'Other Library Templates', ['library:rtu']],
       ['library:plant', 'Plant', ['library:plc', 'library:hmi']],
       ['library:control', 'Control', ['library:hmi']],
       ['preloaded:example', 'Server: Example', ['preloaded:p1']],
@@ -642,14 +642,14 @@ describe('what the Node Templates tab says', () => {
     expect(templatesDeleteQuestion([listed('plc')])).toEqual({
       title: 'Delete template PLC?',
       message:
-        'This removes the template from the library and its collections, for all users. Diagrams keep their copies of it. You cannot undo this.',
+        'This will delete the template from the library and its collections, for all users. Diagrams keep their copies. You cannot undo this.',
       confirmLabel: 'Delete template',
     });
     expect(templatesDeleteQuestion([listed('plc'), listed('hmi')])).toEqual({
       title: 'Delete 2 templates?',
       message:
-        'This removes the templates from the library and its collections, for all users. Diagrams keep their copies of them. You cannot undo this.',
-      confirmLabel: 'Delete templates',
+        'This will delete the templates from the library and its collections, for all users. Diagrams keep their copies. You cannot undo this.',
+      confirmLabel: 'Delete ${templates.length} templates',
     });
   });
 
@@ -658,7 +658,7 @@ describe('what the Node Templates tab says', () => {
       {
         title: 'Delete collection Plant floor?',
         message:
-          'This removes the collection for all users. Its templates stay in the library.',
+          'This will delete the collection for all users. Its templates stay in the library.',
         confirmLabel: 'Delete collection',
       },
     );
@@ -799,8 +799,7 @@ describe('the template library in the store', () => {
 
     expect(store.templates).toMatchObject({
       status: 'failed',
-      error:
-        'The Builder could not reach the server. Check the connection and try again.',
+      error: 'Could not reach the server. Check the connection and try again.',
       loaded: true,
     });
     expect(store.libraryTemplates).toHaveLength(1);
@@ -817,7 +816,7 @@ describe('the template library in the store', () => {
 
     expect(store.templates).toMatchObject({
       status: 'failed',
-      error: 'Your role does not include the Builder.',
+      error: 'Your role does not include Builder.',
       loaded: false,
       items: [],
     });
@@ -1193,7 +1192,7 @@ describe('the template library in the store', () => {
 
       expect(refused).toBeInstanceOf(LibraryError);
       expect(store.describeLibraryError(refused, 'delete the template')).toBe(
-        'Could not delete the template. Someone changed the library after Builder read the list. The list now shows the library as it is. Check it, and then delete again.',
+        'Could not delete the template. Someone changed the library after the list loaded. Check the updated list, then delete again.',
       );
     }
 
@@ -1214,7 +1213,7 @@ describe('the template library in the store', () => {
 
     expect(refused).toBeInstanceOf(LibraryError);
     expect(store.describeLibraryError(refused, 'delete the template')).toBe(
-      'Could not delete the template. Someone changed the library after Builder read the list. The list now shows the library as it is. Check it, and then delete again.',
+      'Could not delete the template. Someone changed the library after the list loaded. Check the updated list, then delete again.',
     );
     expect(api.deleteTemplates).toHaveBeenCalledOnce();
     expect(api.listTemplates).toHaveBeenCalledOnce();

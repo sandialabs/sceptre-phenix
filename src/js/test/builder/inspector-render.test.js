@@ -1249,7 +1249,7 @@ describe('the diagram section', () => {
         'A note holds at most 4096 bytes in UTF-8. This note is longer. Builder does not save it until it is shorter.',
       );
       expect(textOf(block)).toContain(
-        'A note cannot hold control characters other than newline and tab. Builder does not save it until you remove them.',
+        'A note cannot contain control characters other than newline and tab. This note is not saved until you remove them.',
       );
     });
 
@@ -1340,7 +1340,7 @@ describe('the diagram section', () => {
     // or that is disabled says so beside its name.
     expect(textOf(html)).toContain(
       'Scenarios Scenario ntp-scn (2 apps, 2 hosts, 1 disabled app) ntp alpha, bravo soh (disabled, no hosts) ' +
-        'Scenario secret-scn The Builder does not show the apps of this scenario, because your role cannot read it. ' +
+        'Scenario secret-scn Your role cannot read this scenario, so its apps are not shown. ' +
         'Edit scenarios',
     );
     expect(

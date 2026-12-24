@@ -532,7 +532,7 @@ test.describe('Configs page', () => {
       await page.keyboard.press('Enter');
 
       const dialog = page.getByRole('dialog', {
-        name: 'Import topology or experiment',
+        name: 'Import Topology or Experiment',
       });
       await expect(dialog).toBeVisible({ timeout: 20000 });
       const intro = `Topology ${plain} has no Builder diagram to open. Import it to make one.`;
@@ -570,7 +570,7 @@ test.describe('Configs page', () => {
       await openConfigs(page);
       await builderTag(page, legacy).click();
       const dialog = page.getByRole('dialog', {
-        name: 'Import topology or experiment',
+        name: 'Import Topology or Experiment',
       });
       await expect(dialog).toBeVisible({ timeout: 20000 });
       await expect
@@ -587,7 +587,7 @@ test.describe('Configs page', () => {
       await expect
         .soft(dialog.getByTestId('import-legacy-hint'))
         .toHaveText(
-          'This topology has a legacy Builder diagram. Its layout is converted.',
+          'This topology has a legacy Builder diagram. Import converts its layout.',
         );
       await dialog.getByTestId('import-copy').uncheck();
       expect.soft(creates, 'draft creates').toEqual([]);
@@ -819,7 +819,7 @@ test.describe('Configs page', () => {
     const creates = watchDraftCreates(page);
 
     await useRoleWithoutBuilder(page);
-    const notice = page.getByText('Your role does not include the Builder.');
+    const notice = page.getByText('Your role does not include Builder.');
 
     await test.step('the header has no Builder link, and Configs no link into the Builder', async () => {
       await openConfigs(page);

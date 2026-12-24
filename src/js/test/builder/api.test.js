@@ -200,7 +200,7 @@ describe('error classification', () => {
     // Without a reason from the server, a 403 means the role lacks the
     // Builder.
     expect(errorMessage('forbidden', httpError(403))).toBe(
-      'Your role does not include the Builder.',
+      'Your role does not include Builder.',
     );
   });
 
@@ -755,7 +755,7 @@ describe('client', () => {
             code: 'publish.retry.available',
             severity: 'warning',
             message:
-              'Publish again with the same choices to finish. The server skips the steps that are already done.',
+              'Publish again with the same choices to finish. The server skips the stages that are already done.',
           },
           {
             code: 'publish.broadcast.failed',
@@ -1350,7 +1350,7 @@ describe('the experiment a diagram was published with', () => {
       'Could not open experiment lab-exp. Your session has ended. Log in again.',
     );
     expect(experimentError('lab-exp', new Error('Network Error'))).toBe(
-      'Could not open experiment lab-exp. The Builder could not reach the server. Check the connection and try again.',
+      'Could not open experiment lab-exp. Could not reach the server. Check the connection and try again.',
     );
     // Whatever else the server answers, its own words are not repeated.
     for (const status of [400, 409, 500]) {

@@ -95,7 +95,7 @@ describe('the notice of the newer snapshots', () => {
 
     expect(buttons.map((button) => button.text())).toEqual([
       'Return to latest',
-      'Save newer history as a new draft',
+      'Save the latest snapshot as a new draft',
     ]);
     expect(buttons.every((button) => !button.attributes('tabindex'))).toBe(
       true,
@@ -192,7 +192,7 @@ describe('the notice of the newer snapshots', () => {
     );
   });
 
-  test('Save newer history as a new draft names the draft, and focus goes to Return to latest', async () => {
+  test('Save the latest snapshot as a new draft names the draft, and focus goes to Return to latest', async () => {
     behind();
     let done;
     const save = vi.spyOn(store, 'saveNewerAsDraft').mockImplementation(
@@ -315,7 +315,7 @@ describe('Restore in Draft History', () => {
     expect(description(second)).toBe(
       'Your next change after this restore removes 1 newer snapshot.',
     );
-    expect(description(current)).toBe('This is the current version.');
+    expect(description(current)).toBe('This is the current snapshot.');
 
     const names = wrapper.findAll('[data-testid="history-name"]');
 

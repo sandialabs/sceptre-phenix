@@ -316,7 +316,7 @@ describe('inspector schemas', () => {
       "Icon of the node on the canvas. Choose Custom icon… to use an image of the server's icon library.",
     );
     expect(group.iconKey.description).toBe(
-      "Icon beside the group's title. Choose Custom icon… to use an image of the server's icon library.",
+      "Shown beside the group's title. Select Custom icon… to use an image from the server's icon library.",
     );
     // A switch and a note have none.
     expect(schemaForKind(builderSchemaV1, 'switch').properties.icon).toBe(

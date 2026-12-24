@@ -132,7 +132,7 @@ describe('the merge dialog', () => {
     expect(wrapper.find('[data-testid="merge-all-mine"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="merge-count"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="merge-error"]').text()).toBe(
-      'The Builder cannot save the merged diagram because of the problems listed below. After Cancel, you can save your history as a new draft or discard it.',
+      'Could not save the merged diagram because of the problems below. Cancel to save your history as a new draft or discard it.',
     );
     expect(wrapper.text()).not.toContain('Make different choices');
     expect(wrapper.get('[data-testid="merge-issues"]').text()).toContain(

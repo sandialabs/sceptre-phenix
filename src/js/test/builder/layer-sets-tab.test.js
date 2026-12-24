@@ -95,7 +95,7 @@ describe('the filter of the Layers tab', () => {
     const field = get(wrapper, 'layer-sets-filter');
 
     expect(wrapper.get('label[for="layer-sets-filter"]').text()).toBe(
-      'Filter layer sets',
+      'Filter Layer Sets',
     );
     expect(field.attributes('type')).toBe('search');
     expect(field.attributes('aria-describedby')).toBe(
@@ -345,7 +345,7 @@ describe('Delete selected on the Layers tab', () => {
     expect(
       document.getElementById(confirm.attributes('aria-labelledby'))
         .textContent,
-    ).toBe('Delete layer set?');
+    ).toBe('Delete Layer Set ${deleting.set.name}?');
     expect(confirm.text()).toContain(
       'Delete Plant zones from the server? Diagrams keep their copies of its layers.',
     );

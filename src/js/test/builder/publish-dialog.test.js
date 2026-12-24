@@ -251,7 +251,7 @@ describe('what publishing changes', () => {
     expect(shown.text()).toContain('1 error');
     expect(shown.text()).not.toContain('blocks publishing');
     expect(byId(shown, 'publish-preview-refuses').text()).toBe(
-      'The server would refuse this.',
+      'The server would refuse to publish.',
     );
     expect(byId(shown, 'publish-preview-configs').exists()).toBe(false);
     expect(byId(shown, 'publish-preview-checks').exists()).toBe(false);
@@ -296,7 +296,7 @@ describe('what publishing changes', () => {
     const text = section(wrapper).text();
 
     expect(text).toContain('The errors listed under Checks block publishing.');
-    expect(text).toContain('The server would refuse this.');
+    expect(text).toContain('The server would refuse to publish.');
     expect(text).toContain(clash.message);
     expect(text).not.toContain('has no VLAN');
   });
@@ -442,7 +442,7 @@ describe('a publication that fails part way', () => {
 
     expect(wrapper.find('form').exists()).toBe(false);
     expect(summary.text()).toBe(
-      'Published with failures. Publish wrote some configs. The list below shows the failed stages.',
+      'Published with failures. Publish wrote some configs.',
     );
     expect(document.activeElement).toBe(summary.element);
     expect(
@@ -651,7 +651,7 @@ describe('a source config that changed', () => {
     expect(
       byId(section(wrapper), 'publish-preview-source-changed').text(),
     ).toBe(
-      'The server refuses to publish this draft. The warning at the top of this dialog says why.',
+      'The server refuses to publish this draft. The warning at the top says why.',
     );
 
     vi.useFakeTimers();

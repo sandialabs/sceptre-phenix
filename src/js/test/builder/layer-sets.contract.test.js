@@ -495,7 +495,7 @@ describe('the validation of a layer set', () => {
 
   test('a name or a description reads as a sentence for the editor', () => {
     expect(layerSetNameProblem('Plant')).toBe('');
-    expect(layerSetNameProblem('')).toBe('Type a name for the layer set.');
+    expect(layerSetNameProblem('')).toBe('Enter a name for the layer set.');
     expect(layerSetNameProblem('', { required: false })).toBe('');
     expect(layerSetNameProblem('a'.repeat(129))).toMatch(/at most 128 bytes/);
     expect(layerSetNameProblem('a\tb')).toMatch(/control characters/);

@@ -1766,7 +1766,7 @@ test('Show coordinates puts rulers in Position units along the canvas edges', as
     await expect
       .soft(toggle)
       .toHaveAccessibleDescription(
-        'Shows X and Y along the edges of the canvas. Use them with Position in the Inspector.',
+        'X and Y rulers along the top and left edges of the canvas, in the units of Position in the Inspector.',
       );
     await toggle.click();
     await expect(toggle).toBeChecked();

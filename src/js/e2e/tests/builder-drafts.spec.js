@@ -403,7 +403,7 @@ test('a draft publishes from its card on the drafts page, with the change the se
     page.on('request', onRequest);
     await page.getByTestId('publish-submit').click();
     await expect(page.getByTestId('publish-error')).toHaveText(
-      'Your latest changes are not saved on the server yet. There is nothing new to publish. Wait for the save to finish, or select Retry saving. Open the draft to resolve it.',
+      'Your latest changes are not saved yet, so publishing would leave them out. Wait for the save to finish, or select Retry saving. Open the draft to resolve it.',
     );
     page.off('request', onRequest);
     expect.soft(sent, 'publish requests').toBe(0);
@@ -563,7 +563,7 @@ test('Publish on the card of a diagram with errors lists them, and Go to and Ope
     await expect(page.getByTestId('publish-submit')).toBeDisabled();
     await expect
       .soft(page.getByTestId('publish-open-hint'))
-      .toHaveText('Open the draft to fix the errors. Then publish it.');
+      .toHaveText('Open the draft to fix the errors, then publish.');
 
     const errors = dialog
       .getByTestId('publish-checks')
@@ -726,7 +726,7 @@ test('Exp opens the experiment a diagram was published with, from its card and f
     await memory.blur();
 
     const confirm = page.getByRole('alertdialog', {
-      name: 'Leave with unsaved changes?',
+      name: 'Leave with Unsaved Changes?',
     });
     await toolbarExp.click();
     await expect(confirm).toBeVisible();
@@ -1315,7 +1315,7 @@ test('Delete selected deletes the selected drafts or topologies after one questi
       new RegExp(`^Delete draft ${five.title}, updated .+\\?$`),
     );
     await expect(confirm.locator('p')).toHaveText(
-      'The Builder removes the draft and its whole history from the server. You cannot undo this.',
+      'This will delete the draft and its history. You cannot undo this.',
     );
     await expect(confirm.getByTestId('confirm-accept')).toHaveText(
       'Delete draft',

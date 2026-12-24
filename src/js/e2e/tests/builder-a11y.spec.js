@@ -944,9 +944,9 @@ const EMPTY_LEGACY_DIAGRAM =
 // The dialogs the scans open, each from its toolbar button, or from the
 // Inspector's header (`inspector`) for the selected device.
 const DIALOGS = [
-  { action: 'publish', title: 'Publish diagram' },
-  { action: 'upload', title: 'Upload diagram' },
-  { action: 'download', title: 'Download diagram' },
+  { action: 'publish', title: 'Publish Diagram' },
+  { action: 'upload', title: 'Upload Diagram' },
+  { action: 'download', title: 'Download Diagram' },
   { action: 'scenario', title: 'Scenarios' },
   { action: 'connect', title: 'Add a connection', inspector: true },
   { action: 'regroup', title: 'Move to a group', inspector: true },
@@ -1089,7 +1089,7 @@ function colorScans(scheme) {
           .toHaveText('Details');
         await expect
           .soft(details.locator('dt'))
-          .toHaveText(['Created', 'Last edited']);
+          .toHaveText(['Created', 'Last Edited']);
         for (const time of await details.locator('time').all()) {
           await expect
             .soft(time)
@@ -1218,11 +1218,11 @@ function colorScans(scheme) {
     async ({ page, builder, issues }, testInfo) => {
       await connectedDraftIn(page, builder, scheme);
 
-      await test.step('the Auto-group by name pattern dialog with its message', async () => {
+      await test.step('the Auto-Group by Name Pattern dialog with its message', async () => {
         await builder.toolbar('auto-group').press('ArrowUp');
         await page.keyboard.press('Enter');
         const field = builder.dialog.getByRole('textbox', {
-          name: 'Name pattern',
+          name: 'Name Pattern',
         });
         await field.fill('(');
         await page.keyboard.press('Enter');
@@ -1231,7 +1231,7 @@ function colorScans(scheme) {
         ).toHaveText(/^That is not a valid regular expression\./);
         await expectReadable(
           builder.dialog,
-          `Auto-group by name pattern dialog (${scheme})`,
+          `Auto-Group by Name Pattern dialog (${scheme})`,
         );
         await page.keyboard.press('Escape');
         await expect(builder.dialog).toHaveCount(0);
@@ -1427,7 +1427,7 @@ function structuralScans() {
           builder,
           page.getByTestId('builder-checks'),
           `Diagram checks dialog (${scheme})`,
-          'Diagram checks',
+          'Diagram Checks',
         );
       });
       expectNoFatal(issues);
@@ -1453,26 +1453,26 @@ function structuralScans() {
   );
 
   test(
-    'the Auto-group by name pattern dialog passes axe with its message showing',
+    'the Auto-Group by Name Pattern dialog passes axe with its message showing',
     { tag },
     async ({ page, builder, issues }) => {
       await connectedDraftIn(page, builder, scheme);
 
       // Opened from the Auto-group menu, with focus in its field, and
       // scanned with its message showing.
-      await test.step('Auto-group by name pattern dialog', async () => {
+      await test.step('Auto-Group by Name Pattern dialog', async () => {
         const opener = builder.toolbar('auto-group');
-        const surface = `Auto-group by name pattern dialog (${scheme})`;
+        const surface = `Auto-Group by Name Pattern dialog (${scheme})`;
 
         await opener.press('ArrowUp');
         await page.keyboard.press('Enter');
         await expect(
           builder.dialog.getByRole('heading', {
-            name: 'Auto-group by name pattern',
+            name: 'Auto-Group by Name Pattern',
           }),
         ).toBeVisible();
         const field = builder.dialog.getByRole('textbox', {
-          name: 'Name pattern',
+          name: 'Name Pattern',
         });
         await expect.soft(field, `${surface} focuses its field`).toBeFocused();
         await field.fill('(');
@@ -1634,7 +1634,7 @@ function structuralScans() {
           builder,
           page.getByTestId('drafts-import'),
           `Import dialog (${scheme})`,
-          'Import topology or experiment',
+          'Import Topology or Experiment',
         ));
 
       // A topology that includes another shows every option of Import, and a
@@ -1662,7 +1662,7 @@ function structuralScans() {
           builder.dialog.getByRole('group', { name: 'Included topologies' }),
         ).toBeVisible();
         await builder.dialog.getByTestId('import-copy').check();
-        const name = builder.dialog.getByLabel('New topology name');
+        const name = builder.dialog.getByLabel('New Topology Name');
         await name.fill(included);
         await name.press('Enter');
         await expect(builder.dialog.getByTestId('import-error')).toHaveText(
@@ -2153,17 +2153,17 @@ function keyboardChecks() {
         await expect
           .soft(
             builder.dialog.getByRole('group', {
-              name: 'Scenarios of this diagram',
+              name: 'Scenarios of This Diagram',
             }),
           )
           .toBeVisible();
         await expect
           .soft(builder.dialog.getByTestId('scenario-file'))
-          .toHaveAccessibleName('Upload a scenario (YAML or JSON)');
+          .toHaveAccessibleName('Upload a Scenario (YAML or JSON)');
         await expect
           .soft(
             builder.dialog.getByRole('group', {
-              name: 'Upload a scenario (YAML or JSON)',
+              name: 'Upload a Scenario (YAML or JSON)',
             }),
           )
           .toBeVisible();
@@ -2171,7 +2171,7 @@ function keyboardChecks() {
         // The drag ends in a click on the dialog, outside its box.
         const outside = await backdropPoint(builder.dialog);
         const legend = await builder.dialog
-          .locator('legend', { hasText: 'Scenarios of this diagram' })
+          .locator('legend', { hasText: 'Scenarios of This Diagram' })
           .boundingBox();
         const inside = { x: legend.x + 2, y: legend.y + legend.height / 2 };
         await page.mouse.move(inside.x, inside.y);
@@ -3237,7 +3237,7 @@ test.describe('themes and canvas controls', () => {
       const opener = page.getByTestId('editor-settings');
       const settings = page.getByTestId('settings-dialog');
       const layout = settings.getByRole('combobox', {
-        name: 'Default layout',
+        name: 'Default Layout',
       });
       const showMinimap = settings.getByRole('switch', {
         name: 'Show the minimap',
@@ -3279,7 +3279,7 @@ test.describe('themes and canvas controls', () => {
       // setting, which is only what a layout run uses.
       await expect
         .soft(page.getByTestId('toolbar-layout'))
-        .toHaveAccessibleName('Default layout');
+        .toHaveAccessibleName('Default Layout');
 
       // Zoomed in, Reset view fits the diagram, as Shift+1 does.
       await page.getByTestId('editor-reset-view').click();

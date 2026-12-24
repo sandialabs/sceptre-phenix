@@ -1376,7 +1376,7 @@ describe('publish result', () => {
     expect(
       describePublishResult({ ok: false, partial: true, retry: true }),
     ).toBe(
-      'Published with failures. Publish wrote some configs. The list below shows the failed stages. Publish again with the same choices to finish. The server skips the steps that are already done.',
+      'Published with failures. Publish wrote some configs. Publish again with the same choices to finish. The server skips the stages that are already done.',
     );
     expect(
       describePublishResult({ ok: false, partial: true, retry: false }),
@@ -1501,7 +1501,7 @@ describe('what publishing changes', () => {
       ['includes', 'Included topologies', 3],
       ['scenarios', 'Scenarios', 2],
       ['images', 'Disk images', 3],
-      ['aliases', 'VLAN aliases', 4],
+      ['aliases', 'VLAN Aliases', 4],
     ]);
 
     const topologyOnly = {
@@ -1540,7 +1540,7 @@ describe('what publishing changes', () => {
       }),
     ).toBe(
       'What publishing changes: Creates Topology config riverside. ' +
-        'Nothing outside the Topology changes.',
+        'Nothing else changes.',
     );
   });
 

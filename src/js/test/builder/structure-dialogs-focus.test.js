@@ -87,7 +87,7 @@ describe('Move to a group', () => {
 
     await wrapper.get('form').trigger('submit');
 
-    expect(wrapper.get('[role="alert"]').text()).toBe('Choose a node.');
+    expect(wrapper.get('[role="alert"]').text()).toBe('Select a node.');
     expect(node.attributes('aria-invalid')).toBe('true');
     expect(node.attributes('aria-describedby')).toBe('regroup-error');
     expect(document.activeElement.id).toBe('regroup-node');

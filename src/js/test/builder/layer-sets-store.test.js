@@ -301,7 +301,7 @@ describe('the layer set library in the store', () => {
     api.setDefaultLayerSet.mockRejectedValue(httpError(412, 'layerset.stale'));
 
     const changed =
-      'Someone changed it after the Builder read the list. The list now shows it as it is. Check it, and then try again.';
+      'Someone changed it after the list loaded. Check the updated list, then try again.';
 
     for (const [action, sent] of [
       [() => store.deleteLayerSet('plant'), 'delete Plant'],
@@ -361,7 +361,7 @@ describe('the layer set library in the store', () => {
       {
         item: OFFICE,
         reason:
-          'Someone changed it after the Builder read the list. The list now shows it as it is. Check it, and then try again.',
+          'Someone changed it after the list loaded. Check the updated list, then try again.',
       },
     ]);
     // Once after the 412, and once at the end.
@@ -559,7 +559,9 @@ describe('the open diagram’s copy of a layer set', () => {
     expect(
       store.setLayerSetOptions({ matchConflict: 'lowest' }),
     ).not.toBeNull();
-    expect(announced.at(-1)).toBe('Matched nodes go to the lowest layer ID');
+    expect(announced.at(-1)).toBe(
+      'Set the match conflict rule to lowest layer ID',
+    );
     expect(store.setLayerSetOptions({ matchConflict: 'lowest' })).toBeNull();
 
     // An update copies the set again, over the changes.

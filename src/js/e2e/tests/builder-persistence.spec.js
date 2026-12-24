@@ -199,7 +199,7 @@ async function forkAfterConflict(builder, testInfo) {
   // An edit while the history is saved is refused and said so, instead of
   // being left out of the new draft.
   const refused =
-    'Not changed: the conflict is not resolved yet. Edit again after you resolve it.';
+    'Not changed: the conflict is being resolved. Edit again in a moment.';
   await builder.palette('device').click();
   await expect.soft(builder).toHaveAnnounced(refused);
 
@@ -797,7 +797,7 @@ test.describe('Builder persistence', () => {
     // Discarding local work asks first, with focus on the safe choice.
     await builder.page.getByTestId('conflict-reload').click();
     const confirm = builder.page.getByRole('alertdialog', {
-      name: 'Discard your unsaved changes?',
+      name: 'Discard Your Unsaved Changes?',
     });
     await expect(confirm).toBeVisible();
     await expect.soft(confirm.getByTestId('confirm-cancel')).toBeFocused();
@@ -1159,7 +1159,7 @@ test.describe('Builder persistence', () => {
     const second = rows
       .filter({ has: page.getByRole('cell', { name: '2', exact: true }) })
       .getByTestId('history-delete');
-    const confirm = page.getByRole('alertdialog', { name: 'Delete snapshot?' });
+    const confirm = page.getByRole('alertdialog', { name: 'Delete Snapshot?' });
     await second.press('Enter');
     await expect(confirm).toBeVisible();
     await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -1177,7 +1177,7 @@ test.describe('Builder persistence', () => {
     await second.press('Enter');
     await confirm.getByRole('button', { name: 'Delete snapshot' }).click();
     await expect(dialog.getByTestId('history-problem')).toHaveText(
-      'This draft changed on the server after Builder read its history. The list now shows the latest history. Try again.',
+      'This draft changed on the server after its history loaded. The list now shows the latest history. Try again.',
     );
     await expect(rows).toHaveCount(4);
     await expect.soft(second).toBeFocused();
@@ -1422,12 +1422,12 @@ test.describe('Builder persistence', () => {
       await other.openDraft(draft);
       const notice = (tab) => tab.page.getByTestId('builder-tabs');
       const choice = (tab) =>
-        tab.page.getByRole('dialog', { name: 'Choose which changes to save' });
+        tab.page.getByRole('dialog', { name: 'Choose Which Changes to Save' });
 
       await test.step('each tab says the draft is open in the other', async () => {
         for (const tab of [builder, other]) {
           await expect(notice(tab)).toHaveText(
-            'This draft is also open in another tab, where all changes are saved. If you change this draft in both tabs, Builder cannot keep both sets of changes.',
+            'This draft is also open in another tab, where all changes are saved. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.',
           );
         }
       });
@@ -1466,8 +1466,8 @@ test.describe('Builder persistence', () => {
         await expect(choice(other)).toBeVisible();
         await expect
           .soft(builder.saveState)
-          .toHaveText('1 change not saved yet. Choose which changes to save.');
-        const group = dialog.getByRole('group', { name: 'Version to save' });
+          .toHaveText('1 change not saved yet. Choose Which Changes to Save.');
+        const group = dialog.getByRole('group', { name: 'Version to Save' });
         await expect(group.getByRole('radio')).toHaveCount(2);
         const mine = group.getByRole('radio', {
           name: /^This tab: 1 change, last at \S.*\d/,
@@ -1603,7 +1603,7 @@ test.describe('Builder persistence', () => {
 
     const back = page.getByRole('button', { name: 'Drafts', exact: true });
     const confirm = page.getByRole('alertdialog', {
-      name: 'Leave with unsaved changes?',
+      name: 'Leave with Unsaved Changes?',
     });
 
     await test.step("The Drafts button goes at once, and the draft's card says the change is kept", async () => {
@@ -1733,7 +1733,7 @@ test.describe('Builder persistence', () => {
     const draft = await builder.createBlank();
     const back = page.getByRole('button', { name: 'Drafts', exact: true });
     const confirm = page.getByRole('alertdialog', {
-      name: 'Leave with unsaved changes?',
+      name: 'Leave with Unsaved Changes?',
     });
 
     await test.step('The Drafts button does not wait for a slow save: the card says it goes on, then that it is done', async () => {
@@ -1816,7 +1816,7 @@ test.describe('Builder persistence', () => {
       await expect
         .soft(dialog.getByTestId('history-automatic-hint'))
         .toHaveText(
-          'Automatic: the Builder saved changes that you did not apply in the Inspector. It saved them before you left, published or downloaded the diagram.',
+          'Automatic: changes that you did not apply in the Inspector, saved before you left, published or downloaded the diagram.',
         );
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
