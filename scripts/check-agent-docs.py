@@ -73,7 +73,8 @@ def anchors(page):
 
     It reads only the `#` headings that start in the first column, so it does not
     find a heading inside an admonition, or one that is underlined. It keeps the
-    underscores of `_emphasis_` in a heading, which the docs build removes.
+    underscores of `_emphasis_` in a heading, which the docs build removes. It
+    reads an attribute list only when the `#id` comes first in it.
     """
     found = set()
     headings = []  # the ones with no explicit id
@@ -107,6 +108,8 @@ def anchors(page):
 def docs_page(path):
     """Return the docs source file of a published path, or None."""
     path = re.sub(r"(^|/)index\.md$", "", path.strip("/"))  # the Markdown copy of a page
+    if path.split("/")[-1] == "index":  # an index page has the URL of its directory
+        return None
     candidates = [DOCS_DIR / "index.md"] if not path else [DOCS_DIR / f"{path}.md", DOCS_DIR / path / "index.md"]
     return next((c for c in candidates if c.is_file()), None)
 

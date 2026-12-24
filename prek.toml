@@ -4,7 +4,8 @@
 #:schema https://www.schemastore.org/prek.json
 
 update.cooldown_days = 30
-# 0.5.4 added `include_deleted`, which the check-agent-docs hook uses.
+# 0.5.4 added `include_deleted`, which the check-agent-docs and
+# skill-validator hooks use.
 minimum_prek_version = "0.5.4"
 # `prek install` installs these Git hooks. conventional-pre-commit runs at the
 # commit-msg stage, so the commit-msg hook must be installed too.
@@ -255,6 +256,8 @@ language_version = "1.25.5"
 # Only the structure checks: the other groups fetch each external link and
 # print analysis metrics. check-agent-docs checks the links to the user docs.
 args = ["check", "--strict", "--only", "structure", "skills/"]
+# A commit that only deletes a file of a skill also starts the hook.
+include_deleted = true
 files = '^skills/'
 priority = "lint"
 
