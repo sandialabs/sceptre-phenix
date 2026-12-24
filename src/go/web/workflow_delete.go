@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,9 +26,9 @@ const workflowDeleteFailed = "unable to delete phenix workflow deployment"
 
 // DeleteWorkflow - DELETE /workflow/apply/{branch} deletes the experiment that
 // a workflow apply mapped to the branch, and stops it first when force is true.
-// With dryRun=true it changes nothing. The response names the other
-// experiments that inject files from the injects directory, which the client
-// deletes after the request.
+// With dryRun=true it changes nothing. The response holds the warnings of the
+// stop, and names the other experiments that inject files from the injects
+// directory, which the client deletes after the request.
 func DeleteWorkflow(w http.ResponseWriter, r *http.Request) error {
 	plog.Debug(plog.TypeSystem, "HTTP handler called", "handler", "DeleteWorkflow")
 
@@ -76,7 +77,7 @@ func DeleteWorkflow(w http.ResponseWriter, r *http.Request) error {
 
 	audit.Success(r, audit.WorkflowDelete, done, deleted)
 
-	// A DeleteResult holds only strings, bools and a list of strings, so marshaling it cannot fail.
+	// A DeleteResult holds only strings, bools and lists of strings, so marshaling it cannot fail.
 	body, _ := json.Marshal(result)
 
 	w.Header().Set("Content-Type", mimeJSON)
@@ -90,7 +91,7 @@ func DeleteWorkflow(w http.ResponseWriter, r *http.Request) error {
 // returns whether force is set. The result holds as much as is known, also on
 // an error.
 func deleteWorkflow(r *http.Request, branch string) (workflow.DeleteResult, bool, error) {
-	result := workflow.DeleteResult{Branch: branch, InjectsUsedBy: []string{}} //nolint:exhaustruct // set below
+	result := workflow.DeleteResult{Branch: branch, InjectsUsedBy: []string{}, Warnings: []string{}} //nolint:exhaustruct // set below
 
 	// r.URL.Query drops a pair it cannot parse, which could turn a dry run into a delete.
 	q, err := url.ParseQuery(r.URL.RawQuery)
@@ -159,7 +160,7 @@ func deleteWorkflow(r *http.Request, branch string) (workflow.DeleteResult, bool
 		case err != nil:
 			return result, force, err
 		default:
-			result.Stopped = true
+			result.Stopped, result.Warnings = true, stopped.warnings
 
 			for _, warning := range stopped.warnings {
 				plog.Warn(plog.TypeSystem, warning, "exp", plan.Experiment)
@@ -167,7 +168,7 @@ func deleteWorkflow(r *http.Request, branch string) (workflow.DeleteResult, bool
 		}
 	}
 
-	if err := deleteMappedExperiment(plan.Experiment); err != nil {
+	if err := deleteMappedExperiment(r.Context(), plan.Experiment); err != nil {
 		var werr *weberror.WebError
 		if result.Stopped && errors.As(err, &werr) {
 			werr.Message = fmt.Sprintf("experiment %s was stopped; %s", plan.Experiment, werr.Message)
@@ -224,9 +225,9 @@ func injectsDirQuery(q url.Values, branch string) (string, error) {
 }
 
 // deleteMappedExperiment deletes the stopped experiment name as DELETE
-// /experiments/{name} does. An experiment that another request deleted first
-// is not an error.
-func deleteMappedExperiment(name string) error {
+// /experiments/{name} does, with the context ctx of the request. An experiment
+// that another request deleted first is not an error.
+func deleteMappedExperiment(ctx context.Context, name string) error {
 	if err := cache.LockExperimentForDeletion(name); err != nil {
 		plog.Error(plog.TypeSystem, "locking experiment", "exp", name, "action", "deletion", "err", err)
 
@@ -237,7 +238,11 @@ func deleteMappedExperiment(name string) error {
 
 	defer cache.UnlockExperiment(name)
 
-	err := experiment.Delete(name, experiment.DeleteWithBaseDirInside(experiment.BaseDirRoot()))
+	err := experiment.Delete(
+		name,
+		experiment.DeleteWithBaseDirInside(experiment.BaseDirRoot()),
+		experiment.DeleteWithContext(ctx),
+	)
 	if errors.Is(err, experiment.ErrExperimentNotFound) {
 		plog.Info(plog.TypeSystem, "experiment already deleted by another request", "exp", name)
 

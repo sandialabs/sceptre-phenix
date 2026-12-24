@@ -244,24 +244,37 @@ func checkReplacedEntry(dest string, isDir bool) error {
 		return fmt.Errorf("refusing to replace %s: it is not a directory; check --base-dir.injects and -b", dest)
 	}
 
-	if marker := topologyMarker(dest); marker != "" {
-		return markedDestinationError(dest, "it", marker)
+	if holder, marker := markerHolder(dest); marker != "" {
+		return markedDestinationError(dest, holder, marker)
 	}
 
-	// A destination that cannot be listed has no directory to look into.
-	entries, _ := os.ReadDir(dest)
+	return nil
+}
+
+// markerHolder looks for an entry that marks a topology directory in dir and
+// in the directories directly inside it. It returns the text for the
+// directory that holds the entry, "it" or "its directory <name>", and the
+// entry, or "", "". It looks no deeper, since workflow apply stages a marker
+// name that is deeper, and it follows no symbolic link in dir.
+func markerHolder(dir string) (string, string) {
+	if marker := topologyMarker(dir); marker != "" {
+		return "it", marker
+	}
+
+	// A directory that cannot be listed has no directory to look into.
+	entries, _ := os.ReadDir(dir)
 
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
 
-		if marker := topologyMarker(filepath.Join(dest, entry.Name())); marker != "" {
-			return markedDestinationError(dest, "its directory "+entry.Name(), marker)
+		if marker := topologyMarker(filepath.Join(dir, entry.Name())); marker != "" {
+			return "its directory " + entry.Name(), marker
 		}
 	}
 
-	return nil
+	return "", ""
 }
 
 // markedDestinationError refuses to replace dest because holder, dest itself

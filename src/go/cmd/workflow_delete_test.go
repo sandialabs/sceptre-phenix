@@ -18,11 +18,13 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/spf13/cobra"
 
 	"phenix/api/workflow"
 	"phenix/store"
 	"phenix/types"
 	v1 "phenix/types/version/v1"
+	"phenix/util/common"
 )
 
 // The random suffixes of two staging leftovers of a branch name.
@@ -225,6 +227,36 @@ func TestRunWorkflowDelete(t *testing.T) {
 			wantLogs:  []string{"experiment stopped", "experiment deleted", "injects directory deleted", "workflow delete complete"},
 		},
 		{
+			name:    "force, and warnings of the stop",
+			entries: []string{"lab"},
+			force:   true,
+			result: workflow.DeleteResult{
+				Experiment: "lab", Stopped: true, Warnings: []string{"minimega could not kill vm1", "minimega could not kill vm2"},
+			},
+			wantQuery: url.Values{"force": {boolStringTrue}},
+			kept:      []string{},
+			wantLogs: []string{
+				"experiment stopped", "minimega could not kill vm1", "minimega could not kill vm2", "experiment deleted",
+				"injects directory deleted", "workflow delete complete",
+			},
+		},
+		{
+			name:      "injects directory holds a nested topology directory",
+			entries:   []string{"lab/group/topology/" + workflowConfigName},
+			result:    workflow.DeleteResult{Experiment: "lab"},
+			wantQuery: url.Values{},
+			kept:      []string{},
+			wantLogs:  []string{"experiment deleted", "injects directory deleted", "workflow delete complete"},
+		},
+		{
+			name:      "injects directory holds a deep injects marker",
+			entries:   []string{"lab/a/b/c/" + injectsDirName},
+			result:    workflow.DeleteResult{Experiment: "lab"},
+			wantQuery: url.Values{},
+			kept:      []string{},
+			wantLogs:  []string{"experiment deleted", "injects directory deleted", "workflow delete complete"},
+		},
+		{
 			name:      "no experiment",
 			entries:   []string{"lab", leftoverA},
 			wantQuery: url.Values{},
@@ -344,7 +376,9 @@ func TestRunWorkflowDeleteLogFields(t *testing.T) {
 			base := newDeleteBase(t, "lab", leftover)
 			fake := newFakeDeleter(t, fakeDelete{
 				options: deleteServerOptions(base),
-				result:  workflow.DeleteResult{Experiment: "exp-lab", Stopped: true, InjectsUsedBy: users},
+				result: workflow.DeleteResult{
+					Experiment: "exp-lab", Stopped: true, InjectsUsedBy: users, Warnings: []string{"minimega could not kill vm1"},
+				},
 			})
 			logs := captureLogs(t)
 
@@ -357,6 +391,11 @@ func TestRunWorkflowDeleteLogFields(t *testing.T) {
 
 			checkFields(t, logs.first(t, "experiment stopped"), map[string]string{"level": "INFO", "exp": "exp-lab", "name": "lab"})
 			checkFields(t, logs.first(t, "experiment deleted"), map[string]string{"level": "INFO", "exp": "exp-lab", "name": "lab"})
+			checkFields(
+				t,
+				logs.first(t, "minimega could not kill vm1"),
+				map[string]string{"level": "WARN", "exp": "exp-lab", "name": "lab"},
+			)
 
 			if users == nil {
 				checkFields(t, logs.first(t, "injects directory deleted"), map[string]string{
@@ -678,6 +717,27 @@ func TestRunWorkflowDeleteStopsBeforeTheDelete(t *testing.T) {
 			wantText: "which holds phenix.yml, a name that marks a topology directory; check --base-dir.injects",
 		},
 		{
+			name:   "injects base is a link into a topology directory",
+			branch: "lab",
+			setup: func(t *testing.T, base string, opts *deleteOptions) {
+				t.Helper()
+
+				writeWorkflowTree(t, base, map[string]string{
+					"topo/" + workflowConfigName:           wfWorkflowYAML,
+					"topo/" + injectsDirName + "/lab/motd": "hello\n",
+				})
+
+				link := filepath.Join(t.TempDir(), "link")
+				if err := os.Symlink(filepath.Join(base, "topo", injectsDirName), link); err != nil {
+					t.Fatal(err)
+				}
+
+				opts.InjectsBase, opts.InjectsBaseExplicit = link, true
+			},
+			wantReqs: []string{reqOptions},
+			wantText: "which holds phenix.yml, a name that marks a topology directory; check --base-dir.injects",
+		},
+		{
 			name:   "injects directory is a topology directory",
 			branch: "lab",
 			setup: func(t *testing.T, base string, _ *deleteOptions) {
@@ -697,29 +757,7 @@ func TestRunWorkflowDeleteStopsBeforeTheDelete(t *testing.T) {
 				writeWorkflowTree(t, base, map[string]string{"lab/helloworld/" + workflowConfigName: wfWorkflowYAML})
 			},
 			wantReqs: []string{reqOptions},
-			wantText: "marks a topology directory; check --base-dir.injects",
-		},
-		{
-			name:   "injects directory holds a nested topology directory",
-			branch: "lab",
-			setup: func(t *testing.T, base string, _ *deleteOptions) {
-				t.Helper()
-
-				writeWorkflowTree(t, base, map[string]string{"lab/group/topology/" + workflowConfigName: wfWorkflowYAML})
-			},
-			wantReqs: []string{reqOptions},
-			wantText: "its directory " + filepath.Join("group", "topology") + " holds phenix.yml, which marks a topology directory",
-		},
-		{
-			name:   "injects directory holds a deep injects marker",
-			branch: "lab",
-			setup: func(t *testing.T, base string, _ *deleteOptions) {
-				t.Helper()
-
-				writeWorkflowTree(t, base, map[string]string{"lab/a/b/c/" + injectsDirName + "/motd": "hello\n"})
-			},
-			wantReqs: []string{reqOptions},
-			wantText: "its directory " + filepath.Join("a", "b", "c") + " holds phenix-injects",
+			wantText: "its directory helloworld holds phenix.yml, which marks a topology directory; check --base-dir.injects",
 		},
 	}
 
@@ -876,74 +914,124 @@ func TestRunWorkflowDeleteServerUnreachable(t *testing.T) {
 	}
 }
 
-// TestRunWorkflowDeleteFlagExamples runs the examples of the delete help
-// that differ in their flags.
-func TestRunWorkflowDeleteFlagExamples(t *testing.T) {
+// runDeleteCommand runs phenix with args, which name workflow delete, and
+// returns its output. It sets the settings that the root command reads before
+// each command: the server at socket and the topologies directory.
+func runDeleteCommand(t *testing.T, socket, topologies string, args ...string) (string, error) {
+	t.Helper()
+
+	oldSocket, oldInjects, oldTopologies := common.UnixSocket, common.InjectsBase, common.TopologiesBase
+
+	common.UnixSocket = socket         //nolint:reassign // point the command at the fake server
+	common.TopologiesBase = topologies //nolint:reassign // a known topologies directory
+
+	t.Cleanup(func() {
+		common.UnixSocket = oldSocket         //nolint:reassign // restore
+		common.InjectsBase = oldInjects       //nolint:reassign // restore
+		common.TopologiesBase = oldTopologies //nolint:reassign // restore
+	})
+
+	root := &cobra.Command{Use: appName, SilenceUsage: true, SilenceErrors: true}
+	root.PersistentFlags().StringVar(&common.InjectsBase, optionInjectsBase, t.TempDir(), "")
+
+	workflowCmd := newWorkflowCmd()
+	workflowCmd.AddCommand(newWorkflowDeleteCmd())
+	root.AddCommand(workflowCmd)
+	root.SetArgs(args)
+
+	var out bytes.Buffer
+
+	root.SetOut(&out)
+	root.SetErr(io.Discard)
+
+	err := root.ExecuteContext(t.Context())
+
+	return out.String(), err
+}
+
+// TestWorkflowDeleteFlagExamples runs the examples of the delete help that
+// differ in their flags through the command. Another injects base stands for
+// /srv/injects. In the last row, the injects directory holds the topologies
+// directory.
+func TestWorkflowDeleteFlagExamples(t *testing.T) {
 	tests := []struct {
-		name      string
-		setup     func(opts *deleteOptions, other string)
-		wantQuery url.Values // without injects
-		wantOther bool       // the injects are in the other base
-		removed   bool
+		example    string
+		topologies bool
+		wantQuery  url.Values // without injects; nil for no delete request
+		wantOther  bool       // the injects are in the other base
+		removed    bool
+		wantOut    string
+		wantErr    string
 	}{
+		{example: "phenix workflow delete helloworld", wantQuery: url.Values{}, removed: true},
 		{
-			name:      "phenix workflow delete helloworld",
-			setup:     func(*deleteOptions, string) {},
-			wantQuery: url.Values{},
-			removed:   true,
-		},
-		{
-			name:      "phenix workflow delete helloworld -n",
-			setup:     func(opts *deleteOptions, _ string) { opts.DryRun = true },
+			example:   "phenix workflow delete helloworld -n",
 			wantQuery: url.Values{"dryRun": {boolStringTrue}},
+			wantOut:   "would delete experiment helloworld\nwould delete directory <base>/helloworld\n",
 		},
 		{
-			name:      "phenix workflow delete helloworld -f",
-			setup:     func(opts *deleteOptions, _ string) { opts.Force = true },
+			example:   "phenix workflow delete helloworld -f",
 			wantQuery: url.Values{"force": {boolStringTrue}},
 			removed:   true,
 		},
 		{
-			name: "phenix --base-dir.injects /srv/injects workflow delete helloworld",
-			setup: func(opts *deleteOptions, other string) {
-				opts.InjectsBase, opts.InjectsBaseExplicit = other, true
-			},
+			example:   "phenix --base-dir.injects /srv/injects workflow delete helloworld",
 			wantQuery: url.Values{},
 			wantOther: true,
 			removed:   true,
 		},
+		{
+			example:    "phenix workflow delete helloworld",
+			topologies: true,
+			wantErr:    "it is or holds the topologies directory",
+		},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			base := newDeleteBase(t, "helloworld")
-			other := newDeleteBase(t, "helloworld")
+		t.Run(fmt.Sprintf("%s, holds the topologies %t", tt.example, tt.topologies), func(t *testing.T) {
+			base := newDeleteBase(t, "helloworld/scripts")
+			other := newDeleteBase(t, "helloworld/scripts")
 			fake := newFakeDeleter(t, fakeDelete{
 				options: deleteServerOptions(base),
 				result:  workflow.DeleteResult{Experiment: "helloworld"},
 			})
 
-			opts := testDeleteOptions(fake.socket, t.TempDir(), &bytes.Buffer{})
-			tt.setup(&opts, other)
-
-			if err := runWorkflowDelete(t.Context(), opts, "helloworld"); err != nil {
-				t.Fatalf("runWorkflowDelete(helloworld) error = %v", err)
+			topologies := t.TempDir()
+			if tt.topologies {
+				topologies = filepath.Join(base, "helloworld", "scripts")
 			}
 
-			used := base
+			args := strings.Fields(strings.ReplaceAll(tt.example, "/srv/injects", other))[1:]
+
+			out, err := runDeleteCommand(t, fake.socket, topologies, args...)
+			if (err == nil) != (tt.wantErr == "") || err != nil && !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("%s error = %v, want %q", tt.example, err, tt.wantErr)
+			}
+
+			if want := strings.ReplaceAll(tt.wantOut, "<base>", base); out != want {
+				t.Errorf("%s output = %q, want %q", tt.example, out, want)
+			}
+
+			used, unused := base, other
 			if tt.wantOther {
-				used = other
+				used, unused = other, base
 			}
 
-			wantQuery := tt.wantQuery
-			wantQuery.Set("injects", filepath.Join(used, "helloworld"))
+			if tt.wantQuery == nil {
+				checkRequests(t, fake, reqOptions)
+			} else {
+				wantQuery := tt.wantQuery
+				wantQuery.Set("injects", filepath.Join(used, "helloworld"))
 
-			if diff := cmp.Diff(wantQuery, deleteQuery(t, fake)); diff != "" {
-				t.Errorf("delete query mismatch (-want +got):\n%s", diff)
+				if diff := cmp.Diff(wantQuery, deleteQuery(t, fake)); diff != "" {
+					t.Errorf("delete query mismatch (-want +got):\n%s", diff)
+				}
 			}
 
-			if _, err := os.Stat(filepath.Join(used, "helloworld")); errors.Is(err, fs.ErrNotExist) != tt.removed {
-				t.Errorf("%s/helloworld removed = %t, want %t", used, !tt.removed, tt.removed)
+			for dir, removed := range map[string]bool{used: tt.removed, unused: false} {
+				if _, err := os.Stat(filepath.Join(dir, "helloworld")); errors.Is(err, fs.ErrNotExist) != removed {
+					t.Errorf("%s/helloworld removed = %t, want %t", dir, !removed, removed)
+				}
 			}
 		})
 	}
@@ -1153,6 +1241,94 @@ func TestRunWorkflowDeleteInterrupted(t *testing.T) {
 	}
 }
 
+// TestRemoveInjectsInterrupted checks that an interrupt after the answer of
+// the server keeps the injects.
+func TestRemoveInjectsInterrupted(t *testing.T) {
+	base := newDeleteBase(t, "lab", ".lab.tmp-"+deleteTokenA)
+	before := treeSnapshot(t, base)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	removed, kept, err := removeInjects(ctx, "lab", base, "", nil, nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("removeInjects(lab) error = %v, want errors.Is(err, %v)", err, context.Canceled)
+	}
+
+	if len(removed.Paths()) != 0 || kept {
+		t.Errorf("removeInjects(lab) = %v, %t, want nothing removed, false", removed.Paths(), kept)
+	}
+
+	if diff := cmp.Diff(before, treeSnapshot(t, base)); diff != "" {
+		t.Errorf("an interrupted removal changed the injects base (-before +after):\n%s", diff)
+	}
+}
+
+// TestRunWorkflowDeleteChecksTheInjectsAgain puts a workflow config into the
+// injects directory while the server handles the delete. The run then keeps
+// the directory.
+func TestRunWorkflowDeleteChecksTheInjectsAgain(t *testing.T) {
+	base := newDeleteBase(t, "lab")
+	marker := filepath.Join(base, "lab", workflowConfigName)
+
+	fake := newFakeDeleter(t, fakeDelete{
+		options: deleteServerOptions(base),
+		onDelete: func() {
+			if err := os.WriteFile(marker, []byte(wfWorkflowYAML), 0o600); err != nil {
+				t.Errorf("writing %s: %v", marker, err)
+			}
+		},
+		result: workflow.DeleteResult{Experiment: "lab"},
+	})
+
+	err := runWorkflowDelete(t.Context(), testDeleteOptions(fake.socket, t.TempDir(), &bytes.Buffer{}), "lab")
+	if err == nil {
+		t.Fatal("runWorkflowDelete(lab) error = nil, want a refusal")
+	}
+
+	for _, part := range []string{"it holds phenix.yml, which marks a topology directory", "already deleted: experiment lab"} {
+		if !strings.Contains(err.Error(), part) {
+			t.Errorf("runWorkflowDelete(lab) error = %q, want it to contain %q", err, part)
+		}
+	}
+
+	checkRequests(t, fake, reqOptions, reqDelete)
+
+	if diff := cmp.Diff([]string{"motd", workflowConfigName}, dirEntries(t, filepath.Join(base, "lab"))); diff != "" {
+		t.Errorf("entries of the injects directory mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// TestRunWorkflowDeleteAfterApply deletes injects that apply staged with a
+// marker name two levels down, and with a link to the directory that holds it.
+func TestRunWorkflowDeleteAfterApply(t *testing.T) {
+	dir := newTopologyDir(t, "foo", map[string]string{"phenix-injects/sub/deeper/phenix.yml": "staged"})
+
+	if err := os.Symlink(filepath.Join("sub", "deeper"), filepath.Join(dir, injectsDirName, "lnk")); err != nil {
+		t.Fatal(err)
+	}
+
+	base := newDeleteBase(t)
+	phenix := newFakePhenix(t, fakePhenix{options: serverOptions(base)})
+
+	if err := runWorkflowApply(t.Context(), testApplyOptions(phenix.socket, t.TempDir()), dir); err != nil {
+		t.Fatalf("runWorkflowApply() error = %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(base, "foo", "lnk", workflowConfigName)); err != nil {
+		t.Fatalf("the staged marker name: %v", err)
+	}
+
+	fake := newFakeDeleter(t, fakeDelete{options: deleteServerOptions(base), result: workflow.DeleteResult{Experiment: "foo"}})
+
+	if err := runWorkflowDelete(t.Context(), testDeleteOptions(fake.socket, t.TempDir(), &bytes.Buffer{}), "foo"); err != nil {
+		t.Fatalf("runWorkflowDelete(foo) error = %v", err)
+	}
+
+	checkRequests(t, fake, reqOptions, "DELETE /api/v1/workflow/apply/foo")
+	assertEmptyDir(t, base)
+}
+
 // TestRunWorkflowDeleteRemovesALink deletes an injects directory that is a
 // symbolic link to a topology directory: the link goes, and its target stays.
 func TestRunWorkflowDeleteRemovesALink(t *testing.T) {
@@ -1181,14 +1357,14 @@ func TestRunWorkflowDeleteRemovesALink(t *testing.T) {
 }
 
 // TestRunWorkflowDeleteNestedLinkToATopology checks that the marker check
-// does not follow a link deep in the injects directory: the delete removes
-// the link, not the topology directory it points to.
+// does not follow a link directly inside the injects directory: the delete
+// removes the link, not the topology directory it points to.
 func TestRunWorkflowDeleteNestedLinkToATopology(t *testing.T) {
-	base := newDeleteBase(t, "lab/a/b")
+	base := newDeleteBase(t, "lab")
 	target := newDeleteBase(t)
 	writeWorkflowTree(t, target, fullTopology())
 
-	if err := os.Symlink(target, filepath.Join(base, "lab", "a", "b", "topology")); err != nil {
+	if err := os.Symlink(target, filepath.Join(base, "lab", "topology")); err != nil {
 		t.Fatal(err)
 	}
 

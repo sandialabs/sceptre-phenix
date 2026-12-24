@@ -618,10 +618,11 @@ The apply returns its plan:
 The delete returns what it did. `experiment` is empty when no experiment
 is mapped to the branch, and `injectsUsedBy` names the other experiments with
 an injection from `injectsDir` or its leftovers. Keep the directory and the
-leftovers when that list isn't empty:
+leftovers when that list isn't empty. `warnings` holds the warnings of the
+stop, such as VMs that minimega could not kill:
 
 ```json
-{"branch":"helloworld","dryRun":false,"experiment":"helloworld","stopped":true,"injectsDir":"/phenix/injects/helloworld","injectsUsedBy":[]}
+{"branch":"helloworld","dryRun":false,"experiment":"helloworld","stopped":true,"injectsDir":"/phenix/injects/helloworld","injectsUsedBy":[],"warnings":[]}
 ```
 
 It returns 409 and changes nothing when more than one experiment is mapped to
@@ -706,7 +707,8 @@ value wins unless you give `--base-dir.injects`. `base-dir.topologies` (default 
   that stops in `apply` can have changed the experiment.
 * **Hidden `.<name>.tmp-*` or `.<name>.old-*` entries in
   `<base-dir.injects>`.** An interrupted run left them. Remove them when no
-  other run is active, or run `phenix workflow delete <name>`.
+  other run is active. `phenix workflow delete <name>` also removes them, but
+  it deletes the mapped experiment and the injects directory too.
 * **The delete asks for `-f`.** The experiment mapped to the branch name
   runs. Nothing changed; run it again with `-f` to stop and delete it.
 * **The delete kept the injects directory.** Another experiment injects a

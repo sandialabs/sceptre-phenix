@@ -456,11 +456,11 @@ func TestInjectsUsersStagingLeftovers(t *testing.T) {
 }
 
 // TestDeleteResultJSON checks the field names of a delete response, and that
-// a nil injectsUsedBy list is an empty array.
+// a nil injectsUsedBy or warnings list is an empty array.
 func TestDeleteResultJSON(t *testing.T) {
 	result := workflow.DeleteResult{
 		Branch: "lab", DryRun: true, Experiment: "lab", Stopped: true,
-		InjectsDir: "/phenix/injects/lab", InjectsUsedBy: nil,
+		InjectsDir: "/phenix/injects/lab", InjectsUsedBy: nil, Warnings: nil,
 	}
 
 	raw, err := json.Marshal(result)
@@ -475,7 +475,7 @@ func TestDeleteResultJSON(t *testing.T) {
 
 	want := map[string]any{
 		"branch": "lab", "dryRun": true, "experiment": "lab", "stopped": true,
-		"injectsDir": "/phenix/injects/lab", "injectsUsedBy": []any{},
+		"injectsDir": "/phenix/injects/lab", "injectsUsedBy": []any{}, "warnings": []any{},
 	}
 
 	if diff := cmp.Diff(want, got); diff != "" {

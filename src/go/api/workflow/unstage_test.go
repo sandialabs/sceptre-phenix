@@ -450,31 +450,45 @@ func TestRemoveStagedInjectsPermissionError(t *testing.T) {
 	}
 }
 
-// TestRemoveStagedInjectsPartialFailure removes a directory that holds a
-// directory it cannot empty. It still removes the leftover, and returns it
-// with the error.
+// TestRemoveStagedInjectsPartialFailure removes the injects directory and two
+// leftovers when one of them holds a directory it cannot empty. It still
+// removes the other two, and returns only them with the error.
 func TestRemoveStagedInjectsPartialFailure(t *testing.T) {
 	stageSkipIfRoot(t)
 
-	base := filepath.Join(t.TempDir(), "injects")
-	leftover := ".lab.tmp-" + unstageTokenA
+	leftoverA, leftoverB := ".lab.old-"+unstageTokenB, ".lab.tmp-"+unstageTokenA
 
-	stageFile(t, filepath.Join(base, "lab", "sub", "file"), "a", 0o644)
-	stageMkdir(t, filepath.Join(base, "lab", "sub"), 0o555)
-	stageFile(t, filepath.Join(base, leftover, "a.sh"), "a", 0o644)
-
-	got, err := workflow.RemoveStagedInjects(base, "lab", workflow.RemoveOptions{})
-	if !errors.Is(err, fs.ErrPermission) {
-		t.Fatalf("RemoveStagedInjects() error = %v, want errors.Is(err, fs.ErrPermission)", err)
+	tests := []struct {
+		stuck string
+		want  workflow.Staged
+	}{
+		{stuck: "lab", want: workflow.Staged{Leftovers: []string{leftoverA, leftoverB}}},
+		{stuck: leftoverA, want: workflow.Staged{Dir: "lab", Leftovers: []string{leftoverB}}},
 	}
 
-	want := unstageWant(t, base, workflow.Staged{Leftovers: []string{leftover}})
-	if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
-		t.Errorf("RemoveStagedInjects() mismatch (-want +got):\n%s", diff)
-	}
+	for _, tt := range tests {
+		t.Run(tt.stuck, func(t *testing.T) {
+			base := filepath.Join(t.TempDir(), "injects")
 
-	if diff := cmp.Diff([]string{"lab"}, unstageEntries(t, base)); diff != "" {
-		t.Errorf("entries of the base mismatch (-want +got):\n%s", diff)
+			for _, entry := range []string{"lab", leftoverA, leftoverB} {
+				stageFile(t, filepath.Join(base, entry, "sub", "file"), "a", 0o644)
+			}
+
+			stageMkdir(t, filepath.Join(base, tt.stuck, "sub"), 0o555)
+
+			got, err := workflow.RemoveStagedInjects(base, "lab", workflow.RemoveOptions{})
+			if !errors.Is(err, fs.ErrPermission) {
+				t.Fatalf("RemoveStagedInjects() error = %v, want errors.Is(err, fs.ErrPermission)", err)
+			}
+
+			if diff := cmp.Diff(unstageWant(t, base, tt.want), got, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("RemoveStagedInjects() mismatch (-want +got):\n%s", diff)
+			}
+
+			if diff := cmp.Diff([]string{tt.stuck}, unstageEntries(t, base)); diff != "" {
+				t.Errorf("entries of the base mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 

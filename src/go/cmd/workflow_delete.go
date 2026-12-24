@@ -231,8 +231,8 @@ func findInjectsToDelete(base, name, topologies string, protect []string) (workf
 
 // checkTopologyMarkers refuses base when it holds an entry that marks a
 // topology directory or lies inside such a directory. It refuses dir, unless
-// it is "", missing or a symbolic link, when it or a directory in it holds
-// such an entry.
+// it is "", missing or a symbolic link, when it or a directory directly
+// inside it holds such an entry.
 func checkTopologyMarkers(base, dir string) error {
 	if marker := topologyMarker(base); marker != "" {
 		return fmt.Errorf("refusing to delete in %s: it holds %s, which marks a topology directory; check --base-dir.injects", base, marker)
@@ -248,54 +248,14 @@ func checkTopologyMarkers(base, dir string) error {
 
 	// A missing dir holds nothing, and the delete removes a link, not its target.
 	if info, err := os.Lstat(dir); dir != "" && err == nil && info.Mode()&fs.ModeSymlink == 0 {
-		return checkInjectsDirMarkers(dir)
+		if holder, marker := markerHolder(dir); marker != "" {
+			return fmt.Errorf(
+				"refusing to delete %s: %s holds %s, which marks a topology directory; check --base-dir.injects", dir, holder, marker,
+			)
+		}
 	}
 
 	return nil
-}
-
-// checkInjectsDirMarkers refuses dir when it or a directory at any depth in
-// it holds an entry that marks a topology directory. It follows no symbolic
-// link, since the delete removes a link, not its target.
-func checkInjectsDirMarkers(dir string) error {
-	if marker := topologyMarker(dir); marker != "" {
-		return fmt.Errorf("refusing to delete %s: it holds %s, which marks a topology directory; check --base-dir.injects", dir, marker)
-	}
-
-	if sub, marker := nestedTopologyMarker(dir, ""); sub != "" {
-		return fmt.Errorf(
-			"refusing to delete %s: its directory %s holds %s, which marks a topology directory; check --base-dir.injects",
-			dir, sub, marker,
-		)
-	}
-
-	return nil
-}
-
-// nestedTopologyMarker returns the first directory at any depth below
-// dir/rel, relative to dir, that holds an entry marking a topology directory,
-// and that entry, or "", "". It follows no symbolic link.
-func nestedTopologyMarker(dir, rel string) (string, string) {
-	// A directory that cannot be listed has no directory to look into.
-	entries, _ := os.ReadDir(filepath.Join(dir, rel))
-
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-
-		sub := filepath.Join(rel, entry.Name())
-
-		if marker := topologyMarker(filepath.Join(dir, sub)); marker != "" {
-			return sub, marker
-		}
-
-		if nested, marker := nestedTopologyMarker(dir, sub); nested != "" {
-			return nested, marker
-		}
-	}
-
-	return "", ""
 }
 
 // writeDeleteDryRun writes one "would <action> <item>" line to w for each
@@ -335,8 +295,9 @@ func writeDeleteDryRun(w io.Writer, name string, result workflow.DeleteResult, f
 	plog.Info(plog.TypeSystem, "dry run complete; nothing was changed", "name", name)
 }
 
-// finishWorkflowDelete logs what the server deleted, then removes the injects
-// directory and the staging leftovers, unless other experiments use them.
+// finishWorkflowDelete logs what the server deleted and its warnings, then
+// removes the injects directory and the staging leftovers, unless other
+// experiments use them.
 func finishWorkflowDelete(
 	ctx context.Context, name, base, topologies string, protect []string, result workflow.DeleteResult,
 ) error {
@@ -344,6 +305,10 @@ func finishWorkflowDelete(
 
 	if result.Stopped {
 		plog.Info(plog.TypeSystem, "experiment stopped", "name", name, "exp", exp)
+	}
+
+	for _, warning := range result.Warnings {
+		plog.Warn(plog.TypeSystem, warning, "name", name, "exp", exp)
 	}
 
 	if exp != "" {

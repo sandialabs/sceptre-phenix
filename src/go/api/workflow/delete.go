@@ -171,7 +171,8 @@ func ResolvedPath(path string) string {
 // "" when no experiment is mapped. Stopped is true when the delete stopped the
 // experiment, or when a dry run would stop it. InjectsUsedBy names the other
 // experiments that inject files from InjectsDir or its staging leftovers
-// (see [InjectsUsers]).
+// (see [InjectsUsers]). Warnings holds the warnings of the stop, such as VMs
+// that minimega could not kill.
 type DeleteResult struct {
 	Branch        string   `json:"branch"`
 	DryRun        bool     `json:"dryRun"`
@@ -179,14 +180,19 @@ type DeleteResult struct {
 	Stopped       bool     `json:"stopped"`
 	InjectsDir    string   `json:"injectsDir"`
 	InjectsUsedBy []string `json:"injectsUsedBy"`
+	Warnings      []string `json:"warnings"`
 }
 
-// MarshalJSON encodes r with a nil InjectsUsedBy as an empty array.
+// MarshalJSON encodes r with a nil InjectsUsedBy or Warnings as an empty array.
 func (r DeleteResult) MarshalJSON() ([]byte, error) {
 	type plain DeleteResult
 
 	if r.InjectsUsedBy == nil {
 		r.InjectsUsedBy = []string{}
+	}
+
+	if r.Warnings == nil {
+		r.Warnings = []string{}
 	}
 
 	return json.Marshal(plain(r)) //nolint:wrapcheck // the encoding of a plain struct

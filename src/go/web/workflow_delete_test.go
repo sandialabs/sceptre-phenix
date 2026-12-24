@@ -78,7 +78,8 @@ func decodeDeleteResult(t *testing.T, rec *httptest.ResponseRecorder) map[string
 	return got
 }
 
-// deleteResultBody is the decoded JSON body of a delete response.
+// deleteResultBody is the decoded JSON body of a delete response with no
+// warnings.
 func deleteResultBody(branch string, dryRun bool, exp string, stopped bool, dir string, users ...any) map[string]any {
 	if users == nil {
 		users = []any{}
@@ -86,7 +87,7 @@ func deleteResultBody(branch string, dryRun bool, exp string, stopped bool, dir 
 
 	return map[string]any{
 		"branch": branch, "dryRun": dryRun, "experiment": exp, "stopped": stopped,
-		"injectsDir": dir, "injectsUsedBy": users,
+		"injectsDir": dir, "injectsUsedBy": users, "warnings": []any{},
 	}
 }
 
@@ -353,8 +354,9 @@ func TestDeleteWorkflowChangesNothing(t *testing.T) {
 }
 
 // TestDeleteWorkflowDeletesExperiment checks that a real delete removes the
-// stopped experiment mapped to the branch, keeps the others and names those
-// that inject files from the branch's injects directory.
+// stopped experiment mapped to the branch, keeps the others, names those that
+// inject files from the branch's injects directory, and tells the websocket
+// clients of the delete.
 func TestDeleteWorkflowDeletesExperiment(t *testing.T) { //nolint:paralleltest // replaces package globals
 	useBaseDirTest(t)
 	useInjectsBase(t, "/phenix/injects")
@@ -368,11 +370,15 @@ func TestDeleteWorkflowDeletesExperiment(t *testing.T) { //nolint:paralleltest /
 		}
 	}
 
+	broadcasts := brokerBroadcasts(t, "experiment")
+
 	got := decodeDeleteResult(t, serveDeleteWorkflow(t, deleteWorkflowRequest(workflowTestRole(true), "lab", "")))
 
 	if diff := gocmp.Diff(deleteResultBody("lab", false, "lab", false, "/phenix/injects/lab", "other"), got); diff != "" {
 		t.Errorf("DeleteWorkflow body mismatch (-want +got):\n%s", diff)
 	}
+
+	waitBroadcasts(t, broadcasts, []string{"experiment lab delete"})
 
 	deleted, _ := store.NewConfig("experiment/lab")
 	if err := store.Get(deleted); !errors.Is(err, store.ErrNotExist) {
@@ -486,10 +492,16 @@ func createWorkflowTestConfig(t *testing.T, c store.Config) {
 
 // TestDeleteWorkflowStopsAndDeletes checks a real delete against the fake
 // minimega: a forced stop of the running experiment, the changes another
-// request makes between the plan and the delete, and a delete that fails
-// after the stop. Each request logs one audit record.
+// request makes between the plan and the delete, a stop that cannot kill the
+// VMs, a delete that fails, and a client that left. Each request logs one
+// audit record.
 func TestDeleteWorkflowStopsAndDeletes(t *testing.T) { //nolint:paralleltest // replaces package globals
 	const dir = "/phenix/injects/lab"
+
+	stopWarning := "phenix marked experiment lab stopped, but minimega could not kill its VMs: " +
+		"clear the VMs of namespace lab in minimega by hand: killing experiment VMs: "
+
+	noMinimega := errors.New("unable to dial: dial unix /tmp/minimega/minimega: connect: no such file or directory")
 
 	tests := []struct {
 		name    string
@@ -498,6 +510,8 @@ func TestDeleteWorkflowStopsAndDeletes(t *testing.T) { //nolint:paralleltest // 
 		others     []store.Config
 		hook       func(t *testing.T)
 		failDelete bool
+		clearErr   error // of each clear of the minimega namespace
+		clientLeft bool
 		want       map[string]any // the body of a 200
 		wantStatus int
 		wantMsg    string
@@ -579,6 +593,30 @@ func TestDeleteWorkflowStopsAndDeletes(t *testing.T) { //nolint:paralleltest // 
 			outcome:    "failure",
 			audit:      map[string]any{"phenix.workflow.force": true, "phenix.workflow.stopped": true},
 		},
+		{
+			name: "running, minimega does not run", running: true, clearErr: noMinimega,
+			want: map[string]any{
+				"branch": "lab", "dryRun": false, "experiment": "lab", "stopped": true, "injectsDir": dir,
+				"injectsUsedBy": []any{}, "warnings": []any{stopWarning + noMinimega.Error()},
+			},
+			wantGone: true, outcome: "success",
+			audit: map[string]any{"phenix.workflow.force": true, "phenix.workflow.stopped": true},
+		},
+		{
+			// the stop goes on without the VMs, and the delete then fails
+			name: "running, minimega cannot clear the namespace", running: true,
+			clearErr:   errors.New("scheduler still running"),
+			wantStatus: http.StatusInternalServerError,
+			wantMsg:    "experiment lab was stopped; unable to delete experiment lab",
+			outcome:    "failure",
+			audit:      map[string]any{"phenix.workflow.force": true, "phenix.workflow.stopped": true},
+		},
+		{
+			name: "the client left before the delete", clientLeft: true,
+			wantStatus: http.StatusInternalServerError, wantMsg: "unable to delete experiment lab",
+			outcome: "failure",
+			audit:   map[string]any{"phenix.workflow.force": true, "phenix.workflow.stopped": nil},
+		},
 	}
 
 	for _, tt := range tests {
@@ -587,7 +625,9 @@ func TestDeleteWorkflowStopsAndDeletes(t *testing.T) { //nolint:paralleltest // 
 			useInjectsBase(t, "/phenix/injects")
 			experimentStopClearCancelers(t, "lab")
 
-			fake := &snapshotMM{teardownMM: &teardownMM{testMM: &testMM{vms: mm.VMs{}}}}
+			fake := &snapshotMM{teardownMM: &teardownMM{testMM: &testMM{vms: mm.VMs{}}, err: tt.clearErr}}
+			fake.failing.Store(tt.clearErr != nil)
+
 			original := mm.DefaultMM
 			t.Cleanup(func() { mm.DefaultMM = original }) //nolint:reassign // restore the default
 
@@ -609,7 +649,18 @@ func TestDeleteWorkflowStopsAndDeletes(t *testing.T) { //nolint:paralleltest // 
 
 			events := captureAudit(t)
 
-			rec := serveDeleteWorkflow(t, deleteWorkflowRequest(workflowTestRole(true), "lab", "force=true"))
+			req := deleteWorkflowRequest(workflowTestRole(true), "lab", "force=true")
+
+			if tt.clientLeft {
+				ctx, cancel := context.WithCancel(req.Context())
+				cancel()
+
+				req = req.WithContext(ctx)
+			}
+
+			rec := serveDeleteWorkflow(t, req)
+
+			wantDocumentedBody(t, http.MethodDelete, req.URL.Path, rec.Result())
 
 			if tt.want != nil {
 				if diff := gocmp.Diff(tt.want, decodeDeleteResult(t, rec)); diff != "" {
@@ -622,6 +673,12 @@ func TestDeleteWorkflowStopsAndDeletes(t *testing.T) { //nolint:paralleltest // 
 			c, _ := store.NewConfig("experiment/lab")
 			if gone := errors.Is(store.Get(c), store.ErrNotExist); gone != tt.wantGone {
 				t.Errorf("experiment lab deleted = %t, want %t", gone, tt.wantGone)
+			}
+
+			if !tt.wantGone {
+				if started := storedStartTime(t, "lab"); started != "" {
+					t.Errorf("start time of the kept experiment = %q, want it stopped", started)
+				}
 			}
 
 			fields := map[string]any{"phenix.workflow.branch": "lab", "phenix.experiment.name": "lab"}

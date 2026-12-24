@@ -11249,12 +11249,13 @@ paths:
         Finds the experiment mapped to the branch (phenix.workflow/branch
         annotation) and deletes it. A running experiment is refused with 409
         unless force is true; then the server stops it first, also when
-        minimega cannot kill its VMs. No mapped experiment is not an error: the
-        response has an empty experiment. The response also names the other
-        experiments with a node injection whose source is in the injects
-        directory or its staging leftovers (.<name>.tmp-* and .<name>.old-*
-        next to it), or is a directory that holds one. After the delete, a new
-        experiment that took the deleted name counts too. The server does not
+        minimega cannot kill its VMs, and the response holds the warnings of
+        the stop. No mapped experiment is not an error: the response has an
+        empty experiment. The response also names the other experiments with a
+        node injection whose source is in the injects directory or its staging
+        leftovers (.<name>.tmp-* and .<name>.old-* next to it), or is a
+        directory that holds one. After the delete, a new experiment that took
+        the deleted name counts too. The server does not
         delete these; the client deletes them after the request, and keeps
         them all when the list is not empty. With dryRun=true, the server
         returns the same response after the same checks and changes nothing.
@@ -11315,13 +11316,6 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: deleting workflow deployments is not allowed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: >-
-            another request deleted the experiment while the server stops it
           content:
             application/json:
               schema:
@@ -22438,10 +22432,11 @@ components:
       title: "Workflow Delete Result"
       description: >-
         What DELETE /workflow/apply/{branch} did, or would do with dryRun: the
-        experiment it deleted and the other experiments that inject files from
-        the injects directory or its staging leftovers.
+        experiment it deleted, the warnings of the stop, and the other
+        experiments that inject files from the injects directory or its staging
+        leftovers.
       type: object
-      required: [branch, dryRun, experiment, stopped, injectsDir, injectsUsedBy]
+      required: [branch, dryRun, experiment, stopped, injectsDir, injectsUsedBy, warnings]
       properties:
         branch:
           title: "Branch"
@@ -22479,6 +22474,17 @@ components:
           type: array
           items:
             type: string
+        warnings:
+          title: "Warnings"
+          description: >-
+            Warnings of the stop. Empty when the request stopped no experiment,
+            or when minimega killed the VMs. When minimega could not kill them
+            and phenix marked the experiment stopped, one text says so: you
+            must then clear those VMs in minimega by hand.
+          type: array
+          items:
+            type: string
+          example: []
     Options:
       title: "Options"
       description: "The server-side settings that clients read."
