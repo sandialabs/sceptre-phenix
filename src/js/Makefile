@@ -52,9 +52,10 @@ help:
 
 all: dist
 
+# In the dev container, node_modules is a mount point: rm can only empty it.
 clean:
 	$(RM) -r dist
-	$(RM) -r node_modules
+	$(RM) -r node_modules || { mountpoint -q node_modules && left=$$(ls -A node_modules) && [ -z "$$left" ]; }
 
 install:
 	$(call check-command,npm,Please install Node.js and npm (https://nodejs.org))
