@@ -234,25 +234,26 @@ describe('compareDocuments', () => {
     expect(texts({ ...BASE, layers: placeholderLayers() }, BASE)).toEqual([]);
   });
 
-  // phenix looks an annotation up by its key, so a key with no value counts.
-  test.each([[null], [[]], [{}], [{ a: null }]])(
-    'an annotation with the value %j counts',
-    (value) => {
-      const annotated = (annotations) => {
-        const doc = deepCopy(BASE);
+  // phenix looks some annotations and labels up by their key only, so a key
+  // with no value counts.
+  test.each(
+    ['annotations', 'labels'].flatMap((map) =>
+      [null, [], {}, { a: null }].map((value) => [map, value]),
+    ),
+  )('a key of %s with the value %j counts', (map, value) => {
+    const withMap = (entries) => {
+      const doc = deepCopy(BASE);
 
-        doc.nodes.find(({ id }) => id === device(0)).device.spec.annotations =
-          annotations;
+      doc.nodes.find(({ id }) => id === device(0)).device.spec[map] = entries;
 
-        return doc;
-      };
+      return doc;
+    };
 
-      expect(
-        texts(annotated(undefined), annotated({ 'phenix/flag': value })),
-      ).toEqual(['1 node changed settings']);
-      expect(texts(annotated(null), annotated({}))).toEqual([]);
-    },
-  );
+    expect(texts(withMap(undefined), withMap({ key: value }))).toEqual([
+      '1 node changed settings',
+    ]);
+    expect(texts(withMap(null), withMap({}))).toEqual([]);
+  });
 
   test('what the server stamps, the view and the order of the lists do not count', () => {
     const from = {

@@ -10,9 +10,11 @@ function isEmpty(value) {
   return Object.keys(value ?? {}).length === 0;
 }
 
+// The maps in which phenix looks for a key, whatever its value is.
+const KEYED = ['annotations', 'labels'];
+
 // A JSON value without its empty parts: null, and a list or an object that
-// holds nothing, are the same as no value. The values of annotations stay,
-// because phenix looks for the key of an annotation.
+// holds nothing, are the same as no value. The entries of KEYED maps stay.
 function withoutEmpty(value) {
   if (Array.isArray(value)) {
     return value.length > 0 ? value.map(withoutEmpty) : undefined;
@@ -25,7 +27,7 @@ function withoutEmpty(value) {
   const entries = Object.entries(value)
     .map(([key, part]) => [
       key,
-      key === 'annotations' && !isEmpty(part) ? part : withoutEmpty(part),
+      KEYED.includes(key) && !isEmpty(part) ? part : withoutEmpty(part),
     ])
     .filter(([, part]) => part !== undefined);
 
