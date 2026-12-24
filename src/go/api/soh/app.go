@@ -803,6 +803,16 @@ func metadataStrings(val any) []string {
 	return items
 }
 
+// storeStatus makes status the status of the soh app in exp and in the store.
+// The stored write keeps the rest of the stored status, which is newer than
+// the one of exp when the experiment stops during the checks.
+func storeStatus(exp *types.Experiment, status map[string]any) {
+	exp.Status.SetAppStatus(appName, status)
+
+	stored := *exp // UpdateStatus replaces the status of stored, not of exp
+	_ = stored.UpdateStatus(func(s ifaces.ExperimentStatus) { s.SetAppStatus(appName, status) })
+}
+
 func (s SOH) writeResults(exp *types.Experiment) {
 	// we do this to make sure we don't overwrite the `initialized` status
 	status := make(map[string]any)
@@ -822,8 +832,7 @@ func (s SOH) writeResults(exp *types.Experiment) {
 		status["packetCapture"] = s.packetCapture
 	}
 
-	exp.Status.SetAppStatus("soh", status)
-	_ = exp.WriteToStore(true)
+	storeStatus(exp, status)
 }
 
 // writeRunFinished marks the app initialized and records the finished run:
@@ -850,6 +859,5 @@ func (s SOH) writeRunFinished(ctx context.Context, exp *types.Experiment, starte
 
 	status[statusHistory] = history
 
-	exp.Status.SetAppStatus("soh", status)
-	_ = exp.WriteToStore(true)
+	storeStatus(exp, status)
 }

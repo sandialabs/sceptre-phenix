@@ -599,7 +599,7 @@ func updateFromWorkflow(
 	if err := cache.LockExperimentForUpdate(expName); err != nil {
 		err := weberror.NewWebError(err, "unable to update experiment %s", expName)
 
-		return err.SetStatus(http.StatusInternalServerError)
+		return err.SetStatus(http.StatusConflict)
 	}
 
 	defer cache.UnlockExperiment(expName)
@@ -626,14 +626,17 @@ func updateFromWorkflow(
 	_ = exp.Spec.SetVLANRange(spec.VLANMin(), spec.VLANMax(), true)
 	exp.Spec.SetUseGREMesh(spec.UseGREMesh)
 
-	if err := exp.WriteToStore(false); err != nil {
-		err := weberror.NewWebError(err, "unable to write updated experiment %s", expName)
+	if err := experiment.SaveStopped(exp); err != nil {
+		status := http.StatusInternalServerError
+		if experimentBusy(err) || errors.Is(err, store.ErrConflict) {
+			status = http.StatusConflict
+		}
 
-		return err.SetStatus(http.StatusInternalServerError)
+		return weberror.NewWebError(err, "unable to write updated experiment %s", expName).SetStatus(status)
 	}
 
 	if err := experiment.Reconfigure(context.Background(), expName); err != nil {
-		return weberror.NewWebError(err, "unable to reconfigure updated experiment %s", expName)
+		return reconfigureWebError(err, expName)
 	}
 
 	if action == workflow.ActionRestart || action == workflow.ActionUpdateAndStart {
@@ -866,6 +869,11 @@ func upsertWorkflowConfig(src []byte, u configUpsert) (*store.Config, error) {
 
 			if werr := baseDirWebError(err); werr != nil {
 				return nil, werr
+			}
+
+			if experimentBusy(err) {
+				return nil, weberror.NewWebError(err, "unable to update config %s", name).
+					SetStatus(http.StatusConflict)
 			}
 
 			return nil, configStoreError(err, "unable to update config %s", name)

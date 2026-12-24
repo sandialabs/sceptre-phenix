@@ -565,7 +565,8 @@ paths:
       summary: Update existing phenix config
       description: >
         Updates the config. A body that names another kind or `metadata.name`
-        renames the config of the path. Needs `configs` `update` on the config
+        renames the config of the path. A rename to the `Kind/name` of another
+        stored config is refused (409). Needs `configs` `update` on the config
         of the path and, for a rename, `update` and `create` on the new
         `Kind/name`. A User config keeps its stored `password` and `tokens`,
         whatever the body holds; the users routes change them. The server
@@ -574,7 +575,9 @@ paths:
         whose `spec.baseDir` is new or changed, also by a rename, and is not a
         folder inside `<base-dir.phenix>/experiments` gets 400 (code
         `invalid_request`). An update can keep a stored base directory that
-        is outside that folder.
+        is outside that folder. The config of an Experiment that runs, starts
+        or stops cannot be updated (409). An Experiment keeps its stored
+        `status`, whatever the body holds.
 
         A rename or kind change of a Topology removes the Builder documents
         published under its old name, as a delete does. Its `builder-doc`
@@ -667,10 +670,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            the config is of an Experiment that runs, starts or stops, or the
+            body renames the config to the `Kind/name` of another stored
+            config. These errors leave everything unchanged. Also an Experiment
+            that starts while its apps are configured, which comes after the
+            config was stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "412":
           description: >-
             the config is no longer at the `If-Match` revision, or does not
-            exist, or, for a User config, it changed while the update ran.
+            exist, or, for a User or Experiment config or a rename or change
+            of kind, it changed while the update ran. An Experiment can also
+            change as phenix stores it again after its apps are configured.
+            The new config is then stored already.
             `metadata.revision` holds its current revision.
           content:
             application/json:
@@ -4943,7 +4960,19 @@ paths:
         names a stage, the server first checks that the stage can run: the
         running stage needs a running experiment, and it does not apply to
         the default apps. Without `stage`, these errors come only on the
-        websocket. Needs the `experiments/trigger` `create` permission.
+        websocket. The server keeps a start, a stop, or a config update that
+        occurs during the stage. But when the stage and another process
+        change the status of the same app, the server stores the status from
+        the stage. At the end of a `post-start` stage, the server stores the
+        status of the app, also when the stage did not change it. A start or
+        a stop that is still in progress can replace what the stage stored.
+        When the stage and another process change the experiment spec in
+        different ways, the server keeps the stored spec, and the app ends
+        with an `error` that gives this cause. This error also comes only on
+        the websocket, not as a 409, because the request has its answer
+        before the stage runs. When a stage fails, the server does not store
+        its spec changes.
+        Needs the `experiments/trigger` `create` permission.
 
         The name `all` runs the stage in each experiment for which the role
         has that permission, as `phenix experiment trigger all <stage>` does;
@@ -11005,15 +11034,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: another request created the config before this request stored it
+          description: >-
+            another request created the config before this request stored it, or
+            the config is of an Experiment that runs, starts or stops
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "412":
           description: >-
-            a User config changed while the update ran (`metadata.revision`
-            holds its current revision)
+            a User or Experiment config changed while the update ran
+            (`metadata.revision` holds its current revision)
           content:
             application/json:
               schema:
@@ -11219,9 +11250,16 @@ paths:
             planned action differs from expect, with nothing changed; or another
             request is starting or stopping the experiment while the plan is
             carried out, which comes after changes were made when it happens as
-            the experiment is started after a create, update or stop. Also an
+            the experiment is started after a create, update or stop, or
+            another request is updating or deleting the experiment. Also an
             experiment that another request started or stopped while the plan
-            is carried out, so it already runs or does not run
+            is carried out, so it already runs or does not run. An experiment to
+            update that is starting, or that another process started after the
+            plan was made, is not changed, but one that starts while its apps
+            are configured already has the new settings. Also an experiment
+            that another process changes as phenix stores the new settings,
+            which are then not stored, or as phenix stores it again after its
+            apps are configured, when it already has them
           content:
             application/json:
               schema:
@@ -11801,6 +11839,8 @@ paths:
             publication. Or an included topology now defines a hostname that the
             published topology also defines. Or a stage failed on such a
             conflict after the server wrote earlier stages (a `partial` result).
+            The experiment stage also fails so when the experiment runs, starts
+            or stops, or when another request holds it locked.
           content:
             application/json:
               schema:

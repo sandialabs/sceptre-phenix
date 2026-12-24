@@ -15,7 +15,7 @@ const HeaderRevision = "X-Phenix-Revision"
 var ErrBadIfMatch = errors.New("malformed entity tag list")
 
 // ETag returns the strong entity tag naming a config revision, or "" for
-// revision 0 (a config not written since revisions were added).
+// revision 0 (a config that has no revision).
 func ETag(rev uint64) string {
 	if rev == 0 {
 		return ""

@@ -94,6 +94,11 @@ If someone else saves the config while you're in `phenix config edit`, your
 save is refused with
 `<kind/name> changed while you edited it, so run phenix config edit again`.
 
+phēnix also sets the `status` of an [Experiment](#experiment), so an update of
+its config keeps the stored `status`. It refuses to update the config of an
+experiment that is starting, running or stopping. To edit the config of a
+running experiment anyway, use `phenix config edit --force`.
+
 ## Applying Files
 
 [phenix config apply](cli/config.md#phenix-config-apply) creates the configs

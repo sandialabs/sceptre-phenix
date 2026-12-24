@@ -302,14 +302,14 @@ func TestBridgeCheckRefusesWhenTheStoreCannotList(t *testing.T) { //nolint:paral
 	}
 }
 
-// The update hook refuses to change a running experiment.
-func TestUpdateHookRefusesARunningExperiment(t *testing.T) { //nolint:paralleltest // replaces the package store
+// The replace hook refuses an update that replaces a running experiment.
+func TestReplaceHookRefusesARunningExperiment(t *testing.T) { //nolint:paralleltest // replaces the package store
 	storetest.Use(t)
 
 	c := hookConfig("exp", map[string]any{"experimentName": "exp"}, map[string]any{"startTime": stopTestStart})
 
-	if err := experimentConfigHook(t.Context(), "update", c); err == nil || err.Error() != "cannot update running experiment" {
-		t.Errorf("experimentConfigHook(update, running) error = %v, want %q", err, "cannot update running experiment")
+	if err := experimentConfigHook(t.Context(), "replace", c); err == nil || err.Error() != "cannot update running experiment" {
+		t.Errorf("experimentConfigHook(replace, running) error = %v, want %q", err, "cannot update running experiment")
 	}
 }
 

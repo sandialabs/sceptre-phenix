@@ -736,11 +736,11 @@ func UpdateConfig(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			audit.Failure(r, audit.ConfigUpdate, "updating config failed", updated, err)
 
-			return weberror.NewWebError(
-				err,
-				"unable to reconfigure updated experiment %s",
-				c.Metadata.Name,
-			)
+			if errors.Is(err, store.ErrConflict) {
+				return conflictWebError(err, c.FullName())
+			}
+
+			return reconfigureWebError(err, c.Metadata.Name)
 		}
 	}
 
@@ -969,9 +969,29 @@ func updateConfigWebError(err error, name string, src []byte) error {
 			WithMetadata("validation", cause.Error(), true)
 	case errors.Is(err, experiment.ErrBaseDirOutside):
 		return baseDirWebError(err)
+	case experimentBusy(err), errors.Is(err, store.ErrExist):
+		return weberror.NewWebError(err, "unable to update config %s", name).SetStatus(http.StatusConflict)
 	default:
 		return weberror.NewWebError(err, "unable to update config %s", name)
 	}
+}
+
+// experimentBusy reports whether err refuses an update of an experiment
+// because it runs, starts or stops.
+func experimentBusy(err error) bool {
+	return errors.Is(err, experiment.ErrUpdateRunning) || errors.Is(err, experiment.ErrExperimentStarting)
+}
+
+// reconfigureWebError is the answer when the configure stage of the updated
+// experiment name fails with err: 409 when the experiment runs, starts, stops
+// or changed as it was stored, else 400.
+func reconfigureWebError(err error, name string) *weberror.WebError {
+	werr := weberror.NewWebError(err, "unable to reconfigure updated experiment %s", name)
+	if experimentBusy(err) || errors.Is(err, store.ErrConflict) {
+		return werr.SetStatus(http.StatusConflict)
+	}
+
+	return werr
 }
 
 // baseDirWebError is the 400 for an experiment whose base directory the web API
@@ -987,8 +1007,8 @@ func baseDirWebError(err error) *weberror.WebError {
 }
 
 // setRevisionHeaders names a config revision in the ETag and
-// X-Phenix-Revision headers; revision 0 (a config not written since revisions
-// were added) sets neither.
+// X-Phenix-Revision headers; revision 0 (a config that has no revision) sets
+// neither.
 func setRevisionHeaders(w http.ResponseWriter, revision uint64) {
 	if revision == 0 {
 		return

@@ -1320,6 +1320,12 @@ func newExperimentReconfigureCmd() *cobra.Command {
 				}
 
 				err := experiment.Reconfigure(ctx, exp.Metadata.Name)
+				if errors.Is(err, experiment.ErrUpdateRunning) || errors.Is(err, experiment.ErrExperimentStarting) {
+					plog.Warn(plog.TypeSystem, "not reconfiguring busy experiment", "exp", exp.Metadata.Name, "err", err)
+
+					continue
+				}
+
 				if err != nil {
 					err := util.HumanizeError(
 						err,
@@ -1473,6 +1479,10 @@ func triggerExperimentApps(
 		}
 
 		err := experiment.Trigger(ctx, exp.Metadata.Name, stage, apps...)
+		if errors.Is(err, store.ErrConflict) {
+			return fmt.Errorf("unable to trigger the %s stage for apps in the %s experiment: %w", stage, exp.Metadata.Name, err)
+		}
+
 		if err != nil {
 			err := util.HumanizeError(
 				err,

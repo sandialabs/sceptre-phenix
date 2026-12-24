@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 
@@ -8,6 +9,8 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"phenix/app"
+	"phenix/store"
+	putil "phenix/util"
 	"phenix/util/pubsub"
 )
 
@@ -62,6 +65,51 @@ func TestTriggerExperimentAppsStage(t *testing.T) {
 			ignoreError := cmpopts.IgnoreFields(app.TriggerPublication{}, "Error")
 			if diff := cmp.Diff(tc.want, got, ignoreError); diff != "" {
 				t.Errorf("POST trigger%s publications mismatch (-want +got):\n%s", tc.query, diff)
+			}
+		})
+	}
+}
+
+// A trigger whose changes conflict with another change of the experiment publishes the cause. Each other error is
+// published as a reference to the error log.
+//
+//nolint:paralleltest // replaces the store and subscribes to the trigger topic
+func TestTriggerExperimentAppsPublishesAConflict(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		err           error
+		wantHumanized bool
+	}{
+		{name: "a conflict", err: store.ErrConflict},
+		{name: "another error", err: errors.New("store offline"), wantHumanized: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			useTestStore(t, namedExperiment(t, "exp", ""))
+			failTestStore(t, "update", "Experiment", tc.err)
+
+			ch := pubsub.Subscribe("trigger-app")
+			t.Cleanup(func() { pubsub.Unsubscribe("trigger-app", ch) })
+
+			req := roleRequest(http.MethodPost, "/?apps=ntp&stage=configure", "", map[string]string{"name": "exp"},
+				testRole("experiments/trigger", "create", "exp"))
+
+			if got, rec := serveHandler(TriggerExperimentApps, req); got.Status != http.StatusNoContent {
+				t.Fatalf("POST trigger = %+v, want 204: %s", got, rec.Body)
+			}
+
+			var pub app.TriggerPublication
+			for pub.Error == nil { // only the publication of the failure has an error
+				pub, _ = receiveTrigger(t, ch).(app.TriggerPublication)
+			}
+
+			if !errors.Is(pub.Error, tc.err) {
+				t.Errorf("published error = %v, want it to wrap %v", pub.Error, tc.err)
+			}
+
+			// the broker sends the description of a humanized error, and the text of each other error
+			var humanized *putil.HumanizedError
+			if got := errors.As(pub.Error, &humanized); got != tc.wantHumanized {
+				t.Errorf("published error %v is humanized = %t, want %t", pub.Error, got, tc.wantHumanized)
 			}
 		})
 	}
