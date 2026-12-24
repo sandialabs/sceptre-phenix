@@ -289,7 +289,7 @@
           Change keyboard shortcuts
         </button>
         <p id="settings-keys-hint" class="builder-hint">
-          Choose other keys for any command, or none.
+          Choose other keys for most commands, or none.
         </p>
       </div>
 
