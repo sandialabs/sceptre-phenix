@@ -136,29 +136,19 @@ tags:
     description: Workflow config upserts and applies, and the server options clients read
   - name: Builder
     description: >
-      Builder drafts, snapshots, generation and publication. Every operation
-      needs the one Builder permission: the verb `use` on the resource
-      `builder`. A role that holds it may read, change and delete every
-      draft, template, icon and layer set, whoever made them. No permission
-      applies to one draft, template, icon or layer set. Some operations read
-      or write phenix configs: publish, import, export, sources, packages,
-      preflight checks and published documents. Each of these operations
-      also needs the config permissions that its description names.
+      Builder drafts and their snapshots, import and publication, and the icon,
+      template and layer set libraries. Every operation needs `builder` `use`.
+      A role that has it may read, change and delete every draft, template,
+      icon and layer set, whoever made it. An operation that reads or writes
+      phēnix configs also needs the config permissions that its description
+      names.
 
-      The icon library belongs to the server. Each icon has a name that is
-      unique, ignoring case. Any caller may rename or delete an uploaded
-      icon. No caller may rename or delete an icon of the server template
-      files.
+      All users share the icon, template and layer set libraries of the server.
+      Built-in items and the items of the server template files are read-only.
 
-      The template library belongs to the server. Built-in templates and the
-      items of the server template files are read only.
-
-      Every response of a Builder operation carries
-      `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`,
-      whatever its status, 304 included.
-
-      `OPTIONS` on the path of any Builder operation answers 204 with the
-      `Allow` header of that path. It reads and changes nothing.
+      Every response, of any status, has `X-Content-Type-Options: nosniff` and
+      `Cache-Control: no-store`. `OPTIONS` on a Builder path answers 204 with
+      the `Allow` header of that path.
   - name: State of Health
     description: State of health across experiments
   - name: Settings
@@ -11280,7 +11270,7 @@ paths:
         - Schemas
       summary: Get the JSON Schema of Builder documents
       description: >
-        Requires `builder` `use`.
+        Needs `builder` `use`.
       operationId: getBuilderSchema
       responses:
         "200":
@@ -11302,20 +11292,20 @@ paths:
         - Schemas
       summary: Get the JSON Schema of Builder template files
       description: >
-        Requires `builder` `use`, as the document schema does. A template file
-        holds one collection of device templates, in YAML or JSON. The Node
-        Templates tab exports and imports this file. At start, phenix reads
-        the template files in its template directory
-        (`--base-dir.builder-templates`) as read-only server collections.
+        A template file contains one collection of device templates, in YAML or
+        JSON. The Node Templates tab exports and imports it. At start, phēnix
+        reads the template files in its template directory
+        (`--base-dir.builder-templates`) as read-only collections. Needs
+        `builder` `use`.
       operationId: getBuilderTemplateFileSchema
       responses:
         "200":
           description: >
             The complete JSON Schema (draft 2020-12) of a template file
             (`$id` `https://phenix.sandia.gov/schemas/builder/templates/v1`).
-            Each property has a title, a description and examples. phenix also
-            checks two rules outside the schema: template names are different,
-            ignoring case, and icons are PNG images that phenix accepts.
+            Each property has a title, a description and examples. phēnix also
+            checks two rules outside the schema: template names differ,
+            ignoring case, and icons are PNG images that it accepts.
           content:
             application/json:
               schema:
@@ -11330,21 +11320,20 @@ paths:
         - Schemas
       summary: Get the JSON Schema of Builder layer set files
       description: >
-        Requires `builder` `use`, as the document schema does. A layer set
-        file holds one layer set, in YAML or JSON, with copies of the custom
-        icons that it names. The Layers tab of the Drafts page downloads and
-        uploads this file.
+        A layer set file contains one layer set, in YAML or JSON, with copies
+        of the custom icons that it names. The Layers tab of the Drafts page
+        downloads and uploads it. Needs `builder` `use`.
       operationId: getBuilderLayerSetFileSchema
       responses:
         "200":
           description: >
             The complete JSON Schema (draft 2020-12) of a layer set file
             (`$id` `https://phenix.sandia.gov/schemas/builder/layersets/v1`).
-            Each property has a title, a description and examples. phenix also
-            checks rules outside the schema. Layer IDs are different. Node
-            matcher patterns are regular expressions without nested repeats,
-            with at most 3 `*`, `+` or `{n,}` repeats. Icons are PNG images
-            that phenix accepts.
+            Each property has a title, a description and examples. phēnix also
+            checks rules outside the schema: layer IDs differ, node matcher
+            patterns are regular expressions without nested repeats and with at
+            most 3 `*`, `+` or `{n,}` repeats, and icons are PNG images that it
+            accepts.
           content:
             application/json:
               schema:
@@ -11359,20 +11348,20 @@ paths:
         - Schemas
       summary: Get the JSON Schema of Builder packages
       description: >
-        Requires `builder` `use`. A Builder package is one JSON or YAML file
-        that `POST /builder/package` makes. It holds a Builder document, what
-        the diagram needs on a phenix server, and, when selected, the Scenario
-        and Topology configs and custom icons that the document names.
+        A Builder package is one JSON or YAML file that `POST /builder/package`
+        makes. It contains a Builder document, what the diagram needs on a
+        phēnix server and, when selected, the Scenario and Topology configs and
+        the custom icons that the document names. Needs `builder` `use`.
       operationId: getBuilderPackageSchema
       responses:
         "200":
           description: >
             The complete JSON Schema (draft 2020-12) of a package (`$id`
-            `https://phenix.sandia.gov/schemas/builder/package/v1`). It holds
+            `https://phenix.sandia.gov/schemas/builder/package/v1`), with
             the definitions of the document schema. Each property has a title,
-            a description and examples. phenix also checks, outside the
-            schema, that the requirements name each carried config. It also
-            checks what the document schema cannot express.
+            a description and examples. phēnix also checks that the
+            requirements name each config in the package, and the document
+            rules that a schema cannot express.
           content:
             application/json:
               schema:
@@ -11386,11 +11375,11 @@ paths:
         - Builder
       summary: List Builder drafts
       description: >
-        Requires `builder` `use`. Returns every draft, newest change first,
-        each with its creator. It lists separately, as damaged, the drafts
-        whose metadata this server cannot read (such as drafts that a newer
-        phenix wrote), which a caller can delete but not open. No row has
-        `experiment`. `limits` gives the most drafts the server holds.
+        Lists every draft, most recently changed first. A listed draft has no
+        `document`, `history` or `experiment`. `damaged` lists the drafts whose
+        metadata this server cannot read, such as drafts that a newer phēnix
+        wrote. A caller can delete such a draft, but not open it. Needs
+        `builder` `use`.
       operationId: getBuilderDrafts
       responses:
         "200":
@@ -11408,15 +11397,12 @@ paths:
         - Builder
       summary: Create a Builder draft
       description: >-
-        Requires `builder` `use`. Creates a draft whose first snapshot holds the
-        document, with the caller as its creator, and publishes nothing. The server
-        writes the draft and its document in one transaction, so a refused request
-        stores nothing.
+        Creates a draft with the document as its first snapshot and the caller
+        as its creator. A refused request stores nothing. The response has no
+        document: its `stamp` has the `metadata` values that the server set.
 
-        The `sourceToken` and `forkOf` fields of the body give the permission and
-        status rules of each source, and `document` tells how the server stamps the
-        document `metadata`. The response has no document, and its `stamp` holds the
-        stamped values.
+        Needs `builder` `use`. A draft opened from a published document or a
+        Builder file also needs the permissions that `sourceToken` gives.
       operationId: postBuilderDrafts
       requestBody:
         required: true
@@ -11457,10 +11443,9 @@ paths:
         "413":
           description: >
             The request body or the document is larger than the size limits
-            of the server. Or the server holds `limits.drafts` drafts (2000),
-            the most it holds, damaged drafts included (`draft.limit`). The
-            message then says to delete drafts or to run Clean up in the
-            Builder settings (POST /builder/cleanup).
+            of the server. Or the server has 2000 drafts, the most it keeps,
+            damaged drafts included (`draft.limit`). Delete drafts, or run
+            POST /builder/cleanup.
           content:
             application/json:
               schema:
@@ -11477,11 +11462,11 @@ paths:
         - Builder
       summary: Get a Builder draft with its current document
       description: >
-        Requires `builder` `use`. `experiment` names an experiment that the
-        draft published. For a draft opened from a published diagram, it can
-        also name an experiment that the diagram published. It is present
-        while that experiment exists and
-        the caller holds `experiments` `get` for it.
+        Returns the draft with its history and the document of its current
+        snapshot. `experiment` names an experiment that the draft published or,
+        for a draft opened from a published diagram, that the diagram
+        published. It is present while that experiment exists and the caller
+        has `experiments` `get` for it. Needs `builder` `use`.
       operationId: getBuilderDraft
       responses:
         "200":
@@ -11504,9 +11489,10 @@ paths:
         - Builder
       summary: Delete a Builder draft
       description: >
-        Requires `builder` `use`. Deletes any draft, also a damaged one, and
-        changes no published config. A delete during a publication of the
-        draft waits for it to end, then answers 412 with the new ETag.
+        Deletes the draft and its history. A damaged draft can also be deleted.
+        Published configs do not change. A delete during a publication of the
+        draft waits for it, then gets 412 with the new ETag. Needs `builder`
+        `use`.
       operationId: deleteBuilderDraft
       parameters:
         - $ref: "#/components/parameters/BuilderIfMatch"
@@ -11524,9 +11510,8 @@ paths:
         "412":
           description: >
             The If-Match header does not name the current revision of the
-            draft (`draft.stale`). The response carries its current ETag. The
-            listing does the same for a draft whose metadata this server can
-            no longer read, because the server cannot read such a draft alone.
+            draft (`draft.stale`). The response has the current ETag. For a
+            damaged draft, GET /builder/drafts also gives it.
           headers:
             ETag:
               $ref: "#/components/headers/BuilderETag"
@@ -11544,8 +11529,8 @@ paths:
         - Builder
       summary: List the snapshots of a Builder draft
       description: >
-        Requires `builder` `use`. The list starts with the oldest
-        snapshot. `cursor` is the index of the current snapshot.
+        Lists the snapshots of the draft, oldest first, without their
+        documents. Needs `builder` `use`.
       operationId: getBuilderDraftSnapshots
       responses:
         "200":
@@ -11568,16 +11553,16 @@ paths:
         - Builder
       summary: Save a Builder draft
       description: >
-        Requires `builder` `use`. Appends the document as a new snapshot,
-        discards the snapshots after the cursor (the redo branch), and moves
-        the cursor to the new one. A draft keeps at most 50 snapshots of at
-        most 50 MiB in total; the server removes the oldest to make room.
+        Saves the document as a new snapshot after the current one, deletes the
+        newer snapshots (the redo branch), and makes the new snapshot current.
+        A draft keeps at most 50 snapshots and 50 MiB of history: the server
+        deletes the oldest to make room.
 
-        The server stamps the document's `metadata`, and replaces the values
-        sent: `createdBy` and `createdAt` from the draft create, `updatedBy`
-        and `updatedAt` as the caller and the current time. A value that is
-        not valid gets 422. The response has no document; its `stamp` holds
-        the four values written.
+        The server replaces the `metadata` values sent: `createdBy` and
+        `createdAt` with those of the draft, `updatedBy` and `updatedAt` with
+        the caller and the current time. A value sent that is not valid gets
+        422. The response has no document: its `stamp` has the four values.
+        Needs `builder` `use`.
       operationId: postBuilderDraftSnapshots
       parameters:
         - $ref: "#/components/parameters/BuilderIfMatch"
@@ -11618,7 +11603,7 @@ paths:
       - $ref: "#/components/parameters/BuilderDraftID"
       - name: snapshot
         in: path
-        description: snapshot ID, or `current` for the snapshot that the cursor identifies
+        description: snapshot ID, or `current` for the current snapshot
         required: true
         example: current
         schema:
@@ -11628,7 +11613,7 @@ paths:
         - Builder
       summary: Get one snapshot of a Builder draft with its document
       description: >
-        Requires `builder` `use`.
+        Needs `builder` `use`.
       operationId: getBuilderDraftSnapshot
       responses:
         "200":
@@ -11651,12 +11636,10 @@ paths:
         - Builder
       summary: Delete one snapshot of a Builder draft
       description: >
-        Requires `builder` `use`. Removes the
-        snapshot from the history and deletes its content. A caller cannot
-        delete the snapshot that the cursor identifies (the current version).
-        The cursor stays on it. When the last publication names the deleted
-        snapshot, the publication record stays, and the draft is then
-        `dirty`.
+        Deletes the snapshot from the history of the draft. The current
+        snapshot cannot be deleted (409). When the last publication was of the
+        deleted snapshot, the draft keeps its `publication` and stays `dirty`.
+        Needs `builder` `use`.
       operationId: deleteBuilderDraftSnapshot
       parameters:
         - $ref: "#/components/parameters/BuilderIfMatch"
@@ -11678,7 +11661,7 @@ paths:
           $ref: "#/components/responses/BuilderNotFound"
         "409":
           description: >
-            The snapshot is the current version (`draft.snapshot.current`), or
+            The snapshot is the current snapshot (`draft.snapshot.current`), or
             the draft changed during the request (`draft.conflict`).
           content:
             application/json:
@@ -11696,7 +11679,8 @@ paths:
         - Builder
       summary: Move the cursor of a Builder draft (undo and redo)
       description: >
-        Requires `builder` `use`. The move discards no snapshot.
+        Makes another snapshot of the draft the current one, and deletes no
+        snapshot. Needs `builder` `use`.
       operationId: patchBuilderDraftCursor
       parameters:
         - $ref: "#/components/parameters/BuilderIfMatch"
@@ -11738,22 +11722,24 @@ paths:
     post:
       tags:
         - Builder
-      summary: Publish a Builder draft to phenix configs
+      summary: Publish a Builder draft to phēnix configs
       description: >-
-        Requires `builder` `use`, the caller's own `configs` `create` or `update` on
-        each target config, and `experiments` `create` or `update` for an experiment
-        target. Publishes the current snapshot of the draft as a Topology config and,
-        in `topology-experiment` mode, an Experiment config. It is the only Builder
-        operation that creates or updates configs, and the request carries only the
-        intent. A draft imported from a stored Topology or Experiment also needs
-        `configs` `get` on it and `topologies` `get` (or `experiments` `get`) on its
-        name, so that the server can check that the source did not change.
+        Publishes the current snapshot of the draft as a Topology config and,
+        in `topology-experiment` mode, an Experiment config. No other Builder
+        operation creates or updates configs. The fields of
+        BuilderPublishRequest give the scenario stage, the update rules of each
+        target and the dry run.
 
-        A repeat of a completed publication with the same If-Match gets 200 with every
-        stage skipped. When a stage fails after earlier stages wrote, the answer is 409
-        or 500 with a `partial` result, and the same request with the same If-Match
-        finishes the publication. The fields of BuilderPublishRequest give the
-        scenario stage, the update rules of each target and the dry run.
+        Needs `builder` `use`, `configs` `create` or `update` on each target
+        config, and `experiments` `create` or `update` for an experiment
+        target. A draft imported from a stored Topology or Experiment also
+        needs `configs` `get` and `topologies` `get` (or `experiments` `get`)
+        on that config, because the server checks that it did not change.
+
+        A repeat of a completed publication with the same If-Match gets 200
+        with every stage skipped. When a stage fails after earlier stages
+        wrote, the answer is 409 or 500 with a `partial` result, and the same
+        request with the same If-Match finishes the publication.
       operationId: postBuilderDraftPublish
       parameters:
         - name: If-Match
@@ -11761,8 +11747,7 @@ paths:
           description: >
             The ETag of the draft revision to publish, as for every Builder
             change (`BuilderIfMatch`). It is required except for a dry run,
-            which ignores it. A missing or malformed ETag gets 400 before the
-            body is decoded, unless the body asks for a dry run.
+            which ignores it.
           required: false
           example: '"3"'
           schema:
@@ -11813,17 +11798,16 @@ paths:
           $ref: "#/components/responses/BuilderTooLarge"
         "422":
           description: >
-            The document fails validation, or publishes something that phenix
-            refuses. Examples are an interface with no VLAN on a device that is
-            not external, and interfaces that share an IP or MAC address. A
-            hostname that phenix refuses is also an example: one character
-            long, `all`, all digits, or `phenix` on a Windows node. A device
-            setting that makes the experiment fail to start is another example
-            (`device.drives.none`, `device.ospf.missing` and
-            `device.ntp-server.invalid`). The message names them.
-            This status also applies to a scenario that the document lists and
-            that does not exist or that the caller may not read. It also applies
-            to an experiment scenario that the document does not list.
+            The document fails validation, or publishes something that phēnix
+            refuses: an interface with no VLAN on a device that is not
+            external, interfaces that share an IP or MAC address, a hostname
+            that phēnix refuses (one character long, `all`, all digits, or
+            `phenix` on a Windows node), or a device setting that stops the
+            experiment from starting (`device.drives.none`,
+            `device.ospf.missing` and `device.ntp-server.invalid`). The message
+            names them. Or a scenario that the document lists does not exist or
+            the caller may not read it, or the document does not list the
+            scenario of the experiment.
           content:
             application/json:
               schema:
@@ -11846,11 +11830,10 @@ paths:
         - Builder
       summary: Run preflight checks on a Builder draft
       description: >-
-        Requires `builder` `use` and `configs` `get`. Runs the checks that the request
-        names (see BuilderPreflightCheckName) on the current document of the draft, all
-        at the same time, and reports each as `passed`, `failed` or `unavailable` with
-        a summary and its issues. One check never stops the others, and the route
-        writes nothing and starts no VM or experiment.
+        Runs the checks that the request names (see BuilderPreflightCheckName)
+        on the current document of the draft, and reports each as `passed`,
+        `failed` or `unavailable`, with a summary and its issues. It writes
+        nothing and starts nothing. Needs `builder` `use` and `configs` `get`.
       operationId: postBuilderDraftPreflight
       requestBody:
         required: true
@@ -11881,14 +11864,11 @@ paths:
         - Builder
       summary: List the configs Builder can use as sources
       description: >
-        Requires `builder` `use` and `configs` `list`. POST /builder/generate
-        can import
-        topologies and experiments. Scenarios and images are for selection
-        only. The server filters each config by `configs` `list` for its name.
-        For topologies, experiments and scenarios, it also filters by the
-        `list` permission of that resource. A topology also reports how many
-        topologies it includes (`includeCount`), to a caller who holds
-        `configs` `get` for its name.
+        Lists the Topology and Experiment configs that POST /builder/generate
+        can import, and the Scenario and Image configs that a diagram can name.
+        The list has only the configs that the caller has `configs` `list` for
+        and, for a topology, experiment or scenario, the `list` permission of
+        that resource. Needs `builder` `use` and `configs` `list`.
       operationId: getBuilderSources
       responses:
         "200":
@@ -11907,19 +11887,18 @@ paths:
         - Builder
       summary: Import a Builder document from a Topology or Experiment config
       description: >-
-        Requires `builder` `use` and `configs` `get`. Converts a stored config
-        (`source`) or an uploaded config (`content`) into a Builder document and writes
-        nothing. A stored source also needs `configs` `get` for its name and
-        `topologies` or `experiments` `list` for it. Uploaded content needs `configs`
-        `create`, as for POST /configs, but the server keeps each `${NAME}` and
-        `${NAME:default}` placeholder as written and never reads its environment for
-        them.
+        Converts a stored config (`source`) or an uploaded config (`content`)
+        into a Builder document, and writes nothing. The server keeps each
+        `${NAME}` and `${NAME:default}` placeholder of uploaded content as
+        written. A Topology with the `builder-xml` annotation and no
+        `builder-doc` converts from its legacy diagram, as POST /builder/legacy
+        converts one. The fields of BuilderGenerateRequest give the include,
+        copy and name rules.
 
-        A Topology with the `builder-xml` annotation and no `builder-doc` converts from
-        its legacy diagram, as POST /builder/legacy converts one, and its `source` has
-        `builder` `builder-xml`. The fields of BuilderGenerateRequest give the include,
-        copy and name rules, and the `document` of BuilderGenerateResult tells what the
-        server changes.
+        Needs `builder` `use` and `configs` `get`. A stored source also needs
+        `configs` `get` for its name and `topologies` or `experiments` `list`
+        for it. Uploaded content needs `configs` `create`, as POST /configs
+        does.
       operationId: postBuilderGenerate
       requestBody:
         required: true
@@ -11958,19 +11937,20 @@ paths:
         - Builder
       summary: Convert a legacy Builder diagram into a Builder document
       description: >-
-        Requires `builder` `use`, `configs` `get` and `configs` `create`, because the
-        content can be a config file, as for POST /configs. Converts a diagram of the
-        legacy Builder (the editor that phenix had before the Builder), or a Topology
-        config that carries one in `builder-xml`, into a Builder document and writes
-        nothing.
+        Converts a diagram of the legacy Builder (the editor that phēnix had
+        before Builder), or a Topology config that has one in `builder-xml`,
+        into a Builder document, and writes nothing. Needs `builder` `use`,
+        `configs` `get` and `configs` `create`, because the content can be a
+        config, as for POST /configs.
 
-        For a diagram alone, its node settings are the nodes, and its `$NAME`
-        placeholders get values from its own variables and the legacy defaults. Its
-        source is `manual`, so a draft made from it publishes a new topology. For a
-        Topology, its spec defines every node, and the diagram only places the nodes,
-        matched by hostname. The response then has its `source`, with `stored` false.
-        The server reads from the store only the topologies that a topology includes,
-        and keeps each `${NAME}` placeholder as written.
+        For a diagram alone, its node settings become the nodes, and its
+        `$NAME` placeholders get values from its own variables and the legacy
+        defaults. The source of the document is `manual`, so a draft made from
+        it publishes a new topology. For a Topology, the spec defines every
+        node, and the diagram only places the nodes, by hostname. The response
+        then has `source`, with `stored` false, and each `${NAME}` placeholder
+        stays as written. From the config store, the server reads only the
+        topologies that the Topology includes.
       operationId: postBuilderLegacy
       requestBody:
         required: true
@@ -11999,32 +11979,22 @@ paths:
     post:
       tags:
         - Builder
-      summary: Export a Builder document as the Topology config Publish writes
+      summary: Export a Builder document as a Topology config
       description: >
-        Projects the document onto the phenix Topology config that a publish of
-        it would write, and returns that config as YAML. The operation reads
-        nothing and writes nothing. Requires `builder` `use` and `configs`
-        `get`. The server checks the document as a draft save checks it, within
-        the same size limits. The config has no `builder-doc` annotation. It
-        names the included topologies of the document in `includeTopologies`,
-        and does not merge them.
+        Returns, as YAML, the Topology config that a publish of the document
+        would write, without the `builder-doc` annotation. The config names the
+        included topologies of the document in `includeTopologies`, and does
+        not merge them. The server checks the document as it checks a draft
+        save, with the same size limits. It reads no config and writes nothing.
+        Needs `builder` `use` and `configs` `get`.
 
-        When the phenix config validation refuses the document, the answer
-        is 422, as for a publish. A publish names these reasons in this
-        order, before any other reason. First, it names interfaces without a
-        VLAN, then addresses that interfaces share. Then it names hostnames
-        that phenix refuses, then device settings that make the experiment
-        fail to start. An export names interfaces
-        without a VLAN only when a `vlan` is missing or null. It names
-        hostnames only when one is a single character, which the validation
-        also refuses. Otherwise it gives the reason of the validation.
-        `publishBlockers` reports what only a publish refuses. Examples are an
-        interface with a blank VLAN, and interfaces that share an IP or MAC
-        address. Another example is a hostname that phenix refuses only when
-        it creates an experiment (`all`, all digits, or `phenix` on a Windows
-        node). A device setting that makes the experiment fail to start is
-        also an example. One such setting is an `ntp-server` label that names
-        no interface with an address.
+        A document that the phēnix config validation refuses gets 422, as for a
+        publish. `publishBlockers` reports what only a publish refuses: an
+        interface with a blank VLAN, interfaces that share an IP or MAC
+        address, a hostname that phēnix refuses only when it creates an
+        experiment (`all`, all digits, or `phenix` on a Windows node), and a
+        device setting that stops the experiment from starting, such as an
+        `ntp-server` label that names no interface with an address.
       operationId: postBuilderExportTopology
       requestBody:
         required: true
@@ -12055,16 +12025,16 @@ paths:
         - Builder
       summary: Make a Builder package of a document
       description: >-
-        Requires `builder` `use` and `configs` `get`. Returns the package of the
-        document in the request, with the edits not saved yet: the document, the
+        Returns a package of the document in the request: the document, the
         sections that `include` names, and the requirements. It writes nothing.
+        Needs `builder` `use` and `configs` `get`.
 
         The server reads each Scenario config that the document names and, with
-        `topologies`, each included topology from the config store with the
-        permissions of the caller (`configs` `get` on it, and `scenarios` or
-        `topologies` `list`). It never reads an include that is a file path. Configs go
-        in the package without their times and `builder-*` annotations, and the package
-        never holds the content of a file, a script or an app.
+        `topologies`, each included topology from the config store, when the
+        caller has `configs` `get` on it and `scenarios` or `topologies`
+        `list`. It never reads an include that is a file path. Configs go in
+        the package without their times and `builder-*` annotations, and a
+        package never has the content of a file, a script or an app.
       operationId: postBuilderPackage
       requestBody:
         required: true
@@ -12106,12 +12076,12 @@ paths:
     post:
       tags:
         - Builder
-      summary: Check what a Builder package's diagram needs on this server
+      summary: Check the requirements of a Builder package
       description: >-
-        Requires `builder` `use` and `configs` `get`. Reports, for each requirement of
-        the package in the body, whether this server has it: `present`, `different`,
-        `missing` or `unknown`. It writes nothing, and the Builder creates a missing
-        config that the user selects through `POST /configs`.
+        Reports whether this server has each requirement of the package in the
+        body: `present`, `different`, `missing` or `unknown`. It writes
+        nothing: to create a missing config from the package, use
+        `POST /configs`. Needs `builder` `use` and `configs` `get`.
       operationId: postBuilderPackageResolve
       requestBody:
         required: true
@@ -12143,10 +12113,9 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: >-
-            The server decodes the package strictly and checks it as the package
-            schema describes. A package that does not validate, has an unknown field,
-            or carries a config with a `builder-*` annotation gets `package.invalid`,
-            with each problem in `issues`.
+            The package does not validate against the package schema, has an
+            unknown field, or has a config with a `builder-*` annotation
+            (`package.invalid`, with each problem in `issues`).
           content:
             application/json:
               schema:
@@ -12159,27 +12128,27 @@ paths:
         - Builder
       summary: Clean up Builder storage
       description: >-
-        Requires `builder` `use`, as deleting any draft does. Deletes every published,
-        unchanged draft, then removes the orphaned storage that the server also removes
-        when it starts and every hour after that. With `dryRun=true` it removes nothing,
-        and answers with what it would remove.
+        Deletes every draft that is published and not changed since, then the
+        stored documents and content that nothing references. The server also
+        deletes those when it starts and every hour after that. With
+        `dryRun=true`, it deletes nothing and returns what it would delete. The
+        request has no body. Needs `builder` `use`.
 
-        The request has no body. A draft or a record that the server could not read or
-        remove does not fail the request, and the `Warning` header then says that
-        removing some of it failed.
+        A draft or a record that the server could not read or delete does not
+        fail the request: the `Warning` header then says so.
       operationId: postBuilderCleanup
       parameters:
         - name: dryRun
           in: query
           description: >
-            `true` counts what the cleanup would remove and removes nothing.
-            The server refuses a value that is not a boolean.
+            `true` returns what the cleanup would delete, and deletes nothing.
+            A value that is not a boolean gets 400.
           required: false
           schema:
             type: boolean
       responses:
         "200":
-          description: what the cleanup removed, or would remove
+          description: what the cleanup deleted, or would delete
           headers:
             Warning:
               $ref: "#/components/headers/BuilderWarning"
@@ -12199,14 +12168,12 @@ paths:
         - Builder
       summary: List published Builder documents
       description: >
-        Requires `builder` `use` and `configs` `list`. Lists the published
-        documents that configs reference in their `builder-doc` annotation,
-        for the configs the caller may list. A topology whose annotation names
-        a Builder file (`path`) and no stored document is listed with `source`
-        `file` and the path only; the listing reads no file, so it lists the
-        row whether or not the server can use the file. A `store` row has
-        `experiment` when its publication made an experiment that still
-        exists, has the topology of the row, and that the caller may `get`.
+        Lists the published documents that configs reference in their
+        `builder-doc` annotation, for the configs that the caller may list. A
+        topology whose annotation names a Builder file (`path`) and no stored
+        document is listed with `source` `file` and the path only, whether or
+        not the server can read the file. Needs `builder` `use` and `configs`
+        `list`.
       operationId: getBuilderDocuments
       responses:
         "200":
@@ -12225,9 +12192,10 @@ paths:
         - Builder
       summary: Get a published Builder document
       description: >
-        Requires `builder` `use`, and `configs` `get` for the config that the
-        document was published to. A document that the caller may not read, or
-        that no config references any more, gets 404.
+        Returns the published document. A document that the caller may not
+        read, or that no config references any more, gets 404. Needs `builder`
+        `use`, and `configs` `get` for the config that the document was
+        published to.
       operationId: getBuilderDocument
       parameters:
         - name: document
@@ -12256,24 +12224,26 @@ paths:
         - Builder
       summary: Delete a published Builder topology
       description: >
-        Requires `builder` `use`, and `configs` `delete` for the topology.
         Deletes the Topology config that the document is current for, as
         `DELETE /configs/Topology/{name}` does, then every published document
-        of that topology. Drafts and experiments made from it do not change. A
-        document that the caller may not get, or that is no longer current
-        (the topology references another document, was published again, or
-        was deleted), gets 404. A published experiment gets 422; delete it on
-        the Experiments page. `If-Match` must name the `etag` the caller read,
-        and a topology that changed since then, in any way, gets 412 with the
-        current tag.
+        of that topology. Drafts and experiments made from it are not changed.
+        Needs `builder` `use`, and `configs` `get` and `delete` for the
+        topology.
+
+        A document that the caller may not get, or that is no longer current
+        (the topology references another document, was published again, or was
+        deleted), gets 404. The document of an experiment gets 422: delete the
+        experiment itself. `If-Match` must name the `etag` that the caller
+        read, and a topology that changed since then, in any way, gets 412 with
+        the current tag.
 
         The list does not show a document whose stored metadata this server
-        cannot read (such as one a newer phēnix wrote); the server logs its
-        ID. Deleting it removes only that record and its content, and changes
-        no config. The caller needs `configs` `get` and `delete` for the
-        config the record names, or for every config (`*/*`) when it names
-        none. `If-Match` must name the record's tag, which a 412 gives in its
-        ETag header.
+        cannot read, such as one that a newer phēnix wrote: the server logs its
+        ID. A delete of it removes only that record and its content, and
+        changes no config. It needs `configs` `get` and `delete` for the config
+        that the record names, or for every config (`*/*`) when the record
+        names none. `If-Match` must name the tag of the record, which a 412
+        gives in its ETag header.
       operationId: deleteBuilderDocument
       parameters:
         - name: document
@@ -12288,9 +12258,9 @@ paths:
         "204":
           description: >
             The server deleted the topology, or the damaged document. A
-            Warning header says that the server could not remove all of the
-            topology's published documents. The list never shows them again,
-            and a later server start removes them.
+            Warning header says that the server could not delete all the
+            published documents of the topology. The list never shows them
+            again, and a later cleanup deletes them.
           headers:
             Warning:
               $ref: "#/components/headers/BuilderWarning"
@@ -12310,24 +12280,23 @@ paths:
         - Builder
       summary: Get the Builder document a topology references
       description: >
-        Requires `builder` `use`, and `configs` `get` for the topology, which
-        says nothing about the file. Returns the document that the
-        `builder-doc` annotation of the topology names. The stored published
-        document that the annotation's `id` or `digest` names has priority.
-        Otherwise the server reads the Builder file at the annotation's
-        `path`, on every request. A topology that does not exist, that the
-        caller may not get, or that names no document gets the same 404.
+        Returns the document that the `builder-doc` annotation of the topology
+        names: the stored published document that its `id` or `digest` names,
+        or else the Builder file at its `path`, which the server reads on every
+        request. A topology that does not exist, that the caller may not get,
+        or that names no document gets the same 404. Needs `builder` `use`, and
+        `configs` `get` for the topology.
 
-        The file must be below the phenix base directory (`--base-dir.phenix`)
+        The file must be below the phēnix base directory (`--base-dir.phenix`)
         and outside the directory of the mounted VM file systems. It must be a
-        regular file of at most 5 MiB, reached through no symbolic link that
-        leaves the base directory or has an absolute target, and hold a valid
-        Builder document as JSON or YAML. A `digest` beside `path` pins the
-        file, and the server refuses a file with another digest. A caller who
-        may create or update any one topology can name any Builder file below
-        the base directory in it, and then read the file here. When the server
-        cannot use a file, the answer is a fixed sentence that names the path,
-        never what the file holds.
+        regular file of at most 5 MiB with a valid Builder document as JSON or
+        YAML, reached through no symbolic link that leaves the base directory
+        or has an absolute target. A `digest` beside `path` pins the file: the
+        server refuses a file with another digest. When the server cannot use a
+        file, the answer names the path, never the content of the file.
+
+        A caller who may create or update any one topology can name any Builder
+        file below the base directory in it, and then read the file here.
       operationId: getBuilderTopologyDocument
       parameters:
         - name: topology
@@ -12353,7 +12322,7 @@ paths:
           description: >
             The topology does not exist, the caller may not get it, or it
             references no Builder document. Or the Builder file that it names
-            does not exist on this phenix server.
+            does not exist on this server.
           content:
             application/json:
               schema:
@@ -12366,8 +12335,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: >
-            The Builder file is outside the directory that phenix reads
-            Builder files from, or phenix cannot read it. Or it is not a
+            The Builder file is outside the directory that phēnix reads
+            Builder files from, or phēnix cannot read it. Or it is not a
             regular file, or not a valid Builder document. Or it does not
             match the digest that the topology records for it.
           content:
@@ -12378,22 +12347,17 @@ paths:
     get:
       tags:
         - Builder
-      summary: List the icons of the Builder icon library
+      summary: List Builder icons
       description: >
-        Requires `builder` `use`. Returns every icon of the icon library of
-        the server, sorted by name, ignoring case, without its image. Each icon
-        has the ID of its image, its uploader, its aliases, its revision and
-        its entity tag. The aliases are the earlier names from its renames,
-        which still name it. Each icon also tells whether a caller may rename
-        or delete it. A caller may not rename or delete an icon of the server
-        template files. `GET /builder/icons/{icon}` gives the image of
-        one icon. The ID is the hash of the image, so a client needs the image
-        of an ID once. The response also tells the most icons that the
-        library holds, and the entity tag of the list. A request whose
-        `If-None-Match` names that tag (weak comparison) gets 304, with no
-        body, while the list is the same. The server sends an image only as
-        base64 inside JSON, never as an image. Every response of the icon
-        operations also carries
+        Lists every icon of the icon library, sorted by name, ignoring case,
+        without its image. `GET /builder/icons/{icon}` returns the image of one
+        icon. The `id` of an icon is the hash of its image, so a client needs
+        the image of an `id` only once. A request whose `If-None-Match` names
+        the entity tag of the list (weak comparison) gets 304 while the list is
+        the same. Needs `builder` `use`.
+
+        The server sends an image only as base64 in JSON. Each response of the
+        icon operations also has
         `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
       operationId: listBuilderIcons
       parameters:
@@ -12428,19 +12392,19 @@ paths:
     post:
       tags:
         - Builder
-      summary: Add an icon to the Builder icon library
+      summary: Add a Builder icon
       description: >
-        Requires `builder` `use`. Adds a PNG of at most 96 by 96 pixels and
-        65536 bytes, sent as base64, under a name of 1 to 64 letters, digits,
-        `_`, `@`, `.` and `-` that is not `.` or `..` and that no icon or alias
-        has, ignoring case. Only the bytes tell what the image is, and the
-        server refuses all images that are not PNG.
+        Adds a PNG of at most 96 by 96 pixels and 65536 bytes, sent as base64.
+        The name has 1 to 64 letters, digits, `_`, `@`, `.` and `-`, is not `.`
+        or `..`, and is not the name or an alias of another icon, ignoring
+        case. The library has at most 2000 icons, for all users together. Needs
+        `builder` `use`.
 
-        The server stores a clean PNG as it is and encodes any other PNG
-        again, which keeps only the pixels, so use the `data` that the
-        response returns. A name that already names an icon with the same
-        bytes gets 200 with that icon, and a name of another icon or alias
-        gets 409. The library holds at most 2000 icons, of all users together.
+        The server reads the type of the image from its bytes, and refuses each
+        image that is not a PNG. It stores a clean PNG as it is and encodes any
+        other PNG again, which keeps only the pixels, so use the `data` of the
+        response. A name that already names an icon with the same bytes gets
+        200 with that icon.
       operationId: createBuilderIcon
       requestBody:
         required: true
@@ -12469,9 +12433,8 @@ paths:
                 $ref: "#/components/schemas/BuilderIcon"
         "400":
           description: >
-            The request is malformed. Its body is not a single JSON value of
-            the expected shape (the server refuses unknown fields), or `data`
-            is missing or not base64.
+            The body is not a single JSON value of the expected shape, with no
+            unknown fields, or `data` is missing or not base64.
           content:
             application/json:
               schema:
@@ -12499,7 +12462,7 @@ paths:
         "422":
           description: >
             The name is not an icon name, the image is not a PNG or is more
-            than 96 pixels wide or high, or the library holds 2000 icons.
+            than 96 pixels wide or high, or the library already has 2000 icons.
           content:
             application/json:
               schema:
@@ -12518,11 +12481,12 @@ paths:
     get:
       tags:
         - Builder
-      summary: Read an icon of the Builder icon library
+      summary: Get a Builder icon
       description: >
-        Requires `builder` `use`. Returns the icon that the path names, with
-        its image. `name` is the current name of the icon. A request whose
-        `If-None-Match` names the icon's `etag` gets 304, with no body.
+        Returns the icon with its image. `name` is the current name of the
+        icon, also when the path names an alias. A request whose
+        `If-None-Match` names the `etag` of the icon gets 304. Needs `builder`
+        `use`.
       operationId: getBuilderIcon
       parameters:
         - name: If-None-Match
@@ -12554,15 +12518,14 @@ paths:
     put:
       tags:
         - Builder
-      summary: Rename an icon of the Builder icon library
+      summary: Rename a Builder icon
       description: >
-        Requires `builder` `use`. Gives the icon that the path names a new
-        name that no other icon or alias has, ignoring case; a change of case
-        renames it in place. The old name becomes an alias, so diagrams and
-        templates that name it still show the icon, and a rename to one of its
-        aliases makes that alias its name again. An icon keeps at most 16 old
-        names; a rename that would exceed that gets 422 and keeps them all. An
-        icon of the server template files gets 403.
+        Renames the icon. The old name becomes an alias, so diagrams and
+        templates that use it still show the icon. A rename to one of its
+        aliases makes that alias the name again, and a change of letter case
+        only adds no alias. An icon keeps at most 16 aliases: a rename past
+        that gets 422 and changes nothing. An icon of the server template files
+        gets 403. Needs `builder` `use`.
       operationId: renameBuilderIcon
       requestBody:
         required: true
@@ -12582,8 +12545,8 @@ paths:
                 $ref: "#/components/schemas/BuilderIcon"
         "400":
           description: >
-            The request is malformed. Its body is not a single JSON value of
-            the expected shape (the server refuses unknown fields).
+            The body is not a single JSON value of the expected shape, with no
+            unknown fields.
           content:
             application/json:
               schema:
@@ -12608,8 +12571,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: >
-            The new name is not an icon name, or the icon already has 16 old
-            names.
+            The new name is not an icon name, or the icon already has 16
+            aliases.
           content:
             application/json:
               schema:
@@ -12617,16 +12580,15 @@ paths:
     delete:
       tags:
         - Builder
-      summary: Delete an icon from the Builder icon library
+      summary: Delete a Builder icon
       description: >
-        Requires `builder` `use`. Deletes the icon that the path names, by its
-        name or an alias, with all its aliases. Diagrams and templates that
-        name it show their built-in icon, and a downloaded document keeps its
-        own copy. An icon of the server template files gets 403. `If-Match`
-        must name the icon's `etag`; a stale tag, also one from before a
-        rename, gets 412 with the current tag. The server also removes a
-        record of that name that it cannot read, whose tag is that of its
-        record revision.
+        Deletes the icon and all its aliases. Nodes and templates that use it
+        show their built-in icon, and a downloaded document keeps its own copy.
+        An icon of the server template files gets 403. `If-Match` must name the
+        `etag` of the icon: another tag, also one from before a rename, gets
+        412 with the current tag. The server also deletes a record of that name
+        that it cannot read, whose tag is that of its record revision. Needs
+        `builder` `use`.
       operationId: deleteBuilderIcon
       parameters:
         - $ref: "#/components/parameters/BuilderIconIfMatch"
@@ -12655,34 +12617,28 @@ paths:
         - Builder
       summary: List the device templates
       description: >
-        Requires `builder` `use`. Returns the template library of the
-        server, the built-in templates and the collections of the template
-        files of the server. Every caller gets the same response. A template
-        names its custom icon, which the icon library resolves.
+        Returns the template library of the server, the built-in templates and
+        the collections of the server template files. Every caller gets the
+        same response. Needs `builder` `use`.
 
-        `templates` and `collections` are the template library of the server
-        (`source` `library`), in the order that callers added their items.
-        Every
-        user with Builder access changes the same library: no item has an
-        owner. A server whose library never changed has an empty library.
-        When this server cannot read the library record, the response has
-        `damaged` true and none of its items. The server then refuses every
-        change of it with 409.
+        `templates` and `collections` are the library (`source` `library`), in
+        the order that callers added them. All users change the same library,
+        and no item has an owner. When this server cannot read the library
+        record, `damaged` is true, the response has none of its items, and each
+        change of it gets 409.
 
         `builtins` are the five built-in templates (`server`, `workstation`,
-        `router`, `firewall`, `external`, `source` `builtin`, version 1).
-        `preloaded` lists the collections that the server read at start from
-        the template files of its template directory
-        (`--base-dir.builder-templates`). There is one collection per file,
-        with its templates (`source` `preloaded`, version 1). Built-in and
-        preloaded items are read only. A write route that names one gets 409
-        with the code `template.item.read-only`. A caller can change a copy in
-        the library.
+        `router`, `firewall` and `external`). `preloaded` has one collection,
+        with its templates, for each template file that the server read at
+        start from its template directory (`--base-dir.builder-templates`).
+        Built-in and preloaded items are read-only: a change gets 409
+        (`template.item.read-only`). To change one, change a copy in the
+        library.
 
-        A template that a diagram copied names its source in the diagram
-        (`templates[].source` of the Builder document: `kind`, `id` and
-        `version`). When the `version` of the item with that `source` and
-        `id` here is higher, the library holds a newer version.
+        A template that a diagram copied names its origin in
+        `templates[].source` of the document (`kind`, `id` and `version`). The
+        library has a newer one when the `version` of the item with that
+        `source` and `id` here is higher.
       operationId: getBuilderTemplates
       responses:
         "200":
@@ -12697,14 +12653,12 @@ paths:
     post:
       tags:
         - Builder
-      summary: Add device templates to the template library
+      summary: Add device templates
       description: >
-        Requires `builder` `use`. Adds 1 to 200 templates in one write,
-        each with a new ID. With `collection`, the same write also makes a
-        new collection that holds exactly those templates. The custom icon of
-        a template (`device.icon`) is an icon name. The icon library resolves
-        it, whether or not it holds that icon now. A template of the library
-        has no `source`.
+        Adds 1 to 200 templates to the library in one write, each with a new
+        ID. With `collection`, the same write also adds a collection of exactly
+        those templates. A template can name a custom icon (`device.icon`) that
+        the icon library does not have yet. Needs `builder` `use`.
       operationId: createBuilderTemplates
       requestBody:
         required: true
@@ -12721,9 +12675,8 @@ paths:
                 $ref: "#/components/schemas/BuilderTemplateCreateResult"
         "400":
           description: >
-            The request is malformed. Its body is not a single JSON value of
-            the expected shape (the server refuses unknown fields), or it names
-            no template.
+            The body is not a single JSON value of the expected shape, with no
+            unknown fields, or it names no template.
           content:
             application/json:
               schema:
@@ -12744,14 +12697,13 @@ paths:
     put:
       tags:
         - Builder
-      summary: Replace a device template of the template library
+      summary: Replace a device template
       description: >
-        Requires `builder` `use`, which lets a user replace any template of
-        the library. Replaces the name, description and device of one
-        template, which keeps its ID; its version rises by one. Equal content
-        changes nothing and keeps the entity tag. Devices made from the
-        template do not change, and a diagram's copy changes only when its
-        user updates it.
+        Replaces the name, description and device of a template of the library.
+        The template keeps its ID, and its version increases by one. Content
+        equal to the stored content changes nothing and keeps the entity tag.
+        Devices made from the template do not change, and neither do the copies
+        in diagrams. Needs `builder` `use`.
       operationId: putBuilderTemplate
       parameters:
         - $ref: "#/components/parameters/BuilderTemplateIfMatch"
@@ -12791,13 +12743,12 @@ paths:
     post:
       tags:
         - Builder
-      summary: Add a collection to the template library
+      summary: Add a template collection
       description: >
-        Requires `builder` `use`. A collection is a named group of
-        templates of the library. A template can be in more than one
-        collection. Every ID in `templateIds` must name a template of the
-        library, one time. A built-in template or a template of a template
-        file gets 409.
+        Adds a collection: a named group of templates of the library. A
+        template can be in more than one collection. Each ID in `templateIds`
+        must name a template of the library, one time. A built-in template or a
+        template of a template file gets 409. Needs `builder` `use`.
       operationId: createBuilderTemplateCollection
       requestBody:
         required: true
@@ -12833,13 +12784,12 @@ paths:
     put:
       tags:
         - Builder
-      summary: Replace a collection of the template library
+      summary: Replace a template collection
       description: >
-        Requires `builder` `use`. Replaces the name, the description and
-        the templates of one collection. The collection keeps its ID. To add
-        a template to a collection, or to remove one from it, send this
-        request with the changed list. Content that is equal to the stored
-        content changes nothing and keeps the entity tag.
+        Replaces the name, the description and the templates of a collection,
+        which keeps its ID. To add a template to a collection or remove one
+        from it, send the changed list. Content equal to the stored content
+        changes nothing and keeps the entity tag. Needs `builder` `use`.
       operationId: putBuilderTemplateCollection
       parameters:
         - $ref: "#/components/parameters/BuilderTemplateIfMatch"
@@ -12879,19 +12829,19 @@ paths:
     post:
       tags:
         - Builder
-      summary: Delete templates and collections of the template library
+      summary: Delete device templates and collections
       description: >
-        Requires `builder` `use`. Deletes the named templates and collections
-        in one write. Each item names the `etag` the caller read, as a PUT
-        names it in If-Match, and an item without a strong, quoted tag gets
-        400. If the library holds any item at another tag, the request gets
-        412 (`template.item.stale`) with that item's current tag and deletes
-        nothing. An ID that the library does not hold is ignored, so a repeat
-        is harmless. A built-in template or an item of a template file gets
-        409. A deleted template leaves every collection, and a deleted
-        collection leaves its templates. A diagram's copy of a deleted
-        template stays, and its editor says that the library template was
-        deleted.
+        Deletes the named templates and collections in one write. Each item
+        names the `etag` that the caller read, as a PUT names it in If-Match.
+        When an item of the library is at another tag, the request gets 412
+        (`template.item.stale`) with the current tag of that item, and deletes
+        nothing. An ID that is not in the library is ignored, so a repeat is
+        safe. A built-in template or an item of a template file gets 409. Needs
+        `builder` `use`.
+
+        A deleted template is removed from every collection, and a deleted
+        collection keeps its templates. The copy of a deleted template in a
+        diagram stays.
       operationId: deleteBuilderTemplates
       requestBody:
         required: true
@@ -12908,10 +12858,9 @@ paths:
                 $ref: "#/components/schemas/BuilderTemplateDeleteResult"
         "400":
           description: >
-            The request is malformed. Its body is not a single JSON value of
-            the expected shape (the server refuses unknown fields). Or it
-            names no template and no collection, or an item has no strong,
-            quoted `etag`.
+            The body is not a single JSON value of the expected shape, with no
+            unknown fields. Or it names no template and no collection, or an
+            item has no strong, quoted `etag`.
           content:
             application/json:
               schema:
@@ -12934,14 +12883,11 @@ paths:
     get:
       tags:
         - Builder
-      summary: List the layer sets of the Builder layer set library
+      summary: List Builder layer sets
       description: >
-        Requires `builder` `use`. Returns every layer set of the server's
-        library to every Builder user: the built-in sets first (the Purdue
-        Model set, ID `builtin:purdue`), then the rest by name, ignoring case.
-        `defaultId` is the server's default set for new diagrams, or null, and
-        `defaultEtag` is the tag that a change of it names in If-Match.
-        `damaged` counts the unreadable records that the list leaves out.
+        Lists every layer set of the server: the built-in sets first (the
+        Purdue Model set, ID `builtin:purdue`), then the others by name,
+        ignoring case. Needs `builder` `use`.
       operationId: listBuilderLayerSets
       responses:
         "200":
@@ -12955,12 +12901,12 @@ paths:
     post:
       tags:
         - Builder
-      summary: Add a layer set to the Builder layer set library
+      summary: Add a Builder layer set
       description: >
-        Requires `builder` `use`. Adds a set under a new ID, at version 1.
-        Every user of the Builder sees every set. The library holds at most
-        200 sets, apart from the built-in sets. To duplicate a set, read it
-        and send its content here.
+        Adds a set with a new ID, at version 1. All Builder users see every
+        set. The library has at most 200 sets, not counting the built-in sets.
+        To duplicate a set, read it and send its content here. Needs `builder`
+        `use`.
       operationId: createBuilderLayerSet
       requestBody:
         required: true
@@ -12990,15 +12936,12 @@ paths:
     get:
       tags:
         - Builder
-      summary: Read the default layer set of the server
+      summary: Get the default layer set
       description: >
-        Requires `builder` `use`. Returns the set that new diagrams of all
-        users start with, or null. The server has one default set for all
-        users. A selection of a set that no longer exists is null. A new blank
-        diagram
-        copies the default set and links to it. With no default, a new
-        diagram shows the placeholder layers 0 to 6. `etag` is the entity tag
-        of the selection, which a change of it names in If-Match.
+        Returns the ID of the set that a new blank diagram of any user copies
+        and links to, or null. A selection of a set that no longer exists is
+        null. With no default, a new diagram shows the placeholder layers 0 to
+        6. Needs `builder` `use`.
       operationId: getBuilderDefaultLayerSet
       responses:
         "200":
@@ -13015,14 +12958,10 @@ paths:
     put:
       tags:
         - Builder
-      summary: Select the default layer set of the server
+      summary: Set the default layer set
       description: >
-        Requires `builder` `use`. Selects the set that the new diagrams of
-        all users copy. Each Builder user can change it. `id` null or empty
-        removes the selection. If-Match must name the `etag` of the current
-        selection. Another tag gets 412 (`layerset.stale`) with the current
-        tag. A set that does not exist gets 422 with the code
-        `layerset.default.unknown`.
+        Sets the layer set that the new diagrams of all users copy. A null or
+        empty `id` clears the selection. Needs `builder` `use`.
       operationId: putBuilderDefaultLayerSet
       parameters:
         - $ref: "#/components/parameters/BuilderLayerSetDefaultIfMatch"
@@ -13080,9 +13019,9 @@ paths:
     get:
       tags:
         - Builder
-      summary: Read a layer set of the Builder layer set library
+      summary: Get a Builder layer set
       description: >
-        Requires `builder` `use`. Returns the set with its entity tag.
+        Needs `builder` `use`.
       operationId: getBuilderLayerSet
       responses:
         "200":
@@ -13103,14 +13042,13 @@ paths:
     put:
       tags:
         - Builder
-      summary: Replace a layer set of the Builder layer set library
+      summary: Replace a Builder layer set
       description: >
-        Requires `builder` `use`. Any user with this permission may change
-        any set, but nobody may change a built-in set (403,
-        `layerset.read-only`). Replaces the content of the set. A change
-        increases the version by one. Content that is equal to the stored
-        content changes nothing and keeps the entity tag. Diagrams that copied
-        the set keep their copies, and the editor offers them the update.
+        Replaces the content of the set, and increases its version by one.
+        Content equal to the stored content changes nothing and keeps the
+        entity tag. A built-in set cannot be changed (403,
+        `layerset.read-only`). Diagrams that copied the set keep their copies,
+        and the editor offers them the update. Needs `builder` `use`.
       operationId: putBuilderLayerSet
       parameters:
         - $ref: "#/components/parameters/BuilderLayerSetIfMatch"
@@ -13149,14 +13087,13 @@ paths:
     delete:
       tags:
         - Builder
-      summary: Delete a layer set from the Builder layer set library
+      summary: Delete a Builder layer set
       description: >
-        Requires `builder` `use`. Any user with this permission may delete
-        any set, but nobody may delete a built-in set (403,
-        `layerset.read-only`). Diagrams that copied the set keep their copies.
-        A default selection of the set becomes null. If-Match must name the
-        `etag` of the current content. A record that the server cannot read
-        has the tag of its record revision, `"<revision>"`, which a 412 gives.
+        Deletes the set. A built-in set cannot be deleted (403,
+        `layerset.read-only`). Diagrams that copied the set keep their copies,
+        and a default selection of the set becomes null. A record that the
+        server cannot read has the tag of its record revision, `"<revision>"`,
+        which a 412 gives. Needs `builder` `use`.
       operationId: deleteBuilderLayerSet
       parameters:
         - $ref: "#/components/parameters/BuilderLayerSetIfMatch"
@@ -15584,11 +15521,11 @@ components:
       title: Builder Document Reference
       description: >
         The Builder document that a topology references, in its `builder-doc`
-        annotation. It holds at least one sub-key. Publish writes `digest` and
+        annotation. It has at least one sub-key. Publish writes `digest` and
         `id`, and keeps a `path` that the topology already has. The server
         refuses a config whose reference is not valid. A renamed or copied
-        topology can have an `id` that is not the one that its `digest` gives
-        for the name of the topology. When a caller creates or updates a
+        topology can have the `id` of a document that was published under
+        another topology name. When a caller creates or updates a
         topology with such an `id`, the server removes the `id`. It also
         removes the `digest`, unless the reference has a `path`.
       type: object
@@ -15616,7 +15553,7 @@ components:
           title: Path
           example: "/phenix/topologies/water-plant.builder.json"
           description: >
-            absolute, clean path of a Builder document file on the phenix
+            absolute, clean path of a Builder document file on the phēnix
             server, at most 1024 bytes, ending in `.json`, `.yaml` or `.yml`.
           type: string
     Experiments:
@@ -18315,12 +18252,10 @@ components:
     BuilderIssue:
       title: Builder Issue
       description: >
-        One problem that the Builder found in a document, a publication or a
-        request. It has the code of the rule that it breaks, its severity, what
-        it says, and its location, by the parts that the Builder knows. The
-        validator of the web UI reports the same codes for the same rules. A
-        code never changes its meaning after phenix publishes it. A new rule
-        gets a new code.
+        One problem in a document, a publication or a request: the code of the
+        rule that it breaks, its severity, its message and, where known, its
+        location. The validator of the web UI reports the same codes for the
+        same rules. A code keeps its meaning, and a new rule gets a new code.
       type: object
       required:
         - code
@@ -18419,8 +18354,8 @@ components:
         metadata:
           title: Metadata
           description: >
-            what the document says of itself: its identifier, name and
-            description, who made and last saved it and when, and its notes
+            the identifier, name, description and notes of the document, and who
+            made and last saved it, and when
           allOf:
             - $ref: "#/components/schemas/BuilderDocumentMetadata"
           example:
@@ -18441,7 +18376,7 @@ components:
           items:
             title: Node
             description: >
-              an item on the canvas. It carries the payload its `kind` names,
+              an item on the canvas. It has the payload that its `kind` names,
               and no other.
             type: object
             required:
@@ -18526,7 +18461,7 @@ components:
               device:
                 title: Device
                 description: >-
-                  payload of a device node: the hostname, the complete phenix
+                  payload of a device node: the hostname, the complete phēnix
                   node spec, the connection points, the icon and its `iconSize`,
                   and the colors. `hideDescription` true hides the node
                   description on the canvas, and `layer` (0 to 99) names a layer
@@ -18537,11 +18472,10 @@ components:
               switch:
                 title: Switch
                 description: >
-                  payload of a switch node. It has the network that it
-                  represents, and the colors. It also has the `iconSize` of
-                  its icon in place of the size of the diagram, and the
-                  `layer` (as for a device). A publish never writes the
-                  `layer`.
+                  payload of a switch node, which draws one network: the
+                  network, the colors, an `iconSize` that replaces that of the
+                  diagram, and the `layer` (as for a device). A publish never
+                  writes the `layer`.
                 type: object
                 additionalProperties: true
               note:
@@ -18553,10 +18487,9 @@ components:
                 title: Group
                 description: >
                   payload of a group node: its title, description, color,
-                  border style and icon. It also has the `iconSize` of the
-                  icon in place of the size of the diagram, and whether the
-                  group is collapsed. `hideDescription` true hides the
-                  description of the group on the canvas
+                  border style and icon, an `iconSize` that replaces that of the
+                  diagram, and whether the group is collapsed. `hideDescription`
+                  true hides the description of the group on the canvas
                 type: object
                 additionalProperties: true
               shape:
@@ -18627,7 +18560,7 @@ components:
           type: array
           items:
             title: Network
-            description: a phenix network (VLAN)
+            description: a phēnix network (VLAN)
             type: object
             required:
               - id
@@ -18727,7 +18660,7 @@ components:
                 description: identifier of the node the connection starts at
                 type: string
               sourceHandleId:
-                title: Source Handle ID
+                title: Source Connection Point
                 example: "0b6e2c1d-8f4a-4e3b-a5c7-1d2e3f4a5b6c"
                 description: >
                   connection point of the source node, when it is a device
@@ -18738,7 +18671,7 @@ components:
                 description: identifier of the node the connection ends at
                 type: string
               targetHandleId:
-                title: Target Handle ID
+                title: Target Connection Point
                 example: "0b6e2c1d-8f4a-4e3b-a5c7-1d2e3f4a5b6c"
                 description: >
                   connection point of the target node, when it is a device
@@ -18772,7 +18705,8 @@ components:
                 title: Route
                 description: >
                   the path that an automatic layout drew, as canvas positions
-                  from the source handle to the target handle. Never published
+                  from the source connection point to the target connection
+                  point. Never published
                 type: array
                 items:
                   title: Route Point
@@ -18835,10 +18769,9 @@ components:
         grid:
           title: Grid
           description: >
-            the grid that the canvas draws. Nodes snap to it while the Snap to
-            grid setting of the user is on. It tells whether the canvas shows
-            the grid, and gives its `size` in pixels, a whole number from 4 to
-            200
+            the grid of the canvas: whether the canvas shows it, and its `size`
+            in pixels, a whole number from 4 to 200. Nodes snap to it while the
+            Snap to grid setting of the user is on
           type: object
           required:
             - enabled
@@ -18907,7 +18840,7 @@ components:
           description: >
             the size of the icons of devices, switches and groups on the
             canvas: small (16 pixels), medium (24) or large (32). A node that
-            names its own size uses that size. Empty is small
+            names its own size uses that size. Empty means small
           type: string
           enum:
             - ""
@@ -18919,7 +18852,7 @@ components:
           title: Layers
           description: >-
             the layers of the diagram in any order, which devices and switches
-            name by `id`. The layered layout puts a higher `id` nearer the top,
+            name by `id`. The By layer layout puts a higher `id` nearer the top,
             and node `matchers` put a device with no layer selected in a layer.
             With no layers, the editor offers placeholder layers 0 to 6. Never
             published
@@ -18961,7 +18894,7 @@ components:
             beside its own. A copied template names its origin in `source`: the
             `kind` (`library`, `builtin` or `preloaded`), `id`, `version` and
             optional `digest`. The editor offers an update when the library
-            holds a later version
+            has a later version
           type: array
           maxItems: 50
           items:
@@ -18987,10 +18920,10 @@ components:
         icons:
           title: Custom Icons
           description: >
-            copies of the custom icons that the nodes and templates name, at
-            most 50. Each is its base64 PNG data under its icon name. A draft
-            on a server carries none (names resolve through the icon library).
-            A downloaded document carries every icon that it uses.
+            copies of the custom icons that the nodes, templates and layers
+            name, at most 50, each as base64 PNG data under its icon name. A
+            draft on a server has none, because the icon library has them. A
+            downloaded document has every icon that it uses.
           type: object
           maxProperties: 50
           additionalProperties:
@@ -19013,8 +18946,8 @@ components:
     BuilderDocumentMetadata:
       title: Builder Document Metadata
       description: >-
-        What a Builder document says of itself: its identifier, name,
-        description and notes, and who made it and last saved it, and when. It
+        The identifier, name, description and notes of a Builder document, and
+        who made it and last saved it, and when. It
         is part of the content and digest of the document, and the server writes
         none of it to a config. The server sets `createdBy`, `createdAt`,
         `updatedBy` and `updatedAt` when it stores a draft snapshot, so a
@@ -19100,7 +19033,7 @@ components:
       description: >
         The `createdBy`, `createdAt`, `updatedBy` and `updatedAt` of the
         `metadata` of the document that a request stored. The stamp omits a
-        field that the stored document does not have. Thus a draft
+        field that the stored document does not have, so a draft
         opened unchanged from a document that names nobody has an empty
         stamp.
       type: object
@@ -19159,11 +19092,11 @@ components:
 
             An uploaded source names no stored config, so the draft cannot
             update a stored Topology or Experiment. For `builder-doc`, the
-            caller must hold `configs` `get` for the config that the document
+            caller must have `configs` `get` for the config that the document
             was published to (404 otherwise). For `builder-file`, the server
             reads the file as GET /builder/topologies/{topology}/document does,
             with the same permission and answers. It answers 409 when the file
-            no longer holds the document that the token names, or when the
+            no longer has the document that the token names, or when the
             server no longer reads the topology from its file.
           type: string
         sourceFile:
@@ -19180,13 +19113,12 @@ components:
           title: Fork Of
           example: "6f1c8a52-3d2e-4b7a-9c1d-2e5f7a9b0c13"
           description: >
-            the ID of a draft that the new draft forks. The draft must exist
-            (404 otherwise). The new draft takes
-            its source token in place of `sourceToken`. It records the last
-            publication of that draft as `forked`. Thus a publish of the new
-            draft can update what that draft published or was opened from. It
-            records no source file: not the file of that draft, and not a
-            `sourceFile` sent with it.
+            the ID of a draft that the new draft forks, which must exist (404
+            otherwise). The new draft takes the source token of that draft in
+            place of `sourceToken`, and records its last publication as
+            `forked`, so a publish of the new draft can update what that draft
+            published or was opened from. The new draft records no source file,
+            also when the request has a `sourceFile`.
           type: string
         document:
           title: Document
@@ -19197,7 +19129,7 @@ components:
             document does not have them. A value that is not valid in one of
             these four fields gets 422. A document that a `builder-doc/` or
             `builder-file/` source names is stored as it is, with the same
-            digest, so the draft holds exactly what the caller opened
+            digest, so the draft has exactly what the caller opened
           allOf:
             - $ref: "#/components/schemas/BuilderDocument"
       required:
@@ -19251,7 +19183,7 @@ components:
     BuilderDraft:
       title: Builder Draft
       description: >-
-        A draft of the Builder: a document that a user edits, with the history
+        A Builder draft: a document that a user edits, with the history
         of its snapshots and its last publication.
       type: object
       properties:
@@ -19356,10 +19288,10 @@ components:
         stamp:
           title: Stamp
           description: >
-            what the stored document holds in `metadata.createdBy`,
-            `createdAt`, `updatedBy` and `updatedAt` (creating a draft and saving one
-            only, whose responses have no document). An editor copies it
-            into its own copy of the document.
+            the `metadata.createdBy`, `createdAt`, `updatedBy` and `updatedAt`
+            of the stored document. Present only in the answer of a draft
+            create and of a save, which have no document, so that a client can
+            copy the values into its own document.
           allOf:
             - $ref: "#/components/schemas/BuilderDocumentStamp"
         history:
@@ -19401,15 +19333,15 @@ components:
           example: "water-plant-exp"
           description: >-
             name of an experiment that this draft, the diagram it was opened
-            from, or the draft it forks published. It is present while the experiment exists and the
-            caller holds `experiments` `get` for it, as the server calculates it
-            for each response. GET of one draft, POST /builder/drafts and the
-            `draft` of a publish answer report it, but the listing does not
+            from, or the draft it forks published. Present while the
+            experiment exists and the caller has `experiments` `get` for it.
+            Only GET of one draft, POST /builder/drafts and the `draft` of a
+            publish answer have it
           type: string
     BuilderDrafts:
       title: Builder Drafts
       description: >-
-        The answer of GET /builder/drafts: every draft that the caller may see,
+        The answer of GET /builder/drafts: every draft,
         and the drafts that the server can no longer read.
       type: object
       properties:
@@ -19427,22 +19359,22 @@ components:
             $ref: "#/components/schemas/BuilderDamagedDraft"
         limits:
           title: Limits
-          description: what the server may hold
+          description: the limits of the server
           type: object
           properties:
             drafts:
               title: Drafts
               example: 2000
               description: >
-                the most drafts the server holds, damaged drafts included
+                the most drafts that the server keeps, damaged drafts included
                 (2000). A new draft past it gets 413 and `draft.limit`.
               type: integer
     BuilderCleanup:
       title: Builder Cleanup
       description: >
-        What POST /builder/cleanup removed, or with `dryRun` would remove. It
-        keeps the orphaned storage that the server stored within the last hour,
-        because a save or a publication may still reference it.
+        What POST /builder/cleanup deleted, or with `dryRun` would delete.
+        Documents and content stored within the last hour stay, because a save
+        or a publication in progress can still reference them.
       type: object
       properties:
         dryRun:
@@ -19456,24 +19388,24 @@ components:
           title: Drafts
           example: ["6f1c8a52-3d2e-4b7a-9c1d-2e5f7a9b0c13"]
           description: >-
-            the IDs of the published, unchanged drafts: the current snapshot is
-            the one that the draft last published, no newer snapshot follows,
-            and the topology still references the published document. Each
-            delete names the revision that the cleanup read, so a draft that
-            changed meanwhile stays, and a cleanup waits for a publication in
-            progress. The published configs and documents stay
+            the IDs of the deleted drafts. A draft is deleted when its current
+            snapshot is the one that it last published, no newer snapshot
+            follows, and the topology still references the published document.
+            A draft that changes during the cleanup stays, and a cleanup waits
+            for a publication in progress. The published configs and documents
+            stay
           type: array
           items:
             type: string
         documents:
           title: Documents
           example: 3
-          description: the published documents that no topology references
+          description: the number of published documents that no topology references
           type: integer
         content:
           title: Content
           example: 5
-          description: the stored content records that nothing names
+          description: the number of stored content records that nothing references
           type: integer
     BuilderDamagedDraft:
       title: Builder Damaged Draft
@@ -19695,19 +19627,19 @@ components:
     BuilderPublishRequest:
       title: Builder Publish Request
       description: >
-        `topology` mode publishes only the topology. `topology-experiment`
-        mode also requires an experiment target. It may name the scenario of
-        the experiment, which must be one of the scenarios that the document
-        lists. Without one, the experiment has no scenario.
+        The body of POST /builder/drafts/{draft}/publish. `topology` mode
+        publishes only the topology. `topology-experiment` mode also needs an
+        experiment target, and can name the scenario of the experiment: one of
+        the scenarios that the document lists. Without one, the experiment has
+        no scenario.
 
         In both modes, a `scenario` stage runs before the experiment stage.
-        Each Scenario config that the document lists must exist and be
-        readable (`configs` `get` and `scenarios` `list`), or the answer is 422
-        and names the scenario. The stage adds the topology to the `topology`
-        annotation of each scenario that does not name it yet, which needs
-        `configs` `update` on that scenario (403 otherwise). Its message tells
-        which scenarios it changed, and a publish never creates or replaces the
-        spec of a scenario.
+        Each Scenario config that the document lists must exist, and the caller
+        must have `configs` `get` and `scenarios` `list` for it, or the answer
+        is 422 and names the scenario. The stage adds the topology to the
+        `topology` annotation of each scenario that does not name it yet, which
+        needs `configs` `update` on that scenario (403 otherwise). A publish
+        never creates a scenario or replaces its spec.
       type: object
       additionalProperties: false
       properties:
@@ -19721,19 +19653,19 @@ components:
         topology:
           title: Topology
           description: >-
-            the Topology config to create or update. A draft updates an existing
-            topology only when the draft was imported from it, or when the draft
-            published it (or was opened from the published diagram that did)
-            and nothing else changed it since. The server refuses other updates
-            with 409.
+            the Topology config to create or update. A draft can update a
+            topology only when the draft was imported from it, or when the
+            draft published it (or was opened from the published diagram that
+            did) and nothing else changed it since. Other updates get 409.
 
-            Only a draft imported from a topology with a legacy diagram
-            (`builder-xml`) updates it, while the diagram is the one that the
-            import read. The update replaces `builder-xml` with `builder-doc`
-            and adds a warning. Only a draft opened from the Builder file that a
-            topology is read from updates that topology, while the file and the
-            topology did not change. The topology keeps its `path`, the file
-            stays as it is, and a warning says that the file is now behind.
+            A topology with a legacy diagram (`builder-xml`) takes an update
+            only from a draft imported from it, while the diagram is the one
+            that the import read. The update replaces `builder-xml` with
+            `builder-doc` and adds a warning. A topology that is read from a
+            Builder file takes an update only from a draft opened from that
+            file, while the file and the topology are unchanged. The topology
+            keeps its `path`, the file is not written, and a warning says that
+            the file is now behind.
           allOf:
             - $ref: "#/components/schemas/BuilderPublishTarget"
         scenario:
@@ -19756,11 +19688,9 @@ components:
           title: Dry Run
           description: >-
             make every check of the publication on the current snapshot, write
-            nothing (no published document, config, scenario annotation,
-            experiment or draft record), and answer 200 with a
-            `BuilderPublishPreview`. A dry run needs the same permissions but no
-            If-Match. It takes no lock, so what it reports can change before the
-            publication.
+            nothing, and answer 200 with a `BuilderPublishPreview`. A dry run
+            needs the same permissions but no If-Match. What it reports can
+            change before the publication.
           type: boolean
           default: false
       required:
@@ -19806,9 +19736,9 @@ components:
             why the server would refuse the publication: the refusals that a
             publish answers with 400 (a target name), 409 or 422, each with its
             code, such as `publish.topology.exists` or the issues of
-            `publish.blocked`. Refusals about permissions (403, or 404 for a
-            draft that the caller may not see), a body that is not a publish
-            request (400) and a server failure keep their status.
+            `publish.blocked`. Refusals about permissions (403), a draft that
+            does not exist (404), a body that is not a publish request (400)
+            and a server failure keep their status.
           type: array
           items:
             $ref: "#/components/schemas/BuilderIssue"
@@ -19887,7 +19817,7 @@ components:
         action:
           title: Action
           description: >
-            `create`, `update`, or `unchanged` when the config already holds
+            `create`, `update`, or `unchanged` when the config already has
             this publication, so the publication writes nothing to it
           type: string
           enum:
@@ -19965,10 +19895,10 @@ components:
           example: true
           description: >
             whether the server has a disk image of that file name, as GET
-            /disks lists them. Null when unknown, for one of these causes. The
-            caller may not list disks or that file name (whether or not the
-            server has it). Or the listing failed, is empty (as it is without
-            minimega) or did not end within 10 seconds
+            /disks lists them. Null when unknown: the caller may not list disks
+            or that file name (whether or not the server has it), or the listing
+            failed, is empty (as it is without minimega) or did not end within
+            10 seconds
           type: boolean
           nullable: true
     BuilderVLANAliasChange:
@@ -20044,8 +19974,8 @@ components:
           type: string
         message:
           title: Message
-          description: what the stage did, or why it failed
-          example: "created topology water-plant"
+          description: what the stage did, or why it failed. Empty when the status says it all.
+          example: ""
           type: string
         config:
           title: Config
@@ -20084,17 +20014,16 @@ components:
         warnings:
           title: Warnings
           description: >
-            what the caller should know of the publication, each with its
-            code. Examples are `publish.file.unchanged`,
-            `publish.legacy.replaced` and `publish.experiment.pins-removed`
-            (see removedHostPins). Another example is
-            `publish.retry.available` on a partial publication that the same
-            request finishes. They also hold the warnings about how the
-            diagram configures its devices and networks, which the editor's
-            Diagram checks give too. These are `device.rulesets.ignored`,
+            what the caller should know of the publication, each with its code,
+            such as `publish.file.unchanged`, `publish.legacy.replaced`,
+            `publish.experiment.pins-removed` (see removedHostPins) and, on a
+            partial publication that the same request finishes,
+            `publish.retry.available`. They include the warnings about how the
+            diagram configures its devices and networks, which the Diagram
+            checks of the editor also give: `device.rulesets.ignored`,
             `interface.ruleset.unknown`, `interface.ip.outside-subnet`,
             `network.gateway.unowned` and `network.subnet.overlap`. They also
-            include the device settings that phenix's apps do not apply as
+            include the device settings that the phēnix apps do not apply as
             drawn, such as `device.router-os.unsupported` or
             `device.ntp-server.ignored`
           type: array
@@ -20121,8 +20050,8 @@ components:
         experiment:
           title: Experiment
           description: >-
-            the experiment that the publication wrote, for a `topology-
-            experiment` publication
+            the experiment that the publication wrote, for a
+            `topology-experiment` publication
           allOf:
             - $ref: "#/components/schemas/BuilderPublishTarget"
         removedHostPins:
@@ -20145,7 +20074,7 @@ components:
     BuilderSource:
       title: Builder Source
       description: >-
-        A config that the Builder can open or offer: a Topology, an Experiment,
+        A config that Builder can open or offer: a Topology, an Experiment,
         a Scenario or an Image.
       type: object
       properties:
@@ -20221,7 +20150,7 @@ components:
       title: Builder Sources
       description: >-
         The answer of GET /builder/sources: the configs of each kind that the
-        caller may open or offer in the Builder.
+        caller may open or offer in Builder.
       type: object
       properties:
         topologies:
@@ -20271,7 +20200,7 @@ components:
           description: >
             what happens to the nodes of the topologies that a Topology
             includes. `keep` (the default, also when not present or empty)
-            shows them read only. `combine` copies them into the document and
+            shows them read-only. `combine` copies them into the document and
             makes it a new topology. The server refuses `combine` for an
             Experiment (422), and another value gets 400.
 
@@ -20305,8 +20234,8 @@ components:
           description: >
             the name of the new topology, and of the document. The server
             accepts it only with `copy` or `includes` `combine` (400
-            otherwise). When empty, the source's name with `-combined` (for
-            `combine`) or `-copy` added, and the server does not search for a
+            otherwise). When empty, the server adds `-combined` (for `combine`)
+            or `-copy` to the name of the source, and does not search for a
             free name. A name that is not a config name of 1 to 512 bytes gets
             422 (`import.name.invalid`), and the name of the stored Topology
             that the request imports gets 422 (`import.name.source`).
@@ -20325,10 +20254,10 @@ components:
           description: >-
             the Builder document. Its device nodes keep the order of the nodes
             of the config, then the nodes of each included topology in the order
-            phenix merges them, and a publish writes them in that order. From an
-            Experiment, each node spec loses what phenix added to it: a
+            phēnix merges them, and a publish writes them in that order. From an
+            Experiment, each node spec loses what phēnix added to it: a
             `bridge_set_in_topo`, a bridge set to the default bridge, each field
-            that phenix reads as unset, and each value equal to the phenix
+            that phēnix reads as unset, and each value equal to the phēnix
             default, such as `vm_type` `kvm`. A nullable field such as
             `snapshot` keeps an explicit 0 or false, and `os_type` and the
             required fields stay.
@@ -20375,7 +20304,7 @@ components:
             encoded or compressed XML.
 
             At most 5242880 bytes, with XML that nests at most 32 elements deep
-            and holds at most 10000 cells, and no DOCTYPE or other declaration.
+            and has at most 10000 cells, and no DOCTYPE or other declaration.
             A refusal repeats nothing of the content but the name and kind of a
             config, or the name of the root element of the XML
           type: string
@@ -20406,7 +20335,7 @@ components:
           description: >-
             the name of the topology. When empty, the server uses the document
             name with `-` in place of each run of characters that a config name
-            may not hold, or `topology` if no characters are left
+            cannot have, or `topology` if no characters are left
           type: string
       required:
         - document
@@ -20428,14 +20357,12 @@ components:
             apiVersion: phenix.sandia.gov/v1
             kind: Topology
           description: >
-            the Topology config, as YAML that loads back as the config. The
-            server writes a string that the YAML block style would change,
-            such as one that starts with a line break, in double quotes
+            the Topology config, as YAML that loads back as the same config
           type: string
         warnings:
           title: Warnings
           description: >
-            what the projection omitted or changed, and the warnings about
+            what the export omitted or changed, and the warnings about
             how the diagram configures its devices and networks (see
             BuilderPublishResult), each with its code
           type: array
@@ -20444,16 +20371,16 @@ components:
         publishBlockers:
           title: Publish Blockers
           description: >
-            why the server would refuse a publish of the topology, although
-            the phenix config validation accepts it. There is one issue per
-            check, in the order that a publish makes the checks. First come
-            interfaces without a VLAN, then addresses that interfaces share.
-            Then come hostnames that phenix refuses when it creates an
-            experiment, then device settings that make the experiment fail to
-            start. The 422 message of a publish
-            names the first. Each issue says what that message says about its
-            check, and has the code of the first problem of the check. When the
-            check has one problem, the issue also has its location.
+            why the server would refuse a publish of the topology, although the
+            phēnix config validation accepts it. There is one issue for each
+            check that fails, in the order that a publish makes the checks:
+            interfaces without a VLAN, addresses that interfaces share,
+            hostnames that phēnix refuses when it creates an experiment, then
+            device settings that stop the experiment from starting. The 422
+            message of a publish names the first. Each issue says what that
+            message says about its check, and has the code of the first problem
+            of the check. When the check has one problem, the issue also has
+            its location.
           type: array
           items:
             $ref: "#/components/schemas/BuilderIssue"
@@ -20595,7 +20522,7 @@ components:
                 type: boolean
               detail:
                 title: Detail
-                example: "used by plc-1 and plc-2"
+                example: "Devices that use it: plc-1, plc-2."
                 description: >
                   why the status is what it is, such as the devices that use
                   a disk image, when that needs saying
@@ -20604,13 +20531,13 @@ components:
       title: Builder Preflight Check Name
       description: >-
         a preflight check. `capacity` compares the vCPUs and memory of the
-        devices that phenix starts (all but external devices) with the free CPUs
+        devices that phēnix starts (all but external devices) with the free CPUs
         and memory of the schedulable cluster hosts, and checks that each device
         fits on one host. A device uses `hardware.vcpus` and `hardware.memory`,
         or 1 and 512 MB when it does not set them. `network` compares the VLANs
         of the devices and the aliases of the networks with the VLAN range of
         the named `experiment` (none without one) and with the VLANs that
-        running experiments hold. It also compares the bridges of the
+        running experiments use. It also compares the bridges of the
         interfaces, and the default bridge of the experiment (else `phenix`),
         with the Open vSwitch bridges of the schedulable hosts, which it lists
         with `ovs-vsctl list-br` through the minimega `shell` command.
@@ -20731,13 +20658,12 @@ components:
     BuilderPublishedDocument:
       title: Builder Published Document
       description: >
-        The Builder document that a config references. It is a stored
-        published document that Publish stored (`source` `store`). Or it is
-        the Builder file that a topology's `builder-doc` annotation names
-        (`source` `file`). A file has no `id`,
-        `draftId`, `snapshotId`, `createdAt` or `createdBy`. In a listing a
-        file also has no `digest` and no `size`, since a listing reads no
-        file.
+        The Builder document that a config references: a document that a
+        publish stored (`source` `store`), or the Builder file that the
+        `builder-doc` annotation of a topology names (`source` `file`). A file
+        has no `id`, `draftId`, `snapshotId`, `createdAt` or `createdBy`. In a
+        list, a file also has no `digest` and no `size`, because a list reads
+        no file.
       type: object
       properties:
         source:
@@ -20780,7 +20706,7 @@ components:
         path:
           title: Path
           example: "/phenix/topologies/water-plant.builder.json"
-          description: files only. The path of the Builder file on the phenix server
+          description: files only. The path of the Builder file on the phēnix server
           type: string
         draftId:
           title: Draft ID
@@ -20814,7 +20740,7 @@ components:
           description: >
             stored documents only. The entity tag that DELETE
             /builder/documents/{document} must name in If-Match. It covers the
-            document and all that the topology holds, so a publish or any
+            document and the whole topology config, so a publish or any
             other change of the topology gives a new one.
           type: string
         topologyDiffers:
@@ -20830,7 +20756,7 @@ components:
           example: "water-plant-exp"
           description: >
             name of an experiment that the publication of this document made,
-            when it still exists and the caller holds `experiments` `get` for
+            when it still exists and the caller has `experiments` `get` for
             it. Only on rows of GET /builder/documents with `source` `store`.
           type: string
         document:
@@ -20916,7 +20842,7 @@ components:
           example: "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
           description: >
             `sha256:` and the SHA-256 of the stored PNG, as 64 lowercase hex
-            digits: two icons hold the same image exactly when their IDs are
+            digits: two icons have the same image exactly when their IDs are
             equal.
           type: string
           pattern: "^sha256:[0-9a-f]{64}$"
@@ -20924,7 +20850,7 @@ components:
           title: Owner
           example: "alice"
           description: >
-            the user who uploaded the icon. Empty for an icon that phenix
+            the user who uploaded the icon. Empty for an icon that phēnix
             added from a template file of its template directory, which no
             user owns, renames or deletes
           type: string
@@ -20959,7 +20885,7 @@ components:
           title: Created By
           example: "alice"
           description: >
-            the user who uploaded the icon. Not present for an icon that phenix
+            the user who uploaded the icon. Not present for an icon that phēnix
             added from a template file
           type: string
         updatedBy:
@@ -20967,7 +20893,7 @@ components:
           example: "alice"
           description: >
             the user who last renamed the icon, or uploaded it. Not present for
-            an icon that phenix added from a template file
+            an icon that phēnix added from a template file
           type: string
         aliases:
           title: Aliases
@@ -20982,16 +20908,14 @@ components:
           example: true
           description: >
             whether a caller may rename the icon: false only for an icon that
-            phenix
-            added from a template file
+            phēnix added from a template file
           type: boolean
         canDelete:
           title: Can Delete
           example: true
           description: >
             whether a caller may delete the icon: false only for an icon that
-            phenix
-            added from a template file
+            phēnix added from a template file
           type: boolean
         revision:
           title: Revision
@@ -21039,7 +20963,7 @@ components:
         maxIcons:
           title: Max Icons
           example: 2000
-          description: the most icons the library holds, of all users together
+          description: the most icons that the library can have, for all users together
           type: integer
         etag:
           title: ETag
@@ -21103,8 +21027,8 @@ components:
             into the spec of a device (at most 128 bytes, such as
             `general.hostname` or `network.interfaces.0.vlan`). Each value is a
             regular expression of 1 to 256 bytes. It must compile in Go (RE2)
-            and in JavaScript. It must not repeat a group that has a repeat or
-            a `|` in it more than once, such as `(a+)+`. It must have at most
+            and in JavaScript, must not repeat a group that has a repeat or
+            a `|` in it more than once, such as `(a+)+`, and must have at most
             3 `*`, `+` or `{n,}` repeats. The editor
             puts a device that has no layer selected in a layer whose matcher
             matches it
@@ -21134,7 +21058,7 @@ components:
           title: Match Conflict
           description: >
             the layer that a device gets when the node matchers of more than
-            one layer match it. Empty is `lowest`
+            one layer match it. Empty means `lowest`
           type: string
           enum:
             - ""
@@ -21175,7 +21099,7 @@ components:
       type: object
       description: >-
         The content of a layer set that a request adds or replaces, with no
-        unknown fields. A layer set file holds the same fields, with `$schema`
+        unknown fields. A layer set file has the same fields, with `$schema`
         and `icons` (`GET /schemas/builder/layersets/v1`).
       additionalProperties: false
       required:
@@ -21209,7 +21133,7 @@ components:
           title: Match Conflict
           description: >
             the layer that a device gets when the node matchers of more than
-            one layer match it: the lowest ID or the highest ID. Empty is
+            one layer match it: the lowest ID or the highest ID. Empty means
             `lowest`
           type: string
           enum:
@@ -21369,17 +21293,17 @@ components:
           type: integer
         limits:
           title: Limits
-          description: what the library and one set may hold
+          description: the limits of the library and of one set
           allOf:
             - $ref: "#/components/schemas/BuilderLayerSetLimits"
     BuilderLayerSetLimits:
       title: Builder Layer Set Limits
       type: object
-      description: what the library and one set may hold
+      description: the limits of the library and of one set
       properties:
         layerSets:
           title: Layer Sets
-          description: the most sets the library holds, apart from the built-in sets
+          description: the most sets that the library can have, not counting the built-in sets
           type: integer
           example: 200
         layers:
@@ -21465,7 +21389,7 @@ components:
         iconKey:
           title: Icon Key
           example: "plc"
-          description: one of the Builder's icon keys
+          description: a built-in icon key
           type: string
         icon:
           title: Icon
@@ -21518,10 +21442,10 @@ components:
         spec:
           title: Spec
           description: >-
-            a complete phenix node spec, as a device node holds it, with a
+            a complete phēnix node spec, as a device node has it, with a
             `general.hostname` that has no white space. It takes at most 16384
             bytes as JSON with the other fields, and the server does not check
-            it against the phenix node schema
+            it against the phēnix node schema
           type: object
           additionalProperties: true
     BuilderTemplate:
@@ -21607,7 +21531,7 @@ components:
           type: string
         collections:
           title: Collections
-          description: the IDs of the collections of the same source that hold the template
+          description: the IDs of the collections of the same source that have the template
           type: array
           items:
             type: string
@@ -21714,7 +21638,7 @@ components:
             $ref: "#/components/schemas/BuilderTemplateCollection"
         builtins:
           title: Builtins
-          description: the built-in templates, read only, in no collection
+          description: the built-in templates, read-only, in no collection
           type: array
           items:
             $ref: "#/components/schemas/BuilderTemplate"
@@ -21723,7 +21647,7 @@ components:
           description: >
             the collections that the server read from its template files at
             start, in the order of the file names, each with its templates.
-            Read only
+            Read-only
           type: array
           items:
             title: Preloaded Collection
@@ -21750,18 +21674,18 @@ components:
           type: boolean
         limits:
           title: Limits
-          description: what the library may hold
+          description: the limits of the library
           type: object
           properties:
             templates:
               title: Templates
               example: 200
-              description: the most templates the library holds
+              description: the most templates that the library can have
               type: integer
             collections:
               title: Collections
               example: 50
-              description: the most collections the library holds
+              description: the most collections that the library can have
               type: integer
             nameBytes:
               title: Name Bytes
@@ -21808,7 +21732,7 @@ components:
       title: Builder Template Create
       description: >-
         The body of POST /builder/templates/items: the new templates, and a
-        collection to hold them.
+        collection of them.
       type: object
       additionalProperties: false
       required:
@@ -21846,7 +21770,7 @@ components:
                   - $ref: "#/components/schemas/BuilderTemplateDevice"
         collection:
           title: Collection
-          description: a new collection to hold exactly the new templates
+          description: a new collection of exactly the new templates
           type: object
           additionalProperties: false
           required:
@@ -21930,7 +21854,9 @@ components:
             type: string
     BuilderTemplateSelection:
       title: Builder Template Selection
-      description: at least one item in all
+      description: >-
+        The body of POST /builder/templates/delete: the templates and
+        collections to delete, at least one item in all.
       type: object
       additionalProperties: false
       properties:
@@ -26029,14 +25955,14 @@ components:
             $ref: "#/components/schemas/Error"
     BuilderTemplateNotFound:
       description: >
-        The library holds no template or collection with the ID in the path.
+        The library has no template or collection with the ID in the path.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     BuilderTemplateConflict:
       description: >-
-        This version of phenix cannot read the library record, or the request
+        This version of phēnix cannot read the library record, or the request
         names a built-in or preloaded item (`source` `builtin` or `preloaded`),
         which nobody can change. For such an item the code is
         `template.item.read-only`, and `message` names the item and says to
@@ -26062,7 +25988,7 @@ components:
       description: >
         The request body is larger than the route allows (6 MiB to add
         templates, 1 MiB to replace one, 64 KiB otherwise). Or the library
-        would hold more than 200 templates, 50 collections or 200 templates
+        would have more than 200 templates, 50 collections or 200 templates
         in one collection, or use more than 512 KiB.
       content:
         application/json:
@@ -26111,7 +26037,7 @@ components:
             $ref: "#/components/schemas/Error"
     BuilderLayerSetDamaged:
       description: >
-        This version of phenix cannot read the record of the layer set.
+        This version of phēnix cannot read the record of the layer set.
       content:
         application/json:
           schema:
@@ -26129,8 +26055,8 @@ components:
             $ref: "#/components/schemas/Error"
     BuilderLayerSetTooLarge:
       description: >
-        The request body is larger than 1 MiB. Or the library holds 200
-        layer sets, the most it can hold (`layerset.library.full`).
+        The request body is larger than 1 MiB. Or the library has 200
+        layer sets, the most it can have (`layerset.library.full`).
       content:
         application/json:
           schema:
