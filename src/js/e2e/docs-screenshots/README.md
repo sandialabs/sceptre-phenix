@@ -1,10 +1,11 @@
 # Docs screenshots
 
-`capture.spec.js` retakes the web UI screenshots in `docs/content/images`. Each
-test is named after the image it writes, and it overwrites that image. It runs
-only on demand, never in CI.
+`capture.spec.js` retakes the web UI screenshots in `docs/content/images`, and
+`builder.spec.js` retakes those of the Builder (see
+[The Builder images](#the-builder-images)). Each test is named after the image
+it writes, and it overwrites that image. They run only on demand, never in CI.
 
-The pages read the sample data in `fixtures.json` instead of the server's: the
+The pages of `capture.spec.js` read the sample data in `fixtures.json` instead of the server's: the
 script answers the API requests named there (`"GET /hosts"` is
 `GET /api/v1/hosts`) and lets every other request through. A key can end in
 a status for an error answer, as in
@@ -30,6 +31,9 @@ E2E_BASE_URL=http://127.0.0.1:3080 npm run docs-screenshots
 
 # one image
 E2E_BASE_URL=http://127.0.0.1:3080 npm run docs-screenshots -- -g disks_table
+
+# all Builder images
+E2E_BASE_URL=http://127.0.0.1:3080 npm run docs-screenshots -- -g builder/
 ```
 
 `make docs-screenshots` from the repository root does the same, with
@@ -54,6 +58,41 @@ use. The Go tests of `api/vlan` write that file from `vlan.Merge`.
 
 Pages render at 1600 by 900 pixels at twice the pixel density. Review the new
 images, and the alt text of each one in the docs, before committing them.
+
+## The Builder images
+
+`builder.spec.js` retakes every image in `docs/content/images/builder`. It does
+not use `fixtures.json`: each test stores what its image needs on the server
+and deletes it at the end. The diagrams and configs are those of
+`docs/content/builder/examples`, so a change to an example also changes the
+images.
+
+Use a server that you can throw away, built with `VITE_AUTH=disabled` and
+without minimega. The tests replace and then delete the topologies, scenarios
+and experiments that the images show, such as `riverside-water`. An image can
+show other drafts, icons, templates or configs that the server has, so start
+with an empty store.
+
+The answers of the server show the user `darrow` and one fixed time in place
+of the user and the time of the run. A test changes an answer only for a state
+that such a server does not have:
+
+- The Example Plant Templates, which a server loads from a file when it starts.
+- The layer set that is the default of the server.
+- The `pump-station` diagram, which comes from a topology repository on disk.
+- The users and times of the drafts and snapshots in a list.
+- The saves that do not reach the server, in `save-state-offline`.
+- The clock of the page, and the version in its footer, in
+  `tutorial-configs-tag`.
+- The disk images that the server does not have, in `package-upload`. The first
+  sentence of that answer is a copy of the one in
+  `src/go/web/builder_package.go`.
+- The name of the other user in `merge-dialog`, and the role in `no-builder`,
+  which a server without sign-in does not have.
+
+The tests find the controls of the Builder by test id, by the path of an
+Inspector field or by their place, not by their text, so that a change of the
+text does not stop them.
 
 ## Adding an image
 
