@@ -499,9 +499,19 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 			}
 		}
 
+		// The NTP server itself can have a source in the ntp app metadata. If it
+		// has none, or the metadata is not valid for a router, it keeps ntpAddr.
+		routerNTPAddr := ntpAddr
+
+		if len(ntpServers) != 0 && node == ntpServers[0] {
+			if source, err := configureNTP(exp, node.General().Hostname()); err == nil {
+				routerNTPAddr = source
+			}
+		}
+
 		data := map[string]any{
 			"node":     node,
-			"ntp-addr": ntpAddr,
+			"ntp-addr": routerNTPAddr,
 			osTypeVyos: isVyos,
 		}
 
