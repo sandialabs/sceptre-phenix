@@ -153,7 +153,7 @@ You can give any command other keys, or no keys. For example, to run
 6. Press <kbd>Enter</kbd>, or click `Keep`.
 7. Click `Done`, then close the sheet.
 
-![The Change Keyboard Shortcuts sheet filtered by reset view: the Reset view row shows Option Shift R, with Keep and Cancel.](../../images/builder/shortcuts-customize.png)
+![The Change Keyboard Shortcuts sheet filtered by reset view: the Reset view row shows Alt+Shift+R, with Keep and Cancel.](../../images/builder/shortcuts-customize.png)
 
 If another command already uses the keys, the row says so, for example that
 <kbd>Ctrl</kbd>+<kbd>G</kbd> already runs `Group selection`. Click
