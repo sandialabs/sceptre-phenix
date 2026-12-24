@@ -4024,13 +4024,10 @@ function machineType(value) {
   return name;
 }
 
-// The hardware fields that differ from the advanced settings, or null when
-// minimega cannot split qemu-append (HardwareConflicts in types/version/v1/node.go).
-function hardwareConflicts(spec) {
-  const hardware = objectAt(spec, 'hardware');
-  const advanced = objectAt(spec, 'advanced');
-  const fields = ['machine', 'vga'].filter((field) => textOf(hardware[field]));
-  const args = fields.length ? splitArgs(textOf(advanced[QEMU_APPEND])) : [];
+// The last machine type and video card that qemu-append sets, or null when
+// minimega cannot split it.
+function appendedHardware(spec) {
+  const args = splitArgs(textOf(objectAt(spec, 'advanced')[QEMU_APPEND]));
 
   if (!args) {
     return null;
@@ -4047,6 +4044,29 @@ function hardwareConflicts(spec) {
       appended.machine = machineType(value) || appended.machine;
     }
   });
+
+  return appended;
+}
+
+/** Whether the advanced settings of a device's spec set its video card. */
+export function advancedSetsVGA(spec) {
+  return (
+    textOf(objectAt(spec, 'advanced').vga) !== '' ||
+    appendedHardware(spec)?.vga !== undefined
+  );
+}
+
+// The hardware fields that differ from the advanced settings, or null when
+// minimega cannot split qemu-append (HardwareConflicts in types/version/v1/node.go).
+function hardwareConflicts(spec) {
+  const hardware = objectAt(spec, 'hardware');
+  const advanced = objectAt(spec, 'advanced');
+  const fields = ['machine', 'vga'].filter((field) => textOf(hardware[field]));
+  const appended = fields.length ? appendedHardware(spec) : {};
+
+  if (!appended) {
+    return null;
+  }
 
   return fields.flatMap((field) => {
     const value = hardware[field];

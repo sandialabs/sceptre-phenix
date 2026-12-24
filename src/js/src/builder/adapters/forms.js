@@ -80,6 +80,7 @@ import {
   schemaForKind,
   SUGGESTIONS_KEYWORD,
 } from '../schema.js';
+import { advancedSetsVGA } from '../validate.js';
 import { deepCopy, isPlainObject } from '../values.js';
 
 import { networkStyle } from './vueflow.js';
@@ -264,6 +265,9 @@ export const PHENIX_DEFAULTS = {
   'drives.inject_partition': 1,
 };
 
+// The video card that minimega gives a VM when nothing sets one.
+const MINIMEGA_VGA = 'std';
+
 // The entry of a table keyed like SPEC_BOUNDS for the field at a spec data
 // path ("hardware.drives.0.inject_partition"), the longest key first.
 function specEntry(table, path) {
@@ -346,6 +350,19 @@ export function fieldDefault(target, path, schema) {
     return {
       value: fromPhenix,
       note: 'phenix uses this value while the field is empty',
+    };
+  }
+
+  if (
+    path === 'spec.hardware.vga' &&
+    spec &&
+    spec.external !== true &&
+    spec.general?.vm_type !== 'container' &&
+    !advancedSetsVGA(spec)
+  ) {
+    return {
+      value: MINIMEGA_VGA,
+      note: 'minimega uses this value while the field is empty',
     };
   }
 
