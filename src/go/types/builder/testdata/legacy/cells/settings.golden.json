@@ -197,8 +197,8 @@
   "source": {
     "kind": "manual",
     "warnings": [
-      "6 items have settings that the Builder could not read. The Builder did not import them: a list, a number too large, cell 7, empty, not json and too deep.",
-      "The Builder did not import 1 line that was not a network link."
+      "6 items have settings that could not be read and were not imported: a list, a number too large, cell 7, empty, not json and too deep.",
+      "1 line was not imported, because it was not a network connection."
     ]
   }
 }

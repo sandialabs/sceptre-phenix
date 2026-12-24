@@ -359,7 +359,7 @@ describe('exporting templates', () => {
       'Plc (4)',
     ]);
     expect(result.message).toBe(
-      'Downloaded 4 templates to plant.templates.yaml. The templates of a file need different names, ignoring case. Thus the file holds "plc" as "plc (3)" and " Plc " as "Plc (4)".',
+      'Downloaded 4 templates to plant.templates.yaml. Renamed "plc" to "plc (3)" and " Plc " to "Plc (4)" in the file, because the template names of a file must differ, ignoring case.',
     );
     expect(parseTemplateFile(saved.blob.text)).toEqual({
       ok: true,
@@ -490,7 +490,7 @@ describe('reading a template file', () => {
       issues: [],
     });
     expect(parseTemplateFile('a: &x 1\nb: *x\n').error).toMatch(
-      /^The Builder does not support YAML aliases \(\*name\)/,
+      /^Builder does not support YAML aliases \(\*name\)/,
     );
     expect(parseTemplateFile('[1, 2]').error).toBe(
       'This is not a template file. file: expected an object.',
@@ -584,7 +584,7 @@ describe('reading a template file', () => {
       fileIssue(
         'template.file.empty',
         'templates',
-        'a template file holds at least one template',
+        'a template file needs at least one template',
       ),
     ]);
 
@@ -597,7 +597,7 @@ describe('reading a template file', () => {
       fileIssue(
         'template.file.too-many',
         'templates',
-        'a template file holds at most 200 templates, not 201',
+        'a template file can have at most 200 templates, not 201',
       ),
     ]);
   });
@@ -676,7 +676,7 @@ describe('the collection an import makes', () => {
 
     expect(importProblem({ ...library, limits: { templates: 3 } }, 1)).toBe('');
     expect(importProblem({ ...library, limits: { templates: 3 } }, 2)).toBe(
-      'The library can hold 3 templates. This file would put more than 3 in it. Delete some templates first.',
+      'The library can hold at most 3 templates, and this file would exceed that. Delete some templates first.',
     );
     expect(
       importProblem(
@@ -684,7 +684,7 @@ describe('the collection an import makes', () => {
         1,
       ),
     ).toBe(
-      'The library holds 1 collections, which is its limit. Delete a collection first.',
+      'The library has 1 collections, the most it can hold. Delete a collection first.',
     );
     expect(importedMessage('Plant', 2)).toBe(
       'Imported 2 templates as collection Plant.',

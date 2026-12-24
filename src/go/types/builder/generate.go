@@ -35,15 +35,15 @@ const maxListedIncludes = 8
 
 // ErrUnsupportedKind is returned by [FromConfig] for configs that are neither a
 // Topology nor an Experiment.
-var ErrUnsupportedKind = errors.New("unsupported config kind for builder document")
+var ErrUnsupportedKind = errors.New("unsupported config kind for a Builder document")
 
 // ErrUnsupportedVersion is returned by [FromConfig] for configs whose
 // apiVersion is not the stored version of their kind.
-var ErrUnsupportedVersion = errors.New("unsupported config version for builder document")
+var ErrUnsupportedVersion = errors.New("unsupported config version for a Builder document")
 
 // ErrCombineExperiment is returned by [FromConfig] for an Experiment config
 // with [WithCombinedIncludes].
-var ErrCombineExperiment = errors.New("the Builder can combine only the included topologies of a topology")
+var ErrCombineExperiment = errors.New("cannot combine included topologies for an experiment, only for a topology")
 
 // TopologyLoader reads the stored Topology config an includeTopologies entry
 // names. It returns an error when there is no such topology or the caller may
@@ -355,7 +355,7 @@ func (g *generator) importTopology(spec map[string]any, name string) {
 		owners, resolved := g.experimentIncludes(spec, includes, name)
 
 		g.importNodes(spec, "", owners)
-		g.warnIncluded("The Builder marked %s as included from", "experiment node", resolved)
+		g.warnIncluded("Marked %s as included from", "experiment node", resolved)
 
 		return
 	}
@@ -370,7 +370,7 @@ func (g *generator) recordIncludes(spec map[string]any) []string {
 	for i, value := range includeEntries(spec) {
 		name, ok := value.(string)
 		if !ok || !validIncludeName(name) {
-			g.warnf("included topology at index %d has an invalid name. The Builder skipped it", i)
+			g.warnf("included topology at index %d has an invalid name and was skipped", i)
 
 			continue
 		}
@@ -396,7 +396,7 @@ func (g *generator) importIncludes(includes []string, root string) {
 		g.doc.Source.UnresolvedIncludes = unresolvedIncludes(includes, root, nil)
 
 		g.warnf(
-			"topology includes %d other topologies that the Builder did not resolve. "+
+			"topology includes %d other topologies that were not resolved. "+
 				"The diagram does not show their nodes, but publishing keeps the references",
 			len(includes),
 		)
@@ -414,7 +414,7 @@ func (g *generator) importIncludes(includes []string, root string) {
 	for _, problem := range g.unreadable {
 		if errors.Is(problem.Err, ErrTooManyIncludes) {
 			g.warnf(
-				"the Builder resolved only the first %d included topologies. "+
+				"only the first %d included topologies were resolved. "+
 					"The diagram does not show the nodes of %q and later includes",
 				maxIncludeResolutions, problem.Name,
 			)
@@ -422,7 +422,7 @@ func (g *generator) importIncludes(includes []string, root string) {
 			continue
 		}
 
-		g.warnf("the Builder could not read included topology %q: %v. The diagram does not show its nodes", problem.Name, problem.Err)
+		g.warnf("could not read included topology %q: %v. The diagram does not show its nodes", problem.Name, problem.Err)
 	}
 
 	for _, topology := range resolved {
@@ -436,7 +436,7 @@ func (g *generator) importIncludes(includes []string, root string) {
 		return
 	}
 
-	g.warnIncluded("The Builder added %s from", "node", resolved)
+	g.warnIncluded("Added %s from included", "node", resolved)
 }
 
 // unresolvedIncludes lists, in first-met order, the includes of root and of
@@ -506,7 +506,7 @@ func (g *generator) experimentIncludes(
 
 	if g.load == nil {
 		g.warnf(
-			"the experiment's topology includes %d other topologies that the Builder did not resolve. "+
+			"the experiment's topology includes %d other topologies that were not resolved. "+
 				"The diagram shows the nodes that they added as the topology's own nodes",
 			len(includes),
 		)
@@ -569,34 +569,33 @@ func (g *generator) markUnreadable(spec map[string]any, root string, own map[str
 		}
 
 		reported[problem.Name] = true
-		reason := fmt.Sprintf("the Builder could not read included topology %q: %v", problem.Name, problem.Err)
+		reason := fmt.Sprintf("could not read included topology %q: %v", problem.Name, problem.Err)
 
 		switch {
 		case own == nil:
 			g.warnf(
-				"%s. Without the topology that the experiment was created from, the Builder cannot distinguish "+
-					"its nodes in the experiment from the topology's own nodes. Thus the diagram shows them "+
-					"as the topology's own nodes, and publishing the topology copies them into it",
+				"%s. Without the topology that the experiment was created from, the diagram shows its nodes "+
+					"as the topology's own, and publishing the topology copies them into it",
 				reason,
 			)
 		case problem.Name != first:
 			g.warnf(
-				"%s. The Builder cannot distinguish its nodes in the experiment from those of included topology %q, "+
-					"which the Builder also could not read. Thus the Builder marks them as included from %q",
+				"%s. Its nodes in the experiment cannot be told apart from those of included topology %q, "+
+					"which also could not be read, so they are marked as included from %q",
 				reason, first, first,
 			)
 		case marked == 0:
 			g.warnf(
-				"%s. Topology %q and its readable included topologies define every experiment node. "+
-					"Thus the Builder marks no node as included from it",
+				"%s. Topology %q and its readable included topologies define every experiment node, "+
+					"so no node is marked as included from it",
 				reason, root,
 			)
 		default:
 			g.warnf(
-				"%s. The Builder marks the experiment's %s that neither topology %q nor a readable included topology "+
-					"defines as included from it. The diagram shows each such node read only, "+
-					"and publishing does not copy it into the topology",
-				reason, countOf(marked, "node"), root,
+				"%s. Each experiment node that neither topology %q nor a readable included topology defines "+
+					"is marked as included from it (%s). The diagram shows these nodes read-only, "+
+					"and publishing does not copy them into the topology",
+				reason, root, countOf(marked, "node"),
 			)
 		}
 	}
@@ -609,8 +608,8 @@ func (g *generator) markUnreadable(spec map[string]any, root string, own map[str
 func (g *generator) rootHostnames(root string) map[string]bool {
 	if root == "" {
 		g.warnf(
-			"the experiment does not name the topology that it was created from. " +
-				"Thus the Builder matches its nodes to included topologies only by hostname",
+			"the experiment does not name the topology that it was created from, " +
+				"so its nodes are matched to included topologies only by hostname",
 		)
 
 		return nil
@@ -619,8 +618,8 @@ func (g *generator) rootHostnames(root string) map[string]bool {
 	spec, err := g.loadIncluded(root)
 	if err != nil {
 		g.warnf(
-			"the Builder could not read topology %q, which the experiment was created from: %v. "+
-				"Thus the Builder matches the experiment nodes to included topologies only by hostname",
+			"could not read topology %q, which the experiment was created from: %v. "+
+				"The experiment nodes are matched to included topologies only by hostname",
 			root, err,
 		)
 
@@ -645,8 +644,8 @@ func (g *generator) warnHostnameClash(from, hostname, owner, outcome string) {
 	}
 
 	message := fmt.Sprintf(
-		"included topology %q defines node %q, which duplicates a hostname in %s. "+
-			"phenix rejects duplicate hostnames. Rename one of the two nodes",
+		"included topology %q defines node %q, which duplicates a hostname in %s, "+
+			"and phēnix rejects duplicate hostnames. Rename one of the two nodes",
 		from, hostname, definedBy,
 	)
 
@@ -725,8 +724,8 @@ func (g *generator) resolveAll(includes []string, root string) []includedTopolog
 	for _, name := range g.includeOrder {
 		if parents := g.includedBy[name]; len(parents) > 1 {
 			g.warnf(
-				"included topology %q occurs more than once (through %s). "+
-					"phenix rejects the duplicate hostnames that this causes. Thus the diagram shows its nodes only once",
+				"included topology %q is included more than once (through %s), which causes duplicate hostnames "+
+					"that phēnix rejects. The diagram shows its nodes only once",
 				name, includers(parents),
 			)
 		}
@@ -781,8 +780,8 @@ func (g *generator) resolveIncludes(names []string, parent string, visited map[s
 	for _, name := range names {
 		if visited[name] {
 			g.warnf(
-				"included topology %q includes itself through a cycle, which phenix rejects. "+
-					"The Builder skipped the repeated include",
+				"included topology %q includes itself through a cycle, which phēnix rejects. "+
+					"The repeated include was skipped",
 				name,
 			)
 
@@ -858,7 +857,7 @@ func (g *generator) warnIncluded(lead, noun string, resolved []includedTopology)
 	total, parts := g.includedCounts(resolved)
 
 	g.warnf(
-		"%s included %s %s. The diagram shows them read only. Edit them in their own topology. "+
+		"%s %s %s. The diagram shows them read-only: edit them in their own topology. "+
 			"Publishing keeps includeTopologies and does not copy them.",
 		fmt.Sprintf(lead, countOf(total, noun)), pluralOf(len(parts), "topology", "topologies"), listOf(parts),
 	)
@@ -874,7 +873,7 @@ func (g *generator) warnCombined(resolved []includedTopology) {
 	total, parts := g.includedCounts(resolved)
 
 	g.warnf(
-		"The Builder copied %s from included %s %s. They are ordinary nodes of this diagram now: "+
+		"Copied %s from included %s %s. They are now ordinary nodes of this diagram: "+
 			"changes here do not reach %s, and later changes there do not reach this diagram.",
 		countOf(total, "node"), pluralOf(len(parts), "topology", "topologies"), listOf(parts),
 		pluralOf(len(parts), "that topology", "those topologies"),
@@ -896,7 +895,7 @@ func (g *generator) warnNotCombined() {
 
 	if len(names) == 1 {
 		g.warnf(
-			"The Builder did not combine included topology %s. It stays in includeTopologies, and publishing keeps the reference.",
+			"Included topology %s was not combined. It stays in includeTopologies, and publishing keeps the reference.",
 			names[0],
 		)
 
@@ -904,7 +903,7 @@ func (g *generator) warnNotCombined() {
 	}
 
 	g.warnf(
-		"The Builder did not combine included topologies %s. They stay in includeTopologies, and publishing keeps the references.",
+		"Included topologies %s were not combined. They stay in includeTopologies, and publishing keeps the references.",
 		listOf(listed),
 	)
 }
@@ -972,21 +971,21 @@ func (g *generator) importNodes(spec map[string]any, from string, owners map[str
 	for i, entry := range nodes {
 		nodeSpec, ok := entry.(map[string]any)
 		if !ok {
-			g.warnf("%s is not an object. The Builder skipped it", where(i))
+			g.warnf("%s is not an object and was skipped", where(i))
 
 			continue
 		}
 
 		hostname := specString(nodeSpec, "general", "hostname")
 		if strings.TrimSpace(hostname) == "" {
-			g.warnf("%s has no hostname. The Builder skipped it", where(i))
+			g.warnf("%s has no hostname and was skipped", where(i))
 
 			continue
 		}
 
 		if prev, dup := seen[foldKey(hostname)]; dup {
 			g.warnf(
-				"%s duplicates the hostname of the node at index %d (%q). The Builder skipped it",
+				"%s duplicates the hostname of the node at index %d (%q) and was skipped",
 				where(i), prev, hostname,
 			)
 
@@ -1039,7 +1038,7 @@ func (g *generator) addDevice(hostname string, spec map[string]any, includedFrom
 		name := interfaceName(iface)
 		if strings.TrimSpace(name) == "" {
 			g.warnf(
-				"interface at index %d of node %q has no name. The Builder keeps it, but you cannot connect it",
+				"interface at index %d of node %q has no name. It is kept, but you cannot connect it",
 				index, hostname,
 			)
 
@@ -1074,7 +1073,7 @@ func (g *generator) addDevice(hostname string, spec map[string]any, includedFrom
 		// network, as an invalid alias gets none.
 		if hasNameSpace(vlan) {
 			g.warnf(
-				"VLAN %q of interface %q of node %q contains whitespace. The Builder keeps the interface, but does not connect it",
+				"VLAN %q of interface %q of node %q contains whitespace, so the interface is kept but not connected",
 				vlan, name, hostname,
 			)
 
@@ -1105,8 +1104,8 @@ func (g *generator) network(name string) *Network {
 
 	if other, clash := g.folded[foldKey(name)]; clash {
 		g.warnf(
-			"VLAN %q differs only by case from VLAN %q. minimega treats them as different VLANs. "+
-				"Thus they are separate networks",
+			"VLAN %q differs only by case from VLAN %q, and minimega treats them as different VLANs, "+
+				"so they are separate networks",
 			name, other,
 		)
 	} else {
@@ -1149,11 +1148,11 @@ func (g *generator) importVLANs(value any) {
 	}
 
 	if minimum, ok := toInt(vlans["min"]); ok && minimum != 0 {
-		g.warnf("the builder document does not hold the minimum (%d) of the experiment VLAN range", minimum)
+		g.warnf("the diagram does not keep the minimum (%d) of the experiment VLAN range", minimum)
 	}
 
 	if maximum, ok := toInt(vlans["max"]); ok && maximum != 0 {
-		g.warnf("the builder document does not hold the maximum (%d) of the experiment VLAN range", maximum)
+		g.warnf("the diagram does not keep the maximum (%d) of the experiment VLAN range", maximum)
 	}
 
 	aliases, ok := vlans["aliases"].(map[string]any)
@@ -1169,14 +1168,14 @@ func (g *generator) importVLANs(value any) {
 		}
 
 		if strings.TrimSpace(name) == "" || hasNameSpace(name) {
-			g.warnf("VLAN alias name %q is invalid. The Builder dropped it", name)
+			g.warnf("VLAN alias name %q is invalid and was dropped", name)
 
 			continue
 		}
 
 		alias, ok := toInt(aliases[name])
 		if !ok {
-			g.warnf("VLAN alias for %q is not an integer. The Builder dropped it", name)
+			g.warnf("VLAN alias for %q is not an integer and was dropped", name)
 
 			continue
 		}
@@ -1187,7 +1186,7 @@ func (g *generator) importVLANs(value any) {
 		}
 
 		if alias < 1 || alias > maxVLANAlias {
-			g.warnf("VLAN alias %d for %q is out of range (1-%d). The Builder dropped it", alias, name, maxVLANAlias)
+			g.warnf("VLAN alias %d for %q is out of range (1-%d) and was dropped", alias, name, maxVLANAlias)
 
 			continue
 		}
@@ -1209,7 +1208,7 @@ func (g *generator) importScenario(value any, name string) error {
 
 	if name == "" {
 		if len(content) > 0 {
-			g.warnf("the experiment's scenario is not a stored Scenario config. The Builder did not attach it")
+			g.warnf("the experiment's scenario is not a stored Scenario config, so the diagram does not list it")
 		}
 
 		return nil
@@ -1228,7 +1227,7 @@ func (g *generator) importScenario(value any, name string) error {
 		}
 	}
 
-	g.warnf("the experiment's scenario %q is not a stored Scenario config. The Builder did not attach it", truncate(name))
+	g.warnf("the experiment's scenario %q is not a stored Scenario config, so the diagram does not list it", truncate(name))
 
 	return nil
 }
@@ -1299,8 +1298,8 @@ func (g *generator) importAnnotations(annotations map[string]string) {
 	}
 
 	g.warnf(
-		"The Builder did not keep %s %s of the source config. A builder document keeps at most %d annotations "+
-			"of %d KiB in all. Each key is not blank, is at most %d bytes long, and has no control characters",
+		"the source config has %s %s that the diagram does not keep. A diagram keeps at most %d annotations "+
+			"of %d KiB in all, and no key that is blank, longer than %d bytes or has control characters",
 		pluralOf(len(dropped), "annotation", "annotations"), listOf(listed),
 		MaxAnnotations, maxAnnotationKiB, MaxNameBytes,
 	)
@@ -1386,7 +1385,7 @@ func (g *generator) warnUnrepresentedExperimentFields(spec map[string]any) {
 
 	if len(present) > 0 {
 		g.warnf(
-			"the builder document does not hold these experiment fields: %s",
+			"the diagram does not keep these experiment fields: %s",
 			strings.Join(present, ", "),
 		)
 	}

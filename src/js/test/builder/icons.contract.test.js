@@ -280,7 +280,7 @@ describe('iconPNGProblem', () => {
         pixels,
         end,
       ),
-      'the PNG holds a "tEXt" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks',
+      'the PNG has a "tEXt" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks',
     ],
     [
       'an animation chunk',
@@ -291,17 +291,17 @@ describe('iconPNGProblem', () => {
         pixels,
         end,
       ),
-      'the PNG holds a "acTL" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks',
+      'the PNG has a "acTL" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks',
     ],
     [
       'a color profile chunk',
       concat(SIGNATURE, head, chunk('iCCP', [120, 0, 0]), pixels, end),
-      'the PNG holds a "iCCP" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks',
+      'the PNG has a "iCCP" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks',
     ],
     [
       'a chunk type in lower case',
       concat(SIGNATURE, head, chunk('idat'), pixels, end),
-      'the PNG holds a "idat" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks',
+      'the PNG has a "idat" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks',
     ],
     // Bytes of a palette or of a transparency chunk the pixels do not use
     // would be kept without being part of the image.
@@ -314,27 +314,27 @@ describe('iconPNGProblem', () => {
         pixels,
         end,
       ),
-      'the PNG holds a "PLTE" chunk, which its color type does not use',
+      'the PNG has a "PLTE" chunk, which its color type does not use',
     ],
     [
       'a palette beside color pixels without alpha',
       onePixel(RGB, [1, 2, 3], chunk('PLTE', [97, 98, 99])),
-      'the PNG holds a "PLTE" chunk, which its color type does not use',
+      'the PNG has a "PLTE" chunk, which its color type does not use',
     ],
     [
       'a palette beside grayscale pixels',
       onePixel(GRAY, [0x80], chunk('PLTE', [97, 98, 99])),
-      'the PNG holds a "PLTE" chunk, which its color type does not use',
+      'the PNG has a "PLTE" chunk, which its color type does not use',
     ],
     [
       'a transparent color beside pixels with alpha',
       onePixel(RGBA, [1, 2, 3, 4], chunk('tRNS', [0, 1, 0, 2, 0, 3])),
-      'the PNG holds a "tRNS" chunk, which its color type does not use',
+      'the PNG has a "tRNS" chunk, which its color type does not use',
     ],
     [
       'a transparent shade beside grayscale pixels with alpha',
       onePixel(GRAY_ALPHA, [1, 2], chunk('tRNS', [0, 1])),
-      'the PNG holds a "tRNS" chunk, which its color type does not use',
+      'the PNG has a "tRNS" chunk, which its color type does not use',
     ],
     [
       'bytes after the end',
@@ -1160,7 +1160,7 @@ describe('making an icon of a file', () => {
     ).rejects.toThrow(new IconFileError(ICON_FILE_NOT_CONVERTED));
     expect(log.revoked).toEqual(log.urls);
     expect(ICON_FILE_NOT_CONVERTED).toBe(
-      'The Builder could not convert this image. Save it as a PNG, and then upload it again.',
+      'Could not convert this image. Save it as a PNG, then upload it again.',
     );
   });
 

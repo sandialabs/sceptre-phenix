@@ -125,8 +125,8 @@ func FromLegacyTopology(config store.Config, options ...GenerateOption) (*Docume
 	diagram, err := DecodeLegacy([]byte(config.Metadata.Annotations[LegacyXMLAnnotation]))
 	if err != nil {
 		warnings = slices.Insert(warnings, 0, fmt.Sprintf(
-			"The Builder could not read the legacy diagram of topology %s (%v). The Builder did not use its layout. "+
-				"The Builder placed the nodes automatically.",
+			"Could not read the legacy diagram of topology %s (%v), so its layout was not used "+
+				"and the nodes were placed automatically.",
 			cutBytes(config.Metadata.Name, maxLegacyShown), err,
 		))
 		doc.Source.Warnings = warnings
@@ -346,7 +346,7 @@ func legacyPairs(value any) map[string]any {
 
 func legacyRenamed(what, from, to, noun string) string {
 	return fmt.Sprintf(
-		"The Builder renamed %s %q to %q: a %s cannot hold spaces.",
+		"Renamed %s %q to %q: a %s cannot contain spaces.",
 		what, cutBytes(from, maxLegacyShown), cutBytes(to, maxLegacyShown), noun,
 	)
 }
@@ -483,28 +483,29 @@ func (n *legacyNotes) sentences() []string {
 	}
 
 	list(n.absent, "",
-		"node of the legacy diagram is not in the topology. The Builder did not import it",
-		"nodes of the legacy diagram are not in the topology. The Builder did not import them")
+		"node of the legacy diagram is not in the topology and was not imported",
+		"nodes of the legacy diagram are not in the topology and were not imported")
 	list(n.unplaced, "",
-		"node of the topology was not in the legacy diagram. The Builder placed it below the diagram",
-		"nodes of the topology were not in the legacy diagram. The Builder placed them below the diagram")
-	list(n.added, "The Builder added a switch for ",
+		"node of the topology was not in the legacy diagram and was placed below it",
+		"nodes of the topology were not in the legacy diagram and were placed below it")
+	list(n.added, "Added a switch for ",
 		"network that had none in the legacy diagram", "networks that had none in the legacy diagram")
-	list(n.unlinked, "The Builder did not import ",
-		"link whose node has no interface on that network", "links whose nodes have no interface on that network")
+	list(n.unlinked, "",
+		"connection was not imported, because its node has no interface on that network",
+		"connections were not imported, because their nodes have no interface on that network")
 
 	out = slices.Concat(out, n.badIDs, n.manyIDs, n.sharedIDs)
 
 	if n.layers > 1 {
-		out = append(out, fmt.Sprintf("The legacy diagram had %d layers. The Builder merged them into one layer.", n.layers))
+		out = append(out, fmt.Sprintf("The legacy diagram had %d layers, which were merged into one.", n.layers))
 	}
 
 	list(n.unreadable, "",
-		"item has settings that the Builder could not read. The Builder did not import it",
-		"items have settings that the Builder could not read. The Builder did not import them")
+		"item has settings that could not be read and was not imported",
+		"items have settings that could not be read and were not imported")
 	list(n.unreadInterfaces, "",
-		"node has interfaces that the Builder could not read. The Builder did not import these interfaces",
-		"nodes have interfaces that the Builder could not read. The Builder did not import these interfaces")
+		"node has interfaces that could not be read and were not imported",
+		"nodes have interfaces that could not be read and were not imported")
 
 	out = slices.Concat(out, n.renamedNodes, n.renamedNetworks)
 
@@ -514,21 +515,23 @@ func (n *legacyNotes) sentences() []string {
 	}
 
 	list(n.placeholders, "",
-		"placeholder has no value in the diagram. The Builder kept it as text",
-		"placeholders have no value in the diagram. The Builder kept them as text")
+		"placeholder has no value in the diagram and was kept as text",
+		"placeholders have no value in the diagram and were kept as text")
 
 	if n.lines > 0 {
-		out = append(out, "The Builder did not import "+
-			legacyCount(n.lines, "line that was not a network link", "lines that were not network links")+".")
+		out = append(out, legacyCount(n.lines,
+			"line was not imported, because it was not a network connection",
+			"lines were not imported, because they were not network connections")+".")
 	}
 
 	if n.shapes > 0 {
-		out = append(out, "The Builder did not import "+legacyCount(n.shapes, "shape that had no text", "shapes that had no text")+".")
+		out = append(out, legacyCount(n.shapes,
+			"shape was not imported, because it had no text",
+			"shapes were not imported, because they had no text")+".")
 	}
 
 	if n.decorated {
-		out = append(out, "The Builder kept text and containers as notes and groups. "+
-			"The Builder did not convert their colors, fonts and other formatting.")
+		out = append(out, "Text and containers became notes and groups, without their colors, fonts and other formatting.")
 	}
 
 	if n.empty {
@@ -1084,20 +1087,20 @@ func (o *legacyOverlay) assignVLANs() {
 		case state == legacyIDAutomatic:
 		case state == legacyIDInvalid:
 			note(&o.notes.badIDs, fmt.Sprintf(
-				"VLAN ID %s of network %s is not a number from 1 to %d. The Builder did not import it.",
+				"VLAN ID %s of network %s is not a number from 1 to %d and was not imported.",
 				legacyShownValue(entry.id), name, maxVLANAlias,
 			))
 		case network.Alias != nil && *network.Alias == id:
 		case network.Alias != nil:
 			note(&o.notes.manyIDs, fmt.Sprintf(
-				"Network %s has more than one VLAN ID in the legacy diagram. The Builder kept the first, %d.",
+				"Network %s has more than one VLAN ID in the legacy diagram. Only the first, %d, was kept.",
 				name, *network.Alias,
 			))
 		case owners[id] != "":
 			owner := cutBytes(owners[id], maxLegacyShown)
 
 			note(&o.notes.sharedIDs, fmt.Sprintf(
-				"VLAN ID %d occurs on networks %s and %s. The Builder kept it only for %s.", id, owner, name, owner,
+				"VLAN ID %d is on networks %s and %s. It was kept only for %s.", id, owner, name, owner,
 			))
 		default:
 			network.Alias = &id

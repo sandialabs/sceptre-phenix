@@ -476,7 +476,7 @@ func TestBuilderPublishNamesInterfacesWithoutVLAN(t *testing.T) {
 	_, body := publishBuilderDraftAs(t, harness, draft, nil,
 		`{"mode":"topology","topology":{"name":"no-vlan","action":"create"}}`, http.StatusUnprocessableEntity)
 
-	const fix = " has no VLAN: connect it to a network, or type a VLAN for it"
+	const fix = " has no VLAN: connect it to a network, or enter a VLAN for it"
 
 	want := `phenix cannot publish topology no-vlan: ` +
 		`Interface "eth0" (#1) of device "host"` + fix + `. ` +
@@ -1217,7 +1217,7 @@ func TestBuilderGenerateExperimentScenario(t *testing.T) {
 		builderPolicy([]string{"experiments"}, []string{"*"}, []string{"list"}),
 	)
 
-	const notStored = `the experiment's scenario "sc" is not a stored Scenario config. The Builder did not attach it`
+	const notStored = `the experiment's scenario "sc" is not a stored Scenario config, so the diagram does not list it`
 
 	for name, test := range map[string]struct {
 		configs []store.Config
@@ -1862,7 +1862,7 @@ func TestBuilderPublishCombinedRefusesKeptIncludeClash(t *testing.T) {
 		t.Errorf("combining root: includes = %q, want only the include that cannot be read, [later]", got)
 	}
 
-	const kept = "The Builder did not combine included topology later. It stays in includeTopologies, and publishing keeps the reference."
+	const kept = "Included topology later was not combined. It stays in includeTopologies, and publishing keeps the reference."
 	if !slices.Contains(warnings, kept) {
 		t.Errorf("combining root: warnings = %q, want %q", warnings, kept)
 	}

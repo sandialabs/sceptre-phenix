@@ -297,7 +297,7 @@ func TestFromExperimentConfig(t *testing.T) {
 	for _, want := range []string{
 		`scenario "builder-scenario" is not a stored Scenario config`,
 		"the minimum (100) of the experiment VLAN range",
-		"does not hold these experiment fields: baseDir, defaultBridge",
+		"does not keep these experiment fields: baseDir, defaultBridge",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig(builder-experiment) warnings = %q, want one containing %q", warnings, want)
@@ -484,8 +484,8 @@ func TestFromExperimentWithoutScenarioName(t *testing.T) {
 		t.Errorf("FromConfig() scenarios = %q, want none", doc.Scenarios)
 	}
 
-	if want := "the experiment's scenario is not a stored Scenario config. " +
-		"The Builder did not attach it"; !containsSubstring(warnings, want) {
+	if want := "the experiment's scenario is not a stored Scenario config, " +
+		"so the diagram does not list it"; !containsSubstring(warnings, want) {
 		t.Errorf("FromConfig() warnings = %q, want one containing %q", warnings, want)
 	}
 }
@@ -833,13 +833,13 @@ func TestFromExperimentDropsUnusableVLANAliases(t *testing.T) {
 	doc, warnings := documentFromConfig(t, config)
 
 	for _, want := range []string{
-		"the builder document does not hold the maximum (300) of the experiment VLAN range",
-		`VLAN alias name "two words" is invalid. The Builder dropped it`,
-		`VLAN alias name " " is invalid. The Builder dropped it`,
-		`VLAN alias for "text" is not an integer. The Builder dropped it`,
-		`VLAN alias 5000 for "far" is out of range (1-4094). The Builder dropped it`,
-		`VLAN alias -1 for "below" is out of range (1-4094). The Builder dropped it`,
-		`VLAN alias 4294967296 for "huge" is out of range (1-4094). The Builder dropped it`,
+		"the diagram does not keep the maximum (300) of the experiment VLAN range",
+		`VLAN alias name "two words" is invalid and was dropped`,
+		`VLAN alias name " " is invalid and was dropped`,
+		`VLAN alias for "text" is not an integer and was dropped`,
+		`VLAN alias 5000 for "far" is out of range (1-4094) and was dropped`,
+		`VLAN alias -1 for "below" is out of range (1-4094) and was dropped`,
+		`VLAN alias 4294967296 for "huge" is out of range (1-4094) and was dropped`,
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig() warnings = %q, want one containing %q", warnings, want)
@@ -903,7 +903,7 @@ func TestFromExperimentKeepsInjectionsOutsideTheBaseDir(t *testing.T) {
 // TestFromExperimentWarnsOfUnrepresentedFields names the experiment settings
 // that have a value the document does not hold.
 func TestFromExperimentWarnsOfUnrepresentedFields(t *testing.T) {
-	const lead = "the builder document does not hold these experiment fields"
+	const lead = "the diagram does not keep these experiment fields"
 
 	for _, test := range []struct {
 		name   string
@@ -1047,7 +1047,7 @@ func TestFromTopologyConfigAddsIncludedTopologies(t *testing.T) {
 		t.Fatalf("FromConfig(builder-fixture): %v", err)
 	}
 
-	const summary = "The Builder added 3 nodes from included topologies shared-services (2 nodes) and monitoring (1 node)."
+	const summary = "Added 3 nodes from included topologies shared-services (2 nodes) and monitoring (1 node)."
 	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], summary) {
 		t.Errorf("FromConfig(builder-fixture) warnings = %q, want one starting %q", warnings, summary)
 	}
@@ -1136,7 +1136,7 @@ func TestFromTopologyConfigSkipsInvalidIncludeNames(t *testing.T) {
 
 	for i := range 4 {
 		if want := fmt.Sprintf(
-			"included topology at index %d has an invalid name. The Builder skipped it",
+			"included topology at index %d has an invalid name and was skipped",
 			i,
 		); !containsSubstring(
 			warnings,
@@ -1172,12 +1172,12 @@ func TestFromTopologyConfigReportsUnusableIncludes(t *testing.T) {
 	doc, warnings := documentFromConfigWith(t, root, builder.WithTopologyLoader(load))
 
 	for _, want := range []string{
-		`the Builder could not read included topology "empty": the loader returned no topology`,
-		`the Builder could not read included topology "scenario": Scenario is not a topology`,
-		`the Builder could not read included topology "old": ` + builder.ErrUnsupportedVersion.Error(),
-		`node at index 1 of included topology "nameless" has no hostname. The Builder skipped it`,
-		`included topology "nameless" occurs more than once (through builder-fixture 3 times)`,
-		"The Builder added 1 node from included topology nameless (1 node).",
+		`could not read included topology "empty": the loader returned no topology`,
+		`could not read included topology "scenario": Scenario is not a topology`,
+		`could not read included topology "old": ` + builder.ErrUnsupportedVersion.Error(),
+		`node at index 1 of included topology "nameless" has no hostname and was skipped`,
+		`included topology "nameless" is included more than once (through builder-fixture 3 times)`,
+		"Added 1 node from included topology nameless (1 node).",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig() warnings = %q, want one containing %q", warnings, want)
@@ -1224,11 +1224,11 @@ func TestFromExperimentConfigMatchesIncludedNodes(t *testing.T) {
 			configs:  []store.Config{ownRoot},
 			want:     map[string]string{"router": "", "host-a": "", "sensor": "gone"},
 			warnings: []string{
-				`the Builder could not read included topology "gone": ` + notFound +
-					`. The Builder marks the experiment's 1 node that neither topology "builder-fixture"`,
-				`the Builder could not read included topology "lost": ` + notFound +
-					`. The Builder cannot distinguish its nodes in the experiment from those of included topology "gone", ` +
-					`which the Builder also could not read. Thus the Builder marks them as included from "gone"`,
+				`could not read included topology "gone": ` + notFound +
+					`. Each experiment node that neither topology "builder-fixture"`,
+				`could not read included topology "lost": ` + notFound +
+					`. Its nodes in the experiment cannot be told apart from those of included topology "gone", ` +
+					`which also could not be read, so they are marked as included from "gone"`,
 			},
 		},
 		{
@@ -1239,9 +1239,9 @@ func TestFromExperimentConfigMatchesIncludedNodes(t *testing.T) {
 			},
 			want: map[string]string{"router": "", "host-a": "", "sensor": ""},
 			warnings: []string{
-				`the Builder could not read included topology "gone": ` + notFound +
-					`. Topology "builder-fixture" and its readable included topologies define every experiment node. ` +
-					"Thus the Builder marks no node as included from it",
+				`could not read included topology "gone": ` + notFound +
+					`. Topology "builder-fixture" and its readable included topologies define every experiment node, ` +
+					"so no node is marked as included from it",
 			},
 		},
 		{
@@ -1251,9 +1251,9 @@ func TestFromExperimentConfigMatchesIncludedNodes(t *testing.T) {
 			configs:  []store.Config{sensors},
 			want:     map[string]string{"router": "", "host-a": "", "sensor": "sensors"},
 			warnings: []string{
-				"the experiment does not name the topology that it was created from. " +
-					"Thus the Builder matches its nodes to included topologies only by hostname",
-				`included topology "sensors" occurs more than once (through the experiment's topology twice)`,
+				"the experiment does not name the topology that it was created from, " +
+					"so its nodes are matched to included topologies only by hostname",
+				`included topology "sensors" is included more than once (through the experiment's topology twice)`,
 			},
 		},
 	} {
@@ -1302,10 +1302,10 @@ func TestFromTopologyConfigReportsIncludeProblems(t *testing.T) {
 		// case variant is reported too rather than silently merged.
 		`included topology "clash" defines node "ROUTER", which duplicates a hostname in the topology itself`,
 		`included topology "loop" defines node "shared-name", which duplicates a hostname in included topology "clash"`,
-		`the Builder could not read included topology "missing": ` + store.ErrNotExist.Error() + ". The diagram does not show its nodes",
+		`could not read included topology "missing": ` + store.ErrNotExist.Error() + ". The diagram does not show its nodes",
 		`included topology "builder-fixture" includes itself through a cycle`,
 		`included topology "self" includes itself through a cycle`,
-		"The Builder added 3 nodes from included topologies clash (1 node), loop (1 node) and self (1 node).",
+		"Added 3 nodes from included topologies clash (1 node), loop (1 node) and self (1 node).",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig(builder-fixture) warnings = %q, want one containing %q", warnings, want)
@@ -1356,9 +1356,9 @@ func TestFromExperimentConfigMarksIncludedNodes(t *testing.T) {
 	doc, warnings := documentFromConfigWith(t, config, builder.WithTopologyLoader(storeLoader(root, sensors)))
 
 	for _, want := range []string{
-		"The Builder marked 1 experiment node as included from included topology sensors (1 node).",
-		`included topology "sensors" defines node "router", which duplicates a hostname in the topology itself. ` +
-			"phenix rejects duplicate hostnames",
+		"Marked 1 experiment node as included from topology sensors (1 node).",
+		`included topology "sensors" defines node "router", which duplicates a hostname in the topology itself, ` +
+			"and phēnix rejects duplicate hostnames",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig(builder-experiment) warnings = %q, want one containing %q", warnings, want)
@@ -1423,10 +1423,10 @@ func TestFromExperimentConfigMarksIncludedNodes(t *testing.T) {
 				),
 				want: map[string]string{"router": "", "host-a": "", "sensor": "sensors"},
 				warnings: []string{
-					`the Builder could not read included topology "sensors": ` + store.ErrNotExist.Error() +
-						`. The Builder marks the experiment's 1 node that neither topology "builder-fixture" nor a readable ` +
-						"included topology defines as included from it. The diagram shows each such node read only, " +
-						"and publishing does not copy it into the topology",
+					`could not read included topology "sensors": ` + store.ErrNotExist.Error() +
+						`. Each experiment node that neither topology "builder-fixture" nor a readable included topology ` +
+						"defines is marked as included from it (1 node). The diagram shows these nodes read-only, " +
+						"and publishing does not copy them into the topology",
 				},
 			},
 			{
@@ -1446,10 +1446,10 @@ func TestFromExperimentConfigMarksIncludedNodes(t *testing.T) {
 				},
 				want: map[string]string{"router": "", "host-a": "", "sensor": "sensors", "from-file": "../extra.yml"},
 				warnings: []string{
-					`the Builder could not read included topology "../extra.yml": ` + errFromFile.Error() +
-						`. The Builder marks the experiment's 1 node that neither topology "builder-fixture" nor a readable ` +
-						"included topology defines as included from it",
-					"The Builder marked 1 experiment node as included from included topology sensors (1 node).",
+					`could not read included topology "../extra.yml": ` + errFromFile.Error() +
+						`. Each experiment node that neither topology "builder-fixture" nor a readable included topology ` +
+						"defines is marked as included from it (1 node)",
+					"Marked 1 experiment node as included from topology sensors (1 node).",
 				},
 			},
 		} {
@@ -1543,12 +1543,11 @@ func TestFromExperimentConfigWithoutRootTopology(t *testing.T) {
 	doc, warnings := documentFromConfigWith(t, config, builder.WithTopologyLoader(storeLoader(sensors)))
 
 	for _, want := range []string{
-		`the Builder could not read topology "builder-fixture", which the experiment was created from: ` +
-			store.ErrNotExist.Error() + ". Thus the Builder matches the experiment nodes to included topologies only by hostname",
-		`the Builder could not read included topology "missing": ` + store.ErrNotExist.Error() +
-			". Without the topology that the experiment was created from, the Builder cannot distinguish " +
-			"its nodes in the experiment from the topology's own nodes. Thus the diagram shows them " +
-			"as the topology's own nodes, and publishing the topology copies them into it",
+		`could not read topology "builder-fixture", which the experiment was created from: ` +
+			store.ErrNotExist.Error() + ". The experiment nodes are matched to included topologies only by hostname",
+		`could not read included topology "missing": ` + store.ErrNotExist.Error() +
+			". Without the topology that the experiment was created from, the diagram shows its nodes " +
+			"as the topology's own, and publishing the topology copies them into it",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromConfig(builder-experiment) warnings = %q, want one containing %q", warnings, want)
@@ -1578,9 +1577,9 @@ func TestFromTopologyConfigIncludedTwice(t *testing.T) {
 	}
 
 	want := []string{
-		`included topology "shared" occurs more than once (through left and right twice). ` +
-			"phenix rejects the duplicate hostnames that this causes. Thus the diagram shows its nodes only once",
-		"The Builder added 3 nodes from included topologies left (1 node), shared (1 node) and right (1 node).",
+		`included topology "shared" is included more than once (through left and right twice), ` +
+			"which causes duplicate hostnames that phēnix rejects. The diagram shows its nodes only once",
+		"Added 3 nodes from included topologies left (1 node), shared (1 node) and right (1 node).",
 	}
 
 	// Each warning goes on past the text the test knows, so only its start is compared.
@@ -1681,7 +1680,7 @@ func TestFromConfigWithoutLoaderKeepsIncludesUnresolved(t *testing.T) {
 
 	doc, warnings := documentFromConfig(t, config)
 
-	if want := "includes 1 other topologies that the Builder did not resolve"; !containsSubstring(warnings, want) {
+	if want := "includes 1 other topologies that were not resolved"; !containsSubstring(warnings, want) {
 		t.Errorf("FromConfig(builder-experiment) warnings = %q, want one containing %q", warnings, want)
 	}
 
@@ -1730,10 +1729,10 @@ func specString(spec map[string]any, path ...string) string {
 
 // The two warnings a combined import adds, as the Import dialog shows them.
 const (
-	combinedSummary = "The Builder copied 3 nodes from included topologies corp-services (2 nodes) and lab-dns (1 node). " +
-		"They are ordinary nodes of this diagram now: changes here do not reach those topologies, " +
+	combinedSummary = "Copied 3 nodes from included topologies corp-services (2 nodes) and lab-dns (1 node). " +
+		"They are now ordinary nodes of this diagram: changes here do not reach those topologies, " +
 		"and later changes there do not reach this diagram."
-	combinedKept = "The Builder did not combine included topologies site-b and /srv/extra.yml. They stay in " +
+	combinedKept = "Included topologies site-b and /srv/extra.yml were not combined. They stay in " +
 		"includeTopologies, and publishing keeps the references."
 )
 
@@ -1787,8 +1786,8 @@ func TestFromTopologyConfigCombinesIncludes(t *testing.T) {
 	// The problems are reported as a plain import reports them. The summary
 	// says the nodes were copied, and one more warning names what was not.
 	want := []string{
-		`the Builder could not read included topology "site-b": ` + store.ErrNotExist.Error() + ". The diagram does not show its nodes",
-		`the Builder could not read included topology "/srv/extra.yml": ` + store.ErrNotExist.Error() + ". The diagram does not show its nodes",
+		`could not read included topology "site-b": ` + store.ErrNotExist.Error() + ". The diagram does not show its nodes",
+		`could not read included topology "/srv/extra.yml": ` + store.ErrNotExist.Error() + ". The diagram does not show its nodes",
 		combinedSummary,
 		combinedKept,
 	}
@@ -1835,7 +1834,7 @@ func TestFromTopologyConfigCombinesEveryInclude(t *testing.T) {
 	}
 
 	want := []string{
-		"The Builder copied 1 node from included topology lab-dns (1 node). They are ordinary nodes of this diagram now: " +
+		"Copied 1 node from included topology lab-dns (1 node). They are now ordinary nodes of this diagram: " +
 			"changes here do not reach that topology, and later changes there do not reach this diagram.",
 	}
 	if diff := cmp.Diff(want, warnings); diff != "" {
@@ -1865,7 +1864,7 @@ func TestFromTopologyConfigCombinesEveryInclude(t *testing.T) {
 	doc, warnings = documentFromConfigWith(t, root,
 		builder.WithTopologyLoader(storeLoader()), builder.WithCombinedIncludes())
 
-	kept := "The Builder did not combine included topology site-b. It stays in includeTopologies, and publishing keeps the reference."
+	kept := "Included topology site-b was not combined. It stays in includeTopologies, and publishing keeps the reference."
 	if len(warnings) != 2 || warnings[1] != kept {
 		t.Errorf("FromConfig(site including site-b) warnings = %q, want the unreadable include and %q", warnings, kept)
 	}
@@ -1895,8 +1894,8 @@ func TestFromTopologyConfigCombineWithoutLoader(t *testing.T) {
 		t.Errorf("FromConfig(site) unresolved includes = %v, want none", doc.Source.UnresolvedIncludes)
 	}
 
-	if want := "The Builder did not combine included topologies " +
-		"corp-services, site-b and /srv/extra.yml"; !containsSubstring(warnings, want) {
+	if want := "Included topologies " +
+		"corp-services, site-b and /srv/extra.yml were not combined"; !containsSubstring(warnings, want) {
 		t.Errorf("FromConfig(site) warnings = %q, want one containing %q", warnings, want)
 	}
 }
@@ -1923,7 +1922,7 @@ func TestFromTopologyConfigRecordsUnresolvedIncludes(t *testing.T) {
 
 	// A plain import says nothing new: the marks and the summary are as
 	// they were.
-	if !containsSubstring(warnings, "The Builder added 2 nodes from included topologies corp-services (1 node) and lab-dns (1 node).") ||
+	if !containsSubstring(warnings, "Added 2 nodes from included topologies corp-services (1 node) and lab-dns (1 node).") ||
 		containsSubstring(warnings, "combined") || containsSubstring(warnings, "Copied") {
 		t.Errorf("FromConfig(site) warnings = %q, want the summary of a plain import", warnings)
 	}
@@ -1975,8 +1974,8 @@ func TestFromTopologyConfigListsIncludesPastTheLimit(t *testing.T) {
 	}
 
 	// A long list is cut: eight names, then how many more.
-	want := "The Builder did not combine included topologies " + strings.Join(names[limit:limit+7], ", ") + ", " +
-		names[limit+7] + " and 12 more. They stay in includeTopologies, and publishing keeps the references."
+	want := "Included topologies " + strings.Join(names[limit:limit+7], ", ") + ", " +
+		names[limit+7] + " and 12 more were not combined. They stay in includeTopologies, and publishing keeps the references."
 	if !slices.Contains(warnings, want) {
 		t.Errorf("FromConfig(site, combined) warnings = %q, want one of %q", warnings, want)
 	}
@@ -2011,7 +2010,7 @@ func TestFromExperimentConfigReportsAnIncludePastTheLimitOnce(t *testing.T) {
 	late := 0
 
 	for _, warning := range warnings {
-		if strings.HasPrefix(warning, `the Builder could not read included topology "late": `+builder.ErrTooManyIncludes.Error()) {
+		if strings.HasPrefix(warning, `could not read included topology "late": `+builder.ErrTooManyIncludes.Error()) {
 			late++
 		}
 	}

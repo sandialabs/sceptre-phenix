@@ -330,7 +330,7 @@ func TestValidateIconPNGRefuses(t *testing.T) {
 	// Bytes that are no part of any image, where a decoder does not look.
 	const hidden = "<script>alert(1)</script>"
 
-	const afterPixels = "the PNG holds data after its pixels"
+	const afterPixels = "the PNG has data after its pixels"
 
 	tests := []struct {
 		name    string
@@ -343,7 +343,7 @@ func TestValidateIconPNGRefuses(t *testing.T) {
 			data:    headerOnly(0xffffffff, 0xffffffff),
 			wantMsg: "icon is 4294967295 x 4294967295 pixels",
 		},
-		{name: "a header and no pixels", data: headerOnly(1, 1), wantMsg: "the Builder cannot decode the PNG"},
+		{name: "a header and no pixels", data: headerOnly(1, 1), wantMsg: "could not decode the PNG"},
 		{
 			// The decoder skips a pixel chunk that follows the last pixel.
 			name:    "a pixel chunk after the pixels",
@@ -375,7 +375,7 @@ func TestValidateIconPNGRefuses(t *testing.T) {
 			data:    joinPNG(chunks[0], chunks[1], pngChunk{kind: chunkIDAT, data: []byte{0}}, chunks[2]),
 			wantMsg: afterPixels,
 		},
-		{name: "a wrong checksum", data: badChecksum, wantMsg: "the Builder cannot decode the PNG"},
+		{name: "a wrong checksum", data: badChecksum, wantMsg: "could not decode the PNG"},
 		{name: "an SVG", data: []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), wantMsg: "the image is not a PNG"},
 		{name: "a part of a chunk", data: append(joinPNG(chunks[0]), 0, 0, 0, 0, 'I'), wantMsg: "the PNG is not complete"},
 		{
@@ -409,27 +409,27 @@ func TestValidateIconPNGRefuses(t *testing.T) {
 		{
 			name:    "a text chunk",
 			data:    withChunk(t, "tEXt", []byte("Comment\x00"+hidden)),
-			wantMsg: `the PNG holds a "tEXt" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks`,
+			wantMsg: `the PNG has a "tEXt" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks`,
 		},
 		{
 			name:    "a palette of an image with alpha",
 			data:    withChunk(t, "PLTE", []byte{0, 0, 0}),
-			wantMsg: `the PNG holds a "PLTE" chunk, which its color type does not use`,
+			wantMsg: `the PNG has a "PLTE" chunk, which its color type does not use`,
 		},
 		{
 			name:    "a palette of a grayscale image",
 			data:    onePixel(colorGray, []byte{0x80}, pngChunk{kind: "PLTE", data: []byte{0, 0, 0}}),
-			wantMsg: `the PNG holds a "PLTE" chunk, which its color type does not use`,
+			wantMsg: `the PNG has a "PLTE" chunk, which its color type does not use`,
 		},
 		{
 			name:    "a transparent color of an image with alpha",
 			data:    withChunk(t, chunkTRNS, []byte{0, 1, 0, 2, 0, 3}),
-			wantMsg: `the PNG holds a "tRNS" chunk, which its color type does not use`,
+			wantMsg: `the PNG has a "tRNS" chunk, which its color type does not use`,
 		},
 		{
 			name:    "corrupt pixels",
 			data:    joinPNG(chunks[0], pngChunk{kind: chunkIDAT, data: corrupt}, chunks[2]),
-			wantMsg: "the Builder cannot decode the PNG",
+			wantMsg: "could not decode the PNG",
 		},
 	}
 
@@ -601,8 +601,8 @@ func TestNormalizeIconPNGRefuses(t *testing.T) {
 			data:    headerOnly(50000, 50000),
 			wantMsg: "icon is 50000 x 50000 pixels: the limit is 96 x 96",
 		},
-		{name: "a header and no pixels", data: headerOnly(1, 1), wantMsg: "the Builder cannot decode the PNG"},
-		{name: "only the signature", data: []byte(pngSignature), wantMsg: "the Builder cannot decode the PNG"},
+		{name: "a header and no pixels", data: headerOnly(1, 1), wantMsg: "could not decode the PNG"},
+		{name: "only the signature", data: []byte(pngSignature), wantMsg: "could not decode the PNG"},
 	}
 
 	for _, test := range tests {
@@ -727,7 +727,7 @@ func TestValidateIconsRefuses(t *testing.T) {
 		{
 			name:    "one icon too many",
 			icons:   distinctIcons(t, builder.MaxDocumentIcons+1),
-			wantMsg: "a document can carry at most 50 custom icons, not 51",
+			wantMsg: "there can be at most 50 custom icons, not 51",
 		},
 		{
 			name:    "a key that is an icon id",
@@ -804,7 +804,7 @@ func TestValidateIconsRefuses(t *testing.T) {
 		{
 			name:    "a text chunk",
 			icons:   map[string]builder.Icon{iconFixtureName: {Data: encode(withChunk(t, "tEXt", []byte("a\x00b")))}},
-			wantMsg: `is not an accepted PNG: the PNG holds a "tEXt" chunk`,
+			wantMsg: `is not an accepted PNG: the PNG has a "tEXt" chunk`,
 		},
 	}
 

@@ -447,19 +447,19 @@ function checkLayerSet(options) {
  */
 export function decodeDocument(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new DocumentError('A builder document must be a JSON object.');
+    throw new DocumentError('A Builder document must be a JSON object.');
   }
 
   if (value.$schema !== SCHEMA_URI) {
     throw new DocumentError(
-      `Unsupported builder document schema "${value.$schema ?? ''}" (expected "${SCHEMA_URI}").`,
+      `Unsupported Builder document schema "${value.$schema ?? ''}" (expected "${SCHEMA_URI}").`,
       { code: 'unsupported-schema' },
     );
   }
 
   if (value.revision !== SCHEMA_REVISION) {
     throw new DocumentError(
-      `Unsupported builder document revision ${value.revision ?? ''} (expected ${SCHEMA_REVISION}).`,
+      `Unsupported Builder document revision ${value.revision ?? ''} (expected ${SCHEMA_REVISION}).`,
       { code: 'unsupported-revision' },
     );
   }
@@ -661,7 +661,7 @@ export function parseDocument(value) {
 
   if (issues.length > 0) {
     throw new DocumentError(
-      `Invalid builder document: ${issues
+      `Invalid Builder document: ${issues
         .slice(0, 3)
         .map((entry) => `${entry.path}: ${entry.message}`)
         .join('. ')}`,
@@ -748,14 +748,14 @@ export function parseImport(text, options = {}) {
         ok: false,
         code: 'aliases',
         error:
-          'The Builder does not support YAML aliases (*name). Replace each alias with the value it repeats. Then upload the document again.',
+          'Builder does not support YAML aliases (*name). Replace each alias with the value it repeats. Then upload the document again.',
       };
     }
 
     return {
       ok: false,
       code: 'parse',
-      error: `The Builder could not parse the document: ${error.message}`,
+      error: `Could not parse the document: ${error.message}`,
     };
   }
 

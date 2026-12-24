@@ -444,7 +444,7 @@ func TestBuilderExportTopologyNamesSharedAddresses(t *testing.T) {
 	const (
 		refusal = "phenix cannot publish topology shared: "
 		shared  = `IP address 10.0.0.5 on VLAN "EXP" is used by interface "eth0" of device "aa" and interface "eth0" of device "bb"`
-		fix     = " has no VLAN: connect it to a network, or type a VLAN for it"
+		fix     = " has no VLAN: connect it to a network, or enter a VLAN for it"
 		noVLAN  = `Interface "eth1" of device "aa"` + fix + `. Interface "eth1" of device "bb"` + fix
 	)
 

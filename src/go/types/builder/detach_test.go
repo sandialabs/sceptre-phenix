@@ -328,9 +328,9 @@ func TestFromLegacyTopologyCombinesIncludes(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"The Builder copied 2 nodes from included topology shared (2 nodes).",
-		"The Builder did not combine included topology gone. It stays in includeTopologies, and publishing keeps the reference.",
-		"1 node of the topology was not in the legacy diagram. The Builder placed it below the diagram: mail.",
+		"Copied 2 nodes from included topology shared (2 nodes).",
+		"Included topology gone was not combined. It stays in includeTopologies, and publishing keeps the reference.",
+		"1 node of the topology was not in the legacy diagram and was placed below it: mail.",
 	} {
 		if !containsSubstring(warnings, want) {
 			t.Errorf("FromLegacyTopology() warnings = %q, want one containing %q", warnings, want)

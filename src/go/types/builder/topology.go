@@ -470,7 +470,7 @@ func checkInterfaceVLANs(spec map[string]any, nodes []specNode) *InterfaceVLANEr
 			}
 
 			problem := fmt.Sprintf(
-				"interface %s of device %q has no VLAN: connect it to a network, or type a VLAN for it",
+				"interface %s of device %q has no VLAN: connect it to a network, or enter a VLAN for it",
 				labels[index], hostname,
 			)
 
@@ -555,7 +555,7 @@ func hostnameCode(hostname string, refused bool) Code {
 func checkHostname(hostname, osType string) (string, error) {
 	if isShortHostname(hostname) {
 		return "", fmt.Errorf(
-			"hostname '%s' is 1 character long: phenix requires hostnames of at least 2 characters, "+
+			"hostname '%s' is 1 character long: phēnix requires hostnames of at least 2 characters, "+
 				"as VyOS, Vyatta and Windows do",
 			hostname,
 		)
@@ -1031,7 +1031,7 @@ func connectInterfaces(node *Node, index int, spec map[string]any, handleNetwork
 			warnings = append(warnings, deviceIssue(
 				CodeInterfaceNameUnmatched, node, index, fmt.Sprintf("device.interfaces[%d].name", position), fmt.Sprintf(
 					"device %q connects to network %q through interface %q, "+
-						"but the node spec has no such interface. Publishing drops the connection",
+						"but the node spec has no such interface, so publishing drops the connection",
 					node.Device.Hostname, network.Name, handle.Name,
 				),
 			))

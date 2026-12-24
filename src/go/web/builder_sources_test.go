@@ -586,12 +586,12 @@ func TestBuilderGenerateResolvesIncludes(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		`the Builder could not read included topology "secret": you do not have permission to read it. ` +
+		`could not read included topology "secret": you do not have permission to read it. ` +
 			"The diagram does not show its nodes",
-		`the Builder could not read included topology "../outside.yml": ` +
+		`could not read included topology "../outside.yml": ` +
 			`the Builder reads included topologies from the config store only, not from files. ` +
 			"The diagram does not show its nodes",
-		"The Builder added 1 node from included topology visible (1 node).",
+		"Added 1 node from included topology visible (1 node).",
 	} {
 		if !slices.ContainsFunc(response.Warnings, func(warning string) bool { return strings.HasPrefix(warning, want) }) {
 			t.Errorf("generating Topology/root: warnings = %q, want one starting with %q", response.Warnings, want)
@@ -994,14 +994,14 @@ func TestBuilderGenerateCombine(t *testing.T) {
 	}
 
 	wantWarnings := []string{
-		`the Builder could not read included topology "secret": you do not have permission to read it. ` +
+		`could not read included topology "secret": you do not have permission to read it. ` +
 			"The diagram does not show its nodes",
-		`the Builder could not read included topology "../outside.yml": ` +
+		`could not read included topology "../outside.yml": ` +
 			`the Builder reads included topologies from the config store only, not from files. ` +
 			"The diagram does not show its nodes",
-		"The Builder copied 1 node from included topology visible (1 node). They are ordinary nodes of this diagram now: " +
+		"Copied 1 node from included topology visible (1 node). They are now ordinary nodes of this diagram: " +
 			"changes here do not reach that topology, and later changes there do not reach this diagram.",
-		"The Builder did not combine included topologies secret and ../outside.yml. They stay in includeTopologies, " +
+		"Included topologies secret and ../outside.yml were not combined. They stay in includeTopologies, " +
 			"and publishing keeps the references.",
 	}
 	if diff := cmp.Diff(wantWarnings, response.Warnings); diff != "" {
@@ -1149,8 +1149,8 @@ func TestBuilderGenerateLegacyTopologyChoices(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"The Builder copied 1 node from included topology shared (1 node).",
-		"The Builder did not combine included topology gone. It stays in includeTopologies, and publishing keeps the reference.",
+		"Copied 1 node from included topology shared (1 node).",
+		"Included topology gone was not combined. It stays in includeTopologies, and publishing keeps the reference.",
 		legacyDecorations,
 	} {
 		if !slices.ContainsFunc(combined.Source.Warnings, func(warning string) bool { return strings.Contains(warning, want) }) {

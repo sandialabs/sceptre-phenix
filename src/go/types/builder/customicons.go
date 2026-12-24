@@ -190,11 +190,11 @@ func checkPixelData(joined []byte) error {
 	}
 
 	if inflated > maxIconPixelBytes {
-		return iconErrorf("the PNG holds too much pixel data")
+		return iconErrorf("the PNG has too much pixel data")
 	}
 
 	if source.Len() > 0 {
-		return iconErrorf("the PNG holds data after its pixels")
+		return iconErrorf("the PNG has data after its pixels")
 	}
 
 	return nil
@@ -233,7 +233,7 @@ func NormalizeIconPNG(input []byte) ([]byte, error) {
 	// The encoder writes IHDR, IDAT and IEND, and nothing else.
 	encoder := png.Encoder{CompressionLevel: png.BestCompression, BufferPool: nil}
 	if err := encoder.Encode(&output, pixels); err != nil {
-		return nil, iconErrorf("the Builder cannot encode the PNG: %v", err)
+		return nil, iconErrorf("could not encode the PNG: %v", err)
 	}
 
 	return output.Bytes(), nil
@@ -250,7 +250,7 @@ func ValidateIcons(icons map[string]Icon, path string) []Issue {
 	}
 
 	if len(icons) > MaxDocumentIcons {
-		addf(CodeIconListTooMany, "a document can carry at most %d custom icons, not %d", MaxDocumentIcons, len(icons))
+		addf(CodeIconListTooMany, "there can be at most %d custom icons, not %d", MaxDocumentIcons, len(icons))
 	}
 
 	for _, key := range slices.Sorted(maps.Keys(icons)) {
@@ -350,9 +350,9 @@ func walkIconChunks(data []byte) (int, int, []byte, error) {
 		case kind == pngIDAT:
 			pixels = append(pixels, body...)
 		case kind != pngPLTE && kind != pngTRNS:
-			return 0, 0, nil, iconErrorf("the PNG holds a %q chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks", kind)
+			return 0, 0, nil, iconErrorf("the PNG has a %q chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks", kind)
 		case !colorTypeUses(colorType, kind):
-			return 0, 0, nil, iconErrorf("the PNG holds a %q chunk, which its color type does not use", kind)
+			return 0, 0, nil, iconErrorf("the PNG has a %q chunk, which its color type does not use", kind)
 		}
 	}
 
@@ -403,7 +403,7 @@ func errCutShort() error {
 // errUndecodable is the refusal of a PNG the decoder refuses, for the reason
 // it gives.
 func errUndecodable(err error) error {
-	return iconErrorf("the Builder cannot decode the PNG: %v", err)
+	return iconErrorf("could not decode the PNG: %v", err)
 }
 
 // iconErrorf returns a refusal of an icon, which says why after "icon is

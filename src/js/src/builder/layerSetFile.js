@@ -212,7 +212,7 @@ export function downloadedMessage(
 
   if (left.length) {
     parts.push(
-      `It carries at most ${MAX_DOCUMENT_ICONS} custom icons. Thus it does not carry ${listOf(left)}.`,
+      `It carries at most ${MAX_DOCUMENT_ICONS} custom icons, so it does not carry ${listOf(left)}.`,
     );
   }
 
@@ -380,7 +380,7 @@ export function parseLayerSetFile(text) {
   } catch (error) {
     return refuse(
       error instanceof AliasError
-        ? 'The Builder does not support YAML aliases (*name). Replace each alias with the value it repeats. Then upload the file again.'
+        ? 'Builder does not support YAML aliases (*name). Replace each alias with the value it repeats. Then upload the file again.'
         : `The file is neither JSON nor YAML: ${error.message}`,
     );
   }

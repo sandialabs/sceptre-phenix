@@ -119,7 +119,7 @@ func TestValidateRejects(t *testing.T) {
 		{
 			name:    "switch without network",
 			mutate:  func(d *builder.Document) { switchNode(d).Switch.NetworkID = "" },
-			wantMsg: "switch must reference a network",
+			wantMsg: "a switch needs a network",
 		},
 		{
 			name:    "switch with dangling network",
@@ -235,7 +235,7 @@ func TestValidateRejectsConnections(t *testing.T) {
 		{
 			name:    "edge without network",
 			mutate:  func(d *builder.Document) { d.Edges[0].NetworkID = "" },
-			wantMsg: "edges[0].networkId: connection must reference a network",
+			wantMsg: "edges[0].networkId: a connection needs a network",
 		},
 		{
 			name:    "edge to a switch without its payload",

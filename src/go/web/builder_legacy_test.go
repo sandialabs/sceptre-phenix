@@ -29,10 +29,10 @@ import (
 
 // The messages a conversion of the captured sample diagram warns with.
 const (
-	legacyAddedSwitch = "The Builder added a switch for 1 network that had none in the legacy diagram: b."
-	legacyLeftOutLine = "The Builder did not import 1 line that was not a network link."
-	legacyDecorations = "The Builder kept text and containers as notes and groups. " +
-		"The Builder did not convert their colors, fonts and other formatting."
+	legacyAddedSwitch = "Added a switch for 1 network that had none in the legacy diagram: b."
+	legacyLeftOutLine = "1 line was not imported, because it was not a network connection."
+	legacyDecorations = "Text and containers became notes and groups, " +
+		"without their colors, fonts and other formatting."
 	legacyReplaced   = "This diagram replaced the legacy Builder diagram of topology sample."
 	legacyNotDiagram = "this is not a legacy Builder diagram. A legacy diagram is mxGraph XML, " +
 		"or a Topology config with the builder-xml annotation"
@@ -390,7 +390,7 @@ func TestBuilderConvertLegacyTopologyResolvesIncludes(t *testing.T) {
 
 	harness.decode(recorder, &response)
 
-	const refused = `the Builder could not read included topology "shared"`
+	const refused = `could not read included topology "shared"`
 
 	if !strings.Contains(strings.Join(response.Warnings, "\n"), refused) {
 		t.Errorf("POST /builder/legacy (a topology including shared): warnings = %q, want %q among them", response.Warnings, refused)
@@ -865,7 +865,7 @@ func TestBuilderPublishReplacesLegacyDiagram(t *testing.T) {
 // imported from a topology whose legacy diagram cannot be read, and removes it.
 func TestBuilderPublishRemovesUnreadableLegacyDiagram(t *testing.T) {
 	const (
-		unread  = "The Builder could not read the legacy diagram of topology sample ("
+		unread  = "Could not read the legacy diagram of topology sample ("
 		removed = "The server could not read the legacy Builder diagram of topology sample. The server removed it."
 	)
 
@@ -1166,7 +1166,7 @@ func TestBuilderConvertDiagram(t *testing.T) {
 		},
 		{
 			name: "a DOCTYPE", content: `<!DOCTYPE x [<!ENTITY a "b">]><mxGraphModel/>`, status: http.StatusUnprocessableEntity,
-			message: "the legacy diagram has a DOCTYPE or entity declaration, which the Builder does not accept",
+			message: "a legacy diagram cannot have a DOCTYPE or entity declaration",
 		},
 		{
 			name: "XML that is not well formed", content: "<mxGraphModel>\n<root>", status: http.StatusUnprocessableEntity,
