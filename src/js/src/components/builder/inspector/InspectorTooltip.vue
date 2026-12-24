@@ -22,14 +22,15 @@
   import { useFieldTooltip } from './fieldTooltip.js';
 
   const props = defineProps({
-    text: { type: String, default: '' },
+    text: { type: String, required: true },
     // The field's path in the phenix node spec, or '' for none.
     path: { type: String, default: '' },
   });
 
-  const tooltip = useFieldTooltip(() =>
-    props.text ? { path: props.path, text: props.text } : null,
-  );
+  const tooltip = useFieldTooltip(() => ({
+    path: props.path,
+    text: props.text,
+  }));
   const { show, scheduleHide, hide, onFocusIn } = tooltip;
 
   defineExpose({ show, scheduleHide, hide, onFocusIn });

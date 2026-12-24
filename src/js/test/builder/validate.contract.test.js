@@ -368,8 +368,131 @@ describe('document validation', () => {
   // words them.
   const LOWER = 'abcdef00-0000-4000-8000-000000000000';
   const UPPER = LOWER.toUpperCase();
+  const GROUP = 'abcdef00-0000-4000-8000-000000000001';
 
   test.each([
+    [
+      'a node of an unknown kind, whose size may leave out a side',
+      ({ nodes: [, , bravo] }) => {
+        Object.assign(bravo, { kind: 'gateway', size: { width: 90 } });
+
+        return [
+          ['node.kind.unknown', 'nodes[2].kind', 'unknown node kind "gateway"'],
+        ];
+      },
+    ],
+    [
+      'a node with no kind',
+      ({ nodes: [, , bravo] }) => {
+        delete bravo.kind;
+
+        return [['node.kind.unknown', 'nodes[2].kind', 'unknown node kind ""']];
+      },
+    ],
+    [
+      'a node without the payload of its kind',
+      ({ nodes: [, , bravo] }) => {
+        delete bravo.device;
+
+        return [
+          [
+            'node.payload.missing',
+            'nodes[2]',
+            'node of kind "device" has no "device" payload',
+          ],
+        ];
+      },
+    ],
+    [
+      'a node with the payload of another kind too',
+      ({ nodes: [, , bravo], networks: [network] }) => {
+        bravo.switch = { networkId: network.id };
+
+        return [
+          [
+            'node.payload.extra',
+            'nodes[2]',
+            'node of kind "device" must not carry a "switch" payload',
+          ],
+        ];
+      },
+    ],
+    [
+      'a node at no finite position',
+      ({ nodes: [, , bravo] }) => {
+        bravo.position = { x: 0, y: '200' };
+
+        return [
+          [
+            'node.position.not-finite',
+            'nodes[2].position',
+            'position values must be finite numbers',
+          ],
+        ];
+      },
+    ],
+    [
+      'IDs of nodes, networks and connections that differ only in case',
+      (doc) => {
+        const [, alpha, bravo] = doc.nodes;
+        const [edge] = doc.edges;
+
+        doc.networks.push({ id: LOWER, name: 'B' }, { id: UPPER, name: 'C' });
+        doc.edges = [
+          { ...edge, id: LOWER, sourceNodeId: LOWER },
+          {
+            ...edge,
+            id: UPPER,
+            sourceNodeId: LOWER,
+            sourceHandleId: testId(),
+          },
+        ];
+        alpha.device.interfaces.push({
+          id: doc.edges[1].sourceHandleId,
+          name: 'eth1',
+        });
+        alpha.device.spec.network.interfaces.push({ name: 'eth1' });
+        alpha.id = LOWER;
+        bravo.id = UPPER;
+
+        return [
+          [
+            'edge.id.duplicate',
+            'edges[1].id',
+            `duplicate connection ID "${UPPER}" (also edges[0])`,
+          ],
+          [
+            'network.id.duplicate',
+            'networks[2].id',
+            `duplicate network ID "${UPPER}" (also networks[1])`,
+          ],
+          [
+            'node.id.duplicate',
+            'nodes[2].id',
+            `duplicate node ID "${UPPER}" (also nodes[1])`,
+          ],
+        ];
+      },
+    ],
+    [
+      'connection points with no ID or no name',
+      ({ nodes: [, , bravo] }) => {
+        bravo.device.interfaces = [{ name: 'eth0' }, { id: testId() }];
+
+        return [
+          [
+            'interface.id.required',
+            'nodes[2].device.interfaces[0].id',
+            'a connection point needs an ID',
+          ],
+          [
+            'interface.name.required',
+            'nodes[2].device.interfaces[1].name',
+            'an interface needs a name',
+          ],
+        ];
+      },
+    ],
     [
       'connection point IDs that differ only in case',
       (doc) => {
@@ -384,6 +507,158 @@ describe('document validation', () => {
             'interface.id.duplicate',
             'nodes[2].device.interfaces[0].id',
             `duplicate connection point ID "${UPPER}" (node "${alpha.id}" also has it)`,
+          ],
+        ];
+      },
+    ],
+    [
+      'a device with no hostname and no spec',
+      ({ nodes: [, , bravo] }) => {
+        bravo.device = {};
+
+        return [
+          [
+            'node.hostname.required',
+            'nodes[2].device.hostname',
+            'a device needs a hostname',
+          ],
+          [
+            'device.spec.required',
+            'nodes[2].device.spec',
+            'a device needs a spec',
+          ],
+        ];
+      },
+    ],
+    [
+      'a hostname with half a surrogate pair, quoted as JSON gives it to the server',
+      ({ nodes: [, , bravo] }) => {
+        bravo.device.hostname = 'b\ud800 c';
+        bravo.device.spec.general.hostname = 'b\ud800 c';
+
+        return [
+          [
+            'node.hostname.whitespace',
+            'nodes[2].device.hostname',
+            'hostname "b\ufffd c" must not contain whitespace',
+          ],
+        ];
+      },
+    ],
+    [
+      'a switch and a connection without a network',
+      ({ nodes: [sw], edges: [edge] }) => {
+        delete sw.switch.networkId;
+        delete edge.networkId;
+
+        return [
+          [
+            'edge.network.required',
+            'edges[0].networkId',
+            'a connection needs a network',
+          ],
+          [
+            'switch.network.required',
+            'nodes[0].switch.networkId',
+            'a switch needs a network',
+          ],
+        ];
+      },
+    ],
+    [
+      'a connection from a node to itself, on a route of no finite points',
+      ({ edges: [edge] }) => {
+        edge.targetNodeId = edge.sourceNodeId;
+        edge.route = [{ x: 0, y: 0 }, null];
+
+        return [
+          [
+            'edge.endpoints.same',
+            'edges[0]',
+            'connection endpoints must differ',
+          ],
+          [
+            'edge.route.not-finite',
+            'edges[0].route',
+            'route points must be finite numbers',
+          ],
+        ];
+      },
+    ],
+    [
+      'a line of no finite points, with an arrow that is not true or false',
+      ({ nodes }) => {
+        nodes.push({
+          id: LOWER,
+          kind: 'line',
+          position: { x: 0, y: 0 },
+          line: { points: [{ x: 0, y: 0 }, { x: 9 }], startArrow: 'yes' },
+        });
+
+        return [
+          [
+            'drawing.points.not-finite',
+            'nodes[3].line.points',
+            'line points must be finite numbers',
+          ],
+          [
+            'drawing.arrow.not-boolean',
+            'nodes[3].line.startArrow',
+            'startArrow must be true or false',
+          ],
+        ];
+      },
+    ],
+    // The chain of parents ends at the group: it is no cycle.
+    [
+      'a node in a group whose own parent is gone',
+      ({ nodes }) => {
+        nodes[2].parentId = GROUP;
+        nodes.push({
+          id: GROUP,
+          kind: 'group',
+          position: { x: 0, y: 0 },
+          parentId: LOWER,
+          group: {},
+        });
+
+        return [
+          [
+            'node.parent.unknown',
+            'nodes[3].parentId',
+            `unknown parent node "${LOWER}"`,
+          ],
+        ];
+      },
+    ],
+    [
+      'a viewport, a note and a source of no known form',
+      (doc) => {
+        doc.viewport.zoom = Infinity;
+        doc.metadata.notes = [7];
+        doc.source = { name: 'core' };
+
+        return [
+          ['metadata.note.not-text', 'metadata.notes[0]', 'note must be text'],
+          ['source.kind.unknown', 'source.kind', 'unknown source kind ""'],
+          [
+            'document.viewport.not-finite',
+            'viewport',
+            'viewport values must be finite numbers',
+          ],
+        ];
+      },
+    ],
+    [
+      'a layer set link without an ID',
+      (doc) => {
+        doc.layerSet = { source: { version: 1 } };
+
+        return [
+          [
+            'layerset.source-id.invalid',
+            'layerSet.source.id',
+            'layer set ID "" must be 1 to 128 letters, digits, ".", "_", ":" or "-"',
           ],
         ];
       },
@@ -411,6 +686,14 @@ describe('document validation', () => {
     expect(
       errorsOf(doc).map(({ code, path, message }) => [code, path, message]),
     ).toEqual(expected);
+  });
+
+  test('no document is one error, not a crash', () => {
+    for (const missing of [null, undefined, 'text']) {
+      expect(errorsOf(missing)).toMatchObject([
+        { code: 'document.content.missing', path: '' },
+      ]);
+    }
   });
 
   // A spec is free-form, and a file or a legacy diagram edited by hand may
@@ -1026,6 +1309,57 @@ describe('interface VLANs and drive images', () => {
     ).toEqual({});
   });
 
+  test('the OSPF addresses of a minirouter are checked as the server reads them', () => {
+    const { doc } = sampleDocument();
+    const problems = (ospf, ...addresses) =>
+      Object.entries(
+        deviceFieldWarnings(doc, {
+          type: 'Router',
+          hardware: {
+            os_type: 'minirouter',
+            drives: [{ image: 'minirouter.qc2' }],
+          },
+          network: {
+            interfaces: addresses.map((address, index) => ({
+              name: `eth${index}`,
+              vlan: 'EXP',
+              proto: 'ospf',
+              address,
+            })),
+            ospf,
+          },
+        }),
+      ).map(([path, [message]]) => `${path}: ${message}`);
+    const outside = (index) =>
+      `spec.network.interfaces.${index}.address: This address is in no area network of the device, so the interface is in no OSPF area.`;
+    const area = { area_id: 0, area_networks: [{ network: '10.0.0.0/24' }] };
+
+    // An IPv4 address in IPv6 form is that IPv4 address. IPv6 is not checked.
+    expect(
+      problems(
+        { areas: [area] },
+        '10.0.0.1',
+        '::ffff:10.0.0.5',
+        '::ffff:10.1.0.5',
+        '::10.1.0.6',
+        'fd00::1',
+        'fe80::1%eth0',
+        'none',
+      ),
+    ).toEqual([outside(2)]);
+
+    // The schema reports the wrong shape. Here it holds no address.
+    for (const ospf of [
+      'on',
+      { areas: [5] },
+      { areas: [{ area_networks: [5] }] },
+    ]) {
+      expect(problems(ospf, '10.0.0.1'), JSON.stringify(ospf)).toEqual([
+        outside(0),
+      ]);
+    }
+  });
+
   // phenix reads the ntp-server label only of the first device with it, so
   // the Inspector checks the value only there, as the Issues list does.
   test('the ntp-server label of a later device is ignored, not checked', () => {
@@ -1072,6 +1406,16 @@ describe('interface VLANs and drive images', () => {
         'ntp-server: "eth9" names no interface of this device, so the experiment will not start.',
       ],
     });
+    // The schema reports a value that is not text.
+    expect(
+      deviceFieldWarnings(doc, labeled(bravo, 7), { nodeId: bravo.id }),
+    ).toEqual({});
+    bravo.device.spec = labeled(bravo, 7);
+    expect(
+      validateDocument({ ...doc, nodes: [bravo], edges: [] }).filter((issue) =>
+        issue.path.includes('ntp-server'),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -1282,6 +1626,30 @@ describe('IP and MAC addresses that two interfaces use', () => {
         'interface "eth0" of "bravo" has IP address 10.0.0.1 without a VLAN, the same as interface "eth0" of "alpha"',
       ]);
       expect(unconnected(isolated(''), isolated('EXP'))).toEqual([]);
+      expect(
+        unconnected(
+          isolated('', { bridge: 'lab-a' }),
+          isolated('', { bridge: 'lab-a' }),
+        )[0],
+      ).toBe(
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on bridge "lab-a" without a VLAN, the same as interface "eth0" of "bravo"',
+      );
+    });
+
+    // The server finds the interface of a connection point in any case.
+    test('a connection point named in another case connects its interface', () => {
+      const { doc } = withInterfaces({
+        alpha: ([eth0], node) => {
+          Object.assign(eth0, fixed('10.0.0.1', { mask: 24, vlan: 'OLD' }));
+          node.device.interfaces[0].name = 'ETH0';
+        },
+        bravo: ([eth0]) => Object.assign(eth0, fixed('10.0.0.1', { mask: 24 })),
+      });
+
+      expect(addressIssues(doc).map((issue) => issue.message)).toEqual([
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on VLAN "EXP", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has IP address 10.0.0.1 on VLAN "EXP", the same as interface "eth0" of "alpha"',
+      ]);
     });
 
     // A connected interface is published on its network, whatever VLAN its
@@ -1916,6 +2284,16 @@ describe('colors, styles, custom icons and templates', () => {
       expect.stringContaining('icon name "a b" must be'),
     ]);
     expect(validateIcons({ plc: { data: ICON_DATA } })).toEqual([]);
+
+    // The data of more icons than one session keeps the answers of.
+    for (let shade = 0; shade < 260; shade += 1) {
+      const data = base64Of(png(1, 1, [shade % 256, shade >> 8, 9, 255]));
+
+      expect(validateIcons({ plc: { data } })).toEqual([]);
+    }
+
+    expect(validateIcons({ plc: { data: ICON_DATA } })).toEqual([]);
+    expect(validateIcons({ plc: { data: 'x' } })).toHaveLength(1);
   });
 
   test('templateIssues reports under the path it is given', () => {
@@ -2007,6 +2385,12 @@ describe('colors, styles, custom icons and templates', () => {
         JSON.stringify(broken),
       ).toEqual(['t.name', 't.device.spec']);
     }
+
+    expect(messages(templateIssues(template({ source: {} }), 't'))).toEqual([
+      'template source kind "" is not library, builtin or preloaded',
+      'a template source needs an ID',
+      'template source version must be 1 or more, not 0',
+    ]);
   });
 
   // The server measures a template's device as it encodes it: unset fields

@@ -329,10 +329,6 @@
 
   // Hides a side column. Focus in it moves to its Show toggle, not to the page.
   function hide(side) {
-    if (isHidden(side)) {
-      return;
-    }
-
     const active = document.activeElement;
     const refocus =
       active &&
@@ -371,7 +367,7 @@
         rem: measured.rem,
       });
 
-      chosen[beside] = Math.min(chosen[beside] ?? max, max);
+      chosen[beside] = Math.min(chosen[beside], max);
       widened[beside] = before;
     }
 
@@ -628,8 +624,9 @@
     measured.layout = layoutEl.value?.clientWidth || 0;
     measured.start = width(startEl.value);
     measured.end = width(endEl.value);
-    measured.rem =
-      parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    measured.rem = parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
 
     const wasStacked = measured.stacked;
 
@@ -657,16 +654,13 @@
 
   onMounted(() => {
     measure();
-
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(measure);
-      [layoutEl, startEl, endEl].forEach((element) =>
-        observer.observe(element.value),
-      );
-    }
+    observer = new ResizeObserver(measure);
+    [layoutEl, startEl, endEl].forEach((element) =>
+      observer.observe(element.value),
+    );
   });
 
-  onBeforeUnmount(() => observer?.disconnect());
+  onBeforeUnmount(() => observer.disconnect());
 
   // For the canvas, which shows the Inspector when a node is pressed. The
   // stacked layout shows every column, hidden or not.

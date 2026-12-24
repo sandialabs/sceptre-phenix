@@ -58,6 +58,21 @@ describe('scenarioRows', () => {
     expect(scenarioRows(['Plant-NTP'], ['plant-ntp'])).toEqual([
       { name: 'plant-ntp', checked: true, missing: false },
     ]);
+    expect(scenarioRows([], ['plant', 'Plant'])).toEqual([
+      { name: 'plant', checked: false, missing: false },
+    ]);
+  });
+
+  test('names that sort as one keep one order, whatever the server lists first', () => {
+    for (const stored of [
+      ['s2', 's02'],
+      ['s02', 's2'],
+    ]) {
+      expect(scenarioRows([], stored).map((row) => row.name)).toEqual([
+        's02',
+        's2',
+      ]);
+    }
   });
 
   test('the filter keeps the rows whose name has its text, in any case', () => {
@@ -183,6 +198,16 @@ describe('scenarioText', () => {
     });
   });
 
+  // A stored config may lack any of its parts.
+  test('a config without annotations, metadata or spec shows what it has', () => {
+    expect(
+      scenarioText({ metadata: { name: 'plant' } }, { editable: true }),
+    ).toBe('metadata:\n  name: plant\nspec: {}\n');
+    expect(scenarioText({ kind: 'Scenario' })).toBe(
+      'kind: Scenario\nmetadata: {}\nspec: {}\n',
+    );
+  });
+
   test('a new config reads back as it is', () => {
     const config = newScenarioConfig({ metadata: { name: 'plant' } });
 
@@ -224,6 +249,9 @@ describe('readScenarioText', () => {
     expect(
       readScenarioText(text(valid).replace('Scenario', 'Topology')),
     ).toEqual({ error: 'The kind must be Scenario, not Topology.' });
+    expect(readScenarioText('spec: {}')).toEqual({
+      error: 'The kind must be Scenario, not empty.',
+    });
     expect(
       readScenarioText(text(valid).replace(V2, 'phenix.sandia.gov/v1')),
     ).toEqual({

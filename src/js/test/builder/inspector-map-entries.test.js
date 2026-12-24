@@ -1,17 +1,18 @@
 // @vitest-environment happy-dom
 // A label's or an annotation's row in the Inspector: Go to a check about it
-// focuses its value, and the values of ntp-server and vrouter/enable-ssh
-// suggest the names of the device's interfaces.
+// focuses its value, the values of ntp-server and vrouter/enable-ssh suggest
+// the names of the device's interfaces, and the rows follow the document. Also
+// where Go to puts focus for a check about more or less than one field.
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 
 import { closeSections } from '@/components/builder/inspector/InspectorSectionRenderer.vue';
 
-import { updateNode } from '@/builder/model.js';
+import { findNode, updateNode } from '@/builder/model.js';
 
 import { sampleDocument } from './fixtures.js';
-import { mountInspector } from './inspector-mount.js';
+import { fieldAt, mountInspector } from './inspector-mount.js';
 
 afterEach(closeSections);
 
@@ -66,6 +67,61 @@ describe('label and annotation rows', () => {
     expect(announce).toHaveBeenCalledWith(
       'ntp-server (Labels) in device alpha',
     );
+  });
+
+  test.each([
+    [
+      'a group of fields focuses its first field',
+      'spec.hardware',
+      (wrapper) => fieldAt(wrapper, 'spec.hardware.cpu').element,
+      'CPU in device alpha',
+    ],
+    [
+      'a field the form does not have focuses the Inspector’s heading',
+      'spec.unknown',
+      () => document.getElementById('inspector-title'),
+      'Selected device alpha',
+    ],
+  ])('Go to a check about %s', async (_, field, focused, said) => {
+    const { wrapper, store, alpha } = await openAlpha();
+    const announce = vi.spyOn(store, 'announce');
+
+    store.goToIssue({
+      code: 'schema.invalid',
+      path: `nodes[1].device.${field}`,
+      field,
+      message: 'is not valid',
+      nodeId: alpha.id,
+    });
+    await flushPromises();
+
+    expect(document.activeElement).toBe(focused(wrapper));
+    expect(announce).toHaveBeenLastCalledWith(said);
+  });
+
+  test('rows changed elsewhere show, while a field holds an unapplied edit', async () => {
+    const { wrapper, store, alpha } = await openAlpha();
+    const description = () => fieldAt(wrapper, 'spec.general.description');
+    const { spec } = findNode(store.doc, alpha.id).device;
+
+    await description().setValue('Edited');
+    store.commit(
+      updateNode(store.doc, alpha.id, {
+        device: { spec: { ...spec, labels: { 'ntp-server': 'eth0' } } },
+      }),
+      'Changed elsewhere',
+    );
+    await flushPromises();
+
+    expect(valueOf(wrapper, 'spec.labels', 'ntp-server').element.value).toBe(
+      'eth0',
+    );
+    expect(
+      wrapper
+        .get('[data-path="spec.labels"]')
+        .findAll('[data-testid="inspector-map-row"]'),
+    ).toHaveLength(1);
+    expect(description().element.value).toBe('Edited');
   });
 
   test('ntp-server and vrouter/enable-ssh suggest the interface names', async () => {

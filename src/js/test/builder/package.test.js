@@ -14,6 +14,7 @@ import {
   PACKAGE_SCHEMA_URI,
   PackageError,
   canCreate,
+  configNoun,
   createTickedConfigs,
   decodePackage,
   groupDependencies,
@@ -272,6 +273,36 @@ describe('decodePackage', () => {
       'scenarios.pkg-scenario.kind: must be "Scenario"',
     ],
     [
+      'a requirement of an image that is no object',
+      (value) => {
+        value.requirements.images = ['ubuntu.qc2'];
+      },
+      'requirements.images[0]: expected an object',
+    ],
+    [
+      'configs in a list',
+      (value) => {
+        value.scenarios = [scenarioConfig('pkg-scenario')];
+      },
+      'scenarios: expected an object',
+    ],
+    [
+      'annotations that are not text',
+      (value) => {
+        value.scenarios['pkg-scenario'].metadata.annotations = {
+          topology: ['lab'],
+        };
+      },
+      'scenarios.pkg-scenario.metadata.annotations: must map names to text',
+    ],
+    [
+      'a config without an apiVersion',
+      (value) => {
+        delete value.scenarios['pkg-scenario'].apiVersion;
+      },
+      'scenarios.pkg-scenario.apiVersion: must be phenix.sandia.gov/v<number>',
+    ],
+    [
       'a config named apart from its key',
       (value) => {
         value.scenarios['pkg-scenario'].metadata.name = 'other';
@@ -386,6 +417,10 @@ describe('what the diagram needs', () => {
     expect(
       packagedConfig(pkg, dependency('topology', 'pkg-scenario', 'missing')),
     ).toBeNull();
+    expect(['scenario', 'topology'].map(configNoun)).toEqual([
+      `${pkg.scenarios['pkg-scenario'].kind} config`,
+      'Topology config',
+    ]);
     expect(
       packagedConfig(pkg, dependency('scenario', 'pkg-other', 'missing')),
     ).toBeNull();
@@ -413,6 +448,8 @@ describe('what the diagram needs', () => {
         dependency('scenario', 'b', 'missing', true),
         dependency('scenario', 'c', 'present', true),
         dependency('image', 'ubuntu.qc2', 'missing'),
+        // The server says that the package carries it, but it does not.
+        dependency('topology', 'd', 'missing', true),
       ],
       create,
     );

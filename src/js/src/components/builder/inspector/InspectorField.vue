@@ -97,7 +97,7 @@
     control: { type: Object, required: true },
     ids: { type: Object, required: true },
     errorText: { type: String, default: '' },
-    warnings: { type: Array, default: () => [] },
+    warnings: { type: Array, required: true },
     fallback: { type: Object, default: undefined },
     changed: { type: Boolean, default: false },
     // The note under the input (see useFieldNote), as useInspectorControl

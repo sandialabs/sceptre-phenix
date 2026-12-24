@@ -363,16 +363,31 @@ describe('a diagram’s copy of a layer set', () => {
   });
 
   test('without an ID and a version, is not linked', () => {
-    const content = { ...PLANT };
+    const { name, matchConflict, layers } = PLANT;
+    const copy = withLayerSetCopy(createDocument(), {
+      name,
+      matchConflict,
+      layers,
+      layerOutlines: true,
+    });
 
-    delete content.id;
-    delete content.version;
-
-    expect(withLayerSetCopy(createDocument(), content).layerSet).toEqual({
+    expect(copy.layerSet).toEqual({
       name: 'Plant',
       matchConflict: 'highest',
       layerOutlines: true,
     });
+
+    // The same layers with other options: only the options change. A name
+    // that the server would refuse is left out.
+    const quiet = withLayerSetCopy(copy, {
+      layers,
+      name: 'a'.repeat(MAX_LAYER_SET_NAME_BYTES + 1),
+      layerOutlines: true,
+    });
+
+    expect(quiet.layers).toBe(copy.layers);
+    expect(quiet.layerSet).toEqual({ layerOutlines: true });
+    expect(withLayerSetCopy(quiet, { layers })).not.toHaveProperty('layerSet');
   });
 
   test('says how it stands to the set it is linked to', () => {
@@ -424,6 +439,9 @@ describe('layer outline colors', () => {
     expect(layerOutlineColor(copy, findNode(copy, sw.id))).toBe('#db2777');
     // Layer 3 has no color.
     expect(layerOutlineColor(copy, findNode(copy, bravo.id))).toBe('');
+    // No layer, no color.
+    copy = setNodeLayer(copy, bravo.id, null);
+    expect(layerOutlineColor(copy, findNode(copy, bravo.id))).toBe('');
 
     const off = setLayerSetOptions(copy, { layerOutlines: false });
 
@@ -453,10 +471,12 @@ describe('the validation of a layer set', () => {
     const codes = (set, path) =>
       layerSetIssues(set, path).map((entry) => `${entry.code} ${entry.path}`);
 
-    expect(codes({ name: ' ', layers: [] })).toEqual([
-      'layerset.name.required name',
-      'layerset.layers.empty layers',
-    ]);
+    for (const nothing of [{ name: ' ', layers: [] }, {}, null]) {
+      expect(codes(nothing)).toEqual([
+        'layerset.name.required name',
+        'layerset.layers.empty layers',
+      ]);
+    }
     expect(
       codes({
         name: 'a'.repeat(MAX_LAYER_SET_NAME_BYTES + 1),
@@ -561,9 +581,45 @@ describe('layer set files', () => {
   test('are named after the set', () => {
     expect(layerSetFileName('Purdue Model')).toBe('purdue-model.layers.yaml');
     expect(layerSetFileName('..')).toBe('layer-set.layers.yaml');
+    expect(layerSetFileName('')).toBe('layer-set.layers.yaml');
     expect(downloadedMessage('a.layers.yaml', 7, { missing: ['x'] })).toBe(
       "Downloaded 7 layers to a.layers.yaml. It does not carry the custom icon x, because the server's icon library does not have it.",
     );
+    expect(downloadedMessage('a.layers.yaml', 1)).toBe(
+      'Downloaded 1 layer to a.layers.yaml.',
+    );
+    expect(
+      downloadedMessage('a.layers.yaml', 7, {
+        missing: ['x', 'y'],
+        left: ['z'],
+      }),
+    ).toBe(
+      "Downloaded 7 layers to a.layers.yaml. It does not carry the custom icons x and y, because the server's icon library does not have them. It carries at most 50 custom icons, so it does not carry z.",
+    );
+  });
+
+  test('hold at most 50 custom icons', () => {
+    const layers = Array.from({ length: 51 }, (_, i) => ({
+      id: i,
+      label: `L${i}`,
+      icon: `icon-${i}`,
+    }));
+    const { file, missing, left } = layerSetFileOf(
+      { name: 'Many', layers },
+      { lookup: () => ({ data: ICON_DATA }) },
+    );
+
+    expect(Object.keys(file.icons)).toHaveLength(50);
+    expect(missing).toEqual([]);
+    expect(left).toEqual(['icon-50']);
+  });
+
+  // A set that the server sent without them.
+  test('a set without a name or layers is an empty set', () => {
+    expect(layerSetFileOf({ icon: 'set-icon' }, library)).toMatchObject({
+      file: { name: '', layers: [] },
+      missing: ['set-icon'],
+    });
   });
 
   test('Download selected says how many sets it saved, and which files lack icons', () => {
@@ -590,6 +646,12 @@ describe('layer set files', () => {
     expect(parseLayerSetFile('{"layerOutlines": "yes"}').error).toMatch(
       /true or false/,
     );
+    expect(parseLayerSetFile('{"layers": {}}').error).toMatch(
+      /layers: expected a list/,
+    );
+    expect(parseLayerSetFile('{"icons": []}').error).toMatch(
+      /icons: expected an object/,
+    );
 
     const refused = parseLayerSetFile(
       JSON.stringify({
@@ -607,6 +669,25 @@ describe('layer set files', () => {
       'layerset.file.schema-mismatch',
       'layer.matcher-pattern.invalid',
     ]);
+
+    // Values left out, or null.
+    expect(
+      parseLayerSetFile(
+        JSON.stringify({
+          layers: [
+            { id: 1 },
+            { id: 2, label: 'B', matchers: { 'general.hostname': null } },
+          ],
+          icons: { plc: { data: 'x' } },
+        }),
+      ).issues.map((entry) => `${entry.code} ${entry.path}`),
+    ).toEqual([
+      'layerset.file.schema-mismatch $schema',
+      'layerset.name.required name',
+      'layer.label.required layers[0].label',
+      'layer.matcher-pattern.required layers[1].matchers.general.hostname',
+      'icon.data.invalid icons',
+    ]);
   });
 
   test('decode nulls as no value', () => {
@@ -615,14 +696,22 @@ describe('layer set files', () => {
         $schema: LAYER_SET_FILE_SCHEMA_URI,
         name: 'A',
         description: null,
+        icon: 'plc',
         layerOutlines: null,
-        layers: [{ id: 1, label: 'A', iconKey: null, matchers: null }],
+        layers: [
+          { id: 1, label: 'A', iconKey: null, matchers: null },
+          { id: 2, label: 'B', matchers: {} },
+        ],
         icons: null,
       }),
     ).toEqual({
       $schema: LAYER_SET_FILE_SCHEMA_URI,
       name: 'A',
-      layers: [{ id: 1, label: 'A' }],
+      icon: 'plc',
+      layers: [
+        { id: 1, label: 'A' },
+        { id: 2, label: 'B' },
+      ],
     });
   });
 

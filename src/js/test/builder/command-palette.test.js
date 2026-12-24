@@ -14,7 +14,7 @@ import {
 } from '@/builder/keymap.js';
 import { RECENT_STORAGE_KEY, rememberCommand } from '@/builder/recent.js';
 import { COUNT_DELAY_MS } from '@/builder/announce.js';
-import { addNode } from '@/builder/model.js';
+import { addNode, createDocument } from '@/builder/model.js';
 
 import { context } from './command-context.js';
 import { memoryStorage } from '../helpers/storage.js';
@@ -421,6 +421,71 @@ describe('the command palette', () => {
     expect(wrapper.emitted('close')).toBeUndefined();
 
     expect(keydown('k', { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  test('with no match, no key moves or runs anything', async () => {
+    const { wrapper, field } = open();
+
+    await field.setValue('@zqxj');
+    expect(titles(wrapper)).toEqual([]);
+    for (const key of ['ArrowDown', 'PageDown', 'Enter']) {
+      await press(field, key);
+    }
+    await flushPromises();
+
+    expect(field.attributes('aria-activedescendant')).toBeUndefined();
+    expect(wrapper.emitted('close')).toBeUndefined();
+    expect(said(wrapper)).toBe('');
+  });
+
+  test('a list with nothing in it gives a tip only where one helps', async () => {
+    const empty = async (doc, text) => {
+      const { wrapper, field } = open({ store: { doc } });
+
+      await field.setValue(text);
+
+      const lines = wrapper
+        .get('[data-testid="command-palette-empty"]')
+        .findAll('p');
+
+      wrapper.unmount();
+
+      return lines.length;
+    };
+
+    // No node has the name, or there is no node.
+    expect(await empty(sampleDocument().doc, '@no such node')).toBe(2);
+    expect(await empty(createDocument({ name: 'Empty' }), '@')).toBe(1);
+  });
+
+  test('a pointer at rest does not take the highlight back from the keys', async () => {
+    const { wrapper, field } = open({ store: { canUndo: true } });
+    const [first, second, third] = titles(wrapper);
+    const at = (x) =>
+      wrapper
+        .findAll('[role="option"]')[1]
+        .trigger('mousemove', { clientX: x, clientY: 10 });
+
+    expect(highlighted(wrapper)).toBe(first);
+    await at(10);
+    expect(highlighted(wrapper)).toBe(second);
+    await press(field, 'ArrowDown');
+    expect(highlighted(wrapper)).toBe(third);
+    // The list moved under it.
+    await at(10);
+    expect(highlighted(wrapper)).toBe(third);
+    await at(11);
+    expect(highlighted(wrapper)).toBe(second);
+  });
+
+  test('asks to close once', async () => {
+    const { wrapper } = open();
+    const { element } = wrapper.get('button[aria-label="Close dialog"]');
+
+    element.click();
+    element.click();
+
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 

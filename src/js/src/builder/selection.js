@@ -27,7 +27,7 @@ export function selectionItemName(doc, { kind, id }) {
     return nodeLabel(node) || 'node';
   }
 
-  const edge = (doc?.edges || []).find((entry) => entry.id === id);
+  const edge = doc.edges.find((entry) => entry.id === id);
   const ends = [
     [edge?.sourceNodeId, edge?.sourceHandleId],
     [edge?.targetNodeId, edge?.targetHandleId],
@@ -115,7 +115,7 @@ export function kindSelection(doc, key) {
   const nodes = doc?.nodes || [];
 
   if (key === 'links') {
-    const edges = (doc?.edges || []).map((edge) => edge.id);
+    const edges = doc.edges.map((edge) => edge.id);
 
     return edges.length
       ? {
@@ -126,7 +126,7 @@ export function kindSelection(doc, key) {
   }
 
   if (key === 'networks') {
-    const networks = new Set((doc?.networks || []).map(({ id }) => id));
+    const networks = new Set(doc.networks.map(({ id }) => id));
     const switches = nodes.filter(
       (node) => node.kind === 'switch' && networks.has(node.switch?.networkId),
     );

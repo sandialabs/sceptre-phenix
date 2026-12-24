@@ -37,7 +37,7 @@ import {
 // Where a command's keys work, in words: 'Editor, not in text fields',
 // 'Editor and Drafts page, text fields too', 'Canvas'.
 export function whereText(idOrCommand) {
-  const command = getCommand(idOrCommand) || {};
+  const command = getCommand(idOrCommand);
   const views = command.views || ['editor'];
   const scopes = [].concat(command.scope || 'editor');
 
@@ -55,12 +55,12 @@ export function whereText(idOrCommand) {
       : `${where}, not in text fields`;
   }
 
-  return scopes.includes('canvas') ? 'Canvas' : '';
+  return 'Canvas';
 }
 
 /** A command's title without the '…' of a command that opens a dialog. */
 export function commandName(idOrCommand) {
-  return String(getCommand(idOrCommand)?.title || '').replace(/…$/, '');
+  return getCommand(idOrCommand).title.replace(/…$/, '');
 }
 
 // --- rows ----------------------------------------------------------------------
@@ -76,7 +76,7 @@ const MODIFIER_WORDS = {
 
 // A key as the sheet shows it: its caps, its words for screen readers, and
 // whether the single-key switch turned it off.
-function keyEntry(spec, platform = currentPlatform()) {
+function keyEntry(spec, platform) {
   return {
     spec,
     caps: keyCaps(spec, platform),
@@ -226,11 +226,7 @@ function systemKeyReason(spec, platform) {
 // shortcut would not work where the command promises to work, and it would
 // block that character where it did work.
 function typedKeyReason(command, spec, platform) {
-  if (
-    !command ||
-    !worksInTextFields(command) ||
-    !typesCharacter(spec, platform)
-  ) {
+  if (!worksInTextFields(command) || !typesCharacter(spec, platform)) {
     return '';
   }
 
@@ -239,11 +235,11 @@ function typedKeyReason(command, spec, platform) {
   return `${keyLabel(spec, platform)} types a character in text fields, and ${commandName(command)} works there too, so the shortcut needs ${mods}.`;
 }
 
-// What giving a command a key would do. `status` is 'refused' (`reason` says
-// why), 'fixed' (a command with fixed keys has it), 'conflict' (other commands
-// have it where this one works), 'same' or 'free'. `inactive` marks a
-// one-character key while the single-key switch is off. `others` counts the
-// command's other keys, which this key replaces.
+// What giving a command a valid key would do. `status` is 'refused' (`reason`
+// says why), 'conflict' (other commands have it where this one works), 'same'
+// or 'free'. No key that a command with fixed keys has gets past keyRefusal.
+// `inactive` marks a one-character key while the single-key switch is off.
+// `others` counts the command's other keys, which this key replaces.
 export function judgeShortcut(
   idOrCommand,
   spec,
@@ -255,15 +251,14 @@ export function judgeShortcut(
   const verdict = {
     status: 'free',
     spec: key,
-    label: key ? keyText(key, platform) : '',
-    spoken: key ? spokenKey(key, platform) : '',
+    label: keyText(key, platform),
+    spoken: spokenKey(key, platform),
     reason:
       keyRefusal(spec, platform, { letters: takesLetters(command) }) ||
       typedKeyReason(command, key, platform) ||
       systemKeyReason(key, platform),
     conflicts: [],
-    fixed: [],
-    inactive: Boolean(key) && isCharacterKey(key) && !keymapState.singleKeys,
+    inactive: isCharacterKey(key) && !keymapState.singleKeys,
     others: current.filter((other) => !sameKey(other, key, platform)).length,
   };
 
@@ -271,14 +266,8 @@ export function judgeShortcut(
     return { ...verdict, status: 'refused' };
   }
 
-  const clashes = shortcutConflicts(command, key, { platform });
+  verdict.conflicts = shortcutConflicts(command, key, { platform });
 
-  verdict.fixed = clashes.filter((other) => !isCustomizable(other));
-  verdict.conflicts = clashes.filter((other) => isCustomizable(other));
-
-  if (verdict.fixed.length) {
-    return { ...verdict, status: 'fixed' };
-  }
   if (verdict.conflicts.length) {
     return { ...verdict, status: 'conflict' };
   }
@@ -303,7 +292,7 @@ function storeKeys(command, keys, platform, storage) {
 export function assignShortcut(
   idOrCommand,
   spec,
-  { take = false, platform = currentPlatform(), storage } = {},
+  { take = false, platform = currentPlatform(), storage },
 ) {
   const command = getCommand(idOrCommand);
   const verdict = judgeShortcut(command, spec, { platform });
@@ -312,7 +301,7 @@ export function assignShortcut(
     verdict.status === 'same' ||
     (verdict.status === 'conflict' && take);
 
-  if (!command || !isCustomizable(command) || !allowed) {
+  if (!isCustomizable(command) || !allowed) {
     return { ok: false, verdict, taken: [] };
   }
 
@@ -366,8 +355,8 @@ function labelAt(reason, label) {
     at >= 0;
     at = reason.indexOf(label, at + 1)
   ) {
-    const before = reason[at - 1] || ' ';
-    const after = reason[at + label.length] || ' ';
+    const before = reason.charAt(at - 1);
+    const after = reason.charAt(at + label.length);
 
     if (!/\w/.test(before) && !/\w/.test(after)) {
       return at;
@@ -388,32 +377,23 @@ export function recorderMessage(verdict, name, platform = currentPlatform()) {
     case 'refused': {
       // A reason that names the key names it by its label, which becomes
       // the key part. A reason that does not name the key comes after it.
-      const label = verdict.spec ? keyLabel(verdict.spec, platform) : '';
-      const at = label ? labelAt(verdict.reason, label) : -1;
+      const label = keyLabel(verdict.spec, platform);
+      const at = labelAt(verdict.reason, label);
       const pieces =
         at >= 0
           ? [
               verdict.reason.slice(0, at),
               verdict.reason.slice(at + label.length),
             ]
-          : [label ? `: ${verdict.reason}` : verdict.reason];
+          : [`: ${verdict.reason}`];
 
       tone = 'error';
       parts = pieces.flatMap((text, index) =>
-        index || (label && pieces.length === 1) ? [key, { text }] : [{ text }],
+        index || pieces.length === 1 ? [key, { text }] : [{ text }],
       );
       parts.push({ text: ' Press another shortcut.' });
       break;
     }
-    case 'fixed':
-      tone = 'error';
-      parts = [
-        key,
-        {
-          text: ` already runs ${listOf(verdict.fixed.map(commandName))}, which cannot change. Press another shortcut.`,
-        },
-      ];
-      break;
     case 'conflict':
       tone = 'warning';
       parts = [

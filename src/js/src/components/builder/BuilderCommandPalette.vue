@@ -357,18 +357,16 @@
   // --- what the field and the lines around it say -----------------------------
 
   const stepPath = computed(() =>
-    step.value
-      ? [
-          commandTitle(step.value.command, props.context),
-          ...step.value.picked.map((choice) => choice.title),
-        ].join(' › ')
-      : '',
+    [
+      commandTitle(step.value.command, props.context),
+      ...step.value.picked.map((choice) => choice.title),
+    ].join(' › '),
   );
 
   const stepName = computed(() => {
-    const { command, picked } = step.value || {};
+    const { command, picked } = step.value;
 
-    return command?.steps?.[picked.length] || 'Choice';
+    return command.steps[picked.length];
   });
 
   const fieldLabel = computed(() =>
@@ -466,13 +464,11 @@
   // --- moving through the list -----------------------------------------------
 
   function show(item) {
-    activeKey.value = item?.key || '';
+    activeKey.value = item.key;
     nextTick(() => {
-      if (item) {
-        document
-          .getElementById(optionId(item))
-          ?.scrollIntoView?.({ block: 'nearest' });
-      }
+      document
+        .getElementById(optionId(item))
+        ?.scrollIntoView?.({ block: 'nearest' });
     });
   }
 
@@ -502,11 +498,7 @@
     query.value = text;
     activeKey.value = '';
     say('');
-    nextTick(() => {
-      if (scroller.value) {
-        scroller.value.scrollTop = 0;
-      }
-    });
+    nextTick(() => scroller.value?.scrollTo(0, 0));
   }
 
   function onInput(event) {
@@ -531,7 +523,7 @@
 
   // --- steps -------------------------------------------------------------------
 
-  function enterStep(command, picked = []) {
+  function enterStep(command, picked) {
     trail.push(query.value);
     step.value = { command, picked };
     reset('');
@@ -619,7 +611,7 @@
     say(`${text}.`);
   }
 
-  function choose(item, { additive = false } = {}) {
+  function choose(item, { additive }) {
     if (!item) {
       return;
     }
@@ -675,8 +667,6 @@
         }
         break;
       }
-      default:
-        break;
     }
   }
 

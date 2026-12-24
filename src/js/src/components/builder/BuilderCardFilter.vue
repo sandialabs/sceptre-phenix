@@ -35,7 +35,7 @@
     // "3 of 12 templates shown.", or '' with no filter.
     hint: { type: String, default: '' },
     // What is said once typing stops: the hint, or the count without one.
-    announcement: { type: String, default: '' },
+    announcement: { type: String, required: true },
   });
 
   // announce: the text to say in the live region's filter slot.
@@ -51,7 +51,7 @@
     clearTimeout(timer);
     timer = setTimeout(async () => {
       await nextTick();
-      emit('announce', props.announcement || props.hint);
+      emit('announce', props.announcement);
     }, ANNOUNCE_MS);
   }
 

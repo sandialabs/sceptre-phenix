@@ -162,6 +162,114 @@ describe('inspector schemas', () => {
     }
   });
 
+  // The spec of a device from a served bundle whose node has `properties`.
+  const servedDevice = (properties, defs = {}) =>
+    schemaForKind(
+      {
+        $defs: {
+          ...defs,
+          [MINIMEGA_NODE_DEF]: { type: 'object', properties },
+        },
+      },
+      'device',
+    );
+
+  test('a definition that refers to itself stays a reference, and still checks', () => {
+    const schema = servedDevice(
+      { tree: { $ref: '#/$defs/tree' } },
+      {
+        tree: {
+          type: 'object',
+          properties: { child: { $ref: '#/$defs/tree' } },
+        },
+      },
+    );
+    const validate = createFormValidator().compile(schema);
+    const device = (tree) => ({ hostname: 'web', spec: { tree } });
+
+    expect(schema.$defs.tree).toBeTruthy();
+    expect(validate(device({ child: { child: {} } }))).toBe(true);
+    expect(validate(device({ child: { child: 5 } }))).toBe(false);
+  });
+
+  test('allOf parts are merged only where that changes nothing', () => {
+    const conditional = [
+      { type: 'integer' },
+      { if: { minimum: 5 }, then: { multipleOf: 5 } },
+    ];
+    const { properties } = servedDevice({
+      path: {
+        type: 'object',
+        allOf: [
+          { properties: { name: { type: 'string' } } },
+          { properties: { name: { minLength: 2 } } },
+        ],
+      },
+      count: { allOf: conditional },
+      any: { allOf: [{ type: 'string' }, true] },
+      never: { type: 'string', allOf: [{ type: 'integer' }] },
+    }).properties.spec;
+
+    expect(properties.path).toMatchObject({
+      properties: { name: { type: 'string', minLength: 2 } },
+    });
+    expect(properties.path.allOf).toBeUndefined();
+    expect(properties.count.allOf).toEqual(conditional);
+    expect(properties.any.allOf).toEqual([{ type: 'string' }, true]);
+    expect(properties.never.allOf).toEqual([{ type: 'integer' }]);
+  });
+
+  test('fields a served schema leaves without a title are named by their keys', () => {
+    const { properties } = servedDevice({
+      general: { properties: { hostname: { type: 'string' } } },
+      extra_settings: { type: 'object' },
+      anything: true,
+      port_rules: {
+        type: 'array',
+        items: { oneOf: [{ type: 'string' }, true] },
+      },
+      network: {
+        properties: {
+          interfaces: {
+            type: 'array',
+            items: {
+              oneOf: [
+                {
+                  properties: {
+                    type: { enum: ['ethernet'] },
+                    proto: { enum: ['static'] },
+                    vlan: { type: 'string', minLength: 1 },
+                  },
+                  required: ['vlan'],
+                },
+                { title: 'Raw' },
+                true,
+              ],
+            },
+          },
+        },
+      },
+    }).properties.spec;
+    const interfaces = properties.network.properties.interfaces.items.oneOf;
+
+    expect(properties.general.required).toEqual([]);
+    expect(properties.extra_settings).toMatchObject({
+      title: 'Extra Settings',
+      [MAP_KEYWORD]: 'text',
+    });
+    expect(properties.anything).toBe(true);
+    expect(properties.port_rules.items).toEqual({
+      title: 'Port Rule Kind',
+      oneOf: [{ type: 'string', title: 'Text' }, true],
+    });
+    expect(interfaces.map((branch) => branch.title)).toEqual([
+      'Ethernet',
+      'Raw',
+      undefined,
+    ]);
+    expect(interfaces[0].required).toEqual([]);
+  });
+
   // Generated labels were "Vm Type", "C 2" and "Qinq", and oneOf pickers
   // offered "oneOf-0".
   test('device spec alternatives are named, and the hostname copy is read-only', () => {
@@ -355,6 +463,16 @@ describe('inspector schemas', () => {
         'switch',
       ).properties.lineStyle.oneOf.map((choice) => choice.const),
     ).toEqual(LINE_STYLES);
+    // A pattern that only a newer server knows.
+    expect(
+      schemaForKind(
+        { $defs: { lineStyle: { enum: ['', 'solid', 'long-dash'] } } },
+        'edge',
+      ).properties.lineStyle.oneOf,
+    ).toEqual([
+      { const: 'solid', title: 'Solid' },
+      { const: 'long-dash', title: 'Long Dash' },
+    ]);
     expect(
       builderSchemaV1.$defs.lineStyle.enum.filter((value) => value !== ''),
     ).toEqual(LINE_STYLES);

@@ -66,6 +66,35 @@ describe('Draft History', () => {
     await flushPromises();
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
+
+  test('a restore that ends after the dialog closed does not close the next dialog', async () => {
+    const pinia = createPinia();
+    const store = useBuilderStore(pinia);
+    let restored;
+
+    vi.spyOn(store, 'fetchHistory').mockResolvedValue();
+    vi.spyOn(store, 'restoreSnapshot').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          restored = resolve;
+        }),
+    );
+    store.serverHistory = [
+      { id: 's1', summary: '', createdAt: '2026-09-27T10:00:00Z' },
+    ];
+
+    const onClose = vi.fn();
+    const wrapper = mount(HistoryDialog, {
+      props: { onClose },
+      global: { plugins: [pinia] },
+    });
+
+    await wrapper.get('[data-testid="history-restore"]').trigger('click');
+    wrapper.unmount();
+    restored(true);
+    await flushPromises();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
 
 describe('deleting a snapshot in Draft History', () => {
@@ -75,6 +104,7 @@ describe('deleting a snapshot in Draft History', () => {
     { id: 's2', summary: '', createdAt: at(1) },
     { id: 's3', summary: 'Added device', createdAt: at(2), current: true },
   ];
+  const without = (id) => HISTORY.filter((entry) => entry.id !== id);
 
   // The dialog over HISTORY. `answer` settles the delete under way, with the
   // history that the server then has.
@@ -84,7 +114,7 @@ describe('deleting a snapshot in Draft History', () => {
     let settle;
 
     vi.spyOn(store, 'fetchHistory').mockResolvedValue();
-    vi.spyOn(store, 'deleteSnapshot').mockImplementation(
+    const remove = vi.spyOn(store, 'deleteSnapshot').mockImplementation(
       () =>
         new Promise((resolve) => {
           settle = resolve;
@@ -105,19 +135,63 @@ describe('deleting a snapshot in Draft History', () => {
       );
 
     return {
+      wrapper,
+      remove,
       part,
+      button,
       async confirm(name) {
         button(name).element.focus();
         await button(name).trigger('click');
         await part('confirm-accept').trigger('click');
       },
-      async answer(result, history) {
+      async answer(result, history = HISTORY) {
         store.serverHistory = history;
         settle(result);
         await flushPromises();
       },
     };
   }
+
+  test('the current snapshot has no confirmation to open', async () => {
+    const { part, button } = open();
+
+    await button('Added device').trigger('click');
+    expect(part('history-confirm').exists()).toBe(false);
+    expect(part('confirm-accept').exists()).toBe(false);
+  });
+
+  test('two presses of the confirmation delete once, and focus moves to the next older snapshot', async () => {
+    const { remove, part, button, answer } = open();
+
+    await button('Saved snapshot').trigger('click');
+
+    const accept = part('confirm-accept').element;
+
+    accept.click();
+    accept.click();
+    await flushPromises();
+    expect(remove).toHaveBeenCalledExactlyOnceWith('s2');
+    expect(part('history-status').text()).toBe('Deleting the snapshot…');
+
+    await answer({ deleted: true, message: '' }, without('s2'));
+    expect(part('history-status').text()).toMatch(
+      /^Deleted Saved snapshot, .+\. 2 snapshots, newest first\.$/,
+    );
+    expect(document.activeElement).toBe(button('Draft created').element);
+  });
+
+  test('a snapshot that another editor deleted leaves focus on the list', async () => {
+    const { part, confirm, answer } = open();
+
+    await confirm('Saved snapshot');
+    await answer(
+      { deleted: false, message: 'That snapshot is gone.' },
+      without('s2'),
+    );
+
+    expect(part('history-problem').text()).toBe('That snapshot is gone.');
+    expect(document.activeElement).toBe(part('history-table').element);
+  });
 
   test('a history that comes back empty says so and leaves focus on the dialog', async () => {
     const { part, confirm, answer } = open();
@@ -130,5 +204,29 @@ describe('deleting a snapshot in Draft History', () => {
       'This draft has no snapshots yet.',
     );
     expect(document.activeElement).toBe(part('history-dialog').element);
+  });
+
+  test('an answer about another draft says nothing', async () => {
+    const { part, button, confirm, answer } = open();
+
+    await confirm('Saved snapshot');
+    await answer({ deleted: false, message: '' });
+
+    expect(part('history-problem').exists()).toBe(false);
+    expect(part('history-status').text()).toBe('3 snapshots, newest first.');
+    expect(document.activeElement).toBe(button('Saved snapshot').element);
+  });
+
+  test('an answer after the dialog closed leaves focus where it is', async () => {
+    const { wrapper, confirm, answer } = open();
+    const elsewhere = document.createElement('button');
+
+    await confirm('Saved snapshot');
+    wrapper.unmount();
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    await answer({ deleted: true, message: '' }, without('s2'));
+
+    expect(document.activeElement).toBe(elsewhere);
   });
 });

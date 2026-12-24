@@ -286,7 +286,7 @@
   // `fileName` is the name of the config file whose text is `content`.
   const form = reactive({
     source: 'stored',
-    kind: props.initial?.kind === 'experiment' ? 'experiment' : 'topology',
+    kind: 'topology',
     name: props.initial?.name || '',
     content: '',
     fileName: '',
@@ -303,7 +303,7 @@
         ? store.sources.experiments
         : store.sources.topologies;
 
-    return (list || []).map((entry) => {
+    return list.map((entry) => {
       const name = typeof entry === 'string' ? entry : entry.name;
       const legacy =
         form.kind === 'topology' && entry?.builder === LEGACY_ANNOTATION;
@@ -387,8 +387,8 @@
     const said = describeImport(result.warnings, {
       mode,
       legacy: result.source?.builder === LEGACY_ANNOTATION,
-      source: result.source?.name || '',
-      name: result.document?.metadata?.name || '',
+      source: result.source?.name,
+      name: result.document.metadata.name,
     });
 
     return { ...result, announcement: `${said} Draft created.` };
@@ -413,7 +413,7 @@
     } else if (read) {
       error.clear();
       form.content = read.text;
-      form.fileName = read.name || '';
+      form.fileName = read.name;
     }
   }
 
@@ -462,7 +462,7 @@
     busy.value = false;
 
     if (!result) {
-      const message = store.error || 'Could not import the diagram.';
+      const message = store.error;
       const field = REFUSED_FIELD[store.errorField] || '';
 
       status.clear();
@@ -511,10 +511,6 @@
   // made. The draft is created as the dialog closes, so focus returns to
   // the page first and then moves to the editor as it opens.
   function accept(result) {
-    if (closed) {
-      return;
-    }
-
     const opened = store.openImported(result);
 
     pending = null;

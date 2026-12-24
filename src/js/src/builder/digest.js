@@ -177,8 +177,8 @@ export function sha256Hex(bytes) {
 const digests = new WeakMap();
 
 /**
- * The content digest (`sha256:<hex>`) of a JSON value, cached by content
- * object, which must be treated as immutable.
+ * The content digest (`sha256:<hex>`) of a JSON object, cached by that object,
+ * which must be treated as immutable. '' for no content.
  */
 export function contentDigestSync(content) {
   if (!content) {
@@ -186,18 +186,15 @@ export function contentDigestSync(content) {
   }
 
   const raw = toRaw(content);
-  const cacheable = typeof raw === 'object';
 
-  if (cacheable && digests.has(raw)) {
+  if (digests.has(raw)) {
     return digests.get(raw);
   }
 
   const digest =
     DIGEST_PREFIX + sha256Hex(new TextEncoder().encode(canonicalJSON(raw)));
 
-  if (cacheable) {
-    digests.set(raw, digest);
-  }
+  digests.set(raw, digest);
 
   return digest;
 }

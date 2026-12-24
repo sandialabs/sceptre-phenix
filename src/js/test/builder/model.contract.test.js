@@ -25,14 +25,17 @@ import {
   groupMinimumSize,
   groupNodes,
   insertLinePoint,
+  isDescendant,
   LOOK_KEYS,
   lookOf,
   MAX_DIAGRAM_NOTE_BYTES,
   MAX_DIAGRAM_NOTES,
   metadataOf,
+  minimumSize,
   moveNodes,
   nearestSegment,
   networkOfSwitch,
+  networkRefusal,
   nextInterfaceName,
   nodeComment,
   nodeLabel,
@@ -41,6 +44,7 @@ import {
   removeInterface,
   removeLinePoint,
   removeNetworks,
+  removeTemplate,
   resizedBox,
   resizeNode,
   sameButStamp,
@@ -77,6 +81,17 @@ import { validateDocument } from '@/builder/validate.js';
 import { applyOp, documentOp, makeCounter, scaffold } from './arbitraries.js';
 import { errorsOf, sampleDocument } from './fixtures.js';
 import { ICON_DATA, ICON_KEY } from './png.js';
+
+// The document with one node changed by hand, as no edit of the model leaves
+// it.
+function withNode(doc, id, change) {
+  return {
+    ...doc,
+    nodes: doc.nodes.map((node) =>
+      node.id === id ? { ...node, ...change(node) } : node,
+    ),
+  };
+}
 
 describe('document shape', () => {
   test('matches the server wire contract', () => {
@@ -142,6 +157,43 @@ describe('nodes', () => {
 
   // The server folds hostnames with Go's simple lowercase (foldKey), where
   // "İx" and "ix" are one hostname.
+  test('an element without a name gets the default name of its kind', () => {
+    const doc = createDocument();
+
+    expect(addNode(doc, { hostname: '  ' }).node.device.hostname).toBe('node');
+    expect(addNetwork(doc, {}).network.name).toBe('EXP');
+    expect(addNetwork(doc, { name: '  ' }).network.name).toBe('EXP');
+
+    // A group with no title is numbered by its label.
+    const { doc: grouped, node } = addNode(doc, { kind: 'group' });
+    const untitled = withNode(grouped, node.id, () => ({
+      group: { color: '' },
+    }));
+
+    expect(addNode(untitled, { kind: 'group' }).node.group.title).toBe(
+      'Group 2',
+    );
+  });
+
+  test('an edit of an element that is gone changes nothing', () => {
+    const { doc, alpha } = sampleDocument();
+
+    for (const next of [
+      updateNode(doc, 'gone', { label: 'x' }),
+      updateNetwork(doc, 'gone', { name: 'x' }),
+      removeInterface(doc, alpha.id, 'gone'),
+      removeTemplate(doc, 'gone'),
+      fitGroups(doc, ['gone', alpha.id]),
+    ]) {
+      expect(next).toBe(doc);
+    }
+
+    expect(specInterfaceFor(alpha, 'gone')).toBeUndefined();
+    // Without a document, there is no element.
+    expect(findNode(undefined, alpha.id)).toBeUndefined();
+    expect(minimumSize(undefined, alpha.id)).toEqual({ width: 16, height: 16 });
+  });
+
   test('hostnames are unique in case as the server folds it', () => {
     let doc = createDocument();
 
@@ -444,6 +496,18 @@ describe('networks', () => {
     expect(nodeLabel(findNode(moved, sw.id))).toBe('LAN');
   });
 
+  test('an emptied alias is removed', () => {
+    const { doc, network } = sampleDocument();
+
+    expect(network.alias).toBe(100);
+
+    for (const alias of [null, '']) {
+      expect(
+        updateNetwork(doc, network.id, { alias }).networks[0],
+      ).not.toHaveProperty('alias');
+    }
+  });
+
   test('interface vlans resync from the document', () => {
     const { doc, alpha } = sampleDocument();
     const broken = {
@@ -514,6 +578,7 @@ describe('networks', () => {
                   network: {
                     interfaces: [
                       ...specInterfaces(node),
+                      { name: 'eth8' },
                       { name: 'eth9', vlan: 'exp' },
                     ],
                   },
@@ -588,6 +653,59 @@ describe('interfaces', () => {
     expect(node.device.hostname).toBe('charlie');
     expect(deviceHandles(node)).toEqual([]);
     expect(node.device.spec.network.interfaces).toBe('x');
+
+    // A new interface starts the list.
+    const added = addInterface(odd, bravo.id);
+
+    expect(added.handle.name).toBe('eth0');
+    expect(specInterfaces(findNode(added.doc, bravo.id))).toEqual([
+      expect.objectContaining({ name: 'eth0' }),
+    ]);
+
+    // Removing a connection point leaves the spec as it is.
+    const pointed = withNode(odd, bravo.id, ({ device }) => ({
+      device: { ...device, interfaces: bravo.device.interfaces },
+    }));
+    const removed = removeInterface(
+      pointed,
+      bravo.id,
+      bravo.device.interfaces[0].id,
+    );
+
+    expect(deviceHandles(findNode(removed, bravo.id))).toEqual([]);
+    expect(findNode(removed, bravo.id).device.spec).toEqual(
+      findNode(odd, bravo.id).device.spec,
+    );
+  });
+
+  // The server leaves an empty list out.
+  test('a device stored without connection points gets those of its spec', () => {
+    const { doc, bravo } = sampleDocument();
+    const bare = withNode(doc, bravo.id, ({ device }) => ({
+      device: { ...device, interfaces: undefined },
+    }));
+
+    expect(deviceHandles(findNode(bare, bravo.id))).toEqual([]);
+
+    const next = updateNode(bare, bravo.id, {
+      device: { hostname: 'charlie' },
+    });
+
+    expect(
+      deviceHandles(findNode(next, bravo.id)).map((handle) => handle.name),
+    ).toEqual(['eth0']);
+  });
+
+  test('an interface given without a name takes the next one', () => {
+    const { node } = addNode(createDocument(), {
+      interfaces: [{}, { name: ' ' }, { name: 'mgmt0' }],
+    });
+
+    expect(deviceHandles(node).map((handle) => handle.name)).toEqual([
+      'eth0',
+      'eth1',
+      'mgmt0',
+    ]);
   });
 
   // An import keeps an entry of the list that is no object as it found it.
@@ -639,6 +757,10 @@ describe('interfaces', () => {
     expect(nextInterfaceName(device(['mgmt0', 'ethernet1']))).toBe('eth0');
     // A spec entry counts without a handle of its own.
     expect(nextInterfaceName(device(['eth0'], ['eth0', 'eth4']))).toBe('eth5');
+    // An entry without a name counts for nothing.
+    expect(nextInterfaceName(device(['eth0'], ['eth0', undefined]))).toBe(
+      'eth1',
+    );
   });
 
   test('drawn connections and Add connection point add static Ethernet interfaces', () => {
@@ -745,6 +867,63 @@ describe('interfaces', () => {
       copySelection(labelled, { nodes: [alpha.id] }),
     );
     expect(nodeLabel(copyOf(pasted))).toBe('Uplink box');
+  });
+
+  test('the hundredth copy goes a hundred steps, however many are there', () => {
+    let { doc } = addNode(createDocument(), {
+      kind: 'note',
+      text: 'Check',
+      color: '#ffd',
+      position: { x: 0, y: 0 },
+    });
+    const clipboard = copySelection(doc, { nodes: [doc.nodes[0].id] });
+
+    for (let copy = 1; copy <= 101; copy += 1) {
+      doc = pasteClipboard(doc, clipboard).doc;
+    }
+
+    expect(doc.nodes.at(-3).position).toEqual({ x: 99 * 40, y: 99 * 40 });
+    expect(doc.nodes.at(-2).position).toEqual({ x: 4000, y: 4000 });
+    expect(doc.nodes.at(-1).position).toEqual({ x: 4000, y: 4000 });
+    expect(doc.nodes.at(-1).note).toEqual({ text: 'Check', color: '#ffd' });
+  });
+
+  test('a paste into another diagram joins its network of the same name', () => {
+    const { doc, alpha, sw } = sampleDocument();
+    const clipboard = copySelection(doc, { nodes: [alpha.id, sw.id] });
+    const other = addNetwork(createDocument(), {
+      name: 'exp',
+      color: '#123456',
+    });
+    const pasted = pasteClipboard(other.doc, clipboard).doc;
+
+    expect(pasted.networks).toEqual(other.doc.networks);
+    expect(pasted.edges.map((edge) => edge.networkId)).toEqual([
+      other.network.id,
+    ]);
+    // The device is on the network by the name it has here.
+    expect(
+      pasted.nodes.find((node) => node.kind === 'device').device.spec.network
+        .interfaces[0].vlan,
+    ).toBe('exp');
+  });
+
+  test('a copy keeps an interface that names no VLAN as it is', () => {
+    const { doc, bravo } = sampleDocument();
+    const { spec } = findNode(doc, bravo.id).device;
+
+    delete spec.network.interfaces[0].vlan;
+
+    // Not mistaken for the network of this name.
+    const named = addNetwork(doc, { name: 'undefined' }).doc;
+    const { doc: pasted, nodeIds } = pasteClipboard(
+      named,
+      copySelection(named, { nodes: [bravo.id] }),
+    );
+
+    expect(findNode(pasted, nodeIds[0]).device.spec.network).toEqual(
+      spec.network,
+    );
   });
 
   test('removing an interface removes its edge and reindexes handles', () => {
@@ -943,6 +1122,20 @@ describe('interface VLANs', () => {
     expect(vlans(next, alpha.id)).toEqual({ eth0: 'LAN' });
     expect(connectionChanges(doc, next, alpha.id)).toEqual([
       'moved eth0 from network EXP to network LAN',
+    ]);
+  });
+
+  test('a connection drawn from the switch keeps its device at that end when it moves', () => {
+    const { doc, bravo, sw, lan, lanSwitch } = twoNetworks();
+    const drawn = connect(doc, {
+      sourceNodeId: sw.id,
+      targetNodeId: bravo.id,
+      targetHandleId: bravo.device.interfaces[0].id,
+    });
+    const next = applyVLANs(drawn.doc, bravo.id, { eth0: 'LAN' });
+
+    expect(edgesOf(next, bravo.id)).toEqual([
+      { ...drawn.edge, sourceNodeId: lanSwitch.id, networkId: lan.id },
     ]);
   });
 
@@ -1185,6 +1378,22 @@ describe('drag-to-connect between any nodes', () => {
     ]);
     expect(result.edges[0].sourceHandleId).toBe(deviceHandles(updated)[1].id);
     expect(result.edges[0].networkId).toBe(network.id);
+    // The network has no subnet, so the user types the address.
+    expect(result.assigned).toEqual([]);
+    expect(result.unaddressed).toEqual([{ nodeId: alpha.id, name: 'eth1' }]);
+
+    const addressed = connectNodes(
+      updateNetwork(doc, network.id, { subnet: '10.0.0.0/24' }),
+      { sourceNodeId: alpha.id, targetNodeId: sw.id },
+    );
+
+    expect(addressed.assigned).toEqual([
+      expect.objectContaining({
+        name: 'eth1',
+        address: expect.stringMatching(/^10\.0\.0\.\d+$/),
+      }),
+    ]);
+    expect(addressed.unaddressed).toEqual([]);
   });
 
   test('two devices get a network of their own through a new switch', () => {
@@ -1327,6 +1536,20 @@ describe('drag-to-connect between any nodes', () => {
     expect(sw.left + 90).toBeGreaterThan(160);
     expect(sw.left + 90).toBeLessThan(380);
     expect(sw.top).toBeGreaterThanOrEqual(176);
+
+    // With no free place around them, it goes below the two devices.
+    const covered = addNode(doc, {
+      kind: 'shape',
+      position: { x: -5000, y: -5000 },
+      size: { width: 20000, height: 20000 },
+    });
+
+    expect(
+      connectNodes(covered.doc, {
+        sourceNodeId: a.node.id,
+        targetNodeId: b.node.id,
+      }).node.position,
+    ).toEqual({ x: 180, y: 216 });
   });
 
   test('two devices in a group keep their new switch in that group', () => {
@@ -1370,6 +1593,20 @@ describe('drag-to-connect between any nodes', () => {
         targetHandleId: 'nope',
       }).reason,
     ).toMatch(/Unknown interface/);
+    expect(
+      connect(doc, {
+        sourceNodeId: sw.id,
+        targetNodeId: alpha.id,
+        targetHandleId: 'nope',
+      }),
+    ).toEqual({
+      doc,
+      edge: null,
+      error: 'Unknown interface on device alpha.',
+    });
+    expect(
+      canConnect(doc, { sourceNodeId: alpha.id, targetNodeId: 'gone' }).reason,
+    ).toBe('Choose two nodes to connect.');
     expect(
       canConnect(doc, { sourceNodeId: alpha.id, targetNodeId: note.node.id })
         .valid,
@@ -1424,6 +1661,16 @@ describe('moving nodes', () => {
     }
     expect(moved.edges).toEqual(grouped.doc.edges);
     expect(moved.edges[0].id).toBe(edge.id);
+  });
+
+  test('a group moved to where it is leaves its members as they are', () => {
+    const { doc, alpha } = sampleDocument();
+    const { doc: grouped, group } = groupNodes(doc, [alpha.id]);
+    const next = moveNodes(grouped, [
+      { id: group.id, position: { ...group.position } },
+    ]);
+
+    expect(findNode(next, alpha.id)).toBe(findNode(grouped, alpha.id));
   });
 
   test('a member moved together with its group keeps its own position', () => {
@@ -1543,6 +1790,23 @@ describe('routes a layout drew', () => {
     ]) {
       expect(routeOf(next)).toBeUndefined();
     }
+
+    // One drawn from the switch has no source interface, and keeps its route
+    // by the same rule.
+    const drawn = connect(removeElements(doc, { edges: [edge.id] }), {
+      sourceNodeId: sw.id,
+      targetNodeId: alpha.id,
+      targetHandleId: edge.sourceHandleId,
+    });
+    const from = withRoute(drawn.doc);
+    const moved = (id) =>
+      findEdge(
+        moveNodes(from, [{ id, position: { x: 0, y: 400 } }]),
+        drawn.edge.id,
+      ).route;
+
+    expect(moved(bravo.id)).toBe(route);
+    expect(moved(alpha.id)).toBeUndefined();
   });
 });
 
@@ -1625,6 +1889,19 @@ describe('grouping and deletion', () => {
       ).toBe(false);
     });
 
+    test('a node outside the box of the group it leaves stays where it is', () => {
+      const { doc, alpha } = grouped();
+      const away = { x: 2000, y: 0 };
+      const next = setParent(
+        moveNodes(doc, [{ id: alpha.id, position: away }]),
+        alpha.id,
+        null,
+      );
+
+      expect(findNode(next, alpha.id).parentId).toBeUndefined();
+      expect(findNode(next, alpha.id).position).toEqual(away);
+    });
+
     test('a node takes a free spot in a group with room, which keeps its size', () => {
       const { doc, group, alpha, bravo, sw } = grouped();
       const roomy = moveNodes(
@@ -1651,6 +1928,35 @@ describe('grouping and deletion', () => {
             overlaps(boxOf(node), boxOf(joined)),
         ),
       ).toEqual([]);
+    });
+
+    // The group grows over the switch. All the space below it is in the outer
+    // group, which the switch is not in.
+    test('a covered node with no free spot below a group goes out of its outer group', () => {
+      const { doc, group, bravo, sw } = grouped();
+      const outer = addNode(doc, {
+        kind: 'group',
+        position: { x: -50000, y: -50000 },
+        size: { width: 1e6, height: 1e6 },
+      });
+      const nested = moveNodes(
+        withNode(outer.doc, group.id, () => ({ parentId: outer.node.id })),
+        [{ id: sw.id, position: { x: 0, y: 180 } }],
+      );
+      const next = setParent(nested, bravo.id, group.id);
+
+      expect(
+        overlaps(
+          boxOf(findNode(next, outer.node.id)),
+          boxOf(findNode(next, sw.id)),
+        ),
+      ).toBe(false);
+      expect(
+        inside(
+          boxOf(findNode(next, group.id)),
+          boxOf(findNode(next, bravo.id)),
+        ),
+      ).toBe(true);
     });
 
     test("the free spot beside the group it leaves is on the grid only while the user's Snap to grid setting is on", () => {
@@ -1711,7 +2017,7 @@ describe('grouping and deletion', () => {
           boxOf(findNode(fitted, alpha.id)),
         ),
       ).toBe(true);
-      expect(fitGroups(fitted, [group.id])).toBe(fitted);
+      expect(fitGroups(fitted, [group.id, group.id])).toBe(fitted);
 
       const least = groupMinimumSize(fitted, group.id);
       const box = boxOf(findNode(fitted, group.id));
@@ -1723,6 +2029,16 @@ describe('grouping and deletion', () => {
         member.y + member.height,
       );
       expect(least.width).toBeLessThan(box.width);
+      expect(minimumSize(fitted, group.id)).toEqual(least);
+
+      // A group with no members only keeps its title readable.
+      const empty = addNode(doc, { kind: 'group' });
+
+      expect(fitGroups(empty.doc, [empty.node.id])).toBe(empty.doc);
+      expect(minimumSize(empty.doc, empty.node.id)).toEqual({
+        width: 120,
+        height: 80,
+      });
     });
 
     test('nodesBounds holds every node box, with the padding asked for', () => {
@@ -1821,6 +2137,95 @@ describe('scenarios', () => {
   });
 });
 
+// The strict check refuses such documents when they are opened. The local
+// history of a draft is opened without it.
+describe('a document with a broken reference', () => {
+  test('a switch whose network is gone takes no connection and keeps its label', () => {
+    const { doc, alpha, bravo, sw, network } = sampleDocument();
+    const broken = { ...doc, networks: [] };
+    const connection = { sourceNodeId: bravo.id, targetNodeId: sw.id };
+    const reason = 'That switch has no network.';
+
+    expect(canConnect(broken, connection)).toEqual({ valid: false, reason });
+    expect(connect(broken, connection).error).toBe(reason);
+    expect(
+      findNode(updateNode(broken, sw.id, { label: 'OT' }), sw.id).label,
+    ).toBe('OT');
+    // The interface keeps the VLAN that it had.
+    expect(
+      specInterfaces(findNode(syncInterfaceVLANs(broken), alpha.id))[0].vlan,
+    ).toBe('EXP');
+
+    const included = withNode(broken, alpha.id, ({ device }) => ({
+      device: { ...device, includedFrom: 'plant' },
+    }));
+
+    expect(networkRefusal(included, network.id)).toBe(
+      'You cannot rename this network: alpha from included topology plant is on it.',
+    );
+  });
+
+  test('a network that a connection names stays when its last switch goes', () => {
+    const { doc, sw } = sampleDocument();
+    const other = addNode(doc, { kind: 'switch', networkName: 'OT' });
+    const crossed = {
+      ...other.doc,
+      edges: other.doc.edges.map((edge) => ({
+        ...edge,
+        networkId: other.network.id,
+      })),
+    };
+    const next = removeElements(crossed, { nodes: [other.node.id] });
+
+    expect(next.edges).toHaveLength(1);
+    expect(next.networks.map((network) => network.id)).toContain(
+      other.network.id,
+    );
+    expect(findNode(next, sw.id)).toBeDefined();
+  });
+
+  test('groups that hold each other, or a group that is gone, end the walk up', () => {
+    const { doc, alpha, bravo } = sampleDocument();
+    const first = groupNodes(doc, [alpha.id]);
+    const second = groupNodes(first.doc, [first.group.id]);
+    const loop = withNode(second.doc, second.group.id, () => ({
+      parentId: first.group.id,
+    }));
+
+    expect(isDescendant(loop, alpha.id, bravo.id)).toBe(false);
+    expect(
+      findNode(setParent(loop, alpha.id, null), alpha.id).parentId,
+    ).toBeUndefined();
+
+    const orphan = withNode(doc, alpha.id, () => ({ parentId: 'gone' }));
+
+    expect(findNode(setParent(orphan, alpha.id, null), alpha.id)).toEqual(
+      findNode(doc, alpha.id),
+    );
+  });
+
+  test('two devices with one interface ID are not connected', () => {
+    const { doc, alpha, bravo, edge } = sampleDocument();
+    const free = removeElements(doc, { edges: [edge.id] });
+    const twins = withNode(free, bravo.id, ({ device }) => ({
+      device: { ...device, interfaces: alpha.device.interfaces },
+    }));
+
+    expect(
+      connectNodes(twins, {
+        sourceNodeId: alpha.id,
+        sourceHandleId: edge.sourceHandleId,
+        targetNodeId: bravo.id,
+        targetHandleId: edge.sourceHandleId,
+      }),
+    ).toEqual({
+      doc: twins,
+      edges: [],
+      error: 'Interface eth0 is already connected.',
+    });
+  });
+});
+
 describe('source annotations', () => {
   test("are sorted by key, without the Builders' own or values that are not text", () => {
     const doc = createDocument();
@@ -1835,6 +2240,7 @@ describe('source annotations', () => {
         scenario: 'ntp',
         count: 3,
         Owner: 'alice',
+        zone: 'lab',
       },
     };
 
@@ -1842,6 +2248,7 @@ describe('source annotations', () => {
       ['Owner', 'alice'],
       ['scenario', 'ntp'],
       ['topology', 'core'],
+      ['zone', 'lab'],
     ]);
     expect(sourceAnnotations(createDocument())).toEqual([]);
     expect(sourceAnnotations({ source: { annotations: null } })).toEqual([]);
@@ -2552,6 +2959,10 @@ describe('colors, line styles and group fields', () => {
     // The copy is its own: a later change of the document is not in it.
     expect(copied.icons.plc).not.toBe(source.icons.plc);
     expect(copySelection(doc, { nodes: [alpha.id] }).icons).toEqual({});
+    // An icon that only the icon library has is copied by its name.
+    expect(
+      copySelection({ ...source, icons: {} }, { nodes: [alpha.id] }),
+    ).toMatchObject({ icons: {}, nodes: [{ device: { icon: 'plc' } }] });
 
     const pasted = pasteClipboard(createDocument({ name: 'Other' }), copied);
 

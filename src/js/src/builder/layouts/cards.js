@@ -100,7 +100,7 @@ function buildCard(network, scope) {
   const { items, byPrimary } = scope;
   const switches = items
     .filter((item) => item.kind === 'switch' && item.primary === network)
-    .sort((a, b) => collator.compare(a.name, b.name) || (a.id < b.id ? -1 : 1));
+    .sort((a, b) => collator.compare(a.name, b.name));
   const members = byPrimary.get(network) || [];
   // A member whose every line on this network comes from the switch sits
   // right of it.

@@ -89,6 +89,28 @@ describe('the live region behind a modal dialog', () => {
     expect(spoken).toEqual(['Moved alpha']);
   });
 
+  test('waits in a browser that does not know :modal too', async () => {
+    const query = Document.prototype.querySelector;
+
+    document.querySelector.mockImplementation((selector) => {
+      if (selector === 'dialog:modal') {
+        throw new DOMException('unknown', 'SyntaxError');
+      }
+
+      return query.call(document, selector);
+    });
+
+    const { store, spoken, wait } = mountRegion();
+
+    openDialog();
+    store.announce('Saved.');
+    await wait();
+    expect(spoken).toEqual([]);
+    closeDialog();
+    await wait();
+    expect(spoken).toEqual(['Saved.']);
+  });
+
   test('does not say again what the dialog said', async () => {
     const { store, spoken, wait } = mountRegion();
 

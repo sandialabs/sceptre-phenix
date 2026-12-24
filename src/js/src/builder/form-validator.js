@@ -144,7 +144,7 @@ const TYPE_HINTS = {
  * a title.
  */
 export function startCase(key) {
-  return String(key ?? '')
+  return key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .split(/[\s_-]+/)
     .filter(Boolean)
@@ -157,10 +157,7 @@ export function startCase(key) {
  * networks"). Acronyms keep their case.
  */
 export function inSentence(title) {
-  return String(title ?? '')
-    .split(' ')
-    .map(lowerFirst)
-    .join(' ');
+  return title.split(' ').map(lowerFirst).join(' ');
 }
 
 /**
@@ -391,7 +388,7 @@ export function closestBranch(ajv, schemas, data) {
       const validate = ajv.compile(schema);
       const distance = validate(data)
         ? [0, 0]
-        : branchDistance(validate.errors || []);
+        : branchDistance(validate.errors);
 
       if (!best || closer(distance, best.distance) < 0) {
         best = { index, distance };
@@ -517,22 +514,19 @@ function signature(error, data) {
 const baseErrors = new WeakMap();
 
 function errorsBefore(validate, base) {
-  const known =
-    base && typeof base === 'object' ? baseErrors.get(base) : undefined;
+  const known = baseErrors.get(base);
 
   if (known?.validate === validate) {
     return known.signatures;
   }
 
   const signatures = new Set(
-    (validate(base) ? [] : validate.errors || []).map((error) =>
+    (validate(base) ? [] : validate.errors).map((error) =>
       signature(error, base),
     ),
   );
 
-  if (base && typeof base === 'object') {
-    baseErrors.set(base, { validate, signatures });
-  }
+  baseErrors.set(base, { validate, signatures });
 
   return signatures;
 }
@@ -544,7 +538,7 @@ function errorsBefore(validate, base) {
  */
 export function workingCopyErrors(ajv, schema, data, base) {
   const validate = ajv.compile(schema);
-  const all = validate(data) ? [] : [...(validate.errors || [])];
+  const all = validate(data) ? [] : [...validate.errors];
 
   if (all.length === 0) {
     return { errors: [], fields: [] };

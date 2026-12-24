@@ -121,6 +121,7 @@ describe('the API client', () => {
         data: {
           layerSets: [
             { ...PLANT, matchConflict: undefined, layers: null },
+            { ...PLANT, id: 'old', version: '2' },
             { name: 'no id' },
           ],
           defaultId: 'plant',
@@ -133,7 +134,10 @@ describe('the API client', () => {
     const listed = await createBuilderApi(http).listLayerSets();
 
     expect(listed).toEqual({
-      layerSets: [{ ...PLANT, matchConflict: 'lowest', layers: [] }],
+      layerSets: [
+        { ...PLANT, matchConflict: 'lowest', layers: [] },
+        { ...PLANT, id: 'old', version: 0 },
+      ],
       defaultId: 'plant',
       defaultEtag: '"9"',
       damaged: 1,
@@ -220,6 +224,47 @@ describe('the layer set library in the store', () => {
     await store.fetchLayerSets();
     expect(store.layerSets.status).toBe('failed');
     expect(store.layerSets.items).toEqual([PURDUE, PLANT]);
+
+    // A role that may not read the library sees nothing of it.
+    api.listLayerSets.mockRejectedValue(httpError(403));
+    await store.fetchLayerSets();
+    expect(store.layerSets).toMatchObject({
+      status: 'failed',
+      loaded: false,
+      items: [],
+    });
+  });
+
+  test('reads that overlap keep the latest answer, and stay loading until the last one', async () => {
+    const answers = [];
+
+    api.listLayerSets.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answers.push({ resolve, reject });
+        }),
+    );
+
+    const [first, second, third] = [1, 2, 3].map(() => store.fetchLayerSets());
+
+    answers[1].resolve(library([PLANT]));
+    await second;
+    expect(store.layerSets).toMatchObject({
+      status: 'loading',
+      items: [PLANT],
+    });
+
+    // An older answer and an older failure say nothing any more.
+    answers[0].reject(httpError(500));
+    await first;
+    expect(store.layerSets).toMatchObject({ status: 'loading', error: '' });
+
+    answers[2].resolve(library([PURDUE]));
+    await third;
+    expect(store.layerSets).toMatchObject({
+      status: 'ready',
+      items: [PURDUE],
+    });
   });
 
   test('a read the session ended before is dropped', async () => {
@@ -335,10 +380,27 @@ describe('the layer set library in the store', () => {
     expect(store.layerSets.defaultId).toBeNull();
 
     // A set the library does not list is not sent.
-    await expect(store.deleteLayerSet('gone')).rejects.toBeInstanceOf(
-      LayerSetError,
-    );
+    for (const action of [
+      () => store.deleteLayerSet('gone'),
+      () => store.saveLayerSet('gone', PLANT, '"1"'),
+      () => store.duplicateLayerSet('gone'),
+    ]) {
+      await expect(action()).rejects.toBeInstanceOf(LayerSetError);
+    }
+
     expect(api.deleteLayerSet).toHaveBeenCalledTimes(1);
+    expect(api.updateLayerSet).not.toHaveBeenCalled();
+    expect(api.createLayerSet).not.toHaveBeenCalled();
+  });
+
+  test('a save that fails for another reason does not read the library again', async () => {
+    await store.fetchLayerSets();
+
+    const down = httpError(500);
+
+    api.updateLayerSet.mockRejectedValueOnce(down);
+    await expect(store.saveLayerSet('plant', PLANT, '"2"')).rejects.toBe(down);
+    expect(api.listLayerSets).toHaveBeenCalledOnce();
   });
 
   test('Delete selected deletes each set one at a time, reads the library once, and keeps a built-in set', async () => {
@@ -380,6 +442,16 @@ describe('the layer set library in the store', () => {
     ]);
     // Once after the 412, and once at the end.
     expect(api.listLayerSets).toHaveBeenCalledTimes(reads + 2);
+
+    // A set that left the library since is not sent, and the reason says so.
+    api.deleteLayerSet.mockClear();
+    const gone = await store.deleteLayerSets([{ ...PLANT, id: 'gone' }]);
+
+    expect(api.deleteLayerSet).not.toHaveBeenCalled();
+    expect(gone.done).toEqual([]);
+    expect(gone.failures[0].reason).toBe(
+      await store.deleteLayerSet('gone').catch((error) => error.reason),
+    );
   });
 
   test('Delete selected stops when the session ends, and lists the rest as not attempted', async () => {
@@ -551,6 +623,21 @@ describe('the open diagram’s copy of a layer set', () => {
       { id: 1, label: 'Control', color: '#15803d' },
     ]);
     expect(store.layerSetLink.status).toBe('linked');
+
+    // Layers that are linked to no set of the library have no update.
+    store.unlinkLayerSet();
+    expect(store.updateFromLayerSet()).toBeNull();
+  });
+
+  test('a set without a name is called by its ID', async () => {
+    api.listLayerSets.mockResolvedValue(
+      library([PURDUE, { ...PLANT, name: '' }]),
+    );
+    await store.fetchLayerSets();
+    store.applyLayerSet('plant');
+    expect(announced.at(-1)).toBe('Applied layer set plant');
+    store.unlinkLayerSet();
+    expect(announced.at(-1)).toBe('Unlinked the layers from layer set plant');
   });
 
   test('a link reads as unknown until the library was read', () => {
@@ -579,6 +666,13 @@ describe('the open diagram’s copy of a layer set', () => {
       'Set the match conflict rule to lowest layer ID',
     );
     expect(store.setLayerSetOptions({ matchConflict: 'lowest' })).toBeNull();
+    store.setLayerSetOptions({ matchConflict: 'highest' });
+    expect(announced.at(-1)).toBe(
+      'Set the match conflict rule to highest layer ID',
+    );
+    store.setLayerSetOptions({ layerOutlines: true });
+    expect(announced.at(-1)).toBe('Turned on layer colors for node outlines');
+    store.updateLayer(1, { color: '#15803d' });
 
     // An update copies the set again, over the changes.
     store.updateFromLayerSet();
@@ -631,6 +725,16 @@ describe('the open diagram’s copy of a layer set', () => {
       'Saved the layers to layer set Plant, version 3',
     );
     expect(store.layerSetLink.status).toBe('linked');
+  });
+
+  test('a save that leaves the set at the linked version adds no undo step', async () => {
+    store.applyLayerSet('plant');
+    api.updateLayerSet.mockResolvedValue(PLANT);
+
+    const { size } = store.history;
+
+    expect((await store.saveToLayerSet()).entry).toBeNull();
+    expect(store.history.size).toBe(size);
   });
 
   test('does not save over a later version of its set', async () => {

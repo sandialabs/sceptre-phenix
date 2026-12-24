@@ -690,7 +690,7 @@ const CONFIG_ACTIONS = ['create', 'update'];
  * the cursor's snapshot and checks it again, so no document bytes are sent.
  * Fields outside the intent are dropped.
  */
-export function publishIntent(intent = {}) {
+export function publishIntent(intent) {
   const mode = PUBLISH_MODES.includes(intent.mode) ? intent.mode : 'topology';
   const name = (value) =>
     typeof value?.name === 'string' ? value.name.trim() : '';
@@ -840,7 +840,7 @@ export function readPublishPreview(response) {
 }
 
 /** Creates an API client bound to an HTTP implementation. */
-export function createBuilderApi(http = axiosInstance) {
+export function createBuilderApi(http) {
   return {
     /**
      * Lists every draft on the server (all) and the published diagrams.
@@ -1055,7 +1055,7 @@ export function createBuilderApi(http = axiosInstance) {
      * Converts a legacy Builder diagram (its XML, or a Topology config with a
      * builder-xml annotation) into a document. Nothing is stored.
      */
-    async convertLegacy({ content, name = '' } = {}) {
+    async convertLegacy({ content, name = '' }) {
       const payload = name ? { content, name } : { content };
 
       checkUploadSize(payload, 'The legacy diagram');
@@ -1104,7 +1104,7 @@ export function createBuilderApi(http = axiosInstance) {
      * The package of a document with the include sections, and warnings for what
      * it names but does not carry. Nothing is written.
      */
-    async buildPackage(document, include = []) {
+    async buildPackage(document, include) {
       const payload = { document, include };
 
       checkUploadSize(payload);
@@ -1351,7 +1351,7 @@ export function createBuilderApi(http = axiosInstance) {
     },
 
     /** Adds templates, and optionally a new collection of exactly them, in one change. */
-    async createTemplates({ templates, collection } = {}) {
+    async createTemplates({ templates, collection }) {
       const response = await http.post(TEMPLATE_ITEMS_PATH, {
         templates,
         ...(collection ? { collection } : {}),
@@ -1397,7 +1397,7 @@ export function createBuilderApi(http = axiosInstance) {
      * Deletes templates and collections. One stale tag refuses all (412,
      * template.item.stale). Unknown ids are ignored, so a repeat does no harm.
      */
-    async deleteTemplates({ templates = [], collections = [] } = {}) {
+    async deleteTemplates({ templates = [], collections = [] }) {
       const response = await http.post(TEMPLATE_DELETE_PATH, {
         ...(templates.length ? { templates } : {}),
         ...(collections.length ? { collections } : {}),

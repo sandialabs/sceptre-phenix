@@ -55,14 +55,14 @@ export const collator = new Intl.Collator('en', {
   sensitivity: 'base',
 });
 
-const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const byId = (a, b) => (a.id < b.id ? -1 : 1);
 
 /**
  * The part of a name that groups it with similar names: "IT-WS-01" and
  * "it_backup" are "IT", "plc7" is "PLC".
  */
 export function prefixOf(name) {
-  const text = String(name || '').toUpperCase();
+  const text = name.toUpperCase();
   const head = text.split(/[-_.\s]/)[0];
 
   return head.replace(/\d+$/, '') || head || text;
@@ -138,24 +138,16 @@ export function parentsOf(nodes, nodeById) {
 // The document's connections and networks, as the layouts read them.
 function readNetworks(doc, nodeById) {
   const networks = new Map(
-    (doc.networks || []).map((network, index) => [
-      network.id,
-      { id: network.id, name: network.name || '', index },
-    ]),
+    doc.networks.map(({ id, name }, index) => [id, { id, name, index }]),
   );
   const edges = [];
   const devices = new Map();
 
-  for (const edge of [...(doc.edges || [])].sort(byId)) {
+  for (const edge of [...doc.edges].sort(byId)) {
     const source = nodeById.get(edge.sourceNodeId);
     const target = nodeById.get(edge.targetNodeId);
-
-    if (!source || !target || source === target) {
-      continue;
-    }
-
     const bus = [source, target].find((node) => node.kind === 'switch');
-    const network = bus?.switch?.networkId ?? edge.networkId;
+    const network = bus.switch.networkId;
 
     edges.push({
       id: edge.id,
@@ -163,11 +155,11 @@ function readNetworks(doc, nodeById) {
       target: target.id,
       sourceHandle: edge.sourceHandleId,
       targetHandle: edge.targetHandleId,
-      network: networks.has(network) ? network : null,
+      network,
     });
 
     for (const node of [source, target]) {
-      if (node.kind === 'device' && networks.has(network)) {
+      if (node.kind === 'device') {
         const joined = devices.get(network) || new Set();
 
         joined.add(node.id);
@@ -177,7 +169,7 @@ function readNetworks(doc, nodeById) {
   }
 
   // A network's size: how many devices it joins.
-  const size = (id) => devices.get(id)?.size || 0;
+  const size = (id) => devices.get(id).size;
 
   return { networks, edges, size };
 }
@@ -185,11 +177,7 @@ function readNetworks(doc, nodeById) {
 // Places the nodes that join no network in rows, in a stable order.
 function placeLoose(items, top, width) {
   const limit = Math.max(width, LOOSE_MIN_WIDTH);
-  const rank = (item) => {
-    const index = LOOSE_ORDER.indexOf(item.kind);
-
-    return index < 0 ? LOOSE_ORDER.length : index;
-  };
+  const rank = (item) => LOOSE_ORDER.indexOf(item.kind);
   const ordered = [...items].sort(
     (a, b) =>
       rank(a) - rank(b) ||
@@ -291,7 +279,7 @@ export function packRanks(ranks, spacing) {
  * Results snap to the grid, and kept routes follow the snapped handles.
  */
 export async function layoutScopes(doc, arrange) {
-  const nodes = [...(doc.nodes || [])].sort(byId);
+  const nodes = [...doc.nodes].sort(byId);
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const parents = parentsOf(nodes, nodeById);
   const { networks, edges, size } = readNetworks(doc, nodeById);
@@ -370,18 +358,11 @@ export async function layoutScopes(doc, arrange) {
   const itemOf = (node) => {
     const box = sizes[node.id] || sizeOf(node);
     const roles = new Map();
-    const join = (network, role) => {
-      if (network) {
-        roles.set(network, (roles.get(network) || new Set()).add(role));
-      }
-    };
+    const join = (network, role) =>
+      roles.set(network, (roles.get(network) || new Set()).add(role));
 
     if (node.kind === 'switch') {
-      const network = node.switch?.networkId;
-
-      if (networks.has(network)) {
-        roles.set(network, new Set());
-      }
+      roles.set(node.switch.networkId, new Set());
     } else if (offsets.has(node.id)) {
       // A group: the connections with one end inside it.
       for (const edge of edges) {
@@ -400,7 +381,7 @@ export async function layoutScopes(doc, arrange) {
 
     const name =
       node.kind === 'device'
-        ? node.device?.hostname || nodeLabel(node)
+        ? node.device.hostname || nodeLabel(node)
         : nodeLabel(node);
     const joined = [...roles.keys()];
 
@@ -413,7 +394,7 @@ export async function layoutScopes(doc, arrange) {
       name,
       prefix: prefixOf(name),
       networks: joined,
-      primary: node.kind === 'switch' ? joined[0] || null : primaryOf(joined),
+      primary: node.kind === 'switch' ? joined[0] : primaryOf(joined),
       multi: joined.length > 1,
       roles,
     };
@@ -507,18 +488,18 @@ export async function layoutScopes(doc, arrange) {
 
       const from = local.get(edge.source);
       const to = local.get(edge.target);
-      const route = fitRoute(
-        points.map((point) => ({ x: point.x - left, y: point.y - up })),
-        {
-          x: from.x + itemById.get(edge.source).width,
-          y: from.y + edge.sourcePort.y,
-        },
-        { x: to.x, y: to.y + edge.targetPort.y },
-      );
 
-      if (route) {
-        scopeRoutes.set(edge.id, route);
-      }
+      scopeRoutes.set(
+        edge.id,
+        fitRoute(
+          points.map((point) => ({ x: point.x - left, y: point.y - up })),
+          {
+            x: from.x + itemById.get(edge.source).width,
+            y: from.y + edge.sourcePort.y,
+          },
+          { x: to.x, y: to.y + edge.targetPort.y },
+        ),
+      );
     }
 
     routes.set(scope, scopeRoutes);

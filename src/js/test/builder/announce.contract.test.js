@@ -161,6 +161,14 @@ describe('wording', () => {
       'Deleted web-01, db-01 and 1 connection',
     );
 
+    // Two connections are only counted, and an edit can remove nothing.
+    const twice = { ...before, edges: [edge, { ...edge, id: 'e2' }] };
+
+    expect(describeRemoval(twice, { ...twice, edges: [] })).toBe(
+      'Deleted 2 connections',
+    );
+    expect(describeRemoval(twice, twice)).toBe('Deleted nothing');
+
     // A network that went with its last switch is named too.
     const sw = { id: 'n3', kind: 'switch', label: 'EXP' };
     const withNetwork = {
@@ -227,6 +235,23 @@ describe('live region pacing', () => {
     timers.tick();
 
     expect(shown).toEqual(['Nothing to undo.', 'Nothing to undo.']);
+  });
+
+  test('an empty message shows nothing and replaces none that waits', () => {
+    const shown = [];
+    const timers = manualTimers();
+    const announcer = createAnnouncer({
+      show: (text) => shown.push(text),
+      ...timers,
+    });
+
+    announcer.push('');
+    announcer.push('Added device');
+    announcer.push('Offline.', { slot: 'save' });
+    announcer.push('', { slot: 'save' });
+    timers.tick();
+
+    expect(shown).toEqual(['Added device', 'Offline.']);
   });
 
   test('messages that waited are shown together, as sentences', () => {
@@ -440,6 +465,13 @@ describe('messages a dialog said', () => {
         { text: 'Renamed alpha to alpha-2.', seq: 5 },
       ]),
     ).toBe('Not saved: this draft changed on the server.');
+    // The dialog said the first sentence, then the first two.
+    expect(
+      unsaidPart({ text: 'Saved. Renamed alpha. Not sent.', seq: 4 }, [
+        { text: 'Saved. Renamed alpha.', seq: 5 },
+        { text: 'Saved.', seq: 4 },
+      ]),
+    ).toBe('Not sent.');
   });
 
   test('all is left of another message, or of the same one said before it', () => {

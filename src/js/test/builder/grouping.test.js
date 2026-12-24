@@ -160,6 +160,60 @@ describe('Auto-group plans', () => {
     );
   });
 
+  test('by network: devices count once for each network, ties go by name, then in order', () => {
+    let doc = createDocument();
+    const switches = [];
+
+    // The first three are of one size, and "Alpha" sorts as "alpha" does.
+    for (const name of ['alpha', 'Alpha', 'able', 'big']) {
+      const made = addNetwork(doc, { name: 'x' });
+
+      doc = {
+        ...made.doc,
+        networks: made.doc.networks.map((network) =>
+          network === made.network ? { ...network, name } : network,
+        ),
+      };
+      const sw = addNode(doc, { kind: 'switch', networkId: made.network.id });
+
+      doc = sw.doc;
+      switches.push(sw.node.id);
+    }
+
+    const [lower, upper, able, big] = switches;
+    const device = (hostname, targets) => {
+      const made = addNode(doc, { kind: 'device', hostname });
+
+      doc = made.doc;
+      targets.forEach((targetNodeId) => {
+        doc = connect(doc, { sourceNodeId: made.node.id, targetNodeId }).doc;
+      });
+
+      return made.node.id;
+    };
+    // Two connections to a network are one device of it.
+    const twice = device('twice', [able, able, lower, big]);
+    const both = device('both', [upper, lower, big]);
+    const last = device('last', [upper, big, able]);
+
+    device('alone', []);
+    // A connection to a node that is gone joins its device to no network.
+    doc = {
+      ...doc,
+      edges: [
+        ...doc.edges,
+        { ...doc.edges[0], id: 'stray', targetNodeId: 'gone' },
+      ],
+    };
+
+    expect(planGroups(doc, 'network').map((group) => group.members)).toEqual([
+      [lower, both],
+      [able, twice, last],
+    ]);
+    // An unknown rule groups by network.
+    expect(planGroups(doc, 'unknown')).toEqual(planGroups(doc, 'network'));
+  });
+
   test('by name: devices of a family, switches and one-offs left out', () => {
     const { doc, devices } = plant();
     const planned = planGroups(doc, 'name');
@@ -169,6 +223,17 @@ describe('Auto-group plans', () => {
       ['wtg', ids([devices['wtg-01'], devices['wtg-02'], devices['WTG-10']])],
     ]);
     expect(planned[0].color).toMatch(/^#[0-9a-f]{6}$/);
+
+    // A family that is only a number is named by it.
+    let racks = createDocument();
+
+    for (const hostname of ['12-a', '12-b']) {
+      racks = addNode(racks, { kind: 'device', hostname }).doc;
+    }
+
+    expect(planGroups(racks, 'name').map((group) => group.title)).toEqual([
+      '12',
+    ]);
   });
 
   test('leaves grouped nodes and existing groups alone, and follows a selection', () => {
@@ -196,7 +261,12 @@ describe('Auto-group plans', () => {
 
   test('makes the groups around their members, named apart from existing ones', () => {
     const { doc, devices } = plant();
-    const titled = addNode(doc, { kind: 'group', title: 'ot' }).doc;
+    const made = addNode(doc, { kind: 'group', title: 'ot' }).doc;
+    // A group without a title is named by its label.
+    const titled = addNode(made, { kind: 'group', label: 'site' }).doc;
+
+    titled.nodes.at(-1).group.title = '';
+
     const { doc: next, groups } = applyGroups(
       titled,
       planGroups(titled, 'network'),
@@ -205,7 +275,7 @@ describe('Auto-group plans', () => {
     expect(groups.map((group) => group.group.title)).toEqual([
       'MGMT',
       'ot 2',
-      'site',
+      'site 2',
     ]);
     expect(groups[1].group.color).toBe('#b05c17');
 
@@ -509,6 +579,148 @@ describe('Auto-group name patterns', () => {
       await stopped;
       expect(signal.aborted).toBe(true);
       expect(vi.getTimerCount()).toBe(0);
+
+      await expect(
+        planPatternGroups(doc, '^wtg', { signal: AbortSignal.abort() }),
+      ).rejects.toMatchObject({ name: 'AbortError' });
+    });
+  });
+
+  // As in a browser build, with a stand-in for the browser's Worker.
+  describe('in a worker', () => {
+    const MATCHER = '@/builder/groupingWorker.js?worker';
+    let made;
+
+    // A Worker that hands what the page posts to `run`.
+    function standIn(run = () => {}) {
+      return class extends EventTarget {
+        terminate = vi.fn();
+
+        constructor() {
+          super();
+          made.push(this);
+        }
+
+        postMessage(data) {
+          run(this, data);
+        }
+      };
+    }
+
+    const answer = (target, data) =>
+      target.dispatchEvent(new MessageEvent('message', { data }));
+
+    beforeEach(() => {
+      made = [];
+      vi.stubEnv('MODE', 'production');
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      vi.doUnmock(MATCHER);
+    });
+
+    test('a pattern makes the plan it makes on the page, and ends its worker', async () => {
+      const scope = new EventTarget();
+
+      vi.stubGlobal('self', scope);
+      await import('@/builder/groupingWorker.js');
+      vi.doMock(MATCHER, () => ({
+        default: standIn((worker, data) => {
+          scope.postMessage = (reply) => answer(worker, reply);
+          answer(scope, data);
+        }),
+      }));
+
+      const { doc } = plant();
+      const plan = await planPatternGroups(doc, '^wtg');
+
+      expect(plan).toEqual(
+        await planPatternGroups(doc, '^wtg', { match: matchTexts }),
+      );
+      expect(plan.matched).toBe(3);
+      expect(made).toHaveLength(1);
+      expect(made[0].terminate).toHaveBeenCalled();
+
+      // The worker answers a pattern that does not compile with the reason.
+      scope.postMessage = vi.fn();
+      answer(scope, { pattern: '(', names: ['wtg-01'] });
+      expect(scope.postMessage).toHaveBeenCalledExactlyOnceWith({
+        error: expect.stringMatching(/^Invalid regular expression/),
+      });
+    });
+
+    test.each([
+      [
+        'refuses the pattern',
+        standIn((worker) => answer(worker, { error: 'Too big' })),
+        'invalid',
+        'That is not a valid regular expression. Too big',
+      ],
+      [
+        'stops with an error',
+        standIn((worker) => worker.dispatchEvent(new Event('error'))),
+        'worker',
+        'Could not check the pattern. Reload the page to try again.',
+      ],
+      [
+        'cannot start',
+        class {
+          constructor() {
+            throw new Error('refused by the content security policy');
+          }
+        },
+        'worker',
+        'Could not check the pattern. Reload the page to try again.',
+      ],
+      [
+        'cannot be loaded',
+        null,
+        'worker',
+        'Could not check the pattern. Reload the page to try again.',
+      ],
+    ])('a worker that %s makes no plan', async (_, Matcher, code, message) => {
+      vi.doMock(MATCHER, () => {
+        if (!Matcher) {
+          throw new Error('404');
+        }
+
+        return { default: Matcher };
+      });
+
+      await expect(
+        planPatternGroups(plant().doc, '^wtg'),
+      ).rejects.toMatchObject({ name: 'PatternError', code, message });
+      for (const worker of made) {
+        expect(worker.terminate).toHaveBeenCalled();
+      }
+    });
+
+    test('a run that is stopped ends its worker, loaded or still loading', async () => {
+      const { doc } = plant();
+
+      vi.doMock(MATCHER, () => ({ default: standIn() }));
+
+      for (const loaded of [false, true]) {
+        const closing = new AbortController();
+        const stopped = expect(
+          planPatternGroups(doc, '^wtg', { signal: closing.signal }),
+        ).rejects.toMatchObject({ name: 'AbortError' });
+
+        made = [];
+
+        if (loaded) {
+          await vi.waitFor(() => expect(made).toHaveLength(1));
+          expect(made[0].terminate).not.toHaveBeenCalled();
+        }
+
+        closing.abort();
+        await stopped;
+        await vi.waitFor(() =>
+          expect(made[0]?.terminate).toHaveBeenCalledOnce(),
+        );
+      }
     });
   });
 

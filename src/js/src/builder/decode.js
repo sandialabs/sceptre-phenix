@@ -801,7 +801,7 @@ export function parseImport(text, options = {}) {
   } catch (error) {
     return {
       ok: false,
-      code: error.code || 'invalid',
+      code: error.code,
       error: error.message,
       issues: error.issues,
     };

@@ -357,13 +357,6 @@
         </builder-busy-button>
       </div>
 
-      <div
-        v-else-if="store.readOnly"
-        class="builder-panel builder-error"
-        role="status">
-        {{ readOnlyMessage }}
-      </div>
-
       <builder-toolbar
         :minimap="showMinimap"
         @publish="openDialog('publish')"
@@ -533,18 +526,17 @@
         data-testid="shortcuts-dialog"
         @close="dialog = ''" />
 
-      <!-- Builder settings. Over the Node Editor it opens as a dialog of its
-           own (settingsOver), and the Node Editor stays open under it. -->
+      <!-- Builder settings. -->
       <builder-settings
-        v-if="dialog === 'settings' || settingsOver"
+        v-if="dialog === 'settings'"
         :diagram="editing"
         @theme="(theme) => store.setTheme(theme, rootEl, { announce: false })"
         @layers="layersFromSettings"
-        @close="closeSettings" />
+        @close="dialog = ''" />
       <!-- The layers editor of the open diagram, opened by Edit layers… in
            the Inspector, the Node Editor and Settings, and by the
            settings.layers command (the palette). Over the Node Editor it
-           opens as a dialog of its own (layersOver), as Settings does. -->
+           opens as a dialog of its own (layersOver). -->
       <layers-dialog
         v-if="editing && (dialog === 'layers' || layersOver)"
         mode="diagram"
@@ -660,11 +652,7 @@
   } from '@/builder/leave.js';
   import { stopLayoutEngine } from '@/builder/layouts/index.js';
   import { clashNote } from '@/builder/merge.js';
-  import {
-    documentIconSize,
-    findNode,
-    layerSetOptions,
-  } from '@/builder/model.js';
+  import { documentIconSize, layerSetOptions } from '@/builder/model.js';
   import { selectionItemName } from '@/builder/selection.js';
   // Not builderSettings: <builder-settings> would name it as well as the
   // dialog.
@@ -794,10 +782,6 @@
   const nameButton = ref(null);
 
   async function startNameEdit() {
-    if (store.readOnly) {
-      return;
-    }
-
     hideTip();
     nameField.value = store.doc.metadata?.name || '';
     editingName.value = true;
@@ -832,10 +816,6 @@
   }
 
   function cancelNameEdit() {
-    if (!editingName.value) {
-      return;
-    }
-
     endNameEdit(true);
     store.announce('Diagram name not changed.');
   }
@@ -938,15 +918,9 @@
       return '';
     }
 
-    if (merge.status === 'unavailable') {
-      return merge.reason;
-    }
-
-    if (merge.status !== 'review') {
-      return '';
-    }
-
-    return clashNote(merge.clashes, merge.from);
+    return merge.status === 'unavailable'
+      ? merge.reason
+      : clashNote(merge.clashes, merge.from);
   });
 
   // The merge dialog closes once the review is no longer offered: the merged
@@ -970,10 +944,6 @@
         ),
   );
 
-  // Why the open diagram is read only, when no panel of its own says so.
-  const readOnlyMessage =
-    'This diagram is read-only. Select Download to keep a copy.';
-
   const diagramName = computed(
     () => store.doc.metadata?.name || 'Untitled diagram',
   );
@@ -985,8 +955,7 @@
   // The page title names the view and, in the editor, the open diagram
   // (WCAG 2.4.2). Every navigation sets the route's own title (router.js),
   // this route's too when the draft in its query changes, so the title is
-  // set again after each, while the route is still the Builder's.
-  const viewRoute = route.name;
+  // set again after each.
   const viewTitle = computed(() =>
     editing.value
       ? pageTitle(diagramName.value, route.meta.title)
@@ -995,9 +964,7 @@
   watch(
     [viewTitle, () => route.fullPath],
     () => {
-      if (route.name === viewRoute) {
-        document.title = viewTitle.value;
-      }
+      document.title = viewTitle.value;
     },
     { immediate: true },
   );
@@ -1027,14 +994,13 @@
   );
 
   function viewportElement() {
-    return canvas.value?.viewportElement?.() || null;
+    return canvas.value?.viewportElement?.();
   }
 
-  // The listing in flight, when the last one finished, and the page alert a
-  // failed listing raised. The lists show "Loading…" until the first read.
-  // Later reads keep them on screen, and announce nothing.
+  // The listing in flight, and the page alert a failed listing raised. The
+  // lists show "Loading…" until the first read. Later reads keep them on
+  // screen, and announce nothing.
   let listing = null;
-  let listedAt = 0;
   let listingErrorSeq = 0;
   const listed = ref(false);
 
@@ -1066,7 +1032,6 @@
       if (listing === current) {
         listing = null;
       }
-      listedAt = Date.now();
       listed.value = true;
       if (store.error && store.errorSeq !== errors) {
         listingErrorSeq = store.errorSeq;
@@ -1115,24 +1080,11 @@
     }, RELIST_DELAY_MS);
   }
 
-  // closeEditor has just read the lists when it shows the landing, or is
-  // reading them.
-  const LISTED_FRESH_MS = 1000;
-
-  watch(editing, (now, before) => {
-    if (
-      !now &&
-      before &&
-      !listing &&
-      Date.now() - listedAt >= LISTED_FRESH_MS
-    ) {
-      relist();
-    }
-
+  watch(editing, (now) => {
     // The palette of the draft that opens lists the template library as
     // it is now, and its nodes draw the icon library's icons as they are
     // now.
-    if (now && !before) {
+    if (now) {
       store.fetchTemplates();
       store.fetchLayerSets();
       loadIcons();
@@ -1252,15 +1204,15 @@
         (document) => toRaw(document) === toRaw(item),
       );
 
-      if (!published && item.id) {
-        // Its saves in the background end, and the draft's own queue sends
-        // what is left (see createBackgroundSaves).
-        await background.release(item.id);
-
-        return store.loadDraft(item.id);
+      if (published) {
+        return store.viewPublishedDocument(item.id);
       }
 
-      return item.id ? store.viewPublishedDocument(item.id) : null;
+      // Its saves in the background end, and the draft's own queue sends
+      // what is left (see createBackgroundSaves).
+      await background.release(item.id);
+
+      return store.loadDraft(item.id);
     });
   }
 
@@ -1280,9 +1232,7 @@
 
   // A card's Publish: loads the draft as Open does, without the editor, and
   // opens the Publish dialog on the drafts page.
-  function publishListed(item, label = '') {
-    const name = label || item.title || item.name || 'the draft';
-
+  function publishListed(item, name) {
     return whileBusy(async () => {
       publishing.value = cardKey(item);
       const waited = announceWait(`Loading ${name}…`);
@@ -1291,29 +1241,29 @@
       // recovers from this device counts as work to keep (see draftLoaded).
       publishedCard.value = { id: item.id, name };
 
+      let loaded = null;
+
       try {
         await background.release(item.id);
-
-        const loaded = await store.loadDraft(item.id, { quiet: true });
-
-        if (!loaded) {
-          // The lists are read again: the draft may be gone.
-          releaseListed();
-          store.fetchDrafts({ keepError: true });
-
-          return;
-        }
-
-        unappliedBefore.value = null;
-        dialog.value = 'publish';
-      } catch (error) {
-        releaseListed();
-
-        throw error;
+        loaded = await store.loadDraft(item.id, { quiet: true });
       } finally {
         waited();
         publishing.value = '';
+
+        if (!loaded) {
+          releaseListed();
+        }
       }
+
+      if (!loaded) {
+        // The lists are read again: the draft may be gone.
+        store.fetchDrafts({ keepError: true });
+
+        return;
+      }
+
+      unappliedBefore.value = null;
+      dialog.value = 'publish';
     });
   }
 
@@ -1327,47 +1277,23 @@
     store.newDocument({ name: 'Untitled topology' });
   }
 
-  // Resolves once no publish is in progress.
+  // Resolves once the publish in progress ends.
   function publishSettled() {
-    if (!store.publishing) {
-      return Promise.resolve();
-    }
-
     return new Promise((resolve) => {
-      const stop = watch(
-        () => store.publishing,
-        (now) => {
-          if (!now) {
-            stop();
-            resolve();
-          }
-        },
-      );
+      watch(() => store.publishing, resolve, { once: true });
     });
   }
 
   // The dialog of a card's Publish has closed: the draft is handed back, and
   // the lists are read again. A publish in progress ends first.
-  let unloading = false;
-
   async function unloadListed() {
-    if (unloading || !publishedCard.value) {
-      return;
-    }
-
     const errors = store.errorSeq;
     const waited = store.publishing;
 
     if (waited) {
-      unloading = true;
       busy.value = true;
-
-      try {
-        await publishSettled();
-      } finally {
-        unloading = false;
-        busy.value = false;
-      }
+      await publishSettled();
+      busy.value = false;
 
       // The view was left meanwhile, which ended the draft's queue.
       if (!rootEl.value) {
@@ -1408,10 +1334,6 @@
   // reads the experiment first, so one deleted meanwhile leaves the Builder as
   // it is.
   async function openExperiment(name = store.experimentName) {
-    if (!name) {
-      return;
-    }
-
     await runBusy(BUSY_GROUPS.experiment, name, async () => {
       store.clearError();
 
@@ -1435,11 +1357,7 @@
   // error of a delete that failed.
   async function deleteDraft(item, label) {
     await background.release(item.id);
-    await store.deleteDraft(
-      item.id,
-      item.etag,
-      label || item.name || item.title || item.id,
-    );
+    await store.deleteDraft(item.id, item.etag, label);
   }
 
   // --- bulk actions on the drafts page ----------------------------------
@@ -1496,7 +1414,7 @@
             ),
             items: outcome.failures.map(({ item, reason }) => ({
               key: cardKey(item),
-              name: names[cardKey(item)] || item.title || item.id,
+              name: names[cardKey(item)],
               reason,
             })),
           };
@@ -1519,7 +1437,7 @@
   // Download selected: a Builder JSON file for each selected draft or
   // published diagram, saved one after another as Download saves the open
   // diagram (see downloadDrafts and downloadPublishedMany in store.js).
-  function downloadSelected(tab, items, names = {}) {
+  function downloadSelected(tab, items, names) {
     const published = tab === 'published';
     const save = (file) =>
       saveAs(
@@ -1544,7 +1462,7 @@
 
   // Each draft's saves in the background end before it is deleted, as for
   // the Delete of one card.
-  function deleteSelectedDrafts(tab, items, names = {}) {
+  function deleteSelectedDrafts(tab, items, names) {
     return deleteSelected({
       tab,
       items,
@@ -1559,7 +1477,7 @@
     });
   }
 
-  function deleteSelectedPublished(items, names = {}) {
+  function deleteSelectedPublished(items, names) {
     return deleteSelected({
       tab: 'published',
       items,
@@ -1617,7 +1535,7 @@
     dialog.value = 'history';
   }
 
-  function afterImport(result = {}) {
+  function afterImport(result) {
     return whileBusy(() => importReady(result));
   }
 
@@ -1660,8 +1578,8 @@
   }
 
   // Combine included nodes into a new draft (see combineIncluded in the store).
-  // Focus moves to the editor's heading, because the Inspector's button
-  // disappears with the node.
+  // The Inspector's button disappears with the node, so focus moves to the
+  // editor's heading (see the watch of openDiagram).
   async function combineIncluded() {
     if (busyTask(BUSY_GROUPS.combine) || !(await mayLeave())) {
       return;
@@ -1678,35 +1596,24 @@
         } finally {
           waited();
         }
-        await nextTick();
-
-        if (editing.value && focusLost()) {
-          editorHeading.value?.focus();
-        }
       }),
     );
   }
 
   // Duplicate draft: a new draft with a copy of a draft's diagram, which then
   // opens (see duplicateDraft in the store).
-  async function duplicateDraft(item = null) {
+  async function duplicateDraft(item) {
     if (!item) {
       if (!(await mayLeave())) {
         return;
       }
 
-      await whileBusy(async () => {
-        const created = await store.duplicateDraft({
+      await whileBusy(() =>
+        store.duplicateDraft({
           id: store.draftId,
           document: toRaw(store.doc),
-        });
-
-        await nextTick();
-
-        if (created && focusLost()) {
-          editorHeading.value?.focus();
-        }
-      });
+        }),
+      );
 
       return;
     }
@@ -1889,7 +1796,7 @@
   // starts a new one from a plain device, with no name. 'view' shows the
   // template of `source` ('library', 'preloaded' or 'builtin') that `id`
   // names, read only.
-  function openLibraryTemplate(mode, id, source = '') {
+  function openLibraryTemplate(mode, id, source) {
     const template = {
       'library-edit': () =>
         store.libraryTemplates.find((entry) => entry.id === id),
@@ -1923,7 +1830,7 @@
   // Opens the template editor. 'diagram-new' starts from the one selected
   // device, without its VLANs, else from a plain device. Returns whether there
   // is a template.
-  function openTemplate({ mode = 'diagram-new', id = '', source = '' } = {}) {
+  function openTemplate({ mode, id = '', source = '' }) {
     if (mode.startsWith('library-') || mode === 'view') {
       return openLibraryTemplate(mode, id, source);
     }
@@ -1933,22 +1840,16 @@
     }
 
     if (mode === 'diagram-edit') {
-      const template = (store.doc.templates || []).find(
-        (entry) => entry.id === id,
-      );
+      templateRequest.value = {
+        mode,
+        template: store.doc.templates.find((entry) => entry.id === id),
+        icons: store.doc.icons || null,
+        iconSize: documentIconSize(store.doc),
+        layers: store.doc.layers || [],
+        matchConflict: layerSetOptions(store.doc).matchConflict,
+      };
 
-      templateRequest.value = template
-        ? {
-            mode,
-            template,
-            icons: store.doc.icons || null,
-            iconSize: documentIconSize(store.doc),
-            layers: store.doc.layers || [],
-            matchConflict: layerSetOptions(store.doc).matchConflict,
-          }
-        : null;
-
-      return Boolean(template);
+      return true;
     }
 
     if (store.selectedNode?.kind === 'device') {
@@ -1982,7 +1883,7 @@
 
   // Returns whether there is something to open the dialog on: a collection
   // that `id` names may have left the library.
-  function openCollection({ id = '', templateIds = [] } = {}) {
+  function openCollection({ id = '', templateIds = [] }) {
     const collection = id
       ? store.libraryCollections.find((entry) => entry.id === id)
       : null;
@@ -2008,11 +1909,7 @@
   // same time. The Inspector first applies its valid unapplied edits, as a
   // change of selection does. Edits it cannot apply keep the dialog closed:
   // focus moves to the Inspector's list of the fields to fix.
-  async function openNodeEditor({ id = '' } = {}) {
-    if (!editing.value || !findNode(store.doc, id)) {
-      return;
-    }
-
+  async function openNodeEditor({ id }) {
     // A command run on another node has selected it: the Inspector settles
     // the edits of the node it showed first, as for any change of selection.
     await nextTick();
@@ -2041,15 +1938,12 @@
   async function closeNodeEditor() {
     const id = nodeEditorRequest.value?.id;
 
-    settingsOver.value = false;
     layersOver.value = false;
     dialog.value = '';
     nodeEditorRequest.value = null;
     await nextTick();
 
-    if (id && findNode(store.doc, id)) {
-      canvas.value?.showNode(id);
-    }
+    canvas.value?.showNode(id);
   }
 
   // Combine into a new draft, under the note of an included device.
@@ -2059,26 +1953,12 @@
     combineIncluded();
   }
 
-  // Over the Node Editor, Settings and the layers editor open as a second
-  // dialog (settingsOver, layersOver), so the Node Editor keeps its
-  // unapplied edits.
-  const settingsOver = ref(false);
+  // Over the Node Editor, the layers editor opens as a second dialog
+  // (layersOver), so the Node Editor keeps its unapplied edits.
   const layersOver = ref(false);
 
   function openSettings() {
-    if (dialog.value === 'node-editor') {
-      settingsOver.value = true;
-    } else {
-      dialog.value = 'settings';
-    }
-  }
-
-  function closeSettings() {
-    if (settingsOver.value) {
-      settingsOver.value = false;
-    } else {
-      dialog.value = '';
-    }
+    dialog.value = 'settings';
   }
 
   // The layers editor of the open diagram (LayersDialog.vue). On the
@@ -2104,7 +1984,7 @@
   // Edit layers… at the bottom of Settings: Settings closes, and gives focus
   // back to its opener, which the layers editor then gives it back to.
   async function layersFromSettings() {
-    closeSettings();
+    dialog.value = '';
     await nextTick();
     openLayers();
   }
@@ -2127,7 +2007,7 @@
     }
 
     if (READS_DIAGRAM.includes(name)) {
-      unappliedBefore.value = editing.value ? saveUnapplied() : null;
+      unappliedBefore.value = saveUnapplied();
     }
 
     downloadStart.value = name === 'download' ? options.start || '' : '';
@@ -2137,7 +2017,7 @@
   // Whether the lists hold a draft or published diagram.
   function inLists(id) {
     return [store.drafts.all, store.documents].some((items) =>
-      (items || []).some((item) => item.id === id),
+      items.some((item) => item.id === id),
     );
   }
 
@@ -2199,10 +2079,6 @@
       await closeEditor();
     }
 
-    if (editing.value) {
-      return;
-    }
-
     await nextTick();
     drafts.value?.showTab('templates');
 
@@ -2212,25 +2088,18 @@
     }
   }
   // Back to the drafts, as closeEditor, then their Icons tab, which takes
-  // focus. With a name, the preview of that icon opens there too (see
-  // showIcon in BuilderIcons.vue). When the user stays in the editor,
-  // nothing more happens.
-  async function openIcons(name = '') {
+  // focus, and the preview of the icon with that name opens there too (see
+  // showIcon in BuilderIcons.vue). When the user stays in the editor, nothing
+  // more happens.
+  async function openIcons(name) {
     if (editing.value) {
       await closeEditor();
     }
 
-    if (editing.value) {
-      return;
-    }
-
     await nextTick();
     drafts.value?.showTab('icons');
-
-    if (name) {
-      await nextTick();
-      await iconsPanel.value?.showIcon(name);
-    }
+    await nextTick();
+    await iconsPanel.value?.showIcon(name);
   }
 
   // The closed draft's queue continues to send what is left, in the
@@ -2274,7 +2143,7 @@
   const systemTheme = ref(resolveTheme('system', matchMedia));
 
   const themeButton = computed(() => {
-    const theme = THEMES[store.theme] ? store.theme : 'system';
+    const { theme } = store;
     const next = nextTheme(theme, systemTheme.value);
     const tip = `Switch to ${THEMES[next].label} theme`;
 
@@ -2290,9 +2159,7 @@
 
   // Other tabs of this browser with the draft open, and the changes closed
   // tabs left to it (see builder/tabs.js).
-  const tabsText = computed(() =>
-    editing.value ? tabsNotice(store.saveState) : '',
-  );
+  const tabsText = computed(() => tabsNotice(store.saveState));
   const tabRows = computed(() =>
     choiceRows(store.saveState, (value) =>
       formatTimestamp(value, { seconds: true }),
@@ -2304,8 +2171,7 @@
   // Another tab opening the draft, or the draft opening while another tab
   // has it, is said once.
   watch(
-    () =>
-      editing.value && (store.saveState.tabs || []).some((peer) => peer.open),
+    () => editing.value && store.saveState.tabs.some((peer) => peer.open),
     (now) => {
       if (now) {
         store.announce('This draft is also open in another tab.');
@@ -2346,7 +2212,7 @@
     () =>
       dialog.value === 'tabs' &&
       !choosing.value &&
-      (store.saveState.versions || []).length === 0,
+      store.saveState.versions.length === 0,
     (gone) => {
       if (!gone) {
         return;
@@ -2674,11 +2540,7 @@
     panes.value?.resetWidths();
     closeSections();
 
-    for (const details of root?.querySelectorAll('details[open]') || []) {
-      if (details.closest('dialog')) {
-        continue;
-      }
-
+    for (const details of root.querySelectorAll('details[open]')) {
       const summary = details.querySelector(':scope > summary');
       if (
         details.contains(document.activeElement) &&
@@ -2689,13 +2551,13 @@
       details.open = false;
     }
 
-    for (const element of [root, ...(root?.querySelectorAll(SCROLLED) || [])]) {
-      element?.scrollTo(0, 0);
+    for (const element of [root, ...root.querySelectorAll(SCROLLED)]) {
+      element.scrollTo(0, 0);
     }
 
     // Scrolling back to the top can carry the focused control out of view.
     const active = document.activeElement;
-    if (active && active !== root && root?.contains(active)) {
+    if (active && active !== root && root.contains(active)) {
       active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
@@ -2747,7 +2609,7 @@
       return;
     }
 
-    const listed = (store.sources.topologies || []).some(
+    const listed = store.sources.topologies.some(
       (entry) => (typeof entry === 'string' ? entry : entry?.name) === topology,
     );
 
@@ -2794,7 +2656,7 @@
   // The Inspector's heading, or with `field` its first field, which is the
   // name of the node (or the label of the connection) it shows. The form
   // is rebuilt after a selection changes, so this waits for it.
-  async function focusInspector({ field = false } = {}) {
+  async function focusInspector({ field }) {
     panes.value?.show('end');
     await nextTick();
     await nextTick();
@@ -2825,7 +2687,7 @@
       if (request.field) {
         const edge =
           request.kind === 'edges'
-            ? (store.doc.edges || []).find((entry) => entry.id === request.id)
+            ? store.doc.edges.find((entry) => entry.id === request.id)
             : null;
 
         canvas.value?.revealNode?.(
@@ -2915,7 +2777,7 @@
       return editing.value;
     },
     get draftsTab() {
-      return editing.value ? '' : drafts.value?.activeTab || '';
+      return drafts.value?.activeTab;
     },
     get showMinimap() {
       return showMinimap.value;
@@ -2936,10 +2798,10 @@
       return editorSettings.snapToGrid;
     },
     get minimapSize() {
-      return canvas.value?.minimapState || null;
+      return canvas.value?.minimapState;
     },
     get panes() {
-      return panes.value?.state || { hidden: {}, stacked: false };
+      return panes.value?.state;
     },
     get canZoomIn() {
       return !canvas.value?.atMaxZoom;
@@ -3008,9 +2870,8 @@
     },
     // A setting, as toggleNodeIcons. The document keeps its sizes.
     setNodeIconSize(size) {
-      if (setEditorSetting('nodeIconSize', size)) {
-        store.announce(iconSizeMessage(size));
-      }
+      setEditorSetting('nodeIconSize', size);
+      store.announce(iconSizeMessage(size));
     },
     // A setting, as toggleNodeIcons. Nothing on the canvas shows the
     // change, so it is announced.
@@ -3048,7 +2909,7 @@
       canvas.value?.showNode(id, options);
     },
     visibleArea() {
-      return canvas.value?.visibleArea?.() || null;
+      return canvas.value?.visibleArea?.();
     },
     revealNode(id, options) {
       canvas.value?.revealNode?.(id, options);

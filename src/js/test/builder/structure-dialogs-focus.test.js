@@ -46,6 +46,23 @@ describe('Add a Connection', () => {
     expect(wrapper.emitted('close')).toBeUndefined();
   });
 
+  test('a connection the store refuses says why in the dialog, which stays with its fields', async () => {
+    const sample = sampleDocument();
+    const { wrapper, store, before } = open(ConnectDialog, sample.doc);
+
+    await wrapper.get('#connect-device').setValue(sample.bravo.id);
+    await wrapper.get('#connect-switch').setValue(sample.sw.id);
+    store.resolvingConflict = true;
+    await wrapper.get('form').trigger('submit');
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'Not changed: the conflict is being resolved. Edit again in a moment.',
+    );
+    expect(wrapper.get('#connect-switch').element.value).toBe(sample.sw.id);
+    expect(store.doc).toBe(before);
+    expect(wrapper.emitted('close')).toBeUndefined();
+  });
+
   test('a valid connection is made in the diagram, and the dialog closes', async () => {
     const sample = sampleDocument();
     const { wrapper, store } = open(ConnectDialog, sample.doc);
@@ -119,4 +136,24 @@ describe('Move to a Group', () => {
     expect(findNode(store.doc, bravo.id).parentId).toBe(group.id);
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
+});
+
+describe('either dialog', () => {
+  test.each([
+    ['Add a Connection', ConnectDialog],
+    ['Move to a Group', RegroupDialog],
+  ])(
+    '%s closes from Cancel and from its Close button, and changes nothing',
+    async (_, component) => {
+      const { wrapper, store, before } = open(component, sampleDocument().doc);
+      const cancel = wrapper
+        .findAll('button')
+        .find((button) => button.text() === 'Cancel');
+
+      await cancel.trigger('click');
+      await wrapper.get('[aria-label="Close dialog"]').trigger('click');
+      expect(wrapper.emitted('close')).toHaveLength(2);
+      expect(store.doc).toBe(before);
+    },
+  );
 });

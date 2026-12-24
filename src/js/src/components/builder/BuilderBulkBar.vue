@@ -64,10 +64,8 @@
   // browser checks or unchecks the checkbox when it is pressed, whatever
   // the selection then is, so this also sets its checked state again.
   function show() {
-    if (all.value) {
-      all.value.indeterminate = props.state === 'some';
-      all.value.checked = props.state === 'all';
-    }
+    all.value.indeterminate = props.state === 'some';
+    all.value.checked = props.state === 'all';
   }
 
   function onChange() {

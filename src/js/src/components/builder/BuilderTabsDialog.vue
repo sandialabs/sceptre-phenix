@@ -89,14 +89,14 @@
   function preferred() {
     const [mine, ...others] = props.rows;
 
-    if (mine?.changes > 0) {
+    if (mine.changes > 0) {
       return mine.id;
     }
 
     const time = (row) => Date.parse(row.changedAt) || 0;
     const latest = [...others].sort((a, b) => time(b) - time(a))[0];
 
-    return latest?.id || mine?.id || '';
+    return (latest || mine).id;
   }
 
   const picked = ref(preferred());

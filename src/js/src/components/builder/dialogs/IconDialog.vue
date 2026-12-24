@@ -373,8 +373,7 @@
   const busy = ref('');
   // The icon that 'add' works on, so only its button turns.
   const busyIcon = ref('');
-  // Set when the dialog closes. An answer that comes later changes
-  // nothing.
+  // Set when the dialog closes. An answer that comes later moves no focus.
   let closed = false;
 
   // The copies the diagram carries, by name.
@@ -456,9 +455,7 @@
 
   // After an upload, focus moves to the new icon's Use.
   async function onUploaded({ icon }) {
-    if (!closed) {
-      await focusRow('icon-library-list', icon.name, 'icon-use');
-    }
+    await focusRow('icon-library-list', icon.name, 'icon-use');
   }
 
   async function addToServer(icon) {
@@ -486,9 +483,7 @@
       // Add to server is gone after the upload, so focus moves to Use.
       await focusRow('icon-diagram-list', icon.name, 'icon-use');
     } catch (caught) {
-      if (!closed) {
-        error.set(library.failure(caught));
-      }
+      error.set(library.failure(caught));
     } finally {
       busy.value = '';
       busyIcon.value = '';
@@ -502,7 +497,7 @@
 
     status.clear();
     error.clear();
-    renameOpener = event?.currentTarget || null;
+    renameOpener = event.currentTarget;
     renaming.value = icon;
     renameText.value = icon.name;
     await nextTick();
@@ -562,10 +557,8 @@
       );
       await focusRow('icon-library-list', renamed?.name || name, 'icon-rename');
     } catch (caught) {
-      if (!closed) {
-        error.set(library.failure(caught), 'rename');
-        renameName.value?.focus();
-      }
+      error.set(library.failure(caught), 'rename');
+      renameName.value?.focus();
     } finally {
       busy.value = '';
     }
@@ -712,10 +705,7 @@
 
   // Runs `work` for each icon. An ended session or a lost server stops the run,
   // and a summary that takes focus lists what it left undone.
-  async function runOnIcons(
-    icons,
-    { label, done, message, note = () => '', work },
-  ) {
+  async function runOnIcons(icons, { label, done, message, note, work }) {
     status.clear();
     error.clear();
     outcome.value = null;
@@ -729,10 +719,6 @@
         },
         stop: (caught) => Boolean(library.ends?.(caught)),
       });
-
-      if (closed) {
-        return;
-      }
 
       const { failures } = bulkOutcome(results, (caught) =>
         library.failure(caught),

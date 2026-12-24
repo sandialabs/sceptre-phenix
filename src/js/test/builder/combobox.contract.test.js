@@ -32,6 +32,9 @@ describe('the combobox keys', () => {
     expect(key('Escape', closed)).toBeNull();
     expect(key('Tab', open)).toEqual({ action: 'close', prevent: false });
     expect(key('ArrowDown', { ...closed, count: 0 })).toBeNull();
+    // Up opens nothing, with Alt or without suggestions.
+    expect(key('ArrowUp', { ...closed, count: 0 })).toBeNull();
+    expect(key('ArrowUp', closed, { altKey: true })).toBeNull();
     expect(key('ArrowDown', open, { ctrlKey: true })).toBeNull();
     expect(key('a', open)).toBeNull();
   });

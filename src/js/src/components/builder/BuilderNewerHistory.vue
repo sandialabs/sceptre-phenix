@@ -53,22 +53,20 @@
   const working = ref('');
 
   const newer = computed(() => store.newerHistory);
+  // Read only while the notice shows.
   const text = computed(() =>
-    newer.value
-      ? newerNotice(newer.value, {
-          me: phenix.username || '',
-          time: (value) => formatTimestamp(value),
-        })
-      : '',
+    newerNotice(newer.value, {
+      me: phenix.username,
+      time: (value) => formatTimestamp(value),
+    }),
   );
 
-  // The draft's head, so the list is read again at most once for each.
+  // The draft's head, so the list is read again at most once for each. It is
+  // read only while the notice shows, which needs a head.
   const headKey = computed(() => {
-    const head = store.draftHead;
+    const { snapshotId, cursor, snapshots } = store.draftHead;
 
-    return head
-      ? `${store.draftId}:${head.snapshotId}:${head.cursor}:${head.snapshots}`
-      : '';
+    return `${store.draftId}:${snapshotId}:${cursor}:${snapshots}`;
   });
 
   // The draft while the server has snapshots after its cursor, or ''. An

@@ -81,30 +81,26 @@ export function describeCombined(included, name, from, kept = []) {
  * It counts cascaded removals too.
  */
 export function describeRemoval(before, after) {
-  const keptNodes = new Set((after.nodes || []).map((node) => node.id));
-  const keptEdges = new Set((after.edges || []).map((edge) => edge.id));
+  const keptNodes = new Set(after.nodes.map((node) => node.id));
+  const keptEdges = new Set(after.edges.map((edge) => edge.id));
   const keptNetworks = new Set(
     (after.networks || []).map((network) => network.id),
   );
-  const nodes = (before.nodes || []).filter((node) => !keptNodes.has(node.id));
-  const edges = (before.edges || []).filter((edge) => !keptEdges.has(edge.id));
+  const nodes = before.nodes.filter((node) => !keptNodes.has(node.id));
+  const edges = before.edges.filter((edge) => !keptEdges.has(edge.id));
   const networks = (before.networks || []).filter(
     (network) => !keptNetworks.has(network.id),
   );
 
   if (nodes.length === 0 && edges.length === 1 && networks.length === 0) {
-    const byId = new Map((before.nodes || []).map((node) => [node.id, node]));
+    const byId = new Map(before.nodes.map((node) => [node.id, node]));
     const [edge] = edges;
-    const ends = [
+    const [from, to] = [
       [edge.sourceNodeId, edge.sourceHandleId],
       [edge.targetNodeId, edge.targetHandleId],
-    ]
-      .map(([id, handle]) => connectionEndLabel(byId.get(id), handle))
-      .filter(Boolean);
+    ].map(([id, handle]) => connectionEndLabel(byId.get(id), handle));
 
-    return ends.length === 2
-      ? `Deleted the connection between ${ends[0]} and ${ends[1]}`
-      : 'Deleted 1 connection';
+    return `Deleted the connection between ${from} and ${to}`;
   }
 
   const parts = [];
@@ -170,7 +166,7 @@ function asSentence(text) {
  * The part of a store announcement that no modal dialog said at or after its
  * seq (see noteDialogSaid in store.js), or '' when a dialog said all of it.
  */
-export function unsaidPart(message, said = []) {
+export function unsaidPart(message, said) {
   const text = message.text.trim();
   const sentence = asSentence(text);
   const heard = said

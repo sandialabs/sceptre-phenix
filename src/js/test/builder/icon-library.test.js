@@ -1,13 +1,16 @@
 // The icon library calls of the API client, and the library the Builder
 // keeps of the server's icons (iconLibrary.js).
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { createBuilderApi, iconPath } from '@/builder/api.js';
 import {
   createIconLibrary,
   iconLibraryFailure,
   ingestIcons,
+  ingestLayerSetIcons,
+  ingestSavedTemplateIcons,
+  ingestTemplateIcons,
 } from '@/builder/iconLibrary.js';
 import { iconImageId, iconSrc } from '@/builder/icons.js';
 
@@ -126,6 +129,17 @@ describe('icon library routes', () => {
         url: 'builder/icons',
         headers: { 'If-None-Match': '"L1"' },
       },
+    ]);
+
+    // The client must take the 304 as an answer, not as a failure.
+    const get = vi.fn(async () => ({ status: 304 }));
+
+    await createBuilderApi({ get }).listIcons('"L1"');
+
+    const { validateStatus } = get.mock.calls[0][1];
+
+    expect([199, 200, 299, 300, 304, 401].filter(validateStatus)).toEqual([
+      200, 299, 304,
     ]);
   });
 
@@ -565,6 +579,40 @@ describe('the library the Builder keeps of the server’s icons', () => {
     );
   });
 
+  test('a delete that fails for another reason leaves the list as it is', async () => {
+    const down = refusal(500, 'storage down');
+    const api = fakeApi([stored], { refuse: { plc: down } });
+    const library = createIconLibrary(api);
+
+    await library.load();
+    await expect(library.remove(library.state.icons[0])).rejects.toBe(down);
+    expect(library.lookup('plc').name).toBe('plc');
+    expect(api.calls.filter((call) => call === 'list')).toHaveLength(1);
+  });
+
+  test('a list read that answers after a later one is dropped', async () => {
+    const reads = [];
+    const library = createIconLibrary({
+      listIcons: () =>
+        new Promise((resolve, reject) => {
+          reads.push({ resolve, reject });
+        }),
+    });
+    const names = () => library.state.icons.map((icon) => icon.name);
+    const list = (name) => ({ icons: [{ ...stored, name }], maxIcons: 1 });
+    const all = [library.load(), library.load(), library.load()];
+
+    reads[2].resolve(list('new'));
+    await all[2];
+    reads[0].resolve(list('old'));
+    await all[0];
+    expect(names()).toEqual(['new']);
+
+    reads[1].reject(new Error('Network Error'));
+    await expect(all[1]).rejects.toThrow('Network Error');
+    expect(library.state).toMatchObject({ status: 'ready', error: '' });
+  });
+
   test('a delete of an icon that is gone already takes it out of the list', async () => {
     const gone = refusal(404, 'icon not found');
     const api = fakeApi([stored], { refuse: { plc: gone } });
@@ -705,6 +753,94 @@ describe('an uploaded document’s icons go to the server', () => {
     });
     expect(api.calls).toEqual([]);
   });
+
+  test('a copy that the server stores with other bytes stays, without a warning', async () => {
+    const api = fakeApi();
+    const doc = { nodes: [], icons: { valve: { data: THIRD_DATA } } };
+
+    // The server encodes an image again.
+    api.uploadIcon = async (icon) => ({
+      icon: { ...stored, name: icon.name, data: OTHER_DATA },
+    });
+
+    await expect(ingestIcons(doc, createIconLibrary(api))).resolves.toEqual({
+      doc,
+      warnings: [],
+    });
+  });
+
+  // What each kind of upload says of the copies the library did not take.
+  test.each([
+    [
+      'a diagram',
+      async (icons, library) =>
+        (await ingestIcons({ nodes: [], icons }, library)).warnings,
+      [
+        'so the diagram keeps its custom icon.',
+        'so the diagram keeps its 2 custom icons.',
+      ],
+      'The diagram keeps its own copy.',
+      'The diagram keeps its own copy.',
+    ],
+    [
+      'a template file',
+      ingestTemplateIcons,
+      [
+        'so the custom icon of this file was not added. Templates that use it show their built-in icon until the server has it.',
+        'so the 2 custom icons of this file were not added. Templates that use them show their built-in icon until the server has them.',
+      ],
+      "The imported templates show the server's icon.",
+      'Imported templates that use it show their built-in icon.',
+    ],
+    [
+      'a template of the diagram',
+      ingestSavedTemplateIcons,
+      [
+        'so the custom icon of this diagram was not added. The saved template shows its built-in icon until the server has it.',
+        'so the 2 custom icons of this diagram were not added. The saved template shows its built-in icon until the server has them.',
+      ],
+      "The saved template shows the server's icon.",
+      'The saved template shows its built-in icon.',
+    ],
+    ...['file', 'diagram'].map((from) => [
+      `a layer set of a ${from}`,
+      (icons, library) => ingestLayerSetIcons(icons, library, { from }),
+      [
+        `so the custom icon of this ${from} was not added. The layer set shows no icon for it until the server has it.`,
+        `so the 2 custom icons of this ${from} were not added. The layer set shows no icon for them until the server has them.`,
+      ],
+      "The layer set shows the server's icon.",
+      'The layer set shows no icon for it.',
+    ]),
+  ])(
+    'the icons of %s: each one not added is a warning',
+    async (_, ingest, unread, differs, refused) => {
+      const down = 'Storage down.';
+      const icons = { hmi: { data: THIRD_DATA }, full: { data: THIRD_DATA } };
+      const broken = fakeApi();
+
+      broken.listIcons = async () => {
+        throw refusal(500, 'storage down');
+      };
+
+      for (const [index, some] of [{ hmi: icons.hmi }, icons].entries()) {
+        await expect(ingest(some, createIconLibrary(broken))).resolves.toEqual([
+          `Could not read the server's icon library, ${unread[index]} ${down}`,
+        ]);
+      }
+
+      const api = fakeApi([{ name: 'hmi', data: OTHER_DATA }], {
+        refuse: { full: refusal(500, 'storage down') },
+      });
+
+      await expect(ingest(icons, createIconLibrary(api))).resolves.toEqual([
+        `The server has a different icon named hmi. ${differs}`,
+        `Could not add custom icon full to the server: ${down} ${refused}`,
+      ]);
+      // Nothing to add asks nothing.
+      await expect(ingest({}, null)).resolves.toEqual([]);
+    },
+  );
 
   test('a library that cannot be read keeps every copy, and says so', async () => {
     const api = fakeApi();

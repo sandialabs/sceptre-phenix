@@ -4,7 +4,6 @@
 -->
 <template>
   <inspector-field
-    v-if="control.visible"
     :control="control"
     :ids="ids"
     :error-text="errorText"
@@ -121,7 +120,7 @@
 
   const SWATCHES = DEFAULT_NETWORK_COLORS.map((value) => ({
     value,
-    name: NAMES[value] || value,
+    name: NAMES[value],
   }));
 
   // The swatches are four to a row.
@@ -161,11 +160,7 @@
   const roving = ref(0);
 
   // The color the field holds, as typed, and as the canvas would draw it.
-  const current = computed(() =>
-    String(text.value ?? '')
-      .trim()
-      .toLowerCase(),
-  );
+  const current = computed(() => String(text.value).trim().toLowerCase());
 
   function drawColor(value) {
     return unref(drawnBy)(value, control.value.path);
@@ -235,10 +230,6 @@
   // Focus goes back to the swatch button when it was in the picker, or is
   // asked for (Escape, a choice).
   async function close(refocus) {
-    if (!open.value) {
-      return;
-    }
-
     const inside = popup.value?.contains(document.activeElement);
 
     open.value = false;

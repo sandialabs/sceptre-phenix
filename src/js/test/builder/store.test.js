@@ -3,6 +3,11 @@ import { createPinia, setActivePinia } from 'pinia';
 import { computed, createSSRApp, effectScope, h, nextTick, toRaw } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
+// The signed-in user, as the app store keeps it.
+const phenix = vi.hoisted(() => ({ username: 'alice', role: null }));
+
+vi.mock('@/store.js', () => ({ usePhenixStore: () => phenix }));
+
 const api = vi.hoisted(() => ({
   listDrafts: vi.fn(async () => ({
     all: [
@@ -106,6 +111,9 @@ const api = vi.hoisted(() => ({
     spec: { apps: [{ name: 'ntp' }] },
   })),
   createConfig: vi.fn(async () => {}),
+  exportTopology: vi.fn(),
+  buildPackage: vi.fn(),
+  resolvePackage: vi.fn(),
   updateConfig: vi.fn(async () => {}),
   deleteSnapshot: vi.fn(),
   preflight: vi.fn(async () => ({ checks: [] })),
@@ -154,10 +162,13 @@ import {
   createDocument,
   findNode,
   groupNodes,
+  MAX_LINE_POINTS,
   nodeLayer,
+  removeElements,
   setDocumentInfo,
   setLayers,
   setNodeLayer,
+  sizeOf,
   STAMP_KEYS,
   ungroup,
   updateNode,
@@ -168,7 +179,9 @@ import { builderSchemaV1 } from '@/builder/schema.js';
 import { resetSettings, setSetting } from '@/builder/settings.js';
 import {
   draftForPublished,
+  forkTitle,
   MERGE_BASE_TIMEOUT_MS,
+  mergeSaveFailure,
   useBuilderStore,
 } from '@/builder/store.js';
 import { useRefusalIssues } from '@/components/builder/dialogs/message.js';
@@ -182,6 +195,7 @@ let store;
 beforeEach(() => {
   setActivePinia(createPinia());
   vi.clearAllMocks();
+  phenix.username = 'alice';
   device.store = createMemoryStore();
   store = useBuilderStore();
   store.newDocument({ name: 'Test' });
@@ -191,6 +205,18 @@ function httpError(status) {
   return Object.assign(new Error(`status ${status}`), {
     response: { status, data: {} },
   });
+}
+
+// A payload that breaks the code that reads it.
+function unreadablePayload() {
+  return new Proxy(
+    {},
+    {
+      get() {
+        throw new TypeError('x.map is not a function');
+      },
+    },
+  );
 }
 
 async function withDraft() {
@@ -335,6 +361,14 @@ describe('documents', () => {
     expect(store.error).toMatch(/schema/i);
   });
 
+  test('a payload that breaks the reader is refused in plain words', () => {
+    const before = store.doc;
+
+    expect(store.setDocument(unreadablePayload())).toBeNull();
+    expect(store.error).toBe('Could not read the diagram.');
+    expect(store.doc).toBe(before);
+  });
+
   test('a valid document replaces the editor contents', () => {
     const { doc } = sampleDocument();
 
@@ -443,6 +477,16 @@ describe('editing commits', () => {
     store.copy();
     expect(store.announcement).toBe('Nothing is selected to copy.');
 
+    // More than three nodes are counted, not named.
+    for (const name of ['c', 'd', 'e']) {
+      store.addNode({ kind: 'device', hostname: name });
+    }
+    store.selectAll();
+    store.copy();
+    expect(store.announcement).toBe('Copied 4 nodes.');
+    store.select({});
+    store.copy();
+
     // Listing the scenarios the diagram lists already changes nothing.
     const entries = store.history.size;
     expect(store.setScenarios([])).toBeNull();
@@ -457,6 +501,7 @@ describe('editing commits', () => {
 
     store.setScenarios(['plant-ntp', 'plant-attack']);
     expect(store.doc.scenarios).toEqual(['plant-ntp', 'plant-attack']);
+    expect(store.setScenarios(['plant-ntp', 'plant-attack'])).toBeNull();
     expect(store.history.size).toBe(entries + 1);
     expect(store.announcement).toMatch(/^Updated scenarios/);
 
@@ -560,6 +605,289 @@ describe('editing commits', () => {
     expect(store.announcement).toBe(
       'Redid Added note. Not saved: this draft changed on the server.',
     );
+  });
+
+  test('an edit of a draft the user may not change says it is not saved', async () => {
+    await withDraft();
+    api.appendSnapshot.mockRejectedValueOnce(httpError(403));
+    store.addNode({ kind: 'note' });
+    await store.saveNow();
+
+    store.addNode({ kind: 'note' });
+
+    expect(store.announcement).toBe(
+      'Added note. Not saved: you cannot change this draft.',
+    );
+  });
+
+  test('a queue that breaks shows why, and the edit stays', async () => {
+    await withDraft();
+    vi.spyOn(store.autosave, 'commit').mockRejectedValueOnce(
+      new Error('broken'),
+    );
+
+    store.addNode({ kind: 'note' });
+
+    await expect(store.queueWork).resolves.toEqual(store.saveState);
+    expect(store.error).toMatch(/^Could not save your changes\. /);
+    expect(store.doc.nodes).toHaveLength(1);
+  });
+
+  test('an action with nothing to act on says so, and changes nothing', () => {
+    const before = store.doc;
+
+    for (const [act, said, result] of [
+      [() => store.undo(), 'Nothing to undo.'],
+      [() => store.redo(), 'Nothing to redo.'],
+      [() => store.paste(), 'Clipboard is empty.', []],
+      [() => store.group(), 'Select at least one node to group.', null],
+      [() => store.ungroup(), 'Select a group to ungroup.'],
+      [
+        () => store.fixIssue({ path: '', message: '' }),
+        'This issue has no fix now.',
+        '',
+      ],
+    ]) {
+      expect(act()).toEqual(result);
+      expect(store.announcement).toBe(said);
+    }
+
+    // Delete with nothing selected is silent.
+    const said = store.announcementSeq;
+
+    store.removeSelection();
+    expect(store.announcementSeq).toBe(said);
+    expect(store.doc).toBe(before);
+    expect(store.history.size).toBe(1);
+  });
+
+  test('a fix is one undo step, and none in a read-only draft', () => {
+    store.addNode({ kind: 'device', hostname: 'alpha' });
+    store.updateNode(store.addNode({ kind: 'device' }).id, {
+      device: { hostname: 'alpha' },
+    });
+
+    const issue = store.issues.find(
+      ({ code }) => code === 'node.hostname.duplicate',
+    );
+    const before = store.doc;
+
+    store.readOnly = true;
+    expect(store.fixIssue(issue)).toBe('');
+    expect(store.doc).toBe(before);
+    expect(store.error).toBe('This diagram is read-only.');
+
+    store.readOnly = false;
+    expect(store.fixIssue(issue)).toBe('Renamed alpha to alpha-2');
+    expect(store.history.undoLabel()).toBe('Renamed alpha to alpha-2');
+  });
+
+  test('redo waits while a conflict is resolved', () => {
+    store.addNode({ kind: 'note' });
+    store.undo();
+
+    const before = store.doc;
+
+    store.resolvingConflict = true;
+    store.redo();
+    expect(store.doc).toBe(before);
+    expect(store.announcement).toBe(
+      'Not changed: the conflict is being resolved. Edit again in a moment.',
+    );
+
+    store.resolvingConflict = false;
+    store.redo();
+    expect(store.doc.nodes).toHaveLength(1);
+  });
+
+  test('ungrouping keeps the members, in one undo step', () => {
+    const alpha = store.addNode({ kind: 'device', hostname: 'alpha' });
+
+    store.select({ nodes: [alpha.id] });
+    store.group();
+    store.ungroup();
+
+    expect(store.doc.nodes.map((node) => node.id)).toEqual([alpha.id]);
+    expect(store.selection.nodes).toEqual([]);
+    expect(store.announcement).toBe('Ungrouped nodes');
+    store.undo();
+    expect(store.doc.nodes).toHaveLength(2);
+  });
+
+  test('the selected node is the only one selected, and none for more or less', () => {
+    const alpha = store.addNode({ kind: 'device', hostname: 'alpha' });
+    const bravo = store.addNode({ kind: 'device', hostname: 'bravo' });
+
+    expect(store.selectedNode.id).toBe(bravo.id);
+    store.select({ nodes: [alpha.id, bravo.id] });
+    expect(store.selectedNode).toBeNull();
+    store.clearSelection();
+    expect(store.selectedNode).toBeNull();
+  });
+
+  test('a node resized with the mouse moves with its top left corner, in one undo step', () => {
+    const alpha = store.addNode({
+      kind: 'device',
+      hostname: 'alpha',
+      position: { x: 100, y: 100 },
+    });
+    const { width, height } = sizeOf(alpha);
+    const box = { x: 90, y: 80, width: width + 10, height: height + 20 };
+
+    expect(store.resizeNodeBox(alpha.id, box)).toBeTruthy();
+    expect(findNode(store.doc, alpha.id)).toMatchObject({
+      position: { x: 90, y: 80 },
+      size: { width: width + 10, height: height + 20 },
+    });
+    expect(store.announcement).toBe(
+      `Resized alpha to ${width + 10} by ${height + 20}`,
+    );
+
+    // The same box again, and a node deleted meanwhile, take no step.
+    const entries = store.history.size;
+
+    expect(store.resizeNodeBox(alpha.id, box)).toBeNull();
+    expect(store.resizeNodeBox('gone', box)).toBeNull();
+    expect(store.history.size).toBe(entries);
+
+    // Each side counts alone: only the place, then only the size.
+    for (const change of [{ x: 91 }, { y: 81 }, { width: width + 11 }]) {
+      Object.assign(box, change);
+      expect(store.resizeNodeBox(alpha.id, box)).toBeTruthy();
+    }
+    box.height += 1;
+    expect(store.resizeNodeBox(alpha.id, box)).toBeTruthy();
+  });
+
+  test('a node with no size of its own keeps the one a resize leaves it with', () => {
+    const alpha = store.addNode({ kind: 'device', hostname: 'alpha' });
+
+    expect(alpha).not.toHaveProperty('size');
+    store.resizeNodeBox(alpha.id, { ...alpha.position, ...sizeOf(alpha) });
+    expect(findNode(store.doc, alpha.id).size).toEqual(sizeOf(alpha));
+  });
+
+  test('a resize with the keyboard is refused in a read-only draft', () => {
+    const alpha = store.addNode({ kind: 'device', hostname: 'alpha' });
+    const before = store.doc;
+
+    store.readOnly = true;
+    store.holdResize(alpha.id, { width: 400, height: 400 });
+
+    expect(store.doc).toBe(before);
+    expect(store.error).toBe('This diagram is read-only.');
+  });
+
+  test('the points of a line are moved, added and removed, each in one undo step', () => {
+    const line = store.addNode({
+      kind: 'line',
+      position: { x: 0, y: 0 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+      ],
+      label: 'uplink',
+    });
+    const points = () => findNode(store.doc, line.id).line.points;
+    const steps = () => store.history.size;
+    const start = steps();
+
+    expect(store.insertLinePoint(line.id, 1)).toBeTruthy();
+    expect(points()).toHaveLength(3);
+    expect(store.announcement).toBe('Added a bend to uplink');
+
+    expect(store.moveLinePoint(line.id, 1, { x: 50.4, y: 40 })).toBeTruthy();
+    expect(points()[1]).toMatchObject({ y: 40 });
+    expect(store.announcement).toBe('Moved bend 1 of uplink to x 50, y 40');
+
+    expect(store.removeLinePoint(line.id, 1)).toBeTruthy();
+    expect(points()).toHaveLength(2);
+    expect(store.announcement).toBe('Removed bend 1 of uplink');
+
+    // A drag sets all points, and may say what it was.
+    const dragged = [
+      { x: 0, y: 0 },
+      { x: 80, y: 60 },
+    ];
+
+    expect(store.setLinePoints(line.id, dragged)).toBeTruthy();
+    expect(store.announcement).toBe('Moved a point of uplink');
+    expect(points()).toEqual(dragged);
+    expect(
+      store.setLinePoints(line.id, [...dragged].reverse(), 'Turned uplink'),
+    ).toBeTruthy();
+    expect(store.announcement).toBe('Turned uplink');
+    expect(steps()).toBe(start + 5);
+  });
+
+  test('a line keeps two points and takes no more than it can have, and says so', () => {
+    const line = store.addNode({
+      kind: 'line',
+      position: { x: 0, y: 0 },
+      points: Array.from({ length: MAX_LINE_POINTS }, (_, x) => ({ x, y: 0 })),
+      label: 'uplink',
+    });
+    const steps = store.history.size;
+
+    expect(store.insertLinePoint(line.id, 1)).toBeNull();
+    expect(store.announcement).toBe(
+      'uplink has the most points a line can have.',
+    );
+
+    store.setLinePoints(line.id, [
+      { x: 0, y: 0 },
+      { x: 9, y: 0 },
+    ]);
+    expect(store.removeLinePoint(line.id, 0)).toBeNull();
+    expect(store.announcement).toBe('uplink keeps at least two points.');
+    expect(store.history.size).toBe(steps + 1);
+
+    // A line deleted meanwhile has no points to change, and nothing is said.
+    const said = store.announcementSeq;
+
+    expect(store.setLinePoints('gone', [])).toBeNull();
+    expect(store.moveLinePoint('gone', 0, { x: 1, y: 1 })).toBeNull();
+    expect(store.insertLinePoint('gone', 1)).toBeNull();
+    expect(store.removeLinePoint('gone', 0)).toBeNull();
+    expect(store.announcementSeq).toBe(said);
+  });
+
+  test('a network is removed by its name, or as a network when it has none', () => {
+    const { doc, network } = addNetwork(store.doc, { name: 'EXP' });
+
+    store.setDocument(doc);
+    store.removeNetwork(network.id);
+    expect(store.doc.networks).toEqual([]);
+    expect(store.announcement).toBe('Removed network EXP');
+    store.undo();
+
+    store.updateNetwork(network.id, { name: ' ' });
+    expect(store.announcement).toBe('Updated network');
+    store.removeNetwork(network.id);
+    expect(store.announcement).toBe('Removed network');
+  });
+
+  test('an interface goes only to a device, and one removed twice is not named', () => {
+    const { doc, sw, alpha } = sampleDocument();
+
+    store.setDocument(doc);
+    expect(store.addInterface(sw.id, {})).toBeNull();
+    expect(store.doc.nodes).toEqual(doc.nodes);
+
+    store.removeInterface(alpha.id, 'gone');
+    expect(store.announcement).toBe('Removed interface');
+    store.removeInterface('gone', 'gone');
+    expect(store.announcement).toBe('Removed interface');
+    expect(findNode(store.doc, alpha.id).device.interfaces).toHaveLength(1);
+  });
+
+  test('the grid turned off keeps its size, and says the grid changed', () => {
+    store.setGrid({ size: 20 });
+    expect(store.announcement).toBe('Changed the grid size to 20');
+
+    expect(store.setGrid({ enabled: false })).toBeTruthy();
+    expect(store.announcement).toBe('Changed the grid');
+    expect(store.doc.grid.size).toBe(20);
   });
 
   test('removing items keeps the rest of the selection', async () => {
@@ -684,6 +1012,10 @@ describe('editing commits', () => {
     expect(store.doc.nodes[0].position.x).toBe(first.position.x + 8);
     expect(store.doc.nodes[1].position.x).toBe(second.position.x + 8);
     expect(store.announcement).toBe('Moved 2 nodes right by 8');
+
+    store.nudgeSelection(0, 4);
+    expect(store.announcement).toBe('Moved 2 nodes down by 4');
+    store.undo();
 
     // One node is named, with where it went.
     store.select({ nodes: [first.id], edges: [] });
@@ -1205,7 +1537,31 @@ describe('editing commits', () => {
     expect(api.getDraft).toHaveBeenCalledTimes(2);
     expect(store.error).toBe('');
 
+    // The draft cannot be read again, or its history is not sent.
+    api.deleteSnapshot.mockRejectedValueOnce(refusal(404));
+    api.getDraft.mockRejectedValueOnce(httpError(500));
+    expect((await store.deleteSnapshot('s0')).message).toMatch(
+      /^Could not read the draft history\. /,
+    );
+    const { serverHistory } = store;
+
+    api.deleteSnapshot.mockRejectedValueOnce(refusal(404));
+    api.getDraft.mockResolvedValueOnce({ ...readDraft(), history: null });
+    await store.deleteSnapshot('s0');
+    expect(store.serverHistory).toEqual(serverHistory);
+
+    // Unsaved changes go first.
     api.deleteSnapshot.mockClear();
+    api.appendSnapshot
+      .mockRejectedValueOnce(httpError(500))
+      .mockRejectedValueOnce(httpError(500));
+    store.addNode({ kind: 'note' });
+    expect(await store.deleteSnapshot('s0')).toEqual({
+      deleted: false,
+      message:
+        'Your latest changes are not saved yet, so you cannot delete a snapshot. Wait for the save to finish, or select Retry saving.',
+    });
+
     store.readOnly = true;
     expect(await store.deleteSnapshot('s0')).toEqual({
       deleted: false,
@@ -1408,6 +1764,45 @@ describe('editing commits', () => {
       '"4"',
     );
     expect(store.saveState.status).toBe('saved');
+  });
+
+  test('a recovered change stored without a label is listed by its entry’s, or by none', async () => {
+    const snapshot = sampleDocument().doc;
+
+    await withDraft();
+    store.serverHistory = [{ id: 's1', current: true }];
+    api.appendSnapshot
+      .mockResolvedValueOnce({
+        draft: { id: 'd1', snapshotId: 's2', cursor: 1, snapshots: 2 },
+        etag: '"2"',
+      })
+      .mockResolvedValueOnce({
+        draft: { id: 'd1', snapshotId: 's3', cursor: 2, snapshots: 3 },
+        etag: '"3"',
+      });
+    await store.autosave.attach({
+      draftId: 'd1',
+      etag: '"1"',
+      entries: [
+        { id: 'a', label: 'Moved alpha', snapshot },
+        { id: 'b', snapshot },
+      ],
+      cursor: 1,
+      queue: [
+        { kind: 'snapshot', commitId: 'a' },
+        { kind: 'snapshot', commitId: 'b' },
+      ],
+    });
+
+    await store.recoverLocalHistory('"1"');
+
+    expect(store.serverHistory.map(({ id, summary }) => [id, summary])).toEqual(
+      [
+        ['s1', undefined],
+        ['s2', 'Moved alpha'],
+        ['s3', ''],
+      ],
+    );
   });
 
   // The server holds a save left queued under its operation id: it is not
@@ -1916,6 +2311,51 @@ describe('conflicts', () => {
       expect(bytes(title)).toBeGreaterThan(510);
       expect(store.doc.metadata.name).toBe(title);
     }
+
+    expect(forkTitle('')).toBe('Diagram (local copy)');
+  });
+
+  test('a fork the server refuses keeps the conflict and says why; one answered in few words keeps the draft’s owner', async () => {
+    await withDraft();
+    store.createdBy = 'alice';
+    api.appendSnapshot.mockRejectedValueOnce(httpError(412));
+    store.addNode({ kind: 'device', hostname: 'alpha' });
+    await store.saveNow();
+
+    api.createDraft.mockRejectedValueOnce(httpError(403));
+    expect(await store.resolveConflict('fork')).toBeNull();
+    expect(store.error).toMatch(/^Could not save a new draft\. /);
+    expect(store.hasConflict).toBe(true);
+
+    api.createDraft.mockResolvedValueOnce({ etag: '"1"' });
+    api.appendSnapshot.mockResolvedValueOnce({ etag: '"2"' });
+    api.listSnapshots.mockRejectedValueOnce(httpError(500));
+    expect(await store.resolveConflict('fork', { title: 'Mine' })).toBeTruthy();
+    expect([store.createdBy, store.draftId]).toEqual(['alice', 'd1']);
+    expect(store.serverHistory).toEqual([]);
+    expect(store.hasConflict).toBe(false);
+  });
+
+  test('a conflict is resolved once, and only in a draft', async () => {
+    expect(await store.resolveConflict('fork')).toBeNull();
+    expect(await store.mergeConflict({ document: {} })).toBeNull();
+
+    await withDraft();
+    api.appendSnapshot.mockRejectedValueOnce(httpError(412));
+    store.addNode({ kind: 'device', hostname: 'alpha' });
+    await store.saveNow();
+
+    const [first, second] = await Promise.all([
+      store.resolveConflict('fork', { title: 'Mine' }),
+      store.resolveConflict('fork', { title: 'Mine' }),
+    ]);
+
+    expect(first).toBeTruthy();
+    expect(second).toBeNull();
+    expect(api.createDraft).toHaveBeenCalledOnce();
+    // Nothing to merge when the server sent no version.
+    expect(await store.mergeConflict(null)).toBeNull();
+    expect(store.merge).toBeNull();
   });
 
   test('reloading the server version discards local work explicitly', async () => {
@@ -2292,6 +2732,130 @@ describe('merging a conflict', () => {
     await vi.waitFor(() => expect(store.saveState.status).toBe('saved'));
     expect(findNode(store.doc, alpha.id).device.hostname).toBe('alpha-2');
     expect(store.summary.devices).toBe(2);
+  });
+
+  test('a merge keeps selected what it keeps, and the history the server did not send', async () => {
+    const { base, alpha, bravo } = await opened();
+    const [edge] = base.edges;
+    const theirs = removeElements(base, { nodes: [bravo.id], edges: [] });
+
+    phenix.username = '';
+    store.serverHistory = [{ id: 's1' }];
+    store.select({ nodes: [alpha.id, bravo.id], edges: [edge.id] });
+    api.appendSnapshot.mockRejectedValueOnce(refused());
+    api.getDraft.mockResolvedValueOnce({ ...read(theirs, {}), history: null });
+    api.appendSnapshot.mockResolvedValueOnce(stored('s3', 2, '"3"'));
+    store.commit(rename(toRaw(store.doc), alpha.id, 'mine'), 'Renamed alpha');
+    await vi.waitFor(() => {
+      expect(api.appendSnapshot).toHaveBeenCalledTimes(2);
+      expect(store.saveState.status).toBe('saved');
+    });
+
+    expect(findNode(store.doc, bravo.id)).toBeUndefined();
+    expect(store.selection).toEqual({ nodes: [alpha.id], edges: [edge.id] });
+    expect(store.serverHistory[0]).toMatchObject({ id: 's1' });
+  });
+
+  test.each([
+    [
+      'the server version cannot be read',
+      'Merging is not available: the server version could not be read.',
+      () => ({ nodes: [] }),
+      () => {},
+    ],
+    [
+      'the server sends no snapshot to start from',
+      /^Merging is not available: the server no longer has the snapshot/,
+      (base) => base,
+      () => {
+        store.history.currentEntry().serverSnapshotId = 's0';
+        api.getSnapshot.mockResolvedValueOnce({ document: null });
+      },
+    ],
+    [
+      'the draft kept here does not say what it started from',
+      /^Merging is not available: the server no longer has the snapshot/,
+      (base) => base,
+      () => {
+        store.autosave.record.serverHead = null;
+      },
+    ],
+  ])(
+    'when %s, merging is unavailable and says so',
+    async (_, reason, theirs, prepare) => {
+      const { base, bravo } = await opened();
+
+      prepare();
+      savedFirst(theirs(base), { saved: false });
+      store.commit(
+        move(toRaw(store.doc), bravo.id, { x: 96, y: 240 }),
+        'Moved bravo',
+      );
+
+      await vi.waitFor(() => expect(store.merge?.status).toBe('unavailable'));
+      expect(store.merge.reason).toMatch(reason);
+      expect(store.conflictShown).toBe(true);
+    },
+  );
+
+  test('with no merge to review there is none to show, check or save', async () => {
+    await opened();
+
+    expect(store.mergeReview()).toBeNull();
+    expect(store.mergeProblems()).toEqual([]);
+    expect(await store.saveMergeChoices({})).toEqual({
+      saved: false,
+      issues: [],
+    });
+    expect(mergeSaveFailure(new Error(''))).toBe(
+      'Could not save the merged diagram: unknown error.',
+    );
+  });
+
+  test('a merged diagram that cannot be read says why in one line', async () => {
+    const { base, alpha } = await opened();
+
+    savedFirst(rename(base, alpha.id, 'theirs'), { saved: false });
+    store.commit(rename(toRaw(store.doc), alpha.id, 'mine'), 'Renamed alpha');
+    await vi.waitFor(() => expect(store.merge?.status).toBe('review'));
+
+    mergeDocuments.mockReturnValueOnce({ doc: { nodes: [] }, clashes: [] });
+    expect(store.mergeProblems()).toEqual([
+      expect.stringMatching(/^Unsupported Builder document schema/),
+    ]);
+    mergeDocuments.mockReturnValueOnce({ doc: unreadablePayload() });
+    expect(store.mergeProblems()).toEqual([
+      'Could not read the merged diagram.',
+    ]);
+  });
+
+  test('a merge that begins while the reviewed one is saved keeps edits refused until it ends', async () => {
+    const { base, alpha } = await opened();
+
+    savedFirst(rename(base, alpha.id, 'theirs'), { saved: false });
+    store.commit(rename(toRaw(store.doc), alpha.id, 'mine'), 'Renamed alpha');
+    await vi.waitFor(() => expect(store.merge?.status).toBe('review'));
+
+    const key = store.mergeReview().clashes[0].key;
+    let merging;
+    let sendBase;
+
+    api.getSnapshot.mockImplementationOnce(
+      () => new Promise((resolve) => (sendBase = resolve)),
+    );
+    vi.spyOn(store.autosave, 'rebase').mockImplementationOnce(async () => {
+      store.autosave.record.serverHead = head('s0', 0);
+      merging = store.mergeConflict(
+        serverCopyOf(read(rename(base, alpha.id, 'carol'), { id: 's3' })),
+      );
+      throw new Error('stale');
+    });
+
+    expect((await store.saveMergeChoices({ [key]: 'mine' })).saved).toBe(false);
+    expect(store.resolvingConflict).toBe(true);
+    sendBase({ document: base });
+    await merging;
+    expect(store.resolvingConflict).toBe(false);
   });
 
   test('a merge that fails is unavailable, with why, and the other ways out stay offered', async () => {
@@ -2770,6 +3334,120 @@ describe('server data', () => {
     await expect(store.loadDraft('d2')).resolves.toBeNull();
     expect(store.error).toBe('Could not load the draft. Draft d2 not found.');
     expect(api.listDrafts).toHaveBeenCalledOnce();
+
+    // One that only could not be read stays in them.
+    api.getDraft.mockRejectedValueOnce(httpError(500));
+    await expect(store.loadDraft('d2')).resolves.toBeNull();
+    expect(api.listDrafts).toHaveBeenCalledOnce();
+  });
+
+  test('a list that cannot be read keeps what it showed, and the page alert says why once', async () => {
+    store.documents = [{ id: 'p1' }];
+    api.listDocuments.mockRejectedValueOnce(httpError(500));
+    await store.fetchDocuments();
+    expect(store.documents).toEqual([{ id: 'p1' }]);
+    expect(store.error).toMatch(/^Could not list published diagrams\. /);
+
+    const said = store.errorSeq;
+
+    api.listDrafts.mockRejectedValueOnce(httpError(500));
+    await store.fetchDrafts({ keepError: true });
+    expect(store.errorSeq).toBe(said);
+
+    api.getSources.mockRejectedValueOnce(httpError(500));
+    await store.fetchSources();
+    expect(store.error).toMatch(/^Could not list the phēnix configs\. /);
+  });
+
+  test('a create the server answers in few words keeps the diagram’s own id and the signed-in user', async () => {
+    store.setDocument(setDocumentInfo(store.doc, { name: '' }));
+    api.createDraft.mockResolvedValueOnce({ etag: null });
+
+    const said = store.announcementSeq;
+
+    await store.createDraft({ announcement: '' });
+
+    expect(api.createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Untitled diagram' }),
+    );
+    expect([store.draftId, store.createdBy, store.etag]).toEqual([
+      store.doc.metadata.id,
+      'alice',
+      null,
+    ]);
+    expect(store.announcementSeq).toBe(said);
+
+    // No one is signed in: the drafts on this device have an owner still.
+    phenix.username = '';
+    api.createDraft.mockResolvedValueOnce({ etag: '"1"' });
+    await store.createDraft();
+    expect(store.createdBy).toBe('');
+    expect(store.autosave.record.actor).toBe('anonymous');
+
+    // A save answered without an ETag leaves the last one known.
+    api.appendSnapshot.mockResolvedValueOnce({ draft: { id: 'd1' } });
+    store.addNode({ kind: 'note' });
+    await store.saveNow();
+    expect(store.etag).toBe('"1"');
+  });
+
+  test('a draft the server answers in few words opens under the id asked for', async () => {
+    api.getDraft.mockResolvedValueOnce({
+      document: sampleDocument().doc,
+      etag: '"1"',
+    });
+
+    await expect(store.loadDraft('d4')).resolves.toBeTruthy();
+    expect([store.draftId, store.createdBy, store.serverHistory]).toEqual([
+      'd4',
+      '',
+      [],
+    ]);
+  });
+
+  test('a draft closed as it opens recovers nothing into the diagram opened since', async () => {
+    api.getDraft.mockResolvedValueOnce(readDraft());
+
+    const read = device.store.get;
+
+    vi.spyOn(device.store, 'get').mockImplementationOnce((key) => {
+      store.newDocument({ name: 'Other' });
+
+      return read(key);
+    });
+    await store.loadDraft('d1');
+
+    expect(store.doc.metadata.name).toBe('Other');
+    expect(store.autosave).toBeNull();
+  });
+
+  // The Download and Upload dialogs ask the server through the store.
+  test('the dialogs get what the server answers, and a scenario stored from a package is read again', async () => {
+    const doc = store.doc;
+    const config = (kind) => ({ kind, metadata: { name: 'plant' } });
+
+    api.exportTopology.mockResolvedValueOnce('topology');
+    api.buildPackage.mockResolvedValueOnce('package');
+    api.resolvePackage.mockResolvedValueOnce('resolved');
+    expect([
+      await store.exportTopology(doc, 'core'),
+      await store.buildPackage(doc, ['icons']),
+      await store.resolvePackage({ needs: [] }),
+    ]).toEqual(['topology', 'package', 'resolved']);
+    expect(api.exportTopology).toHaveBeenCalledWith(doc, 'core');
+    expect(api.buildPackage).toHaveBeenCalledWith(doc, ['icons']);
+    expect(api.resolvePackage).toHaveBeenCalledWith({ needs: [] });
+    await expect(store.readScenarioConfig('plant')).resolves.toMatchObject({
+      kind: 'Scenario',
+      metadata: { name: 'plant' },
+    });
+
+    store.storedScenarios.plant = { content: { apps: [] } };
+    await store.createPackagedConfig(config('Topology'));
+    expect(store.storedScenarios).toHaveProperty('plant');
+    await store.createPackagedConfig(config('Scenario'));
+    expect(store.storedScenarios).not.toHaveProperty('plant');
+    expect(api.createConfig).toHaveBeenLastCalledWith(config('Scenario'));
   });
 
   test('opening a published document creates a separate sourced draft', async () => {
@@ -2782,6 +3460,67 @@ describe('server data', () => {
         document: expect.objectContaining({ $schema: expect.any(String) }),
       }),
     );
+  });
+
+  test('a published diagram with no name is called by its row, its topology or its id', async () => {
+    const nameless = setDocumentInfo(sampleDocument().doc, { name: '' });
+
+    api.getDocument.mockImplementation(async () => nameless);
+
+    try {
+      for (const [documents, name] of [
+        [[{ id: 'p1', name: 'Listed', target: 'lab' }], 'Listed'],
+        [[{ id: 'p1', target: 'lab' }], 'lab'],
+        [[], 'p1'],
+      ]) {
+        store.documents = documents;
+        await store.viewPublishedDocument('p1');
+        expect(store.published.name).toBe(name);
+      }
+
+      await store.openPublishedDocument('p1');
+      expect(store.announcement).toBe(
+        'Opened published diagram p1 as a new draft.',
+      );
+
+      // A draft made from it is called by its title, or else by that id.
+      for (const [title, name] of [
+        ['My lab', 'My lab'],
+        [undefined, 'p1'],
+      ]) {
+        api.listDrafts.mockResolvedValueOnce({
+          all: [{ id: 'd6', title, sourceToken: 'builder-doc/p1' }],
+          published: [],
+          damaged: [],
+        });
+        api.getDraft.mockResolvedValueOnce({
+          ...readDraft({ id: 'd6' }),
+          document: nameless,
+        });
+        await store.openPublishedDocument('p1');
+        expect(store.announcement).toBe(
+          `Opened the draft of published diagram ${name}.`,
+        );
+      }
+    } finally {
+      api.getDocument.mockImplementation(async () => sampleDocument().doc);
+    }
+  });
+
+  test('a published diagram whose draft cannot be read opens nothing, and Edit needs one shown', async () => {
+    await expect(store.editPublished()).resolves.toBeNull();
+
+    api.listDrafts.mockResolvedValueOnce({
+      all: [{ id: 'd6', sourceToken: 'builder-doc/p1' }],
+      published: [],
+      damaged: [],
+    });
+    api.getDraft.mockRejectedValueOnce(httpError(500));
+
+    await expect(store.openPublishedDocument('p1')).resolves.toBeNull();
+    expect(store.error).toMatch(/^Could not load the draft\. /);
+    expect(store.announcement).toBe('');
+    expect(api.createDraft).not.toHaveBeenCalled();
   });
 
   test('a failed published-document fork preserves the current draft', async () => {
@@ -3034,6 +3773,10 @@ describe('server data', () => {
   });
 
   test('a publish preview keeps only the answer to the last one asked for', async () => {
+    await expect(store.previewPublish({})).resolves.toEqual({
+      failed: true,
+      message: 'Save this diagram as a draft to see what publishing changes.',
+    });
     await withDraft();
 
     const intent = (action) => ({
@@ -3567,6 +4310,47 @@ describe('server data', () => {
     expect(store.hasConflict).toBe(false);
   });
 
+  test('a publish that fails says so, and leaves the draft free for the next one', async () => {
+    const intent = {
+      mode: 'topology',
+      topology: { name: 'core', action: 'create' },
+    };
+
+    await withDraft();
+
+    // The server wrote nothing: the lists are as they were.
+    api.publish.mockResolvedValueOnce({
+      result: { ok: false, partial: false, stages: [], failed: [] },
+      etag: null,
+    });
+    await store.publish(intent);
+    expect(store.error).toBe('Publish failed. It wrote no configs.');
+    expect(store.announcement).toBe(store.error);
+    expect(api.getSources).not.toHaveBeenCalled();
+
+    api.publish.mockRejectedValueOnce(httpError(500));
+    await expect(store.publish(intent)).resolves.toBeNull();
+    expect(store.error).toMatch(/^Could not publish the diagram\. /);
+    expect(store.errorField).toBe('');
+
+    // The save it starts with is refused, or breaks.
+    api.publish.mockClear();
+    api.appendSnapshot
+      .mockRejectedValueOnce(httpError(500))
+      .mockRejectedValueOnce(httpError(500));
+    store.addNode({ kind: 'note' });
+    await expect(store.publish(intent)).resolves.toBeNull();
+    expect(store.error).toBe(
+      'Your latest changes are not saved yet, so publishing would leave them out. Wait for the save to finish, or select Retry saving.',
+    );
+    vi.spyOn(store.autosave, 'flush').mockRejectedValueOnce(
+      new Error('broken'),
+    );
+    await expect(store.publish(intent)).rejects.toThrow('broken');
+    expect(store.publishing).toBe(false);
+    expect(api.publish).not.toHaveBeenCalled();
+  });
+
   test('a draft that cannot be saved is never published', async () => {
     await withDraft();
 
@@ -3873,6 +4657,19 @@ describe('server data', () => {
       'Could not import the diagram. Config Topology/gone not found.',
     );
     expect(store.errorField).toBe('name');
+
+    // An experiment is looked for in the list of experiments.
+    api.generate.mockRejectedValueOnce(missing());
+    api.getSources.mockResolvedValueOnce({
+      images: [],
+      topologies: ['lab-exp'],
+      scenarios: [],
+      experiments: [{ name: 'other' }],
+    });
+    await store.generate({ kind: 'experiment', name: 'lab-exp' });
+    expect(store.error).toBe(
+      'Could not import the diagram. The experiment "lab-exp" no longer exists. Choose another one.',
+    );
   });
 
   test('a copy and a combined import say they are linked to no config', async () => {
@@ -4102,17 +4899,8 @@ describe('server data', () => {
 
     // Whatever else the check of that diagram throws is no connection
     // problem either: the server did answer.
-    const unreadable = new Proxy(
-      {},
-      {
-        get() {
-          throw new TypeError('x.map is not a function');
-        },
-      },
-    );
-
     api.convertLegacy.mockResolvedValueOnce({
-      document: unreadable,
+      document: unreadablePayload(),
       warnings: [],
       source: null,
     });
@@ -4124,7 +4912,7 @@ describe('server data', () => {
     expect(store.doc).toBe(before);
 
     api.generate.mockResolvedValueOnce({
-      document: unreadable,
+      document: unreadablePayload(),
       warnings: [],
       source: { fullName: 'Topology/core', stored: true },
     });
@@ -4159,6 +4947,9 @@ describe('server data', () => {
     expect((await device.store.all()).map((record) => record.key)).toEqual([
       'alice::d2',
     ]);
+
+    await store.deleteDraft('d2', '"1"');
+    expect(store.announcement).toBe('Draft deleted.');
   });
 
   // Clean up in the settings asks the server first, and nothing is deleted.
@@ -4224,6 +5015,18 @@ describe('server data', () => {
       'Clean up deleted this draft, which was published and unchanged. Its published topology stays. Select Download to keep a copy of the diagram.',
     );
     expect(await device.store.all()).toEqual([]);
+  });
+
+  test('a cleanup saves the open draft first', async () => {
+    await withDraft();
+    store.addNode({ kind: 'device', hostname: 'alpha' });
+
+    await expect(store.cleanUpStorage()).resolves.toMatchObject({
+      open: false,
+    });
+    expect(api.appendSnapshot.mock.invocationCallOrder[0]).toBeLessThan(
+      api.cleanUpStorage.mock.invocationCallOrder[0],
+    );
   });
 
   // A draft closed for the drafts page, another tab's or another user's,
@@ -4362,6 +5165,10 @@ describe('server data', () => {
     expect(store.sources.topologies).toEqual([{ name: 'core' }]);
     expect(store.announcement).toBe('Deleted topology lab.');
     expect(store.deletingDocuments).toEqual([]);
+
+    // A row with no target is named by its id.
+    await store.deletePublished({ id: 'p9', etag: '"a9"' });
+    expect(store.announcement).toBe('Deleted topology p9.');
   });
 
   test('a published topology the server does not delete keeps its card', async () => {
@@ -4452,6 +5259,275 @@ describe('server data', () => {
   });
 });
 
+// The user logged out while a request was under way: its answer or failure is
+// about the previous user, so nothing of it is kept or said.
+describe('an answer that arrives after the session ended', () => {
+  // The session ends as `mock` is called, which then answers as usual, or
+  // fails.
+  function endsDuring(mock, { fails = false } = {}) {
+    const usual = mock.getMockImplementation();
+
+    mock.mockImplementationOnce(async (...args) => {
+      store.endSession();
+
+      if (fails) {
+        throw httpError(500);
+      }
+
+      return usual?.(...args);
+    });
+  }
+
+  const fails = { fails: true };
+  // The local drafts are read when a queue starts and when its changes are
+  // recovered.
+  const localReads = () => {
+    const read = device.store.get;
+
+    return vi.spyOn(device.store, 'get').mockImplementation(read);
+  };
+
+  test.each([
+    ['a create', () => endsDuring(api.createDraft), () => store.createDraft()],
+    [
+      'a create that failed',
+      () => endsDuring(api.createDraft, fails),
+      () => store.createDraft(),
+    ],
+    [
+      'a create, as its queue starts',
+      () => endsDuring(localReads()),
+      () => store.createDraft(),
+    ],
+    [
+      'an open that failed',
+      () => endsDuring(api.getDraft, fails),
+      () => store.loadDraft('d1'),
+    ],
+    [
+      'an open, as its queue starts',
+      () => {
+        api.getDraft.mockResolvedValueOnce(readDraft());
+        endsDuring(localReads());
+      },
+      () => store.loadDraft('d1'),
+    ],
+    [
+      'an open, as its changes are recovered',
+      () => {
+        api.getDraft.mockResolvedValueOnce(readDraft());
+
+        const read = device.store.get;
+
+        // Once the queue has its record, the next read is the recovery's.
+        vi.spyOn(device.store, 'get').mockImplementation((key) => {
+          if (store.autosave?.record) {
+            store.endSession();
+          }
+
+          return read(key);
+        });
+      },
+      () => store.loadDraft('d1'),
+    ],
+    [
+      'a published diagram to view',
+      () => endsDuring(api.getDocument),
+      () => store.viewPublishedDocument('p1'),
+    ],
+    [
+      'a published diagram to view that failed',
+      () => endsDuring(api.getDocument, fails),
+      () => store.viewPublishedDocument('p1'),
+    ],
+    [
+      'the diagram of a Builder file to edit',
+      () => endsDuring(api.getTopologyDocument),
+      () => store.openPublishedDocument('file/plant'),
+    ],
+    [
+      'the drafts a published diagram may be open in',
+      () => endsDuring(api.listDrafts),
+      () => store.openPublishedDocument('p1'),
+    ],
+    [
+      'a published diagram to edit',
+      () => endsDuring(api.getDocument),
+      () => store.openPublishedDocument('p1'),
+    ],
+    [
+      'a published diagram to edit that failed',
+      () => endsDuring(api.getDocument, fails),
+      () => store.openPublishedDocument('p1'),
+    ],
+    [
+      'the icon library a Builder file’s icons go to',
+      () => {
+        const { doc, alpha } = sampleDocument();
+
+        api.getTopologyDocument.mockResolvedValueOnce({
+          source: 'file',
+          target: 'plant',
+          digest: FILE_DIGEST,
+          document: {
+            ...updateNode(doc, alpha.id, { device: { icon: 'plc' } }),
+            icons: { plc: { data: ICON_DATA } },
+          },
+        });
+        endsDuring(api.listIcons);
+      },
+      () => store.openPublishedDocument('file/plant'),
+    ],
+    [
+      'a draft to copy that failed',
+      () => endsDuring(api.getDraft, fails),
+      () => store.duplicateDraft({ id: 'd1' }),
+    ],
+    [
+      'the drafts a copy is named apart from',
+      () => endsDuring(api.listDrafts),
+      () => store.duplicateDraft({ document: store.doc }),
+    ],
+  ])('is dropped: %s', async (_, prepare, act) => {
+    prepare();
+
+    await expect(act()).resolves.toBeNull();
+    expect([store.draftId, store.autosave, store.error]).toEqual([
+      '',
+      null,
+      '',
+    ]);
+    expect(store.loading).toBe(false);
+    expect(store.announcement).toBe('');
+  });
+
+  test.each([
+    ['listDrafts', () => store.fetchDrafts()],
+    ['listDocuments', () => store.fetchDocuments()],
+    ['getSources', () => store.fetchSources()],
+    ['listDisks', () => store.fetchDisks()],
+  ])('is not listed for the next user: %s', async (method, act) => {
+    const { drafts, documents, sources, disks } = useBuilderStore();
+    const before = JSON.stringify([drafts, documents, sources, disks]);
+
+    for (const how of [{}, fails]) {
+      endsDuring(api[method], how);
+      await act();
+      expect(
+        JSON.stringify([
+          store.drafts,
+          store.documents,
+          store.sources,
+          store.disks,
+        ]),
+      ).toBe(before);
+      expect(store.error).toBe('');
+    }
+  });
+
+  test('leaves the disk listing of the next user under way', async () => {
+    let first;
+    let second;
+
+    api.listDisks
+      .mockImplementationOnce(() => new Promise((resolve) => (first = resolve)))
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (second = resolve)),
+      );
+
+    const previous = store.fetchDisks();
+
+    store.endSession();
+
+    const next = store.fetchDisks();
+
+    first(['old.qc2']);
+    await previous;
+    expect(store.disks).toBeNull();
+    // The next user's request is still the one that others wait for.
+    const waiting = store.fetchDisks();
+
+    second(['new.qc2']);
+    await Promise.all([next, waiting]);
+    expect(api.listDisks).toHaveBeenCalledTimes(2);
+    expect(store.disks).toEqual(['new.qc2']);
+  });
+
+  test('is dropped: the history, a scenario, a deleted snapshot and the server version of a conflict', async () => {
+    await withDraft();
+    endsDuring(api.listSnapshots, fails);
+    await store.fetchHistory();
+    expect([store.historyError, store.historyLoading]).toEqual(['', false]);
+
+    endsDuring(api.getScenario);
+    await expect(store.readScenario('ntp-scn')).resolves.toEqual({
+      content: null,
+      problem: 'error',
+    });
+
+    for (const how of [{}, fails]) {
+      await withDraft();
+      endsDuring(api.deleteSnapshot, how);
+      await expect(store.deleteSnapshot('s1')).resolves.toEqual({
+        deleted: false,
+        message: '',
+      });
+      expect(store.autosave).toBeNull();
+    }
+
+    await withDraft();
+    endsDuring(api.getDraft, fails);
+    await expect(store.resolveConflict('reload')).resolves.toBeNull();
+    expect(store.error).toBe('');
+  });
+
+  test('ends an open whose recovered changes are being saved', async () => {
+    api.getDraft.mockResolvedValueOnce(readDraft());
+    await store.loadDraft('d1');
+    api.appendSnapshot
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'));
+    store.addNode({ kind: 'note' });
+    await store.saveNow();
+    store.newDocument();
+
+    api.getDraft.mockResolvedValueOnce(readDraft());
+    endsDuring(api.appendSnapshot);
+
+    await expect(store.loadDraft('d1')).resolves.toBeNull();
+    expect([store.draftId, store.autosave, store.error]).toEqual([
+      '',
+      null,
+      '',
+    ]);
+    expect(store.summary.devices).toBe(0);
+  });
+
+  test('ends a merge: nothing is saved or said', async () => {
+    const server = () => ({
+      document: sampleDocument().doc,
+      etag: '"2"',
+      head: { snapshotId: 's2', cursor: 1, snapshots: 2 },
+    });
+
+    // As the version the changes started from is read.
+    await withDraft();
+    store.autosave.record.serverHead = { snapshotId: 's0' };
+    endsDuring(api.getSnapshot);
+    await expect(store.mergeConflict(server())).resolves.toBeNull();
+    expect([store.merge, store.autosave]).toEqual([null, null]);
+
+    // As the merged diagram is given to the queue.
+    store.newDocument({ name: 'Test' });
+    await withDraft();
+    store.autosave.record.serverHead = { snapshotId: 's1' };
+    endsDuring(vi.spyOn(store.autosave, 'rebase'), fails);
+    await expect(store.mergeConflict(server())).resolves.toBeNull();
+    expect([store.merge, store.autosave]).toEqual([null, null]);
+    expect(api.appendSnapshot).not.toHaveBeenCalled();
+  });
+});
+
 // A draft as GET /builder/drafts/{draft} answers.
 function readDraft(draft = {}, { etag = '"1"', snapshots = 1 } = {}) {
   return {
@@ -4518,6 +5594,38 @@ describe('save state announcements', () => {
 
     await store.saveNow({ announce: true, note });
     expect(store.announcement).toBe(`Saved. ${note}`);
+
+    // A problem the queue has just announced is not said twice, and the
+    // next time the note follows it.
+    api.appendSnapshot
+      .mockRejectedValueOnce(httpError(500))
+      .mockRejectedValueOnce(httpError(500));
+    store.addNode({ kind: 'note' });
+    await store.saveNow({ announce: true, note });
+    expect(store.announcement).toBe(note);
+
+    api.appendSnapshot.mockRejectedValueOnce(httpError(500));
+    await store.saveNow({ announce: true, note });
+    expect(store.announcement).toMatch(
+      /^Could not save your changes.*\. The Inspector/,
+    );
+  });
+
+  test('Save now says that a diagram is no draft yet, and Retry saving does nothing there', async () => {
+    const before = store.saveState;
+
+    expect(await store.saveNow()).toBe(before);
+    expect(store.announcement).toBe('');
+    expect(await store.saveNow({ announce: true })).toBe(before);
+    expect(store.announcement).toBe(
+      'Nothing to save: this diagram is not a draft yet.',
+    );
+    expect(await store.retrySave({ announce: true })).toBe(before);
+  });
+
+  test('a dialog that says nothing leaves nothing for the page to skip', () => {
+    store.noteDialogSaid('');
+    expect(store.dialogSaid).toEqual([]);
   });
 
   test('Retry saving says how it ended, even when it failed the same way', async () => {
@@ -4551,6 +5659,9 @@ describe('theme', () => {
   // The toggle's order is nextTheme's (see theme.contract.test.js).
   test('a theme set is announced, unless the Settings dialog sets it', () => {
     const element = { dataset: {}, setAttribute() {} };
+
+    // Before the page is there, only the choice is kept.
+    expect(store.setTheme('dark', null)).toBe('dark');
 
     store.setTheme('light', element);
     expect(store.theme).toBe('light');
@@ -5455,6 +6566,29 @@ describe('the diagram of a topology read from its Builder file', () => {
 
 // Opening a diagram is no edit of it: the switch names the editor gives on
 // open must not reach the document it sends back.
+test('a Builder file the server describes in few words opens, and its draft names no file', async () => {
+  const document = sampleDocument().doc;
+
+  api.getTopologyDocument.mockResolvedValueOnce({ source: 'file', document });
+  await store.viewPublishedDocument('file/plant');
+  expect(store.published).toMatchObject({
+    id: 'file/plant',
+    source: 'file',
+    path: '',
+    digest: '',
+  });
+
+  await store.editPublished();
+  expect(api.createDraft).toHaveBeenCalledWith(
+    expect.objectContaining({ sourceToken: '' }),
+  );
+
+  // Published since, with no id of its own: it is called as it was asked for.
+  api.getTopologyDocument.mockResolvedValueOnce({ source: 'store', document });
+  await store.viewPublishedDocument('file/plant');
+  expect(store.published).toMatchObject({ id: 'file/plant', source: 'store' });
+});
+
 describe('editing a published diagram sends it back as it was read', () => {
   function staleDocument() {
     const { doc, sw } = sampleDocument();
@@ -6958,9 +8092,37 @@ describe('Set layer of selection', () => {
     const steps = store.history.entries.length;
 
     expect(store.setNodesLayer([bravo.id], 3)).toBeNull();
-    expect(store.history.entries).toHaveLength(steps);
     expect(store.announcement).toMatch(
       /^Included topology shared defines bravo/,
+    );
+    expect(store.setNodeLayer(bravo.id, 3)).toBeNull();
+
+    // With alpha included too, no selected node can change.
+    store.doc.nodes.find((node) => node.id === alpha.id).device.includedFrom =
+      'shared';
+    expect(store.setNodesLayer([alpha.id, bravo.id], 3)).toBeNull();
+    expect(store.announcement).toMatch(
+      /^The 2 selected nodes are read-only here\. Included topology shared defines alpha/,
+    );
+    expect(store.history.entries).toHaveLength(steps);
+  });
+
+  test('a layer is added with a name, and its nodes stay at its number when it is removed', () => {
+    const { alpha, sw } = layered();
+    const steps = store.history.entries.length;
+
+    expect(store.addLayer('')).toBeNull();
+    expect(store.history.entries).toHaveLength(steps);
+
+    store.removeLayer(1);
+    expect(store.announcement).toMatch(
+      /^Removed layer Field\. 1 node stays at /,
+    );
+    store.undo();
+    store.setNodesLayer([alpha.id, sw.id], 3);
+    store.removeLayer(3);
+    expect(store.announcement).toMatch(
+      /^Removed layer Control\. 2 nodes stay at /,
     );
   });
 

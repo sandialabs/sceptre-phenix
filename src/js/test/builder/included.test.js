@@ -470,6 +470,18 @@ describe('store', () => {
     expect(store.announcement).toBe(store.notice.text);
   });
 
+  test('deleting only read-only items counts them, and says why for the first', () => {
+    const before = store.doc;
+
+    expect(
+      store.remove({ nodes: [fixture.bravo.id, fixture.sw.id], edges: [] }),
+    ).toBe(false);
+    expect(store.doc).toBe(before);
+    expect(store.announcement).toMatch(
+      /^Nothing deleted: the 2 selected items are read-only here\. ./,
+    );
+  });
+
   test('deleting everything keeps what is read only, and says so', () => {
     store.selectAll();
     store.removeSelection();
@@ -635,6 +647,17 @@ describe('Combine included nodes into a new draft', () => {
       'Combined 1 included node into new draft Riverside-water-combined-2. ' +
         'Draft Riverside water is unchanged. ' +
         'It still includes site-b, whose nodes are not in the diagram.',
+    );
+  });
+
+  test('names the draft of a diagram with no usable name', async () => {
+    store.sources = { ...store.sources, topologies: ['diagram-combined'] };
+    store.setInfo({ name: '' });
+    await store.combineIncluded();
+
+    expect(api.createDraft.mock.calls[0][0].title).toBe('diagram-combined-2');
+    expect(store.announcement).toMatch(
+      / Draft Untitled diagram is unchanged\. /,
     );
   });
 

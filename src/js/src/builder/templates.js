@@ -146,10 +146,10 @@ export function templateDocument(
 
 /** Reads the template back from the template editor's document, without an id. */
 export function templateFromDocument(doc) {
-  const node = (doc?.nodes || []).find((entry) => entry.kind === 'device');
+  const node = doc.nodes.find((entry) => entry.kind === 'device');
   const template = templateFromNode(node, {
-    name: doc?.metadata?.name || '',
-    description: doc?.metadata?.description || '',
+    name: doc.metadata.name || '',
+    description: doc.metadata.description || '',
   });
 
   return { template };
@@ -166,7 +166,7 @@ export function templateEditorHost({
   readOnly = false,
   library = null,
 }) {
-  const node = (doc.nodes || []).find((entry) => entry.kind === 'device');
+  const node = doc.nodes.find((entry) => entry.kind === 'device');
 
   return {
     doc,
@@ -271,21 +271,19 @@ const copyDigests = new WeakMap();
 // The content digest of a template's name, description and device. A copy's
 // source records it, so a later digest that differs means the copy changed.
 export function templateCopyDigest(template) {
-  const raw = isItem(template) ? toRaw(template) : null;
+  const raw = toRaw(template);
 
-  if (raw && copyDigests.has(raw)) {
+  if (copyDigests.has(raw)) {
     return copyDigests.get(raw);
   }
 
   const digest = contentDigestSync({
-    name: raw?.name || '',
-    ...(raw?.description ? { description: raw.description } : {}),
-    device: templateDevice(raw?.device),
+    name: raw.name || '',
+    ...(raw.description ? { description: raw.description } : {}),
+    device: templateDevice(raw.device),
   });
 
-  if (raw) {
-    copyDigests.set(raw, digest);
-  }
+  copyDigests.set(raw, digest);
 
   return digest;
 }
@@ -361,7 +359,7 @@ function sourceTemplate(library, source) {
     );
   }
 
-  return (Array.isArray(library?.items) ? library.items : []).find(
+  return library.items.find(
     (template) => template?.source === source.kind && template.id === source.id,
   );
 }
@@ -559,15 +557,15 @@ export const TEMPLATE_GROUP_LABELS = {
 export const PRELOADED_GROUP_LABEL = 'Server';
 
 /** The section of a read-only server collection: "Server: <collection>", or "Server". */
-export function preloadedGroupLabel(name = '') {
+export function preloadedGroupLabel(name) {
   return name ? `${PRELOADED_GROUP_LABEL}: ${name}` : PRELOADED_GROUP_LABEL;
 }
 
 /** The name of a collection's section: its own, or the server's for a template file. */
 function collectionGroupLabel(collection) {
-  return collection?.source === 'preloaded'
+  return collection.source === 'preloaded'
     ? preloadedGroupLabel(collection.name)
-    : collection?.name || '';
+    : collection.name;
 }
 
 // The first drive image of a template's device, which its command names.
@@ -877,15 +875,11 @@ export function membersMessage(change, templates, collection) {
     : `Removed ${what} from ${collection}.`;
 }
 
-// The most templates the library holds (api/builder), until the server
-// says.
-const MAX_LIBRARY_TEMPLATES = 200;
-
 /** Why templates cannot be added to the library (its limit), or '' when they can. */
 export function copyProblem(library, adding) {
-  const max = library?.limits?.templates ?? MAX_LIBRARY_TEMPLATES;
-  const held = (library?.items || []).filter(
-    (template) => template?.source === 'library',
+  const max = library.limits.templates;
+  const held = library.items.filter(
+    (template) => template.source === 'library',
   ).length;
 
   return held + adding > max
@@ -925,7 +919,7 @@ export function missingImages(templates, disks) {
     return found;
   }
 
-  (Array.isArray(templates) ? templates : []).forEach((template) => {
+  templates.forEach((template) => {
     const images = [
       ...new Set(
         unknownDriveImages(template?.device?.spec, known).map(
@@ -985,10 +979,7 @@ export function collectionShowValue(collection) {
 // templates. Returns null for a collection the library no longer lists, and
 // for SHOW_MISSING_IMAGES while the disk images are unknown.
 export function shownList(library, value, { disks = null } = {}) {
-  const items = Array.isArray(library?.items) ? library.items : [];
-  const collections = Array.isArray(library?.collections)
-    ? library.collections
-    : [];
+  const { items, collections } = library;
   const text = String(value || '');
   const mine = items.filter((template) => template?.source === 'library');
 

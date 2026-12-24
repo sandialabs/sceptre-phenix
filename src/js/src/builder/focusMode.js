@@ -40,10 +40,6 @@ function leaveFullScreen(doc, ours = asked) {
  * it, because browsers grant full screen only in answer to a press.
  */
 export async function enterFocusMode(doc = globalThis.document) {
-  if (focusMode.on) {
-    return isFullScreen(doc);
-  }
-
   focusMode.on = true;
 
   const element = doc?.documentElement;
@@ -96,10 +92,6 @@ export function exitFocusMode(doc = globalThis.document) {
  * browser leaves full screen.
  */
 export function followFullScreen(onLeft, doc = globalThis.document) {
-  if (!doc?.addEventListener) {
-    return () => {};
-  }
-
   const changed = () => {
     const was = focusMode.fullScreen;
 

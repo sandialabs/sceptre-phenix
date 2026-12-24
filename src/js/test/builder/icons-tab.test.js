@@ -387,6 +387,19 @@ describe('the icon preview', () => {
     );
   });
 
+  // As a server that does not send them, or a name that breaks the rules.
+  test('reads the size from the image when the list gives none, and shows no picture without an image', async () => {
+    const { html } = await render(IconPreviewDialog, {
+      icon: { name: 'old name!', data: OTHER },
+    });
+    const bare = await render(IconPreviewDialog, { icon: { name: 'valve' } });
+
+    expect(textOf(html)).toContain('Stored size: 3 × 2 pixels');
+    expect(tags(html, 'img')[0]).toContain(`base64,${OTHER}`);
+    expect(textOf(bare.html)).toContain('Stored size: 0 × 0 pixels');
+    expect(tags(bare.html, 'img')).toEqual([]);
+  });
+
   test('an icon the server added is the server’s', async () => {
     const { html } = await render(IconPreviewDialog, { icon: ICONS[1] });
 

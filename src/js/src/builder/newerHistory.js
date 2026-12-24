@@ -30,21 +30,19 @@ export function newerSnapshots(head, history, shown) {
 // replaces those after the current one, the oldest go to match the server's
 // length, and the current one is marked. It returns `history` when unchanged.
 export function historyAfter(history, head, saved = null) {
-  const list = Array.isArray(history) ? history : [];
-
   if (!head) {
     return history;
   }
 
-  let next = list;
+  let next = history;
 
   if (
     saved?.id === head.snapshotId &&
-    !list.some(({ id }) => id === saved.id)
+    !history.some(({ id }) => id === saved.id)
   ) {
-    const current = list.findIndex((entry) => entry.current);
+    const current = history.findIndex((entry) => entry.current);
 
-    next = [...(current >= 0 ? list.slice(0, current + 1) : list), saved];
+    next = [...(current >= 0 ? history.slice(0, current + 1) : history), saved];
   }
 
   if (next.length > head.snapshots) {
@@ -62,7 +60,7 @@ export function historyAfter(history, head, saved = null) {
     }));
   }
 
-  return next === list ? history : next;
+  return next;
 }
 
 /** What the editor says while the next change removes newer snapshots. */

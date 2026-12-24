@@ -218,9 +218,13 @@ describe('the notice of the newer snapshots', () => {
         .attributes('aria-disabled'),
     ).toBe('true');
 
-    // A second press waits for the first.
+    // Neither button does more until the first press has ended.
+    const back = vi.spyOn(store, 'returnToLatest');
+
     await button.trigger('click');
+    await wrapper.get('[data-testid="newer-history-latest"]').trigger('click');
     expect(save).toHaveBeenCalledOnce();
+    expect(back).not.toHaveBeenCalled();
 
     store.newerSaved = {
       draftId: 'd1',

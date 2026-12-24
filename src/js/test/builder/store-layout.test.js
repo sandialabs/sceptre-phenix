@@ -290,6 +290,18 @@ describe('automatic layout in the store', () => {
     expect(store.doc.viewport).toEqual({ x: 40, y: 20, zoom: 2 });
   });
 
+  test('a layout that ends while a conflict is resolved is refused, with nothing to put back', async () => {
+    const running = store.layout();
+    const before = store.doc;
+
+    store.resolvingConflict = true;
+
+    expect(await running).toBeNull();
+    expect(store.doc).toBe(before);
+    expect(store.canRestoreLayout).toBe(false);
+    expect(store.announcement).toMatch(/^Not changed: the conflict is being/);
+  });
+
   test('a read-only draft is not laid out', async () => {
     const doc = store.doc;
 

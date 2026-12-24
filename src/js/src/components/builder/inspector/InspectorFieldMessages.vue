@@ -27,7 +27,7 @@
     // Ids of the error, the warnings and the description.
     ids: { type: Object, required: true },
     errorText: { type: String, default: '' },
-    warnings: { type: Array, default: () => [] },
+    warnings: { type: Array, required: true },
     description: { type: String, default: '' },
   });
 </script>

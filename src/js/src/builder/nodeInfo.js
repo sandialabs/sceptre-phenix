@@ -125,7 +125,7 @@ function byLabel(a, b) {
 export function switchInfo(network, connected = []) {
   const devices = [...connected].sort(byLabel).map((device) => ({
     label: device.label,
-    addresses: (device.addresses || []).join(', '),
+    addresses: device.addresses.join(', '),
   }));
   const description = cut(network?.description);
 

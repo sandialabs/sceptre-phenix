@@ -48,7 +48,7 @@ const FILE = [
 ].join('\n');
 
 // The options for a form, as the dialog holds them.
-function optionsFor(fields = {}) {
+function optionsFor(fields = {}, topologies = TOPOLOGIES) {
   const form = reactive({
     source: 'stored',
     kind: 'topology',
@@ -58,7 +58,7 @@ function optionsFor(fields = {}) {
     ...fields,
   });
 
-  return { form, options: useImportOptions(form, () => TOPOLOGIES) };
+  return { form, options: useImportOptions(form, () => topologies) };
 }
 
 async function render(props = {}, sources = SOURCES) {
@@ -222,8 +222,19 @@ describe('"New Topology Name"', () => {
     options.includes = 'combine';
     expect(options.newName).toBe('Plant-Floor-combined');
 
-    // A file without a usable name still gets a proposal.
-    expect(proposedName('', 'combine', [])).toBe('topology-combined');
+    // A file without a usable name still gets a proposal, and is a copy of
+    // no stored topology. A listed topology without a name takes no name.
+    const unnamed = optionsFor(
+      {
+        source: 'file',
+        content: 'kind: Topology\nspec: {includeTopologies: [lab], nodes: []}',
+      },
+      [{}, { name: 'topology-combined' }],
+    ).options;
+
+    unnamed.includes = 'combine';
+    expect(unnamed.newName).toBe('topology-combined-2');
+    expect(unnamed.copyOf).toBe('');
     expect(proposedName('???', 'copy', [])).toBe('topology-copy');
   });
 

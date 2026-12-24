@@ -54,8 +54,8 @@
         :id="`${ids.select}-matched`"
         class="builder-inspector__hint"
         data-testid="inspector-layer-matched">
-        Its fields match {{ matchedTitle }} ({{ matched.path }}), but the layer
-        that you chose overrides it.
+        Its fields match {{ matchedTitle() }} ({{ matched.path }}), but the
+        layer that you chose overrides it.
       </p>
       <button
         v-if="!locked"
@@ -132,7 +132,7 @@
     matched: { type: Object, default: null },
     // The layers the diagram offers, each {id, label, iconKey?, icon?,
     // color?}.
-    layers: { type: Array, default: () => [] },
+    layers: { type: Array, required: true },
     // The custom icons the diagram carries, for the layers' icons.
     icons: { type: Object, default: null },
     locked: { type: Boolean, default: false },
@@ -150,14 +150,12 @@
 
   const choices = computed(() => layerChoices(props.layers, props.layer));
 
-  const matchedTitle = computed(() =>
-    props.matched ? choiceTitle(props.layers, props.matched.id) : '',
-  );
+  const matchedTitle = () => choiceTitle(props.layers, props.matched.id);
 
   // The first choice: the matched layer, else None.
   const noneTitle = computed(() =>
     props.matched
-      ? `${matchedTitle.value} (matched ${props.matched.path})`
+      ? `${matchedTitle()} (matched ${props.matched.path})`
       : LAYER_NONE,
   );
 

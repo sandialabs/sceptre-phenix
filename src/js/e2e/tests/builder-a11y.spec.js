@@ -3527,6 +3527,27 @@ test.describe('themes and canvas controls', () => {
       await builder.seedDraft(blankDocument(`fit-${Date.now()}`)),
     );
 
+    await test.step('with no nodes, Fit keeps the view, and Reset view puts the opening view back', async () => {
+      const opened = await settledView(page);
+
+      await page.getByRole('button', { name: 'Zoom in' }).press('Enter');
+      const zoomed = await settledView(page, opened);
+      const fit = page.getByRole('button', { name: 'Fit diagram to view' });
+      await fit.press('Enter');
+      await expect(builder).toHaveAnnounced(
+        'The diagram already fits the view.',
+      );
+      expect.soft(await settledView(page), 'the view after Fit').toBe(zoomed);
+      // There is no view to go back to.
+      await expect.soft(fit).toBeFocused();
+      await expect.soft(fit).toHaveAccessibleName('Fit diagram to view');
+
+      await page.getByTestId('editor-reset-view').click();
+      expect(await settledView(page, zoomed), 'the view after Reset').toBe(
+        opened,
+      );
+    });
+
     // Its corner devices sit where the zoom controls and the minimap float,
     // so each fit must keep them clear of both.
     await test.step('a large diagram is shown whole, clear of the minimap and zoom controls, by Fit, the fit opening zoom, Reset view and zooming out', async () => {

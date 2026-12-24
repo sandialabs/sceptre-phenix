@@ -222,14 +222,7 @@
 </template>
 
 <script setup>
-  import {
-    computed,
-    nextTick,
-    onBeforeUnmount,
-    onMounted,
-    reactive,
-    ref,
-  } from 'vue';
+  import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 
   import BuilderActionButton from '../BuilderActionButton.vue';
   import BuilderBusyButton from '../BuilderBusyButton.vue';
@@ -298,9 +291,6 @@
   const pending = ref(null);
   // The scenario editor, while it is open: {mode, name, text}.
   const editor = ref(null);
-  // Whether the dialog has closed, which a request that answers later finds
-  // out.
-  let closed = false;
 
   // The scenario file read, and the name it is stored under.
   const upload = reactive({ config: null, name: '' });
@@ -310,10 +300,6 @@
     if (!store.readOnly) {
       store.fetchSources();
     }
-  });
-
-  onBeforeUnmount(() => {
-    closed = true;
   });
 
   // Names compare as the server compares them in a document: ignoring case.
@@ -390,10 +376,6 @@
     try {
       const config = await store.readScenarioConfig(name);
 
-      if (closed) {
-        return;
-      }
-
       status.clear();
       editor.value = {
         mode,
@@ -401,10 +383,6 @@
         text: scenarioText(config, { editable: mode === 'edit' }),
       };
     } catch (err) {
-      if (closed) {
-        return;
-      }
-
       status.clear();
       error.set(scenarioErrorText(err, `read scenario ${name}`));
     } finally {
@@ -434,10 +412,6 @@
       await store.fetchSources();
     } finally {
       pending.value = null;
-    }
-
-    if (closed) {
-      return;
     }
 
     status.clear();
@@ -485,21 +459,14 @@
   }
 
   async function onFile(event) {
-    const file = event.target.files?.[0];
-    // Even no file ends the read of a file chosen before.
-    const reading = readChosenFile(event, 'scenario');
-
     error.clear();
     upload.config = null;
     upload.name = '';
 
-    if (!file) {
-      return;
-    }
+    // Even no file ends the read of a file chosen before.
+    const read = await readChosenFile(event, 'scenario');
 
-    const read = await reading;
-
-    // A file chosen while this one was read replaces it.
+    // No file was chosen, or one chosen while this one was read replaces it.
     if (!read) {
       return;
     }
@@ -521,7 +488,7 @@
       return;
     }
 
-    const config = parsed.value || {};
+    const config = parsed.value;
 
     if (
       !config.apiVersion ||
@@ -573,12 +540,6 @@
     }
 
     error.clear();
-
-    if (!upload.config) {
-      fail('Choose a scenario file to upload.', 'file');
-
-      return;
-    }
 
     const name = upload.name.trim();
     const problem = scenarioNameProblem(name);

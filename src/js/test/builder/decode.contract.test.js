@@ -218,6 +218,18 @@ describe('strict decoding', () => {
     payload.nodes[0].note = { text: 'x' };
 
     expect(() => decodeDocument(payload)).toThrowError(/exactly one/i);
+
+    delete payload.nodes[0].note;
+    payload.nodes[0].kind = 'device';
+    expect(() => decodeDocument(payload)).toThrowError(
+      'nodes[0]: kind "device" does not match the "switch" payload',
+    );
+    delete payload.nodes[0].kind;
+    expect(() => decodeDocument(payload)).toThrowError(
+      'nodes[0]: kind "" does not match the "switch" payload',
+    );
+    delete payload.nodes[0].switch;
+    expect(() => decodeDocument(payload)).toThrowError(/it carries none$/);
   });
 
   // The server leaves out an empty list of connection points, and a file
@@ -723,6 +735,7 @@ describe('parseImport', () => {
   });
 
   test('empty and unparsable input is named', () => {
+    expect(parseImport('').code).toBe('empty');
     expect(parseImport('  ').code).toBe('empty');
     expect(parseImport('{"a": ').code).toBe('parse');
   });
@@ -788,6 +801,9 @@ describe('parseImport', () => {
         expectedKind: 'Scenario',
       }).code,
     ).toBe('unsupported-kind');
+    expect(
+      parseImport('spec: {}\n', { as: 'raw', expectedKind: 'Scenario' }).error,
+    ).toBe('The document must be a Scenario config, not an untyped object.');
   });
 });
 

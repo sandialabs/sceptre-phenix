@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import YAML from 'js-yaml';
 
 import {
@@ -42,7 +42,10 @@ import { childOf, parseXML } from './xmlReader.js';
 
 // Stand-ins for the canvas's elements (no DOM here): enough of Element for
 // the image helpers' selectors (classes, `[id]`, `[name="value"]`, `svg *`).
-const fakeDocument = { createElement: (tag) => fakeElement(tag) };
+const fakeDocument = {
+  createElement: (tag) => fakeElement(tag),
+  defaultView: { getComputedStyle: (element) => computedStyle(element) },
+};
 
 function fakeElement(
   tag,
@@ -302,6 +305,10 @@ describe('document download', () => {
       'my-topology.json',
     );
     expect(exportFileName({}, 'png')).toBe('topology.png');
+    // A name with no character that a file name keeps.
+    expect(exportFileName({ metadata: { name: '发电厂' } }, 'png')).toBe(
+      'topology.png',
+    );
     // The name is the metadata's: one at the root is no document's.
     expect(exportFileName({ name: 'Root' }, 'png')).toBe('topology.png');
   });
@@ -772,6 +779,18 @@ describe('image content', () => {
     expect(find(pane, 'builder-line__label').id).toBe('label-n1');
   });
 
+  test('a reference to an ID that the canvas does not hold stays as it is', () => {
+    const { pane } = fakeCanvas();
+
+    find(pane, 'builder-edge').setAttribute('marker-end', 'url(#elsewhere)');
+
+    const { copy } = exportCopy(pane);
+
+    expect(find(copy, 'builder-edge').attributes['marker-end']).toBe(
+      'url(#elsewhere)',
+    );
+  });
+
   // html-to-image copies an <svg> without its class styles, so a connection
   // line drawn with no stroke at all until its paint was inlined.
   test('a connection line carries its computed paint inline', () => {
@@ -806,7 +825,6 @@ describe('image content', () => {
       doc,
       format: 'svg',
       toSvg,
-      computedStyle,
     });
 
     const [, options] = toSvg.mock.calls[0];
@@ -849,7 +867,6 @@ describe('image content', () => {
           holder = element.parent;
           throw new Error('canvas too large');
         }),
-        computedStyle,
       }),
     ).rejects.toThrow(/canvas too large/);
     expect(parent.children).toEqual([pane]);
@@ -870,7 +887,6 @@ describe('savers', () => {
       toPng,
       saveAs,
       backgroundColor: '#fff',
-      computedStyle,
     });
 
     expect(url).toContain('data:image/png');
@@ -914,7 +930,6 @@ describe('savers', () => {
         doc,
         format: 'png',
         toPng,
-        computedStyle,
       });
 
       const [, options] = toPng.mock.calls[0];
@@ -942,7 +957,6 @@ describe('savers', () => {
         doc,
         format: 'png',
         toPng,
-        computedStyle,
         devicePixelRatio: 2,
       });
 
@@ -1250,6 +1264,8 @@ function gexfDocument() {
 
 describe('GEXF', () => {
   const modified = '2026-03-04T12:00:00Z';
+
+  afterEach(() => vi.useRealTimers());
 
   test('writes a GEXF 1.3 graph of the devices and networks', () => {
     const { doc } = gexfDocument();
@@ -1664,18 +1680,19 @@ describe('GEXF', () => {
 
   test('writes the same file for the same document', () => {
     const { doc } = gexfDocument();
-    const first = toGEXF(doc, { modified, now: () => new Date(2020, 0, 1) });
+    const first = toGEXF(doc, { modified });
 
     expect(toGEXF(structuredClone(doc), { modified }).text).toBe(first.text);
     // Without its last change, the file is dated today.
-    expect(toGEXF(doc, { now: () => new Date(2026, 0, 2) }).text).toContain(
-      'lastmodifieddate="2026-01-02"',
-    );
+    vi.useFakeTimers({ now: new Date(2026, 0, 2) });
+    expect(toGEXF(doc, {}).text).toContain('lastmodifieddate="2026-01-02"');
   });
 
   // The file's date is this tab's last change, else the shown save's, else
   // the server's last change to the draft.
   test('is dated by the last change known of the diagram', () => {
+    vi.useFakeTimers({ now: new Date(2020, 0, 1) });
+
     const { doc } = gexfDocument();
     const saved = withStamp(doc, { updatedAt: '2026-05-06T12:00:00Z' });
     const times = {
@@ -1684,9 +1701,7 @@ describe('GEXF', () => {
       updated: '2026-03-04T12:00:00Z',
     };
     const dated = (modified) =>
-      /lastmodifieddate="([^"]+)"/.exec(
-        toGEXF(doc, { modified, now: () => new Date(2020, 0, 1) }).text,
-      )[1];
+      /lastmodifieddate="([^"]+)"/.exec(toGEXF(doc, { modified }).text)[1];
 
     expect(lastModified(times)).toBe('2026-07-08T12:00:00Z');
     expect(lastModified({ ...times, changedAt: null })).toBe(
@@ -1831,6 +1846,110 @@ describe('GEXF', () => {
     expect(first).not.toHaveProperty('autostart');
     // The DNS servers of an interface are one address or a list.
     expect(second).toMatchObject({ dns: '[10.0.0.2]', autostart: 'true' });
+  });
+
+  test('gives keys of one form their own columns, and an empty value none', () => {
+    const doc = networkOf([
+      {
+        hostname: 'web',
+        spec: {
+          labels: { 'a b': '1', 'a:b': '2', '!!!': '3' },
+          annotations: { unset: null, huge: 1e300 },
+        },
+      },
+    ]);
+    const { graph, nodes } = graphOf(toGEXF(doc, { modified }).text);
+    const columns = columnsOf(graph, 'node');
+
+    expect(columns).toMatchObject({
+      'label.a_b': { title: 'Label: a b' },
+      'label.a_b_2': { title: 'Label: a:b' },
+      'label.key': { title: 'Label: !!!' },
+      // No whole number type of a reader holds it.
+      'annotation.huge': { type: 'double' },
+    });
+    expect(columns).not.toHaveProperty(['annotation.unset']);
+    expect(valuesOf(nodeNamed(nodes, 'web'))).toMatchObject({
+      'label.a_b': '1',
+      'label.a_b_2': '2',
+      'label.key': '3',
+      'annotation.huge': '1e+300',
+    });
+  });
+
+  // The hostname and the network's name can be empty while they are edited.
+  test('labels a node without a name by its kind, and leaves out an empty label', () => {
+    const doc = networkOf([{ hostname: 'web' }, { hostname: 'db' }]);
+    const [sw, web, db] = doc.nodes;
+
+    web.device.hostname = '';
+    web.label = '';
+    doc.networks[0].name = '';
+    sw.label = '';
+    // Nothing of this name can be in an XML file.
+    db.device.hostname = '\u0007';
+    db.device.interfaces[0].name = '\u0007';
+    db.device.spec.network.interfaces[0].name = '\u0007';
+
+    const { nodes, edges } = graphOf(toGEXF(doc, { modified }).text);
+
+    expect(nodes.children.map(({ attributes }) => attributes.label)).toEqual([
+      'Switch',
+      'device',
+      undefined,
+    ]);
+    expect(edges.children.map(({ attributes }) => attributes.label)).toEqual([
+      'eth0',
+      undefined,
+    ]);
+  });
+
+  test('gives each edge of a device on one network a kind of its own', () => {
+    const doc = networkOf([
+      {
+        hostname: 'web',
+        interfaces: [{ name: 'a b' }, { name: 'a  b' }, { name: 'a   b' }],
+      },
+    ]);
+
+    // A handle's place is optional in a stored diagram.
+    for (const handle of doc.nodes[1].device.interfaces) {
+      delete handle.index;
+    }
+
+    const { edges } = graphOf(toGEXF(doc, { modified }).text);
+
+    expect(edges.children.map(({ attributes }) => attributes.kind)).toEqual([
+      'a b',
+      '#1',
+      '#1 (2)',
+    ]);
+  });
+
+  test('writes a diagram that has no name, colors or place of its own', () => {
+    const doc = networkOf([
+      // The center of a 160 × 96 device here is the origin.
+      { hostname: 'web', position: { x: -80, y: -48 } },
+    ]);
+
+    delete doc.metadata.name;
+    delete doc.networks[0].color;
+
+    const { root, nodes } = graphOf(toGEXF(doc, { modified }).text);
+
+    expect(childOf(childOf(root, 'meta'), 'description')).toBeUndefined();
+    expect(vizOf(nodeNamed(nodes, 'web'))['viz:position']).toEqual({
+      x: '0',
+      y: '0',
+      z: '0',
+    });
+    // The first color of the palette, as the canvas draws the network.
+    expect(vizOf(nodeNamed(nodes, 'EXP'))['viz:color']).toEqual({
+      r: '47',
+      g: '111',
+      b: '191',
+      a: '1',
+    });
   });
 
   // Two devices whose same annotation key holds values of two types, routes

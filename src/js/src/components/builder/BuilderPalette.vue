@@ -331,41 +331,35 @@
   // In a free spot of the part of the canvas in view, as the command
   // palette's Add commands do.
   function add(item) {
-    addInView(commands || { store }, paletteNode(store, item.id));
+    addInView(commands, paletteNode(store, item.id));
   }
 
   function addTemplate(entry) {
-    addInView(commands || { store }, paletteNode(store, 'device', entry.key));
+    addInView(commands, paletteNode(store, 'device', entry.key));
   }
 
   // An entry goes by its id, and a template by its key, so the canvas adds
   // the node a click adds.
   function onDragStart(event, item) {
-    event.dataTransfer?.setData(PALETTE_MIME, item.id || item.kind);
+    event.dataTransfer.setData(PALETTE_MIME, item.id || item.kind);
 
     if (item.key) {
-      event.dataTransfer?.setData(PALETTE_TEMPLATE_MIME, item.key);
+      event.dataTransfer.setData(PALETTE_TEMPLATE_MIME, item.key);
     }
 
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'copy';
-    }
+    event.dataTransfer.effectAllowed = 'copy';
   }
 
   // The template editor, on a new template of the diagram (see the
   // templates.new command, which says why when it cannot open).
   function newTemplate() {
-    if (commands) {
-      runCommand('templates.new', commands);
-    }
+    runCommand('templates.new', commands);
   }
 
   // The drafts page's Node Templates tab (see the templates.library
   // command), which leaves the draft as the Drafts button does.
   function openLibrary() {
-    if (commands) {
-      runCommand('templates.library', commands);
-    }
+    runCommand('templates.library', commands);
   }
 
   // Retry disappears after a successful read of the library. Focus then
@@ -436,14 +430,12 @@
   // first. Unlink is one edit, which Undo brings back, so it asks nothing.
   async function act(action, entry) {
     if (action === 'update') {
-      if (entry.link?.state === 'update') {
-        updating.value = {
-          ...templateUpdateQuestion([
-            { ...entry.link, template: entry.template },
-          ]),
-          entry,
-        };
-      }
+      updating.value = {
+        ...templateUpdateQuestion([
+          { ...entry.link, template: entry.template },
+        ]),
+        entry,
+      };
 
       return;
     }
@@ -456,7 +448,7 @@
     }
 
     if (action === 'edit') {
-      commands?.view.openDialog('template', {
+      commands.view.openDialog('template', {
         mode: 'diagram-edit',
         id: entry.id,
       });

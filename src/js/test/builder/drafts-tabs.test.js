@@ -98,9 +98,63 @@ describe('the collection tabs', () => {
     await tabs[0].trigger('click');
     expectActive(0);
   });
+
+  test('a command shows a tab that is there, and Drafts replaces a tab that goes', async () => {
+    const wrapper = landing();
+    const shown = () =>
+      wrapper.get('[role="tab"][aria-selected="true"]').attributes('id');
+
+    wrapper.vm.showTab('icons');
+    await flushPromises();
+    expect(shown()).toBe('tab-icons');
+    expect(document.activeElement).toBe(tab(wrapper, 'icons').element);
+
+    wrapper.vm.showTab('no-such-tab');
+    await flushPromises();
+    expect(shown()).toBe('tab-icons');
+
+    await wrapper.setProps({ icons: null });
+    expect(shown()).toBe('tab-drafts');
+  });
 });
 
 describe('the cards of a tab', () => {
+  test('show a description, and one that is not listed takes no focus', async () => {
+    const wrapper = landing({
+      drafts: [{ ...DRAFTS[0], description: 'The plant floor.' }],
+    });
+
+    expect(cardsOf(wrapper, 'drafts')[0].text()).toContain('The plant floor.');
+    expect(await wrapper.vm.focusDraft('')).toBe(false);
+    expect(await wrapper.vm.focusDraft('no-such-draft')).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    expect(await wrapper.vm.focusDraft('d1')).toBe(true);
+  });
+
+  test('Download selected hands the batch to the view, and is not there when no card can be saved', async () => {
+    const wrapper = landing();
+    const download = get(wrapper, 'bulk-download-drafts');
+
+    await download.trigger('click');
+    expect(wrapper.emitted('bulk-download')).toBeUndefined();
+
+    await get(wrapper, 'card-select-d2').setValue(true);
+    await download.trigger('click');
+    expect(wrapper.emitted('bulk-download')).toEqual([
+      ['drafts', [DRAFTS[1]], { d2: 'Bravo' }],
+    ]);
+
+    // Damaged drafts can only be deleted.
+    await wrapper.setProps({
+      drafts: [],
+      damaged: [{ id: 'x1', damaged: true }],
+    });
+    expect(wrapper.find('[data-testid="bulk-download-drafts"]').exists()).toBe(
+      false,
+    );
+    expect(get(wrapper, 'bulk-delete-drafts').exists()).toBe(true);
+  });
+
   test('are one Tab stop that Home and End move, and Space and Escape select and clear', async () => {
     const wrapper = landing();
     const cards = cardsOf(wrapper, 'drafts');
@@ -177,6 +231,21 @@ describe('deleting from the landing', () => {
     expect(document.activeElement).toBe(get(wrapper, 'draft-open-d3').element);
   });
 
+  test('a draft that another user deleted while Delete is open leaves focus on the first card', async () => {
+    const wrapper = landing();
+    const remove = get(wrapper, 'draft-delete-d2');
+
+    remove.element.focus();
+    await remove.trigger('click');
+    await wrapper.setProps({ drafts: [DRAFTS[0], DRAFTS[2]] });
+    await get(wrapper, 'confirm-accept').trigger('click');
+    expect(wrapper.emitted('delete')).toEqual([[DRAFTS[1], 'Bravo']]);
+
+    await wrapper.setProps({ drafts: [{ ...DRAFTS[0] }, DRAFTS[2]] });
+    await flushPromises();
+    expect(document.activeElement).toBe(get(wrapper, 'draft-open-d1').element);
+  });
+
   test('focus still moves to the card in place when the list refreshes while Delete is open, and for published topologies', async () => {
     const wrapper = landing();
     const remove = get(wrapper, 'draft-delete-d2');
@@ -214,9 +283,18 @@ describe('deleting from the landing', () => {
     const wrapper = landing();
 
     await tab(wrapper, 'published').trigger('click');
-    await get(wrapper, 'published-delete-p1').trigger('click');
+
+    const remove = get(wrapper, 'published-delete-p1');
+
+    remove.element.focus();
+    await remove.trigger('click');
     expect(confirmName(wrapper)).toBe('Delete Topology lab?');
 
+    await get(wrapper, 'confirm-cancel').trigger('click');
+    expect(confirmOf(wrapper).exists()).toBe(false);
+    expect(document.activeElement).toBe(remove.element);
+
+    await remove.trigger('click');
     await get(wrapper, 'confirm-accept').trigger('click');
     expect(wrapper.emitted('delete-published')).toEqual([
       [PUBLISHED[0], 'lab'],
@@ -254,6 +332,11 @@ describe('deleting from the landing', () => {
     await get(wrapper, 'confirm-cancel').trigger('click');
 
     await tab(wrapper, 'published').trigger('click');
+    await get(wrapper, 'card-select-p2').setValue(true);
+    await get(wrapper, 'bulk-delete-published').trigger('click');
+    expect(confirmName(wrapper)).toBe('Delete Topology plant?');
+    await get(wrapper, 'confirm-cancel').trigger('click');
+
     await get(wrapper, 'bulk-all-published').setValue(true);
     await get(wrapper, 'bulk-delete-published').trigger('click');
     expect(confirmName(wrapper)).toBe('Delete 2 Topologies?');
@@ -261,6 +344,28 @@ describe('deleting from the landing', () => {
     expect(wrapper.emitted('bulk-delete-published')).toEqual([
       [PUBLISHED, { p1: 'lab', p2: 'plant' }],
     ]);
+  });
+
+  test('a batch that leaves nothing undone keeps focus on its button, or moves it to the tab with the last card', async () => {
+    const wrapper = landing();
+    // Deletes the topologies selected, after which `left` are listed.
+    const deleteAllBut = async (left) => {
+      const bulk = { tab: 'published', label: 'Deleting', done: 0, total: 1 };
+
+      await wrapper.setProps({ bulk });
+      await wrapper.setProps({ published: left, bulk: null });
+      await flushPromises();
+    };
+
+    await tab(wrapper, 'published').trigger('click');
+    get(wrapper, 'bulk-delete-published').element.focus();
+    await deleteAllBut(PUBLISHED.slice(1));
+    expect(document.activeElement).toBe(
+      get(wrapper, 'bulk-delete-published').element,
+    );
+
+    await deleteAllBut([]);
+    expect(document.activeElement).toBe(tab(wrapper, 'published').element);
   });
 
   test('what a batch left undone shows on its tab with focus, and Dismiss moves focus to Select all', async () => {
@@ -293,6 +398,16 @@ describe('deleting from the landing', () => {
     expect(document.activeElement).toBe(
       get(wrapper, 'bulk-all-published').element,
     );
+
+    // With no card left, there is no Select all.
+    await wrapper.setProps({ published: [], bulkResult: null });
+    await wrapper.setProps({
+      bulkResult: { tab: 'published', heading: 'Not deleted.', items: [] },
+    });
+    await flushPromises();
+    await get(wrapper, 'bulk-summary-dismiss').trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(tab(wrapper, 'published').element);
   });
 });
 

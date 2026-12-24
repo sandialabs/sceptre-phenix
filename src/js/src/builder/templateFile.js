@@ -165,10 +165,7 @@ function templateFileText(file) {
 }
 
 /** Saves templates as a YAML template file and returns what the page says of it. */
-export function exportTemplateFile(
-  collection,
-  { library = null, saveAs, BlobCtor } = {},
-) {
+export function exportTemplateFile(collection, { library, saveAs, BlobCtor }) {
   const { file, missing, left, renamed } = templateFileOf(collection, library);
   const fileName = templateFileName(collection.name);
 
@@ -192,11 +189,7 @@ export function exportTemplateFile(
 }
 
 /** What the page says once templates were exported. */
-function exportedMessage(
-  fileName,
-  templates,
-  { missing = [], left = [], renamed = [] } = {},
-) {
+function exportedMessage(fileName, templates, { missing, left, renamed }) {
   const parts = [`Downloaded ${count(templates, 'template')} to ${fileName}.`];
 
   if (renamed.length) {
@@ -307,13 +300,13 @@ export function templateFileIssues(file) {
   const issues = [];
   const add = (code, path, message) =>
     issues.push({ code, path, message, level: 'error', severity: 'error' });
-  const { name = '', description = '', templates = [] } = file;
+  const { name, description = '', templates } = file;
 
   if (file.$schema !== TEMPLATE_FILE_SCHEMA_URI) {
     add(
       'template.file.schema-mismatch',
       '$schema',
-      `template file schema must be "${TEMPLATE_FILE_SCHEMA_URI}", not "${file.$schema ?? ''}"`,
+      `template file schema must be "${TEMPLATE_FILE_SCHEMA_URI}", not "${file.$schema}"`,
     );
   }
 
@@ -374,8 +367,7 @@ export function templateFileIssues(file) {
       add(entry.code, entry.path, entry.message),
     );
 
-    const key =
-      typeof template.name === 'string' ? templateNameKey(template.name) : '';
+    const key = templateNameKey(template.name);
 
     if (!key) {
       return;
@@ -402,7 +394,7 @@ export function templateFileIssues(file) {
 // Reads a template file's text, JSON or YAML by content, as ParseTemplateFile
 // does. It refuses YAML aliases and a file that does not decode or is invalid.
 export function parseTemplateFile(text) {
-  const input = String(text ?? '');
+  const input = String(text);
   const refuse = (error, issues = []) => ({ ok: false, error, issues });
 
   if (!input.trim()) {
@@ -467,17 +459,15 @@ export function uniqueCollectionName(name, taken) {
 
 /** Why a template file cannot be imported (library limits), or '' when it can. */
 export function importProblem(library, adding) {
-  const limits = library?.limits || {};
-  const held = (source) =>
-    (source || []).filter((item) => item?.source === 'library').length;
-  const templates = limits.templates ?? MAX_TEMPLATE_FILE_TEMPLATES;
-  const collections = limits.collections ?? 50;
+  const { templates, collections = 50 } = library.limits;
+  const held = (items) =>
+    items.filter((item) => item.source === 'library').length;
 
-  if (held(library?.items) + adding > templates) {
+  if (held(library.items) + adding > templates) {
     return `The library can have at most ${templates} templates, and this file would exceed that. Delete some templates first.`;
   }
 
-  return held(library?.collections) >= collections
+  return held(library.collections) >= collections
     ? `The library can have at most ${collections} collections. Delete a collection first.`
     : '';
 }

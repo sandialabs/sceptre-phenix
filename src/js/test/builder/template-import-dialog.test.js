@@ -12,7 +12,10 @@ import { BUILTIN_TEMPLATES } from '@/builder/catalog.js';
 import { iconLibrary } from '@/builder/iconLibrary.js';
 import { indexIcons } from '@/builder/icons.js';
 import { useBuilderStore } from '@/builder/store.js';
-import { TEMPLATE_FILE_SCHEMA_URI } from '@/builder/templateFile.js';
+import {
+  MAX_TEMPLATE_FILE_BYTES,
+  TEMPLATE_FILE_SCHEMA_URI,
+} from '@/builder/templateFile.js';
 
 import { libraryOf } from './fixtures.js';
 import { base64Of, png } from './png.js';
@@ -55,15 +58,18 @@ function open({ collections = [], create = async () => {} } = {}) {
 const byId = (wrapper, testId) => wrapper.find(`[data-testid="${testId}"]`);
 const field = (wrapper) => byId(wrapper, 'template-import-file');
 
-// Chooses `name` with `text` in the file field, as the file picker does.
-async function chooseFile(wrapper, name, text) {
+// Chooses `files` in the file field, as the file picker does.
+async function choose(wrapper, files) {
   Object.defineProperty(field(wrapper).element, 'files', {
     configurable: true,
-    value: [new File([text], name, { type: 'application/yaml' })],
+    value: files,
   });
   await field(wrapper).trigger('change');
   await flushPromises();
 }
+
+const chooseFile = (wrapper, name, text) =>
+  choose(wrapper, [new File([text], name, { type: 'application/yaml' })]);
 
 async function importIt(wrapper) {
   await byId(wrapper, 'template-import-submit').trigger('click');
@@ -162,7 +168,7 @@ describe('Import Templates', () => {
 
   test('Cancel and Escape do nothing while the library takes the templates, and close the dialog otherwise', async () => {
     let finish;
-    const { wrapper } = open({
+    const { wrapper, store } = open({
       create: () =>
         new Promise((resolve) => {
           finish = resolve;
@@ -180,6 +186,9 @@ describe('Import Templates', () => {
     await byId(wrapper, 'template-import-cancel').trigger('click');
     await wrapper.get('dialog').trigger('keydown', { key: 'Escape' });
     await submit.trigger('click');
+    // Enter in the form submits it past the button.
+    await wrapper.get('form').trigger('submit');
+    expect(store.createLibraryTemplates).toHaveBeenCalledOnce();
     expect(wrapper.emitted('close')).toBeUndefined();
 
     finish();
@@ -239,6 +248,59 @@ describe('Import Templates', () => {
 
     await byId(wrapper, 'template-import-close').trigger('click');
     expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  test('a file over the limit is refused unread, and choosing none takes the refusal away', async () => {
+    const { wrapper } = open();
+    const text = vi.fn();
+
+    await choose(wrapper, [{ size: MAX_TEMPLATE_FILE_BYTES + 1, text }]);
+    expect(byId(wrapper, 'template-import-error').text()).toMatch(
+      /^The file is larger than the \d+ MiB limit\.$/,
+    );
+    expect(text).not.toHaveBeenCalled();
+
+    await choose(wrapper, []);
+    expect(byId(wrapper, 'template-import-error').exists()).toBe(false);
+    expect(field(wrapper).attributes('aria-invalid')).toBeUndefined();
+  });
+
+  test('of two files chosen in turn, the later one stays, also when the first is read last', async () => {
+    const { wrapper } = open();
+    let read;
+    const slow = new Promise((resolve) => {
+      read = resolve;
+    });
+
+    await choose(wrapper, [{ size: 10, text: () => slow }]);
+    await chooseFile(
+      wrapper,
+      'later.yaml',
+      YAML.dump({ ...FILE, name: 'Later' }),
+    );
+    read(YAML.dump(FILE));
+    await flushPromises();
+
+    expect(byId(wrapper, 'template-import-summary').text()).toBe(
+      'Later: 1 template.',
+    );
+  });
+
+  test('a library with no room says so, sends nothing, and keeps the file', async () => {
+    const { wrapper, store } = open({
+      collections: Array.from({ length: 50 }, (_, index) => ({
+        name: `C${index}`,
+      })),
+    });
+
+    await chooseFile(wrapper, 'plant.yaml', YAML.dump(FILE));
+    await importIt(wrapper);
+
+    expect(byId(wrapper, 'template-import-error').text()).toBe(
+      'The library can have at most 50 collections. Delete a collection first.',
+    );
+    expect(store.createLibraryTemplates).not.toHaveBeenCalled();
+    expect(byId(wrapper, 'template-import-summary').exists()).toBe(true);
   });
 
   test("the library's refusal is shown, and the dialog stays open to try again", async () => {

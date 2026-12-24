@@ -184,6 +184,33 @@ describe('the Add a Connection form', () => {
     expect(store.connect).not.toHaveBeenCalled();
   });
 
+  test('once every field it named has a value, the message is gone for good', async () => {
+    const { doc, sw, bravo } = sampleDocument();
+    const { form, message, submit } = useConnectForm(formStore(doc));
+
+    submit();
+    await nextTick();
+    form.deviceId = bravo.id;
+    form.switchId = sw.id;
+    await nextTick();
+    expect(message.value).toBe('');
+
+    // A field emptied later was not refused yet.
+    form.switchId = '';
+    await nextTick();
+    expect(message.value).toBe('');
+  });
+
+  test('names a switch with its network, or alone when the diagram lacks the network', () => {
+    const { doc, sw } = sampleDocument();
+    const { switchLabel } = useConnectForm(formStore(doc));
+
+    expect(switchLabel(sw)).toBe(`${sw.label} (EXP)`);
+    expect(switchLabel({ ...sw, switch: { networkId: testId() } })).toBe(
+      sw.label,
+    );
+  });
+
   test('says to add a kind the diagram has none of', () => {
     const blank = useConnectForm(formStore(createDocument({ id: testId() })));
 
@@ -262,7 +289,7 @@ describe('the Add a Connection form', () => {
     expect(message.value).toBe('');
   });
 
-  test('unpicks a switch the diagram no longer has', async () => {
+  test('unpicks a switch or a device the diagram no longer has', async () => {
     const { doc, sw, bravo } = sampleDocument();
     const store = formStore(doc, { selected: [bravo.id, sw.id] });
     const { form } = useConnectForm(store);
@@ -271,6 +298,11 @@ describe('the Add a Connection form', () => {
     await nextTick();
     expect(form.switchId).toBe('');
     expect(form.deviceId).toBe(bravo.id);
+
+    form.handleId = bravo.device.interfaces[0].id;
+    store.doc = removeElements(store.doc, { nodes: [bravo.id], edges: [] });
+    await nextTick();
+    expect({ ...form }).toEqual({ deviceId: '', handleId: '', switchId: '' });
   });
 });
 
@@ -383,6 +415,24 @@ describe('the Move to a Group form', () => {
     expect(error.text).toBe('Could not move bravo.');
     expect(error.seq).toBe(seq + 1);
     expect(store.doc).toEqual(doc);
+  });
+
+  test('unpicks a group or a node the diagram no longer has', async () => {
+    const { doc, bravo, group } = groupedDocument();
+    const store = formStore(doc, { selected: [bravo.id] });
+    const { form, submit, error } = useRegroupForm(store);
+
+    form.groupId = group.id;
+    store.doc = removeElements(store.doc, { nodes: [group.id], edges: [] });
+    await nextTick();
+    expect({ ...form }).toEqual({ nodeId: bravo.id, groupId: '' });
+
+    // The message about the node goes only when another node is chosen.
+    submit();
+    store.doc = removeElements(store.doc, { nodes: [bravo.id], edges: [] });
+    await nextTick();
+    expect(form.nodeId).toBe('');
+    expect(error.text).toBe('bravo is not in a group.');
   });
 
   test('a read-only diagram moves nothing', () => {

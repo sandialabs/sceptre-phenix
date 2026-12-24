@@ -328,10 +328,8 @@ function validateLineStyle(style, path, issues, code) {
 // Why text is not an icon name, in the server's words (IconNameProblem in
 // customicons.go), or ''.
 export function iconNameProblem(name) {
-  const text = typeof name === 'string' ? name : String(name ?? '');
-
   if (typeof name !== 'string' || !ICON_NAME.test(name)) {
-    return `icon name ${quoted(text)} must be 1 to ${MAX_ICON_NAME_BYTES} letters, digits, "_", "@", "." or "-"`;
+    return `icon name ${quoted(name)} must be 1 to ${MAX_ICON_NAME_BYTES} letters, digits, "_", "@", "." or "-"`;
   }
 
   if (name === '.' || name === '..') {
@@ -910,7 +908,7 @@ function validateHeader(doc, issues) {
 
   validateMetadata(metadataOf(doc), issues);
 
-  const viewport = doc.viewport || {};
+  const { viewport, grid } = doc;
 
   if (!finite(viewport.x) || !finite(viewport.y) || !finite(viewport.zoom)) {
     issue(
@@ -927,8 +925,6 @@ function validateHeader(doc, issues) {
       'zoom must be a positive number',
     );
   }
-
-  const grid = doc.grid || {};
 
   if (!isGridSize(grid.size)) {
     issue(
@@ -999,7 +995,7 @@ function validateNetworks(doc, issues, networksById) {
   const seenNames = new Map();
   const seenAliases = new Map();
 
-  (doc.networks || []).forEach((network, index) => {
+  doc.networks.forEach((network, index) => {
     const path = `networks[${index}]`;
 
     if (!trimSpace(String(network.id || ''))) {
@@ -2079,7 +2075,7 @@ function matcherIssues(matchers, path, issues) {
     }
 
     const pattern = matchers[field];
-    const patternRule = matcherPatternRule(pattern ?? '');
+    const patternRule = matcherPatternRule(pattern);
 
     if (patternRule === 'required') {
       issue(
@@ -2453,9 +2449,7 @@ function validateAnnotations(annotations, issues) {
 function specContext(doc, disks) {
   return {
     networks: new Set(
-      (doc?.networks || [])
-        .map((network) => fold(network?.name))
-        .filter(Boolean),
+      doc.networks.map((network) => fold(network.name)).filter(Boolean),
     ),
     disks: Array.isArray(disks) ? new Set(disks) : null,
   };
@@ -2681,7 +2675,7 @@ function rulesetFindings(spec, hostname, at = '') {
 // The interface addresses outside their network's subnet (outsideSubnet in
 // types/builder/warnings.go). An included device is its own topology's to fix.
 function outsideSubnetFindings(doc, members) {
-  return (doc.networks || []).flatMap((network) => {
+  return doc.networks.flatMap((network) => {
     const subnet = parseSubnet(network?.subnet);
 
     if (!subnet) {
@@ -2718,7 +2712,7 @@ function outsideSubnetFindings(doc, members) {
 // The networks whose gateway no interface on them holds (unownedGateway in
 // types/builder/warnings.go). Every device counts as a holder.
 function unownedGateways(doc, members) {
-  return (doc.networks || []).flatMap((network, position) => {
+  return doc.networks.flatMap((network, position) => {
     const gateway = parseIPv4(network?.gateway);
     const subnet = parseSubnet(network?.subnet);
 
@@ -2779,14 +2773,14 @@ export function deviceFieldWarnings(
     add(mapField(finding.field), finding.warning);
   });
 
-  const self = (doc?.nodes || []).find((node) => node.id === nodeId);
+  const self = doc.nodes.find((node) => node.id === nodeId);
   const ntpWarning = ntpFieldWarning(doc, spec, self);
 
   if (ntpWarning) {
     add(`spec.labels`, `ntp-server: ${ntpWarning}`);
   }
 
-  const others = (doc?.nodes || []).filter(
+  const others = doc.nodes.filter(
     (node) => node.kind === 'device' && node.id !== nodeId,
   );
   const connections = connectionNetworks(doc);
@@ -2842,7 +2836,7 @@ function ntpFieldWarning(doc, spec, self) {
   }
 
   const first = self
-    ? (doc?.nodes || []).find(
+    ? doc.nodes.find(
         (node) =>
           node.kind === 'device' &&
           !node.device?.includedFrom &&
@@ -2854,7 +2848,7 @@ function ntpFieldWarning(doc, spec, self) {
     : self;
 
   if (first && first !== self) {
-    return `phēnix uses only the first device with this label, ${goQuoted(first.device?.hostname ?? '')}, so the label is ignored here.`;
+    return `phēnix uses only the first device with this label, ${goQuoted(first.device.hostname ?? '')}, so the label is ignored here.`;
   }
 
   const value = labels[NTP_SERVER];
@@ -2997,7 +2991,7 @@ function networksByName(doc) {
   const exact = new Map();
   const folded = new Map();
 
-  for (const network of doc.networks || []) {
+  for (const network of doc.networks) {
     if (network?.name && !exact.has(network.name)) {
       exact.set(network.name, network);
     }
@@ -3158,14 +3152,14 @@ function connectionNetworks(doc) {
     }
   }
 
-  for (const network of doc?.networks || []) {
+  for (const network of doc.networks) {
     if (network && !networks.has(network.id)) {
       networks.set(network.id, network);
     }
   }
 
   for (const edge of doc?.edges || []) {
-    const ends = edge ? edgeEndpoints(doc, edge, (id) => nodes.get(id)) : null;
+    const ends = edgeEndpoints(doc, edge, (id) => nodes.get(id));
     const network =
       ends?.handleId && ends.device.device
         ? networks.get(ends.switchNode.switch?.networkId)
@@ -3212,7 +3206,7 @@ function publishedVLANs(node, interfaces, connected) {
   const vlans = interfaces.map((iface) => iface?.vlan);
 
   deviceHandles(node).forEach((handle) => {
-    const network = handle ? connected.get(handle.id) : undefined;
+    const network = connected.get(handle.id);
     const index = network ? specInterfaceIndex(interfaces, handle.name) : -1;
 
     if (index >= 0) {
@@ -3407,7 +3401,7 @@ function addressingWarnings(doc, issues) {
     );
   });
 
-  const networks = doc.networks || [];
+  const { networks } = doc;
 
   overlappingSubnets(networks).forEach(({ index, other }) => {
     issue(
@@ -3475,7 +3469,7 @@ function interfaceByName(interfaces, name) {
 }
 
 function interfaceAddress(iface) {
-  return isPlainObject(iface) ? textOf(iface.address) : '';
+  return textOf(iface.address);
 }
 
 // A finding at a spec field of a device: field is its JSON Forms data path
@@ -4217,7 +4211,7 @@ function collectWarnings(doc, issues, context) {
 
   // Deleting the last switch of a network removes the network too, unless
   // something still uses it (see dropUnusedNetworks in model.js).
-  (doc.networks || []).forEach((network, index) => {
+  doc.networks.forEach((network, index) => {
     if (!switched.has(network.id)) {
       issue(
         issues,

@@ -177,10 +177,6 @@
   );
 
   const src = computed(() => {
-    if (props.icon.builtin) {
-      return '';
-    }
-
     const key = isIconName(props.icon.name) ? props.icon.name : 'icon';
 
     return iconSrc(key, { [key]: props.icon });
@@ -188,10 +184,6 @@
 
   // The size the library states, or else the one its data holds.
   const size = computed(() => {
-    if (props.icon.builtin) {
-      return { width: 0, height: 0, bytes: 0 };
-    }
-
     const { width, height, bytes } = props.icon;
 
     return width > 0 && height > 0 && bytes > 0

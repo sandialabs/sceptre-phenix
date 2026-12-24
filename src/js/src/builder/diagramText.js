@@ -64,7 +64,7 @@ export function connectionList(doc) {
   const end = (id, handleId) => {
     const node = nodes.get(id);
 
-    return { node, name: node ? connectionEndLabel(node, handleId) : id };
+    return { node, name: connectionEndLabel(node, handleId) };
   };
 
   return (doc?.edges || [])
@@ -103,7 +103,7 @@ export function labelIndex(doc) {
   const nodes = new Map();
   const networks = new Map();
 
-  for (const edge of doc?.edges || []) {
+  for (const edge of doc.edges) {
     for (const id of new Set([edge.sourceNodeId, edge.targetNodeId])) {
       if (!links.has(id)) {
         links.set(id, []);
@@ -120,21 +120,16 @@ export function labelIndex(doc) {
     }
   }
 
-  // The first of an id, as findNode and findNetwork find it.
-  for (const node of doc?.nodes || []) {
-    if (!nodes.has(node.id)) {
-      nodes.set(node.id, node);
-    }
+  for (const node of doc.nodes) {
+    nodes.set(node.id, node);
 
     if (node.parentId) {
       members.set(node.parentId, (members.get(node.parentId) || 0) + 1);
     }
   }
 
-  for (const network of doc?.networks || []) {
-    if (!networks.has(network.id)) {
-      networks.set(network.id, network);
-    }
+  for (const network of doc.networks) {
+    networks.set(network.id, network);
   }
 
   return {
@@ -150,11 +145,10 @@ export function labelIndex(doc) {
 function scanIndex(doc) {
   return {
     links: (id) =>
-      (doc?.edges || []).filter(
+      doc.edges.filter(
         (edge) => edge.sourceNodeId === id || edge.targetNodeId === id,
       ),
-    members: (id) =>
-      (doc?.nodes || []).filter((entry) => entry.parentId === id).length,
+    members: (id) => doc.nodes.filter((entry) => entry.parentId === id).length,
     node: (id) => findNode(doc, id),
     network: (id) => findNetwork(doc, id),
   };
@@ -188,11 +182,11 @@ export function nodeAccessibleName(doc, node, index = scanIndex(doc)) {
   }
 
   if (node.kind === 'switch') {
-    const network = index.network(node.switch?.networkId);
+    const network = index.network(node.switch.networkId);
 
-    parts.push(`network ${network ? network.name : 'unassigned'}`);
+    parts.push(`network ${network.name}`);
 
-    if (network?.alias) {
+    if (network.alias) {
       parts.push(`VLAN alias ${network.alias}`);
     }
   }
@@ -324,7 +318,7 @@ function deviceIconWord(node) {
 // A label's words, lower case and without a trailing number: "router-2" and
 // "router2" both hold the word "router".
 function labelWords(label) {
-  return String(label || '')
+  return label
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .map((word) => word.replace(/(\D)\d+$/u, '$1'))

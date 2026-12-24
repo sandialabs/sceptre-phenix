@@ -130,20 +130,16 @@ export function networkStyle(doc, networkId) {
 
 // Each network's style by id, calculated once, for a whole document.
 function networkStyles(doc) {
-  const places = new Map();
+  const places = new Map(
+    doc.networks.map((network, index) => [network.id, index]),
+  );
   const styles = new Map();
-
-  (doc?.networks || []).forEach((network, index) => {
-    if (!places.has(network.id)) {
-      places.set(network.id, index);
-    }
-  });
 
   return (networkId) => {
     if (!styles.has(networkId)) {
-      const index = places.has(networkId) ? places.get(networkId) : -1;
+      const index = places.get(networkId);
 
-      styles.set(networkId, styleAt(doc?.networks?.[index], networkId, index));
+      styles.set(networkId, styleAt(doc.networks[index], networkId, index));
     }
 
     return styles.get(networkId);
@@ -183,10 +179,6 @@ export function relativePosition(doc, node, find = (id) => findNode(doc, id)) {
 
   const parent = find(node.parentId);
 
-  if (!parent) {
-    return { ...node.position };
-  }
-
   return {
     x: node.position.x - parent.position.x,
     y: node.position.y - parent.position.y,
@@ -195,11 +187,11 @@ export function relativePosition(doc, node, find = (id) => findNode(doc, id)) {
 
 /** Parent relative -> absolute position. */
 export function absolutePosition(doc, parentId, position) {
-  const parent = parentId ? findNode(doc, parentId) : null;
-
-  if (!parent) {
+  if (!parentId) {
     return { x: position.x, y: position.y };
   }
+
+  const parent = findNode(doc, parentId);
 
   return {
     x: position.x + parent.position.x,
@@ -210,12 +202,10 @@ export function absolutePosition(doc, parentId, position) {
 /** A node's handles: one per device interface, or one bus handle for a switch. */
 export function handlesFor(doc, node, index = labelIndex(doc)) {
   if (node.kind === 'switch') {
-    const network = index.network(node.switch?.networkId);
-
     return [
       {
         id: SWITCH_HANDLE_ID,
-        label: `${network ? network.name : 'switch'} bus`,
+        label: `${index.network(node.switch.networkId).name} bus`,
         kind: 'bus',
       },
     ];
@@ -298,7 +288,7 @@ export function toFlowNodes(doc, options = {}) {
   const styleOf = networkStyles(doc);
 
   // Parents must be registered before children in Vue Flow.
-  const ordered = [...(doc.nodes || [])].sort((a, b) => {
+  const ordered = [...doc.nodes].sort((a, b) => {
     const depthA = a.parentId ? 1 : 0;
     const depthB = b.parentId ? 1 : 0;
 
@@ -323,7 +313,7 @@ export function toFlowNodes(doc, options = {}) {
 
     return {
       id: node.id,
-      type: FLOW_NODE_TYPES[node.kind] || FLOW_NODE_TYPES.device,
+      type: FLOW_NODE_TYPES[node.kind],
       position: relativePosition(doc, node, index.node),
       selected: false,
       parentNode: node.parentId || undefined,
@@ -385,7 +375,7 @@ export function toFlowNodes(doc, options = {}) {
  * Flow items with a selection applied and stacked for it (nodeZIndex). Only
  * changed items are copied, so Vue Flow redraws only those.
  */
-export function withSelection(items, selectedIds = []) {
+export function withSelection(items, selectedIds) {
   const selected = new Set(selectedIds);
   const parents = new Map(items.map((item) => [item.id, item.parentNode]));
   const parentOf = (id) => parents.get(id);
@@ -481,22 +471,15 @@ function anchorY(node, handleId) {
  * and out of one it bends last, so no line crosses another.
  */
 export function edgeLanes(doc, nodeById) {
-  const nodes =
-    nodeById || new Map((doc.nodes || []).map((node) => [node.id, node]));
+  const nodes = nodeById || new Map(doc.nodes.map((node) => [node.id, node]));
   const hubs = new Map();
 
-  for (const edge of doc.edges || []) {
+  // A connection joins a device and a switch.
+  for (const edge of doc.edges) {
     const source = nodes.get(edge.sourceNodeId);
     const target = nodes.get(edge.targetNodeId);
     const key =
-      (target?.kind === 'switch' && `in:${target.id}`) ||
-      (source?.kind === 'switch' && `out:${source.id}`) ||
-      '';
-
-    if (!key || !source || !target) {
-      continue;
-    }
-
+      target.kind === 'switch' ? `in:${target.id}` : `out:${source.id}`;
     const rise = Math.abs(
       anchorY(target, edge.targetHandleId) -
         anchorY(source, edge.sourceHandleId),
@@ -521,8 +504,7 @@ export function edgeLanes(doc, nodeById) {
     list
       .sort(
         (a, b) =>
-          (out ? b.rise - a.rise : a.rise - b.rise) ||
-          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+          (out ? b.rise - a.rise : a.rise - b.rise) || (a.id < b.id ? -1 : 1),
       )
       .forEach((entry, index) => {
         lanes.set(entry.id, { index, count: list.length });
@@ -538,27 +520,14 @@ export function edgeLanes(doc, nodeById) {
  */
 export function toFlowEdges(doc, options = {}) {
   const issues = options.issues || new Map();
-  // The first of an id, as findNode and findNetwork find it.
-  const nodeById = new Map();
-
-  for (const node of doc.nodes || []) {
-    if (!nodeById.has(node.id)) {
-      nodeById.set(node.id, node);
-    }
-  }
-
-  const networks = new Map();
-
-  for (const network of doc.networks || []) {
-    if (!networks.has(network.id)) {
-      networks.set(network.id, network);
-    }
-  }
-
+  const nodeById = new Map(doc.nodes.map((node) => [node.id, node]));
+  const networks = new Map(
+    doc.networks.map((network) => [network.id, network]),
+  );
   const styleOf = networkStyles(doc);
   const lanes = edgeLanes(doc, nodeById);
 
-  return (doc.edges || []).map((edge) => {
+  return doc.edges.map((edge) => {
     const shared = styleOf(edge.networkId);
     // A copy: the network's style is shared by its other connections.
     const style = LINE_STYLES.includes(edge.lineStyle)
@@ -572,7 +541,7 @@ export function toFlowEdges(doc, options = {}) {
     const target = nodeById.get(edge.targetNodeId);
     const network = networks.get(edge.networkId);
     const labelled =
-      edge.label && edge.label !== network?.name
+      edge.label && edge.label !== network.name
         ? `, labeled ${edge.label}`
         : '';
     const issue = issues.get(edge.id) || null;
@@ -585,13 +554,13 @@ export function toFlowEdges(doc, options = {}) {
       sourceHandle: edge.sourceHandleId || SWITCH_HANDLE_ID,
       targetHandle: edge.targetHandleId || SWITCH_HANDLE_ID,
       selected: false,
-      label: edge.label || network?.name || '',
+      label: edge.label || network.name,
       // Each device end names its interface, because two connections
       // between the same nodes differ only there.
       ariaLabel:
-        `Network ${network ? network.name : 'unassigned'} from ` +
-        `${source ? connectionEndLabel(source, edge.sourceHandleId) : edge.sourceNodeId} to ` +
-        `${target ? connectionEndLabel(target, edge.targetHandleId) : edge.targetNodeId}${labelled}`,
+        `Network ${network.name} from ` +
+        `${connectionEndLabel(source, edge.sourceHandleId)} to ` +
+        `${connectionEndLabel(target, edge.targetHandleId)}${labelled}`,
       // Vue Flow writes tabIndex in camel case, which an SVG element
       // ignores, so connections could never take focus. Like a node, a
       // connection is a toggle button, pressed while it is selected. It is
@@ -611,7 +580,7 @@ export function toFlowEdges(doc, options = {}) {
 }
 
 /** Normalizes a Vue Flow connection into a model one. A switch's bus handle is dropped. */
-export function fromFlowConnection(connection = {}) {
+export function fromFlowConnection(connection) {
   const normalizeHandle = (handle) =>
     !handle || handle === SWITCH_HANDLE_ID || handle === NEW_INTERFACE_HANDLE_ID
       ? null
@@ -653,7 +622,7 @@ const REVEAL_STEPS = 8;
  * center that keeps it in the pane and clear of overlays, else the point that
  * hides the least of it.
  */
-export function freeSpot(pane, width, height, overlays = []) {
+export function freeSpot(pane, width, height, overlays) {
   let best = null;
 
   for (let i = 0; i <= REVEAL_STEPS; i += 1) {
@@ -705,7 +674,7 @@ export function itemPoint(doc, { kind, id }) {
     return node ? nodePoint(node) : null;
   }
 
-  const edge = (doc.edges || []).find((entry) => entry.id === id);
+  const edge = doc.edges.find((entry) => entry.id === id);
   // Devices and switches, so nodePoint is their centre.
   const ends = [edge?.sourceNodeId, edge?.targetNodeId]
     .map((end) => end && findNode(doc, end))
@@ -746,7 +715,7 @@ export function nodeInDirection(doc, from, key, fromId) {
     return null;
   }
 
-  const nodes = doc.nodes || [];
+  const { nodes } = doc;
   const at = fromId ? nodes.findIndex((node) => node.id === fromId) : -1;
   const forward = key === 'ArrowRight' || key === 'ArrowDown';
   let best = null;
@@ -788,7 +757,7 @@ export function nodeInDirection(doc, from, key, fromId) {
 export function nearestNode(doc, point) {
   let best = null;
 
-  for (const node of doc.nodes || []) {
+  for (const node of doc.nodes) {
     const at = nodePoint(node);
     const distance = Math.hypot(at.x - point.x, at.y - point.y);
 
@@ -805,7 +774,7 @@ export function nearestNode(doc, point) {
  * connections, in document order with wrap, or null for none.
  */
 export function connectionStep(doc, nodeId, edgeId, step) {
-  const edges = (doc.edges || []).filter(
+  const edges = doc.edges.filter(
     (edge) => edge.sourceNodeId === nodeId || edge.targetNodeId === nodeId,
   );
 

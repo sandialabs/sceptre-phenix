@@ -272,6 +272,10 @@ describe('the one shape of an issue', () => {
       message: 'topology t names a Builder file',
     });
     expect(toIssue(null, 'bogus')).toEqual({ severity: 'error', message: '' });
+    expect(toIssue({ message: 500 })).toEqual({
+      severity: 'error',
+      message: '',
+    });
   });
 
   test('an issue of the editor’s checks has its level as its severity', () => {
@@ -592,6 +596,12 @@ describe('the lists of checks', () => {
     expect(goToName(duplicate)).toBe(
       'Go to device alpha #2: duplicate hostname "alpha" (also device alpha #1)',
     );
+    expect(goToName(server)).toBe('Go to: experiment publication failed');
+
+    // A server issue may name an element by its id alone.
+    expect(
+      issueEntries(doc, [{ message: 'too slow', nodeId: bravo.id }]),
+    ).toMatchObject([{ element: 'Device alpha #2', text: 'too slow' }]);
   });
 
   test('group errors before warnings, each in node, connection, then diagram order', () => {

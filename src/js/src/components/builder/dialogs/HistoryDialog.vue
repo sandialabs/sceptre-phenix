@@ -61,7 +61,7 @@
             <tbody>
               <tr
                 v-for="{ entry, index } in rows"
-                :key="entry.id || index"
+                :key="entry.id"
                 :class="{ 'is-current': entry.current }"
                 data-testid="history-row">
                 <td class="builder-history__compare">
@@ -567,15 +567,11 @@
 
   useKeepOpenForTip(() => Boolean(tip.value));
 
+  onBeforeUnmount(() => resizing?.disconnect());
+
   // The dialog closes once the snapshot is restored, or once the page alert
   // says why it could not be. A second press meanwhile does nothing, and a
   // dialog closed meanwhile leaves the view's next dialog alone.
-  let open = true;
-  onBeforeUnmount(() => {
-    open = false;
-    resizing?.disconnect();
-  });
-
   async function restore(entry) {
     if (busy.value || entry.current) {
       return;
@@ -588,9 +584,7 @@
     } finally {
       restoring.value = '';
     }
-    if (open) {
-      emit('close');
-    }
+    emit('close');
   }
 
   // --- deleting --------------------------------------------------------
@@ -629,10 +623,6 @@
       deleting.value = '';
     }
 
-    if (!open) {
-      return;
-    }
-
     if (result.deleted) {
       deleted.value = `Deleted ${name}.`;
     } else if (result.message) {
@@ -642,10 +632,7 @@
     await nextTick();
 
     // A snapshot still listed keeps focus on its Delete.
-    const buttons = [
-      ...(tableEl.value?.querySelectorAll('[data-testid="history-delete"]') ||
-        []),
-    ];
+    const buttons = dialog.querySelectorAll('[data-testid="history-delete"]');
     const kept = rows.value.findIndex((item) => item.entry.id === entry.id);
     const next = result.deleted
       ? buttons[row] || buttons[row - 1]

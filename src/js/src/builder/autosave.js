@@ -124,7 +124,7 @@ export function sameHead(a, b) {
  * already stored from an earlier delivery whose answer was lost. Else null.
  * A snapshot matches by its op id, a cursor move by its target and count.
  */
-function alreadyStored(op, envelope, confirmed, target = '') {
+function alreadyStored(op, envelope, confirmed, target) {
   const head = headOf(envelope);
 
   if (!envelope?.etag || !head) {
@@ -351,11 +351,11 @@ export function serverCopyOf(envelope) {
  * Creates the autosave queue. onConflict gets the server copy (see
  * serverCopyOf). tabs is builderTabs in tabs.js.
  */
-export function createAutosave(options = {}) {
+export function createAutosave(options) {
   const {
     api,
     store,
-    actor = '',
+    actor,
     now = () => new Date().toISOString(),
     tabs = null,
   } = options;
@@ -370,10 +370,7 @@ export function createAutosave(options = {}) {
     clear: options.clearTimeout || ((handle) => clearTimeout(handle)),
   };
 
-  const isOnline =
-    options.isOnline ||
-    (() =>
-      typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+  const isOnline = options.isOnline || (() => navigator.onLine !== false);
 
   let state = { ...initialState(), online: isOnline() };
   let record = null;
@@ -464,7 +461,7 @@ export function createAutosave(options = {}) {
       },
       // This user's records of the draft, but this tab's.
       records: async () =>
-        ((await store?.all?.()) || []).filter(
+        (await store.all()).filter(
           (item) =>
             item.actor === actor &&
             item.draftId === draftId &&
@@ -568,10 +565,6 @@ export function createAutosave(options = {}) {
   // and an empty queue removes its record. A save that settles after dispose
   // is still recorded, so a reopened draft does not replay it on a stale ETag.
   const persist = async () => {
-    if (!record || !store) {
-      return;
-    }
-
     const { key } = record;
 
     record.updatedAt = now();
@@ -704,10 +697,6 @@ export function createAutosave(options = {}) {
   };
 
   const scheduleRetry = () => {
-    if (disposed) {
-      return;
-    }
-
     cancelRetry();
 
     const delay = RETRY_DELAYS[Math.min(retries, RETRY_DELAYS.length - 1)];
@@ -837,11 +826,6 @@ export function createAutosave(options = {}) {
       while (record.queue.length > 0) {
         if (disposed) {
           return state;
-        }
-
-        if (dropRejected()) {
-          await persist();
-          continue;
         }
 
         const op = record.queue[0];
@@ -1000,8 +984,8 @@ export function createAutosave(options = {}) {
         }
 
         if (!fresh?.etag || !sameHead(headOf(fresh), record.serverHead)) {
-          throw Object.assign(new Error(error?.message || 'conflict'), {
-            response: error?.response,
+          throw Object.assign(new Error(error.message), {
+            response: error.response,
             lastModifiedBy: fresh?.draft?.lastModifiedBy || '',
             // The draft as read, for the store to merge (see onConflict).
             server: serverCopyOf(fresh),
@@ -1104,20 +1088,15 @@ export function createAutosave(options = {}) {
       const explicit = draft.entries !== undefined || draft.queue !== undefined;
 
       if (!draft.key) {
-        const own =
-          explicit || !store
-            ? draft
-            : await store.get(key).catch(() => undefined);
+        connect(draft.draftId, explicit ? draft : await store.get(key));
 
-        connect(draft.draftId, own);
-
-        if (!explicit && coordinator && store) {
+        if (!explicit && coordinator) {
           await takeClosedQueue(key);
         }
       }
 
       // Read either way: what the store holds is not written again.
-      const existing = store ? (await store.get(key)) || null : null;
+      const existing = (await store.get(key)) || null;
       const hasPending = !explicit && (existing?.queue || []).length > 0;
 
       record = {
@@ -1141,9 +1120,7 @@ export function createAutosave(options = {}) {
       // removed after that.
       const merged = Boolean(existing?.fromUnload);
 
-      copiedOps = merged
-        ? new Set((existing.queue || []).map((op) => op.opId))
-        : null;
+      copiedOps = merged ? new Set(existing.queue.map((op) => op.opId)) : null;
       stored = new Set(
         merged ? [] : (existing?.entries || []).map((entry) => entry.id),
       );
@@ -1168,10 +1145,6 @@ export function createAutosave(options = {}) {
 
     /** Reads this tab's stored record of a draft after an interruption. Call it once attached. */
     async recover(draftId) {
-      if (!store) {
-        return null;
-      }
-
       const found = await store.get(ownKey(draftId));
 
       return found || null;
@@ -1322,7 +1295,7 @@ export function createAutosave(options = {}) {
 
       cancelRetry();
       record.etag = etag;
-      record.serverHead = head || null;
+      record.serverHead = head;
       record.entries = entries.map((entry) => ({
         id: entry.id,
         label: entry.label,
@@ -1617,8 +1590,8 @@ export function createAutosave(options = {}) {
      * Sends states and saves to other callbacks, and tells other tabs whether the
      * draft is open here. A closed draft saves on in the background (leave.js).
      */
-    observe(callbacks = {}, { open = true } = {}) {
-      onState = callbacks.onState || (() => {});
+    observe(callbacks, { open = true } = {}) {
+      onState = callbacks.onState;
       onDraft = callbacks.onDraft || (() => {});
       onConflict = callbacks.onConflict || (() => {});
       coordinator?.setOpen(open);
@@ -1644,8 +1617,8 @@ export function createAutosave(options = {}) {
      * Listens for reconnects, so an offline queue empties at once, and for the
      * page closing (see keepForUnload).
      */
-    listen(target = typeof window === 'undefined' ? null : window) {
-      if (!target || detachOnline) {
+    listen(target = window) {
+      if (detachOnline) {
         return () => {};
       }
 

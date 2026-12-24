@@ -2474,6 +2474,44 @@ test.describe('Builder inspector', () => {
         });
     });
 
+    await test.step('the headings of lists and of Position show what they are for, under the pointer or with focus', async () => {
+      const tip = builder.inspector.getByTestId('inspector-tooltip-text');
+      const away = page.getByRole('heading', { name: 'Nodes & Objects' });
+      const legend = (title) =>
+        section.locator('legend .array-list-label', {
+          hasText: new RegExp(`^${title}$`),
+        });
+
+      await away.hover();
+      await expect(tip).toHaveCount(0);
+      for (const [heading, text] of [
+        [legend('miniccc Commands'), /^minimega command and control \(cc\) /],
+        [legend('Labels'), /label/i],
+        [
+          builder.inspector.getByRole('heading', { name: 'Position' }),
+          'X and Y are in canvas pixels.',
+        ],
+      ]) {
+        await heading.hover();
+        await expect.soft(tip).toHaveText(text);
+        await away.hover();
+        await expect(tip).toHaveCount(0);
+      }
+
+      // Shift+Tab comes to the heading's button from the first label's name,
+      // and Tab leaves it for that field, which has no tooltip.
+      const name = map('Labels').getByLabel('Label 1 Name');
+      await name.focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect
+        .soft(map('Labels').getByRole('button', { name: /^Labels/ }))
+        .toBeFocused();
+      await expect.soft(tip).toHaveText(/label/i);
+      await page.keyboard.press('Tab');
+      await expect(name).toBeFocused();
+      await expect(tip).toHaveCount(0);
+    });
+
     expectNoFatal(issues);
   });
 
@@ -3748,6 +3786,24 @@ test.describe('Node Editor', () => {
       await expectDialogUnscrolled();
     });
 
+    await test.step('in a window too short for the last section, scrolling to the end marks that section', async () => {
+      const marked = toc.locator('[aria-current="location"]');
+
+      await toc.getByRole('button', { name: 'General', exact: true }).click();
+      await expect(marked).toHaveText('General');
+      await page.setViewportSize({ width: 1440, height: 250 });
+      await fields.hover();
+      await page.mouse.wheel(0, 100000);
+      await expect(marked).toHaveText('Position');
+      const position = await fields
+        .locator('[data-testid="inspector-position"]')
+        .boundingBox();
+      expect
+        .soft(position.y, 'the section starts above the fields in view')
+        .toBeLessThan((await fields.boundingBox()).y);
+      await page.setViewportSize({ width: 1440, height: 1100 });
+    });
+
     await test.step('a collapsed section with an error says so, and Apply or going to the error expands it', async () => {
       await fillField(vcpus, '0');
       await hardware.click();
@@ -3908,6 +3964,35 @@ test.describe('Node Editor', () => {
       await expect(hardware).toHaveAttribute('aria-expanded', 'true');
     });
 
+    await test.step('with all the fields that a search shows in view, the section gone to stays marked as the search changes', async () => {
+      const marked = toc.locator('[aria-current="location"]');
+
+      await search.fill('typ');
+      await expect(sections).toHaveText(['General', 'Hardware']);
+      await expect
+        .poll(() =>
+          fields.evaluate((box) => box.scrollHeight - box.clientHeight),
+        )
+        .toBeLessThanOrEqual(2);
+      await expect.soft(marked).toHaveText('General');
+      await toc.getByRole('button', { name: 'Hardware', exact: true }).click();
+      await expect(marked).toHaveText('Hardware');
+
+      // The fields are watched again after each change of the search, which
+      // tells the table of contents within a few frames.
+      await search.fill('type');
+      await expect.soft(results).toBeVisible();
+      await page.evaluate(async () => {
+        for (let frame = 0; frame < 5; frame += 1) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+      });
+      await expect(sections).toHaveText(['General', 'Hardware']);
+      expect.soft(await marked.textContent()).toMatch(/^\s*Hardware\s*$/);
+      await search.press('Escape');
+      await expect(search).toHaveValue('');
+    });
+
     await test.step('a section header stays at the top of the fields as they scroll, and a field under it is scrolled clear as it takes focus', async () => {
       // A shorter window, so that the fields scroll far enough.
       await page.setViewportSize({ width: 1440, height: 800 });
@@ -3996,6 +4081,29 @@ test.describe('Node Editor', () => {
           'no sideways scroll',
         )
         .toBe(true);
+    });
+
+    await test.step('there, a field that takes focus is clear of the header of More Settings, which takes several lines', async () => {
+      const header = fields.locator('.inspector-section__summary');
+      const bottom = (box) => box.y + box.height;
+
+      await header.click();
+      await fields.getByRole('button', { name: 'Add label' }).focus();
+      // Up through the fields, each at first out of view above.
+      for (let step = 0; step < 6; step += 1) {
+        await page.keyboard.press('Shift+Tab');
+        await expect
+          .poll(
+            async () => {
+              const focused = await fields.locator(':focus').boundingBox();
+
+              return focused.y - bottom(await header.boundingBox());
+            },
+            { message: 'the field is below the header' },
+          )
+          .toBeGreaterThanOrEqual(0);
+        await expect(fields.locator(':focus')).toBeInViewport({ ratio: 0.95 });
+      }
       await page.setViewportSize({ width: 1440, height: 1100 });
     });
 

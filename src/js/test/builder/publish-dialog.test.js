@@ -36,12 +36,14 @@ function diagram({ publishable }) {
     : doc;
 }
 
-// Opens the dialog in the page. `setup` changes the store first, and
-// `previewPublish` answers each dry run.
+// Opens the dialog in the page. `setup` changes the store first,
+// `previewPublish` answers each dry run, and `sources` reads the configs.
 function open({
   publishable = true,
   setup = () => {},
   previewPublish = async () => null,
+  sources = async () => {},
+  props = {},
 } = {}) {
   const pinia = createPinia();
   const store = useBuilderStore(pinia);
@@ -49,12 +51,13 @@ function open({
   store.doc = diagram({ publishable });
   setup(store);
 
-  vi.spyOn(store, 'fetchSources').mockResolvedValue(store.sources);
+  vi.spyOn(store, 'fetchSources').mockImplementation(sources);
   vi.spyOn(store, 'fetchDocuments').mockResolvedValue([]);
   vi.spyOn(store, 'previewPublish').mockImplementation(previewPublish);
 
   const wrapper = mount(PublishDialog, {
     attachTo: document.body,
+    props,
     global: { plugins: [pinia] },
   });
 
@@ -301,6 +304,22 @@ describe('what publishing changes', () => {
     expect(text).not.toContain('has no VLAN');
   });
 
+  test('a refusal without a code names its element alone', async () => {
+    const { wrapper, store } = open();
+    const { id } = store.doc.nodes.find((node) => node.device);
+
+    store.publishIssues = [
+      { severity: 'error', message: 'the image is gone', nodeId: id },
+    ];
+    await flushPromises();
+
+    const refusal = byId(wrapper, 'publish-refusal');
+
+    expect(byId(refusal, 'issue-element').text()).toContain('alpha');
+    expect(byId(refusal, 'issue-code').exists()).toBe(false);
+    expect(byId(refusal, 'issue-go-to').exists()).toBe(true);
+  });
+
   test('a problem only the server finds is listed once after a refused Publish, whichever answer came first', async () => {
     const missing = {
       code: 'publish.scenario.missing',
@@ -373,6 +392,96 @@ describe('what publishing changes', () => {
       wrapper.unmount();
     }
   });
+});
+
+describe('a publish that is not sent', () => {
+  // A dialog over a saved draft with a valid name, whose list of configs is
+  // still being read.
+  async function waiting() {
+    const list = deferred();
+    const opened = open({ setup: savedDraft, sources: () => list.promise });
+
+    vi.spyOn(opened.store, 'publish').mockResolvedValue(null);
+    await byId(opened.wrapper, 'publish-name').setValue('lab');
+
+    return { ...opened, list };
+  }
+
+  test('Publish waits for the list of configs, and two submits send one', async () => {
+    const { wrapper, store, list } = await waiting();
+
+    await wrapper.get('form').trigger('submit');
+    await wrapper.get('form').trigger('submit');
+    expect(store.publish).not.toHaveBeenCalled();
+    expect(byId(wrapper, 'publish-submit').attributes('aria-busy')).toBe(
+      'true',
+    );
+
+    list.resolve();
+    await flushPromises();
+    expect(store.publish).toHaveBeenCalledOnce();
+  });
+
+  test('a dialog closed while it waits for the list publishes nothing', async () => {
+    const { wrapper, store, list } = await waiting();
+
+    await wrapper.get('form').trigger('submit');
+    wrapper.unmount();
+    list.resolve();
+    await flushPromises();
+    expect(store.publish).not.toHaveBeenCalled();
+  });
+
+  test('a read-only diagram is neither saved nor previewed, and Publish is unavailable', async () => {
+    const saveNow = vi.fn(async () => {});
+    const { wrapper, store } = open({
+      setup: (builder) => {
+        savedDraft(builder);
+        builder.readOnly = true;
+        builder.saveNow = saveNow;
+      },
+    });
+
+    await flushPromises();
+    expect(section(wrapper).exists()).toBe(false);
+    expect(byId(wrapper, 'publish-submit').attributes()).toHaveProperty(
+      'disabled',
+    );
+    expect(store.previewPublish).not.toHaveBeenCalled();
+    expect(saveNow).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['', false, { status: 'conflict', pending: 1 }],
+    ['', true, { status: 'saved', pending: 0 }],
+    [' Open the draft to resolve it.', true, { status: 'saved', pending: 1 }],
+    [' Open the draft to resolve it.', true, { status: 'error', pending: 0 }],
+  ])(
+    'a refusal ends with "%s" (drafts page: %s, queue: %o)',
+    async (ending, landing, state) => {
+      const { wrapper, store } = open({
+        setup: savedDraft,
+        props: { landing },
+      });
+
+      vi.spyOn(store, 'publish').mockImplementation(async () => {
+        store.saveState = { ...store.saveState, ...state };
+        store.setError('Could not publish the diagram.');
+
+        return null;
+      });
+      await byId(wrapper, 'publish-name').setValue('lab');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+
+      expect(byId(wrapper, 'publish-error').text()).toBe(
+        `Could not publish the diagram.${ending}`,
+      );
+      expect(
+        byId(wrapper, 'publish-submit').attributes('aria-busy'),
+      ).toBeUndefined();
+    },
+  );
 });
 
 describe('a publication that fails part way', () => {
@@ -731,6 +840,37 @@ describe('the name of a config this draft may update', () => {
     await field.setValue('other');
 
     expect(byId(wrapper, 'publish-name-suggestion').exists()).toBe(true);
+  });
+
+  test('an update asks first, and two presses of the confirmation send it once', async () => {
+    const { wrapper, store } = open({
+      setup: (builder) => {
+        savedDraft(builder);
+        imported(builder);
+      },
+    });
+
+    vi.spyOn(store, 'publish').mockResolvedValue(null);
+    await flushPromises();
+    await byId(wrapper, 'publish-name').setValue('riverside-water');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(store.publish).not.toHaveBeenCalled();
+
+    const accept = byId(wrapper, 'confirm-accept').element;
+
+    accept.click();
+    accept.click();
+    await flushPromises();
+    expect(store.publish).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        topology: expect.objectContaining({
+          name: 'riverside-water',
+          action: 'update',
+        }),
+      }),
+    );
+    expect(byId(wrapper, 'confirm-accept').exists()).toBe(false);
   });
 
   test('a button sets the experiment name the draft published to', async () => {

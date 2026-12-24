@@ -597,7 +597,7 @@
       return null;
     }
 
-    return noteProblem(row) ? (row.saved ?? null) : row.text;
+    return noteProblem(row) ? row.saved : row.text;
   }
 
   // The rows follow the diagram's notes. Rows that already put in what the
@@ -676,19 +676,12 @@
   function deleteNote(index) {
     const [removed] = rows.value.splice(index, 1);
 
-    if (removed) {
-      noteBoxes.delete(removed.key);
-    }
-
+    noteBoxes.delete(removed.key);
     writeNotes();
     keepFocus(index);
   }
 
   async function addNote() {
-    if (notesFull.value) {
-      return;
-    }
-
     const row = { key: (nextKey += 1), text: '', saved: null };
 
     rows.value.push(row);
@@ -735,11 +728,8 @@
   }
 
   onMounted(() => {
-    if (typeof ResizeObserver !== 'undefined') {
-      resizing = new ResizeObserver(measure);
-      boxes.forEach((element) => resizing.observe(element));
-    }
-
+    resizing = new ResizeObserver(measure);
+    boxes.forEach((element) => resizing.observe(element));
     measure();
   });
 

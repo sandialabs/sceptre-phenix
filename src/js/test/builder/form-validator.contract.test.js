@@ -71,12 +71,19 @@ describe('field names', () => {
       label: 'VLAN',
       context: 'Interface 1',
     });
+    // A field that no branch has is named by its key.
+    expect(fieldLabel(device, 'spec.network.interfaces.0.new_field')).toEqual({
+      label: 'New Field',
+      context: 'Interface 1',
+    });
   });
 
   test('singular item nouns keep acronyms', () => {
     expect(itemNoun('Drives')).toBe('drive');
     expect(itemNoun('C2 dependencies')).toBe('C2 dependency');
     expect(itemNoun('Area networks')).toBe('area network');
+    // A list without a title.
+    expect(itemNoun('')).toBe('item');
   });
 });
 
@@ -150,9 +157,20 @@ describe('plain-language errors', () => {
   // Each row: an ajv error (keyword, params, parent schema) and its message.
   test.each([
     [
+      { keyword: 'minLength', params: { limit: 2 } },
+      'must be at least 2 characters',
+    ],
+    [
       { keyword: 'maxLength', params: { limit: 8 } },
       'must be at most 8 characters',
     ],
+    // The schema of a newer server may have a pattern or a format of its own.
+    [
+      { keyword: 'pattern', params: { pattern: '^x' } },
+      'is not in the expected format',
+    ],
+    [{ keyword: 'format', params: { format: 'date' } }, 'must be a valid date'],
+    [{ keyword: 'enum' }, 'must be one of the listed options'],
     [
       {
         keyword: 'minimum',
@@ -224,6 +242,14 @@ describe('plain-language errors', () => {
     const error = { instancePath: '/count', ...fields };
 
     expect(errorMessage(error, schema)).toBe(`Count ${text}`);
+  });
+
+  test('an error of the whole form names no field', () => {
+    const [error] = errorsFor(network, 'EXP');
+
+    expect(errorMessage(error, network)).toBe(
+      'This field must be a group of fields',
+    );
   });
 
   // The Inspector checks the text phenix parses (see SPEC_FORMATS in
@@ -315,6 +341,20 @@ describe('plain-language errors', () => {
         message: 'Hostname cannot be empty',
       },
     ]);
+    // An error of any other kind comes last.
+    expect(
+      fieldErrors(
+        [
+          { keyword: 'x-prime', instancePath: '/hostname' },
+          {
+            keyword: 'type',
+            instancePath: '/hostname',
+            params: { type: 'string' },
+          },
+        ],
+        device,
+      ).map((error) => error.message),
+    ).toEqual(['Hostname must be text']);
     expect(fieldErrors(undefined, device)).toEqual([]);
   });
 
@@ -363,6 +403,30 @@ describe('plain-language errors', () => {
     expect(closestBranch(createFormValidator(), branches, undefined)).toBe(
       undefined,
     );
+  });
+
+  // ajv names the error of a branch by the definition the branch refers to,
+  // so there is no branch to choose: the field says it matches none.
+  test('a oneOf without errors of its own branches is one error of the field', () => {
+    const disk = (oneOf) => ({
+      $defs: { path: { type: 'string', minLength: 3 } },
+      properties: { disk: { title: 'Disk', oneOf } },
+    });
+    const messages = (oneOf, value) => {
+      const schema = disk(oneOf);
+
+      return fieldErrors(errorsFor(schema, { disk: value }), schema).map(
+        ({ path, label }) => [path, label],
+      );
+    };
+
+    expect(messages([{ $ref: '#/$defs/path' }], 'a')).toEqual([
+      ['disk', 'Disk'],
+    ]);
+    // Two branches match.
+    expect(messages([{ type: 'string' }, { minLength: 1 }], 'a')).toEqual([
+      ['disk', 'Disk'],
+    ]);
   });
 });
 
@@ -432,6 +496,15 @@ describe('errors that count against a working copy', () => {
     ]);
     // Nothing edited, nothing counts.
     expect(edit(() => {})).toEqual({ errors: [], fields: [] });
+  });
+
+  test('every error counts when the element had none', () => {
+    const valid = deviceData();
+    const data = { ...valid, hostname: 'web 01' };
+
+    expect(
+      messages(workingCopyErrors(createFormValidator(), device, data, valid)),
+    ).toEqual(['Hostname cannot contain spaces']);
   });
 
   test('an edit elsewhere is not held back by them', () => {

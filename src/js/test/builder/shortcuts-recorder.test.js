@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 
 import BuilderShortcuts from '@/components/builder/BuilderShortcuts.vue';
+import { COUNT_DELAY_MS } from '@/builder/announce.js';
 import { commandKeys } from '@/builder/commands.js';
 import {
   keymapState,
@@ -22,6 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   setPlatform(null);
   localStorage.clear();
   loadShortcutSettings(memoryStorage());
@@ -114,15 +116,26 @@ describe('the shortcut sheet', () => {
   test('the filter narrows the rows, and their count is said once typing pauses', async () => {
     const wrapper = open();
     const filter = wrapper.get('[data-testid="shortcuts-filter"]');
+    const pause = () => vi.advanceTimersByTimeAsync(COUNT_DELAY_MS);
 
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await filter.setValue('undo');
-    await vi.waitFor(() => expect(status(wrapper)).toBe('1 shortcut'));
+    expect(status(wrapper)).toBe('');
+    await pause();
+    expect(status(wrapper)).toBe('1 shortcut');
+
+    // The customization lists commands, which may have no shortcut.
+    await wrapper.get('[data-testid="shortcuts-customize"]').trigger('click');
+    await filter.setValue('snap to grid');
+    await pause();
+    expect(status(wrapper)).toBe('1 command');
 
     await filter.setValue('qqzz');
     expect(wrapper.get('[data-testid="shortcuts-empty"]').text()).toBe(
       'Nothing matches “qqzz”.',
     );
-    await vi.waitFor(() => expect(status(wrapper)).toBe('Nothing matches.'));
+    await pause();
+    expect(status(wrapper)).toBe('Nothing matches.');
   });
 
   test('the single-key switch turns the one-key shortcuts off and on', async () => {
@@ -206,6 +219,29 @@ describe('the key recorder', () => {
     ).toBe('No shortcut');
   });
 
+  test('a key taken from a command that has another leaves it the other, and Keep keeps a free one', async () => {
+    const wrapper = await customizing();
+
+    await change(wrapper, 'view.snapToGrid');
+    await record(wrapper, 'y', 'KeyY', { ctrlKey: true });
+    await wrapper.get('[data-testid="shortcut-take"]').trigger('click');
+    await flushPromises();
+    expect(status(wrapper)).toBe(
+      'Snap to grid now uses Ctrl+Y. Redo keeps Ctrl+Shift+Z.',
+    );
+    expect(commandKeys('edit.redo')).toEqual(['Mod+Shift+Z']);
+
+    await change(wrapper, 'view.snapToGrid');
+    await record(wrapper, 'J', 'KeyJ', { altKey: true, shiftKey: true });
+    await wrapper.get('[data-testid="shortcut-keep"]').trigger('click');
+    await flushPromises();
+    expect(commandKeys('view.snapToGrid')).toEqual(['Alt+Shift+J']);
+    expect(document.activeElement).toBe(
+      rowOf(wrapper, 'view.snapToGrid').get('[data-testid="shortcut-change"]')
+        .element,
+    );
+  });
+
   test('a key the browser keeps marks the recorder as invalid, with an error', async () => {
     const wrapper = await customizing();
 
@@ -221,6 +257,16 @@ describe('the key recorder', () => {
     const wrapper = await customizing();
 
     await change(wrapper, 'view.snapToGrid');
+    recorder(wrapper).element.value = 'é';
+    await recorder(wrapper).trigger('input');
+    expect(recorder(wrapper).element.value).toBe('');
+
+    // The keys of a composition are not the shortcut.
+    for (const composing of [{ isComposing: true }, { keyCode: 229 }]) {
+      await record(wrapper, 'j', 'KeyJ', { altKey: true, ...composing });
+    }
+    expect(recorderSays(wrapper).text()).toBe('');
+
     await record(wrapper, 'Enter', 'Enter');
     expect(status(wrapper)).toBe(
       'Press the new shortcut for Snap to grid first, or Escape to cancel.',
@@ -346,5 +392,25 @@ describe('the key recorder', () => {
     expect(commandKeys('view.snapToGrid')).toEqual([]);
     expect(keymapState.overrides).toEqual({});
     expect(resetAll.attributes('aria-disabled')).toBe('true');
+
+    // Single-key shortcuts are on again, so nothing is said of them.
+    await wrapper.get('[data-testid="shortcuts-single-keys"]').trigger('click');
+    await row().get('[data-testid="shortcut-remove"]').trigger('click');
+    await resetAll.trigger('click');
+    expect(status(wrapper)).toBe('Every shortcut is back to its default.');
+  });
+
+  test('Reset of a command with no shortcut of its own leaves it none', async () => {
+    const wrapper = await customizing();
+
+    await change(wrapper, 'view.snapToGrid');
+    await record(wrapper, 'J', 'KeyJ', { altKey: true, shiftKey: true });
+    await record(wrapper, 'Enter', 'Enter');
+    await flushPromises();
+    await rowOf(wrapper, 'view.snapToGrid')
+      .get('[data-testid="shortcut-reset"]')
+      .trigger('click');
+    expect(status(wrapper)).toBe('Snap to grid has no shortcut again.');
+    expect(commandKeys('view.snapToGrid')).toEqual([]);
   });
 });

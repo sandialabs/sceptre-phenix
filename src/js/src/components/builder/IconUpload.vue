@@ -144,9 +144,7 @@
   }
 
   function srcOf(icon) {
-    const key = isIconName(icon?.name) ? icon.name : 'new-icon';
-
-    return iconSrc(key, { [key]: icon });
+    return iconSrc('new-icon', { 'new-icon': icon });
   }
 
   function chooseFile() {
@@ -172,10 +170,6 @@
 
     try {
       const icon = await props.rasterize(file);
-
-      if (closed) {
-        return;
-      }
 
       adding.value = { data: icon.data };
       uploadNameText.value = icon.name;

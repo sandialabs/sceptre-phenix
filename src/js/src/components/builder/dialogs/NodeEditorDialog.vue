@@ -359,10 +359,6 @@
   // edits as one undo step (see saveUnapplied in BuilderInspector.vue).
   // Returns the fields it cannot save, or null.
   function saveUnapplied() {
-    if (viewing.value) {
-      return null;
-    }
-
     const field = document.activeElement;
 
     if (isTextEntry(field) && body.value?.contains(field)) {
@@ -438,7 +434,7 @@
 
       return {
         key: element.dataset.outline,
-        label: element.dataset.outlineLabel || '',
+        label: element.dataset.outlineLabel,
         count: count === undefined ? undefined : Number(count),
         errors: element.dataset.outlineErrors === 'true',
         depth,
@@ -482,11 +478,6 @@
   // then.
   function markActive() {
     const box = body.value;
-
-    if (!box) {
-      return;
-    }
-
     const rect = box.getBoundingClientRect();
 
     if (box.scrollHeight <= box.clientHeight + 2) {
@@ -634,7 +625,7 @@
       return;
     }
 
-    const elements = [...(body.value?.querySelectorAll(PARTS) || [])];
+    const elements = [...body.value.querySelectorAll(PARTS)];
     const index = new Map(elements.map((element, at) => [element, at]));
     const { states, count } = searchFields(
       elements.map((element) => ({
@@ -664,8 +655,8 @@
 
   watch(searching, (now) => {
     if (now) {
-      saved = inspector.value?.collapsedState() ?? null;
-      inspector.value?.expandAll();
+      saved = inspector.value.collapsedState();
+      inspector.value.expandAll();
     } else if (saved) {
       inspector.value?.restoreCollapsed(saved);
       saved = null;

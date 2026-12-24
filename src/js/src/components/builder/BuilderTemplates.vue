@@ -616,16 +616,7 @@
     }
 
     // The tab counts only the library's templates. Show lists the others.
-    const elsewhere =
-      mine.value &&
-      (listFor(SHOW_BUILTIN)?.templates.length ||
-        choices.value.preloadedCollections.length);
-
-    return `The library has no templates. Select New template to make one.${
-      elsewhere
-        ? ' Built-in templates and server collections are under Show.'
-        : ''
-    }`;
+    return 'The library has no templates. Select New template to make one. Built-in templates and server collections are under Show.';
   });
 
   // What the row above the list and an export of the selection call it.
@@ -767,10 +758,6 @@
   function addToCollection(item) {
     const templates = selection.selected;
 
-    if (!templates.length || busy.value) {
-      return;
-    }
-
     if (item.id === NEW_COLLECTION) {
       emit('collection', {
         templateIds: templates.map((template) => template.id),
@@ -780,10 +767,6 @@
     }
 
     const target = collections.value.find((entry) => entry.id === item.id);
-
-    if (!target) {
-      return;
-    }
 
     // Those it does not hold yet: the others stay where they are.
     const joining = templates.filter(
@@ -1029,10 +1012,6 @@
   // Retry disappears after a successful read of the library. Focus then
   // moves to the tab and does not fall to the page.
   async function retry() {
-    if (loading.value) {
-      return;
-    }
-
     await store.fetchTemplates();
     await nextTick();
 

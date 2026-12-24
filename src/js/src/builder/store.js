@@ -260,9 +260,7 @@ async function forgetLocalDraft(id) {
 // The IDs of drafts with changes on this device that the server lacks, of any
 // user and tab. Clean up keeps away from them (see cleanUpStorage).
 async function unsentDraftIds() {
-  const records = await createDraftStore()
-    .all()
-    .catch(() => []);
+  const records = await createDraftStore().all();
 
   return new Set(
     records
@@ -676,8 +674,8 @@ function checkedMerge(doc) {
 
 // The selection with only what `doc` still holds.
 function keptSelection(selection, doc) {
-  const nodes = new Set((doc.nodes || []).map((node) => node.id));
-  const edges = new Set((doc.edges || []).map((edge) => edge.id));
+  const nodes = new Set(doc.nodes.map((node) => node.id));
+  const edges = new Set(doc.edges.map((edge) => edge.id));
 
   return {
     nodes: selection.nodes.filter((id) => nodes.has(id)),
@@ -1040,7 +1038,7 @@ export const useBuilderStore = defineStore('builder', {
             ?.experiment || ''
         : state.experiment,
     // The drafts the server can no longer read.
-    damagedDrafts: (state) => state.drafts.damaged || [],
+    damagedDrafts: (state) => state.drafts.damaged,
     // The newer snapshots that the next change removes, while the editor
     // shows a snapshot behind the newest (see newerSnapshots in
     // newerHistory.js), with the name of the draft the newest was saved as
@@ -1507,10 +1505,7 @@ export const useBuilderStore = defineStore('builder', {
      * Replaces the document. The payload is decoded strictly. An invalid one is
      * rejected with a message and is not repaired. Returns null on reject.
      */
-    setDocument(
-      payload,
-      { label = 'Diagram loaded', resetHistory = true, announce = true } = {},
-    ) {
+    setDocument(payload, { label = 'Diagram loaded', announce = true } = {}) {
       const { document, error } = openableDocument(payload);
 
       if (!document) {
@@ -1524,17 +1519,12 @@ export const useBuilderStore = defineStore('builder', {
       // A recovered local history can make the layout's entry current again.
       this.layoutRestore = null;
 
-      if (resetHistory) {
-        this.history.reset(document, label);
-        this.historyChanged();
-        this.openedSeq += 1;
+      this.history.reset(document, label);
+      this.historyChanged();
+      this.openedSeq += 1;
 
-        if (announce) {
-          this.announce(label);
-        }
-      } else {
-        // commit() announces the label.
-        this.commit(document, label);
+      if (announce) {
+        this.announce(label);
       }
 
       this.selection = emptySelection();
@@ -1709,11 +1699,7 @@ export const useBuilderStore = defineStore('builder', {
      * device left (see replayHistory). It skips operations the server holds,
      * and merges a queue based on an older ETag (see mergeConflict).
      */
-    async recoverLocalHistory(
-      serverETag = this.etag,
-      serverHead = null,
-      server = null,
-    ) {
+    async recoverLocalHistory(serverETag, serverHead = null, server = null) {
       if (!this.autosave) {
         return false;
       }
@@ -1748,7 +1734,7 @@ export const useBuilderStore = defineStore('builder', {
         this.serverHistory.map((snapshot) => [snapshot.id, snapshot]),
       );
       const opened = this.history.current();
-      const entries = (local.entries || []).map((entry) => {
+      const entries = local.entries.map((entry) => {
         const snapshotId = applied.snapshotIds.get(entry.id);
 
         return snapshotId
@@ -2105,7 +2091,7 @@ export const useBuilderStore = defineStore('builder', {
         return missing;
       }
 
-      const held = [...this.history.entries, ...(record.entries || [])].find(
+      const held = [...this.history.entries, ...record.entries].find(
         (entry) => entry.serverSnapshotId === id && entry.snapshot,
       );
 
@@ -2136,7 +2122,7 @@ export const useBuilderStore = defineStore('builder', {
      * autosave.js). The history drops the unsaved entries, which lack the other
      * editor's changes. If rebase throws, the editor state is restored.
      */
-    async saveMerged(merged, server, from, result = {}) {
+    async saveMerged(merged, server, from, result) {
       const { autosave } = this;
       const doc = settleIcons(merged, iconLibrary);
       const entries = [
@@ -2241,7 +2227,7 @@ export const useBuilderStore = defineStore('builder', {
      * saves nothing when the strict check refuses it or another merge runs. A
      * failed save keeps the review, so the user can try again.
      */
-    async saveMergeChoices(choices = {}) {
+    async saveMergeChoices(choices) {
       const { merge, autosave } = this;
 
       if (merge?.status === 'merging' || this.resolvingConflict) {
@@ -2439,7 +2425,7 @@ export const useBuilderStore = defineStore('builder', {
         // Until the list is read again, Publish must not offer to update it.
         this.sources = {
           ...this.sources,
-          topologies: (this.sources.topologies || []).filter(
+          topologies: this.sources.topologies.filter(
             (entry) =>
               (typeof entry === 'string' ? entry : entry?.name) !== name,
           ),
@@ -2470,7 +2456,7 @@ export const useBuilderStore = defineStore('builder', {
 
     // Saves each listed draft's server version as a Builder JSON file, with its
     // custom icons. Failures return with reasons and are not announced.
-    async downloadDrafts(items, { save, onProgress } = {}) {
+    async downloadDrafts(items, { save, onProgress }) {
       return downloadEach(
         items,
         async (item) =>
@@ -2481,7 +2467,7 @@ export const useBuilderStore = defineStore('builder', {
 
     // Saves each listed published diagram as a Builder JSON file, read as
     // readPublished reads it.
-    async downloadPublishedMany(items, { save, onProgress } = {}) {
+    async downloadPublishedMany(items, { save, onProgress }) {
       return downloadEach(
         items,
         async (item) => (await this.readPublished(item.id)).document,
@@ -2698,7 +2684,7 @@ export const useBuilderStore = defineStore('builder', {
       }
 
       return this.openPublishedDocument(this.published.id, {
-        document: this.published.read || this.doc,
+        document: this.published.read,
         digest: this.published.digest,
       });
     },
@@ -3091,10 +3077,7 @@ export const useBuilderStore = defineStore('builder', {
         }
 
         // setDocument announces the label.
-        const document = this.setDocument(envelope.document, {
-          label,
-          resetHistory: true,
-        });
+        const document = this.setDocument(envelope.document, { label });
         this.history.currentEntry().serverSnapshotId = snapshotId;
 
         return document;
@@ -3629,11 +3612,9 @@ export const useBuilderStore = defineStore('builder', {
         if (kind === 'missing' && !uploaded) {
           await this.fetchSources();
 
-          const listed = (
-            this.sources[
-              request.kind === 'experiment' ? 'experiments' : 'topologies'
-            ] || []
-          ).some(
+          const listed = this.sources[
+            request.kind === 'experiment' ? 'experiments' : 'topologies'
+          ].some(
             (entry) =>
               (typeof entry === 'string' ? entry : entry?.name) ===
               request.name,
@@ -3693,7 +3674,7 @@ export const useBuilderStore = defineStore('builder', {
      * config that holds one), for Upload. The open draft stays as it is.
      * Returns null when it fails, which `error` then says.
      */
-    async convertLegacy({ content, name = '' } = {}) {
+    async convertLegacy({ content, name = '' }) {
       this.clearError();
 
       try {
@@ -3731,10 +3712,10 @@ export const useBuilderStore = defineStore('builder', {
       const from = current || 'Untitled diagram';
       const included = this.summary.included;
       const name = uniqueName(`${configName(current) || 'diagram'}-combined`, [
-        ...(this.sources.topologies || []).map((entry) =>
+        ...this.sources.topologies.map((entry) =>
           typeof entry === 'string' ? entry : entry?.name,
         ),
-        ...(drafts || []).map((draft) => draft?.title),
+        ...drafts.map((draft) => draft?.title),
       ]);
       const { document, error } = openableDocument(
         combineIncluded(toRaw(this.doc), name),
@@ -3813,7 +3794,7 @@ export const useBuilderStore = defineStore('builder', {
       const from = metadataOf(doc).name || 'Untitled diagram';
       const name = copyName(
         from,
-        (drafts || []).map((draft) => draft?.title || draft?.name),
+        drafts.map((draft) => draft?.title || draft?.name),
       );
       const { document: copy, error } = openableDocument(
         duplicateDocument(toRaw(doc), name),
@@ -3876,7 +3857,7 @@ export const useBuilderStore = defineStore('builder', {
       const kind =
         result.node.kind === 'shape'
           ? kindLabel(result.node).toLowerCase()
-          : options.kind || 'device';
+          : options.kind;
       // A device made from a template of the library also adds a copy of
       // the template, linked to it, in the same step (see withLinkedCopy).
       const linked = withLinkedCopy(result.doc, options.fromTemplate);
@@ -3926,7 +3907,7 @@ export const useBuilderStore = defineStore('builder', {
      * not an edit, and is dropped.
      */
     moveNodes(moves, label) {
-      const changed = (moves || []).filter((move) => {
+      const changed = moves.filter((move) => {
         const node = findNode(this.doc, move.id);
 
         return (
@@ -3944,7 +3925,7 @@ export const useBuilderStore = defineStore('builder', {
         moveNodes(this.doc, changed),
         label ||
           (changed.length === 1
-            ? `Moved ${nodeLabel(findNode(this.doc, changed[0].id)) || 'node'}`
+            ? `Moved ${nodeLabel(findNode(this.doc, changed[0].id))}`
             : `Moved ${changed.length} nodes`),
       );
 
@@ -3964,7 +3945,7 @@ export const useBuilderStore = defineStore('builder', {
       const [only] = moves;
       const label =
         moves.length === 1
-          ? `Moved ${nodeLabel(findNode(this.doc, only.id)) || 'node'} to ` +
+          ? `Moved ${nodeLabel(findNode(this.doc, only.id))} to ` +
             `x ${only.position.x}, y ${only.position.y}`
           : `Moved ${moves.length} nodes ${nudgeDirection(dx, dy)}`;
 
@@ -4074,9 +4055,7 @@ export const useBuilderStore = defineStore('builder', {
       this.doc = gesture.base;
 
       if (gesture.kind === 'resize') {
-        return gesture.size
-          ? this.resizeNode(gesture.ids[0], gesture.size) !== null
-          : false;
+        return this.resizeNode(gesture.ids[0], gesture.size) !== null;
       }
 
       return this.nudgeNodes(gesture.ids, gesture.dx, gesture.dy);
@@ -4097,7 +4076,7 @@ export const useBuilderStore = defineStore('builder', {
       // Keyboard users cannot see the new size, so say it.
       return this.commit(
         resizeNode(this.doc, id, size),
-        `Resized ${nodeLabel(node) || 'node'} to ${size.width} by ${size.height}`,
+        `Resized ${nodeLabel(node)} to ${size.width} by ${size.height}`,
       );
     },
 
@@ -4125,7 +4104,7 @@ export const useBuilderStore = defineStore('builder', {
 
       return this.commit(
         updateNode(this.doc, id, { position, size }),
-        `Resized ${nodeLabel(node) || 'node'} to ${size.width} by ${size.height}`,
+        `Resized ${nodeLabel(node)} to ${size.width} by ${size.height}`,
       );
     },
 
@@ -4201,7 +4180,7 @@ export const useBuilderStore = defineStore('builder', {
         return null;
       }
 
-      const name = nodeLabel(findNode(this.doc, id)) || 'node';
+      const name = nodeLabel(findNode(this.doc, id));
       const group = nodeLabel(findNode(this.doc, parentId));
 
       return this.commit(
@@ -4312,7 +4291,7 @@ export const useBuilderStore = defineStore('builder', {
 
       // commit has said why it refused.
       if (!this.commit(result.doc, 'Connected nodes')) {
-        return { error: this.editRefusal || 'Not connected.' };
+        return { error: this.editRefusal };
       }
 
       this.announceAddresses(
@@ -4328,7 +4307,7 @@ export const useBuilderStore = defineStore('builder', {
     // Says what connections did to interface addresses (see connect in
     // model.js). An unaddressed static interface needs a typed address before
     // the Inspector applies its device.
-    announceAddresses(assigned, full, networkId, unaddressed = []) {
+    announceAddresses(assigned, full, networkId, unaddressed) {
       const named = (entry) =>
         `${entry.name} of ${findNode(this.doc, entry.nodeId)?.device?.hostname}`;
       const set = assigned.map(
@@ -4456,10 +4435,10 @@ export const useBuilderStore = defineStore('builder', {
 
       if (took) {
         this.announceAddresses(
-          result.assigned || [],
+          result.assigned,
           result.full,
           result.edges[0]?.networkId,
-          result.unaddressed || [],
+          result.unaddressed,
         );
       }
 
@@ -4598,7 +4577,7 @@ export const useBuilderStore = defineStore('builder', {
      * (see grouping.js) and lays them out as one commit (see makeGroups).
      * 'pattern' does nothing here: use autoGroupByPattern.
      */
-    async autoGroup(strategy = 'network') {
+    async autoGroup(strategy) {
       if (strategy === 'pattern') {
         return null;
       }
@@ -4670,10 +4649,6 @@ export const useBuilderStore = defineStore('builder', {
         console.error('Auto-group by name pattern failed.', error);
 
         return refused(new PatternError('worker').message);
-      }
-
-      if (signal?.aborted) {
-        return refused('');
       }
 
       // An edit, an undo or another document while the pattern ran. The
@@ -5179,7 +5154,7 @@ export const useBuilderStore = defineStore('builder', {
 
       // One pass over the document, whatever the number of nodes asked for.
       const asked = new Set(nodeIds);
-      const nodes = (this.doc?.nodes || []).filter(
+      const nodes = this.doc.nodes.filter(
         (node) => asked.has(node.id) && LAYER_KINDS.includes(node.kind),
       );
       const kept = nodes.filter((node) => includedReason(node));
@@ -5535,9 +5510,7 @@ export const useBuilderStore = defineStore('builder', {
         target.kind === 'edges' &&
         builderSettings.showConnections === false
       ) {
-        const edge = (this.doc.edges || []).find(
-          (entry) => entry.id === target.id,
-        );
+        const edge = this.doc.edges.find((entry) => entry.id === target.id);
 
         target = {
           kind: 'nodes',
@@ -5578,8 +5551,8 @@ export const useBuilderStore = defineStore('builder', {
     // Without edges, only the nodes: the canvas hides the connections.
     selectAll({ edges = true } = {}) {
       this.selection = {
-        nodes: (this.doc.nodes || []).map((node) => node.id),
-        edges: edges ? (this.doc.edges || []).map((edge) => edge.id) : [],
+        nodes: this.doc.nodes.map((node) => node.id),
+        edges: edges ? this.doc.edges.map((edge) => edge.id) : [],
       };
       this.announce(edges ? 'Selected everything.' : 'Selected every node.');
     },

@@ -3,6 +3,7 @@
 // in: a size applies on change or Enter, and other text stays with an error.
 
 import { describe, expect, test } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 
 import InspectorDiagram from '@/components/builder/inspector/InspectorDiagram.vue';
 
@@ -101,5 +102,33 @@ describe('the Inspector’s diagram Grid Size', () => {
     await field.trigger('change');
     expect(field.element.value).toBe(String(DEFAULT_GRID_SIZE));
     expect(store.doc.grid.size).toBe(DEFAULT_GRID_SIZE);
+  });
+
+  // A draft made by an earlier version has no grid.
+  test('a diagram with no grid shows the default size, and a read-only one shows the size as text', async () => {
+    const { wrapper, store, field } = await openDiagram();
+    const { grid: _, ...doc } = store.doc;
+
+    await field.setValue('24');
+    store.commit(doc, 'Changed elsewhere');
+    await flushPromises();
+    expect(field.element.value).toBe(String(DEFAULT_GRID_SIZE));
+
+    await field.setValue('3');
+    store.readOnly = true;
+    await flushPromises();
+    expect(
+      wrapper.find('[data-testid="inspector-grid-size-input"]').exists(),
+    ).toBe(false);
+
+    // The text with an error does not come back with the field.
+    store.readOnly = false;
+    await flushPromises();
+    expect(
+      wrapper.get('[data-testid="inspector-grid-size-input"]').element.value,
+    ).toBe(String(DEFAULT_GRID_SIZE));
+    expect(
+      wrapper.find('[data-testid="inspector-grid-size-error"]').exists(),
+    ).toBe(false);
   });
 });

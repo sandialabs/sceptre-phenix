@@ -26,6 +26,18 @@ describe('the file Download saves', () => {
         ],
       }),
     ).toEqual(entry('b', 'Lab b').snapshot);
+    // An undo to an entry known by its snapshot on the server.
+    expect(
+      queuedDiagram({
+        entries: [
+          { ...entry('b', 'Lab b'), serverSnapshotId: 's2' },
+          entry('c', 'Lab c'),
+        ],
+        queue: [snapshot('c'), { opId: 'v', kind: 'cursor', snapshotId: 's2' }],
+      }),
+    ).toEqual(entry('b', 'Lab b').snapshot);
+    // A record with nothing queued holds no changes.
+    expect(queuedDiagram({ entries: [entry('b', 'Lab b')] })).toBeNull();
     // A move to a snapshot only the server holds leaves nothing here.
     expect(
       queuedDiagram({
@@ -39,7 +51,9 @@ describe('the file Download saves', () => {
       name: 'core-lab-v2.json',
       text: '{\n  "metadata": {\n    "name": "  Core Lab: v2! "\n  }\n}\n',
     });
-    expect(diagramFile({}).name).toBe('topology.json');
+    for (const name of [undefined, '試験 !']) {
+      expect(diagramFile({ metadata: { name } }).name).toBe('topology.json');
+    }
   });
 
   // As Download does, the file carries every custom icon the diagram uses,

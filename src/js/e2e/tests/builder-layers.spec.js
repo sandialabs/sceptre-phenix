@@ -284,6 +284,44 @@ test.describe('the Layers tab', () => {
         .toHaveAttribute('data-testid', 'layer-set-edit');
     });
 
+    await test.step('a delete that ends while another tab shows puts focus on that tab, not on the page', async () => {
+      const icons = page.getByTestId('drafts-tab-icons');
+      let release = () => {};
+      const held = new Promise((resolve) => {
+        release = resolve;
+      });
+
+      await page.route(`**${LAYER_SETS}/${id}`, async (route) => {
+        if (route.request().method() === 'DELETE') {
+          await held;
+        }
+        await route.fallback();
+      });
+      const asked = page.waitForRequest(
+        (sent) => sent.method() === 'DELETE' && sent.url().endsWith(id),
+      );
+
+      await tab.named(name).getByTestId('layer-set-delete').click();
+      await page
+        .getByTestId('builder-confirm')
+        .getByTestId('confirm-accept')
+        .click();
+      await asked;
+      await icons.click();
+      await expect(tab.panel).toBeHidden();
+      // A click on the empty part of the page header leaves no control with
+      // focus.
+      const header = page.locator('.navbar');
+      const { width, height } = await header.boundingBox();
+      await header.click({ position: { x: width / 2, y: height / 2 } });
+      await expect(page.locator('body')).toBeFocused();
+
+      release();
+      await expect(icons).toBeFocused();
+      await tab.tab.click();
+      await expect.soft(tab.named(name)).toHaveCount(0);
+    });
+
     expectNoFatal(issues);
   });
 

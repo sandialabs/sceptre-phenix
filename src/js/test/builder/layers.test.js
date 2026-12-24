@@ -214,6 +214,12 @@ describe('editing a list of layers', () => {
     expect(nextLayerId([])).toBe(7);
     expect(nextLayerId(PLANT)).toBe(5);
     expect(nextLayerId([{ id: MAX_LAYER_ID, label: 'Top' }])).toBe(0);
+    expect(
+      nextLayerId([
+        { id: MAX_LAYER_ID, label: 'Top' },
+        { id: 0, label: 'Process' },
+      ]),
+    ).toBe(1);
 
     const added = withLayerAdded([]);
 
@@ -300,6 +306,7 @@ describe('the layers of a document', () => {
 
     expect(added.layer).toEqual({ id: 7, label: 'Enterprise' });
     expect(effectiveLayers(added.doc)).toHaveLength(8);
+    expect(addLayer(added.doc, ' ')).toEqual({ doc: added.doc, layer: null });
 
     const relabeled = relabelLayer(added.doc, 7, 'Enterprise network');
 
@@ -336,6 +343,11 @@ describe('the layers of a document', () => {
           name: 'HMI',
           device: { layer: 2, spec: {} },
         },
+        {
+          id: 'f6b0c1a4-3d9e-4c1b-9a51-2f6c7d8e9a02',
+          name: 'PLC',
+          device: { layer: 1, spec: {} },
+        },
       ],
     };
 
@@ -344,7 +356,9 @@ describe('the layers of a document', () => {
     expect(nodeLayer(findNode(renumbered, alpha.id))).toBe(3);
     expect(nodeLayer(findNode(renumbered, sw.id))).toBe(3);
     expect(nodeLayer(findNode(renumbered, bravo.id))).toBe(1);
-    expect(renumbered.templates[0].device.layer).toBe(3);
+    expect(renumbered.templates.map(({ device }) => device.layer)).toEqual([
+      3, 1,
+    ]);
     expect(layerCounts(renumbered)).toEqual(
       new Map([
         [3, 2],

@@ -355,11 +355,10 @@
     () => Object.keys(keymapState.overrides).length > 0,
   );
 
-  const recordedCaps = computed(() =>
-    recording.value?.verdict?.spec ? keyCaps(recording.value.verdict.spec) : [],
-  );
-  const refused = computed(() =>
-    ['refused', 'fixed'].includes(recording.value?.verdict?.status),
+  // Read only where a message about the recorded key shows the key.
+  const recordedCaps = computed(() => keyCaps(recording.value.verdict.spec));
+  const refused = computed(
+    () => recording.value?.verdict?.status === 'refused',
   );
   const canKeep = computed(() =>
     ['free', 'same'].includes(recording.value?.verdict?.status),
@@ -438,16 +437,10 @@
     recording.value = null;
     await nextTick();
 
-    const dialog = introEl.value?.closest('dialog');
+    const dialog = introEl.value.closest('dialog');
 
-    if (dialog) {
-      dialog.scrollTop = 0;
-    }
-    if (on) {
-      dialog?.focus();
-    } else {
-      customizeEl.value?.focus();
-    }
+    dialog.scrollTop = 0;
+    (on ? dialog : customizeEl.value).focus();
   }
 
   // --- recording -------------------------------------------------------------------
@@ -470,10 +463,6 @@
 
   function stopRecording({ cancelled = false } = {}) {
     const current = recording.value;
-
-    if (!current) {
-      return;
-    }
 
     recording.value = null;
     if (cancelled) {

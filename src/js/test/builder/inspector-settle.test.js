@@ -276,15 +276,25 @@ describe('a device imported from a phenix experiment', () => {
 
   test('an error on a field the edit changed still counts', async () => {
     const { doc, node } = imported();
-    const { settle, errors, spec } = await openInspector(doc, node, (data) => {
-      data.spec.network.interfaces[0].mac = 'zz';
-    });
+    const { wrapper, settle, errors, spec } = await openInspector(
+      doc,
+      node,
+      (data) => {
+        data.spec.network.interfaces[0].mac = 'zz';
+      },
+    );
 
     expect(errors().map((error) => error.message)).toEqual([
       'Interface 1: MAC Address must be a MAC address, such as 00:11:22:33:44:55',
     ]);
     expect(settle()).toBe('1 field needs attention');
     expect(spec().network.interfaces[0].mac).toBe('');
+
+    const data = formData(wrapper);
+
+    data.spec.hardware = { ...data.spec.hardware, vcpus: 0 };
+    await sendFormData(wrapper, data);
+    expect(settle()).toBe('2 fields need attention');
   });
 });
 
@@ -359,6 +369,24 @@ describe('saving unapplied edits before leaving or reading the diagram', () => {
     expect(findNode(store.doc, alpha.id).position).toEqual({ x: 40, y: -13 });
   });
 
+  test('a position alone is saved too, and Move with none typed moves nothing', async () => {
+    const { doc, alpha } = sampleDocument();
+    const { wrapper, store, saveUnapplied } = await openInspector(
+      doc,
+      alpha,
+      () => {},
+    );
+    const steps = store.history.entries.length;
+
+    await wrapper.get('[data-testid="inspector-move"]').trigger('click');
+    expect(store.history.entries).toHaveLength(steps);
+
+    await wrapper.get('#inspector-position-x').setValue('40');
+    expect(saveUnapplied()).toBeNull();
+    expect(store.history.entries).toHaveLength(steps + 1);
+    expect(findNode(store.doc, alpha.id).position).toEqual({ x: 40, y: 0 });
+  });
+
   test('a position that is no number is named, and the valid edits saved', async () => {
     const { wrapper, store, alpha, saveUnapplied, description } =
       await editedInspector();
@@ -375,8 +403,11 @@ describe('saving unapplied edits before leaving or reading the diagram', () => {
   });
 
   test('a read-only draft saves nothing', async () => {
-    const { store, saveUnapplied, description } = await editedInspector();
+    const { wrapper, store, saveUnapplied, description } =
+      await editedInspector();
 
+    // Nor is a field named that cannot be saved.
+    await wrapper.get('#inspector-position-x').setValue('4O');
     store.readOnly = true;
 
     expect(saveUnapplied()).toBeNull();
@@ -640,6 +671,54 @@ describe("a device's look is applied without Apply", () => {
 
     expect(settle()).toBe('');
     expect(device().fillColor).toBe('#2f6fbf');
+  });
+
+  // Keys change a closed select at each step, so a stepped choice waits.
+  describe('a choice stepped to with keys', () => {
+    async function openSize() {
+      const { doc, alpha } = sampleDocument();
+      const { wrapper, store } = await openInspector(doc, alpha, () => {});
+      const steps = store.history.entries.length;
+      const select = fieldAt(wrapper, 'iconSize');
+
+      return {
+        store,
+        alpha,
+        select,
+        step: async (key, value) => {
+          await select.trigger('keydown', { key });
+          await select.setValue(value);
+        },
+        size: () => findNode(store.doc, alpha.id).device.iconSize,
+        added: () => store.history.entries.length - steps,
+      };
+    }
+
+    test('waits through a modifier, and Enter commits it; one stepped back makes no edit', async () => {
+      const { select, step, size, added } = await openSize();
+
+      await step('ArrowDown', 'large');
+      await select.trigger('keydown', { key: 'Shift' });
+      expect(added()).toBe(0);
+      await select.trigger('keydown', { key: 'Enter' });
+      expect(size()).toBe('large');
+      expect(added()).toBe(1);
+
+      await step('ArrowUp', 'medium');
+      await step('ArrowDown', 'large');
+      await select.trigger('keydown', { key: 'Enter' });
+      expect(added()).toBe(1);
+    });
+
+    test('goes with a node deleted before it is made', async () => {
+      const { store, alpha, step, added } = await openSize();
+
+      await step('ArrowDown', 'large');
+      store.remove({ nodes: [alpha.id], edges: [] });
+      await flushPromises();
+      expect(findNode(store.doc, alpha.id)).toBeUndefined();
+      expect(added()).toBe(1);
+    });
   });
 
   // The new node is selected before JSON Forms sends the color.
@@ -1244,5 +1323,85 @@ describe('the Position fields', () => {
     await y.setValue('0');
     await move.trigger('click');
     expect(findNode(store.doc, alpha.id).position).toEqual({ x: 3, y: 0 });
+  });
+});
+
+// Unapplied edits when another element is selected: applied where they were
+// made, or discarded with a word about why.
+describe('selecting another element with unapplied edits', () => {
+  // The Inspector on alpha with `edit` made to its data, after `prepare`.
+  async function leave(edit, prepare) {
+    const { doc, alpha, bravo } = sampleDocument();
+    const { store, spec } = await openInspector(doc, alpha, edit, prepare);
+    const steps = store.history.entries.length;
+    const announce = vi.spyOn(store, 'announce');
+
+    return {
+      store,
+      alpha,
+      spec,
+      select: async () => {
+        store.select({ nodes: [bravo.id] });
+        await flushPromises();
+      },
+      said: () => announce.mock.calls.map(([message]) => message),
+      added: () => store.history.entries.length - steps,
+    };
+  }
+
+  test('edits with errors are discarded, and the message counts their fields', async () => {
+    const one = await leave((data) => {
+      data.spec.network.interfaces[0].mac = 'zz';
+    });
+
+    await one.select();
+    expect(one.said()).toEqual([
+      'Discarded unapplied changes to Device alpha: a field has errors.',
+    ]);
+
+    const two = await leave((data) => {
+      data.spec.network.interfaces[0].mac = 'zz';
+      data.spec.hardware.vcpus = 0;
+    });
+
+    await two.select();
+    expect(two.said()).toEqual([
+      'Discarded unapplied changes to Device alpha: fields have errors.',
+    ]);
+    expect(two.added()).toBe(0);
+  });
+
+  test('edits made after an undo are discarded, so Redo still works', async () => {
+    const opened = await leave(
+      (data) => {
+        data.spec.general.description = 'Edited';
+      },
+      (store) => {
+        const [node] = store.doc.nodes;
+
+        store.moveNodes([{ id: node.id, position: { x: 9, y: 9 } }]);
+        store.undo();
+        store.select({ nodes: [store.doc.nodes[1].id] });
+      },
+    );
+
+    await opened.select();
+    expect(opened.said()).toEqual([
+      'Discarded unapplied changes to Device alpha.',
+    ]);
+    expect(opened.spec().general.description).not.toBe('Edited');
+    expect(opened.store.history.canRedo()).toBe(true);
+  });
+
+  test('edits to an element deleted with them go with it', async () => {
+    const opened = await leave((data) => {
+      data.spec.general.description = 'Edited';
+    });
+
+    opened.store.remove({ nodes: [opened.alpha.id], edges: [] });
+    await flushPromises();
+    expect(opened.added()).toBe(1);
+    expect(opened.said()).toHaveLength(1);
+    expect(opened.said()[0]).not.toContain('unapplied');
   });
 });

@@ -52,7 +52,7 @@ function interfaceName(node, iface, index) {
 function ownNamesake(doc, node) {
   const name = foldKey(node.device.hostname);
 
-  return (doc?.nodes || []).find(
+  return doc.nodes.find(
     (entry) =>
       entry.id !== node.id &&
       entry.kind === 'device' &&
@@ -73,14 +73,12 @@ const FIXES = {
     const from = node.device.hostname;
     const to = uniqueHostname(doc, from);
 
-    return to === from
-      ? null
-      : {
-          name: `Rename ${from} to ${to}`,
-          label: `Renamed ${from} to ${to}`,
-          apply: (current) =>
-            updateNode(current, node.id, { device: { hostname: to } }),
-        };
+    return {
+      name: `Rename ${from} to ${to}`,
+      label: `Renamed ${from} to ${to}`,
+      apply: (current) =>
+        updateNode(current, node.id, { device: { hostname: to } }),
+    };
   },
 
   'interface.ip.shared': (doc, { node, index, iface }) => {

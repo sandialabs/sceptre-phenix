@@ -57,6 +57,7 @@ import {
   BUILDER_PREFERENCE_KEYS,
   BUILDER_USER_KEY,
   endBuilderSession,
+  onBuilderSessionEnd,
   startBuilderSession,
 } from '@/builder/session.js';
 import { SETTINGS_STORAGE_KEY } from '@/builder/settings.js';
@@ -272,6 +273,30 @@ describe('the Builder session', () => {
       expect(store.documents).toEqual([]);
       expect(store.error).toMatch(/^Could not list published diagrams\./);
     });
+
+    test('a module that fails to forget the user does not stop the others or the drafts database', async () => {
+      const failure = new Error('broken');
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const later = vi.fn();
+      const clearDatabase = vi.fn(async () => true);
+      const stops = [
+        onBuilderSessionEnd(() => {
+          throw failure;
+        }),
+        onBuilderSessionEnd(later),
+      ];
+
+      try {
+        await expect(end({ clearDatabase })).resolves.toBe(true);
+        expect(later).toHaveBeenCalledOnce();
+        expect(clearDatabase).toHaveBeenCalledOnce();
+        expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
+      } finally {
+        stops.forEach((stop) => stop());
+        logged.mockRestore();
+      }
+    });
+
     test("the app's logout ends the Builder session at once", async () => {
       const local = memoryStorage({
         [BUILDER_USER_KEY]: 'alice',

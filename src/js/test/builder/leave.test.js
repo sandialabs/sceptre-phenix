@@ -293,7 +293,7 @@ describe('saves in the background', () => {
       api,
       store: device,
       actor: 'alice',
-      isOnline: () => online,
+      isOnline: typeof online === 'function' ? online : () => online,
       setTimeout: () => 0,
       clearTimeout: () => {},
     });
@@ -352,6 +352,72 @@ describe('saves in the background', () => {
     expect(seen.said).toEqual(['Saved your changes to Lab.']);
     expect(seen.saved).toBe(1);
     expect(background.pending()).toBe(0);
+
+    // The draft opens again after its saves are done.
+    await background.release('d1');
+    expect(seen.cards).toEqual({});
+  });
+
+  test('are sent again on request, and copied as the page closes', async () => {
+    let online = false;
+    const { queue, api } = await editedQueue({ online: () => online });
+    const { background, seen } = saves();
+
+    await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
+    background.take(queue, { id: 'd1', name: 'Lab' });
+    expect(background.keepForUnload()).toBe(true);
+
+    // An edit that the local store does not hold, and a copy that does not
+    // fit: some may be lost.
+    queue.keepForUnload = () => false;
+    expect(background.keepForUnload()).toBe(false);
+
+    online = true;
+    await background.flush();
+    expect(api.appendSnapshot).toHaveBeenCalledOnce();
+    expect(seen.cards.d1.kind).toBe('saved');
+  });
+
+  test('a draft closed before its queue was ready shows what the queue says', () => {
+    const { background, seen } = saves();
+    const queue = {
+      record: null,
+      state: { status: 'saving', pending: 0 },
+      observe() {},
+    };
+
+    expect(queueBusy(queue)).toBe(true);
+    background.take(queue, { id: 'd1', name: 'Lab' });
+    expect(seen.cards.d1).toEqual({
+      kind: 'saving',
+      text: 'Saving…',
+      pending: 0,
+    });
+  });
+
+  test('say once when they stall and when they go on', async () => {
+    const { background, seen } = saves();
+    let tell;
+
+    background.take(
+      {
+        record: { queue: [{}] },
+        state: { status: 'saving' },
+        observe({ onState }) {
+          tell = (state) => onState({ pending: 1, ...state });
+        },
+      },
+      { id: 'd1', name: 'Lab' },
+    );
+
+    tell({ status: 'offline' });
+    tell({ status: 'offline' });
+    tell({ status: 'saving' });
+    tell({ status: 'idle', heldForTabs: true });
+    expect(seen.said).toEqual([
+      'Could not save your changes to Lab yet. Saving retries automatically.',
+      'Your changes to Lab are not saved yet: another tab has changes to it too.',
+    ]);
   });
 
   test('the card counts down as each change is saved', async () => {
@@ -499,6 +565,10 @@ describe('saves in the background', () => {
       kind: 'waiting',
       stop: false,
     });
+    // Held for another tab with nothing of its own left to send.
+    expect(
+      card({ status: 'idle', heldForTabs: true, pending: 0 }),
+    ).toMatchObject({ kind: 'saved', stop: true });
     expect(card({ status: 'saved', pending: 0 })).toMatchObject({
       kind: 'saved',
       stop: true,
