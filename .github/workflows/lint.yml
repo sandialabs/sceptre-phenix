@@ -127,3 +127,20 @@ jobs:
         with:
           path: ~/.cache/golangci-lint
           key: ${{ steps.golangci-cache.outputs.cache-primary-key }}
+      # The CI workflow does not start for a change to only README.md, skills, or
+      # most pages of the docs. Any doubt, such as a failed git command, runs the
+      # tests. The go-generate hook of prek wrote the code that they need.
+      - name: Run the Go tests that read the docs
+        run: |
+          # HEAD^1 of a pull request's merge commit is its base branch
+          if git rev-parse --quiet --verify HEAD^2; then
+            if go=$(git diff --name-only HEAD^1 HEAD -- src/go) && [ -n "$go" ]; then
+              echo "Skipped: src/go changed, so the CI workflow runs these tests"
+              exit 0
+            fi
+            if docs=$(git diff --name-only HEAD^1 HEAD -- README.md docs/content skills) && [ -z "$docs" ]; then
+              echo "Skipped: README.md, docs/content, and skills did not change"
+              exit 0
+            fi
+          fi
+          make -C src/go test-docs

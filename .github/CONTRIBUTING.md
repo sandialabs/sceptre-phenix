@@ -190,6 +190,8 @@ Both targets create a virtual environment in `docs/.venv` from `docs/requirement
 
 The [docs workflow](workflows/docs.yml) builds the site for every pull request that changes the documentation, and publishes the `latest` version to phenix.sceptre.dev when those changes merge to `main`.
 
+Some Go tests compare `README.md`, `docs/content/`, and `skills/` with the code, such as the settings tables and the YAML config examples. Run them with `make -C src/go test-docs`. In a new checkout, run `make generate` first. The [lint workflow](workflows/lint.yml) runs them for a pull request that changes these files but not `src/go`.
+
 ## GitHub Actions Workflows
 
 The workflows in [`.github/workflows/`](workflows/) refer to each action by a full version tag, such as `actions/checkout@v7.0.1`. The lockfile, [`.github/workflows/actions.lock`](workflows/actions.lock), records the commit of each action and of the actions that it uses. GitHub Actions runs only the recorded commits. See [Workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) for more information.
