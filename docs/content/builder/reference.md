@@ -1,155 +1,154 @@
 # Reference
 
-These are the tables that the other Builder pages link to, from save states
-to error codes. The details page of each feature explains the rules behind
-them.
+These are the tables that the other Builder pages link to. The details page
+of each feature has the rules behind them.
 
 ## Save States
 
-The save state sits next to `Draft History` in the editor toolbar (see
-[How drafts save](details/drafts.md#how-drafts-save)).
+The save state is next to `Draft History` in the editor toolbar.
 
-| Save state | What it means | What to do |
-|---|---|---|
-| All changes saved | The server has all your changes. | Nothing. |
-| Saving changes, Saving 2 changes | Builder is sending changes. | Wait. |
-| 2 unsaved changes | Changes are waiting to be sent. | Wait, or press <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on macOS) to `Save now`. |
-| Offline: 1 change kept in this browser. Saving retries automatically. | The server can't be reached or didn't answer in time. This browser keeps your changes. | Keep working. See [Working offline](details/drafts.md#working-offline). |
-| Offline: 2 changes kept only in this tab. Keep it open. Saving retries automatically. | The server can't be reached, and the browser can't store the changes. | Keep the tab open until it says All changes saved. |
-| Offline: no unsaved changes | The server can't be reached, and nothing is waiting. | Nothing. |
-| 1 change not saved yet. Choose which changes to save. | Another tab of this browser has changes to this draft. | See [Same draft in multiple tabs](details/drafts.md#same-draft-in-multiple-tabs). |
-| Merging your changes with the server version… | Someone saved a newer version first, and Builder is merging it with yours. | Wait. See [Draft merging](details/drafts.md#draft-merging). |
-| This draft changed on the server | Someone saved a newer version first, and some changes clash or merging isn't available. | See [Draft merging](details/drafts.md#draft-merging). |
-| Not saved: you chose another tab's changes | In another tab of this browser, you chose to save that tab's changes. | Nothing. Builder keeps this tab's changes as a new draft. |
-| Could not save: someone deleted this draft from the server. Select Download to keep a copy of the diagram. | Another user deleted the draft. | Click `Download` (see [Downloading](details/import-upload-download.md#downloading)), then upload the file as a new draft. |
-| You cannot save changes to this draft | Your role no longer includes Builder. | Ask an administrator for Builder access (see [Permissions](details/administration.md#permissions)). Click `Download` to keep a copy. |
-| Could not save your last change. … Saving resumes when you fix the diagram. | The server refused the diagram, for example for two devices with one hostname. The message names the error. | Fix it (see [Checks and warnings](details/checks.md#checks-and-warnings)). The next change saves the diagram. |
-| Could not save your last undo or redo: the server no longer has that snapshot. … | You undid or redid to a snapshot that the server deleted, such as one past the limit of 50. | Nothing. Your next edit saves the diagram as shown. |
-| Could not save. … Delete part of the diagram, or select Download to keep a copy. | The diagram is too large for the server to save. The message says why. | Remove part of the diagram, or click `Download` to keep a copy. |
-| Could not save your changes. … Saving retries automatically. | The server refused the save for another reason, which the message names. | Wait, or click `Retry saving`. |
+| Save state | What it means |
+|---|---|
+| All changes saved | The server has all your changes. |
+| 2 unsaved changes, Saving changes, Saving 2 changes | Changes are waiting for the server or on their way to it. <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on macOS) sends them now. |
+| Offline: 1 change kept in this browser. Saving retries automatically. | The server can't be reached or didn't answer in time (see [Working offline](details/drafts.md#working-offline)). With nothing to send, the state is "Offline: no unsaved changes". |
+| Offline: 2 changes kept only in this tab. Keep it open. Saving retries automatically. | The browser can't store the changes, so closing the tab loses them. |
+| 1 change not saved yet. Choose which changes to save. | Another tab of this browser has changes to this draft. See [Same draft in multiple tabs](details/drafts.md#same-draft-in-multiple-tabs). |
+| Not saved: you chose another tab's changes | Builder keeps this tab's changes as a new draft. |
+| Merging your changes with the server version… | Another save reached the server first, and Builder is merging the server version with your changes. |
+| This draft changed on the server | The server version clashes with your changes, or merging isn't available. See [Draft merging](details/drafts.md#draft-merging). |
+| Could not save: someone deleted this draft from the server. … | To keep working, click `Download`, then upload the file as a new draft. |
+| You cannot save changes to this draft | Your role no longer includes Builder. Click `Download` to keep a copy, and ask an administrator for access (see [Permissions](details/administration.md#permissions)). |
+| Could not save your last change. … Saving resumes when you fix the diagram. | The server refused the diagram, for example for two devices with one hostname. The message names the error. |
+| Could not save your last undo or redo: the server no longer has that snapshot. … | You undid or redid to a snapshot that the server deleted, such as one past the limit of 50. Your next change saves the diagram as shown. |
+| Could not save. … Delete part of the diagram, or select Download to keep a copy. | The diagram is too large for the server to save. |
+| Could not save your changes. … Saving retries automatically. | The server refused the save for another reason, which the message names. |
 
-`Retry saving` shows up when you're offline, or when another try can fix a
-failed save. It sends the waiting changes right away.
+`Retry saving` shows while you're offline, and after a failed save that
+another try can fix. It sends the waiting changes right away.
 
 ![The toolbar with the save state Offline: 1 change kept in this browser. Saving retries automatically., and the Retry saving button.](../images/builder/save-state-offline.png)
 
 ## Keyboard Shortcuts
 
-To see the shortcuts for your platform, press <kbd>?</kbd> outside a text field,
-or click `Shortcuts` in the editor header. "Not in text fields" means the keys
-do nothing while you're typing in a text field or an Inspector field. You
-can give any command other keys (see
-[Customizing shortcuts](details/palette-and-shortcuts.md#customizing-shortcuts)).
+These are the default keys. <kbd>?</kbd> or `Shortcuts` in the header lists
+the keys for your platform. In a text field or an Inspector field, only
+`Command palette`, `Focus mode` and `Save now` run, and the other keys go to
+the field.
 
-| Action | Where it works | Windows and Linux | macOS |
-|---|---|---|---|
-| Command palette | Editor and Drafts page, text fields too | <kbd>Ctrl</kbd>+<kbd>K</kbd> | <kbd>⌘</kbd>+<kbd>K</kbd> |
-| Keyboard shortcuts | Editor and Drafts page, not in text fields | <kbd>?</kbd> | <kbd>?</kbd> |
-| Settings… | Editor and Drafts page, not in text fields | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>S</kbd> |
-| Undo | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | <kbd>⌘</kbd>+<kbd>Z</kbd> |
-| Redo | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> | <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>Z</kbd> |
-| Copy | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>C</kbd> | <kbd>⌘</kbd>+<kbd>C</kbd> |
-| Paste | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>V</kbd> | <kbd>⌘</kbd>+<kbd>V</kbd> |
-| Duplicate | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>D</kbd> | <kbd>⌘</kbd>+<kbd>D</kbd> |
-| Delete selection | Canvas | <kbd>Delete</kbd> or <kbd>Backspace</kbd> | <kbd>⌫</kbd> or <kbd>⌦</kbd> |
-| Rename | Canvas | <kbd>F2</kbd> | <kbd>F2</kbd> |
-| Open Node Editor | Editor, not in text fields | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>E</kbd> |
-| Select all | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>A</kbd> | <kbd>⌘</kbd>+<kbd>A</kbd> |
-| Clear selection | Canvas | <kbd>Esc</kbd> | <kbd>esc</kbd> |
-| Select or deselect the focused item | Canvas | <kbd>Enter</kbd> or <kbd>Space</kbd> | <kbd>↩</kbd> or <kbd>Space</kbd> |
-| Add the focused item to the selection, or remove it | Canvas | <kbd>Shift</kbd>+<kbd>Enter</kbd> | <kbd>⇧</kbd>+<kbd>↩</kbd> |
-| Move to the nearest node in that direction | Canvas | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> |
-| Move through the connections of the focused node | Canvas | <kbd>PgDn</kbd> or <kbd>PgUp</kbd> | <kbd>⇟</kbd> or <kbd>⇞</kbd> |
-| Move the selected nodes 10 pixels | Canvas | <kbd>Shift</kbd> with an arrow key | <kbd>⇧</kbd> with an arrow key |
-| Resize the selected group, note, shape or icon 10 pixels | Canvas | <kbd>Alt</kbd>+<kbd>Shift</kbd> with an arrow key | <kbd>⌥</kbd>+<kbd>⇧</kbd> with an arrow key |
-| Group selection | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>G</kbd> | <kbd>⌘</kbd>+<kbd>G</kbd> |
-| Ungroup | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> | <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>G</kbd> |
-| Auto-group by network | Editor, not in text fields | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd> |
-| Auto layout | Editor, not in text fields | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>L</kbd> |
-| Add device | Canvas | <kbd>N</kbd> | <kbd>N</kbd> |
-| Go to node | Editor, not in text fields | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> | <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>O</kbd> |
-| Zoom in | Canvas | <kbd>=</kbd> or <kbd>+</kbd> | <kbd>=</kbd> or <kbd>+</kbd> |
-| Zoom out | Canvas | <kbd>−</kbd> | <kbd>−</kbd> |
-| Fit diagram to view | Canvas | <kbd>Shift</kbd>+<kbd>1</kbd> | <kbd>⇧</kbd>+<kbd>1</kbd> |
-| Show or hide connections | Editor, not in text fields | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>C</kbd> |
-| Focus mode | Editor and Drafts page, text fields too | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>F</kbd> |
-| Save now | Editor, text fields too | <kbd>Ctrl</kbd>+<kbd>S</kbd> | <kbd>⌘</kbd>+<kbd>S</kbd> |
+In the editor and on the drafts page:
 
-"Canvas" means the canvas, its nodes and its connections (not the zoom
-buttons). A few things the table doesn't show:
+| Action | Windows and Linux | macOS |
+|---|---|---|
+| Command palette | <kbd>Ctrl</kbd>+<kbd>K</kbd> | <kbd>⌘</kbd>+<kbd>K</kbd> |
+| Keyboard shortcuts | <kbd>?</kbd> | <kbd>?</kbd> |
+| Settings… | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>S</kbd> |
+| Focus mode | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>F</kbd> |
 
-- From the canvas itself, the arrow keys go to the node nearest the middle of
-  the view. While connections are hidden, they go only to nodes.
-- <kbd>Delete</kbd> deletes the focused item, or the whole selection when the
-  focused item is part of it.
-- With <kbd>Alt</kbd>+<kbd>Shift</kbd> (<kbd>⌥</kbd>+<kbd>⇧</kbd> on macOS),
-  <kbd>→</kbd> and <kbd>↓</kbd> make the item larger, and <kbd>←</kbd> and
-  <kbd>↑</kbd> make it smaller.
-- Pressing <kbd>Shift</kbd>+<kbd>1</kbd> a second time restores the view from
-  before the fit.
-- When the focused node shows its
-  [info tooltip](details/editor.md#info-tooltips), the first <kbd>Esc</kbd>
-  closes the tooltip and the second clears the selection.
+In the editor only:
 
+| Action | Windows and Linux | macOS |
+|---|---|---|
+| Save now | <kbd>Ctrl</kbd>+<kbd>S</kbd> | <kbd>⌘</kbd>+<kbd>S</kbd> |
+| Undo | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | <kbd>⌘</kbd>+<kbd>Z</kbd> |
+| Redo | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> | <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>Z</kbd> |
+| Copy | <kbd>Ctrl</kbd>+<kbd>C</kbd> | <kbd>⌘</kbd>+<kbd>C</kbd> |
+| Paste | <kbd>Ctrl</kbd>+<kbd>V</kbd> | <kbd>⌘</kbd>+<kbd>V</kbd> |
+| Duplicate | <kbd>Ctrl</kbd>+<kbd>D</kbd> | <kbd>⌘</kbd>+<kbd>D</kbd> |
+| Select all | <kbd>Ctrl</kbd>+<kbd>A</kbd> | <kbd>⌘</kbd>+<kbd>A</kbd> |
+| Open Node Editor | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>E</kbd> |
+| Group selection | <kbd>Ctrl</kbd>+<kbd>G</kbd> | <kbd>⌘</kbd>+<kbd>G</kbd> |
+| Ungroup | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> | <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>G</kbd> |
+| Auto-group by network | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd> |
+| Auto layout | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>L</kbd> |
+| Go to node | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> | <kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>O</kbd> |
+| Show or hide connections | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | <kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>C</kbd> |
+
+On the canvas, its nodes and its connections, but not on the zoom buttons:
+
+| Action | Windows and Linux | macOS |
+|---|---|---|
+| Add device | <kbd>N</kbd> | <kbd>N</kbd> |
+| Zoom in | <kbd>=</kbd> or <kbd>+</kbd> | <kbd>=</kbd> or <kbd>+</kbd> |
+| Zoom out | <kbd>−</kbd> | <kbd>−</kbd> |
+| Fit diagram to view | <kbd>Shift</kbd>+<kbd>1</kbd> | <kbd>⇧</kbd>+<kbd>1</kbd> |
+| Delete selection | <kbd>Delete</kbd> or <kbd>Backspace</kbd> | <kbd>⌫</kbd> or <kbd>⌦</kbd> |
+| Rename | <kbd>F2</kbd> | <kbd>F2</kbd> |
+| Clear selection | <kbd>Esc</kbd> | <kbd>esc</kbd> |
+| Select or deselect the focused item | <kbd>Enter</kbd> or <kbd>Space</kbd> | <kbd>↩</kbd> or <kbd>Space</kbd> |
+| Add the focused item to the selection, or remove it | <kbd>Shift</kbd>+<kbd>Enter</kbd> | <kbd>⇧</kbd>+<kbd>↩</kbd> |
+| Move to the nearest node in that direction | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> |
+| Move through the focused node's connections | <kbd>PgDn</kbd> or <kbd>PgUp</kbd> | <kbd>⇟</kbd> or <kbd>⇞</kbd> |
+| Move the selected nodes 10 pixels | <kbd>Shift</kbd> with an arrow key | <kbd>⇧</kbd> with an arrow key |
+| Resize the selected group, note, shape or icon 10 pixels | <kbd>Alt</kbd>+<kbd>Shift</kbd> with an arrow key | <kbd>⌥</kbd>+<kbd>⇧</kbd> with an arrow key |
+
+The keys from `Delete selection` to the end of the last table are fixed. To
+give another command other keys, see
+[Customizing shortcuts](details/palette-and-shortcuts.md#customizing-shortcuts).
 <kbd>?</kbd>, <kbd>N</kbd>, <kbd>=</kbd>, <kbd>+</kbd>, <kbd>−</kbd> and
 <kbd>Shift</kbd>+<kbd>1</kbd> work without <kbd>Ctrl</kbd> or <kbd>⌘</kbd>
 until you turn off `Single-key shortcuts` (see
 [Single-key shortcuts](details/palette-and-shortcuts.md#single-key-shortcuts)).
 
-On a Mac keyboard without <kbd>⇟</kbd> and <kbd>⇞</kbd>, use <kbd>Fn</kbd>
-with <kbd>↓</kbd> and <kbd>↑</kbd>. For the keys that select cards on the
-drafts page, see
-[Selecting with the keyboard](details/drafts.md#selecting-with-the-keyboard).
+What the tables don't show:
+
+- From the canvas itself, the arrow keys go to the node nearest the middle of
+  the view.
+- <kbd>Delete</kbd> deletes the focused item, or the whole selection when the
+  focused item is part of it.
+- With <kbd>Alt</kbd>+<kbd>Shift</kbd> (<kbd>⌥</kbd>+<kbd>⇧</kbd> on macOS),
+  <kbd>→</kbd> and <kbd>↓</kbd> make the item larger, and <kbd>←</kbd> and
+  <kbd>↑</kbd> make it smaller.
+- A second <kbd>Shift</kbd>+<kbd>1</kbd> restores the view from before the
+  fit.
+- When the focused node shows its
+  [info tooltip](details/editor.md#info-tooltips), the first <kbd>Esc</kbd>
+  closes the tooltip and the second clears the selection.
+- On a Mac keyboard without <kbd>⇟</kbd> and <kbd>⇞</kbd>, use <kbd>Fn</kbd>
+  with <kbd>↓</kbd> and <kbd>↑</kbd>.
+- The keys that select cards on the drafts page are in
+  [Selecting with the keyboard](details/drafts.md#selecting-with-the-keyboard).
 
 ## Publish Hints and Buttons
 
 In the `Publish Diagram` dialog, the hint under `Topology Name` says what
 publishing will do with that name, and the button names the action. The hint
-under `Experiment Name` works the same way (see
-[Create or update](details/publishing.md#create-or-update)).
+under `Experiment Name` works the same way.
 
 | Hint | Button |
 |---|---|
 | "Publishing creates a new topology." | `Create topology` |
 | "A topology with this name exists. Publishing updates it." | `Update topology` |
-| "A topology with this name already exists, and this draft cannot update it. …" | None: Builder won't publish. Enter another name. |
-| "A topology with this name changed after this draft published it, so publishing would overwrite that change. …" | None: Builder won't publish. See [Publishing again](details/publishing.md#publishing-again). |
-| "… This diagram replaces its legacy Builder diagram." or "… The import could not read its legacy Builder diagram, so publishing removes it." | `Update topology`. See [Replacing a legacy Builder diagram](details/publishing.md#replacing-a-legacy-builder-diagram). |
+| "… This diagram replaces its legacy Builder diagram." or "… The import could not read its legacy Builder diagram, so publishing removes it." | `Update topology`. See [Converting a stored topology](legacy.md#converting-a-stored-topology). |
+| "A topology with this name already exists, and this draft cannot update it. …" | `Create topology`, but Builder refuses to publish. See [Create or update](publishing.md#create-or-update). |
+| "A topology with this name changed after this draft published it, so publishing would overwrite that change. …" | `Create topology`, but Builder refuses to publish. See [Publish again](publishing.md#publish-again). |
 
 ## Publish Results
 
-After a publish, the dialog lists each stage and its result (see
-[The result](details/publishing.md#the-result)).
-
-![The Publish Diagram dialog after publishing: Published. Every stage succeeded., with the document, topology, scenario and draft stages, and Close.](../images/builder/publish-result.png)
+![The Publish Diagram dialog after publishing: Published. Every stage succeeded., with the document, topology, scenario and draft stages.](../images/builder/publish-result.png)
 
 | Stage | What it is | Results |
 |---|---|---|
-| `document` | The published copy of the diagram, on the `Published Diagrams` tab | `created`, or `skipped` when you publish again and the publication was already complete |
+| `document` | The published copy of the diagram, on the `Published Diagrams` tab | `created` |
 | `topology` | The Topology config | `created`, `updated`, or `skipped` when the config already holds this snapshot |
 | `scenario` | The `topology` annotation of each listed scenario | `updated`, with the changed scenarios, or `skipped` |
 | `experiment` | The Experiment config, with `Topology and an experiment` | `created`, `updated` or `skipped` |
-| `draft` | The draft records what it published | `ok`, or `skipped` when you publish again and the publication was already complete |
+| `draft` | The draft records what it published | `ok` |
 
-The headline is one of these:
-
-| Headline | What it means |
-|---|---|
-| "Published. Every stage succeeded." | Every stage succeeded. |
-| "Publish finished with failures. …" | A stage failed after the server wrote earlier ones. Fix the cause, click `Back`, and publish again with the same names. The stages that already succeeded show `skipped`. |
-| "Publish failed. It wrote no configs." | A stage failed before the server wrote any config, and the list shows which. Fix the cause, click `Back`, and publish again. |
+A stage that fails shows `failed`, and the headline is "Publish finished
+with failures. …": the server wrote the stages before it. Fix the cause,
+click `Back`, and publish again with the same names. A stage that is already
+done shows `skipped`.
 
 When the server refuses the publish before it writes anything, the form
-stays open, and `Checks` gives the reason after "Could not publish the
-diagram."
+stays open and gives the reason after "Could not publish the diagram."
 
 ## Built-in Templates
 
-`Device` under `Nodes & Objects` adds a device with default settings. Here
-it is next to the five built-in templates, which are read only (see
-[Adding devices](details/diagrams.md#adding-devices)).
+`Device` under `Nodes & Objects` adds a device with default settings. The
+other rows are the five built-in templates, which are read-only.
 
-| Item | Hostname | Type | OS type | Image |
+| Item | Hostname | Type | OS Type | Image |
 |---|---|---|---|---|
 | `Device` | node | VirtualMachine | linux | `ubuntu.qc2` |
 | `Server` | server | VirtualMachine | linux | `ubuntu.qc2` |
@@ -160,19 +159,16 @@ it is next to the five built-in templates, which are read only (see
 
 ## Built-in Icons
 
-Devices, groups and icon drawings show a built-in icon, which you pick under
-`Icon` in the Inspector. The icon is only a picture: it doesn't change the
-device's phēnix settings (see [Built-in icons](details/icons.md#built-in-icons)).
+Devices, groups and icon drawings show one of these icons.
 
 | Kind | Icons |
 |---|---|
-| Computers | `Server` (any virtual machine, and the default for a device), `Desktop`, `Laptop`, `Smartphone`, `Printer`, `NTP Server` |
+| Computers | `Server` (the default for a device), `Desktop`, `Laptop`, `Smartphone`, `Printer`, `NTP Server` |
 | Networks | `Router`, `Switch`, `Firewall`, `VLAN`, `Container` (the default for a group), `External device` (hardware in the loop) |
 | Industrial control | `PLC`, `RTU`, `RTAC` (an automation controller or a data gateway), `Relay`, `Transmission`, `Distribution`, `Cell Tower` |
 | Operating systems | `Linux`, `CentOS`, `Red Hat`, `Ubuntu`, `Fedora`, `openSUSE`, `Alpine`, `Kali Linux`, `BSD`, `Windows`, `Apple`, `Android` |
-| Tools | `Terminal`, `pfSense`, `Wireshark`, `Zeek` (a network sensor) |
-| People and roles | `Hacker` (an attacker), `Black Hat` (a threat actor), `Human`, `Robot` (a bot or a script) |
-| Other roles | `Lizard` and `Fox`, for a role with no other icon, such as a team mascot |
+| Tools | `Terminal`, `pfSense`, `Wireshark`, `Zeek` |
+| People and roles | `Hacker`, `Black Hat`, `Human`, `Robot`, and `Lizard` and `Fox` for a role with no other icon |
 | Servers | `phēnix`, `minimega` |
 
 Names and logos of products are trademarks of their owners. phēnix is not
@@ -182,11 +178,10 @@ give the source and license of each icon that comes from another work.
 
 ## Purdue Model Layer Set
 
-The built-in layer set `Purdue Model` gives each level of the Purdue model a
-layer (see
-[Example: map layers to the Purdue model](details/layers.md#example-map-layers-to-the-purdue-model)).
-Level 3.5 gets ID 4, because a layer ID is an integer. The set has no node
-matchers.
+The built-in layer set `Purdue Model` has a layer for each level of the
+Purdue model (see
+[Example: the Purdue model](diagrams.md#example-the-purdue-model)). Level 3.5
+gets ID 4, because a layer ID is an integer. The set has no node matchers.
 
 | Layer ID | Label | Icon | Color | Typical devices |
 |---|---|---|---|---|
@@ -200,29 +195,26 @@ matchers.
 
 ## Download Formats
 
-`Download` in the editor toolbar saves the open diagram as one file (see
-[Downloading](details/import-upload-download.md#downloading)). The file name
-is the diagram name in lower case, with each run of characters other than
-letters, digits, `.`, `_` and `-` turned into one hyphen.
+A downloaded file is named after the diagram, in lowercase, with each run of
+characters other than letters, digits, `.`, `_` and `-` turned into one
+hyphen.
 
-| Button | File for Riverside Water | What it holds | Open it with |
-|---|---|---|---|
-| `Builder JSON` | `riverside-water.json` | The whole Builder document | `Upload` |
-| `Builder YAML` | `riverside-water.yaml` | The same, as YAML | `Upload` |
-| `Topology YAML` | `riverside-water.topology.yaml` | The Topology config that `Publish` would write | `phenix config create`, or `Import` as a config file |
-| `PNG` | `riverside-water.png` | A picture of the whole diagram | An image viewer |
-| `SVG` | `riverside-water.svg` | The same picture, as SVG | A web browser |
-| `draw.io` | `riverside-water.drawio` | The diagram, as a draw.io file | draw.io (diagrams.net) |
-| `Gephi (GEXF)` | `riverside-water.gexf` | The devices, networks and connections, as a GEXF file | Gephi |
-| `Mermaid` | `riverside-water.mmd` | The devices, networks, connections and groups, as a Mermaid flowchart | A Markdown page or another tool that draws Mermaid |
-| `Builder package` | `riverside-water.package.json` or `.package.yaml` | The Builder document, the configs and icons that you tick, and the list of what the diagram needs | `Upload` |
+| Button | File for Riverside Water | What it holds |
+|---|---|---|
+| `Builder JSON`, `Builder YAML` | `riverside-water.json`, `riverside-water.yaml` | The whole Builder document, for `Upload` |
+| `Topology YAML` | `riverside-water.topology.yaml` | The Topology config that `Publish` would write, for `phenix config create` or for `Import` as a config file |
+| `PNG`, `SVG` | `riverside-water.png`, `riverside-water.svg` | A picture of the whole diagram |
+| `draw.io` | `riverside-water.drawio` | The diagram as a drawing for draw.io (diagrams.net) |
+| `Gephi (GEXF)` | `riverside-water.gexf` | The devices, networks and connections as a graph for Gephi |
+| `Mermaid` | `riverside-water.mmd` | The devices, networks, connections and groups as a Mermaid flowchart |
+| `Builder package` | `riverside-water.package.json` or `.package.yaml` | The Builder document, the configs and icons that you select, and the list of what the diagram needs, for `Upload` |
 
 ## File Formats
 
 | File | Starts with | Size limit | Where to use it | JSON Schema |
 |---|---|---|---|---|
-| Builder document (JSON or YAML) | `$schema: https://phenix.sandia.gov/schemas/builder/v1` and `revision: 1` | 5 MiB | `Upload` on the drafts page or in the editor, or the [REST API](details/administration.md#api) | `/api/v1/schemas/builder/v1` |
-| Builder package (`.package.json` or `.package.yaml`) | The package `$schema` | 5 MiB | `Upload` | `/api/v1/schemas/builder/package/v1` |
+| Builder document (JSON or YAML) | `$schema: https://phenix.sandia.gov/schemas/builder/v1` and `revision: 1` | 5 MiB | `Upload` on the drafts page or in the editor, the [REST API](details/administration.md#api), or a [Builder file](details/administration.md#the-builder-doc-annotation) on the server | `/api/v1/schemas/builder/v1` |
+| Builder package (`.package.json` or `.package.yaml`) | `$schema: https://phenix.sandia.gov/schemas/builder/package/v1` | 5 MiB | `Upload` | `/api/v1/schemas/builder/package/v1` |
 | Template file (`.templates.yaml`) | `$schema: https://phenix.sandia.gov/schemas/builder/templates/v1` | 8 MiB, 1 to 200 templates, 50 custom icons | `Import templates` on the `Node Templates` tab, or the template directory of the server | `/api/v1/schemas/builder/templates/v1` |
 | Layer set file (`.layers.yaml`) | `$schema: https://phenix.sandia.gov/schemas/builder/layersets/v1` | 4 MiB | `Upload layer set…` on the `Layers` tab | `/api/v1/schemas/builder/layersets/v1` |
 | Legacy Builder diagram (XML) | The root element `mxGraphModel` (or a bare `root`), or a Topology config with the `builder-xml` annotation | 5 MiB | `Upload` with the source `Legacy Builder diagram or Topology` | None |
@@ -231,50 +223,46 @@ letters, digits, `.`, `_` and `-` turned into one hyphen.
 `phenix config create`, `phenix config apply` and `phenix config diff`
 refuse the first four kinds of file (see
 [Builder documents and phenix config create](details/import-upload-download.md#builder-documents-and-phenix-config-create)).
-For the fields of each file, see
-[Builder JSON and YAML](details/import-upload-download.md#builder-json-and-yaml),
-[Downloading and importing templates](details/templates.md#downloading-and-importing-templates)
-and [Layer set files](details/import-upload-download.md#layer-set-files).
 
 ## Limits
 
-| What | Limit | More |
+The size limit of each file is in [File Formats](#file-formats).
+
+| Area | What | Limit |
 |---|---|---|
-| Drafts on the server, damaged drafts included | 2,000 | [Limits](details/drafts.md#limits) |
-| Snapshots of a draft | 50, and 50 MiB in total. Past either limit, phēnix deletes the oldest. | [Limits](details/drafts.md#limits) |
-| A diagram (a Builder document) | 5 MiB | |
-| A Builder file, a config file, an uploaded document or package | 5 MiB | [Which files phenix reads](details/administration.md#which-files-phenix-reads) |
-| Custom icons that a diagram holds | 50 | [The diagram and its icons](details/icons.md#the-diagram-and-its-icons) |
-| Templates in a diagram | 50 | [Diagram templates](details/templates.md#diagram-templates) |
-| Notes of a diagram | 100, each at most 4096 bytes | [With nothing selected](details/editor.md#with-nothing-selected) |
-| Annotations that a draft keeps from an imported config | 100, at most 256 KiB in total | [What an import keeps](details/import-upload-download.md#what-an-import-keeps) |
-| Scenarios that a diagram lists | 20 | [Scenarios](details/scenarios.md#scenarios) |
-| VLAN alias of a network | 1 to 4094 | [Adding switches and networks](details/diagrams.md#adding-switches-and-networks) |
-| Layers of a diagram | 32, IDs from 0 to 99 | [Layers](details/layers.md#layers) |
-| Layer label | 1 to 64 bytes, no control characters | [Layers](details/layers.md#layers) |
-| Node matchers of a layer | 16. A field has at most 128 bytes, and a pattern at most 256 bytes | [Layers](details/layers.md#layers) |
-| Points of a line drawing | 2 to 64 | [Shapes, icons and lines](details/diagrams.md#shapes-icons-and-lines) |
-| Grid size | 4 to 200 pixels | [The grid](details/diagrams.md#the-grid) |
-| Auto-group name pattern | 200 characters. Builder matches the first 255 characters of a name, cuts a group name to 80, and stops a pattern after 2 seconds | [Grouping by a name pattern](details/diagrams.md#grouping-by-a-name-pattern) |
-| Icons on the server | 2,000. An icon is a PNG of at most 96 × 96 pixels and 40,960 bytes, from a file of at most 5 MiB. An icon keeps at most 16 old names | [Custom icons](details/icons.md#custom-icons) |
-| Custom icon name | 1 to 64 letters, digits, `_`, `@`, `.` or `-` | [Uploading an icon](details/icons.md#uploading-an-icon) |
-| Icons from template files | 1,000 of the 2,000 | [Template files on the server](details/administration.md#template-files-on-the-server) |
-| Templates in the library | 200 | [The template library](details/templates.md#the-template-library) |
-| Collections in the library | 50 | [Collections](details/templates.md#collections) |
-| Templates in a collection | 200 | [Collections](details/templates.md#collections) |
-| Whole template library | 512 KiB | [The template library](details/templates.md#the-template-library) |
-| Template name, collection name | 1 to 128 bytes, one line | [The template editor](details/templates.md#the-template-editor) |
-| Template description, collection description | 1024 bytes, one line | [The template editor](details/templates.md#the-template-editor) |
-| A template's device, as JSON | 16 KiB | [The template editor](details/templates.md#the-template-editor) |
-| Template file | 8 MiB, 1 to 200 templates, 50 custom icons | [Downloading and importing templates](details/templates.md#downloading-and-importing-templates) |
-| Template files the server reads | 50, each at most 8 MiB | [Template files on the server](details/administration.md#template-files-on-the-server) |
-| Layer sets in the library | 200, plus the built-in set. A set has 1 to 32 layers | [The Layers tab](details/drafts.md#the-layers-tab) |
-| A layer set file | 4 MiB. A request that adds or replaces a set, 1 MiB | [Layer set files](details/import-upload-download.md#layer-set-files) |
-| Package requirements | 1000 entries of each kind, each at most 4096 bytes | [Downloading a package](details/import-upload-download.md#downloading-a-package) |
-| PNG and SVG downloads | The longer side at most 4096 pixels | [PNG and SVG](details/import-upload-download.md#png-and-svg) |
-| Diagram name | 512 bytes | [The metadata of a diagram](details/import-upload-download.md#the-metadata-of-a-diagram) |
-| Experiment name | 15 characters, when the server names each experiment's bridge after the experiment | [Experiment names](details/publishing.md#experiment-names) |
-| Time Builder waits for the server | 60 seconds for a save, 30 for a read, 15 for the version that a merge starts from, and 20 for each preflight check. 10 minutes for publishing, preflight, imports, downloads, packages and cleanup | [Working offline](details/drafts.md#working-offline) |
+| [Drafts](details/drafts.md) | Drafts on the server, damaged drafts included | 2,000 |
+| | Snapshots of a draft | 50, and 50 MiB in total. Past either limit, phēnix deletes the oldest |
+| | A diagram, as JSON | 5 MiB |
+| [The editor](details/editor.md) | Diagram name | 512 bytes |
+| | Notes of a diagram | 100, each at most 4096 bytes |
+| [Scenarios](details/scenarios.md) | Scenarios that a diagram lists | 20 |
+| [Diagrams](details/diagrams.md) | VLAN alias of a network | 1 to 4094 |
+| | Points of a line drawing | 2 to 64 |
+| | Grid size | 4 to 200 pixels |
+| | Auto-group name pattern | 200 characters. Builder matches the first 255 characters of a name, cuts a group name to 80, and stops a pattern after 2 seconds |
+| [Layers](details/layers.md) | Layers of a diagram | 32, IDs from 0 to 99 |
+| | Layer label | 1 to 64 bytes, no control characters |
+| | Node matchers of a layer | 16. A field has at most 128 bytes, and a pattern at most 256 bytes |
+| | Layer sets in the library | 200, plus the built-in set. A set has 1 to 32 layers |
+| | A request that adds or replaces a layer set | 1 MiB |
+| [Templates and icons](details/templates.md) | Templates in a diagram | 50 |
+| | Templates in the library | 200 |
+| | Collections in the library | 50 |
+| | Templates in a collection | 200 |
+| | Whole template library | 512 KiB |
+| | Template name, collection name | 1 to 128 bytes, one line |
+| | Template description, collection description | 1024 bytes, one line |
+| | A template's device, as JSON | 16 KiB |
+| | Template files that the server reads | 50 |
+| | Custom icons that a diagram holds | 50 |
+| | Icons on the server | 2,000, at most 1,000 of them from template files. An icon is a PNG of at most 96 × 96 pixels and 40,960 bytes, from a file of at most 5 MiB. An icon keeps at most 16 old names |
+| | Custom icon name | 1 to 64 letters, digits, `_`, `@`, `.` or `-` |
+| [Files](details/import-upload-download.md) | Annotations that a draft keeps from an imported config | 100, at most 256 KiB in total |
+| | Package requirements | 1000 entries of each kind, each at most 4096 bytes |
+| | PNG and SVG downloads | The longer side at most 4096 pixels |
+| [Publishing](details/publishing.md) | Experiment name | 15 characters, when the server names each experiment's bridge after the experiment |
+| Waiting for the server | A save, a read, and the snapshot that a merge starts from | 60, 30 and 15 seconds |
+| | Publishing, Preflight, an import, the Topology YAML download, a package and `Clean up…` | 10 minutes. The server stops each Preflight check after 20 seconds |
 
 ## Error Codes
 
@@ -301,10 +289,9 @@ Each warning and error is an issue with these fields:
 | `nodeId`, `edgeId`, `networkId` | The ID of the node, connection or network, when the issue is about one |
 | `field` | The device field, such as `spec.network.interfaces.0.vlan`, when the issue is about one |
 
-[Codes](#codes) gives the default severity of each code. Some issues block
-only publishing, such as an interface without a VLAN. A draft may keep them,
-so the editor shows them as warnings on the canvas, and the
-`Publish Diagram` dialog shows them as errors.
+[Codes](#codes) gives the default severity of each code. An issue that
+blocks only publishing, such as an interface without a VLAN, is a warning in
+the editor and an error in the `Publish Diagram` dialog.
 
 An unknown key in an object of the document (`document.field.unknown`) is an
 issue at its path. A value of the wrong type is an issue only where the
@@ -340,8 +327,8 @@ When a Builder route refuses a request, the JSON body gives the code in
 A refusal about a scenario that the draft lists (`publish.scenario.*`) names
 that scenario in `metadata.scenario`.
 
-These are the HTTP statuses of the codes. A refusal without a code of its own
-gets the `request.*` or `server.*` code of its status.
+The table gives the HTTP status of each code. A refusal without a code of
+its own gets the `request.*` or `server.*` code of its status.
 
 | Status | Codes |
 |---|---|
@@ -359,12 +346,12 @@ gets the `request.*` or `server.*` code of its status.
 `OPTIONS` on a Builder route gets 204 and the same `Allow` header as a 405
 answer for that path, and does nothing else.
 
-Where else issues show up in answers:
+Issues also show up in these answers:
 
 - In `package.invalid`, each issue has a `package.*` code, or, for the
   package's document, a document code at a path below `document`.
-- A publication that goes through lists its warnings in `warnings`. A
-  partial publication lists its failures in `errors`.
+- A publication lists its warnings in `warnings`, and a partial publication
+  its failures in `errors`.
 - The Topology YAML download (`POST /builder/export/topology`) lists issues
   in `warnings` and `publishBlockers`. `publishBlockers` has one issue for
   each check that only publishing makes, with the code of its first issue.

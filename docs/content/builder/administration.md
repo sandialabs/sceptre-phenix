@@ -18,14 +18,21 @@ To give a role Builder, add this policy to it (it takes no resource names):
   - use
 ```
 
-`builder` `use` gives no access to configs. Of the built-in roles, only
-`Global Admin` and `Builder` have it. With authentication disabled, all
-users work as `global-admin`.
+Of the built-in roles, only `Global Admin` and `Builder` have the
+permission. With authentication disabled, all users work as `global-admin`.
+
+`builder` `use` alone covers all work on drafts, the libraries, the
+Inspector fields, and `Upload` of a Builder document. It gives no access to
+configs, so other tasks also need `configs` permissions: `get` to import a
+stored config, `get` and `create` to import a config file, and `update` to
+use `Publish`, with `create` (new) or `update` (existing) on each config
+that it writes.
+[What each task needs](details/administration.md#what-each-task-needs) has
+every task and its REST route.
 
 Builder hides or disables each control that a role doesn't allow, and the
 server checks each request anyway. Without `builder` `use`, there's no
-`Builder` link in the navigation bar, and `/builder` says "Your role does
-not include Builder."
+`Builder` link in the navigation bar, and `/builder` shows only this:
 
 ![The Builder page of a role without Builder: Your role does not include Builder.](../images/builder/no-builder.png)
 
@@ -43,22 +50,6 @@ Each time `phenix ui` starts, it makes sure that the role exists and has
 to each other role that needs Builder, then assign roles on the `Users` page
 (see [Updating Users](../user-administration.md#updating-users)).
 
-### What Each Task Needs
-
-`builder` `use` alone covers all work on drafts, the libraries, the
-Inspector fields, and `Upload` of a Builder document. Other tasks also need
-`configs` permissions:
-
-| Task | Also needs |
-|---|---|
-| Import a stored config | `configs` `get` on the config, and `topologies` or `experiments` `list` on its name |
-| Import a config file | `configs` `get` and `create` |
-| Publish | `configs` `update` to use `Publish`, and `create` (new) or `update` (existing) on each config that it writes |
-| Preflight | the permissions of each check |
-
-The [full table](details/administration.md#what-each-task-needs) lists every
-task.
-
 ### Example Role
 
 The example role `Topology Designer` can work on drafts and the libraries,
@@ -71,9 +62,12 @@ scenario file, or create the configs of a package. Someone with the
 2. Store it with `phenix config create`.
 3. Assign it on the `Users` page.
 
+To let the role publish topologies, add `create` and `update` to its
+`configs` policy.
+
 !!! warning
     Don't use `"*/*"` in the `configs` policy of a role. It also matches
-    User and Role configs, so a user could read password hashes.
+    User and Role configs, which hold accounts and permissions.
 
 phēnix copies a role's policies into a user when you assign the role, so
 after you change a Role config, assign the role to its users again.
@@ -94,10 +88,9 @@ store, not configs, so `phenix config list` and the `Configs` page don't
 list them. Their limits are in [Limits](reference.md#limits).
 
 At start and every hour, phēnix deletes the published and stored documents
-that nothing references anymore.
-`Clean up…` in the Builder settings does the same right away, and also
-deletes each draft with no change since its last publish. It shows what it
-would delete and asks first (see
+that nothing references anymore. `Clean up…` in the Builder settings does
+the same right away, and also deletes each draft with no change since its
+last publish. It shows what it would delete and asks first (see
 [Cleaning up storage](details/administration.md#cleaning-up-storage)).
 
 ## Template Files on the Server
@@ -125,19 +118,13 @@ restart `phenix ui` after you change them. Custom icons in a file become
 server icons, which no user can rename or delete (see
 [Template files on the server](details/administration.md#template-files-on-the-server)).
 
-## The builder-doc Annotation
-
-A Topology config names its diagram in the `builder-doc` annotation, a map
-with up to three keys: `digest` and `id`, which `Publish` writes, and
-`path`, which you write yourself for a Builder file. A topology shows the
-published document that the annotation names, or else the file at `path`.
-phēnix refuses a Topology config whose annotation isn't valid (see
-[The builder-doc annotation](details/administration.md#the-builder-doc-annotation)).
-
 ## A Builder File Beside a Topology
 
-A topology in a repository can keep its diagram there too, as a Builder JSON
-or YAML file. Name the file in the annotation:
+A Topology config names its diagram in the
+[builder-doc annotation](details/administration.md#the-builder-doc-annotation).
+`Publish` writes its `digest` and `id` keys, which name a published
+document. A topology in a repository can keep its diagram in the repository
+too, as a Builder JSON or YAML file: write the `path` key yourself.
 
 ```yaml
 apiVersion: phenix.sandia.gov/v1
@@ -171,25 +158,17 @@ mount directory (see
     `configs` `get`, and `create` or `update`, on any one topology name can
     store a topology there with any `path` below the base directory, and
     then open that file. Only keep a Builder file below the base directory
-    if each such user may read it (see
-    [Who can read a Builder file](details/administration.md#who-can-read-a-builder-file)).
+    if each such user may read it.
 
 `Publish` never writes the file. It stores a published document and writes
 `digest` and `id` beside the `path`, so the file is out of date until you
 replace it with `Download` > `Builder JSON`.
 
-## API
-
-Scripts use the same REST API as the web UI, under `/api/v1`, and the
-interactive API docs at `/docs/` describe each route under the `Builder`
-tag. Each route needs `builder` `use`, and a route that reads or writes
-configs also needs the `configs` permissions of the matching web UI task
-(see [REST API](details/administration.md#api)).
-
 ## See Also
 
 - [Administration: Details](details/administration.md): every permission,
-  store record, file rule and REST route.
+  store record and file rule, and the
+  [REST API](details/administration.md#api) for scripts.
 - [User Authn/Authz in phēnix](../user-administration.md#roles): roles,
   users and tokens.
 - [API](../api.md#authentication): how to send a token with a request.

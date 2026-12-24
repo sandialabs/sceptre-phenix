@@ -72,6 +72,7 @@ plugins:
   - glightbox
   - redirects:
       redirect_maps:
+        builder/details/icons.md: builder/details/templates.md
         git-workflow.md: workflow.md
 
 nav:
@@ -112,7 +113,6 @@ nav:
         - Command Palette and Shortcuts: builder/details/palette-and-shortcuts.md
         - Diagrams: builder/details/diagrams.md
         - Layers: builder/details/layers.md
-        - Icons: builder/details/icons.md
         - Scenarios and Included Topologies: builder/details/scenarios.md
         - Templates and Icons: builder/details/templates.md
         - Import, Upload and Download: builder/details/import-upload-download.md
