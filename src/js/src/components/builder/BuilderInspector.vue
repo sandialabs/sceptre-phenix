@@ -1341,8 +1341,10 @@
   // Commits the look fields that this form change set (compared with `before`),
   // so a look set elsewhere is not put back. Holds a choice stepped to with
   // keys. A value with an error does not reach the element.
+  // The selection can be another element's by now, so the look goes to the
+  // element the form is editing.
   function holdLook(data, before) {
-    const current = target.value;
+    const current = inspectorTarget(host.doc, editing.selection, { template });
     const keys = instantKeys(current?.kind);
 
     if (keys.length === 0 || host.readOnly || lock.value.all) {
@@ -1363,7 +1365,7 @@
     }
 
     look.change({
-      selection: { ...selection.value },
+      selection: editing.selection,
       change: {
         ...look.held?.change,
         ...Object.fromEntries(changed.map((key) => [key, chosen[key]])),
@@ -1788,13 +1790,14 @@
       }),
     );
 
-    // The form now shows the values the document took (VLAN "exp" as EXP).
-    // Every field has committed its text, so no typed text is lost.
-    if (took) {
-      reset();
+    // A commit refused while a conflict is resolved leaves them unapplied.
+    if (!took) {
+      return;
     }
 
-    dirty.value = false;
+    // The form now shows the values the document took (VLAN "exp" as EXP).
+    // Every field has committed its text, so no typed text is lost.
+    reset();
     held.value = false;
 
     // The checks above the form list the warnings the edit brought, far

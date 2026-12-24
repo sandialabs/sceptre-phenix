@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// Draft History while a snapshot is restored: a ring in place of its row's
-// Restore icon, the other actions wait, and the dialog closes after.
+// Draft History while a snapshot is restored or deleted: a ring in place of
+// its row's icon, the other actions wait, and what the dialog does after.
 
 import { describe, expect, test, vi } from 'vitest';
 import { createPinia } from 'pinia';
@@ -65,5 +65,70 @@ describe('Draft History', () => {
     restored(true);
     await flushPromises();
     expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+});
+
+describe('deleting a snapshot in Draft History', () => {
+  const at = (minute) => `2026-09-27T10:0${minute}:00Z`;
+  const HISTORY = [
+    { id: 's1', summary: '', createdAt: at(0) },
+    { id: 's2', summary: '', createdAt: at(1) },
+    { id: 's3', summary: 'Added device', createdAt: at(2), current: true },
+  ];
+
+  // The dialog over HISTORY. `answer` settles the delete under way, with the
+  // history that the server then has.
+  function open() {
+    const pinia = createPinia();
+    const store = useBuilderStore(pinia);
+    let settle;
+
+    vi.spyOn(store, 'fetchHistory').mockResolvedValue();
+    vi.spyOn(store, 'deleteSnapshot').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+    );
+
+    store.serverHistory = HISTORY;
+
+    const wrapper = mount(HistoryDialog, {
+      attachTo: document.body,
+      global: { plugins: [pinia] },
+    });
+    const part = (id) => wrapper.find(`[data-testid="${id}"]`);
+    // The Delete of the snapshot whose name starts with `name`.
+    const button = (name) =>
+      wrapper.get(
+        `[data-testid="history-delete"][aria-label^="Delete ${name}"]`,
+      );
+
+    return {
+      part,
+      async confirm(name) {
+        button(name).element.focus();
+        await button(name).trigger('click');
+        await part('confirm-accept').trigger('click');
+      },
+      async answer(result, history) {
+        store.serverHistory = history;
+        settle(result);
+        await flushPromises();
+      },
+    };
+  }
+
+  test('a history that comes back empty says so and leaves focus on the dialog', async () => {
+    const { part, confirm, answer } = open();
+
+    await confirm('Saved snapshot');
+    await answer({ deleted: false, message: 'That snapshot is gone.' }, []);
+
+    expect(part('history-table').exists()).toBe(false);
+    expect(part('history-status').text()).toBe(
+      'This draft has no snapshots yet.',
+    );
+    expect(document.activeElement).toBe(part('history-dialog').element);
   });
 });

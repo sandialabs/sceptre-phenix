@@ -17,6 +17,7 @@ import {
   MAX_LAYER_LABEL_BYTES,
   MAX_LAYERS,
   PLACEHOLDER_LAYERS,
+  SCHEMA_URI,
 } from '@/builder/model.js';
 import bundle from '@/builder/schema/builder-v1.schema.json';
 import CODES from '@/builder/schema/codes.json';
@@ -360,6 +361,56 @@ describe('document validation', () => {
     };
 
     expect(errorsOf(broken).length).toBeGreaterThan(0);
+  });
+
+  // The sample is a switch (0), alpha (1) and bravo (2), with alpha connected.
+  // Each entry breaks it and returns the errors it must give, as validate.go
+  // words them.
+  const LOWER = 'abcdef00-0000-4000-8000-000000000000';
+  const UPPER = LOWER.toUpperCase();
+
+  test.each([
+    [
+      'connection point IDs that differ only in case',
+      (doc) => {
+        const [, alpha, bravo] = doc.nodes;
+
+        alpha.device.interfaces[0].id = LOWER;
+        bravo.device.interfaces[0].id = UPPER;
+        doc.edges[0].sourceHandleId = LOWER;
+
+        return [
+          [
+            'interface.id.duplicate',
+            'nodes[2].device.interfaces[0].id',
+            `duplicate connection point ID "${UPPER}" (node "${alpha.id}" also has it)`,
+          ],
+        ];
+      },
+    ],
+    [
+      'a document that does not say what it is',
+      (doc) => {
+        delete doc.$schema;
+        delete doc.revision;
+
+        return [
+          [
+            'document.schema.mismatch',
+            '$schema',
+            `expected "${SCHEMA_URI}", got ""`,
+          ],
+          ['document.revision.mismatch', 'revision', 'expected 1, got 0'],
+        ];
+      },
+    ],
+  ])('refuses %s', (_, edit) => {
+    const doc = structuredClone(sampleDocument().doc);
+    const expected = edit(doc);
+
+    expect(
+      errorsOf(doc).map(({ code, path, message }) => [code, path, message]),
+    ).toEqual(expected);
   });
 
   // A spec is free-form, and a file or a legacy diagram edited by hand may
@@ -859,6 +910,61 @@ describe('interface VLANs and drive images', () => {
         ),
       ],
     });
+  });
+
+  // The hostname is empty while it is typed, and gone from a damaged draft.
+  test('the warnings of a device without a hostname quote an empty name', () => {
+    const doc = structuredClone(sampleDocument().doc);
+    const [, alpha, bravo] = doc.nodes;
+
+    doc.networks[0].subnet = '10.0.0.0/24';
+
+    for (const { device } of [alpha, bravo]) {
+      delete device.hostname;
+      device.spec.labels = { 'ntp-server': 'eth9' };
+      device.spec.network.interfaces = [
+        { name: 'eth0', vlan: 'EXP', proto: 'static', address: '10.9.0.1' },
+        { name: 'eth1' },
+      ];
+    }
+
+    const messages = validateDocument(doc)
+      .filter((issue) => issue.level === 'warning')
+      .map((issue) => issue.message);
+
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        'interface "eth0" of "" has IP address 10.9.0.1, which is not a host address of network "EXP" (subnet 10.0.0.0/24)',
+        'interface "eth0" of "" has IP address 10.9.0.1 on VLAN "EXP", the same as interface "eth0" of ""',
+        'interface "eth1" of "" has no VLAN and no connection point on the canvas, which blocks publishing. Enter a VLAN for it',
+        expect.stringMatching(/^the ntp-server label of "" is "eth9", /),
+        'device "" has the ntp-server label, but phēnix uses only the first device with it, ""',
+      ]),
+    );
+    expect(messages.join('\n')).not.toContain('undefined');
+    expect(
+      deviceFieldWarnings(doc, bravo.device.spec, { nodeId: bravo.id }),
+    ).toMatchObject({
+      'spec.labels': [
+        'ntp-server: phēnix uses only the first device with this label, "", so the label is ignored here.',
+      ],
+    });
+  });
+
+  // The warning named the device "undefined".
+  test('a device with no hostname and no interfaces is quoted as an empty name', () => {
+    const doc = structuredClone(sampleDocument().doc);
+    const { device } = doc.nodes[2];
+
+    delete device.hostname;
+    device.interfaces = [];
+    device.spec.network.interfaces = [];
+
+    expect(
+      validateDocument(doc)
+        .filter((issue) => issue.code === 'device.interfaces.none')
+        .map((issue) => issue.message),
+    ).toEqual(['device "" has no interfaces']);
   });
 
   // What phenix's apps do not set up as drawn, at the field to change. A

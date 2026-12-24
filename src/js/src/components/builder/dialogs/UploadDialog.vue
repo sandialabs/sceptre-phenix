@@ -375,7 +375,7 @@
     if (!opened) {
       warnings.value = [];
       status.clear();
-      error.set(store.error);
+      fail(store.error, form.source);
 
       return;
     }
@@ -491,7 +491,7 @@
       warnings.value = [];
       packageView.value = null;
       status.clear();
-      error.set(store.error);
+      fail(store.error, form.source);
 
       return;
     }

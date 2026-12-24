@@ -2597,7 +2597,7 @@ export function freeSpot(
       return null;
     }
 
-    if (within && !contains(within, { ...position, ...size })) {
+    if (within && !contains(within, { ...size, ...position })) {
       continue;
     }
 

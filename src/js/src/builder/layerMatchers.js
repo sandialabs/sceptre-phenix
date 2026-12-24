@@ -113,7 +113,7 @@ const CLASS_ESCAPES = new Set([...'dDwWsS']);
 // multiply. `inner` is that number for what the repeat repeats. {0} makes
 // none, and a repeat with no largest count ({2,}) counts its least.
 function repeatCopies(repeat, inner) {
-  if (repeat.most === 0) {
+  if (repeat.most === 0 && !repeat.unbounded) {
     return 0;
   }
 

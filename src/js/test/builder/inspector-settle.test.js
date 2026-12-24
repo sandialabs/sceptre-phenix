@@ -642,6 +642,23 @@ describe("a device's look is applied without Apply", () => {
     expect(device().fillColor).toBe('#2f6fbf');
   });
 
+  // The new node is selected before JSON Forms sends the color.
+  test('a look chosen just before another node is added and selected stays on its own node', async () => {
+    const { doc, alpha } = sampleDocument();
+    const { wrapper, store } = await openInspector(doc, alpha, () => {});
+    const { element } = fieldAt(wrapper, 'fillColor');
+    const added = addNode(store.doc, { kind: 'device', hostname: 'new' });
+
+    element.value = '#2f6fbf';
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+    store.commit(added.doc, 'Added a device');
+    store.select({ nodes: [added.node.id] });
+    await flushPromises();
+    expect(lookOf(store, alpha).fillColor).toBe('#2f6fbf');
+    expect(lookOf(store, added.node).fillColor).toBeUndefined();
+  });
+
   test('a read-only draft takes no look', async () => {
     const { doc, alpha } = sampleDocument();
     const { store } = await openInspector(
@@ -1144,6 +1161,28 @@ describe('a document change while the form holds the user’s work', () => {
       expect(actionsShown(wrapper), save).toBe(false);
       wrapper.unmount();
     }
+  });
+
+  // A conflict met by an autosave can start to resolve before Apply is used.
+  test('edits that Apply cannot commit stay in the form, with Apply', async () => {
+    const { doc, alpha } = sampleDocument();
+    const { wrapper, store, spec } = await openInspector(doc, alpha, (data) => {
+      data.spec.general.description = 'Edited';
+    });
+    const apply = async () => {
+      await wrapper.get('[data-testid="inspector-apply"]').trigger('click');
+      await flushPromises();
+    };
+
+    store.resolvingConflict = true;
+    await apply();
+    expect(spec().general.description).not.toBe('Edited');
+    expect(actionsShown(wrapper)).toBe(true);
+
+    store.resolvingConflict = false;
+    await apply();
+    expect(spec().general.description).toBe('Edited');
+    expect(actionsShown(wrapper)).toBe(false);
   });
 
   test('with nothing of the user’s in it, the form loads the element again', async () => {

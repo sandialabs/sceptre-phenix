@@ -573,7 +573,7 @@ function edgeValues(device, iface, handle, network) {
     mtu: positive(iface?.mtu),
     driver: iface?.driver,
     bridge: iface?.bridge,
-    dns: listOrNothing(Array.isArray(iface?.dns) ? iface.dns : []),
+    dns: listOrNothing([iface?.dns].flat()),
     ruleset_in: iface?.ruleset_in,
     ruleset_out: iface?.ruleset_out,
     udp_port: positive(iface?.udp_port),

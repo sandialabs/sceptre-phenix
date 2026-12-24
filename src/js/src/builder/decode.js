@@ -284,7 +284,14 @@ function checkNode(node, index) {
   if (node.device !== undefined) {
     rejectUnknown(node.device, DEVICE_KEYS, `${path}.device`);
 
-    (node.device.interfaces || []).forEach((handle, i) => {
+    // The server leaves out an empty list.
+    const handles = node.device.interfaces ?? [];
+
+    if (!Array.isArray(handles)) {
+      throw new DocumentError(`${path}.device: "interfaces" must be an array`);
+    }
+
+    handles.forEach((handle, i) => {
       rejectUnknown(handle, HANDLE_KEYS, `${path}.device.interfaces[${i}]`);
     });
   }
@@ -459,7 +466,7 @@ export function decodeDocument(value) {
 
   if (value.revision !== SCHEMA_REVISION) {
     throw new DocumentError(
-      `Unsupported Builder document revision ${value.revision ?? ''} (expected ${SCHEMA_REVISION}).`,
+      `Unsupported Builder document revision ${value.revision ?? 0} (expected ${SCHEMA_REVISION}).`,
       { code: 'unsupported-revision' },
     );
   }

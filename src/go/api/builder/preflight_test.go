@@ -993,6 +993,25 @@ func TestPreflightNetworkEdgeCases(t *testing.T) {
 			text: "The check compared 2 VLAN aliases with running experiments",
 		},
 		{
+			// The check said that the experiment sets no VLAN range.
+			name: "an experiment with only a lowest VLAN ID", doc: networkDocument(), experiment: "exp",
+			env: &fakePreflight{
+				experiment: PreflightExperiment{VLANMin: 200, VLANMax: 0},
+				bridges:    map[string][]string{"h1": {"lab", "phenix"}},
+			},
+			status: PreflightFailed, issues: []builder.Code{builder.CodePreflightNetworkVLANRange},
+			text: `network "EXP" has VLAN alias 101, outside experiment exp's VLAN range 200 to 4094`,
+		},
+		{
+			name: "an experiment with only a highest VLAN ID", doc: networkDocument(), experiment: "exp",
+			env: &fakePreflight{
+				experiment: PreflightExperiment{VLANMin: 0, VLANMax: 200},
+				bridges:    map[string][]string{"h1": {"lab", "phenix"}},
+			},
+			status: PreflightFailed, issues: []builder.Code{builder.CodePreflightNetworkVLANRange},
+			text: `network "MGMT" has VLAN alias 300, outside experiment exp's VLAN range 1 to 200`,
+		},
+		{
 			name: "a bridge missing on many hosts", doc: networkDocument(),
 			env: &fakePreflight{bridges: map[string][]string{
 				"h1": {"phenix"}, "h2": {"phenix"}, "h3": {"phenix"}, "h4": {"phenix"}, "h5": {"phenix"},

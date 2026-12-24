@@ -904,7 +904,7 @@ function validateHeader(doc, issues) {
       issues,
       'document.revision.mismatch',
       'revision',
-      `expected ${SCHEMA_REVISION}, got ${doc.revision ?? ''}`,
+      `expected ${SCHEMA_REVISION}, got ${doc.revision ?? 0}`,
     );
   }
 
@@ -1214,15 +1214,15 @@ function validateDeviceHandles(node, path, issues, handleOwner) {
         `${handlePath}.id`,
         'a connection point needs an ID',
       );
-    } else if (handleOwner.has(handle.id)) {
+    } else if (handleOwner.has(fold(handle.id))) {
       issue(
         issues,
         'interface.id.duplicate',
         `${handlePath}.id`,
-        `duplicate connection point ID "${handle.id}" (node "${handleOwner.get(handle.id).id}" also has it)`,
+        `duplicate connection point ID "${handle.id}" (node "${handleOwner.get(fold(handle.id)).id}" also has it)`,
       );
     } else {
-      handleOwner.set(handle.id, node);
+      handleOwner.set(fold(handle.id), node);
     }
 
     validateUUID(
@@ -1293,7 +1293,7 @@ function validateIncludedFrom(doc, name, path, issues) {
 
 // The payload of the device node at index (validateDevice in validate.go).
 // seenHostnames maps each folded hostname to its index. handleOwner maps each
-// connection point id to its node.
+// folded connection point id to its node.
 function validateDevice(
   doc,
   node,
@@ -2926,7 +2926,7 @@ function interfaceWarnings(node, connected, networks) {
 
     const unnamed = !trimSpace(name);
     const shared = !unnamed && names.indexOf(name) !== names.lastIndexOf(name);
-    const subject = `interface ${labels[index]} of "${node.device.hostname}"`;
+    const subject = `interface ${labels[index]} of "${node.device.hostname ?? ''}"`;
     const warn = (code, message, extra = {}) =>
       warnings.push({ index, code, message, ...extra });
     const blocks = { blocksPublish: true };
@@ -4111,7 +4111,8 @@ function collectWarnings(doc, issues, context) {
       return;
     }
 
-    const named = hostnameFinding(node.device?.hostname, node.device?.spec);
+    const hostname = node.device?.hostname ?? '';
+    const named = hostnameFinding(hostname, node.device?.spec);
 
     if (named) {
       issue(
@@ -4126,30 +4127,20 @@ function collectWarnings(doc, issues, context) {
       );
     }
 
-    specFindings(node.device?.spec, node.device?.hostname, context).forEach(
-      (finding) => {
-        issue(
-          issues,
-          finding.code,
-          `nodes[${index}].${finding.path}`,
-          finding.issue,
-          'warning',
-          { field: finding.field },
-        );
-      },
-    );
+    specFindings(node.device?.spec, hostname, context).forEach((finding) => {
+      issue(
+        issues,
+        finding.code,
+        `nodes[${index}].${finding.path}`,
+        finding.issue,
+        'warning',
+        { field: finding.field },
+      );
+    });
 
     [
-      ...rulesetFindings(
-        node.device?.spec,
-        node.device?.hostname ?? '',
-        `nodes[${index}]`,
-      ),
-      ...deviceSetupFindings(
-        node.device?.spec,
-        node.device?.hostname ?? '',
-        `nodes[${index}]`,
-      ),
+      ...rulesetFindings(node.device?.spec, hostname, `nodes[${index}]`),
+      ...deviceSetupFindings(node.device?.spec, hostname, `nodes[${index}]`),
     ].forEach((finding) => {
       issue(issues, finding.code, finding.path, finding.issue, 'warning', {
         field: finding.field,
@@ -4162,7 +4153,7 @@ function collectWarnings(doc, issues, context) {
         issues,
         'device.interfaces.none',
         `nodes[${index}]`,
-        `device "${node.device?.hostname}" has no interfaces`,
+        `device "${hostname}" has no interfaces`,
         'warning',
         { field: `spec.network.interfaces` },
       );

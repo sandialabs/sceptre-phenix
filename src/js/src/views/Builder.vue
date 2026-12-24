@@ -1674,7 +1674,7 @@
         );
 
         try {
-          editing.value = Boolean(await store.combineIncluded());
+          await store.combineIncluded();
         } finally {
           waited();
         }

@@ -1740,6 +1740,99 @@ describe('GEXF', () => {
     expect(edges.children).toHaveLength(50);
   });
 
+  // One network, and a device on it for each of `devices`: {hostname, label,
+  // position, spec, interfaces}.
+  function networkOf(devices, network = { name: 'EXP' }) {
+    const exp = addNetwork(createDocument({ name: 'Plant' }), network);
+    const sw = addNode(exp.doc, { kind: 'switch', networkId: exp.network.id });
+    let { doc } = sw;
+
+    for (const { interfaces = [{ name: 'eth0' }], spec, ...rest } of devices) {
+      const { doc: next, node } = addNode(doc, {
+        kind: 'device',
+        interfaces: interfaces.map(({ name }) => ({ name })),
+        spec: {
+          general: { hostname: rest.hostname },
+          network: { interfaces },
+          ...spec,
+        },
+        ...rest,
+      });
+
+      doc = node.device.interfaces.reduce(
+        (joined, handle) =>
+          connect(joined, {
+            sourceNodeId: node.id,
+            sourceHandleId: handle.id,
+            targetNodeId: sw.node.id,
+          }).doc,
+        next,
+      );
+    }
+
+    return doc;
+  }
+
+  const nodeNamed = (nodes, label) =>
+    nodes.children.find(({ attributes }) => attributes.label === label);
+
+  test('writes the settings that only some devices and interfaces have', () => {
+    const doc = networkOf([
+      {
+        hostname: 'fw',
+        interfaces: [
+          { name: 'eth0', dns: ['10.0.0.2', '10.0.0.3'], qinq: true },
+          { name: 'eth1', dns: '10.0.0.2', autostart: true },
+        ],
+        spec: {
+          type: 'Firewall',
+          general: { hostname: 'fw', snapshot: true, do_not_boot: false },
+          // A number in quotes is text in a config.
+          hardware: { vcpus: '2', memory: 'much' },
+          injections: [{ src: 'a.conf', dst: '/etc/a.conf' }],
+        },
+      },
+      { hostname: 'hw', interfaces: [], spec: { external: true, network: {} } },
+    ]);
+    const firewall = doc.nodes.find((node) => node.label === 'fw').device;
+
+    firewall.spec.network.rulesets = [{ name: 'in' }, { name: 'out' }];
+    delete doc.nodes.find((node) => node.label === 'hw').device.spec.network;
+
+    const { nodes, edges } = graphOf(toGEXF(doc, { modified }).text);
+    const fw = valuesOf(nodeNamed(nodes, 'fw'));
+
+    expect(fw).toMatchObject({
+      snapshot: 'true',
+      do_not_boot: 'false',
+      vcpus: '2',
+      rulesets: '[in, out]',
+      injections: '[/etc/a.conf]',
+      injection_count: '1',
+    });
+    expect(fw).not.toHaveProperty('memory_mb');
+    expect(fw).not.toHaveProperty('external');
+
+    const hw = nodeNamed(nodes, 'hw');
+
+    expect(valuesOf(hw)).toMatchObject({
+      external: 'true',
+      interface_count: '0',
+      route_count: '0',
+    });
+    // An external device looks different from a VM.
+    expect(vizOf(hw)['viz:shape']).not.toEqual(
+      vizOf(nodeNamed(nodes, 'fw'))['viz:shape'],
+    );
+
+    const [first, second] = edges.children.map(valuesOf);
+
+    expect(first).toMatchObject({ dns: '[10.0.0.2, 10.0.0.3]', qinq: 'true' });
+    expect(first).not.toHaveProperty('autostart');
+    // The DNS servers of an interface are one address or a list.
+    expect(second).toMatchObject({ dns: '[10.0.0.2]', autostart: 'true' });
+  });
+
   // Two devices whose same annotation key holds values of two types, routes
   // with and without a next hop and a cost, and a connection drawn from a
   // switch to a device.

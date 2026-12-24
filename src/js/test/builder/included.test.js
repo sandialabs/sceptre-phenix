@@ -638,6 +638,19 @@ describe('Combine included nodes into a new draft', () => {
     );
   });
 
+  test('a diagram with errors is not combined, and stays open', async () => {
+    store.updateNetwork(store.addNode({ kind: 'switch' }).switch.networkId, {
+      name: '',
+    });
+
+    const before = store.doc;
+
+    await expect(store.combineIncluded()).resolves.toBeNull();
+    expect(store.error).not.toBe('');
+    expect(store.doc).toBe(before);
+    expect(api.createDraft).not.toHaveBeenCalled();
+  });
+
   test('a draft that cannot be made is reported, and nothing says it was', async () => {
     api.createDraft.mockRejectedValueOnce({
       response: { status: 403, data: { message: 'forbidden' } },
@@ -646,6 +659,20 @@ describe('Combine included nodes into a new draft', () => {
     await expect(store.combineIncluded()).resolves.toBeNull();
     expect(store.error).toMatch(/^Could not create the draft\./);
     expect(store.announcement).not.toMatch(/^Combined/);
+  });
+
+  // A refused Combine closed the open draft.
+  test('a draft that cannot be made leaves the open draft open', async () => {
+    api.createDraft.mockRejectedValueOnce({
+      response: { status: 500, data: { message: 'disk full' } },
+    });
+    store.draftId = 'd1';
+
+    const before = store.doc;
+
+    await expect(store.combineIncluded()).resolves.toBeNull();
+    expect(store.draftId).toBe('d1');
+    expect(store.doc).toBe(before);
   });
 });
 

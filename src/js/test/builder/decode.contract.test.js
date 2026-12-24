@@ -154,6 +154,9 @@ describe('strict decoding', () => {
     expect(() => decodeDocument({ ...doc, revision: 2 })).toThrowError(
       /revision/i,
     );
+    expect(() => decodeDocument({ ...doc, revision: undefined })).toThrowError(
+      'Unsupported Builder document revision 0 (expected 1).',
+    );
     expect(SCHEMA_URI).toContain('/schemas/builder/v1');
   });
 
@@ -215,6 +218,37 @@ describe('strict decoding', () => {
     payload.nodes[0].note = { text: 'x' };
 
     expect(() => decodeDocument(payload)).toThrowError(/exactly one/i);
+  });
+
+  // The server leaves out an empty list of connection points, and a file
+  // written by hand may leave out more.
+  test('a document may leave out its viewport, its grid and empty lists', () => {
+    const { doc } = sampleDocument();
+    const payload = JSON.parse(JSON.stringify(doc));
+
+    delete payload.viewport;
+    delete payload.grid;
+    delete payload.nodes[2].device.interfaces;
+
+    expect(parseDocument(payload)).toEqual({
+      ...payload,
+      viewport: { x: 0, y: 0, zoom: 1 },
+      grid: { enabled: true, size: 16 },
+    });
+
+    payload.nodes[2].device.interfaces = null;
+    expect(parseDocument(payload).nodes[2].device.interfaces).toBeNull();
+    payload.nodes[2].device.interfaces = {};
+    expect(() => parseDocument(payload)).toThrowError(
+      'nodes[2].device: "interfaces" must be an array',
+    );
+    delete payload.nodes[2].device.interfaces;
+
+    // Not the position of a node, which validation asks for.
+    delete payload.nodes[2].position;
+    expect(() => parseDocument(payload)).toThrowError(
+      /position values must be finite numbers/,
+    );
   });
 
   test('keeps the draft layout and edge routes, and reads null as none', () => {

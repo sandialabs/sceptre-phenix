@@ -247,6 +247,12 @@ describe('a pattern', () => {
     ).toBeNull();
   });
 
+  // A repeat with no least count makes as many copies as what it repeats.
+  test('a repeat in a repeat is nested until it makes over 1000 copies', () => {
+    expect(matcherPatternRule('(?:(?:a{2}){0,}){500}')).toBe('nested');
+    expect(matcherPatternRule('(?:(?:a{2}){0,}){501}')).toBe('invalid');
+  });
+
   test('is required, and at most 256 bytes', () => {
     expect(matcherPatternRule('')).toBe('required');
     expect(matcherPatternRule(5)).toBe('required');

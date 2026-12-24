@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"phenix/types/builder"
+	v1 "phenix/types/version/v1"
 )
 
 // PreflightCheck names one of the preflight checks that can run on the
@@ -778,9 +779,9 @@ func networkCheck(ctx context.Context, doc *builder.Document, experiment string,
 }
 
 // vlanRangeIssues compares the VLANs the devices of the document use, and the
-// VLAN aliases of its networks, with the VLAN range of the experiment. phenix
-// applies the range only when both of its ends are set. It returns the issues
-// and the part of the summary that says what was compared.
+// VLAN aliases of its networks, with the VLAN range of the experiment (see
+// [v1.VLANSpec.Range]). It returns the issues and the part of the summary that
+// says what was compared.
 func vlanRangeIssues(
 	doc *builder.Document,
 	vlans []string,
@@ -789,14 +790,14 @@ func vlanRangeIssues(
 ) ([]builder.Issue, string) {
 	used := plural(len(vlans), "VLAN", "VLANs")
 
-	if settings.VLANMin <= 0 || settings.VLANMax <= 0 {
+	low, high, ok := v1.VLANSpec{AliasesF: nil, MinF: settings.VLANMin, MaxF: settings.VLANMax}.Range()
+	if !ok {
 		return nil, fmt.Sprintf("the diagram's devices use %s. Experiment %s sets no VLAN range", used, experiment)
 	}
 
 	var (
-		low, high = settings.VLANMin, settings.VLANMax
-		size      = max(high-low+1, 0)
-		issues    []builder.Issue
+		size   = max(high-low+1, 0)
+		issues []builder.Issue
 	)
 
 	if len(vlans) > size {

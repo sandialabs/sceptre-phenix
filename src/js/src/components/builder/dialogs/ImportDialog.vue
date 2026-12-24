@@ -522,7 +522,7 @@
     if (!opened) {
       warnings.value = [];
       status.clear();
-      error.set(store.error);
+      fail(store.error, form.source === 'file' ? 'file' : 'name');
 
       return;
     }

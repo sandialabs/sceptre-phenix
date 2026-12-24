@@ -18,6 +18,7 @@
     </p>
     <template v-else>
       <div
+        ref="contentEl"
         :aria-busy="store.historyLoading ? 'true' : undefined"
         data-testid="history-content">
         <!-- A table wider than its box scrolls in it, which then takes
@@ -305,6 +306,7 @@
   const problem = useMessage();
   // The snapshot Delete asks about: {entry, index, name}.
   const confirming = ref(null);
+  const contentEl = ref(null);
   const tableEl = ref(null);
 
   const CURRENT_NOTE = 'You cannot delete the current snapshot';
@@ -606,7 +608,7 @@
   // The confirmation closes first, which returns focus to the Delete
   // button. Once the row is gone, focus moves to the Delete button that
   // takes its place (the next older snapshot), or the one before it when
-  // it was the last row.
+  // it was the last row. Without a list, it moves to the dialog.
   async function confirmDelete() {
     if (!confirming.value || busy.value) {
       return;
@@ -614,6 +616,7 @@
 
     const { entry, index, name } = confirming.value;
     const row = store.serverHistory.length - 1 - index;
+    const dialog = contentEl.value.closest('dialog');
 
     confirming.value = null;
     deleting.value = entry.id;
@@ -648,7 +651,7 @@
       ? buttons[row] || buttons[row - 1]
       : buttons[kept];
 
-    (next || tableEl.value)?.focus();
+    (next || tableEl.value || dialog).focus();
   }
 </script>
 

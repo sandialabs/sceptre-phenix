@@ -3736,20 +3736,18 @@ export const useBuilderStore = defineStore('builder', {
         ),
         ...(drafts || []).map((draft) => draft?.title),
       ]);
-      const combined = combineIncluded(toRaw(this.doc), name);
-
-      this.newDocument({ name });
-
-      const document = this.setDocument(combined, {
-        label: 'Combined diagram',
-        announce: false,
-      });
+      const { document, error } = openableDocument(
+        combineIncluded(toRaw(this.doc), name),
+      );
 
       if (!document) {
+        this.setError(error);
+
         return null;
       }
 
-      // One message once the draft exists, so neither half is lost.
+      // One message once the draft exists, so neither half is lost. The open
+      // draft stays open until the server made the new one.
       return this.createDraft({
         document,
         title: name,
@@ -3758,8 +3756,9 @@ export const useBuilderStore = defineStore('builder', {
           included,
           name,
           from,
-          combined.source.includeTopologies,
+          document.source.includeTopologies,
         ),
+        replaceOpen: true,
       });
     },
 

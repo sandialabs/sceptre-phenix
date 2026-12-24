@@ -9,6 +9,7 @@ import YAML from 'js-yaml';
 
 import UploadDialog from '@/components/builder/dialogs/UploadDialog.vue';
 import { BUILTIN_TEMPLATES } from '@/builder/catalog.js';
+import { PACKAGE_SCHEMA_URI } from '@/builder/package.js';
 import { useBuilderStore } from '@/builder/store.js';
 import { TEMPLATE_FILE_SCHEMA_URI } from '@/builder/templateFile.js';
 
@@ -172,5 +173,109 @@ describe('the Upload dialog, opening a published diagram', () => {
     finish(true);
     await flushPromises();
     expect(wrapper.emitted('uploaded')).toEqual([[{ draftCreated: true }]]);
+  });
+});
+
+const sourceOf = (wrapper, value) =>
+  wrapper.get(`input[value="${value}"]`).setValue();
+
+async function submit(wrapper) {
+  await wrapper.get('[data-testid="upload-submit"]').trigger('click');
+  await flushPromises();
+}
+
+// Gives a file field these files, as the file picker does.
+async function choose(field, files) {
+  Object.defineProperty(field.element, 'files', {
+    configurable: true,
+    value: files,
+  });
+  await field.trigger('change');
+  await flushPromises();
+}
+
+describe('the Upload dialog, converting a legacy diagram', () => {
+  // The dialog with `name` chosen as the legacy file, and what the server
+  // answers its conversion with.
+  async function withLegacy(name, answer) {
+    const opened = open();
+
+    opened.store.convertLegacy = vi.fn(answer);
+    await sourceOf(opened.wrapper, 'legacy');
+    await choose(opened.wrapper.get('[data-testid="upload-legacy-file"]'), [
+      new File(['<mxGraphModel/>'], name),
+    ]);
+
+    return opened;
+  }
+
+  const converted = (warnings = []) => ({
+    document: sampleDocument().doc,
+    warnings,
+    source: null,
+    sourceToken: 'legacy',
+  });
+
+  // The warnings go with the button that had focus.
+  test('a converted diagram that the editor refuses brings the form back, with the reason and focus on its field', async () => {
+    const { wrapper, store } = await withLegacy('plant.xml', async () =>
+      converted(['A line was not imported.']),
+    );
+
+    await submit(wrapper);
+    expect(document.activeElement.dataset.testid).toBe('upload-continue');
+
+    refuseDocuments(store);
+    await wrapper.get('[data-testid="upload-continue"]').trigger('click');
+    await flushPromises();
+
+    expect(errorOf(wrapper).text()).toBe('Could not read the diagram.');
+    expect(document.activeElement.dataset.testid).toBe('upload-legacy-file');
+    expect(wrapper.emitted('uploaded')).toBeUndefined();
+  });
+});
+
+// The store refuses each document, as it does one that it cannot decode.
+function refuseDocuments(store) {
+  store.setDocument = vi.fn(() => {
+    store.setError('Could not read the diagram.');
+
+    return null;
+  });
+}
+
+describe('the Upload dialog, given a package or custom icons', () => {
+  const pkg = (document = sampleDocument().doc) => ({
+    $schema: PACKAGE_SCHEMA_URI,
+    document,
+    requirements: {
+      scenarios: [],
+      topologies: [],
+      templates: [],
+      icons: [],
+      images: [],
+      apps: [],
+      files: [],
+    },
+  });
+
+  test('Continue opens a pasted package once, and one that the editor refuses brings the form back with focus on its field', async () => {
+    const { wrapper, store } = open();
+
+    store.resolvePackage = async () => ({ dependencies: [] });
+    refuseDocuments(store);
+    await paste(wrapper, JSON.stringify(pkg()));
+
+    const next = wrapper.get('[data-testid="upload-package-continue"]');
+
+    expect(document.activeElement).toBe(next.element);
+    next.element.click();
+    next.element.click();
+    await flushPromises();
+
+    expect(store.setDocument).toHaveBeenCalledOnce();
+    expect(errorOf(wrapper).text()).toBe('Could not read the diagram.');
+    expect(document.activeElement.dataset.testid).toBe('upload-text');
+    expect(wrapper.emitted('uploaded')).toBeUndefined();
   });
 });

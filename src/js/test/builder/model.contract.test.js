@@ -42,6 +42,7 @@ import {
   removeLinePoint,
   removeNetworks,
   resizedBox,
+  resizeNode,
   sameButStamp,
   savedStamp,
   scenarioApps,
@@ -1622,6 +1623,34 @@ describe('grouping and deletion', () => {
           boxOf(findNode(next, alpha.id)),
         ),
       ).toBe(false);
+    });
+
+    test('a node takes a free spot in a group with room, which keeps its size', () => {
+      const { doc, group, alpha, bravo, sw } = grouped();
+      const roomy = moveNodes(
+        resizeNode(doc, group.id, { width: 800, height: 600 }),
+        [{ id: bravo.id, position: { x: 2000, y: 0 } }],
+      );
+      const next = setParent(roomy, bravo.id, group.id);
+      const box = boxOf(findNode(next, group.id));
+      const joined = findNode(next, bravo.id);
+
+      expect(box).toEqual({ ...group.position, width: 800, height: 600 });
+      expect(inside(box, boxOf(joined))).toBe(true);
+      // Beside alpha, not below it, where the group would grow and move the
+      // switch away.
+      expect(joined.position.y).toBe(findNode(next, alpha.id).position.y);
+      expect(findNode(next, sw.id).position).toEqual(
+        findNode(roomy, sw.id).position,
+      );
+      expect(
+        next.nodes.filter(
+          (node) =>
+            node.kind !== 'group' &&
+            node !== joined &&
+            overlaps(boxOf(node), boxOf(joined)),
+        ),
+      ).toEqual([]);
     });
 
     test("the free spot beside the group it leaves is on the grid only while the user's Snap to grid setting is on", () => {
