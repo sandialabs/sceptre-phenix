@@ -201,6 +201,9 @@ beforeEach(() => {
   store.newDocument({ name: 'Test' });
 });
 
+// A retry that outlives its test would send a save in a later one.
+afterEach(() => store.autosave?.dispose());
+
 function httpError(status) {
   return Object.assign(new Error(`status ${status}`), {
     response: { status, data: {} },

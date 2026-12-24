@@ -1,7 +1,7 @@
 // Devices from included topologies (device.includedFrom): shown, moved, and
 // otherwise left as their own topology defines them.
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
 // The server lists every draft.
@@ -572,6 +572,9 @@ describe('Combine included nodes into a new draft', () => {
       etag: '"1"',
     }));
   });
+
+  // A retry that outlives its test would send a save in a later one.
+  afterEach(() => store.autosave?.dispose());
 
   test('makes a draft linked to no config, named so that no stored topology has the name', async () => {
     const open = store.doc;

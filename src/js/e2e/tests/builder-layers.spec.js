@@ -309,11 +309,10 @@ test.describe('the Layers tab', () => {
       await asked;
       await icons.click();
       await expect(tab.panel).toBeHidden();
-      // A click on the empty part of the page header leaves no control with
-      // focus.
-      const header = page.locator('.navbar');
-      const { width, height } = await header.boundingBox();
-      await header.click({ position: { x: width / 2, y: height / 2 } });
+      // A click on the empty part of the page header, before its buttons,
+      // leaves no control with focus.
+      const tools = await page.locator('.navbar .nav-tools').boundingBox();
+      await page.mouse.click(tools.x - 40, tools.y + tools.height / 2);
       await expect(page.locator('body')).toBeFocused();
 
       release();
