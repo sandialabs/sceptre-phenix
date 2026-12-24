@@ -734,13 +734,13 @@ func projectionProblems(err error) (string, bool) {
 	return problemSentences(shown), true
 }
 
-// problemSentences joins problems as sentences: each starts with a capital letter, unless it starts with phenix.
+// problemSentences joins problems as sentences: each starts with a capital letter.
 func problemSentences(problems []string) string {
 	sentences := make([]string, len(problems))
 
 	for i, problem := range problems {
 		problem = strings.TrimSuffix(strings.TrimSpace(problem), ".")
-		if first, size := utf8.DecodeRuneInString(problem); size > 0 && !strings.HasPrefix(problem, "phenix") {
+		if first, size := utf8.DecodeRuneInString(problem); size > 0 {
 			problem = string(unicode.ToUpper(first)) + problem[size:]
 		}
 

@@ -1680,7 +1680,7 @@ func TestFromConfigWithoutLoaderKeepsIncludesUnresolved(t *testing.T) {
 
 	doc, warnings := documentFromConfig(t, config)
 
-	if want := "includes 1 other topologies that were not resolved"; !containsSubstring(warnings, want) {
+	if want := "includes 1 other topology that was not resolved"; !containsSubstring(warnings, want) {
 		t.Errorf("FromConfig(builder-experiment) warnings = %q, want one containing %q", warnings, want)
 	}
 

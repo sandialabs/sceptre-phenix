@@ -727,59 +727,69 @@ describe('which configs a draft may update', () => {
   });
 
   // The import says so when it could not read the legacy diagram: the
-  // server's sentence, as FromLegacyTopology words it, kept on the source.
-  test('a legacy Builder diagram the import could not read is removed, not replaced', () => {
-    const entries = [{ name: 'old', builder: 'builder-xml' }, { name: 'new' }];
-    const unread =
-      'The Builder could not read the legacy diagram of topology old ' +
+  // server's sentence, as FromLegacyTopology words it, kept on the source. A
+  // draft that an older server made has the second wording.
+  test.each([
+    'Could not read the legacy diagram of topology old ' +
+      '(the XML is not a legacy Builder diagram: its root element is <mxfile>, not <mxGraphModel>), ' +
+      'so its layout was not used and the nodes were placed automatically.',
+    'The Builder could not read the legacy diagram of topology old ' +
       '(the XML is not a legacy Builder diagram: its root element is <mxfile>, not <mxGraphModel>). ' +
-      'The Builder did not use its layout. The Builder placed the nodes automatically.';
-    const source = (warnings, name = 'old') => ({
-      kind: 'topology',
-      name,
-      warnings,
-    });
+      'The Builder did not use its layout. The Builder placed the nodes automatically.',
+  ])(
+    'a legacy Builder diagram the import could not read is removed, not replaced: %s',
+    (unread) => {
+      const entries = [
+        { name: 'old', builder: 'builder-xml' },
+        { name: 'new' },
+      ];
+      const source = (warnings, name = 'old') => ({
+        kind: 'topology',
+        name,
+        warnings,
+      });
 
-    expect(legacyDiagramUpdate('new', entries, source([unread]))).toBe('');
-    expect(legacyDiagramUpdate('old', ['old'], source([unread]))).toBe('');
-    expect(legacyDiagramUpdate('old', undefined, source([unread]))).toBe('');
+      expect(legacyDiagramUpdate('new', entries, source([unread]))).toBe('');
+      expect(legacyDiagramUpdate('old', ['old'], source([unread]))).toBe('');
+      expect(legacyDiagramUpdate('old', undefined, source([unread]))).toBe('');
 
-    expect(legacyDiagramUpdate('old', entries, source([unread]))).toBe(
-      'removed',
-    );
-    expect(
-      legacyDiagramUpdate(
-        'old',
-        entries,
-        source(['topology node at index 1 was skipped', unread]),
-      ),
-    ).toBe('removed');
+      expect(legacyDiagramUpdate('old', entries, source([unread]))).toBe(
+        'removed',
+      );
+      expect(
+        legacyDiagramUpdate(
+          'old',
+          entries,
+          source(['topology node at index 1 was skipped', unread]),
+        ),
+      ).toBe('removed');
 
-    // A diagram that was converted, with whatever warnings.
-    expect(legacyDiagramUpdate('old', entries)).toBe('replaced');
-    expect(legacyDiagramUpdate('old', entries, source(undefined))).toBe(
-      'replaced',
-    );
-    expect(
-      legacyDiagramUpdate(
-        'old',
-        entries,
-        source([
-          'The Builder did not import 1 line that was not a network link.',
-        ]),
-      ),
-    ).toBe('replaced');
-    // The warning of another topology's import says nothing of this one.
-    expect(legacyDiagramUpdate('old', entries, source([unread], 'new'))).toBe(
-      'replaced',
-    );
-    expect(
-      legacyDiagramUpdate('old', entries, {
-        kind: 'manual',
-        warnings: [unread],
-      }),
-    ).toBe('replaced');
-  });
+      // A diagram that was converted, with whatever warnings.
+      expect(legacyDiagramUpdate('old', entries)).toBe('replaced');
+      expect(legacyDiagramUpdate('old', entries, source(undefined))).toBe(
+        'replaced',
+      );
+      expect(
+        legacyDiagramUpdate(
+          'old',
+          entries,
+          source([
+            'The Builder did not import 1 line that was not a network link.',
+          ]),
+        ),
+      ).toBe('replaced');
+      // The warning of another topology's import says nothing of this one.
+      expect(legacyDiagramUpdate('old', entries, source([unread], 'new'))).toBe(
+        'replaced',
+      );
+      expect(
+        legacyDiagramUpdate('old', entries, {
+          kind: 'manual',
+          warnings: [unread],
+        }),
+      ).toBe('replaced');
+    },
+  );
 
   test('the name hint promises an update only when there can be one', () => {
     expect(targetHint('topology', false, 'source')).toBe(

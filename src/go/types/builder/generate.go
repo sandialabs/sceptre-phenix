@@ -396,9 +396,8 @@ func (g *generator) importIncludes(includes []string, root string) {
 		g.doc.Source.UnresolvedIncludes = unresolvedIncludes(includes, root, nil)
 
 		g.warnf(
-			"topology includes %d other topologies that were not resolved. "+
-				"The diagram does not show their nodes, but publishing keeps the references",
-			len(includes),
+			"topology includes %s. The diagram does not show their nodes, but publishing keeps the references",
+			unresolvedCount(len(includes)),
 		)
 
 		if g.combine {
@@ -506,9 +505,9 @@ func (g *generator) experimentIncludes(
 
 	if g.load == nil {
 		g.warnf(
-			"the experiment's topology includes %d other topologies that were not resolved. "+
+			"the experiment's topology includes %s. "+
 				"The diagram shows the nodes that they added as the topology's own nodes",
-			len(includes),
+			unresolvedCount(len(includes)),
 		)
 
 		return nil, nil
@@ -929,6 +928,10 @@ func (g *generator) includedCounts(resolved []includedTopology) (int, []string) 
 	}
 
 	return total, parts
+}
+
+func unresolvedCount(n int) string {
+	return fmt.Sprintf("%d other %s not resolved", n, pluralOf(n, "topology that was", "topologies that were"))
 }
 
 func countOf(n int, noun string) string {

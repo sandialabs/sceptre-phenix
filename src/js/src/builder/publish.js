@@ -318,10 +318,10 @@ export function hasLegacyDiagram(name, entries = []) {
 
 // The warning of an import that could not read the legacy Builder diagram
 // of its topology (FromLegacyTopology in types/builder/legacy.go). The
-// document's source keeps this warning. Nothing of that diagram is in the
-// document.
+// document's source keeps this warning, and a stored draft can have its older
+// wording. Nothing of that diagram is in the document.
 const LEGACY_UNREAD =
-  /^(?:(?:The )?Builder c|C)ould not read the legacy diagram of topology .+ \(/;
+  /^(?:The Builder could|Could) not read the legacy diagram of topology .+ \(/;
 
 // What an update of topology `name` does with its legacy Builder diagram: ''
 // for none, 'replaced' when converted, 'removed' when the import could not read
