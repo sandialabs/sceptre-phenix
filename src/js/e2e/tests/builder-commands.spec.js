@@ -118,7 +118,9 @@ async function openDraftByName(page, builder, name) {
 
   // A draft is found by name, and Enter opens it.
   await commands.field.fill(name);
-  await expect(commands.active).toContainText(name);
+  // The name comes first only in the draft's own option. Until the drafts are
+  // read, the palette offers to search the templates for the name.
+  await expect(commands.active).toHaveAccessibleName(new RegExp(`^${name}`));
   await page.keyboard.press('Enter');
   await expect(builder.canvas).toBeVisible();
   await expect(page.getByTestId('builder-name')).toHaveText(name);
