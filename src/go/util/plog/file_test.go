@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 	_ "time/tzdata" // the child test of TestGetLogsReturnsRecentEntry loads nonUTCZone
+
+	"github.com/google/go-cmp/cmp"
 )
 
 var (
@@ -196,5 +198,39 @@ func TestLogFilesInMissingDirectory(t *testing.T) {
 
 	if got := getLogFilesInDirectory(); len(got) != 0 {
 		t.Errorf("getLogFilesInDirectory() = %v, want none", got)
+	}
+}
+
+// A record with structured attributes reaches the log file and comes back from
+// GetLogs with them in Attrs, still in the message. A record without them has
+// no Attrs.
+func TestGetLogsCarriesStructuredAttrs(t *testing.T) {
+	useLogFile(t)
+
+	Info(TypeMinimega, "attrs round trip", "mm_vm", "v9", "mm_ns", "ns9")
+	Info(TypeMinimega, "no attrs round trip")
+
+	logs, err := GetLogs(time.Now().Add(-10*time.Minute), time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatalf("GetLogs: %v", err)
+	}
+
+	got := map[string]LogEntry{}
+
+	for _, l := range logs {
+		got[strings.Fields(l.Message)[0]+" "+strings.Fields(l.Message)[1]] = l
+	}
+
+	with := got["attrs round"]
+	if want := (map[string]string{"mm_vm": "v9", "mm_ns": "ns9"}); !cmp.Equal(with.Attrs, want) {
+		t.Errorf("Attrs = %v, want %v", with.Attrs, want)
+	}
+
+	if !strings.Contains(with.Message, "mm_vm=v9") {
+		t.Errorf("Message = %q, want it with mm_vm=v9", with.Message)
+	}
+
+	if without := got["no attrs"]; without.Attrs != nil {
+		t.Errorf("Attrs = %v, want nil", without.Attrs)
 	}
 }
