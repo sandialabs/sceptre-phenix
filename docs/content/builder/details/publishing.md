@@ -205,7 +205,7 @@ read the experiment's schedule, the warning only counts the removed pins.
 
 ## What Blocks Publishing
 
-The [guide](../publishing.md#what-blocks-publishing) lists the five kinds
+The [guide](../publishing.md#what-blocks-publishing) lists the six kinds
 of warnings that block publishing. phēnix would store most such topologies,
 but the experiment would fail or run incorrectly. The rules in more detail
 (see also [Checks and warnings](checks.md#checks-and-warnings)):
@@ -227,6 +227,9 @@ but the experiment would fail or run incorrectly. The rules in more detail
 - A device setting that stops the experiment: see
   [Device settings](checks.md#device-settings).
 - A device with no drive: phēnix refuses the topology.
+- A `Machine type` or `VGA` that differs from the `Advanced settings`:
+  phēnix refuses the topology. It also refuses a `qemu-append` that minimega
+  can't split into arguments, when the device has a `Machine type` or `VGA`.
 
 `Checks` lists the errors first, then the warnings. An error about a
 duplicate names the other device. In the dialog from the drafts page,

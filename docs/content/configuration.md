@@ -210,7 +210,7 @@ Optional values for a node in the topology configuration can include:
   (`vga`, e.g., `virtio`) &mdash; a versioned machine type keeps the virtual
   hardware of the VM the same after a QEMU upgrade. phēnix rejects a topology
   in which either value differs from the same setting in `advanced`
-  (`machine`, `vga`, or `-vga` in `qemu-append`)
+  (`machine`, `vga`, or `-machine` or `-vga` in `qemu-append`)
 - additional disk storage
 - file injections (and main disk inject partition)
 - labels, which are typically used by phēnix apps (for example the

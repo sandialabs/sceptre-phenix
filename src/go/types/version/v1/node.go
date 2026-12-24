@@ -96,70 +96,100 @@ func (n Node) EffectiveVGA() string {
 	return n.HardwareF.VGA()
 }
 
-// advancedVGAs returns the VGA models that the advanced settings set: the vga key, then the last -vga in
-// qemu-append, which QEMU reads after the -vga of minimega. It splits qemu-append as minimega does.
-func (n Node) advancedVGAs() ([]string, error) {
-	var vgas []string
+// HardwareConflict is a hardware field of a node that differs from the value that the advanced settings set.
+type HardwareConflict struct {
+	Field    string // machine or vga
+	Value    string
+	Advanced string
+}
 
-	if vga := n.AdvancedF["vga"]; vga != "" {
-		vgas = append(vgas, vga)
+// HardwareConflicts returns the first conflict of the hardware machine field and of the hardware vga field with the
+// advanced settings: the key of the same name, then the last value in qemu-append, which QEMU reads after the options
+// of minimega. An empty field has no conflict. The error wraps [mm.ErrArgSyntax] when minimega cannot split qemu-append.
+func HardwareConflicts(machine, vga string, advanced map[string]string) ([]HardwareConflict, error) {
+	if machine == "" && vga == "" {
+		return nil, nil
 	}
 
-	args, err := mm.SplitArgs(n.AdvancedF["qemu-append"])
+	args, err := mm.SplitArgs(advanced["qemu-append"])
 	if err != nil {
 		return nil, fmt.Errorf("advanced qemu-append: %w", err)
 	}
 
-	for i := len(args) - 1; i >= 0; i-- {
-		// QEMU takes an option with one dash or two.
-		if args[i] != "-vga" && args[i] != "--vga" {
-			continue
-		}
+	appended := make(map[string]string)
 
-		var vga string
+	for i, arg := range args {
+		var value string
 		if i+1 < len(args) {
-			vga = args[i+1]
+			value = args[i+1]
 		}
 
-		return append(vgas, vga), nil
-	}
-
-	return vgas, nil
-}
-
-// validateHardwareAdvanced returns an error wrapping [ErrHardwareConflict] when the hardware machine or vga field
-// and the advanced settings set different values.
-func (n Node) validateHardwareAdvanced() error {
-	if n.HardwareF == nil {
-		return nil
-	}
-
-	if machine := n.HardwareF.MachineF; machine != "" {
-		if err := mm.ValidateUnexpanded(machine); err != nil {
-			return fmt.Errorf("hardware machine: %w", err)
-		}
-
-		if adv := n.AdvancedF["machine"]; adv != "" && adv != machine {
-			return fmt.Errorf("%w: hardware machine is %q, but advanced machine is %q; remove one of them",
-				ErrHardwareConflict, machine, adv)
-		}
-	}
-
-	if vga := n.HardwareF.VGAF; vga != "" {
-		advanced, err := n.advancedVGAs()
-		if err != nil {
-			return err
-		}
-
-		for _, adv := range advanced {
-			if adv != vga {
-				return fmt.Errorf("%w: hardware vga is %q, but the advanced settings set vga %q; remove one of them",
-					ErrHardwareConflict, vga, adv)
+		// QEMU takes an option with one dash or two.
+		switch arg {
+		case "-vga", "--vga":
+			appended["vga"] = value
+		case "-machine", "--machine", "-M", "--M":
+			if name := machineType(value); name != "" {
+				appended["machine"] = name
 			}
 		}
 	}
 
-	return nil
+	var conflicts []HardwareConflict
+
+	for _, field := range []struct{ name, value string }{{"machine", machine}, {"vga", vga}} {
+		if field.value == "" {
+			continue
+		}
+
+		key := advanced[field.name]
+		last, ok := appended[field.name]
+
+		switch {
+		case key != "" && key != field.value:
+			conflicts = append(conflicts, HardwareConflict{Field: field.name, Value: field.value, Advanced: key})
+		case ok && last != field.value:
+			conflicts = append(conflicts, HardwareConflict{Field: field.name, Value: field.value, Advanced: last})
+		}
+	}
+
+	return conflicts, nil
+}
+
+// machineType returns the machine type that a value of the QEMU -machine option sets: a first item with no "=", or the
+// type property. It returns "" for a value that sets only other properties.
+func machineType(value string) string {
+	var name string
+
+	for i, item := range strings.Split(value, ",") {
+		key, property, found := strings.Cut(item, "=")
+
+		switch {
+		case !found && i == 0:
+			name = item
+		case found && key == "type":
+			name = property
+		}
+	}
+
+	return name
+}
+
+// ValidateHardware returns an error wrapping [ErrHardwareConflict] that names each of the [HardwareConflicts], or the
+// error of HardwareConflicts.
+func ValidateHardware(machine, vga string, advanced map[string]string) error {
+	conflicts, err := HardwareConflicts(machine, vga, advanced)
+	if err != nil || len(conflicts) == 0 {
+		return err
+	}
+
+	texts := make([]string, len(conflicts))
+	for i, c := range conflicts {
+		texts[i] = fmt.Sprintf("hardware %s is %q, but the advanced settings set %s %q; remove one of them",
+			c.Field, c.Value, c.Field, c.Advanced)
+	}
+
+	return fmt.Errorf("%w: %s", ErrHardwareConflict, strings.Join(texts, "; "))
 }
 
 func (n Node) Overrides() map[string]string {
@@ -585,7 +615,8 @@ func (h *Hardware) OSType() string {
 	return h.OSTypeF
 }
 
-// Machine is the QEMU machine type of the VM, such as q35. Empty uses the QEMU default.
+// Machine is the QEMU machine type of the VM, such as q35. When it is empty and the advanced settings set no machine,
+// the VM gets the QEMU default.
 func (h *Hardware) Machine() string {
 	if h == nil {
 		return ""
@@ -741,7 +772,11 @@ func (n Node) validate() error {
 		}
 	}
 
-	if err := n.validateHardwareAdvanced(); err != nil {
+	if err := mm.ValidateUnexpanded(n.HardwareF.Machine()); err != nil {
+		return fmt.Errorf("hardware machine: %w", err)
+	}
+
+	if err := ValidateHardware(n.HardwareF.Machine(), n.HardwareF.VGA(), n.AdvancedF); err != nil {
 		return err
 	}
 

@@ -474,7 +474,7 @@ func TestMinimegaScriptMachineAndVGA(t *testing.T) {
 		"windows-vm":      {},
 		"advanced-vga-vm": {vga: []string{"vm config vga cirrus"}},
 		"same-vga-vm":     {vga: []string{"vm config vga virtio"}},
-		// minimega gets -vga from qemu-append, after its own -vga, so phenix adds no vm config vga.
+		// No hardware vga, so phenix adds no vm config vga; minimega gets -vga from qemu-append.
 		"qemu-append-vm":  {},
 		"other-append-vm": {},
 		"same-machine-vm": {machine: []string{"vm config machine q35"}},
@@ -521,6 +521,7 @@ func TestPacketCaptureScriptMachineAndVGA(t *testing.T) {
 
 	monitor := scriptNode("monitor", "kvm", "linux")
 	monitor.LabelsF = map[string]string{"soh-monitor-node": "true"}
+	monitor.HardwareF.MachineF = "pc-q35-8.2"
 	monitor.HardwareF.VGAF = "std"
 
 	plain := scriptNode("plain", "kvm", "linux")
@@ -550,7 +551,7 @@ func TestPacketCaptureScriptMachineAndVGA(t *testing.T) {
 		vga     []string
 	}{
 		"elastic": {machine: []string{"vm config machine q35"}, vga: []string{"vm config vga virtio"}},
-		"monitor": {vga: []string{"vm config vga std"}},
+		"monitor": {machine: []string{"vm config machine pc-q35-8.2"}, vga: []string{"vm config vga std"}},
 		"plain":   {},
 	}
 

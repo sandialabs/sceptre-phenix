@@ -23,6 +23,7 @@
   ],
   "blockers": [
     "device.drives.none",
+    "device.hardware.conflict",
     "device.ospf.missing",
     "device.ntp-server.invalid"
   ],
@@ -1397,6 +1398,785 @@
         }
       ],
       "warnings": []
+    },
+    {
+      "name": "a machine and a vga that differ from the advanced settings",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "q35"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "machine": "pc",
+            "vga": "qxl"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.machine",
+          "message": "device \"host-a\" has hardware.machine \"q35\", but its advanced settings set machine \"pc\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.machine"
+        },
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.vga",
+          "message": "device \"host-a\" has hardware.vga \"virtio\", but its advanced settings set vga \"qxl\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.vga"
+        }
+      ]
+    },
+    {
+      "name": "a machine and a vga that are the same in the advanced settings",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "q35"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "machine": "q35",
+            "vga": "virtio",
+            "qemu-append": "-vga virtio -M q35"
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "an empty machine and vga with advanced settings",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": ""
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": ""
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "machine": "pc",
+            "vga": "qxl",
+            "qemu-append": "-name \"guest"
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "null advanced settings",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "q35"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": null
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "advanced settings that are not text",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "q35"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "machine": 1,
+            "vga": null
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "an external device with a vga that differs from the advanced settings",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "vga": "qxl"
+          }
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "external"
+          ],
+          "value": true
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "the last -vga and --vga in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-vga virtio --vga std"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.vga",
+          "message": "device \"host-a\" has hardware.vga \"virtio\", but its advanced settings set vga \"std\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.vga"
+        }
+      ]
+    },
+    {
+      "name": "an empty argument after -vga in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "std"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-vga \"\" std"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.vga",
+          "message": "device \"host-a\" has hardware.vga \"std\", but its advanced settings set vga \"\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.vga"
+        }
+      ]
+    },
+    {
+      "name": "a -vga in qemu-append with no value",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "std"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-nographic -vga"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.vga",
+          "message": "device \"host-a\" has hardware.vga \"std\", but its advanced settings set vga \"\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.vga"
+        }
+      ]
+    },
+    {
+      "name": "a -machine type in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "pc-q35-8.2"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-machine pc,accel=kvm"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.machine",
+          "message": "device \"host-a\" has hardware.machine \"pc-q35-8.2\", but its advanced settings set machine \"pc\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.machine"
+        }
+      ]
+    },
+    {
+      "name": "a --machine type= in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "pc-q35-8.2"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "--machine accel=kvm,type=pc"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.machine",
+          "message": "device \"host-a\" has hardware.machine \"pc-q35-8.2\", but its advanced settings set machine \"pc\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.machine"
+        }
+      ]
+    },
+    {
+      "name": "an -M and an --M type in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "q35"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-M q35 --M pc"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.machine",
+          "message": "device \"host-a\" has hardware.machine \"q35\", but its advanced settings set machine \"pc\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.machine"
+        }
+      ]
+    },
+    {
+      "name": "a -machine in qemu-append with the same type and a property",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "pc-q35-8.2"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-machine pc-q35-8.2,accel=kvm"
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "a -machine in qemu-append with only properties, after the type",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "q35"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-machine pc -M type=q35 -machine usb=off,pc -machine"
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "quotes, escapes and a comment in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-name \"it's -vga std\" -fw_cfg \\\"a\\#\\t\\\" '-vga' v\"irt\"io # -vga std \\q"
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "a quoted option in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "'-vga' \"q\"xl"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.vga",
+          "message": "device \"host-a\" has hardware.vga \"virtio\", but its advanced settings set vga \"qxl\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.vga"
+        }
+      ]
+    },
+    {
+      "name": "U+0085 between arguments of qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-vga\u0085qxl"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.hardware.vga",
+          "message": "device \"host-a\" has hardware.vga \"virtio\", but its advanced settings set vga \"qxl\". Thus phenix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.vga"
+        }
+      ]
+    },
+    {
+      "name": "U+FEFF in an argument of qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-vga\ufeffqxl"
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "a quote with no end in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "q35"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-vga \"virtio"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.advanced.qemu-append",
+          "message": "minimega cannot split the qemu-append advanced setting of \"host-a\" into arguments. Thus phenix refuses the topology. Close each quotation mark, and write a backslash that is part of a value as two backslashes",
+          "field": "spec.advanced.qemu-append"
+        }
+      ]
+    },
+    {
+      "name": "a backslash at the end of qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "machine"
+          ],
+          "value": "q35"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-nographic \\"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.advanced.qemu-append",
+          "message": "minimega cannot split the qemu-append advanced setting of \"host-a\" into arguments. Thus phenix refuses the topology. Close each quotation mark, and write a backslash that is part of a value as two backslashes",
+          "field": "spec.advanced.qemu-append"
+        }
+      ]
+    },
+    {
+      "name": "an unknown escape in qemu-append",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "vga"
+          ],
+          "value": "virtio"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "qemu-append": "-append \"C:\\dir\""
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.hardware.conflict",
+          "path": "nodes[2].device.spec.advanced.qemu-append",
+          "message": "minimega cannot split the qemu-append advanced setting of \"host-a\" into arguments. Thus phenix refuses the topology. Close each quotation mark, and write a backslash that is part of a value as two backslashes",
+          "field": "spec.advanced.qemu-append"
+        }
+      ]
     },
     {
       "name": "an ospf interface of a vyatta router with no network.ospf",

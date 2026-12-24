@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/hashicorp/go-multierror"
+	"github.com/mitchellh/mapstructure"
 
 	"phenix/store"
 	"phenix/types/version"
@@ -67,28 +70,64 @@ func ValidateConfigSpec(c store.Config) error {
 	return validateTopologyHardware(c)
 }
 
-// validateTopologyHardware runs the node hardware checks of [v1.TopologySpec.ValidateHardware] on a topology config,
-// which the schema cannot express, so a topology that experiment creation would reject is not stored or published.
+// hardwareNode is what [validateTopologyHardware] reads of a topology node. The schema accepts text such as a template
+// for other fields, such as memory, so a decode of the full node would refuse that text.
+type hardwareNode struct {
+	External *bool `mapstructure:"external"`
+	General  struct {
+		Hostname string `mapstructure:"hostname"`
+	} `mapstructure:"general"`
+	Hardware struct {
+		Machine string `mapstructure:"machine"`
+		VGA     string `mapstructure:"vga"`
+	} `mapstructure:"hardware"`
+	Advanced map[string]string `mapstructure:"advanced"`
+}
+
+// validateTopologyHardware runs [v1.ValidateHardware] on each node of a topology config but the external ones. The
+// schema cannot express this check. Without it, phenix stores a topology that experiment creation refuses.
 func validateTopologyHardware(c store.Config) error {
 	if c.Kind != "Topology" {
 		return nil
 	}
 
-	spec, err := decodeTopologySpec(c)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrValidationFailed, err)
+	var spec struct {
+		Nodes []any `mapstructure:"nodes"`
 	}
 
-	v1Spec, ok := spec.(*v1.TopologySpec)
-	if !ok {
+	if err := mapstructure.WeakDecode(c.Spec, &spec); err != nil {
+		return fmt.Errorf("%w: decoding nodes: %w", ErrValidationFailed, err)
+	}
+
+	var errs *multierror.Error
+
+	for _, value := range spec.Nodes {
+		var node hardwareNode
+
+		// The schema leaves some values of external nodes open. The decode of the topology reports a value of the wrong type.
+		if err := mapstructure.WeakDecode(value, &node); err != nil || (node.External != nil && *node.External) {
+			continue
+		}
+
+		if err := v1.ValidateHardware(node.Hardware.Machine, node.Hardware.VGA, node.Advanced); err != nil {
+			errs = multierror.Append(errs, fmt.Errorf("validating node %s: %w", node.General.Hostname, err))
+		}
+	}
+
+	if errs == nil {
 		return nil
 	}
 
-	if err := v1Spec.ValidateHardware(); err != nil {
-		return fmt.Errorf("%w: %w", ErrValidationFailed, err)
+	errs.ErrorFormat = func(list []error) string {
+		texts := make([]string, len(list))
+		for i, err := range list {
+			texts[i] = err.Error()
+		}
+
+		return strings.Join(texts, "; ")
 	}
 
-	return nil
+	return fmt.Errorf("%w: %w", ErrValidationFailed, errs)
 }
 
 // ValidateSchema validates value against the component schema called name in

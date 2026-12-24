@@ -577,7 +577,8 @@ components:
               title: "Machine Type"
               description: >-
                 QEMU machine type for a KVM VM, such as q35 or pc-i440fx-8.2. Set a versioned type to keep the virtual
-                hardware the same after a QEMU upgrade. Empty uses the QEMU default.
+                hardware the same after a QEMU upgrade. When it is empty and advanced sets no machine, the VM gets the
+                QEMU default.
               type: string
               pattern: '^$|^[A-Za-z0-9][A-Za-z0-9._-]*$'
               example: pc-q35-8.2

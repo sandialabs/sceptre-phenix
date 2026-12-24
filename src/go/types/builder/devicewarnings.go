@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	v1 "phenix/types/version/v1"
 )
 
 // The labels and annotations of a node spec that phenix's apps read.
@@ -757,8 +759,44 @@ func drivesError(node *Node, index int) (Issue, bool) {
 	)), true
 }
 
+// hardwareErrors returns an error for each hardware field that differs from the
+// advanced settings, or one error for a qemu-append that minimega cannot split.
+// The phenix config validation refuses both (see [v1.HardwareConflicts]).
+func hardwareErrors(node *Node, index int) []Issue {
+	spec := node.Device.Spec
+	advanced := make(map[string]string)
+
+	for key, value := range specMap(spec, "advanced") {
+		advanced[key], _ = value.(string)
+	}
+
+	conflicts, err := v1.HardwareConflicts(
+		specString(spec, "hardware", "machine"), specString(spec, "hardware", "vga"), advanced,
+	)
+	if err != nil {
+		return []Issue{fieldIssue(CodeDeviceHardwareConflict, node, index, "spec.advanced.qemu-append", fmt.Sprintf(
+			"minimega cannot split the qemu-append advanced setting of %q into arguments. Thus phenix refuses the "+
+				"topology. Close each quotation mark, and write a backslash that is part of a value as two backslashes",
+			node.Device.Hostname,
+		))}
+	}
+
+	issues := make([]Issue, len(conflicts))
+
+	for i, c := range conflicts {
+		issues[i] = fieldIssue(CodeDeviceHardwareConflict, node, index, "spec.hardware."+c.Field, fmt.Sprintf(
+			"device %q has hardware.%s %q, but its advanced settings set %s %q. Thus phenix refuses the topology. "+
+				"Remove one of the two settings",
+			node.Device.Hostname, c.Field, c.Value, c.Field, c.Advanced,
+		))
+	}
+
+	return issues
+}
+
 // setupErrors returns the device settings that make the experiment fail to
-// start (see [drivesError], [ospfError] and [Document.ntpIssues]), or nil.
+// start (see [drivesError], [hardwareErrors], [ospfError] and
+// [Document.ntpIssues]), or nil.
 func (d *Document) setupErrors() *DeviceSetupError {
 	var issues []Issue
 
@@ -771,6 +809,8 @@ func (d *Document) setupErrors() *DeviceSetupError {
 		if issue, ok := drivesError(node, i); ok {
 			issues = append(issues, issue)
 		}
+
+		issues = append(issues, hardwareErrors(node, i)...)
 
 		if issue, ok := ospfError(node, i); ok {
 			issues = append(issues, issue)
