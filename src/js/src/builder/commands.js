@@ -2326,10 +2326,11 @@ export const COMMANDS = [
       'gexf',
       'gephi',
       'graph',
+      'mermaid',
       'topology',
     ],
     detail: () =>
-      'Builder JSON or YAML, Topology YAML, PNG, SVG, draw.io or Gephi (GEXF)',
+      'Builder JSON or YAML, Topology YAML, PNG, SVG, draw.io, Gephi (GEXF) or Mermaid',
     run: ({ view }) => view.openDialog('download'),
   },
   downloadAs('json', 'Builder JSON', 'The whole Builder document', [
@@ -2364,6 +2365,12 @@ export const COMMANDS = [
     'Gephi (GEXF)',
     'The network as a graph to analyze in Gephi',
     ['graph', 'analyze'],
+  ),
+  downloadAs(
+    'mermaid',
+    'Mermaid',
+    'The diagram as a flowchart for Markdown pages',
+    ['flowchart', 'markdown', 'mmd'],
   ),
   {
     // The toolbar's Upload. The landing's Upload is drafts.upload. It also

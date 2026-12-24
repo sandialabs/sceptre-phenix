@@ -236,8 +236,9 @@ describe('a command search', () => {
       'Download SVG',
       'Download draw.io',
       'Download Gephi (GEXF)',
+      'Download Mermaid',
     ]);
-    expect(exported.total).toBe(8);
+    expect(exported.total).toBe(9);
     // The alias is not in the title, so nothing is marked.
     expect(exported.groups[0].items.every((item) => !item.ranges.length)).toBe(
       true,
@@ -249,6 +250,7 @@ describe('a command search', () => {
       'download',
       'image',
       'image',
+      'download',
       'download',
       'download',
     ]);
@@ -265,6 +267,8 @@ describe('a command search', () => {
       ['export png', 'Download PNG'],
       ['gexf', 'Download Gephi (GEXF)'],
       ['gephi', 'Download Gephi (GEXF)'],
+      ['mermaid', 'Download Mermaid'],
+      ['export flowchart', 'Download Mermaid'],
       ['drawio', 'Download draw.io'],
       ['export draw.io', 'Download draw.io'],
       ['diagrams.net', 'Download draw.io'],
@@ -314,9 +318,9 @@ describe('a command search', () => {
           .map((item) => item.title),
       );
 
-    expect(found('export')).toHaveLength(8);
-    expect(paletteResults(full, { query: 'export' }).total).toBe(8);
-    expect(found('download')).toHaveLength(8);
+    expect(found('export')).toHaveLength(9);
+    expect(paletteResults(full, { query: 'export' }).total).toBe(9);
+    expect(found('download')).toHaveLength(9);
     // Move to a group… is one of the 7 group commands. "Go to the Drafts
     // page" also holds g, r and p in order, so it comes last.
     expect(found('grp')).toHaveLength(8);

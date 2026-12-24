@@ -641,7 +641,7 @@ describe('Publish and Download with edits the Inspector cannot apply', () => {
   test('Download says what blocks it, and saves no file', async () => {
     const html = await renderDialog(DownloadDialog, { unapplied });
     const formats = tags(html, 'button').filter((tag) =>
-      /data-testid="download-(json|yaml|topology-yaml|png|svg|drawio|gexf)"/.test(
+      /data-testid="download-(json|yaml|topology-yaml|png|svg|drawio|gexf|mermaid)"/.test(
         tag,
       ),
     );
@@ -649,7 +649,7 @@ describe('Publish and Download with edits the Inspector cannot apply', () => {
     expect(html).toContain('>Download diagram</h2>');
     expect(html).toContain('aria-describedby="download-unapplied"');
     expect(html).toContain(unappliedBlock(unapplied, 'downloaded'));
-    expect(formats).toHaveLength(7);
+    expect(formats).toHaveLength(8);
     expect(formats.filter((tag) => !/\sdisabled\b/.test(tag))).toEqual([]);
   });
 

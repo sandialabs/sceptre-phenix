@@ -78,6 +78,7 @@ const ICONS = {
   'draft.download.svg': 'image',
   'draft.download.drawio': 'download',
   'draft.download.gexf': 'download',
+  'draft.download.mermaid': 'download',
   'draft.upload': 'upload',
   'draft.publish': 'publish',
   'draft.experiment': 'experiment',

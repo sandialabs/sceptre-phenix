@@ -178,6 +178,7 @@ describe('the sheet', () => {
       'Download SVG',
       'Download draw.io',
       'Download Gephi (GEXF)',
+      'Download Mermaid',
     ]);
     // The command being recorded stays, whatever the filter.
     expect(

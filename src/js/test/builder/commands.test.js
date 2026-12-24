@@ -88,6 +88,7 @@ describe('the registry', () => {
       svg: 'Download SVG',
       drawio: 'Download draw.io',
       gexf: 'Download Gephi (GEXF)',
+      mermaid: 'Download Mermaid',
     };
 
     for (const [format, title] of Object.entries(formats)) {
@@ -257,6 +258,7 @@ describe('the registry', () => {
       'draft.download.svg',
       'draft.download.drawio',
       'draft.download.gexf',
+      'draft.download.mermaid',
     ]);
     expect(landing.some((id) => id.startsWith('draft.download'))).toBe(false);
     expect(landing).not.toContain('edit.undo');
