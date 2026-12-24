@@ -215,7 +215,8 @@ Optional values for a node in the topology configuration can include:
 - routing ruleset(s)
 - delay triggered by `user`, `timer`, or `c2` (command and control)
 - `deletions`, `advanced`, `overrides`, and `commands` (see the
-  [node schemas](schema.md#node-schemas))
+  [node schemas](schema.md#node-schemas)). `advanced` can set any minimega VM
+  option, so see [who should be able to write topologies](user-administration.md#roles).
 
 !!! warning
     If not specified, the default disk partition to inject files into is `1`.
@@ -232,6 +233,49 @@ Optional values for a node in the topology configuration can include:
     regardless of case. The inject partition must be NTFS, and the minimega
     host needs `lowntfs-3g`; without it, minimega silently falls back to a
     case-sensitive mount.
+
+!!! note
+    An injection needs a `src`. Its `permissions` are an octal mode, such as
+    `0644`, for the file that the injection creates in the VM, less the bits
+    that minimega's umask removes. A file that is already in the disk image
+    keeps its mode. When the file on the host has a different mode, or is a
+    symbolic link, phēnix injects a copy with the mode in `permissions` and
+    doesn't change the host file. If phēnix can't read a file that it must
+    copy, the start fails with an error that names the file. The copy stays in
+    `mm_files/injects/<experiment>` in the experiment's `baseDir` until the
+    next start or until the experiment is renamed or deleted, so give a large
+    file on the host the mode it needs to avoid the copy. For a folder,
+    `permissions` set the mode of the folder only.
+
+!!! note
+    phēnix writes these node values into the minimega scripts of an
+    experiment. An experiment can't be created, updated or started with a value
+    that minimega wouldn't read as written, and the error names the node and
+    the field:
+
+    - `hostname`, `vm_type`, `cpu`, the `image`, `interface` and `cache_mode`
+      of a drive, and the `bridge`, `vlan`, `mac` and `driver` of an interface
+      can't contain white space, a quote, a backslash, a `#` or, except for an
+      `image`, a `$`.
+    - The values of a drive and an interface in that list can't contain a comma
+      either, except the `image` of the first drive with `snapshot: true`.
+    - A setting name in `advanced` can't contain white space, a quote, a
+      backslash, a `#` or a `$`. Its value, and a command in `commands`, can't
+      contain a line break, except at the end. A setting value can hold several
+      arguments, but each quote in it needs its closing quote, and a `#` must be
+      in quotes or after a backslash, because minimega would read it as the
+      start of a comment. A backslash must start an escape that minimega knows:
+      `\\`, `\"`, `\'`, `\#`, `\r`, `\n` or `\t`.
+    - The paths of `injections` and `deletions` can't contain a double quote,
+      a backslash, a `$` or a line break. An injection path can't contain a
+      `:`, and a deletion path can't contain a comma, be empty or be the root of
+      the disk image, such as `/` or `.`. An injection `dst` and a deletion path
+      can't contain a `..` folder. phēnix checks them only for a VM that it
+      injects files into.
+
+    The experiment's `baseDir` can't contain white space, a quote, a backslash,
+    a `#` or a `$`, because minimega reads the scripts from it. It can't contain
+    a `:` either when an injection has `permissions` or a relative `src`.
 
 #### Delay Start
 
@@ -690,7 +734,9 @@ The `spec` of an experiment holds these fields:
   [Bridge Mode](bridge-mode.md).
 - `vlans`: `aliases`, which maps each VLAN name to a VLAN ID, and `min` and
   `max`, the range of VLAN IDs for the experiment. See [VLANs](vlans.md).
-- `schedules`: maps each VM hostname to the cluster host that runs it.
+- `schedules`: maps each VM hostname to the cluster host that runs it. A name
+  in it may not hold white space, a control character, a quote, a backslash,
+  `#` or `$`, and may not start with `file:`, `http:`, `https:` or `tar:`.
 - `deployMode`: `all`, `no-headnode`, or `only-headnode`, the cluster hosts
   that can run VMs. `phenix experiment create` copies the `deploy-mode`
   setting (see [Settings](settings.md)).

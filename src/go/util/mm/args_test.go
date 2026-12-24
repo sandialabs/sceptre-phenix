@@ -103,6 +103,42 @@ func TestValidateTags(t *testing.T) {
 	}
 }
 
+func TestValidateSchedules(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		schedules map[string]string
+		wantErr   string // the error's prefix, "" for none
+	}{
+		"no schedules":        {schedules: nil},
+		"host names":          {schedules: map[string]string{"a": "compute1", "b": "node-01.example.com", "c": "localhost"}},
+		"IP address":          {schedules: map[string]string{"a": "10.0.0.1", "b": "fe80::1"}},
+		"range and list":      {schedules: map[string]string{"a": "node[1-3]", "b": "node1,node2"}},
+		"empty host":          {schedules: map[string]string{"a": ""}},
+		"line break":          {schedules: map[string]string{"a": "compute1\nvm start all"}, wantErr: `schedule of node "a": host: `},
+		"space":               {schedules: map[string]string{"a": "compute1 x"}, wantErr: `schedule of node "a": host: `},
+		"quote":               {schedules: map[string]string{"a": `"compute1"`}, wantErr: `schedule of node "a": host: `},
+		"variable":            {schedules: map[string]string{"a": "$HOST"}, wantErr: `schedule of node "a": host: `},
+		"URL scheme":          {schedules: map[string]string{"a": "file:x"}, wantErr: `schedule of node "a": host: `},
+		"unsafe node":         {schedules: map[string]string{"a\nb": "compute1"}, wantErr: `schedule of node "a\nb": hostname: `},
+		"empty node":          {schedules: map[string]string{"": "compute1"}, wantErr: `schedule of node "": hostname: `},
+		"first in node order": {schedules: map[string]string{"c": "x y", "b": "x y", "a": "x"}, wantErr: `schedule of node "b": host: `},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			err := ValidateSchedules(tc.schedules)
+
+			switch {
+			case tc.wantErr == "" && err != nil:
+				t.Errorf("ValidateSchedules(%q) = %v, want nil", tc.schedules, err)
+			case tc.wantErr != "" && (!errors.Is(err, ErrUnsafeArg) || !strings.HasPrefix(err.Error(), tc.wantErr)):
+				t.Errorf("ValidateSchedules(%q) = %v, want %v starting with %q", tc.schedules, err, ErrUnsafeArg, tc.wantErr)
+			}
+		})
+	}
+}
+
 //nolint:gochecknoglobals // minicli's handlers are global; register them once
 var registerArgsPatterns = sync.OnceFunc(func() {
 	minicli.MustRegister(&minicli.Handler{Patterns: []string{

@@ -3,9 +3,7 @@ package v1
 import (
 	"errors"
 	"fmt"
-	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -816,8 +814,8 @@ func (c C2Delay) UseUUID() bool {
 }
 
 // DiskInjects returns the minimega commands that inject the node's files into,
-// and delete its deletions from, partition part of disk.
-func (n Node) DiskInjects(disk string, part int, baseDir string) []string {
+// and delete its deletions from, partition part of disk. exp is the experiment that starts the node (see FileInjects).
+func (n Node) DiskInjects(disk string, part int, baseDir, exp string) []string {
 	var (
 		target = fmt.Sprintf("%s:%d", disk, part)
 		osType = n.HardwareF.OSType()
@@ -825,7 +823,7 @@ func (n Node) DiskInjects(disk string, part int, baseDir string) []string {
 	)
 
 	if len(n.InjectionsF) > 0 {
-		cmds = mm.InjectCommands(target, osType, n.fileInjects(baseDir)...)
+		cmds = mm.InjectCommands(target, osType, n.fileInjects(baseDir, StagedInjectsDir(baseDir, exp))...)
 	}
 
 	if len(n.DeletionsF) > 0 {
@@ -833,33 +831,6 @@ func (n Node) DiskInjects(disk string, part int, baseDir string) []string {
 	}
 
 	return cmds
-}
-
-func (n Node) FileInjects(baseDir string) string {
-	return strings.Join(n.fileInjects(baseDir), " ")
-}
-
-func (n Node) fileInjects(baseDir string) []string {
-	injects := make([]string, len(n.InjectionsF))
-
-	for i, inject := range n.InjectionsF {
-		src := inject.SrcF
-		if !strings.HasPrefix(src, "/") {
-			src = baseDir + "/" + src
-		}
-
-		injects[i] = fmt.Sprintf(`"%s":"%s"`, src, inject.DstF)
-
-		if inject.PermissionsF != "" && len(inject.PermissionsF) <= 4 {
-			if perms, err := strconv.ParseUint(strings.TrimPrefix(inject.PermissionsF, "+"), 8, 32); err == nil {
-				// Update file permissions on local disk before it gets injected into
-				// disk image.
-				_ = os.Chmod(src, os.FileMode(perms))
-			}
-		}
-	}
-
-	return injects
 }
 
 func (n Node) FileDeletions() string {

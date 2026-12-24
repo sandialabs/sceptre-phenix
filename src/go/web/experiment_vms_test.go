@@ -723,7 +723,7 @@ func TestPatchableVMsProperty(t *testing.T) {
 			vms = append(vms, &proto.UpdateVMRequest{Name: name})
 		}
 
-		allowed, skipped := patchableVMs(req, combinedRole(policies...), "stopped", vms)
+		allowed, skipped := patchableVMs(req, req.Context(), combinedRole(policies...), "stopped", vms)
 
 		var (
 			wantAllowed, wantSkipped []string

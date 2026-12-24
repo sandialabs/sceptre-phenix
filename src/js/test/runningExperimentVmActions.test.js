@@ -1813,6 +1813,26 @@ describe('actions on VMs', () => {
     ]);
   });
 
+  it('sends the other redeploys when the server refuses one', async () => {
+    const page = await showing();
+    axios.get.mockResolvedValue({ data: { disks: [] } });
+    const refused = new Error('forbidden');
+    axios.post.mockRejectedValue(refused);
+
+    await act(page, 'Redeploy selected VMs', ['web', 'db']);
+    await modalTitled(page, 'Redeploy the VMs')
+      .find('footer .is-success')
+      .trigger('click');
+    await flushPromises();
+
+    expect(axios.post.mock.calls.map(([url]) => url)).toEqual([
+      'experiments/demo/vms/db/redeploy',
+      'experiments/demo/vms/web/redeploy',
+    ]);
+    expect(notify.error.mock.calls).toEqual([[refused], [refused]]);
+    expect(modalTitled(page, 'Redeploy the VMs')).toBeUndefined();
+  });
+
   it('offers each VM in the redeploy window the listed disks, warning beside its picker', async () => {
     const vm = (name, path) => ({
       name,

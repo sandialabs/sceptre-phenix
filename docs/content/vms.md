@@ -143,7 +143,7 @@ phenix vm commit <experiment-name> <vm-name> [image name]
 ```
 
 The image name must be a bare file name, with no folder and must not start
-with a scheme that minimega fetches, such as `file:` or `http:`. By default, the image is the base image name plus the current time. The image is written to `<base-dir.phenix>/images`. The VM must have its `snapshot` flag set.
+with a scheme that minimega fetches, such as `file:` or `http:`. By default, the image is the base image name plus the current time. The image is written to `<base-dir.phenix>/images`. phēnix refuses a name that already exists in that folder on any cluster node. A compute node can still have a copy of an image that you deleted from the head node. To delete the copy from every other node, run `minimega -e 'mesh send all file delete <image-name>'` on the head node. If phēnix stops during a commit, delete the incomplete image from that folder. The VM must have its `snapshot` flag set.
 
 !!! warning
     For a VM with more than one disk, the backing image is created only for the first disk. This is a known issue that will be addressed someday. If this affects you, please [open an issue on GitHub](https://github.com/sandialabs/sceptre-phenix/issues).
@@ -220,9 +220,26 @@ running VM, do the steps that follow.
 To delete a snapshot from every cluster node, use
 `phenix vm snapshot delete <experiment-name> <vm-name> <snapshot-name>`. The experiment should be stopped before doing this, since phēnix refuses a snapshot whose disk a running VM uses.
 
+A snapshot name cannot contain `;`, `|`, `&`, `<`, `>`, `(`, `)`, `~`, `!` or
+`^`, and phēnix does not restore a snapshot that has one of them in its name.
+phēnix also does not create a snapshot of a VM that has one of them in its
+name.
+
 The VM must have its snapshot flag set and only one disk. phēnix refuses a VM
 with more than one disk, because a snapshot holds only the first disk
 ([#145](https://github.com/sandialabs/sceptre-phenix/issues/145)).
+
+Before a restore, phēnix checks the disk of the snapshot. phēnix refuses a
+disk that uses a file other than an image in the images folder, a disk of the
+experiment's topology, the disk that the VM runs on, or another snapshot. The
+VM then continues to run. The files and folders that
+[the disk list leaves out](disks.md#images-in-folders), such as an experiment's
+own `files` folder, do not count as images in the images folder. To restore a
+snapshot that uses a different image,
+redeploy the VM with that image, then restore the snapshot. After a restore,
+redeploy the VM with that image again before the next restore. If the web UI
+does not offer the image, use `phenix vm redeploy --disk`. A drive in the files
+of an experiment must be a qcow2 or raw image for a restore.
 
 phēnix keeps the snapshot files on the cluster node that runs the VM, in
 `<base-dir.phenix>/images/<experiment-name>/files`. The list shows the
@@ -632,6 +649,9 @@ main phēnix UI, it is automatically enforced on the file server as well, so
 users must already have valid phēnix credentials to upload files. File upload
 permissions are included in the default **Experiment Admin** and **Experiment
 User** roles.
+
+The file server refuses `.hdd` and `.state` files, because only phēnix can write
+the files of a [VM snapshot](#create-a-vm-snapshot).
 
 See [Settings & Configuration](settings.md#settings-reference) for the
 `ui.file-server-endpoint` configuration key.
@@ -1071,6 +1091,12 @@ picking an image writes the image's full path into the topology.
 The menu needs `list` on `disks` to offer other images. Without it, the menu
 shows only the VM's current disk.
 
+A role that cannot update the experiment config can give a VM only an image in
+the minimega files directory or an image that the VM already has. The files
+and folders that [the disk list leaves out](disks.md#images-in-folders), such
+as an experiment's own `files` folder, do not count. The same rule applies to
+the [CD-ROM](#cd-rom).
+
 #### CD-ROM
 
 `Insert CD-ROM` in the details card's `More actions` opens the CD-ROM picker
@@ -1116,8 +1142,8 @@ flag is omitted is left unchanged. The following flags are supported:
 
 A label key or value may not hold a double quote, a backslash, `$`, or a
 control character other than a newline or tab, and may not start with
-`file:`, `http:`, `https:` or `tar:`. A VLAN an interface connects to may not
-hold white space, `'` or `#`.
+`file:`, `http:`, `https:` or `tar:`. A VLAN an interface connects to and a
+cluster host follow the same rules, and may not hold white space, `'` or `#`.
 
 For example, to set the CPU count to 4 and memory to 2048 MB for a VM named
 `my-vm` in an experiment named `my-exp`:

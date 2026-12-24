@@ -614,6 +614,29 @@ func TestExperimentStatusAppStatus(t *testing.T) {
 	}
 }
 
+// ScheduleNode refuses a node or host that minimega would not take as one
+// argument, and keeps the schedule that the node had.
+func TestScheduleNodeRefusesUnsafeValues(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ node, host string }{
+		{node: "a", host: "compute2\nvm start all"},
+		{node: "a", host: "compute2 x"},
+		{node: "a", host: `"compute2"`},
+		{node: "a\nb", host: "compute2"},
+	} {
+		spec := ExperimentSpec{SchedulesF: map[string]string{"a": "compute1"}}
+
+		if err := spec.ScheduleNode(tc.node, tc.host); !errors.Is(err, mm.ErrUnsafeArg) {
+			t.Errorf("ScheduleNode(%q, %q) error = %v, want %v", tc.node, tc.host, err, mm.ErrUnsafeArg)
+		}
+
+		if diff := cmp.Diff(map[string]string{"a": "compute1"}, spec.SchedulesF); diff != "" {
+			t.Errorf("ScheduleNode(%q, %q) schedules mismatch (-want +got):\n%s", tc.node, tc.host, diff)
+		}
+	}
+}
+
 // Init refuses a value that phenix writes into a minimega command or script
 // and that minimega would change, and names the value.
 func TestInitRefusesValuesMinimegaWouldChange(t *testing.T) {
@@ -641,7 +664,7 @@ func TestInitRefusesValuesMinimegaWouldChange(t *testing.T) {
 		change  func(*ExperimentSpec)
 		wantMsg string // "" for no error
 	}{
-		// disk paths are not checked
+		// minimega can expand a disk path
 		"plain values":   {node: node(nil)},
 		"cpu":            {node: node(func(n *Node) { n.HardwareF.CPUF = "$CPU" }), wantMsg: "hardware cpu"},
 		"bridge":         {node: node(func(n *Node) { n.NetworkF.InterfacesF[0].BridgeF = "${BR}" }), wantMsg: `"eth0" bridge`},
@@ -657,6 +680,21 @@ func TestInitRefusesValuesMinimegaWouldChange(t *testing.T) {
 		"schedule": {
 			node: node(nil), change: func(e *ExperimentSpec) { e.SchedulesF = map[string]string{"host-01": "${HOST}"} },
 			wantMsg: "schedule of node",
+		},
+		"schedule with a line break": {
+			node: node(nil), change: func(e *ExperimentSpec) { e.SchedulesF = map[string]string{"host-01": "compute1\nvm start all"} },
+			wantMsg: `schedule of node "host-01": host`,
+		},
+		"schedule with a space": {
+			node: node(nil), change: func(e *ExperimentSpec) { e.SchedulesF = map[string]string{"host-01": "compute1 x"} },
+			wantMsg: `schedule of node "host-01": host`,
+		},
+		"schedule of a node with a quote": {
+			node: node(nil), change: func(e *ExperimentSpec) { e.SchedulesF = map[string]string{`host"01`: "compute1"} },
+			wantMsg: "hostname",
+		},
+		"schedule without a host": {
+			node: node(nil), change: func(e *ExperimentSpec) { e.SchedulesF = map[string]string{"host-01": ""} },
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

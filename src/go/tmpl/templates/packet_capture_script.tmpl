@@ -5,7 +5,7 @@
 {{ $firstDrive := index .Hardware.Drives 0 }}
 disk snapshot {{ $firstDrive.Image }} {{ $.Exp.SnapshotName .General.Hostname }} 
 {{- if gt (len .Injections) 0 }}
-disk inject {{ $.Exp.SnapshotName .General.Hostname }}:{{ $firstDrive.GetInjectPartition }} files {{ .FileInjects $.Exp.BaseDir }}
+disk inject {{ $.Exp.SnapshotName .General.Hostname }}:{{ $firstDrive.GetInjectPartition }} files {{ .FileInjects $.Exp.BaseDir $.Exp.ExperimentName }}
 {{- end }}
 clear vm config
 {{- if ne (index $.Exp.Schedules .General.Hostname) "" }}
@@ -30,7 +30,7 @@ vm launch {{ .General.VMType }} {{ .General.Hostname }}
         {{ $firstDrive := index .Hardware.Drives 0 }}
 disk snapshot {{ $firstDrive.Image }} {{ $.Exp.SnapshotName .General.Hostname }} 
         {{- if gt (len .Injections) 0 }}
-disk inject {{ $.Exp.SnapshotName .General.Hostname }}:{{ $firstDrive.GetInjectPartition }} files {{ .FileInjects $.Exp.BaseDir }}
+disk inject {{ $.Exp.SnapshotName .General.Hostname }}:{{ $firstDrive.GetInjectPartition }} files {{ .FileInjects $.Exp.BaseDir $.Exp.ExperimentName }}
         {{- end }}
 clear vm config
         {{- if ne (index $.Exp.Schedules .General.Hostname) "" }}

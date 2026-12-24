@@ -77,6 +77,8 @@ func experimentConfigHook(ctx context.Context, stage string, c *store.Config) er
 		return hookUpdate(exp, c)
 	case "delete":
 		return hookDelete(ctx, exp, c.FilesRoot)
+	case "rename":
+		hookRename(exp)
 	}
 
 	return nil
@@ -275,6 +277,18 @@ func hookUpdate(exp *types.Experiment, c *store.Config) error {
 	return nil
 }
 
+// hookRename removes the staged injections of exp, an experiment as it was before a rename. The rename can change the
+// path of the base directory but moves no files, so they are in the base directory that exp had. A failure is only a
+// warning, because the rename is done.
+func hookRename(exp *types.Experiment) {
+	if err := removeStagedInjects(exp.Metadata.Name, exp.Spec.BaseDir()); err != nil {
+		plog.Warn(
+			plog.TypeSystem, "deleting staged injections of the renamed experiment failed",
+			"exp", exp.Metadata.Name, "dir", exp.Spec.BaseDir(), "err", err,
+		)
+	}
+}
+
 // checkSpecBaseDir checks the base directory dir of an experiment spec when
 // root, the config's FilesRoot, is not empty: dir must then be empty (the
 // default), the base directory stored keeps (see sameBaseDir), or a folder
@@ -345,6 +359,11 @@ func hookDelete(ctx context.Context, exp *types.Experiment, root string) error {
 	}
 
 	filesDone := time.Now()
+
+	err = removeStagedInjects(exp.Metadata.Name, exp.Spec.BaseDir())
+	if err != nil {
+		errors = multierror.Append(errors, fmt.Errorf("deleting staged injections: %w", err))
+	}
 
 	err = removeBaseDir(exp.Metadata.Name, exp.Spec.BaseDir(), root)
 	if err != nil {
@@ -777,6 +796,11 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		return fmt.Errorf("applying apps to experiment: %w", err)
 	}
 
+	// a schedule stored by an older phenix or set by an app; the script writes each host as a bare argument
+	if err := checkScriptSchedules(exp.Spec); err != nil {
+		return err
+	}
+
 	// pre-start apps may change the drives, so the check comes after them and before minimega is told anything
 	timer.begin("disk-check")
 
@@ -806,7 +830,16 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		)
 	)
 
-	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", exp.Spec, mmScript)
+	// Init checks the stored values, but not those of phenix vm set or of a pre-start app
+	if err := checkScriptValues(exp.Spec); err != nil {
+		return err
+	}
+
+	if err := exp.Spec.StageInjections(ctx); err != nil {
+		return fmt.Errorf("staging injections: %w", err)
+	}
+
+	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", scriptSpec(ctx, exp.Spec), mmScript)
 	if err != nil {
 		return fmt.Errorf("generating minimega script: %w", err)
 	}
@@ -999,6 +1032,72 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	}
 
 	return nil
+}
+
+// scriptSchedules returns the schedules of spec that the minimega script can hold: those of the topology's nodes, but
+// for the external ones.
+func scriptSchedules(spec ifaces.ExperimentSpec) map[string]string {
+	stored, schedules := spec.Schedules(), make(map[string]string)
+
+	for _, node := range spec.Topology().Nodes() {
+		if node.External() {
+			continue
+		}
+
+		if host, ok := stored[node.General().Hostname()]; ok {
+			schedules[node.General().Hostname()] = host
+		}
+	}
+
+	return schedules
+}
+
+// unknownHostMessage is logged for each scheduled host whose name in minimega scriptSpec cannot tell.
+const unknownHostMessage = "VMs are scheduled on a host that is not one host of the cluster, or that did not answer"
+
+// scriptSpec returns spec as the minimega script needs it. A schedule can hold a host name without the hostname
+// suffixes, as phenix lists the hosts, but minimega takes only its own name for the host. spec stays as it is.
+func scriptSpec(ctx context.Context, spec ifaces.ExperimentSpec) ifaces.ExperimentSpec {
+	stored, ok := spec.(*v1.ExperimentSpec)
+	if !ok || common.HostnameSuffixes == "" {
+		return spec
+	}
+
+	schedules := scriptSchedules(spec)
+	maps.DeleteFunc(schedules, func(_, host string) bool { return host == "" })
+
+	if len(schedules) == 0 {
+		return spec
+	}
+
+	hosts, _, err := mm.GetClusterHostsObserved(ctx, false, false)
+	if err != nil {
+		plog.Warn(plog.TypeSystem, "reading minimega's host names for the VM schedules",
+			"exp", stored.ExperimentName(), "err", err)
+
+		return spec
+	}
+
+	unknown := make(map[string][]string)
+
+	for _, vm := range slices.Sorted(maps.Keys(schedules)) {
+		name := hosts.OwnName(schedules[vm])
+		schedules[vm] = name
+
+		// minimega takes localhost as its own node
+		if name != "localhost" && !slices.ContainsFunc(hosts, func(h mm.Host) bool { return h.OwnName == name }) {
+			unknown[name] = append(unknown[name], vm)
+		}
+	}
+
+	for _, host := range slices.Sorted(maps.Keys(unknown)) {
+		plog.Warn(plog.TypeSystem, unknownHostMessage, "exp", stored.ExperimentName(), "host", host, "vms", unknown[host])
+	}
+
+	script := *stored
+	script.SetSchedule(schedules)
+
+	return &script
 }
 
 // mmStepFailed handles err from a minimega step of Start: it returns err wrapped with step, or with asWarn
@@ -1427,6 +1526,11 @@ func Reconfigure(ctx context.Context, name string) error {
 // a running experiment. Use Reconfigure
 // after an experiment's stored topology, scenario, or deployment settings
 // have changed.
+//
+// When an app fails at the cleanup stage, Trigger still saves the experiment,
+// as Stop does, so the apps that cleaned up keep their changes and leave the
+// cleanup queue. At any other stage, or when ctx is done, it returns the error
+// without that save.
 func Trigger(ctx context.Context, name string, stage app.Action, apps ...string) error {
 	if !stage.Valid() {
 		return fmt.Errorf("invalid app lifecycle stage %q", stage)
@@ -1464,7 +1568,15 @@ func Trigger(ctx context.Context, name string, stage app.Action, apps ...string)
 		app.DryRun(exp.DryRun()),
 	)
 	if err != nil {
-		return fmt.Errorf("triggering %s stage for experiment apps: %w", stage, err)
+		err = fmt.Errorf("triggering %s stage for experiment apps: %w", stage, err)
+
+		if stage == app.ActionCleanup && ctx.Err() == nil {
+			if saveErr := exp.WriteToStore(false); saveErr != nil {
+				err = errors.Join(err, fmt.Errorf("saving experiment after triggering %s stage: %w", stage, saveErr))
+			}
+		}
+
+		return err
 	}
 
 	// Running-stage apps persist their status as they execute and reload the

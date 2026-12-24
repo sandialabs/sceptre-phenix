@@ -17,6 +17,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/api/workflow"
 	"phenix/util/common"
+	"phenix/util/mm"
 )
 
 // boolPtr returns a pointer to v, for the *bool fields of [workflow.Auto].
@@ -226,6 +227,22 @@ func TestSpecValidate(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Validate refuses a schedule that minimega would not take, before an apply
+// stops the experiment or stores anything.
+func TestSpecValidateSchedules(t *testing.T) {
+	good := workflow.Spec{Schedules: map[string]string{"host-01": "compute1", "host-02": ""}}
+	if err := good.Validate(); err != nil {
+		t.Errorf("Validate(%q) error = %v, want nil", good.Schedules, err)
+	}
+
+	bad := workflow.Spec{Schedules: map[string]string{"host-01": "compute1\nvm start all"}}
+
+	err := bad.Validate()
+	if !errors.Is(err, workflow.ErrInvalidSpec) || !errors.Is(err, mm.ErrUnsafeArg) {
+		t.Errorf("Validate(%q) error = %v, want %v and %v", bad.Schedules, err, workflow.ErrInvalidSpec, mm.ErrUnsafeArg)
 	}
 }
 

@@ -55,6 +55,8 @@ func (f *vmSnapshotCmdFiles) CopyFile(path, dest string, _ file.CopyStatus) erro
 	return nil
 }
 
+func (f *vmSnapshotCmdFiles) AnyFileExists([]string) (bool, error) { return false, nil }
+
 func (f *vmSnapshotCmdFiles) SyncFile(path string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -97,6 +99,11 @@ func (f vmSnapshotCmdMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 	case cmd.Base == "vm save":
 		return []*minicli.Response{mmtest.Tabular("compute1", []string{"name", "status", "complete (%)"},
 			[]string{f.name, "completed", "100"})}
+	case strings.HasPrefix(cmd.Base, "mesh send all file list "):
+		return []*minicli.Response{mmtest.Tabular("compute1", []string{"dir", "name"},
+			[]string{"", strings.TrimPrefix(cmd.Base, "mesh send all file list ")})}
+	case strings.HasPrefix(cmd.Base, "mesh send compute1 shell qemu-img info"):
+		return []*minicli.Response{mmtest.Text("compute1", `{"format":"qcow2"}`)}
 	case strings.HasPrefix(cmd.Base, "shell qemu-img info"):
 		return []*minicli.Response{mmtest.Text("head", f.chain)}
 	}
@@ -148,7 +155,7 @@ func vmSnapshotCmdOutput(args ...string) (string, string, error) {
 // vmSnapshotCmdChanges returns the bases of the commands in cmds that change minimega state or the cluster's files.
 func vmSnapshotCmdChanges(cmds []mmtest.Command) []string {
 	reads := regexp.MustCompile(
-		`^(vm info|vm info summary|cc client|capture|host|args|version|shell qemu-img info .*|mesh send \S+ disk info .*)$`,
+		`^(vm info|vm info summary|cc client|capture|host|args|version|(mesh send \S+ )?(shell qemu-img info|disk info|file list) .*)$`,
 	)
 
 	var changes []string
@@ -179,6 +186,7 @@ func TestVMCmdSnapshotArguments(t *testing.T) { //nolint:paralleltest // replace
 		{name: "create with a folder", args: []string{"snapshot", "create", "exp", "web", "a/b"}, wantIs: disk.ErrUnsafeName},
 		{name: "create with only an extension", args: []string{"snapshot", "create", "exp", "web", ".SNAP"}, wantIs: disk.ErrUnsafeName},
 		{name: "create with a space", args: []string{"snapshot", "create", "exp", "web", "a b"}, wantIs: disk.ErrUnsafeName},
+		{name: "create with a shell character", args: []string{"snapshot", "create", "exp", "web", "a|b"}, wantIs: disk.ErrUnsafeName},
 		{
 			name: "restore without a name", args: []string{"snapshot", "restore", "exp", "web"},
 			wantErr: "must provide an experiment name, VM name, and snapshot name",

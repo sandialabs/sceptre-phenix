@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/activeshadow/structs"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/hashicorp/go-multierror"
@@ -249,6 +251,198 @@ func TestStartRefusesBrokenDisks(t *testing.T) { //nolint:paralleltest // replac
 
 	if experimentNamed(t, "exp").Running() {
 		t.Error("experiment is running, want it stopped")
+	}
+}
+
+// Start refuses an experiment stored with a schedule that minimega would not take, also in a dry run, and names the
+// VM. It writes no minimega script and clears no namespace.
+func TestStartRefusesAnUnsafeSchedule(t *testing.T) { //nolint:paralleltest // replaces package globals
+	for name, dryRun := range map[string]bool{"start": false, "dry run": true} {
+		t.Run(name, func(t *testing.T) {
+			app, cleanups := registerCleanupApp(t, nil)
+			base := storeDiskExperiment(t, "a.qc2", app)
+			fake := useStartMM(t, &startMM{readErr: errors.New("minimega got the script")})
+
+			exp := experimentNamed(t, "exp")
+			exp.Spec.SetSchedule(map[string]string{"a": "compute1\nvm start all"})
+
+			if err := exp.WriteToStore(false); err != nil {
+				t.Fatalf("WriteToStore() error = %v", err)
+			}
+
+			err := Start(notes.Context(t.Context(), false), StartWithName("exp"), StartWithDryRun(dryRun))
+			if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), `schedule of node "a": host: `) {
+				t.Errorf("Start error = %v, want %v naming the host of a", err, mm.ErrUnsafeArg)
+			}
+
+			if *cleanups != 1 {
+				t.Errorf("Start ran the cleanup stage %d times, want 1", *cleanups)
+			}
+
+			if len(fake.cleared) != 0 {
+				t.Errorf("Start cleared namespaces %q, want none", fake.cleared)
+			}
+
+			if _, err := os.Stat(base + "/mm_files/exp.mm"); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("os.Stat(minimega script) error = %v, want no script", err)
+			}
+		})
+	}
+}
+
+// Start does not check a stored schedule that its minimega script does not hold: the VM is not in the topology, or it is
+// external. The stored schedule stays.
+func TestStartIgnoresTheScheduleOfAnAbsentVM(t *testing.T) { //nolint:paralleltest // replaces package globals
+	storetest.Use(t)
+
+	schedules := map[string]string{"a": "node1", "old vm": "node1", "gone": "node1 x", "out": "node1 x"}
+	base := storeLaunchExperiment(t, map[string]any{"schedules": schedules},
+		launchNode("a", launchImage(t), nil),
+		map[string]any{"type": "VirtualMachine", "general": map[string]any{"hostname": "out"}, "external": true},
+	)
+
+	useDeletedFiles(t)
+	useLaunchMM(t, defaultLaunchReplies())
+
+	if err := Start(notes.Context(t.Context(), false), StartWithName("exp")); err != nil {
+		t.Fatalf("Start(exp) error = %v", err)
+	}
+
+	script, err := os.ReadFile(base + "/mm_files/exp.mm")
+	if err != nil {
+		t.Fatalf("os.ReadFile(minimega script) error = %v", err)
+	}
+
+	if got := strings.Count(string(script), "vm config schedule "); got != 1 {
+		t.Errorf("the minimega script schedules %d VMs, want 1:\n%s", got, script)
+	}
+
+	if diff := cmp.Diff(schedules, experimentNamed(t, "exp").Spec.Schedules()); diff != "" {
+		t.Errorf("stored schedules after Start(exp) mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// specApp changes the spec at pre-start, as a user app that returns a changed experiment does.
+type specApp struct {
+	cleanupApp
+
+	change func(*types.Experiment)
+}
+
+func (a *specApp) PreStart(_ context.Context, exp *types.Experiment) error {
+	a.change(exp)
+
+	return nil
+}
+
+// Start refuses a value that would leave its place in the minimega script, whether the store holds it or a pre-start
+// app sets it: it writes no script and minimega gets nothing. The experiment can still be listed, and corrected.
+func TestStartRefusesAValueThatLeavesTheScript(t *testing.T) { //nolint:paralleltest // replaces package globals
+	const value = "virtio\nvm"
+
+	name := "test-spec-" + strings.ToLower(rand.Text())
+	if err := app.RegisterUserApp(name, func() app.App {
+		return &specApp{
+			cleanupApp: cleanupApp{name: name, cleanups: new(int)},
+			change: func(exp *types.Experiment) {
+				exp.Spec.Topology().FindNodeByName("a").AddAdvanced("vga", value)
+			},
+		}
+	}); err != nil {
+		t.Fatalf("app.RegisterUserApp(%s) error = %v", name, err)
+	}
+
+	for _, stored := range []bool{true, false} {
+		t.Run(fmt.Sprintf("stored %t", stored), func(t *testing.T) {
+			image := t.TempDir() + "/a.qc2"
+			dct.WriteQcow2(t, image, dct.Qcow2{})
+
+			var apps []string
+			if !stored {
+				apps = []string{name}
+			}
+
+			base := storeDiskExperiment(t, image, apps...)
+			fake := useStartMM(t, &startMM{readErr: errors.New("minimega got the script")})
+
+			if stored {
+				exp := experimentNamed(t, "exp")
+				exp.Spec.Topology().FindNodeByName("a").AddAdvanced("vga", value)
+
+				if err := Save(SaveWithName("exp"), SaveWithSpec(exp.Spec)); err != nil {
+					t.Fatalf("Save(exp) error = %v", err)
+				}
+			}
+
+			err := Start(notes.Context(t.Context(), false), StartWithName("exp"))
+			if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), `node a: advanced setting "vga"`) {
+				t.Errorf("Start error = %v, want an ErrUnsafeArg that names the VM and the setting", err)
+			}
+
+			if len(fake.cleared) != 0 {
+				t.Errorf("Start cleared namespaces %q, want none", fake.cleared)
+			}
+
+			if _, err := os.Stat(base + "/mm_files/exp.mm"); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("os.Stat(minimega script) error = %v, want no script", err)
+			}
+
+			exps, err := List()
+			if err != nil || len(exps) != 1 {
+				t.Fatalf("List() = %d experiments, error %v, want 1 and no error", len(exps), err)
+			}
+
+			exps[0].Spec.Topology().FindNodeByName("a").AddAdvanced("vga", "virtio")
+
+			c := hookConfig("exp", structs.MapDefaultCase(exps[0].Spec, structs.CASESNAKE), nil)
+			if err := experimentConfigHook(t.Context(), "update", c); err != nil {
+				t.Errorf("experimentConfigHook(update, corrected) error = %v, want nil", err)
+			}
+		})
+	}
+}
+
+// Start injects a copy with the permissions of the injection, and the host file keeps its mode.
+func TestStartStagesInjections(t *testing.T) { //nolint:paralleltest // replaces package globals
+	image := t.TempDir() + "/a.qc2"
+	dct.WriteQcow2(t, image, dct.Qcow2{})
+
+	base := storeDiskExperiment(t, image)
+	useStartMM(t, &startMM{})
+
+	src := t.TempDir() + "/run.sh"
+	if err := os.WriteFile(src, []byte("run"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	exp := experimentNamed(t, "exp")
+	exp.Spec.Topology().FindNodeByName("a").AddInject(src, "/etc/run.sh", "0755", "")
+
+	if err := Save(SaveWithName("exp"), SaveWithSpec(exp.Spec)); err != nil {
+		t.Fatalf("Save(exp) error = %v", err)
+	}
+
+	err := Start(notes.Context(t.Context(), false), StartWithName("exp"), StartWithDryRun(true))
+	if err != nil {
+		t.Fatalf("Start(dry run) error = %v", err)
+	}
+
+	script, err := os.ReadFile(base + "/mm_files/exp.mm")
+	if err != nil {
+		t.Fatalf("os.ReadFile(minimega script) error = %v", err)
+	}
+
+	before, _, ok := strings.Cut(string(script), `":"/etc/run.sh"`)
+	injected := before[strings.LastIndex(before, `"`)+1:]
+
+	if !ok || !strings.HasPrefix(injected, base+"/mm_files/injects/exp/") {
+		t.Fatalf("minimega script injects %q, want a copy in the base directory:\n%s", injected, script)
+	}
+
+	for path, want := range map[string]fs.FileMode{injected: 0o755, src: 0o600} {
+		if info, err := os.Stat(path); err != nil || info.Mode() != want {
+			t.Errorf("os.Stat(%s) = %v, error %v, want mode %o", path, info, err, want)
+		}
 	}
 }
 

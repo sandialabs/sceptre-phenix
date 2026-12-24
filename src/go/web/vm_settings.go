@@ -238,6 +238,8 @@ func resetSettingsError(expName, name string, err error) string {
 		return experiment.ErrNoVMDefaults.Error()
 	case errors.Is(err, mm.ErrVMNotFound):
 		return fmt.Sprintf("VM %s not found in experiment %s", name, expName)
+	case errors.Is(err, mm.ErrUnsafeArg):
+		return err.Error()
 	}
 
 	return "unable to reset the VM settings"

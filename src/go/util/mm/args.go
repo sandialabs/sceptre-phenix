@@ -2,6 +2,7 @@ package mm
 
 import (
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"slices"
@@ -109,6 +110,48 @@ func ValidateTags(tags map[string]string) error {
 	}
 
 	return nil
+}
+
+// ValidateSchedule returns an error wrapping ErrUnsafeArg that names node unless minimega takes node and host, each
+// written bare, as one literal argument. An empty host, which leaves the choice to minimega, passes.
+func ValidateSchedule(node, host string) error {
+	if err := ValidateArg(node); err != nil {
+		return fmt.Errorf("schedule of node %q: hostname: %w", node, err)
+	}
+
+	if host == "" {
+		return nil
+	}
+
+	if err := ValidateArg(host); err != nil {
+		return fmt.Errorf("schedule of node %q: host: %w", node, err)
+	}
+
+	return nil
+}
+
+// ValidateSchedules returns the first ValidateSchedule error of schedules, which maps nodes to hosts, in node order.
+func ValidateSchedules(schedules map[string]string) error {
+	for _, node := range slices.Sorted(maps.Keys(schedules)) {
+		if err := ValidateSchedule(node, schedules[node]); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ValidateChangedSchedules is ValidateSchedules for the entries of schedules that stored does not hold as they are, so
+// a program that answers a whole experiment can leave an entry an older phenix stored.
+func ValidateChangedSchedules(stored, schedules map[string]string) error {
+	changed := maps.Clone(schedules)
+	maps.DeleteFunc(changed, func(node, host string) bool {
+		old, ok := stored[node]
+
+		return ok && old == host
+	})
+
+	return ValidateSchedules(changed)
 }
 
 func unsafeRune(s string, i int) error {

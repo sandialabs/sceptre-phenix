@@ -39,6 +39,8 @@ type ExperimentSpec interface { //nolint:interfacebloat // legacy interface
 	SetUseGREMesh(bool)
 
 	VerifyScenario(context.Context) error
+	ValidateScript() error
+	StageInjections(context.Context) error
 	ScheduleNode(string, string) error
 }
 

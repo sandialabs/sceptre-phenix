@@ -1,7 +1,10 @@
 package vm_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -162,5 +165,178 @@ func TestCommitToDiskRefusesAVMWithoutSnapshot(t *testing.T) {
 
 	if got := filesIn(t, base+"/images"); !cmp.Equal([]string{"base.qc2", "vm1.qc2"}, got) {
 		t.Errorf("CommitToDisk left images %q, want only base.qc2 and vm1.qc2", got)
+	}
+}
+
+// HasDisk accepts the images that the topology gives the VM and those it runs on, and the backing file of the first one,
+// but not the backing file of a file that a user can upload.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestHasDisk(t *testing.T) {
+	const parent = "/data/parent.qc2"
+
+	files := mm.GetMMFullPath(testExp + "/files")
+
+	tests := []struct {
+		name, disks, cdrom, path string
+		stopped                  bool
+		want                     bool
+	}{
+		{name: "the drive of the topology", path: "/images/vm1.qc2", want: true},
+		{name: "the drive of the topology, stopped", stopped: true, path: "/images/vm1.qc2", want: true},
+		{name: "the drive of another VM", stopped: true, path: "/images/vm2.qc2"},
+		{name: "the current disk, stopped", stopped: true, disks: "/data/now.qc2", path: "/data/now.qc2"},
+		{name: "the current disk", disks: "/data/now.qc2,virtio,writeback", path: "/data/now.qc2", want: true},
+		{name: "the second current disk", disks: "/data/now.qc2 /data/two.qc2,ide", path: "/data/two.qc2", want: true},
+		{name: "the backing file of an image", disks: "/data/now.qc2", path: parent, want: true},
+		{name: "the backing file of a snapshot disk", disks: files + "/vm1__s.hdd,writeback", path: parent, want: true},
+		{name: "the backing file of an uploaded file", disks: files + "/upload.qc2", path: parent},
+		{name: "the backing file of an uploaded file, with a second disk",
+			disks: files + "/upload.qc2 /data/two.qc2", path: parent},
+		{name: "the current CD-ROM", disks: "/data/now.qc2", cdrom: "/data/now.iso", path: "/data/now.iso", want: true},
+		{name: "a relative path of the current disk", disks: mm.GetMMFullPath("sub/now.qc2"), path: "sub/now.qc2", want: true},
+		{name: "the images folder, with no CD-ROM", disks: "/data/now.qc2", path: mm.GetMMFullPath("")},
+		{name: "a VM that minimega does not have", path: parent},
+		{name: "another file", disks: "/data/now.qc2", path: "/etc/shadow"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			started := startTime
+			if test.stopped {
+				started = ""
+			}
+
+			useExperiment(t, started, vmNode("vm1"), vmNode("vm2"))
+
+			info := runningVM("vm1")
+			info.Disk = parent
+			useMM(t, &fakeMM{vms: mm.VMs{info}})
+
+			mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
+				if cmd.Base != "vm info" || test.disks == "" {
+					return nil
+				}
+
+				return []*minicli.Response{mmtest.Tabular("compute1", []string{"disks", "snapshot", "cdrom"},
+					[]string{test.disks, "true", test.cdrom})}
+			})
+
+			exp, err := vm.CheckTarget(testExp, "vm1", false)
+			if err != nil {
+				t.Fatalf("CheckTarget(%s, vm1) error = %v", testExp, err)
+			}
+
+			got, err := vm.HasDisk(t.Context(), exp, "vm1", test.path)
+			if err != nil || got != test.want {
+				t.Errorf("HasDisk(vm1, %s) on %q = %t, %v, want %t", test.path, test.disks, got, err, test.want)
+			}
+		})
+	}
+}
+
+// HasDisk returns the error of minimega's listing, and does not say that the VM has the disk.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestHasDiskReturnsTheListingError(t *testing.T) {
+	useExperiment(t, startTime, vmNode("vm1"))
+	useMM(t, &fakeMM{vms: mm.VMs{runningVM("vm1")}})
+
+	mmtest.Use(t, func(mmtest.Command) []*minicli.Response {
+		return []*minicli.Response{mmtest.Error("compute1", "no answer")}
+	})
+
+	exp, err := vm.CheckTarget(testExp, "vm1", false)
+	if err != nil {
+		t.Fatalf("CheckTarget(%s, vm1) error = %v", testExp, err)
+	}
+
+	if got, err := vm.HasDisk(t.Context(), exp, "vm1", "/data/now.qc2"); err == nil || got {
+		t.Errorf("HasDisk(vm1) with no listing = %t, %v, want false and the error", got, err)
+	}
+}
+
+// HasDisk returns an error when minimega does not give the details of the VM or the backing file of its disk, or when
+// the context ends while it reads them, and does not say that the VM does not have the image.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestHasDiskReturnsTheErrorOfTheDetails(t *testing.T) {
+	const parent = "/data/parent.qc2"
+
+	var (
+		failure = []*minicli.Response{mmtest.Error("compute1", "no answer")}
+		details = []*minicli.Response{mmtest.Tabular("compute1", []string{"name", "host", "disks", "snapshot"},
+			[]string{"vm1", "compute1", "/data/now.qc2", "true"})}
+	)
+
+	tests := []struct {
+		name          string
+		details, disk []*minicli.Response // the answers for the details of the VM and for its disk
+		cancel        bool                // the context ends as minimega is asked for the details
+		want          bool
+		wantErr       error
+	}{
+		{name: "both answered", want: true, details: details,
+			disk: []*minicli.Response{mmtest.Tabular("compute1", []string{"image", "backingfile"},
+				[]string{"/data/now.qc2", parent})}},
+		{name: "no details", details: failure, wantErr: errAny},
+		{name: "the context ends", cancel: true, wantErr: context.Canceled},
+		{name: "no backing file", details: details, disk: failure, wantErr: errAny},
+		{name: "an empty answer for the backing file", details: details, wantErr: errAny},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			useExperiment(t, startTime, vmNode("vm1"))
+			useMM(t, &fakeMM{})
+			mm.DefaultMM = mm.Minimega{} //nolint:reassign // useMM restores it
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
+				switch {
+				case strings.Contains(cmd.Base, "disk info "):
+					return test.disk
+				case cmd.Base != "vm info":
+					return nil
+				case strings.Contains(cmd.Raw, "uptime"): // a column of the details only
+					if test.cancel {
+						cancel()
+					}
+
+					return test.details
+				}
+
+				return []*minicli.Response{mmtest.Tabular("compute1", []string{"disks", "snapshot", "cdrom"},
+					[]string{"/data/now.qc2", "true", ""})}
+			})
+
+			exp, err := vm.CheckTarget(testExp, "vm1", false)
+			if err != nil {
+				t.Fatalf("CheckTarget(%s, vm1) error = %v", testExp, err)
+			}
+
+			got, err := vm.HasDisk(ctx, exp, "vm1", parent)
+			if got != test.want || !errMatches(err, test.wantErr) {
+				t.Errorf("HasDisk(vm1, %s) = %t, %v, want %t, %v", parent, got, err, test.want, test.wantErr)
+			}
+		})
+	}
+}
+
+// HasDisk returns an error wrapping mm.ErrVMNotFound for a VM that the topology does not have.
+//
+//nolint:paralleltest // replaces the store
+func TestHasDiskOfAVMOutsideTheTopology(t *testing.T) {
+	useExperiment(t, "", vmNode("vm1"))
+
+	exp, err := vm.CheckTarget(testExp, "vm1", false)
+	if err != nil {
+		t.Fatalf("CheckTarget(%s, vm1) error = %v", testExp, err)
+	}
+
+	if got, err := vm.HasDisk(t.Context(), exp, "vm2", "/images/vm1.qc2"); !errors.Is(err, mm.ErrVMNotFound) || got {
+		t.Errorf("HasDisk(vm2) = %t, %v, want false, %v", got, err, mm.ErrVMNotFound)
 	}
 }

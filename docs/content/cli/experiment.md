@@ -665,16 +665,19 @@ Restart an experiment
   other restarts continue after a restart that fails, and the command ends
   with an error that lists each failed restart.
 
-  Before phenix stops the experiment, it checks the disk images and CD-ROM
-  images of the VMs as 'phenix experiment start' does. A missing file
-  refuses the restart, and the experiment continues to run. When the
-  scenario has a user app, the app can change the disks, so this check
-  only shows warnings, and the check before the start can still refuse it.
+  Before phenix stops the experiment, it checks the VM schedules, the values
+  of the minimega scripts, and the disk images and CD-ROM images of the VMs
+  as 'phenix experiment start' does. A value that minimega would misread, or
+  a missing file, refuses the restart, and the experiment continues to run.
+  When the scenario has a user app, the app can change the values and the
+  disks, so this check only shows warnings, and the check before the start
+  can still refuse it.
 
   The stop of the experiment takes the flags of 'phenix experiment stop'
   (--force and --keep-injection-snapshots), and its start takes the flags
   of 'phenix experiment start'. With --treat-mm-errors-as-warnings, the
-  check before the stop shows the problems as warnings.
+  check before the stop shows the disk problems as warnings. A schedule or a
+  value that minimega would misread still refuses the restart.
 
   NOTE: passing the --honor-run-periodically flag will prevent the CLI from
   returning. If Ctrl+c is pressed, the experiment will continue to run but

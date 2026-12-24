@@ -460,7 +460,7 @@ func TestScheduleExperimentClientLeft(t *testing.T) { //nolint:paralleltest // r
 }
 
 // A failed schedule answers 404 for a missing experiment, 409 for a running or starting one, one that changed
-// while it was scheduled, or a cluster without schedulable hosts, 400 for an unknown or invalid algorithm, 504 for a
+// while it was scheduled, or a cluster without schedulable hosts, 400 for an unknown or invalid algorithm or a schedule minimega would not take, 504 for a
 // scheduler that did not finish in time, 503 for mesh peers that do not answer and 500 otherwise.
 func TestScheduleErrorStatus(t *testing.T) {
 	t.Parallel()
@@ -493,6 +493,10 @@ func TestScheduleErrorStatus(t *testing.T) {
 		"mesh peers do not answer": {
 			err:  fmt.Errorf("running scheduler algorithm: getting cluster hosts: %w", mm.ErrMeshUnavailable),
 			want: http.StatusServiceUnavailable,
+		},
+		"schedule minimega would not take": {
+			err:  fmt.Errorf("running scheduler algorithm: %w", mm.ErrUnsafeArg),
+			want: http.StatusBadRequest,
 		},
 		"other failure": {err: errors.New("updating experiment config"), want: http.StatusInternalServerError},
 		"nil":           {err: nil, want: http.StatusInternalServerError},

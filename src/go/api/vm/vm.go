@@ -2,6 +2,7 @@ package vm
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/file"
 	"phenix/util/freshness"
@@ -394,6 +396,10 @@ var (
 	// ErrMultipleDisks is the error of Snapshot and Restore for a VM with more than one disk: a snapshot holds only
 	// the first disk, so it cannot restore such a VM (see sandialabs/sceptre-phenix#145).
 	ErrMultipleDisks = errors.New("snapshots support only VMs with one disk")
+
+	// ErrUnsafeSnapshot is the error of Restore for a snapshot whose disk uses a file that a snapshot made by phenix
+	// does not use, such as a host file outside the images folder.
+	ErrUnsafeSnapshot = errors.New("snapshot disk is not safe to restore")
 )
 
 // updateFirstDrive sets the image and inject partition of the node's first drive that the update asks for.
@@ -559,7 +565,9 @@ func Update(opts ...UpdateOption) error { //nolint:funlen,gocyclo,cyclop  // com
 		if *o.host == "" {
 			delete(exp.Spec.Schedules(), o.vm)
 		} else {
-			_ = exp.Spec.ScheduleNode(o.vm, *o.host)
+			if err := exp.Spec.ScheduleNode(o.vm, *o.host); err != nil {
+				return fmt.Errorf("updating VM %s: %w", o.vm, err)
+			}
 		}
 	}
 
@@ -967,11 +975,32 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 
 			osType = n.Hardware().OSType()
 
-			for _, i := range n.Injections() {
-				injects = append(injects, fmt.Sprintf(`"%s":"%s"`, i.Src(), i.Dst()))
+			if o.part == 0 {
+				// RedeployVM injects none of these, but makes a new snapshot of the disk because of them
+				for _, i := range n.Injections() {
+					if entry, ok := i.(*v1.Injection); ok && entry == nil {
+						continue
+					}
+
+					injects = append(injects, fmt.Sprintf(`"%s":"%s"`, i.Src(), i.Dst()))
+				}
+			} else {
+				// a folder of its own, as another redeploy or the last start can use the same sources
+				dir := filepath.Join(v1.StagedInjectsDir(exp.Spec.BaseDir(), exp.Spec.ExperimentName()), rand.Text())
+
+				defer func() { _ = v1.RemoveStagedInjects(dir) }()
+
+				injects, err = n.StageInjections(ctx, exp.Spec.BaseDir(), dir)
+				if err != nil {
+					return fmt.Errorf("redeploying VM %s with injections: %w", vmName, err)
+				}
 			}
 
 			for _, d := range n.Deletions() {
+				if entry, ok := d.(*v1.Deletion); ok && entry == nil {
+					continue
+				}
+
 				deletions = append(deletions, d.Path())
 			}
 
@@ -1105,11 +1134,20 @@ func WithSaveTiming(poll, timeout time.Duration) SnapshotOption {
 // Snapshot saves the VM's disk and memory state as a snapshot it can later be restored from. Unsent minimega commands
 // give up once ctx is done, until the save starts; after that it ignores ctx. Before the save, it refuses a VM that is
 // not running (ErrVMNotRunning), whose snapshot flag is not set (ErrSnapshotDisabled) or that has more than one disk
-// (ErrMultipleDisks). The snapshot's files stay on the VM's node, in the experiment's files directory.
+// (ErrMultipleDisks). Before it sends anything, it refuses a name that disk.ValidateSnapshotName refuses, alone or in the
+// name of the snapshot's files, which has the VM's name. The files stay on the VM's node, in the experiment's files
+// directory.
 func Snapshot(ctx context.Context, expName, vmName, out string, cb func(string), opts ...SnapshotOption) error {
 	timing := saveTiming{poll: time.Second, timeout: time.Hour}
 	for _, opt := range opts {
 		opt(&timing)
+	}
+
+	// the file name hides an empty out, "." and "..", so out is also checked alone
+	for _, name := range []string{out, expName + "_" + vmName + "__" + out} {
+		if err := disk.ValidateSnapshotName(name); err != nil {
+			return fmt.Errorf("naming a snapshot of VM %s: %w", vmName, err)
+		}
 	}
 
 	vm, err := Get(ctx, expName, vmName)
@@ -1258,8 +1296,9 @@ func awaitSave(expName, vmName string, cb func(string), timing saveTiming) (err 
 
 // Restore relaunches the VM from one of its snapshots. Unsent minimega commands give up once ctx is done, until the
 // first change is sent; after that it ignores ctx. Before the first change, it refuses a snapshot the VM does not have
-// (ErrSnapshotNotFound), a VM whose snapshot flag is not set (ErrSnapshotDisabled) and a VM with more than one disk
-// (ErrMultipleDisks).
+// (ErrSnapshotNotFound), a snapshot whose name disk.ValidateSnapshotName refuses, a VM whose snapshot flag is not set
+// (ErrSnapshotDisabled), a VM with more than one disk (ErrMultipleDisks) and a snapshot whose disk uses other files than
+// phenix gives one (ErrUnsafeSnapshot).
 func Restore(ctx context.Context, expName, vmName, snap string) error {
 	snap = strings.TrimSuffix(snap, filepath.Ext(snap))
 
@@ -1268,17 +1307,13 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return fmt.Errorf("getting list of snapshots for VM: %w", err)
 	}
 
-	var found bool
-
-	if slices.Contains(snapshots, snap) {
-		found = true
-	}
-
-	if !found {
+	if !slices.Contains(snapshots, snap) {
 		return ErrSnapshotNotFound
 	}
 
-	snap = fmt.Sprintf("%s/files/%s", expName, snap)
+	if err := disk.ValidateSnapshotName(snap); err != nil {
+		return fmt.Errorf("restoring a snapshot of VM %s: %w", vmName, err)
+	}
 
 	details := mm.GetVMInfo(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if len(details) == 0 {
@@ -1289,9 +1324,17 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return &mm.VMNotFoundError{Err: errors.New("error getting vm details")}
 	}
 
-	if err := checkVMDisks(ctx, expName, vmName); err != nil {
+	current, err := checkVMDisks(ctx, expName, vmName)
+	if err != nil {
 		return err
 	}
+
+	// minimega gives the backing file of current, if it has one, as the disk of the VM
+	if err := checkSnapshotDisk(ctx, expName, snap, current, details[0].Disk); err != nil {
+		return fmt.Errorf("checking snapshot %s of VM %s: %w", snap, vmName, err)
+	}
+
+	snap = fmt.Sprintf("%s/files/%s", expName, snap)
 
 	cmd := mmcli.NewNamespacedCommand(expName)
 
@@ -1374,9 +1417,11 @@ func WithCommitShutdownPoll(poll time.Duration) CommitOption {
 // CommitToDisk writes the running VM's current disk to a new image, out: it copies the topology's base image to out,
 // stops the VM, rebases copies of its snapshots onto the copy, commits them and starts the VM. Once ctx is done the
 // VM's status read gives up; from the copy on it ignores ctx. It removes its copies in <images>/<exp>/tmp. On a failure
-// it removes out if it made out, and starts a VM that it stopped or tried to stop. It returns only after its last
-// progress report to cb. It commits only the VM's first disk, and refuses a VM whose snapshot flag is not set
-// (ErrSnapshotDisabled) before it changes anything.
+// it starts a VM that it stopped or tried to stop, and removes out, which it made. After the commit, out is complete and
+// stays, also when it cannot be copied to the other nodes or the VM does not start. It returns only after its last
+// progress report to cb. It commits only the VM's first disk. Before it changes anything, it refuses a VM whose snapshot
+// flag is not set (ErrSnapshotDisabled) and an out that exists on any cluster node (disk.ErrExists), and it fails when
+// it cannot list the files of a node.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func CommitToDisk(
@@ -1467,10 +1512,17 @@ func CommitToDisk(
 		node = status[0]["host"]
 	)
 
-	// the new image is removed unless the commit completes, if this call made it
-	_, statErr := os.Stat(out)
-	created := errors.Is(statErr, fs.ErrNotExist)
+	// the new image is removed unless the qemu-img commit completes
 	newImage := out
+
+	if err := checkNewImage(newImage); err != nil {
+		return "", err
+	}
+
+	image, err := createImage(newImage)
+	if err != nil {
+		return "", err
+	}
 
 	stop, cancel := context.WithCancel(context.Background())
 	wait, ctx := errgroup.WithContext(stop)
@@ -1486,7 +1538,7 @@ func CommitToDisk(
 		cancel()
 		_ = wait.Wait()
 
-		if created && !committed {
+		if !committed {
 			_ = os.Remove(newImage)
 		}
 
@@ -1514,14 +1566,12 @@ func CommitToDisk(
 			}
 		}()
 
-		err := copier.copy(ctx, base, out)
+		err := copier.copyTo(ctx, base, image)
 
 		// copy closes s, so the last report has been made after this
 		<-forwarded
 
 		if err != nil {
-			_ = os.Remove(out) // cleanup
-
 			return fmt.Errorf("making copy of backing image: %w", err)
 		}
 
@@ -1738,7 +1788,8 @@ func CommitToDisk(
 	out, _ = filepath.Rel(common.PhenixBase+"/images/", out)
 
 	if err := file.SyncFile(out); err != nil {
-		return "", fail(fmt.Errorf("syncing new backing image across cluster: %w", err))
+		return "", fail(fmt.Errorf("syncing new backing image across cluster "+
+			"(%s stays, delete it on each node before a new commit to that name): %w", newImage, err))
 	}
 
 	// restart the vm

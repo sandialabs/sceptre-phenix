@@ -223,6 +223,7 @@ func TestScheduleRunsUserSchedulers(t *testing.T) {
 		err       error
 		fails     bool
 		wantErr   error
+		stored    map[string]any
 		want      map[string]string
 		warnings  []string
 	}{
@@ -232,6 +233,15 @@ func TestScheduleRunsUserSchedulers(t *testing.T) {
 		"schedules the VMs": {
 			installed: true, out: `{"spec":{"schedules":{"vm1":"compute1","vm2":"compute2"}}}`,
 			want: map[string]string{"vm1": "compute1", "vm2": "compute2"},
+		},
+		"answers a host minimega would not take": {
+			installed: true, out: `{"spec":{"schedules":{"vm1":"compute1","vm2":"compute2\nvm start all"}}}`,
+			fails: true, wantErr: mm.ErrUnsafeArg,
+		},
+		"answers a stored host as it is": {
+			installed: true, out: `{"spec":{"schedules":{"vm1":"compute1","old":"compute2 x"}}}`,
+			stored: map[string]any{"old": "compute2 x"},
+			want:   map[string]string{"vm1": "compute1", "old": "compute2 x"},
 		},
 		"answers warnings": {
 			installed: true, out: `{"spec":{"schedules":{"vm1":"compute1"}},"warnings":["compute1 is busy"]}`,
@@ -257,7 +267,7 @@ func TestScheduleRunsUserSchedulers(t *testing.T) {
 
 			useSchedulerShell(t, fake)
 
-			spec := schedulerSpec(t, nil)
+			spec := schedulerSpec(t, tc.stored)
 			warnings, err := Schedule(t.Context(), "custom", spec)
 
 			if (err != nil) != tc.fails || (tc.wantErr != nil && !errors.Is(err, tc.wantErr)) {

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -32,6 +34,9 @@ import (
 	"phenix/web/util"
 	"phenix/web/weberror"
 )
+
+// diskNotAllowed is the audited reason of a refusal by checkVMDisk.
+const diskNotAllowed = "disk not allowed"
 
 // GetVMs - GET /experiments/{exp}/vms.
 func GetVMs(w http.ResponseWriter, r *http.Request) error {
@@ -216,8 +221,9 @@ func vmTarget(expName, name string, running bool) (*types.Experiment, error) {
 }
 
 // vmStateError is the error that a handler answers for err, from an action on the VM name of the experiment expName,
-// when err is about the state of the VM: 404 for a VM or snapshot that does not exist, and 409 for a VM that does
-// not run, whose snapshot flag is not set, or whose disks a snapshot cannot hold. It returns nil for other errors.
+// when err is about the state of the VM or the name of a file: 404 for a VM or snapshot that does not exist, 409 for a
+// VM that does not run, whose snapshot flag is not set, or whose disks a snapshot cannot hold, and 400 for a name that
+// phenix refuses. It returns nil for other errors.
 func vmStateError(expName, name string, err error) *weberror.WebError {
 	switch {
 	case errors.Is(err, vm.ErrSnapshotNotFound):
@@ -228,11 +234,86 @@ func vmStateError(expName, name string, err error) *weberror.WebError {
 		return experimentError(expName, err)
 	case errors.Is(err, vm.ErrVMNotRunning):
 		return weberror.New(http.StatusConflict, fmt.Sprintf("VM %s is not running", name))
-	case errors.Is(err, vm.ErrSnapshotDisabled), errors.Is(err, vm.ErrMultipleDisks):
+	case errors.Is(err, vm.ErrSnapshotDisabled), errors.Is(err, vm.ErrMultipleDisks), errors.Is(err, vm.ErrUnsafeSnapshot),
+		errors.Is(err, disk.ErrExists):
 		return weberror.New(http.StatusConflict, err.Error())
+	case errors.Is(err, disk.ErrUnsafeName):
+		// after ErrUnsafeSnapshot, which can wrap it
+		return weberror.New(http.StatusBadRequest, err.Error())
 	}
 
 	return nil
+}
+
+// checkVMDisk returns an error that names the VM name of the experiment expName and the disk image at path unless role
+// may give the VM that image: an image that the disk actions manage (see disk.Resolve), or one that the VM has already
+// (see vm.HasDisk). A role that may update the experiment config may give it any image, as it can write the same path in
+// the topology. The error is a *weberror.WebError: 400 for a path that minimega cannot use, 403 for an image that role
+// may not give the VM, and that of vmTarget when the image must be one that the VM has.
+func checkVMDisk(ctx context.Context, role rbac.Role, expName, name, path string) error {
+	if path == "" {
+		return nil
+	}
+
+	if err := disk.ValidateMinimegaPath(path); err != nil {
+		return weberror.New(http.StatusBadRequest, fmt.Sprintf("VM %s: %v", name, err))
+	}
+
+	if role.Allowed("configs", "update", store.ConfigFullName(kindExperiment, expName)) {
+		return nil
+	}
+
+	// minimega fetches a path with a scheme, and opens an absolute path without cleaning it
+	literal := mm.ValidateArg(path) == nil &&
+		(!strings.HasPrefix(path, "/") || !slices.Contains(strings.Split(path, "/"), ".."))
+
+	if literal {
+		if _, err := disk.Resolve(path); err == nil {
+			return nil
+		}
+
+		exp, err := vmTarget(expName, name, false)
+		if err != nil {
+			return err
+		}
+
+		has, err := vm.HasDisk(ctx, exp, name, path)
+		if err != nil {
+			return weberror.NewWebError(err, "unable to check the disk of VM %s", name).
+				SetStatus(http.StatusInternalServerError)
+		}
+
+		if has {
+			return nil
+		}
+	}
+
+	return weberror.New(http.StatusForbidden, fmt.Sprintf(
+		"VM %s: disk %s is not an image in the images folder or a disk that the VM has; "+
+			"to use it, you need a role that can update the experiment config", name, path))
+}
+
+// vmDiskRefused reports whether err, from checkVMDisk, refuses the image for the role.
+func vmDiskRefused(err error) bool {
+	var werr *weberror.WebError
+
+	return errors.As(err, &werr) && werr.Status == http.StatusForbidden
+}
+
+// refuseVMDisk audits err, from checkVMDisk, for action, which msg describes, and returns what the handler answers: err,
+// or nil when the client has left.
+func refuseVMDisk(r *http.Request, action audit.Action, msg string, fields audit.Fields, err error) error {
+	switch {
+	case requestCanceled(r, err):
+		return nil
+	case vmDiskRefused(err):
+		fields.Reason = diskNotAllowed
+		audit.Denied(r, action, msg+" not allowed", fields)
+	default:
+		audit.Failure(r, action, msg+" failed", fields, err)
+	}
+
+	return err
 }
 
 // vmWithAnnotations converts a VM for a response about that one VM, which,
@@ -333,6 +414,10 @@ func UpdateVM(w http.ResponseWriter, r *http.Request) error {
 	change, cancel := changeContext(r, vmChangeTimeout)
 	defer cancel()
 
+	if err := checkVMDisk(change, role, expName, name, req.GetDisk()); err != nil {
+		return refuseVMDisk(r, audit.VMUpdate, "updating vm", updated, err)
+	}
+
 	if err := vm.Update(append(opts, vm.UpdateWithContext(change))...); err != nil {
 		// one that gave up before its first change left the VM as it was
 		if requestCanceled(r, err) {
@@ -427,7 +512,7 @@ func UpdateVMs(w http.ResponseWriter, r *http.Request) error {
 		return weberror.New(http.StatusBadRequest, err.Error())
 	}
 
-	// refused before any VM changes, as minimega could not take the disk or VLAN
+	// refused before any VM changes, as minimega could not take the disk, VLAN or host
 	for _, vmRequest := range req.GetVms() {
 		if err := disk.ValidateMinimegaPath(vmRequest.GetDisk()); err != nil {
 			return weberror.New(http.StatusBadRequest, fmt.Sprintf("VM %s: %v", vmRequest.GetName(), err))
@@ -438,21 +523,27 @@ func UpdateVMs(w http.ResponseWriter, r *http.Request) error {
 				return weberror.New(http.StatusBadRequest, fmt.Sprintf("VM %s: VLAN: %v", vmRequest.GetName(), err))
 			}
 		}
+
+		if host := vmRequest.GetHost(); host != "" {
+			if err := mm.ValidateSchedule(vmRequest.GetName(), host); err != nil {
+				return weberror.New(http.StatusBadRequest, fmt.Sprintf("VM %s: %v", vmRequest.GetName(), err))
+			}
+		}
 	}
 
-	allowed, skipped := patchableVMs(r, role, expName, req.GetVms())
+	// every VM is updated even once the client has left, until the deadline
+	change, cancel := committedChangeContext(r, vmsChangeTimeout)
+	defer cancel()
+
+	allowed, skipped := patchableVMs(r, change, role, expName, req.GetVms())
 	if len(allowed) == 0 && len(skipped) > 0 {
-		return weberror.New(http.StatusForbidden, "forbidden")
+		return noVMUpdated(skipped)
 	}
 
 	resp := &proto.VMList{ //nolint:exhaustruct // partial initialization
 		Vms:    make([]*proto.VM, 0, len(allowed)),
 		Errors: skipped,
 	}
-
-	// every VM is updated even once the client has left, until the deadline
-	change, cancel := committedChangeContext(r, vmsChangeTimeout)
-	defer cancel()
 
 	var failed []error
 
@@ -499,12 +590,35 @@ func UpdateVMs(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// noVMUpdated is the error that a bulk update answers when patchableVMs allows no VM: 403, or 500 when a check failed.
+// Its cause has the errors that say more than that the role may not patch the VM.
+func noVMUpdated(items []*proto.VMItemError) error {
+	var (
+		status, message = http.StatusForbidden, "forbidden"
+		causes          []error
+	)
+
+	for _, item := range items {
+		if item.GetStatus() == string(job.ItemFailed) {
+			status, message = http.StatusInternalServerError, "unable to update VMs"
+		}
+
+		if item.GetError() != job.ErrForbidden.Error() {
+			causes = append(causes, errors.New(item.GetError()))
+		}
+	}
+
+	return weberror.NewWebError(errors.Join(causes...), "%s", message).SetStatus(status)
+}
+
 // patchableVMs splits the VMs a bulk update names into those the role may
 // patch and, as errors, those it skips, auditing each refusal. It skips a VM
-// that the role may not patch, and a VM whose new autotunnel annotation needs
-// port forwards that the role may not create.
+// that the role may not patch, a VM whose new autotunnel annotation needs
+// port forwards that the role may not create, and a VM with a new disk that
+// the role may not give it (see checkVMDisk). A VM whose disk it cannot check
+// is failed.
 func patchableVMs(
-	r *http.Request, role rbac.Role, expName string, vms []*proto.UpdateVMRequest,
+	r *http.Request, change context.Context, role rbac.Role, expName string, vms []*proto.UpdateVMRequest,
 ) ([]*proto.UpdateVMRequest, []*proto.VMItemError) {
 	var (
 		allowed = make([]*proto.UpdateVMRequest, 0, len(vms))
@@ -513,6 +627,7 @@ func patchableVMs(
 
 	for _, vmRequest := range vms {
 		fields := vmUpdateFields(expName, vmRequest.GetName(), vmRequest)
+		status, reason := job.ItemSkipped, job.ErrForbidden
 
 		switch {
 		case !role.Allowed("vms", "patch", fmt.Sprintf("%s/%s", expName, vmRequest.GetName())):
@@ -521,13 +636,23 @@ func patchableVMs(
 			fields.Reason = "port forwards not allowed"
 			audit.Denied(r, audit.VMUpdate, "creating port forwards not allowed", fields)
 		default:
-			allowed = append(allowed, vmRequest)
+			err := checkVMDisk(change, role, expName, vmRequest.GetName(), vmRequest.GetDisk())
+			if err == nil {
+				allowed = append(allowed, vmRequest)
 
-			continue
+				continue
+			}
+
+			if !vmDiskRefused(err) {
+				status = job.ItemFailed
+			}
+
+			reason = err
+			_ = refuseVMDisk(r, audit.VMUpdate, "updating vm", fields, err)
 		}
 
 		skipped = append(skipped, &proto.VMItemError{
-			Name: vmRequest.GetName(), Status: string(job.ItemSkipped), Error: job.ErrForbidden.Error(),
+			Name: vmRequest.GetName(), Status: string(status), Error: reason.Error(),
 		})
 	}
 
@@ -715,6 +840,11 @@ func RedeployVM(w http.ResponseWriter, r *http.Request) error {
 
 	change, cancel := changeContext(r, vmChangeTimeout)
 	defer cancel()
+
+	diskPath, _, _ := strings.Cut(req.GetDisk(), ",")
+	if err := checkVMDisk(change, role, expName, name, diskPath); err != nil {
+		return refuseVMDisk(r, audit.VMRedeploy, "redeploying vm", redeployed, err)
+	}
 
 	// the redeploy starts only once this has answered, within the deadline
 	v, err := vm.GetFor(change, exp, name)
@@ -1075,6 +1205,15 @@ func ChangeOpticalDisc(w http.ResponseWriter, r *http.Request) error {
 
 	change, cancel := changeContext(r, vmChangeTimeout)
 	defer cancel()
+
+	if err := checkVMDisk(change, role, exp, name, isoPath); err != nil {
+		return refuseVMDisk(r, audit.VMDiscChange, "changing optical disc", changed, err)
+	}
+
+	// send the path that the check read: minimega opens a relative one from its own working directory
+	if !strings.HasPrefix(isoPath, "/") && mm.ValidateArg(isoPath) == nil {
+		isoPath = mm.GetMMFullPath(isoPath)
+	}
 
 	// a canceled request left the VM as it was, so is not audited
 	err := vm.ChangeOpticalDisc(change, exp, name, isoPath)

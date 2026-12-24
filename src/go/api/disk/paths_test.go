@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -87,6 +88,30 @@ func TestValidateFileName(t *testing.T) {
 	for _, bad := range []string{"", ".", "..", "a/b", "/abs.qc2", "../up.qc2", "a b", "a,b", "$HOME", "a*", "file:web.qc2", "http:web", "\xff"} {
 		if err := ValidateFileName(bad); !errors.Is(err, ErrUnsafeName) {
 			t.Errorf("ValidateFileName(%q) = %v, want %v", bad, err, ErrUnsafeName)
+		}
+	}
+}
+
+// The name of a snapshot is also literal text to a shell, and keeps the other characters that a file name can have.
+func TestValidateSnapshotName(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"before-update", "web_v2.SNAP", "a+b=c@x:y%z", "été", "vm1__2026-12-22T10:00", "a..b"} {
+		if err := ValidateSnapshotName(name); err != nil {
+			t.Errorf("ValidateSnapshotName(%q) = %v, want nil", name, err)
+		}
+	}
+
+	for _, bad := range []string{";", "|", "&", "<", ">", "(", ")", "~", "!", "^", "$", "`", "'", `"`, `\`, "*", " ", "\n"} {
+		err := ValidateSnapshotName("a" + bad + "b")
+		if !errors.Is(err, ErrUnsafeName) || !strings.Contains(err.Error(), "contains "+strconv.QuoteRune([]rune(bad)[0])) {
+			t.Errorf("ValidateSnapshotName(%q) = %v, want %v naming the character", "a"+bad+"b", err, ErrUnsafeName)
+		}
+	}
+
+	for _, bad := range []string{"", "..", "a/b"} {
+		if err := ValidateSnapshotName(bad); !errors.Is(err, ErrUnsafeName) {
+			t.Errorf("ValidateSnapshotName(%q) = %v, want %v", bad, err, ErrUnsafeName)
 		}
 	}
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"log/slog"
 	"maps"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -18,11 +20,14 @@ import (
 	"phenix/store"
 	"phenix/store/storetest"
 	"phenix/types"
+	"phenix/util/common"
 	dct "phenix/util/diskchain/diskchaintest"
 	"phenix/util/file"
+	"phenix/util/freshness"
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
 	"phenix/util/notes"
+	"phenix/util/plog/plogtest"
 )
 
 // launchMM is the minimega client phenix uses, sent to the fake minimega of mmtest, with head node "head".
@@ -713,6 +718,122 @@ func TestStopDeletesTheSnapshots(t *testing.T) { //nolint:paralleltest // replac
 
 			if experimentNamed(t, "exp").Running() {
 				t.Error("experiment running after Stop(exp), want it stopped")
+			}
+		})
+	}
+}
+
+// suffixMM is launchMM with the cluster hosts given.
+type suffixMM struct {
+	launchMM
+
+	hosts mm.Hosts
+	err   error
+}
+
+func (m suffixMM) GetClusterHostsObserved(context.Context, bool, bool) (mm.Hosts, freshness.Observation, error) {
+	return m.hosts, freshness.Observed(time.Now()), m.err
+}
+
+// The minimega script schedules a VM on the host by the name minimega has for it, and the stored schedule keeps the
+// name it had.
+func TestStartSchedulesOnMinimegasHostName(t *testing.T) { //nolint:paralleltest // replaces package globals
+	original := common.HostnameSuffixes
+
+	t.Cleanup(func() { common.HostnameSuffixes = original }) //nolint:reassign // restore
+
+	const suffixes = "-minimega,-phenix" // the default setting
+
+	hosts := mm.Hosts{{Name: "node1", OwnName: "node1-minimega"}, {Name: "head", OwnName: "head-minimega"}}
+
+	tests := map[string]struct {
+		host   string
+		hosts  mm.Hosts
+		err    error
+		noTrim bool // whether the hostname-suffixes setting is empty
+		dryRun bool
+		want   []string
+		warned map[string]any // the VMs of each host that a warning names
+	}{
+		"name without the suffix":       {host: "node1", hosts: hosts, want: []string{"node1-minimega"}},
+		"dry run":                       {host: "node1", hosts: hosts, dryRun: true, want: []string{"node1-minimega"}},
+		"minimega's name":               {host: "node1-minimega", hosts: hosts, want: []string{"node1-minimega"}},
+		"minimega's name for this node": {host: "localhost", hosts: hosts, want: []string{"localhost"}},
+		"host that did not answer": {
+			host: "node1", hosts: hosts[1:], want: []string{"node1"},
+			warned: map[string]any{"node1": []any{"a"}},
+		},
+		"two hosts with one trimmed name": {
+			host: "node1", hosts: append(mm.Hosts{{Name: "node1", OwnName: "node1-phenix"}}, hosts...), want: []string{"node1"},
+			warned: map[string]any{"node1": []any{"a"}},
+		},
+		"hosts that cannot be read": {host: "node1", err: errors.New("no mesh"), want: []string{"node1"}},
+		"no host":                   {hosts: hosts},
+		"no suffixes set":           {host: "node9", hosts: hosts, noTrim: true, want: []string{"node9"}},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			storetest.Use(t)
+
+			common.HostnameSuffixes = suffixes //nolint:reassign // test setting
+			if tc.noTrim {
+				common.HostnameSuffixes = "" //nolint:reassign // test setting
+			}
+
+			schedules := map[string]string{"a": tc.host, "old vm": "node9"}
+			base := storeLaunchExperiment(t, map[string]any{"schedules": schedules}, launchNode("a", launchImage(t), nil))
+
+			useDeletedFiles(t)
+			useLaunchMM(t, defaultLaunchReplies())
+
+			mm.DefaultMM = suffixMM{hosts: tc.hosts, err: tc.err} //nolint:reassign // useLaunchMM restores the default
+
+			logs := plogtest.Capture(t)
+
+			err := Start(notes.Context(t.Context(), false), StartWithName("exp"), StartWithDryRun(tc.dryRun))
+			if err != nil {
+				t.Fatalf("Start(exp) error = %v", err)
+			}
+
+			script, err := os.ReadFile(base + "/mm_files/exp.mm")
+			if err != nil {
+				t.Fatalf("os.ReadFile(minimega script) error = %v", err)
+			}
+
+			var got []string
+
+			for line := range strings.Lines(string(script)) {
+				if host, ok := strings.CutPrefix(strings.TrimSpace(line), "vm config schedule "); ok {
+					got = append(got, host)
+				}
+			}
+
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("hosts in the minimega script mismatch (-want +got):\n%s", diff)
+			}
+
+			warned := make(map[string]any)
+
+			for _, record := range logs.Records(t, plogtest.Message(unknownHostMessage)) {
+				host, _ := record["host"].(string)
+				if _, ok := warned[host]; ok {
+					t.Errorf("Start(exp) warned of host %s more than once", host)
+				}
+
+				warned[host] = record["vms"]
+
+				if got, want := record["level"], slog.LevelWarn.String(); got != want {
+					t.Errorf("level of the message for host %s = %v, want %s", host, got, want)
+				}
+			}
+
+			if diff := cmp.Diff(tc.warned, warned, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("hosts that Start(exp) warned of mismatch (-want +got):\n%s", diff)
+			}
+
+			if diff := cmp.Diff(schedules, experimentNamed(t, "exp").Spec.Schedules()); diff != "" {
+				t.Errorf("stored schedules after Start(exp) mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}

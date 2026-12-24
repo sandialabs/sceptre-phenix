@@ -850,7 +850,7 @@ func diskcheckLoop(t *testing.T, path string) {
 	dct.WriteQcow2(t, path, dct.Qcow2{Backing: filepath.Base(path)})
 }
 
-// CheckDisks checks only the VMs CheckVMs names, and CheckDisksBeforeStop refuses only a restart that no user app
+// CheckDisks checks only the VMs CheckVMs names, and CheckBeforeStop refuses only a restart that no user app
 // can change the disks of first.
 func TestCheckDisksWithOptions(t *testing.T) {
 	t.Parallel()
@@ -892,7 +892,7 @@ func TestCheckDisksWithOptions(t *testing.T) {
 
 			check := CheckDisks
 			if tc.beforeStop {
-				check = CheckDisksBeforeStop
+				check = CheckBeforeStop
 			}
 
 			warnings, err := check(t.Context(), spec, append([]CheckOption{checkWithMode(common.DiskCheckError)}, tc.opts...)...)
@@ -918,6 +918,87 @@ func TestCheckDisksWithOptions(t *testing.T) {
 
 			if diff := cmp.Diff(tc.wantProblems, gotProblems, cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf("VMs refused mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// CheckBeforeStop refuses a restart whose start would refuse a value of the minimega script, whatever the options of
+// the disk check are. With a user app, which can change the value, it warns.
+func TestCheckBeforeStopChecksValues(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		userApp bool
+		opts    []CheckOption
+		wantErr error
+	}{
+		{name: "no user app", wantErr: mm.ErrUnsafeArg},
+		{name: "problems as warnings", opts: []CheckOption{CheckAsWarnings(true)}, wantErr: mm.ErrUnsafeArg},
+		{name: "no disk check", opts: []CheckOption{checkWithMode(common.DiskCheckOff)}, wantErr: mm.ErrUnsafeArg},
+		{name: "a user app", userApp: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			spec := diskSpec("", nil, diskVM{name: "a"})
+			spec.Topology().FindNodeByName("a").AddAdvanced("vga", "virtio\nvm")
+
+			if tc.userApp {
+				spec.SetScenario(&v2.ScenarioSpec{AppsF: []*v2.ScenarioApp{{NameF: "soh"}}})
+			}
+
+			warnings, err := CheckBeforeStop(t.Context(), spec, tc.opts...)
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("CheckBeforeStop() error = %v, want %v", err, tc.wantErr)
+			}
+
+			if warned := len(warnings) == 1 && errors.Is(warnings[0], mm.ErrUnsafeArg); warned != tc.userApp {
+				t.Errorf("CheckBeforeStop() warnings = %v, want one of the value %t", warnings, tc.userApp)
+			}
+		})
+	}
+}
+
+// CheckBeforeStop checks the schedules that the start checks: those of the VMs in the minimega script.
+func TestCheckBeforeStopChecksSchedules(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		userApp      bool
+		schedules    map[string]string
+		wantErr      error
+		wantWarnings int
+	}{
+		{name: "a VM in the topology", schedules: map[string]string{"a": "node1 x"}, wantErr: mm.ErrUnsafeArg},
+		{name: "an absent VM", schedules: map[string]string{"a": "node1", "gone": "node1 x"}},
+		{name: "a user app", userApp: true, schedules: map[string]string{"a": "node1 x"}, wantWarnings: 1},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			spec := diskSpec("", nil, diskVM{name: "a"})
+			spec.SetSchedule(tc.schedules)
+
+			if tc.userApp {
+				spec.SetScenario(&v2.ScenarioSpec{AppsF: []*v2.ScenarioApp{{NameF: "soh"}}})
+			}
+
+			warnings, err := CheckBeforeStop(t.Context(), spec)
+			if !errors.Is(err, tc.wantErr) || len(warnings) != tc.wantWarnings {
+				t.Errorf("CheckBeforeStop() = %v, error %v, want %d warnings, error %v", warnings, err, tc.wantWarnings, tc.wantErr)
+			}
+
+			for _, w := range warnings {
+				if !errors.Is(w, mm.ErrUnsafeArg) || !strings.Contains(w.Error(), `schedule of node "a": host: `) {
+					t.Errorf("CheckBeforeStop() warning = %v, want one that names the host of a", w)
+				}
 			}
 		})
 	}

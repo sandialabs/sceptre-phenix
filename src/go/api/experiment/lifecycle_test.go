@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -18,6 +20,7 @@ import (
 	"phenix/types"
 	"phenix/util/common"
 	"phenix/util/mm"
+	"phenix/util/testenv"
 )
 
 // scheduleMM gives the cluster hosts the schedulers place VMs on; other mm.MM methods panic.
@@ -29,6 +32,15 @@ type scheduleMM struct {
 
 func (m scheduleMM) GetClusterHosts(bool, bool) (mm.Hosts, error) {
 	return m.hosts, nil
+}
+
+// userAppMM is scheduleMM with no VMs, which a user app also reads.
+type userAppMM struct {
+	scheduleMM
+}
+
+func (userAppMM) GetVMInfo(...mm.Option) mm.VMs {
+	return nil
 }
 
 // useMM makes fake the minimega client until the test ends.
@@ -716,5 +728,119 @@ func TestTriggerStoresTheExperiment(t *testing.T) { //nolint:paralleltest // rep
 
 	if err := Trigger(context.Background(), "exp", app.ActionRunning); gotErr(err) != "experiment is not running" {
 		t.Errorf("Trigger(exp, running) error = %v, want %q", err, "experiment is not running")
+	}
+}
+
+// When an app fails in a triggered cleanup stage, Trigger still stores the experiment, as Stop does: the spec of the
+// apps that cleaned up, and which cleanups are pending. At another stage, or once the context is done, it stores no spec.
+func TestTriggerStoresTheExperimentWhenAnAppFails(t *testing.T) { //nolint:paralleltest // replaces package globals
+	const (
+		refused = `echo '{"spec":{"experimentName":"exp","schedules":{"vm1":"compute1 x"}}}'`
+		// opens the pipe, and then runs until something ends it
+		waits = `: > "$(dirname "$0")/started"; exec sleep 60`
+	)
+
+	readOnly := errors.New("store is read-only")
+
+	tests := map[string]struct {
+		stage         app.Action
+		script        string // of the app second
+		updateErr     error
+		wantErrs      []error
+		wantSchedules map[string]string
+		wantPending   map[string]bool // none when nil
+	}{
+		"cleanup with a refused spec": {
+			stage: app.ActionCleanup, script: refused, wantErrs: []error{mm.ErrUnsafeArg},
+			wantSchedules: map[string]string{"vm1": "compute1"},
+		},
+		"cleanup with a failed app": {
+			stage: app.ActionCleanup, script: "exit 1",
+			wantSchedules: map[string]string{"vm1": "compute1"},
+			wantPending:   map[string]bool{"second": true},
+		},
+		"cleanup that cannot be stored": {
+			stage: app.ActionCleanup, script: refused, updateErr: readOnly, wantErrs: []error{mm.ErrUnsafeArg, readOnly},
+			wantPending: map[string]bool{"first": true, "second": true},
+		},
+		"cleanup that is canceled": {
+			stage: app.ActionCleanup, script: waits,
+			wantPending: map[string]bool{"second": true},
+		},
+		"configure with a refused spec": {
+			stage: app.ActionConfigure, script: refused, wantErrs: []error{mm.ErrUnsafeArg},
+			wantPending: map[string]bool{"first": true, "second": true},
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			testenv.RequireCommands(t, "sh")
+
+			dir := t.TempDir()
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			for name, script := range map[string]string{
+				"first":  `echo '{"spec":{"experimentName":"exp","schedules":{"vm1":"compute1"}}}'`,
+				"second": tc.script,
+			} {
+				path := filepath.Join(dir, app.UserAppPrefix+name)
+				if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
+					t.Fatalf("os.WriteFile(%s) error = %v", path, err)
+				}
+			}
+
+			useMM(t, userAppMM{})
+
+			s := useRecoverStore(t)
+
+			exp := hookConfig("exp", map[string]any{
+				"experimentName": "exp", "baseDir": t.TempDir(),
+				"scenario": map[string]any{"apps": []any{map[string]any{"name": "first"}, map[string]any{"name": "second"}}},
+			}, map[string]any{"appCleanupStagePending": map[string]any{"first": true, "second": true}})
+
+			if err := store.Create(exp); err != nil {
+				t.Fatalf("store.Create(experiment exp) error = %v", err)
+			}
+
+			s.updateErr = tc.updateErr
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			if tc.script == waits {
+				started := filepath.Join(dir, "started")
+				if err := syscall.Mkfifo(started, 0o600); err != nil {
+					t.Fatalf("syscall.Mkfifo(%s) error = %v", started, err)
+				}
+
+				go func() {
+					_, _ = os.ReadFile(started) // returns once the app runs
+
+					cancel()
+				}()
+			}
+
+			err := Trigger(ctx, "exp", tc.stage, "first", "second")
+			if err == nil {
+				t.Errorf("Trigger(exp, %s) error = nil, want the error of the app second", tc.stage)
+			}
+
+			for _, want := range tc.wantErrs {
+				if !errors.Is(err, want) {
+					t.Errorf("Trigger(exp, %s) error = %v, want it to wrap %v", tc.stage, err, want)
+				}
+			}
+
+			stored := experimentNamed(t, "exp")
+
+			if diff := cmp.Diff(tc.wantSchedules, stored.Spec.Schedules(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("stored schedules after Trigger(exp, %s) mismatch (-want +got):\n%s", tc.stage, diff)
+			}
+
+			if diff := cmp.Diff(tc.wantPending, stored.Status.AppCleanup(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("stored pending cleanups after Trigger(exp, %s) mismatch (-want +got):\n%s", tc.stage, diff)
+			}
+		})
 	}
 }

@@ -147,7 +147,7 @@ func newVMSnapshotCreateCmd() *cobra.Command {
 
 			// the name without its extension names the snapshot, so it must not be empty
 			for _, n := range []string{name, base} {
-				if err := disk.ValidateFileName(n); err != nil {
+				if err := disk.ValidateSnapshotName(n); err != nil {
 					return fmt.Errorf("invalid snapshot name: %w", err)
 				}
 			}

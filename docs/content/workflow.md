@@ -413,15 +413,23 @@ duplicate or reserved hostnames), the workflow config's [schema](#schema),
 that the topology and scenario exist (stored or in `phenix-configs/`) and go
 together, and that the plan has no conflict.
 
-If the plan starts the experiment, the dry run also runs the
-[disk check](experiments.md#disk-check-before-a-start). It reports problems as
+For an `update` or `updateAndStart`, the dry run also checks the
+[values that phēnix writes into the minimega scripts](configuration.md#optional-values),
+and fails with the same error as the real apply. If the plan starts the
+experiment, the dry run also runs the
+[disk check](experiments.md#disk-check-before-a-start) and, for a
+`createAndStart` or `restart`, checks these values. It reports these problems as
 warnings (in `warnings` in the REST response) without failing; a problem that
 would stop the start begins with `the start would fail:`.
 
-A dry run doesn't merge the topologies that an unstored topology includes,
-and only checks the schema of an `Experiment` config. So the real apply can
-still fail after the injects and configs are in place, but before the
-experiment changes.
+A dry run doesn't check the values and disks of a topology that the real apply
+stores first (each topology in `phenix-configs/`, or a `pending` config of the
+REST API), or the values of a plain `create`. It doesn't merge the topologies
+that an unstored topology includes, and only checks the schema of an
+`Experiment` config. So the real apply can still fail after the injects and
+configs are in place, but before the experiment changes. With a user app, a
+restart stops the experiment before phēnix refuses a value that no app
+corrected.
 
 ## Validation Errors
 

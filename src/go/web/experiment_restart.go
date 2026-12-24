@@ -127,9 +127,9 @@ func RestartExperiment(w http.ResponseWriter, r *http.Request) error {
 	return writeStartedAnswer(ctx, w, name, opts.Options, outcome, asResult)
 }
 
-// restartExperiment checks the disks of the running experiment name as phenix experiment restart does, stops it and
-// starts it again, as owner. A refused disk check or a failed stop leaves it running. The outcome's warnings are
-// those of the disk check, the stop and the start, each text once.
+// restartExperiment checks the values and the disks of the running experiment name as phenix experiment restart does,
+// stops it and starts it again, as owner. A refused check or a failed stop leaves it running. The outcome's warnings are
+// those of the checks, the stop and the start, each text once.
 func restartExperiment(ctx context.Context, name, owner string, opts restartOptions) (startOutcome, error) {
 	exp, err := experiment.Get(name)
 	if err != nil {
@@ -148,7 +148,7 @@ func restartExperiment(ctx context.Context, name, owner string, opts restartOpti
 			SetStatus(http.StatusConflict)
 	}
 
-	checked, err := experiment.CheckDisksBeforeStop(
+	checked, err := experiment.CheckBeforeStop(
 		ctx, exp.Spec, experiment.CheckAsWarnings(opts.TreatMinimegaErrorsAsWarnings),
 	)
 	for _, w := range checked {
