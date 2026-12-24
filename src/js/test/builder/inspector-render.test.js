@@ -828,7 +828,7 @@ describe('the layer section', () => {
     );
 
     expect(textOf(hint[1])).toBe(
-      'The By layer layout puts higher layer IDs above lower ones.',
+      'The By layer layout puts the highest layer ID at the top.',
     );
   });
 
@@ -837,7 +837,7 @@ describe('the layer section', () => {
 
     expect(hub).toContain('data-testid="inspector-layer"');
     expect(textOf(hub)).toContain(
-      'The By layer layout puts higher layer IDs above lower ones.',
+      'The By layer layout puts the highest layer ID at the top.',
     );
     expect(textOf(hub)).not.toContain('The layer of this');
 

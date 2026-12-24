@@ -760,7 +760,7 @@ export function describePublishResult(result) {
     return 'Publish failed. It wrote no configs.';
   }
 
-  const failed = 'Published with failures. Publish wrote some configs.';
+  const failed = 'Publish finished with failures. It wrote some configs.';
 
   return result.retry ? `${failed} ${PUBLISH_RETRY_ADVICE}` : failed;
 }

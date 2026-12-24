@@ -240,19 +240,19 @@ describe('what a run came to', () => {
 describe('the question a batch delete asks', () => {
   test('names up to three drafts, and says what goes with them', () => {
     expect(draftsDeleteMessage(['Lab', 'Core'])).toBe(
-      'Lab and Core. This will delete the drafts and their histories. You cannot undo this.',
+      'This will delete Lab and Core, with their histories. You cannot undo this.',
     );
     expect(draftsDeleteMessage(['Lab', 'Core', 'Edge', 'Site', 'Plant'])).toBe(
-      'Lab, Core and 3 others. This will delete the drafts and their histories. You cannot undo this.',
+      'This will delete Lab, Core and 3 others, with their histories. You cannot undo this.',
     );
   });
 
   test('names the topologies, and what is left as it was', () => {
     expect(topologiesDeleteMessage(['lab', 'core'])).toBe(
-      'lab and core. This will delete the topologies from phēnix. Drafts and experiments made from them are not changed.',
+      'This will delete lab and core from phēnix. Drafts and experiments made from them are not changed.',
     );
     expect(topologiesDeleteMessage(['a', 'b', 'c', 'd'])).toBe(
-      'a, b and 2 others. This will delete the topologies from phēnix. Drafts and experiments made from them are not changed.',
+      'This will delete a, b and 2 others from phēnix. Drafts and experiments made from them are not changed.',
     );
   });
 

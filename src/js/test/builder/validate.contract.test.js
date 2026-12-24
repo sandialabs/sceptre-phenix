@@ -946,7 +946,7 @@ describe('interface VLANs and drive images', () => {
       }),
     ).toEqual({
       'spec.labels': [
-        'ntp-server: phēnix uses only the first device with this label, "alpha", and ignores it here.',
+        'ntp-server: phēnix uses only the first device with this label, "alpha", so the label is ignored here.',
       ],
     });
     expect(

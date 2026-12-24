@@ -1326,7 +1326,7 @@ test.describe('download and upload', () => {
       await expect
         .soft(errorBanner(page))
         .toHaveText(
-          `Topology ${name} does not exist, or you do not have permission to read it.`,
+          `Topology ${name} does not exist, or your role cannot read it.`,
         );
       await expect.soft(builder.canvas).toHaveCount(0);
       await expect.soft(page.getByRole('dialog')).toHaveCount(0);

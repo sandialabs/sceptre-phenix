@@ -23,7 +23,7 @@ function blockedMessage(kind, reason) {
 
   switch (kind) {
     case 'invalid':
-      return `Could not save your last change. ${why} Fix the diagram to save it again.`;
+      return `Could not save your last change. ${why} Saving resumes when you fix the diagram.`;
     case 'missing':
       return 'Could not save: someone deleted this draft from the server. Select Download to keep a copy of the diagram.';
     case 'pruned':
@@ -1436,7 +1436,7 @@ export function createAutosave(options = {}) {
       const entries = options.entries || record?.entries || [];
 
       if (!record || entries.length === 0) {
-        throw new Error('There is no local history to save.');
+        throw new Error('There is no history to save.');
       }
 
       const last = entries.length - 1;

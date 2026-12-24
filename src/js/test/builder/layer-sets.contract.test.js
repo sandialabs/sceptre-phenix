@@ -562,7 +562,7 @@ describe('layer set files', () => {
     expect(layerSetFileName('Purdue Model')).toBe('purdue-model.layers.yaml');
     expect(layerSetFileName('..')).toBe('layer-set.layers.yaml');
     expect(downloadedMessage('a.layers.yaml', 7, { missing: ['x'] })).toBe(
-      "Downloaded 7 layers to a.layers.yaml. It does not carry the custom icon x, which the server's icon library does not have.",
+      "Downloaded 7 layers to a.layers.yaml. It does not carry the custom icon x, because the server's icon library does not have it.",
     );
   });
 

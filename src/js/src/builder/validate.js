@@ -2854,7 +2854,7 @@ function ntpFieldWarning(doc, spec, self) {
     : self;
 
   if (first && first !== self) {
-    return `phēnix uses only the first device with this label, ${goQuoted(first.device?.hostname ?? '')}, and ignores it here.`;
+    return `phēnix uses only the first device with this label, ${goQuoted(first.device?.hostname ?? '')}, so the label is ignored here.`;
   }
 
   const value = labels[NTP_SERVER];

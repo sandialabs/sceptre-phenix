@@ -1115,12 +1115,10 @@ function kindSchema(bundle, kind, context = {}) {
           startArrow: {
             type: 'boolean',
             title: 'Arrowhead at the Start',
-            description: 'At the first point.',
           },
           endArrow: {
             type: 'boolean',
             title: 'Arrowhead at the End',
-            description: 'At the last point.',
           },
           points: {
             type: 'array',

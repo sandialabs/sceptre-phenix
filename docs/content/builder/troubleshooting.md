@@ -13,7 +13,7 @@ For what each permission allows, see
 | No `Builder` link in the navigation bar, or "Your role does not include Builder." | Your role has no `builder` `use` permission. | Ask an administrator for the `Builder` role or the `builder` policy. |
 | A button such as `Publish` or `Import` is missing or grayed out, or "Your role cannot publish diagrams." in the command palette | Your role doesn't allow that task (publishing needs `configs` `update`), or it's a published diagram, which opens read only. | See [What each task needs](details/administration.md#what-each-task-needs) and [Published diagrams](details/drafts.md#published-diagrams). |
 | "Only Builder can edit this configuration" on the `Configs` page | The topology has a Builder diagram, and your role has no `builder` `use`. | Ask for the `builder` policy. |
-| "Topology … does not exist, or you do not have permission to read it." | The topology was deleted, or your role can't list it. | Ask for `configs` `list` and `topologies` `list` on it. |
+| "Topology … does not exist, or your role cannot read it." | The topology was deleted, or your role can't list it. | Ask for `configs` `list` and `topologies` `list` on it. |
 | "You cannot save changes to this draft" | Your role no longer includes Builder. | Ask for the permission, and click `Download` to keep a copy. |
 
 ## Saving
@@ -38,9 +38,9 @@ For what each permission allows, see
 | "A topology with this name already exists, and this draft cannot update it. …" | The draft didn't come from that topology and never published to it. | Use another name, or import the topology and edit that draft. See [Publish again](publishing.md#publish-again). |
 | "A topology with this name changed after this draft published it, …" | The topology was changed outside Builder after this draft published it. | Import it again, or use another name. |
 | "Topology … changed on the server after this diagram was made from it, so the diagram cannot be published under any name. …" | The source config changed after Builder made the draft from it. | Make a new draft from the config and copy your changes over. See [When the source config changed](publishing.md#when-the-source-config-changed). |
-| "Could not publish the diagram. Scenario … does not exist.", "… does not have permission", or "Not found on the server" in the `Scenarios` dialog | A listed scenario doesn't exist, or your role can't read or update it. | Create the scenario, ask for access to it, or clear its checkbox and click `Save scenarios`. See [Scenarios](details/scenarios.md#the-list-of-scenarios). |
+| "Could not publish the diagram. Scenario … does not exist.", "… does not have permission", or "Not on this server" in the `Scenarios` dialog | A listed scenario doesn't exist, or your role can't read or update it. | Create the scenario, ask for access to it, or clear its checkbox and click `Save scenarios`. See [Scenarios](details/scenarios.md#the-list-of-scenarios). |
 | "Cannot publish topology …: node … is also in its included topology …" | The diagram and an included topology share a hostname. | Rename one of the devices. |
-| "Published with failures. …" | A stage failed after earlier ones were written, for example because the experiment is running. | Fix the cause, click `Back`, and publish again with the same names. See [Publish results](reference.md#publish-results). |
+| "Publish finished with failures. …" | A stage failed after earlier ones were written, for example because the experiment is running. | Fix the cause, click `Back`, and publish again with the same names. See [Publish results](reference.md#publish-results). |
 
 ## Import and Upload
 

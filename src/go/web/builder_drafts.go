@@ -346,7 +346,7 @@ func builderDraftCreateError(err error) error {
 
 	if errors.As(err, &full) {
 		return weberror.NewWebError(
-			nil, "the server can have at most %d drafts. Delete drafts, or select Clean up in Builder settings",
+			nil, "the server can have at most %d drafts. Delete drafts, or select Clean up in Builder Settings",
 			full.Limit,
 		).SetStatus(http.StatusRequestEntityTooLarge).WithCode(weberror.Code(bdoc.CodeDraftLimit))
 	}

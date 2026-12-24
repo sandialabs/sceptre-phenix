@@ -442,7 +442,7 @@ describe('a publication that fails part way', () => {
 
     expect(wrapper.find('form').exists()).toBe(false);
     expect(summary.text()).toBe(
-      'Published with failures. Publish wrote some configs.',
+      'Publish finished with failures. It wrote some configs.',
     );
     expect(document.activeElement).toBe(summary.element);
     expect(

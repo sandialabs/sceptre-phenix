@@ -316,9 +316,9 @@
   <builder-confirm
     v-if="confirmingClose"
     id="layers-discard"
-    title="Close Without Saving?"
+    title="Discard Your Changes?"
     message="This will discard your changes to this layer set."
-    confirm-label="Close without saving"
+    confirm-label="Discard changes"
     cancel-label="Keep editing"
     @cancel="confirmingClose = false"
     @confirm="$emit('close')" />

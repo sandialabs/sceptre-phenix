@@ -175,7 +175,7 @@ The layout menu in the toolbar arranges the whole diagram:
 
 | Layout | What it does |
 |---|---|
-| `Network cards` | A card for each network, the switch above its devices. |
+| `Network cards` | A card for each network, the devices in columns beside the switch. |
 | `ELK layered` | Clusters each network's switch with its devices, left to right. |
 | `By layer` | Puts the layers from top to bottom, highest ID first (see [By layer](details/diagrams.md#by-layer)). |
 | `Dagre` | Devices beside their switch, networks along the connections. |

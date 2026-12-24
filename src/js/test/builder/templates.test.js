@@ -656,13 +656,13 @@ describe('templates in the store', () => {
     expect(store.doc.templates).toHaveLength(MAX_TEMPLATES);
     expect(errorsOf(store.doc)).toEqual([]);
     expect(templatesFull(store.doc)).toBe(
-      'This diagram has 50 templates, the most it can hold.',
+      'A diagram can have at most 50 templates.',
     );
 
     expect(store.addTemplate(plcTemplate({ name: 'One more' }))).toBeNull();
     expect(store.doc.templates).toHaveLength(MAX_TEMPLATES);
     expect(announced.at(-1)).toBe(
-      'Not saved. This diagram has 50 templates, the most it can hold.',
+      'Not saved. A diagram can have at most 50 templates.',
     );
   });
 

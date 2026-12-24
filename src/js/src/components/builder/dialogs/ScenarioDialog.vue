@@ -58,7 +58,7 @@
               :id="`scenario-missing-${index}`"
               class="scenario-list__missing"
               data-testid="scenario-missing">
-              Not found on the server
+              Not on this server
             </span>
             <span v-else class="scenario-list__actions">
               <builder-action-button
@@ -347,7 +347,7 @@
   );
 
   function limitText() {
-    return `A diagram lists at most ${MAX_SCENARIOS} scenarios. To select another, clear one first.`;
+    return `A diagram can have at most ${MAX_SCENARIOS} scenarios. To select another, clear one first.`;
   }
 
   // What a box says after its name: that the server does not list the
@@ -478,8 +478,8 @@
   // Builder reads the apps of this version only.
   function unsupportedVersion(apiVersion) {
     return (
-      `This scenario is ${apiVersion}, and Builder stores only ` +
-      `${SCENARIO_API_VERSION} scenarios. Upgrade it to ` +
+      `This scenario is ${apiVersion}, and only ${SCENARIO_API_VERSION} ` +
+      'scenarios can be stored. Upgrade it to ' +
       `${SCENARIO_API_VERSION}, then upload it again.`
     );
   }

@@ -63,7 +63,7 @@ function refusal(status, message, code = undefined) {
 const draftLimit = () =>
   refusal(
     413,
-    'the server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder settings',
+    'the server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder Settings',
     'draft.limit',
   );
 
@@ -159,7 +159,7 @@ describe('Duplicate draft', () => {
 
     expect(await store.duplicateDraft({ id: 'd1' })).toBeNull();
     expect(store.error).toBe(
-      'Could not create the draft. The server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder settings.',
+      'Could not create the draft. The server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder Settings.',
     );
   });
 
@@ -186,7 +186,7 @@ describe('Duplicate draft', () => {
       await store.duplicateDraft({ id: 'd1', document: store.doc }),
     ).toBeNull();
     expect(store.error).toBe(
-      'Could not create the draft. The server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder settings.',
+      'Could not create the draft. The server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder Settings.',
     );
     expect(store.doc).toBe(doc);
     expect(store.draftId).toBe('d1');

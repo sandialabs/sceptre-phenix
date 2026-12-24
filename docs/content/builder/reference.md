@@ -23,7 +23,7 @@ The save state sits next to `Draft History` in the editor toolbar (see
 | Not saved: you chose another tab's changes | In another tab of this browser, you chose to save that tab's changes. | Nothing. Builder keeps this tab's changes as a new draft. |
 | Could not save: someone deleted this draft from the server. Select Download to keep a copy of the diagram. | Another user deleted the draft. | Click `Download` (see [Downloading](details/import-upload-download.md#downloading)), then upload the file as a new draft. |
 | You cannot save changes to this draft | Your role no longer includes Builder. | Ask an administrator for Builder access (see [Permissions](details/administration.md#permissions)). Click `Download` to keep a copy. |
-| Could not save your last change. … Fix the diagram to save it again. | The server refused the diagram, for example for two devices with one hostname. The message names the error. | Fix it (see [Checks and warnings](details/checks.md#checks-and-warnings)). The next change saves the diagram. |
+| Could not save your last change. … Saving resumes when you fix the diagram. | The server refused the diagram, for example for two devices with one hostname. The message names the error. | Fix it (see [Checks and warnings](details/checks.md#checks-and-warnings)). The next change saves the diagram. |
 | Could not save your last undo or redo: the server no longer has that snapshot. … | You undid or redid to a snapshot that the server deleted, such as one past the limit of 50. | Nothing. Your next edit saves the diagram as shown. |
 | Could not save. … Delete part of the diagram, or select Download to keep a copy. | The diagram is too large for the server to save. The message says why. | Remove part of the diagram, or click `Download` to keep a copy. |
 | Could not save your changes. … Saving retries automatically. | The server refused the save for another reason, which the message names. | Wait, or click `Retry saving`. |
@@ -136,7 +136,7 @@ The headline is one of these:
 | Headline | What it means |
 |---|---|
 | "Published. Every stage succeeded." | Every stage succeeded. |
-| "Published with failures. …" | A stage failed after the server wrote earlier ones. Fix the cause, click `Back`, and publish again with the same names. The stages that already succeeded show `skipped`. |
+| "Publish finished with failures. …" | A stage failed after the server wrote earlier ones. Fix the cause, click `Back`, and publish again with the same names. The stages that already succeeded show `skipped`. |
 | "Publish failed. It wrote no configs." | A stage failed before the server wrote any config, and the list shows which. Fix the cause, click `Back`, and publish again. |
 
 When the server refuses the publish before it writes anything, the form
@@ -693,7 +693,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 | `draft.stale` | error | The If-Match entity tag names a version of the draft that is no longer current. |
 | `draft.conflict` | error | The draft changed while the server handled the request. Read the draft again and retry. |
 | `draft.snapshot.current` | error | A request cannot delete the current snapshot of a draft. |
-| `draft.limit` | error | The server has 2000 drafts, which is the limit. Delete some, or run Clean up in the settings. |
+| `draft.limit` | error | The server has 2000 drafts, which is the limit. Delete some, or select Clean up in Builder Settings. |
 | `import.name.invalid` | error | The new topology name of a copy or a combined import is not a config name. |
 | `import.name.source` | error | The new topology name of a copy or a combined import is the imported topology's own name. |
 | `request.invalid` | error | The body, a header or a parameter of the request is not valid. |

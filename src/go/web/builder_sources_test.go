@@ -586,7 +586,7 @@ func TestBuilderGenerateResolvesIncludes(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		`could not read included topology "secret": you do not have permission to read it. ` +
+		`could not read included topology "secret": your role cannot read it. ` +
 			"The diagram does not show its nodes",
 		`could not read included topology "../outside.yml": ` +
 			`included topologies are read from the config store only, not from files. ` +
@@ -994,7 +994,7 @@ func TestBuilderGenerateCombine(t *testing.T) {
 	}
 
 	wantWarnings := []string{
-		`could not read included topology "secret": you do not have permission to read it. ` +
+		`could not read included topology "secret": your role cannot read it. ` +
 			"The diagram does not show its nodes",
 		`could not read included topology "../outside.yml": ` +
 			`included topologies are read from the config store only, not from files. ` +

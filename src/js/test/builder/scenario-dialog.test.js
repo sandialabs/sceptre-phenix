@@ -102,7 +102,7 @@ describe('the list', () => {
     expect(gone.element.checked).toBe(true);
     expect(box(wrapper, 'plant-ntp').element.checked).toBe(false);
     expect(wrapper.get('#scenario-missing-0').text()).toBe(
-      'Not found on the server',
+      'Not on this server',
     );
     expect(gone.attributes('aria-describedby')).toBe('scenario-missing-0');
     expect(byId(wrapper, 'scenario-view-gone').exists()).toBe(false);
@@ -161,7 +161,7 @@ describe('the list', () => {
     await press(create);
 
     expect(textOf(wrapper, 'scenario-error')).toBe(
-      'A diagram lists at most 20 scenarios. To select another, clear one first.',
+      'A diagram can have at most 20 scenarios. To select another, clear one first.',
     );
     expect(byId(wrapper, 'scenario-editor').exists()).toBe(false);
     expect(textOf(wrapper, 'scenario-count')).toBe('20 scenarios selected.');
@@ -312,7 +312,7 @@ describe('View, Edit and Create new scenario', () => {
     await press(edit);
 
     expect(textOf(wrapper, 'scenario-error')).toBe(
-      'You do not have permission to read scenario plant-ntp.',
+      'Your role cannot read scenario plant-ntp.',
     );
     expect(editorOf(wrapper).exists()).toBe(false);
     expect(edit.attributes('aria-busy')).toBeUndefined();
@@ -402,7 +402,7 @@ describe('View, Edit and Create new scenario', () => {
     expect(store.saveScenarioConfig).toHaveBeenCalledTimes(1);
     expect(editorOf(wrapper).exists()).toBe(true);
     expect(textOf(wrapper, 'scenario-editor-error')).toBe(
-      'You do not have permission to create scenario x.',
+      'Your role cannot create scenario x.',
     );
     expect(textOf(wrapper, 'scenario-count')).toBe('0 scenarios selected.');
   });
@@ -584,7 +584,7 @@ describe('uploading a scenario file', () => {
       SCENARIO_FILE.replace('phenix.sandia.gov/v2', 'phenix.sandia.gov/v1'),
     );
     expect(textOf(wrapper, 'scenario-error')).toMatch(
-      /^This scenario is phenix\.sandia\.gov\/v1, and Builder stores only phenix\.sandia\.gov\/v2 scenarios\./,
+      /^This scenario is phenix\.sandia\.gov\/v1, and only phenix\.sandia\.gov\/v2 scenarios can be stored\./,
     );
     expect(nameField(wrapper).exists()).toBe(false);
 
@@ -734,7 +734,7 @@ describe('the scenario editor', () => {
     );
     await press(saveButton);
     expect(textOf(wrapper, 'scenario-editor-error')).toBe(
-      'You do not have permission to create scenario plant-ntp.',
+      'Your role cannot create scenario plant-ntp.',
     );
     expect(byId(wrapper, 'scenario-editor-problems').exists()).toBe(false);
     expect(field.attributes('aria-invalid')).toBeUndefined();

@@ -68,7 +68,7 @@ describe('Clean up… in the Builder Settings', () => {
       document.getElementById(cleanup.attributes('aria-describedby'))
         .textContent,
     ).toMatch(
-      /^\s*Deletes the published, unchanged drafts of all users, and stored data\s+that nothing uses\. Published topologies\s+stay\. The server stores at most 2000 drafts\.\s*$/,
+      /^\s*Deletes the published, unchanged drafts of all users, and stored data\s+that nothing uses\. Published topologies\s+stay\. The server can have\s+at most 2000 drafts\.\s*$/,
     );
   });
 
@@ -209,8 +209,8 @@ describe('Clean up… in the Builder Settings', () => {
     const { wrapper, store } = openSettings();
 
     for (const [unsent, said] of [
-      [1, 'a draft that it would delete has changes'],
-      [2, '2 drafts that it would delete have changes'],
+      [1, 'a draft that it would delete has unsaved changes'],
+      [2, '2 drafts that it would delete have unsaved changes'],
     ]) {
       store.cleanUpStorage.mockResolvedValueOnce({ unsent });
       await button(wrapper).trigger('click');
@@ -219,7 +219,7 @@ describe('Clean up… in the Builder Settings', () => {
       await flushPromises();
 
       expect(status(wrapper)).toBe(
-        `Clean up deleted nothing, because ${said} in this browser that are not saved yet. Wait for the saves to finish, and try again.`,
+        `Clean up deleted nothing, because ${said} in this browser. Wait for the saves to finish, and try again.`,
       );
     }
   });

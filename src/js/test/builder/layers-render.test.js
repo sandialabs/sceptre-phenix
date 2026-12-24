@@ -360,7 +360,7 @@ describe('the Layers tab', () => {
     expect(textOf(html)).not.toContain('as Download saves it');
     expect(textOf(html)).not.toContain('New blank diagrams copy');
     expect(textOf(html)).toContain(
-      'A layer set is a list of layers that every user of this server can use. In a diagram, Edit layers… applies a copy of a set. A layer can have node matchers, which put devices at the layer by their fields.',
+      'A layer set is a list of layers that every user of this server can use. In a diagram, Edit layers… applies a copy of a set.',
     );
 
     expect(html).toContain('<label for="layer-sets-filter"');

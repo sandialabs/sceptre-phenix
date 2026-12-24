@@ -844,21 +844,21 @@ describe('what a list says of an icon', () => {
   test('the library says how many icons it holds of the most it may', () => {
     expect(usageText(null)).toBe('');
     expect(usageText({ icons: [{}, {}, {}], maxIcons: 2000 })).toBe(
-      'The library holds 3 of 2000 icons.',
+      'The library has 3 of 2000 icons.',
     );
-    expect(usageText({ maxIcons: 8 })).toBe('The library holds 0 of 8 icons.');
+    expect(usageText({ maxIcons: 8 })).toBe('The library has 0 of 8 icons.');
     expect(usageText({ icons: [], maxIcons: 0 })).toBe('');
   });
 
   test('the count adds the built-in icons the Icons tab shows', () => {
     expect(usageText({ icons: [], maxIcons: 2000 }, 43)).toBe(
-      'The library holds 43 of 2000 icons.',
+      'The library has 43 of 2000 icons.',
     );
     expect(usageText({ icons: [{}, {}], maxIcons: 2000 }, 43)).toBe(
-      'The library holds 45 of 2000 icons.',
+      'The library has 45 of 2000 icons.',
     );
     expect(usageText({ icons: [{}], maxIcons: 8 }, -2)).toBe(
-      'The library holds 1 of 8 icons.',
+      'The library has 1 of 8 icons.',
     );
     expect(usageText({ icons: [], maxIcons: 0 }, 43)).toBe('');
   });
@@ -1111,7 +1111,9 @@ describe('making an icon of a file', () => {
     await expect(
       rasterizeIcon(file('fits.png', 'image/png', MAX_ICON_FILE_BYTES), deps),
     ).resolves.toBeTruthy();
-    expect(ICON_FILE_TOO_LARGE).toBe('The image file is larger than 5 MiB.');
+    expect(ICON_FILE_TOO_LARGE).toBe(
+      'The image file is larger than the 5 MiB limit.',
+    );
   });
 
   test('says a file the browser cannot read is not an image', async () => {

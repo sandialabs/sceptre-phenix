@@ -196,7 +196,7 @@ func LayerSetFileSchema() (map[string]any, error) {
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = LayerSetFileSchemaURI
-	root[keyTitle] = "phenix Builder layer set file"
+	root[keyTitle] = "phēnix Builder Layer Set File"
 	root[keyDescription] = "One Builder layer set: its layers and their options. Builder downloads and uploads it."
 	root["$defs"] = defs
 

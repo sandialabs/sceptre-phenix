@@ -474,7 +474,7 @@ export function usageText(library, builtin = 0) {
     (Array.isArray(library.icons) ? library.icons.length : 0) +
     Math.max(0, Math.trunc(builtin) || 0);
 
-  return `The library holds ${held} of ${library.maxIcons} icons.`;
+  return `The library has ${held} of ${library.maxIcons} icons.`;
 }
 
 // The name of the icon a payload names: a device's, a group's, an icon
@@ -625,7 +625,8 @@ export function saveIconFile(icon, { saveAs }) {
 }
 
 // What the upload dialog says of a file it cannot make an icon of.
-export const ICON_FILE_TOO_LARGE = 'The image file is larger than 5 MiB.';
+export const ICON_FILE_TOO_LARGE =
+  'The image file is larger than the 5 MiB limit.';
 export const ICON_FILE_NOT_IMAGE =
   'This file is not an image the browser can read. Use a PNG, JPEG, GIF, WebP or SVG file.';
 export const ICON_FILE_NOT_CONVERTED =

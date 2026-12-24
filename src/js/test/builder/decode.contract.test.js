@@ -730,7 +730,7 @@ describe('parseImport', () => {
       ok: false,
       code: 'aliases',
       error: expect.stringMatching(
-        /^Builder does not support YAML aliases \(\*name\)\./,
+        /^YAML aliases \(\*name\) are not supported\./,
       ),
     });
     expect(parseImport('a: &a 1\nb: *a\n', { as: 'raw' }).code).toBe('aliases');

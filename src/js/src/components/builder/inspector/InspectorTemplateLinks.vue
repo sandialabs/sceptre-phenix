@@ -115,7 +115,7 @@
       gone
         ? `${gone === 1 ? '1 template is' : `${gone} templates are`} no longer in the library or on the server.`
         : '',
-      'Devices made from these templates do not change.',
+      'Devices made from these templates are not changed.',
     ]
       .filter(Boolean)
       .join(' ');

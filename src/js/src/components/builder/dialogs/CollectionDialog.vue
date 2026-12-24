@@ -208,7 +208,7 @@
     const most = store.templates.limits.collections;
 
     if (!props.collection && store.libraryCollections.length >= most) {
-      await fail(`The library has ${most} collections, the most it can hold.`);
+      await fail(`The library can have at most ${most} collections.`);
 
       return;
     }

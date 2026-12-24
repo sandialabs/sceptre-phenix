@@ -34,7 +34,7 @@ func PackageSchema() (map[string]any, error) {
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = PackageSchemaURI
-	root[keyTitle] = "phenix Builder package"
+	root[keyTitle] = "phēnix Builder Package"
 	root[keyDescription] = "One file with a Builder document and the list of what the diagram needs on a phēnix " +
 		"server. It can also contain the configs and icons that the document names and the user selected."
 	root["$defs"] = defs

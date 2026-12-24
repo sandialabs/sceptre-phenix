@@ -320,7 +320,7 @@ describe('exporting templates', () => {
     );
 
     expect(message).toBe(
-      "Downloaded 1 template to plc.templates.yaml. It does not carry the custom icon gone, which the server's icon library does not have.",
+      "Downloaded 1 template to plc.templates.yaml. It does not carry the custom icon gone, because the server's icon library does not have it.",
     );
   });
 
@@ -489,7 +489,7 @@ describe('reading a template file', () => {
       issues: [],
     });
     expect(parseTemplateFile('a: &x 1\nb: *x\n').error).toMatch(
-      /^Builder does not support YAML aliases \(\*name\)/,
+      /^YAML aliases \(\*name\) are not supported\./,
     );
     expect(parseTemplateFile('[1, 2]').error).toBe(
       'This is not a template file. file: expected an object.',
@@ -675,7 +675,7 @@ describe('the collection an import makes', () => {
 
     expect(importProblem({ ...library, limits: { templates: 3 } }, 1)).toBe('');
     expect(importProblem({ ...library, limits: { templates: 3 } }, 2)).toBe(
-      'The library can hold at most 3 templates, and this file would exceed that. Delete some templates first.',
+      'The library can have at most 3 templates, and this file would exceed that. Delete some templates first.',
     );
     expect(
       importProblem(
@@ -683,7 +683,7 @@ describe('the collection an import makes', () => {
         1,
       ),
     ).toBe(
-      'The library has 1 collections, the most it can hold. Delete a collection first.',
+      'The library can have at most 1 collections. Delete a collection first.',
     );
     expect(importedMessage('Plant', 2)).toBe(
       'Imported 2 templates as collection Plant.',

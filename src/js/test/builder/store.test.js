@@ -2800,7 +2800,7 @@ describe('server data', () => {
       store.openPublishedDocument('published-1'),
     ).resolves.toBeNull();
     expect(store.error).toMatch(
-      /^Could not open the published diagram\. The server sent a diagram that Builder cannot open: Unsupported Builder document schema/,
+      /^Could not open the published diagram\. The server sent a diagram that cannot be opened: Unsupported Builder document schema/,
     );
     expect(store.doc).toBe(before);
   });
@@ -3801,7 +3801,7 @@ describe('server data', () => {
     // The server answered, so this is not a connection failure. The reason
     // is the decoder's.
     expect(store.error).toBe(
-      'Could not import the diagram. The server sent a diagram that Builder cannot open: A Builder document must be a JSON object.',
+      'Could not import the diagram. The server sent a diagram that cannot be opened: A Builder document must be a JSON object.',
     );
     expect(store.errorField).toBe('');
     expect(store.doc).toBe(beforeDocument);
@@ -3814,7 +3814,7 @@ describe('server data', () => {
     });
     await store.generate({ content: 'kind: Topology' });
     expect(store.error).toMatch(
-      /^Could not import the diagram\. The server sent a diagram that Builder cannot open: Unsupported Builder document revision 99 \(expected \d+\)\.$/,
+      /^Could not import the diagram\. The server sent a diagram that cannot be opened: Unsupported Builder document revision 99 \(expected \d+\)\.$/,
     );
     expect(store.errorField).toBe('');
     expect(store.doc).toBe(beforeDocument);
@@ -4090,12 +4090,12 @@ describe('server data', () => {
     );
     expect(store.errorField).toBe('');
 
-    // The server answered with a diagram that Builder cannot open: the
+    // The server answered with a diagram that cannot be opened: the
     // reason is the decoder's, and the open document stays.
     const before = store.doc;
     await convert();
     expect(store.error).toBe(
-      'Could not convert the legacy diagram. The server sent a diagram that Builder cannot open: A Builder document must be a JSON object.',
+      'Could not convert the legacy diagram. The server sent a diagram that cannot be opened: A Builder document must be a JSON object.',
     );
     expect(store.errorField).toBe('');
     expect(store.doc).toBe(before);
@@ -4118,7 +4118,7 @@ describe('server data', () => {
     });
     await expect(convert()).resolves.toBeNull();
     expect(store.error).toBe(
-      'Could not convert the legacy diagram. The server sent a diagram that Builder cannot open.',
+      'Could not convert the legacy diagram. The server sent a diagram that cannot be opened.',
     );
     expect(store.errorField).toBe('');
     expect(store.doc).toBe(before);
@@ -4132,7 +4132,7 @@ describe('server data', () => {
       store.generate({ kind: 'topology', name: 'core' }),
     ).resolves.toBeNull();
     expect(store.error).toBe(
-      'Could not import the diagram. The server sent a diagram that Builder cannot open.',
+      'Could not import the diagram. The server sent a diagram that cannot be opened.',
     );
     expect(store.doc).toBe(before);
   });
@@ -5380,7 +5380,10 @@ describe('the diagram of a topology read from its Builder file', () => {
       422,
       'Builder file /srv/plant.builder.json is outside /phenix, the directory that phēnix reads Builder files from.',
     ],
-    [413, 'Builder file /phenix/plant.builder.json is larger than 5 MiB.'],
+    [
+      413,
+      'Builder file /phenix/plant.builder.json is larger than the 5 MiB limit.',
+    ],
     [
       422,
       'Builder file /phenix/plant.builder.json is not a valid Builder document. Upload it in Builder to see why.',

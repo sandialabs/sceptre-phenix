@@ -317,10 +317,10 @@ If more than one tab holds unsaved changes, for example after offline work,
 Builder can save only one tab's changes, so it opens the
 `Choose Which Changes to Save` dialog:
 
-1. Under `Version to Save`, choose a version, for example "This tab: 1
+1. Under `Changes to Save`, choose a tab, for example "This tab: 1
    change, last at Sep 29, 2026, 1:01:26 PM". `Download` saves this tab's
    version as a file.
-2. Click `Save this version`.
+2. Click `Use this choice`.
 
 Builder saves each other version as a new draft with " (local copy)" after
 its name, and the tab with that version switches to it. `Decide later` closes

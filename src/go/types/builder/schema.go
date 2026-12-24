@@ -52,7 +52,7 @@ func Schema() (map[string]any, error) {
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = SchemaURI
-	root[keyTitle] = "phenix Builder document"
+	root[keyTitle] = "phēnix Builder Document"
 	root[keyDescription] = "One Builder diagram: its nodes, networks and connections, and how the canvas shows them. " +
 		"Builder saves, downloads and uploads it."
 	root["$defs"] = defs

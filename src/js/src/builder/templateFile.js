@@ -207,7 +207,7 @@ function exportedMessage(
 
   if (missing.length) {
     parts.push(
-      `It does not carry ${missing.length === 1 ? 'the custom icon' : 'the custom icons'} ${listOf(missing)}, which the server's icon library does not have.`,
+      `It does not carry ${missing.length === 1 ? 'the custom icon' : 'the custom icons'} ${listOf(missing)}, because the server's icon library does not have ${missing.length === 1 ? 'it' : 'them'}.`,
     );
   }
 
@@ -422,7 +422,7 @@ export function parseTemplateFile(text) {
   } catch (error) {
     return refuse(
       error instanceof AliasError
-        ? 'Builder does not support YAML aliases (*name). Replace each alias with the value it repeats. Then import the file again.'
+        ? 'YAML aliases (*name) are not supported. Replace each alias with the value it repeats. Then import the file again.'
         : `The file is neither JSON nor YAML: ${error.message}`,
     );
   }
@@ -474,11 +474,11 @@ export function importProblem(library, adding) {
   const collections = limits.collections ?? 50;
 
   if (held(library?.items) + adding > templates) {
-    return `The library can hold at most ${templates} templates, and this file would exceed that. Delete some templates first.`;
+    return `The library can have at most ${templates} templates, and this file would exceed that. Delete some templates first.`;
   }
 
   return held(library?.collections) >= collections
-    ? `The library has ${collections} collections, the most it can hold. Delete a collection first.`
+    ? `The library can have at most ${collections} collections. Delete a collection first.`
     : '';
 }
 

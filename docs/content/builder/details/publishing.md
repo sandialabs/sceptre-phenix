@@ -159,7 +159,7 @@ experiment has no scenario.
 Publish refuses before it writes anything when a listed scenario doesn't
 exist or you can't read it ("Scenario NAME does not exist."), or when you
 can't update a scenario whose annotation needs the topology. For a scenario
-that shows "Not found on the server" in the `Scenarios` dialog, clear its
+that shows "Not on this server" in the `Scenarios` dialog, clear its
 box and click `Save scenarios`, or store it again.
 
 The `Scenarios` dialog writes its changes to Scenario configs at once, and

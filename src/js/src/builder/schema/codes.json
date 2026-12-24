@@ -161,7 +161,7 @@
   },
   "draft.limit": {
     "severity": "error",
-    "description": "The server has 2000 drafts, which is the limit. Delete some, or run Clean up in the settings."
+    "description": "The server has 2000 drafts, which is the limit. Delete some, or select Clean up in Builder Settings."
   },
   "draft.snapshot.current": {
     "severity": "error",

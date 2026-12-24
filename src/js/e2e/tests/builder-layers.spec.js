@@ -225,7 +225,7 @@ test.describe('the Layers tab', () => {
       // Cancel asks first, as the copy changed.
       await dialog.getByTestId('layers-cancel').click();
       const confirm = page.getByTestId('builder-confirm');
-      await expect.soft(confirm).toHaveAccessibleName('Close Without Saving?');
+      await expect.soft(confirm).toHaveAccessibleName('Discard Your Changes?');
       await confirm.getByTestId('confirm-cancel').click();
 
       // Save writes a node matcher typed just before it, with no Tab.
@@ -524,7 +524,7 @@ test.describe('the Layers tab', () => {
     );
     await expect
       .soft(builder.inspector.getByTestId('inspector-layers-link'))
-      .toHaveText(`From layer set ${name}, version 1.`);
+      .toHaveText(`Linked to layer set ${name}, version 1.`);
 
     await builder.backToDrafts();
     await tab.tab.click();

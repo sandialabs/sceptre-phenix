@@ -535,7 +535,7 @@ describe('the dialog as it opens', () => {
 
   test('the sentence for a topology that is no longer offered names it', () => {
     expect(notAvailable('water')).toBe(
-      'Topology water is not available to import. It does not exist, or you do not have permission to read it.',
+      'Topology water is not available to import. It does not exist, or your role cannot read it.',
     );
   });
 });

@@ -707,7 +707,7 @@ test.describe('Builder persistence', () => {
       await expect
         .soft(builder.saveState)
         .toContainText(
-          'Could not save your last change. The document is not valid. Fix the diagram to save it again.',
+          'Could not save your last change. The document is not valid. Saving resumes when you fix the diagram.',
         );
       await page.clock.runFor(1000);
       await expect.soft(builder).toHaveAnnounced('The document is not valid.');
@@ -1467,7 +1467,7 @@ test.describe('Builder persistence', () => {
         await expect
           .soft(builder.saveState)
           .toHaveText('1 change not saved yet. Choose which changes to save.');
-        const group = dialog.getByRole('group', { name: 'Version to Save' });
+        const group = dialog.getByRole('group', { name: 'Changes to Save' });
         await expect(group.getByRole('radio')).toHaveCount(2);
         const mine = group.getByRole('radio', {
           name: /^This tab: 1 change, last at \S.*\d/,
@@ -1493,7 +1493,7 @@ test.describe('Builder persistence', () => {
       await test.step("the other tab's changes chosen, they are saved, and this tab's go to a new draft", async () => {
         const dialog = choice(builder);
         await dialog.getByRole('radio', { name: /^Another tab/ }).check();
-        await dialog.getByRole('button', { name: 'Save this version' }).click();
+        await dialog.getByRole('button', { name: 'Use this choice' }).click();
         await expect(dialog).toBeHidden({ timeout: 20000 });
         await expect(choice(other)).toBeHidden();
         await expectServerCounts(builder, draft, { devices: 2 });

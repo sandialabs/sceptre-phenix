@@ -2841,7 +2841,7 @@ test.describe('Builder inspector', () => {
     await expect
       .soft(layer)
       .toHaveAccessibleDescription(
-        'The By layer layout puts higher layer IDs above lower ones.',
+        'The By layer layout puts the highest layer ID at the top.',
       );
     await expect
       .soft(layer.locator('option'))

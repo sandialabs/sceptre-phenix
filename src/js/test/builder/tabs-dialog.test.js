@@ -161,7 +161,7 @@ describe('Download', () => {
     await flushPromises();
 
     expect(wrapper.get('[role="status"]').text()).toBe(
-      'This browser no longer holds these changes.',
+      'These changes are no longer in this browser.',
     );
   });
 

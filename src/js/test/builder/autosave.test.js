@@ -1866,7 +1866,7 @@ describe('refused snapshots', () => {
 
     expect(state.status).toBe('error');
     expect(describeState(state)).toBe(
-      'Could not save your last change. Duplicate hostname "node-2". Fix the diagram to save it again.',
+      'Could not save your last change. Duplicate hostname "node-2". Saving resumes when you fix the diagram.',
     );
     expect(describeState(state)).not.toMatch(/e11aa62f/);
     // Sending it again cannot help, so Retry saving is not offered.

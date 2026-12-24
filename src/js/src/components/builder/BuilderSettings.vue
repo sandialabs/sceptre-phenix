@@ -39,7 +39,7 @@
           </label>
         </div>
         <p id="settings-theme-hint" class="builder-hint">
-          System follows your device’s light or dark appearance.
+          System follows the light or dark appearance of your operating system.
         </p>
       </fieldset>
       <div class="builder-field">
@@ -53,8 +53,8 @@
           Nothing animates, pan and zoom included.
           {{
             systemReducesMotion
-              ? 'Your device asks for reduced motion, so motion is reduced either way.'
-              : 'Motion is also reduced whenever your device asks for it.'
+              ? 'Your operating system asks for reduced motion, so motion is reduced either way.'
+              : 'Motion is also reduced whenever your operating system asks for it.'
           }}
         </p>
       </div>
@@ -328,7 +328,7 @@
         </builder-busy-button>
         <p id="settings-cleanup-hint" class="builder-hint">
           Deletes the published, unchanged drafts of all users, and stored data
-          that nothing uses. Published topologies stay. The server stores at
+          that nothing uses. Published topologies stay. The server can have at
           most {{ MAX_DRAFTS }} drafts.
         </p>
       </div>
@@ -601,7 +601,7 @@
     const drafts = n === 1 ? 'a draft' : `${n} drafts`;
     const have = n === 1 ? 'has' : 'have';
 
-    return `Clean up deleted nothing, because ${drafts} that it would delete ${have} changes in this browser that are not saved yet. Wait for the saves to finish, and try again.`;
+    return `Clean up deleted nothing, because ${drafts} that it would delete ${have} unsaved changes in this browser. Wait for the saves to finish, and try again.`;
   }
 
   async function runCleanup() {

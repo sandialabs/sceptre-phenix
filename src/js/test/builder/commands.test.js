@@ -509,7 +509,7 @@ describe('availability', () => {
     const published = context({ store: { published: { id: 'p1' } } });
 
     expect(availability('draft.duplicate', published)).toBe(
-      'A published diagram has no draft to duplicate. Select Edit first.',
+      'A published diagram has no draft to duplicate. Select Edit as a draft first.',
     );
 
     // On the drafts page it asks which draft, and offers no published

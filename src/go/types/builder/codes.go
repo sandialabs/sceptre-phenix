@@ -843,7 +843,7 @@ var codeRegistry = []CodeInfo{
 	{CodeDraftStale, SeverityError, "The If-Match entity tag names a version of the draft that is no longer current."},
 	{CodeDraftConflict, SeverityError, "The draft changed while the server handled the request. Read the draft again and retry."},
 	{CodeDraftSnapshotCurrent, SeverityError, "A request cannot delete the current snapshot of a draft."},
-	{CodeDraftLimit, SeverityError, "The server has 2000 drafts, which is the limit. Delete some, or run Clean up in the settings."},
+	{CodeDraftLimit, SeverityError, "The server has 2000 drafts, which is the limit. Delete some, or select Clean up in Builder Settings."},
 
 	{CodeImportNameInvalid, SeverityError, "The new topology name of a copy or a combined import is not a config name."},
 	{CodeImportNameSource, SeverityError, "The new topology name of a copy or a combined import is the imported topology's own name."},

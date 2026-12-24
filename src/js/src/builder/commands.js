@@ -2281,8 +2281,8 @@ export const COMMANDS = [
     label: ({ view }) => (view.focusMode ? 'Exit focus mode' : 'Focus mode'),
     detail: ({ view }) =>
       view.focusMode
-        ? 'Show the phēnix navigation bar again'
-        : 'Hide the phēnix navigation bar and fill the screen',
+        ? 'Show the navigation bar again'
+        : 'Hide the navigation bar and fill the screen',
     run: ({ view }) => view.toggleFocusMode(),
   },
   theme('system', 'System'),
@@ -2435,7 +2435,7 @@ export const COMMANDS = [
       if (viewOf(ctx) === 'editor') {
         return (
           !ctx.store.published ||
-          'A published diagram has no draft to duplicate. Select Edit first.'
+          'A published diagram has no draft to duplicate. Select Edit as a draft first.'
         );
       }
 

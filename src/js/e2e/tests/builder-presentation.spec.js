@@ -2118,7 +2118,7 @@ test(
         .toHaveText(/^\s*Server Icons \(\d+\)\s*$/);
       await expect
         .soft(icons.usage)
-        .toHaveText(/^\s*The library holds \d+ of 2000 icons\.\s*$/);
+        .toHaveText(/^\s*The library has \d+ of 2000 icons\.\s*$/);
       // The diagram carries no copy of an icon.
       await expect
         .soft(icons.dialog.getByTestId('icon-diagram-list'))
@@ -2872,7 +2872,7 @@ test('a copy of a custom icon a diagram carries is removed and undone, copied wi
       buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
     });
     await expect(icons.error).toHaveText(
-      'The image file is larger than 5 MiB.',
+      'The image file is larger than the 5 MiB limit.',
     );
     await expect.soft(icons.uploadName).toHaveCount(0);
 
@@ -3504,7 +3504,7 @@ test('the Icons tab shows and counts the built-in icons, which cannot be deleted
           text.trim().replace(new RegExp(`\\b${total}\\b`), 'N'),
         );
       })
-      .toEqual(['Icons (N)', 'The library holds N of 2000 icons.']);
+      .toEqual(['Icons (N)', 'The library has N of 2000 icons.']);
 
     await show.selectOption('builtin');
     await expect(list).toBeVisible();

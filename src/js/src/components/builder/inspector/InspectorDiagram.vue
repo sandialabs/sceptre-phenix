@@ -391,13 +391,13 @@
     switch (status) {
       case 'linked':
       case 'unknown':
-        return `From layer set ${name}, version ${source.version}.`;
+        return `Linked to layer set ${name}, version ${source.version}.`;
       case 'changed':
-        return `From layer set ${name}, version ${source.version}, with changes in this diagram.`;
+        return `Linked to layer set ${name}, version ${source.version}, with changes in this diagram.`;
       case 'update':
         return `Layer set ${name} has a newer version, ${set.version}. This diagram has version ${source.version}.`;
       case 'missing':
-        return `From layer set ${name}, which is not on this server.`;
+        return `Linked to layer set ${name}, which is not on this server.`;
       default:
         return '';
     }
@@ -523,8 +523,8 @@
   const PROBLEMS = {
     forbidden:
       'Your role cannot read this scenario, so its apps are not shown.',
-    missing: 'The server has no scenario of this name.',
-    invalid: 'The server has no scenario of this name.',
+    missing: 'This scenario is not on this server.',
+    invalid: 'This scenario is not on this server.',
   };
 
   // Each listed scenario with the apps to list and their counts, or what

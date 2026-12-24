@@ -1364,7 +1364,7 @@ describe('publish result', () => {
   test('describes success, partial failure and failure differently', () => {
     expect(describePublishResult({ ok: true })).toMatch(/succeeded/i);
     expect(describePublishResult({ ok: false, partial: true })).toMatch(
-      /publish wrote some configs/i,
+      /it wrote some configs/i,
     );
     expect(describePublishResult({ ok: false, partial: false })).toMatch(
       /it wrote no configs/i,
@@ -1376,7 +1376,7 @@ describe('publish result', () => {
     expect(
       describePublishResult({ ok: false, partial: true, retry: true }),
     ).toBe(
-      'Published with failures. Publish wrote some configs. Publish again with the same choices to finish. The server skips the stages that are already done.',
+      'Publish finished with failures. It wrote some configs. Publish again with the same choices to finish. The server skips the stages that are already done.',
     );
     expect(
       describePublishResult({ ok: false, partial: true, retry: false }),

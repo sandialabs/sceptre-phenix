@@ -213,7 +213,7 @@ describe('the palette’s device templates', () => {
     expect(plus).toContain('aria-disabled="true"');
     expect(whyOf(html)).toEqual([
       'hidden',
-      'This diagram has 50 templates, the most it can hold.',
+      'A diagram can have at most 50 templates.',
     ]);
   });
 });
@@ -258,7 +258,7 @@ describe('the template editor', () => {
       /<label for="template-description"[^>]*>Template Description<\/label>/,
     );
     expect(textOf(html)).toContain(
-      'Shown as a tooltip in Nodes & Templates. Nodes made from the template do not get it.',
+      'Shown as a tooltip under Templates. Nodes made from the template do not get it.',
     );
 
     // The Inspector itself, in its template variant, named by the heading.
@@ -423,12 +423,12 @@ describe('the template commands', () => {
 
     expect(availability(command, readOnly)).toBe(READ_ONLY);
     expect(availability(command, full)).toBe(
-      'This diagram has 50 templates, the most it can hold.',
+      'A diagram can have at most 50 templates.',
     );
     expect(runCommand(command, full)).toBe(false);
     expect(full.view.openDialog).not.toHaveBeenCalled();
     expect(full.store.announce).toHaveBeenCalledWith(
-      'This diagram has 50 templates, the most it can hold.',
+      'A diagram can have at most 50 templates.',
     );
   });
 

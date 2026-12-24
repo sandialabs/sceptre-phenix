@@ -521,7 +521,7 @@ test.describe('Builder packages', () => {
       await dialog.getByTestId('download-package-discard').click();
       await expect(dialog.getByTestId('download-package-held')).toHaveCount(0);
       await expect(dialog.getByRole('status')).toHaveText(
-        'Did not save the package.',
+        'The package was not downloaded.',
       );
       await expect(dialog.getByTestId('download-package')).toBeFocused();
 

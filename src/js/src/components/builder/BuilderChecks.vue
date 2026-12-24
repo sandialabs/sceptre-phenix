@@ -60,8 +60,8 @@
         Preflight
       </h3>
       <p class="builder-hint">
-        Checks the saved draft against this phēnix server and its cluster, and
-        starts or changes nothing.
+        Checks the saved draft against this phēnix server and its cluster. It
+        does not start or change anything.
       </p>
 
       <fieldset class="builder-field builder-preflight__checks">

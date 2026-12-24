@@ -730,7 +730,7 @@ export function paletteTemplateGroups(doc, library = null) {
 /** Why a diagram takes no further template, or '' when it does. */
 export function templatesFull(doc) {
   return (doc?.templates || []).length >= MAX_TEMPLATES
-    ? `This diagram has ${MAX_TEMPLATES} templates, the most it can hold.`
+    ? `A diagram can have at most ${MAX_TEMPLATES} templates.`
     : '';
 }
 
@@ -889,7 +889,7 @@ export function copyProblem(library, adding) {
   ).length;
 
   return held + adding > max
-    ? `The library can hold at most ${max} templates. Delete some first.`
+    ? `The library can have at most ${max} templates. Delete some first.`
     : '';
 }
 

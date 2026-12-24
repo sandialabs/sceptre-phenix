@@ -1843,7 +1843,7 @@ func TestBuilderDraftLimit(t *testing.T) {
 		t.Errorf("POST /builder/drafts past the limit: code = %q, want %q", refusal.Code, bdoc.CodeDraftLimit)
 	}
 
-	if want := "Clean up in Builder settings"; !strings.Contains(refusal.Message, want) {
+	if want := "Clean up in Builder Settings"; !strings.Contains(refusal.Message, want) {
 		t.Errorf("POST /builder/drafts past the limit: message = %q, want it to name %q", refusal.Message, want)
 	}
 

@@ -122,7 +122,7 @@ export function bulkDoneMessage(n, noun, plural, done) {
 
 /** The text of the one confirmation for the deletion of several drafts. */
 export function draftsDeleteMessage(names) {
-  return `${describeNames(names)}. This will delete the drafts and their histories. You cannot undo this.`;
+  return `This will delete ${describeNames(names)}, with their histories. You cannot undo this.`;
 }
 
 /**
@@ -130,7 +130,7 @@ export function draftsDeleteMessage(names) {
  * topologies.
  */
 export function topologiesDeleteMessage(names) {
-  return `${describeNames(names)}. This will delete the topologies from phēnix. Drafts and experiments made from them are not changed.`;
+  return `This will delete ${describeNames(names)} from phēnix. Drafts and experiments made from them are not changed.`;
 }
 
 /**

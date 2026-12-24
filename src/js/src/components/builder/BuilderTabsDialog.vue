@@ -8,13 +8,13 @@
     data-testid="tabs-choice"
     @close="$emit('close')">
     <p id="tabs-choice-message">
-      More than one tab has unsaved changes to this draft. Only one version can
-      be saved to it, and the others become new drafts.
+      More than one tab has unsaved changes to this draft. Only the changes of
+      one tab can be saved to it, and the others become new drafts.
     </p>
 
     <form ref="form" @submit.prevent="choose">
       <fieldset class="builder-field">
-        <legend>Version to Save</legend>
+        <legend>Changes to Save</legend>
         <div
           v-for="row in rows"
           :key="row.id"
@@ -55,7 +55,7 @@
           data-testid="tabs-choice-save"
           :busy="busy"
           :disabled="!picked">
-          Save this version
+          Use this choice
         </builder-busy-button>
       </div>
     </form>
@@ -177,7 +177,7 @@
 
     status.value = file
       ? `Downloaded ${download(file)}.`
-      : 'This browser no longer holds these changes.';
+      : 'These changes are no longer in this browser.';
   }
 
   function choose() {

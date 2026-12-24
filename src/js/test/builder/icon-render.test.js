@@ -470,7 +470,7 @@ describe('the Custom Icons dialog', () => {
 
     expect(textOf(html)).toContain('Server Icons (2)');
     // The count is of the server icons only, as the list is.
-    expect(textOf(html)).toContain('The library holds 2 of 2000 icons.');
+    expect(textOf(html)).toContain('The library has 2 of 2000 icons.');
     expect(shown(rows[0])).toBe(
       'hmi Uploaded by alice · 1 × 1 pixels, 0.1 KiB · also named old-hmi Use Rename',
     );

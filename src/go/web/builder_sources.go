@@ -574,7 +574,7 @@ func (b *builderAPI) storedSource(
 
 // errBuilderIncludeForbidden is the include loader's refusal of a topology
 // the caller may not read.
-var errBuilderIncludeForbidden = errors.New("you do not have permission to read it")
+var errBuilderIncludeForbidden = errors.New("your role cannot read it")
 
 // includedTopologyLoader resolves includeTopologies from the config store only, with the stored source authorization.
 // The Builder never reads a file that an include names, although phenix accepts one.

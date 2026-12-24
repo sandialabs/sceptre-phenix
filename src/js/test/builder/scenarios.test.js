@@ -216,7 +216,7 @@ describe('readScenarioText', () => {
       error: 'The scenario config must be a YAML object.',
     });
     expect(readScenarioText('a: &x 1\nb: *x').error).toMatch(
-      /^Builder does not support YAML aliases \(\*name\)\./,
+      /^YAML aliases \(\*name\) are not supported\./,
     );
   });
 
@@ -265,13 +265,13 @@ describe('readScenarioText', () => {
 describe('scenarioErrorText', () => {
   test('says what a refusal means', () => {
     expect(scenarioErrorText(refused(403), 'read scenario plant')).toBe(
-      'You do not have permission to read scenario plant.',
+      'Your role cannot read scenario plant.',
     );
     expect(scenarioErrorText(refused(401), 'read scenario plant')).toBe(
       'Could not read scenario plant. Your session has ended. Log in again.',
     );
     expect(scenarioErrorText(refused(404), 'read scenario plant')).toBe(
-      'Could not read scenario plant. The server does not have this scenario.',
+      'Could not read scenario plant. This scenario is not on this server.',
     );
     expect(scenarioErrorText(new Error('Network'), 'read scenario plant')).toBe(
       'Could not read scenario plant. Could not reach the server. Check the connection and try again.',

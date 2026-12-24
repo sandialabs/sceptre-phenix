@@ -1894,7 +1894,7 @@ test('a partial publication lists the failed stage, says how to finish it and le
   const summary = result.getByTestId('publish-summary');
   // The summary says how to finish, and the issues do not repeat it.
   await expect(summary).toHaveText(
-    `Published with failures. Publish wrote some configs. ${RETRY_ADVICE}`,
+    `Publish finished with failures. It wrote some configs. ${RETRY_ADVICE}`,
   );
   await expect.soft(summary).toBeFocused();
   expect(await stageStatuses(page)).toEqual({

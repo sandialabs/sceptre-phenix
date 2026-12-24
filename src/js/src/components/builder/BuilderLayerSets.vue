@@ -4,8 +4,7 @@
   <div ref="rootEl" class="builder-layer-sets" data-testid="layer-sets-tab">
     <p class="builder-layer-sets__note">
       A layer set is a list of layers that every user of this server can use. In
-      a diagram, Edit layers… applies a copy of a set. A layer can have node
-      matchers, which put devices at the layer by their fields.
+      a diagram, Edit layers… applies a copy of a set.
     </p>
 
     <div class="builder-layer-sets__actions">
@@ -751,7 +750,7 @@
         );
 
         return bulkOutcome(results, (caught) =>
-          `Could not save the file. ${caught?.message || ''}`.trim(),
+          `Could not download the file. ${caught?.message || ''}`.trim(),
         ).failures;
       },
     );

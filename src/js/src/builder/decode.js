@@ -748,7 +748,7 @@ export function parseImport(text, options = {}) {
         ok: false,
         code: 'aliases',
         error:
-          'Builder does not support YAML aliases (*name). Replace each alias with the value it repeats. Then upload the document again.',
+          'YAML aliases (*name) are not supported. Replace each alias with the value it repeats. Then upload the document again.',
       };
     }
 

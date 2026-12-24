@@ -459,7 +459,7 @@ describe('placing a template of the library', () => {
     expect(withLinkedCopy(full, plc())).toEqual({
       doc: full,
       template: null,
-      full: `This diagram has ${MAX_TEMPLATES} templates, the most it can hold.`,
+      full: `A diagram can have at most ${MAX_TEMPLATES} templates.`,
     });
   });
 });
@@ -482,7 +482,7 @@ describe('the links in the store', () => {
     store.setDocument(sampleDocument().doc);
   });
 
-  // The library holds `version` of the PLC template from now on.
+  // The library has `version` of the PLC template from now on.
   async function libraryAt(version) {
     api.listTemplates.mockResolvedValue({
       templates: [plc(version)],
@@ -537,7 +537,7 @@ describe('the links in the store', () => {
     expect(store.doc.templates).toHaveLength(MAX_TEMPLATES);
     expect(store.history.undoLabel()).toBe('Added device');
     expect(store.announcement).toBe(
-      `Added device. This diagram has ${MAX_TEMPLATES} templates, the most it can hold. The device has no link to template PLC.`,
+      `Added device. A diagram can have at most ${MAX_TEMPLATES} templates. The device has no link to template PLC.`,
     );
     expect(store.notice?.text).toBe(store.announcement);
   });
@@ -753,7 +753,7 @@ describe('what the Node Templates tab lists', () => {
     // The server's templates do not count.
     expect(copyProblem({ ...lib, limits: { templates: 3 } }, 1)).toBe('');
     expect(copyProblem({ ...lib, limits: { templates: 3 } }, 2)).toBe(
-      'The library can hold at most 3 templates. Delete some first.',
+      'The library can have at most 3 templates. Delete some first.',
     );
     expect(copiedMessage([listed('plc')])).toBe(
       'Added a copy of PLC to the library.',

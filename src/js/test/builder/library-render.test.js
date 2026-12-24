@@ -1068,7 +1068,7 @@ describe('the notice of the diagram’s templates in the Inspector', () => {
       'Template Updates',
     );
     expect(textOf(element(section, 'inspector-template-links-summary'))).toBe(
-      'The library has a newer version of 2 templates in this diagram. Devices made from these templates do not change.',
+      'The library has a newer version of 2 templates in this diagram. Devices made from these templates are not changed.',
     );
 
     const [plc, hmi] = ids(section);
@@ -1098,7 +1098,7 @@ describe('the notice of the diagram’s templates in the Inspector', () => {
     const [plc, hmi] = ids(section);
 
     expect(textOf(element(section, 'inspector-template-links-summary'))).toBe(
-      'The library has a newer version of 1 template in this diagram. 1 template is no longer in the library or on the server. Devices made from these templates do not change.',
+      'The library has a newer version of 1 template in this diagram. 1 template is no longer in the library or on the server. Devices made from these templates are not changed.',
     );
     expect(
       textOf(element(section, `inspector-template-link-text-${plc}`)),

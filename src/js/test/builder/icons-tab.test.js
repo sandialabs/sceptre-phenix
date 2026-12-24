@@ -199,7 +199,7 @@ describe('the Icons tab', () => {
     expect(html).toContain('data-testid="icons-tab-file"');
     // The usage counts the built-in icons too.
     expect(textOf(html)).toContain(
-      `The library holds ${builtinIcons().length + 2} of 2000 icons.`,
+      `The library has ${builtinIcons().length + 2} of 2000 icons.`,
     );
     // The status and error regions are there, empty, from the start.
     expect(html).toMatch(

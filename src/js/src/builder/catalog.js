@@ -169,7 +169,7 @@ export const PALETTE = [
     id: 'group',
     label: 'Group',
     iconKey: 'container',
-    hint: 'A box that holds other nodes',
+    hint: 'A box that contains other nodes',
   },
   // Drawings: shapes, icons and lines with no phenix semantics. Each of the
   // two figures of a shape is a separate entry, so each is one click away.

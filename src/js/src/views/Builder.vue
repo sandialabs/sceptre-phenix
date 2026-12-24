@@ -2753,7 +2753,7 @@
 
     if (!listed) {
       store.setError(
-        `Topology ${topology} does not exist, or you do not have permission to read it.`,
+        `Topology ${topology} does not exist, or your role cannot read it.`,
       );
 
       return;

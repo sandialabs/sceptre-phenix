@@ -225,7 +225,7 @@
           class="builder-button"
           data-testid="download-package-discard"
           @click="discardPackage">
-          Do not save
+          Do not download
         </button>
         <button
           ref="packageSaveButton"
@@ -234,7 +234,7 @@
           aria-describedby="download-package-held-summary download-package-warnings"
           data-testid="download-package-save"
           @click="savePackage">
-          Save package
+          Download package
         </button>
       </div>
     </div>
@@ -354,7 +354,7 @@
   const packageHeldSummary = computed(() => {
     const warnings = packageHeld.value?.warnings.length || 0;
 
-    return `The package names ${count(warnings, 'item')} it does not carry. Save it anyway?`;
+    return `The package names ${count(warnings, 'item')} it does not carry. Download it anyway?`;
   });
 
   // Whether the dialog was closed. A package the server sends after that is
@@ -498,7 +498,7 @@
   function discardPackage() {
     packageHeld.value = null;
     packageButton.value?.focus();
-    status.set('Did not save the package.');
+    status.set('The package was not downloaded.');
   }
 
   // The image is made after the ring shows, as it holds the page for a
@@ -581,7 +581,7 @@
     }
 
     if (problem === 'missing' || problem === 'invalid') {
-      return `the server has no scenario ${name}`;
+      return `scenario ${name} is not on this server`;
     }
 
     return `could not read scenario ${name}`;

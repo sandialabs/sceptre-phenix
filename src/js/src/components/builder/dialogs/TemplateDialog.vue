@@ -66,8 +66,8 @@
             "
             data-testid="template-description" />
           <p id="template-description-hint" class="builder-hint">
-            Shown as a tooltip in Nodes &amp; Templates. Nodes made from the
-            template do not get it.
+            Shown as a tooltip under Templates. Nodes made from the template do
+            not get it.
           </p>
         </div>
       </form>

@@ -346,8 +346,8 @@ Disk `images`, each with its devices in `usedBy`, come with
 `Scenario configs` and `Disk-image requirements` ticked.
 
 If a config doesn't exist, or your role can't read it, the package lists it
-but doesn't carry it, and the dialog names it: click `Save package` or
-`Do not save`. A carried config has no creation and update times, and no
+but doesn't carry it, and the dialog names it: click `Download package` or
+`Do not download`. A carried config has no creation and update times, and no
 `builder-*` annotations. The list holds at most 1000 entries of each kind,
 each at most 4096 bytes with no control characters, and the dialog names any
 entry it leaves out, with its [error code](../reference.md#error-codes).

@@ -365,7 +365,7 @@ fields with errors.
 | Group | Setting | Default | What it does |
 |---|---|---|---|
 | Appearance | `Theme` | `System` | `System`, `Light` or `Dark` (see [Themes](#themes)). |
-| Appearance | `Reduce motion` | Off | The canvas pans and zooms at once, and nothing animates. Motion is also reduced when your device asks for it. |
+| Appearance | `Reduce motion` | Off | The canvas pans and zooms at once, and nothing animates. Motion is also reduced when your operating system asks for it. |
 | Canvas | `Default Layout` | `ELK layered` | The layout for a draft whose layout menu says `Default` (see [Layouts](diagrams.md#layouts)). The draft then keeps that layout. |
 | Canvas | `Show the minimap` | On | Shows the minimap when a diagram opens. |
 | Canvas | `Show node icons` | On | Shows the icons of devices, switches and groups on the canvas and in PNG, SVG and draw.io downloads. |
@@ -418,7 +418,7 @@ editor, and ends when you use its button or keys, or leave Builder.
 
 ## Themes
 
-`System` follows the light or dark appearance of your device. Each click of
+`System` follows the light or dark appearance of your operating system. Each click of
 the theme button picks the next theme. On a device with a light appearance,
 the order is System, Dark, Light; on a dark one, it's System, Light, Dark.
 `Theme` in [Settings](#settings) sets the same choice.

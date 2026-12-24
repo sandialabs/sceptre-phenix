@@ -33,7 +33,7 @@ func TemplateFileSchema() (map[string]any, error) {
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = TemplateFileSchemaURI
-	root[keyTitle] = "phenix Builder template file"
+	root[keyTitle] = "phēnix Builder Template File"
 	root[keyDescription] = "One collection of Builder device templates. Builder exports and imports it, and phēnix " +
 		"reads it from its template directory at start."
 	root["$defs"] = defs

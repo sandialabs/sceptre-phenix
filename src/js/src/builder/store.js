@@ -3837,7 +3837,7 @@ export const useBuilderStore = defineStore('builder', {
       if (error instanceof DocumentError) {
         const reason = error.message.trim().replace(/\.$/, '');
 
-        return `Could not ${action}. The server sent a diagram that Builder cannot open${reason ? `: ${reason}` : ''}.`;
+        return `Could not ${action}. The server sent a diagram that cannot be opened${reason ? `: ${reason}` : ''}.`;
       }
 
       const kind = classifyError(error);

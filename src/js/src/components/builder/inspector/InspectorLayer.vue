@@ -191,7 +191,7 @@
     document.getElementById(props.ids.select)?.focus();
   }
 
-  const hint = 'The By layer layout puts higher layer IDs above lower ones.';
+  const hint = 'The By layer layout puts the highest layer ID at the top.';
 </script>
 
 <style scoped>
