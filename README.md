@@ -146,6 +146,23 @@ phenix topology network-segments water-plant -o json
 
 See [phenix topology](https://phenix.sceptre.dev/latest/cli/topology/) for the output and the REST API.
 
+## 🤖 AI Agents
+
+The [`skills/`](skills/) directory has two [agent skills](https://agentskills.io), `phenix` and `phenix-image`, that teach an AI coding agent to use phēnix. Install them with the GitHub CLI (2.90 or later), for Claude Code or another agent:
+
+```bash
+gh skill install sandialabs/sceptre-phenix phenix --agent claude-code --scope user
+gh skill install sandialabs/sceptre-phenix phenix-image --agent claude-code --scope user
+```
+
+Or install both as a Claude Code plugin:
+
+```text
+/plugin install phenix --marketplace sandialabs/sceptre-phenix
+```
+
+[AI Agents](https://phenix.sceptre.dev/latest/ai-agents/) in the documentation has the other ways to install, how to match the skills to your phēnix version, and how to give an agent safe access.
+
 ## 🛠️ Local Development
 
 If you wish to build and run the services locally without Docker, follow these steps.
@@ -385,7 +402,7 @@ phenix settings set log.level debug
 # Revert a setting to default
 phenix settings unset log.level
 
-# Reset all settings
+# Reset all settings (deletes the config file)
 phenix settings unset --all
 ```
 
@@ -473,7 +490,7 @@ changes, file deletion, ...) as `AUDIT` records with ECS fields through
 
 ### ⚠️ Gotchas & Troubleshooting
 
-* **Do NOT delete `config.yaml`**: If you delete the config file while phēnix is running, the file watcher breaks. Use `phenix settings unset <key>` instead: `phenix settings unset --all` also deletes the file.
+* **Do NOT delete `config.yaml`**: If you delete the config file while `phenix ui` is running, its file watcher stops until `phenix ui` restarts. `phenix settings unset --all` also deletes the file, so on a running server, unset each setting with `phenix settings unset <key>`.
 * **Tracebacks**: In Python, standard `print(e)` or `traceback.print_exc()` writes raw text to stderr, which breaks the JSON parser. Always use `logger.exception()`.
 * **Timestamps**: Ensure timestamps are consistent. The core now enforces `2006-01-02 15:04:05.000` format for file logs for easier reading.
 

@@ -12,7 +12,7 @@ nvm install 24
 nvm use 24
 ```
 
-Run `npm install` afterwards to install all modules defined in `package.json`
+Run `npm ci` afterwards to install the modules that `package-lock.json` pins.
 
 ## Useful commands
 
@@ -45,7 +45,8 @@ npm run test
 ```
 
 Browser tests are a separate Playwright project and need a running
-`phenix ui` (see `e2e/README.md`):
+`phenix ui` (see [Running locally](e2e/README.md#running-locally) for how to
+build and start one):
 
 ```bash
 cd e2e

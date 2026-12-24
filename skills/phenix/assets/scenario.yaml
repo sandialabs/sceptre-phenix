@@ -1,4 +1,4 @@
-# Scenario for examples/topology.yaml: a user app with per-host config plus
+# Scenario for assets/topology.yaml: a user app with per-host config plus
 # a default app (startup) given extra metadata for one host.
 # Create it with:  phenix config create scenario.yaml
 # Then:            phenix experiment create demo -t example -s example

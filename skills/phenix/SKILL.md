@@ -1,6 +1,6 @@
 ---
 name: phenix
-description: 'Operates phēnix (phenix), the CLI and web API that builds and runs cyber experiments and cyber ranges on minimega. Use when writing or debugging Topology, Scenario, or Experiment configs, when creating, starting, or troubleshooting an experiment or its VMs, when deploying a topology directory with `phenix workflow apply`, when calling the phenix REST API, when writing a `phenix-app-<name>` user app or a SCORCH component, or when running any `phenix` subcommand. Also use when the user mentions phenix, phēnix, or SCEPTRE.'
+description: 'Operates phēnix (phenix), the CLI and web API that builds and runs cyber experiments and cyber ranges on minimega. Use when writing or debugging Topology, Scenario, or Experiment configs, when creating, starting, or troubleshooting an experiment or its VMs, when deploying a topology directory with `phenix workflow apply`, when calling the phenix REST API, when writing a phenix user app (`phenix-app-*`) or a SCORCH component, or when running any `phenix` subcommand. Also use when the user mentions phenix, phēnix, or SCEPTRE.'
 license: GPL-3.0-only
 ---
 
@@ -49,8 +49,8 @@ Commands name a config as `<kind>/<name>`, such as `topology/foo`.
 | `User`, `Role` | `phenix.sandia.gov/v1` | Accounts and permissions |
 
 - A config with another `apiVersion` for its kind does not load.
-- [examples/topology.yaml](examples/topology.yaml) and
-  [examples/scenario.yaml](examples/scenario.yaml) are complete configs to
+- [assets/topology.yaml](assets/topology.yaml) and
+  [assets/scenario.yaml](assets/scenario.yaml) are complete configs to
   copy. The fields are in `https://phenix.sceptre.dev/latest/configuration/`
   and `https://phenix.sceptre.dev/latest/schema/`.
 - An experiment holds its own copy of the topology and the scenario. A later
@@ -85,6 +85,14 @@ such as `spec.nodes[general.hostname=plc1].hardware.memory=4096`.
 
 ## Gotchas
 
+- **Some commands reach past one experiment.** `all` in place of the name in
+  `phenix experiment start|stop|restart|reconfigure|delete|trigger` selects
+  every experiment, and `stop` has no `--dry-run`. `phenix config delete all`
+  also deletes the users and the roles. `phenix mm` gives minimega any command:
+  `nuke` and `clear all` destroy the VMs of every experiment, and `shell`,
+  `background`, and `mesh send` run commands on the cluster hosts. Run one of
+  these only when the user agrees, or when it only reads state, such as
+  `phenix mm vm info`.
 - **`experiment create -t` and `-s` take a config name or a file.** A value
   with a file extension is a file: phenix validates and stores it, then uses
   it. A value with no extension is the name of a stored config.

@@ -6,6 +6,7 @@
 *                       @GhostofGoes @cmulk @nblair2 @glattercj @activeshadow @jacdavi @mgaliar
 
 # Repository files
+/.agnix.toml            @GhostofGoes
 /.editorconfig          @GhostofGoes
 /.gitignore             @glattercj @GhostofGoes @activeshadow @cmulk
 /.yamllint.yml          @GhostofGoes
@@ -31,7 +32,9 @@
 /scripts/go-test-split.sh     @GhostofGoes
 /scripts/vuln-report.sh       @GhostofGoes
 /scripts/check-changelog.sh   @cmulk @nblair2 @GhostofGoes
+/scripts/check-agent-docs.py  @GhostofGoes
 /skills/                      @GhostofGoes @glattercj
+/.claude-plugin/              @GhostofGoes @glattercj
 
 # Containers
 /.dockerignore          @activeshadow @GhostofGoes @glattercj @jacdavi @cmulk

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
@@ -170,6 +171,64 @@ func TestFileServerWithoutAKeyHasNoAuth(t *testing.T) {
 	if got, _ := serveFileServer(t, h, fileServerGet("/nothing-here"), ""); got.Status != http.StatusNotFound {
 		t.Errorf("GET /nothing-here without a key = %d, want %d", got.Status, http.StatusNotFound)
 	}
+
+	got, _ = serveFileServer(t, h, fileServerGet("/"), "!!not base64!!")
+	if diff := cmp.Diff(fileServerAnswer{Status: http.StatusOK, Cookie: "cleared"}, got); diff != "" {
+		t.Errorf("GET / without a key, with an auth cookie that is not base64, mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// Without a JWT key, a POST of the sign-in form shows the form again with the
+// reason, and sets no cookie.
+func TestFileServerWithoutAKeyRefusesSignIn(t *testing.T) {
+	useFileServerAuth(t, "", "")
+
+	h := newFileServer(":0", "", "").Handler
+
+	got, body := serveFileServer(t, h, loginForm("alice", testPassword), "")
+	if got != (fileServerAnswer{Status: http.StatusOK}) || !strings.Contains(body, "sign-in is disabled") {
+		t.Errorf("POST /login without a key = %+v, want 200 with the reason and no cookie:\n%s", got, body)
+	}
+}
+
+// With a development key the file server signs no one in, as without a key:
+// each request is the user of the key, nothing goes to the sign-in page, and
+// the upload page has no logout link, also after an upload.
+func TestFileServerWithADevKeyHasNoSignIn(t *testing.T) {
+	const key = "dev|alice|global-admin"
+
+	useFileServerAuth(t, key, "")
+	useExperimentFilesDir(t, nil)
+
+	h := newFileServer(":0", key, "").Handler
+
+	got, body := serveFileServer(t, h, fileServerGet("/"), "")
+	if diff := cmp.Diff(fileServerAnswer{Status: http.StatusOK}, got); diff != "" {
+		t.Errorf("GET / with a dev key mismatch (-want +got):\n%s", diff)
+	}
+
+	if !strings.Contains(body, "Upload experiment files") || strings.Contains(body, "Logout") {
+		t.Errorf("GET / with a dev key body is not the upload page without a logout link:\n%s", body)
+	}
+
+	form, contentType := formUpload(t, "files", "notes.txt", "hello", "experiment", "test-experiment")
+
+	req := httptest.NewRequest(http.MethodPost, "/upload", bytes.NewReader(form))
+	req.Header.Set("Content-Type", contentType)
+
+	got, body = serveFileServer(t, h, req, "")
+	if diff := cmp.Diff(fileServerAnswer{Status: http.StatusOK}, got); diff != "" {
+		t.Errorf("POST /upload with a dev key mismatch (-want +got):\n%s", diff)
+	}
+
+	if !strings.Contains(body, "Uploaded 1 file(s) to test-experiment.") || strings.Contains(body, "Logout") {
+		t.Errorf("POST /upload with a dev key body is not the upload result without a logout link:\n%s", body)
+	}
+
+	got, _ = serveFileServer(t, h, fileServerGet("/"), "!!not base64!!")
+	if diff := cmp.Diff(fileServerAnswer{Status: http.StatusOK, Cookie: "cleared"}, got); diff != "" {
+		t.Errorf("GET / with a dev key and an auth cookie that is not base64 mismatch (-want +got):\n%s", diff)
+	}
 }
 
 // With a JWT key, a request without a session goes to the sign-in page; a
@@ -255,39 +314,44 @@ func TestFileServerSignInAndOut(t *testing.T) {
 
 // GET /logout revokes the session token that the auth cookie or header holds,
 // and the capture grants given under it, but no other session or grant. A
-// logout without a session, or with a bad one, only clears the cookie.
+// logout without a session, or with a bad one, only clears the cookie. With
+// sign-in off, a logout goes to the upload page, not to the sign-in page.
 func TestFileServerLogoutEndsTheSession(t *testing.T) {
 	toLogin := fileServerAnswer{Status: http.StatusSeeOther, Location: "/login", Cookie: "cleared"}
+	toIndex := fileServerAnswer{Status: http.StatusSeeOther, Location: "/", Cookie: "cleared"}
 
 	tests := map[string]struct {
 		jwtKey  string
 		cookie  func(session string) string
 		header  func(session string) string
+		want    fileServerAnswer
 		revoked bool
 	}{
 		"cookie": {
-			jwtKey: testJWTKey, cookie: tokenCookie, revoked: true,
+			jwtKey: testJWTKey, cookie: tokenCookie, want: toLogin, revoked: true,
 		},
 		"header": {
-			jwtKey: testJWTKey, header: func(session string) string { return "Bearer " + session }, revoked: true,
+			jwtKey: testJWTKey, header: func(session string) string { return "Bearer " + session }, want: toLogin, revoked: true,
 		},
 		"no cookie": {
-			jwtKey: testJWTKey,
+			jwtKey: testJWTKey, want: toLogin,
 		},
 		"cookie that is not base64": {
-			jwtKey: testJWTKey, cookie: func(string) string { return "!!not base64!!" },
+			jwtKey: testJWTKey, cookie: func(string) string { return "!!not base64!!" }, want: toLogin,
 		},
 		"empty cookie": {
-			jwtKey: testJWTKey, cookie: func(string) string { return tokenCookie("") },
+			jwtKey: testJWTKey, cookie: func(string) string { return tokenCookie("") }, want: toLogin,
 		},
 		"expired token": {
-			jwtKey: testJWTKey, cookie: func(string) string { return tokenCookie(fileServerToken(t, "alice", testJWTKey, -time.Hour)) },
+			jwtKey: testJWTKey,
+			cookie: func(string) string { return tokenCookie(fileServerToken(t, "alice", testJWTKey, -time.Hour)) },
+			want:   toLogin,
 		},
 		"development auth": {
-			jwtKey: "dev|alice|global-admin", cookie: tokenCookie,
+			jwtKey: "dev|alice|global-admin", cookie: tokenCookie, want: toIndex,
 		},
 		"without a key": {
-			cookie: tokenCookie,
+			cookie: tokenCookie, want: toIndex,
 		},
 	}
 
@@ -324,8 +388,8 @@ func TestFileServerLogoutEndsTheSession(t *testing.T) {
 			}
 
 			h := newFileServer(":0", tc.jwtKey, "").Handler
-			if got, body := serveFileServer(t, h, req, cookie); got != toLogin {
-				t.Errorf("GET /logout = %+v, want %+v:\n%s", got, toLogin, body)
+			if got, body := serveFileServer(t, h, req, cookie); got != tc.want {
+				t.Errorf("GET /logout = %+v, want %+v:\n%s", got, tc.want, body)
 			}
 
 			alice, err := rbac.GetUser("alice")
