@@ -525,7 +525,8 @@ func TestWorkflowClientTransportErrors(t *testing.T) {
 // TestWorkflowClientPreflightTimeout checks that the options request and
 // the dry runs, which the phenix server answers at once, get no answer
 // within the preflight bound and fail as an unreachable server, while the
-// config upsert and the real apply, which may take long, are not bounded.
+// config upsert, the real apply and the real delete, which may take long, are
+// not bounded.
 func TestWorkflowClientPreflightTimeout(t *testing.T) {
 	lowerPreflightTimeout(t, 200*time.Millisecond)
 
@@ -567,6 +568,11 @@ func TestWorkflowClientPreflightTimeout(t *testing.T) {
 
 			return err
 		},
+		"delete dry run": func() error {
+			_, err := client.delete(t.Context(), "foo", "/phenix/injects/foo", true, false)
+
+			return err
+		},
 	}
 
 	for call, send := range bounded {
@@ -584,6 +590,10 @@ func TestWorkflowClientPreflightTimeout(t *testing.T) {
 
 	if _, err := client.apply(t.Context(), "foo", body, "application/x-yaml", nil, nil, false, nil, workflow.ActionUpdate); err != nil {
 		t.Errorf("apply() error = %v, want no time bound", err)
+	}
+
+	if _, err := client.delete(t.Context(), "foo", "/phenix/injects/foo", false, true); err != nil {
+		t.Errorf("delete() error = %v, want no time bound", err)
 	}
 }
 

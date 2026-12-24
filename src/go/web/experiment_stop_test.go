@@ -23,15 +23,21 @@ import (
 	"phenix/util/mm"
 )
 
-// teardownMM is a test minimega whose ClearNamespace fails while failing is set.
+// teardownMM is a test minimega whose ClearNamespace fails while failing is
+// set, with err when it is not nil.
 type teardownMM struct {
 	*testMM
 
 	failing atomic.Bool
+	err     error
 }
 
 func (m *teardownMM) ClearNamespace(string) error {
 	if m.failing.Load() {
+		if m.err != nil {
+			return m.err
+		}
+
 		return errors.New("minimega unreachable")
 	}
 
