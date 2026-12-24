@@ -263,11 +263,22 @@ export const layerSetActions = {
       );
     }
 
-    const saved = await builderApi.updateLayerSet(
-      id,
-      layerSetContent(content),
-      etag || set.etag,
-    );
+    let saved;
+
+    try {
+      saved = await builderApi.updateLayerSet(
+        id,
+        layerSetContent(content),
+        etag || set.etag,
+      );
+    } catch (error) {
+      // A reopened editor starts from the version that this read finds.
+      if (serverCode(error) === 'layerset.stale') {
+        await this.fetchLayerSets();
+      }
+
+      throw error;
+    }
 
     await this.fetchLayerSets();
 

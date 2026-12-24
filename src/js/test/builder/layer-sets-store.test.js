@@ -295,6 +295,20 @@ describe('the layer set library in the store', () => {
     expect(api.listLayerSets).toHaveBeenCalledTimes(6);
   });
 
+  // A reopened editor got the old version again, so each save was refused.
+  test('a stale save reads the library again for the next edit, and still fails', async () => {
+    await store.fetchLayerSets();
+
+    const stale = httpError(412, 'layerset.stale');
+    const newer = { ...PLANT, version: 3, etag: '"3"' };
+
+    api.updateLayerSet.mockRejectedValueOnce(stale);
+    api.listLayerSets.mockResolvedValueOnce(library([PURDUE, newer]));
+
+    await expect(store.saveLayerSet('plant', PLANT, '"2"')).rejects.toBe(stale);
+    expect(store.findLayerSet('plant').etag).toBe('"3"');
+  });
+
   test('a delete or a default choice that the library changed under reads it again, and says so', async () => {
     await store.fetchLayerSets();
     api.deleteLayerSet.mockRejectedValue(httpError(412, 'layerset.stale'));
