@@ -221,6 +221,7 @@ func TestMuxRedirectsToTheCleanPath(t *testing.T) {
 		"/api/v1/x/../items?q=1": "/api/v1/items?q=1",
 		"/api/v1/items/%2E%2E/x": "/api/v1/x",
 		"/./page":                "/page",
+		"*":                      "/%2A",
 	}
 
 	for target, want := range tests {
@@ -723,6 +724,10 @@ func TestNewMuxRefusesABadTable(t *testing.T) {
 	withMiddleware := group("/api", routing.Row(http.MethodGet, "/x", named("x")))
 	withMiddleware.Middleware = []func(http.Handler) http.Handler{trail("a"), nil}
 
+	withOptions := group("",
+		routing.Row(http.MethodGet, "/a/{x}/b", named("x")), routing.Row(http.MethodPost, "/a/b/{y}", named("y")))
+	withOptions.Options = named("options")
+
 	tests := map[string][]routing.Group{
 		"a path without a leading /":     {group("", routing.Row(http.MethodGet, "x", named("x")))},
 		"an empty path":                  {group("/api", routing.Row(http.MethodGet, "", named("x")))},
@@ -731,6 +736,9 @@ func TestNewMuxRefusesABadTable(t *testing.T) {
 		"a lower-case method":            {group("", routing.Row("get", "/x", named("x")))},
 		"a repeated route": {
 			group("", routing.Row(http.MethodGet, "/x", named("x")), routing.Row(http.MethodGet, "/x", named("y"))),
+		},
+		"a repeated POST route": {
+			group("", routing.Row(http.MethodPost, "/x", named("x")), routing.Row(http.MethodPost, "/x", named("y"))),
 		},
 		"a repeated route of every method": {
 			group("", routing.Row("", "/x", named("x")), routing.Row("", "/x", named("y"))),
@@ -744,6 +752,10 @@ func TestNewMuxRefusesABadTable(t *testing.T) {
 		"a HEAD route that overlaps a GET route": {
 			group("", routing.Row(http.MethodHead, "/a/b/{y}", named("x")), routing.Row(http.MethodGet, "/a/{x}/b", named("y"))),
 		},
+		"a route of every method that overlaps a HEAD route": {
+			group("", routing.Row(http.MethodHead, "/a/b/{y}", named("x")), routing.Row("", "/a/{x}/b", named("y"))),
+		},
+		"routes that overlap for OPTIONS only": {withOptions},
 		"routes that overlap": {
 			group("", routing.Row(http.MethodGet, "/x/{a}", named("x")), routing.Row("", "/x/y", named("y"))),
 		},
@@ -824,15 +836,15 @@ func TestMuxRouteOfOptions(t *testing.T) {
 	}
 }
 
-// Allowed probes the methods of a path without a change to the request, so
-// that MethodNotAllowed sees the method of the request.
-func TestMuxAllowedKeepsTheMethod(t *testing.T) {
+// Allowed and ServeHTTP do not change the method or the escaped path of the
+// request, and MethodNotAllowed sees the method of the request.
+func TestMuxKeepsTheRequest(t *testing.T) {
 	t.Parallel()
 
 	var refused string
 
 	m, err := routing.NewMux(routing.Group{
-		Prefix: "", Routes: []routing.Route{routing.Row(http.MethodGet, "/x", named("x"))},
+		Prefix: "", Routes: []routing.Route{routing.Row(http.MethodGet, "/x/{id}", named("x"))},
 		Middleware: nil, Options: named("options"), NotFound: nil,
 		MethodNotAllowed: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { refused = r.Method }),
 	})
@@ -840,17 +852,22 @@ func TestMuxAllowedKeepsTheMethod(t *testing.T) {
 		t.Fatalf("NewMux() error = %v", err)
 	}
 
-	r := httptest.NewRequest(http.MethodPatch, "/x", nil)
-	_ = m.Allowed(r)
+	for name, call := range map[string]func(r *http.Request){
+		"Allowed":   func(r *http.Request) { _ = m.Allowed(r) },
+		"ServeHTTP": func(r *http.Request) { m.ServeHTTP(httptest.NewRecorder(), r) },
+	} {
+		for target, wantRawPath := range map[string]string{"/x/1": "", "/x%2F1": "/x%2F1"} {
+			r := httptest.NewRequest(http.MethodPatch, target, nil)
+			call(r)
 
-	if r.Method != http.MethodPatch {
-		t.Errorf("method after Allowed(PATCH /x) = %q, want PATCH", r.Method)
+			if diff := cmp.Diff([]string{http.MethodPatch, wantRawPath}, []string{r.Method, r.URL.RawPath}); diff != "" {
+				t.Errorf("method and RawPath after %s(PATCH %s) mismatch (-want +got):\n%s", name, target, diff)
+			}
+		}
 	}
 
-	m.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPatch, "/x", nil))
-
 	if refused != http.MethodPatch {
-		t.Errorf("method in MethodNotAllowed of PATCH /x = %q, want PATCH", refused)
+		t.Errorf("method in MethodNotAllowed of a PATCH = %q, want PATCH", refused)
 	}
 }
 

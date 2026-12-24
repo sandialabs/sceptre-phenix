@@ -342,6 +342,13 @@ func newRouter(assets http.FileSystem, builderOpts ...builderOption) (*routing.M
 				r.Method,
 			)
 
+			// the 200 of the UI page would pass a health probe
+			if r.URL.Path == "/healthz/" || r.URL.Path == "/readyz/" {
+				weberror.Error(w, "no route matches this request", http.StatusNotFound)
+
+				return
+			}
+
 			// index.html names the current build's hashed chunks, so browsers must
 			// revalidate it rather than reuse a stale copy
 			w.Header().Set("Cache-Control", "no-cache")
