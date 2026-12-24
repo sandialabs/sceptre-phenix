@@ -119,6 +119,8 @@ these warnings, which the Publish dialog lists as errors:
   with no `network.ospf`, or an `ntp-server` label that names no interface
   with an IP address
 - a device that isn't external, with no drive
+- a `Machine type` or `VGA` that differs from the `Advanced settings` of the
+  device
 
 Under `Checks`, click `Go to` beside an issue to fix it. Here, a copy of
 `historian-01` has an interface with no VLAN (see

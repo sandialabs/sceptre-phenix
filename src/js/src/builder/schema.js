@@ -380,6 +380,7 @@ const SPEC_TITLES = {
   id: 'ID',
   inject_partition: 'Inject partition',
   mac: 'MAC address',
+  machine: 'Machine type',
   mtu: 'MTU',
   // A route's next hop.
   next: 'Next hop',

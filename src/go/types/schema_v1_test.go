@@ -2,6 +2,9 @@ package types_test
 
 import (
 	"errors"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -11,6 +14,7 @@ import (
 	"phenix/store"
 	"phenix/types"
 	"phenix/types/version"
+	v1 "phenix/types/version/v1"
 )
 
 // v1KindSpecs are representative specs of the kinds stored at v1. Each wants
@@ -229,6 +233,167 @@ func TestV1SchemasKeepValidation(t *testing.T) {
 				t.Errorf("ValidateConfigSpec() error = %v, want nil", err)
 			case !tc.valid && !errors.Is(err, types.ErrValidationFailed):
 				t.Errorf("ValidateConfigSpec() error = %v, want ErrValidationFailed", err)
+			}
+		})
+	}
+}
+
+// The Topology schema accepts a machine type of one word and only the vga values that QEMU takes for -vga on x86.
+func TestV1TopologyMachineAndVGA(t *testing.T) {
+	tests := map[string]struct {
+		hardware string
+		valid    bool
+	}{
+		"machine and vga":     {`{os_type: linux, machine: pc-q35-8.2, vga: virtio, drives: [{image: u.qc2}]}`, true},
+		"empty machine, vga":  {`{os_type: linux, machine: "", vga: "", drives: [{image: u.qc2}]}`, true},
+		"vga none":            {`{os_type: linux, vga: none, drives: [{image: u.qc2}]}`, true},
+		"unknown vga":         {`{os_type: linux, vga: svga, drives: [{image: u.qc2}]}`, false},
+		"upper-case vga":      {`{os_type: linux, vga: QXL, drives: [{image: u.qc2}]}`, false},
+		"machine with spaces": {`{os_type: linux, machine: "q35 -vga std", drives: [{image: u.qc2}]}`, false},
+		"machine options":     {`{os_type: linux, machine: "q35,accel=kvm", drives: [{image: u.qc2}]}`, false},
+		"machine with $":      {`{os_type: linux, machine: "${M}", drives: [{image: u.qc2}]}`, false},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var spec map[string]any
+
+			yml := "nodes:\n- {type: VirtualMachine, general: {hostname: host-1}, hardware: " + tc.hardware + "}"
+			if err := yaml.Unmarshal([]byte(yml), &spec); err != nil {
+				t.Fatalf("parsing spec: %v", err)
+			}
+
+			c := store.Config{
+				Version:  store.APIGroup + "/v1",
+				Kind:     "Topology",
+				Metadata: store.ConfigMetadata{Name: "fixture"},
+				Spec:     spec,
+			}
+
+			err := types.ValidateConfigSpec(c)
+
+			switch {
+			case tc.valid && err != nil:
+				t.Errorf("ValidateConfigSpec(%s) error = %v, want nil", tc.hardware, err)
+			case !tc.valid && !errors.Is(err, types.ErrValidationFailed):
+				t.Errorf("ValidateConfigSpec(%s) error = %v, want ErrValidationFailed", tc.hardware, err)
+			}
+		})
+	}
+}
+
+// Topology validation rejects a node whose hardware machine or vga differs from its advanced settings, as
+// TopologySpec.Init does, so phenix does not store or publish such a topology.
+func TestV1TopologyHardwareConflict(t *testing.T) {
+	tests := map[string]struct {
+		hardware string
+		advanced string
+		want     error
+	}{
+		"different vga":        {"vga: virtio", "{vga: qxl}", v1.ErrHardwareConflict},
+		"different append vga": {"vga: virtio", `{qemu-append: "-vga std"}`, v1.ErrHardwareConflict},
+		"different machine":    {"machine: q35", "{machine: pc}", v1.ErrHardwareConflict},
+		"same vga":             {"vga: virtio", "{vga: virtio}", nil},
+		"advanced only":        {"vga: ''", "{vga: qxl, machine: pc}", nil},
+		"different append machine": {
+			"machine: pc-q35-8.2", `{qemu-append: "-machine pc"}`, v1.ErrHardwareConflict,
+		},
+		"same append machine": {"machine: pc-q35-8.2", `{qemu-append: "-machine pc-q35-8.2,accel=kvm"}`, nil},
+		"template text":       {`memory: "{{ .Memory }}", vcpus: "${VCPUS}"`, "{}", nil},
+		"template text, machine and vga": {
+			`memory: "${MEMORY}", vcpus: "{{ .VCPUs }}", machine: q35, vga: virtio`, "{machine: q35}", nil,
+		},
+		"template text and a conflict": {
+			`memory: "{{ .Memory }}", vga: virtio`, "{vga: qxl}", v1.ErrHardwareConflict,
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var spec map[string]any
+
+			node := "hardware: {os_type: linux, drives: [{image: u.qc2}], " + tc.hardware + "}, advanced: " + tc.advanced
+			yml := "nodes:\n- {type: VirtualMachine, general: {hostname: host-1}, " + node + "}"
+			if err := yaml.Unmarshal([]byte(yml), &spec); err != nil {
+				t.Fatalf("parsing spec: %v", err)
+			}
+
+			c := store.Config{
+				Version:  store.APIGroup + "/v1",
+				Kind:     "Topology",
+				Metadata: store.ConfigMetadata{Name: "fixture"},
+				Spec:     spec,
+			}
+
+			err := types.ValidateConfigSpec(c)
+
+			switch {
+			case tc.want == nil && err != nil:
+				t.Errorf("ValidateConfigSpec(%s) error = %v, want nil", node, err)
+			case tc.want != nil && (!errors.Is(err, types.ErrValidationFailed) || !errors.Is(err, tc.want)):
+				t.Errorf("ValidateConfigSpec(%s) error = %v, want ErrValidationFailed wrapping %v", node, err, tc.want)
+			}
+		})
+	}
+}
+
+// Topology validation skips external nodes, which phenix does not start, and names each other node that has a hardware
+// conflict on one line.
+func TestV1TopologyHardwareConflictNodes(t *testing.T) {
+	const conflict = "hardware: {os_type: linux, drives: [{image: u.qc2}], vga: virtio}, advanced: {vga: qxl}"
+
+	tests := map[string]struct {
+		nodes []string
+		want  []string
+	}{
+		"external nodes": {
+			nodes: []string{
+				"{external: true, type: HIL, general: {hostname: ext-1}, " + conflict + "}",
+				"{external: true, type: HIL, general: {hostname: ext-2}, hardware: {os_type: linux, vga: {}}}",
+			},
+		},
+		"two conflicts": {
+			nodes: []string{
+				"{type: VirtualMachine, general: {hostname: host-1}, " + conflict + "}",
+				"{external: true, type: HIL, general: {hostname: ext-1}, " + conflict + "}",
+				"{external: null, type: VirtualMachine, general: {hostname: host-2}, " + conflict + "}",
+			},
+			want: []string{"node host-1", "node host-2"},
+		},
+		"no nodes": {},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var spec map[string]any
+
+			if err := yaml.Unmarshal([]byte("nodes: ["+strings.Join(tc.nodes, ", ")+"]"), &spec); err != nil {
+				t.Fatalf("parsing spec: %v", err)
+			}
+
+			err := types.ValidateConfigSpec(store.Config{
+				Version:  store.APIGroup + "/v1",
+				Kind:     "Topology",
+				Metadata: store.ConfigMetadata{Name: "fixture"},
+				Spec:     spec,
+			})
+
+			if len(tc.want) == 0 {
+				if err != nil {
+					t.Errorf("ValidateConfigSpec(%s) error = %v, want nil", tc.nodes, err)
+				}
+
+				return
+			}
+
+			if !errors.Is(err, types.ErrValidationFailed) || !errors.Is(err, v1.ErrHardwareConflict) {
+				t.Fatalf("ValidateConfigSpec(%s) error = %v, want ErrValidationFailed wrapping %v",
+					tc.nodes, err, v1.ErrHardwareConflict)
+			}
+
+			if got := regexp.MustCompile(`node \S+-\d`).FindAllString(err.Error(), -1); !slices.Equal(got, tc.want) ||
+				strings.Contains(err.Error(), "\n") {
+				t.Errorf("ValidateConfigSpec(%s) error = %q, want one line that names %v", tc.nodes, err, tc.want)
 			}
 		})
 	}

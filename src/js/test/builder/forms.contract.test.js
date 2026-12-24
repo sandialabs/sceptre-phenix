@@ -1122,6 +1122,36 @@ describe('what an unset field shows', () => {
     );
   });
 
+  // cmd/minimega/kvm.go of minimega starts a VM with "-vga std" when no
+  // vga is set.
+  test('VGA is what minimega gives a VM, unless the advanced settings set one', () => {
+    const vga = (spec) =>
+      fieldDefault({ ...device, data: { spec } }, 'spec.hardware.vga', {});
+
+    for (const advanced of [
+      undefined,
+      null,
+      { vga: '' },
+      { machine: 'q35', 'qemu-append': '-machine pc' },
+    ]) {
+      expect(vga({ advanced }), JSON.stringify(advanced)).toEqual({
+        value: 'std',
+        note: 'minimega uses this value while the field is empty',
+      });
+    }
+
+    for (const advanced of [{ vga: 'qxl' }, { 'qemu-append': '-vga qxl' }]) {
+      expect(vga({ advanced }), JSON.stringify(advanced)).toBeUndefined();
+    }
+
+    expect(vga({ external: true })).toBeUndefined();
+    expect(vga({ general: { vm_type: 'kvm' } })).toMatchObject({
+      value: 'std',
+    });
+    // A container has no video card.
+    expect(vga({ general: { vm_type: 'container' } })).toBeUndefined();
+  });
+
   test('a device phenix does not deploy has only its schema defaults', () => {
     const external = {
       ...device,

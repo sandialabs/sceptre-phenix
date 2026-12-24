@@ -123,6 +123,7 @@ const (
 	CodeDeviceIncludedFromNoSource Code = "device.included-from.no-includes"
 	CodeDeviceInterfacesNone       Code = "device.interfaces.none"
 	CodeDeviceDrivesNone           Code = "device.drives.none"
+	CodeDeviceHardwareConflict     Code = "device.hardware.conflict"
 	CodeDeviceImageUnknown         Code = "device.image.unknown"
 	CodeDeviceRulesetsIgnored      Code = "device.rulesets.ignored"
 	CodeDeviceRouterOSUnsupported  Code = "device.router-os.unsupported"
@@ -550,6 +551,8 @@ var codeRegistry = []CodeInfo{
 	{CodeDeviceIncludedFromNoSource, SeverityError, "A device names an included topology, but the document includes no topology."},
 	{CodeDeviceInterfacesNone, SeverityWarning, "A device has no interfaces."},
 	{CodeDeviceDrivesNone, SeverityError, "A device phenix starts has no drive, which blocks publishing."},
+	{CodeDeviceHardwareConflict, SeverityError, "The hardware.machine or hardware.vga of a device differs from its " +
+		"advanced settings, or phenix cannot compare them because minimega cannot split qemu-append, which blocks publishing."},
 	{CodeDeviceImageUnknown, SeverityWarning, "A device's drive image is not one of the server's disk images."},
 	{CodeDeviceRulesetsIgnored, SeverityWarning, "A device that is not a Router or a Firewall has firewall rulesets, " +
 		"which phenix does not apply."},

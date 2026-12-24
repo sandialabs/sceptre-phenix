@@ -43,7 +43,7 @@ can ignore this warning.
 
 phēnix apps don't apply these device settings the way the diagram shows them.
 The Inspector shows these warnings at the field, and `Publish` and the
-Topology YAML download list them too. Three of them block publishing.
+Topology YAML download list them too. Four of them block publishing.
 
 Devices from included topologies and external devices get none of these
 warnings (phēnix still reads the `ntp-server` label of an external device). A
@@ -54,6 +54,7 @@ the phēnix apps, so it gets no warning about its OS type, interfaces, OSPF or
 | Warning | Code | Go to opens |
 | --- | --- | --- |
 | A device has no drive under `Drives`. phēnix needs a drive to start it. This blocks publishing. | `device.drives.none` | `Add drive` under `Drives` |
+| A device has a `Machine type` or `VGA` that differs from the same setting in its `Advanced settings` (`machine`, `vga`, or `-machine` or `-vga` in `qemu-append`). Or phēnix can't compare them, because minimega can't split the `qemu-append` into arguments, for example when a quote has no end. phēnix refuses the topology. This blocks publishing. | `device.hardware.conflict` | `Machine type`, `VGA`, or the value of `qemu-append` |
 | A Router or Firewall has an OS type other than `vyatta`, `vyos` or `minirouter`, so phēnix doesn't configure its routing or firewall. phēnix still configures `linux` as Vyatta, but this is deprecated. | `device.router-os.unsupported` | `OS type` |
 | A device that isn't a Router or Firewall has static interfaces, and an OS type other than `linux`, `rhel`, `centos` or `windows`, for example `other`. phēnix writes no interface configuration for it. | `device.interfaces.unconfigured` | `OS type` |
 | A device has serial interfaces, but its OS type isn't exactly `linux`, the only one on which phēnix sets them up. | `device.serial.unconfigured` | `OS type` |

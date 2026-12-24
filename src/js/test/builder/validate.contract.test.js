@@ -923,6 +923,36 @@ describe('interface VLANs and drive images', () => {
     ).toEqual({});
   });
 
+  // The hardware fields and qemu-append are the Inspector fields to change.
+  test('hardware conflicts are at the hardware field, or under the advanced settings', () => {
+    const { doc } = sampleDocument();
+    const spec = {
+      hardware: {
+        machine: 'q35',
+        vga: 'virtio',
+        drives: [{ image: 'ubuntu.qc2' }],
+      },
+      advanced: { vga: 'qxl', 'qemu-append': '-machine pc' },
+    };
+
+    expect(deviceFieldWarnings(doc, spec)).toEqual({
+      'spec.hardware.machine': [
+        'The advanced settings set machine "pc". Thus phenix refuses the topology. Remove one of the two settings.',
+      ],
+      'spec.hardware.vga': [
+        'The advanced settings set vga "qxl". Thus phenix refuses the topology. Remove one of the two settings.',
+      ],
+    });
+    expect(
+      deviceFieldWarnings(doc, { ...spec, advanced: { 'qemu-append': '"' } }),
+    ).toEqual({
+      'spec.advanced': [
+        expect.stringMatching(/^qemu-append: minimega cannot split the value /),
+      ],
+    });
+    expect(deviceFieldWarnings(doc, { ...spec, external: true })).toEqual({});
+  });
+
   // phenix reads the ntp-server label only of the first device with it, so
   // the Inspector checks the value only there, as the Issues list does.
   test('the ntp-server label of a later device is ignored, not checked', () => {

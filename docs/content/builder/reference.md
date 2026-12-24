@@ -455,6 +455,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 | `device.included-from.no-includes` | error | A device names an included topology, but the document includes no topology. |
 | `device.interfaces.none` | warning | A device has no interfaces. |
 | `device.drives.none` | error | A device phenix starts has no drive, which blocks publishing. |
+| `device.hardware.conflict` | error | The hardware.machine or hardware.vga of a device differs from its advanced settings, or phenix cannot compare them because minimega cannot split qemu-append, which blocks publishing. |
 | `device.image.unknown` | warning | A device's drive image is not one of the server's disk images. |
 | `device.rulesets.ignored` | warning | A device that is not a Router or a Firewall has firewall rulesets, which phenix does not apply. |
 | `device.router-os.unsupported` | warning | A Router or Firewall has an os_type other than vyatta, vyos or minirouter, so phenix does not configure it as a router. |

@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/hashicorp/go-multierror"
+	"github.com/mitchellh/mapstructure"
 
 	"phenix/store"
 	"phenix/types/version"
+	v1 "phenix/types/version/v1"
 )
 
 var ErrValidationFailed = errors.New("config validation failed")
@@ -59,7 +63,71 @@ func ValidateConfigSpec(c store.Config) error {
 		)
 	}
 
-	return err
+	if err != nil {
+		return err
+	}
+
+	return validateTopologyHardware(c)
+}
+
+// hardwareNode is what [validateTopologyHardware] reads of a topology node. The schema accepts text such as a template
+// for other fields, such as memory, so a decode of the full node would refuse that text.
+type hardwareNode struct {
+	External *bool `mapstructure:"external"`
+	General  struct {
+		Hostname string `mapstructure:"hostname"`
+	} `mapstructure:"general"`
+	Hardware struct {
+		Machine string `mapstructure:"machine"`
+		VGA     string `mapstructure:"vga"`
+	} `mapstructure:"hardware"`
+	Advanced map[string]string `mapstructure:"advanced"`
+}
+
+// validateTopologyHardware runs [v1.ValidateHardware] on each node of a topology config but the external ones. The
+// schema cannot express this check. Without it, phenix stores a topology that experiment creation refuses.
+func validateTopologyHardware(c store.Config) error {
+	if c.Kind != "Topology" {
+		return nil
+	}
+
+	var spec struct {
+		Nodes []any `mapstructure:"nodes"`
+	}
+
+	if err := mapstructure.WeakDecode(c.Spec, &spec); err != nil {
+		return fmt.Errorf("%w: decoding nodes: %w", ErrValidationFailed, err)
+	}
+
+	var errs *multierror.Error
+
+	for _, value := range spec.Nodes {
+		var node hardwareNode
+
+		// The schema leaves some values of external nodes open. The decode of the topology reports a value of the wrong type.
+		if err := mapstructure.WeakDecode(value, &node); err != nil || (node.External != nil && *node.External) {
+			continue
+		}
+
+		if err := v1.ValidateHardware(node.Hardware.Machine, node.Hardware.VGA, node.Advanced); err != nil {
+			errs = multierror.Append(errs, fmt.Errorf("validating node %s: %w", node.General.Hostname, err))
+		}
+	}
+
+	if errs == nil {
+		return nil
+	}
+
+	errs.ErrorFormat = func(list []error) string {
+		texts := make([]string, len(list))
+		for i, err := range list {
+			texts[i] = err.Error()
+		}
+
+		return strings.Join(texts, "; ")
+	}
+
+	return fmt.Errorf("%w: %w", ErrValidationFailed, errs)
 }
 
 // ValidateSchema validates value against the component schema called name in

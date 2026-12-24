@@ -1881,3 +1881,72 @@ func TestPublishTopologyLeavesMistypedInterfacesToTheSchema(t *testing.T) {
 		t.Errorf("ExportTopologyConfig(mistyped) error = %v, want the publish error %v", exportErr, err)
 	}
 }
+
+// A hardware field that differs from the advanced settings, or a qemu-append that minimega cannot split, is refused one
+// time: publishing and exporting give the device setup error, not the config validation error for the same defect.
+func TestPublishTopologyRefusesHardwareConflict(t *testing.T) {
+	for name, test := range map[string]struct {
+		advanced map[string]any
+		want     []string
+	}{
+		"machine and vga": {
+			advanced: map[string]any{"vga": "qxl", "qemu-append": "-machine pc"},
+			want:     []string{"spec.hardware.machine", "spec.hardware.vga"},
+		},
+		"unterminated quote": {
+			advanced: map[string]any{"qemu-append": `-name "guest`},
+			want:     []string{"spec.advanced.qemu-append"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			doc := loadDocumentFixture(t, "strict-document.json")
+			spec := nodeByHostname(t, doc, "host-a").Device.Spec
+
+			hardware, _ := spec["hardware"].(map[string]any)
+			hardware["machine"], hardware["vga"] = "q35", "virtio"
+			spec["advanced"] = test.advanced
+
+			_, exportErr := doc.ExportTopologyConfig("conflict")
+
+			for method, err := range map[string]error{
+				"PublishTopology":      publishTopologyError(doc, "conflict"),
+				"ExportTopologyConfig": exportErr,
+			} {
+				var setup *builder.DeviceSetupError
+				if !errors.As(err, &setup) || errors.Is(err, types.ErrValidationFailed) {
+					t.Errorf("%s(conflict) = %v, want a *DeviceSetupError and no ErrValidationFailed", method, err)
+				}
+
+				var got []string
+
+				for _, issue := range builder.ErrorIssues(err) {
+					if issue.Code != builder.CodeDeviceHardwareConflict || issue.Severity != builder.SeverityError {
+						t.Errorf("%s(conflict) issue = %+v, want a %s error", method, issue, builder.CodeDeviceHardwareConflict)
+					}
+
+					got = append(got, issue.Field)
+				}
+
+				if diff := cmp.Diff(test.want, got); diff != "" {
+					t.Errorf("%s(conflict) issue fields mismatch (-want +got):\n%s", method, diff)
+				}
+			}
+		})
+	}
+}
+
+// The schema accepts text such as a template for memory and vcpus, so a diagram with it is published and exported.
+func TestPublishTopologyKeepsTemplateText(t *testing.T) {
+	doc := loadDocumentFixture(t, "strict-document.json")
+
+	hardware, _ := nodeByHostname(t, doc, "host-a").Device.Spec["hardware"].(map[string]any)
+	hardware["memory"], hardware["vcpus"], hardware["vga"] = "{{ .Memory }}", "${VCPUS}", "virtio"
+
+	if err := publishTopologyError(doc, "template"); err != nil {
+		t.Errorf("PublishTopology(template) = %v, want nil", err)
+	}
+
+	if _, err := doc.ExportTopologyConfig("template"); err != nil {
+		t.Errorf("ExportTopologyConfig(template) = %v, want nil", err)
+	}
+}

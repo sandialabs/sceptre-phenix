@@ -2827,6 +2827,82 @@ test.describe('Builder inspector', () => {
     expectNoFatal(issues);
   });
 
+  // phenix refuses a topology in which the two fields and the advanced
+  // settings differ.
+  test('Machine type and VGA are kept by the draft, and a different advanced setting warns until the field agrees', async ({
+    page,
+    builder,
+    issues,
+  }) => {
+    const draft = await newDraft(builder, 'device');
+    await builder.selectNode('node');
+    const hardware = specGroup(builder, 'Hardware');
+    const machine = hardware.getByLabel('Machine type', { exact: true });
+    const vga = hardware.getByLabel('VGA', { exact: true });
+    const spec = async () =>
+      nodeOf(await builder.serverDocument(draft), 'device').device.spec;
+
+    await test.step('VGA names the default, and both fields apply', async () => {
+      await expect
+        .soft(vga.locator('option:checked'))
+        .toHaveText('Default (std)');
+      await fillField(machine, 'pc-q35-8.2');
+      await vga.selectOption('virtio');
+      await applyEdits(builder);
+      await expect
+        .poll(async () => (await spec()).hardware, PERSIST)
+        .toEqual(
+          expect.objectContaining({ machine: 'pc-q35-8.2', vga: 'virtio' }),
+        );
+    });
+
+    await test.step('an advanced setting that differs warns, and Go to focuses VGA', async () => {
+      await builder.inspector
+        .getByTestId('inspector-section')
+        .locator('summary')
+        .click();
+      await builder.inspector
+        .getByRole('button', { name: 'Add advanced setting' })
+        .click();
+      await fillField(
+        builder.inspector.getByLabel('Advanced setting 1 Name'),
+        'vga',
+      );
+      await fillField(
+        builder.inspector.getByLabel('Advanced setting 1 Value'),
+        'qxl',
+      );
+      await applyEdits(builder);
+
+      await page.getByTestId('builder-checks').click();
+      const checks = page.getByTestId('checks-dialog');
+      await expect(checks.getByTestId('issue-code')).toContainText([
+        'device.hardware.conflict',
+      ]);
+      await checks
+        .getByRole('button', { name: /^Go to device node: .* hardware\.vga / })
+        .click();
+      await expect(checks).toHaveCount(0);
+      await expect(vga).toBeFocused();
+    });
+
+    await test.step('the same value in both clears the warning', async () => {
+      const warning = builder.inspector
+        .getByTestId('inspector-checks')
+        .getByText(/hardware\.vga/);
+
+      await expect(warning).toBeVisible();
+      await vga.selectOption('qxl');
+      await applyEdits(builder);
+      await expect(warning).toHaveCount(0);
+      await expect
+        .poll(async () => (await spec()).hardware.vga, PERSIST)
+        .toBe('qxl');
+    });
+
+    expectNoFatal(issues);
+  });
+
   // A device's layer applies at once. Its choices are the diagram's layers,
   // or the 7 placeholder layers.
   test('the layer of a device applies at once and is kept by the draft', async ({

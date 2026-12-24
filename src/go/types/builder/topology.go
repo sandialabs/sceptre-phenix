@@ -336,8 +336,8 @@ func (d *Document) ExportTopologyConfig(name string) (*TopologyExport, error) {
 		switch {
 		case projection.shortHostnames != nil:
 			return nil, projection.shortHostnames
-		case projection.noDrives != nil:
-			return nil, projection.noDrives
+		case projection.refusedSetup != nil:
+			return nil, projection.refusedSetup
 		default:
 			return nil, projection.schema
 		}
@@ -376,9 +376,10 @@ type topologyProjection struct {
 	// one of them is a single character, which phenix's schema refuses too,
 	// and nil otherwise.
 	shortHostnames error
-	// noDrives is the blocker of the device settings when a device has no
-	// drive, which phenix's schema refuses too, and nil otherwise.
-	noDrives error
+	// refusedSetup is the blocker of the device settings when phenix's config
+	// validation refuses one of them too: a device with no drive, or a
+	// hardware conflict. It is nil otherwise.
+	refusedSetup error
 	// schema is why phenix's config validation refuses config, or nil.
 	schema error
 }
@@ -399,7 +400,7 @@ func (d *Document) projectTopology(name string) (*topologyProjection, error) {
 
 	projection := &topologyProjection{
 		config: config, topology: topology, warnings: slices.Clone(topology.Warnings),
-		blockers: nil, shortHostnames: nil, noDrives: nil, schema: nil,
+		blockers: nil, shortHostnames: nil, refusedSetup: nil, schema: nil,
 	}
 
 	nodes := d.projectedNodes()
@@ -431,8 +432,10 @@ func (d *Document) projectTopology(name string) (*topologyProjection, error) {
 		blocker := fmt.Errorf("validating topology projection: %w", setup)
 		projection.blockers = append(projection.blockers, blocker)
 
-		if slices.ContainsFunc(setup.issues, func(issue Issue) bool { return issue.Code == CodeDeviceDrivesNone }) {
-			projection.noDrives = blocker
+		if slices.ContainsFunc(setup.issues, func(issue Issue) bool {
+			return issue.Code == CodeDeviceDrivesNone || issue.Code == CodeDeviceHardwareConflict
+		}) {
+			projection.refusedSetup = blocker
 		}
 	}
 

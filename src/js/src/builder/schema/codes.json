@@ -19,6 +19,10 @@
     "severity": "warning",
     "description": "The vrouter/enable-ssh annotation of a Vyatta or VyOS router is neither an IP address nor the name of an interface with an address."
   },
+  "device.hardware.conflict": {
+    "severity": "error",
+    "description": "The hardware.machine or hardware.vga of a device differs from its advanced settings, or phenix cannot compare them because minimega cannot split qemu-append, which blocks publishing."
+  },
   "device.hide-description.not-boolean": {
     "severity": "error",
     "description": "A device's hideDescription is not true or false."

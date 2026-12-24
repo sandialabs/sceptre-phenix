@@ -1,11 +1,16 @@
 package v1
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/activeshadow/structs"
+	"github.com/google/go-cmp/cmp"
 	"pgregory.net/rapid"
+
+	"phenix/util/mm"
 )
 
 func boolPtr(b bool) *bool { return &b }
@@ -287,4 +292,206 @@ func TestNodeValidateProperties(t *testing.T) {
 				nodeIfaceSummary(ifaces), external != nil, err, valid)
 		}
 	})
+}
+
+// hardwareNode returns a node of the OS type with the machine, vga and advanced settings.
+func hardwareNode(osType, machine, vga string, advanced map[string]string) Node {
+	return Node{
+		GeneralF:  &General{HostnameF: "test-node"},
+		HardwareF: &Hardware{OSTypeF: osType, MachineF: machine, VGAF: vga},
+		AdvancedF: advanced,
+	}
+}
+
+func TestNodeEffectiveVGA(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		node Node
+		want string
+	}{
+		"linux default":      {hardwareNode("linux", "", "", nil), ""},
+		"windows default":    {hardwareNode("windows", "", "", nil), ""},
+		"no os type":         {hardwareNode("", "", "", nil), ""},
+		"no hardware":        {Node{GeneralF: &General{HostnameF: "test-node"}}, ""},
+		"field on linux":     {hardwareNode("linux", "", "virtio", nil), "virtio"},
+		"field on windows":   {hardwareNode("windows", "", "std", nil), "std"},
+		"field and same vga": {hardwareNode("linux", "", "virtio", map[string]string{"vga": "virtio"}), "virtio"},
+		"advanced vga":       {hardwareNode("linux", "", "", map[string]string{"vga": "cirrus"}), ""},
+		"qemu-append -vga":   {hardwareNode("linux", "", "", map[string]string{"qemu-append": "-nographic -vga std"}), ""},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tc.node.EffectiveVGA(); got != tc.want {
+				t.Errorf("EffectiveVGA() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestNodeValidateHardwareAdvanced(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		node Node
+		want error
+	}{
+		"no settings":           {hardwareNode("linux", "", "", nil), nil},
+		"vga only":              {hardwareNode("linux", "", "virtio", nil), nil},
+		"advanced vga only":     {hardwareNode("linux", "", "", map[string]string{"vga": "cirrus"}), nil},
+		"same vga":              {hardwareNode("linux", "", "virtio", map[string]string{"vga": "virtio"}), nil},
+		"different vga":         {hardwareNode("linux", "", "virtio", map[string]string{"vga": "cirrus"}), ErrHardwareConflict},
+		"same qemu-append vga":  {hardwareNode("linux", "", "std", map[string]string{"qemu-append": "-vga std"}), nil},
+		"other qemu-append vga": {hardwareNode("linux", "", "std", map[string]string{"qemu-append": "-vga qxl"}), ErrHardwareConflict},
+		"last qemu-append vga":  {hardwareNode("linux", "", "std", map[string]string{"qemu-append": "-vga qxl -vga std"}), nil},
+		"qemu-append no -vga":   {hardwareNode("linux", "", "std", map[string]string{"qemu-append": "-nographic"}), nil},
+		"vga and other append": {
+			hardwareNode("linux", "", "std", map[string]string{"vga": "std", "qemu-append": "-vga qxl"}),
+			ErrHardwareConflict,
+		},
+		"double-quoted -vga":   {hardwareNode("linux", "", "std", map[string]string{"qemu-append": `-vga "std"`}), nil},
+		"single-quoted -vga":   {hardwareNode("linux", "", "std", map[string]string{"qemu-append": "-vga 'std'"}), nil},
+		"other quoted -vga":    {hardwareNode("linux", "", "std", map[string]string{"qemu-append": `-vga "qxl"`}), ErrHardwareConflict},
+		"-vga without a model": {hardwareNode("linux", "", "std", map[string]string{"qemu-append": "-vga"}), ErrHardwareConflict},
+		"quoted -vga option": {
+			hardwareNode("linux", "", "virtio", map[string]string{"qemu-append": `"-vga" std`}),
+			ErrHardwareConflict,
+		},
+		"-vga in a quoted arg": {
+			hardwareNode("linux", "", "virtio", map[string]string{"qemu-append": `-name "guest -vga std"`}),
+			nil,
+		},
+		"-vga after a comment": {
+			hardwareNode("linux", "", "virtio", map[string]string{"qemu-append": "-nographic # -vga std"}),
+			nil,
+		},
+		"unterminated quote": {
+			hardwareNode("linux", "", "virtio", map[string]string{"qemu-append": `-vga "virtio`}),
+			mm.ErrArgSyntax,
+		},
+		"escaped # is not a comment": {
+			hardwareNode("linux", "", "virtio", map[string]string{"qemu-append": `-nographic \# -vga std`}),
+			ErrHardwareConflict,
+		},
+		"machine only":          {hardwareNode("linux", "q35", "", nil), nil},
+		"same machine":          {hardwareNode("linux", "q35", "", map[string]string{"machine": "q35"}), nil},
+		"different machine":     {hardwareNode("linux", "q35", "", map[string]string{"machine": "pc"}), ErrHardwareConflict},
+		"advanced machine only": {hardwareNode("linux", "", "", map[string]string{"machine": "pc"}), nil},
+		"machine with $":        {hardwareNode("linux", "${MACHINE}", "", nil), mm.ErrUnsafeArg},
+		"two-dash vga": {
+			hardwareNode("linux", "", "virtio", map[string]string{"qemu-append": "--vga std"}),
+			ErrHardwareConflict,
+		},
+		"different -machine": {
+			hardwareNode("linux", "pc-q35-8.2", "", map[string]string{"qemu-append": "-machine pc"}),
+			ErrHardwareConflict,
+		},
+		"different --machine type=": {
+			hardwareNode("linux", "pc-q35-8.2", "", map[string]string{"qemu-append": "--machine accel=kvm,type=pc"}),
+			ErrHardwareConflict,
+		},
+		"different -M": {
+			hardwareNode("linux", "pc-q35-8.2", "", map[string]string{"qemu-append": "-nographic -M pc,usb=off"}),
+			ErrHardwareConflict,
+		},
+		"different --M": {
+			hardwareNode("linux", "pc-q35-8.2", "", map[string]string{"qemu-append": "--M pc"}),
+			ErrHardwareConflict,
+		},
+		"same -machine with properties": {
+			hardwareNode("linux", "pc-q35-8.2", "", map[string]string{"qemu-append": "-machine pc-q35-8.2,accel=kvm"}),
+			nil,
+		},
+		"same -machine type=": {
+			hardwareNode("linux", "q35", "", map[string]string{"qemu-append": "-machine usb=off,type=q35"}),
+			nil,
+		},
+		"-machine with properties only": {
+			hardwareNode("linux", "q35", "", map[string]string{"qemu-append": "-machine usb=off -M accel=kvm"}),
+			nil,
+		},
+		"-machine word that is not a type": {
+			hardwareNode("linux", "q35", "", map[string]string{"qemu-append": "-machine usb=off,pc"}),
+			nil,
+		},
+		"last -machine same": {
+			hardwareNode("linux", "q35", "", map[string]string{"qemu-append": "-machine pc -M q35 -machine usb=off"}),
+			nil,
+		},
+		"last -machine different": {
+			hardwareNode("linux", "q35", "", map[string]string{"qemu-append": "-machine q35 -M pc -machine usb=off"}),
+			ErrHardwareConflict,
+		},
+		"last type in one -machine": {
+			hardwareNode("linux", "q35", "", map[string]string{"qemu-append": "-machine q35,type=pc"}),
+			ErrHardwareConflict,
+		},
+		"-machine without a value": {
+			hardwareNode("linux", "q35", "", map[string]string{"qemu-append": "-nographic -machine"}),
+			nil,
+		},
+		"machine and other append": {
+			hardwareNode("linux", "q35", "", map[string]string{"machine": "q35", "qemu-append": "-machine pc"}),
+			ErrHardwareConflict,
+		},
+		"-machine without a hardware machine": {
+			hardwareNode("linux", "", "std", map[string]string{"machine": "q35", "qemu-append": "-machine pc"}),
+			nil,
+		},
+		"machine and an unterminated quote": {
+			hardwareNode("linux", "q35", "", map[string]string{"qemu-append": `-name "guest`}),
+			mm.ErrArgSyntax,
+		},
+		"unterminated quote without machine or vga": {
+			hardwareNode("linux", "", "", map[string]string{"qemu-append": `-name "guest`}),
+			nil,
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if err := tc.node.validate(); !errors.Is(err, tc.want) {
+				t.Errorf("validate() = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+// A node that sets neither machine nor vga is stored as before: the experiment store maps the spec with structs, and
+// the map has no machine or vga key.
+func TestHardwareStoredWithoutUnsetFields(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		hardware *Hardware
+		want     []string
+	}{
+		"unset": {&Hardware{OSTypeF: "linux"}, nil},
+		"set":   {&Hardware{OSTypeF: "linux", MachineF: "q35", VGAF: "virtio"}, []string{"machine", "vga"}},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			stored := structs.MapDefaultCase(tc.hardware, structs.CASESNAKE)
+
+			var got []string
+
+			for _, key := range []string{"machine", "vga"} {
+				if _, ok := stored[key]; ok {
+					got = append(got, key)
+				}
+			}
+
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("stored hardware keys mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
 }

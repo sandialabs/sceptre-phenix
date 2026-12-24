@@ -3,8 +3,8 @@
 
 import table from './schema/go-case.json';
 
-// The white space strings.TrimSpace trims. String's trim keeps U+0085 and
-// trims U+FEFF. Each is one UTF-16 code unit.
+// The white space of unicode.IsSpace, which strings.TrimSpace trims. String's
+// trim keeps U+0085 and trims U+FEFF. Each is one UTF-16 code unit.
 const GO_SPACE = new Set([
   0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x2001,
   0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a,
@@ -32,6 +32,11 @@ function trimCodes(text, space) {
 }
 
 const REPLACEMENT = 0xfffd;
+
+/** Whether a character is white space to Go's unicode.IsSpace. */
+export function isGoSpace(ch) {
+  return GO_SPACE.has(ch.codePointAt(0));
+}
 
 /** Text without the white space around it, as strings.TrimSpace gives it. */
 export function goTrimSpace(text) {

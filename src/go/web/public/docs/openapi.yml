@@ -11819,8 +11819,9 @@ paths:
             hostname that phenix refuses is also an example: one character
             long, `all`, all digits, or `phenix` on a Windows node. A device
             setting that makes the experiment fail to start is another example
-            (`device.drives.none`, `device.ospf.missing` and
-            `device.ntp-server.invalid`). The message names them.
+            (`device.drives.none`, `device.hardware.conflict`,
+            `device.ospf.missing` and `device.ntp-server.invalid`). The message
+            names them.
             This status also applies to a scenario that the document lists and
             that does not exist or that the caller may not read. It also applies
             to an experiment scenario that the document does not list.
@@ -12017,7 +12018,10 @@ paths:
         fail to start. An export names interfaces
         without a VLAN only when a `vlan` is missing or null. It names
         hostnames only when one is a single character, which the validation
-        also refuses. Otherwise it gives the reason of the validation.
+        also refuses. It names device settings only when one of them is
+        `device.drives.none` or `device.hardware.conflict`, which the
+        validation also refuses. Otherwise it gives the reason of the
+        validation.
         `publishBlockers` reports what only a publish refuses. Examples are an
         interface with a blank VLAN, and interfaces that share an IP or MAC
         address. Another example is a hostname that phenix refuses only when

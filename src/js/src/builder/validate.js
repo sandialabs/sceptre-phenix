@@ -42,6 +42,7 @@ import {
   matcherPatternRule,
 } from './layerMatchers.js';
 import { MAX_USER_BYTES } from './limits.js';
+import { splitArgs } from './minimegaArgs.js';
 import {
   BORDER_STYLES,
   HEX_COLOR,
@@ -2743,10 +2744,10 @@ function unownedGateways(doc, members) {
   });
 }
 
-// The Inspector field that shows a warning about a field: a label or an
-// annotation shows it under its map.
+// The Inspector field that shows a warning about a field: a label, an
+// annotation or an advanced setting shows it under its map.
 function mapField(field) {
-  return /^spec\.(labels|annotations)\./.test(field)
+  return /^spec\.(labels|annotations|advanced)\./.test(field)
     ? field.split('.').slice(0, 2).join('.')
     : field;
 }
@@ -3975,6 +3976,7 @@ function deviceSetupFindings(spec, hostname, at = '') {
 
   return [
     ...drivesFindings(spec, hostname, at),
+    ...hardwareFindings(spec, hostname, at),
     ...setupFindings(spec, hostname, at),
     ...ospfFindings(spec, hostname, at),
     ...annotationFindings(spec, hostname, at),
@@ -3998,6 +4000,113 @@ function drivesFindings(spec, hostname, at) {
       blocksPublish: true,
     }),
   ];
+}
+
+// The QEMU options that set the machine type and the video card. QEMU takes an
+// option with one dash or two.
+const MACHINE_OPTIONS = ['-machine', '--machine', '-M', '--M'];
+const VGA_OPTIONS = ['-vga', '--vga'];
+const QEMU_APPEND = 'qemu-append';
+
+// The machine type that a value of the QEMU -machine option sets, or '' for
+// one that sets only other properties (machineType in types/version/v1/node.go).
+function machineType(value) {
+  let name = '';
+
+  value.split(',').forEach((item, index) => {
+    if (index === 0 && !item.includes('=')) {
+      name = item;
+    } else if (item.startsWith('type=')) {
+      name = item.slice('type='.length);
+    }
+  });
+
+  return name;
+}
+
+// The last machine type and video card that qemu-append sets, or null when
+// minimega cannot split it.
+function appendedHardware(spec) {
+  const args = splitArgs(textOf(objectAt(spec, 'advanced')[QEMU_APPEND]));
+
+  if (!args) {
+    return null;
+  }
+
+  const appended = {};
+
+  args.forEach((arg, index) => {
+    const value = args[index + 1] ?? '';
+
+    if (VGA_OPTIONS.includes(arg)) {
+      appended.vga = value;
+    } else if (MACHINE_OPTIONS.includes(arg)) {
+      appended.machine = machineType(value) || appended.machine;
+    }
+  });
+
+  return appended;
+}
+
+/** Whether the advanced settings of a device's spec set its video card. */
+export function advancedSetsVGA(spec) {
+  return (
+    textOf(objectAt(spec, 'advanced').vga) !== '' ||
+    appendedHardware(spec)?.vga !== undefined
+  );
+}
+
+// The hardware fields that differ from the advanced settings, or null when
+// minimega cannot split qemu-append (HardwareConflicts in types/version/v1/node.go).
+function hardwareConflicts(spec) {
+  const hardware = objectAt(spec, 'hardware');
+  const advanced = objectAt(spec, 'advanced');
+  const fields = ['machine', 'vga'].filter((field) => textOf(hardware[field]));
+  const appended = fields.length ? appendedHardware(spec) : {};
+
+  if (!appended) {
+    return null;
+  }
+
+  return fields.flatMap((field) => {
+    const value = hardware[field];
+    const set = [textOf(advanced[field]) || undefined, appended[field]].find(
+      (other) => other !== undefined && other !== value,
+    );
+
+    return set === undefined ? [] : [{ field, value, set }];
+  });
+}
+
+/** The conflicts of a device's hardware and advanced settings (hardwareErrors). They block publishing. */
+function hardwareFindings(spec, hostname, at) {
+  const code = 'device.hardware.conflict';
+  const conflicts = hardwareConflicts(spec);
+
+  if (!conflicts) {
+    const fix =
+      'Thus phenix refuses the topology. Close each quotation mark, and write a backslash that is part of a value as two backslashes';
+
+    return [
+      fieldFinding(at, `spec.advanced.${QEMU_APPEND}`, {
+        code,
+        warning: `${QEMU_APPEND}: minimega cannot split the value into arguments. ${fix}.`,
+        issue: `minimega cannot split the ${QEMU_APPEND} advanced setting of ${goQuoted(hostname)} into arguments. ${fix}`,
+        blocksPublish: true,
+      }),
+    ];
+  }
+
+  return conflicts.map(({ field, value, set }) => {
+    const rest = `advanced settings set ${field} ${goQuoted(set)}. Thus phenix refuses the topology. Remove one of the two settings`;
+
+    return fieldFinding(at, `spec.hardware.${field}`, {
+      code,
+      warning: `The ${rest}.`,
+      issue: `device ${goQuoted(hostname)} has hardware.${field} ${goQuoted(value)}, but its ${rest}`,
+      blocksPublish: true,
+    });
+  });
 }
 
 /** The ntp-server label checks (ntpIssues). An invalid label blocks publishing. */
