@@ -1,3 +1,31 @@
+# [2026.12.24](https://github.com/sandialabs/sceptre-phenix/compare/v2026.12.21...v2026.12.24) - 2026-12-24
+
+### 🐛 Bug Fixes
+
+- _(startup)_ keep passwords out of the PowerShell log [_(b2211406)_](https://github.com/sandialabs/sceptre-phenix/commit/b22114061f2a1007fff158ced5be82c8d0188662) ([PR 699](https://github.com/sandialabs/sceptre-phenix/pull/699))
+
+- _(experiment)_ keep VLAN IDs out of the VLAN aliases [_(9e38549b)_](https://github.com/sandialabs/sceptre-phenix/commit/9e38549ba6391a5177811584bde5f2c5c3128f92) ([PR 693](https://github.com/sandialabs/sceptre-phenix/pull/693))
+
+- _(doctor)_ say that an image build skips a missing overlay directory [_(d5e74ffb)_](https://github.com/sandialabs/sceptre-phenix/commit/d5e74ffb02d96da9e10fe941100647cd093379ab) ([PR 635](https://github.com/sandialabs/sceptre-phenix/pull/635))
+
+- _(app)_ read a stored phenix/startup-via-cc of 0 as false [_(1125dd33)_](https://github.com/sandialabs/sceptre-phenix/commit/1125dd33e93948b0802c58fbbf0704c581f79254) ([PR 635](https://github.com/sandialabs/sceptre-phenix/pull/635))
+
+### 📚 Documentation
+
+- _(image)_ say where inject-miniexe reads the executable [_(57c4bc09)_](https://github.com/sandialabs/sceptre-phenix/commit/57c4bc092c4fc7f32291fd0488eb392b54c581f1) ([PR 700](https://github.com/sandialabs/sceptre-phenix/pull/700))
+
+- _(agents)_ add four test rules for the web UI [_(4ea80d25)_](https://github.com/sandialabs/sceptre-phenix/commit/4ea80d2577219a603a77ab25d47cc7d8bbc684c5) ([PR 691](https://github.com/sandialabs/sceptre-phenix/pull/691))
+
+- _(agents)_ pare the skills and AGENTS.md files down to rules and traps [_(5ae3767d)_](https://github.com/sandialabs/sceptre-phenix/commit/5ae3767dd28d67afd0caa3816e80bc3fb8aaf558) ([PR 635](https://github.com/sandialabs/sceptre-phenix/pull/635))
+
+### 🧹 Chore
+
+- _(codeowners)_ give the Builder paths one owner [_(a561c410)_](https://github.com/sandialabs/sceptre-phenix/commit/a561c4104864ee2e58545ab21c27336ac7d18d90) ([PR 635](https://github.com/sandialabs/sceptre-phenix/pull/635))
+
+### ⏩ CI/CD
+
+- cut the runner time of pull request checks [_(91b9cd0d)_](https://github.com/sandialabs/sceptre-phenix/commit/91b9cd0de412b3d4b8d5cd5c170bbe22cefe3962) ([PR 692](https://github.com/sandialabs/sceptre-phenix/pull/692))
+
 # [2026.12.21](https://github.com/sandialabs/sceptre-phenix/compare/v2026.12.18...v2026.12.21) - 2026-12-21
 
 ### 🚀 Features
