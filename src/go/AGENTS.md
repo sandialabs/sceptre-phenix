@@ -164,6 +164,9 @@ the deadcode version: pin a release that needs no newer Go than `go.mod`.
   `phenix/util/testenv` (`RequireCommands`, `Skipf`), not `t.Skip`. The test
   then skips on your machine and fails in CI. Install the tool in `ci.yml`
   in the same change.
+- Add a test that reads `README.md`, `docs/content/`, or `skills/` to
+  `DOCS_TESTS` in the Makefile, with its package. For most changes to only
+  these files, CI runs no other Go tests (`make test-docs`).
 - Check parsers, sanitizers, round trips, and list invariants with
   `pgregory.net/rapid` properties beside the table tests. Keep a property
   fast, and do not pin a seed.

@@ -45,7 +45,7 @@ PATH := $(GOBIN):$(PATH)
 # Export GOBIN env variable so `go install` picks it up correctly.
 export GOBIN
 
-.PHONY: all api-docs check-protoc clean cli-docs deadcode deadcode-tests fuzz generate generate-builder-schema generate-mocks generate-protobuf generate-schemas go-generate help install install-dev phenix phenix-debug phenix-tunneler test test-cover test-split test-stress
+.PHONY: all api-docs check-protoc clean cli-docs deadcode deadcode-tests fuzz generate generate-builder-schema generate-mocks generate-protobuf generate-schemas go-generate help install install-dev phenix phenix-debug phenix-tunneler test test-cover test-docs test-split test-stress
 .DEFAULT_GOAL := help
 
 help:
@@ -59,6 +59,7 @@ help:
 	@echo "  test               - Run unit tests (V=1 for verbose output,"
 	@echo "                       COVERPROFILE=<file> to write a coverage profile)"
 	@echo "  test-cover         - Run unit tests into coverage.out and print the total"
+	@echo "  test-docs          - Run only the tests that read README.md, docs/content, or skills"
 	@echo "  test-split         - Run unit tests as CI does, with TEST_FIRST_PKGS (default ./web)"
 	@echo "                       in a go test process of their own"
 	@echo "  test-stress        - Run the concurrency-heavy packages STRESS_COUNT times with -race"
@@ -146,6 +147,16 @@ test-split: export COVERPROFILE := $(COVERPROFILE)
 test-split:
 	$(call check-command,go,$(INSTALL_HINT_GO))
 	../../scripts/go-test-split.sh $(TEST_FLAGS)
+
+# The tests that compare README.md, docs/content, and skills with the code.
+# The Lint workflow runs them for a change that does not start the CI workflow.
+# Go caches a pass even when a file outside the module changes, so -count=1.
+DOCS_TESTS     := TestDocs.*|TestActionsMatchDocs|TestDeprecatedSettingsDocumented|TestDeprecationsDocumented|TestDoctorChecksMatchDocs|TestGlobalFlagsMatchSettingsDocs|TestRelatedPagesExist|TestRepoExampleConfigsValidate|TestSettingsReferenceMatchesFlags
+DOCS_TEST_PKGS := ./cmd ./cmd/gendocs ./types ./types/builder ./web/audit
+
+test-docs:
+	$(call check-command,go,$(INSTALL_HINT_GO))
+	go test -count=1 -run '^($(DOCS_TESTS))$$' $(DOCS_TEST_PKGS)
 
 # Packages whose shared state many goroutines touch: grants, the job registry,
 # the freshness sequence and the audit writer.
