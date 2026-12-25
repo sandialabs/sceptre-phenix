@@ -1,6 +1,7 @@
 <!-- Download diagram: Builder JSON and YAML, Topology YAML (from the server,
-     which owns that conversion), PNG, SVG, draw.io, Gephi and a Builder package.
-     Images cover the whole diagram. Inspector edits that cannot apply stop it. -->
+     which owns that conversion), PNG, SVG, draw.io, Gephi, Mermaid and a Builder
+     package. Images cover the whole diagram. Inspector edits that cannot apply
+     stop it. -->
 <template>
   <builder-dialog
     title="Download diagram"
@@ -95,6 +96,17 @@
         @click="downloadGEXF">
         Gephi (GEXF)
       </builder-busy-button>
+      <builder-busy-button
+        :ref="formatButtons.mermaid"
+        icon="download"
+        data-testid="download-mermaid"
+        aria-describedby="download-mermaid-hint"
+        :busy="task === 'mermaid'"
+        :locked="Boolean(unapplied)"
+        :disabled="waits('mermaid')"
+        @click="downloadMermaid">
+        Mermaid
+      </builder-busy-button>
     </div>
     <!-- noreferrer keeps this server's address from the other sites. -->
     <p id="download-drawio-hint" class="builder-hint">
@@ -120,6 +132,20 @@
         rel="noopener noreferrer"
         data-testid="download-gephi-link"
         >Gephi<span class="builder-visually-hidden"> (opens in a new tab)</span
+        ><builder-icon name="external-link" :size="12" /></a
+      >.
+    </p>
+    <p id="download-mermaid-hint" class="builder-hint">
+      Mermaid: the devices, networks, connections and groups, as a flowchart for
+      Markdown pages and other tools that draw
+      <a
+        class="builder-download__link"
+        href="https://mermaid.js.org/"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="download-mermaid-link"
+        >Mermaid<span class="builder-visually-hidden">
+          (opens in a new tab)</span
         ><builder-icon name="external-link" :size="12" /></a
       >.
     </p>
@@ -260,6 +286,7 @@
   import { iconRefs } from '@/builder/icons.js';
   import { unappliedBlock } from '@/builder/leave.js';
   import { toIssue } from '@/builder/issues.js';
+  import { MERMAID_MIME, toMermaid } from '@/builder/mermaid.js';
   import { documentScenarios } from '@/builder/model.js';
   import { PACKAGE_SECTIONS, packageFileName } from '@/builder/package.js';
   import { builderSettings, iconSizeOverride } from '@/builder/settings.js';
@@ -270,7 +297,7 @@
     // The Inspector's edits that could not be applied (see leave.js).
     unapplied: { type: Object, default: null },
     // The format to download as the dialog opens: json, yaml, topology,
-    // png, svg, drawio or gexf. '' waits for a press.
+    // png, svg, drawio, gexf or mermaid. '' waits for a press.
     start: { type: String, default: '' },
   });
 
@@ -293,6 +320,7 @@
     svg: 'Preparing SVG…',
     drawio: 'Preparing draw.io…',
     gexf: 'Preparing Gephi (GEXF)…',
+    mermaid: 'Preparing Mermaid…',
     package: 'Making the Builder package…',
   };
 
@@ -559,6 +587,15 @@
     return `the Builder could not read scenario ${name}`;
   }
 
+  // What the status says of a saved graph or flowchart.
+  function savedGraph(fileName, graph) {
+    return `Saved ${fileName}: ${listOf([
+      count(graph.devices, 'device'),
+      count(graph.networks, 'network'),
+      count(graph.connections, 'connection'),
+    ])}.`;
+  }
+
   // The network as a GEXF graph (see gexf.js), dated by the diagram's last
   // change (see lastModified). The scenarios are read again first. When one
   // of them cannot be read, the file lists no apps, not some of them.
@@ -595,11 +632,7 @@
 
       saveText({ text: graph.text, mime: GEXF_MIME, fileName, saveAs });
 
-      const saved = `Saved ${fileName}: ${listOf([
-        count(graph.devices, 'device'),
-        count(graph.networks, 'network'),
-        count(graph.connections, 'connection'),
-      ])}.`;
+      const saved = savedGraph(fileName, graph);
 
       status.set(
         scenario.problem
@@ -609,6 +642,31 @@
     } catch (err) {
       status.clear();
       error.set(`GEXF download failed: ${err.message}`);
+    }
+  }
+
+  // The diagram as a Mermaid flowchart (see mermaid.js).
+  function downloadMermaid() {
+    return prepare('mermaid', saveMermaid);
+  }
+
+  function saveMermaid() {
+    try {
+      const fileName = exportFileName(store.doc, 'mmd');
+      const chart = toMermaid(store.doc);
+
+      saveText({ text: chart.text, mime: MERMAID_MIME, fileName, saveAs });
+
+      const saved = savedGraph(fileName, chart);
+
+      status.set(
+        chart.tooLarge
+          ? `${saved} Some Mermaid tools refuse a diagram of this size.`
+          : saved,
+      );
+    } catch (err) {
+      status.clear();
+      error.set(`Mermaid download failed: ${err.message}`);
     }
   }
 
@@ -622,6 +680,7 @@
     svg: () => downloadImageAs('svg'),
     drawio: downloadDrawio,
     gexf: downloadGEXF,
+    mermaid: downloadMermaid,
   };
 
   // Each format's button, for the one a command starts.

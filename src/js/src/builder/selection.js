@@ -79,6 +79,21 @@ export function pressSelection(doc, before, item, additive = false) {
   };
 }
 
+// The selection with nodes added, and what to announce, with the noun for
+// them. It removes nothing.
+export function addToSelection(before, ids, noun) {
+  const nodes = [...new Set([...before.nodes, ...ids])];
+  const added = nodes.length - before.nodes.length;
+  const size = `${count(nodes.length + before.edges.length, 'item')} selected`;
+
+  return {
+    selection: { nodes, edges: [...before.edges] },
+    message: added
+      ? `Added ${count(added, noun)} to the selection, ${size}`
+      : `${count(ids.length, noun)} already selected, ${size}`,
+  };
+}
+
 /** Whether a node is on a layer, chosen or matched (effectiveNodeLayer). */
 export function nodeHasLayer(doc, node) {
   return effectiveNodeLayer(doc, node) !== null;

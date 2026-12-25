@@ -21,9 +21,10 @@ kind. For example, `12 devices` selects the 12 devices.
   at a layer, whether chosen for the node or matched by its fields (see
   [Layers](layers.md#layers)).
 
-To select the nodes of one layer, the devices on one network, or the devices
-that use one disk image, use `Select nodes on layer`,
-`Select devices on network` or `Select devices using image` in the
+To select the nodes of one layer, the devices on one network, the devices
+that use one disk image, or the devices with one label, use
+`Select nodes on layer`, `Select devices on network`,
+`Select devices using image` or `Select devices with label` in the
 [command palette](palette-and-shortcuts.md#command-palette).
 
 ### Resource Totals

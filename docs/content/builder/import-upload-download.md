@@ -7,7 +7,7 @@ Builder uses three words for three tasks:
 - `Upload` opens a file that is already a diagram as a new draft: a Builder
   document, a Builder package, a published diagram or a legacy Builder
   diagram.
-- `Download` saves the open diagram as a file, in one of seven formats or as
+- `Download` saves the open diagram as a file, in one of eight formats or as
   a Builder package.
 
 Apart from `Create on this server` in a
@@ -124,11 +124,11 @@ and the dialog tells you why.
 3. Click a format. The browser saves the file.
 4. Click `Close`.
 
-![The Download diagram dialog: the diagram bounds, seven format buttons, the Builder package options, and the saved file.](../images/builder/download-dialog.png)
+![The Download diagram dialog: the diagram bounds, eight format buttons, the Builder package options, and the saved file.](../images/builder/download-dialog.png)
 
 [Download Formats](reference.md#download-formats) says what each file holds,
-what opens it, and how it's named. Builder itself can't open a draw.io or
-Gephi (GEXF) file.
+what opens it, and how it's named. Builder itself can't open a draw.io,
+Gephi (GEXF) or Mermaid file.
 
 `Topology YAML` saves even when the diagram can't be published yet, and
 lists each reason, so it's a quick way to see what blocks publishing.

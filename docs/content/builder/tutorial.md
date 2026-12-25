@@ -161,7 +161,7 @@ replaces one (see [Publishing](publishing.md)).
 2. Click `PNG`. The browser saves `riverside-water.png`.
 3. Click `Close`.
 
-![The Download diagram dialog with the formats Builder JSON, Builder YAML, Topology YAML, PNG, SVG, draw.io and Gephi (GEXF), and the Builder package options.](../images/builder/download-options.png){ width="480" }
+![The Download diagram dialog with the formats Builder JSON, Builder YAML, Topology YAML, PNG, SVG, draw.io, Gephi (GEXF) and Mermaid, and the Builder package options.](../images/builder/download-options.png){ width="480" }
 
 The same dialog saves `Builder JSON`, which `Upload` opens again, and
 `Topology YAML`, the Topology config that Publish would write. To move the

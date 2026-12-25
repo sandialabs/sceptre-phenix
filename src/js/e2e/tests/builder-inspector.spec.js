@@ -2577,9 +2577,9 @@ test.describe('Builder inspector', () => {
     await description.click();
     await description.pressSequentially('typed during the layout');
 
+    // The route stays: to remove it as the layout is saved can hang the save.
     release();
     await expect(builder).toHaveAnnounced('Applied ELK layered layout');
-    await page.unroute(elk);
     await expect(layoutButton).not.toHaveAttribute('aria-busy');
 
     await expect(description).toHaveValue('typed during the layout');

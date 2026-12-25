@@ -88,6 +88,7 @@ describe('the registry', () => {
       svg: 'Download SVG',
       drawio: 'Download draw.io',
       gexf: 'Download Gephi (GEXF)',
+      mermaid: 'Download Mermaid',
     };
 
     for (const [format, title] of Object.entries(formats)) {
@@ -257,6 +258,7 @@ describe('the registry', () => {
       'draft.download.svg',
       'draft.download.drawio',
       'draft.download.gexf',
+      'draft.download.mermaid',
     ]);
     expect(landing.some((id) => id.startsWith('draft.download'))).toBe(false);
     expect(landing).not.toContain('edit.undo');
@@ -1756,6 +1758,97 @@ describe('Select devices on network and using image', () => {
     expect(availability(command, context({ store: { doc: bare } }))).toBe(
       'No device has a disk image.',
     );
+  });
+});
+
+describe('Go to node', () => {
+  test('with the ids of several nodes selects them all and brings them into view', () => {
+    const { doc, sw, alpha } = sampleDocument();
+    const ctx = context({ store: { doc } });
+    const ids = [alpha.id, sw.id];
+
+    runCommand('goto.node', ctx, { value: ids });
+    expect(ctx.store.selection).toEqual({ nodes: ids, edges: [] });
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selected 2 nodes',
+    );
+    expect(ctx.view.revealNode).toHaveBeenCalledExactlyOnceWith(ids);
+    expect(ctx.view.showNode).not.toHaveBeenCalled();
+  });
+});
+
+describe('Select devices with label', () => {
+  // alpha is a PLC, and bravo an HMI of an included topology.
+  function labelled() {
+    const sample = sampleDocument();
+    const roles = { [sample.alpha.id]: 'plc', [sample.bravo.id]: 'hmi' };
+
+    return {
+      ...sample,
+      doc: {
+        ...sample.doc,
+        nodes: sample.doc.nodes.map((node) =>
+          roles[node.id]
+            ? {
+                ...node,
+                device: {
+                  ...node.device,
+                  includedFrom: node.id === sample.bravo.id ? 'site-b' : '',
+                  spec: {
+                    ...node.device.spec,
+                    labels: { role: roles[node.id] },
+                  },
+                },
+              }
+            : node,
+        ),
+      },
+    };
+  }
+
+  test('selects the devices with a label, or with its key at any value', () => {
+    const { doc, alpha, bravo } = labelled();
+    const ctx = context({ store: { doc } });
+    const command = getCommand('selection.label');
+    const choose = (title) =>
+      command.choices(ctx, []).find((choice) => choice.title === title);
+
+    runCommand(command, ctx, choose('role=plc'));
+    expect(ctx.store.selection).toEqual({ nodes: [alpha.id], edges: [] });
+    expect(ctx.store.announce).toHaveBeenLastCalledWith(
+      'Selected 1 device with label role=plc',
+    );
+    expect(ctx.view.revealNode).toHaveBeenLastCalledWith([alpha.id]);
+
+    runCommand(command, ctx, choose('role'));
+    expect(ctx.store.selection.nodes).toEqual([alpha.id, bravo.id]);
+    expect(ctx.store.announce).toHaveBeenLastCalledWith(
+      'Selected 2 devices with label role',
+    );
+  });
+
+  test('can run in a read-only draft, but not in a diagram without labels', () => {
+    const { doc } = labelled();
+
+    expect(
+      availability(
+        'selection.label',
+        context({ store: { doc, readOnly: true } }),
+      ),
+    ).toBe(true);
+    expect(availability('selection.label', context())).toBe(
+      'No device has a label.',
+    );
+  });
+
+  test('without a label it opens the palette at l:', () => {
+    const { doc } = labelled();
+    const ctx = context({ store: { doc } });
+
+    expect(runCommand('selection.label', ctx)).toBe(true);
+    expect(ctx.view.openPalette).toHaveBeenCalledExactlyOnceWith({
+      query: 'l:',
+    });
   });
 });
 

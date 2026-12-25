@@ -90,6 +90,10 @@ while you're offline, the page says so and the draft stays as it was. `Undo`
 and `Redo` skip a deleted snapshot (see [Undo and
 redo](diagrams.md#undo-and-redo)).
 
+To see what changed between two snapshots, tick both and click `Compare`. The
+result counts the changes from the older snapshot to the newer one, such as
+"4 nodes added".
+
 ### Newer Snapshots
 
 While you're on an older snapshot, the notice above the toolbar reads like

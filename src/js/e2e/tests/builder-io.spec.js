@@ -468,7 +468,7 @@ function draftCard(page, id) {
 
 test.describe('download and upload', () => {
   test(
-    'shows the formats in two rows, and downloads JSON, YAML, Topology YAML, draw.io and GEXF',
+    'shows the formats in two rows, and downloads JSON, YAML, Topology YAML, draw.io, GEXF and Mermaid',
     {
       tag: '@cross-browser',
     },
@@ -489,7 +489,7 @@ test.describe('download and upload', () => {
       await test.step('the formats are in two rows', async () => {
         const rows = [
           ['json', 'yaml', 'topology-yaml'],
-          ['png', 'svg', 'drawio', 'gexf'],
+          ['png', 'svg', 'drawio', 'gexf', 'mermaid'],
         ];
         const boxes = {};
         for (const format of rows.flat()) {
@@ -637,6 +637,29 @@ test.describe('download and upload', () => {
           positions: saved.nodes.length,
           edges: saved.edges.length,
         });
+      });
+
+      await test.step('the Mermaid download is the diagram as a flowchart', async () => {
+        const fileName = downloadFileName(title, 'mmd');
+        const file = await download(page, () =>
+          dialog.getByTestId('download-mermaid').click(),
+        );
+        expect.soft(file.name).toBe(fileName);
+        await expect
+          .soft(status)
+          .toHaveText(
+            `Saved ${fileName}: 1 device, 1 network and 1 connection.`,
+          );
+        await expect.soft(downloadError).toHaveCount(0);
+
+        // mermaid.contract.test.js checks the text; this is the saved draft.
+        const text = file.buffer.toString('utf8');
+        expect
+          .soft(text)
+          .toContain(`title: ${JSON.stringify(title)}\n---\nflowchart LR\n`);
+        for (const label of labels) {
+          expect.soft(text).toContain(`"${label}"`);
+        }
       });
       expectNoFatal(issues);
     },

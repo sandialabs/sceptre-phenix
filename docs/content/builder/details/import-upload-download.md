@@ -141,8 +141,8 @@ When `Upload` refuses a file, it tells you where the file belongs: a config
 goes to `Import`, a template file to `Import templates` on the
 `Node Templates` tab (see [Importing](templates.md#importing)), and a layer
 set file to the `Layers` tab (see [Layer Set Files](#layer-set-files)). For an XML file, use the
-`Legacy Builder diagram or Topology` source. Builder can't convert a draw.io
-or GEXF file.
+`Legacy Builder diagram or Topology` source. Builder can't convert a draw.io,
+GEXF or Mermaid file.
 
 ## Downloading
 
@@ -302,6 +302,24 @@ These steps use the menu names of Gephi 0.10 and 0.11.
 To filter the graph, use the `Network` and `IP address` columns of the
 edges, or the `VLANs (text)` column of the nodes, which holds a device's
 VLANs with `|` between them, such as `INTERNET|DMZ|CORP` for edge-rtr.
+
+### Mermaid
+
+`Mermaid` saves the diagram as a [Mermaid](https://mermaid.js.org/)
+flowchart, which is text. To show it on a Markdown page, for example on
+GitHub or GitLab, paste the file into a `mermaid` code block. In the
+flowchart:
+
+- Devices are boxes, switches are hexagons, and groups are subgraphs.
+- A connection is labeled with the interface and the network, such as
+  "eth0: CORP", or with its own label in place of the network. It is dotted
+  unless its line style is solid.
+- Mermaid places the nodes itself. Positions, colors, icons, notes, shapes
+  and lines aren't in the file.
+
+With its default limits, Mermaid 11 refuses a diagram of more than 500
+connections or 50,000 characters. Builder saves the file anyway, and the
+dialog says so.
 
 ## Moving a Diagram With a Builder Package
 
