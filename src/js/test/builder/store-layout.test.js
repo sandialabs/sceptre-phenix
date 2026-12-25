@@ -278,7 +278,7 @@ describe('automatic layout in the store', () => {
       store.doc.nodes.find((node) => node.id === added.id).position,
     ).toEqual({ x: 900, y: 900 });
     expect(store.announcement).toBe(
-      'The diagram changed during Auto layout. Builder did not apply the layout.',
+      'The diagram changed during Auto layout, so the layout was not applied.',
     );
     expect(store.canRestoreLayout).toBe(false);
 
@@ -296,7 +296,7 @@ describe('automatic layout in the store', () => {
     store.readOnly = true;
 
     expect(await store.layout()).toBeNull();
-    expect(store.error).toBe('This draft is read only.');
+    expect(store.error).toBe('This diagram is read-only.');
     expect(store.doc).toBe(doc);
     expect(store.layoutRunning).toBe(false);
   });
@@ -326,7 +326,7 @@ describe('automatic layout in the store', () => {
     try {
       expect(await store.layout({ algorithm: 'elk', elk: broken })).toBeNull();
       expect(store.error).toBe(
-        'Auto layout failed. Builder could not compute the layout.',
+        'Auto layout failed. Could not compute the layout.',
       );
       expect(logged).toHaveBeenCalledWith('Auto layout failed.', thrown);
     } finally {

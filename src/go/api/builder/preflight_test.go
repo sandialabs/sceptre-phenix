@@ -284,13 +284,13 @@ func TestPreflightCapacityUnavailable(t *testing.T) {
 	}{
 		{
 			name:    "no permission",
-			err:     NewPreflightUnavailable("your role may not list the cluster hosts"),
-			summary: "Your role may not list the cluster hosts.",
+			err:     NewPreflightUnavailable("your role cannot list the cluster hosts"),
+			summary: "Your role cannot list the cluster hosts.",
 		},
 		{
 			name:    "an error",
 			err:     errors.New("no cluster hosts found"),
-			summary: "The server cannot read the cluster hosts: no cluster hosts found.",
+			summary: "The server could not read the cluster hosts: no cluster hosts found.",
 		},
 		{name: "no hosts", err: nil, summary: "The server lists no schedulable cluster host."},
 	} {
@@ -384,7 +384,7 @@ func TestPreflightNetworkFindsEveryProblem(t *testing.T) {
 		t.Errorf("RunPreflight(network) summary = %q, want it to start with %q", result.Summary, want)
 	}
 
-	if strings.Contains(result.Summary, "may not list") {
+	if strings.Contains(result.Summary, "cannot list") {
 		t.Errorf("RunPreflight(network) summary = %q, want no note of running experiments left out, since none was",
 			result.Summary)
 	}
@@ -412,7 +412,7 @@ func TestPreflightNetworkNotesHiddenExperiments(t *testing.T) {
 	}
 
 	note := "The check compared 2 VLAN aliases with running experiments. " +
-		"The check did not compare running experiments that your role may not list"
+		"The check did not compare running experiments that your role cannot list"
 	if !strings.Contains(result.Summary, note) {
 		t.Errorf("RunPreflight(network) summary = %q, want it to contain %q", result.Summary, note)
 	}
@@ -459,7 +459,7 @@ func TestPreflightNetworkRange(t *testing.T) {
 	}
 
 	if len(result.Issues) == len(want.Issues) {
-		if message := result.Issues[0].Message; !strings.Contains(message, "holds 1 VLAN") {
+		if message := result.Issues[0].Message; !strings.Contains(message, "has 1 VLAN") {
 			t.Errorf("RunPreflight(network) range issue message = %q, want the range too small for 2 VLANs", message)
 		}
 
@@ -484,8 +484,8 @@ func TestPreflightNetworkRange(t *testing.T) {
 // The other parts are still checked.
 func TestPreflightNetworkPartlyUnavailable(t *testing.T) {
 	env := &fakePreflight{
-		experimentErr: NewPreflightUnavailable("experiment exp does not exist, or your role may not read it"),
-		vlansErr:      NewPreflightUnavailable("your role may not list experiments"),
+		experimentErr: NewPreflightUnavailable("experiment exp does not exist, or your role cannot read it"),
+		vlansErr:      NewPreflightUnavailable("your role cannot list experiments"),
 		bridges:       map[string][]string{"h1": {"phenix"}},
 	}
 
@@ -514,7 +514,7 @@ func TestPreflightNetworkPartlyUnavailable(t *testing.T) {
 		t.Errorf("RunPreflight(network) when minimega fails status = %s, want %s", result.Status, PreflightUnavailable)
 	}
 
-	if note := "The server cannot read the bridges of the cluster hosts: unable to dial"; !strings.Contains(result.Summary, note) {
+	if note := "The server could not read the bridges of the cluster hosts: unable to dial"; !strings.Contains(result.Summary, note) {
 		t.Errorf("RunPreflight(network) when minimega fails summary = %q, want it to contain %q", result.Summary, note)
 	}
 }
@@ -602,8 +602,8 @@ func TestPreflightDisksUnavailable(t *testing.T) {
 	}{
 		{
 			name:    "no permission",
-			env:     &fakePreflight{imagesErr: NewPreflightUnavailable("your role may not list the disk images")},
-			summary: "Your role may not list the disk images.",
+			env:     &fakePreflight{imagesErr: NewPreflightUnavailable("your role cannot list the disk images")},
+			summary: "Your role cannot list the disk images.",
 		},
 		{
 			name:    "no images",
@@ -628,7 +628,7 @@ func TestPreflightApps(t *testing.T) {
 	env := &fakePreflight{
 		apps:         []string{"ntp", "serial", "startup", "vrouter", "scorch"},
 		scenarios:    map[string][]string{"s1": {"scorch", "vrouter"}, "s2": {"nope"}},
-		scenarioErrs: map[string]error{"hidden": NewPreflightUnavailable("your role may not read scenario hidden")},
+		scenarioErrs: map[string]error{"hidden": NewPreflightUnavailable("your role cannot read scenario hidden")},
 	}
 
 	result := runOne(t, doc, PreflightApps, "", env)
@@ -656,7 +656,7 @@ func TestPreflightApps(t *testing.T) {
 			t.Errorf("RunPreflight(apps) scenario issue message = %q, want s3 missing", message)
 		}
 
-		if message, want := result.Issues[2].Message, "your role may not read scenario hidden"; message != want {
+		if message, want := result.Issues[2].Message, "your role cannot read scenario hidden"; message != want {
 			t.Errorf("RunPreflight(apps) unread scenario issue message = %q, want %q", message, want)
 		}
 	}
@@ -673,7 +673,7 @@ func TestPreflightApps(t *testing.T) {
 // permission to list apps the check is unavailable.
 func TestPreflightAppsWithoutScenariosOrPermission(t *testing.T) {
 	doc := builder.NewDocument("apps")
-	env := &fakePreflight{appsErr: NewPreflightUnavailable("your role may not list the apps")}
+	env := &fakePreflight{appsErr: NewPreflightUnavailable("your role cannot list the apps")}
 
 	if result := runOne(t, doc, PreflightApps, "", env); result.Status != PreflightPassed {
 		t.Errorf("RunPreflight(apps) without scenarios status = %s, want %s", result.Status, PreflightPassed)
@@ -685,7 +685,7 @@ func TestPreflightAppsWithoutScenariosOrPermission(t *testing.T) {
 
 	doc.Scenarios = []string{"s1"}
 
-	if diff := unavailableDiff(runOne(t, doc, PreflightApps, "", env), "Your role may not list the apps."); diff != "" {
+	if diff := unavailableDiff(runOne(t, doc, PreflightApps, "", env), "Your role cannot list the apps."); diff != "" {
 		t.Errorf("RunPreflight(apps) without the permission mismatch (-want +got):\n%s", diff)
 	}
 }
@@ -758,7 +758,7 @@ func TestParsePreflightCheck(t *testing.T) {
 }
 
 func TestPreflightUnavailableErrorMessage(t *testing.T) {
-	const reason = "your role may not list the cluster hosts"
+	const reason = "your role cannot list the cluster hosts"
 
 	err := NewPreflightUnavailable(reason)
 

@@ -1,5 +1,6 @@
-<!-- Draft History: the open draft's snapshots, newest first, with Restore and
-     Delete. It speaks through its own status, because the page's region waits. -->
+<!-- Draft History: the open draft's snapshots, newest first, with Restore,
+     Delete, and Compare for two of them. It speaks through its own status,
+     because the page's region waits. -->
 <template>
   <builder-dialog
     title="Draft History"
@@ -38,6 +39,9 @@
             data-testid="history-table">
             <thead>
               <tr>
+                <th scope="col" class="builder-history__compare">
+                  <span class="builder-visually-hidden">Compare</span>
+                </th>
                 <th scope="col" class="builder-history__number">
                   <span aria-hidden="true">#</span>
                   <span class="builder-visually-hidden">Number</span>
@@ -59,6 +63,23 @@
                 :key="entry.id || index"
                 :class="{ 'is-current': entry.current }"
                 data-testid="history-row">
+                <td class="builder-history__compare">
+                  <label class="builder-card__select builder-history__select">
+                    <input
+                      type="checkbox"
+                      :checked="isTicked(entry)"
+                      :aria-disabled="tickRefused(entry) || undefined"
+                      :aria-describedby="
+                        tickRefused(entry) ? 'history-compare-hint' : undefined
+                      "
+                      data-testid="history-tick"
+                      @click="tickRefused(entry) && $event.preventDefault()"
+                      @change="tick(entry)" />
+                    <span class="builder-visually-hidden">
+                      Compare {{ snapshotName(entry, index) }}
+                    </span>
+                  </label>
+                </td>
                 <td class="builder-history__number">{{ index + 1 }}</td>
                 <td class="builder-history__name">
                   <button
@@ -158,9 +179,46 @@
           v-if="listed && store.serverHistory.some(automatic)"
           class="builder-hint"
           data-testid="history-automatic-hint">
-          Automatic: the Builder saved changes that you did not apply in the
-          Inspector. It saved them before you left, published or downloaded the
-          diagram.
+          Automatic: changes that you did not apply in the Inspector, saved
+          before you left, published or downloaded the diagram.
+        </p>
+        <div v-if="listed" class="builder-history__comparing">
+          <builder-busy-button
+            aria-describedby="history-compare-hint"
+            :busy="comparing"
+            :disabled="busy || ticked.length < 2"
+            data-testid="history-compare"
+            @click="compare">
+            Compare
+          </builder-busy-button>
+          <p id="history-compare-hint" class="builder-hint">
+            Select two snapshots to see what changed between them.
+          </p>
+        </div>
+        <div
+          v-if="changes"
+          ref="changesEl"
+          class="builder-history__changes"
+          data-testid="history-changes">
+          <h3>{{ changes.title }}</h3>
+          <ul v-if="changes.lines.length">
+            <li v-for="line in changes.lines" :key="line.key">
+              {{ line.text }}
+            </li>
+          </ul>
+          <p v-else>{{ NOTHING_CHANGED }}</p>
+        </div>
+        <p
+          class="builder-dialog__message builder-dialog__error"
+          role="alert"
+          data-testid="history-compare-problem">
+          <span v-if="unread.text" :key="unread.key">{{ unread.text }}</span>
+        </p>
+        <p
+          class="builder-visually-hidden"
+          role="status"
+          data-testid="history-compare-status">
+          {{ compareText }}
         </p>
       </div>
 
@@ -209,8 +267,8 @@
     <builder-confirm
       v-if="confirming"
       id="history-confirm"
-      title="Delete snapshot?"
-      :message="`This removes ${confirming.name} from the draft history. You cannot undo this.`"
+      title="Delete Snapshot?"
+      :message="`This will delete ${confirming.name} from the draft history. You cannot undo this.`"
       confirm-label="Delete snapshot"
       @confirm="confirmDelete"
       @cancel="confirming = null" />
@@ -229,6 +287,7 @@
   import { useMessage } from './message.js';
 
   import { count } from '@/builder/announce.js';
+  import { compareDocuments } from '@/builder/diff.js';
   import { formatTimestamp } from '@/builder/format.js';
   import { savedAutomatically } from '@/builder/history.js';
   import { restoreNote } from '@/builder/newerHistory.js';
@@ -250,7 +309,7 @@
 
   const CURRENT_NOTE = 'You cannot delete the current snapshot';
   // Restoring it would change nothing.
-  const CURRENT_RESTORE_NOTE = 'This is the current version';
+  const CURRENT_RESTORE_NOTE = 'This is the current snapshot';
 
   // Read before the first render, so the dialog opens loading rather than
   // showing the list it had last time. A published diagram shown read only,
@@ -312,7 +371,7 @@
 
     const listing = listed.value
       ? `${count(store.serverHistory.length, 'snapshot')}, newest first.`
-      : 'The server holds no snapshots for this draft yet.';
+      : 'This draft has no snapshots yet.';
 
     return deleted.value ? `${deleted.value} ${listing}` : listing;
   });
@@ -320,7 +379,7 @@
   // What a snapshot changed. The first one has no summary: it is the draft
   // as created.
   function changeName(entry, index) {
-    return entry.summary || (index === 0 ? 'Draft created' : 'Saved version');
+    return entry.summary || (index === 0 ? 'Draft created' : 'Saved snapshot');
   }
 
   // Snapshots are named by their change and time, never by their id: two
@@ -337,6 +396,126 @@
   // A snapshot of edits the Builder applied for the user.
   function automatic(entry) {
     return savedAutomatically(entry.summary);
+  }
+
+  // --- comparing -------------------------------------------------------
+
+  const NOTHING_CHANGED = 'Nothing changed.';
+
+  // Why a snapshot could not be read to compare it.
+  const unread = useMessage();
+  const ticks = ref([]);
+  const comparing = ref(false);
+  // The last comparison, as {title, lines}, until a tick changes.
+  const changes = ref(null);
+  const changesEl = ref(null);
+  // The read of each snapshot by id. One that failed is read again.
+  const reads = new Map();
+  let comparison = 0;
+
+  // The ticked snapshots that are still listed, the older one first.
+  const ticked = computed(() =>
+    rows.value.filter(({ entry }) => isTicked(entry)).reverse(),
+  );
+
+  const compareText = computed(() => {
+    if (comparing.value) {
+      return 'Comparing the snapshots…';
+    }
+    if (!changes.value) {
+      return '';
+    }
+
+    const { title, lines } = changes.value;
+    const said = lines.map(({ text }) => `${text}.`);
+
+    return [`${title}.`, ...(said.length ? said : [NOTHING_CHANGED])].join(' ');
+  });
+
+  function isTicked(entry) {
+    return ticks.value.includes(entry.id);
+  }
+
+  // Two are ticked, and this is not one of them.
+  function tickRefused(entry) {
+    return ticked.value.length === 2 && !isTicked(entry);
+  }
+
+  function tick({ id }) {
+    ticks.value = ticks.value.includes(id)
+      ? ticks.value.filter((other) => other !== id)
+      : [...ticks.value, id];
+  }
+
+  // Also drops the answer of a comparison that still reads its snapshots.
+  function clearComparison() {
+    comparison += 1;
+    comparing.value = false;
+    changes.value = null;
+    unread.clear();
+  }
+
+  // A tick changes, or the snapshot of a tick is deleted. It is synchronous,
+  // so no answer arrives between the change and the clear.
+  watch(
+    () => ticked.value.map(({ entry }) => entry.id).join(' '),
+    clearComparison,
+    { flush: 'sync' },
+  );
+
+  async function readOnce(id) {
+    if (!reads.has(id)) {
+      reads.set(id, store.readSnapshot(id));
+    }
+
+    const read = await reads.get(id);
+
+    if (!read.document) {
+      reads.delete(id);
+    }
+
+    return read;
+  }
+
+  async function compare() {
+    if (busy.value || ticked.value.length < 2) {
+      return;
+    }
+
+    clearComparison();
+    comparing.value = true;
+
+    const current = comparison;
+    const pair = ticked.value;
+    const answers = await Promise.all(
+      pair.map(({ entry }) => readOnce(entry.id)),
+    );
+
+    if (current !== comparison) {
+      return;
+    }
+
+    comparing.value = false;
+
+    const names = pair.map(({ entry, index }) => snapshotName(entry, index));
+    const failed = answers.findIndex(({ document }) => !document);
+
+    if (failed >= 0) {
+      const { message } = answers[failed];
+
+      unread.set(message && `${names[failed]}: ${message}`);
+
+      return;
+    }
+
+    changes.value = {
+      title: `Changes from ${names[0]} to ${names[1]}`,
+      lines: compareDocuments(...answers.map(({ document }) => document)),
+    };
+
+    // Below a long list, the result starts out of view.
+    await nextTick();
+    changesEl.value?.scrollIntoView({ block: 'nearest' });
   }
 
   // Try again disappears while the list is read. So focus moves to the
@@ -541,6 +720,38 @@
     background: var(--bx-selected-bg);
   }
 
+  .builder-history__compare {
+    width: 1%;
+  }
+
+  .builder-history__select:has([aria-disabled='true']),
+  .builder-history__select [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  .builder-history__select [aria-disabled='true'] {
+    opacity: 0.5;
+  }
+
+  .builder-history__comparing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .builder-history__changes {
+    margin-top: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .builder-history__changes ul {
+    margin: 0;
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+
   .builder-history__number {
     width: 1%;
     text-align: end;
@@ -636,6 +847,7 @@
 
   @media (pointer: coarse) {
     .builder-history__action,
+    .builder-history__select,
     .builder-history__name-button {
       min-width: 44px;
       min-height: 44px;

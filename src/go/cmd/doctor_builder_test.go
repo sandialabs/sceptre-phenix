@@ -65,7 +65,7 @@ func TestBuilderTemplatesCheck(t *testing.T) {
 		want      doctorCheck
 	}{
 		"default directory missing": {
-			want: row("", doctorPass, defaultDir+" does not exist, so the Builder has no server templates"),
+			want: row("", doctorPass, defaultDir+" does not exist, so Builder has no server templates"),
 		},
 		"default directory": {
 			stat: func(path string) (os.FileInfo, error) {

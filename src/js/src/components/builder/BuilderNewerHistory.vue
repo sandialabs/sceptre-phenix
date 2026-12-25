@@ -25,7 +25,7 @@
         :busy="working === 'save'"
         :disabled="Boolean(working)"
         @click="run('save')">
-        Save newer history as a new draft
+        Save the latest snapshot as a new draft
       </builder-busy-button>
     </div>
   </div>

@@ -119,7 +119,7 @@ describe('deviceInfo', () => {
           'eth2 — no address',
         ],
       },
-      { label: 'OS type', lines: ['linux'] },
+      { label: 'OS Type', lines: ['linux'] },
     ]);
     // The description is not said again: the node's name ends with it.
     expect(info.text).toBe(
@@ -140,7 +140,7 @@ describe('deviceInfo', () => {
       expect(info.rows).toEqual([
         { label: 'Description', lines: ['None'] },
         { label: 'Interfaces', lines: ['None'] },
-        { label: 'OS type', lines: ['Not set'] },
+        { label: 'OS Type', lines: ['Not set'] },
       ]);
       expect(info.text).toBe('No interfaces. OS type not set.');
     }
@@ -169,10 +169,10 @@ describe('switchInfo', () => {
 
     expect(info.rows).toEqual([
       { label: 'Network', lines: ['EXP'] },
-      { label: 'VLAN alias', lines: ['100'] },
+      { label: 'VLAN Alias', lines: ['100'] },
       { label: 'Description', lines: ['Experiment network'] },
       {
-        label: 'Connected devices (2)',
+        label: 'Connected Devices (2)',
         lines: ['web-01 — 10.0.0.5/24', 'web-02 — DHCP'],
       },
     ]);
@@ -188,9 +188,9 @@ describe('switchInfo', () => {
 
     expect(info.rows).toEqual([
       { label: 'Network', lines: ['EXP'] },
-      { label: 'VLAN alias', lines: ['no alias'] },
+      { label: 'VLAN Alias', lines: ['None'] },
       { label: 'Description', lines: ['None'] },
-      { label: 'Connected devices (0)', lines: ['None'] },
+      { label: 'Connected Devices (0)', lines: ['None'] },
     ]);
     expect(info.text).toBe('No connected devices.');
   });
@@ -199,7 +199,7 @@ describe('switchInfo', () => {
     const info = switchInfo(undefined, []);
 
     expect(row(info, 'Network')).toEqual(['No network']);
-    expect(row(info, 'VLAN alias')).toEqual(['no alias']);
+    expect(row(info, 'VLAN Alias')).toEqual(['None']);
     expect(info.text).toBe('No connected devices.');
   });
 
@@ -210,7 +210,7 @@ describe('switchInfo', () => {
     }));
     const info = switchInfo(network, connected);
 
-    expect(row(info, 'Connected devices (4)')).toEqual([
+    expect(row(info, 'Connected Devices (4)')).toEqual([
       'db — DHCP',
       'web-1 — DHCP',
       'Web-2 — DHCP',
@@ -237,7 +237,7 @@ describe('switchInfo', () => {
   ])('one device with the addresses %j is %s', (addresses, line, said) => {
     const info = switchInfo(network, [{ label: 'web-01', addresses }]);
 
-    expect(row(info, 'Connected devices (1)')).toEqual([line]);
+    expect(row(info, 'Connected Devices (1)')).toEqual([line]);
     expect(info.text).toContain(`1 connected device: ${said}.`);
   });
 });
@@ -276,7 +276,7 @@ describe('deviceInfo and switchInfo', () => {
     {
       kind: 'switch',
       info: (n) => switchInfo(network, devices(n)),
-      label: (n) => `Connected devices (${n})`,
+      label: (n) => `Connected Devices (${n})`,
       said: (index) =>
         `web-${String(index + 1).padStart(2, '0')} 10.0.0.${index + 1}/24`,
     },

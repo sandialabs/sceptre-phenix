@@ -299,8 +299,8 @@ func TestJSONFromYAMLRefusals(t *testing.T) {
 		"a quoted empty null":         {"a: !!null ''\nb: " + marker + "\n", "line 1: a Builder document cannot have the tag of this value"},
 		"a bool tag on yes":           {"a: !!bool yes\nb: " + marker + "\n", "line 1: a Builder document cannot have the tag of this value"},
 		"a float tag too large":       {"a: !!float 1e999\nb: " + marker + "\n", "line 1: a Builder document cannot have the tag of this value"},
-		"no document":                 {"", "the text holds no document"},
-		"only a comment":              {"# " + marker + "\n", "the text holds no document"},
+		"no document":                 {"", "the text has no document"},
+		"only a comment":              {"# " + marker + "\n", "the text has no document"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

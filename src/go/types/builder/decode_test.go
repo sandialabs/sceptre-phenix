@@ -529,7 +529,7 @@ func TestEncodeRefusesUnencodableSpec(t *testing.T) {
 				t.Fatalf("Encode(spec with %s) = %s, nil, want an error", name, data)
 			}
 
-			if want := "encoding builder document"; !strings.Contains(err.Error(), want) {
+			if want := "encoding Builder document"; !strings.Contains(err.Error(), want) {
 				t.Errorf("Encode(spec with %s) error = %q, want one containing %q", name, err.Error(), want)
 			}
 		})

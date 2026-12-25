@@ -333,11 +333,11 @@ test('a draft publishes from its card on the drafts page, with the change the se
       links: 1,
     });
     await expect(builder.saveState).toHaveText(
-      /Offline: 1 change kept on this device/,
+      /Offline: 1 change kept in this browser/,
     );
     await builder.backToDrafts();
     await expect(page.getByTestId(`draft-save-${draft.id}`)).toHaveText(
-      /^Offline: 1 change kept on this device/,
+      /^Offline: 1 change kept in this browser/,
     );
   });
 
@@ -361,7 +361,7 @@ test('a draft publishes from its card on the drafts page, with the change the se
     // The first draft's change is still only on this device. The message held
     // behind the dialog is said by the next one, the unselect.
     await expect(page.getByTestId(`draft-save-${draft.id}`)).toHaveText(
-      /^Offline: 1 change kept on this device/,
+      /^Offline: 1 change kept in this browser/,
     );
     await select.uncheck();
     await expect(builder).toHaveAnnounced(/\b0 of \d+ selected\./);
@@ -382,7 +382,7 @@ test('a draft publishes from its card on the drafts page, with the change the se
     // The drafts stay behind the dialog: the editor is not shown.
     await expect.soft(builder.landingHeading).toBeVisible();
     await expect.soft(builder.canvas).toHaveCount(0);
-    // The change kept on this device is part of what would be published.
+    // The change kept in this browser is part of what would be published.
     await expect(dialog).toContainText(
       '1 device, 1 switch, 1 network and 1 connection are ready to publish.',
     );
@@ -403,7 +403,7 @@ test('a draft publishes from its card on the drafts page, with the change the se
     page.on('request', onRequest);
     await page.getByTestId('publish-submit').click();
     await expect(page.getByTestId('publish-error')).toHaveText(
-      'Your latest changes are not saved on the server yet. There is nothing new to publish. Wait for the save to finish, or select Retry saving. Open the draft to resolve it.',
+      'Your latest changes are not saved yet, so publishing would leave them out. Wait for the save to finish, or select Retry saving. Open the draft to resolve it.',
     );
     page.off('request', onRequest);
     expect.soft(sent, 'publish requests').toBe(0);
@@ -415,7 +415,7 @@ test('a draft publishes from its card on the drafts page, with the change the se
     await expect(dialog).toHaveCount(0);
     await expect.soft(publish).toBeFocused();
     await expect(page.getByTestId(`draft-save-${draft.id}`)).toHaveText(
-      /^Offline: 1 change kept on this device/,
+      /^Offline: 1 change kept in this browser/,
     );
     await expect.soft(page.getByTestId('builder-error')).toHaveCount(0);
     await expect.soft(builder.landingHeading).toBeVisible();
@@ -423,7 +423,7 @@ test('a draft publishes from its card on the drafts page, with the change the se
     // recovered, and not that a draft opened: none did.
     await expect
       .soft(builder)
-      .toHaveAnnounced('Recovered 1 unsaved change from this device.');
+      .toHaveAnnounced('Recovered 1 unsaved change from this browser.');
     expect
       .soft((await builder.announced()).slice(said).join(' '))
       .not.toMatch(/Draft loaded|Opened /);
@@ -563,7 +563,7 @@ test('Publish on the card of a diagram with errors lists them, and Go to and Ope
     await expect(page.getByTestId('publish-submit')).toBeDisabled();
     await expect
       .soft(page.getByTestId('publish-open-hint'))
-      .toHaveText('Open the draft to fix the errors. Then publish it.');
+      .toHaveText('Open the draft to fix the errors, then publish.');
 
     const errors = dialog
       .getByTestId('publish-checks')
@@ -726,7 +726,7 @@ test('Exp opens the experiment a diagram was published with, from its card and f
     await memory.blur();
 
     const confirm = page.getByRole('alertdialog', {
-      name: 'Leave with unsaved changes?',
+      name: 'Leave with Unsaved Changes?',
     });
     await toolbarExp.click();
     await expect(confirm).toBeVisible();
@@ -1007,7 +1007,7 @@ test('the arrow keys, Space, Shift and Mod+A select cards, Delete asks about the
     page.on('request', watch);
     await page.keyboard.press('Delete');
     const confirm = page.getByRole('alertdialog');
-    await expect(confirm).toHaveAccessibleName('Delete 3 drafts?');
+    await expect(confirm).toHaveAccessibleName('Delete 3 Drafts?');
     await expect(confirm.getByTestId('confirm-cancel')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(confirm).toHaveCount(0);
@@ -1196,7 +1196,7 @@ test('Delete selected deletes the selected drafts or topologies after one questi
     }
     await expect(count).toHaveText(/^3 of \d+ selected$/);
 
-    const confirm = await askDeleteSelected(page, 'drafts', 'Delete 3 drafts?');
+    const confirm = await askDeleteSelected(page, 'drafts', 'Delete 3 Drafts?');
     await expect(confirm.getByTestId('confirm-accept')).toHaveText(
       'Delete 3 drafts',
     );
@@ -1246,7 +1246,7 @@ test('Delete selected deletes the selected drafts or topologies after one questi
     });
     expect(changed.ok(), await changed.text()).toBeTruthy();
 
-    const confirm = await askDeleteSelected(page, 'drafts', 'Delete 3 drafts?');
+    const confirm = await askDeleteSelected(page, 'drafts', 'Delete 3 Drafts?');
     await confirm.getByTestId('confirm-accept').click();
 
     for (const draft of [one, two, three]) {
@@ -1284,7 +1284,7 @@ test('Delete selected deletes the selected drafts or topologies after one questi
       await select(draft).check();
     }
 
-    const confirm = await askDeleteSelected(page, 'drafts', 'Delete 3 drafts?');
+    const confirm = await askDeleteSelected(page, 'drafts', 'Delete 3 Drafts?');
     await confirm.getByTestId('confirm-accept').click();
 
     const summary = page.getByTestId('bulk-summary');
@@ -1312,10 +1312,10 @@ test('Delete selected deletes the selected drafts or topologies after one questi
     const confirm = await askDeleteSelected(
       page,
       'drafts',
-      new RegExp(`^Delete draft ${five.title}, updated .+\\?$`),
+      new RegExp(`^Delete Draft ${five.title}, updated .+\\?$`),
     );
     await expect(confirm.locator('p')).toHaveText(
-      'The Builder removes the draft and its whole history from the server. You cannot undo this.',
+      'This will delete the draft and its history. You cannot undo this.',
     );
     await expect(confirm.getByTestId('confirm-accept')).toHaveText(
       'Delete draft',
@@ -1344,7 +1344,7 @@ test('Delete selected deletes the selected drafts or topologies after one questi
     const confirm = await askDeleteSelected(
       page,
       'published',
-      'Delete 2 topologies?',
+      'Delete 2 Topologies?',
     );
     await expect(confirm.getByTestId('confirm-accept')).toHaveText(
       'Delete 2 topologies',
@@ -1412,7 +1412,7 @@ test(
       const confirm = await askDeleteSelected(
         page,
         'drafts',
-        'Delete 3 drafts?',
+        'Delete 3 Drafts?',
       );
       await scan('the bulk delete question', '[data-testid="builder-confirm"]');
       await confirm.getByTestId('confirm-accept').click();

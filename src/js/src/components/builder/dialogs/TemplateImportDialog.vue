@@ -2,14 +2,14 @@
      library as a new collection, after its custom icons. -->
 <template>
   <builder-dialog
-    title="Import templates"
+    title="Import Templates"
     title-id="template-import-title"
     class="builder-template-import"
     data-testid="template-import-dialog"
     @close="requestClose">
     <form novalidate @submit.prevent="submit">
       <div class="builder-field">
-        <label for="template-import-file">Template file</label>
+        <label for="template-import-file">Template File</label>
         <input
           id="template-import-file"
           ref="fileField"
@@ -25,8 +25,8 @@
           data-testid="template-import-file"
           @change="onFile" />
         <p id="template-import-file-hint" class="builder-hint">
-          Choose a YAML or JSON file of one collection, as Download saves it.
-          Import adds its templates to the library as a new collection.
+          Choose a YAML or JSON file, as Download saves it. Import adds its
+          templates to the library as a new collection.
         </p>
       </div>
 

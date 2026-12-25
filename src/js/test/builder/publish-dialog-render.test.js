@@ -125,7 +125,7 @@ describe('the Publish dialog on the drafts page', () => {
 
     expect(html).toMatch(/<strong[^>]*>\s*Error:\s*<\/strong>/);
     expect(html).toMatch(
-      /<p[^>]*data-testid="publish-open-hint"[^>]*>\s*Open the draft to fix the errors\. Then publish it\.\s*<\/p>/,
+      /<p[^>]*data-testid="publish-open-hint"[^>]*>\s*Open the draft to fix the errors, then publish\.\s*<\/p>/,
     );
     // The hint follows the list of what is wrong.
     expect(html.indexOf('publish-open-hint')).toBeGreaterThan(
@@ -138,7 +138,7 @@ describe('the Publish dialog on the drafts page', () => {
   test('without a name, keeps the editor’s title', async () => {
     const html = await render({ landing: true });
 
-    expect(html).toContain('>Publish diagram</h2>');
+    expect(html).toContain('>Publish Diagram</h2>');
     expect(html).toContain('publish-open-draft');
   });
 });
@@ -147,7 +147,7 @@ describe('the Publish dialog in the editor', () => {
   test('has the editor’s title and no way to the editor', async () => {
     const html = await render({ name: 'Network lab' });
 
-    expect(html).toContain('>Publish diagram</h2>');
+    expect(html).toContain('>Publish Diagram</h2>');
     expect(html).not.toContain('publish-open-draft');
     expect(actions(html)).toEqual(['Cancel', 'Create topology']);
   });
@@ -314,7 +314,7 @@ describe('the scenarios', () => {
   };
   const withExperiment = { mode: 'topology-experiment', experimentName: 'exp' };
 
-  // The options of the Experiment scenario select: their values, labels,
+  // The options of the Experiment Scenario select: their values, labels,
   // and which is selected.
   function options(html) {
     const select = element(html, 'publish-scenario');
@@ -330,7 +330,7 @@ describe('the scenarios', () => {
     const select = element(html, 'publish-scenario');
 
     expect(html).toMatch(
-      /<label for="publish-scenario"[^>]*>Experiment scenario<\/label>/,
+      /<label for="publish-scenario"[^>]*>Experiment Scenario<\/label>/,
     );
     expect(options(html)).toEqual([
       { value: 'plant-ntp', selected: true },
@@ -355,9 +355,8 @@ describe('the scenarios', () => {
       const html = await render({}, { setup: listed, form });
 
       expect(textOf(element(html, 'publish-scenario-hint'))).toBe(
-        'Publishing adds this topology to the topology annotation of each of ' +
-          'the scenarios plant-ntp and plant-attack. Experiments of the ' +
-          'topology can then use it.',
+        'Publishing adds this topology to the topology annotation of ' +
+          'scenarios plant-ntp and plant-attack.',
       );
     }
 

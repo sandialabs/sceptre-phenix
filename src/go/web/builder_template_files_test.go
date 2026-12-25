@@ -278,7 +278,7 @@ func TestBuilderTemplatesRefuseChangingPreloadedItems(t *testing.T) {
 			}
 
 			// The message says the item is the server's and how to change a copy.
-			for _, want := range []string{"comes from a template file of the phenix server", "into the library to change"} {
+			for _, want := range []string{"comes from a template file on the server", "into the library to change"} {
 				if !strings.Contains(refusal.Message, want) {
 					t.Errorf("%s %s: message = %q, want it to say %q", tt.method, path, refusal.Message, want)
 				}

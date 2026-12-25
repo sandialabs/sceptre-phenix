@@ -14,8 +14,8 @@
         data-testid="collection-members">
         {{
           templateIds.length === 1
-            ? 'Create collection adds the selected template to the new collection.'
-            : `Create collection adds the ${templateIds.length} selected templates to the new collection.`
+            ? 'The new collection starts with the selected template.'
+            : `The new collection starts with the ${templateIds.length} selected templates.`
         }}
       </p>
 
@@ -102,7 +102,7 @@
   import { collectionProblem, templateText } from '@/builder/templates.js';
 
   const CHANGED_ELSEWHERE =
-    'This collection changed after you opened it, by another user or in another window. To replace that version, select Save again. To keep it, select Cancel. Then open the collection again.';
+    'This collection changed after you opened it. To replace that change, select Save again. To keep it, select Cancel and open the collection again.';
 
   const props = defineProps({
     // The collection to edit, as the library lists it. Null for a new one.
@@ -125,8 +125,8 @@
   const saving = ref(false);
 
   const title = props.collection
-    ? `Edit collection ${props.collection.name}`
-    : 'New collection';
+    ? `Edit Collection ${props.collection.name}`
+    : 'New Collection';
   const saveLabel = props.collection ? 'Save' : 'Create collection';
 
   // The collection as the library has it now: read again after a refused
@@ -208,7 +208,7 @@
     const most = store.templates.limits.collections;
 
     if (!props.collection && store.libraryCollections.length >= most) {
-      await fail(`The library has ${most} collections, the most it can hold.`);
+      await fail(`The library can have at most ${most} collections.`);
 
       return;
     }

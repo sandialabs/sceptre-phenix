@@ -236,7 +236,7 @@ func builderTemplateError(w http.ResponseWriter, err error, format string, args 
 	case errors.As(err, &missing):
 		return builderNotFound(missing.Kind, missing.ID)
 	case errors.Is(err, bapi.ErrCorrupt):
-		return weberror.NewWebError(err, "this version of phenix cannot read the template library").
+		return weberror.NewWebError(err, "this version of phēnix cannot read the template library").
 			SetStatus(http.StatusConflict)
 	case errors.Is(err, bapi.ErrBusy):
 		w.Header().Set("Retry-After", "1")
@@ -404,7 +404,7 @@ func (b *builderAPI) refuseReadOnly(templateIDs, collectionIDs []string) error {
 	for _, template := range bdoc.BuiltinTemplates() {
 		if slices.Contains(templateIDs, template.ID) {
 			return readOnly(
-				"template %s (%q) is built in and is read only. Duplicate it into the library to change it",
+				"template %s (%q) is built in and read-only. Duplicate it into the library to change it",
 				template.ID, template.Name,
 			)
 		}
@@ -417,7 +417,7 @@ func (b *builderAPI) refuseReadOnly(templateIDs, collectionIDs []string) error {
 
 		if slices.Contains(collectionIDs, collection.ID) {
 			return readOnly(
-				"collection %s (%q) comes from a template file of the phenix server and is read only. "+
+				"collection %s (%q) comes from a template file on the server and is read-only. "+
 					"Duplicate its templates into the library to change them",
 				collection.ID, collection.Name,
 			)
@@ -428,7 +428,7 @@ func (b *builderAPI) refuseReadOnly(templateIDs, collectionIDs []string) error {
 
 			if slices.Contains(templateIDs, template.ID) {
 				return readOnly(
-					"template %s (%q) comes from a template file of the phenix server and is read only. "+
+					"template %s (%q) comes from a template file on the server and is read-only. "+
 						"Duplicate it into the library to change it",
 					template.ID, template.Name,
 				)

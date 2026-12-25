@@ -246,7 +246,7 @@ test.describe('Configs page', () => {
       await expect
         .soft(converts)
         .toHaveAccessibleName(
-          `builder legacy: import Topology ${legacy} into the Builder`,
+          `builder legacy: import Topology ${legacy} into Builder`,
         );
       await expect.soft(converts).toHaveText('builder legacy');
       await expect
@@ -263,7 +263,7 @@ test.describe('Configs page', () => {
       const opens = builderTag(page, built);
       await expect
         .soft(opens)
-        .toHaveAccessibleName(`builder: open Topology ${built} in the Builder`);
+        .toHaveAccessibleName(`builder: open Topology ${built} in Builder`);
       await expect.soft(opens).toHaveText('builder');
       await expect.soft(opens).toHaveClass(/\btag\b/);
       await expect
@@ -532,7 +532,7 @@ test.describe('Configs page', () => {
       await page.keyboard.press('Enter');
 
       const dialog = page.getByRole('dialog', {
-        name: 'Import topology or experiment',
+        name: 'Import Topology or Experiment',
       });
       await expect(dialog).toBeVisible({ timeout: 20000 });
       const intro = `Topology ${plain} has no Builder diagram to open. Import it to make one.`;
@@ -570,7 +570,7 @@ test.describe('Configs page', () => {
       await openConfigs(page);
       await builderTag(page, legacy).click();
       const dialog = page.getByRole('dialog', {
-        name: 'Import topology or experiment',
+        name: 'Import Topology or Experiment',
       });
       await expect(dialog).toBeVisible({ timeout: 20000 });
       await expect
@@ -587,7 +587,7 @@ test.describe('Configs page', () => {
       await expect
         .soft(dialog.getByTestId('import-legacy-hint'))
         .toHaveText(
-          'This topology has a legacy Builder diagram. Its layout is converted.',
+          'This topology has a legacy Builder diagram. Import converts its layout.',
         );
       await dialog.getByTestId('import-copy').uncheck();
       expect.soft(creates, 'draft creates').toEqual([]);
@@ -659,7 +659,7 @@ test.describe('Configs page', () => {
       await expect
         .soft(builder)
         .toHaveAnnounced(
-          `Opened topology ${built} in the Builder, in the draft that published it.`,
+          `Opened topology ${built} in the draft that published it.`,
         );
       await builder.waitSaved();
       expect.soft(creates.slice(before), 'draft creates').toEqual([]);
@@ -691,9 +691,7 @@ test.describe('Configs page', () => {
       await expect.soft(builder.node('host-o', 'device')).toBeVisible();
       await expect
         .soft(builder)
-        .toHaveAnnounced(
-          `Opened topology ${orphan} in the Builder as a new draft.`,
-        );
+        .toHaveAnnounced(`Opened topology ${orphan} as a new draft.`);
       await builder.waitSaved();
 
       const stored = await builder.serverDraft(draft);
@@ -760,7 +758,7 @@ test.describe('Configs page', () => {
       );
       await expect
         .soft(builder)
-        .toHaveAnnounced(`Opened published diagram ${later}, read only.`);
+        .toHaveAnnounced(`Opened published diagram ${later}, read-only.`);
       await expect
         .soft(builder.toolbar('publish'))
         .toHaveAttribute('aria-disabled', 'true');
@@ -819,7 +817,7 @@ test.describe('Configs page', () => {
     const creates = watchDraftCreates(page);
 
     await useRoleWithoutBuilder(page);
-    const notice = page.getByText('Your role does not include the Builder.');
+    const notice = page.getByText('Your role does not include Builder.');
 
     await test.step('the header has no Builder link, and Configs no link into the Builder', async () => {
       await openConfigs(page);

@@ -205,7 +205,7 @@
             Read from {{ item.path }}
           </p>
           <p v-if="item.nodeCount != null" class="builder-card__meta">
-            {{ item.nodeCount }} nodes
+            {{ count(item.nodeCount, 'node') }}
           </p>
           <p v-if="item.description" class="builder-card__meta">
             {{ item.description }}
@@ -233,8 +233,7 @@
             class="builder-drafts__damaged"
             :data-testid="`draft-damaged-${item.id}`">
             <builder-icon name="warning" :size="14" />
-            You cannot open this draft, because the Builder cannot read it. A
-            newer version of phenix may have saved it.
+            Cannot open this draft. A newer version of phēnix may have saved it.
           </p>
 
           <div class="builder-card__actions">
@@ -327,7 +326,7 @@
     <builder-confirm
       v-if="confirming"
       id="draft-delete"
-      :title="`Delete draft ${cardName(confirming)}?`"
+      :title="`Delete Draft ${cardName(confirming)}?`"
       :message="deleteMessage()"
       confirm-label="Delete draft"
       action="delete"
@@ -336,8 +335,8 @@
     <builder-confirm
       v-if="confirmingPublished"
       id="published-delete"
-      :title="`Delete topology ${itemLabel(confirmingPublished)}?`"
-      message="This deletes the topology from phēnix. It does not change the drafts and experiments made from it."
+      :title="`Delete Topology ${itemLabel(confirmingPublished)}?`"
+      message="This will delete the topology from phēnix. Drafts and experiments made from it are not changed."
       confirm-label="Delete topology"
       action="delete"
       @cancel="confirmingPublished = null"
@@ -578,12 +577,12 @@
   // The words of each tab's filter, and the noun of its count.
   const FILTERS = {
     drafts: {
-      label: 'Filter drafts',
+      label: 'Filter Drafts',
       noun: 'draft',
       none: 'No drafts match the filter.',
     },
     published: {
-      label: 'Filter published diagrams',
+      label: 'Filter Published Diagrams',
       noun: 'published diagram',
       none: 'No published diagrams match the filter.',
     },
@@ -1014,14 +1013,14 @@
       return n === 1
         ? {
             id: 'published-delete',
-            title: `Delete topology ${itemLabel(first)}?`,
+            title: `Delete Topology ${itemLabel(first)}?`,
             message:
-              'This deletes the topology from phēnix. It does not change the drafts and experiments made from it.',
+              'This will delete the topology from phēnix. Drafts and experiments made from it are not changed.',
             confirmLabel: 'Delete topology',
           }
         : {
             id: 'bulk-delete-published',
-            title: `Delete ${n} topologies?`,
+            title: `Delete ${n} Topologies?`,
             message: topologiesDeleteMessage(names),
             confirmLabel: `Delete ${n} topologies`,
           };
@@ -1030,7 +1029,7 @@
     if (n === 1) {
       return {
         id: 'draft-delete',
-        title: `Delete draft ${cardName(first)}?`,
+        title: `Delete Draft ${cardName(first)}?`,
         message: deleteMessage(),
         confirmLabel: 'Delete draft',
       };
@@ -1038,7 +1037,7 @@
 
     return {
       id: 'bulk-delete',
-      title: `Delete ${n} drafts?`,
+      title: `Delete ${n} Drafts?`,
       message: draftsDeleteMessage(names),
       confirmLabel: `Delete ${n} drafts`,
     };

@@ -819,13 +819,13 @@ func TestLibraryCollectionRefusals(t *testing.T) {
 		{
 			name:    "a template of no library",
 			content: CollectionContent{Name: "X", Description: "", TemplateIDs: []string{ids[0], "nowhere"}},
-			want:    `collection names template "nowhere", which this library does not hold`,
+			want:    `collection names template "nowhere", which is not in this library`,
 		},
 		{
 			// A built-in template is read only, and never in the library.
 			name:    "a built-in template",
 			content: CollectionContent{Name: "X", Description: "", TemplateIDs: []string{"server"}},
-			want:    `collection names template "server", which this library does not hold`,
+			want:    `collection names template "server", which is not in this library`,
 		},
 		{
 			name:    "a template twice",
@@ -1011,7 +1011,7 @@ func TestLibraryLimits(t *testing.T) {
 		return err
 	})
 
-	if diff := refusalDiff(LibraryError{Reason: "a library holds at most 200 templates", Limit: true}, err); diff != "" {
+	if diff := refusalDiff(LibraryError{Reason: "a library can have at most 200 templates", Limit: true}, err); diff != "" {
 		t.Errorf("UpdateLibrary(add the 201st template) refusal mismatch (-want +got):\n%s", diff)
 	}
 
@@ -1037,7 +1037,7 @@ func TestLibraryLimits(t *testing.T) {
 		return err
 	})
 
-	if diff := refusalDiff(LibraryError{Reason: "a library holds at most 50 collections", Limit: true}, err); diff != "" {
+	if diff := refusalDiff(LibraryError{Reason: "a library can have at most 50 collections", Limit: true}, err); diff != "" {
 		t.Errorf("UpdateLibrary(add the 51st collection) refusal mismatch (-want +got):\n%s", diff)
 	}
 
@@ -1050,7 +1050,7 @@ func TestLibraryLimits(t *testing.T) {
 
 	err = library.ReplaceCollection(first, CollectionContent{Name: "All", Description: "", TemplateIDs: append(slices.Clone(all), "x")})
 
-	if diff := refusalDiff(LibraryError{Reason: "a collection holds at most 200 templates", Limit: true}, err); diff != "" {
+	if diff := refusalDiff(LibraryError{Reason: "a collection can have at most 200 templates", Limit: true}, err); diff != "" {
 		t.Errorf("ReplaceCollection(201 templates) refusal mismatch (-want +got):\n%s", diff)
 	}
 
@@ -1743,7 +1743,7 @@ func TestLibrarySurvivesCleanup(t *testing.T) {
 
 func TestLibraryErrorKinds(t *testing.T) {
 	invalid := newLibraryErrorf("template %d is wrong", 3)
-	limit := newLibraryLimitErrorf("a library holds at most %d templates", 200)
+	limit := newLibraryLimitErrorf("a library can have at most %d templates", 200)
 
 	if !errors.Is(invalid, ErrInvalid) {
 		t.Errorf("errors.Is(%v, ErrInvalid) = false, want true", invalid)

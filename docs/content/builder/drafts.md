@@ -1,7 +1,8 @@
 # Drafts
 
 A draft is a diagram saved on the phēnix server, along with its history.
-Builder saves each change you make, and only `Publish` writes a config.
+Builder saves each change you make to the draft. Until you publish, no
+Topology config changes.
 
 ## The Drafts Page
 
@@ -9,80 +10,66 @@ Click `Builder` in the navigation bar to open the drafts page.
 
 ![The drafts page with its buttons, five tabs, a filter field and three draft cards.](../images/builder/drafts-page.png)
 
-`Commands` opens the command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>, or
-<kbd>⌘</kbd>+<kbd>K</kbd> on macOS). The `Node Templates` and `Icons` tabs
-are covered in [Templates and Icons](templates.md).
-
 The `Drafts` tab lists every user's drafts, most recently changed first, and
-any Builder user can open, change and delete any of them. `Publish` on a card
-opens the `Publish diagram` dialog without the editor (see
-[Publishing from the drafts page](details/drafts.md#publishing-from-the-drafts-page)).
-To find a draft, type part of its name or a user name in `Filter drafts`.
+any Builder user can open, change and delete any of them. To find a draft,
+type part of its name or a user name in `Filter Drafts`. `Publish` on a card
+opens the publish dialog without the editor. While a draft is open,
+the address bar has its link, `/builder?draft=<id>`, which works for any
+Builder user.
+
+The `Node Templates` and `Icons` tabs are covered in
+[Templates and Icons](templates.md).
 
 ## Create a Draft
 
 ![The Blank diagram, Import and Upload buttons at the top of the drafts page.](../images/builder/drafts-create-buttons.png){ width="357" }
 
-- `Blank diagram` opens a new draft named "Untitled topology". It adds a
-  number to the name when a draft has it.
+- `Blank diagram` opens a new draft named "Untitled topology", or "Untitled
+  topology 2" and so on.
 - `Import` makes a draft from a Topology or Experiment config, stored in
   phēnix or in a file.
 - `Upload` makes a draft from a Builder JSON or YAML file, pasted text, a
   published diagram, or a [legacy Builder](legacy.md) diagram.
 
-See [Import, Upload and Download](import-upload-download.md) for the details.
-To edit a published diagram, see
-[The Published Diagrams Tab](#the-published-diagrams-tab).
-
-## Open a Draft
-
-![The Metro Campus draft card, with a box around Open.](../images/builder/drafts-card-open.png){ width="355" }
-
-Click `Open` on the draft card, or use the command palette:
-
-1. Press <kbd>Ctrl</kbd>+<kbd>K</kbd>.
-2. Enter `open draft` and press <kbd>Enter</kbd>.
-3. Enter part of the name and press <kbd>Enter</kbd>.
-
-To go back to the list, click `Drafts` in the editor header. While a draft is
-open, the address bar shows a link to it that works for any Builder user.
+[Import, Upload and Download](import-upload-download.md) has the steps for
+`Import` and `Upload`.
 
 ## How Drafts Save
 
-There's no Save button: Builder saves each change to the server as you make
-it, and the save state in the toolbar shows where your changes are, for
-example `All changes saved` (see [Save states](reference.md#save-states)).
-`Save now` (<kbd>Ctrl</kbd>+<kbd>S</kbd>, or <kbd>⌘</kbd>+<kbd>S</kbd> on
-macOS) sends them right away.
+There's no Save button. Builder saves each change to the server as you make
+it, and the [save state](reference.md#save-states) in the toolbar shows where
+your changes are, for example `All changes saved`. To send them right away,
+press <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on macOS).
 
-If the server can't be reached, Builder keeps your changes in this browser
-and you can keep editing. It sends them on its own once the server answers
-again, or when you click `Retry saving` (see
-[Working offline](details/drafts.md#working-offline)).
+If the server can't be reached, you can keep editing. Builder
+[keeps your changes in this browser](details/drafts.md#working-offline) and
+sends them once the server answers again, or after you click `Retry saving`.
 
 ![The toolbar with the save state Offline and the Retry saving button.](../images/builder/save-state-offline.png)
+
+!!! warning
+    Logging out deletes unsent changes from the browser, so wait until the
+    save state says `All changes saved` first.
 
 ## Draft History
 
 Each saved change is a snapshot. `Draft History` in the toolbar lists the
-snapshots, newest first, with `Current` marking the one you're on.
+snapshots, newest first.
 
 ![The Draft History dialog with three snapshots, the newest marked Current.](../images/builder/draft-history.png)
 
-To go back, click `Restore` on an earlier snapshot. The newer snapshots
-stay, and a notice above the toolbar says how many your next change will
-delete. `Return to latest` goes back to the newest one, and
-`Save newer history as a new draft` copies it to a new draft.
+To go back, click `Restore` on an earlier snapshot. `Undo` and `Redo` move
+the current snapshot the same way, one change at a time.
 
 !!! warning
     A change after a restore or an undo deletes all newer snapshots,
-    including other users' snapshots.
+    including other users' snapshots. To keep them, first click
+    `Return to latest` in the notice above the toolbar.
+    `Save the latest snapshot as a new draft` keeps a copy of the newest
+    one.
 
-`Undo` and `Redo` also move the current snapshot, one change at a time. To
-delete a snapshot (but not the current one), click `Delete` in its row, then
-`Delete snapshot`; this can't be undone. A snapshot marked `Automatic` holds
-Inspector changes you didn't apply, which Builder saved when you left,
-published or downloaded the draft.
+A snapshot marked `Automatic` holds Inspector changes you didn't apply, which
+Builder saved as you left, published or downloaded the draft.
 
 ## Duplicate a Draft
 
@@ -97,11 +84,8 @@ makes a new topology.
 
 ![The Metro Campus draft card, with a box around Delete.](../images/builder/drafts-card-delete.png){ width="355" }
 
-1. Click `Delete` on the draft card.
-2. Click `Delete draft`.
-
-This deletes the draft and its history for good, but not the configs it
-published.
+`Delete` on a card deletes the draft and its history for good, but not the
+configs it published.
 
 ## Select Several Drafts
 
@@ -116,15 +100,16 @@ also [select cards with the keyboard](details/drafts.md#selecting-with-the-keybo
 ![The Published Diagrams tab with the cards riverside-water and pump-station, which has the tag File.](../images/builder/published-diagrams.png)
 
 This tab lists each topology that has a Builder diagram, and `Open` shows
-the diagram read only.
+the diagram read-only.
 
-![Riverside Water open read only, with the Edit as a draft button above the toolbar.](../images/builder/published-view.png)
+![Riverside Water open read-only, with the Edit as a draft button above the toolbar.](../images/builder/published-view.png)
 
 To change it, click `Edit as a draft` (the `builder` tag on the `Configs`
 page does the same). Builder opens the draft that already published the
-diagram or was made from it, or else makes a new one. That draft can publish
-to the topology again. If the diagram was published with an experiment, `Exp`
-on the card and in the editor toolbar opens the experiment.
+diagram or was made from it, whoever created it, or else makes a new one.
+That draft can publish to the topology again if the topology still matches the
+diagram. For a diagram published with an experiment, `Exp` on the card and in
+the editor toolbar opens the experiment.
 
 `Delete` on a card deletes the Topology config from phēnix, but not the
 drafts and experiments made from it. A card tagged `File` gets its diagram
@@ -135,49 +120,27 @@ and has no `Delete`.
 
 ![The Layers tab with the cards Purdue Model, which is built in, and Lakeside plant zones, which is the default set.](../images/builder/drafts-layers-tab.png)
 
-This tab is the server's library of layer sets (named lists of
-[layers](diagrams.md) and their options), shared by all users. The built-in
-`Purdue Model` set has the seven Purdue levels, from L0 Process to L5
-Enterprise; to change it, `Duplicate` it and change the copy. `Set default`
-makes a set the server's default, and each `Blank diagram` starts with a copy
-of it (see [The Layers tab](details/drafts.md#the-layers-tab)).
+This tab is the server's [library](details/layers.md#the-layers-tab) of
+[layer sets](diagrams.md#layers). To change the built-in `Purdue Model` set,
+`Duplicate` it and change the copy. `Set default` makes a set the server's
+default, and each `Blank diagram` then starts with a linked copy of it.
 
 ## Advanced
 
-### Damaged Drafts
-
-A draft that this server can't read has `Delete` but no `Open` (see
-[Damaged drafts](details/drafts.md#damaged-drafts)).
-
-### Logging Out
-
-Logging out deletes unsent changes from the browser, so wait until the save
-state says `All changes saved` first (see
-[Logging out](details/drafts.md#logging-out)).
-
-### The Same Draft in Two Tabs
-
-Don't open one draft in more than one browser tab: if both tabs hold unsaved
-changes, Builder can save only one tab's changes (see
-[Same draft in multiple tabs](details/drafts.md#same-draft-in-multiple-tabs)).
-
-### Draft Merging
-
-If another user saves the draft before your changes reach the server, Builder
-merges their changes with yours, field by field. When changes clash, it shows
-`This draft changed on the server` and you pick which changes to keep (see
-[Draft merging](details/drafts.md#draft-merging)).
-
-### The Draft Limit
-
-At its draft limit, the server refuses new drafts. To make space, delete
-drafts or click `Clean up…` in `Settings` (see
-[Limits](details/drafts.md#limits)).
+- Don't open one draft in
+  [more than one browser tab](details/drafts.md#same-draft-in-multiple-tabs).
+  Builder can save the unsaved changes of only one tab.
+- If another user saves the draft before your changes reach the server,
+  Builder [merges](details/drafts.md#draft-merging) their changes with yours,
+  field by field. For changes that clash, it shows
+  `This draft changed on the server` and you pick which ones to keep.
+- At its [draft limit](reference.md#limits), the server refuses new drafts.
+  To make space, delete drafts or click `Clean up…` in `Settings`.
 
 ## See Also
 
-- [The Editor](editor.md): the toolbar, Inspector and settings of an open
-  draft.
+- [The Editor](editor.md): the toolbar, the Inspector and the checks of an
+  open draft.
 - [Publishing](publishing.md): turn a draft into Topology and Experiment
   configs.
 - [Troubleshooting](troubleshooting.md): save, merge and offline problems.

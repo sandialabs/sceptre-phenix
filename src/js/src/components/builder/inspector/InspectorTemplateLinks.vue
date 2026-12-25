@@ -8,7 +8,7 @@
     class="inspector-diagram inspector-template-links"
     aria-labelledby="inspector-template-links-title"
     data-testid="inspector-template-links">
-    <h3 id="inspector-template-links-title">Template updates</h3>
+    <h3 id="inspector-template-links-title">Template Updates</h3>
     <p
       class="inspector-diagram__none"
       data-testid="inspector-template-links-summary">
@@ -115,7 +115,7 @@
       gone
         ? `${gone === 1 ? '1 template is' : `${gone} templates are`} no longer in the library or on the server.`
         : '',
-      'Devices made from these templates do not change.',
+      'Devices made from these templates are not changed.',
     ]
       .filter(Boolean)
       .join(' ');

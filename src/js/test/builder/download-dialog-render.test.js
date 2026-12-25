@@ -1,5 +1,5 @@
 // The Download dialog, rendered on the server: two rows of buttons and the
-// draw.io and Gephi links. A download started as the dialog opens is left to
+// draw.io, Gephi and Mermaid links. A download started as the dialog opens is left to
 // Playwright.
 
 import { describe, expect, test } from 'vitest';
@@ -35,7 +35,13 @@ describe('the Download dialog', () => {
 
     expect(rows).toEqual([
       ['download-json', 'download-yaml', 'download-topology-yaml'],
-      ['download-png', 'download-svg', 'download-drawio', 'download-gexf'],
+      [
+        'download-png',
+        'download-svg',
+        'download-drawio',
+        'download-gexf',
+        'download-mermaid',
+      ],
     ]);
 
     const names = [
@@ -54,6 +60,7 @@ describe('the Download dialog', () => {
       'SVG',
       'draw.io',
       'Gephi (GEXF)',
+      'Mermaid',
       'Builder package',
     ]);
   });
@@ -74,7 +81,7 @@ describe('the Download dialog', () => {
     }));
 
     expect(textOf(fieldset)).toMatch(
-      /^Builder package The package is one file\. It holds the diagram/,
+      /^Builder Package One file with the diagram and a list of what it needs/,
     );
     expect(ticks).toEqual([
       {
@@ -99,7 +106,7 @@ describe('the Download dialog', () => {
       },
     ]);
     expect(fieldset).toMatch(
-      /<label for="download-package-format"[^>]*>Package format<\/label>/,
+      /<label for="download-package-format"[^>]*>Package Format<\/label>/,
     );
     expect(
       [...fieldset.matchAll(/<option value="([a-z]+)"/g)].map(
@@ -139,8 +146,8 @@ describe('the Download dialog', () => {
     expect(html).toMatch(
       /<button\b[^>]*data-testid="download-gexf"[^>]*aria-describedby="download-gexf-hint"/,
     );
-    // The links of the dialog: draw.io's and Gephi's.
-    expect(html.match(/<a\b/g)).toHaveLength(2);
+    // The links of the dialog: draw.io's, Gephi's and Mermaid's.
+    expect(html.match(/<a\b/g)).toHaveLength(3);
   });
 
   test('Topology YAML has no hint, and no hint says the Builder cannot open a file', async () => {
@@ -177,6 +184,19 @@ describe('the Download dialog', () => {
     );
   });
 
+  test('describes Mermaid by its hint, whose link says that it opens a new tab', async () => {
+    const html = await render();
+    const [, hint] = html.match(
+      /<p id="download-mermaid-hint"[^>]*>([\s\S]*?)<\/p>/,
+    );
+    const [, link] = hint.match(/<a\b[^>]*>([\s\S]*?)<\/a>/);
+
+    expect(textOf(link)).toBe('Mermaid (opens in a new tab)');
+    expect(html).toMatch(
+      /<button\b[^>]*data-testid="download-mermaid"[^>]*aria-describedby="download-mermaid-hint"/,
+    );
+  });
+
   test('renders the same whatever format it is asked to start', async () => {
     const plain = await render();
 
@@ -188,6 +208,7 @@ describe('the Download dialog', () => {
       'svg',
       'drawio',
       'gexf',
+      'mermaid',
     ]) {
       expect(await render({ start }), start).toBe(plain);
     }

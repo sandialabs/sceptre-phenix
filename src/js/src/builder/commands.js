@@ -66,7 +66,7 @@ export const GROUPS = [
   'Selection',
   'Structure',
   'Add',
-  'Go to',
+  'Go To',
   'View',
   'Draft',
   'Drafts',
@@ -188,7 +188,7 @@ export const VIEW_API = [
   'icons',
 ];
 
-export const READ_ONLY = 'This draft is read-only.';
+export const READ_ONLY = 'This diagram is read-only.';
 
 /**
  * The context that commands run with: the Builder store and the view adapter
@@ -611,17 +611,21 @@ export const NODE_FIELD_RANKS = {
   Image: 7,
 };
 
-// An annotation's value as text: phenix keeps any JSON value there.
+// The value of an annotation or a label as text: a document can hold any JSON
+// value there.
 function annotationText(value) {
   return value !== null && typeof value === 'object'
     ? JSON.stringify(value)
     : String(value ?? '');
 }
 
-// The key=value text of each entry of a map (labels, annotations).
-function entryTexts(map, text = String) {
+// Each entry of a map (labels, annotations): its key, and key=value as text.
+function entryTexts(map) {
   return isPlainObject(map)
-    ? Object.entries(map).map(([key, value]) => `${key}=${text(value)}`)
+    ? Object.entries(map).map(([key, value]) => ({
+        key,
+        text: `${key}=${annotationText(value)}`,
+      }))
     : [];
 }
 
@@ -662,12 +666,12 @@ function nodeFields(node, networks, interfaces, image) {
       ['Network', !vlans.has(foldKey(network.name)) && network.name],
       ['VLAN', network.alias && `VLAN ${network.alias}`],
     ]),
-    ...entryTexts(spec?.annotations, annotationText).map((text) => [
+    ...entryTexts(spec?.annotations).map(({ text }) => [
       'Annotation',
       text,
       'annotation',
     ]),
-    ...entryTexts(spec?.labels).map((text) => ['Label', text, 'label']),
+    ...entryTexts(spec?.labels).map(({ text }) => ['Label', text, 'label']),
     ['Description', description, 'description'],
     ['Image', image],
   ];
@@ -709,7 +713,7 @@ export function nodeChoices(doc, ids = null) {
       node.kind === 'device' && (image || 'no image'),
       parent && `in ${nodeLabel(parent)}`,
       networks.map((network) => network.name).join(', '),
-      from && `included from ${from}, read only`,
+      from && `included from ${from}, read-only`,
     ].filter(Boolean);
     const fields = nodeFields(node, networks, interfaces, image);
 
@@ -821,8 +825,53 @@ function imageDeviceChoices(doc) {
     }));
 }
 
-// Selects the devices of a choice, says how many and why, and brings them
-// into view, as Select nodes on layer does.
+// Each label of the devices once, sorted, as choices of Select devices with
+// label: the ids of its devices are the value. A key with several values comes
+// before them as a choice too. Labels that read the same are one choice.
+function labelDeviceChoices(doc) {
+  const labels = new Map();
+  const keys = new Map();
+
+  for (const { id, device } of toRaw(doc).nodes || []) {
+    for (const { key, text } of entryTexts(device?.spec?.labels)) {
+      const named = keys.get(key) || { ids: new Set(), texts: new Set() };
+
+      named.ids.add(id);
+      named.texts.add(text);
+      keys.set(key, named);
+      labels.set(text, (labels.get(text) || new Set()).add(id));
+    }
+  }
+
+  return [
+    ...[...keys]
+      .filter(([key, { texts }]) => key && texts.size > 1)
+      .map(([key, { ids }]) => ({
+        id: `key:${key}`,
+        title: key,
+        detail: `any value, ${count(ids.size, 'device')}`,
+        icon: 'tag',
+        value: [...ids],
+      })),
+    ...[...labels].map(([text, ids]) => ({
+      id: `label:${text}`,
+      title: text,
+      detail: count(ids.size, 'device'),
+      icon: 'tag',
+      value: [...ids],
+    })),
+  ].sort((a, b) => a.title.localeCompare(b.title));
+}
+
+// Selects nodes, says what they are, and brings them into view, as Select
+// nodes on layer does.
+function selectNodes(ctx, ids, what) {
+  ctx.store.select({ nodes: ids, edges: [] });
+  ctx.store.announce(`Selected ${what}`);
+  ctx.view.revealNode?.(ids);
+}
+
+// Selects the devices of a choice, and says how many and why.
 function selectDevices(ctx, ids, where) {
   if (!ids.length) {
     ctx.store.announce(`No device ${where}.`);
@@ -830,9 +879,7 @@ function selectDevices(ctx, ids, where) {
     return;
   }
 
-  ctx.store.select({ nodes: ids, edges: [] });
-  ctx.store.announce(`Selected ${count(ids.length, 'device')} ${where}`);
-  ctx.view.revealNode?.(ids);
+  selectNodes(ctx, ids, `${count(ids.length, 'device')} ${where}`);
 }
 
 // The templates of the palette's sections, as choices of Add device. A
@@ -1078,7 +1125,7 @@ function nodeIconSizeChoice(value, title) {
     detail: () =>
       value === 'off'
         ? 'Use the icon sizes of the diagram'
-        : 'Every icon on your canvas. The diagram does not change.',
+        : 'Every icon on your canvas. The diagram does not change',
     run: ({ view }) => view.setNodeIconSize(value),
   };
 }
@@ -1314,7 +1361,7 @@ export const COMMANDS = [
       return ctx.store.selection.nodes.length > 0 || DUPLICATE_NEEDS_NODES;
     },
     detail: () =>
-      'Pastes a copy of the selected nodes beside them and does not change the clipboard',
+      'Copies the selected nodes beside them without changing the clipboard',
     run: ({ store }) => store.duplicate(),
   },
   {
@@ -1524,6 +1571,25 @@ export const COMMANDS = [
       selectDevices(ctx, choice.value || [], `using image ${choice.title}`),
   },
   {
+    // l: in the palette. Selects every device with a label, or with a label
+    // key at any value. No keys by default: users can give it some.
+    id: 'selection.label',
+    title: 'Select devices with label',
+    group: 'Selection',
+    // minimega calls the labels of a VM tags.
+    aliases: ['tag', 'tags'],
+    keywords: ['labels', 'key', 'value', 'role'],
+    prefix: 'l:',
+    remember: true,
+    steps: ['Label'],
+    when: ({ store }) =>
+      labelDeviceChoices(store.doc).length > 0 || 'No device has a label.',
+    detail: () => 'Choose a label',
+    choices: ({ store }) => labelDeviceChoices(store.doc),
+    run: (ctx, choice) =>
+      selectDevices(ctx, choice.value, `with label ${choice.title}`),
+  },
+  {
     id: 'selection.press',
     title: 'Select or deselect the focused item',
     group: 'Selection',
@@ -1535,8 +1601,7 @@ export const COMMANDS = [
   },
   {
     id: 'selection.toggle',
-    title:
-      'Add the focused item to the selection, or remove it from the selection',
+    title: 'Add the focused item to the selection, or remove it',
     group: 'Selection',
     keys: ['Shift+Enter'],
     scope: 'canvas',
@@ -1548,8 +1613,9 @@ export const COMMANDS = [
     // The canvas is one Tab stop. These commands move focus inside it
     // (BuilderCanvas.vue).
     id: 'canvas.move',
-    title: 'Move to the nearest node in the direction of the arrow key',
+    title: 'Move to the nearest node in that direction',
     group: 'Selection',
+    keywords: ['arrow keys'],
     keys: ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'],
     scope: 'canvas',
     local: true,
@@ -1940,17 +2006,17 @@ export const COMMANDS = [
     // draft goes as the Drafts button does.
     id: 'templates.library',
     title: 'Open Node Templates library',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['template', 'library', 'collection'],
     detail: () => 'On the Drafts page',
     run: ({ view }) => view.openTemplateLibrary(),
   },
 
-  // --- Go to
+  // --- Go To
   {
     id: 'goto.node',
     title: 'Go to node',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['find', 'search', 'jump', 'select'],
     keys: ['Mod+Shift+O'],
     scope: 'editor',
@@ -1959,12 +2025,16 @@ export const COMMANDS = [
     nameFirst: true,
     when: ({ store }) => store.doc.nodes.length > 0 || 'The diagram is empty.',
     choices: ({ store }) => nodeChoices(store.doc),
-    run: (ctx, choice) => goToNode(ctx, choice.value),
+    // Select all of the palette gives the ids of every match.
+    run: (ctx, { value }) =>
+      Array.isArray(value)
+        ? selectNodes(ctx, value, count(value.length, 'node'))
+        : goToNode(ctx, value),
   },
   {
     id: 'goto.network',
     title: 'Go to network',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['vlan', 'find', 'switch'],
     prefix: '#',
     steps: ['Network'],
@@ -1995,7 +2065,7 @@ export const COMMANDS = [
     // in the template editor.
     id: 'goto.template',
     title: 'Find template',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['search', 'collection'],
     views: BOTH,
     prefix: 't:',
@@ -2022,7 +2092,7 @@ export const COMMANDS = [
     // Node Templates library does.
     id: 'goto.collection',
     title: 'Find collection',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['search', 'template'],
     views: BOTH,
     prefix: 'c:',
@@ -2038,7 +2108,7 @@ export const COMMANDS = [
     // i: in the palette. From the editor, the editor closes first.
     id: 'goto.icon',
     title: 'Find icon',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['search', 'custom icon', 'owner'],
     views: BOTH,
     prefix: 'i:',
@@ -2052,21 +2122,21 @@ export const COMMANDS = [
   {
     id: 'goto.canvas',
     title: 'Focus canvas',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['diagram'],
     run: ({ view }) => view.focusCanvas(),
   },
   {
     id: 'goto.inspector',
     title: 'Focus Inspector',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['properties', 'fields'],
     run: ({ view }) => view.focusInspector({ field: false }),
   },
   {
     id: 'goto.drafts',
     title: 'Go to the Drafts page',
-    group: 'Go to',
+    group: 'Go To',
     keywords: ['back', 'close', 'landing', 'list'],
     run: ({ view }) => view.closeEditor(),
   },
@@ -2211,8 +2281,8 @@ export const COMMANDS = [
     label: ({ view }) => (view.focusMode ? 'Exit focus mode' : 'Focus mode'),
     detail: ({ view }) =>
       view.focusMode
-        ? 'Show the phenix navigation bar again'
-        : 'Hide the phenix navigation bar and fill the screen',
+        ? 'Show the navigation bar again'
+        : 'Hide the navigation bar and fill the screen',
     run: ({ view }) => view.toggleFocusMode(),
   },
   theme('system', 'System'),
@@ -2235,7 +2305,8 @@ export const COMMANDS = [
     id: 'draft.history',
     title: 'Draft History…',
     group: 'Draft',
-    keywords: ['snapshot', 'restore', 'version'],
+    aliases: ['compare', 'diff'],
+    keywords: ['snapshot', 'restore', 'version', 'changes'],
     run: ({ view }) => view.openHistory(),
   },
   {
@@ -2256,10 +2327,11 @@ export const COMMANDS = [
       'gexf',
       'gephi',
       'graph',
+      'mermaid',
       'topology',
     ],
     detail: () =>
-      'Builder JSON or YAML, Topology YAML, PNG, SVG, draw.io or Gephi (GEXF)',
+      'Builder JSON or YAML, Topology YAML, PNG, SVG, draw.io, Gephi (GEXF) or Mermaid',
     run: ({ view }) => view.openDialog('download'),
   },
   downloadAs('json', 'Builder JSON', 'The whole Builder document', [
@@ -2271,7 +2343,7 @@ export const COMMANDS = [
   downloadAs(
     'topology',
     'Topology YAML',
-    'The phenix Topology config Publish would write',
+    'The phēnix Topology config that Publish would write',
     ['config', 'phenix'],
   ),
   downloadAs('png', 'PNG', 'A picture of the whole diagram', [
@@ -2294,6 +2366,12 @@ export const COMMANDS = [
     'Gephi (GEXF)',
     'The network as a graph to analyze in Gephi',
     ['graph', 'analyze'],
+  ),
+  downloadAs(
+    'mermaid',
+    'Mermaid',
+    'The diagram as a flowchart for Markdown pages',
+    ['flowchart', 'markdown', 'mmd'],
   ),
   {
     // The toolbar's Upload. The landing's Upload is drafts.upload. It also
@@ -2332,7 +2410,7 @@ export const COMMANDS = [
       'includeTopologies',
       'flatten',
       'merge',
-      'read only',
+      'read-only',
       'editable',
       'unlock',
     ],
@@ -2357,7 +2435,7 @@ export const COMMANDS = [
       if (viewOf(ctx) === 'editor') {
         return (
           !ctx.store.published ||
-          'A published diagram has no draft to duplicate. Select Edit first.'
+          'A published diagram has no draft to duplicate. Select Edit as a draft first.'
         );
       }
 
@@ -2904,9 +2982,9 @@ export function canvasHints({ readOnly, platform = currentPlatform() }) {
   const sheet = shortcutLabel('shortcuts.open', { platform, spoken: true });
   const canvas =
     `Arrow keys move to the nodes. ${first('selection.press')} ` +
-    'selects the focused one. With a screen reader, use its focus mode ' +
-    '(forms mode in JAWS) for these keys. You can also find a node with ' +
-    'Go to node in the command palette. ' +
+    'selects the focused one. With a screen reader, use its focus ' +
+    'mode (forms mode in JAWS) for these keys. Go to node in the command ' +
+    'palette also finds a node. ' +
     (sheet
       ? `${sheet} lists every shortcut.`
       : 'Shortcuts in the header lists every shortcut.');

@@ -349,23 +349,20 @@ describe('the library calls of the API client', () => {
     // The server's words for a refused change, without an id.
     expect(
       libraryErrorMessage(
-        failure(
-          404,
-          'phenix cannot find template 0b5e6f0a-7c1d-4e2f-9a3b-5c6d7e8f9a0b',
-        ),
+        failure(404, 'template 0b5e6f0a-7c1d-4e2f-9a3b-5c6d7e8f9a0b not found'),
       ),
-    ).toBe('Phenix cannot find template.');
+    ).toBe('Template not found.');
     expect(
       libraryErrorMessage(
-        failure(409, 'this version of phenix cannot read this library'),
+        failure(409, 'this version of phēnix cannot read the template library'),
       ),
-    ).toBe('This version of phenix cannot read this library.');
+    ).toBe('This version of phēnix cannot read the template library.');
     // Never the words for a draft.
     expect(libraryErrorMessage(failure(409))).toBe(
       'The server rejected the request.',
     );
     expect(libraryErrorMessage(failure(403))).toBe(
-      'Your role does not include the Builder.',
+      'Your role does not include Builder.',
     );
     expect(
       libraryErrorMessage(failure(403, 'create not allowed for bob')),
@@ -375,7 +372,7 @@ describe('the library calls of the API client', () => {
       'Your session has ended. Log in again.',
     );
     expect(libraryErrorMessage(new Error('network'))).toBe(
-      'The Builder could not reach the server. Check the connection and try again.',
+      'Could not reach the server. Check the connection and try again.',
     );
   });
 });
@@ -395,7 +392,7 @@ describe('the palette’s groups, with a library', () => {
 
     expect(groups.map((group) => [group.id, group.label])).toEqual([
       ['library', 'Library'],
-      ['builtin', 'Built-in'],
+      ['builtin', 'Built-In'],
     ]);
     expect(groups[0].entries).toEqual([
       expect.objectContaining({
@@ -420,10 +417,10 @@ describe('the palette’s groups, with a library', () => {
       testid: 'palette-template-server-in-builtin',
     });
     expect(TEMPLATE_GROUP_LABELS).toEqual({
-      diagram: 'This diagram',
+      diagram: 'This Diagram',
       library: 'Library',
-      other: 'Other library templates',
-      builtin: 'Built-in',
+      other: 'Other Library Templates',
+      builtin: 'Built-In',
     });
   });
 
@@ -464,17 +461,17 @@ describe('the palette’s groups, with a library', () => {
         group.entries.map((entry) => entry.key),
       ]),
     ).toEqual([
-      ['diagram', 'This diagram', ['diagram:d1']],
+      ['diagram', 'This Diagram', ['diagram:d1']],
       // The templates in no collection.
-      ['library', 'Other library templates', ['library:rtu']],
+      ['library', 'Other Library Templates', ['library:rtu']],
       ['library:plant', 'Plant', ['library:plc', 'library:hmi']],
       ['library:control', 'Control', ['library:hmi']],
       ['preloaded:example', 'Server: Example', ['preloaded:p1']],
-      ['builtin', 'Built-in', BUILTIN_TEMPLATES.map((t) => `builtin:${t.id}`)],
+      ['builtin', 'Built-In', BUILTIN_TEMPLATES.map((t) => `builtin:${t.id}`)],
     ]);
     expect(groups[4].entries[0]).toMatchObject({
       testid: 'palette-template-preloaded-p1',
-      description: 'From the server collection Example, which is read only.',
+      description: 'From the read-only server collection Example.',
     });
     // The first entry of a template has its test id, a further one names
     // its section, so no two are the same.
@@ -625,7 +622,7 @@ describe('what the Node Templates tab says', () => {
     expect(collectionProblem({ name: 'é'.repeat(64) })).toBeNull();
     expect(collectionProblem({ name: 'é'.repeat(65) })).toEqual({
       field: 'name',
-      message: 'Use a shorter name (128 bytes at most).',
+      message: 'Use a shorter name (at most 128 bytes).',
     });
     expect(
       collectionProblem({ name: 'a', description: 'd'.repeat(1024) }),
@@ -634,31 +631,31 @@ describe('what the Node Templates tab says', () => {
       collectionProblem({ name: 'a', description: 'd'.repeat(1025) }),
     ).toEqual({
       field: 'description',
-      message: 'Use a shorter description (1024 bytes at most).',
+      message: 'Use a shorter description (at most 1024 bytes).',
     });
   });
 
   test('what deleting templates does, for every user', () => {
     expect(templatesDeleteQuestion([listed('plc')])).toEqual({
-      title: 'Delete template PLC?',
+      title: 'Delete Template PLC?',
       message:
-        'This removes the template from the library and its collections, for all users. Diagrams keep their copies of it. You cannot undo this.',
+        'This will delete the template from the library and its collections, for all users. Diagrams keep their copies. You cannot undo this.',
       confirmLabel: 'Delete template',
     });
     expect(templatesDeleteQuestion([listed('plc'), listed('hmi')])).toEqual({
-      title: 'Delete 2 templates?',
+      title: 'Delete 2 Templates?',
       message:
-        'This removes the templates from the library and its collections, for all users. Diagrams keep their copies of them. You cannot undo this.',
-      confirmLabel: 'Delete templates',
+        'This will delete the templates from the library and its collections, for all users. Diagrams keep their copies. You cannot undo this.',
+      confirmLabel: 'Delete 2 templates',
     });
   });
 
   test('what deleting a collection does', () => {
     expect(collectionDeleteQuestion({ id: 'c1', name: 'Plant floor' })).toEqual(
       {
-        title: 'Delete collection Plant floor?',
+        title: 'Delete Collection Plant floor?',
         message:
-          'This removes the collection for all users. Its templates stay in the library.',
+          'This will delete the collection for all users. Its templates stay in the library.',
         confirmLabel: 'Delete collection',
       },
     );
@@ -799,8 +796,7 @@ describe('the template library in the store', () => {
 
     expect(store.templates).toMatchObject({
       status: 'failed',
-      error:
-        'The Builder could not reach the server. Check the connection and try again.',
+      error: 'Could not reach the server. Check the connection and try again.',
       loaded: true,
     });
     expect(store.libraryTemplates).toHaveLength(1);
@@ -817,7 +813,7 @@ describe('the template library in the store', () => {
 
     expect(store.templates).toMatchObject({
       status: 'failed',
-      error: 'Your role does not include the Builder.',
+      error: 'Your role does not include Builder.',
       loaded: false,
       items: [],
     });
@@ -948,11 +944,11 @@ describe('the template library in the store', () => {
   test('a failure is said in the server’s words', () => {
     expect(
       store.describeLibraryError(
-        failure(413, 'a library holds at most 200 templates'),
+        failure(413, 'a library can have at most 200 templates'),
         'save the template',
       ),
     ).toBe(
-      'Could not save the template. A library holds at most 200 templates.',
+      'Could not save the template. A library can have at most 200 templates.',
     );
     expect(
       store.describeLibraryError(failure(401), 'delete the template'),
@@ -1118,7 +1114,7 @@ describe('the template library in the store', () => {
     test('any other refusal is not tried again', async () => {
       api.listTemplates.mockClear();
       api.updateTemplateCollection.mockRejectedValue(
-        failure(413, 'a collection holds at most 200 templates'),
+        failure(413, 'a collection can have at most 200 templates'),
       );
 
       const refused = await store
@@ -1193,7 +1189,7 @@ describe('the template library in the store', () => {
 
       expect(refused).toBeInstanceOf(LibraryError);
       expect(store.describeLibraryError(refused, 'delete the template')).toBe(
-        'Could not delete the template. Someone changed the library after Builder read the list. The list now shows the library as it is. Check it, and then delete again.',
+        'Could not delete the template. Someone changed the library after the list loaded. Check the updated list, then delete again.',
       );
     }
 
@@ -1214,7 +1210,7 @@ describe('the template library in the store', () => {
 
     expect(refused).toBeInstanceOf(LibraryError);
     expect(store.describeLibraryError(refused, 'delete the template')).toBe(
-      'Could not delete the template. Someone changed the library after Builder read the list. The list now shows the library as it is. Check it, and then delete again.',
+      'Could not delete the template. Someone changed the library after the list loaded. Check the updated list, then delete again.',
     );
     expect(api.deleteTemplates).toHaveBeenCalledOnce();
     expect(api.listTemplates).toHaveBeenCalledOnce();

@@ -246,14 +246,14 @@ describe('ruleset and subnet warnings', () => {
 
     expect(probe(html, 'spec.network.interfaces.0.ruleset_in')).toBe('');
     expect(probe(html, 'spec.network.interfaces.0.ruleset_out')).toBe(
-      'The device has no ruleset named "gone". Thus phenix applies no outbound firewall to this interface.',
+      'The device has no ruleset named "gone", so phēnix applies no outbound firewall to this interface.',
     );
     expect(probe(html, 'spec.network.interfaces.0.address')).toBe(
-      'This address is not a host address of subnet 10.1.0.0/24 of network "EXP".',
+      'This is not a host address of network "EXP" (subnet 10.1.0.0/24).',
     );
     // The Type field shows its own warning, which the field renders.
     const ignored =
-      'phenix applies firewall rulesets only to a device of type Router or Firewall. Thus phenix ignores the rulesets of this device.';
+      'phēnix applies firewall rulesets only to a device of type Router or Firewall, so it ignores the rulesets of this device.';
 
     expect(html).not.toContain(ignored);
 
@@ -271,7 +271,7 @@ describe('ruleset and subnet warnings', () => {
 
     expect(section).toContain('names ruleset &quot;gone&quot;');
     expect(section).toContain(
-      'IP address 10.9.0.1 of interface &quot;eth0&quot; of &quot;alpha&quot;',
+      'interface &quot;eth0&quot; of &quot;alpha&quot; has IP address 10.9.0.1',
     );
   });
 });

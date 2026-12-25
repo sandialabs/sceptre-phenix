@@ -73,7 +73,7 @@ describe('the shortcut sheet', () => {
     expect(document.activeElement).toBe(
       wrapper.get('[data-testid="shortcuts-filter"]').element,
     );
-    expect(wrapper.get('h2').text()).toBe('Keyboard shortcuts');
+    expect(wrapper.get('h2').text()).toBe('Keyboard Shortcuts');
     expect(wrapper.get('.builder-shortcuts__intro').text()).toBe(
       'Keys for Windows and Linux, and where each one works.',
     );
@@ -83,7 +83,7 @@ describe('the shortcut sheet', () => {
 
     await wrapper.get('[data-testid="shortcuts-customize"]').trigger('click');
     await flushPromises();
-    expect(wrapper.get('h2').text()).toBe('Change keyboard shortcuts');
+    expect(wrapper.get('h2').text()).toBe('Change Keyboard Shortcuts');
     expect(document.activeElement).toBe(dialog.element);
     expect(
       wrapper.findAll('[data-testid="shortcut-change"]').length,
@@ -96,7 +96,7 @@ describe('the shortcut sheet', () => {
 
     await wrapper.get('[data-testid="shortcuts-done"]').trigger('click');
     await flushPromises();
-    expect(wrapper.get('h2').text()).toBe('Keyboard shortcuts');
+    expect(wrapper.get('h2').text()).toBe('Keyboard Shortcuts');
     expect(document.activeElement).toBe(
       wrapper.get('[data-testid="shortcuts-customize"]').element,
     );
@@ -106,7 +106,7 @@ describe('the shortcut sheet', () => {
   test('opened from Settings on the customization, Done closes it', async () => {
     const wrapper = open({ customize: true });
 
-    expect(wrapper.get('h2').text()).toBe('Change keyboard shortcuts');
+    expect(wrapper.get('h2').text()).toBe('Change Keyboard Shortcuts');
     await wrapper.get('[data-testid="shortcuts-done"]').trigger('click');
     expect(wrapper.emitted('close')).toHaveLength(1);
   });

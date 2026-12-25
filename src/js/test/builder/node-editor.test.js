@@ -116,7 +116,7 @@ describe('the Node Editor dialog', () => {
 
     expect(dialog).toContain('aria-labelledby="node-editor-title"');
     expect(html).toMatch(
-      /<h2 id="node-editor-title"[^>]*>Edit device alpha<\/h2>/,
+      /<h2 id="node-editor-title"[^>]*>Edit Device alpha<\/h2>/,
     );
     expect(html).toContain('builder-inspector--editor');
     expect(html).toContain('aria-labelledby="node-editor-title"');
@@ -190,11 +190,11 @@ describe('the Node Editor dialog', () => {
   // The kinds of node the Inspector edits, besides a device, and what the
   // dialog's title calls each.
   const KINDS = [
-    { spec: { kind: 'switch' }, title: 'Edit network EXP' },
-    { spec: { kind: 'group', title: 'Rack' }, title: 'Edit group Rack' },
-    { spec: { kind: 'note', text: 'Check the PLCs' }, title: 'Edit note' },
-    { spec: { kind: 'shape', label: 'DMZ' }, title: 'Edit rectangle DMZ' },
-    { spec: { kind: 'icon', label: 'Internet' }, title: 'Edit icon Internet' },
+    { spec: { kind: 'switch' }, title: 'Edit Network EXP' },
+    { spec: { kind: 'group', title: 'Rack' }, title: 'Edit Group Rack' },
+    { spec: { kind: 'note', text: 'Check the PLCs' }, title: 'Edit Note' },
+    { spec: { kind: 'shape', label: 'DMZ' }, title: 'Edit Rectangle DMZ' },
+    { spec: { kind: 'icon', label: 'Internet' }, title: 'Edit Icon Internet' },
     {
       spec: {
         kind: 'line',
@@ -204,7 +204,7 @@ describe('the Node Editor dialog', () => {
           { x: 80, y: 10 },
         ],
       },
-      title: 'Edit line uplink',
+      title: 'Edit Line uplink',
     },
   ];
 
@@ -268,7 +268,7 @@ describe('the Node Editor dialog', () => {
     expect(html).not.toContain('data-testid="node-editor-apply"');
     expect(html).toMatch(/data-testid="node-editor-cancel"[^>]*>\s*Close\s*</);
     expect(html).toMatch(
-      /id="node-editor-included-note"[^>]*>\s*Included topology plant-base defines this device/,
+      /id="node-editor-included-note"[^>]*>\s*This device comes from included topology plant-base,/,
     );
   });
 

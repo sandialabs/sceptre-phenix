@@ -2035,7 +2035,7 @@ describe('the notes of a diagram', () => {
     expect(MAX_DIAGRAM_NOTES).toBe(100);
     expect(issues(Array(MAX_DIAGRAM_NOTES).fill('note'))).toEqual([]);
     expect(issues(Array(MAX_DIAGRAM_NOTES + 1).fill('note'))).toEqual([
-      'metadata.notes: a document can have at most 100 notes, not 101',
+      'metadata.notes: a diagram can have at most 100 notes, not 101',
     ]);
     expect(issues(['é'.repeat(2048)])).toEqual([]);
     expect(issues([`${'é'.repeat(2048)}x`])).toEqual([
@@ -2059,7 +2059,7 @@ describe('the notes of a diagram', () => {
     // bytes.
     expect(MAX_DIAGRAM_NOTE_BYTES).toBe(4096);
     expect(diagramNoteProblem(longest)).toBe('');
-    expect(diagramNoteProblem(tooLong)).toMatch(/at most 4096 bytes in UTF-8/);
+    expect(diagramNoteProblem(tooLong)).toMatch(/at most 4096 bytes\./);
     // A control character but the newline and the tab.
     expect(diagramNoteProblem('two\nlines\tand a tab')).toBe('');
     expect(diagramNoteProblem('bell\u0007')).toMatch(/control characters/);

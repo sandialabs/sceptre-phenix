@@ -88,6 +88,7 @@ describe('the registry', () => {
       svg: 'Download SVG',
       drawio: 'Download draw.io',
       gexf: 'Download Gephi (GEXF)',
+      mermaid: 'Download Mermaid',
     };
 
     for (const [format, title] of Object.entries(formats)) {
@@ -257,6 +258,7 @@ describe('the registry', () => {
       'draft.download.svg',
       'draft.download.drawio',
       'draft.download.gexf',
+      'draft.download.mermaid',
     ]);
     expect(landing.some((id) => id.startsWith('draft.download'))).toBe(false);
     expect(landing).not.toContain('edit.undo');
@@ -507,7 +509,7 @@ describe('availability', () => {
     const published = context({ store: { published: { id: 'p1' } } });
 
     expect(availability('draft.duplicate', published)).toBe(
-      'A published diagram has no draft to duplicate. Select Edit first.',
+      'A published diagram has no draft to duplicate. Select Edit as a draft first.',
     );
 
     // On the drafts page it asks which draft, and offers no published
@@ -1282,17 +1284,17 @@ describe('keys and hints', () => {
     expect(hints.canvas).toBe(
       'Arrow keys move to the nodes. Enter selects the focused one. ' +
         'With a screen reader, use its focus mode (forms mode in JAWS) ' +
-        'for these keys. You can also find a node with Go to node in the ' +
-        'command palette. ? lists every shortcut.',
+        'for these keys. Go to node in the command palette also finds a ' +
+        'node. ? lists every shortcut.',
     );
     expect(canvasHints({ readOnly: false, platform: 'mac' }).canvas).toBe(
       'Arrow keys move to the nodes. Return selects the focused one. ' +
         'With a screen reader, use its focus mode (forms mode in JAWS) ' +
-        'for these keys. You can also find a node with Go to node in the ' +
-        'command palette. ? lists every shortcut.',
+        'for these keys. Go to node in the command palette also finds a ' +
+        'node. ? lists every shortcut.',
     );
     expect(canvasHints({ readOnly: true, platform: 'other' }).canvas).toBe(
-      `This draft is read-only. ${hints.canvas}`,
+      `This diagram is read-only. ${hints.canvas}`,
     );
     expect(canvasHints({ readOnly: true, platform: 'other' }).node).not.toMatch(
       /arrow key move|removes/,
@@ -1302,7 +1304,7 @@ describe('keys and hints', () => {
   test('the canvas hint follows the key of the shortcut sheet', () => {
     setShortcut('shortcuts.open', ['Mod+/'], memoryStorage());
     expect(canvasHints({ readOnly: false, platform: 'mac' }).canvas).toMatch(
-      /command palette\. Command\+\/ lists every shortcut\.$/,
+      /command palette also finds a node\. Command\+\/ lists every shortcut\.$/,
     );
 
     // Without a key, it names the button that opens the sheet.
@@ -1313,7 +1315,7 @@ describe('keys and hints', () => {
       const { canvas } = canvasHints({ readOnly, platform: 'other' });
 
       expect(canvas).toMatch(
-        /command palette\. Shortcuts in the header lists every shortcut\.$/,
+        /command palette also finds a node\. Shortcuts in the header lists every shortcut\.$/,
       );
       expect(canvas).not.toContain('?');
     }
@@ -1756,6 +1758,97 @@ describe('Select devices on network and using image', () => {
     expect(availability(command, context({ store: { doc: bare } }))).toBe(
       'No device has a disk image.',
     );
+  });
+});
+
+describe('Go to node', () => {
+  test('with the ids of several nodes selects them all and brings them into view', () => {
+    const { doc, sw, alpha } = sampleDocument();
+    const ctx = context({ store: { doc } });
+    const ids = [alpha.id, sw.id];
+
+    runCommand('goto.node', ctx, { value: ids });
+    expect(ctx.store.selection).toEqual({ nodes: ids, edges: [] });
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selected 2 nodes',
+    );
+    expect(ctx.view.revealNode).toHaveBeenCalledExactlyOnceWith(ids);
+    expect(ctx.view.showNode).not.toHaveBeenCalled();
+  });
+});
+
+describe('Select devices with label', () => {
+  // alpha is a PLC, and bravo an HMI of an included topology.
+  function labelled() {
+    const sample = sampleDocument();
+    const roles = { [sample.alpha.id]: 'plc', [sample.bravo.id]: 'hmi' };
+
+    return {
+      ...sample,
+      doc: {
+        ...sample.doc,
+        nodes: sample.doc.nodes.map((node) =>
+          roles[node.id]
+            ? {
+                ...node,
+                device: {
+                  ...node.device,
+                  includedFrom: node.id === sample.bravo.id ? 'site-b' : '',
+                  spec: {
+                    ...node.device.spec,
+                    labels: { role: roles[node.id] },
+                  },
+                },
+              }
+            : node,
+        ),
+      },
+    };
+  }
+
+  test('selects the devices with a label, or with its key at any value', () => {
+    const { doc, alpha, bravo } = labelled();
+    const ctx = context({ store: { doc } });
+    const command = getCommand('selection.label');
+    const choose = (title) =>
+      command.choices(ctx, []).find((choice) => choice.title === title);
+
+    runCommand(command, ctx, choose('role=plc'));
+    expect(ctx.store.selection).toEqual({ nodes: [alpha.id], edges: [] });
+    expect(ctx.store.announce).toHaveBeenLastCalledWith(
+      'Selected 1 device with label role=plc',
+    );
+    expect(ctx.view.revealNode).toHaveBeenLastCalledWith([alpha.id]);
+
+    runCommand(command, ctx, choose('role'));
+    expect(ctx.store.selection.nodes).toEqual([alpha.id, bravo.id]);
+    expect(ctx.store.announce).toHaveBeenLastCalledWith(
+      'Selected 2 devices with label role',
+    );
+  });
+
+  test('can run in a read-only draft, but not in a diagram without labels', () => {
+    const { doc } = labelled();
+
+    expect(
+      availability(
+        'selection.label',
+        context({ store: { doc, readOnly: true } }),
+      ),
+    ).toBe(true);
+    expect(availability('selection.label', context())).toBe(
+      'No device has a label.',
+    );
+  });
+
+  test('without a label it opens the palette at l:', () => {
+    const { doc } = labelled();
+    const ctx = context({ store: { doc } });
+
+    expect(runCommand('selection.label', ctx)).toBe(true);
+    expect(ctx.view.openPalette).toHaveBeenCalledExactlyOnceWith({
+      query: 'l:',
+    });
   });
 });
 

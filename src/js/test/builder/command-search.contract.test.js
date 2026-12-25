@@ -9,6 +9,7 @@ import {
   paletteResults,
   parseQuery,
   selectionSummary,
+  stepPrompt,
 } from '@/builder/commandSearch.js';
 import {
   NODE_FIELD_RANKS,
@@ -79,10 +80,15 @@ function addressed() {
 
 const titles = (group) => group.items.map((item) => item.title);
 const labels = (results) => results.groups.map((group) => group.label);
+// The nodes that a search with @ lists, without its Select all.
+const nodesOf = (results) =>
+  results.groups[0].items.filter((item) => item.kind === 'choice');
 
-test('parseQuery splits off @, #, t:, c:, i: and ?, and ignores >', () => {
+test('parseQuery splits off @, #, l:, t:, c:, i: and ?, and ignores >', () => {
   expect(parseQuery('@plc')).toEqual({ prefix: '@', text: 'plc' });
   expect(parseQuery('#101')).toEqual({ prefix: '#', text: '101' });
+  expect(parseQuery('l:role')).toEqual({ prefix: 'l:', text: 'role' });
+  expect(parseQuery('L:Role')).toEqual({ prefix: 'l:', text: 'Role' });
   expect(parseQuery('t:pump')).toEqual({ prefix: 't:', text: 'pump' });
   expect(parseQuery('C:pumps')).toEqual({ prefix: 'c:', text: 'pumps' });
   expect(parseQuery('i:')).toEqual({ prefix: 'i:', text: '' });
@@ -231,8 +237,9 @@ describe('a command search', () => {
       'Download SVG',
       'Download draw.io',
       'Download Gephi (GEXF)',
+      'Download Mermaid',
     ]);
-    expect(exported.total).toBe(8);
+    expect(exported.total).toBe(9);
     // The alias is not in the title, so nothing is marked.
     expect(exported.groups[0].items.every((item) => !item.ranges.length)).toBe(
       true,
@@ -244,6 +251,7 @@ describe('a command search', () => {
       'download',
       'image',
       'image',
+      'download',
       'download',
       'download',
     ]);
@@ -260,6 +268,8 @@ describe('a command search', () => {
       ['export png', 'Download PNG'],
       ['gexf', 'Download Gephi (GEXF)'],
       ['gephi', 'Download Gephi (GEXF)'],
+      ['mermaid', 'Download Mermaid'],
+      ['export flowchart', 'Download Mermaid'],
       ['drawio', 'Download draw.io'],
       ['export draw.io', 'Download draw.io'],
       ['diagrams.net', 'Download draw.io'],
@@ -293,6 +303,15 @@ describe('a command search', () => {
     }
   });
 
+  test.each(['compare', 'diff', 'changes'])(
+    '%s finds Draft History, which compares snapshots',
+    (query) => {
+      const [best] = paletteResults(context(), { query }).groups;
+
+      expect(titles(best)[0]).toBe('Draft History…');
+    },
+  );
+
   // Open experiment and Combine included nodes are offered only by a draft
   // with an experiment or included nodes, and only their own words find them.
   test('a draft with an experiment and included nodes lists as many downloads and group commands', () => {
@@ -309,9 +328,9 @@ describe('a command search', () => {
           .map((item) => item.title),
       );
 
-    expect(found('export')).toHaveLength(8);
-    expect(paletteResults(full, { query: 'export' }).total).toBe(8);
-    expect(found('download')).toHaveLength(8);
+    expect(found('export')).toHaveLength(9);
+    expect(paletteResults(full, { query: 'export' }).total).toBe(9);
+    expect(found('download')).toHaveLength(9);
     // Move to a group… is one of the 7 group commands. "Go to the Drafts
     // page" also holds g, r and p in order, so it comes last.
     expect(found('grp')).toHaveLength(8);
@@ -396,7 +415,7 @@ describe('a command search', () => {
 
   test('adds up to three nodes whose names match', () => {
     const results = paletteResults(context(), { query: 'a' });
-    const named = results.groups.find((group) => group.label === 'Go to node');
+    const named = results.groups.find((group) => group.label === 'Go to Node');
 
     expect(named.items.length).toBeLessThanOrEqual(3);
     expect(titles(named)).toContain('alpha');
@@ -417,11 +436,12 @@ describe('a command search', () => {
     expect(results.total).toBe(0);
     expect(results.empty).toEqual({
       title: 'Nothing matches “vlan 4095”.',
-      tip: 'The search included commands, node names, templates, collections and icons.',
+      tip: 'Searched commands, node names, templates, collections and icons.',
     });
     expect(results.groups[0].items.map((item) => item.query)).toEqual([
       '@vlan 4095',
       '#vlan 4095',
+      'l:vlan 4095',
       't:vlan 4095',
       'c:vlan 4095',
       'i:vlan 4095',
@@ -444,7 +464,7 @@ describe('@ nodes', () => {
     const results = paletteResults(context({ store: { doc } }), {
       query: `@${text}`,
     });
-    const found = results.groups[0].items.find(
+    const found = nodesOf(results).find(
       (item) => item.choice.value === alpha.id,
     );
 
@@ -498,7 +518,7 @@ describe('@ nodes', () => {
   }
 
   const found = (doc, query) =>
-    paletteResults(context({ store: { doc } }), { query }).groups[0].items;
+    nodesOf(paletteResults(context({ store: { doc } }), { query }));
 
   test('list a match in the name first, then by the field that matched', () => {
     // Added last field first, so the order is not the document's.
@@ -731,9 +751,78 @@ describe('@ nodes', () => {
       query: '@host',
     });
 
-    expect(results.groups[0].items).toHaveLength(CHOICE_LIMIT);
+    expect(nodesOf(results)).toHaveLength(CHOICE_LIMIT);
     expect(results.total).toBe(CHOICE_LIMIT + 10);
     expect(results.more).toBe(10);
+  });
+
+  // pump-1, pump-2 and so on, and the other nodes of the sample.
+  const pumps = (size) =>
+    withDevices(
+      Array.from({ length: size }, (_, i) => [
+        `p${i + 1}`,
+        `pump-${i + 1}`,
+        {},
+      ]),
+    );
+
+  test.each([2, 60])(
+    'Select all is the first of %i matches, has them all, and is not counted',
+    (size) => {
+      const results = paletteResults(context({ store: { doc: pumps(size) } }), {
+        query: '@pump',
+      });
+      const [all, best] = results.groups[0].items;
+
+      expect(all).toMatchObject({
+        key: 'all:nodes',
+        kind: 'all',
+        title: `Select all ${size} matches`,
+      });
+      expect([...all.value].sort()).toEqual(
+        Array.from({ length: size }, (_, i) => `p${i + 1}`).sort(),
+      );
+      expect(best.title).toBe('pump-1');
+      expect(results.total).toBe(size);
+      expect(results.more).toBe(Math.max(size - CHOICE_LIMIT, 0));
+      expect(nodesOf(results)).toHaveLength(Math.min(size, CHOICE_LIMIT));
+    },
+  );
+
+  test('there is no Select all for one match or none, before a search, or outside @', () => {
+    const doc = pumps(3);
+    const ctx = context({
+      store: {
+        doc: {
+          ...doc,
+          networks: [
+            ...doc.networks,
+            { ...doc.networks[0], id: 'n-2', name: 'EXP-2' },
+          ],
+        },
+      },
+    });
+
+    expect(paletteResults(ctx, { query: '#e' }).total).toBe(2);
+
+    for (const query of ['@pump-1', '@zzz', '@', '@  ', '#e', 'pump']) {
+      const kinds = paletteResults(ctx, { query }).groups.flatMap((group) =>
+        group.items.map((item) => item.kind),
+      );
+
+      expect(kinds, query).not.toContain('all');
+    }
+
+    const step = paletteResults(ctx, {
+      command: getCommand('node.edit'),
+      query: 'pump',
+    });
+
+    expect(step.groups[0].items.map((item) => item.kind)).toEqual([
+      'choice',
+      'choice',
+      'choice',
+    ]);
   });
 
   test('nothing found, or no diagram to search, is said', () => {
@@ -786,9 +875,9 @@ test('the second line shows a matched field, in place or named first', () => {
     { text: ' · Device · ubuntu.qc2 · EXP', match: false },
   ]);
 
-  const [image] = paletteResults(context({ store: { doc } }), {
-    query: '@ubuntu',
-  }).groups[0].items;
+  const [image] = nodesOf(
+    paletteResults(context({ store: { doc } }), { query: '@ubuntu' }),
+  );
   expect(detailParts(image)).toEqual([
     { text: 'Device · ', match: false },
     { text: 'ubuntu', match: true },
@@ -799,12 +888,189 @@ test('the second line shows a matched field, in place or named first', () => {
   ]);
 });
 
+describe('l: labels', () => {
+  // A copy of sampleDocument's first device for each map of labels, with the
+  // ids d1, d2 and so on.
+  function labelled(maps) {
+    const { doc } = sampleDocument();
+    const model = doc.nodes.find((node) => node.kind === 'device');
+
+    return {
+      ...doc,
+      nodes: maps.map((labels, index) => ({
+        ...model,
+        id: `d${index + 1}`,
+        device: { ...model.device, spec: { ...model.device.spec, labels } },
+      })),
+    };
+  }
+
+  const search = (maps, query = 'l:', options = {}) =>
+    paletteResults(context({ store: { doc: labelled(maps) } }), {
+      query,
+      ...options,
+    });
+  const rows = (results) =>
+    results.groups
+      .flatMap((group) => group.items)
+      .map((item) => [item.title, item.detail, item.choice.value]);
+
+  const ROLES = [
+    { site: 'east', role: 'plc' },
+    { role: 'plc' },
+    { role: 'hmi', site: 'east' },
+    {},
+    null,
+  ];
+
+  test('lists each label with its devices, and a key with several values also for any value', () => {
+    const results = search(ROLES);
+
+    expect(results.mode).toBe('l:');
+    expect(labels(results)).toEqual(['Labels']);
+    expect(rows(results)).toEqual([
+      ['role', 'any value, 3 devices', ['d1', 'd2', 'd3']],
+      ['role=hmi', '1 device', ['d3']],
+      ['role=plc', '2 devices', ['d1', 'd2']],
+      ['site=east', '2 devices', ['d1', 'd3']],
+    ]);
+    expect(results.total).toBe(4);
+    expect(results.noun).toBe('label');
+  });
+
+  test('are found by key, by value or by both, in upper case too', () => {
+    const found = (query) => rows(search(ROLES, query)).map(([title]) => title);
+
+    expect(found('l:role')).toEqual(['role', 'role=hmi', 'role=plc']);
+    expect(found('l:PLC')).toEqual(['role=plc']);
+    expect(found('L:role=h')).toEqual(['role=hmi']);
+    expect(found('l:east')).toEqual(['site=east']);
+  });
+
+  test.each([
+    [
+      'an empty value and null',
+      [{ role: '' }, { role: null }],
+      [['role=', '2 devices', ['d1', 'd2']]],
+    ],
+    [
+      'a number and its text',
+      [{ rack: 7 }, { rack: '7' }],
+      [['rack=7', '2 devices', ['d1', 'd2']]],
+    ],
+    [
+      'an object',
+      [{ site: { name: 'north' } }, { site: { name: 'north' } }],
+      [['site={"name":"north"}', '2 devices', ['d1', 'd2']]],
+    ],
+    [
+      'a key with =, which reads as another label',
+      [{ 'a=b': 'c' }, { a: 'b=c' }, { 'a=b': 'c', a: 'b=c' }],
+      [['a=b=c', '3 devices', ['d1', 'd2', 'd3']]],
+    ],
+    [
+      'a key with several values that reads as another label',
+      [{ 'a=b': 'x' }, { 'a=b': 'y' }, { a: 'b' }],
+      [
+        ['a=b', 'any value, 2 devices', ['d1', 'd2']],
+        ['a=b', '1 device', ['d3']],
+        ['a=b=x', '1 device', ['d1']],
+        ['a=b=y', '1 device', ['d2']],
+      ],
+    ],
+    [
+      'keys that name a property of every object',
+      [JSON.parse('{"__proto__":"x","constructor":"y"}')],
+      [
+        ['__proto__=x', '1 device', ['d1']],
+        ['constructor=y', '1 device', ['d1']],
+      ],
+    ],
+    [
+      'an empty key, which has no name to list for any value',
+      [{ '': 'x' }, { '': 'y' }],
+      [
+        ['=x', '1 device', ['d1']],
+        ['=y', '1 device', ['d2']],
+      ],
+    ],
+    ['labels that are not a map', [['plc'], 'plc'], []],
+  ])('lists once %s', (_, maps, expected) => {
+    const results = search(maps);
+    const keys = results.groups.flatMap((g) => g.items.map(({ key }) => key));
+
+    expect(rows(results)).toEqual(expected);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  test('@ finds a node by the text that l: lists', () => {
+    const maps = [{ site: { name: 'north' } }, { role: null }];
+    const listed = rows(search(maps));
+
+    expect(listed).toHaveLength(2);
+    for (const [title, , ids] of listed) {
+      const [node] = search(maps, `@${title}`).groups[0].items;
+
+      expect([node.field.value, node.choice.value]).toEqual([title, ids[0]]);
+    }
+  });
+
+  test('a recent choice of a label is listed until the label is gone', () => {
+    const recent = search(ROLES).groups[0].items.map(({ command, choice }) => ({
+      id: command.id,
+      choices: [choice.id],
+    }));
+    const listed = (maps) =>
+      titles(
+        search(maps, '', { recent }).groups.find(
+          (group) => group.label === 'Recent',
+        ) || { items: [] },
+      );
+
+    expect(listed(ROLES)).toEqual([
+      'Select devices with label › role',
+      'Select devices with label › role=hmi',
+      'Select devices with label › role=plc',
+      'Select devices with label › site=east',
+    ]);
+    expect(listed([{ role: 'plc' }])).toEqual([
+      'Select devices with label › role=plc',
+    ]);
+    expect(listed([{ zone: 'dmz' }])).toEqual([]);
+  });
+
+  test('the command is found by "tag", and no label is listed without the prefix', () => {
+    const results = search(ROLES, 'tag');
+    const items = results.groups.flatMap((group) => group.items);
+
+    expect(items[0].title).toBe('Select devices with label');
+    expect(labels(search(ROLES, 'plc'))).not.toContain('Labels');
+  });
+
+  test('says why there is nothing to select', () => {
+    expect(search([{}]).empty).toEqual({
+      title: 'No device has a label.',
+      tip: '',
+    });
+    expect(search(ROLES, 'l:zzz').empty).toEqual({
+      title: 'Nothing matches “zzz”.',
+      tip: 'Labels are found by key or value.',
+    });
+    // The drafts page has no devices.
+    expect(
+      paletteResults(context({ view: { editing: false } }), { query: 'l:' })
+        .empty.title,
+    ).toBe('Open a draft first.');
+  });
+});
+
 test('? lists the prefixes and the help', () => {
   const results = paletteResults(context(), { query: '?' });
 
   expect(results.groups.flatMap(titles)).toEqual([
     '@ Go to a node',
     '# Go to a network',
+    'l: Select devices with a label',
     't: Find a template',
     'c: Find a collection',
     'i: Find an icon',
@@ -835,7 +1101,7 @@ test('the help of @ names every field that finds a node', () => {
     expect(NODE_SEARCH.toLowerCase()).toContain(label.toLowerCase());
   }
 
-  // The short help of ? and of Try instead names them in fewer words.
+  // The short help of ? and of Try Instead names them in fewer words.
   for (const detail of [short('?'), short('zzqqxx')]) {
     expect(detail).toMatch(
       /name, hostname, IP or MAC address, VLAN, network, annotation, label or description$/,
@@ -849,7 +1115,9 @@ describe('a step', () => {
     const all = paletteResults(context(), { command });
 
     expect(all.mode).toBe('step');
-    expect(all.groups[0].label).toBe('Choose a template');
+    expect(all.groups[0].label).toBe('Choose a Template');
+    // The step of an image was "Choose a image".
+    expect(stepPrompt('Image')).toBe('Choose an Image');
     expect(titles(all.groups[0])).toContain('Router');
 
     const [router] = paletteResults(context(), {
@@ -871,9 +1139,9 @@ describe('a step', () => {
     const first = paletteResults(ctx, { command });
     const second = paletteResults(ctx, { command, picked: [device] });
 
-    expect(first.groups[0].label).toBe('Choose a device');
+    expect(first.groups[0].label).toBe('Choose a Device');
     expect(first.groups[0].items[0].next).toBe('step');
-    expect(second.groups[0].label).toBe('Choose a switch');
+    expect(second.groups[0].label).toBe('Choose a Switch');
     expect(titles(second.groups[0])).toEqual(['EXP']);
   });
 });
@@ -893,7 +1161,7 @@ test('a layer step keeps each layer, to show its icon and color', () => {
   });
   const [step] = results.groups;
 
-  expect(step.label).toBe('Choose a layer');
+  expect(step.label).toBe('Choose a Layer');
   expect(titles(step)).toEqual(['Control', 'Field', 'No layer']);
   expect(step.items[0].layer).toEqual(
     expect.objectContaining({ id: 3, iconKey: 'plc', color: '#15803d' }),
@@ -918,6 +1186,22 @@ test('a layer step keeps each layer, to show its icon and color', () => {
   );
 });
 
+test('Try Instead offers the searches of a diagram only in the editor', () => {
+  const offered = (view) =>
+    paletteResults(context({ view }), { query: 'zzqqxx' })
+      .groups.find((group) => group.id === 'instead')
+      .items.map((item) => item.query);
+  const libraries = ['t:zzqqxx', 'c:zzqqxx', 'i:zzqqxx'];
+
+  expect(offered({ editing: false })).toEqual(libraries);
+  expect(offered({ editing: true })).toEqual([
+    '@zzqqxx',
+    '#zzqqxx',
+    'l:zzqqxx',
+    ...libraries,
+  ]);
+});
+
 test('on the landing, drafts are found by name', () => {
   const ctx = context({
     view: { editing: false },
@@ -928,7 +1212,7 @@ test('on the landing, drafts are found by name', () => {
     },
   });
   const results = paletteResults(ctx, { query: 'substation' });
-  const named = results.groups.find((group) => group.label === 'Open draft');
+  const named = results.groups.find((group) => group.label === 'Open Draft');
 
   expect(titles(named)).toEqual(['Substation lab']);
   expect(named.items[0].command.id).toBe('drafts.open');
@@ -1189,7 +1473,7 @@ describe('templates, collections and icons', () => {
       'Library · plc.qc2',
       'Library · no image',
       'Server · no image',
-      'Built-in · ubuntu.qc2',
+      'Built-In · ubuntu.qc2',
     ]);
   });
 
@@ -1386,7 +1670,7 @@ describe('a large diagram', () => {
     const results = paletteResults(context({ store: { doc } }), {
       query: 'host-12',
     });
-    const named = results.groups.find((group) => group.label === 'Go to node');
+    const named = results.groups.find((group) => group.label === 'Go to Node');
 
     expect(titles(named)).toEqual(['host-12', 'host-120', 'host-121']);
     expect(named.items[0].detail).toBe('Device · ubuntu.qc2 · net-2');
@@ -1405,7 +1689,7 @@ describe('a large diagram', () => {
     }
 
     const results = paletteResults(ctx, { query: '@net-7', cache });
-    const [first] = results.groups[0].items;
+    const [first] = nodesOf(results);
 
     // The switch of net-7 matches by network and its devices by VLAN. Both rank
     // alike, so the switch, after the devices, is not in the first 50.
@@ -1426,10 +1710,9 @@ describe('a large diagram', () => {
       paletteResults(ctx, { query, cache });
     }
     expect(
-      titles(paletteResults(ctx, { query: '@host-12', cache }).groups[0]).slice(
-        0,
-        3,
-      ),
+      nodesOf(paletteResults(ctx, { query: '@host-12', cache }))
+        .slice(0, 3)
+        .map((item) => item.title),
     ).toEqual(['host-12', 'host-120', 'host-121']);
     expect(reads.edges).toBe(size);
 

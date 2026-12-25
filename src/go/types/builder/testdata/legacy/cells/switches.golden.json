@@ -551,13 +551,13 @@
   "source": {
     "kind": "manual",
     "warnings": [
-      "VLAN ID 5000 of network v5000 is not a number from 1 to 4094. The Builder did not import it.",
-      "VLAN ID -1 of network vneg is not a number from 1 to 4094. The Builder did not import it.",
-      "VLAN ID 1.5 of network vfrac is not a number from 1 to 4094. The Builder did not import it.",
-      "Network twin has more than one VLAN ID in the legacy diagram. The Builder kept the first, 300.",
-      "VLAN ID 101 occurs on networks v101 and dupid. The Builder kept it only for v101.",
-      "1 item has settings that the Builder could not read. The Builder did not import it: cell 23.",
-      "The Builder renamed network \"my lan\" to \"my-lan\": a network name cannot hold spaces."
+      "VLAN ID 5000 of network v5000 is not a number from 1 to 4094 and was not imported.",
+      "VLAN ID -1 of network vneg is not a number from 1 to 4094 and was not imported.",
+      "VLAN ID 1.5 of network vfrac is not a number from 1 to 4094 and was not imported.",
+      "Network twin has more than one VLAN ID in the legacy diagram. Only the first, 300, was kept.",
+      "VLAN ID 101 is on networks v101 and dupid. It was kept only for v101.",
+      "1 item has settings that could not be read and was not imported: cell 23.",
+      "Renamed network \"my lan\" to \"my-lan\": a network name cannot contain spaces."
     ]
   }
 }

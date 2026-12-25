@@ -118,8 +118,8 @@ const EDGE_COLUMNS = [
 
 // --- values ------------------------------------------------------------------
 
-// A label or kind is an xsd:token: no leading, trailing or repeated spaces.
-function token(value) {
+/** One line of text, as an xsd:token: no leading, trailing or repeated spaces. */
+export function token(value) {
   return String(value ?? '')
     .replace(NOT_XML, '')
     .replace(/\s+/g, ' ')

@@ -493,14 +493,14 @@ export function templateUpdateQuestion(links) {
     const [link] = links;
 
     return {
-      title: `Update template ${link.template.name}?`,
+      title: `Update Template ${link.template.name}?`,
       message: [
         newerVersion(link)
-          ? `The template in this diagram gets version ${versionOf(link.latest)} from the library.`
-          : 'The template in this diagram gets the newest version from the server.',
-        'Devices made from the template do not change.',
+          ? `This will update the template in this diagram to version ${versionOf(link.latest)} from the library.`
+          : 'This will update the template in this diagram to the newest version from the server.',
+        'Devices made from it are not changed.',
         edited
-          ? 'This template has changes in the diagram. The update replaces these changes.'
+          ? 'The update replaces the changes made to it in this diagram.'
           : '',
         'You can undo this.',
       ]
@@ -511,15 +511,15 @@ export function templateUpdateQuestion(links) {
   }
 
   return {
-    title: `Update ${links.length} templates?`,
+    title: `Update ${links.length} Templates?`,
     message: [
-      'The templates in this diagram get their newest versions from the library.',
-      'Devices made from the templates do not change.',
+      'This will update the templates in this diagram to their newest versions.',
+      'Devices made from them are not changed.',
       edited === 1
-        ? '1 of these templates has changes in the diagram. The update replaces these changes.'
+        ? 'The update replaces the changes made to 1 of them in this diagram.'
         : '',
       edited > 1
-        ? `${edited} of these templates have changes in the diagram. The update replaces these changes.`
+        ? `The update replaces the changes made to ${edited} of them in this diagram.`
         : '',
       'You can undo this.',
     ]
@@ -545,13 +545,13 @@ export function templateUnlinkedLabel(template) {
 
 // The names of the sections of templates that are not a collection. The
 // section of the library's templates in no collection is "Library" while
-// the library has no collection, and "Other library templates" when it has
+// the library has no collection, and "Other Library Templates" when it has
 // some.
 export const TEMPLATE_GROUP_LABELS = {
-  diagram: 'This diagram',
+  diagram: 'This Diagram',
   library: 'Library',
-  other: 'Other library templates',
-  builtin: 'Built-in',
+  other: 'Other Library Templates',
+  builtin: 'Built-In',
 };
 
 // What the Node Templates tab calls the source of the server's collections,
@@ -584,8 +584,8 @@ function entryDescription(source, template, collection = '') {
   const from =
     source === 'preloaded'
       ? collection
-        ? `From the server collection ${collection}, which is read only.`
-        : 'From a server collection, which is read only.'
+        ? `From the read-only server collection ${collection}.`
+        : 'From a read-only server collection.'
       : '';
 
   return [template.description, from].filter(Boolean).join(' ');
@@ -634,8 +634,8 @@ function bySource(items) {
   );
 }
 
-// The device templates the palette offers, in sections: This diagram, Library,
-// one per collection, then Built-in. A template in several collections is in
+// The device templates the palette offers, in sections: This Diagram, Library,
+// one per collection, then Built-In. A template in several collections is in
 // each, and its later test ids get "-in-<section id>" to stay unique. A
 // damaged library lists none of its templates but still lists the server's.
 export function paletteTemplateGroups(doc, library = null) {
@@ -730,7 +730,7 @@ export function paletteTemplateGroups(doc, library = null) {
 /** Why a diagram takes no further template, or '' when it does. */
 export function templatesFull(doc) {
   return (doc?.templates || []).length >= MAX_TEMPLATES
-    ? `This diagram has ${MAX_TEMPLATES} templates, the most it can hold.`
+    ? `A diagram can have at most ${MAX_TEMPLATES} templates.`
     : '';
 }
 
@@ -756,15 +756,15 @@ function problemText(at, { code, message }) {
     case '.name':
       return code === 'template.name.required'
         ? 'Enter a name.'
-        : `Use a shorter name (${MAX_TEMPLATE_NAME_BYTES} bytes at most).`;
+        : `Use a shorter name (at most ${MAX_TEMPLATE_NAME_BYTES} bytes).`;
     case '.description':
-      return `Use a shorter description (${MAX_TEMPLATE_DESCRIPTION_BYTES} bytes at most).`;
+      return `Use a shorter description (at most ${MAX_TEMPLATE_DESCRIPTION_BYTES} bytes).`;
     case '.device':
-      return `This template is too large to save (${MAX_TEMPLATE_DEVICE_BYTES / 1024} KiB at most). Remove some of its settings.`;
+      return `This template is too large to save (at most ${MAX_TEMPLATE_DEVICE_BYTES / 1024} KiB). Remove some of its settings.`;
     default:
       // A value of the device, which the form checks before this call. The
       // message uses the words of the check.
-      return `Builder cannot save this template: ${message}.`;
+      return `Cannot save this template: ${message}.`;
   }
 }
 
@@ -815,14 +815,14 @@ export function collectionProblem({ name, description = '' }) {
   if (utf8Length(name) > MAX_TEMPLATE_NAME_BYTES) {
     return {
       field: 'name',
-      message: `Use a shorter name (${MAX_TEMPLATE_NAME_BYTES} bytes at most).`,
+      message: `Use a shorter name (at most ${MAX_TEMPLATE_NAME_BYTES} bytes).`,
     };
   }
 
   return utf8Length(description) > MAX_TEMPLATE_DESCRIPTION_BYTES
     ? {
         field: 'description',
-        message: `Use a shorter description (${MAX_TEMPLATE_DESCRIPTION_BYTES} bytes at most).`,
+        message: `Use a shorter description (at most ${MAX_TEMPLATE_DESCRIPTION_BYTES} bytes).`,
       }
     : null;
 }
@@ -833,27 +833,27 @@ export function templatesDeleteQuestion(templates) {
 
   if (templates.length === 1) {
     return {
-      title: `Delete template ${first.name}?`,
+      title: `Delete Template ${first.name}?`,
       message:
-        'This removes the template from the library and its collections, for all users. Diagrams keep their copies of it. You cannot undo this.',
+        'This will delete the template from the library and its collections, for all users. Diagrams keep their copies. You cannot undo this.',
       confirmLabel: 'Delete template',
     };
   }
 
   return {
-    title: `Delete ${templates.length} templates?`,
+    title: `Delete ${templates.length} Templates?`,
     message:
-      'This removes the templates from the library and its collections, for all users. Diagrams keep their copies of them. You cannot undo this.',
-    confirmLabel: 'Delete templates',
+      'This will delete the templates from the library and its collections, for all users. Diagrams keep their copies. You cannot undo this.',
+    confirmLabel: `Delete ${templates.length} templates`,
   };
 }
 
 /** What deleting a collection does, for its confirmation. */
 export function collectionDeleteQuestion(collection) {
   return {
-    title: `Delete collection ${collection.name}?`,
+    title: `Delete Collection ${collection.name}?`,
     message:
-      'This removes the collection for all users. Its templates stay in the library.',
+      'This will delete the collection for all users. Its templates stay in the library.',
     confirmLabel: 'Delete collection',
   };
 }
@@ -889,7 +889,7 @@ export function copyProblem(library, adding) {
   ).length;
 
   return held + adding > max
-    ? `The library holds ${max} templates, the most it can. Delete some first.`
+    ? `The library can have at most ${max} templates. Delete some first.`
     : '';
 }
 
@@ -1069,11 +1069,11 @@ export function collectionNames(library, template) {
 export function templateOrigin(template) {
   switch (template?.source) {
     case 'library':
-      return 'A template of the library.';
+      return 'A library template.';
     case 'builtin':
-      return 'A built-in template, which is read only';
+      return 'A built-in template, which is read-only.';
     case 'preloaded':
-      return 'Read from a template file on the phenix server';
+      return 'Read from a template file on the phēnix server.';
     default:
       return '';
   }

@@ -154,14 +154,14 @@ func builderLayerSetError(w http.ResponseWriter, err error, id string) *weberror
 		return weberror.NewWebError(nil, "you cannot change or delete a built-in layer set. Duplicate it and change the copy").
 			SetStatus(http.StatusForbidden).WithCode(weberror.Code(bdoc.CodeLayerSetReadOnly))
 	case errors.As(err, &full):
-		return weberror.NewWebError(nil, "the layer set library holds %d sets, the most it can hold", full.Limit).
+		return weberror.NewWebError(nil, "the layer set library can have at most %d sets", full.Limit).
 			SetStatus(http.StatusRequestEntityTooLarge).WithCode(weberror.Code(bdoc.CodeLayerSetLibraryFull))
 	case errors.Is(err, bdoc.ErrInvalidLayerSet):
 		return weberror.NewWebError(err, "the layer set is not valid").SetStatus(http.StatusUnprocessableEntity)
 	case errors.Is(err, bapi.ErrNotFound):
 		return builderNotFound(builderKindLayerSet, id)
 	case errors.Is(err, bapi.ErrCorrupt):
-		return weberror.NewWebError(err, "this version of phenix cannot read layer set %s", id).
+		return weberror.NewWebError(err, "this version of phēnix cannot read layer set %s", id).
 			SetStatus(http.StatusConflict)
 	case errors.Is(err, bapi.ErrBusy):
 		w.Header().Set("Retry-After", "1")

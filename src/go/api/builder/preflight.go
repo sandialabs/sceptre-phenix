@@ -363,7 +363,7 @@ func unavailableReason(what string, err error) string {
 		return unavailable.Reason
 	}
 
-	return fmt.Sprintf("the server cannot read %s: %v", what, err)
+	return fmt.Sprintf("the server could not read %s: %v", what, err)
 }
 
 // preflightDevice is a device of the document that phenix starts, as a VM or a
@@ -801,7 +801,7 @@ func vlanRangeIssues(
 
 	if len(vlans) > size {
 		issues = append(issues, builder.NewIssue(builder.CodePreflightNetworkVLANRange, "", fmt.Sprintf(
-			"the diagram's devices use %s, and experiment %s's VLAN range %d to %d holds %s",
+			"the diagram's devices use %s, and experiment %s's VLAN range %d to %d has %s",
 			used, experiment, low, high, plural(size, "VLAN", "VLANs"),
 		)))
 	}
@@ -886,7 +886,7 @@ func aliasesInUse(
 
 	part := "the check compared " + plural(aliased, "VLAN alias", "VLAN aliases") + " with running experiments"
 	if used.Hidden {
-		part += ". The check did not compare running experiments that your role may not list"
+		part += ". The check did not compare running experiments that your role cannot list"
 	}
 
 	return issues, []string{part}, nil

@@ -559,7 +559,7 @@ function errorBanner(page) {
 
 async function openUpload(page) {
   await page.getByTestId('drafts-upload').click();
-  const dialog = page.getByRole('dialog', { name: 'Upload diagram' });
+  const dialog = page.getByRole('dialog', { name: 'Upload Diagram' });
   await expect(dialog).toBeVisible();
 
   return dialog;
@@ -614,7 +614,7 @@ class BuilderPage {
     this.tracker = tracker;
   }
 
-  // Sets Builder settings (settings.js) for every page load from now on. Call
+  // Sets Builder Settings (settings.js) for every page load from now on. Call
   // it before the Builder opens.
   async useSettings(settings) {
     await this.page.addInitScript((wanted) => {
@@ -809,7 +809,7 @@ class BuilderPage {
     );
   }
 
-  // Connects a device to a switch through the Add a connection dialog. Each
+  // Connects a device to a switch through the Add a Connection dialog. Each
   // argument is an option label or index of its select.
   async connect(device = { index: 1 }, sw = { index: 1 }) {
     const dialog = this.page.getByTestId('connect-dialog');
@@ -951,6 +951,11 @@ class BuilderPage {
       this.page.off('dialog', accept);
     }
 
+    // Unrouting with requests in flight can leave them hanging, so wait until
+    // the landing has loaded its lists.
+    const open = this.page.getByTestId(`draft-open-${draft.id}`);
+    await expect(open).toBeVisible({ timeout: 20000 });
+
     if (offline) {
       await this.page.unroute(offline);
     }
@@ -958,7 +963,7 @@ class BuilderPage {
       await expectOnLanding(this);
     }
 
-    await this.page.getByTestId(`draft-open-${draft.id}`).click();
+    await open.click();
     await expect(this.canvas).toBeVisible();
     if (expectAfterReload) {
       await expectAfterReload(this);

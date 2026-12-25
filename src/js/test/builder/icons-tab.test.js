@@ -170,7 +170,7 @@ describe('the Icons tab', () => {
     expect(html).toContain('aria-label="Bulk actions: Icons"');
     // Why some icons have no Delete.
     expect(textOf(html)).toMatch(
-      /You cannot delete icons from the server(’|')s template files\./,
+      /You cannot delete icons that come from a template file on the server\./,
     );
     expect(textOf(html)).not.toContain('builder-icons');
 
@@ -199,7 +199,7 @@ describe('the Icons tab', () => {
     expect(html).toContain('data-testid="icons-tab-file"');
     // The usage counts the built-in icons too.
     expect(textOf(html)).toContain(
-      `The library holds ${builtinIcons().length + 2} of 2000 icons.`,
+      `The library has ${builtinIcons().length + 2} of 2000 icons.`,
     );
     // The status and error regions are there, empty, from the start.
     expect(html).toMatch(
@@ -283,7 +283,7 @@ describe('the built-in icons in the Icons tab', () => {
       `aria-labelledby="builtin-icon-name-${at} builtin-icon-state-${at}"`,
     );
     expect(textOf(html)).toContain(
-      'Download saves an icon as a PNG file of 96 by 96 pixels.',
+      'Built-in icons are read-only. Download saves one as a PNG of 96 by 96 pixels.',
     );
     expect(textOf(html)).toContain(
       `0 of ${builtinIcons().length} selected Download selected Delete selected`,
@@ -363,7 +363,7 @@ describe('the icon preview', () => {
         ),
       ),
     ).toMatch(
-      /^Name valve Other names tap, faucet Source Uploaded by bob Size 3 × 2 pixels, 80 bytes Download Close/,
+      /^Name valve Other Names tap, faucet Source Uploaded by bob Size 3 × 2 pixels, 80 bytes Download Close/,
     );
     expect(html).toContain('aria-label="Download valve"');
   });
@@ -372,7 +372,7 @@ describe('the icon preview', () => {
     const quiet = await render(IconPreviewDialog, { icon: ICONS[1] });
     const { html } = await render(IconPreviewDialog, {
       icon: ICONS[1],
-      status: { text: 'Saved valve.png.', key: 1 },
+      status: { text: 'Downloaded valve.png.', key: 1 },
       error: { text: 'valve cannot be saved.', key: 1 },
     });
 
@@ -380,7 +380,7 @@ describe('the icon preview', () => {
     expect(tags(quiet.html, 'p').join()).toContain('role="alert"');
     expect(quiet.html).not.toContain('icon-preview-status');
     expect(html).toMatch(
-      /data-testid="icon-preview-status"[^>]*>Saved valve\.png\.</,
+      /data-testid="icon-preview-status"[^>]*>Downloaded valve\.png\.</,
     );
     expect(html).toMatch(
       /data-testid="icon-preview-error"[^>]*>valve cannot be saved\.</,
@@ -391,7 +391,7 @@ describe('the icon preview', () => {
     const { html } = await render(IconPreviewDialog, { icon: ICONS[1] });
 
     expect(textOf(html)).toContain('Source Server');
-    expect(textOf(html)).not.toContain('Other names');
+    expect(textOf(html)).not.toContain('Other Names');
   });
 });
 

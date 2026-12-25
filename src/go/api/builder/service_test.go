@@ -1128,7 +1128,7 @@ func TestCreateDraftWhenTheDraftsCannotBeCounted(t *testing.T) {
 func TestDraftLimitErrorMessage(t *testing.T) {
 	err := &DraftLimitError{Limit: MaxDrafts}
 
-	if got, want := err.Error(), "builder: payload too large: the server holds at most 2000 drafts"; got != want {
+	if got, want := err.Error(), "builder: payload too large: the server can have at most 2000 drafts"; got != want {
 		t.Errorf("DraftLimitError.Error() = %q, want %q", got, want)
 	}
 }

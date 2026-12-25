@@ -221,11 +221,11 @@ func TestBuilderBuildPackageWithEverySection(t *testing.T) {
 	if err != nil {
 		t.Errorf("POST /builder/package with every section: %v", err)
 	}
-	unreadableScenario := "Scenario config pkg-gone does not exist on this server, or your role cannot read it. " +
-		"The package names it but does not carry it."
-	unreadableTopology := "Included topology pkg-hidden does not exist on this server, or your role cannot read it. " +
-		"The package names it but does not carry it."
-	filePath := "Included topology /phenix/x.yml is a file path. The package names it but does not carry it."
+	unreadableScenario := "Scenario config pkg-gone does not exist on this server, or your role cannot read it, " +
+		"so the package does not carry it."
+	unreadableTopology := "Included topology pkg-hidden does not exist on this server, or your role cannot read it, " +
+		"so the package does not carry it."
+	filePath := "Included topology /phenix/x.yml is a file path, so the package does not carry it."
 
 	for _, want := range []struct {
 		message string
@@ -286,8 +286,8 @@ func TestBuilderBuildPackageWithNoSection(t *testing.T) {
 	}
 
 	want := map[string]bdoc.Code{
-		"Scenario config pkg-gone does not exist on this server, or your role cannot read it. " +
-			"The package lists none of its apps.": bdoc.CodePackageConfigUnreadable,
+		"Scenario config pkg-gone does not exist on this server, or your role cannot read it, " +
+			"so the package does not list its apps.": bdoc.CodePackageConfigUnreadable,
 	}
 	if diff := cmp.Diff(want, warnings); diff != "" {
 		t.Errorf("POST /builder/package with no section: warnings mismatch (-want +got):\n%s", diff)
@@ -728,7 +728,7 @@ func TestBuilderResolvePackageAsTheRoleMayList(t *testing.T) {
 				stored: {builderDependencyPresent, used}, "app/pkg-app": {builderDependencyPresent},
 				elsewhere: {
 					builderDependencyPresent,
-					"Builder found it by file name " + builderPackageImage + ". This server's image is /phenix/images/" + builderPackageImage,
+					"Found by file name " + builderPackageImage + ". This server's image is /phenix/images/" + builderPackageImage,
 				},
 			},
 		},
@@ -875,9 +875,9 @@ func TestBuilderPackageIcons(t *testing.T) {
 	}
 
 	missing := builderPackageWarning(bdoc.CodePackageIconMissing,
-		"Custom icon ghost is not in the server's icon library. The package names it but does not carry it.")
+		"Custom icon ghost is not in the server's icon library, so the package does not carry it.")
 	tooMany := builderPackageWarning(bdoc.CodePackageIconsTooMany, fmt.Sprintf(
-		"A package carries at most %d custom icons. Thus it names custom icon lib-icon but does not carry it.",
+		"A package carries at most %d custom icons, so it does not carry custom icon lib-icon.",
 		bdoc.MaxDocumentIcons))
 
 	tests := []struct {
@@ -943,11 +943,11 @@ func TestBuilderFindDisk(t *testing.T) {
 		{name: "a full path before a file name", drive: "/other/base.qc2", found: "copy.qc2"},
 		{
 			name: "the file name of another path", drive: "/mnt/base.qc2", found: "base.qc2",
-			detail: "Builder found it by file name base.qc2. This server's image is /phenix/images/base.qc2.",
+			detail: "Found by file name base.qc2. This server's image is /phenix/images/base.qc2.",
 		},
 		{
 			name: "the file name of an image without a path", drive: "/mnt/bare.qc2", found: "bare.qc2",
-			detail: "Builder found it by file name bare.qc2.",
+			detail: "Found by file name bare.qc2.",
 		},
 		{name: "an image this server does not have", drive: "/mnt/gone.qc2"},
 	}
@@ -1013,7 +1013,7 @@ func TestBuilderConfigDependencyOfNoConfigName(t *testing.T) {
 
 		want := builderPackageDependency{
 			Kind: kind, Name: "two words", Status: builderDependencyUnknown,
-			Detail: "It is not the name of a config. Thus Builder does not check it.",
+			Detail: "It is not the name of a config, so it is not checked.",
 		}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("configDependency(%s two words) mismatch (-want +got):\n%s", kind, diff)

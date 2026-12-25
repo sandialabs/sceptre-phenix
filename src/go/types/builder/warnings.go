@@ -123,8 +123,8 @@ func (d *Document) rulesetWarnings() []Issue {
 			issue := deviceIssue(
 				CodeInterfaceRulesetUnknown, node, i,
 				fmt.Sprintf("device.spec.network.interfaces[%d].%s", ref.index, ref.key), fmt.Sprintf(
-					"interface %s of %q names ruleset %q for %s traffic, but the device has no ruleset of that name. "+
-						"Thus phenix applies no %s firewall to the interface",
+					"interface %s of %q names ruleset %q for %s traffic, but the device has no ruleset of that name, "+
+						"so phēnix applies no %s firewall to the interface",
 					labels[ref.index], node.Device.Hostname, ref.name, ref.direction, ref.direction,
 				),
 			)
@@ -139,13 +139,13 @@ func (d *Document) rulesetWarnings() []Issue {
 // rulesetsIgnored is the warning about a device at index whose rulesets
 // phenix ignores, because its spec type is deviceType.
 func rulesetsIgnored(node *Node, index int, deviceType string) Issue {
-	kind := "The device has no type"
+	kind := "it has no type"
 	if deviceType != "" {
-		kind = fmt.Sprintf("The type of the device is %q", deviceType)
+		kind = fmt.Sprintf("its type is %q", deviceType)
 	}
 
 	issue := deviceIssue(CodeDeviceRulesetsIgnored, node, index, "device.spec.type", fmt.Sprintf(
-		"device %q has firewall rulesets, but phenix applies them only to a device of type Router or Firewall. %s",
+		"device %q has firewall rulesets, but %s, and phēnix applies rulesets only to type Router or Firewall",
 		node.Device.Hostname, kind,
 	))
 	issue.Field = "spec.type"
@@ -312,8 +312,8 @@ func (d *Document) outsideSubnet(network *Network, subnet netip.Prefix, members 
 		issue := deviceIssue(
 			CodeInterfaceIPOutside, node, member.node,
 			fmt.Sprintf("device.spec.network.interfaces[%d].%s", member.index, specAddressKey), fmt.Sprintf(
-				"IP address %s of interface %s of %q is not a host address of subnet %s of network %q",
-				addr, labels[member.index], node.Device.Hostname, network.Subnet, network.Name,
+				"interface %s of %q has IP address %s, which is not a host address of network %q (subnet %s)",
+				labels[member.index], node.Device.Hostname, addr, network.Name, network.Subnet,
 			),
 		)
 		issue.Field = fmt.Sprintf("spec.network.interfaces.%d.%s", member.index, specAddressKey)
@@ -413,7 +413,7 @@ func (d *Document) overlappingSubnets() []Issue {
 func (d *Document) subnetOverlap(subnet, other subnetRange) Issue {
 	network := &d.Networks[subnet.index]
 	issue := NewIssue(CodeNetworkSubnetOverlap, fmt.Sprintf("networks[%d].subnet", subnet.index), fmt.Sprintf(
-		"subnet %s of network %q overlaps subnet %s of network %q. Thus a router cannot route between them. "+
+		"subnet %s of network %q overlaps subnet %s of network %q, so a router cannot route between them. "+
 			"Ignore this warning for networks that never connect, such as isolated enclaves that reuse a subnet on purpose",
 		subnet.subnetText, network.Name, other.subnetText, d.Networks[other.index].Name,
 	))

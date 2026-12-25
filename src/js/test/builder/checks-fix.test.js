@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Fix in the Diagram checks dialog, mounted with a real Builder store: the
+// Fix in the Diagram Checks dialog, mounted with a real Builder store: the
 // edit is one Undo step, the dialog says what changed, and focus moves on.
 
 import { describe, expect, test, vi } from 'vitest';
@@ -88,15 +88,15 @@ async function openChecks({
   return { wrapper, store, ...broken };
 }
 
-describe('Fix in the Diagram checks', () => {
+describe('Fix in the Diagram Checks', () => {
   test('is offered for each issue one edit fixes, and says what it does', async () => {
     const { wrapper } = await openChecks();
     const fixes = wrapper.findAll('[data-testid="issue-fix"]');
 
     expect(fixes.map((button) => button.attributes('aria-label'))).toEqual([
       'Fix: Rename alpha to alpha-2',
-      'Fix: Clear the MAC address of interface eth0 of alpha',
-      'Fix: Clear the MAC address of interface eth0 of alpha',
+      'Fix: Clear the MAC address of interface eth0 on alpha',
+      'Fix: Clear the MAC address of interface eth0 on alpha',
     ]);
     expect(fixes.map((button) => button.text())).toEqual(['Fix', 'Fix', 'Fix']);
     expect(wrapper.findAll('[data-testid="issue-fix-hint"]')[0].text()).toBe(

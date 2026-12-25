@@ -152,7 +152,7 @@ function checkList(values, path) {
 
   if (values.length > MAX_PACKAGE_REQUIREMENTS) {
     throw new PackageError(
-      `${path}: the list holds at most ${MAX_PACKAGE_REQUIREMENTS} entries, not ${values.length}`,
+      `${path}: the list can have at most ${MAX_PACKAGE_REQUIREMENTS} entries, not ${values.length}`,
     );
   }
 }
@@ -316,11 +316,11 @@ export function decodePackage(value) {
 // The kinds of what a package's diagram needs, in the order the server
 // lists them, with the heading of each group.
 const DEPENDENCY_GROUPS = [
-  { kind: 'scenario', label: 'Scenario configs' },
-  { kind: 'topology', label: 'Included topologies' },
+  { kind: 'scenario', label: 'Scenario Configs' },
+  { kind: 'topology', label: 'Included Topologies' },
   { kind: 'template', label: 'Templates' },
-  { kind: 'icon', label: 'Custom icons' },
-  { kind: 'image', label: 'Disk images' },
+  { kind: 'icon', label: 'Custom Icons' },
+  { kind: 'image', label: 'Disk Images' },
   { kind: 'app', label: 'Apps' },
   { kind: 'file', label: 'Files' },
 ];

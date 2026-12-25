@@ -4,9 +4,8 @@
 <template>
   <div ref="rootEl" class="builder-icons-tab" data-testid="icons-tab">
     <p class="builder-icons-tab__note">
-      An icon is a small image that every user of this server can use in
-      diagrams and templates. A node draws it at 16, 24 or 32 pixels. PNG, JPEG,
-      GIF, WebP and SVG files are converted to a PNG of at most 96 by 96 pixels.
+      Uploaded icons are shared with every user of this server. A PNG, JPEG,
+      GIF, WebP or SVG file is converted to a PNG of at most 96 by 96 pixels.
     </p>
 
     <div class="builder-icons-tab__actions">
@@ -31,7 +30,7 @@
       v-if="showing === 'server' && someLocked"
       class="builder-icons-tab__note"
       data-testid="icons-tab-delete-note">
-      You cannot delete icons from the server's template files.
+      You cannot delete icons that come from a template file on the server.
     </p>
 
     <p class="builder-dialog__message" role="status">
@@ -104,12 +103,11 @@
         v-if="showing === 'builtin'"
         class="builder-icons-tab__note"
         data-testid="icons-tab-builtin-note">
-        These icons are part of phenix. You cannot delete or rename them.
-        Download saves an icon as a PNG file of {{ BUILTIN_ICON_FILE_SIZE }} by
-        {{ BUILTIN_ICON_FILE_SIZE }} pixels.
+        Built-in icons are read-only. Download saves one as a PNG of
+        {{ BUILTIN_ICON_FILE_SIZE }} by {{ BUILTIN_ICON_FILE_SIZE }} pixels.
       </p>
       <div class="builder-field builder-icons-tab__filter">
-        <label for="icons-tab-filter">Filter icons</label>
+        <label for="icons-tab-filter">Filter Icons</label>
         <input
           id="icons-tab-filter"
           v-model="filterText"
@@ -162,7 +160,7 @@
         @dismiss="dismissOutcome" />
 
       <p v-if="!listed.length" data-testid="icons-tab-none-shown">
-        No icon matches the filter.
+        No icons match the filter.
       </p>
       <ul
         v-else-if="showing === 'builtin'"
@@ -330,9 +328,9 @@
     <builder-confirm
       v-if="deleting"
       id="icon-delete"
-      title="Delete icon?"
-      :message="`Delete ${deleting.icon.name} from the server? Diagrams and templates that use it, by any of its names, will show their built-in icon instead.`"
-      confirm-label="Delete"
+      :title="`Delete Icon ${deleting.icon.name}?`"
+      message="This will delete the icon from the server. Diagrams, templates and layer sets that use it will no longer show it, except diagrams with their own copy."
+      confirm-label="Delete icon"
       action="delete"
       @cancel="deleting = null"
       @confirm="confirmDelete" />
@@ -340,7 +338,7 @@
     <builder-confirm
       v-if="deletingSelected"
       id="icons-delete"
-      :title="`Delete ${count(deletingSelected.icons.length, 'icon')}?`"
+      :title="`Delete ${count(deletingSelected.icons.length, 'Icon')}?`"
       :message="selectedQuestion"
       :confirm-label="`Delete ${count(deletingSelected.icons.length, 'icon')}`"
       action="delete"
@@ -534,8 +532,8 @@
   });
 
   // Why an icon was not saved, as the summary of a batch lists it.
-  const NOT_DRAWN = 'The Builder could not draw it as a PNG file.';
-  const NOT_READ = 'The Builder could not read its image.';
+  const NOT_DRAWN = 'It could not be drawn as a PNG file.';
+  const NOT_READ = 'Its image could not be read.';
   const NOT_PNG = 'Its data is not a PNG icon.';
 
   // Saves an icon as a PNG file. A built-in icon is drawn at
@@ -580,7 +578,7 @@
       const fileName = await saveIcon(icon);
 
       if (!closed) {
-        status.set(`Saved ${fileName}.`);
+        status.set(`Downloaded ${fileName}.`);
       }
     } catch (caught) {
       const reason =
@@ -588,7 +586,7 @@
 
       if (!closed) {
         error.set(
-          `Could not save ${nameOf(icon)}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
+          `Could not download ${nameOf(icon)}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
         );
       }
     }
@@ -692,7 +690,7 @@
       await library.remove(icon);
 
       if (!closed) {
-        status.set(`Deleted ${icon.name} from the server.`);
+        status.set(`Deleted icon ${icon.name}.`);
         await keepFocus(index);
       }
     } catch (caught) {
@@ -776,7 +774,7 @@
   // Why Delete selected leaves a selected icon as it is.
   const BUILTIN_NOT_DELETED = 'You cannot delete a built-in icon.';
   const SERVER_NOT_DELETED =
-    "You cannot delete an icon from the server's template files.";
+    'You cannot delete an icon that comes from a template file on the server.';
 
   function notDeleted(icons) {
     return icons.map((icon) => ({
@@ -896,7 +894,7 @@
     if (left.length) {
       await showOutcome(left, icons.length + skipped.length, 'deleted');
     } else {
-      status.set(`Deleted ${count(icons.length, 'icon')} from the server.`);
+      status.set(`Deleted ${count(icons.length, 'icon')}.`);
       await keepFocus(0);
     }
   }

@@ -52,7 +52,7 @@ describe('field names', () => {
       label: 'Hostname',
       context: '',
     });
-    expect(fieldLabel(device, 'spec.hardware.os_type').label).toBe('OS type');
+    expect(fieldLabel(device, 'spec.hardware.os_type').label).toBe('OS Type');
   });
 
   test('name the list item a field sits in', () => {
@@ -93,7 +93,7 @@ describe('plain-language errors', () => {
     );
     expect(errorMessage(missing, device)).toBe('Hostname must have a value');
     expect(errorMessage(range, network)).toBe(
-      'VLAN alias must be between 1 and 4094',
+      'VLAN Alias must be between 1 and 4094',
     );
   });
 
@@ -131,7 +131,7 @@ describe('plain-language errors', () => {
       fieldErrors(colored({ lineStyle: 'wavy' }), network).map(
         (error) => error.message,
       ),
-    ).toEqual(['Line style must be one of the listed options']);
+    ).toEqual(['Line Style must be one of the listed options']);
   });
 
   // The Inspector bounds the MTU (see SPEC_BOUNDS in schema.js).
@@ -213,7 +213,7 @@ describe('plain-language errors', () => {
         keyword: 'additionalProperties',
         params: { additionalProperty: 'extra' },
       },
-      'has a field this editor does not know: "extra"',
+      'has an unknown field: "extra"',
     ],
     [{ keyword: 'oneOf' }, 'does not match any of its kinds'],
     [{ keyword: 'anyOf' }, 'does not match any of its kinds'],
@@ -251,7 +251,7 @@ describe('plain-language errors', () => {
       'Area 1, Area network 1: Network must be an IPv4 network, with the host part zero, such as 10.0.0.0/24',
       'Router ID must be an IPv4 address, such as 10.0.0.1',
       'Route 1: Destination must be an IPv4 network, with the host part zero, such as 10.0.0.0/24',
-      'Route 1: Next hop must be an IPv4 address, such as 10.0.0.1',
+      'Route 1: Next Hop must be an IPv4 address, such as 10.0.0.1',
     ]);
 
     // Go's time.ParseDuration reads these, and IPv4 networks are what
@@ -450,7 +450,7 @@ describe('errors that count against a working copy', () => {
     });
 
     expect(messages(result)).toEqual([
-      'Interface 1: MAC address must be a MAC address, such as 00:11:22:33:44:55',
+      'Interface 1: MAC Address must be a MAC address, such as 00:11:22:33:44:55',
     ]);
     // For JSON Forms: the error in each interface alternative, and the
     // oneOf they are under, so the field shows only its own alternative's.
