@@ -258,7 +258,7 @@ describe('a list', () => {
         properties: {
           commands: {
             type: 'array',
-            title: 'miniccc commands',
+            title: 'miniccc Commands',
             items: { type: 'string' },
           },
         },
@@ -472,7 +472,7 @@ describe('the kind of an interface', () => {
     await flushPromises();
 
     expect(confirm().exists()).toBe(true);
-    expect(confirm().text()).toContain('Switch Interface kind to Serial?');
+    expect(confirm().text()).toContain('Switch Interface Kind to Serial?');
     // The current kind shows until the switch is confirmed.
     expect(picker().element.value).toBe('0');
 
@@ -552,7 +552,7 @@ describe('the kind of an interface', () => {
     await flushPromises();
     expect(confirm().exists()).toBe(true);
     expect(confirm().text()).toContain(
-      'Switch Interface kind to DHCP or manual?',
+      'Switch Interface Kind to DHCP or manual?',
     );
   });
 });

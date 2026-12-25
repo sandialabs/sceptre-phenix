@@ -324,7 +324,7 @@ func (p *Package) Issues() []Issue {
 	}
 
 	if p.Document == nil {
-		issues = append(issues, NewIssue(CodePackageDocumentMissing, keyDocument, "a package holds a Builder document"))
+		issues = append(issues, NewIssue(CodePackageDocumentMissing, keyDocument, "a package needs a Builder document"))
 	} else if err := p.Document.Validate(); err != nil {
 		issues = append(issues, packageDocumentIssues(err)...)
 	}
@@ -466,7 +466,7 @@ func requirementListMissing(path string) Issue {
 // path, that holds more than [MaxPackageRequirements] entries.
 func requirementListTooLong(path string, entries int) Issue {
 	return NewIssue(CodePackageRequirementsTooMany, path,
-		fmt.Sprintf("the list holds at most %d entries, not %d", MaxPackageRequirements, entries))
+		fmt.Sprintf("the list can have at most %d entries, not %d", MaxPackageRequirements, entries))
 }
 
 // requirementProblem returns the code of the rule value breaks as an entry
@@ -541,7 +541,7 @@ func trimRequirementList(values []string, path, noun, nouns, owner string) ([]st
 
 	if len(kept) > MaxPackageRequirements {
 		warnings = append(warnings, NewIssue(CodePackageRequirementsTruncated, path, fmt.Sprintf(
-			"The package lists at most %d %s%s. Thus it does not list %d more: %s.",
+			"The package lists at most %d %s%s, so it does not list %d more: %s.",
 			MaxPackageRequirements, nouns, owner, len(kept)-MaxPackageRequirements,
 			quotedRequirements(kept[MaxPackageRequirements:]),
 		)))
@@ -583,7 +583,7 @@ func trimRequirementImages(images []PackageImage) ([]PackageImage, []Issue) {
 		}
 
 		warnings = append(warnings, NewIssue(CodePackageRequirementsTruncated, path, fmt.Sprintf(
-			"The package lists at most %d disk images. Thus it does not list %d more: %s.",
+			"The package lists at most %d disk images, so it does not list %d more: %s.",
 			MaxPackageRequirements, len(names), quotedRequirements(names),
 		)))
 		kept = kept[:MaxPackageRequirements]

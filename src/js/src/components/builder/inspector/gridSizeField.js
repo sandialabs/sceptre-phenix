@@ -1,4 +1,4 @@
-// The Grid size field of the Inspector's Diagram section
+// The Grid Size field of the Inspector's Diagram section
 // (InspectorDiagram.vue). A size applies when the field changes, as one
 // undo step (the store's setGrid). Text that is no size the server takes
 // stays in the field, with an error, and changes nothing.
@@ -14,10 +14,10 @@ import {
 
 import { readNumberText } from './control.js';
 
-export const GRID_SIZE_ERROR = `Grid size must be a whole number from ${MIN_GRID_SIZE} to ${MAX_GRID_SIZE}.`;
+export const GRID_SIZE_ERROR = `Grid Size must be a whole number from ${MIN_GRID_SIZE} to ${MAX_GRID_SIZE}.`;
 
 /**
- * The state of the Grid size field. Its input binds gridSizeText in place of
+ * The state of the Grid Size field. Its input binds gridSizeText in place of
  * the size, and commitGridSize applies that text.
  */
 export function useGridSizeField(store) {

@@ -3,7 +3,7 @@
      a command runs, so focus and announcements land outside the modal. -->
 <template>
   <builder-dialog
-    title="Command palette"
+    title="Command Palette"
     title-id="command-palette-title"
     hide-header
     class="builder-command-palette"
@@ -144,6 +144,7 @@
             </span>
           </template>
           {{ ' ' }}
+          <builder-icon v-if="isSelected(item)" name="check" :size="16" />
           <span
             v-if="item.next || item.hint"
             class="builder-command-palette__next"
@@ -157,8 +158,8 @@
     <p
       v-if="results.more"
       class="builder-command-palette__more builder-command-palette__detail">
-      Showing {{ options.length }} of {{ countOf(results.total) }}. Type more to
-      narrow them.
+      Showing {{ results.total - results.more }} of
+      {{ countOf(results.total) }}. Enter more text to narrow the list.
     </p>
 
     <!-- Rendered empty from the start, so screen readers know it before its
@@ -220,9 +221,11 @@
   import {
     createChoiceCache,
     detailParts,
+    isRemembered,
     paletteResults,
     selectionSummary,
     stepCount,
+    stepPrompt,
   } from '@/builder/commandSearch.js';
   import { highlightParts } from '@/builder/fuzzy.js';
   import { iconLibrary } from '@/builder/iconLibrary.js';
@@ -234,7 +237,7 @@
   } from '@/builder/keymap.js';
   import { hasLayerLook } from '@/builder/layerLook.js';
   import { readRecent, rememberCommand } from '@/builder/recent.js';
-  import { pressSelection } from '@/builder/selection.js';
+  import { addToSelection, pressSelection } from '@/builder/selection.js';
 
   const props = defineProps({
     // The command context (createCommandContext), shared with the view.
@@ -255,7 +258,7 @@
   const trail = [];
   const recent = ref(readRecent());
   // The highlighted option, by key: it stays on the same option while the
-  // list changes under it, and goes back to the first when nothing matches.
+  // list changes under it, and goes back to the first match when it is gone.
   const activeKey = ref('');
   const message = useMessage();
   const countText = ref('');
@@ -279,12 +282,30 @@
     results.value.groups.flatMap((group) => group.items),
   );
 
+  // Where a list starts: at its best match, below Select all.
+  function firstOf(items) {
+    return items.find((item) => item.kind !== 'all') || null;
+  }
+
   const activeItem = computed(
     () =>
       options.value.find((item) => item.key === activeKey.value) ||
-      options.value[0] ||
-      null,
+      firstOf(options.value),
   );
+
+  const selectedNodes = computed(
+    () => new Set(props.context.store.selection.nodes),
+  );
+
+  // Whether an option is a node of the selection. aria-selected does not say
+  // so: it is the highlighted option.
+  function isSelected(item) {
+    return (
+      item.kind === 'choice' &&
+      item.command.id === 'goto.node' &&
+      selectedNodes.value.has(item.choice.value)
+    );
+  }
 
   // Each option key gets its id once, so aria-activedescendant names an
   // option, not a position that another option may take.
@@ -304,7 +325,8 @@
   }
 
   // An option's name is what it shows, in its order (WCAG 2.5.3): the title,
-  // the detail, the key caps and a hint that has letters, such as "t:".
+  // the detail, the key caps and a hint that has letters, such as "t:". The
+  // word for the check comes last.
   function optionName(item) {
     const detail = item.disabled
       ? `Unavailable: ${item.disabled}`
@@ -317,6 +339,7 @@
       detail,
       item.keys.length ? keyLabel(item.keys[0]) : '',
       /[\p{L}\p{N}]/u.test(item.hint) ? item.hint : '',
+      isSelected(item) ? 'selected' : '',
     ]
       .filter(Boolean)
       .join(', ');
@@ -350,7 +373,7 @@
 
   const fieldLabel = computed(() =>
     step.value
-      ? `${stepPath.value}: choose a ${stepName.value.toLowerCase()}`
+      ? `${stepPath.value}: ${stepPrompt(stepName.value).toLowerCase()}`
       : 'Search commands',
   );
 
@@ -360,8 +383,8 @@
     }
 
     return editing.value
-      ? 'Type a command, @ for nodes, # for networks'
-      : 'Type a command or a draft name';
+      ? 'Search commands, @ for nodes, # for networks, l: for labels'
+      : 'Search commands and draft names';
   });
 
   const listLabel = computed(() => {
@@ -373,6 +396,7 @@
       {
         '@': 'Nodes',
         '#': 'Networks',
+        'l:': 'Labels',
         't:': 'Templates',
         'c:': 'Collections',
         'i:': 'Icons',
@@ -386,11 +410,13 @@
       step.value &&
         'Backspace in the empty field returns to the previous step.',
       results.value.mode === '@' &&
-        'Shift+Enter adds a node to the selection, or removes it from the selection.',
+        'Shift+Enter adds a node to the selection or removes it. When several nodes match, Select all is above the first one.',
+      results.value.mode === 'l:' &&
+        'Shift+Enter adds the devices with a label to the selection.',
       !step.value &&
         (editing.value
-          ? 'Type @ to find a node, # a network, t: a template, c: a collection, i: an icon, or ? for help.'
-          : 'Type t: to find a template, c: a collection, i: an icon, or ? for help.'),
+          ? 'Start the search with @ to find a node, # a network, l: a label, t: a template, c: a collection, i: an icon, or ? for help.'
+          : 'Start the search with t: to find a template, c: a collection, i: an icon, or ? for help.'),
     ]
       .filter(Boolean)
       .join(' '),
@@ -402,7 +428,7 @@
       { keys: ['Enter'], text: step.value ? 'choose' : 'run' },
     ];
 
-    if (results.value.mode === '@') {
+    if (['@', 'l:'].includes(results.value.mode)) {
       hints.push({ keys: ['Shift+Enter'], text: 'add to selection' });
     }
 
@@ -467,11 +493,11 @@
     );
 
     if (groups.length) {
-      show(groups[(index + by + groups.length) % groups.length].items[0]);
+      show(firstOf(groups[(index + by + groups.length) % groups.length].items));
     }
   }
 
-  // Something new to search: the highlight goes back to the first option.
+  // Something new to search: the highlight goes back to the first match.
   function reset(text) {
     query.value = text;
     activeKey.value = '';
@@ -536,7 +562,7 @@
   // Closes first: the view's dialog is gone and focus is back where it was
   // when the command runs.
   async function run(command, choice, picked = []) {
-    if (!command.prefix) {
+    if (isRemembered(command)) {
       recent.value = rememberCommand(
         command.id,
         picked.map((entry) => entry.id),
@@ -578,6 +604,21 @@
     say(`${text}.`);
   }
 
+  // Shift+Enter on a label or on Select all: its nodes are added, as
+  // toggleNode adds one.
+  function addNodes(ids, noun) {
+    toggled = true;
+    const { store } = props.context;
+    const { selection, message: text } = addToSelection(
+      store.selection,
+      ids,
+      noun,
+    );
+
+    store.select(selection);
+    say(`${text}.`);
+  }
+
   function choose(item, { additive = false } = {}) {
     if (!item) {
       return;
@@ -598,7 +639,11 @@
         reset(item.query);
         break;
       case 'recent':
-        run(command, item.choice, item.picked);
+        if (additive && command.id === 'selection.label') {
+          addNodes(item.choice.value, 'device');
+        } else {
+          run(command, item.choice, item.picked);
+        }
         break;
       case 'command':
         if (command.prefix) {
@@ -609,6 +654,13 @@
           run(command);
         }
         break;
+      case 'all':
+        if (additive) {
+          addNodes(item.value, 'node');
+        } else {
+          run(command, { value: item.value });
+        }
+        break;
       case 'choice': {
         const picked = [...item.picked, item.choice];
 
@@ -616,6 +668,8 @@
           enterStep(command, picked);
         } else if (additive && command.id === 'goto.node') {
           toggleNode(item);
+        } else if (additive && command.id === 'selection.label') {
+          addNodes(item.choice.value, 'device');
         } else {
           run(command, item.choice, picked);
         }

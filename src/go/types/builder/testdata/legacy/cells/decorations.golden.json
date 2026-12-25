@@ -262,8 +262,8 @@
   "source": {
     "kind": "manual",
     "warnings": [
-      "The Builder did not import 1 shape that had no text.",
-      "The Builder kept text and containers as notes and groups. The Builder did not convert their colors, fonts and other formatting."
+      "1 shape was not imported, because it had no text.",
+      "Text and containers became notes and groups, without their colors, fonts and other formatting."
     ]
   }
 }

@@ -300,7 +300,7 @@ export function fieldDefault(target, path, schema) {
         }
       : {
           value: target.networkStyle.autoPattern,
-          note: "Auto: chosen by the network's place in the diagram",
+          note: "Auto: chosen by the network's order in the diagram",
         };
   }
 
@@ -345,7 +345,7 @@ export function fieldDefault(target, path, schema) {
   if (fromPhenix !== undefined) {
     return {
       value: fromPhenix,
-      note: 'phenix uses this value while the field is empty',
+      note: 'phēnix uses this value while the field is empty',
     };
   }
 
@@ -429,7 +429,7 @@ function specLayout(spec, root) {
         ? [
             {
               type: 'Group',
-              label: 'More settings',
+              label: 'More Settings',
               options: { section: true },
               elements: more.map((key) => byKey.get(key)),
             },
@@ -464,7 +464,7 @@ function withLayer(ui) {
 
 // A node with a built-in icon and a custom icon has one field for both:
 // the Icon field (InspectorIconControl) shows and chooses either. The
-// Custom icon has no control of its own.
+// Custom Icon has no control of its own.
 function withOneIconField(ui, schema) {
   if (!schema.properties?.iconKey || !schema.properties?.icon) {
     return ui;
@@ -546,10 +546,9 @@ export function inspectorLock(doc, selection) {
       all: true,
       fields: [],
       note:
-        `Included topology ${from} defines this device. It is read only ` +
-        `here. Change it in ${from}, and then import again. You can also ` +
-        'combine the included nodes into a new draft to edit them here. ' +
-        'You can still move it.',
+        `This device comes from included topology ${from}, so it is ` +
+        `read-only here. Change it in ${from} and import again, or combine ` +
+        'the included nodes into a new draft. You can still move it.',
     };
   }
 
@@ -803,7 +802,7 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
       title: `Connection from ${end(edge.sourceNodeId, edge.sourceHandleId)} to ${end(edge.targetNodeId, edge.targetHandleId)}`,
       target: edge,
       network: findNetwork(doc, edge.networkId),
-      // The value its Line style gets while it has none (see fieldDefault).
+      // The value its Line Style gets while it has none (see fieldDefault).
       networkStyle: networkStyle(doc, edge.networkId),
       data: {
         label: edge.label || '',
@@ -831,7 +830,7 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
           spec: deepCopy(node.device.spec ?? {}),
         },
         interfaces: deviceHandles(node),
-        // The value its Icon size gets while it has none (see fieldDefault).
+        // The value its Icon Size gets while it has none (see fieldDefault).
         diagramIconSize,
       };
     case 'switch': {

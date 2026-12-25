@@ -117,8 +117,8 @@ describe('Save in the editor of a layer set', () => {
   });
 
   test.each([
-    ['path', 'general.hostname', 'pattern', 'Type a regular expression'],
-    ['pattern', '^plc-', 'path', 'Type a field'],
+    ['path', 'general.hostname', 'pattern', 'Enter a regular expression'],
+    ['pattern', '^plc-', 'path', 'Enter a field'],
   ])(
     'stops at a new node matcher with only its %s typed, and focuses the other field',
     async (typedField, text, emptyField, message) => {
@@ -138,7 +138,7 @@ describe('Save in the editor of a layer set', () => {
         field(wrapper, 2, `layer-matcher-${emptyField}-error`).text(),
       ).toContain(message);
       expect(wrapper.get('[data-testid="layers-error"]').text()).toBe(
-        'Some layer fields have errors. Correct them. Then select Save.',
+        'Correct the errors in the layer fields, then select Save.',
       );
 
       // The field typed now is written, and Save goes on.

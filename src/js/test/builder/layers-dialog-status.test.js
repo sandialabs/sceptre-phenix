@@ -90,6 +90,44 @@ describe('the layers editor', () => {
     expect(unsaidPart(announced, store.dialogSaid)).toBe('');
   });
 
+  test('a refused Save to layer set moves focus to Update from layer set, which takes its place', async () => {
+    const { store, wrapper } = mountDialog();
+    const plant = (version) => ({
+      ...store.layerSets,
+      loaded: true,
+      items: [
+        {
+          id: 'plant',
+          name: 'Plant',
+          version,
+          layers: [{ id: 1, label: 'Control' }],
+        },
+      ],
+    });
+
+    store.layerSets = plant(2);
+    store.commit(
+      { ...store.doc, layerSet: { source: { id: 'plant', version: 2 } } },
+      '',
+    );
+    store.saveToLayerSet = async () => {
+      store.layerSets = plant(3);
+      throw new Error('stale');
+    };
+    await flushPromises();
+
+    const save = wrapper.get('[data-testid="layers-save-to-set"]');
+
+    save.element.focus();
+    await save.trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="layers-save-to-set"]').exists()).toBe(
+      false,
+    );
+    expect(document.activeElement.dataset.testid).toBe('layers-update');
+  });
+
   test('says all of what Save to layer set announced, with its warnings', async () => {
     const { store, wrapper } = mountDialog();
     const saved = { id: 'plant', name: 'Plant', version: 3 };

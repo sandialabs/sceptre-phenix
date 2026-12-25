@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The Icon field's menu, mounted and used with the pointer and the keys: the
-// built-in icons and Custom icon…, which opens the Custom icons dialog
+// built-in icons and Custom icon…, which opens the Custom Icons dialog
 // (InspectorIconControl and BuilderMenuButton). Its markup is in
 // inspector-render.test.js.
 

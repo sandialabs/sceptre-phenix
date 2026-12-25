@@ -189,7 +189,7 @@ describe('error classification', () => {
   test('messages explain what happened', () => {
     expect(errorMessage('conflict')).toMatch(/changed on the server/i);
     // Nothing here knows whether work was kept locally, so it never says so.
-    expect(errorMessage('offline')).not.toMatch(/kept on this device/i);
+    expect(errorMessage('offline')).not.toMatch(/kept in this browser/i);
     expect(errorMessage('offline')).toMatch(/could not reach the server/i);
     // The server's reason is shown as a sentence.
     expect(
@@ -200,7 +200,7 @@ describe('error classification', () => {
     // Without a reason from the server, a 403 means the role lacks the
     // Builder.
     expect(errorMessage('forbidden', httpError(403))).toBe(
-      'Your role does not include the Builder.',
+      'Your role does not include Builder.',
     );
   });
 
@@ -213,7 +213,7 @@ describe('error classification', () => {
           message:
             'unable to save Builder draft e11aa62f-3289-4051-a661-bc2fa63429ba',
           cause:
-            'builder: invalid request: document: is not a valid builder document: invalid builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
+            'builder: invalid request: document: is not a valid builder document: invalid Builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
         }),
       ),
     ).toBe('Duplicate hostname "node-2".');
@@ -226,11 +226,11 @@ describe('error classification', () => {
     expect(
       serverReason(
         rejected({
-          message: 'the Builder cannot open Scenario configs',
-          cause: 'unsupported config kind for builder document: "Scenario"',
+          message: 'cannot open Scenario configs',
+          cause: 'unsupported config kind for a Builder document: "Scenario"',
         }),
       ),
-    ).toBe('The Builder cannot open Scenario configs.');
+    ).toBe('Cannot open Scenario configs.');
     expect(
       serverReason(
         rejected({ message: 'the config file is not valid JSON or YAML' }),
@@ -248,11 +248,10 @@ describe('error classification', () => {
     expect(
       serverReason(
         rejected({
-          message:
-            'phenix cannot find draft e11aa62f-3289-4051-a661-bc2fa63429ba',
+          message: 'draft e11aa62f-3289-4051-a661-bc2fa63429ba not found',
         }),
       ),
-    ).toBe('Phenix cannot find draft.');
+    ).toBe('Draft not found.');
     // An id inside a longer path takes nothing before it along.
     expect(
       serverReason(
@@ -277,18 +276,18 @@ describe('error classification', () => {
       '/phenix/topologies/0f8fad5b-d9cb-469f-a165-70867728950e/lab.builder.json';
     const missing = refused(
       404,
-      `Builder file ${path} does not exist on this phenix server.`,
+      `Builder file ${path} does not exist on this server.`,
     );
 
     expect(serverSentence(missing)).toBe(
-      `Builder file ${path} does not exist on this phenix server.`,
+      `Builder file ${path} does not exist on this server.`,
     );
     expect(serverReason(missing)).not.toContain('0f8fad5b');
     expect(
       serverSentence(
-        refused(404, 'phenix cannot find Builder document of topology core'),
+        refused(404, 'Builder document of topology core not found'),
       ),
-    ).toBe('Phenix cannot find Builder document of topology core.');
+    ).toBe('Builder document of topology core not found.');
     expect(serverSentence(refused(500, ''))).toBe('');
     expect(serverSentence(new Error('offline'))).toBe('');
     expect(
@@ -299,22 +298,22 @@ describe('error classification', () => {
   test('a refused publish says what to fix', () => {
     const rejected = (data) => ({ response: { status: 422, data } });
     const vlan =
-      'interface "eth1" of device "server" has no VLAN: connect it to a network, or type a VLAN for it';
+      'interface "eth1" of device "server" has no VLAN: connect it to a network, or enter a VLAN for it';
 
     expect(
       errorMessage(
         'invalid',
         rejected({
-          message: `phenix cannot publish topology lab: ${vlan}`,
+          message: `cannot publish topology lab: ${vlan}`,
           cause: `validating topology projection: ${vlan}`,
         }),
       ),
-    ).toBe(`Phenix cannot publish topology lab: ${vlan}.`);
+    ).toBe(`Cannot publish topology lab: ${vlan}.`);
     expect(
       serverReason(
         rejected({
           message: 'Builder document cannot be published as topology lab',
-          cause: `validating topology projection: ${vlan}. interface #2 of device "client" has no VLAN: connect it to a network, or type a VLAN for it`,
+          cause: `validating topology projection: ${vlan}. interface #2 of device "client" has no VLAN: connect it to a network, or enter a VLAN for it`,
         }),
       ),
     ).toBe(`I${vlan.slice(1)} (and 1 more problem).`);
@@ -335,7 +334,7 @@ describe('error classification', () => {
         rejected({
           message: 'Builder document cannot be projected',
           cause:
-            'invalid builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
+            'invalid Builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
         }),
       ),
     ).toBe('Duplicate hostname "node-2".');
@@ -497,7 +496,7 @@ describe('client', () => {
           .appendSnapshot('d1', { document: big }, '"1"')
           .catch((failure) => failure),
       ),
-    ).toBe('This diagram is larger than the 5 MiB the server accepts.');
+    ).toBe('This diagram is larger than the 5 MiB limit.');
     expect(
       errorMessage(
         'too-large',
@@ -505,7 +504,7 @@ describe('client', () => {
           .generate({ content: 'y'.repeat(MAX_DOCUMENT_BYTES + 1) })
           .catch((failure) => failure),
       ),
-    ).toBe('The config file is larger than the 5 MiB the server accepts.');
+    ).toBe('The config file is larger than the 5 MiB limit.');
     expect(
       errorMessage(
         'too-large',
@@ -516,7 +515,7 @@ describe('client', () => {
           })
           .catch((failure) => failure),
       ),
-    ).toBe('The legacy diagram is larger than the 5 MiB the server accepts.');
+    ).toBe('The legacy diagram is larger than the 5 MiB limit.');
     expect(MAX_REQUEST_BYTES).toBe(MAX_DOCUMENT_BYTES + 1024 * 1024);
 
     // Just under the limit, it is sent.
@@ -755,7 +754,7 @@ describe('client', () => {
             code: 'publish.retry.available',
             severity: 'warning',
             message:
-              'Publish again with the same choices to finish. The server skips the steps that are already done.',
+              'Publish again with the same choices to finish. The server skips the stages that are already done.',
           },
           {
             code: 'publish.broadcast.failed',
@@ -1350,7 +1349,7 @@ describe('the experiment a diagram was published with', () => {
       'Could not open experiment lab-exp. Your session has ended. Log in again.',
     );
     expect(experimentError('lab-exp', new Error('Network Error'))).toBe(
-      'Could not open experiment lab-exp. The Builder could not reach the server. Check the connection and try again.',
+      'Could not open experiment lab-exp. Could not reach the server. Check the connection and try again.',
     );
     // Whatever else the server answers, its own words are not repeated.
     for (const status of [400, 409, 500]) {

@@ -122,9 +122,9 @@ Create a configuration(s)
   .json, .yaml or .yml. A directory is an error. To read the files of a
   directory, let the shell give them: "phenix config create DIR/*".
 
-  A Builder document (the Builder's JSON or YAML export), a Builder
+  A Builder document (Builder's JSON or YAML export), a Builder
   template file, a Builder package and a Builder layer set file are not
-  configurations. The command refuses such a file. Use the Builder in the web
+  configurations. The command refuses such a file. Use Builder in the web
   UI, or the Builder REST API below /api/v1/builder/, for these files. Upload
   a document and publish it to create its topology. Use Import templates to
   add the templates of a template file. Use Upload to open a package. Use

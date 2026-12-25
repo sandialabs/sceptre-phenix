@@ -253,7 +253,7 @@ describe('documents', () => {
 
     expect(store.setDiagramNotes(['First'])).toBeNull();
     expect(store.doc.metadata).not.toHaveProperty('notes');
-    expect(store.error).toBe('This draft is read only.');
+    expect(store.error).toBe('This diagram is read-only.');
   });
 
   test('the diagram’s icon size is set in one undo step, named after the size, and Small leaves no key', () => {
@@ -303,7 +303,7 @@ describe('documents', () => {
     expect(store.setIconSize('large')).toBeNull();
     expect(store.doc).toBe(doc);
     expect(store.announcement).toBe(
-      'Not changed: the conflict is not resolved yet. Edit again after you resolve it.',
+      'Not changed: the conflict is being resolved. Edit again in a moment.',
     );
 
     store.resolvingConflict = false;
@@ -312,7 +312,7 @@ describe('documents', () => {
     expect(store.setIconSize('medium')).toBeNull();
     expect(store.doc).toBe(doc);
     expect(store.doc).not.toHaveProperty('iconSize');
-    expect(store.error).toBe('This draft is read only.');
+    expect(store.error).toBe('This diagram is read-only.');
     expect(store.history.entries).toHaveLength(steps);
   });
 
@@ -890,7 +890,7 @@ describe('editing commits', () => {
 
     expect(api.appendSnapshot).not.toHaveBeenCalled();
     expect(store.doc).toBe(before);
-    expect(store.error).toMatch(/read only/i);
+    expect(store.error).toMatch(/read-only/i);
   });
 
   test('restoring history moves the server cursor without appending', async () => {
@@ -935,7 +935,7 @@ describe('editing commits', () => {
 
     expect(await store.restoreSnapshot('s2')).toBeNull();
     expect(store.error).toMatch(
-      /^Your latest changes are not saved yet\. You cannot restore history now\./,
+      /^Your latest changes are not saved yet, so you cannot restore a snapshot\./,
     );
     expect(store.doc).toBe(edited);
 
@@ -983,9 +983,7 @@ describe('editing commits', () => {
         const calls = api.moveCursor.mock.calls.length;
 
         expect(await store.restoreSnapshot('s2'), failure.message).toBeNull();
-        expect(store.error).toBe(
-          'Could not restore the snapshot: the server did not move the draft to it. Try again.',
-        );
+        expect(store.error).toBe('Could not restore the snapshot. Try again.');
         expect(store.doc).toBe(before);
         expect(store.autosave.record.queue).toEqual([]);
         expect(store.saveState.pending).toBe(0);
@@ -1039,7 +1037,7 @@ describe('editing commits', () => {
     api.preflight.mockClear();
 
     expect((await store.runPreflight({ checks: ['images'] })).error).toMatch(
-      /^Your latest changes are not saved on the server yet\. The checks would not see them\./,
+      /^Your latest changes are not saved yet, so the checks would not see them\./,
     );
     expect(api.preflight).not.toHaveBeenCalled();
 
@@ -1141,7 +1139,7 @@ describe('editing commits', () => {
 
     expect(refused.deleted).toBe(false);
     expect(refused.message).toBe(
-      'This draft changed on the server after Builder read its history. The list now shows the latest history. Try again.',
+      'This draft changed on the server after its history loaded. The list now shows the latest history. Try again.',
     );
     expect(store.serverHistory.map((entry) => entry.id)).toEqual([
       's1',
@@ -1193,7 +1191,7 @@ describe('editing commits', () => {
 
     api.deleteSnapshot.mockRejectedValueOnce(refusal(409));
     expect((await store.deleteSnapshot('s1')).message).toBe(
-      'That is the current snapshot. You cannot delete it. The list now shows the latest history.',
+      'You cannot delete the current snapshot. The list now shows the latest history.',
     );
     api.deleteSnapshot.mockRejectedValueOnce(refusal(404));
     expect((await store.deleteSnapshot('s0')).message).toBe(
@@ -1211,7 +1209,7 @@ describe('editing commits', () => {
     store.readOnly = true;
     expect(await store.deleteSnapshot('s0')).toEqual({
       deleted: false,
-      message: 'This draft is read only.',
+      message: 'This diagram is read-only.',
     });
     expect(api.deleteSnapshot).not.toHaveBeenCalled();
   });
@@ -1872,7 +1870,7 @@ describe('conflicts', () => {
 
     expect(store.summary.devices).toBe(devices);
     expect(store.announcement).toBe(
-      'Not changed: the conflict is not resolved yet. Edit again after you resolve it.',
+      'Not changed: the conflict is being resolved. Edit again in a moment.',
     );
 
     created();
@@ -2211,7 +2209,7 @@ describe('merging a conflict', () => {
     await vi.waitFor(() => expect(store.merge?.status).toBe('unavailable'));
     expect(api.getSnapshot).toHaveBeenCalledWith('d1', 's1');
     expect(store.merge.reason).toBe(
-      'Merging is not available: the server no longer keeps the version that your changes started from, or Builder could not read it.',
+      'Merging is not available: the server no longer has the snapshot that your changes started from, or it could not be read.',
     );
     expect(store.conflictShown).toBe(true);
     expect(api.appendSnapshot).toHaveBeenCalledTimes(1);
@@ -2287,7 +2285,7 @@ describe('merging a conflict', () => {
     store.addNode({ kind: 'device', hostname: 'charlie' });
     expect(store.summary.devices).toBe(2);
     expect(store.announcement).toBe(
-      'Not changed: the conflict is not resolved yet. Edit again after you resolve it.',
+      'Not changed: the conflict is being resolved. Edit again in a moment.',
     );
 
     answer();
@@ -2346,7 +2344,7 @@ describe('merging a conflict', () => {
       await vi.advanceTimersByTimeAsync(1);
       await vi.waitFor(() => expect(store.merge.status).toBe('unavailable'));
       expect(store.merge.reason).toBe(
-        'Merging is not available: the server took too long to send the version your changes started from.',
+        'Merging is not available: the server took too long to send the snapshot that your changes started from.',
       );
       expect(store.conflictShown).toBe(true);
       expect(store.resolvingConflict).toBe(false);
@@ -2378,15 +2376,13 @@ describe('merging a conflict', () => {
     const [clash] = store.mergeReview().clashes;
 
     expect(clash.key).toBe(`nodes["${bravo.id}"]`);
-    expect(clash.theirsText).toBe(
-      'delete bravo and drop your connection to it',
-    );
+    expect(clash.theirsText).toBe('delete bravo and your connection to it');
     expect(await store.saveMergeChoices({ [clash.key]: 'theirs' })).toEqual({
       saved: true,
       issues: [],
     });
     expect(store.announcement).toMatch(
-      /^Merged .+'s changes with yours\. Dropped the connection from bravo to .+: someone deleted the device or interface that it connects\.$/,
+      /^Merged .+'s changes with yours\. Deleted the connection from bravo to .+: someone deleted the device or interface that it connects\.$/,
     );
     expect(findNode(store.doc, bravo.id)).toBeFalsy();
     expect(store.doc.edges).toHaveLength(base.edges.length);
@@ -2533,7 +2529,7 @@ describe('merging a conflict', () => {
     expect(await store.saveMergeChoices({ [key]: 'mine' })).toEqual({
       saved: false,
       issues: [],
-      error: 'Builder could not save the merged diagram: The queue is full.',
+      error: 'Could not save the merged diagram: The queue is full.',
     });
     expect(rebase).toHaveBeenCalledTimes(1);
     expect(api.appendSnapshot).toHaveBeenCalledTimes(1);
@@ -2765,16 +2761,14 @@ describe('server data', () => {
       Object.assign(new Error('not found'), {
         response: {
           status: 404,
-          data: { message: 'phenix cannot find draft d2' },
+          data: { message: 'draft d2 not found' },
         },
       }),
     );
     api.listDrafts.mockClear();
 
     await expect(store.loadDraft('d2')).resolves.toBeNull();
-    expect(store.error).toBe(
-      'Could not load the draft. Phenix cannot find draft d2.',
-    );
+    expect(store.error).toBe('Could not load the draft. Draft d2 not found.');
     expect(api.listDrafts).toHaveBeenCalledOnce();
   });
 
@@ -2806,7 +2800,7 @@ describe('server data', () => {
       store.openPublishedDocument('published-1'),
     ).resolves.toBeNull();
     expect(store.error).toMatch(
-      /^Could not open the published diagram\. The server sent a diagram the Builder cannot open: Unsupported builder document schema/,
+      /^Could not open the published diagram\. The server sent a diagram that cannot be opened: Unsupported Builder document schema/,
     );
     expect(store.doc).toBe(before);
   });
@@ -2824,7 +2818,7 @@ describe('server data', () => {
     );
     expect(store.autosave).toBeNull();
     expect(store.serverHistory).toEqual([]);
-    expect(store.announcement).toMatch(/, read only\.$/);
+    expect(store.announcement).toMatch(/, read-only\.$/);
 
     await expect(store.editPublished()).resolves.toBeTruthy();
     // The diagram shown is the one saved: it is not read again.
@@ -2883,7 +2877,7 @@ describe('server data', () => {
     expect(store.schema.$id).toBe(builderSchemaV1.$id);
     // In plain words: no "schema" jargon.
     expect(store.schemaError).toMatch(
-      /^Could not load this server's form fields\. .*built-in fields of the Builder instead/,
+      /^Could not load this server's form fields\. .*built-in fields instead/,
     );
     expect(store.schemaError).not.toMatch(/schema/i);
   });
@@ -3188,9 +3182,8 @@ describe('server data', () => {
     // This draft was not loaded from "core", so publishing again cannot
     // update it either, and the message does not promise that it will.
     expect(store.error).toBe(
-      'Could not publish the diagram. A topology named "core" already exists. This diagram cannot update it. ' +
-        'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-        'Enter another name to create a new topology.',
+      'Could not publish the diagram. A topology named "core" already exists, and this draft cannot update it. ' +
+        'Import the topology to edit it, or enter another name to create a new topology.',
     );
     expect(store.errorField).toBe('topologyName');
     expect(api.getSources).toHaveBeenCalledOnce();
@@ -3218,7 +3211,7 @@ describe('server data', () => {
       }),
     ).resolves.toBeNull();
     expect(store.error).toMatch(
-      /^Could not publish the diagram\. A topology named "core" already exists\. This diagram cannot update it\. .* Enter another name to create a new topology\.$/,
+      /^Could not publish the diagram\. A topology named "core" already exists, and this draft cannot update it\. .* enter another name to create a new topology\.$/,
     );
     expect(store.errorField).toBe('topologyName');
 
@@ -3258,8 +3251,8 @@ describe('server data', () => {
     await expect(store.publish(intent)).resolves.toBeNull();
 
     expect(store.error).toBe(
-      'Could not publish the diagram. The topology "core" changed after this diagram published it. Publishing would overwrite that change. ' +
-        'Import the topology again to edit it as it is now, or enter another name to create a new topology.',
+      'Could not publish the diagram. The topology "core" changed after this draft published it, so publishing would overwrite that change. ' +
+        'Import the topology again to edit it, or enter another name to create a new topology.',
     );
     expect(store.errorField).toBe('topologyName');
     expect(store.publishDraft.changedTargets).toEqual(['topology/core']);
@@ -3300,14 +3293,14 @@ describe('server data', () => {
     await withDraft();
 
     const vlan =
-      'interface #2 of device "server" has no VLAN: connect it to a network, or type a VLAN for it';
+      'interface #2 of device "server" has no VLAN: connect it to a network, or enter a VLAN for it';
 
     api.publish.mockRejectedValueOnce(
       Object.assign(new Error('unprocessable'), {
         response: {
           status: 422,
           data: {
-            message: `phenix cannot publish topology lab: ${vlan}`,
+            message: `cannot publish topology lab: ${vlan}`,
             cause: `validating topology projection: ${vlan}`,
           },
         },
@@ -3321,7 +3314,7 @@ describe('server data', () => {
       }),
     ).resolves.toBeNull();
     expect(store.error).toBe(
-      `Could not publish the diagram. Phenix cannot publish topology lab: ${vlan}.`,
+      `Could not publish the diagram. Cannot publish topology lab: ${vlan}.`,
     );
   });
 
@@ -3339,7 +3332,7 @@ describe('server data', () => {
             status: 422,
             data: {
               code: 'invalid-document',
-              message: 'invalid builder document',
+              message: 'invalid Builder document',
               issues: [
                 {
                   path: 'nodes[1].device.hostname',
@@ -3790,7 +3783,7 @@ describe('server data', () => {
         source: { fullName: 'Topology/core', stored: true },
       }),
     ).toBeNull();
-    expect(store.error).toMatch(/Unsupported builder document revision 99/);
+    expect(store.error).toMatch(/Unsupported Builder document revision 99/);
     expect(dispose).not.toHaveBeenCalled();
     expect(open()).toEqual(before);
     expect(store.doc).toBe(before.doc);
@@ -3808,7 +3801,7 @@ describe('server data', () => {
     // The server answered, so this is not a connection failure. The reason
     // is the decoder's.
     expect(store.error).toBe(
-      'Could not import the diagram. The server sent a diagram the Builder cannot open: A builder document must be a JSON object.',
+      'Could not import the diagram. The server sent a diagram that cannot be opened: A Builder document must be a JSON object.',
     );
     expect(store.errorField).toBe('');
     expect(store.doc).toBe(beforeDocument);
@@ -3821,7 +3814,7 @@ describe('server data', () => {
     });
     await store.generate({ content: 'kind: Topology' });
     expect(store.error).toMatch(
-      /^Could not import the diagram\. The server sent a diagram the Builder cannot open: Unsupported builder document revision 99 \(expected \d+\)\.$/,
+      /^Could not import the diagram\. The server sent a diagram that cannot be opened: Unsupported Builder document revision 99 \(expected \d+\)\.$/,
     );
     expect(store.errorField).toBe('');
     expect(store.doc).toBe(beforeDocument);
@@ -3832,14 +3825,14 @@ describe('server data', () => {
       Object.assign(new Error('refused'), {
         response: {
           status: 422,
-          data: { message: 'the Builder cannot open Scenario configs' },
+          data: { message: 'cannot open Scenario configs' },
         },
       });
 
     api.generate.mockRejectedValueOnce(refusal());
     await store.generate({ content: 'kind: Scenario' });
     expect(store.error).toBe(
-      'Could not import the diagram. The Builder cannot open Scenario configs.',
+      'Could not import the diagram. Cannot open Scenario configs.',
     );
     expect(store.errorField).toBe('content');
 
@@ -3858,7 +3851,7 @@ describe('server data', () => {
       Object.assign(new Error('missing'), {
         response: {
           status: 404,
-          data: { message: 'phenix cannot find config Topology/gone' },
+          data: { message: 'config Topology/gone not found' },
         },
       });
 
@@ -3877,7 +3870,7 @@ describe('server data', () => {
     api.generate.mockRejectedValueOnce(missing());
     await store.generate({ kind: 'topology', name: 'core' });
     expect(store.error).toBe(
-      'Could not import the diagram. Phenix cannot find config Topology/gone.',
+      'Could not import the diagram. Config Topology/gone not found.',
     );
     expect(store.errorField).toBe('name');
   });
@@ -4093,16 +4086,16 @@ describe('server data', () => {
     api.convertLegacy.mockRejectedValueOnce(new Error('offline'));
     await convert();
     expect(store.error).toBe(
-      'Could not convert the legacy diagram. The Builder could not reach the server. Check the connection and try again.',
+      'Could not convert the legacy diagram. Could not reach the server. Check the connection and try again.',
     );
     expect(store.errorField).toBe('');
 
-    // The server answered with a diagram the Builder cannot open: the
+    // The server answered with a diagram that cannot be opened: the
     // reason is the decoder's, and the open document stays.
     const before = store.doc;
     await convert();
     expect(store.error).toBe(
-      'Could not convert the legacy diagram. The server sent a diagram the Builder cannot open: A builder document must be a JSON object.',
+      'Could not convert the legacy diagram. The server sent a diagram that cannot be opened: A Builder document must be a JSON object.',
     );
     expect(store.errorField).toBe('');
     expect(store.doc).toBe(before);
@@ -4125,7 +4118,7 @@ describe('server data', () => {
     });
     await expect(convert()).resolves.toBeNull();
     expect(store.error).toBe(
-      'Could not convert the legacy diagram. The server sent a diagram the Builder cannot open.',
+      'Could not convert the legacy diagram. The server sent a diagram that cannot be opened.',
     );
     expect(store.errorField).toBe('');
     expect(store.doc).toBe(before);
@@ -4139,7 +4132,7 @@ describe('server data', () => {
       store.generate({ kind: 'topology', name: 'core' }),
     ).resolves.toBeNull();
     expect(store.error).toBe(
-      'Could not import the diagram. The server sent a diagram the Builder cannot open.',
+      'Could not import the diagram. The server sent a diagram that cannot be opened.',
     );
     expect(store.doc).toBe(before);
   });
@@ -4397,7 +4390,7 @@ describe('server data', () => {
       ],
       [
         new Error('Network Error'),
-        'Could not delete topology lab. The Builder could not reach the server. Check the connection and try again.',
+        'Could not delete topology lab. Could not reach the server. Check the connection and try again.',
       ],
     ]) {
       api.deleteDocument.mockRejectedValueOnce(error);
@@ -4412,13 +4405,13 @@ describe('server data', () => {
 
     // Deleted or published again elsewhere: the list is read again.
     api.deleteDocument.mockRejectedValueOnce(
-      refused(404, 'phenix cannot find document p1'),
+      refused(404, 'document p1 not found'),
     );
     api.listDocuments.mockResolvedValueOnce([]);
 
     expect(await store.deletePublished(lab)).toBe(false);
     expect(store.error).toBe(
-      'Could not delete topology lab. Someone deleted it or published it again after Builder read the list.',
+      'Could not delete topology lab. Someone deleted it or published it again after the list loaded.',
     );
     expect(api.listDocuments).toHaveBeenCalledOnce();
     expect(store.documents).toEqual([]);
@@ -4432,7 +4425,7 @@ describe('server data', () => {
 
     expect(await store.deletePublished(lab)).toBe(false);
     expect(store.error).toBe(
-      'Could not delete topology lab. It changed after Builder read the list. The list now shows it as it is. Check it, and then delete it again.',
+      'Could not delete topology lab. It changed after the list loaded. Check it in the updated list, then delete it again.',
     );
     expect(api.listDocuments).toHaveBeenCalledTimes(2);
     expect(store.documents).toEqual([lab]);
@@ -5173,7 +5166,7 @@ describe('the diagram of a topology read from its Builder file', () => {
       topologyDiffers: true,
     });
     expect(store.announcement).toBe(
-      'Opened the diagram of topology plant, read only.',
+      'Opened the diagram of topology plant, read-only.',
     );
   });
 
@@ -5244,9 +5237,7 @@ describe('the diagram of a topology read from its Builder file', () => {
     expect(api.getTopologyDocument).toHaveBeenCalledTimes(2);
     expect(api.getDraft).toHaveBeenLastCalledWith('d7');
     expect(store.draftId).toBe('d7');
-    expect(store.announcement).toBe(
-      'Opened the draft of the diagram of topology plant.',
-    );
+    expect(store.announcement).toBe('Opened the draft of topology plant.');
     expect(api.createDraft).toHaveBeenCalledTimes(1);
   });
 
@@ -5284,7 +5275,7 @@ describe('the diagram of a topology read from its Builder file', () => {
     await expect(store.editPublished()).resolves.toBeTruthy();
 
     const warning =
-      "The server already has an icon named hmi that differs from this diagram's. The diagram keeps its own copy, which it shows in place of the server's.";
+      'The server has a different icon named hmi. The diagram keeps its own copy.';
 
     // plc is added under its name and leaves the draft. hmi, which the
     // library has with other bytes, stays, with a warning.
@@ -5362,7 +5353,7 @@ describe('the diagram of a topology read from its Builder file', () => {
         digest: '',
       });
       expect(store.announcement).toBe(
-        'Opened published diagram Sample, read only.',
+        'Opened published diagram Sample, read-only.',
       );
 
       await store.editPublished();
@@ -5383,20 +5374,20 @@ describe('the diagram of a topology read from its Builder file', () => {
   test.each([
     [
       404,
-      'Builder file /phenix/topologies/0f8fad5b-d9cb-469f-a165-70867728950e/plant.builder.json does not exist on this phenix server.',
+      'Builder file /phenix/topologies/0f8fad5b-d9cb-469f-a165-70867728950e/plant.builder.json does not exist on this server.',
     ],
     [
       422,
-      'Builder file /srv/plant.builder.json is outside /phenix, the directory phenix reads Builder files from.',
+      'Builder file /srv/plant.builder.json is outside /phenix, the directory that phēnix reads Builder files from.',
     ],
     [413, 'Builder file /phenix/plant.builder.json is larger than 5 MiB.'],
     [
       422,
-      'Builder file /phenix/plant.builder.json is not a valid Builder document. Upload it in the Builder to see why.',
+      'Builder file /phenix/plant.builder.json is not a valid Builder document. Upload it in Builder to see why.',
     ],
     [
       422,
-      'Builder file /phenix/plant.builder.json does not match the digest topology plant records for it.',
+      'Builder file /phenix/plant.builder.json does not match the digest that topology plant records for it.',
     ],
   ])(
     'a file the server cannot use (%i) is reported in its words',
@@ -5426,7 +5417,7 @@ describe('the diagram of a topology read from its Builder file', () => {
 
   test('a file that changed between viewing and editing is reported in the server’s words', async () => {
     const changed =
-      'The Builder file of topology plant changed after Builder opened it. Open its diagram again.';
+      'The Builder file of topology plant changed after you opened it. Open its diagram again.';
 
     await store.viewPublishedDocument('file/plant');
     api.createDraft.mockRejectedValueOnce(refusal(409, changed));
@@ -5442,7 +5433,7 @@ describe('the diagram of a topology read from its Builder file', () => {
     api.getTopologyDocument.mockRejectedValueOnce(new Error('offline'));
     await store.viewPublishedDocument('file/plant');
     expect(store.error).toBe(
-      'Could not open the diagram of topology plant. The Builder could not reach the server. Check the connection and try again.',
+      'Could not open the diagram of topology plant. Could not reach the server. Check the connection and try again.',
     );
 
     api.getTopologyDocument.mockRejectedValueOnce(
@@ -5681,7 +5672,7 @@ describe('the experiment a draft was published with', () => {
     await store.publish(intent);
 
     expect(store.error).toBe(
-      'Publish finished with failures. It wrote some configs. Publish again with the same choices to finish. The server skips the steps that are already done.',
+      'Publish finished with failures. It wrote some configs. Publish again with the same choices to finish. The server skips the stages that are already done.',
     );
 
     // An answer without a draft record says nothing of the experiment.
@@ -5817,7 +5808,7 @@ describe('a draft loaded for its card’s Publish', () => {
     expect(said).toEqual(['Draft loaded']);
   });
 
-  test('still says what it recovered from this device, and sends it', async () => {
+  test('still says what it recovered from this browser, and sends it', async () => {
     const saved = api.appendSnapshot.getMockImplementation();
     let offline = true;
 
@@ -5841,7 +5832,7 @@ describe('a draft loaded for its card’s Publish', () => {
 
       await store.loadDraft('d1', { quiet: true });
 
-      expect(said).toContain('Recovered 1 unsaved change from this device.');
+      expect(said).toContain('Recovered 1 unsaved change from this browser.');
       expect(said).not.toContain('Draft loaded');
       expect(store.summary.devices).toBe(3);
       expect(api.appendSnapshot).toHaveBeenCalledOnce();
@@ -5960,7 +5951,7 @@ describe('a draft loaded for its card’s Publish', () => {
       Object.assign(new Error('gone'), {
         response: {
           status: 404,
-          data: { message: 'phenix cannot find draft d1' },
+          data: { message: 'draft d1 not found' },
         },
       }),
     );
@@ -6136,7 +6127,7 @@ describe('bulk actions on listed drafts and published topologies', () => {
   test('a draft that is gone already counts as deleted', async () => {
     // As the server names a draft it does not find.
     const id = (n) => `e11aa62f-3289-4051-a661-bc2fa634290${n}`;
-    const gone = (n) => failed(404, `phenix cannot find draft ${id(n)}`);
+    const gone = (n) => failed(404, `draft ${id(n)} not found`);
     const items = [draft(id(1)), draft(id(2)), draft(id(3)), draft(id(4))];
     const said = announcements();
 
@@ -6191,7 +6182,7 @@ describe('bulk actions on listed drafts and published topologies', () => {
       [failed(401), 'Your session has ended. Log in again.'],
       [
         new Error('Network Error'),
-        'The Builder could not reach the server. Check the connection and try again.',
+        'Could not reach the server. Check the connection and try again.',
       ],
     ]) {
       api.deleteDraft.mockReset().mockRejectedValue(error);
@@ -6294,7 +6285,7 @@ describe('bulk actions on listed drafts and published topologies', () => {
 
     store.documents = [...items];
     api.deleteDocument
-      .mockRejectedValueOnce(failed(404, 'phenix cannot find document p1'))
+      .mockRejectedValueOnce(failed(404, 'document p1 not found'))
       .mockResolvedValueOnce(true)
       .mockRejectedValueOnce(
         failed(
@@ -6313,17 +6304,14 @@ describe('bulk actions on listed drafts and published topologies', () => {
     expect(
       outcome.failures.map(({ item, reason }) => [item.id, reason]),
     ).toEqual([
-      [
-        'p1',
-        'Someone deleted it or published it again after Builder read the list.',
-      ],
+      ['p1', 'Someone deleted it or published it again after the list loaded.'],
       [
         'p3',
         'Deleting config Topology/edge: user alice does not have permission.',
       ],
       [
         'p4',
-        'It changed after Builder read the list. The list now shows it as it is. Check it, and then delete it again.',
+        'It changed after the list loaded. Check it in the updated list, then delete it again.',
       ],
     ]);
     expect(store.documents).toEqual([items[2], items[3]]);
@@ -6443,7 +6431,7 @@ describe('bulk actions on listed drafts and published topologies', () => {
     });
 
     test('a draft or published diagram the server no longer has, and a diagram this version cannot read, are listed with why; the others are saved', async () => {
-      const gone = (what) => failed(404, `phenix cannot find ${what}`);
+      const gone = (what) => failed(404, `${what} not found`);
       const items = ['d1', 'd2', 'd3', 'd4'].map((id) => draft(id));
       const save = vi.fn();
 
@@ -6468,11 +6456,11 @@ describe('bulk actions on listed drafts and published topologies', () => {
         drafts.failures.map(({ item, reason }) => [item.id, reason]),
       ).toEqual([
         // Whoever created it.
-        ['d1', 'Someone deleted it after Builder read the list.'],
-        ['d2', 'Someone deleted it after Builder read the list.'],
+        ['d1', 'Someone deleted it after the list loaded.'],
+        ['d2', 'Someone deleted it after the list loaded.'],
         [
           'd3',
-          'Builder cannot read its diagram and did not download it. A newer version of phenix may have saved it.',
+          'Could not read its diagram, so it was not downloaded. A newer version of phēnix may have saved it.',
         ],
       ]);
       expect(save).toHaveBeenCalledOnce();
@@ -6503,7 +6491,7 @@ describe('bulk actions on listed drafts and published topologies', () => {
       ).toEqual([
         [
           'p1',
-          'Someone deleted it or published it again after Builder read the list.',
+          'Someone deleted it or published it again after the list loaded.',
         ],
         ['p2', 'Storage down.'],
       ]);
@@ -6519,7 +6507,7 @@ describe('bulk actions on listed drafts and published topologies', () => {
         [failed(401), 'Your session has ended. Log in again.'],
         [
           new Error('Network Error'),
-          'The Builder could not reach the server. Check the connection and try again.',
+          'Could not reach the server. Check the connection and try again.',
         ],
       ]) {
         api.getDraft.mockReset().mockRejectedValue(error);
@@ -7003,6 +6991,6 @@ describe('Set layer of selection', () => {
     store.readOnly = true;
     expect(store.setNodesLayer([alpha.id], 3)).toBeNull();
     expect(layerOf(alpha.id)).toBeNull();
-    expect(store.error).toBe('This draft is read only.');
+    expect(store.error).toBe('This diagram is read-only.');
   });
 });

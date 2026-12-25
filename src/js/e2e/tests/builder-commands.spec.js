@@ -118,7 +118,9 @@ async function openDraftByName(page, builder, name) {
 
   // A draft is found by name, and Enter opens it.
   await commands.field.fill(name);
-  await expect(commands.active).toContainText(name);
+  // The name comes first only in the draft's own option. Until the drafts are
+  // read, the palette offers to search the templates for the name.
+  await expect(commands.active).toHaveAccessibleName(new RegExp(`^${name}`));
   await page.keyboard.press('Enter');
   await expect(builder.canvas).toBeVisible();
   await expect(page.getByTestId('builder-name')).toHaveText(name);
@@ -147,7 +149,7 @@ test.describe('command palette', () => {
         await expect
           .soft(
             commands.dialog
-              .getByRole('group', { name: /^Go to$/i })
+              .getByRole('group', { name: /^Go To$/i })
               .getByRole('option', { name: 'Focus canvas' }),
           )
           .toHaveCount(1);
@@ -247,7 +249,7 @@ test.describe('command palette', () => {
         // returns focus to the button. Download answers to "export" as well.
         await commands.field.fill('export');
         await page.keyboard.press('Enter');
-        const download = page.getByRole('dialog', { name: 'Download diagram' });
+        const download = page.getByRole('dialog', { name: 'Download Diagram' });
         await expect(download).toBeVisible();
         await expect.soft(download.getByRole('status')).toHaveText('');
         await page.keyboard.press('Escape');
@@ -267,12 +269,12 @@ test.describe('command palette', () => {
           page.waitForEvent('download'),
           page.keyboard.press('Enter'),
         ]);
-        const dialog = page.getByRole('dialog', { name: 'Download diagram' });
+        const dialog = page.getByRole('dialog', { name: 'Download Diagram' });
         await expect(dialog).toBeVisible();
         expect.soft(file.suggestedFilename()).toBe(`${name}.png`);
         await expect
           .soft(dialog.getByRole('status'))
-          .toHaveText(`Saved ${name}.png.`);
+          .toHaveText(`Downloaded ${name}.png.`);
         await expect.soft(dialog.getByTestId('download-png')).toBeFocused();
         await expect.soft(dialog.getByTestId('download-error')).toHaveCount(0);
         await page.keyboard.press('Escape');
@@ -299,9 +301,13 @@ test.describe('command palette', () => {
       await page.keyboard.press('ControlOrMeta+Shift+o');
       await expect(commands.field).toHaveValue('@');
       await commands.field.fill('@10.0.1.2');
-      await expect(commands.options).toHaveCount(2);
+      await expect(commands.options).toHaveCount(3);
+      await expect
+        .soft(commands.options.first())
+        .toContainText('Select all 2 matches');
       await expect.soft(commands.count).toHaveText('2 nodes');
-      const first = commands.options.first();
+      // The highlight starts on the best match, below Select all.
+      const first = commands.active;
       await expect.soft(first).toContainText('plc-sub-3');
       await expect
         .soft(first)
@@ -356,13 +362,22 @@ test.describe('command palette', () => {
     await test.step('@ finds nodes by a label, and the second line shows it', async () => {
       await page.keyboard.press('ControlOrMeta+k');
       await commands.field.fill('@role=plc');
-      await expect(commands.options).toHaveCount(2);
-      await expect.soft(commands.options.first()).toContainText('plc-sub-3');
+      await expect(commands.options).toHaveCount(3);
+      await expect.soft(commands.active).toContainText('plc-sub-3');
       await expect
-        .soft(commands.options.first())
+        .soft(commands.active)
         .toHaveAccessibleName(/^plc-sub-3, label role=plc · Device/);
       await page.keyboard.press('Escape');
       await expect(commands.dialog).toHaveCount(0);
+    });
+
+    await test.step('l: lists the labels, and Enter selects the devices with one', async () => {
+      await page.keyboard.press('ControlOrMeta+k');
+      await commands.field.fill('l:role=plc');
+      await expect(commands.active).toHaveAccessibleName('role=plc, 2 devices');
+      await page.keyboard.press('Enter');
+      await expect(commands.dialog).toHaveCount(0);
+      await expect.soft(selected).toHaveCount(2);
     });
 
     await test.step('# finds a network by its VLAN alias and selects its switch', async () => {
@@ -630,7 +645,7 @@ test.describe('default keys', () => {
         await expect
           .soft(autoGroup)
           .toHaveAccessibleDescription(
-            `Group the ungrouped nodes automatically. ${spoken('G')} groups by network`,
+            `Group the ungrouped nodes (${spoken('G')} groups by network)`,
           );
         // From a node on the canvas, as from anywhere in the editor but a
         // text field.
@@ -721,7 +736,7 @@ test.describe('keyboard shortcut sheet', () => {
       await builder.canvas.focus();
       await page.keyboard.press('?');
       await expect(sheet).toBeVisible();
-      const filter = sheet.getByLabel('Filter shortcuts');
+      const filter = sheet.getByLabel('Filter Shortcuts');
       await expect(filter).toBeFocused();
       await expect(keysOf('edit.undo')).toContainText(
         mac ? 'Command+Z' : 'Ctrl+Z',
@@ -731,7 +746,7 @@ test.describe('keyboard shortcut sheet', () => {
     await test.step('a new shortcut applies at once, everywhere', async () => {
       await sheet.getByRole('button', { name: 'Change shortcuts' }).click();
       await expect(
-        sheet.getByRole('heading', { name: 'Change keyboard shortcuts' }),
+        sheet.getByRole('heading', { name: 'Change Keyboard Shortcuts' }),
       ).toBeVisible();
 
       await row('view.minimap')
@@ -867,9 +882,9 @@ test.describe('keyboard shortcut sheet', () => {
       // Settings and the button that opened it.
       await change.press('Enter');
       await expect(
-        sheet.getByRole('heading', { name: 'Change keyboard shortcuts' }),
+        sheet.getByRole('heading', { name: 'Change Keyboard Shortcuts' }),
       ).toBeVisible();
-      await expect(sheet.getByLabel('Filter shortcuts')).toBeFocused();
+      await expect(sheet.getByLabel('Filter Shortcuts')).toBeFocused();
       await sheet.getByRole('button', { name: 'Done' }).click();
       await expect(sheet).toBeHidden();
       await expect(change).toBeFocused();
@@ -946,7 +961,7 @@ test.describe('keyboard shortcut sheet', () => {
             'Selection',
             'Structure',
             'Add',
-            'Go to',
+            'Go To',
             'View',
             'Draft',
           ]);
@@ -987,7 +1002,7 @@ test.describe('keyboard shortcut sheet', () => {
         // The customization is one column, at the dialogs' usual width.
         await sheet.getByRole('button', { name: 'Change shortcuts' }).click();
         await expect(
-          sheet.getByRole('heading', { name: 'Change keyboard shortcuts' }),
+          sheet.getByRole('heading', { name: 'Change Keyboard Shortcuts' }),
         ).toBeVisible();
         const edit = await layout();
         expect.soft(edit.columns, 'customization columns').toBe(1);

@@ -24,7 +24,7 @@ const {
 const V2 = 'phenix.sandia.gov/v2';
 // What a partial publication's answer says finishes it (writePublishPartial).
 const RETRY_ADVICE =
-  'Publish again with the same choices to finish. The server skips the steps that are already done.';
+  'Publish again with the same choices to finish. The server skips the stages that are already done.';
 
 // --- local helpers -----------------------------------------------------------
 
@@ -36,7 +36,7 @@ async function synced(builder, draft, check, { soft = false } = {}) {
 }
 
 // Two Server devices (`server`, `server-2`) on one switch (network EXP), both
-// connected through the Add a connection dialog.
+// connected through the Add a Connection dialog.
 async function buildLab(builder, draft) {
   await builder.palette('template-server').click();
   await builder.palette('template-server').click();
@@ -68,7 +68,7 @@ async function openLab(builder, name, document = labDocument(name)) {
 async function openPublish(builder) {
   const dialog = await builder.openDialog('publish');
   await expect(
-    dialog.getByRole('heading', { name: 'Publish diagram' }),
+    dialog.getByRole('heading', { name: 'Publish Diagram' }),
   ).toBeVisible();
 
   return dialog;
@@ -117,9 +117,9 @@ function watchPublishes(page) {
 // The Publish dialog's refusal of an existing name this draft may not update.
 function cannotUpdate(name) {
   return (
-    `A topology named "${name}" already exists. This diagram cannot update it. ` +
-    'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-    'Enter another name to create a new topology.'
+    `A topology named "${name}" already exists, and this draft cannot update it. ` +
+    'Import the topology to edit it, ' +
+    'or enter another name to create a new topology.'
   );
 }
 
@@ -354,9 +354,9 @@ test('topology-only publish offers a new topology named after the diagram, and r
     await expect
       .soft(topologyHint(page))
       .toHaveText(
-        'A topology with this name already exists. This diagram cannot update it. ' +
-          'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-          'Enter another name to create a new topology.',
+        'A topology with this name already exists, and this draft cannot update it. ' +
+          'Import the topology to edit it, ' +
+          'or enter another name to create a new topology.',
       );
     await expect
       .soft(page.getByTestId('publish-submit'))
@@ -405,7 +405,7 @@ test('topology-only publish offers a new topology named after the diagram, and r
     await expect
       .soft(topologyHint(page))
       .toHaveText(
-        /^A topology with this name already exists\. This diagram cannot update it\. /,
+        /^A topology with this name already exists, and this draft cannot update it\. /,
       );
     const sent = watchPublishes(page);
     await page.getByTestId('publish-submit').click();
@@ -546,12 +546,12 @@ test('topology-only publish writes the diagram, offers an update on reopen, and 
     const sent = watchPublishes(page);
     await submit.press('Enter');
     const confirm = page.getByRole('alertdialog', {
-      name: `Replace topology ${topology}?`,
+      name: `Replace Topology ${topology}?`,
     });
     await expect
       .soft(confirm)
       .toHaveAccessibleDescription(
-        `Publishing replaces the topology "${topology}" on the server with this diagram. ` +
+        `This will replace the topology "${topology}" on the server with this diagram. ` +
           'You cannot undo this.',
       );
     await expect.soft(confirm.getByTestId('confirm-cancel')).toBeFocused();
@@ -587,12 +587,12 @@ test('topology-only publish writes the diagram, offers an update on reopen, and 
     const remove = page.getByTestId(`published-delete-${manifest.id}`);
     await remove.click();
     const confirm = page.getByRole('alertdialog', {
-      name: `Delete topology ${topology}?`,
+      name: `Delete Topology ${topology}?`,
     });
     await expect
       .soft(confirm)
       .toHaveAccessibleDescription(
-        'This deletes the topology from phēnix. It does not change the drafts and experiments made from it.',
+        'This will delete the topology from phēnix. Drafts and experiments made from it are not changed.',
       );
     await expect.soft(confirm.getByTestId('confirm-cancel')).toBeFocused();
 
@@ -774,7 +774,7 @@ test('topology and experiment publish carries the VLAN alias, adds the topology 
   await test.step('set the switch VLAN alias in the inspector', async () => {
     await builder.selectNode('EXP');
     await expect(builder.inspector).toContainText('Network EXP');
-    const alias = builder.inspector.getByLabel('VLAN alias');
+    const alias = builder.inspector.getByLabel('VLAN Alias');
     await alias.fill('101');
     await alias.press('Tab');
     await builder.apply();
@@ -854,12 +854,11 @@ test('topology and experiment publish carries the VLAN alias, adds the topology 
     await expect
       .soft(page.getByTestId('publish-scenario-hint'))
       .toHaveText(
-        'Publishing adds this topology to the topology annotation of each of ' +
-          `the scenarios ${uploaded} and ${stored}. Experiments of the ` +
-          'topology can then use it.',
+        'Publishing adds this topology to the topology annotation of ' +
+          `scenarios ${uploaded} and ${stored}.`,
       );
     await expect
-      .soft(page.getByLabel('Experiment scenario'))
+      .soft(page.getByLabel('Experiment Scenario'))
       .toHaveAccessibleDescription(/Publishing adds this topology/);
     await select.selectOption(stored);
   });
@@ -874,7 +873,7 @@ test('topology and experiment publish carries the VLAN alias, adds the topology 
     await expect
       .soft(page.getByTestId('publish-error'))
       .toHaveText(
-        'The experiment name "All" is reserved: phenix uses it to mean every experiment. Enter another name.',
+        'The experiment name "All" is reserved: phēnix uses it to mean every experiment. Enter another name.',
       );
     await expect.soft(name).toHaveAttribute('aria-invalid', 'true');
     await expect.soft(name).toBeFocused();
@@ -987,8 +986,8 @@ test('a scenario file replaces a stored scenario only once confirmed, and a topo
     await expect
       .soft(error)
       .toHaveText(
-        'This scenario is phenix.sandia.gov/v1. The Builder stores ' +
-          `only ${V2} scenarios. Upgrade it to ${V2}. Then upload it again.`,
+        'This scenario is phenix.sandia.gov/v1, and ' +
+          `only ${V2} scenarios can be stored. Upgrade it to ${V2}, then upload it again.`,
       );
     await expect.soft(file).toHaveAttribute('aria-invalid', 'true');
     await expect
@@ -1018,7 +1017,7 @@ test('a scenario file replaces a stored scenario only once confirmed, and a topo
 
     await dialog.getByTestId('scenario-upload').click();
     const confirm = page.getByRole('alertdialog', {
-      name: `Replace scenario ${scenario}?`,
+      name: `Replace Scenario ${scenario}?`,
     });
     await expect(confirm).toBeVisible();
     // Focus starts on the button that keeps everything.
@@ -1065,8 +1064,7 @@ test('a scenario file replaces a stored scenario only once confirmed, and a topo
     await expect
       .soft(page.getByTestId('publish-scenario-hint'))
       .toHaveText(
-        `Publishing adds this topology to the topology annotation of the scenario ${scenario}. ` +
-          'Experiments of the topology can then use it.',
+        `Publishing adds this topology to the topology annotation of scenario ${scenario}.`,
       );
     await expect
       .soft(page.getByTestId('publish-scenario-select'))
@@ -1245,7 +1243,7 @@ test('the Scenarios dialog shows, edits and creates scenarios', async ({
       name: `Scenario ${seeded}`,
       exact: true,
     });
-    const text = viewer.getByRole('region', { name: 'Scenario config (YAML)' });
+    const text = viewer.getByRole('region', { name: 'Scenario Config (YAML)' });
     await expect.soft(text).toContainText('name: builder-e2e-seeded');
 
     await viewer.getByRole('button', { name: 'Close', exact: true }).click();
@@ -1260,10 +1258,10 @@ test('the Scenarios dialog shows, edits and creates scenarios', async ({
     });
     await edit.click();
     const editor = page.getByRole('dialog', {
-      name: `Edit scenario ${seeded}`,
+      name: `Edit Scenario ${seeded}`,
       exact: true,
     });
-    const field = editor.getByLabel('Scenario config (YAML)');
+    const field = editor.getByLabel('Scenario Config (YAML)');
     await expect(field).toBeFocused();
     const text = await field.inputValue();
     // The dialog takes 96% of the window's width, at most 75rem, and its
@@ -1304,7 +1302,7 @@ test('the Scenarios dialog shows, edits and creates scenarios', async ({
     // Escape asks before it discards the change. Keep editing keeps it.
     await page.keyboard.press('Escape');
     const discard = page.getByRole('alertdialog', {
-      name: 'Discard your changes?',
+      name: 'Discard Your Changes?',
     });
     await discard.getByRole('button', { name: 'Keep editing' }).click();
     await expect(discard).toHaveCount(0);
@@ -1331,7 +1329,7 @@ test('the Scenarios dialog shows, edits and creates scenarios', async ({
   await test.step('Create new scenario stores a config made for this diagram, and selects it', async () => {
     await dialog.getByRole('button', { name: 'Create new scenario' }).click();
     const creator = page.getByRole('dialog', {
-      name: 'Create new scenario',
+      name: 'Create New Scenario',
       exact: true,
     });
     await creator.getByRole('button', { name: 'Create scenario' }).click();
@@ -1366,7 +1364,7 @@ test('Enter in the Scenarios filter keeps the dialog open, and Enter in the uplo
 
   await openLab(builder, topology);
   const dialog = await openScenarios(builder);
-  const filter = dialog.getByLabel('Filter scenarios', { exact: true });
+  const filter = dialog.getByLabel('Filter Scenarios', { exact: true });
 
   await test.step('Enter in the filter field filters, and does not save or close', async () => {
     await scenarioBox(dialog, `${base}-4`).check();
@@ -1425,7 +1423,7 @@ test(
         exact: true,
       });
       await expect(
-        viewer.getByRole('region', { name: 'Scenario config (YAML)' }),
+        viewer.getByRole('region', { name: 'Scenario Config (YAML)' }),
       ).toContainText(`name: ${scenario}`);
       await expectAccessible(page, {
         include: '[data-testid="scenario-editor"]',
@@ -1441,8 +1439,8 @@ test(
         .getByRole('button', { name: `Edit ${scenario}`, exact: true })
         .click();
       const field = page
-        .getByRole('dialog', { name: `Edit scenario ${scenario}`, exact: true })
-        .getByLabel('Scenario config (YAML)');
+        .getByRole('dialog', { name: `Edit Scenario ${scenario}`, exact: true })
+        .getByLabel('Scenario Config (YAML)');
       await expect(field).toHaveValue(/builder-e2e-axe/);
       await field.fill(
         (await field.inputValue()).replace('builder-e2e-axe', 'builder-e2e-b'),
@@ -1525,7 +1523,7 @@ test('a draft can publish an update after further edits', async ({
     // changes out.
     const dialog = await openPublish(builder);
     const blocked =
-      'Your changes to Device server in the Inspector cannot be published until you fix Memory. Fix or cancel them first.';
+      'Your changes to Device server in the Inspector cannot be published. Fix Memory, or cancel the changes.';
     await expect
       .soft(page.getByTestId('publish-unapplied'))
       .toHaveText(blocked);
@@ -1536,7 +1534,9 @@ test('a draft can publish an update after further edits', async ({
     await builder.openDialog('download');
     await expect
       .soft(page.getByTestId('download-unapplied'))
-      .toHaveText(/ cannot be downloaded until you fix Memory\. /);
+      .toHaveText(
+        / cannot be downloaded\. Fix Memory, or cancel the changes\.$/,
+      );
     await expect.soft(page.getByTestId('download-json')).toBeDisabled();
     await expect
       .soft(page.getByTestId('download-topology-yaml'))
@@ -1554,7 +1554,9 @@ test('a draft can publish an update after further edits', async ({
     await page.keyboard.press('Enter');
     await expect
       .soft(page.getByTestId('download-unapplied'))
-      .toHaveText(/ cannot be downloaded until you fix Memory\. /);
+      .toHaveText(
+        / cannot be downloaded\. Fix Memory, or cancel the changes\.$/,
+      );
     await expect.soft(builder.dialog.getByRole('status')).toHaveText('');
     await expect.soft(page.getByTestId('download-json')).toBeDisabled();
     await page.keyboard.press('Escape');
@@ -1608,8 +1610,8 @@ test('a draft can publish an update after further edits', async ({
     await expectPublish(page, 409);
 
     const refusal =
-      `The topology "${topology}" changed after this diagram published it. Publishing would overwrite that change. ` +
-      'Import the topology again to edit it as it is now, or enter another name to create a new topology.';
+      `The topology "${topology}" changed after this draft published it, so publishing would overwrite that change. ` +
+      'Import the topology again to edit it, or enter another name to create a new topology.';
     const name = page.getByTestId('publish-name');
     const error = page.getByTestId('publish-error');
     await expect
@@ -1621,8 +1623,8 @@ test('a draft can publish an update after further edits', async ({
     await expect
       .soft(topologyHint(page))
       .toHaveText(
-        'A topology with this name changed after this diagram published it. Publishing would overwrite that change. ' +
-          'Import the topology again to edit it as it is now, or enter another name to create a new topology.',
+        'A topology with this name changed after this draft published it, so publishing would overwrite that change. ' +
+          'Import the topology again to edit it, or enter another name to create a new topology.',
       );
     await expect
       .soft(page.getByTestId('publish-submit'))
@@ -1677,14 +1679,14 @@ test('an interface with no VLAN or a used address is refused at publish, and its
 
     await openPublish(builder);
     await expect(errors).toHaveText([
-      `Error: interface "eth0" of "${disconnected}" is not connected to a network and has no VLAN. Thus you cannot publish the interface. Connect it, or type a VLAN for it`,
+      `Error: interface "eth0" of "${disconnected}" is not connected to a network and has no VLAN, which blocks publishing. Connect it, or enter a VLAN for it`,
     ]);
     await expect(page.getByTestId('publish-submit')).toBeDisabled();
     await expect
       .soft(builder.dialog)
       .toContainText('are ready to publish after you fix the errors below.');
 
-    // The refused dry run is not listed again under What publishing changes,
+    // The refused dry run is not listed again under What Publishing Changes,
     // which says the errors under Checks block publishing.
     const preview = builder.dialog.getByTestId('publish-preview');
     await expect(preview.getByTestId('publish-preview-status')).toHaveText(
@@ -1746,7 +1748,7 @@ test('an interface with no VLAN or a used address is refused at publish, and its
     const seeded = await builder.seedDraft(document);
     await builder.openDraft(seeded);
     const uses = (hostname, other) =>
-      `IP address 10.0.0.5 of interface "eth0" of "${hostname}" on VLAN "EXP" is also the address of interface "eth0" of "${other}"`;
+      `interface "eth0" of "${hostname}" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "${other}"`;
 
     await openPublish(builder);
     await expect(errors).toHaveText([
@@ -1808,7 +1810,7 @@ function partialAnswer(topology) {
       {
         name: 'document',
         status: 'created',
-        message: 'phenix stored the immutable Builder document',
+        message: 'stored the Builder document',
       },
       {
         name: 'topology',
@@ -1835,12 +1837,12 @@ function partialAnswer(topology) {
 // A server that reserves the hostname "server-2" refuses it as phenix refuses
 // the hostname "all", with the code of that refusal.
 const RESERVED =
-  'hostname "server-2" is reserved on this server, so the device cannot be published';
+  'hostname "server-2" is reserved on this server, which blocks publishing';
 
 // The 422 answer that refuses node `nodeId` for RESERVED.
 function refusalAnswer(topology, nodeId) {
   return {
-    message: `phenix cannot publish topology ${topology}: ${RESERVED}`,
+    message: `cannot publish topology ${topology}: ${RESERVED}`,
     code: 'publish.blocked',
     errors: [
       {
@@ -1892,7 +1894,7 @@ test('a partial publication lists the failed stage, says how to finish it and le
   const summary = result.getByTestId('publish-summary');
   // The summary says how to finish, and the issues do not repeat it.
   await expect(summary).toHaveText(
-    `Published with failures. Publish wrote some configs. The list below shows the failed stages. ${RETRY_ADVICE}`,
+    `Publish finished with failures. It wrote some configs. ${RETRY_ADVICE}`,
   );
   await expect.soft(summary).toBeFocused();
   expect(await stageStatuses(page)).toEqual({
@@ -1991,7 +1993,7 @@ test('the Publish and Checks dialogs list errors before warnings, and Go to focu
         .evaluateAll((groups) => groups.map((group) => group.dataset.severity)),
     ).toEqual(['error', 'warning']);
     await expect(errors.getByTestId('issue-message')).toHaveText([
-      /^Error: hostname "all" is reserved, so the device cannot be published: /,
+      /^Error: hostname "all" is reserved, which blocks publishing: /,
     ]);
     await expect.soft(page.getByTestId('publish-submit')).toBeDisabled();
 
@@ -2328,7 +2330,7 @@ test(
 
 // --- what publishing changes ------------------------------------------------------
 
-// The lines of one list of the Publish dialog's What publishing changes:
+// The lines of one list of the Publish dialog's What Publishing Changes:
 // configs, includes, scenarios, images or aliases.
 function previewLines(page, list) {
   return page.getByTestId(`publish-preview-${list}`).getByRole('listitem');
@@ -2397,7 +2399,7 @@ test('the Publish dialog shows what publishing changes, follows the form, and wr
 
   const dialog = await openPublish(builder);
   await expect(
-    dialog.getByRole('heading', { name: 'What publishing changes' }),
+    dialog.getByRole('heading', { name: 'What Publishing Changes' }),
   ).toBeVisible();
   await expect(previewLines(page, 'configs')).toHaveText([
     `Creates Topology config ${topology}`,
@@ -2406,7 +2408,7 @@ test('the Publish dialog shows what publishing changes, follows the form, and wr
     `Adds included topology ${included}`,
   ]);
   await expect(previewLines(page, 'scenarios')).toHaveText([
-    `Adds topology ${topology} to Scenario ${scenario}`,
+    `Adds topology ${topology} to scenario ${scenario}`,
   ]);
   // Whether the server has the image depends on its minimega, which the
   // line says only when the server's images can be read.
@@ -2423,7 +2425,7 @@ test('the Publish dialog shows what publishing changes, follows the form, and wr
       `Creates Experiment config ${experiment}`,
     ]);
     await expect(previewLines(page, 'scenarios')).toHaveText([
-      `Adds topology ${renamed} to Scenario ${scenario}`,
+      `Adds topology ${renamed} to scenario ${scenario}`,
     ]);
 
     // A name the server would refuse is not sent: the preview says why.
@@ -2458,7 +2460,7 @@ test('the Publish dialog shows what publishing changes, follows the form, and wr
     await openPublish(builder);
     await expect(page.getByTestId('publish-name')).toHaveValue(topology);
     await expect(previewLines(page, 'configs')).toHaveText([
-      `Topology config ${topology} is unchanged: it already holds this diagram`,
+      `Topology config ${topology} is unchanged: it already matches this diagram`,
     ]);
     await expect(previewLines(page, 'includes')).toHaveText([
       `Keeps included topology ${included}`,

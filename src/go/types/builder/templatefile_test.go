@@ -273,17 +273,17 @@ func TestParseTemplateFileValidates(t *testing.T) {
 		{
 			name:   "no template",
 			change: func(file map[string]any) { file["templates"] = []any{} },
-			want:   "templates: a template file holds at least one template",
+			want:   "templates: a template file needs at least one template",
 		},
 		{
 			name:   "null templates",
 			change: func(file map[string]any) { file["templates"] = nil },
-			want:   "templates: a template file holds at least one template",
+			want:   "templates: a template file needs at least one template",
 		},
 		{
 			name:   "too many templates",
 			change: func(file map[string]any) { file["templates"] = many },
-			want:   "templates: a template file holds at most 200 templates, not 201",
+			want:   "templates: a template file can have at most 200 templates, not 201",
 		},
 		{
 			name: "two names that differ in case",
@@ -483,10 +483,10 @@ func TestTemplateFileErrorMessage(t *testing.T) {
 		{
 			name: "two issues, one without a path",
 			issues: []builder.Issue{
-				builder.NewIssue(builder.CodeTemplateFileEmpty, "templates", "a template file holds at least one template"),
+				builder.NewIssue(builder.CodeTemplateFileEmpty, "templates", "a template file needs at least one template"),
 				builder.NewIssue(builder.CodeTemplateCollectionRequired, "", "a collection needs a name"),
 			},
-			want: "invalid template file: templates: a template file holds at least one template. a collection needs a name",
+			want: "invalid template file: templates: a template file needs at least one template. a collection needs a name",
 		},
 	}
 

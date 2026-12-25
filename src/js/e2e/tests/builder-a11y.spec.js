@@ -62,7 +62,7 @@ async function addWithKeyboard(builder, item, count) {
   }
 }
 
-// Connects a device to the switch through the Add a connection dialog, with
+// Connects a device to the switch through the Add a Connection dialog, with
 // the keyboard only.
 async function connectWithKeyboard(builder, device = 'node') {
   const dialog = builder.page.getByTestId('connect-dialog');
@@ -436,7 +436,7 @@ test.describe('keyboard-only authoring', () => {
     await expect.soft(opener).toHaveCount(0);
     await builder.runFromPalette('Add a connection');
     await expect(dialog).toBeVisible();
-    await expect.soft(dialog).toHaveAccessibleName('Add a connection');
+    await expect.soft(dialog).toHaveAccessibleName('Add a Connection');
     await expect.soft(dialog).toBeFocused();
     await connect.press('Enter');
     await expect
@@ -467,7 +467,7 @@ test.describe('keyboard-only authoring', () => {
     await connect.press('Enter');
     await expect
       .soft(error)
-      .toHaveText('Choose a device. Add a switch to the diagram first.');
+      .toHaveText('Select a device. Add a switch to the diagram first.');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect.soft(opener).toBeFocused();
@@ -479,7 +479,7 @@ test.describe('keyboard-only authoring', () => {
     const deviceId = await itemId(builder, 'node');
     const switchId = await itemId(builder, 'EXP');
 
-    await test.step('Add a connection names, marks and focuses a missing device or switch', async () => {
+    await test.step('Add a Connection names, marks and focuses a missing device or switch', async () => {
       const device = dialog.locator('#connect-device');
       const sw = dialog.locator('#connect-switch');
 
@@ -490,25 +490,25 @@ test.describe('keyboard-only authoring', () => {
       await device.selectOption({ index: 0 });
       await sw.selectOption({ index: 0 });
       await connect.press('Enter');
-      await expect.soft(error).toHaveText('Choose a device and a switch.');
+      await expect.soft(error).toHaveText('Select a device and a switch.');
       await expect
         .soft(dialog.getByRole('alert'))
-        .toHaveText('Choose a device and a switch.');
+        .toHaveText('Select a device and a switch.');
       await expect.soft(device).toHaveAttribute('aria-invalid', 'true');
-      await expect.soft(sw).toHaveAccessibleDescription(/^Choose a device/);
+      await expect.soft(sw).toHaveAccessibleDescription(/^Select a device/);
       await expect.soft(device).toBeFocused();
 
       // The message stops naming a field once it has a value.
       await device.selectOption({ label: 'node' });
-      await expect.soft(error).toHaveText('Choose a switch.');
-      await expect.soft(sw).toHaveAccessibleDescription('Choose a switch.');
+      await expect.soft(error).toHaveText('Select a switch.');
+      await expect.soft(sw).toHaveAccessibleDescription('Select a switch.');
 
       // A repeated message replaces the alert, so it is announced again.
       await error.evaluate((element) => {
         element.dataset.seen = 'yes';
       });
       await connect.press('Enter');
-      await expect.soft(error).toHaveText('Choose a switch.');
+      await expect.soft(error).toHaveText('Select a switch.');
       await expect.soft(error).not.toHaveAttribute('data-seen', 'yes');
       await expect.soft(device).not.toHaveAttribute('aria-invalid');
       await expect.soft(sw).toHaveAttribute('aria-invalid', 'true');
@@ -944,12 +944,12 @@ const EMPTY_LEGACY_DIAGRAM =
 // The dialogs the scans open, each from its toolbar button, or from the
 // Inspector's header (`inspector`) for the selected device.
 const DIALOGS = [
-  { action: 'publish', title: 'Publish diagram' },
-  { action: 'upload', title: 'Upload diagram' },
-  { action: 'download', title: 'Download diagram' },
+  { action: 'publish', title: 'Publish Diagram' },
+  { action: 'upload', title: 'Upload Diagram' },
+  { action: 'download', title: 'Download Diagram' },
   { action: 'scenario', title: 'Scenarios' },
-  { action: 'connect', title: 'Add a connection', inspector: true },
-  { action: 'regroup', title: 'Move to a group', inspector: true },
+  { action: 'connect', title: 'Add a Connection', inspector: true },
+  { action: 'regroup', title: 'Move to a Group', inspector: true },
   { action: 'history', title: 'Draft History' },
 ];
 
@@ -1008,7 +1008,7 @@ async function newDraftIn(page, builder, scheme) {
 }
 
 // A new draft in `scheme` with a device connected to a switch, selected, its
-// More settings open with one label row, for the dialog scans.
+// More Settings open with one label row, for the dialog scans.
 async function connectedDraftIn(page, builder, scheme) {
   const draft = await newDraftIn(page, builder, scheme);
 
@@ -1089,7 +1089,7 @@ function colorScans(scheme) {
           .toHaveText('Details');
         await expect
           .soft(details.locator('dt'))
-          .toHaveText(['Created', 'Last edited']);
+          .toHaveText(['Created', 'Last Edited']);
         for (const time of await details.locator('time').all()) {
           await expect
             .soft(time)
@@ -1218,11 +1218,11 @@ function colorScans(scheme) {
     async ({ page, builder, issues }, testInfo) => {
       await connectedDraftIn(page, builder, scheme);
 
-      await test.step('the Auto-group by name pattern dialog with its message', async () => {
+      await test.step('the Auto-Group by Name Pattern dialog with its message', async () => {
         await builder.toolbar('auto-group').press('ArrowUp');
         await page.keyboard.press('Enter');
         const field = builder.dialog.getByRole('textbox', {
-          name: 'Name pattern',
+          name: 'Name Pattern',
         });
         await field.fill('(');
         await page.keyboard.press('Enter');
@@ -1231,7 +1231,7 @@ function colorScans(scheme) {
         ).toHaveText(/^That is not a valid regular expression\./);
         await expectReadable(
           builder.dialog,
-          `Auto-group by name pattern dialog (${scheme})`,
+          `Auto-Group by Name Pattern dialog (${scheme})`,
         );
         await page.keyboard.press('Escape');
         await expect(builder.dialog).toHaveCount(0);
@@ -1371,7 +1371,7 @@ function structuralScans() {
 
       // The scans cover an unavailable command, a node search, a template
       // search and no results.
-      await test.step('Command palette', async () => {
+      await test.step('Command Palette', async () => {
         const opener = page.getByTestId('editor-commands');
         const field = builder.dialog.getByRole('combobox', {
           name: 'Search commands',
@@ -1382,7 +1382,7 @@ function structuralScans() {
         await expect(field).toBeFocused();
         await expect
           .soft(builder.dialog)
-          .toHaveAccessibleName('Command palette');
+          .toHaveAccessibleName('Command Palette');
         await expectAccessible(page, {
           soft: true,
           label: `axe on ${surface}`,
@@ -1413,12 +1413,12 @@ function structuralScans() {
   );
 
   test(
-    'the Diagram checks dialog passes axe with a drive image warning in it',
+    'the Diagram Checks dialog passes axe with a drive image warning in it',
     { tag },
     async ({ page, builder, issues }) => {
       await connectedDraftIn(page, builder, scheme);
 
-      await test.step('Diagram checks dialog', async () => {
+      await test.step('Diagram Checks dialog', async () => {
         await expect
           .soft(builder.inspector.getByTestId('inspector-checks'))
           .toContainText('drive image "ubuntu.qc2"');
@@ -1426,8 +1426,8 @@ function structuralScans() {
           page,
           builder,
           page.getByTestId('builder-checks'),
-          `Diagram checks dialog (${scheme})`,
-          'Diagram checks',
+          `Diagram Checks dialog (${scheme})`,
+          'Diagram Checks',
         );
       });
       expectNoFatal(issues);
@@ -1435,44 +1435,44 @@ function structuralScans() {
   );
 
   test(
-    'the Builder settings dialog passes axe and keeps focus inside itself',
+    'the Builder Settings dialog passes axe and keeps focus inside itself',
     { tag },
     async ({ page, builder, issues }) => {
       await connectedDraftIn(page, builder, scheme);
 
-      await test.step('Builder settings dialog', () =>
+      await test.step('Builder Settings dialog', () =>
         scanDialog(
           page,
           builder,
           page.getByTestId('editor-settings'),
-          `Builder settings dialog (${scheme})`,
-          'Builder settings',
+          `Builder Settings dialog (${scheme})`,
+          'Builder Settings',
         ));
       expectNoFatal(issues);
     },
   );
 
   test(
-    'the Auto-group by name pattern dialog passes axe with its message showing',
+    'the Auto-Group by Name Pattern dialog passes axe with its message showing',
     { tag },
     async ({ page, builder, issues }) => {
       await connectedDraftIn(page, builder, scheme);
 
       // Opened from the Auto-group menu, with focus in its field, and
       // scanned with its message showing.
-      await test.step('Auto-group by name pattern dialog', async () => {
+      await test.step('Auto-Group by Name Pattern dialog', async () => {
         const opener = builder.toolbar('auto-group');
-        const surface = `Auto-group by name pattern dialog (${scheme})`;
+        const surface = `Auto-Group by Name Pattern dialog (${scheme})`;
 
         await opener.press('ArrowUp');
         await page.keyboard.press('Enter');
         await expect(
           builder.dialog.getByRole('heading', {
-            name: 'Auto-group by name pattern',
+            name: 'Auto-Group by Name Pattern',
           }),
         ).toBeVisible();
         const field = builder.dialog.getByRole('textbox', {
-          name: 'Name pattern',
+          name: 'Name Pattern',
         });
         await expect.soft(field, `${surface} focuses its field`).toBeFocused();
         await field.fill('(');
@@ -1634,7 +1634,7 @@ function structuralScans() {
           builder,
           page.getByTestId('drafts-import'),
           `Import dialog (${scheme})`,
-          'Import topology or experiment',
+          'Import Topology or Experiment',
         ));
 
       // A topology that includes another shows every option of Import, and a
@@ -1659,10 +1659,10 @@ function structuralScans() {
         await expect(builder.dialog).toBeVisible();
         await builder.dialog.getByTestId('import-name').selectOption(including);
         await expect(
-          builder.dialog.getByRole('group', { name: 'Included topologies' }),
+          builder.dialog.getByRole('group', { name: 'Included Topologies' }),
         ).toBeVisible();
         await builder.dialog.getByTestId('import-copy').check();
-        const name = builder.dialog.getByLabel('New topology name');
+        const name = builder.dialog.getByLabel('New Topology Name');
         await name.fill(included);
         await name.press('Enter');
         await expect(builder.dialog.getByTestId('import-error')).toHaveText(
@@ -1722,9 +1722,7 @@ function structuralScans() {
         await expect(tag).toBeVisible();
         await expect
           .soft(tag)
-          .toHaveAccessibleName(
-            `builder: open Topology ${name} in the Builder`,
-          );
+          .toHaveAccessibleName(`builder: open Topology ${name} in Builder`);
         await expectAccessible(page, {
           include: `tr:has([data-config-builder="Topology/${name}"])`,
           soft: true,
@@ -2109,15 +2107,13 @@ function keyboardChecks() {
         await expect.soft(back.locator('svg.builder-icon')).toHaveCount(1);
         // The Drafts button and the checks button keep their names. Their
         // tooltips, which are also their descriptions, say what they do.
-        const draftsTip =
-          'Return to the Drafts page. The Builder saves your work automatically, so you do not lose it.';
+        const draftsTip = 'Back to Drafts';
         await expect.soft(back).toHaveAccessibleDescription(draftsTip);
         await back.focus();
         await expect
           .soft(page.getByTestId('header-tooltip'))
           .toHaveText(draftsTip);
-        const checksTip =
-          'Diagram checks: the errors and warnings in this diagram. Select to see the list.';
+        const checksTip = 'Diagram checks: errors, warnings and Preflight';
         await expect.soft(checks).toHaveAccessibleName(/ in this diagram$/);
         await expect.soft(checks).toHaveAccessibleDescription(checksTip);
         await checks.hover();
@@ -2153,17 +2149,17 @@ function keyboardChecks() {
         await expect
           .soft(
             builder.dialog.getByRole('group', {
-              name: 'Scenarios of this diagram',
+              name: 'Scenarios of This Diagram',
             }),
           )
           .toBeVisible();
         await expect
           .soft(builder.dialog.getByTestId('scenario-file'))
-          .toHaveAccessibleName('Upload a scenario (YAML or JSON)');
+          .toHaveAccessibleName('Upload a Scenario (YAML or JSON)');
         await expect
           .soft(
             builder.dialog.getByRole('group', {
-              name: 'Upload a scenario (YAML or JSON)',
+              name: 'Upload a Scenario (YAML or JSON)',
             }),
           )
           .toBeVisible();
@@ -2171,7 +2167,7 @@ function keyboardChecks() {
         // The drag ends in a click on the dialog, outside its box.
         const outside = await backdropPoint(builder.dialog);
         const legend = await builder.dialog
-          .locator('legend', { hasText: 'Scenarios of this diagram' })
+          .locator('legend', { hasText: 'Scenarios of This Diagram' })
           .boundingBox();
         const inside = { x: legend.x + 2, y: legend.y + legend.height / 2 };
         await page.mouse.move(inside.x, inside.y);
@@ -3237,7 +3233,7 @@ test.describe('themes and canvas controls', () => {
       const opener = page.getByTestId('editor-settings');
       const settings = page.getByTestId('settings-dialog');
       const layout = settings.getByRole('combobox', {
-        name: 'Default layout',
+        name: 'Default Layout',
       });
       const showMinimap = settings.getByRole('switch', {
         name: 'Show the minimap',

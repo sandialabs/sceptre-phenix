@@ -33,9 +33,10 @@ const readOnly = [
   'health.spec.js',
   'vlans.spec.js',
 ];
-const authSpecs = /auth-.*\.spec\.js/;
+// Playwright matches a pattern with the full path, so each one is only for the file name.
+const authSpecs = /[\\/]auth-[^\\/]*\.spec\.js$/;
 // The Builder specs run in parallel, beside the store specs.
-const builderSpecs = /builder-.*\.spec\.js/;
+const builderSpecs = /[\\/]builder-[^\\/]*\.spec\.js$/;
 
 const projects = authMode
   ? // with auth on, only the mode's own spec and the health checks apply

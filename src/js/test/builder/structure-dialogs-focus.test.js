@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Add a connection and Move to a group, mounted with a real Builder store:
+// Add a Connection and Move to a Group, mounted with a real Builder store:
 // where focus goes when a field is missing, and what a valid submit changes.
 
 import { describe, expect, test } from 'vitest';
@@ -28,7 +28,7 @@ function open(component, doc) {
   return { wrapper, store, before: store.doc };
 }
 
-describe('Add a connection', () => {
+describe('Add a Connection', () => {
   test('Connect with a field empty names it, marks it, and moves focus to it', async () => {
     const sample = sampleDocument();
     const { wrapper, store, before } = open(ConnectDialog, sample.doc);
@@ -37,7 +37,7 @@ describe('Add a connection', () => {
     await wrapper.get('form').trigger('submit');
 
     expect(wrapper.get('[role="alert"]').text()).toBe(
-      'Choose a device and a switch.',
+      'Select a device and a switch.',
     );
     expect(device.attributes('aria-invalid')).toBe('true');
     expect(device.attributes('aria-describedby')).toBe('connect-error');
@@ -69,7 +69,7 @@ describe('Add a connection', () => {
   });
 });
 
-describe('Move to a group', () => {
+describe('Move to a Group', () => {
   // The sample diagram with alpha in a group.
   function grouped() {
     const sample = sampleDocument();
@@ -87,7 +87,7 @@ describe('Move to a group', () => {
 
     await wrapper.get('form').trigger('submit');
 
-    expect(wrapper.get('[role="alert"]').text()).toBe('Choose a node.');
+    expect(wrapper.get('[role="alert"]').text()).toBe('Select a node.');
     expect(node.attributes('aria-invalid')).toBe('true');
     expect(node.attributes('aria-describedby')).toBe('regroup-error');
     expect(document.activeElement.id).toBe('regroup-node');
@@ -105,7 +105,7 @@ describe('Move to a group', () => {
 
     await wrapper.get('form').trigger('submit');
     expect(wrapper.get('[role="alert"]').text()).toMatch(
-      /^alpha.* is in Plant already\.$/,
+      /^alpha.* is already in Plant\.$/,
     );
     expect(store.doc).toBe(before);
 

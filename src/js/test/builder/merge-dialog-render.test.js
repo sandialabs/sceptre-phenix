@@ -79,7 +79,7 @@ describe('the merge dialog', () => {
       .findAll('[data-testid="merge-clash-0"] label')
       .map((label) => label.text());
 
-    expect(wrapper.get('h2').text()).toBe('Merge changes from bob');
+    expect(wrapper.get('h2').text()).toBe('Merge Changes');
     expect(legends).toEqual(['alpha name', 'bravo name']);
     expect(wrapper.text()).toContain('You and they both changed alpha name.');
     expect(labels).toEqual(['Keep mine: mine', 'Keep theirs: theirs']);
@@ -127,14 +127,14 @@ describe('the merge dialog', () => {
     }));
 
     expect(wrapper.get('#merge-dialog-intro').text()).toMatch(
-      /You and bob made no changes that clash\. There is nothing to\s+choose\. But the Builder cannot save the merged diagram as it is\./,
+      /You and bob made no changes that clash, so there is nothing to\s+choose\./,
     );
     expect(wrapper.find('[data-testid="merge-all-mine"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="merge-count"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="merge-error"]').text()).toBe(
-      'The Builder cannot save the merged diagram because of the problems listed below. After Cancel, you can save your history as a new draft or discard it.',
+      'Could not save the merged diagram because of the problems below. Cancel to save your history as a new draft or discard it.',
     );
-    expect(wrapper.text()).not.toContain('Make different choices');
+    expect(wrapper.text()).not.toContain('Change your choices');
     expect(wrapper.get('[data-testid="merge-issues"]').text()).toContain(
       'duplicate hostname "charlie"',
     );
@@ -181,7 +181,7 @@ describe('choosing in the merge dialog', () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="merge-error"]').text()).toBe(
-      'Choose the version to keep for each field. You chose 1 of 2.',
+      'Choose mine or theirs for each field. You chose 1 of 2.',
     );
     expect(document.activeElement).toBe(
       wrapper.get('[data-testid="merge-clash-1-mine"]').element,

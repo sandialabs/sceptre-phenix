@@ -162,7 +162,7 @@ func JSONFromYAML(data []byte) ([]byte, error) {
 
 	if err := decoder.Decode(&root); err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("%w: the text holds no document", ErrUnsupportedYAML)
+			return nil, fmt.Errorf("%w: the text has no document", ErrUnsupportedYAML)
 		}
 
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedYAML, err)

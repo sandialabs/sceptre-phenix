@@ -21,12 +21,12 @@ For Riverside Water, `Checks` says "10 devices, 4 switches, 4 networks and
 their 2 connections separately. Before an update, Builder asks you to
 confirm:
 
-![The question Replace topology riverside-water?, which says that you cannot undo this, with Cancel and Update topology.](../../images/builder/quickstart-publish-confirm.png)
+![The question Replace Topology riverside-water?, which says that you cannot undo this, with Cancel and Update topology.](../../images/builder/quickstart-publish-confirm.png)
 
-Each time the dialog opens, `Topology name` starts as the diagram name made
+Each time the dialog opens, `Topology Name` starts as the diagram name made
 into a config name. When the draft can update a topology, a `Use` button
 below the field fills in its name: the topology the draft last published
-to, or else the one it comes from. `Experiment name` has the same button.
+to, or else the one it comes from. `Experiment Name` has the same button.
 
 Config names can only use letters, numbers, `_`, `@`, `.` and `-`, with no
 spaces. While a name breaks the rule, the field says why, such as "it
@@ -45,7 +45,7 @@ exactly as Publish writes it (see
 
 ### What Publishing Changes
 
-`What publishing changes` is a dry run against the server, using the last
+`What Publishing Changes` is a dry run against the server, using the last
 saved snapshot and the names in the form. It updates when you change the
 form and after each save. Included topologies and disk images are compared
 with the topology as it is now, and a new experiment gets every VLAN alias.
@@ -53,14 +53,14 @@ with the topology as it is now, and a new experiment gets every VLAN alias.
 If your role can list the server's disk images, each disk image line ends
 ", and the server has it" or ", but the server does not have it".
 
-![What publishing changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and five disk images are still used.](../../images/builder/publish-preview.png)
+![What Publishing Changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and five disk images are still used.](../../images/builder/publish-preview.png)
 
-With nothing to show, it says "Nothing outside the Topology changes." Below
+With nothing to show, it says "Nothing else changes." Below
 the lists are the warnings that publishing would give, with their codes,
 such as `publish.legacy.replaced`.
 
 When the server would refuse the publish, its reasons come first, with
-"The server would refuse this." These are only the problems that `Checks`
+"The server would refuse to publish." These are only the problems that `Checks`
 doesn't already list, such as a hostname that an included topology also
 uses, or a scenario that doesn't exist. The button stays available, because
 the server checks again when you publish.
@@ -100,7 +100,7 @@ looks like this:
 
 ```text
 Published. Every stage succeeded.
-document: created — phenix stored the immutable Builder document
+document: created — stored the Builder document
 topology: updated
 scenario: skipped — scenario riverside-water already names topology riverside-water
 draft: ok
@@ -118,7 +118,7 @@ If you publish the topology and an experiment right after
 [Publishing a Topology](#publishing-a-topology), the result is:
 
 ```text
-document: created — phenix stored the immutable Builder document
+document: created — stored the Builder document
 topology: skipped
 scenario: skipped — scenario riverside-water already names topology riverside-water
 experiment: created
@@ -152,14 +152,14 @@ annotation names topologies separated by commas, for example
 `topology: riverside-water,riverside-water-b`. Only an exact name counts:
 `riverside-water-old` doesn't name `riverside-water`.
 
-`Experiment scenario` defaults to the first scenario the diagram lists. When
+`Experiment Scenario` defaults to the first scenario the diagram lists. When
 the diagram lists none, the dialog has no `Scenarios` part and the
 experiment has no scenario.
 
 Publish refuses before it writes anything when a listed scenario doesn't
 exist or you can't read it ("Scenario NAME does not exist."), or when you
 can't update a scenario whose annotation needs the topology. For a scenario
-that shows "Not found on the server" in the `Scenarios` dialog, clear its
+that shows "Not on this server" in the `Scenarios` dialog, clear its
 box and click `Save scenarios`, or store it again.
 
 The `Scenarios` dialog writes its changes to Scenario configs at once, and
@@ -243,7 +243,7 @@ The copy keeps the address 10.10.30.20, and its eth0 isn't connected.
 
 ```text
 1 error blocks publishing
-Error: interface "eth0" of "historian-01-2" is not connected to a network and has no VLAN. Thus you cannot publish the interface. Connect it, or type a VLAN for it
+Error: interface "eth0" of "historian-01-2" is not connected to a network and has no VLAN, which blocks publishing. Connect it, or enter a VLAN for it
   Device historian-01-2  interface.vlan.missing
 ```
 
@@ -285,9 +285,8 @@ topologies that Builder couldn't combine stay in `includeTopologies`, and
 the `Checks` summary says so.
 
 If an included topology gets a hostname that the diagram also uses after
-the import, Publish refuses: "phenix cannot publish topology
-riverside-water: node dns-01 is in this topology and in its included
-topology corp-services. …". Rename the node here or in `corp-services`.
+the import, Publish refuses: "cannot publish topology riverside-water: node
+dns-01 is also in its included topology corp-services, …". Rename the node here or in `corp-services`.
 
 ## Publishing Again
 
@@ -306,11 +305,10 @@ draft publishes as a new diagram.
 
 The warning at the top of the Publish dialog reads:
 
-> This diagram comes from topology riverside-water. That topology changed
-> on the server after Builder made the diagram. Publish refuses this
-> diagram under any name. To continue, make a new draft of topology
-> riverside-water: import it again or open its published diagram. Then copy
-> your changes to the new draft.
+> Topology riverside-water changed on the server after this diagram was
+> made from it, so the diagram cannot be published under any name. Import it
+> again or open its published diagram, then copy your changes to the new
+> draft.
 
 For a draft made from an experiment, the message names the experiment and
 tells you to import it again. `Copy` and `Paste` work between drafts that
@@ -328,11 +326,11 @@ topology is still what that diagram publishes. If not, the server refuses
 with one of these reasons, and the form stays open:
 
 - "Could not publish the diagram. Topology pump-station or its Builder file
-  changed after Builder opened this draft from the file."
-- "Could not publish the diagram. Topology pump-station is not what its
-  Builder file publishes. Thus this draft cannot update it."
+  changed after this draft was opened from the file."
+- "Could not publish the diagram. Topology pump-station does not match its
+  Builder file, so this draft cannot update it."
 
-Publish under a new topology name instead. The hint under `Topology name`
+Publish under a new topology name instead. The hint under `Topology Name`
 says "A topology with this name exists. Publishing updates it." in all
 cases, so it won't warn you beforehand. When the file comes from an import
 of a config, such as `pump-station.builder.json` from `pump-station`, the

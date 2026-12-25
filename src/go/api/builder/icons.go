@@ -219,7 +219,7 @@ func (s *Service) AddIcon(ctx context.Context, owner, name string, upload []byte
 	}
 
 	if len(icons) >= MaxIcons {
-		return nil, false, newValidationError("icon library", fmt.Sprintf("is full: it holds at most %d icons", MaxIcons))
+		return nil, false, newValidationError("the icon library", fmt.Sprintf("can have at most %d icons", MaxIcons))
 	}
 
 	return s.createIcon(owner, name, data, width, height)
@@ -375,7 +375,7 @@ func (s *Service) RenameIcon(ctx context.Context, caller, name, newName string) 
 	if len(renamed.Aliases) > maxIconAliases {
 		return nil, newValidationError("icon "+icon.Name, fmt.Sprintf(
 			"already has %d old names, the most an icon keeps. Upload the image under the new name instead. "+
-				"Deleting the icon also deletes its old names. Diagrams that use these names then stop showing the icon",
+				"If you delete the icon, diagrams that use its old names stop showing it",
 			len(icon.Aliases)))
 	}
 

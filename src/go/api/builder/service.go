@@ -518,7 +518,7 @@ type DraftLimitError struct {
 }
 
 func (e *DraftLimitError) Error() string {
-	return fmt.Sprintf("%v: the server holds at most %d drafts", ErrTooLarge, e.Limit)
+	return fmt.Sprintf("%v: the server can have at most %d drafts", ErrTooLarge, e.Limit)
 }
 
 // Unwrap allows [errors.Is](err, ErrTooLarge) to succeed.

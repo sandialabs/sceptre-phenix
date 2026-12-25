@@ -410,7 +410,7 @@ describe('saves in the background', () => {
     background.take(queue, { id: 'd1', name: 'Lab' });
     expect(seen.cards.d1).toEqual({
       kind: 'retrying',
-      text: 'Offline: 1 change kept on this device. Saving retries automatically.',
+      text: 'Offline: 1 change kept in this browser. Saving retries automatically.',
       pending: 1,
     });
 
@@ -484,7 +484,7 @@ describe('saves in the background', () => {
     });
     expect(card({ status: 'error', retryable: false })).toMatchObject({
       kind: 'stopped',
-      text: 'Not saved: 2 changes kept on this device. Open the draft to see why.',
+      text: 'Not saved: 2 changes kept in this browser. Open the draft to see why.',
     });
     expect(backgroundSaveAnnouncement('stopped', 'Lab')).toBe(
       'Could not save your changes to Lab. Open it to see why.',
@@ -583,10 +583,10 @@ describe('what leaving, Publish and Download say', () => {
     expect(
       unappliedText({
         title: 'Device alpha',
-        fields: ['Memory', 'MAC address (Interface 1)'],
+        fields: ['Memory', 'MAC Address (Interface 1)'],
       }),
     ).toBe(
-      'Your changes to Device alpha in the Inspector cannot be saved until you fix Memory and MAC address (Interface 1).',
+      'Your changes to Device alpha in the Inspector cannot be saved until you fix Memory and MAC Address (Interface 1).',
     );
   });
 
@@ -594,10 +594,10 @@ describe('what leaving, Publish and Download say', () => {
     const unapplied = { title: 'Device alpha', fields: ['Memory'] };
 
     expect(unappliedBlock(unapplied, 'published')).toBe(
-      'Your changes to Device alpha in the Inspector cannot be published until you fix Memory. Fix or cancel them first.',
+      'Your changes to Device alpha in the Inspector cannot be published. Fix Memory, or cancel the changes.',
     );
     expect(unappliedBlock(unapplied, 'downloaded')).toBe(
-      'Your changes to Device alpha in the Inspector cannot be downloaded until you fix Memory. Fix or cancel them first.',
+      'Your changes to Device alpha in the Inspector cannot be downloaded. Fix Memory, or cancel the changes.',
     );
   });
 });
@@ -641,15 +641,15 @@ describe('Publish and Download with edits the Inspector cannot apply', () => {
   test('Download says what blocks it, and saves no file', async () => {
     const html = await renderDialog(DownloadDialog, { unapplied });
     const formats = tags(html, 'button').filter((tag) =>
-      /data-testid="download-(json|yaml|topology-yaml|png|svg|drawio|gexf)"/.test(
+      /data-testid="download-(json|yaml|topology-yaml|png|svg|drawio|gexf|mermaid)"/.test(
         tag,
       ),
     );
 
-    expect(html).toContain('>Download diagram</h2>');
+    expect(html).toContain('>Download Diagram</h2>');
     expect(html).toContain('aria-describedby="download-unapplied"');
     expect(html).toContain(unappliedBlock(unapplied, 'downloaded'));
-    expect(formats).toHaveLength(7);
+    expect(formats).toHaveLength(8);
     expect(formats.filter((tag) => !/\sdisabled\b/.test(tag))).toEqual([]);
   });
 
@@ -697,7 +697,7 @@ describe('the History dialog', () => {
     const html = await renderDialog(HistoryDialog, {}, (store) => {
       store.serverHistory = history;
     });
-    const names = cells(html).map((row) => row[1]);
+    const names = cells(html).map((row) => row[2]);
 
     expect(names).toHaveLength(3);
     expect(names[1]).toBe('Saved unapplied changes to Device alpha, Automatic');
@@ -707,7 +707,7 @@ describe('the History dialog', () => {
     expect(html).toContain('data-testid="history-automatic-hint"');
   });
 
-  test('is a table of number, name, date and user, newest first, with actions named for their row', async () => {
+  test('is a table of number, name, date and user, newest first, with a tick and actions named for their row', async () => {
     const html = await renderDialog(HistoryDialog, {}, (store) => {
       store.serverHistory = history.map((entry, index) => ({
         ...entry,
@@ -724,13 +724,21 @@ describe('the History dialog', () => {
     expect(tags(html, 'h2')[0]).toContain('id="history-dialog-title"');
     expect(html).toMatch(/<h2 id="history-dialog-title"[^>]*>Draft History</);
     expect(table).toContain('aria-labelledby="history-dialog-title"');
-    expect(headers).toEqual(['# Number', 'Name', 'Date', 'User', 'Actions']);
+    expect(headers).toEqual([
+      'Compare',
+      '# Number',
+      'Name',
+      'Date',
+      'User',
+      'Actions',
+    ]);
+    expect(rows[2][0]).toMatch(/^Compare Draft created, /);
     // Numbered from the oldest, which is the draft as created.
-    expect(rows.map((row) => row[0])).toEqual(['3', '2', '1']);
-    expect(rows[2][1]).toBe('Draft created');
-    expect(rows[0][1]).toBe('Applied changes to Device alpha');
-    expect(rows[1][1]).toMatch(/, Current$/);
-    expect(rows.map((row) => row[3])).toEqual(['bob', 'alice', 'alice']);
+    expect(rows.map((row) => row[1])).toEqual(['3', '2', '1']);
+    expect(rows[2][2]).toBe('Draft created');
+    expect(rows[0][2]).toBe('Applied changes to Device alpha');
+    expect(rows[1][2]).toMatch(/, Current$/);
+    expect(rows.map((row) => row[4])).toEqual(['bob', 'alice', 'alice']);
     expect(html).toContain('<time datetime="2026-09-27T10:02:00Z"');
 
     // The name restores too, from a click: the row's Restore is the
@@ -765,7 +773,7 @@ describe('the History dialog', () => {
     expect(restore[1]).toContain('aria-disabled="true"');
     expect(restore[1]).toContain('aria-describedby="history-current-restore"');
     expect(html).toMatch(
-      /id="history-current-restore" hidden[^>]*>\s*This is the current version\.\s*</,
+      /id="history-current-restore" hidden[^>]*>\s*This is the current snapshot\.\s*</,
     );
     expect(remove[2]).toMatch(/aria-label="Delete Draft created, [^"]+"/);
     expect(remove[2]).not.toContain('aria-disabled');
@@ -786,7 +794,7 @@ describe('the History dialog', () => {
     expect(html).not.toContain('history-restore');
     expect(html).not.toContain('history-delete');
     expect(tags(html, 'button').join('')).not.toContain('history-name');
-    expect(cells(html)[0]).toHaveLength(4);
+    expect(cells(html)[0]).toHaveLength(5);
   });
 
   test('says nothing of them when none are listed', async () => {

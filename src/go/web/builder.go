@@ -247,7 +247,7 @@ func builderNotAllowed(actor builderActor, action string) *weberror.WebError {
 // builderNotFound returns the 404 for a missing resource, and for a config
 // the caller may not read. Thus the client cannot tell the two apart.
 func builderNotFound(kind, name string) *weberror.WebError {
-	return weberror.NewWebError(nil, "phenix cannot find %s %s", kind, name).
+	return weberror.NewWebError(nil, "%s %s not found", kind, name).
 		SetStatus(http.StatusNotFound)
 }
 
@@ -377,7 +377,7 @@ func builderWarnCleanup(w http.ResponseWriter, err error, operation, user string
 
 	w.Header().Add(
 		"Warning",
-		fmt.Sprintf("199 phenix %q", operation+" succeeded, but phenix could not remove the superseded content"),
+		fmt.Sprintf("199 phenix %q", operation+" succeeded, but the server could not remove the superseded content"),
 	)
 }
 

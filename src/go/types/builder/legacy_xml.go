@@ -193,7 +193,7 @@ func DecodeLegacy(content []byte) (*LegacyDiagram, error) {
 		case xml.Directive:
 			return nil, legacyRefusal(
 				LegacyDoctype,
-				"the legacy diagram has a DOCTYPE or entity declaration, which the Builder does not accept",
+				"a legacy diagram cannot have a DOCTYPE or entity declaration",
 			)
 		case xml.StartElement:
 			depth++

@@ -136,11 +136,9 @@
     const creatable = props.dependencies.some(canCreate);
 
     return [
-      `The diagram needs ${count(all, 'item')}. ${missing} of them ${missing === 1 ? 'is' : 'are'} missing on this server.`,
-      creatable
-        ? 'Tick each missing config that the package carries to create it on this server.'
-        : '',
-      'The Builder does not replace anything on the server.',
+      `The diagram needs ${count(all, 'item')}. ${missing} ${missing === 1 ? 'is' : 'are'} missing on this server.`,
+      creatable ? 'Select the configs to create.' : '',
+      'Nothing on the server is replaced.',
     ]
       .filter(Boolean)
       .join(' ');

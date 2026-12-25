@@ -683,13 +683,13 @@ export function tabsNotice(state) {
     const what =
       pending === 0
         ? `, where all changes are saved`
-        : `, which ${open.length === 1 ? 'has' : 'have'} ${count(pending, 'change')} not saved yet`;
+        : `, which ${open.length === 1 ? 'has' : 'have'} ${count(pending, 'unsaved change')}`;
 
     parts.push(
       `This draft is also open in ${where}${what}.`,
       open.length === 1
-        ? 'If you change this draft in both tabs, Builder cannot keep both sets of changes.'
-        : 'If you change this draft in more than one tab, Builder cannot keep all of the changes.',
+        ? 'If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.'
+        : 'If more than one tab has unsaved changes, you choose which to save, and the others become new drafts.',
     );
   }
 
@@ -697,19 +697,19 @@ export function tabsNotice(state) {
     const pending = saving.reduce((sum, peer) => sum + peer.pending, 0);
 
     parts.push(
-      `${saving.length === 1 ? 'Another tab has' : `${saving.length} other tabs have`} ${count(pending, 'change')} to this draft not saved yet.`,
+      `${saving.length === 1 ? 'Another tab has' : `${saving.length} other tabs have`} ${count(pending, 'unsaved change')} to this draft.`,
     );
   }
 
   if (closedChanges > 0) {
     parts.push(
-      `A closed tab left ${count(closedChanges, 'change')} to this draft that ${closedChanges === 1 ? 'is' : 'are'} not saved yet.`,
+      `A closed tab left ${count(closedChanges, 'unsaved change')} to this draft.`,
     );
   }
 
   if (state?.heldForTabs && state.pending > 0) {
     parts.push(
-      `Builder does not send your ${count(state.pending, 'change')} here until you choose which to save.`,
+      `Your ${count(state.pending, 'change')} here ${state.pending === 1 ? 'is' : 'are'} not saved until you choose which to save.`,
     );
   }
 

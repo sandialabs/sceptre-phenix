@@ -15,9 +15,9 @@ are covered in [Templates and Icons](templates.md).
 
 The `Drafts` tab lists every user's drafts, most recently changed first, and
 any Builder user can open, change and delete any of them. `Publish` on a card
-opens the `Publish diagram` dialog without the editor (see
+opens the `Publish Diagram` dialog without the editor (see
 [Publishing from the drafts page](details/drafts.md#publishing-from-the-drafts-page)).
-To find a draft, type part of its name or a user name in `Filter drafts`.
+To find a draft, type part of its name or a user name in `Filter Drafts`.
 
 ## Create a Draft
 
@@ -72,7 +72,7 @@ snapshots, newest first, with `Current` marking the one you're on.
 To go back, click `Restore` on an earlier snapshot. The newer snapshots
 stay, and a notice above the toolbar says how many your next change will
 delete. `Return to latest` goes back to the newest one, and
-`Save newer history as a new draft` copies it to a new draft.
+`Save the latest snapshot as a new draft` copies it to a new draft.
 
 !!! warning
     A change after a restore or an undo deletes all newer snapshots,

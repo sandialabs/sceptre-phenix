@@ -495,7 +495,7 @@ describe('the validation of a layer set', () => {
 
   test('a name or a description reads as a sentence for the editor', () => {
     expect(layerSetNameProblem('Plant')).toBe('');
-    expect(layerSetNameProblem('')).toBe('Type a name for the layer set.');
+    expect(layerSetNameProblem('')).toBe('Enter a name for the layer set.');
     expect(layerSetNameProblem('', { required: false })).toBe('');
     expect(layerSetNameProblem('a'.repeat(129))).toMatch(/at most 128 bytes/);
     expect(layerSetNameProblem('a\tb')).toMatch(/control characters/);
@@ -562,7 +562,7 @@ describe('layer set files', () => {
     expect(layerSetFileName('Purdue Model')).toBe('purdue-model.layers.yaml');
     expect(layerSetFileName('..')).toBe('layer-set.layers.yaml');
     expect(downloadedMessage('a.layers.yaml', 7, { missing: ['x'] })).toBe(
-      "Downloaded 7 layers to a.layers.yaml. It does not carry the custom icon x, which the server's icon library does not have.",
+      "Downloaded 7 layers to a.layers.yaml. It does not carry the custom icon x, because the server's icon library does not have it.",
     );
   });
 

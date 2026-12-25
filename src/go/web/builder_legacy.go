@@ -237,7 +237,7 @@ func (b *builderAPI) convertLegacyTopology(
 	switch {
 	case config.Kind != builderKindTopology:
 		return nil, nil, nil, builderLegacyRefusal(
-			"only a Topology config can hold a legacy Builder diagram, not a %s config", config.Kind,
+			"only a Topology config can have a legacy Builder diagram, not a %s config", config.Kind,
 		)
 	case !bdoc.HasLegacyDiagram(*config):
 		return nil, nil, nil, builderLegacyRefusal(
