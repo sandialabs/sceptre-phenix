@@ -432,8 +432,10 @@ For each VM with an `os_type` of `linux` and at least one serial interface, the
 app generates a script that starts a `socat` process for each serial interface.
 The process creates a pseudo-terminal at the `device` path of the interface, at
 its `baud_rate`, and carries the serial traffic over UDP multicast on its
-`udp_port`. The script also adds a route for multicast traffic through the
-address of the interface.
+`udp_port`. Each `socat` process sends on its own interface, so a VM can have
+serial interfaces on more than one VLAN. Give each serial interface on a VM its
+own `udp_port`. The script also adds a route for other multicast traffic through
+the address of each serial interface.
 
 The app adds the script to the VM as a disk injection at
 `/etc/phenix/serial-startup.bash`, along with the `serial-startup.service`
