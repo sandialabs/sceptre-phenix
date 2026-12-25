@@ -321,7 +321,7 @@ func TestValidateTemplates(t *testing.T) {
 				return withTemplates(t, slices.Concat(most, []builder.Template{sampleTemplate()})...)
 			},
 			wantPath: "templates",
-			wantMsg:  "a document can have at most 50 templates, not 51",
+			wantMsg:  "a diagram can have at most 50 templates, not 51",
 		},
 		{
 			name: "an id that is no UUID",

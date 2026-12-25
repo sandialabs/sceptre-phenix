@@ -7,8 +7,7 @@ import { getControlPath } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
 
 import { drawnColor } from '@/builder/colors.js';
-import { itemNoun } from '@/builder/form-validator.js';
-import { lowerFirst } from '@/builder/text.js';
+import { inSentence, itemNoun } from '@/builder/form-validator.js';
 
 // Provided by BuilderInspector: announces a message in the Builder's live
 // region. Renderers rendered anywhere else do nothing.
@@ -288,13 +287,11 @@ const WHOLE_TEXT = /^\s*[-+]?\d+\s*$/;
  * fraction in a whole-number field (parseInt read 1.5 as 1).
  */
 export function readNumberText(text, whole) {
-  const typed = String(text ?? '');
-
-  if (!NUMBER_TEXT.test(typed)) {
+  if (!NUMBER_TEXT.test(text)) {
     return undefined;
   }
 
-  return whole && !WHOLE_TEXT.test(typed) ? NaN : Number(typed);
+  return whole && !WHOLE_TEXT.test(text) ? NaN : Number(text);
 }
 
 // The alternatives of a field, with those of nested oneOf and anyOf
@@ -405,9 +402,7 @@ export function useInspectorSuggestions() {
  * it first, each group in alphabetical order.
  */
 export function suggestionsFor(values, text, limit = 50) {
-  const wanted = String(text ?? '')
-    .trim()
-    .toLowerCase();
+  const wanted = String(text).trim().toLowerCase();
   const starting = [];
   const containing = [];
 
@@ -483,7 +478,7 @@ export function valueText(value) {
     return readValue(value) === value ? value : JSON.stringify(value);
   }
 
-  return JSON.stringify(value ?? null);
+  return JSON.stringify(value);
 }
 
 /**
@@ -513,15 +508,14 @@ const COMBINATORS = ['oneOf', 'anyOf', 'allOf'];
  * alternatives.
  */
 function useOwnErrors(control) {
-  const jsonforms = useJsonForms(true);
+  const jsonforms = useJsonForms();
 
   return computed(() => {
-    const core = jsonforms?.core;
-    const translate = jsonforms?.i18n?.translateError;
+    const { core, i18n } = jsonforms;
 
     // An alternative of the wrong type says least: a number below Memory's
     // minimum is not text either.
-    return [...(core?.errors || []), ...(core?.additionalErrors || [])]
+    return [...core.errors, ...core.additionalErrors]
       .filter(
         (error) =>
           !COMBINATORS.includes(error.keyword) &&
@@ -529,20 +523,19 @@ function useOwnErrors(control) {
       )
       .sort((a, b) => (a.keyword === 'type') - (b.keyword === 'type'))
       .map((error) =>
-        translate
-          ? translate(error, jsonforms.i18n.translate, control.value.uischema)
-          : error.message,
+        i18n.translateError(error, i18n.translate, control.value.uischema),
       );
   });
 }
 
 /**
  * Wraps a JSON Forms control binding with ids and ARIA attributes for its
- * input. `adapt` reads the new value from the element that fired `change`.
+ * input. `adapt` reads the new value from the element that fired `change`. A
+ * control that does not use `onChange` needs none.
  */
 export function useInspectorControl(
   input,
-  adapt = (target) => target.value,
+  adapt,
   { ownErrors = false, fallback, moreWarnings } = {},
 ) {
   const { control } = input;
@@ -550,7 +543,7 @@ export function useInspectorControl(
   const ids = computed(() => {
     // JSON Forms assigns ids when the control mounts. Server rendering has
     // none, so this uses the data path.
-    const base = control.value.id || `field-${control.value.path || 'root'}`;
+    const base = control.value.id || `field-${control.value.path}`;
 
     return {
       input: `${base}-input`,
@@ -601,9 +594,7 @@ export function useInspectorControl(
 
   // InspectorField shows the note under the input, as `note`.
   const note = useFieldNote(control);
-  const reset = fallback
-    ? useDefaultReset(input, { fallback, locked })
-    : { resettable: computed(() => undefined), resetDefault: () => {} };
+  const reset = fallback && useDefaultReset(input, { fallback, locked });
 
   const inputAttrs = computed(() => {
     const describedBy = [
@@ -641,9 +632,8 @@ export function useInspectorControl(
     locked,
     changed,
     note,
-    resettable: reset.resettable,
-    resetDefault: reset.resetDefault,
     onChange,
+    ...reset,
   };
 }
 
@@ -703,7 +693,7 @@ export function useDefaultReset(input, { fallback, locked }) {
 export function useListControl(control, fallbackLabel) {
   const label = computed(() => control.value.label || fallbackLabel);
   const noun = computed(() => itemNoun(label.value));
-  const plural = computed(() => lowerFirst(label.value));
+  const plural = computed(() => inSentence(label.value));
   const baseId = computed(
     () => control.value.id || `field-${control.value.path}`,
   );

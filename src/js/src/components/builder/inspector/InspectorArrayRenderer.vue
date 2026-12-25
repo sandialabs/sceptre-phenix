@@ -4,7 +4,6 @@
 -->
 <template>
   <fieldset
-    v-if="control.visible"
     ref="root"
     class="array-list"
     :class="{ 'array-list--collapsed': collapsed }"
@@ -248,7 +247,7 @@
   );
 
   const primitiveItems = computed(() => {
-    const schema = control.value.schema || {};
+    const { schema } = control.value;
 
     return (
       !schema.oneOf &&
@@ -339,16 +338,12 @@
   function insert(index) {
     const item = insertedAfter(index);
 
-    if (item === undefined || !dispatch) {
-      return;
-    }
-
     collapse.inserted(control.value.path, index + 1);
     dispatch(
       Actions.update(control.value.path, (list) => [
-        ...(list || []).slice(0, index + 1),
+        ...list.slice(0, index + 1),
         item,
-        ...(list || []).slice(index + 1),
+        ...list.slice(index + 1),
       ]),
     );
     announce(`Added ${itemName(index + 1)}.`);

@@ -97,7 +97,9 @@
 
     start = null;
 
-    if (!from || !canvas) {
+    // Two fingers on two handles begin twice, and the first end was the one
+    // that counts.
+    if (!from) {
       return;
     }
 

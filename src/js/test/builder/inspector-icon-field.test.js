@@ -1,21 +1,32 @@
 // @vitest-environment happy-dom
 // The Icon field's menu, mounted and used with the pointer and the keys: the
-// built-in icons and Custom icon…, which opens the Custom icons dialog
+// built-in icons and Custom icon…, which opens the Custom Icons dialog
 // (InspectorIconControl and BuilderMenuButton). Its markup is in
 // inspector-render.test.js.
 
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 
 import { isIconKey } from '@/builder/catalog.js';
 import { ICON_ORDER, iconLabel } from '@/builder/iconLabels.js';
+import { iconLibrary } from '@/builder/iconLibrary.js';
 import { addNode, findNode, updateNode } from '@/builder/model.js';
 
 import { sampleDocument } from './fixtures.js';
-import { mountInspector } from './inspector-mount.js';
+import {
+  fieldAt,
+  mountControl,
+  mountInspector,
+  submitWithEnter,
+} from './inspector-mount.js';
 import { ICON_DATA } from './png.js';
 
 const offered = ICON_ORDER.filter(isIconKey);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  Object.assign(iconLibrary.state, { status: 'idle', icons: [] });
+});
 
 // The Inspector on the sample's alpha device, or on what `change` selects.
 async function openIconField({ change, readOnly = false } = {}) {
@@ -158,13 +169,24 @@ describe('the Icon field’s menu', () => {
     await field.item('custom-icon').trigger('click');
     await flushPromises();
 
-    const dialog = field.wrapper.get('[data-testid="icon-dialog"]');
+    const dialog = () => field.wrapper.get('[data-testid="icon-dialog"]');
+    const use = async (name) => {
+      await dialog()
+        .get(`[data-icon="${name}"] [data-testid="icon-use"]`)
+        .trigger('click');
+      await flushPromises();
+    };
+    const steps = field.store.history.entries.length;
 
-    expect(dialog.element.open).toBe(true);
-    await dialog
-      .get('[data-icon="rtu"] [data-testid="icon-use"]')
-      .trigger('click');
+    expect(dialog().element.open).toBe(true);
+    // The icon in use already makes no edit.
+    await use('plc');
+    expect(field.store.history.entries).toHaveLength(steps);
+
+    await field.button.trigger('click');
+    await field.item('custom-icon').trigger('click');
     await flushPromises();
+    await use('rtu');
 
     expect(field.wrapper.find('[data-testid="icon-dialog"]').exists()).toBe(
       false,
@@ -185,6 +207,35 @@ describe('the Icon field’s menu', () => {
     await flushPromises();
     expect(field.node().device.iconKey).toBe('firewall');
     expect(document.activeElement).toBe(field.button.element);
+  });
+
+  // The dialog is in the Inspector's form, which its own forms submit through.
+  test('a form of the Custom Icons dialog does not apply the edits of the Inspector', async () => {
+    const icon = { name: 'pump', data: ICON_DATA, canRename: true };
+
+    vi.spyOn(iconLibrary, 'load').mockImplementation(async () => {
+      Object.assign(iconLibrary.state, { status: 'ready', icons: [icon] });
+    });
+
+    const { wrapper, button, item, node } = await openIconField();
+    const get = (testid) => wrapper.get(`[data-testid="${testid}"]`);
+    const description = fieldAt(wrapper, 'spec.general.description');
+
+    await description.setValue('Edited');
+    await button.trigger('click');
+    await item('custom-icon').trigger('click');
+    await flushPromises();
+    await wrapper.get('[aria-label="Rename pump"]').trigger('click');
+    await get('icon-rename-name').setValue('..');
+    get('icon-rename-form').element.requestSubmit(
+      get('icon-rename-submit').element,
+    );
+    await flushPromises();
+    expect(get('icon-error').text()).toContain('Enter a name');
+    expect(node().device.spec.general.description).not.toBe('Edited');
+
+    await submitWithEnter(wrapper, description);
+    expect(node().device.spec.general.description).toBe('Edited');
   });
 
   test('a custom icon in use is the one checked, named under Custom icon…', async () => {
@@ -213,5 +264,50 @@ describe('the Icon field’s menu', () => {
 
     expect(field.menu().exists()).toBe(false);
     expect(field.button.attributes('aria-expanded')).toBe('false');
+  });
+
+  test('Go to a check about the icon focuses its button', async () => {
+    const field = await openIconField({ change: withCustomIcon });
+
+    expect(
+      field.store.goToIssue({
+        code: 'icon.missing',
+        path: 'nodes[1].device.icon',
+        field: 'icon',
+        message: 'the icon is not in the diagram',
+        nodeId: field.node().id,
+      }),
+    ).toBe(true);
+    await flushPromises();
+    expect(document.activeElement).toBe(field.button.element);
+  });
+
+  // As in a form whose schema comes from a newer server.
+  test('alone, with no list of icons, it offers a custom icon only, and finds none', async () => {
+    const open = async (data) => {
+      const { wrapper } = await mountControl({
+        schema: {
+          type: 'object',
+          properties: { iconKey: { type: 'string', title: 'Icon' } },
+        },
+        data,
+      });
+      const button = wrapper.get('[data-testid="inspector-icon"]');
+
+      await button.trigger('click');
+
+      return {
+        wrapper,
+        name: button.text(),
+        items: wrapper.findAll('[role="menuitemradio"]'),
+      };
+    };
+    const unset = await open({});
+
+    expect(unset.name).toBe('Default');
+    expect(unset.items.map((item) => item.text())).toEqual(['Custom icon…']);
+    expect((await open({ icon: 'plc' })).name).toBe(
+      'plc (custom icon not found: the node shows its built-in icon)',
+    );
   });
 });

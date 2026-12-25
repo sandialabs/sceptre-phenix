@@ -26,17 +26,17 @@ const PASTE_OFFSET = { x: 40, y: 40 };
 // Why Duplicate does nothing for a selection with no node in it: a copy
 // holds a connection only with both of its nodes (see copySelection).
 export const DUPLICATE_NEEDS_NODES =
-  'Select the nodes to duplicate. A copy holds a connection only with both of its nodes.';
+  'Select the nodes to duplicate. A connection is copied only with both of its nodes.';
 
 /** Builds a self-contained clipboard payload from a selection. */
-export function copySelection(doc, selection = {}) {
-  const ids = new Set(selection.nodes || []);
+export function copySelection(doc, selection) {
+  const ids = new Set(selection.nodes);
 
   // Pull in children of selected groups so pasting a group keeps its members.
   let changed = true;
   while (changed) {
     changed = false;
-    (doc.nodes || []).forEach((node) => {
+    doc.nodes.forEach((node) => {
       if (node.parentId && ids.has(node.parentId) && !ids.has(node.id)) {
         ids.add(node.id);
         changed = true;
@@ -44,22 +44,19 @@ export function copySelection(doc, selection = {}) {
     });
   }
 
-  const nodes = (doc.nodes || [])
-    .filter((node) => ids.has(node.id))
-    .map(deepCopy);
+  const nodes = doc.nodes.filter((node) => ids.has(node.id)).map(deepCopy);
 
-  const edges = (doc.edges || [])
+  const edges = doc.edges
     .filter((edge) => ids.has(edge.sourceNodeId) && ids.has(edge.targetNodeId))
     .map(deepCopy);
 
   const networkIds = new Set(
     nodes
       .filter((node) => node.kind === 'switch')
-      .map((node) => node.switch?.networkId)
-      .filter(Boolean),
+      .map((node) => node.switch.networkId),
   );
 
-  const networks = (doc.networks || [])
+  const networks = doc.networks
     .filter((network) => networkIds.has(network.id))
     .map(deepCopy);
 
@@ -100,13 +97,11 @@ function withCopies(doc, icons) {
   return added ? { ...doc, icons: carried } : doc;
 }
 
-function resolveNetwork(doc, payloadNetwork, networkId) {
-  if (findNetwork(doc, networkId)) {
-    return { doc, networkId };
-  }
-
-  if (!payloadNetwork) {
-    return { doc, networkId: null };
+// The network of a pasted switch: the same one, else the one of its name,
+// else a copy of it.
+function resolveNetwork(doc, payloadNetwork) {
+  if (findNetwork(doc, payloadNetwork.id)) {
+    return { doc, networkId: payloadNetwork.id };
   }
 
   const existing = networkByName(doc, payloadNetwork.name);
@@ -141,7 +136,7 @@ const MAX_CASCADE = 100;
 function cascadeOffset(doc, nodes) {
   const spot = (node, x = 0, y = 0) =>
     `${node.kind}@${node.position.x + x},${node.position.y + y}`;
-  const taken = new Set((doc.nodes || []).map((node) => spot(node)));
+  const taken = new Set(doc.nodes.map((node) => spot(node)));
 
   for (let step = 1; step < MAX_CASCADE; step += 1) {
     const x = PASTE_OFFSET.x * step;
@@ -202,20 +197,17 @@ export function pasteClipboard(doc, payload, options = {}) {
       init.look = lookOf(node.device);
       init.hideDescription = node.device?.hideDescription;
       init.layer = node.device?.layer;
-      init.interfaces = (node.device?.interfaces || []).map((handle) => ({
-        name: handle.name,
-      }));
+      init.interfaces = deviceHandles(node).map(({ name }) => ({ name }));
     }
 
     if (node.kind === 'switch') {
-      const network = (payload.networks || []).find(
-        (entry) => entry.id === node.switch?.networkId,
+      const network = payload.networks.find(
+        (entry) => entry.id === node.switch.networkId,
       );
-      const resolved = resolveNetwork(next, network, node.switch?.networkId);
+      const resolved = resolveNetwork(next, network);
 
       next = resolved.doc;
       init.networkId = resolved.networkId;
-      init.networkName = network?.name;
       init.outlineColor = node.switch?.outlineColor;
       init.fillColor = node.switch?.fillColor;
       init.iconSize = node.switch?.iconSize;
@@ -250,12 +242,11 @@ export function pasteClipboard(doc, payload, options = {}) {
     next = added.doc;
     nodeIds.set(node.id, added.node.id);
 
-    (node.device?.interfaces || []).forEach((handle, index) => {
-      const copied = added.node.device?.interfaces?.[index];
+    // addNode makes one interface for each it is given, in their order.
+    const copies = deviceHandles(added.node);
 
-      if (copied) {
-        handleIds.set(handle.id, copied.id);
-      }
+    deviceHandles(node).forEach((handle, index) => {
+      handleIds.set(handle.id, copies[index].id);
     });
   });
 
@@ -273,19 +264,13 @@ export function pasteClipboard(doc, payload, options = {}) {
     }),
   };
 
-  (payload.edges || []).forEach((edge) => {
-    const sourceNodeId = nodeIds.get(edge.sourceNodeId);
-    const targetNodeId = nodeIds.get(edge.targetNodeId);
-
-    if (!sourceNodeId || !targetNodeId) {
-      return;
-    }
-
+  // copySelection takes a connection only with both of its nodes.
+  payload.edges.forEach((edge) => {
     const result = connect(
       next,
       {
-        sourceNodeId,
-        targetNodeId,
+        sourceNodeId: nodeIds.get(edge.sourceNodeId),
+        targetNodeId: nodeIds.get(edge.targetNodeId),
         sourceHandleId: handleIds.get(edge.sourceHandleId),
         targetHandleId: handleIds.get(edge.targetHandleId),
         label: edge.label,

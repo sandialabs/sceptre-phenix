@@ -63,7 +63,7 @@ function refusal(status, message, code = undefined) {
 const draftLimit = () =>
   refusal(
     413,
-    'the server holds 2000 drafts, the most it can hold. Delete drafts, or run Clean up in the Builder settings',
+    'the server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder Settings',
     'draft.limit',
   );
 
@@ -143,12 +143,44 @@ describe('Duplicate draft', () => {
     expect(api.createDraft.mock.calls[0][0].title).toBe('Edited lab (copy)');
   });
 
+  test('names the copy of a nameless diagram apart from drafts listed by title or name', async () => {
+    api.listDrafts.mockResolvedValueOnce({
+      all: [
+        { id: 'd2', title: 'Untitled diagram (copy)' },
+        { id: 'd3', name: 'Untitled diagram (copy 2)' },
+      ],
+      published: [],
+      damaged: [],
+    });
+    served.metadata.name = '';
+    await store.duplicateDraft({ id: 'd1' });
+
+    expect(api.createDraft.mock.calls[0][0].title).toBe(
+      'Untitled diagram (copy 3)',
+    );
+    expect(store.announcement).toBe(
+      'Duplicated draft Untitled diagram as Untitled diagram (copy 3).',
+    );
+  });
+
+  test('says why an open diagram with errors is not copied, and keeps it open', async () => {
+    store.setDocument(importedDiagram());
+    store.updateNetwork(store.doc.networks[0].id, { name: '' });
+
+    const before = store.doc;
+
+    expect(
+      await store.duplicateDraft({ id: 'd1', document: store.doc }),
+    ).toBeNull();
+    expect(store.error).not.toBe('');
+    expect(store.doc).toBe(before);
+    expect(api.createDraft).not.toHaveBeenCalled();
+  });
+
   test('says why a draft that cannot be read is not copied, and changes nothing', async () => {
     const before = store.doc;
 
-    api.getDraft.mockRejectedValueOnce(
-      refusal(404, 'phenix cannot find draft d1'),
-    );
+    api.getDraft.mockRejectedValueOnce(refusal(404, 'draft d1 not found'));
 
     expect(await store.duplicateDraft({ id: 'd1' })).toBeNull();
     expect(store.error).toMatch(/^Could not read the draft to copy\./);
@@ -161,7 +193,7 @@ describe('Duplicate draft', () => {
 
     expect(await store.duplicateDraft({ id: 'd1' })).toBeNull();
     expect(store.error).toBe(
-      'Could not create the draft. The server holds 2000 drafts, the most it can hold. Delete drafts, or run Clean up in the Builder settings.',
+      'Could not create the draft. The server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder Settings.',
     );
   });
 
@@ -188,7 +220,7 @@ describe('Duplicate draft', () => {
       await store.duplicateDraft({ id: 'd1', document: store.doc }),
     ).toBeNull();
     expect(store.error).toBe(
-      'Could not create the draft. The server holds 2000 drafts, the most it can hold. Delete drafts, or run Clean up in the Builder settings.',
+      'Could not create the draft. The server can have at most 2000 drafts. Delete drafts, or select Clean up in Builder Settings.',
     );
     expect(store.doc).toBe(doc);
     expect(store.draftId).toBe('d1');

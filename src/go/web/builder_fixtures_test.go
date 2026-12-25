@@ -3,11 +3,13 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"phenix/api/config"
 	"phenix/api/disk"
 	"phenix/store"
+	"phenix/store/recordtest/memrecord"
 	"phenix/store/storetest"
 	bdoc "phenix/types/builder"
 	v1 "phenix/types/version/v1"
@@ -40,6 +43,61 @@ func builderRole(policies ...*v1.PolicySpec) *rbac.Role {
 // nonBuilderRole returns a role holding exactly the given policies.
 func nonBuilderRole(policies ...*v1.PolicySpec) *rbac.Role {
 	return &rbac.Role{Spec: &v1.RoleSpec{Name: "test", Policies: policies}}
+}
+
+// builderRecords is the record store of a harness. When set, beforeRead runs
+// before each read outside a transaction, and its error fails the read.
+type builderRecords struct {
+	*memrecord.Store
+
+	beforeRead func(namespace, key string) error
+}
+
+// errBuilderRecordsDown is why a read or a write of a failing store fails.
+var errBuilderRecordsDown = errors.New("the record store is down")
+
+func (r *builderRecords) read(namespace, key string) error {
+	if r.beforeRead == nil {
+		return nil
+	}
+
+	return r.beforeRead(namespace, key)
+}
+
+func (r *builderRecords) ListRecords(namespace, prefix string) (store.Records, error) {
+	if err := r.read(namespace, prefix); err != nil {
+		return nil, err
+	}
+
+	return r.Store.ListRecords(namespace, prefix) //nolint:wrapcheck // the wrapped store's answer
+}
+
+func (r *builderRecords) ListRecordKeys(namespace, prefix string) ([]string, error) {
+	if err := r.read(namespace, prefix); err != nil {
+		return nil, err
+	}
+
+	return r.Store.ListRecordKeys(namespace, prefix) //nolint:wrapcheck // the wrapped store's answer
+}
+
+func (r *builderRecords) GetRecord(namespace, key string) (store.Record, error) {
+	if err := r.read(namespace, key); err != nil {
+		return store.Record{}, err
+	}
+
+	return r.Store.GetRecord(namespace, key) //nolint:wrapcheck // the wrapped store's answer
+}
+
+// builderRecordsDown returns a hook of the harness's store that fails each
+// call whose namespace and key start with at ("" is every call).
+func builderRecordsDown(at string) func(namespace, key string) error {
+	return func(namespace, key string) error {
+		if strings.HasPrefix(namespace+" "+key, at) {
+			return errBuilderRecordsDown
+		}
+
+		return nil
+	}
 }
 
 // builderPolicy returns one policy.
@@ -458,10 +516,7 @@ func builderPublish(t *testing.T, harness *builderHarness, target string) *bapi.
 
 	document := builderPutDocument(t, harness, builderKindTopology, target, target)
 
-	reference, err := document.Reference().EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference returned error: %v", err)
-	}
+	reference := document.Reference().EncodeReference()
 
 	config := builderConfig(t, builderKindTopology, target)
 	config.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: reference}

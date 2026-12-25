@@ -43,6 +43,7 @@ import {
 } from '@/builder/templateFile.js';
 import {
   PRELOADED_GROUP_LABEL,
+  collectionNames,
   paletteTemplateGroups,
   preloadedGroupLabel,
   showChoices,
@@ -193,14 +194,13 @@ describe('the server’s collections', () => {
       ['library', 'Library'],
       ['preloaded:server-a', 'Server: NLR Node Templates'],
       ['preloaded:server-b', 'Server: Sandia Node Templates'],
-      ['builtin', 'Built-in'],
+      ['builtin', 'Built-In'],
     ]);
     expect(groups[1].entries[0]).toMatchObject({
       key: 'preloaded:server-t1',
       source: 'preloaded',
       testid: 'palette-template-preloaded-server-t1',
-      description:
-        'From the server collection NLR Node Templates, which is read only.',
+      description: 'From the read-only server collection NLR Node Templates.',
     });
     expect(preloadedGroupLabel('')).toBe(PRELOADED_GROUP_LABEL);
     expect(templateByKey(null, 'preloaded:server-t3', library).id).toBe(
@@ -230,8 +230,30 @@ describe('the server’s collections', () => {
       'plc',
     ]);
     expect(templateOrigin(shown.templates[0])).toBe(
-      'Read from a template file on the phenix server',
+      'Read from a template file on the phēnix server.',
     );
+  });
+
+  test('a collection without a name or templates, and a template listed twice', async () => {
+    const template = listed('server-t1', { source: 'preloaded' });
+    const library = libraryOf({
+      templates: [template, { ...template }],
+      collections: [
+        { source: 'preloaded', id: 'a', name: '', templateIds: ['server-t1'] },
+        { source: 'preloaded', id: 'b', name: 'B' },
+      ],
+    });
+
+    delete library.collections[1].templateIds;
+
+    const [server] = paletteTemplateGroups(createDocument(), library);
+
+    expect(server.label).toBe('Server');
+    expect(server.entries.map(({ description }) => description)).toEqual([
+      'From a read-only server collection.',
+    ]);
+    expect(shownList(library, 'preloaded:b').templates).toEqual([]);
+    expect(collectionNames(library, template)).toEqual(['']);
   });
 });
 
@@ -321,7 +343,28 @@ describe('exporting templates', () => {
     );
 
     expect(message).toBe(
-      "Downloaded 1 template to plc.templates.yaml. It does not carry the custom icon gone, which the server's icon library does not have.",
+      "Downloaded 1 template to plc.templates.yaml. It does not carry the custom icon gone, because the server's icon library does not have it.",
+    );
+
+    // More icons than a file carries, and two the library lacks.
+    const many = Array.from({ length: 53 }, (_, i) => {
+      const template = listed(`t${i}`);
+
+      template.device.icon = `icon-${i}`;
+
+      return template;
+    });
+    const icons = Object.fromEntries(
+      many.slice(2).map(({ device }) => [device.icon, ICON_DATA]),
+    );
+
+    expect(
+      exportTemplateFile(
+        { name: 'Many', templates: many },
+        { library: fakeLibrary(icons), saveAs: () => {}, BlobCtor: class {} },
+      ).message,
+    ).toBe(
+      "Downloaded 53 templates to many.templates.yaml. It does not carry the custom icons icon-0 and icon-1, because the server's icon library does not have them. It carries at most 50 custom icons, so it does not carry icon-52.",
     );
   });
 
@@ -359,7 +402,7 @@ describe('exporting templates', () => {
       'Plc (4)',
     ]);
     expect(result.message).toBe(
-      'Downloaded 4 templates to plant.templates.yaml. The templates of a file need different names, ignoring case. Thus the file holds "plc" as "plc (3)" and " Plc " as "Plc (4)".',
+      'Downloaded 4 templates to plant.templates.yaml. Renamed "plc" to "plc (3)" and " Plc " to "Plc (4)" in the file, because the template names of a file must differ, ignoring case.',
     );
     expect(parseTemplateFile(saved.blob.text)).toEqual({
       ok: true,
@@ -462,6 +505,7 @@ describe('exporting templates', () => {
     );
     expect(templateFileName('..hidden')).toBe('hidden.templates.yaml');
     expect(templateFileName('  ')).toBe('node-templates.templates.yaml');
+    expect(templateFileName('')).toBe('node-templates.templates.yaml');
     expect(templateFileName('Ünïcode')).toBe('n-code.templates.yaml');
   });
 });
@@ -490,7 +534,16 @@ describe('reading a template file', () => {
       issues: [],
     });
     expect(parseTemplateFile('a: &x 1\nb: *x\n').error).toMatch(
-      /^The Builder does not support YAML aliases \(\*name\)/,
+      /^YAML aliases \(\*name\) are not supported\./,
+    );
+    expect(parseTemplateFile('a: [1').error).toMatch(
+      /^The file is neither JSON nor YAML: /,
+    );
+    expect(parseTemplateFile(fileText({ templates: {} })).error).toBe(
+      'This is not a template file. templates: expected a list.',
+    );
+    expect(parseTemplateFile(fileText({ icons: [] })).error).toBe(
+      'This is not a template file. icons: expected an object.',
     );
     expect(parseTemplateFile('[1, 2]').error).toBe(
       'This is not a template file. file: expected an object.',
@@ -579,12 +632,37 @@ describe('reading a template file', () => {
     ]);
   });
 
+  // The server reads a value left out, or null, as an empty one.
+  test('a file may leave out any value, and lists what it needs', () => {
+    const codes = (file) =>
+      parseTemplateFile(JSON.stringify(file)).issues.map(
+        ({ code, path }) => `${code} ${path}`,
+      );
+
+    expect(codes({})).toEqual([
+      'template.file.schema-mismatch $schema',
+      'template.collection-name.required name',
+      'template.file.empty templates',
+    ]);
+    expect(
+      codes({
+        $schema: TEMPLATE_FILE_SCHEMA_URI,
+        name: 'Plant',
+        templates: [{ name: null, device: null }],
+        icons: null,
+      }),
+    ).toEqual([
+      'template.name.required templates[0].name',
+      'template.spec.required templates[0].device.spec',
+    ]);
+  });
+
   test('a file holds one to 200 templates', () => {
     expect(parseTemplateFile(fileText({ templates: [] })).issues).toEqual([
       fileIssue(
         'template.file.empty',
         'templates',
-        'a template file holds at least one template',
+        'a template file needs at least one template',
       ),
     ]);
 
@@ -597,7 +675,7 @@ describe('reading a template file', () => {
       fileIssue(
         'template.file.too-many',
         'templates',
-        'a template file holds at most 200 templates, not 201',
+        'a template file can have at most 200 templates, not 201',
       ),
     ]);
   });
@@ -676,7 +754,7 @@ describe('the collection an import makes', () => {
 
     expect(importProblem({ ...library, limits: { templates: 3 } }, 1)).toBe('');
     expect(importProblem({ ...library, limits: { templates: 3 } }, 2)).toBe(
-      'The library can hold 3 templates. This file would put more than 3 in it. Delete some templates first.',
+      'The library can have at most 3 templates, and this file would exceed that. Delete some templates first.',
     );
     expect(
       importProblem(
@@ -684,7 +762,7 @@ describe('the collection an import makes', () => {
         1,
       ),
     ).toBe(
-      'The library holds 1 collections, which is its limit. Delete a collection first.',
+      'The library can have at most 1 collections. Delete a collection first.',
     );
     expect(importedMessage('Plant', 2)).toBe(
       'Imported 2 templates as collection Plant.',
@@ -755,7 +833,7 @@ describe('importing a template file in the store', () => {
       collection: 'Plant floor (2)',
       templates: 2,
       warnings: [
-        "The server already has an icon named taken that differs from this file's. The imported templates show the server's icon.",
+        "The server has a different icon named taken. The imported templates show the server's icon.",
       ],
     });
     expect(api.createTemplates).toHaveBeenCalledExactlyOnceWith({
@@ -836,7 +914,7 @@ describe('importing a template file in the store', () => {
     // A server collection's name is not one of the library's.
     expect(imported.collection).toBe('Server floor');
     expect(imported.warnings).toEqual([
-      "The Builder could not add custom icon new-icon to the server's icon library: the icon library is full. The imported templates that name it show their built-in icon.",
+      'Could not add custom icon new-icon to the server: the icon library is full. Imported templates that use it show their built-in icon.',
     ]);
     expect(api.createTemplates).toHaveBeenCalledTimes(1);
   });
@@ -953,14 +1031,14 @@ describe('saving a template of the diagram to the library', () => {
         library: refusing,
       }),
     ).toEqual([
-      "The Builder could not add custom icon plc-icon to the server's icon library: the icon library is full. The saved template shows its built-in icon.",
+      'Could not add custom icon plc-icon to the server: the icon library is full. The saved template shows its built-in icon.',
     ]);
     expect(
       await store.saveTemplateToLibrary(diagramTemplate('plc-icon'), {
         library: fakeLibrary({ 'plc-icon': 'other bytes' }),
       }),
     ).toEqual([
-      "The server already has an icon named plc-icon that differs from this diagram's. The saved template shows the server's icon.",
+      "The server has a different icon named plc-icon. The saved template shows the server's icon.",
     ]);
     expect(api.createTemplates).toHaveBeenCalledTimes(2);
   });

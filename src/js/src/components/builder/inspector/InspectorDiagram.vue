@@ -6,7 +6,7 @@
   <inspector-template-links />
 
   <div class="inspector-diagram" data-testid="inspector-icon-size">
-    <h3 id="inspector-icon-size-label">Icon size</h3>
+    <h3 id="inspector-icon-size-label">Icon Size</h3>
     <p v-if="store.readOnly" data-testid="inspector-icon-size-value">
       {{ ICON_SIZE_TITLES[iconSize] }}
     </p>
@@ -30,8 +30,7 @@
       </option>
     </select>
     <p id="inspector-icon-size-help" class="inspector-diagram__none">
-      Devices, switches and groups draw their icons at this size, unless one has
-      a size of its own.
+      For devices, switches and groups that have no size of their own.
     </p>
     <p
       v-if="overrideNote"
@@ -43,7 +42,7 @@
   </div>
 
   <div class="inspector-diagram" data-testid="inspector-grid-size">
-    <h3 id="inspector-grid-size-label">Grid size</h3>
+    <h3 id="inspector-grid-size-label">Grid Size</h3>
     <p v-if="store.readOnly" data-testid="inspector-grid-size-value">
       {{ gridSize }} pixels
     </p>
@@ -75,9 +74,9 @@
       </p>
     </template>
     <p id="inspector-grid-size-help" class="inspector-diagram__none">
-      The distance between the lines of the grid, from {{ MIN_GRID_SIZE }} to
-      {{ MAX_GRID_SIZE }} pixels. When Snap to grid is on in Builder settings,
-      nodes go to this grid.
+      Distance between grid lines, from {{ MIN_GRID_SIZE }} to
+      {{ MAX_GRID_SIZE }} pixels. Nodes snap to this grid while Snap to grid is
+      on.
     </p>
   </div>
 
@@ -250,7 +249,7 @@
         id="inspector-notes-limit"
         class="inspector-diagram__none"
         data-testid="inspector-notes-limit">
-        A diagram holds at most {{ MAX_DIAGRAM_NOTES }} notes.
+        A diagram can have at most {{ MAX_DIAGRAM_NOTES }} notes.
       </p>
     </template>
   </div>
@@ -377,8 +376,8 @@
     const total = effectiveLayers(store.doc).length;
 
     return placeholders
-      ? `This diagram has ${total} placeholder layers, Layer 0 to Layer ${total - 1}. Devices and switches can be at a layer.`
-      : `This diagram has ${count(total, 'layer')}. Devices and switches can be at a layer.`;
+      ? `${total} placeholder layers, Layer 0 to Layer ${total - 1}, for devices and switches.`
+      : `${count(total, 'layer')} for devices and switches.`;
   });
 
   const layerList = computed(() => effectiveLayers(store.doc));
@@ -392,13 +391,13 @@
     switch (status) {
       case 'linked':
       case 'unknown':
-        return `From layer set ${name}, version ${source.version}.`;
+        return `Linked to layer set ${name}, version ${source.version}.`;
       case 'changed':
-        return `From layer set ${name}, version ${source.version}, with changes in this diagram.`;
+        return `Linked to layer set ${name}, version ${source.version}, with changes in this diagram.`;
       case 'update':
         return `Layer set ${name} has a newer version, ${set.version}. This diagram has version ${source.version}.`;
       case 'missing':
-        return `From layer set ${name}, which the server does not have now.`;
+        return `Linked to layer set ${name}, which is not on this server.`;
       default:
         return '';
     }
@@ -479,9 +478,9 @@
 
     return [
       stampRow('created', 'Created', createdBy, createdAt),
-      stampRow('edited', 'Last edited', updatedBy, updatedAt),
+      stampRow('edited', 'Last Edited', updatedBy, updatedAt),
       file
-        ? { id: 'source-file', label: 'Source file', time: '', text: file }
+        ? { id: 'source-file', label: 'Source File', time: '', text: file }
         : null,
     ].filter(Boolean);
   });
@@ -523,9 +522,9 @@
 
   const PROBLEMS = {
     forbidden:
-      'The Builder does not show the apps of this scenario, because your role cannot read it.',
-    missing: 'The server has no scenario of this name.',
-    invalid: 'The server has no scenario of this name.',
+      'Your role cannot read this scenario, so its apps are not shown.',
+    missing: 'This scenario is not on this server.',
+    invalid: 'This scenario is not on this server.',
   };
 
   // Each listed scenario with the apps to list and their counts, or what
@@ -548,7 +547,7 @@
         name,
         apps: [],
         counts: '',
-        note: PROBLEMS[read.problem] || 'The Builder could not read its apps.',
+        note: PROBLEMS[read.problem] || 'Could not read its apps.',
       };
     }),
   );
@@ -598,7 +597,7 @@
       return null;
     }
 
-    return noteProblem(row) ? (row.saved ?? null) : row.text;
+    return noteProblem(row) ? row.saved : row.text;
   }
 
   // The rows follow the diagram's notes. Rows that already put in what the
@@ -677,19 +676,12 @@
   function deleteNote(index) {
     const [removed] = rows.value.splice(index, 1);
 
-    if (removed) {
-      noteBoxes.delete(removed.key);
-    }
-
+    noteBoxes.delete(removed.key);
     writeNotes();
     keepFocus(index);
   }
 
   async function addNote() {
-    if (notesFull.value) {
-      return;
-    }
-
     const row = { key: (nextKey += 1), text: '', saved: null };
 
     rows.value.push(row);
@@ -736,11 +728,8 @@
   }
 
   onMounted(() => {
-    if (typeof ResizeObserver !== 'undefined') {
-      resizing = new ResizeObserver(measure);
-      boxes.forEach((element) => resizing.observe(element));
-    }
-
+    resizing = new ResizeObserver(measure);
+    boxes.forEach((element) => resizing.observe(element));
     measure();
   });
 

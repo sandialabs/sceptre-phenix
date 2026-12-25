@@ -24,7 +24,7 @@ function xmlAttribute(value) {
 }
 
 /** An element for writeElement. An undefined attribute value is not written. */
-export function element(name, attributes = {}, children = []) {
+export function element(name, attributes, children = []) {
   return { name, attributes, children };
 }
 

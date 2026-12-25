@@ -72,5 +72,7 @@ describe("a node's icon", () => {
     expect(nodeIconKey({ kind: 'note' })).toBe('sticky-note');
     expect(nodeIconKey({ kind: 'shape' })).toBe('rectangle');
     expect(nodeIconKey({ kind: 'line' })).toBe('line');
+    // A damaged draft may hold a kind the editor does not know.
+    expect(nodeIconKey({ kind: 'gateway' })).toBe('server');
   });
 });

@@ -309,7 +309,7 @@
       ],
       "error": "scenarios",
       "code": "scenario.list.too-many",
-      "message": "a document can have at most 20 scenarios, not 21"
+      "message": "a diagram can have at most 20 scenarios, not 21"
     },
     {
       "name": "scenario name with every character a config name may use",
@@ -609,7 +609,7 @@
       ],
       "error": "nodes[2].device.includedFrom",
       "code": "device.included-from.no-includes",
-      "message": "device is from included topology \"shared\", but the document includes no topologies"
+      "message": "device is from included topology \"shared\", but the diagram includes no topologies"
     },
     {
       "name": "device included from a topology with whitespace",
@@ -3084,7 +3084,7 @@
       ],
       "error": "icons",
       "code": "icon.list.too-many",
-      "message": "a document can carry at most 50 custom icons, not 51"
+      "message": "there can be at most 50 custom icons, not 51"
     },
     {
       "name": "custom icon of 40960 bytes",
@@ -3572,7 +3572,7 @@
       ],
       "error": "icons",
       "code": "icon.png.invalid",
-      "message": "icon \"icon-70be8a0a\" is not an accepted PNG: the PNG holds a \"tEXt\" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks"
+      "message": "icon \"icon-70be8a0a\" is not an accepted PNG: the PNG has a \"tEXt\" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks"
     },
     {
       "name": "custom icon with an animation chunk",
@@ -3590,7 +3590,7 @@
       ],
       "error": "icons",
       "code": "icon.png.invalid",
-      "message": "icon \"icon-ceed3215\" is not an accepted PNG: the PNG holds a \"acTL\" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks"
+      "message": "icon \"icon-ceed3215\" is not an accepted PNG: the PNG has a \"acTL\" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks"
     },
     {
       "name": "custom icon with a chunk type in lower case",
@@ -3608,7 +3608,7 @@
       ],
       "error": "icons",
       "code": "icon.png.invalid",
-      "message": "icon \"icon-fae1c21a\" is not an accepted PNG: the PNG holds a \"idat\" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks"
+      "message": "icon \"icon-fae1c21a\" is not an accepted PNG: the PNG has a \"idat\" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks"
     },
     {
       "name": "custom icon with alpha and a palette",
@@ -3626,7 +3626,7 @@
       ],
       "error": "icons",
       "code": "icon.png.invalid",
-      "message": "icon \"icon-a613861b\" is not an accepted PNG: the PNG holds a \"PLTE\" chunk, which its color type does not use"
+      "message": "icon \"icon-a613861b\" is not an accepted PNG: the PNG has a \"PLTE\" chunk, which its color type does not use"
     },
     {
       "name": "custom icon in color with a palette",
@@ -3644,7 +3644,7 @@
       ],
       "error": "icons",
       "code": "icon.png.invalid",
-      "message": "icon \"icon-290ab772\" is not an accepted PNG: the PNG holds a \"PLTE\" chunk, which its color type does not use"
+      "message": "icon \"icon-290ab772\" is not an accepted PNG: the PNG has a \"PLTE\" chunk, which its color type does not use"
     },
     {
       "name": "custom icon in grayscale with a palette",
@@ -3662,7 +3662,7 @@
       ],
       "error": "icons",
       "code": "icon.png.invalid",
-      "message": "icon \"icon-eda344e9\" is not an accepted PNG: the PNG holds a \"PLTE\" chunk, which its color type does not use"
+      "message": "icon \"icon-eda344e9\" is not an accepted PNG: the PNG has a \"PLTE\" chunk, which its color type does not use"
     },
     {
       "name": "custom icon with alpha and a transparent color",
@@ -3680,7 +3680,7 @@
       ],
       "error": "icons",
       "code": "icon.png.invalid",
-      "message": "icon \"icon-8856b04c\" is not an accepted PNG: the PNG holds a \"tRNS\" chunk, which its color type does not use"
+      "message": "icon \"icon-8856b04c\" is not an accepted PNG: the PNG has a \"tRNS\" chunk, which its color type does not use"
     },
     {
       "name": "custom icon in grayscale with alpha and a transparent shade",
@@ -3698,7 +3698,7 @@
       ],
       "error": "icons",
       "code": "icon.png.invalid",
-      "message": "icon \"icon-99cdc9a5\" is not an accepted PNG: the PNG holds a \"tRNS\" chunk, which its color type does not use"
+      "message": "icon \"icon-99cdc9a5\" is not an accepted PNG: the PNG has a \"tRNS\" chunk, which its color type does not use"
     },
     {
       "name": "custom icon with bytes after its end",
@@ -6927,7 +6927,7 @@
       ],
       "error": "templates",
       "code": "template.list.too-many",
-      "message": "a document can have at most 50 templates, not 51"
+      "message": "a diagram can have at most 50 templates, not 51"
     },
     {
       "name": "templates that are an object",
@@ -9561,7 +9561,7 @@
       ],
       "error": "metadata.notes",
       "code": "metadata.notes.too-many",
-      "message": "a document can have at most 100 notes, not 101"
+      "message": "a diagram can have at most 100 notes, not 101"
     },
     {
       "name": "a blank note",
@@ -10779,7 +10779,7 @@
       ],
       "error": "layers[0].matchers.general..hostname",
       "code": "layer.matcher-path.invalid",
-      "message": "node matcher field \"general..hostname\" must be keys of letters, digits, \"_\" or \"-\", joined by \".\""
+      "message": "node matcher field \"general..hostname\" must be keys of letters, digits, _ or -, joined by dots"
     },
     {
       "name": "node matcher field with a space",
@@ -12096,6 +12096,102 @@
       "error": "templates[0].device.layer",
       "code": "template.layer.out-of-range",
       "message": "layer must be an integer from 0 to 99"
+    },
+    {
+      "name": "VLAN alias 0",
+      "set": [
+        {
+          "path": [
+            "networks",
+            0,
+            "alias"
+          ],
+          "value": 0
+        }
+      ],
+      "error": "networks[0].alias",
+      "message": "VLAN alias 0 is out of range (1-4094)",
+      "code": "network.alias.out-of-range"
+    },
+    {
+      "name": "network subnet with a negative prefix length",
+      "set": [
+        {
+          "path": [
+            "networks",
+            0,
+            "subnet"
+          ],
+          "value": "10.1.0.0/-1"
+        }
+      ],
+      "error": "networks[0].subnet",
+      "code": "network.subnet.invalid"
+    },
+    {
+      "name": "device included from a topology of a document with no source",
+      "set": [
+        {
+          "path": [
+            "source"
+          ],
+          "delete": true
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "includedFrom"
+          ],
+          "value": "shared"
+        }
+      ],
+      "error": "nodes[2].device.includedFrom",
+      "message": "device is from included topology \"shared\", but the diagram includes no topologies",
+      "code": "device.included-from.no-includes"
+    },
+    {
+      "name": "device included from a topology whose name is a space",
+      "set": [
+        {
+          "path": [
+            "source",
+            "includeTopologies"
+          ],
+          "value": [
+            "shared"
+          ]
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "includedFrom"
+          ],
+          "value": " "
+        }
+      ],
+      "error": "nodes[2].device.includedFrom",
+      "message": "included topology name \" \" must not be blank or contain whitespace",
+      "code": "device.included-from.invalid"
+    },
+    {
+      "name": "connection from a switch to a device without a connection point",
+      "set": [
+        {
+          "path": [
+            "edges",
+            1,
+            "targetHandleId"
+          ],
+          "delete": true
+        }
+      ],
+      "error": "edges[1]",
+      "message": "a connection must join one device interface to one switch",
+      "code": "edge.endpoints.invalid"
     }
   ]
 }

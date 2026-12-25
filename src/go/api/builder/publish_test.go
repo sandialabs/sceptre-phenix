@@ -1,7 +1,10 @@
 package builder
 
 import (
+	"encoding/json"
+	"errors"
 	"maps"
+	"math"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -118,7 +121,7 @@ func TestReplaceLegacyDiagram(t *testing.T) {
 		"a legacy diagram the server cannot read": {
 			annotations: store.Annotations{builder.LegacyXMLAnnotation: "<mxGraphModel", "other": "kept"},
 			want: builder.NewIssue(builder.CodePublishLegacyRemoved, "",
-				"The server could not read the legacy Builder diagram of topology topo. The server removed it."),
+				"The server could not read the legacy Builder diagram of topology topo and removed it."),
 			replaced: true,
 		},
 	}
@@ -145,5 +148,22 @@ func TestReplaceLegacyDiagram(t *testing.T) {
 				t.Errorf("ReplaceLegacyDiagram() annotations mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// TestTopologyHoldsDocumentOfAnUnencodableTopology compares a document with a
+// stored topology that holds a number JSON has no encoding for: whether the
+// document vouches for it is not known, so it is an error.
+func TestTopologyHoldsDocumentOfAnUnencodableTopology(t *testing.T) {
+	t.Parallel()
+
+	topology := &store.Config{
+		Kind: "Topology", Metadata: store.ConfigMetadata{Name: "topo"}, Spec: map[string]any{"weight": math.Inf(1)},
+	}
+
+	var unsupported *json.UnsupportedValueError
+
+	if held, err := TopologyHoldsDocument(testDocument(t, "topo", 0), topology); held || !errors.As(err, &unsupported) {
+		t.Errorf("TopologyHoldsDocument(topology with +Inf) = %t, %v; want false and an unsupported value error", held, err)
 	}
 }

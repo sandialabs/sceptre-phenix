@@ -5,7 +5,6 @@
 -->
 <template>
   <inspector-field
-    v-if="control.visible"
     :control="field"
     :ids="ids"
     :error-text="unreadable || errorText"
@@ -337,8 +336,7 @@
       return;
     }
 
-    const { minimum = -Infinity, maximum = Infinity } =
-      numberSchema.value || {};
+    const { minimum = -Infinity, maximum = Infinity } = numberSchema.value;
     const next = Math.min(Math.max(current + (up ? 1 : -1), minimum), maximum);
 
     event.preventDefault();
@@ -412,7 +410,7 @@
     const mac = randomMac();
 
     if (!mac) {
-      announce('The Builder found no free MAC address. Select Generate again.');
+      announce('Could not find a free MAC address. Try again.');
 
       return;
     }

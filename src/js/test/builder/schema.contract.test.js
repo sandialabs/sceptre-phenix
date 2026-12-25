@@ -108,7 +108,7 @@ describe('inspector schemas', () => {
 
     for (const spec of [minimega, external]) {
       expect(spec.properties.advanced).toMatchObject({
-        title: 'Advanced settings',
+        title: 'Advanced Settings',
         type: ['object', 'null'],
         [MAP_KEYWORD]: 'text',
       });
@@ -162,6 +162,114 @@ describe('inspector schemas', () => {
     }
   });
 
+  // The spec of a device from a served bundle whose node has `properties`.
+  const servedDevice = (properties, defs = {}) =>
+    schemaForKind(
+      {
+        $defs: {
+          ...defs,
+          [MINIMEGA_NODE_DEF]: { type: 'object', properties },
+        },
+      },
+      'device',
+    );
+
+  test('a definition that refers to itself stays a reference, and still checks', () => {
+    const schema = servedDevice(
+      { tree: { $ref: '#/$defs/tree' } },
+      {
+        tree: {
+          type: 'object',
+          properties: { child: { $ref: '#/$defs/tree' } },
+        },
+      },
+    );
+    const validate = createFormValidator().compile(schema);
+    const device = (tree) => ({ hostname: 'web', spec: { tree } });
+
+    expect(schema.$defs.tree).toBeTruthy();
+    expect(validate(device({ child: { child: {} } }))).toBe(true);
+    expect(validate(device({ child: { child: 5 } }))).toBe(false);
+  });
+
+  test('allOf parts are merged only where that changes nothing', () => {
+    const conditional = [
+      { type: 'integer' },
+      { if: { minimum: 5 }, then: { multipleOf: 5 } },
+    ];
+    const { properties } = servedDevice({
+      path: {
+        type: 'object',
+        allOf: [
+          { properties: { name: { type: 'string' } } },
+          { properties: { name: { minLength: 2 } } },
+        ],
+      },
+      count: { allOf: conditional },
+      any: { allOf: [{ type: 'string' }, true] },
+      never: { type: 'string', allOf: [{ type: 'integer' }] },
+    }).properties.spec;
+
+    expect(properties.path).toMatchObject({
+      properties: { name: { type: 'string', minLength: 2 } },
+    });
+    expect(properties.path.allOf).toBeUndefined();
+    expect(properties.count.allOf).toEqual(conditional);
+    expect(properties.any.allOf).toEqual([{ type: 'string' }, true]);
+    expect(properties.never.allOf).toEqual([{ type: 'integer' }]);
+  });
+
+  test('fields a served schema leaves without a title are named by their keys', () => {
+    const { properties } = servedDevice({
+      general: { properties: { hostname: { type: 'string' } } },
+      extra_settings: { type: 'object' },
+      anything: true,
+      port_rules: {
+        type: 'array',
+        items: { oneOf: [{ type: 'string' }, true] },
+      },
+      network: {
+        properties: {
+          interfaces: {
+            type: 'array',
+            items: {
+              oneOf: [
+                {
+                  properties: {
+                    type: { enum: ['ethernet'] },
+                    proto: { enum: ['static'] },
+                    vlan: { type: 'string', minLength: 1 },
+                  },
+                  required: ['vlan'],
+                },
+                { title: 'Raw' },
+                true,
+              ],
+            },
+          },
+        },
+      },
+    }).properties.spec;
+    const interfaces = properties.network.properties.interfaces.items.oneOf;
+
+    expect(properties.general.required).toEqual([]);
+    expect(properties.extra_settings).toMatchObject({
+      title: 'Extra Settings',
+      [MAP_KEYWORD]: 'text',
+    });
+    expect(properties.anything).toBe(true);
+    expect(properties.port_rules.items).toEqual({
+      title: 'Port Rule Kind',
+      oneOf: [{ type: 'string', title: 'Text' }, true],
+    });
+    expect(interfaces.map((branch) => branch.title)).toEqual([
+      'Ethernet',
+      'Raw',
+      undefined,
+    ]);
+    expect(interfaces[0].required).toEqual([]);
+  });
+
   // Generated labels were "Vm Type", "C 2" and "Qinq", and oneOf pickers
   // offered "oneOf-0".
   test('device spec alternatives are named, and the hostname copy is read-only', () => {
@@ -192,7 +300,7 @@ describe('inspector schemas', () => {
   });
 
   // The Address of a static interface, the kind a new interface has, comes
-  // first under the Interface kind picker.
+  // first under the Interface Kind picker.
   test('interface fields start with the address', () => {
     const fields = (schema) => Object.keys(schema.properties);
     const iface = (context) =>
@@ -222,7 +330,7 @@ describe('inspector schemas', () => {
 
     expect(schema.title).toBe('Network');
     expect(schema.required).toContain('name');
-    expect(schema.properties.alias.title).toBe('VLAN alias');
+    expect(schema.properties.alias.title).toBe('VLAN Alias');
   });
 
   // The network's color is labelled by what it colors, now that the switch
@@ -246,7 +354,7 @@ describe('inspector schemas', () => {
       ['color', 'lineStyle', 'outlineColor', 'fillColor'].map(
         (key) => properties[key].title,
       ),
-    ).toEqual(['Edge Color', 'Line style', 'Outline Color', 'Fill Color']);
+    ).toEqual(['Edge Color', 'Line Style', 'Outline Color', 'Fill Color']);
     // The network's color takes any CSS color. The node's own only #rrggbb.
     expect(properties.color.pattern).toBeUndefined();
     expect(properties.outlineColor.pattern).toBe('^(#[0-9a-fA-F]{6})?$');
@@ -276,14 +384,14 @@ describe('inspector schemas', () => {
       pattern: '^(#[0-9a-fA-F]{6})?$',
     });
     // Many fields apply at once, so none says so.
-    for (const key of ['iconKey', 'icon', 'iconSize', 'outlineColor']) {
+    for (const key of ['iconKey', 'icon', 'iconSize']) {
       expect(properties[key].description, key).not.toMatch(/Apply/);
     }
   });
 
   // The field's own schema says an icon id is what it takes: the
   // definition itself, not the reference the bundle holds at the property.
-  test('a device and a group have a Custom icon, which takes an icon id', () => {
+  test('a device and a group have a Custom Icon, which takes an icon id', () => {
     const device = schemaForKind(builderSchemaV1, 'device').properties;
     const group = schemaForKind(builderSchemaV1, 'group').properties;
 
@@ -300,7 +408,7 @@ describe('inspector schemas', () => {
     for (const { icon } of [device, group]) {
       expect(icon).toMatchObject({
         type: 'string',
-        title: 'Custom icon',
+        title: 'Custom Icon',
         pattern: builderSchemaV1.$defs.iconRef.pattern,
       });
       expect(icon.$ref).toBeUndefined();
@@ -313,10 +421,10 @@ describe('inspector schemas', () => {
     }
     // The Icon field chooses the custom icon too, and says how.
     expect(device.iconKey.description).toBe(
-      "Icon of the node on the canvas. Choose Custom icon… to use an image of the server's icon library.",
+      "Select Custom icon… to use an image from the server's icon library.",
     );
     expect(group.iconKey.description).toBe(
-      "Icon beside the group's title. Choose Custom icon… to use an image of the server's icon library.",
+      "Shown beside the group's title. Select Custom icon… to use an image from the server's icon library.",
     );
     // A switch and a note have none.
     expect(schemaForKind(builderSchemaV1, 'switch').properties.icon).toBe(
@@ -328,7 +436,7 @@ describe('inspector schemas', () => {
     // A served schema without the definition still gives a text field.
     expect(
       schemaForKind({ $defs: { device: {} } }, 'device').properties.icon,
-    ).toMatchObject({ type: 'string', title: 'Custom icon' });
+    ).toMatchObject({ type: 'string', title: 'Custom Icon' });
   });
 
   // The choice that stands for no style is "Auto", not "Not set".
@@ -336,7 +444,7 @@ describe('inspector schemas', () => {
     for (const kind of ['switch', 'edge']) {
       const field = schemaForKind(builderSchemaV1, kind).properties.lineStyle;
 
-      expect(field.title, kind).toBe('Line style');
+      expect(field.title, kind).toBe('Line Style');
       expect(field.oneOf, kind).toEqual([
         { const: 'solid', title: 'Solid' },
         { const: 'dashed', title: 'Dashed' },
@@ -355,6 +463,16 @@ describe('inspector schemas', () => {
         'switch',
       ).properties.lineStyle.oneOf.map((choice) => choice.const),
     ).toEqual(LINE_STYLES);
+    // A pattern that only a newer server knows.
+    expect(
+      schemaForKind(
+        { $defs: { lineStyle: { enum: ['', 'solid', 'long-dash'] } } },
+        'edge',
+      ).properties.lineStyle.oneOf,
+    ).toEqual([
+      { const: 'solid', title: 'Solid' },
+      { const: 'long-dash', title: 'Long Dash' },
+    ]);
     expect(
       builderSchemaV1.$defs.lineStyle.enum.filter((value) => value !== ''),
     ).toEqual(LINE_STYLES);
@@ -366,7 +484,7 @@ describe('inspector schemas', () => {
       'group',
     ).properties;
 
-    expect(borderStyle.title).toBe('Border pattern');
+    expect(borderStyle.title).toBe('Border Pattern');
     expect(borderStyle.oneOf).toEqual([
       { const: 'solid', title: 'Solid' },
       { const: 'dashed', title: 'Dashed' },

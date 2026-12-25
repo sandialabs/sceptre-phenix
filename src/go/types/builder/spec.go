@@ -131,8 +131,7 @@ func normalizeSpec(value any) (any, error) {
 	case float64:
 		// JSON decodes every number as float64. Integral values change back to
 		// int, so generated specs marshal (and schema validate) as integers.
-		if typed == math.Trunc(typed) && !math.IsInf(typed, 0) &&
-			math.Abs(typed) <= math.MaxInt32 {
+		if typed == math.Trunc(typed) && math.Abs(typed) <= math.MaxInt32 {
 			return int(typed), nil
 		}
 
@@ -165,6 +164,14 @@ func normalizeSpecMap(value any) (map[string]any, error) {
 	}
 
 	return asMap, nil
+}
+
+// normalizeJSONSpec is [normalizeSpecMap] for a spec decoded from JSON.
+func normalizeJSONSpec(spec map[string]any) map[string]any {
+	// Only a key that is not text is an error, and JSON has none.
+	normalized, _ := normalizeSpecMap(spec)
+
+	return normalized
 }
 
 // interfaceName reads the interface name from a spec interface entry.

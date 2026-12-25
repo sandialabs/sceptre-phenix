@@ -56,8 +56,8 @@
       <!-- A library the server cannot read lists none of its templates,
            but still the built-in templates and the server's collections. -->
       <p v-if="library.damaged" data-testid="templates-damaged">
-        The Builder cannot read the template library. A newer version of phenix
-        may have saved it.
+        Could not read the template library. A newer version of phēnix may have
+        saved it.
       </p>
       <div class="builder-field builder-templates__show">
         <label for="templates-show">Show</label>
@@ -108,8 +108,8 @@
         v-if="list.source === 'builtin'"
         class="builder-templates__note"
         data-testid="templates-builtin-note">
-        Built-in templates are read only. To change one, select Duplicate. This
-        adds a copy to the library.
+        Built-in templates are read-only. To change one, select Duplicate to add
+        a copy to the library.
       </p>
 
       <!-- The library's templates whose images the server does not have. -->
@@ -128,7 +128,7 @@
         data-testid="collection-block">
         <h2>
           {{ collection.name }}
-          <span v-if="preloaded" class="builder-templates__tag">Read only</span>
+          <span v-if="preloaded" class="builder-templates__tag">Read-only</span>
         </h2>
         <p class="builder-card__meta" data-testid="collection-count">
           {{ count(items.length, 'template') }}
@@ -137,8 +137,8 @@
           v-if="preloaded"
           class="builder-card__meta"
           data-testid="collection-preloaded">
-          Read from a template file on the phenix server. To change a template,
-          select Duplicate. This adds a copy to the library.
+          Read from a template file on the phēnix server. To change a template,
+          select Duplicate to add a copy to the library.
         </p>
         <p v-else-if="updated(collection)" class="builder-card__meta">
           Updated {{ updated(collection) }}{{ by(collection) }}
@@ -195,7 +195,7 @@
       <builder-card-filter
         v-if="items.length"
         id="templates-filter"
-        label="Filter templates"
+        label="Filter Templates"
         :model-value="filterText"
         :hint="filterHint"
         :announcement="filterHint || `${count(items.length, 'template')}.`"
@@ -307,7 +307,7 @@
                   v-if="!mine"
                   class="builder-templates__tag"
                   :data-testid="testid('template-read-only', template)"
-                  >Read only</span
+                  >Read-only</span
                 >
               </span>
             </h2>
@@ -568,7 +568,7 @@
   watch(imagesLost, (lost) => {
     if (lost) {
       store.announce(
-        'The server’s disk images are unknown. The Builder cannot list the templates with missing images.',
+        'Cannot list templates with missing images: the server did not list its disk images.',
       );
     }
   });
@@ -602,7 +602,7 @@
 
   const emptyText = computed(() => {
     if (imagesLost.value) {
-      return 'The server’s disk images are unknown. The Builder cannot list the templates with missing images. To see templates, choose another list in Show.';
+      return 'Cannot list templates with missing images: the server did not list its disk images. To see templates, select another list in Show.';
     }
 
     if (list.value.missingImages) {
@@ -616,16 +616,7 @@
     }
 
     // The tab counts only the library's templates. Show lists the others.
-    const elsewhere =
-      mine.value &&
-      (listFor(SHOW_BUILTIN)?.templates.length ||
-        choices.value.preloadedCollections.length);
-
-    return `The library has no templates. Select New template to make one.${
-      elsewhere
-        ? ' Built-in templates and server collections are under Show.'
-        : ''
-    }`;
+    return 'The library has no templates. Select New template to make one. Built-in templates and server collections are under Show.';
   });
 
   // What the row above the list and an export of the selection call it.
@@ -767,10 +758,6 @@
   function addToCollection(item) {
     const templates = selection.selected;
 
-    if (!templates.length || busy.value) {
-      return;
-    }
-
     if (item.id === NEW_COLLECTION) {
       emit('collection', {
         templateIds: templates.map((template) => template.id),
@@ -780,10 +767,6 @@
     }
 
     const target = collections.value.find((entry) => entry.id === item.id);
-
-    if (!target) {
-      return;
-    }
 
     // Those it does not hold yet: the others stay where they are.
     const joining = templates.filter(
@@ -1029,10 +1012,6 @@
   // Retry disappears after a successful read of the library. Focus then
   // moves to the tab and does not fall to the page.
   async function retry() {
-    if (loading.value) {
-      return;
-    }
-
     await store.fetchTemplates();
     await nextTick();
 

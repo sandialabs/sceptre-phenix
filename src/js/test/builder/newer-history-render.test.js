@@ -57,7 +57,7 @@ function mountNotice() {
   });
 }
 
-const TEXT = `Your next change removes 2 newer snapshots (latest by bob, ${formatTimestamp(NEWEST.createdAt)}).`;
+const TEXT = `Your next change deletes 2 newer snapshots (latest by bob, ${formatTimestamp(NEWEST.createdAt)}).`;
 
 describe('the notice of the newer snapshots', () => {
   test('shows nothing while the draft shows its newest snapshot', () => {
@@ -86,7 +86,7 @@ describe('the notice of the newer snapshots', () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="newer-history-text"]').text()).toMatch(
-      /^Your next change removes 3 newer snapshots/,
+      /^Your next change deletes 3 newer snapshots/,
     );
     expect(store.announcementSeq).toBe(said + 1);
 
@@ -95,7 +95,7 @@ describe('the notice of the newer snapshots', () => {
 
     expect(buttons.map((button) => button.text())).toEqual([
       'Return to latest',
-      'Save newer history as a new draft',
+      'Save the latest snapshot as a new draft',
     ]);
     expect(buttons.every((button) => !button.attributes('tabindex'))).toBe(
       true,
@@ -156,7 +156,7 @@ describe('the notice of the newer snapshots', () => {
 
     expect(store.announcementSeq).toBe(said + 2);
     expect(store.announcement).toMatch(
-      /^Your next change removes 1 newer snapshot \(/,
+      /^Your next change deletes 1 newer snapshot \(/,
     );
   });
 
@@ -188,11 +188,11 @@ describe('the notice of the newer snapshots', () => {
 
     expect(read).toHaveBeenCalledOnce();
     expect(store.announcement).toBe(
-      'Your next change removes 2 newer snapshots.',
+      'Your next change deletes 2 newer snapshots.',
     );
   });
 
-  test('Save newer history as a new draft names the draft, and focus goes to Return to latest', async () => {
+  test('Save the latest snapshot as a new draft names the draft, and focus goes to Return to latest', async () => {
     behind();
     let done;
     const save = vi.spyOn(store, 'saveNewerAsDraft').mockImplementation(
@@ -218,9 +218,13 @@ describe('the notice of the newer snapshots', () => {
         .attributes('aria-disabled'),
     ).toBe('true');
 
-    // A second press waits for the first.
+    // Neither button does more until the first press has ended.
+    const back = vi.spyOn(store, 'returnToLatest');
+
     await button.trigger('click');
+    await wrapper.get('[data-testid="newer-history-latest"]').trigger('click');
     expect(save).toHaveBeenCalledOnce();
+    expect(back).not.toHaveBeenCalled();
 
     store.newerSaved = {
       draftId: 'd1',
@@ -288,7 +292,7 @@ describe('the notice of the newer snapshots', () => {
 });
 
 describe('Restore in Draft History', () => {
-  test('says how many newer snapshots a change after it removes', async () => {
+  test('says how many newer snapshots a change after it deletes', async () => {
     vi.spyOn(store, 'fetchHistory').mockResolvedValue();
     store.serverHistory = HISTORY.map((entry) => ({
       ...entry,
@@ -310,17 +314,17 @@ describe('Restore in Draft History', () => {
         .join(' ');
 
     expect(description(first)).toBe(
-      'Your next change after this restore removes 2 newer snapshots.',
+      'Your next change after this restore deletes 2 newer snapshots.',
     );
     expect(description(second)).toBe(
-      'Your next change after this restore removes 1 newer snapshot.',
+      'Your next change after this restore deletes 1 newer snapshot.',
     );
-    expect(description(current)).toBe('This is the current version.');
+    expect(description(current)).toBe('This is the current snapshot.');
 
     const names = wrapper.findAll('[data-testid="history-name"]');
 
     expect(description(names[2])).toBe(
-      'Restores this snapshot. Your next change after this restore removes 2 newer snapshots.',
+      'Restores this snapshot. Your next change after this restore deletes 2 newer snapshots.',
     );
 
     // happy-dom has no layout: the button gets a box, so that its tooltip
@@ -329,7 +333,7 @@ describe('Restore in Draft History', () => {
     await first.trigger('focus');
 
     expect(wrapper.get('[data-testid="history-tooltip"]').text()).toBe(
-      'Restore. Your next change after this restore removes 2 newer snapshots',
+      'Restore. Your next change after this restore deletes 2 newer snapshots',
     );
   });
 });

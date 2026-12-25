@@ -31,9 +31,7 @@ export function layout(doc, options = {}) {
   });
   graph.setDefaultEdgeLabel(() => ({}));
 
-  const nodes = (doc.nodes || [])
-    .slice()
-    .sort((a, b) => a.id.localeCompare(b.id));
+  const nodes = doc.nodes.slice().sort((a, b) => a.id.localeCompare(b.id));
   // A group's members are its dagre children.
   const parents = parentsOf(
     nodes,
@@ -56,15 +54,12 @@ export function layout(doc, options = {}) {
     }
   });
 
-  (doc.edges || [])
+  // A connection joins a device and a switch, never a group.
+  doc.edges
     .slice()
     .sort((a, b) => a.id.localeCompare(b.id))
     .forEach((edge) => {
-      const ends = [edge.sourceNodeId, edge.targetNodeId];
-
-      if (ends.every((id) => graph.hasNode(id) && !clusters.has(id))) {
-        graph.setEdge(edge.sourceNodeId, edge.targetNodeId, {}, edge.id);
-      }
+      graph.setEdge(edge.sourceNodeId, edge.targetNodeId, {}, edge.id);
     });
 
   dagre.layout(graph);
@@ -75,10 +70,6 @@ export function layout(doc, options = {}) {
 
   nodes.forEach((node) => {
     const laid = graph.node(node.id);
-
-    if (!laid) {
-      return;
-    }
 
     if (!clusters.has(node.id)) {
       const size = sizeOf(node);

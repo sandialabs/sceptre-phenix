@@ -28,7 +28,7 @@ let clearing = Promise.resolve(true);
  * queue.
  */
 export function draftKey(actor, id) {
-  return `${actor || 'anonymous'}::${id || 'new'}`;
+  return `${actor || 'anonymous'}::${id}`;
 }
 
 /**
@@ -59,11 +59,7 @@ function completion(tx) {
 }
 
 function factoryOf(factory) {
-  return (
-    factory ||
-    (typeof indexedDB !== 'undefined' ? indexedDB : undefined) ||
-    (typeof globalThis !== 'undefined' ? globalThis.indexedDB : undefined)
-  );
+  return factory || globalThis.indexedDB;
 }
 
 // A history entry as the draft record keeps it: everything but its snapshot.
@@ -78,7 +74,7 @@ function entryMeta(entry) {
 export function storedRecord(record) {
   return deepCopy({
     ...record,
-    entries: (record.entries || []).map(entryMeta),
+    entries: record.entries.map(entryMeta),
   });
 }
 
@@ -112,7 +108,7 @@ export function writeUnloadCopy(storage, record, write = []) {
       key,
       JSON.stringify({
         ...record,
-        entries: (record.entries || []).map((entry) =>
+        entries: record.entries.map((entry) =>
           copied.has(entry.id) ? entry : entryMeta(entry),
         ),
       }),
@@ -296,18 +292,14 @@ function openBuilderDb(factory, onClose) {
       return;
     }
 
+    // DB_VERSION is the first version, so the database is new here.
     request.onupgradeneeded = () => {
       const db = request.result;
 
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'key' });
-      }
-
-      if (!db.objectStoreNames.contains(ENTRY_STORE)) {
-        db.createObjectStore(ENTRY_STORE, {
-          keyPath: ['draft', 'id'],
-        }).createIndex('draft', 'draft');
-      }
+      db.createObjectStore(STORE_NAME, { keyPath: 'key' });
+      db.createObjectStore(ENTRY_STORE, {
+        keyPath: ['draft', 'id'],
+      }).createIndex('draft', 'draft');
     };
 
     request.onsuccess = () => {
@@ -353,7 +345,7 @@ export function createDraftStore(options = {}) {
   // kept on this device.
   const writing = async () => {
     if (born !== generation) {
-      throw new Error('The drafts on this device were cleared.');
+      throw new Error('The drafts in this browser were cleared.');
     }
 
     const database = await db();
@@ -384,7 +376,7 @@ export function createDraftStore(options = {}) {
      * Stores a draft record, and in the same transaction the entry snapshots in
      * `write` and the drop of the snapshots in `drop`.
      */
-    async put(record, { write = [], drop = [] } = {}) {
+    async put(record, { write, drop }) {
       const stored = storedRecord(record);
       const snapshots = write.map((entry) => storedEntry(record.key, entry));
       const tx = await writing();
@@ -451,7 +443,7 @@ export function createDraftStore(options = {}) {
      * in one transaction. A tab takes a closed tab's queue this way (see
      * tabs.js).
      */
-    async rekey(from, to, patch = {}) {
+    async rekey(from, to, patch) {
       const kept = storage();
       const tx = await writing();
       const done = completion(tx);
@@ -507,7 +499,7 @@ export function createDraftStore(options = {}) {
      * Writes the unload copy at once as the page closes. A store made before a
      * clear writes none.
      */
-    keep(record, { write = [] } = {}) {
+    keep(record, { write }) {
       return born === generation && writeUnloadCopy(storage(), record, write);
     },
 

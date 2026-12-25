@@ -1,6 +1,6 @@
 // The server's shared icon library (web/builder_icons.go): a list without
 // images, with images read on lookup and kept by their hash ID.
-// The Custom icons dialog gets the library through the Inspector, so the
+// The Custom Icons dialog gets the library through the Inspector, so the
 // Inspector's renderers stay free of the API client.
 
 import { shallowReactive } from 'vue';
@@ -21,7 +21,7 @@ const IMAGE_READS = 4;
 // Why a delete of an icon that changed after the list was read (412) was
 // not made.
 const ICON_CHANGED =
-  'The icon changed after the Builder read the list. The list now shows it as it is. Check it, and then try again.';
+  'The icon changed after the list loaded. Check the updated list, then try again.';
 
 /**
  * The message for a failed library request. The server's refusal is shown
@@ -371,7 +371,7 @@ async function ingestCopies(carried, library, words) {
  * library. A copy stays in the draft only when its upload is refused or a
  * library icon of that name has different bytes, each with a warning.
  */
-export async function ingestIcons(doc, library = iconLibrary) {
+export async function ingestIcons(doc, library) {
   const carried = isPlainObject(doc?.icons) ? doc.icons : null;
 
   if (!carried || Object.keys(carried).length === 0) {
@@ -380,11 +380,11 @@ export async function ingestIcons(doc, library = iconLibrary) {
 
   const { kept, warnings, unread } = await ingestCopies(carried, library, {
     unreadable: (count, reason) =>
-      `The Builder could not read the server's icon library. The diagram keeps its ${count === 1 ? 'custom icon' : `${count} custom icons`}. ${reason}`,
+      `Could not read the server's icon library, so the diagram keeps its ${count === 1 ? 'custom icon' : `${count} custom icons`}. ${reason}`,
     differs: (name) =>
-      `The server already has an icon named ${name} that differs from this diagram's. The diagram keeps its own copy, which it shows in place of the server's.`,
+      `The server has a different icon named ${name}. The diagram keeps its own copy.`,
     refused: (name, reason) =>
-      `The Builder could not add custom icon ${name} to the server's icon library: ${reason} The diagram keeps its own copy.`,
+      `Could not add custom icon ${name} to the server: ${reason} The diagram keeps its own copy.`,
   });
 
   if (unread) {
@@ -406,7 +406,7 @@ export async function ingestIcons(doc, library = iconLibrary) {
  * Puts the custom icons that a template file carries into the icon library, by
  * the rules of ingestIcons.
  */
-export async function ingestTemplateIcons(icons, library = iconLibrary) {
+export async function ingestTemplateIcons(icons, library) {
   if (
     !icons ||
     typeof icons !== 'object' ||
@@ -418,11 +418,11 @@ export async function ingestTemplateIcons(icons, library = iconLibrary) {
 
   const { warnings } = await ingestCopies(icons, library, {
     unreadable: (count, reason) =>
-      `The Builder could not read the server's icon library. It did not add ${count === 1 ? 'the custom icon' : `the ${count} custom icons`} of this file to the library. The templates that name ${count === 1 ? 'it' : 'them'} show their built-in icon until the server has ${count === 1 ? 'it' : 'them'}. ${reason}`,
+      `Could not read the server's icon library, so ${count === 1 ? 'the custom icon of this file was' : `the ${count} custom icons of this file were`} not added. Templates that use ${count === 1 ? 'it' : 'them'} show their built-in icon until the server has ${count === 1 ? 'it' : 'them'}. ${reason}`,
     differs: (name) =>
-      `The server already has an icon named ${name} that differs from this file's. The imported templates show the server's icon.`,
+      `The server has a different icon named ${name}. The imported templates show the server's icon.`,
     refused: (name, reason) =>
-      `The Builder could not add custom icon ${name} to the server's icon library: ${reason} The imported templates that name it show their built-in icon.`,
+      `Could not add custom icon ${name} to the server: ${reason} Imported templates that use it show their built-in icon.`,
   });
 
   return warnings;
@@ -444,18 +444,18 @@ export function savedTemplateIcons(template, icons) {
  * Puts a template's custom icon copies into the icon library before the
  * template is saved, by the rules of ingestIcons. The diagram keeps its copies.
  */
-export async function ingestSavedTemplateIcons(icons, library = iconLibrary) {
+export async function ingestSavedTemplateIcons(icons, library) {
   if (!icons || !Object.keys(icons).length) {
     return [];
   }
 
   const { warnings } = await ingestCopies(icons, library, {
     unreadable: (count, reason) =>
-      `The Builder could not read the server's icon library. It did not add ${count === 1 ? 'the custom icon' : `the ${count} custom icons`} of this diagram to the library. The saved template shows its built-in icon until the server has ${count === 1 ? 'it' : 'them'}. ${reason}`,
+      `Could not read the server's icon library, so ${count === 1 ? 'the custom icon of this diagram was' : `the ${count} custom icons of this diagram were`} not added. The saved template shows its built-in icon until the server has ${count === 1 ? 'it' : 'them'}. ${reason}`,
     differs: (name) =>
-      `The server already has an icon named ${name} that differs from this diagram's. The saved template shows the server's icon.`,
+      `The server has a different icon named ${name}. The saved template shows the server's icon.`,
     refused: (name, reason) =>
-      `The Builder could not add custom icon ${name} to the server's icon library: ${reason} The saved template shows its built-in icon.`,
+      `Could not add custom icon ${name} to the server: ${reason} The saved template shows its built-in icon.`,
   });
 
   return warnings;
@@ -465,11 +465,7 @@ export async function ingestSavedTemplateIcons(icons, library = iconLibrary) {
  * Puts the custom icons that a layer set names into the icon library before
  * the set is stored, by the rules of ingestIcons.
  */
-export async function ingestLayerSetIcons(
-  icons,
-  library = iconLibrary,
-  { from = 'file' } = {},
-) {
+export async function ingestLayerSetIcons(icons, library, { from }) {
   if (
     !icons ||
     typeof icons !== 'object' ||
@@ -482,11 +478,11 @@ export async function ingestLayerSetIcons(
   const source = from === 'diagram' ? 'diagram' : 'file';
   const { warnings } = await ingestCopies(icons, library, {
     unreadable: (count, reason) =>
-      `The Builder could not read the server's icon library. It did not add ${count === 1 ? 'the custom icon' : `the ${count} custom icons`} of this ${source} to the library. The layer set shows no icon for ${count === 1 ? 'it' : 'them'} until the server has ${count === 1 ? 'it' : 'them'}. ${reason}`,
+      `Could not read the server's icon library, so ${count === 1 ? `the custom icon of this ${source} was` : `the ${count} custom icons of this ${source} were`} not added. The layer set shows no icon for ${count === 1 ? 'it' : 'them'} until the server has ${count === 1 ? 'it' : 'them'}. ${reason}`,
     differs: (name) =>
-      `The server already has an icon named ${name} that differs from this ${source}'s. The layer set shows the server's icon.`,
+      `The server has a different icon named ${name}. The layer set shows the server's icon.`,
     refused: (name, reason) =>
-      `The Builder could not add custom icon ${name} to the server's icon library: ${reason} The layer set shows no icon for it.`,
+      `Could not add custom icon ${name} to the server: ${reason} The layer set shows no icon for it.`,
   });
 
   return warnings;

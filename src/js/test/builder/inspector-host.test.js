@@ -16,7 +16,7 @@ import {
 } from '@/components/builder/inspector/control.js';
 
 import { inspectorTarget } from '@/builder/adapters/forms.js';
-import { setNodeLayer } from '@/builder/model.js';
+import { groupNodes, setNodeLayer } from '@/builder/model.js';
 import { builderSchemaV1, schemaForKind } from '@/builder/schema.js';
 import { useBuilderStore } from '@/builder/store.js';
 
@@ -57,6 +57,7 @@ async function openInspector(props, edit = null) {
     html,
     store: useBuilderStore(pinia),
     provides: instance.provides,
+    errors: () => instance.exposed.errors.value,
   };
 }
 
@@ -82,7 +83,7 @@ describe('the Inspector on a host of its own', () => {
 
     expect(html).toContain('Device alpha');
     expect(html).toContain('id="inspector-title"');
-    expect(html).toContain('Connection points');
+    expect(html).toContain('Connection Points');
     expect(html).toContain('data-testid="inspector-position"');
     // The store still holds the empty diagram it starts with.
     expect(store.doc.nodes).toEqual([]);
@@ -105,6 +106,49 @@ describe('the Inspector on a host of its own', () => {
     expect(icons.entry(ICON_KEY)).toBeUndefined();
     expect(icons.diagram()).toEqual([{ name: 'plc', data: ICON_DATA }]);
   });
+});
+
+// The Node Editor's host keeps its selection when its node goes.
+test('a selection that names no node asks for one, with no form', async () => {
+  const { html, errors } = await openInspector({
+    host: fakeHost(sampleDocument().doc, 'gone'),
+  });
+
+  expect(html).toContain('Select a node or connection to edit its properties.');
+  expect(html).not.toContain('<form');
+  expect(errors()).toEqual([]);
+});
+
+test('the Position hint says when a node is placed inside its group', async () => {
+  const { doc, alpha, bravo } = sampleDocument();
+  const grouped = groupNodes(doc, [alpha.id]).doc;
+  const hint = async (node) =>
+    (await openInspector({ host: fakeHost(grouped, node.id) })).html.match(
+      /X and Y are in canvas pixels[^<]*/,
+    )[0];
+
+  expect(await hint(alpha)).toBe(
+    'X and Y are in canvas pixels inside the node&#39;s group.',
+  );
+  expect(await hint(bravo)).toBe('X and Y are in canvas pixels.');
+});
+
+// A document made elsewhere can lack its connections, or name a network that
+// it does not have.
+test('a connection point says when it has no connection, or one to no known network', async () => {
+  const { doc, alpha } = sampleDocument();
+  const point = async (edges) => {
+    const { html } = await openInspector({
+      host: fakeHost({ ...doc, edges }, alpha.id),
+    });
+
+    return html.match(/builder-inspector__iface-name"[^>]*>([^<]*)</)[1];
+  };
+
+  expect(await point(undefined)).toBe('eth0 — not connected');
+  expect(
+    await point(doc.edges.map((edge) => ({ ...edge, networkId: 'gone' }))),
+  ).toBe('eth0 — unknown network');
 });
 
 describe('the template variant', () => {
@@ -136,7 +180,7 @@ describe('the template variant', () => {
     expect(html).not.toContain('id="inspector-title"');
     expect(html).not.toContain('builder-inspector__subject');
     expect(html).not.toContain('data-testid="inspector-checks"');
-    expect(html).not.toContain('Connection points');
+    expect(html).not.toContain('Connection Points');
     expect(html).not.toContain('data-testid="inspector-add-interface"');
     expect(html).not.toContain('data-testid="inspector-position"');
     expect(html).not.toContain('data-testid="inspector-actions"');
@@ -153,9 +197,9 @@ describe('the template variant', () => {
     const { html } = await openInspector(props(fakeHost(doc, node.id)));
 
     expect(html).toContain(
-      'Name new devices start from. Builder adds a number when another device has the name.',
+      'New devices start with this name, with a number added when the name is taken.',
     );
-    expect(html).toContain('Icon drawn on the canvas and under Templates.');
+    expect(html).toContain('Also shown under Templates.');
     expect(html).toContain('Save sets it from the Hostname above.');
     expect(html).not.toMatch(/without Apply|Apply also sets/);
   });
@@ -170,10 +214,10 @@ describe('the template variant', () => {
 
     expect(canvas).not.toBe(template);
     expect(canvas.properties.hostname.description).toBe(
-      'Unique hostname. Apply also sets it as the node hostname.',
+      'Must be unique in the diagram. Apply also sets it as the Node Hostname.',
     );
     expect(canvas.properties.iconKey.description).toMatch(
-      /^Icon of the node on the canvas\./,
+      /^Select Custom icon… to use an image from the server's icon library\./,
     );
     // Both describe the same fields with the same rules.
     const rules = (schema) =>
@@ -349,7 +393,7 @@ describe('the editor variant', () => {
     expect(html).not.toContain('builder-inspector__subject');
     expect(html).not.toContain('data-testid="inspector-node-editor"');
     expect(html).toContain('data-testid="inspector-checks"');
-    expect(html).toContain('Connection points');
+    expect(html).toContain('Connection Points');
     expect(html).toContain('aria-describedby="node-editor-ifaces-hint"');
     // Its parts have ids of their own: the Inspector beside the canvas is
     // on the page too.

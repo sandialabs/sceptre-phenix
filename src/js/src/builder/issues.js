@@ -10,7 +10,7 @@ import { findNode } from './model.js';
  * Counts of errors and warnings. `blocking` counts the warnings that publishing
  * refuses, which the Publish dialog lists as errors.
  */
-export function issueCounts(issues = []) {
+export function issueCounts(issues) {
   const errors = issues.filter((entry) => entry.level === 'error').length;
   const blocking = issues.filter(
     (entry) => entry.blocksPublish && entry.level !== 'error',
@@ -24,27 +24,23 @@ export function issueCounts(issues = []) {
  * does.
  */
 export function publishingText({ errors, warnings, blocking = 0 }) {
-  if (!blocking) {
-    if (errors) {
-      return 'You must fix the errors before you can publish the diagram.';
-    }
-
-    return warnings
-      ? 'Warnings do not stop you from publishing the diagram.'
-      : '';
+  if (!errors && !blocking) {
+    return warnings ? 'You can still publish it.' : '';
   }
 
-  let which = `${blocking} of the warnings`;
-
-  if (blocking === warnings) {
-    which = warnings === 1 ? 'the warning' : 'the warnings';
-  }
-
-  const subject = errors ? `the errors and ${which}` : which;
+  const some = blocking > 0 && blocking < warnings;
+  const named = (n, noun) => (n === 1 ? `the ${noun}` : `the ${noun}s`);
+  const subject = [
+    errors > 0 && named(errors, 'error'),
+    blocking > 0 &&
+      (some ? `${blocking} of the warnings` : named(warnings, 'warning')),
+  ]
+    .filter(Boolean)
+    .join(' and ');
   const listed =
     blocking === 1 ? 'that warning as an error' : 'those warnings as errors';
 
-  return `You must fix ${subject} before you can publish the diagram. Publish lists ${listed}.`;
+  return `Fix ${subject} before you publish.${some ? ` Publish lists ${listed}.` : ''}`;
 }
 
 /**
@@ -70,7 +66,7 @@ export function issueNodeId(doc, issue) {
   }
 
   const hub = issue.networkId
-    ? (doc?.nodes || []).find(
+    ? doc?.nodes.find(
         (node) =>
           node.kind === 'switch' && node.switch?.networkId === issue.networkId,
       )
@@ -105,7 +101,7 @@ function elementTitle(doc, collection, index) {
  * The canvas summary of each node's issues by node id: the worst level and text
  * such as "1 error: a device needs a hostname." See issueNodeId for networks.
  */
-export function nodeIssueSummaries(doc, issues = []) {
+export function nodeIssueSummaries(doc, issues) {
   const summaries = new Map();
 
   if (!issues.length) {
@@ -115,7 +111,7 @@ export function nodeIssueSummaries(doc, issues = []) {
   // Each network's first switch, looked up once rather than per issue.
   const hubs = new Map();
 
-  for (const node of doc?.nodes || []) {
+  for (const node of doc.nodes) {
     const networkId = node.kind === 'switch' ? node.switch?.networkId : '';
 
     if (networkId && !hubs.has(networkId)) {
@@ -150,7 +146,7 @@ export function nodeIssueSummaries(doc, issues = []) {
  * The canvas summary of each connection's issues by edge id, as
  * nodeIssueSummaries gives it for nodes.
  */
-export function edgeIssueSummaries(doc, issues = []) {
+export function edgeIssueSummaries(doc, issues) {
   const about = new Map();
 
   for (const entry of issues) {
@@ -339,9 +335,7 @@ function bracketPath(path) {
 // A path in JSON Forms' form, the Inspector's data paths:
 // "spec.network.interfaces.0.vlan".
 function dataPath(path) {
-  return String(path || '')
-    .replace(/\[(\d+)\]/g, '.$1')
-    .replace(/^\.+/, '');
+  return path.replace(/\[(\d+)\]/g, '.$1').replace(/^\.+/, '');
 }
 
 // The Inspector field that holds a document path: the part of the path below
@@ -413,7 +407,7 @@ function elementKey(doc, issue) {
  * match is on code and element only, because the server uses its own words and
  * severity. Issues with no code, or only the server finds, stay.
  */
-export function issuesNotInChecks(doc, issues = [], checks = []) {
+export function issuesNotInChecks(doc, issues, checks = []) {
   const key = (issue) => JSON.stringify([issue.code, elementKey(doc, issue)]);
   const checked = new Set(
     checks.filter((check) => check?.code).map((check) => key(check)),
@@ -435,7 +429,7 @@ export function issueTarget(doc, issue) {
     return { kind: 'nodes', id: nodeId, field };
   }
 
-  if (edgeId && (doc?.edges || []).some((edge) => edge.id === edgeId)) {
+  if (edgeId && doc?.edges.some((edge) => edge.id === edgeId)) {
     return { kind: 'edges', id: edgeId, field };
   }
 
@@ -455,7 +449,7 @@ function issueElement(doc, issue, target) {
   }
 
   const index = target
-    ? (doc?.[target.kind] || []).findIndex((entry) => entry.id === target.id)
+    ? doc[target.kind].findIndex((entry) => entry.id === target.id)
     : -1;
 
   return index >= 0 ? elementTitle(doc, target.kind, index) : '';
@@ -466,7 +460,7 @@ function issueElement(doc, issue, target) {
 function diagramRank(doc, entry) {
   const target = entry.target ?? issueTarget(doc, entry);
   const index = target
-    ? (doc?.[target.kind] || []).findIndex((item) => item.id === target.id)
+    ? doc[target.kind].findIndex((item) => item.id === target.id)
     : -1;
 
   if (index < 0) {
@@ -480,7 +474,7 @@ function diagramRank(doc, entry) {
  * The issues as the check lists show them (see toIssue), each with `text`,
  * `element` (such as "Device web-01") and `target` (see issueTarget).
  */
-export function issueEntries(doc, issues = [], { publishing = false } = {}) {
+export function issueEntries(doc, issues, { publishing = false } = {}) {
   return issues.map((entry) => {
     const issue = toIssue(entry, 'error', { publishing });
     const target = issueTarget(doc, issue);
@@ -498,7 +492,7 @@ export function issueEntries(doc, issues = [], { publishing = false } = {}) {
  * The issues in two groups, errors then warnings. With the diagram, each group
  * lists node issues in diagram order, then connection issues, then the rest.
  */
-export function bySeverity(issues = [], doc = null) {
+export function bySeverity(issues, doc = null) {
   const severity = (entry) =>
     (entry.severity || entry.level) === 'error' ? 'error' : 'warning';
   let ordered = issues;

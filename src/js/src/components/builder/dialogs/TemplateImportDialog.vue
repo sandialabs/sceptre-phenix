@@ -2,14 +2,14 @@
      library as a new collection, after its custom icons. -->
 <template>
   <builder-dialog
-    title="Import templates"
+    title="Import Templates"
     title-id="template-import-title"
     class="builder-template-import"
     data-testid="template-import-dialog"
     @close="requestClose">
     <form novalidate @submit.prevent="submit">
       <div class="builder-field">
-        <label for="template-import-file">Template file</label>
+        <label for="template-import-file">Template File</label>
         <input
           id="template-import-file"
           ref="fileField"
@@ -25,8 +25,8 @@
           data-testid="template-import-file"
           @change="onFile" />
         <p id="template-import-file-hint" class="builder-hint">
-          Choose a YAML or JSON file of one collection, as Download saves it.
-          Import adds its templates to the library as a new collection.
+          Choose a YAML or JSON file, as Download saves it. Import adds its
+          templates to the library as a new collection.
         </p>
       </div>
 
@@ -146,19 +146,14 @@
 
   // The name the new collection gets in the library as it is now.
   const collectionName = computed(() =>
-    file.value
-      ? uniqueCollectionName(
-          file.value.name,
-          store.libraryCollections.map((entry) => entry.name),
-        )
-      : '',
+    uniqueCollectionName(
+      file.value.name,
+      store.libraryCollections.map((entry) => entry.name),
+    ),
   );
 
+  // What the file chosen holds. It is read only while there is one.
   const summary = computed(() => {
-    if (!file.value) {
-      return '';
-    }
-
     const icons = Object.keys(file.value.icons || {}).length;
     const holds = [
       count(file.value.templates.length, 'template'),

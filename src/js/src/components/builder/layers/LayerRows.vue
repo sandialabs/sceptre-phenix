@@ -13,7 +13,7 @@
       class="builder-hint builder-layer-rows__hint">
       A node matcher puts a device at its layer when the pattern, a regular
       expression, matches a field of the device, such as general.hostname. A
-      layer that you choose for a device goes first.
+      layer that you choose for a device overrides it.
     </p>
     <div class="builder-layer-rows__head" aria-hidden="true">
       <span>ID</span>
@@ -206,7 +206,6 @@
 
     <div v-if="!readOnly" class="builder-layer-rows__actions">
       <button
-        ref="addButton"
         type="button"
         class="builder-button"
         :aria-disabled="full ? 'true' : undefined"
@@ -248,7 +247,7 @@
   const props = defineProps({
     // The layers as a document or a set keeps them: empty for the
     // placeholder layers.
-    layers: { type: Array, default: () => [] },
+    layers: { type: Array, required: true },
     // What a change does (see above).
     ops: { type: Object, required: true },
     readOnly: { type: Boolean, default: false },
@@ -261,7 +260,6 @@
   const emit = defineEmits(['status']);
 
   const rootEl = ref(null);
-  const addButton = ref(null);
   const colorFields = ref([]);
   // The field or button that last had focus in the rows (see restoreFocus).
   const lastFocus = ref(null);
@@ -480,11 +478,12 @@
 
     await nextTick();
 
-    const buttons = [
-      ...(rootEl.value?.querySelectorAll('[data-testid="layer-remove"]') || []),
-    ];
+    // An empty list shows the placeholder rows, so there is always a row.
+    const buttons = rootEl.value?.querySelectorAll(
+      '[data-testid="layer-remove"]',
+    );
 
-    (buttons[Math.min(at, buttons.length - 1)] || addButton.value)?.focus();
+    buttons?.[Math.min(at, buttons.length - 1)].focus();
   }
 
   // Focus goes to the new layer's label, to type its name.
@@ -532,6 +531,13 @@
 
   // The matchers of a layer: those written, in the order of their fields,
   // then those added and not written yet.
+  // Drops a matcher that was added and not written yet.
+  function dropPending(row, matcher) {
+    pending[row.key] = pending[row.key].filter(
+      (entry) => entry.key !== matcher.key,
+    );
+  }
+
   function matcherRows(row) {
     return [
       ...Object.entries(row.matchers || {}).map(([path, pattern]) => ({
@@ -653,9 +659,7 @@
     matcherKeys.set(`${row.key}\u0000${values.path}`, matcher.key);
 
     if (!matcher.written) {
-      pending[row.key] = (pending[row.key] || []).filter(
-        (entry) => entry.key !== matcher.key,
-      );
+      dropPending(row, matcher);
     }
 
     if (!now) {
@@ -670,7 +674,7 @@
     const at = list.findIndex((entry) => entry.key === matcher.key);
 
     if (matcher.written) {
-      const next = { ...(row.matchers || {}) };
+      const next = { ...row.matchers };
 
       delete next[matcher.path];
 
@@ -678,9 +682,7 @@
         return;
       }
     } else {
-      pending[row.key] = (pending[row.key] || []).filter(
-        (entry) => entry.key !== matcher.key,
-      );
+      dropPending(row, matcher);
       emit('status', `Removed a node matcher of layer ${row.id}.`);
     }
 
@@ -692,12 +694,12 @@
     const item = rootEl.value?.querySelector(
       `[data-layer-id="${row.id}"] [data-testid="layer-matchers"]`,
     );
-    const buttons = [
-      ...(item?.querySelectorAll('[data-testid="layer-matcher-remove"]') || []),
-    ];
+    const buttons = item?.querySelectorAll(
+      '[data-testid="layer-matcher-remove"]',
+    );
 
     (
-      buttons[Math.min(at, buttons.length - 1)] ||
+      buttons?.[Math.min(at, buttons.length - 1)] ||
       item?.querySelector('[data-testid="layer-matcher-add"]')
     )?.focus();
   }
@@ -707,7 +709,7 @@
     if (matcherRows(row).length >= MAX_LAYER_MATCHERS) {
       emit(
         'status',
-        `A layer has at most ${MAX_LAYER_MATCHERS} node matchers.`,
+        `A layer can have at most ${MAX_LAYER_MATCHERS} node matchers.`,
       );
 
       return;
@@ -745,9 +747,7 @@
       String(textOf(matcher, 'path')).trim() === '' &&
       textOf(matcher, 'pattern') === ''
     ) {
-      pending[row.key] = (pending[row.key] || []).filter(
-        (entry) => entry.key !== matcher.key,
-      );
+      dropPending(row, matcher);
       settle(`${matcher.key}:path`);
       settle(`${matcher.key}:pattern`);
 
@@ -780,6 +780,8 @@
 
     const rowKeys = rows.value.map((row) => row.key);
     const rowOf = (key) => rows.value.find((row) => row.key === key);
+    const matchersOf = (key) =>
+      rows.value.filter((row) => row.key === key).flatMap(matcherRows);
 
     for (const key of rowKeys) {
       const text = typed[`${key}:label`];
@@ -797,16 +799,10 @@
     await nextTick();
 
     for (const key of rowKeys) {
-      const listed = rowOf(key)
-        ? matcherRows(rowOf(key)).map((matcher) => matcher.key)
-        : [];
+      for (const { key: entryKey } of matchersOf(key)) {
+        const matcher = matchersOf(key).find((entry) => entry.key === entryKey);
 
-      for (const entryKey of listed) {
-        const row = rowOf(key);
-        const matcher =
-          row && matcherRows(row).find((entry) => entry.key === entryKey);
-
-        if (matcher && flushMatcher(row, matcher)) {
+        if (matcher && flushMatcher(rowOf(key), matcher)) {
           await nextTick();
         }
       }

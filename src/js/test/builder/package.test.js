@@ -14,6 +14,7 @@ import {
   PACKAGE_SCHEMA_URI,
   PackageError,
   canCreate,
+  configNoun,
   createTickedConfigs,
   decodePackage,
   groupDependencies,
@@ -184,7 +185,7 @@ describe('decodePackage', () => {
       (value) => {
         value.requirements.files = entries('/phenix/f', 1001);
       },
-      'requirements.files: the list holds at most 1000 entries, not 1001',
+      'requirements.files: the list can have at most 1000 entries, not 1001',
     ],
     [
       'more disk images than a package lists',
@@ -194,7 +195,7 @@ describe('decodePackage', () => {
           usedBy: [],
         }));
       },
-      'requirements.images: the list holds at most 1000 entries, not 1001',
+      'requirements.images: the list can have at most 1000 entries, not 1001',
     ],
     [
       'an entry longer than a package lists, in bytes',
@@ -272,6 +273,36 @@ describe('decodePackage', () => {
       'scenarios.pkg-scenario.kind: must be "Scenario"',
     ],
     [
+      'a requirement of an image that is no object',
+      (value) => {
+        value.requirements.images = ['ubuntu.qc2'];
+      },
+      'requirements.images[0]: expected an object',
+    ],
+    [
+      'configs in a list',
+      (value) => {
+        value.scenarios = [scenarioConfig('pkg-scenario')];
+      },
+      'scenarios: expected an object',
+    ],
+    [
+      'annotations that are not text',
+      (value) => {
+        value.scenarios['pkg-scenario'].metadata.annotations = {
+          topology: ['lab'],
+        };
+      },
+      'scenarios.pkg-scenario.metadata.annotations: must map names to text',
+    ],
+    [
+      'a config without an apiVersion',
+      (value) => {
+        delete value.scenarios['pkg-scenario'].apiVersion;
+      },
+      'scenarios.pkg-scenario.apiVersion: must be phenix.sandia.gov/v<number>',
+    ],
+    [
       'a config named apart from its key',
       (value) => {
         value.scenarios['pkg-scenario'].metadata.name = 'other';
@@ -344,8 +375,8 @@ describe('what the diagram needs', () => {
     ]);
 
     expect(groups.map((group) => [group.label, group.items.length])).toEqual([
-      ['Scenario configs', 2],
-      ['Disk images', 1],
+      ['Scenario Configs', 2],
+      ['Disk Images', 1],
       ['Files', 1],
     ]);
   });
@@ -386,6 +417,10 @@ describe('what the diagram needs', () => {
     expect(
       packagedConfig(pkg, dependency('topology', 'pkg-scenario', 'missing')),
     ).toBeNull();
+    expect(['scenario', 'topology'].map(configNoun)).toEqual([
+      `${pkg.scenarios['pkg-scenario'].kind} config`,
+      'Topology config',
+    ]);
     expect(
       packagedConfig(pkg, dependency('scenario', 'pkg-other', 'missing')),
     ).toBeNull();
@@ -413,6 +448,8 @@ describe('what the diagram needs', () => {
         dependency('scenario', 'b', 'missing', true),
         dependency('scenario', 'c', 'present', true),
         dependency('image', 'ubuntu.qc2', 'missing'),
+        // The server says that the package carries it, but it does not.
+        dependency('topology', 'd', 'missing', true),
       ],
       create,
     );
@@ -492,9 +529,9 @@ describe('the package list of the Upload dialog', () => {
     ]);
 
     expect(texts(html, /<h3\b[^>]*>([\s\S]*?)<\/h3>/g)).toEqual([
-      'Scenario configs',
-      'Included topologies',
-      'Disk images',
+      'Scenario Configs',
+      'Included Topologies',
+      'Disk Images',
       'Apps',
       'Files',
     ]);
@@ -532,7 +569,7 @@ describe('the package list of the Upload dialog', () => {
     );
     expect(item('upload-package-item-file-/etc/x')).toBe('/etc/x: Not checked');
     expect(textOf(html)).toMatch(
-      /^The diagram needs 8 items\. 4 of them are missing on this server\. Tick each missing config that the package carries to create it on this server\. The Builder does not replace anything on the server\./,
+      /^The diagram needs 8 items\. 4 are missing on this server\. Select the configs to create\. Nothing on the server is replaced\./,
     );
   });
 

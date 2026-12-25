@@ -631,7 +631,7 @@ func TestBuilderTemplateReadOnly(t *testing.T) {
 	fixture := newBuilderTemplateFixture(t)
 	harness := fixture.harness
 
-	const message = `template router ("Router") is built in and is read only. Duplicate it into the library to change it`
+	const message = `template router ("Router") is built in and read-only. Duplicate it into the library to change it`
 
 	for _, tt := range []struct {
 		name    string
@@ -865,19 +865,19 @@ func builderTemplateRefusals(t *testing.T, template, collection string) []builde
 		// Not found: an id the library does not hold, or that is none.
 		{
 			name: "item: unknown", method: put, path: items + "/no-such", body: valid, ifMatch: `"1"`, status: 404,
-			message: "phenix cannot find template no-such",
+			message: "template no-such not found",
 		},
 		{
 			name: "item: not an id", method: put, path: items + "/a%20b", body: valid, ifMatch: `"1"`, status: 404,
-			message: "phenix cannot find template a b",
+			message: "template a b not found",
 		},
 		{
 			name: "collection: unknown", method: put, path: collections + "/no-such", body: `{"name":"X"}`, ifMatch: `"1"`, status: 404,
-			message: "phenix cannot find collection no-such",
+			message: "collection no-such not found",
 		},
 		{
 			name: "collection: not an id", method: put, path: collections + "/a%20b", body: `{"name":"X"}`, ifMatch: `"1"`,
-			status: 404, message: "phenix cannot find collection a b",
+			status: 404, message: "collection a b not found",
 		},
 
 		// A stale entity tag.
@@ -949,7 +949,7 @@ func builderTemplateRefusals(t *testing.T, template, collection string) []builde
 			name: "items: more templates than a library holds", method: post, path: items,
 			body:    wrap(strings.TrimSuffix(strings.Repeat(valid+",", bapi.MaxLibraryTemplates), ",")),
 			status:  413,
-			message: "a library holds at most 200 templates",
+			message: "a library can have at most 200 templates",
 		},
 	}
 }
@@ -1171,7 +1171,7 @@ func TestBuilderTemplateDamagedLibrary(t *testing.T) {
 		t.Errorf("the log does not say the library is unreadable once: %s", logs)
 	}
 
-	const message = "this version of phenix cannot read the template library"
+	const message = "this version of phēnix cannot read the template library"
 
 	item := builderJSON(t, builderTemplateContentOf("Changed", ""))
 	items := builderJSON(t, builderTemplateCreateRequest{
@@ -1330,28 +1330,10 @@ func TestBuilderTemplateRacingReplace(t *testing.T) {
 	}
 }
 
-// builderTemplateFailingStore fails each read of the template library.
-type builderTemplateFailingStore struct {
-	*memrecord.Store
-}
-
-func (s *builderTemplateFailingStore) GetRecord(namespace, key string) (store.Record, error) {
-	if namespace == bapi.NamespaceTemplates {
-		return store.Record{}, errors.New("store offline")
-	}
-
-	return s.Store.GetRecord(namespace, key) //nolint:wrapcheck // the wrapped store's answer
-}
-
 // TestBuilderTemplateListingFailure answers 500 when the store cannot read
 // the template library, which is not a damaged library.
 func TestBuilderTemplateListingFailure(t *testing.T) {
-	service, err := bapi.New(bapi.WithStore(&builderTemplateFailingStore{Store: memrecord.New()}))
-	if err != nil {
-		t.Fatalf("bapi.New returned error: %v", err)
-	}
-
-	harness := newBuilderHarnessWith(t, []builderOption{withBuilderService(service)})
+	harness := newBuilderFailingHarness(t)
 
 	recorder := harness.library(http.MethodGet, builderTemplatesRoute, builderAlice, "", "")
 	if err := builderStatusError(recorder, http.StatusInternalServerError); err != nil {

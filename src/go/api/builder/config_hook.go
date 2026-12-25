@@ -119,12 +119,7 @@ func checkTopologyReference(c *store.Config) error {
 		}
 	}
 
-	encoded, err := ref.EncodeReference()
-	if err != nil {
-		return fmt.Errorf("topology %s: %w", name, err)
-	}
-
-	c.Metadata.Annotations[DocumentAnnotation] = encoded
+	c.Metadata.Annotations[DocumentAnnotation] = ref.EncodeReference()
 
 	return nil
 }

@@ -1,6 +1,6 @@
 // The newer snapshots that the next change removes, in the store: what
 // newerHistory says after an undo or a restore, and what Return to latest
-// and Save newer history as a new draft do (store.js, newerHistory.js).
+// and Save the latest snapshot as a new draft do (store.js, newerHistory.js).
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
@@ -288,6 +288,26 @@ describe('readNewerHistory', () => {
     expect(store.serverHistory).not.toEqual([{ id: 'old' }]);
   });
 
+  test('leaves the list to the History dialog while it reads it', async () => {
+    await openDraft();
+    await addDevices(1);
+    store.undo();
+    await store.saveNow();
+
+    const newest = server.snapshots.at(-1);
+
+    api.listSnapshots.mockClear();
+    store.historyLoading = true;
+    await expect(store.readNewerHistory()).resolves.toMatchObject({
+      id: newest.id,
+    });
+
+    // With no draft open there is nothing newer.
+    store.newDocument();
+    await expect(store.readNewerHistory()).resolves.toBeNull();
+    expect(api.listSnapshots).not.toHaveBeenCalled();
+  });
+
   test('keeps a failure quiet', async () => {
     await openDraft();
     await addDevices(1);
@@ -374,6 +394,73 @@ describe('returnToLatest', () => {
 });
 
 describe('saveNewerAsDraft', () => {
+  // The draft, back at its first snapshot with a newer one after it.
+  async function openBehind() {
+    await openDraft();
+    await addDevices(1);
+    store.undo();
+    await store.saveNow();
+  }
+
+  test('does nothing, nor does Return to latest, when no snapshot is newer', async () => {
+    await openDraft();
+
+    await expect(store.saveNewerAsDraft()).resolves.toBeNull();
+    await expect(store.returnToLatest()).resolves.toBe(false);
+    expect(api.getSnapshot).not.toHaveBeenCalled();
+    expect(store.error).toBe('');
+  });
+
+  test('says why when the newest snapshot cannot be read', async () => {
+    await openBehind();
+    store.serverHistory = [];
+    api.listSnapshots.mockRejectedValueOnce(new Error('offline'));
+
+    await expect(store.saveNewerAsDraft()).resolves.toBeNull();
+    expect(store.error).toMatch(/^Could not read the draft history/);
+    expect(api.createDraft).not.toHaveBeenCalled();
+  });
+
+  test('a draft opened meanwhile is not marked as having it saved', async () => {
+    await openBehind();
+    api.createDraft.mockImplementationOnce(async () => {
+      store.draftId = 'd2';
+
+      return { draft: { id: 'd9' } };
+    });
+
+    await expect(store.saveNewerAsDraft()).resolves.toEqual({ id: 'd9' });
+    expect(store.newerSaved).toBeNull();
+  });
+
+  test.each([
+    ['the drafts are listed', 'listDrafts', false],
+    ['the draft is made', 'createDraft', false],
+    ['the draft is refused', 'createDraft', true],
+  ])('says nothing when the session ends as %s', async (_, method, fails) => {
+    await openBehind();
+
+    const usual = api[method].getMockImplementation();
+
+    api[method].mockImplementationOnce(async (...args) => {
+      store.endSession();
+
+      if (fails) {
+        throw new Error('refused');
+      }
+
+      return usual(...args);
+    });
+
+    await expect(store.saveNewerAsDraft()).resolves.toBeNull();
+    expect([store.draftId, store.newerSaved, store.error]).toEqual([
+      '',
+      null,
+      '',
+    ]);
+    expect(store.announcement).toBe('');
+  });
+
   test('makes a new draft of the newest snapshot, and stays on this one', async () => {
     await openDraft();
     await addDevices(2);
@@ -432,7 +519,7 @@ describe('saveNewerAsDraft', () => {
 
     await expect(store.saveNewerAsDraft()).resolves.toBeNull();
     expect(store.error).toMatch(
-      /^Could not save the newer history as a new draft\./,
+      /^Could not save the latest snapshot as a new draft\./,
     );
     expect(store.newerSaved).toBeNull();
   });

@@ -40,13 +40,11 @@ const yamlQuoted = yaml.DoubleQuotedStyle | yaml.SingleQuotedStyle | yaml.Litera
 
 var (
 	// yamlFloat matches the plain scalars the browser's YAML reader takes for
-	// a floating point number, and yamlFloatSpecial those of them JSON has no
+	// a finite floating point number, and yamlFloatSpecial those JSON has no
 	// value for: the infinities and "not a number".
 	yamlFloat = regexp.MustCompile(
 		`^(?:[-+]?[0-9]+(?:\.[0-9]*)?(?:[eE][-+]?[0-9]+)?` +
-			`|\.[0-9]+(?:[eE][-+]?[0-9]+)?` +
-			`|[-+]?\.(?:inf|Inf|INF)` +
-			`|\.(?:nan|NaN|NAN))$`,
+			`|\.[0-9]+(?:[eE][-+]?[0-9]+)?)$`,
 	)
 	yamlFloatSpecial = regexp.MustCompile(`^(?:[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$`)
 )
@@ -162,7 +160,7 @@ func JSONFromYAML(data []byte) ([]byte, error) {
 
 	if err := decoder.Decode(&root); err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("%w: the text holds no document", ErrUnsupportedYAML)
+			return nil, fmt.Errorf("%w: the text has no document", ErrUnsupportedYAML)
 		}
 
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedYAML, err)
@@ -189,9 +187,8 @@ func JSONFromYAML(data []byte) ([]byte, error) {
 	encoder := json.NewEncoder(&encoded)
 	encoder.SetEscapeHTML(false)
 
-	if err := encoder.Encode(value); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnsupportedYAML, err)
-	}
+	// The value holds only text, finite numbers, bools, nulls, lists and maps, so this cannot fail.
+	_ = encoder.Encode(value)
 
 	return bytes.TrimSuffix(encoded.Bytes(), []byte("\n")), nil
 }
@@ -205,14 +202,13 @@ func yamlRefusal(node *yaml.Node, found string) error {
 // yamlValue returns the JSON value of a YAML node: a map, a list, or the
 // value of a scalar (see [yamlScalar]).
 func yamlValue(node *yaml.Node) (any, error) {
-	switch {
-	case node.Kind == yaml.AliasNode:
-		return nil, yamlRefusal(node, "an alias (*name)")
-	case node.Anchor != "":
+	if node.Anchor != "" {
 		return nil, yamlRefusal(node, "an anchor (&name)")
 	}
 
 	switch node.Kind {
+	case yaml.AliasNode:
+		return nil, yamlRefusal(node, "an alias (*name)")
 	case yaml.DocumentNode:
 		if len(node.Content) != 1 {
 			return nil, yamlRefusal(node, "a document without one value")
@@ -244,7 +240,6 @@ func yamlValue(node *yaml.Node) (any, error) {
 		return values, nil
 	case yaml.ScalarNode:
 		return yamlScalar(node)
-	case yaml.AliasNode:
 	}
 
 	return nil, yamlRefusal(node, "this value")
@@ -302,10 +297,8 @@ func yamlKey(node *yaml.Node) (string, error) {
 		return text, nil
 	}
 
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return "", yamlRefusal(node, "this key")
-	}
+	// The value is null, a bool or a finite number, so this cannot fail.
+	encoded, _ := json.Marshal(value)
 
 	return string(encoded), nil
 }
@@ -446,10 +439,8 @@ func yamlInt(text string) (float64, bool) {
 		return 0, false
 	}
 
-	parsed, ok := new(big.Int).SetString(digits, base)
-	if !ok {
-		return 0, false
-	}
+	// Each digit is one of the base, so this cannot fail.
+	parsed, _ := new(big.Int).SetString(digits, base)
 
 	value, _ := new(big.Float).SetInt(parsed).Float64()
 	if math.IsInf(value, 0) {
@@ -487,8 +478,9 @@ func yamlFloatValue(text string) (float64, bool) {
 		return 0, false
 	}
 
-	value, err := strconv.ParseFloat(text, 64)
-	if (err != nil && !errors.Is(err, strconv.ErrRange)) || math.IsInf(value, 0) || math.IsNaN(value) {
+	// The one error for such a text is a number out of range, which is an infinity here.
+	value, _ := strconv.ParseFloat(text, 64)
+	if math.IsInf(value, 0) {
 		return 0, false
 	}
 

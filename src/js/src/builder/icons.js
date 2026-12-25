@@ -204,12 +204,12 @@ export function iconPNGProblem(bytes) {
 
       ended = true;
     } else if (!OTHER_CHUNKS.includes(kind)) {
-      return `the PNG holds a ${JSON.stringify(kind)} chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks`;
+      return `the PNG has a ${JSON.stringify(kind)} chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks`;
     } else if (
       Object.hasOwn(COLOR_TYPES_USING, kind) &&
       !COLOR_TYPES_USING[kind].includes(colorType)
     ) {
-      return `the PNG holds a ${JSON.stringify(kind)} chunk, which its color type does not use`;
+      return `the PNG has a ${JSON.stringify(kind)} chunk, which its color type does not use`;
     }
   }
 
@@ -288,7 +288,7 @@ function isIconImage(data) {
  * The icon that a name names: a document's copy, or else the library's icon. A
  * library icon whose image is not read yet has `pending` and no data.
  */
-export function resolveIcon(name, icons, library = null) {
+export function resolveIcon(name, icons, library) {
   if (!isIconName(name)) {
     return null;
   }
@@ -336,7 +336,7 @@ export function iconSrc(name, icons, library = null) {
 export function indexIcons(icons) {
   const index = new Map();
 
-  for (const icon of icons || []) {
+  for (const icon of icons) {
     if (!isIconName(icon?.name)) {
       continue;
     }
@@ -474,7 +474,7 @@ export function usageText(library, builtin = 0) {
     (Array.isArray(library.icons) ? library.icons.length : 0) +
     Math.max(0, Math.trunc(builtin) || 0);
 
-  return `The library holds ${held} of ${library.maxIcons} icons.`;
+  return `The library has ${held} of ${library.maxIcons} icons.`;
 }
 
 // The name of the icon a payload names: a device's, a group's, an icon
@@ -625,11 +625,12 @@ export function saveIconFile(icon, { saveAs }) {
 }
 
 // What the upload dialog says of a file it cannot make an icon of.
-export const ICON_FILE_TOO_LARGE = 'The image file is larger than 5 MiB.';
+export const ICON_FILE_TOO_LARGE =
+  'The image file is larger than the 5 MiB limit.';
 export const ICON_FILE_NOT_IMAGE =
   'This file is not an image the browser can read. Use a PNG, JPEG, GIF, WebP or SVG file.';
 export const ICON_FILE_NOT_CONVERTED =
-  'The Builder could not convert this image. Save it as a PNG, and then upload it again.';
+  'Could not convert this image. Save it as a PNG, then upload it again.';
 
 /**
  * Why a file could not be made into an icon. Its message is one of the
@@ -663,7 +664,7 @@ export function iconNameFromFile(fileName) {
  * in its own proportions. A bitmap is never enlarged. A vector image is drawn
  * as large as an icon can be.
  */
-export function iconCanvasSize(width, height, vector = false) {
+export function iconCanvasSize(width, height, vector) {
   const from = {
     width: width > 0 ? width : MAX_ICON_PIXELS,
     height: height > 0 ? height : MAX_ICON_PIXELS,
@@ -735,7 +736,7 @@ export async function rasterizeIcon(file, deps = {}) {
   }
 
   const vector =
-    file.type === SVG_TYPE || (!file.type && /\.svg$/i.test(file.name || ''));
+    file.type === SVG_TYPE || (!file.type && /\.svg$/i.test(file.name));
   // The browser reads a file with no type as an image by its content, except
   // an SVG, which it identifies only by its type.
   const source =

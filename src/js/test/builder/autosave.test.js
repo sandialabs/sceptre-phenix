@@ -11,10 +11,12 @@ import {
   replayHistory,
   RETRY_DELAYS,
   saveAnnouncement,
+  serverCopyOf,
   staleSaveMessage,
   stampOf,
 } from '@/builder/autosave.js';
 import {
+  clearBuilderDatabase,
   createDraftStore,
   draftKey,
   mergeUnloadCopy,
@@ -528,6 +530,22 @@ describe('recovery', () => {
         [older, opened],
       ),
     ).toEqual({ entries: [older, base], index: 0 });
+
+    // An offline redo to a held entry goes after the snapshot it follows,
+    // and a move to an entry held nowhere changes nothing.
+    const newer = { id: 'c', serverSnapshotId: 's2' };
+
+    expect(
+      replayHistory(
+        [base],
+        0,
+        [
+          { kind: 'cursor', snapshotId: 's2', commitId: 'c' },
+          { kind: 'cursor', snapshotId: 'gone', commitId: 'gone' },
+        ],
+        [opened, newer],
+      ),
+    ).toEqual({ entries: [base, newer], index: 1 });
   });
 
   // An undo to the draft as opened, never saved from this device, stores it
@@ -624,6 +642,99 @@ describe('recovery', () => {
 
       expect(await store.all()).toEqual([]);
       expect(api.appendSnapshot).toHaveBeenCalledOnce();
+    });
+
+    test('a save that fails after dispose stays with this device, and is not tried again', async () => {
+      const setTimeout = vi.fn();
+      const onState = vi.fn();
+      const api = fakeApi();
+      const { queue, store } = await attached({
+        api,
+        setTimeout,
+        extra: { onState },
+      });
+
+      api.appendSnapshot.mockImplementation(async () => {
+        queue.dispose();
+        onState.mockClear();
+        throw new Error('network');
+      });
+      await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
+
+      expect(onState).not.toHaveBeenCalled();
+      expect(setTimeout).not.toHaveBeenCalled();
+      expect((await store.all())[0].queue).toHaveLength(1);
+    });
+
+    test('dispose stops the queue after the save under way', async () => {
+      const api = fakeApi();
+      const { queue, store } = await attached({ api });
+      const { appendSnapshot } = api;
+
+      api.appendSnapshot = vi.fn(async () => {
+        queue.dispose();
+
+        return appendSnapshot();
+      });
+
+      const saving = queue.commit({ id: 'c1', label: 'one', snapshot: doc });
+      await Promise.all([
+        saving,
+        queue.commit({ id: 'c2', label: 'two', snapshot: doc }),
+      ]);
+
+      expect(api.appendSnapshot).toHaveBeenCalledOnce();
+      expect((await store.all())[0].queue.map((op) => op.opId)).toEqual(['c2']);
+    });
+
+    test('dispose while the draft is read again after a conflict still saves, and tells no one', async () => {
+      const remote = serverDraft();
+      const { queue, onDraft } = await attachedTo(remote);
+      const { getDraft } = remote.api;
+
+      remote.touch();
+      remote.api.getDraft = async () => {
+        queue.dispose();
+
+        return getDraft();
+      };
+      await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
+
+      expect(remote.server.snapshots).toBe(2);
+      expect(onDraft).not.toHaveBeenCalled();
+    });
+
+    // The editor makes the queue before the draft is attached to it.
+    test('without a draft, a queue keeps and sends nothing', async () => {
+      const api = fakeApi();
+      const store = memoryStore();
+      const target = new EventTarget();
+      const queue = createAutosave({ api, store, actor: 'alice' });
+      const entry = { id: 'c1', label: 'one', snapshot: doc };
+
+      for (const action of [
+        () => queue.commit(entry),
+        () => queue.moveCursor({ snapshotId: 's1', entry }),
+        () => queue.rebase({ etag: '"2"', head: null, entries: [entry] }),
+        () => queue.setETag('"2"'),
+        () => queue.discardLocal(),
+        () => queue.retry(),
+      ]) {
+        expect(await action()).toMatchObject({ status: 'idle', pending: 0 });
+      }
+
+      await expect(queue.forkLocalHistory()).rejects.toThrow(
+        'There is no history to save.',
+      );
+      queue.listen(target);
+      target.dispatchEvent(new Event('offline'));
+      expect(describeState(queue.state)).toBe('Offline: no unsaved changes');
+      // No other tab is known of.
+      await queue.rescan();
+      expect(await queue.tabOpen('B')).toBe(false);
+      expect(await store.all()).toEqual([]);
+      expect(api.appendSnapshot).not.toHaveBeenCalled();
+      expect(api.createDraft).not.toHaveBeenCalled();
     });
   });
 
@@ -837,6 +948,47 @@ describe('failure states', () => {
     expect(api.createDraft).toHaveBeenCalledTimes(3);
   });
 
+  test('a fork the server answers without tags or an id keeps what it knows', async () => {
+    const history = ['base', 'kept', 'redo'].map((id) => ({
+      id,
+      label: id,
+      snapshot: doc,
+    }));
+    const api = fakeApi({
+      appendSnapshot: vi.fn(async (id, payload) => ({
+        draft: { id, snapshotId: `f-${payload.summary}` },
+      })),
+      moveCursor: vi.fn(async () => ({ draft: { id: 'd2' } })),
+      deleteDraft: vi.fn(async () => true),
+    });
+    const { queue } = await attached({ api });
+    const forked = await queue.forkLocalHistory({
+      title: 'Copy',
+      entries: history,
+      index: 1,
+    });
+
+    // The tag of the create goes on.
+    expect(forked.etag).toBe('"1"');
+    expect(api.moveCursor).toHaveBeenCalledWith(
+      'd2',
+      { snapshotId: 'f-kept' },
+      '"1"',
+    );
+    expect(queue.record).toMatchObject({ draftId: 'd2', etag: '"1"' });
+
+    // A create that names no draft leaves none to delete.
+    const refused = new Error('network');
+
+    api.createDraft.mockResolvedValueOnce({ draft: {}, etag: '"1"' });
+    api.appendSnapshot.mockRejectedValueOnce(refused);
+    await expect(
+      queue.forkLocalHistory({ title: 'Copy', entries: history }),
+    ).rejects.toBe(refused);
+    expect(api.deleteDraft).not.toHaveBeenCalled();
+    expect(queue.record.draftId).toBe('d2');
+  });
+
   // A part of the history would be a new draft that no one asked for.
   test('a fork that fails after the draft is made deletes that draft', async () => {
     const history = [
@@ -940,6 +1092,31 @@ describe('failure states', () => {
     // Releasing twice does nothing more.
     release();
     expect(api.appendSnapshot).toHaveBeenCalledOnce();
+
+    // Two requests can hold it at once: the last to end sends.
+    const holds = [queue.hold(), queue.hold()];
+
+    expect(await queue.flush()).toMatchObject({ status: 'saved', pending: 0 });
+    await queue.commit({ id: 'c2', label: 'two', snapshot: doc });
+    expect(await holds[0]()).toMatchObject({ status: 'idle', pending: 1 });
+    expect(await holds[1]()).toMatchObject({ status: 'saved', pending: 0 });
+  });
+
+  test('a save answered without a tag keeps the tag it was sent with', async () => {
+    const api = fakeApi({
+      appendSnapshot: vi.fn(async () => ({
+        draft: { id: 'd1', snapshotId: 's2' },
+      })),
+    });
+    const { queue } = await attached({ api });
+
+    await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
+    await queue.commit({ id: 'c2', label: 'two', snapshot: doc });
+
+    expect(api.appendSnapshot.mock.calls.map((call) => call[2])).toEqual([
+      '"1"',
+      '"1"',
+    ]);
   });
 
   // The Builder logs out after a 401 (see watchSession in api.js). The queue
@@ -1463,6 +1640,21 @@ describe('a conflict with another save', () => {
   });
 });
 
+test('the server copy of a bare read has its document and tag alone', () => {
+  const document = { metadata: { name: 'Lab' } };
+
+  expect(serverCopyOf({ document, etag: '"2"' })).toEqual({
+    document,
+    etag: '"2"',
+    head: null,
+    lastModifiedBy: '',
+    draft: null,
+    history: null,
+  });
+  expect(serverCopyOf({ document })).toBeNull();
+  expect(serverCopyOf({ etag: '"2"' })).toBeNull();
+});
+
 describe('a save the server stored, whose answer never came', () => {
   const stamp = {
     createdBy: 'alice',
@@ -1866,7 +2058,7 @@ describe('refused snapshots', () => {
 
     expect(state.status).toBe('error');
     expect(describeState(state)).toBe(
-      'Could not save your last change. Duplicate hostname "node-2". When you fix the diagram, the Builder saves it again.',
+      'Could not save your last change. Duplicate hostname "node-2". Saving resumes when you fix the diagram.',
     );
     expect(describeState(state)).not.toMatch(/e11aa62f/);
     // Sending it again cannot help, so Retry saving is not offered.
@@ -1924,7 +2116,7 @@ describe('refused snapshots', () => {
     expect(state.status).toBe('error');
     expect(state.retryable).toBe(false);
     expect(timers).toHaveLength(0);
-    expect(describeState(state)).toMatch(/Remove part of the diagram/);
+    expect(describeState(state)).toMatch(/Delete part of the diagram/);
 
     // After a reload the queue still says why it is blocked, without asking
     // the server again.
@@ -1932,7 +2124,7 @@ describe('refused snapshots', () => {
     state = await reloaded.queue.flush();
 
     expect(describeState(state)).toMatch(
-      /too large.*Remove part of the diagram/,
+      /too large.*Delete part of the diagram/,
     );
     expect(api.appendSnapshot).toHaveBeenCalledTimes(1);
 
@@ -1942,6 +2134,83 @@ describe('refused snapshots', () => {
     expect(state.pending).toBe(0);
     expect(api.appendSnapshot).toHaveBeenCalledTimes(2);
     expect(api.appendSnapshot.mock.calls[1][1].summary).toBe('smaller');
+  });
+
+  test('Retry saving sends a refused snapshot again', async () => {
+    let bad = true;
+    const api = refusing(() => bad);
+    const { queue } = await attached({ api });
+
+    await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
+    // The server accepts it now, such as after an update.
+    bad = false;
+
+    expect(await queue.retry()).toMatchObject({ status: 'saved', pending: 0 });
+    expect(api.appendSnapshot).toHaveBeenCalledTimes(2);
+  });
+
+  test('the moves to a refused snapshot go with it, and the other moves are sent', async () => {
+    const api = refusing((document) => document.metadata.name === 'bad');
+    const { queue } = await attached({ api });
+    const bad = { id: 'c1', label: 'bad', snapshot: named(doc, 'bad') };
+
+    await queue.commit(bad);
+
+    const release = queue.hold();
+
+    await queue.moveCursor({ snapshotId: 's1', commitId: 'opened' });
+    await queue.moveCursor({ commitId: 'c1', entry: bad });
+    expect(await release()).toMatchObject({ status: 'saved', pending: 0 });
+    expect(api.moveCursor).toHaveBeenCalledExactlyOnceWith(
+      'd1',
+      { snapshotId: 's1' },
+      '"1"',
+    );
+  });
+
+  // What an older version of the Builder, or a damaged database, left.
+  test('a stored queue is read as far as it goes', async () => {
+    const api = fakeApi();
+    const store = memoryStore();
+    const key = draftKey('alice', 'd1');
+    const entry = { id: 'c1', label: 'Added device', snapshot: doc };
+    const stored = async (op, entries) => {
+      const record = { key, actor: 'alice', draftId: 'd1', etag: '"1"' };
+
+      await store.put(
+        { ...record, entries, queue: [{ kind: 'snapshot', ...op }] },
+        { write: entries, drop: [] },
+      );
+
+      return attached({ api, store });
+    };
+
+    // A refusal for a reason that this version does not know.
+    let { queue } = await stored(
+      { opId: 'c1', commitId: 'c1', rejected: 'quota' },
+      [entry],
+    );
+    expect(describeState(await queue.flush())).toBe(
+      'Could not save your last change. The server refused it as invalid. Saving resumes when you fix the diagram.',
+    );
+
+    // A change whose diagram is gone is not sent, and stays in the queue.
+    ({ queue } = await stored({ opId: 'c9', commitId: 'c9' }, []));
+    expect(await queue.flush()).toMatchObject({ status: 'error', pending: 1 });
+    expect(api.appendSnapshot).not.toHaveBeenCalled();
+
+    // A change without a label takes the one of its entry.
+    ({ queue } = await stored({ opId: 'c1', commitId: 'c1' }, [entry]));
+    expect(await queue.flush()).toMatchObject({ status: 'saved' });
+    expect(api.appendSnapshot.mock.calls[0][1].summary).toBe('Added device');
+
+    // A record that names no tab, taken as another page's record.
+    await store.put({ key, draftId: 'd1', entries: [], queue: [] }, {});
+    expect(await queue.attach({ draftId: 'd1', key })).toMatchObject({
+      status: 'saved',
+      etag: null,
+    });
+    expect(queue.record.tab).toBe('');
   });
 
   // The server drops its oldest snapshots past its byte limit, so it may no
@@ -1964,7 +2233,7 @@ describe('refused snapshots', () => {
     expect(state.status).toBe('error');
     expect(state.retryable).toBe(false);
     expect(describeState(state)).toMatch(
-      /the server no longer keeps that step\. Your next edit saves the diagram as it is shown\.$/,
+      /the server no longer has that snapshot\. Your next change saves the diagram as shown\.$/,
     );
 
     state = await queue.commit({ id: 'c1', label: 'Added', snapshot: doc });
@@ -1987,8 +2256,32 @@ describe('local storage', () => {
     const state = await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
 
     expect(state.storageFailed).toBe(true);
-    expect(describeState(state)).toMatch(/not stored anywhere yet/);
-    expect(describeState(state)).not.toMatch(/kept on this device/);
+    expect(describeState(state)).toMatch(/kept only in this tab/);
+    expect(describeState(state)).not.toMatch(/kept in this browser/);
+  });
+
+  test('a device that can store again stores every queued edit, and says so', async () => {
+    const store = memoryStore();
+    const { put } = store;
+    const { queue } = await attached({ store, isOnline: () => false });
+
+    store.put = async () => {
+      throw new Error('QuotaExceededError');
+    };
+    await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
+    await queue.commit({ id: 'c2', label: 'two', snapshot: doc });
+    expect(queue.state.storageFailed).toBe(true);
+    expect(await store.all()).toEqual([]);
+
+    store.put = put;
+    await queue.commit({ id: 'c3', label: 'three', snapshot: doc });
+    expect(queue.state.storageFailed).toBe(false);
+    expect(describeState(queue.state)).toMatch(
+      /3 changes kept in this browser/,
+    );
+    expect(
+      (await store.get(draftKey('alice', 'd1'))).entries.map(({ id }) => id),
+    ).toEqual(['c1', 'c2', 'c3']);
   });
 
   test('a retry the user did not start keeps the problem text steady', async () => {
@@ -2213,6 +2506,31 @@ describe('leaving the page', () => {
       'c1',
       'c2',
     ]);
+  });
+
+  test('a write for the draft before says nothing of what is stored for the next one', async () => {
+    const storage = memoryStorage();
+    const store = slowStore(storage);
+    const queue = await offline(store);
+    const entry = { id: 'c1', label: 'one', snapshot: doc };
+
+    queue.commit(entry);
+
+    const next = queue.attach({
+      draftId: 'd2',
+      etag: '"1"',
+      entries: [entry],
+      queue: [{ opId: 'c1', kind: 'snapshot', commitId: 'c1' }],
+    });
+
+    await vi.waitFor(() => expect(queue.record.draftId).toBe('d2'));
+    await store.finish(1);
+    expect(queue.keepForUnload()).toBe(true);
+    expect(storage.entries.has(unloadCopyKey(draftKey('alice', 'd2')))).toBe(
+      true,
+    );
+    await store.finish();
+    await next;
   });
 
   test('a copy from one tab gives way to a later write to the database from another tab on the same draft', async () => {
@@ -2477,7 +2795,20 @@ describe('state descriptions', () => {
     expect(describeState({ status: 'conflict' })).toMatch(/conflict|changed/i);
     expect(describeState({ status: 'offline' })).toMatch(/offline|device/i);
     expect(describeState({ status: 'offline', pending: 1 })).toMatch(
-      /^Offline: 1 change kept on this device/,
+      /^Offline: 1 change kept in this browser/,
+    );
+    expect(describeState({ status: 'offline', pending: 0 })).toBe(
+      'Offline: no unsaved changes',
+    );
+    expect(describeState({ status: 'saving', pending: 1 })).toBe(
+      'Saving changes',
+    );
+    expect(describeState({ status: 'saved' })).toBe('All changes saved');
+    expect(describeState({ status: 'idle', pending: 1 })).toBe(
+      '1 unsaved change',
+    );
+    expect(describeState({ status: 'error', message: '' })).toBe(
+      'Could not save the changes',
     );
   });
 
@@ -2514,12 +2845,21 @@ describe('state descriptions', () => {
 // of one browser share the database and localStorage.
 describe('the IndexedDB draft store', () => {
   // One origin's IndexedDB: write transactions run one at a time, requests
-  // settle in order, and `failNext` aborts the next write.
+  // settle in order, and `failNext` aborts the next write. `refuseOpen` and
+  // `refuseDelete` name how a request fails: 'throw', 'error' or 'blocked'.
   function fakeIndexedDB() {
     const stores = { drafts: new Map(), entries: new Map() };
     const waiting = [];
     let running = null;
-    const fake = { failNext: false, stores };
+    const fake = {
+      failNext: false,
+      stores,
+      made: null,
+      connections: [],
+      deletions: 0,
+      refuseOpen: '',
+      refuseDelete: '',
+    };
 
     const copy = (value) =>
       value === undefined ? undefined : structuredClone(value);
@@ -2550,6 +2890,7 @@ describe('the IndexedDB draft store', () => {
             items.delete(find(key));
           }),
         getAll: () => request(tx, () => [...items.values()].map(copy)),
+        clear: () => request(tx, () => items.clear()),
         index: () => ({
           getAll: (draft) =>
             request(tx, () =>
@@ -2605,27 +2946,78 @@ describe('the IndexedDB draft store', () => {
       setTimeout(() => (fails ? tx.onabort?.() : tx.oncomplete?.()), 0);
     }
 
-    const db = {
-      objectStoreNames: { contains: () => true },
-      close() {},
-      transaction(_, mode) {
-        const tx = { mode, requests: [] };
+    function connect() {
+      const db = {
+        closed: false,
+        createObjectStore(name, { keyPath }) {
+          fake.made[name] = { keyPath, indexes: {} };
 
-        tx.objectStore = (name) => objectStore(tx, name);
-        waiting.push(tx);
-        start();
+          return {
+            createIndex(index, path) {
+              fake.made[name].indexes[index] = path;
+            },
+          };
+        },
+        close() {
+          db.closed = true;
+        },
+        transaction(names, mode) {
+          if (db.closed || !names.every((name) => name in fake.made)) {
+            throw new DOMException('no such stores', 'InvalidStateError');
+          }
 
-        return tx;
-      },
-    };
+          const tx = { mode, requests: [] };
 
-    fake.open = () => {
-      const opening = { result: db };
+          tx.objectStore = (name) => objectStore(tx, name);
+          waiting.push(tx);
+          start();
 
-      setTimeout(() => opening.onsuccess?.(), 0);
+          return tx;
+        },
+      };
 
-      return opening;
-    };
+      fake.connections.push(db);
+
+      return db;
+    }
+
+    // A request that succeeds, or fails as `refusal` says.
+    function answer(refusal, succeed) {
+      if (refusal === 'throw') {
+        throw new DOMException('denied', 'SecurityError');
+      }
+
+      const asked = {};
+
+      setTimeout(() => {
+        if (refusal) {
+          asked[`on${refusal}`]();
+
+          return;
+        }
+
+        succeed(asked);
+        asked.onsuccess();
+      }, 0);
+
+      return asked;
+    }
+
+    fake.open = () =>
+      answer(fake.refuseOpen, (opening) => {
+        opening.result = connect();
+
+        if (!fake.made) {
+          fake.made = {};
+          opening.onupgradeneeded();
+        }
+      });
+    fake.deleteDatabase = () =>
+      answer(fake.refuseDelete, () => {
+        fake.deletions += 1;
+        fake.made = null;
+        Object.values(stores).forEach((items) => items.clear());
+      });
 
     return fake;
   }
@@ -2651,7 +3043,7 @@ describe('the IndexedDB draft store', () => {
       queue: [{ opId: 'e1', kind: 'snapshot', commitId: 'e1' }],
     };
 
-    await store.put(record, { write: [edit('e1')] });
+    await store.put(record, { write: [edit('e1')], drop: [] });
     store.keep(
       {
         ...record,
@@ -2666,6 +3058,167 @@ describe('the IndexedDB draft store', () => {
 
     return from;
   }
+
+  const record = (id, entries = [edit(`${id}-1`)]) => ({
+    key: draftKey('alice', id),
+    draftId: id,
+    entries,
+    queue: entries.map((entry) => ({
+      opId: entry.id,
+      kind: 'snapshot',
+      commitId: entry.id,
+    })),
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('keeps drafts in the browser’s database, each snapshot in a record of its own', async () => {
+    const factory = fakeIndexedDB();
+    const first = record('d1');
+    const second = record('d2');
+
+    vi.stubGlobal('indexedDB', factory);
+    // Other keys of the page are not copies of drafts.
+    vi.stubGlobal('localStorage', memoryStorage({ 'phenix.token': 'x' }));
+
+    const store = createDraftStore();
+
+    await expect(
+      store.put(first, { write: first.entries, drop: [] }),
+    ).resolves.toBe(first.key);
+    await store.put(second, { write: second.entries, drop: [] });
+
+    expect(factory.made).toEqual({
+      drafts: { keyPath: 'key', indexes: {} },
+      entries: { keyPath: ['draft', 'id'], indexes: { draft: 'draft' } },
+    });
+    expect(factory.connections, 'one connection for both').toHaveLength(1);
+    await expect(store.get(first.key)).resolves.toEqual(first);
+    await expect(store.get('alice::gone')).resolves.toBeUndefined();
+    expect(await store.all()).toEqual(
+      [first, second].map((item) => ({
+        ...item,
+        entries: item.entries.map(({ snapshot: _, ...meta }) => meta),
+      })),
+    );
+
+    await store.remove(first.key);
+    expect([...factory.stores.drafts.keys()]).toEqual([second.key]);
+    expect([...factory.stores.entries.values()]).toEqual([
+      { draft: second.key, id: 'd2-1', snapshot: second.entries[0].snapshot },
+    ]);
+
+    // A record that names no entries is still a record.
+    factory.stores.drafts.set('old', { key: 'old', queue: [] });
+    await expect(store.get('old')).resolves.toEqual({
+      key: 'old',
+      queue: [],
+      entries: [],
+    });
+  });
+
+  test('closes its connection for another tab’s upgrade or delete, and opens another for the next use', async () => {
+    const factory = fakeIndexedDB();
+    const store = createDraftStore({ factory, storage: null });
+    const kept = record('d1');
+
+    await store.put(kept, { write: kept.entries, drop: [] });
+    factory.connections[0].onversionchange();
+
+    expect(factory.connections[0].closed).toBe(true);
+    await expect(store.get(kept.key)).resolves.toEqual(kept);
+    expect(factory.connections).toHaveLength(2);
+  });
+
+  test.each(['throw', 'error', 'blocked', 'none'])(
+    'without a database it can open (%s), reads find nothing and a write says that it kept nothing',
+    async (refusal) => {
+      const factory = refusal === 'none' ? undefined : fakeIndexedDB();
+      const kept = record('d1');
+
+      if (factory) {
+        factory.refuseOpen = refusal;
+      }
+
+      const store = createDraftStore({ factory, storage: null });
+
+      expect(await store.all()).toEqual([]);
+      expect(await store.get(kept.key)).toBeFalsy();
+      await expect(
+        store.put(kept, { write: kept.entries, drop: [] }),
+      ).rejects.toThrow('This browser offers no local storage for drafts.');
+    },
+  );
+
+  test('a read that the database refuses finds nothing', async () => {
+    const factory = fakeIndexedDB();
+    const store = createDraftStore({ factory, storage: null });
+
+    await store.all();
+    factory.connections[0].close();
+    expect(await store.all()).toEqual([]);
+    expect(await store.get(BASE)).toBeFalsy();
+  });
+
+  describe('clearing it, as logout does', () => {
+    test('empties it, and a store made before can keep nothing more', async () => {
+      const factory = fakeIndexedDB();
+      const storage = memoryStorage();
+      const kept = record('d1');
+      const before = createDraftStore({ factory, storage });
+
+      await before.put(kept, { write: kept.entries, drop: [] });
+      await expect(clearBuilderDatabase({ factory })).resolves.toBe(true);
+
+      expect(factory.stores.drafts.size + factory.stores.entries.size).toBe(0);
+      expect(factory.connections.at(-1).closed).toBe(true);
+      expect(factory.deletions).toBe(0);
+      await expect(
+        before.put(kept, { write: kept.entries, drop: [] }),
+      ).rejects.toThrow('The drafts in this browser were cleared.');
+      expect(before.keep(kept, { write: kept.entries })).toBe(false);
+      expect(storage.entries.size).toBe(0);
+
+      // The next user's store works.
+      const after = createDraftStore({ factory, storage });
+
+      await after.put(kept, { write: kept.entries, drop: [] });
+      expect(await after.all()).toHaveLength(1);
+    });
+
+    test.each([
+      ['', true],
+      ['throw', false],
+      ['error', false],
+      ['blocked', false],
+    ])(
+      'deletes a database that it cannot open or empty, and says whether it did (%s)',
+      async (refusal, done) => {
+        const factory = fakeIndexedDB();
+        const kept = record('d1');
+
+        await createDraftStore({ factory, storage: null }).put(kept, {
+          write: kept.entries,
+          drop: [],
+        });
+        factory.refuseDelete = refusal;
+
+        factory.failNext = true;
+        await expect(clearBuilderDatabase({ factory })).resolves.toBe(done);
+        factory.refuseOpen = 'error';
+        await expect(clearBuilderDatabase({ factory })).resolves.toBe(done);
+
+        expect(factory.deletions).toBe(done ? 2 : 0);
+        expect(factory.stores.drafts.size).toBe(done ? 0 : 1);
+      },
+    );
+
+    test('has nothing to do in a browser without IndexedDB', async () => {
+      await expect(clearBuilderDatabase()).resolves.toBe(true);
+    });
+  });
 
   describe('taking the queue a closed tab left', () => {
     test('two pages taking it at once: one takes it, with its unload copy; the other finds nothing', async () => {
@@ -2689,6 +3242,22 @@ describe('the IndexedDB draft store', () => {
         tabRecordKey(BASE, 'A'),
       ]);
       expect(storage.entries.has(unloadCopyKey(from))).toBe(false);
+    });
+
+    test('a move that fails without an unload copy writes none', async () => {
+      const factory = fakeIndexedDB();
+      const storage = memoryStorage();
+      const from = await closedTabQueue(factory, storage);
+      const store = createDraftStore({ factory, storage });
+
+      store.release(from);
+      expect(storage.entries.size).toBe(0);
+      factory.failNext = true;
+      await expect(
+        store.rekey(from, tabRecordKey(BASE, 'A'), { tab: 'A' }),
+      ).rejects.toThrow('The browser did not store the local draft.');
+      expect(storage.entries.size).toBe(0);
+      expect([...factory.stores.drafts.keys()]).toEqual([from]);
     });
 
     test('a move that fails keeps the record and puts its unload copy back', async () => {

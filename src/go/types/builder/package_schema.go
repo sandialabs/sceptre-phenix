@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 )
@@ -17,11 +16,8 @@ const (
 
 // PackageSchema returns the self-contained JSON Schema of a Builder package (see [Package]) as a freshly built map.
 // [Package.Validate] checks what JSON Schema cannot express, such as that the requirements name each carried config.
-func PackageSchema() (map[string]any, error) {
-	defs, err := PhenixDefs()
-	if err != nil {
-		return nil, err
-	}
+func PackageSchema() map[string]any {
+	defs := PhenixDefs()
 
 	maps.Copy(defs, builderDefs())
 
@@ -34,27 +30,17 @@ func PackageSchema() (map[string]any, error) {
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = PackageSchemaURI
-	root[keyTitle] = "phenix Builder package"
-	root[keyDescription] = "One file that holds a Builder document and the list of what the diagram needs on a " +
-		"phenix server. It also holds the configs and icons that the document names and that the user selected."
+	root[keyTitle] = "phēnix Builder Package"
+	root[keyDescription] = "One file with a Builder document and the list of what the diagram needs on a phēnix " +
+		"server. It can also contain the configs and icons that the document names and the user selected."
 	root["$defs"] = defs
 
-	return root, nil
+	return root
 }
 
 // PackageSchemaJSON returns [PackageSchema] as deterministic, indented JSON.
-func PackageSchemaJSON() ([]byte, error) {
-	schema, err := PackageSchema()
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := json.MarshalIndent(schema, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("marshaling the package schema: %w", err)
-	}
-
-	return data, nil
+func PackageSchemaJSON() []byte {
+	return schemaJSON(PackageSchema())
 }
 
 // packageProperties returns the schemas of the fields of a package.
@@ -67,13 +53,13 @@ func packageProperties() map[string]any {
 		),
 		keyDocument: documentedRef(
 			defPackageDocument, "Document",
-			"The Builder document that the package holds, with copies of the custom icons that the document holds.",
+			"The Builder document of the package, with its copies of custom icons.",
 			[]any{examplePackageDocument()},
 		),
 		keyScenarios: documented(
 			packageConfigsDef(PackageKindScenario, MaxScenarios), "Scenario Configs",
 			fmt.Sprintf(
-				"Scenario configs that the document names and that the package holds, at most %d, each under its name. "+
+				"Scenario configs that the document names and the package contains, at most %d, each under its name. "+
 					"An upload of the package creates a config only when the user selects it and the server has no "+
 					"config of that name.",
 				MaxScenarios,
@@ -83,7 +69,7 @@ func packageProperties() map[string]any {
 		keyTopologies: documented(
 			packageConfigsDef(PackageKindTopology, MaxPackageTopologies), "Topology Configs",
 			fmt.Sprintf(
-				"Topology configs that the document includes and that the package holds, at most %d, each under its "+
+				"Topology configs that the document includes and the package contains, at most %d, each under its "+
 					"name. An upload of the package creates a config only when the user selects it and the server has "+
 					"no config of that name.",
 				MaxPackageTopologies,
@@ -92,7 +78,7 @@ func packageProperties() map[string]any {
 		),
 		keyRequirements: documentedRef(
 			defPackageRequirements, "Requirements",
-			"What the diagram needs on a phenix server, whether the package holds it or not.",
+			"What the diagram needs on a phēnix server, whether or not the package contains it.",
 			[]any{examplePackageRequirements()},
 		),
 	}
@@ -150,7 +136,7 @@ func packageConfigDef() map[string]any {
 		),
 		keyAnnotations: documented(
 			annotations, "Annotations",
-			"Annotations of the config, without the Builder's own (builder-*).",
+			"Annotations of the config, without those of Builder (builder-*).",
 			[]any{map[string]any{exampleAnnotationKey: exampleTopology}},
 		),
 	})
@@ -177,7 +163,7 @@ func packageConfigDef() map[string]any {
 			),
 		}),
 		"Packaged Config",
-		"phenix config that a package holds, as data. A server that creates it applies its own config checks.",
+		"A phēnix config in a package, as data. A server that creates it applies its own config checks.",
 		[]any{examplePackageScenario()},
 	)
 }
@@ -236,7 +222,7 @@ func packageRequirementsDef() map[string]any {
 		keyFiles: documented(
 			requirementListDef(requirementDef()), "Files",
 			"Paths on the server that the devices of the document and the packaged configs name, such as injection "+
-				"sources. The package never holds their content.",
+				"sources. The package never contains their content.",
 			[]any{[]any{examplePackageFile}},
 		),
 	}
@@ -248,8 +234,8 @@ func packageRequirementsDef() map[string]any {
 		),
 		"Package Requirements",
 		fmt.Sprintf(
-			"What the diagram needs on a phenix server. Each list is present, and empty when it has no entries. "+
-				"Each list holds at most %d entries of at most %d bytes.",
+			"What the diagram needs on a phēnix server. Each list is present, even when it is empty, and has at most "+
+				"%d entries of at most %d bytes.",
 			MaxPackageRequirements, MaxRequirementBytes,
 		),
 		[]any{examplePackageRequirements()},

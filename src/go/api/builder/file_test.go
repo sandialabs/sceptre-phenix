@@ -206,7 +206,7 @@ func TestReadDocumentFileRefusals(t *testing.T) {
 	}{
 		"outside the root": {
 			path: secret, reason: DocumentFileOutside, is: ErrInvalid,
-			said: "Builder file %s is outside " + files.root + ", the directory phenix reads Builder files from.",
+			said: "Builder file %s is outside " + files.root + ", the directory that phēnix reads Builder files from.",
 		},
 		"the parent of the root": {
 			path:   files.write(filepath.Join(filepath.Dir(files.root), "beside.json"), valid),
@@ -220,7 +220,7 @@ func TestReadDocumentFileRefusals(t *testing.T) {
 		},
 		"a link to a file outside the root": {
 			path: files.link(secret, files.path("escape.json")), reason: DocumentFileUnreadable, is: ErrInvalid,
-			said: "phenix cannot read Builder file %s.",
+			said: "Could not read Builder file %s.",
 		},
 		"a link through a directory outside the root": {
 			path:   filepath.Join(files.link(files.outside, filepath.Join(files.root, "topologies", "out")), "secret.json"),
@@ -261,7 +261,7 @@ func TestReadDocumentFileRefusals(t *testing.T) {
 		},
 		"a missing file": {
 			path: files.path("missing.yaml"), reason: DocumentFileMissing, is: ErrNotFound,
-			said: "Builder file %s does not exist on this phenix server.",
+			said: "Builder file %s does not exist on this server.",
 		},
 		"a missing directory": {
 			path: filepath.Join(files.root, "nowhere", "site.yaml"), reason: DocumentFileMissing, is: ErrNotFound,
@@ -286,7 +286,7 @@ func TestReadDocumentFileRefusals(t *testing.T) {
 		},
 		"a document with another schema": {
 			path: files.write(files.path("schema.json"), invalid), reason: DocumentFileInvalid, is: ErrInvalid,
-			said: "Builder file %s is not a valid Builder document. Upload it in the Builder to see why.",
+			said: "Builder file %s is not a valid Builder document. Upload it in Builder to see why.",
 		},
 		"a document with an unknown field": {
 			path:   files.write(files.path("field.json"), bytes.Replace(valid, []byte(`"name"`), []byte(`"`+fileMarker+`": 1, "name"`), 1)),
@@ -413,6 +413,48 @@ func TestReadDocumentFileUnreadable(t *testing.T) {
 	}
 }
 
+// TestReadRegularOfAFailingFile reads files that were opened and cannot be
+// read: the operating system refuses to describe one, and to read the other.
+func TestReadRegularOfAFailingFile(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "site.json")
+
+	writeOnly, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatalf("creating the file: %v", err)
+	}
+
+	t.Cleanup(func() { _ = writeOnly.Close() })
+
+	closed, err := os.Open(path)
+	if err != nil {
+		t.Fatalf("opening the file: %v", err)
+	}
+
+	if err := closed.Close(); err != nil {
+		t.Fatalf("closing the file: %v", err)
+	}
+
+	for _, test := range []struct {
+		name string
+		file *os.File
+		want error
+	}{
+		{name: "a closed file", file: closed, want: os.ErrClosed},
+		{name: "a file opened for writing", file: writeOnly, want: syscall.EBADF},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := readRegular(test.file, MaxDocumentBytes)
+			if data != nil || !errors.Is(err, test.want) {
+				t.Errorf("readRegular = %q, %v; want no content and %v", data, err, test.want)
+			}
+		})
+	}
+}
+
 // TestReadDocumentFileDirectories reads below roots and excluded directories with
 // a trailing slash, relative, or missing. No root holds no file.
 func TestReadDocumentFileDirectories(t *testing.T) {
@@ -534,9 +576,9 @@ func TestDocumentFileErrorMessages(t *testing.T) {
 		reason DocumentFileReason
 		want   string
 	}{
-		{reason: DocumentFileDigest, want: "Builder file /phenix/site.yaml does not match the digest topology site records for it."},
-		{reason: "", want: "phenix cannot use Builder file /phenix/site.yaml."},
-		{reason: "unknown", want: "phenix cannot use Builder file /phenix/site.yaml."},
+		{reason: DocumentFileDigest, want: "Builder file /phenix/site.yaml does not match the digest that topology site records for it."},
+		{reason: "", want: "Cannot use Builder file /phenix/site.yaml."},
+		{reason: "unknown", want: "Cannot use Builder file /phenix/site.yaml."},
 	} {
 		t.Run(string(test.reason), func(t *testing.T) {
 			t.Parallel()

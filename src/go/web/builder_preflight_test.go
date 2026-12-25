@@ -251,10 +251,10 @@ func TestBuilderPreflightFollowsRBAC(t *testing.T) {
 	}
 
 	for check, reason := range map[bapi.PreflightCheck]string{
-		bapi.PreflightCapacity: "your role may not list the cluster hosts",
-		bapi.PreflightNetwork:  "your role may not list the cluster hosts",
-		bapi.PreflightDisks:    "your role may not list the disk images",
-		bapi.PreflightApps:     "your role may not list the apps",
+		bapi.PreflightCapacity: "your role cannot list the cluster hosts",
+		bapi.PreflightNetwork:  "your role cannot list the cluster hosts",
+		bapi.PreflightDisks:    "your role cannot list the disk images",
+		bapi.PreflightApps:     "your role cannot list the apps",
 	} {
 		t.Run(string(check), func(t *testing.T) {
 			result := preflightResultOf(t, report, check)
@@ -333,7 +333,7 @@ func TestBuilderPreflightAppsNeedScenarioRead(t *testing.T) {
 				t.Fatalf("POST preflight of apps: %v", err)
 			}
 
-			if want := "your role may not read scenario sc"; issue.Message != want {
+			if want := "your role cannot read scenario sc"; issue.Message != want {
 				t.Errorf("POST preflight of apps: message = %q, want %q", issue.Message, want)
 			}
 		})
@@ -407,7 +407,7 @@ func TestBuilderPreflightExperimentNeedsRead(t *testing.T) {
 			network := preflightResultOf(t, preflightReport(t, postBuilderPreflight(harness, draft,
 				test.role, `{"checks":["network"],"experiment":"`+test.experiment+`"}`)), bapi.PreflightNetwork)
 
-			reason := "experiment " + test.experiment + " does not exist, or your role may not read it. " +
+			reason := "experiment " + test.experiment + " does not exist, or your role cannot read it. " +
 				"The check did not compare the VLAN range and default bridge of the experiment"
 
 			if network.Status != bapi.PreflightUnavailable {
@@ -458,7 +458,7 @@ func TestBuilderPreflightAliasesNeedExperimentsList(t *testing.T) {
 	network := preflightResultOf(t, preflightReport(t, postBuilderPreflight(harness, draft,
 		role, `{"checks":["network"]}`)), bapi.PreflightNetwork)
 
-	reason := "your role may not list experiments. The check did not compare VLAN aliases"
+	reason := "your role cannot list experiments. The check did not compare VLAN aliases"
 
 	if network.Status != bapi.PreflightUnavailable {
 		t.Errorf("POST preflight of network without experiments list: status = %q, want %q", network.Status, bapi.PreflightUnavailable)
@@ -558,6 +558,77 @@ func TestBuilderPreflightNetworkReadsExperiments(t *testing.T) {
 	}
 }
 
+// TestBuilderPreflightEnvironmentAsTheRoleMayList reads only the hosts, disk
+// images, apps and running experiments whose names the role may list.
+func TestBuilderPreflightEnvironmentAsTheRoleMayList(t *testing.T) {
+	running := func(name string, id int) store.Config {
+		experiment := builderConfig(t, kindExperiment, name)
+		experiment.Status = map[string]any{"startTime": "2026-01-01T00:00:00Z", "vlans": map[string]any{"X": id}}
+
+		return experiment
+	}
+
+	api := &builderAPI{
+		preflight: builderPreflightSources{
+			clusterHosts: func(context.Context) (mm.Hosts, error) {
+				return mm.Hosts{{Name: "mine", Schedulable: true}, {Name: "secret", Schedulable: true}}, nil
+			},
+			bridges: func(_ context.Context, hosts ...string) (map[string][]string, error) {
+				return map[string][]string{"asked": hosts}, nil
+			},
+			defaultApps: func() []string { return []string{"ntp"} },
+			apps:        func() []string { return []string{"mine", "secret"} },
+		},
+		listConfigs: func(string) (store.Configs, error) {
+			return store.Configs{running("mine", 150), running("secret", 151)}, nil
+		},
+		disks: newBuilderDiskLister(func() ([]disk.Details, error) {
+			return []disk.Details{{Name: "mine", Kind: disk.VMImage}, {Name: "secret", Kind: disk.VMImage}}, nil
+		}, time.Now, builderDiskListWait),
+	}
+
+	// The role lists each kind of experiment, and only the config of mine.
+	role := builderRole(
+		builderPolicy([]string{"hosts", "disks", "applications"}, []string{"mine"}, []string{"list"}),
+		builderPolicy([]string{"experiments"}, []string{"*"}, []string{"list"}),
+		builderPolicy([]string{"configs"}, []string{"Experiment/mine"}, []string{"list"}),
+	)
+	env := newBuilderPreflightEnvironment(t.Context(), api, builderActor{user: builderAlice, role: *role})
+
+	type listed struct {
+		Bridges map[string][]string
+		Images  []bapi.PreflightImage
+		Apps    []string
+		VLANs   bapi.PreflightVLANs
+	}
+
+	var (
+		got  listed
+		errs [4]error
+	)
+
+	got.Bridges, errs[0] = env.Bridges(t.Context())
+	got.Images, errs[1] = env.DiskImages(t.Context())
+	got.Apps, errs[2] = env.Apps(t.Context())
+	got.VLANs, errs[3] = env.VLANsInUse(t.Context(), "")
+
+	if err := errors.Join(errs[:]...); err != nil {
+		t.Fatalf("reading the environment error: %v", err)
+	}
+
+	want := listed{
+		Bridges: map[string][]string{"asked": {"mine"}},
+		Images:  []bapi.PreflightImage{{Name: "mine", Kind: disk.VMImage.String()}},
+		Apps:    []string{"ntp", "mine"},
+		VLANs: bapi.PreflightVLANs{
+			InUse: []bapi.PreflightVLAN{{ID: 150, Alias: "X", Experiment: "mine"}}, Hidden: true,
+		},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("environment of a role that may list only mine mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // TestBuilderPreflightAliasesLeaveOutHiddenExperiments compares the VLAN
 // aliases only with the running experiments the role may list, naming no other.
 func TestBuilderPreflightAliasesLeaveOutHiddenExperiments(t *testing.T) {
@@ -582,7 +653,7 @@ func TestBuilderPreflightAliasesLeaveOutHiddenExperiments(t *testing.T) {
 		builderPolicy([]string{"experiments"}, []string{"mine"}, []string{"list"}),
 	)
 
-	const note = "The check did not compare running experiments that your role may not list"
+	const note = "The check did not compare running experiments that your role cannot list"
 
 	for _, tt := range []struct{ name, body string }{
 		{name: "no experiment", body: `{"checks":["network"]}`},

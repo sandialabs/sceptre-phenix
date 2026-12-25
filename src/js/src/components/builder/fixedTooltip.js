@@ -326,12 +326,9 @@ export function useFixedTooltip({
     if (row) {
       // It takes the dialog's width there, so it wraps less.
       const bounds = dialogBounds();
-      element?.style.setProperty(
-        'max-width',
-        `${bounds.right - bounds.left}px`,
-      );
-      width = element?.offsetWidth || 0;
-      height = element?.offsetHeight || 0;
+      element.style.setProperty('max-width', `${bounds.right - bounds.left}px`);
+      width = element.offsetWidth;
+      height = element.offsetHeight;
       ({ left, top } = aboveRow(rect, row.getBoundingClientRect(), bounds, {
         width,
         height,
@@ -367,24 +364,19 @@ export function useFixedTooltip({
     };
   }
 
-  // A tooltip this wide fits on the preferred side of the box, inside the
-  // viewport.
+  // A tooltip this wide fits after the box, inside the viewport.
   function roomBeside(box, width) {
-    return side === 'start'
-      ? box.left - TIP_GAP - width >= TIP_MARGIN
-      : box.right + TIP_GAP + width <= window.innerWidth - TIP_MARGIN;
+    return box.right + TIP_GAP + width <= window.innerWidth - TIP_MARGIN;
   }
 
-  // The part of the control's dialog, if any, in the viewport, less the
-  // margin.
+  // The part of the control's dialog in the viewport, less the margin.
   function dialogBounds() {
-    const dialog = anchor.closest('dialog')?.getBoundingClientRect();
+    const dialog = anchor.closest('dialog').getBoundingClientRect();
 
     return {
-      left: Math.max(0, dialog?.left ?? 0) + TIP_MARGIN,
-      right:
-        Math.min(window.innerWidth, dialog?.right ?? Infinity) - TIP_MARGIN,
-      top: Math.max(0, dialog?.top ?? 0) + TIP_MARGIN,
+      left: Math.max(0, dialog.left) + TIP_MARGIN,
+      right: Math.min(window.innerWidth, dialog.right) - TIP_MARGIN,
+      top: Math.max(0, dialog.top) + TIP_MARGIN,
     };
   }
 

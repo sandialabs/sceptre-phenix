@@ -295,7 +295,7 @@ func TestPackageValidateFindsIssues(t *testing.T) {
 		{
 			name:   "no document",
 			change: func(value map[string]any) { delete(value, "document") },
-			want:   "document: a package holds a Builder document",
+			want:   "document: a package needs a Builder document",
 			code:   builder.CodePackageDocumentMissing,
 		},
 		{
@@ -409,7 +409,7 @@ func TestPackageValidateFindsIssues(t *testing.T) {
 			change: func(value map[string]any) {
 				requirements(value)["files"] = numbered("/phenix/f%d", builder.MaxPackageRequirements+1)
 			},
-			want: fmt.Sprintf("requirements.files: the list holds at most %d entries, not %d",
+			want: fmt.Sprintf("requirements.files: the list can have at most %d entries, not %d",
 				builder.MaxPackageRequirements, builder.MaxPackageRequirements+1),
 			code: builder.CodePackageRequirementsTooMany,
 		},
@@ -423,7 +423,7 @@ func TestPackageValidateFindsIssues(t *testing.T) {
 
 				requirements(value)["images"] = images
 			},
-			want: fmt.Sprintf("requirements.images: the list holds at most %d entries, not %d",
+			want: fmt.Sprintf("requirements.images: the list can have at most %d entries, not %d",
 				builder.MaxPackageRequirements, builder.MaxPackageRequirements+1),
 			code: builder.CodePackageRequirementsTooMany,
 		},
@@ -535,6 +535,12 @@ func TestDecodePackageGivesDocumentIssuesTheirCodes(t *testing.T) {
 			code:     builder.CodePackageDocumentInvalid,
 			path:     "document",
 		},
+		{
+			name:     "a field without a name",
+			document: map[string]any{"": true},
+			code:     builder.CodeDocumentFieldUnknown,
+			path:     "document",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			value := packageValue(t, samplePackage(t))
@@ -564,11 +570,11 @@ func TestDecodePackageGivesDocumentIssuesTheirCodes(t *testing.T) {
 
 func TestPackageErrorMessage(t *testing.T) {
 	err := &builder.PackageError{Issues: []builder.Issue{
-		builder.NewIssue(builder.CodePackageDocumentMissing, "document", "a package holds a Builder document"),
+		builder.NewIssue(builder.CodePackageDocumentMissing, "document", "a package needs a Builder document"),
 		builder.NewIssue(builder.CodePackageDocumentInvalid, "", "not a document"),
 	}}
 
-	if got, want := err.Error(), "invalid Builder package: document: a package holds a Builder document. not a document"; got != want {
+	if got, want := err.Error(), "invalid Builder package: document: a package needs a Builder document. not a document"; got != want {
 		t.Errorf("PackageError.Error() = %q, want %q", got, want)
 	}
 
@@ -589,10 +595,16 @@ func TestNewPackageListsTemplatesAndEmptyLists(t *testing.T) {
 	hmi.ID, hmi.Name, hmi.Device.Icon = idTemplate2, "HMI", ""
 	document.Templates = []builder.Template{plc, hmi}
 
-	pkg := builder.NewPackage(document, builder.PackageContents{})
+	pkg := builder.NewPackage(document, builder.PackageContents{
+		Scenarios: map[string]builder.PackageConfig{}, CarryScenarios: true,
+	})
 
 	if err := pkg.Validate(); err != nil {
 		t.Errorf("Validate() = %v, want nil", err)
+	}
+
+	if pkg.Scenarios != nil {
+		t.Errorf("NewPackage() carries scenarios %v, want none", pkg.Scenarios)
 	}
 
 	requirements := packageValue(t, pkg)["requirements"].(map[string]any)
@@ -606,6 +618,34 @@ func TestNewPackageListsTemplatesAndEmptyLists(t *testing.T) {
 		if diff := cmp.Diff(want, requirements[key]); diff != "" {
 			t.Errorf("encoded package requirements.%s mismatch (-want +got):\n%s", key, diff)
 		}
+	}
+}
+
+// TestNewPackageNamesTheUsersOfAnImage lists an image one time for all the devices that boot from
+// it, and one that only a node without a hostname uses with no user.
+func TestNewPackageNamesTheUsersOfAnImage(t *testing.T) {
+	node := func(hostname, image string) any {
+		return map[string]any{
+			"general":  map[string]any{"hostname": hostname},
+			"hardware": map[string]any{"drives": []any{map[string]any{"image": image}}},
+		}
+	}
+
+	topology := packageTopology("pkg-shared")
+	topology.Spec["nodes"] = []any{node("spare-rtu", "bennu.qc2"), node("", "bennu.qc2"), node("", "bare.qc2")}
+
+	pkg := builder.NewPackage(packageDocument(t), builder.PackageContents{
+		Topologies: map[string]builder.PackageConfig{"pkg-shared": topology}, Images: true,
+	})
+
+	want := []builder.PackageImage{
+		{Name: "bare.qc2", UsedBy: []string{}},
+		{Name: "bennu.qc2", UsedBy: []string{"rtu-01", "spare-rtu"}},
+		{Name: "minirouter.qc2", UsedBy: []string{"station-rtr"}},
+		{Name: "windows10.qc2", UsedBy: []string{"eng-ws-01"}},
+	}
+	if diff := cmp.Diff(want, pkg.Requirements.Images); diff != "" {
+		t.Errorf("NewPackage() requirements.images mismatch (-want +got):\n%s", diff)
 	}
 }
 
@@ -671,7 +711,7 @@ func TestPackageTrimRequirementsTruncatesImages(t *testing.T) {
 
 	want := []builder.Issue{{
 		Code: builder.CodePackageRequirementsTruncated, Severity: builder.SeverityWarning, Path: "requirements.images",
-		Message: fmt.Sprintf(`The package lists at most %d disk images. Thus it does not list 2 more: `+
+		Message: fmt.Sprintf(`The package lists at most %d disk images, so it does not list 2 more: `+
 			`"img-1000.qc2", "img-1001.qc2".`, builder.MaxPackageRequirements),
 	}}
 	located := cmpopts.IgnoreFields(builder.Issue{}, "NodeID", "EdgeID", "NetworkID", "Field")
@@ -780,7 +820,7 @@ func TestPackageTrimRequirementsNamesWhatItLeavesOut(t *testing.T) {
 				`it must not contain control characters.`),
 		{
 			Code: builder.CodePackageRequirementsTruncated, Severity: builder.SeverityWarning, Path: "requirements.apps",
-			Message: fmt.Sprintf(`The package lists at most %d apps. Thus it does not list 4 more: `+
+			Message: fmt.Sprintf(`The package lists at most %d apps, so it does not list 4 more: `+
 				`"app-1000", "app-1001", "app-1002" and 1 more.`, builder.MaxPackageRequirements),
 		},
 		leftOut("requirements.files",

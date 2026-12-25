@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The Custom icons dialog and its Upload icon…, mounted and used: Use,
+// The Custom Icons dialog and its Upload icon…, mounted and used: Use,
 // Rename, Add to server, the rows' keys and selection, the batches, and an
 // upload.
 
@@ -138,7 +138,7 @@ const svgFile = (name) =>
     type: 'image/svg+xml',
   });
 
-describe('the Custom icons dialog', () => {
+describe('the Custom Icons dialog', () => {
   test('reads the library when it opens, and Use gives the field the chosen icon', async () => {
     const { wrapper, library } = openDialog();
 
@@ -209,7 +209,7 @@ describe('the Custom icons dialog', () => {
 
     expect(library.rename).toHaveBeenCalledWith('hmi', 'panel');
     expect(statusOf(wrapper)).toBe(
-      'Renamed hmi to panel. hmi keeps working as another name of it.',
+      'Renamed hmi to panel. hmi still works as another name.',
     );
     expect(document.activeElement).toBe(
       button(wrapper, 'Rename panel').element,
@@ -273,9 +273,176 @@ describe('the Custom icons dialog', () => {
   });
 });
 
-describe('the Custom icons dialog’s lists', () => {
-  // Three copies that the server lacks, so each can be selected.
-  const COPIES = ['plc', 'rtu', 'tank'].map((name) => ({ name, data: OTHER }));
+// Three copies that the server lacks, so each can be selected.
+const COPIES = ['plc', 'rtu', 'tank'].map((name) => ({ name, data: OTHER }));
+
+// A promise that the test answers.
+function deferred() {
+  const answer = {};
+
+  answer.promise = new Promise((resolve, reject) => {
+    Object.assign(answer, { resolve, reject });
+  });
+
+  return answer;
+}
+
+describe('one change of the library at a time', () => {
+  test('while an icon is added, the other buttons do nothing', async () => {
+    const library = libraryWith();
+    const { promise, resolve } = deferred();
+
+    library.upload.mockReturnValueOnce(promise);
+
+    const { wrapper } = openDialog({ library, diagram: COPIES });
+
+    await boxOf(wrapper, 'icon-diagram-list', 'tank').setValue(true);
+    await button(wrapper, 'Add to server: plc').trigger('click');
+    await button(wrapper, 'Add to server: rtu').trigger('click');
+    await button(wrapper, 'Rename hmi').trigger('click');
+    await wrapper
+      .get('[data-testid="bulk-add-icons-diagram"]')
+      .trigger('click');
+    expect(library.upload).toHaveBeenCalledOnce();
+    expect(wrapper.find('[data-testid="icon-rename-form"]').exists()).toBe(
+      false,
+    );
+
+    // The server had plc already, under another name.
+    resolve({ icon: { ...ICONS[0], name: 'panel' }, created: false });
+    await flushPromises();
+    expect(statusOf(wrapper)).toBe(
+      'The server already has this icon as panel.',
+    );
+    expect(document.activeElement).toBe(button(wrapper, 'Use plc').element);
+  });
+
+  test('a refused Add to server says why, and Enter during a rename sends it once', async () => {
+    const library = libraryWith({ fails: ['plc'] });
+    const { wrapper } = openDialog({ library, diagram: COPIES });
+    const { promise, resolve } = deferred();
+
+    await button(wrapper, 'Add to server: plc').trigger('click');
+    await flushPromises();
+    expect(errorOf(wrapper)).toBe('The server refused plc.');
+
+    library.rename.mockReturnValueOnce(promise);
+    await button(wrapper, 'Rename hmi').trigger('click');
+    await renameField(wrapper).setValue('panel');
+
+    const form = wrapper.get('[data-testid="icon-rename-form"]');
+
+    await form.trigger('submit');
+    await form.trigger('submit');
+    expect(library.rename).toHaveBeenCalledOnce();
+
+    // An answer without the icon's name: the typed one is said.
+    resolve({});
+    await flushPromises();
+    expect(statusOf(wrapper)).toBe(
+      'Renamed hmi to panel. hmi still works as another name.',
+    );
+  });
+
+  const start = {
+    'Add to server': (wrapper) =>
+      button(wrapper, 'Add to server: plc').trigger('click'),
+    async Rename(wrapper) {
+      await button(wrapper, 'Rename hmi').trigger('click');
+      await renameField(wrapper).setValue('panel');
+      await wrapper.get('[data-testid="icon-rename-form"]').trigger('submit');
+    },
+    async 'Add selected to server'(wrapper) {
+      await boxOf(wrapper, 'icon-diagram-list', 'plc').setValue(true);
+      await wrapper
+        .get('[data-testid="bulk-add-icons-diagram"]')
+        .trigger('click');
+    },
+  };
+
+  test.each(
+    Object.keys(start).flatMap((name) => [
+      [name, 'succeeds'],
+      [name, 'fails'],
+    ]),
+  )(
+    '%s that %s after the dialog closed changes nothing in one opened since',
+    async (name, outcome) => {
+      const library = libraryWith();
+      const { promise, resolve, reject } = deferred();
+
+      library.upload.mockReturnValueOnce(promise);
+      library.rename.mockReturnValueOnce(promise);
+
+      const first = openDialog({ library, diagram: COPIES }).wrapper;
+
+      await start[name](first);
+      first.unmount();
+
+      const { wrapper } = openDialog({ library, diagram: COPIES });
+      const close = wrapper.get('[data-testid="icon-close"]').element;
+
+      close.focus();
+
+      if (outcome === 'fails') {
+        reject(new Error('The server refused it.'));
+      } else {
+        resolve({ icon: ICONS[0], created: true, name: 'hmi' });
+      }
+
+      await flushPromises();
+      expect(document.activeElement).toBe(close);
+      expect(wrapper.find('[data-testid="icon-status"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="icon-error"]').exists()).toBe(false);
+    },
+  );
+});
+
+describe('the Custom Icons dialog’s lists', () => {
+  test('Shift with Space on a checkbox selects a range, and an input method’s key moves no focus', async () => {
+    const { wrapper } = openDialog({ diagram: COPIES });
+    const tank = boxOf(wrapper, 'icon-diagram-list', 'tank');
+
+    await boxOf(wrapper, 'icon-diagram-list', 'plc').setValue(true);
+    // Some browsers do not put Shift on the click that Space makes.
+    await tank.trigger('keydown', { key: ' ', shiftKey: true });
+    await tank.trigger('click');
+    expect(statusOf(wrapper)).toBe('3 of 3 selected.');
+
+    const hmi = rowOf(wrapper, 'icon-library-list', 'hmi');
+
+    hmi.element.focus();
+    await hmi.trigger('keydown', { key: 'End', isComposing: true });
+    expect(document.activeElement).toBe(hmi.element);
+  });
+
+  // The library keeps an icon as the server's answer to a change gives it.
+  test('the filter reads an icon without aliases, and a copy whose name breaks the rules is drawn', async () => {
+    const { wrapper } = openDialog({
+      library: libraryWith({
+        icons: [
+          { ...ICONS[0], aliases: null },
+          { ...ICONS[1], aliases: [null, 'motor'] },
+        ],
+      }),
+      diagram: [{ name: 'not a name!', data: OTHER }],
+    });
+    const filter = wrapper.get('[data-testid="icon-filter"]');
+    const listed = () =>
+      wrapper
+        .findAll('[data-testid="icon-library-list"] > li')
+        .map((row) => row.attributes('data-icon'));
+
+    expect(
+      rowOf(wrapper, 'icon-diagram-list', 'not a name!')
+        .get('img')
+        .attributes('src'),
+    ).toBe(`data:image/png;base64,${OTHER}`);
+    await filter.setValue('MOTOR');
+    expect(listed()).toEqual(['pump']);
+    await filter.setValue('null');
+    expect(listed()).toEqual([]);
+  });
 
   test('the server icons are one Tab stop that End moves, and nothing in them is selected or deleted', async () => {
     const { wrapper } = openDialog();
@@ -375,6 +542,32 @@ describe('the Custom icons dialog’s lists', () => {
     );
     expect(summary.text()).toContain('rtu: The server refused rtu.');
     expect(document.activeElement).toBe(summary.element);
+  });
+
+  test('Add selected to server names what the server had already, under its name there, and what it refused', async () => {
+    const library = libraryWith({ fails: ['tank'] });
+
+    library.upload
+      .mockResolvedValueOnce({ icon: {}, created: false })
+      .mockResolvedValueOnce({ icon: { name: 'panel' }, created: false });
+
+    const { wrapper } = openDialog({ library, diagram: COPIES });
+    const add = wrapper.get('[data-testid="bulk-add-icons-diagram"]');
+
+    // Nothing is selected yet.
+    await add.trigger('click');
+    expect(library.upload).not.toHaveBeenCalled();
+
+    await wrapper.get('[data-testid="bulk-all-icons-diagram"]').setValue(true);
+    await add.trigger('click');
+    await flushPromises();
+
+    expect(statusOf(wrapper)).toBe(
+      'The server already has plc and rtu as panel.',
+    );
+    expect(wrapper.get('[data-testid="bulk-summary"]').text()).toContain(
+      'tank: The server refused tank.',
+    );
   });
 
   test('Add selected to server adds the diagram’s copies the server lacks', async () => {
@@ -505,6 +698,90 @@ describe('Upload icon…', () => {
     expect(wrapper.find('[data-testid="tab-upload-form"]').exists()).toBe(
       false,
     );
+
+    rasterize.mockRejectedValue(new Error('no canvas'));
+    await choose(wrapper, svgFile('notes.svg'), 'tab');
+    expect(error.text).toBe('The server failed.');
+  });
+
+  test('a file or a name is sent once, and an icon the server has says its name', async () => {
+    const rasterize = vi.fn(async () => ({ name: 'panel', data: ICON_DATA }));
+    const { wrapper, library, status } = mountUpload({ rasterize });
+    const chooser = vi.spyOn(
+      wrapper.get('[data-testid="tab-file"]').element,
+      'click',
+    );
+    const twice = (get, type) => {
+      const { element } = get();
+
+      element.dispatchEvent(new Event(type));
+      element.dispatchEvent(new Event(type));
+    };
+
+    // The picker closed with no file chosen.
+    await wrapper.get('[data-testid="tab-file"]').trigger('change');
+    expect(rasterize).not.toHaveBeenCalled();
+
+    choose(wrapper, svgFile('panel.svg'), 'tab');
+    twice(() => wrapper.get('[data-testid="tab-file"]'), 'change');
+    wrapper.get('[data-testid="tab-upload"]').element.click();
+    await flushPromises();
+    expect(rasterize).toHaveBeenCalledOnce();
+    expect(chooser).not.toHaveBeenCalled();
+
+    library.upload.mockResolvedValue({
+      icon: { name: 'hmi' },
+      created: false,
+    });
+    twice(() => wrapper.get('[data-testid="tab-upload-form"]'), 'submit');
+    await flushPromises();
+    expect(library.upload).toHaveBeenCalledOnce();
+    expect(status.text).toBe('The server already has this icon as hmi.');
+  });
+
+  // The dialog can close before the browser or the server answers.
+  test.each([
+    ['a file refused', false, new Error('No.')],
+    ['an icon added', true, () => ({ icon: { name: 'panel' }, created: true })],
+    ['an icon refused', true, new Error('No.')],
+  ])('%s after it closed changes no message', async (_, sent, answer) => {
+    let settle;
+    const held = () =>
+      new Promise((resolve, reject) => {
+        settle = () =>
+          answer instanceof Error ? reject(answer) : resolve(answer());
+      });
+    const library = libraryWith();
+    const { wrapper, status, error } = mountUpload({
+      library,
+      rasterize: sent ? async () => ({ name: 'panel', data: ICON_DATA }) : held,
+    });
+
+    library.upload.mockImplementation(held);
+    await choose(wrapper, svgFile('panel.svg'), 'tab');
+
+    if (sent) {
+      await wrapper.get('[data-testid="tab-upload-form"]').trigger('submit');
+    }
+
+    wrapper.unmount();
+    settle();
+    await flushPromises();
+    expect([status.text, error.text]).toEqual(['', '']);
+    expect(wrapper.emitted('uploaded')).toBeUndefined();
+  });
+
+  test('a dialog that was given no icon library says so', async () => {
+    const wrapper = mount(IconDialog, {
+      attachTo: document.body,
+      props: { rasterize: async () => ({ name: 'panel', data: OTHER }) },
+    });
+
+    expect(wrapper.text()).toContain('The icon library is not available here.');
+    await choose(wrapper, svgFile('panel.svg'));
+    await wrapper.get('[data-testid="icon-upload-form"]').trigger('submit');
+    await flushPromises();
+    expect(errorOf(wrapper)).toBe('The icon library is not available here.');
   });
 
   test('in the dialog, the new icon’s Use takes focus after the upload', async () => {

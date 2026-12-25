@@ -33,7 +33,7 @@
     heading: { type: String, required: true },
     // The items left as they were: { key, name, reason }, the reason a
     // sentence.
-    items: { type: Array, default: () => [] },
+    items: { type: Array, required: true },
     dismissible: { type: Boolean, default: true },
   });
 

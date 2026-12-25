@@ -1,14 +1,27 @@
 // @vitest-environment happy-dom
-// Clean up… in the Builder settings, mounted and used: the dry run, the
-// confirmation over the settings, the cleanup, the spinner and what the
-// settings' status region says.
+// The Builder Settings, mounted and used: Reset to defaults, and Clean up…
+// with its dry run, the confirmation over the settings, the cleanup, the
+// spinner and what the settings' status region says.
 
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 
 import BuilderSettings from '@/components/builder/BuilderSettings.vue';
+import {
+  keymapState,
+  loadShortcutSettings,
+  setShortcut,
+  setSingleKeyShortcuts,
+} from '@/builder/keymap.js';
+import {
+  builderSettings,
+  resetSettings,
+  setSetting,
+} from '@/builder/settings.js';
 import { useBuilderStore } from '@/builder/store.js';
+
+import { memoryStorage } from '../helpers/storage.js';
 
 // What the server's dry run finds, and then what the cleanup removes.
 const PLAN = { drafts: ['d1', 'd2'], documents: 1, content: 2 };
@@ -55,7 +68,82 @@ const question = () =>
   document.getElementById(confirm().getAttribute('aria-describedby'))
     .textContent;
 
-describe('Clean up… in the Builder settings', () => {
+describe('Reset to defaults in the Builder Settings', () => {
+  function forget() {
+    localStorage.clear();
+    resetSettings(null);
+    loadShortcutSettings(memoryStorage());
+  }
+
+  beforeEach(forget);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    forget();
+  });
+
+  const reset = (wrapper) => wrapper.get('[data-testid="settings-reset"]');
+
+  test('at the defaults, says so and changes nothing', async () => {
+    const { wrapper } = openSettings();
+
+    expect(reset(wrapper).attributes('aria-disabled')).toBe('true');
+    await reset(wrapper).trigger('click');
+    expect(status(wrapper)).toBe('Every setting is at its default already.');
+    expect(wrapper.emitted('theme')).toBeUndefined();
+  });
+
+  test('puts the settings, the theme and the single-key shortcuts back, and keeps focus and the changed keys', async () => {
+    const { wrapper, store } = openSettings();
+    const percent = wrapper.get('[data-testid="settings-zoom-percent"]');
+
+    setSetting('snapToGrid', true);
+    setSetting('openZoomPercent', 75);
+    setSingleKeyShortcuts(false);
+    setShortcut('view.snapToGrid', ['Alt+Shift+J']);
+    store.theme = 'dark';
+    await flushPromises();
+    expect(percent.element.value).toBe('75');
+
+    reset(wrapper).element.focus();
+    await reset(wrapper).trigger('click');
+
+    expect(status(wrapper)).toBe(
+      'Every setting is back to its default, except the shortcut keys that you changed. To reset them, select Change keyboard shortcuts.',
+    );
+    expect(builderSettings.snapToGrid).toBe(false);
+    expect(percent.element.value).toBe('100');
+    expect(keymapState.singleKeys).toBe(true);
+    expect(Object.keys(keymapState.overrides)).toEqual(['view.snapToGrid']);
+    // The view applies the theme, as the toolbar's toggle has it do.
+    expect(wrapper.emitted('theme')).toEqual([['system']]);
+    expect(document.activeElement).toBe(reset(wrapper).element);
+  });
+
+  test('without changed keys or another theme, says only that every setting is back', async () => {
+    const { wrapper } = openSettings();
+
+    setSetting('snapToGrid', true);
+    await flushPromises();
+    await reset(wrapper).trigger('click');
+    expect(status(wrapper)).toBe('Every setting is back to its default.');
+    expect(wrapper.emitted('theme')).toBeUndefined();
+  });
+
+  test.each([
+    [true, 'Your operating system asks for reduced motion'],
+    [false, 'Motion is also reduced whenever your operating system asks'],
+  ])(
+    'the motion hint follows the operating system (reduced: %s)',
+    (matches, text) => {
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches });
+      expect(
+        openSettings().wrapper.get('#settings-motion-hint').text(),
+      ).toContain(text);
+    },
+  );
+});
+
+describe('Clean up… in the Builder Settings', () => {
   test('is a button under Storage that says what it deletes', () => {
     const { wrapper } = openSettings();
     const headings = wrapper.findAll('h3').map((heading) => heading.text());
@@ -68,7 +156,7 @@ describe('Clean up… in the Builder settings', () => {
       document.getElementById(cleanup.attributes('aria-describedby'))
         .textContent,
     ).toMatch(
-      /^\s*Deletes the drafts of all users that are published and unchanged, and\s+the data the server stores that nothing uses\. Published topologies\s+stay\. The server holds at most 2000 drafts\.\s*$/,
+      /^\s*Deletes the published, unchanged drafts of all users, and stored data\s+that nothing uses\. Published topologies\s+stay\. The server can have\s+at most 2000 drafts\.\s*$/,
     );
   });
 
@@ -104,7 +192,7 @@ describe('Clean up… in the Builder settings', () => {
 
     expect(button(wrapper).attributes('aria-busy')).toBeUndefined();
     expect(question()).toBe(
-      'Delete 2 published, unchanged drafts and 3 unused stored items? They can be drafts of any user. Their published topologies stay.',
+      'This will delete 2 published, unchanged drafts and 3 unused stored items. The drafts can belong to any user, and their published topologies stay.',
     );
     // Focus starts on the button that deletes nothing.
     expect(document.activeElement).toBe(confirmButton('confirm-cancel'));
@@ -152,7 +240,7 @@ describe('Clean up… in the Builder settings', () => {
     await flushPromises();
 
     expect(question()).toBe(
-      'Delete 2 published, unchanged drafts and 3 unused stored items? The open draft is one of them. They can be drafts of any user. Their published topologies stay.',
+      'This will delete 2 published, unchanged drafts and 3 unused stored items. The open draft is one of them. The drafts can belong to any user, and their published topologies stay.',
     );
 
     confirmButton('confirm-accept').click();
@@ -171,7 +259,31 @@ describe('Clean up… in the Builder settings', () => {
     await button(wrapper).trigger('click');
     await flushPromises();
 
-    expect(question()).toBe('Delete 1 unused stored item?');
+    expect(question()).toBe('This will delete 1 unused stored item.');
+  });
+
+  test('two presses of Clean up… check the storage once', async () => {
+    const { wrapper, store } = openSettings();
+
+    button(wrapper).element.click();
+    button(wrapper).element.click();
+    await flushPromises();
+    expect(store.planStorageCleanup).toHaveBeenCalledOnce();
+  });
+
+  test('says so when someone else cleaned up before it was confirmed', async () => {
+    const { wrapper, store } = openSettings();
+
+    store.cleanUpStorage.mockResolvedValueOnce({
+      drafts: [],
+      documents: 0,
+      content: 0,
+    });
+    await button(wrapper).trigger('click');
+    await flushPromises();
+    confirmButton('confirm-accept').click();
+    await flushPromises();
+    expect(status(wrapper)).toBe('There was nothing left to clean up.');
   });
 
   test('says when the open draft must save first, or a part failed', async () => {
@@ -201,7 +313,7 @@ describe('Clean up… in the Builder settings', () => {
     await flushPromises();
 
     expect(status(wrapper)).toBe(
-      'Deleted 1 draft. Clean up could not remove some stored data. Try again later.',
+      'Deleted 1 draft. Clean up could not delete some stored data. Try again later.',
     );
   });
 
@@ -209,8 +321,8 @@ describe('Clean up… in the Builder settings', () => {
     const { wrapper, store } = openSettings();
 
     for (const [unsent, said] of [
-      [1, 'a draft that it would delete has changes'],
-      [2, '2 drafts that it would delete have changes'],
+      [1, 'a draft that it would delete has unsaved changes'],
+      [2, '2 drafts that it would delete have unsaved changes'],
     ]) {
       store.cleanUpStorage.mockResolvedValueOnce({ unsent });
       await button(wrapper).trigger('click');
@@ -219,7 +331,7 @@ describe('Clean up… in the Builder settings', () => {
       await flushPromises();
 
       expect(status(wrapper)).toBe(
-        `Clean up deleted nothing, because ${said} on this device that are not saved yet. Wait for the saves to finish, and try again.`,
+        `Clean up deleted nothing, because ${said} in this browser. Wait for the saves to finish, and try again.`,
       );
     }
   });
@@ -236,7 +348,7 @@ describe('Clean up… in the Builder settings', () => {
 
     expect(confirm()).toBeNull();
     expect(status(wrapper)).toBe(
-      'Could not check the storage. Your role does not include the Builder.',
+      'Could not check the storage. Your role does not include Builder.',
     );
 
     store.cleanUpStorage.mockRejectedValueOnce(
@@ -248,7 +360,7 @@ describe('Clean up… in the Builder settings', () => {
     await flushPromises();
 
     expect(status(wrapper)).toBe(
-      'Could not clean up the storage. The Builder could not reach the server. Check the connection and try again.',
+      'Could not clean up the storage. Could not reach the server. Check the connection and try again.',
     );
     expect(button(wrapper).attributes('aria-busy')).toBeUndefined();
   });

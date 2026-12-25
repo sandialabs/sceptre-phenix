@@ -595,17 +595,15 @@
       return;
     }
 
-    const edge = findEdge(store.doc, item.id);
+    const { sourceNodeId } = findEdge(store.doc, item.id);
 
     await nextTick();
-    ((edge && nodeElement(edge.sourceNodeId)) || root.value)?.focus({
-      preventScroll: true,
-    });
+    nodeElement(sourceNodeId)?.focus({ preventScroll: true });
   });
 
   // The box the nodes take on the canvas. Fit, the least zoom, and the code
   // that brings nodes into view use it.
-  function diagramBounds(nodes = store.doc.nodes || []) {
+  function diagramBounds(nodes = store.doc.nodes) {
     return nodesBounds(nodes);
   }
 
@@ -714,8 +712,7 @@
   });
 
   onMounted(() => {
-    labelLayer.value =
-      root.value?.querySelector('.vue-flow__edge-labels') || null;
+    labelLayer.value = root.value.querySelector('.vue-flow__edge-labels');
   });
 
   // --- the coordinate rulers -------------------------------------------------
@@ -727,29 +724,21 @@
   const rulerSpacing = ref(RULER_SPACING);
 
   onMounted(() => {
-    const font = parseFloat(
-      getComputedStyle(root.value || document.documentElement).fontSize,
-    );
+    const font = parseFloat(getComputedStyle(root.value).fontSize);
 
-    if (font > 0) {
-      rulerSpacing.value = (RULER_SPACING * font) / 16;
-    }
+    rulerSpacing.value = (RULER_SPACING * font) / 16;
   });
 
   // The selected nodes' extent on the canvas, in canvas pixels: from Vue
   // Flow's nodes, so it follows a drag.
-  const selectedExtent = computed(() => {
-    if (!builderSettings.showCoordinates) {
-      return null;
-    }
-
-    return rulerExtent(
+  const selectedExtent = computed(() =>
+    rulerExtent(
       store.selection.nodes
         .map((id) => findFlowNode(id))
         .filter(Boolean)
         .map((node) => ({ ...node.computedPosition, ...node.dimensions })),
-    );
-  });
+    ),
+  );
 
   // The ticks of both rulers for the pan and zoom shown, or null while the
   // setting is off. Only numbers change as the view pans: the small ticks
@@ -805,9 +794,7 @@
       return null;
     }
 
-    return item && (list || []).some((entry) => entry.id === item.id)
-      ? item
-      : null;
+    return item && list.some((entry) => entry.id === item.id) ? item : null;
   });
   const tabStopOf = (kind) =>
     tabStop.value?.kind === kind ? tabStop.value.id : null;
@@ -1016,12 +1003,10 @@
     return canConnect(store.doc, fromFlowConnection(connection)).valid;
   }
 
-  function onConnectStart(params) {
+  function onConnectStart({ nodeId, handleId }) {
     hideNodeTip();
     store.dismissNotice();
-    dragStart = params?.nodeId
-      ? { nodeId: params.nodeId, handleId: params.handleId || null }
-      : null;
+    dragStart = { nodeId, handleId };
     connectedThisDrag = false;
   }
 
@@ -1117,7 +1102,7 @@
       return;
     }
 
-    const nodes = event.nodes || (event.node ? [event.node] : []);
+    const { nodes } = event;
     const ids = nodes.map((node) => node.id);
 
     if (
@@ -1184,7 +1169,7 @@
   function selectedAfterChanges(current, changes) {
     const selected = new Set(current);
 
-    for (const change of changes || []) {
+    for (const change of changes) {
       if (change.type !== 'select') {
         continue;
       }
@@ -1208,7 +1193,7 @@
   }
 
   function onNodesChange(changes) {
-    if (!changes?.some((change) => change.type === 'select')) {
+    if (!changes.some((change) => change.type === 'select')) {
       return;
     }
 
@@ -1222,7 +1207,7 @@
   // Hidden connections are not selected by the pointer: a box drawn
   // around nodes selects only the nodes.
   function onEdgesChange(changes) {
-    const selects = (changes || []).filter(
+    const selects = changes.filter(
       (change) =>
         change.type === 'select' &&
         (connectionsShown.value || !change.selected),
@@ -1285,8 +1270,8 @@
       return;
     }
 
-    gesture.handledAt = event?.timeStamp ?? performance.now();
-    pressItem(item, Boolean(event?.shiftKey), gesture.before);
+    gesture.handledAt = event.timeStamp;
+    pressItem(item, event.shiftKey, gesture.before);
   }
 
   // Vue Flow blurs a node that a Shift+click takes out of the selection,
@@ -1299,9 +1284,7 @@
   }
 
   function onNodeDoubleClick({ event, node }) {
-    const kind = (store.doc.nodes || []).find(
-      (entry) => entry.id === node.id,
-    )?.kind;
+    const kind = findNode(store.doc, node.id)?.kind;
 
     if (
       !kind ||
@@ -1349,10 +1332,10 @@
       return;
     }
 
-    const bounds = (vueFlowRef.value || root.value)?.getBoundingClientRect();
+    const bounds = vueFlowRef.value.getBoundingClientRect();
     const position = project({
-      x: event.clientX - (bounds?.left || 0),
-      y: event.clientY - (bounds?.top || 0),
+      x: event.clientX - bounds.left,
+      y: event.clientY - bounds.top,
     });
 
     // A drop lands on the grid while Snap to grid is on, as a drag does.
@@ -1462,14 +1445,10 @@
     ((id && nodeElement(id)) || root.value)?.focus();
   }
 
-  // Focus moved by a key: onFocusIn brings a :focus-visible item into view,
-  // and this any other.
+  // Focus moved by a key makes the item :focus-visible, so onFocusIn brings
+  // it into view.
   function focusItem(element) {
     element.focus({ preventScroll: true });
-
-    if (!element.matches(':focus-visible')) {
-      reveal(element);
-    }
   }
 
   // The middle of what the pane shows, in flow coordinates.
@@ -1524,10 +1503,6 @@
 
     if (item.kind === 'edges') {
       const edge = findEdge(store.doc, item.id);
-
-      if (!edge) {
-        return;
-      }
 
       nodeId = [edge.sourceNodeId, edge.targetNodeId].includes(connectionsOf)
         ? connectionsOf
@@ -1714,7 +1689,7 @@
   // says why it cannot resize only on its first press.
   const RESIZE_STEP = 10;
 
-  function resizeFromKeyboard(key, repeat = false) {
+  function resizeFromKeyboard(key, repeat) {
     const { nodes, edges } = store.selection;
     const group =
       nodes.length === 1 && edges.length === 0
@@ -1752,21 +1727,21 @@
   // middle of the line.
   function targetBox(element, pane) {
     const box = element.getBoundingClientRect();
-    const id = element.getAttribute('data-id');
 
     if (
       (box.width <= pane.width && box.height <= pane.height) ||
-      !element.classList.contains('vue-flow__edge') ||
-      !id
+      !element.classList.contains('vue-flow__edge')
     ) {
       return box;
     }
 
+    // Every connection has one: its own label, or the name of its network.
+    const id = element.getAttribute('data-id');
     const label = root.value.querySelector(
       `.builder-edge__label[data-edge-id="${CSS.escape(id)}"]`,
     );
 
-    return label ? label.getBoundingClientRect() : box;
+    return label.getBoundingClientRect();
   }
 
   function nodeElement(id) {
@@ -1859,7 +1834,7 @@
   function revealNodes(ids) {
     const pane = vueFlowRef.value?.getBoundingClientRect();
     const wanted = new Set(ids);
-    const nodes = (store.doc.nodes || []).filter((node) => wanted.has(node.id));
+    const nodes = store.doc.nodes.filter((node) => wanted.has(node.id));
 
     if (!pane?.width || !pane?.height || !nodes.length) {
       return;
@@ -1924,7 +1899,7 @@
   function zoomInOn(ids) {
     const pane = vueFlowRef.value?.getBoundingClientRect();
     const wanted = new Set(ids);
-    const nodes = (store.doc.nodes || []).filter((node) => wanted.has(node.id));
+    const nodes = store.doc.nodes.filter((node) => wanted.has(node.id));
     const now = viewport.value.zoom;
     const zoom = readableZoom(now, startViewport().zoom, MAX_ZOOM);
 
@@ -1976,13 +1951,7 @@
   // The element a PNG or SVG image rasterizes: the transformation pane holds
   // the whole graph, and the viewport around it would clip the image.
   function viewportElement() {
-    const pane = '.vue-flow__transformationpane';
-
-    return (
-      vueFlowRef.value?.querySelector(pane) ||
-      root.value?.querySelector(pane) ||
-      null
-    );
+    return vueFlowRef.value?.querySelector('.vue-flow__transformationpane');
   }
 
   // A diagram opens at 100% or at the settings' own percentage (see
@@ -2109,22 +2078,10 @@
     }
   }
 
-  // For the view's commands: the zoom keys, and Go to node, which focuses a
-  // node and pans it into view as keyboard focus does.
-  function zoomInView() {
-    if (!atMaxZoom.value) {
-      zoomIn();
-    }
-  }
-
-  function zoomOutView() {
-    if (!atMinZoom.value) {
-      zoomOut();
-    }
-  }
-
-  // With zoomIn (Go to node), a zoom below a readable one zooms in on the
-  // node (see zoomInOn). Otherwise the zoom stays and the node pans into view.
+  // For the view's commands: focuses a node and pans it into view as keyboard
+  // focus does. With zoomIn (Go to node), a zoom below a readable one zooms in
+  // on the node (see zoomInOn). Otherwise the zoom stays and the node pans
+  // into view.
   async function showNode(id, { zoomIn = false } = {}) {
     await nextTick();
     let element = null;
@@ -2185,8 +2142,8 @@
     viewportElement,
     fitView: toggleFit,
     fitRestores,
-    zoomIn: zoomInView,
-    zoomOut: zoomOutView,
+    zoomIn,
+    zoomOut,
     atMaxZoom,
     atMinZoom,
     showNode,

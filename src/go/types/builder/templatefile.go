@@ -120,13 +120,7 @@ func DecodeTemplateFile(data []byte) (*TemplateFile, error) {
 	}
 
 	for i := range file.Templates {
-		template := file.Templates[i].Template("")
-
-		if err := template.normalize(); err != nil {
-			return nil, fmt.Errorf("%w: %s[%d].device.spec: %w", ErrInvalidTemplateFile, keyTemplates, i, err)
-		}
-
-		file.Templates[i].Device = template.Device
+		file.Templates[i].Device.normalize()
 	}
 
 	return &file, nil
@@ -185,10 +179,10 @@ func (f *TemplateFile) Issues() []Issue {
 
 	switch {
 	case len(f.Templates) == 0:
-		addf(CodeTemplateFileEmpty, keyTemplates, "a template file holds at least one template")
+		addf(CodeTemplateFileEmpty, keyTemplates, "a template file needs at least one template")
 	case len(f.Templates) > MaxTemplateFileTemplates:
 		addf(
-			CodeTemplateFileTooMany, keyTemplates, "a template file holds at most %d templates, not %d",
+			CodeTemplateFileTooMany, keyTemplates, "a template file can have at most %d templates, not %d",
 			MaxTemplateFileTemplates, len(f.Templates),
 		)
 	}

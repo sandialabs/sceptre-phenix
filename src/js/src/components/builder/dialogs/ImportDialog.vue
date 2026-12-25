@@ -2,7 +2,7 @@
      /builder/generate). The draft is made only when the user continues. -->
 <template>
   <builder-dialog
-    title="Import topology or experiment"
+    title="Import Topology or Experiment"
     title-id="import-dialog-title"
     :describedby="intro ? 'import-intro' : ''"
     @close="close">
@@ -47,7 +47,7 @@
       </fieldset>
 
       <div v-if="form.source === 'stored'" class="builder-field">
-        <label for="import-kind">Source kind</label>
+        <label for="import-kind">Source Kind</label>
         <select
           id="import-kind"
           v-model="form.kind"
@@ -59,7 +59,7 @@
       </div>
 
       <div v-if="form.source === 'stored'" class="builder-field">
-        <label for="import-name">Source name</label>
+        <label for="import-name">Source Name</label>
         <select
           id="import-name"
           v-model="form.name"
@@ -69,7 +69,7 @@
             describedBy('name', options.legacy ? 'import-legacy-hint' : '')
           "
           data-testid="import-name">
-          <option value="">Choose {{ withArticle(form.kind) }}</option>
+          <option value="">Select {{ withArticle(form.kind) }}</option>
           <option
             v-for="choice in choices"
             :key="choice.name"
@@ -82,7 +82,8 @@
           id="import-legacy-hint"
           class="builder-hint"
           data-testid="import-legacy-hint">
-          This topology has a legacy Builder diagram. Its layout is converted.
+          This topology has a legacy Builder diagram. Import converts its
+          layout.
           <template v-if="options.mode === 'import'">
             Publishing the draft to this topology replaces the legacy diagram.
           </template>
@@ -92,11 +93,11 @@
       <p
         v-if="form.source === 'stored' && !choices.length"
         data-testid="import-empty">
-        This phenix instance has no {{ form.kind }} configs to import.
+        This server has no {{ form.kind }} configs to import.
       </p>
 
       <div v-if="form.source === 'file'" class="builder-field">
-        <label for="import-file">Topology or Experiment config</label>
+        <label for="import-file">Topology or Experiment Config</label>
         <input
           id="import-file"
           type="file"
@@ -106,7 +107,7 @@
           data-testid="import-file"
           @change="onFile" />
         <p id="import-file-hint" class="builder-hint">
-          JSON or YAML, up to 5 MiB.
+          JSON or YAML, at most 5 MiB.
         </p>
       </div>
 
@@ -114,7 +115,7 @@
         v-if="options.showIncludes"
         class="builder-field"
         data-testid="import-includes">
-        <legend>Included topologies</legend>
+        <legend>Included Topologies</legend>
         <p id="import-includes-hint" class="builder-hint">
           {{ options.includesText }}
         </p>
@@ -126,7 +127,7 @@
             value="keep"
             aria-describedby="import-includes-hint import-keep-hint"
             data-testid="import-keep" />
-          Keep included nodes read only
+          Keep included nodes read-only
         </label>
         <p id="import-keep-hint" class="builder-hint builder-import__detail">
           Their nodes are shown but cannot be changed here. Publishing keeps the
@@ -158,13 +159,13 @@
           Create a new topology as a copy
         </label>
         <p id="import-copy-hint" class="builder-hint builder-import__detail">
-          The draft is not linked to {{ options.copyOf }}. Publishing creates a
-          new topology and leaves {{ options.copyOf }} as it is.
+          Publishing creates a new topology and leaves {{ options.copyOf }} as
+          it is.
         </p>
       </div>
 
       <div v-if="options.showNewName" class="builder-field">
-        <label for="import-new-name">New topology name</label>
+        <label for="import-new-name">New Topology Name</label>
         <input
           id="import-new-name"
           :value="options.newName"
@@ -285,7 +286,7 @@
   // `fileName` is the name of the config file whose text is `content`.
   const form = reactive({
     source: 'stored',
-    kind: props.initial?.kind === 'experiment' ? 'experiment' : 'topology',
+    kind: 'topology',
     name: props.initial?.name || '',
     content: '',
     fileName: '',
@@ -302,7 +303,7 @@
         ? store.sources.experiments
         : store.sources.topologies;
 
-    return (list || []).map((entry) => {
+    return list.map((entry) => {
       const name = typeof entry === 'string' ? entry : entry.name;
       const legacy =
         form.kind === 'topology' && entry?.builder === LEGACY_ANNOTATION;
@@ -386,8 +387,8 @@
     const said = describeImport(result.warnings, {
       mode,
       legacy: result.source?.builder === LEGACY_ANNOTATION,
-      source: result.source?.name || '',
-      name: result.document?.metadata?.name || '',
+      source: result.source?.name,
+      name: result.document.metadata.name,
     });
 
     return { ...result, announcement: `${said} Draft created.` };
@@ -412,7 +413,7 @@
     } else if (read) {
       error.clear();
       form.content = read.text;
-      form.fileName = read.name || '';
+      form.fileName = read.name;
     }
   }
 
@@ -461,7 +462,7 @@
     busy.value = false;
 
     if (!result) {
-      const message = store.error || 'Import failed.';
+      const message = store.error;
       const field = REFUSED_FIELD[store.errorField] || '';
 
       status.clear();
@@ -510,10 +511,6 @@
   // made. The draft is created as the dialog closes, so focus returns to
   // the page first and then moves to the editor as it opens.
   function accept(result) {
-    if (closed) {
-      return;
-    }
-
     const opened = store.openImported(result);
 
     pending = null;
@@ -521,7 +518,7 @@
     if (!opened) {
       warnings.value = [];
       status.clear();
-      error.set(store.error);
+      fail(store.error, form.source === 'file' ? 'file' : 'name');
 
       return;
     }

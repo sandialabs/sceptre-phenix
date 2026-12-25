@@ -7,14 +7,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
 	"phenix/types/builder"
 	"phenix/util/plog"
@@ -124,7 +122,7 @@ func ReadTemplateDirectory(directory string) (*TemplateDirectory, error) {
 		if read >= MaxServerTemplateFiles {
 			found.Problems = append(found.Problems, TemplateFileProblem{
 				File:   name,
-				Reason: fmt.Sprintf("the directory holds more than %d template files", MaxServerTemplateFiles),
+				Reason: fmt.Sprintf("the directory has more than %d template files", MaxServerTemplateFiles),
 			})
 
 			continue
@@ -149,34 +147,9 @@ func ReadTemplateDirectory(directory string) (*TemplateDirectory, error) {
 // readTemplateFile reads and parses the template file of the given name in
 // root, or says why it cannot be used.
 func readTemplateFile(root *os.Root, name string) (*builder.TemplateFile, string) {
-	// Opening a named pipe for reading waits for a writer unless the open is
-	// non-blocking.
-	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	data, err := readFileIn(root, name, builder.MaxTemplateFileBytes)
 	if err != nil {
-		return nil, fmt.Sprintf("the server cannot read the file: %v", err)
-	}
-
-	defer func() { _ = file.Close() }()
-
-	info, err := file.Stat()
-
-	switch {
-	case err != nil:
-		return nil, fmt.Sprintf("the server cannot read the file: %v", err)
-	case !info.Mode().IsRegular():
-		return nil, notRegular
-	case info.Size() > builder.MaxTemplateFileBytes:
-		return nil, fmt.Sprintf("is larger than %d bytes", builder.MaxTemplateFileBytes)
-	}
-
-	// The file can grow after its size was read.
-	data, err := io.ReadAll(io.LimitReader(file, builder.MaxTemplateFileBytes+1))
-
-	switch {
-	case err != nil:
-		return nil, fmt.Sprintf("the server cannot read the file: %v", err)
-	case len(data) > builder.MaxTemplateFileBytes:
-		return nil, fmt.Sprintf("is larger than %d bytes", builder.MaxTemplateFileBytes)
+		return nil, err.Error()
 	}
 
 	parsed, err := builder.ParseTemplateFile(data)
@@ -294,11 +267,9 @@ func (s *Service) addServerIcons(ctx context.Context, found *TemplateDirectory) 
 		file, icons := found.Collections[i].File, found.Icons[i]
 
 		for _, name := range slices.Sorted(maps.Keys(icons)) {
-			// The file was validated, so the data is a PNG the library accepts.
-			data, err := base64.StdEncoding.Strict().DecodeString(icons[name].Data)
-			if err != nil {
-				continue
-			}
+			// The file was validated, so the data is base64 of a PNG. Adding
+			// the icon checks the PNG again.
+			data, _ := base64.StdEncoding.Strict().DecodeString(icons[name].Data)
 
 			icon, added, err := s.addServerIcon(name, data, held < limit)
 

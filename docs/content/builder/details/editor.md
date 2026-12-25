@@ -21,9 +21,10 @@ kind. For example, `12 devices` selects the 12 devices.
   at a layer, whether chosen for the node or matched by its fields (see
   [Layers](layers.md#layers)).
 
-To select the nodes of one layer, the devices on one network, or the devices
-that use one disk image, use `Select nodes on layer`,
-`Select devices on network` or `Select devices using image` in the
+To select the nodes of one layer, the devices on one network, the devices
+that use one disk image, or the devices with one label, use
+`Select nodes on layer`, `Select devices on network`,
+`Select devices using image` or `Select devices with label` in the
 [command palette](palette-and-shortcuts.md#command-palette).
 
 ### Resource Totals
@@ -71,7 +72,7 @@ run. The keys in the tooltips of the layout menu and `Auto-group` run
 ## Canvas
 
 - With `Snap to grid` on in [Settings](#settings), nodes go to the diagram's
-  grid (see `Grid size` in [With Nothing Selected](#with-nothing-selected)).
+  grid (see `Grid Size` in [With Nothing Selected](#with-nothing-selected)).
 - <kbd>Shift</kbd> and an arrow key move the selected nodes 10 pixels,
   ignoring the grid. Builder saves the move as one undo step when you
   release the key (see [Arranging by hand](diagrams.md#arranging-by-hand)).
@@ -90,7 +91,7 @@ with the rulers.
 
 ![The canvas with Show coordinates on: X and Y rulers, with a band on each ruler at the extent of edge-rtr.](../../images/builder/canvas-coordinates.png){ width="600" }
 
-`Reset view` resets the zoom to your `Zoom when a diagram opens` setting,
+`Reset view` resets the zoom to your `Zoom When a Diagram Opens` setting,
 shows the minimap (unless `Show the minimap` is off) and both side columns
 at their default sizes, resets the collapsed and opened sections, and
 scrolls the columns to the top. To hide
@@ -170,18 +171,18 @@ Inspector, the Node Editor and the template editor each keep their own.
 
 ### With Nothing Selected
 
-![The Inspector with nothing selected: Name, Description, Icon size, Grid size, Layers, Details, Annotations, Notes and Scenarios of Riverside Water.](../../images/builder/inspector-diagram.png){ width="352" }
+![The Inspector with nothing selected: Name, Description, Icon Size, Grid Size, Layers, Details, Annotations, Notes and Scenarios of Riverside Water.](../../images/builder/inspector-diagram.png){ width="352" }
 
 The `Diagram` section has these fields. A published diagram shows them as
 text.
 
 - `Name` and `Description`, which need `Apply`.
-- `Template updates` shows only when a linked template of the diagram needs
+- `Template Updates` shows only when a linked template of the diagram needs
   attention (see [Linked templates](templates.md#linked-templates)).
-- `Icon size`: `Small`, `Medium` or `Large` (see
-  [Icon size](icons.md#icon-size)). Your own `Node icon size` setting
+- `Icon Size`: `Small`, `Medium` or `Large` (see
+  [Icon size](icons.md#icon-size)). Your own `Node Icon Size` setting
   overrides it on your canvas, but the diagram keeps its size.
-- `Grid size`: the spacing of the canvas grid in pixels, a whole number from
+- `Grid Size`: the spacing of the canvas grid in pixels, a whole number from
   4 to 200 (16 by default). Nodes go to the grid only while `Snap to grid` is
   on in [Settings](#settings).
 - `Layers`: the diagram's layers, or a note that it has the 7 placeholder
@@ -207,14 +208,14 @@ other than a line break or a tab.
 ### Editing a Node
 
 The steps are in the [guide](../editor.md#editing-a-node). A device's less
-common fields, such as `miniccc commands`, `Injections`, `Labels` and
-`Annotations`, are under `More settings`, which you click to open. Under
+common fields, such as `miniccc Commands`, `Injections`, `Labels` and
+`Annotations`, are under `More Settings`, which you click to open. Under
 `Layer`, a device with no chosen layer can be at the layer that its fields
 match (see [Layers](layers.md#layers)), and `Use matched layer` removes the
 chosen layer. For colors, see [Colors](diagrams.md#colors).
 
 An empty optional field shows the value that phēnix uses, for example
-`Default (kvm)` for `VM type`. `Default` empties an optional field, or gives
+`Default (kvm)` for `VM Type`. `Default` empties an optional field, or gives
 a required field its default value.
 
 Some fields don't accept every value:
@@ -238,7 +239,7 @@ from what this server accepts (see [Permissions](administration.md#permissions))
 ### Other Kinds of Nodes
 
 - A switch is one network. Its fields are the network's `Name`,
-  `VLAN alias`, `Subnet`, `Gateway` and `Description`, plus its look,
+  `VLAN Alias`, `Subnet`, `Gateway` and `Description`, plus its look,
   `Layer`, `Addresses` and `Position` (see
   [Adding switches and networks](diagrams.md#adding-switches-and-networks)
   and [Addresses of a Network](#addresses-of-a-network)).
@@ -267,14 +268,14 @@ These fields change how a node or a connection looks, so they apply without
 
 | Where | Fields |
 |---|---|
-| Device | `Icon`, `Icon size`, `Outline Color`, `Fill Color` |
-| Switch | `Edge Color`, `Line style`, `Outline Color`, `Fill Color`, `Icon size` |
-| Group | `Color`, `Border pattern`, `Icon`, `Icon size` |
+| Device | `Icon`, `Icon Size`, `Outline Color`, `Fill Color` |
+| Switch | `Edge Color`, `Line Style`, `Outline Color`, `Fill Color`, `Icon Size` |
+| Group | `Color`, `Border Pattern`, `Icon`, `Icon Size` |
 | Note | `Color` |
-| Rectangle or circle | `Fill Color`, `Outline Color`, `Border pattern` |
+| Rectangle or circle | `Fill Color`, `Outline Color`, `Border Pattern` |
 | Icon | `Icon` |
-| Line | `Label`, `Color`, `Line style` |
-| Connection | `Label`, `Color`, `Line style` |
+| Line | `Label`, `Color`, `Line Style` |
+| Connection | `Label`, `Color`, `Line Style` |
 
 `Layer`, `Show description on the canvas`, and adding, disconnecting or
 removing a connection point also take effect at once. A text field such as
@@ -301,7 +302,7 @@ To hide the descriptions of all nodes on your canvas, turn off
 
 `Icon` opens the list of built-in icons. `Default`, at the start of the list,
 is the icon a node gets when it has no icon of its own (an icon drawing has
-no `Default`). `Custom icon…`, at the end, opens the `Custom icons` dialog
+no `Default`). `Custom icon…`, at the end, opens the `Custom Icons` dialog
 (see [Custom icons](icons.md#custom-icons)).
 
 ### Fields You Cannot Change
@@ -359,20 +360,20 @@ fields with errors.
 
 ## Settings
 
-`Builder settings` also opens from the drafts page.
+`Builder Settings` also opens from the drafts page.
 
 | Group | Setting | Default | What it does |
 |---|---|---|---|
 | Appearance | `Theme` | `System` | `System`, `Light` or `Dark` (see [Themes](#themes)). |
-| Appearance | `Reduce motion` | Off | The canvas pans and zooms at once, and nothing animates. Motion is also reduced when your device asks for it. |
-| Canvas | `Default layout` | `ELK layered` | The layout for a draft whose layout menu says `Default` (see [Layouts](diagrams.md#layouts)). The draft then keeps that layout. |
+| Appearance | `Reduce motion` | Off | The canvas pans and zooms at once, and nothing animates. Motion is also reduced when your operating system asks for it. |
+| Canvas | `Default Layout` | `ELK layered` | The layout for a draft whose layout menu says `Default` (see [Layouts](diagrams.md#layouts)). The draft then keeps that layout. |
 | Canvas | `Show the minimap` | On | Shows the minimap when a diagram opens. |
 | Canvas | `Show node icons` | On | Shows the icons of devices, switches and groups on the canvas and in PNG, SVG and draw.io downloads. |
 | Canvas | `Show node descriptions` | On | Shows the descriptions of devices and groups on the canvas and in PNG, SVG and draw.io downloads. |
 | Canvas | `Show connections` | On | See [Hiding connections](diagrams.md#hiding-connections). |
-| Canvas | `Node icon size` | `Off` | `Small`, `Medium` or `Large` replaces the diagram's icon sizes on your canvas and in your PNG, SVG and draw.io downloads. Other users see the diagram's sizes. |
+| Canvas | `Node Icon Size` | `Off` | `Small`, `Medium` or `Large` replaces the diagram's icon sizes on your canvas and in your PNG, SVG and draw.io downloads. Other users see the diagram's sizes. |
 | Canvas | `Show coordinates` | Off | See [Canvas](#canvas). |
-| Canvas | `Zoom when a diagram opens` | `100%` | `100%`, `Fit the whole diagram in view`, or `Custom` with a percentage from 20 to 200, rounded to a multiple of 5. `Reset view` uses this zoom too. |
+| Canvas | `Zoom When a Diagram Opens` | `100%` | `100%`, `Fit the whole diagram in view`, or `Custom` with a percentage from 20 to 200, rounded to a multiple of 5. `Reset view` uses this zoom too. |
 | Editing | `Snap to grid` | Off | Nodes and the points of lines go to the diagram's grid. |
 | Editing | `Assign addresses on connect` | On | A static interface with no address gets the next free address of the subnet when you connect, paste or duplicate it. |
 | Keyboard | `Single-key shortcuts` | On | See [Single-key shortcuts](palette-and-shortcuts.md#single-key-shortcuts). |
@@ -395,10 +396,10 @@ it would delete has changes on this device that the server doesn't have.
 
 ## Layers Editor
 
-The layers editor, `Layers of this diagram`, changes the layers of the open
+The layers editor, `Layers of This Diagram`, changes the layers of the open
 diagram. Open it with `Edit layers…` in the Inspector (with nothing
 selected, or beside the `Layer` of a device or a switch), in the Node Editor,
-in `Builder settings`, or in the command palette.
+in `Builder Settings`, or in the command palette.
 
 Each change is one `Undo` step. A diagram with the placeholder layers saves
 them with your first change. In a published diagram, the layers editor is
@@ -417,7 +418,7 @@ editor, and ends when you use its button or keys, or leave Builder.
 
 ## Themes
 
-`System` follows the light or dark appearance of your device. Each click of
+`System` follows the light or dark appearance of your operating system. Each click of
 the theme button picks the next theme. On a device with a light appearance,
 the order is System, Dark, Light; on a dark one, it's System, Light, Dark.
 `Theme` in [Settings](#settings) sets the same choice.

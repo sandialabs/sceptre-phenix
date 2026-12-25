@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-// The header's counts: one Tab stop that stays when its count goes away, and
-// a struck-through connections count while the connections are hidden.
+// The header's counts: one Tab stop that stays when its count goes away, the
+// tooltip of the count with focus, and a struck-through connections count while
+// the connections are hidden.
 
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { mount } from '@vue/test-utils';
@@ -75,6 +76,43 @@ describe('the connections count', () => {
         .getElementById(links().attributes('aria-describedby'))
         .textContent.trim(),
     ).toBe(spoken);
+  });
+});
+
+describe('the count that has focus', () => {
+  test('shows its tooltip again once the pointer leaves another', async () => {
+    const { wrapper } = mountCounts();
+    const count = (key) => wrapper.get(`[data-testid="count-${key}"]`);
+    const tooltip = () => wrapper.find('.builder-tooltip');
+    const { element } = count('devices');
+
+    element.getBoundingClientRect = () => new DOMRect(100, 10, 80, 20);
+    element.focus();
+    await wrapper.vm.$nextTick();
+
+    const own = tooltip().text();
+
+    expect(own).not.toBe('');
+    element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await wrapper.vm.$nextTick();
+    expect(tooltip().exists()).toBe(false);
+
+    await count('notes').trigger('mouseleave');
+    await wrapper.vm.$nextTick();
+    expect(tooltip().text()).toBe(own);
+  });
+
+  test('leaves the arrow keys with a modifier alone', async () => {
+    const { wrapper } = mountCounts();
+    const first = wrapper.get('[data-testid="count-devices"]');
+
+    first.element.focus();
+    await first.trigger('keydown', { key: 'ArrowRight', altKey: true });
+    expect(document.activeElement).toBe(first.element);
+    await first.trigger('keydown', { key: 'ArrowRight' });
+    expect(document.activeElement.dataset.testid).toBe('count-switches');
   });
 });
 

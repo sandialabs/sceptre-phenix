@@ -21,8 +21,6 @@ import (
 	"github.com/gorilla/mux"
 
 	bapi "phenix/api/builder"
-	"phenix/store"
-	"phenix/store/recordtest/memrecord"
 	bdoc "phenix/types/builder"
 	"phenix/util/plog/plogtest"
 	"phenix/web/rbac"
@@ -418,7 +416,7 @@ func TestBuilderIconLibraryIsBounded(t *testing.T) {
 			builderIconsRoute, recorder.Code, http.StatusUnprocessableEntity, recorder.Body)
 	}
 
-	const message = "icon library is full: it holds at most 2000 icons"
+	const message = "the icon library can have at most 2000 icons"
 
 	if got := builderRefusal(t, recorder).Message; got != message {
 		t.Errorf("POST %s (the 2001st icon): message = %q, want %q", builderIconsRoute, got, message)
@@ -627,7 +625,7 @@ func TestBuilderIconRenameAliasLimit(t *testing.T) {
 	}
 
 	want := "icon plc-16 already has 16 old names, the most an icon keeps. Upload the image under the new name instead. " +
-		"Deleting the icon also deletes its old names. Diagrams that use these names then stop showing the icon"
+		"If you delete the icon, diagrams that use its old names stop showing it"
 	if got := builderRefusal(t, recorder).Message; got != want {
 		t.Errorf("PUT %s/plc-16: message = %q, want %q", builderIconsRoute, got, want)
 	}
@@ -658,8 +656,8 @@ func TestBuilderIconNotFound(t *testing.T) {
 					t.Errorf("%s %s: status = %d, want %d: %s", method, icon, recorder.Code, http.StatusNotFound, recorder.Body)
 				}
 
-				if got := builderRefusal(t, recorder).Message; got != "phenix cannot find the icon" {
-					t.Errorf("%s %s: message = %q, want %q", method, icon, got, "phenix cannot find the icon")
+				if got := builderRefusal(t, recorder).Message; got != "icon not found" {
+					t.Errorf("%s %s: message = %q, want %q", method, icon, got, "icon not found")
 				}
 
 				// The answer never repeats the path.
@@ -907,7 +905,7 @@ func TestBuilderIconErrorStatus(t *testing.T) {
 		},
 		{
 			name: "an icon nobody has", err: fmt.Errorf("get: %w", bapi.ErrNotFound),
-			status: http.StatusNotFound, message: "phenix cannot find the icon",
+			status: http.StatusNotFound, message: "icon not found",
 		},
 		{
 			name: "a change during the request", err: fmt.Errorf("rename: %w", bapi.ErrConflict),
@@ -977,60 +975,26 @@ func TestBuilderIconListETag(t *testing.T) {
 		}
 	}
 
-	tag, err := builderIconListETag(list(1, ""))
-	if err != nil {
-		t.Fatalf("builderIconListETag(revision 1) error: %v", err)
-	}
-
+	tag := builderIconListETag(list(1, ""))
 	if !regexp.MustCompile(`^"[0-9a-f]{32}"$`).MatchString(tag) {
 		t.Errorf("builderIconListETag(revision 1) = %s, want 32 hex digits in quotes", tag)
 	}
 
-	if again, err := builderIconListETag(list(1, tag)); err != nil || again != tag {
-		t.Errorf("builderIconListETag(revision 1 with its tag) = %s, %v, want %s", again, err, tag)
+	if again := builderIconListETag(list(1, tag)); again != tag {
+		t.Errorf("builderIconListETag(revision 1 with its tag) = %s, want %s", again, tag)
 	}
 
-	if changed, err := builderIconListETag(list(2, "")); err != nil || changed == tag {
-		t.Errorf("builderIconListETag(revision 2) = %s, %v, want a tag other than %s", changed, err, tag)
+	if changed := builderIconListETag(list(2, "")); changed == tag {
+		t.Errorf("builderIconListETag(revision 2) = %s, want another tag", changed)
 	}
 }
 
-// builderFailingRecords is a record store whose every read fails.
-type builderFailingRecords struct {
-	*memrecord.Store
-}
-
-// errBuilderRecordsDown is why every read of a builderFailingRecords fails.
-var errBuilderRecordsDown = errors.New("the record store is down")
-
-func (builderFailingRecords) ListRecords(string, string) (store.Records, error) {
-	return nil, errBuilderRecordsDown
-}
-
-func (builderFailingRecords) ListRecordKeys(string, string) ([]string, error) {
-	return nil, errBuilderRecordsDown
-}
-
-func (builderFailingRecords) GetRecord(string, string) (store.Record, error) {
-	return store.Record{}, errBuilderRecordsDown
-}
-
-func (builderFailingRecords) RecordTxn(func(store.RecordTx) error) error {
-	return errBuilderRecordsDown
-}
-
-// newBuilderFailingHarness returns a harness whose Builder service reads a
-// record store that fails.
+// newBuilderFailingHarness returns a harness whose record store fails every read.
 func newBuilderFailingHarness(t *testing.T) *builderHarness {
 	t.Helper()
 
-	service, err := bapi.New(bapi.WithStore(builderFailingRecords{Store: memrecord.New()}))
-	if err != nil {
-		t.Fatalf("bapi.New(a failing store) error: %v", err)
-	}
-
 	harness := newBuilderHarness(t)
-	harness.reroute(withBuilderService(service))
+	harness.records.beforeRead = builderRecordsDown("")
 
 	return harness
 }

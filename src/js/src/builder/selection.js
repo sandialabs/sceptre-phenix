@@ -27,7 +27,7 @@ export function selectionItemName(doc, { kind, id }) {
     return nodeLabel(node) || 'node';
   }
 
-  const edge = (doc?.edges || []).find((entry) => entry.id === id);
+  const edge = doc.edges.find((entry) => entry.id === id);
   const ends = [
     [edge?.sourceNodeId, edge?.sourceHandleId],
     [edge?.targetNodeId, edge?.targetHandleId],
@@ -79,6 +79,21 @@ export function pressSelection(doc, before, item, additive = false) {
   };
 }
 
+// The selection with nodes added, and what to announce, with the noun for
+// them. It removes nothing.
+export function addToSelection(before, ids, noun) {
+  const nodes = [...new Set([...before.nodes, ...ids])];
+  const added = nodes.length - before.nodes.length;
+  const size = `${count(nodes.length + before.edges.length, 'item')} selected`;
+
+  return {
+    selection: { nodes, edges: [...before.edges] },
+    message: added
+      ? `Added ${count(added, noun)} to the selection, ${size}`
+      : `${count(ids.length, noun)} already selected, ${size}`,
+  };
+}
+
 /** Whether a node is on a layer, chosen or matched (effectiveNodeLayer). */
 export function nodeHasLayer(doc, node) {
   return effectiveNodeLayer(doc, node) !== null;
@@ -100,7 +115,7 @@ export function kindSelection(doc, key) {
   const nodes = doc?.nodes || [];
 
   if (key === 'links') {
-    const edges = (doc?.edges || []).map((edge) => edge.id);
+    const edges = doc.edges.map((edge) => edge.id);
 
     return edges.length
       ? {
@@ -111,7 +126,7 @@ export function kindSelection(doc, key) {
   }
 
   if (key === 'networks') {
-    const networks = new Set((doc?.networks || []).map(({ id }) => id));
+    const networks = new Set(doc.networks.map(({ id }) => id));
     const switches = nodes.filter(
       (node) => node.kind === 'switch' && networks.has(node.switch?.networkId),
     );
@@ -123,7 +138,7 @@ export function kindSelection(doc, key) {
     if (switches.length === 0) {
       return {
         selection: null,
-        message: 'No switch shows a network. There is nothing to select.',
+        message: 'Nothing to select: no switch shows a network.',
       };
     }
 
@@ -156,7 +171,7 @@ export function kindSelection(doc, key) {
         }
       : {
           selection: null,
-          message: 'No node is on a layer. There is nothing to select.',
+          message: 'Nothing to select: no node is on a layer.',
         };
   }
 

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// BuilderIcon, a custom icon on a canvas node, and the Custom icons dialog,
+// BuilderIcon, a custom icon on a canvas node, and the Custom Icons dialog,
 // given a library of the test's own. The dialog's requests are e2e only.
 
 import { describe, expect, test } from 'vitest';
@@ -169,6 +169,10 @@ describe('BuilderIcon', () => {
     expect(html).toContain('style="width:16px;height:16px;"');
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('draggable="false"');
+    // A size in percent goes as it is: the icon of an icon node.
+    expect(
+      await render(BuilderIcon, { name: 'server', src: SRC, size: '100%' }),
+    ).toContain('style="width:100%;height:100%;"');
     // No markup of the built-in set, and none of any other kind.
     expect(html).not.toContain('<svg');
     expect(html).not.toContain('<path');
@@ -316,7 +320,7 @@ describe('a custom icon on the canvas', () => {
   });
 });
 
-describe('the Custom icons dialog', () => {
+describe('the Custom Icons dialog', () => {
   const other = png(3, 2, [9, 9, 9, 255]);
   const diagram = [
     { name: 'plc', data: ICON_DATA },
@@ -383,10 +387,10 @@ describe('the Custom icons dialog', () => {
   test('says what an icon is, and has one button to upload a file', async () => {
     const html = await render(IconDialog, {}, provides());
 
-    expect(html).toMatch(/<h2 id="icon-dialog-title"[^>]*>Custom icons<\/h2>/);
+    expect(html).toMatch(/<h2 id="icon-dialog-title"[^>]*>Custom Icons<\/h2>/);
     expect(html).toContain('aria-labelledby="icon-dialog-title"');
     expect(textOf(html)).toContain(
-      'An icon is a small image that every user of this server can use. A node draws it at its icon size: 16, 24 or 32 pixels. PNG, JPEG, GIF, WebP and SVG files are converted to a PNG of at most 96 by 96 pixels.',
+      'Uploaded icons are shared with every user of this server. A PNG, JPEG, GIF, WebP or SVG file is converted to a PNG of at most 96 by 96 pixels.',
     );
 
     const [upload] = tags(html, 'button').filter((tag) =>
@@ -425,7 +429,7 @@ describe('the Custom icons dialog', () => {
       .slice(1)
       .map((row) => row.slice(0, row.indexOf('</li>')));
 
-    expect(textOf(html)).toContain('In this diagram (2)');
+    expect(textOf(html)).toContain('In This Diagram (2)');
     expect(rows).toHaveLength(2);
     // By name.
     expect(textOf(`<li${rows[0]}`)).toBe('aaa 3 × 2 pixels, 0.1 KiB Use');
@@ -448,7 +452,7 @@ describe('the Custom icons dialog', () => {
     // Whether the server has a copy is not known until it is read.
     expect(list).not.toContain('Add to server');
     expect(list).not.toContain('On the server');
-    expect(textOf(html)).toContain('Server icons (0)');
+    expect(textOf(html)).toContain('Server Icons (0)');
     expect(textOf(html)).toContain('Loading the server');
   });
 
@@ -468,9 +472,9 @@ describe('the Custom icons dialog', () => {
 
     const shown = (row) => textOf(`<li${row}`);
 
-    expect(textOf(html)).toContain('Server icons (2)');
+    expect(textOf(html)).toContain('Server Icons (2)');
     // The count is of the server icons only, as the list is.
-    expect(textOf(html)).toContain('The library holds 2 of 2000 icons.');
+    expect(textOf(html)).toContain('The library has 2 of 2000 icons.');
     expect(shown(rows[0])).toBe(
       'hmi Uploaded by alice · 1 × 1 pixels, 0.1 KiB · also named old-hmi Use Rename',
     );
@@ -493,7 +497,7 @@ describe('the Custom icons dialog', () => {
     expect(iconOwnerText({ owner: '' })).toBe(SERVER_ICON_OWNER);
 
     // The filter is a labelled field. The other fields are checkboxes.
-    expect(html).toMatch(/<label for="icon-filter"[^>]*>Filter icons<\/label>/);
+    expect(html).toMatch(/<label for="icon-filter"[^>]*>Filter Icons<\/label>/);
     expect(
       tags(html, 'input').filter((tag) => !tag.includes('type="checkbox"')),
     ).toHaveLength(2);
@@ -554,7 +558,7 @@ describe('the Custom icons dialog', () => {
       tag.includes('data-testid="bulk-add-icons-diagram"'),
     );
 
-    expect(html).toContain('aria-label="Bulk actions: In this diagram"');
+    expect(html).toContain('aria-label="Bulk actions: In This Diagram"');
     expect(html).not.toContain('aria-label="Bulk actions: Server icons"');
     expect(html).not.toContain('bulk-delete-icons-library');
     expect(html).toMatch(
@@ -595,7 +599,7 @@ describe('the Custom icons dialog', () => {
       provides({ icons: { diagram: () => [] } }),
     );
 
-    expect(html).not.toContain('In this diagram');
+    expect(html).not.toContain('In This Diagram');
     expect(html).not.toContain('icon-diagram-list');
     expect(tags(html, 'img')).toEqual([]);
   });
@@ -603,7 +607,7 @@ describe('the Custom icons dialog', () => {
   test('opened where no form provides icons, it has none and no library', async () => {
     const html = await render(IconDialog);
 
-    expect(html).not.toContain('In this diagram');
+    expect(html).not.toContain('In This Diagram');
     expect(textOf(html)).toContain('The icon library is not available here.');
     expect(html).toContain('data-testid="icon-retry"');
   });

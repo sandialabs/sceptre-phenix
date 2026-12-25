@@ -274,7 +274,7 @@
         v-if="!template && target.kind === 'device'"
         class="builder-inspector__ifaces"
         data-outline="#connection-points"
-        data-outline-label="Connection points"
+        data-outline-label="Connection Points"
         @focusin="ifacesTip?.onFocusIn($event, ifacesTitle)"
         @focusout="ifacesTip?.hide()">
         <h3
@@ -284,7 +284,7 @@
           data-outline-focus
           @mouseenter="ifacesTip?.show(ifacesTitle, $event)"
           @mouseleave="ifacesTip?.scheduleHide()">
-          Connection points
+          Connection Points
         </h3>
         <p :id="`${idPrefix}-ifaces-hint`" class="builder-visually-hidden">
           {{ ifacesHint }}
@@ -666,7 +666,7 @@
   // The same object while the element's kind and spec variant stay (see
   // schemaForKind), so an edit elsewhere compiles nothing again.
   function schemaFor(element) {
-    return schemaForKind(host.schema, element?.kind || 'document', {
+    return schemaForKind(host.schema, element?.kind, {
       spec: element?.data?.spec,
       template,
     });
@@ -730,14 +730,14 @@
   // A new interface added in the form is named and set up the way one drawn
   // on the canvas is (see newListItem).
   provide(INSPECTOR_NEW_ITEM, (path, data) =>
-    newListItem(host.doc, selection.value, path, data ?? draft.value),
+    newListItem(host.doc, selection.value, path, data),
   );
 
   // An interface's MAC address field has a Generate button. The address it
   // generates is one that no interface of the diagram or of the form's data
   // uses.
   provide(INSPECTOR_RANDOM_MAC, () => {
-    const typed = (draft.value?.spec?.network?.interfaces || [])
+    const typed = draft.value.spec.network.interfaces
       .map((iface) => macKey(iface?.mac))
       .filter(Boolean);
 
@@ -747,13 +747,7 @@
   // A point inserted in a line's Points list is a bend halfway along the
   // segment after the point it follows (see insertedListItem).
   provide(INSPECTOR_INSERT_ITEM, (path, index, data) =>
-    insertedListItem(
-      host.doc,
-      selection.value,
-      path,
-      index,
-      data ?? draft.value,
-    ),
+    insertedListItem(host.doc, selection.value, path, index, data),
   );
 
   // What a field shows while it is not set (see fieldDefault): Memory the
@@ -857,7 +851,7 @@
 
   provide(INSPECTOR_FIELD_WARNINGS, duringPress(fieldWarnings));
 
-  // A note under Icon size while the viewer's Node icon size overrides it, and
+  // A note under Icon Size while the viewer's Node Icon Size overrides it, and
   // under Description while the viewer's Show node descriptions is off.
   provide(
     INSPECTOR_FIELD_NOTES,
@@ -870,7 +864,7 @@
 
       if (description && !builderSettings.showNodeDescriptions) {
         notes[description] =
-          'Your canvas shows no descriptions, because your Show node descriptions setting is off.';
+          'Your Show node descriptions setting is off, so your canvas hides descriptions.';
       }
 
       return (path) => notes[path] || '';
@@ -911,7 +905,7 @@
   }
 
   const uiSchema = computed(() =>
-    uiSchemaForKind(host.schema, target.value?.kind || 'document', {
+    uiSchemaForKind(host.schema, target.value?.kind, {
       spec: target.value?.data?.spec,
       readonly: lock.value.fields,
       template,
@@ -958,9 +952,7 @@
 
     if (now && !host.readOnly && !template) {
       unappliedTimer = setTimeout(() => {
-        if (dirty.value) {
-          host.announce('Unapplied changes.');
-        }
+        host.announce('Unapplied changes.');
       }, UNAPPLIED_DELAY_MS);
     }
   });
@@ -1178,7 +1170,7 @@
   }
 
   // A field's name for a list of those that need fixing: "Memory", or
-  // "MAC address (Interface 1)".
+  // "MAC Address (Interface 1)".
   function fieldName(element, path) {
     const { label, context } = fieldLabel(schemaFor(element), path);
 
@@ -1291,13 +1283,9 @@
   // The form's errors come from its validation, not from JSON Forms, which
   // does not validate (see the template).
   function onChange(event) {
-    if (!event) {
-      return;
-    }
-
     unsent = null;
 
-    const next = JSON.stringify(event.data ?? {});
+    const next = JSON.stringify(event.data);
 
     if (next === JSON.stringify(draft.value)) {
       return;
@@ -1341,8 +1329,10 @@
   // Commits the look fields that this form change set (compared with `before`),
   // so a look set elsewhere is not put back. Holds a choice stepped to with
   // keys. A value with an error does not reach the element.
+  // The selection can be another element's by now, so the look goes to the
+  // element the form is editing.
   function holdLook(data, before) {
-    const current = target.value;
+    const current = inspectorTarget(host.doc, editing.selection, { template });
     const keys = instantKeys(current?.kind);
 
     if (keys.length === 0 || host.readOnly || lock.value.all) {
@@ -1363,7 +1353,7 @@
     }
 
     look.change({
-      selection: { ...selection.value },
+      selection: editing.selection,
       change: {
         ...look.held?.change,
         ...Object.fromEntries(changed.map((key) => [key, chosen[key]])),
@@ -1371,7 +1361,7 @@
     });
   }
 
-  // A key on a look select, such as Icon size: one that steps it holds the
+  // A key on a look select, such as Icon Size: one that steps it holds the
   // choice it steps to, and any other, such as Enter or a shortcut, commits
   // the choice held first. Escape in a look text field, such as a line's
   // Label, puts back the text it committed last.
@@ -1457,13 +1447,7 @@
     }
 
     // The look is no unapplied edit of the element's now.
-    if (
-      editing?.selection.type === chosenFor.type &&
-      editing?.selection.id === chosenFor.id
-    ) {
-      loaded.value = { ...loaded.value, ...change };
-    }
-
+    loaded.value = { ...loaded.value, ...change };
     lookJustCommitted = true;
     setTimeout(() => {
       lookJustCommitted = false;
@@ -1552,7 +1536,7 @@
   let actionsObserver = null;
 
   function column() {
-    return panel.value?.parentElement ?? null;
+    return panel.value?.parentElement;
   }
 
   watch(
@@ -1567,13 +1551,11 @@
         return;
       }
 
-      if (typeof ResizeObserver === 'function') {
-        actionsObserver = new ResizeObserver(() => {
-          column()?.style.setProperty(ACTIONS_HEIGHT, `${bar.offsetHeight}px`);
-          uncover(document.activeElement);
-        });
-        actionsObserver.observe(bar);
-      }
+      actionsObserver = new ResizeObserver(() => {
+        column()?.style.setProperty(ACTIONS_HEIGHT, `${bar.offsetHeight}px`);
+        uncover(document.activeElement);
+      });
+      actionsObserver.observe(bar);
     },
     { flush: 'post' },
   );
@@ -1585,16 +1567,13 @@
 
   // The element Apply and Cancel stick in: the nearest that scrolls.
   function scroller(element) {
-    for (let at = element.parentElement; at; at = at.parentElement) {
-      if (
-        /(auto|scroll)/.test(getComputedStyle(at).overflowY) &&
-        at.scrollHeight > at.clientHeight
-      ) {
-        return at;
-      }
-    }
+    const at = element.parentElement;
+    const found =
+      !at ||
+      (/(auto|scroll)/.test(getComputedStyle(at).overflowY) &&
+        at.scrollHeight > at.clientHeight);
 
-    return null;
+    return found ? at : scroller(at);
   }
 
   // The scroll padding keeps a field clear of Apply and Cancel only where
@@ -1788,13 +1767,14 @@
       }),
     );
 
-    // The form now shows the values the document took (VLAN "exp" as EXP).
-    // Every field has committed its text, so no typed text is lost.
-    if (took) {
-      reset();
+    // A commit refused while a conflict is resolved leaves them unapplied.
+    if (!took) {
+      return;
     }
 
-    dirty.value = false;
+    // The form now shows the values the document took (VLAN "exp" as EXP).
+    // Every field has committed its text, so no typed text is lost.
+    reset();
     held.value = false;
 
     // The checks above the form list the warnings the edit brought, far
@@ -1819,10 +1799,6 @@
   // Cancel reached from a field has taken that field's change, so `dirty`
   // says whether there is anything to discard.
   async function cancel() {
-    if (!pending.value) {
-      return;
-    }
-
     const refocus = keepFocus();
 
     // A look is applied without Apply, so Cancel keeps it.
@@ -1841,10 +1817,8 @@
   // Focuses the innermost control of an error's data path, or the nearest field
   // that holds it, and opens collapsed sections. Returns that control, or null.
   function focusField(path) {
-    const fields = [...(form.value?.querySelectorAll('[data-path]') || [])];
-    const entries = [
-      ...(form.value?.querySelectorAll('[data-entry-path]') || []),
-    ];
+    const fields = [...form.value.querySelectorAll('[data-path]')];
+    const entries = [...form.value.querySelectorAll('[data-entry-path]')];
     const segments = String(path).split('.');
 
     for (let length = segments.length; length > 0; length -= 1) {
@@ -1888,14 +1862,14 @@
   // Go to from a check: focuses the field, or the heading, and announces it with
   // the element. Returns whether a field took focus.
   function goToField(path) {
-    const fields = [...(form.value?.querySelectorAll('[data-path]') || [])];
+    const fields = [...form.value.querySelectorAll('[data-path]')];
     const exact = fields.some((element) => element.dataset.path === path);
     const inside = exact
       ? null
       : fields.find((element) => element.dataset.path.startsWith(`${path}.`));
     const control = focusField(inside ? inside.dataset.path : path);
-    const title = target.value?.title || '';
-    const where = title && `${title[0].toLowerCase()}${title.slice(1)}`;
+    const { title } = target.value;
+    const where = `${title[0].toLowerCase()}${title.slice(1)}`;
 
     if (!control) {
       heading.value?.focus();
@@ -1904,7 +1878,7 @@
       return false;
     }
 
-    const focused = control.closest('[data-path]')?.dataset.path ?? path;
+    const focused = control.closest('[data-path]').dataset.path;
     // A label or an annotation is named by its key, as "ntp-server (Labels)".
     const entry = control.closest('[data-entry-path]')?.dataset.entryPath;
     const map = control.closest('fieldset[data-path]')?.dataset.path ?? '';
@@ -1943,7 +1917,7 @@
 
   const positionHint = computed(
     () =>
-      `X and Y are in canvas pixels${target.value?.target?.parentId ? " inside the node's group" : ''}. Select Move to move the node without dragging it.`,
+      `X and Y are in canvas pixels${target.value?.target?.parentId ? " inside the node's group" : ''}.`,
   );
 
   // The ids of the layer's select and hint (see idPrefix).
@@ -1974,7 +1948,7 @@
   );
 
   provide(INSPECTOR_LAYER, {
-    state: computed(() => (hasLayer.value ? layerState.value : {})),
+    state: layerState,
     choose: (layer) => chooseLayer(layer),
     useMatched: () => chooseLayer(''),
     editLayers: () => emit('layers'),
@@ -1992,11 +1966,8 @@
 
     host.setNodeLayer(node.id, layer);
 
-    const select = panel.value?.querySelector(`#${layerIds.select}`);
-
-    if (select) {
-      select.value = nodeLayer(findNode(host.doc, node.id)) ?? '';
-    }
+    panel.value.querySelector(`#${layerIds.select}`).value =
+      nodeLayer(findNode(host.doc, node.id)) ?? '';
   }
 
   // Open Node Editor: the node this Inspector shows.
@@ -2030,10 +2001,6 @@
   ];
 
   const headActions = computed(() => {
-    if (!side || selection.value.type !== 'node') {
-      return [];
-    }
-
     const kind = target.value?.kind;
     const ctx = { store: host, view: { editing: true } };
 
@@ -2053,8 +2020,8 @@
 
   const ifacesHint = computed(() =>
     lock.value.all
-      ? 'These are the interfaces of this device, as its included topology defines them.'
-      : 'These are the interfaces of this device. Each interface has a connection point on the canvas to connect from. When you add, disconnect or remove an interface, the change occurs at once, without Apply.',
+      ? 'The interfaces of this device, as its included topology defines them.'
+      : 'Each interface of this device has a connection point on the canvas. Changes here apply immediately, without Apply.',
   );
 
   // Assign addresses, under a switch's fields on the canvas (see
@@ -2070,7 +2037,7 @@
     const subnet = target.value?.network?.subnet;
 
     return subnet
-      ? `Select Assign addresses to give each static interface on this network that has no address the next free address in ${subnet}.`
+      ? `Assign addresses gives each static interface on this network without an address the next free one in ${subnet}.`
       : 'This network has no subnet. Apply a Subnet to assign addresses.';
   });
 
@@ -2200,7 +2167,7 @@
     });
     await nextTick();
 
-    (removeButtons()[index] || addInterfaceButton.value)?.focus();
+    removeButtons()[index]?.focus();
   }
 
   function connectionsOf(handleId) {
@@ -2265,14 +2232,14 @@
 
   // --- sections and list entries that collapse -------------------------
 
-  // The sections, lists and entries that collapse, and the More settings
+  // The sections, lists and entries that collapse, and the More Settings
   // section, which opens and closes.
   function collapsibles() {
-    return [...(panel.value?.querySelectorAll('[data-collapse-path]') || [])];
+    return [...panel.value.querySelectorAll('[data-collapse-path]')];
   }
 
   function sections() {
-    return [...(panel.value?.querySelectorAll('details') || [])];
+    return [...panel.value.querySelectorAll('details')];
   }
 
   // Collapse all and Expand all, in the Node Editor's header.
@@ -2333,9 +2300,7 @@
 
     await nextTick();
     entry.scrollIntoView({ block: 'start' });
-    (entry.querySelector('[data-outline-focus]') || entry).focus({
-      preventScroll: true,
-    });
+    entry.querySelector('[data-outline-focus]').focus({ preventScroll: true });
 
     return true;
   }

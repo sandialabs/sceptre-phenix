@@ -34,7 +34,7 @@ A switch is one network. To add one, click `Switch` under
 `Nodes & Objects`, set its `Name` in the Inspector, and click `Apply`.
 Renaming a network changes the VLAN of each interface on it.
 
-A network can also have a `VLAN alias` (1 to 4094, written to
+A network can also have a `VLAN Alias` (1 to 4094, written to
 `vlans.aliases` when you publish with an experiment), a `Subnet` and a
 `Gateway`. A new network gets a suggested subnet, which you can change or
 clear. With a subnet, each static interface you connect gets the next free
@@ -54,14 +54,14 @@ To connect `ws-03` to CORP, use any of these:
 - In the Inspector, click `Add interface` under `Network`, enter `Address`
   `10.10.20.103` and `VLAN` `CORP`, and click `Apply`.
 
-![The Add a connection dialog for ws-03, with Add a new interface and Switch CORP.](../images/builder/connect-dialog.png){ width="496" }
+![The Add a Connection dialog for ws-03, with Add a new interface and Switch CORP.](../images/builder/connect-dialog.png){ width="496" }
 
 CORP has no subnet, so type the address of `eth0` yourself or give CORP a
 subnet first. A typed VLAN never gives an address, and one that names no
 network leaves the interface unconnected.
 
 To disconnect an interface, click `Disconnect` next to it under
-`Connection points`, or select the connection and press <kbd>Delete</kbd>
+`Connection Points`, or select the connection and press <kbd>Delete</kbd>
 (<kbd>⌫</kbd> on macOS). The interface stays with no VLAN, which blocks
 publishing until you connect or remove it. To hide connections on your
 canvas only, see
@@ -71,10 +71,10 @@ canvas only, see
 
 Change a device's fields in the Inspector or the Node Editor, then click
 `Apply` (see [The Editor](editor.md)). Changing an interface's
-`Interface kind` clears the interface, so set the kind first. `Routes` and
-`Firewall rulesets` are under `Network`, and the `vrouter` app applies them
+`Interface Kind` clears the interface, so set the kind first. `Routes` and
+`Firewall Rulesets` are under `Network`, and the `vrouter` app applies them
 on a Router or Firewall when the experiment starts. Labels and annotations
-are under `More settings`.
+are under `More Settings`.
 
 To duplicate a device, select it and press <kbd>Ctrl</kbd>+<kbd>D</kbd>
 (<kbd>⌘</kbd>+<kbd>D</kbd> on macOS). The copy, such as `historian-01-2`,
@@ -117,12 +117,12 @@ and they take no connections. Add one under `Nodes & Objects`, then set its
 
 Most things on the canvas have color fields in the Inspector, and a
 switch's `Edge Color` colors its whole network (see
-[Colors](details/diagrams.md#colors)). `Line style`, on a network or a
+[Colors](details/diagrams.md#colors)). `Line Style`, on a network or a
 single connection, is `Auto`, `Solid`, `Dashed`, `Dotted` or `Dash-dot`.
-`Auto` picks a pattern from the network's place in the diagram, so networks
+`Auto` picks a pattern from the network's order in the diagram, so networks
 differ even without color.
 
-`Icon size` in the `Diagram` section of the Inspector draws icons `Small`,
+`Icon Size` in the `Diagram` section of the Inspector draws icons `Small`,
 `Medium` or `Large`, and a device, switch or group can have its own size
 (see [Icon size](details/icons.md#icon-size)).
 
@@ -151,7 +151,7 @@ fields, for example hostnames that start with `plc-` (see
 ### Layer Sets
 
 A layer set is a reusable list of layers in the server's library. In the
-layers editor, `Use a layer set` gives the diagram a linked copy of a set,
+layers editor, `Use a Layer Set` gives the diagram a linked copy of a set,
 and `Save to layer set` saves your changes back as its next version (see
 [Layer sets](details/layers.md#layer-sets)).
 
@@ -161,7 +161,7 @@ The built-in set `Purdue Model` has a layer for each Purdue level, from
 "L5 Enterprise" (ID 6) down to "L0 Process" (ID 0) (see
 [Purdue Model layer set](reference.md#purdue-model-layer-set)). To use it,
 open the layers editor, pick `Purdue Model (built-in)` under
-`Use a layer set`, and click `Apply`. To see it in a full diagram, upload
+`Use a Layer Set`, and click `Apply`. To see it in a full diagram, upload
 [lakeside-treatment.builder.json](examples/lakeside-treatment.builder.json)
 and pick `By layer` in the layout menu.
 
@@ -175,7 +175,7 @@ The layout menu in the toolbar arranges the whole diagram:
 
 | Layout | What it does |
 |---|---|
-| `Network cards` | A card for each network, the switch above its devices. |
+| `Network cards` | A card for each network, the devices in columns beside the switch. |
 | `ELK layered` | Clusters each network's switch with its devices, left to right. |
 | `By layer` | Puts the layers from top to bottom, highest ID first (see [By layer](details/diagrams.md#by-layer)). |
 | `Dagre` | Devices beside their switch, networks along the connections. |
@@ -213,7 +213,7 @@ the topology uses one of them (see [Publishing](publishing.md)). To add the
 stored scenario `riverside-water`:
 
 1. Click `Scenarios` in the toolbar.
-2. Under `Scenarios of this diagram`, check `riverside-water`.
+2. Under `Scenarios of This Diagram`, check `riverside-water`.
 3. Click `Save scenarios`.
 
 ![The Scenarios dialog with four scenarios, each with a checkbox, View and Edit.](../images/builder/scenario-dialog.png)

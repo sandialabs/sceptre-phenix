@@ -8,6 +8,7 @@ import { draftKey, tabRecordKey, unloadCopyKey } from '@/builder/idb.js';
 import {
   TAB_ID_KEY,
   applyChoice,
+  builderTabs,
   choiceRows,
   claimTab,
   createTabCoordinator,
@@ -18,7 +19,7 @@ import {
   tabsNotice,
 } from '@/builder/tabs.js';
 
-import { memoryStorage } from '../helpers/storage.js';
+import { blockedStorage, memoryStorage } from '../helpers/storage.js';
 import { createMemoryStore } from './memory-store.js';
 
 // Lets the channel's messages, and the states posted once a task ends,
@@ -127,6 +128,19 @@ function fakeLocks() {
     },
     held,
   };
+}
+
+// One tab's coordinator on the hub, without a queue.
+function member(hub, tab, options = {}) {
+  return createTabCoordinator({
+    actor: 'alice',
+    draftId: 'd1',
+    tab,
+    channel: hub.open(),
+    records: async () => [],
+    waitMs: 30,
+    ...options,
+  });
 }
 
 // A save answers with the draft alone, as the server does.
@@ -269,16 +283,30 @@ describe('two tabs with one draft open', () => {
       expect.objectContaining({ tab: 'A', pending: 2 }),
     ]);
     expect(tabsNotice(a.state)).toBe(
-      'This draft is also open in another tab, which has 1 change not saved yet. If you change this draft in both tabs, Builder cannot keep both sets of changes.',
+      'This draft is also open in another tab, which has 1 unsaved change. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.',
     );
     expect(tabsNotice({ tabs: [{ open: true, pending: 0 }] })).toBe(
-      'This draft is also open in another tab, where all changes are saved. If you change this draft in both tabs, Builder cannot keep both sets of changes.',
+      'This draft is also open in another tab, where all changes are saved. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft.',
     );
     // A draft closed in the other tab, whose changes are still being sent,
     // is not open there.
     expect(tabsNotice({ tabs: [{ open: false, pending: 0 }] })).toBe('');
     expect(tabsNotice({ tabs: [{ open: false, pending: 3 }] })).toBe(
-      'Another tab has 3 changes to this draft not saved yet.',
+      'Another tab has 3 unsaved changes to this draft.',
+    );
+    expect(
+      tabsNotice({
+        tabs: [
+          { open: true, pending: 1 },
+          { open: true, pending: 1 },
+          { open: false, pending: 1 },
+          { open: false, pending: 1 },
+        ],
+      }),
+    ).toBe(
+      'This draft is also open in 2 other tabs, which have 2 unsaved changes. ' +
+        'If more than one tab has unsaved changes, you choose which to save, and the others become new drafts. ' +
+        '2 other tabs have 2 unsaved changes to this draft.',
     );
   });
 
@@ -299,7 +327,10 @@ describe('two tabs with one draft open', () => {
       '2 changes not saved yet. Choose which changes to save.',
     );
     expect(tabsNotice(a.state)).toContain(
-      'Builder does not send your 2 changes here until you choose which to save.',
+      'Your 2 changes here are not saved until you choose which to save.',
+    );
+    expect(tabsNotice({ ...a.state, pending: 1 })).toContain(
+      'Your 1 change here is not saved until you choose which to save.',
     );
   });
 
@@ -496,7 +527,7 @@ describe('two tabs with one draft open', () => {
       expect.objectContaining({ where: 'closed', tab: 'B', changes: 1 }),
     ]);
     expect(tabsNotice(c.state)).toContain(
-      'A closed tab left 1 change to this draft that is not saved yet.',
+      'A closed tab left 1 unsaved change to this draft.',
     );
   });
 
@@ -586,12 +617,8 @@ describe('two tabs with one draft open', () => {
     env.online = true;
     env.locks.request(lockName('B'), {}, () => new Promise(() => {}));
     // Another tab, holding a change it cannot send.
-    const other = createTabCoordinator({
-      actor: 'alice',
-      draftId: 'd1',
-      tab: 'B',
+    const other = member(env.hub, 'B', {
       state: { pending: 1, status: 'offline' },
-      channel: env.hub.open(),
       locks: env.locks,
     });
     const a = env.tab('A');
@@ -692,6 +719,15 @@ describe('two tabs with one draft open', () => {
 
     // Without Web Locks, each page takes a new id.
     await expect(claimTab({ storage, random })).resolves.toBe('id3');
+
+    // Without a wait, a lock that is taken is not asked for again. Blocked
+    // storage keeps no id.
+    await expect(claimTab({ storage, locks, random, waitMs: 0 })).resolves.toBe(
+      'id4',
+    );
+    await expect(
+      claimTab({ storage: blockedStorage(), locks, random }),
+    ).resolves.toBe('id5');
   });
 
   test('without Web Locks, a queue no open tab answers for is a closed tab’s', async () => {
@@ -700,26 +736,214 @@ describe('two tabs with one draft open', () => {
       { key: 'k-open', tab: 'open', queue: [{ opId: 'x' }] },
       { key: 'k-closed', tab: 'closed', queue: [{ opId: 'y' }] },
     ];
-    const other = createTabCoordinator({
-      actor: 'alice',
-      draftId: 'd1',
-      tab: 'open',
-      channel: hub.open(),
-    });
-    const coordinator = createTabCoordinator({
-      actor: 'alice',
-      draftId: 'd1',
-      tab: 'me',
-      channel: hub.open(),
-      records,
-      waitMs: 30,
-    });
+    const other = member(hub, 'open');
+    const coordinator = member(hub, 'me', { records });
 
     const closed = await coordinator.scan();
 
     expect(closed.map((version) => version.key)).toEqual(['k-closed']);
+    // A tab that it heard is open, as is its own.
+    await expect(coordinator.live('open')).resolves.toBe(true);
+    await expect(coordinator.live('me')).resolves.toBe(true);
     other.close();
     coordinator.close();
+  });
+
+  test('where messages reach no other tab, only the locks tell which queues are closed tabs’', async () => {
+    const locks = fakeLocks();
+    const queue = [{ opId: 'x' }];
+    const records = async () => [
+      { key: 'k-sent', tab: 'other', queue: [] },
+      { key: 'k-open', tab: 'open', queue },
+      // A record that names no tab.
+      { key: 'k-old', queue },
+    ];
+    const nowhere = { open: () => openChannel('x') };
+
+    locks.request(lockName('open'), {}, () => new Promise(() => {}));
+
+    const found = await member(nowhere, 'me', { records, locks }).scan();
+
+    expect(found).toEqual([
+      {
+        id: 'record:k-old',
+        where: 'closed',
+        key: 'k-old',
+        tab: '',
+        changes: 1,
+        changedAt: null,
+      },
+    ]);
+    // Without locks too, no tab is known to be open.
+    await expect(member(nowhere, 'me').live('open')).resolves.toBe(false);
+  });
+
+  test('a closed tab’s queue that another tab takes first is left to it', async () => {
+    const env = browser();
+    const taken = tabRecordKey(BASE, 'C');
+
+    await env.device.put(
+      {
+        key: tabRecordKey(BASE, 'gone'),
+        tab: 'gone',
+        actor: 'alice',
+        draftId: 'd1',
+        entries: [{ id: 'g1', label: 'Edit g1' }],
+        queue: [{ opId: 'g1', kind: 'snapshot', commitId: 'g1' }],
+      },
+      { write: [edit('g1')] },
+    );
+
+    const { rekey } = env.device;
+
+    env.device.rekey = async (from, to, patch) => {
+      await rekey(from, taken, { tab: 'C' });
+
+      return rekey(from, to, patch);
+    };
+
+    const a = env.tab('A');
+
+    await a.attach(DRAFT);
+    expect(a.record.queue).toEqual([]);
+    expect((await env.device.all()).map((record) => record.key)).toEqual([
+      taken,
+    ]);
+  });
+
+  test('once closed tabs’ queues are dealt with, every tab reads them again', async () => {
+    const env = browser();
+    const keys = ['Y', 'Z'].map((tab) => tabRecordKey(BASE, tab));
+
+    for (const key of keys) {
+      await env.device.put(
+        {
+          key,
+          actor: 'alice',
+          draftId: 'd1',
+          entries: [{ id: 'z1', label: 'Edit z1' }],
+          queue: [{ opId: 'z1', kind: 'snapshot', commitId: 'z1' }],
+        },
+        { write: [edit('z1')] },
+      );
+    }
+
+    const queues = [env.tab('A'), env.tab('B')];
+
+    for (const queue of queues) {
+      await queue.attach(DRAFT);
+      expect(queue.state.versions).toHaveLength(2);
+    }
+
+    await Promise.all(keys.map((key) => env.device.remove(key)));
+    await queues[0].rescan();
+    await settle();
+    expect(queues.map((queue) => queue.state.versions)).toEqual([[], []]);
+  });
+
+  test('messages of another version of the Builder change only what they say', async () => {
+    const hub = channelHub();
+    const records = vi.fn(async () => []);
+    const onChange = vi.fn();
+    const a = member(hub, 'A', { records, onChange });
+    const other = hub.open();
+
+    other.post({ type: 'hello', from: 'B' });
+    await settle();
+    expect(a.peers()).toEqual([
+      { tab: 'B', pending: 0, changedAt: null, status: 'idle', open: true },
+    ]);
+
+    onChange.mockClear();
+    other.post({ type: 'later', from: 'B', state: { pending: 3 } });
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(records).not.toHaveBeenCalled();
+
+    other.post({ type: 'scan', from: 'B' });
+    await settle();
+    expect(records).toHaveBeenCalledOnce();
+    a.close();
+  });
+
+  test('a page in the back-forward cache is gone until it shows again', async () => {
+    const hub = channelHub();
+    const target = new EventTarget();
+    const a = member(hub, 'A', { target });
+    const b = member(hub, 'B');
+    const page = async (type, persisted) => {
+      target.dispatchEvent(Object.assign(new Event(type), { persisted }));
+      await settle();
+
+      return b.peers().map((peer) => peer.tab);
+    };
+
+    await settle();
+    expect(await page('pagehide', true)).toEqual([]);
+    // The first show of a page is not a return.
+    expect(await page('pageshow', false)).toEqual([]);
+    expect(await page('pageshow', true)).toEqual(['A']);
+    a.close();
+    b.close();
+  });
+
+  test('a read of the queues that ends after the draft closed changes nothing', async () => {
+    const hub = channelHub();
+    const onChange = vi.fn();
+    let answer;
+    const a = member(hub, 'A', {
+      onChange,
+      records: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const scan = a.scan();
+
+    a.close();
+    answer([{ key: 'k1', queue: [{ opId: 'x' }] }]);
+    await scan;
+    expect(onChange).not.toHaveBeenCalled();
+    expect(a.versions()).toEqual([]);
+  });
+
+  test('the page’s tab holds the lock of its id, and hears the page’s other tabs', async () => {
+    const locks = fakeLocks();
+
+    vi.stubGlobal('BroadcastChannel', undefined);
+    Object.defineProperty(window.navigator, 'locks', {
+      configurable: true,
+      value: locks,
+    });
+
+    try {
+      const id = await builderTabs.tab();
+
+      expect(sessionStorage.getItem(TAB_ID_KEY)).toBe(id);
+      expect(locks.held.has(lockName(id))).toBe(true);
+      await expect(builderTabs.tab()).resolves.toBe(id);
+
+      const coordinator = builderTabs.open({
+        actor: 'alice',
+        draftId: 'd1',
+        tab: id,
+        records: async () => [],
+        onChange: () => {},
+      });
+
+      // Another window's message, as localStorage brings it.
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: `phenix.builder.channel.${BASE}`,
+          newValue: JSON.stringify({ message: { type: 'hello', from: 'B' } }),
+        }),
+      );
+      expect(coordinator.peers().map((peer) => peer.tab)).toEqual(['B']);
+      coordinator.close();
+    } finally {
+      delete window.navigator.locks;
+      vi.unstubAllGlobals();
+    }
   });
 
   test('without a BroadcastChannel, messages go through localStorage events to the other tabs', () => {
@@ -774,6 +998,20 @@ describe('two tabs with one draft open', () => {
     });
     // Nothing is left behind in localStorage.
     expect(items.size).toBe(0);
+
+    // A value that is no message is not one, and a closed channel hears
+    // nothing more.
+    let key;
+
+    second.addEventListener('storage', (event) => {
+      key = event.key;
+    });
+    sender.post({ type: 'bye', from: 'A' });
+    second.fire({ key, newValue: '{' });
+    expect(heard.receiver).toHaveLength(2);
+    receiver.close();
+    sender.post({ type: 'hello', from: 'A' });
+    expect(heard.receiver).toHaveLength(2);
     expect(openChannel('x').connected).toBe(false);
   });
 });
@@ -959,23 +1197,33 @@ describe('the choice', () => {
     expect(await device.all()).toEqual([]);
 
     // Undo and redo alone hold no diagram of their own: nothing to keep.
-    await device.put({
-      key,
-      actor: 'alice',
-      draftId: 'd1',
-      entries: [],
-      queue: [{ opId: 'c', kind: 'cursor', snapshotId: 's1' }],
-    });
-    await expect(
+    // Nor does a record without a queue, or one that is gone.
+    const fork = () =>
       forkClosedQueue({
         api,
         store: device,
         actor: 'alice',
         key,
         title: String,
-      }),
-    ).resolves.toBeNull();
-    expect(await device.all()).toEqual([]);
+      });
+
+    for (const queue of [
+      [{ opId: 'c', kind: 'cursor', snapshotId: 's1' }],
+      undefined,
+    ]) {
+      await device.put({
+        key,
+        actor: 'alice',
+        draftId: 'd1',
+        entries: [],
+        queue,
+      });
+      await expect(fork()).resolves.toBeNull();
+      expect(await device.all()).toEqual([]);
+    }
+
+    await expect(fork()).resolves.toBeNull();
+    expect(api.createDraft).toHaveBeenCalledOnce();
   });
 });
 

@@ -14,7 +14,7 @@ doesn't apply says why, for example
 `Unavailable: There is no earlier layout to restore.`
 
 - Some commands also match other words. For example, type `export` to see
-  every download format. Each one opens the `Download diagram` dialog and
+  every download format. Each one opens the `Download Diagram` dialog and
   starts that download (see
   [Downloading](import-upload-download.md#downloading)).
 - A command marked `›` has a second step. For example, `Add device` then
@@ -22,7 +22,8 @@ doesn't apply says why, for example
   <kbd>Backspace</kbd> to go back a step.
 - Without a prefix, the palette also shows up to three matching templates,
   collections and icons.
-- On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection.
+- On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection, or
+  removes it. On a label, it adds the label's devices. The palette stays open.
 
 Some useful commands:
 
@@ -34,6 +35,7 @@ Some useful commands:
 | `Select nodes on layer` | Selection | Selects each node at a layer, chosen for the node or matched by its fields. |
 | `Select devices on network` | Selection | Selects each device with an interface on a network: connected to one of its switches, or, with no connection, naming the network in its VLAN. |
 | `Select devices using image` | Selection | Selects each device with a drive of a disk image. |
+| `Select devices with label` | Selection | Selects each device with a label (see [Finding Devices by Label](#finding-devices-by-label)). |
 | `Assign addresses` | Structure | Assigns addresses on a network with a subnet (see [Addresses of a Network](editor.md#addresses-of-a-network)). |
 | `Add a connection…`, `Move to a group…` | Add, Structure | Opens the dialog of the [Inspector header](editor.md#the-inspector-header). |
 | `Show or hide connections` | View | Hides or shows the connections on your canvas. |
@@ -46,7 +48,7 @@ field, for example `Updated by: bob` or `In collection: Pumps`.
 
 | Prefix | Finds | Fields |
 |---|---|---|
-| `t:` | Node templates | Description, icon, custom icon, layer, type, hostname, image, collection, who created or updated it, and its source (`Library`, `Server` or `Built-in`, or in the editor, its section in `Nodes & Templates`) |
+| `t:` | Node templates | Description, icon, custom icon, layer, type, hostname, image, collection, who created or updated it, and its source (`Library`, `Server` or `Built-In`, or in the editor, its section in `Nodes & Templates`) |
 | `c:` | Template collections | Description, the names of its templates, who created or updated it, and its source (`Library collections` or `Server`) |
 | `i:` | Custom icons | Other names, size, who created or updated it, and its source (the user who uploaded it, or `Server`) |
 
@@ -64,6 +66,10 @@ the name doesn't, the second line shows it, for example
 
 ![The command palette with @10.10.20: seven nodes, each with the matched address underlined on its second line.](../../images/builder/command-palette-search.png){ width="592" }
 
+Selected nodes have a checkmark. When two or more nodes match, the line above
+them, for example `Select all 7 matches`, selects every one, even when the
+list shows only the first 50.
+
 To find the historian by name:
 
 1. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).
@@ -72,7 +78,7 @@ To find the historian by name:
    Inspector shows it.
 
 If the zoom is below 60% when you go to a node, the canvas zooms to 100%, or
-to your `Zoom when a diagram opens` percentage when that's larger. From 60%
+to your `Zoom When a Diagram Opens` percentage when that's larger. From 60%
 up, the zoom stays the same, and the canvas only moves the node into view.
 `Go to network` and `Go to` in the checks work the same way.
 
@@ -80,11 +86,18 @@ up, the zoom stays the same, and the canvas only moves the node into view.
 (<kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>O</kbd> on macOS) opens the palette at
 `Go to node`, which lists all nodes.
 
+### Finding Devices by Label
+
+Type `l:` to list the labels of your devices, for example `role=plc`, with
+the number of devices that have each one. When a key has several values, the
+key is also listed alone, for any value. Press <kbd>Enter</kbd> on a label to
+select its devices.
+
 ## Keyboard Shortcuts
 
 The default shortcuts are in the
 [Reference](../reference.md#keyboard-shortcuts). In the shortcuts sheet, type
-in `Filter shortcuts` to find an action or a key, such as `G`.
+in `Filter Shortcuts` to find an action or a key, such as `G`.
 
 <kbd>N</kbd> on the canvas adds a plain device in the visible part of the
 canvas, and moves focus to it. Commands such as `Reset view` have no keys
@@ -131,8 +144,8 @@ You can give any command other keys, or no keys. For example, to run
 
 1. Click `Shortcuts` in the header.
 2. Click `Change shortcuts`. The sheet changes to
-   `Change keyboard shortcuts` and lists all commands.
-3. In `Filter shortcuts`, type `reset view`.
+   `Change Keyboard Shortcuts` and lists all commands.
+3. In `Filter Shortcuts`, type `reset view`.
 4. On the `Reset view` row, click `Change`. The row says
    `Press the new shortcut`.
 5. Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. The row shows the
@@ -140,7 +153,7 @@ You can give any command other keys, or no keys. For example, to run
 6. Press <kbd>Enter</kbd>, or click `Keep`.
 7. Click `Done`, then close the sheet.
 
-![The Change keyboard shortcuts sheet filtered by reset view: the Reset view row shows Option Shift R, with Keep and Cancel.](../../images/builder/shortcuts-customize.png)
+![The Change Keyboard Shortcuts sheet filtered by reset view: the Reset view row shows Alt+Shift+R, with Keep and Cancel.](../../images/builder/shortcuts-customize.png)
 
 If another command already uses the keys, the row says so, for example that
 <kbd>Ctrl</kbd>+<kbd>G</kbd> already runs `Group selection`. Click

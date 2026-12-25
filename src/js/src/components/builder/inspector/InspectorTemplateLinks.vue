@@ -8,7 +8,7 @@
     class="inspector-diagram inspector-template-links"
     aria-labelledby="inspector-template-links-title"
     data-testid="inspector-template-links">
-    <h3 id="inspector-template-links-title">Template updates</h3>
+    <h3 id="inspector-template-links-title">Template Updates</h3>
     <p
       class="inspector-diagram__none"
       data-testid="inspector-template-links-summary">
@@ -115,7 +115,7 @@
       gone
         ? `${gone === 1 ? '1 template is' : `${gone} templates are`} no longer in the library or on the server.`
         : '',
-      'Devices made from these templates do not change.',
+      'Devices made from these templates are not changed.',
     ]
       .filter(Boolean)
       .join(' ');
@@ -130,7 +130,7 @@
   }
 
   // A row goes once its copy is current, or unlinked, and the notice with
-  // the last row. Focus then moves to the next row's button, or to the
+  // the last row. Focus then moves to the notice's first button, or to the
   // Inspector's heading, so it does not fall to the page.
   async function keepFocus() {
     await nextTick();

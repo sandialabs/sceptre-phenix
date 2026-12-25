@@ -19,6 +19,7 @@ import (
 	"pgregory.net/rapid"
 
 	bapi "phenix/api/builder"
+	"phenix/api/experiment"
 	"phenix/store"
 	"phenix/store/storetest"
 	"phenix/types"
@@ -184,6 +185,47 @@ func TestBuilderPublishReportsPartialFailure(t *testing.T) {
 	}
 }
 
+// TestBuilderPublishConflictsWithAnotherWriter answers 409, not 500, when the
+// store answers the write of the topology with ErrExist or ErrNotExist, as it
+// does after another writer creates or deletes it.
+func TestBuilderPublishConflictsWithAnotherWriter(t *testing.T) {
+	for _, cause := range []error{store.ErrExist, store.ErrNotExist} {
+		harness := newBuilderHarness(t)
+		harness.failConfigKind, harness.failConfigErr = builderKindTopology, cause
+
+		response, _ := publishBuilderDraft(t, harness, harness.createDraft(builderAlice, "raced"),
+			`{"mode":"topology","topology":{"name":"raced","action":"create"}}`, http.StatusConflict)
+
+		if response.Status != bapi.PublishPartial {
+			t.Errorf("publishing raced when the write answers %v: status = %q, want %q", cause, response.Status, bapi.PublishPartial)
+		}
+	}
+}
+
+// TestBuilderPublishReportsCleanupFailure publishes, with a warning, when the
+// server cannot look for the documents that the publication supersedes.
+func TestBuilderPublishReportsCleanupFailure(t *testing.T) {
+	harness := newBuilderHarness(t)
+	harness.records.beforeRead = func(namespace, key string) error {
+		if namespace == bapi.NamespacePublished && key == "" {
+			return errBuilderRecordsDown
+		}
+
+		return nil
+	}
+
+	response, _ := publishBuilderDraft(t, harness, harness.createDraft(builderAlice, "kept"),
+		`{"mode":"topology","topology":{"name":"kept","action":"create"}}`, http.StatusOK)
+
+	want := []issueSummary{{
+		Code:    bdoc.CodePublishCleanupFailed,
+		Message: "the publication succeeded, but the server could not remove the superseded Builder documents",
+	}}
+	if diff := cmp.Diff(want, issueSummaries(response.Warnings)); diff != "" {
+		t.Errorf("publishing kept: warnings mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // ignorePublishStageDetails compares only the name and status of a stage.
 func ignorePublishStageDetails() cmp.Options {
 	return cmp.Options{cmpopts.IgnoreFields(builderPublishStage{}, "Message", "Config")}
@@ -235,7 +277,7 @@ func TestBuilderPublishFinishesAfterPartialFailure(t *testing.T) {
 
 	injected := errors.New("injected draft write failure")
 	advice := bdoc.NewIssue(bdoc.CodePublishRetryAvailable, "",
-		"Publish again with the same choices to finish. The server skips the steps that are already done.")
+		"Publish again with the same choices to finish. The server skips the stages that are already done.")
 
 	tests := []struct {
 		name string
@@ -476,9 +518,9 @@ func TestBuilderPublishNamesInterfacesWithoutVLAN(t *testing.T) {
 	_, body := publishBuilderDraftAs(t, harness, draft, nil,
 		`{"mode":"topology","topology":{"name":"no-vlan","action":"create"}}`, http.StatusUnprocessableEntity)
 
-	const fix = " has no VLAN: connect it to a network, or type a VLAN for it"
+	const fix = " has no VLAN: connect it to a network, or enter a VLAN for it"
 
-	want := `phenix cannot publish topology no-vlan: ` +
+	want := `cannot publish topology no-vlan: ` +
 		`Interface "eth0" (#1) of device "host"` + fix + `. ` +
 		`Interface #2 of device "host"` + fix + `. ` +
 		`Interface "eth0" (#3) of device "host"` + fix + `. ` +
@@ -540,7 +582,7 @@ func TestBuilderPublishNamesSharedAddresses(t *testing.T) {
 		return `interface "` + name + `" of device "aa" and interface "` + name + `" of device "bb"`
 	}
 
-	want := `phenix cannot publish topology shared: ` +
+	want := `cannot publish topology shared: ` +
 		`IP address 10.0.0.1 on VLAN "EXP" is used by ` + users("eth0") + `. ` +
 		`MAC address 00:00:00:00:00:01 on VLAN "EXP" is used by ` + users("eth0") + `. ` +
 		`IP address 10.0.0.2 on VLAN "EXP" is used by ` + users("eth1") + `. ` +
@@ -584,10 +626,9 @@ func TestBuilderPublishRejectsStaleSource(t *testing.T) {
 
 	want := bdoc.Issue{
 		Code: bdoc.CodePublishSourceChanged, Severity: bdoc.SeverityError,
-		Message: "this diagram comes from topology source. That topology changed on the server " +
-			"after Builder made the diagram. Publish refuses this diagram under any name. To continue, " +
-			"make a new draft of topology source: import it again or open its published diagram. " +
-			"Then copy your changes to the new draft",
+		Message: "topology source changed on the server after this diagram was made from it, " +
+			"so the diagram cannot be published under any name. " +
+			"Import it again or open its published diagram, then copy your changes to the new draft",
 	}
 
 	// The Publish dialog warns of the refusal from the dry run, before Publish is selected.
@@ -748,10 +789,19 @@ func TestBuilderPublishRefusesScenarioProblems(t *testing.T) {
 		allTargets, others,
 		builderPolicy([]string{"configs"}, []string{"Scenario/sc"}, everything),
 	)
+	unlisted := builderRole(
+		allTargets,
+		builderPolicy([]string{"topologies", "experiments", "schemas"}, []string{"*"}, everything),
+		builderPolicy([]string{"configs"}, []string{"Scenario/*"}, everything),
+		builderPolicy([]string{"scenarios"}, []string{"sc"}, everything),
+	)
 	readOnly := builderRole(
 		allTargets, others,
 		builderPolicy([]string{"configs"}, []string{"Scenario/*"}, []string{"list", "get"}),
 	)
+
+	invalid := namedScenario(t, "invalid", "")
+	invalid.Spec = map[string]any{"apps": "none"}
 
 	experiment := `{"mode":"topology-experiment","topology":{"name":"topo","action":"create"},` +
 		`"scenario":{"name":"%s"},"experiment":{"name":"exp","action":"create"}}`
@@ -771,6 +821,14 @@ func TestBuilderPublishRefusesScenarioProblems(t *testing.T) {
 			listed: []string{"sc", "secret"}, role: hidden, body: fmt.Sprintf(experiment, "sc"),
 			status: http.StatusUnprocessableEntity, want: "scenario secret does not exist",
 		},
+		"hidden from the scenarios list": {
+			listed: []string{"sc", "secret"}, role: unlisted, body: fmt.Sprintf(experiment, "sc"),
+			status: http.StatusUnprocessableEntity, want: "scenario secret does not exist",
+		},
+		"invalid": {
+			listed: []string{"sc", "invalid"}, body: fmt.Sprintf(experiment, "sc"),
+			status: http.StatusUnprocessableEntity, want: "scenario invalid is not valid",
+		},
 		"not updatable": {
 			listed: []string{"sc"}, role: readOnly,
 			body:   `{"mode":"topology","topology":{"name":"topo","action":"create"}}`,
@@ -778,15 +836,15 @@ func TestBuilderPublishRefusesScenarioProblems(t *testing.T) {
 		},
 		"not listed": {
 			listed: []string{"sc"}, body: fmt.Sprintf(experiment, "secret"),
-			status: http.StatusUnprocessableEntity, want: "scenario secret is not one of the scenarios this draft lists",
+			status: http.StatusUnprocessableEntity, want: "scenario secret is not in this diagram",
 		},
 		"listed by none": {
 			listed: nil, body: fmt.Sprintf(experiment, "sc"),
-			status: http.StatusUnprocessableEntity, want: "scenario sc is not one of the scenarios this draft lists",
+			status: http.StatusUnprocessableEntity, want: "scenario sc is not in this diagram",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			harness := newBuilderHarness(t, namedScenario(t, "sc", "other"), namedScenario(t, "secret", ""))
+			harness := newBuilderHarness(t, namedScenario(t, "sc", "other"), namedScenario(t, "secret", ""), invalid)
 
 			document := bdoc.NewDocument("refused")
 			document.Scenarios = test.listed
@@ -1217,7 +1275,13 @@ func TestBuilderGenerateExperimentScenario(t *testing.T) {
 		builderPolicy([]string{"experiments"}, []string{"*"}, []string{"list"}),
 	)
 
-	const notStored = `the experiment's scenario "sc" is not a stored Scenario config. The Builder did not attach it`
+	unlisted := builderRole(
+		builderPolicy([]string{"configs"}, []string{"*", "*/*"}, []string{"get", "create"}),
+		builderPolicy([]string{"configs"}, []string{"Experiment/*"}, []string{"list"}),
+		builderPolicy([]string{"experiments", "scenarios"}, []string{"*"}, []string{"list"}),
+	)
+
+	const notStored = `the experiment's scenario "sc" is not a stored Scenario config, so the diagram does not list it`
 
 	for name, test := range map[string]struct {
 		configs []store.Config
@@ -1237,9 +1301,13 @@ func TestBuilderGenerateExperimentScenario(t *testing.T) {
 			configs: []store.Config{experiment, *stored}, role: hidden, body: `{"source":"Experiment/exp"}`,
 			warning: notStored,
 		},
+		"without configs list": {
+			configs: []store.Config{experiment, *stored}, role: unlisted, body: `{"source":"Experiment/exp"}`,
+			warning: notStored,
+		},
 		"file with a stored scenario": {
 			configs: []store.Config{*stored}, body: upload, listed: []string{"sc"},
-			warning: `scenario "sc" is this server's Scenario config of that name, not the copy the experiment file holds`,
+			warning: `scenario "sc" is this server's Scenario config of that name, not the copy in the experiment file`,
 		},
 		"file without one": {
 			configs: nil, body: upload, warning: notStored,
@@ -1443,7 +1511,7 @@ func TestBuilderPublishReportsScenariosWrittenBeforeFailure(t *testing.T) {
 	}
 
 	warning := bdoc.NewIssue(bdoc.CodePublishScenarioPartial, "",
-		"phenix added topology topo to scenario sc-a before the scenario stage failed")
+		"the server added topology topo to scenario sc-a before the scenario stage failed")
 	if !slices.Contains(failed.Warnings, warning) {
 		t.Errorf("publishing with sc-b failing: warnings = %+v, want %+v", failed.Warnings, warning)
 	}
@@ -1608,6 +1676,90 @@ func TestBuilderPublishRetryIsIdempotent(t *testing.T) {
 	}
 }
 
+// TestBuilderPublishRetry takes a request for a retry only when it asks for
+// exactly what the draft last published, and the draft still holds that.
+func TestBuilderPublishRetry(t *testing.T) {
+	const digest = "sha256:0"
+
+	tests := []struct {
+		name    string
+		change  func(meta *bapi.DraftMetadata, request *builderPublishRequest)
+		ifMatch string
+		want    bool
+	}{
+		{name: "the same request", want: true},
+		{name: "another entity tag", ifMatch: `"8"`},
+		{name: "a draft never published", change: func(meta *bapi.DraftMetadata, _ *builderPublishRequest) { meta.Publication = nil }},
+		{name: "a draft without a snapshot", change: func(meta *bapi.DraftMetadata, _ *builderPublishRequest) { meta.History = nil }},
+		{name: "a newer snapshot", change: func(meta *bapi.DraftMetadata, _ *builderPublishRequest) { meta.History[0].ID = "s2" }},
+		{name: "another content", change: func(meta *bapi.DraftMetadata, _ *builderPublishRequest) { meta.History[0].Digest = "sha256:1" }},
+		{
+			name:   "another mode",
+			change: func(_ *bapi.DraftMetadata, request *builderPublishRequest) { request.Mode = bapi.PublishModeTopology },
+		},
+		{name: "another topology", change: func(_ *bapi.DraftMetadata, request *builderPublishRequest) { request.Topology.Name = "other" }},
+		{
+			name:   "another action",
+			change: func(_ *bapi.DraftMetadata, request *builderPublishRequest) { request.Topology.Action = "update" },
+		},
+		{name: "another experiment", change: func(_ *bapi.DraftMetadata, request *builderPublishRequest) { request.Experiment = nil }},
+		{name: "another scenario", change: func(_ *bapi.DraftMetadata, request *builderPublishRequest) { request.Scenario = nil }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			meta := &bapi.DraftMetadata{
+				ID: "draft-1", History: []bapi.SnapshotManifest{{ID: "s1", Digest: digest}},
+				Publication: &bapi.PublicationState{
+					Mode: bapi.PublishModeTopologyExperiment, TopologyTarget: "topo", TopologyAction: "create",
+					ExperimentTarget: "exp", ScenarioTarget: "sc", SnapshotID: "s1", Digest: digest, Revision: 7,
+				},
+			}
+			request := builderPublishRequest{
+				Mode: bapi.PublishModeTopologyExperiment, Topology: builderPublishTarget{Name: "topo", Action: "create"},
+				Scenario:   &builderPublishScenario{Name: "sc"},
+				Experiment: &builderPublishTarget{Name: "exp", Action: "create"},
+			}
+
+			if tt.change != nil {
+				tt.change(meta, &request)
+			}
+
+			ifMatch := tt.ifMatch
+			if ifMatch == "" {
+				ifMatch = bapi.RevisionETag(7)
+			}
+
+			if got := builderPublishRetry(meta, request, ifMatch); got != tt.want {
+				t.Errorf("builderPublishRetry(%s) = %t, want %t", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestPreflightPublishRefusesAnUnreadableSpec refuses with 422 a topology whose spec
+// has a key that is not text, before it reads a config.
+func TestPreflightPublishRefusesAnUnreadableSpec(t *testing.T) {
+	api := &builderAPI{}
+	actor := builderActor{user: builderAlice, role: *builderFullRole()}
+	projection := &bdoc.Topology{Spec: map[string]any{"nodes": map[any]any{1: "aa"}}}
+	request := builderPublishRequest{Topology: builderPublishTarget{Name: "topo", Action: "create"}}
+
+	_, err := api.preflightPublish(t.Context(), actor, nil, nil, nil, nil, projection, request)
+
+	got, ok := builderPublishRefusalOf(err)
+	if want := "Builder document cannot be projected"; !ok || got.Status != http.StatusUnprocessableEntity || got.Message != want {
+		t.Errorf("preflightPublish(a spec with a numeric key) = %v, want %d %q", err, http.StatusUnprocessableEntity, want)
+	}
+}
+
+func TestProblemSentences(t *testing.T) {
+	problems := []string{"élan has no VLAN.", " . ", "b"}
+	if got, want := problemSentences(problems), "Élan has no VLAN. . B"; got != want {
+		t.Errorf("problemSentences(%q) = %q, want %q", problems, got, want)
+	}
+}
+
 // TestBuilderPublishExperimentWithIncludedTopology writes the topology with its
 // include, and the experiment keeps the included node once.
 func TestBuilderPublishExperimentWithIncludedTopology(t *testing.T) {
@@ -1736,7 +1888,7 @@ func TestBuilderPublishRejectsIncludedHostnameClash(t *testing.T) {
 
 			_, reason := publishBuilderDraft(t, harness, draft, test.body, http.StatusConflict)
 
-			want := "phenix cannot publish topology root: node WEB is in this topology and in its included topology shared"
+			want := "cannot publish topology root: node WEB is also in its included topology shared"
 			if !strings.Contains(reason, want) {
 				t.Errorf("publish %s: refusal = %q, want it to say %q", test.body, reason, want)
 			}
@@ -1862,7 +2014,7 @@ func TestBuilderPublishCombinedRefusesKeptIncludeClash(t *testing.T) {
 		t.Errorf("combining root: includes = %q, want only the include that cannot be read, [later]", got)
 	}
 
-	const kept = "The Builder did not combine included topology later. It stays in includeTopologies, and publishing keeps the reference."
+	const kept = "Included topology later was not combined. It stays in includeTopologies, and publishing keeps the reference."
 	if !slices.Contains(warnings, kept) {
 		t.Errorf("combining root: warnings = %q, want %q", warnings, kept)
 	}
@@ -1877,7 +2029,7 @@ func TestBuilderPublishCombinedRefusesKeptIncludeClash(t *testing.T) {
 	_, refusal := publishBuilderDraft(t, harness, draft,
 		`{"mode":"topology","topology":{"name":"root-combined","action":"create"}}`, http.StatusConflict)
 
-	want := "phenix cannot publish topology root-combined: node INC-HOST is in this topology and in its included topology later"
+	want := "cannot publish topology root-combined: node INC-HOST is also in its included topology later"
 	if !strings.Contains(refusal, want) {
 		t.Errorf("publishing root-combined with a clash: refusal = %q, want it to say %q", refusal, want)
 	}
@@ -1957,7 +2109,7 @@ func TestBuilderPublishRefusesIncludedHostnamePhenixRefuses(t *testing.T) {
 						return
 					}
 
-					want := "phenix cannot publish experiment " + test.experiment + ": In included topology shared, " + refused.reason
+					want := "cannot publish experiment " + test.experiment + ": In included topology shared, " + refused.reason
 					if !strings.Contains(refusal, want) {
 						t.Errorf("publish %s: refusal = %q, want it to say %q", test.body, refusal, want)
 					}
@@ -1987,21 +2139,33 @@ func TestBuilderPublishExperimentUpdateChecksIncludes(t *testing.T) {
 		role     *rbac.Role
 		status   int
 		want     string
+		// merge is how phenix fails to merge the includes, when it does.
+		merge error
 	}{
+		{
+			name: "not merged", includes: []any{"shared"}, role: nil, status: http.StatusUnprocessableEntity,
+			want: "could not update experiment exp", merge: errors.New("injected merge failure"),
+		},
 		{
 			name: "forbidden", includes: []any{"shared"}, role: noShared, status: http.StatusForbidden,
 			want: "merging included topology shared into experiment exp: user alice does not have permission",
 		},
 		{
 			name: "file", includes: []any{"shared", "/srv/extra.yml"}, role: nil, status: http.StatusUnprocessableEntity,
-			want: "phenix cannot update experiment exp: it cannot merge included topology /srv/extra.yml: " +
-				"the Builder reads included topologies from the config store only",
+			want: "cannot update experiment exp: cannot merge included topology /srv/extra.yml: " +
+				"included topologies are read from the config store only",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			harness := newBuilderHarness(t, includedTopologyFixture(t, test.includes...)...)
 			document := generateBuilderDocument(t, harness, "Experiment/exp")
 			draft := createBuilderPublishDraft(t, harness, document, "Experiment/exp")
+
+			if test.merge != nil {
+				ops := harness.publishOps()
+				ops.decodeTopology = func(store.Config) (ifaces.TopologySpec, error) { return nil, test.merge }
+				harness.reroute(withBuilderPublishOps(ops))
+			}
 
 			_, refusal := publishBuilderDraftAs(t, harness, draft, test.role,
 				`{"mode":"topology-experiment","topology":{"name":"root","action":"update"},`+
@@ -2515,6 +2679,41 @@ func TestBuilderPublishAfterThePublishedSnapshotAgedOut(t *testing.T) {
 	})
 }
 
+// TestBuilderForkOfAnUnnamedPublication forks a draft whose publication, of
+// an older version, does not name its document: the fork then owns none.
+func TestBuilderForkOfAnUnnamedPublication(t *testing.T) {
+	harness := newBuilderHarness(t)
+	document := bdoc.NewDocument("lab")
+	published, _ := publishBuilderDraft(t, harness, createBuilderPublishDraft(t, harness, document),
+		`{"mode":"topology","topology":{"name":"lab","action":"create"}}`, http.StatusOK)
+
+	record, err := harness.store.GetRecord(bapi.NamespaceDrafts, published.Draft.ID)
+	if err != nil {
+		t.Fatalf("reading draft %s: %v", published.Draft.ID, err)
+	}
+
+	named := `"documentId":"` + published.Draft.Publication.DocumentID + `"`
+	if !strings.Contains(string(record.Value), named) {
+		t.Fatalf("draft %s = %s, want it to hold %s", published.Draft.ID, record.Value, named)
+	}
+
+	harness.store.SetValue(bapi.NamespaceDrafts, published.Draft.ID,
+		[]byte(strings.Replace(string(record.Value), named, `"documentId":""`, 1)))
+
+	recorder := forkBuilderDraft(t, harness, builderBob, nil, published.Draft.ID, document)
+	if err := builderStatusError(recorder, http.StatusCreated); err != nil {
+		t.Fatalf("POST /builder/drafts forking %s: %v", published.Draft.ID, err)
+	}
+
+	var fork builderDraftResponse
+
+	harness.decode(recorder, &fork)
+
+	if fork.Forked != nil {
+		t.Errorf("fork of %s: forked = %+v, want none", published.Draft.ID, fork.Forked)
+	}
+}
+
 // labExperimentFixture returns topology "lab" with node a, and experiment
 // "exp" built from it.
 func labExperimentFixture(t *testing.T) []store.Config {
@@ -2694,6 +2893,73 @@ func TestBuilderPublishRepairsDocument(t *testing.T) {
 	}
 }
 
+// TestBuilderPublishOverAnUnreadableDocument answers a publication to a topology
+// whose own document cannot be read. A damaged one counts as changed by someone
+// else, or as published when the draft publishes the same content again.
+func TestBuilderPublishOverAnUnreadableDocument(t *testing.T) {
+	const unreadable = "unable to read the Builder document of topology rep"
+
+	for _, tt := range []struct {
+		name string
+		// edited is set when the draft changed after it published the topology.
+		edited bool
+		// down is set when the store fails, and not when the record is damaged.
+		down    bool
+		status  int
+		message string
+	}{
+		{name: "damaged, the same content", status: http.StatusOK},
+		{
+			name: "damaged, an edited draft", edited: true,
+			status: http.StatusConflict, message: "topology rep changed after this draft published it",
+		},
+		{name: "store down, the same content", down: true, status: http.StatusInternalServerError, message: unreadable},
+		{
+			name: "store down, an edited draft", down: true, edited: true,
+			status: http.StatusInternalServerError, message: unreadable,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			harness := newBuilderHarnessWith(t, []builderOption{previewDisks(nil)})
+			document := bdoc.NewDocument("rep")
+			draft := editBuilderDraft(t, harness, createBuilderPublishDraft(t, harness, document), document, "aa")
+			published, _ := publishBuilderDraft(t, harness, draft,
+				`{"mode":"topology","topology":{"name":"rep","action":"create"}}`, http.StatusOK)
+			draft = published.Draft
+
+			// With a file too, whether the topology holds the publication is read from the store.
+			reference := builderTopologyReference(t, harness, "rep")
+			reference.Path = builderTestFile
+			setBuilderTopologyReference(t, harness, "rep", reference)
+
+			if tt.edited {
+				draft = editBuilderDraft(t, harness, draft, document, "bb")
+			}
+
+			if tt.down {
+				harness.records.beforeRead = builderRecordsDown(bapi.NamespacePublished)
+			} else {
+				harness.store.SetValue(bapi.NamespacePublished, reference.ID, []byte("not metadata"))
+			}
+
+			if tt.status == http.StatusOK {
+				recorder, preview := previewBuilderDraft(t, harness, draft, nil,
+					`{"mode":"topology","topology":{"name":"rep","action":"update"},"dryRun":true}`)
+				if preview.Changes == nil || preview.Changes.Topology.Action != bapi.ChangeUnchanged {
+					t.Errorf("dry run of rep = %d %s, want the topology unchanged", recorder.Code, recorder.Body)
+				}
+
+				return
+			}
+
+			if _, message := publishBuilderDraft(t, harness, draft,
+				`{"mode":"topology","topology":{"name":"rep","action":"update"}}`, tt.status); message != tt.message {
+				t.Errorf("publishing rep: message = %q, want %q", message, tt.message)
+			}
+		})
+	}
+}
+
 // setExperimentSpec changes one field of a stored experiment's spec, as
 // someone else, or an app, does.
 func setExperimentSpec(harness *builderHarness, name, key string, value any) {
@@ -2722,9 +2988,9 @@ func TestBuilderPublishExperimentRefusesOthersChanges(t *testing.T) {
 			// It published only the topology of the experiment it was imported
 			// from, which someone has changed since the import.
 			name: "imported experiment", experiment: "exp",
-			reason: "this diagram comes from experiment exp. That experiment changed on the server " +
-				"after Builder made the diagram. Publish refuses this diagram under any name. To continue, " +
-				"make a new draft of experiment exp: import it again. Then copy your changes to the new draft",
+			reason: "experiment exp changed on the server after this diagram was made from it, " +
+				"so the diagram cannot be published under any name. " +
+				"Import it again, then copy your changes to the new draft",
 			start: func(t *testing.T, harness *builderHarness) (builderDraftResponse, *bdoc.Document) {
 				t.Helper()
 
@@ -2878,7 +3144,7 @@ func TestBuilderPublishExperimentUpdateRereadsUnderLock(t *testing.T) {
 
 	want := builderPublishStage{
 		Name: builderPublishStageExperiment, Status: bapi.PublishFailed,
-		Message: "experiment publication failed: phenix cannot update a running experiment",
+		Message: "experiment publication failed: cannot update a running experiment",
 	}
 	if diff := cmp.Diff(want, running.Stages[len(running.Stages)-1],
 		cmpopts.IgnoreFields(builderPublishStage{}, "Config")); diff != "" {
@@ -2972,7 +3238,7 @@ func TestIncludeClashRefusal(t *testing.T) {
 		return bdoc.HostnameClash{Include: include, Hostname: hostname}
 	}
 
-	const rename = ". phenix rejects duplicate hostnames. Rename them here or in those topologies"
+	const rename = ", and phēnix rejects duplicate hostnames. Rename them here or in those topologies"
 
 	tests := []struct {
 		name    string
@@ -2983,22 +3249,22 @@ func TestIncludeClashRefusal(t *testing.T) {
 		{
 			name:    "one",
 			clashes: []bdoc.HostnameClash{clash("web", "shared")},
-			want: "phenix cannot publish topology root: node web is in this topology and in its included topology shared. " +
-				"phenix rejects duplicate hostnames. Rename the node here or in shared",
+			want: "cannot publish topology root: node web is also in its included topology shared, " +
+				"and phēnix rejects duplicate hostnames. Rename the node here or in shared",
 		},
 		{
 			name:    "two",
 			clashes: []bdoc.HostnameClash{clash("web", "shared"), clash("db", "other")},
-			want: "phenix cannot publish topology root: nodes web (in shared) and db (in other) are in this topology " +
-				"and in its included topologies" + rename,
+			want: "cannot publish topology root: nodes web (in shared) and db (in other) are also " +
+				"in its included topologies" + rename,
 		},
 		{
 			name: "three",
 			clashes: []bdoc.HostnameClash{
 				clash("web", "shared"), clash("db", "other"), clash("dns", "shared"),
 			},
-			want: "phenix cannot publish topology root: nodes web (in shared), db (in other) and dns (in shared) " +
-				"are in this topology and in its included topologies" + rename,
+			want: "cannot publish topology root: nodes web (in shared), db (in other) and dns (in shared) " +
+				"are also in its included topologies" + rename,
 		},
 		{
 			name: "five",
@@ -3006,8 +3272,8 @@ func TestIncludeClashRefusal(t *testing.T) {
 				clash("web", "shared"), clash("db", "other"), clash("dns", "shared"),
 				clash("ntp", "shared"), clash("log", "other"),
 			},
-			want: "phenix cannot publish topology root: nodes web (in shared), db (in other), dns (in shared) and " +
-				"2 more are in this topology and in its included topologies" + rename,
+			want: "cannot publish topology root: nodes web (in shared), db (in other), dns (in shared) and " +
+				"2 more are also in its included topologies" + rename,
 		},
 	}
 
@@ -3067,6 +3333,60 @@ func TestBuilderPublishOpsBroadcast(t *testing.T) {
 	if err := ops.broadcastExperiment(t.Context(), "missing", "update"); !errors.Is(err, store.ErrNotExist) {
 		t.Errorf("broadcastExperiment(missing, update) = %v, want store.ErrNotExist", err)
 	}
+
+	storetest.Use(t, builderInvalidTextStore{store.DefaultStore})
+
+	if err := ops.broadcastExperiment(t.Context(), "exp", "update"); err == nil {
+		t.Error("broadcastExperiment(exp, update) of a topology name that is not UTF-8 = nil, want an error")
+	}
+}
+
+// builderInvalidTextStore gives each config it reads a topology annotation
+// that is not UTF-8, which no broadcast can hold.
+type builderInvalidTextStore struct{ store.Store }
+
+func (s builderInvalidTextStore) Get(config *store.Config) error {
+	err := s.Store.Get(config)
+	config.Metadata.Annotations = store.Annotations{"topology": "\xff"}
+
+	return err //nolint:wrapcheck // the wrapped store's answer
+}
+
+// TestBuilderPublishToThePhenixStore creates a topology and its experiment, and
+// then updates both, with the operations and the config store of the server.
+func TestBuilderPublishToThePhenixStore(t *testing.T) {
+	useBaseDirTest(t)
+
+	harness := newBuilderStoreHarness(t, nil)
+	document := bdoc.NewDocument("lab")
+	draft := createBuilderPublishDraft(t, harness, document)
+
+	for _, step := range []struct {
+		action, hostname string
+		want             []string
+	}{
+		{action: "create", hostname: "aa", want: []string{"aa"}},
+		{action: "update", hostname: "bb", want: []string{"aa", "bb"}},
+	} {
+		draft = editBuilderDraft(t, harness, draft, document, step.hostname)
+		published, _ := publishBuilderDraft(t, harness, draft, fmt.Sprintf(
+			`{"mode":"topology-experiment","topology":{"name":"lab","action":%[1]q},"experiment":{"name":"exp","action":%[1]q}}`,
+			step.action), http.StatusOK)
+		draft = published.Draft
+
+		if len(published.Warnings) != 0 {
+			t.Errorf("%s of lab and exp: warnings = %+v, want none", step.action, published.Warnings)
+		}
+
+		stored, err := experiment.Get("exp")
+		if err != nil {
+			t.Fatalf("experiment.Get(exp) after the %s error: %v", step.action, err)
+		}
+
+		if got := nodeHostnames(stored.Spec.Topology()); !slices.Equal(got, step.want) {
+			t.Errorf("%s of lab and exp: nodes of exp = %q, want %q", step.action, got, step.want)
+		}
+	}
 }
 
 // builderPublishRefusalView is what a client sees of a refusal.
@@ -3104,7 +3424,7 @@ func TestIncludedHostnameRefusal(t *testing.T) {
 	}
 
 	const (
-		prefix = "phenix cannot publish experiment exp: In included topology shared, hostname h0 is reserved"
+		prefix = "cannot publish experiment exp: In included topology shared, hostname h0 is reserved"
 		listed = prefix + ". In included topology shared, hostname h1 is reserved" +
 			". In included topology shared, hostname h2 is reserved"
 	)
@@ -3123,8 +3443,8 @@ func TestIncludedHostnameRefusal(t *testing.T) {
 		{name: "none", count: 0},
 		{name: "one", count: 1, want: refusal(prefix)},
 		{name: "three", count: 3, want: refusal(listed)},
-		{name: "four", count: 4, want: refusal(listed + ". 1 more hostname phenix refuses")},
-		{name: "five", count: 5, want: refusal(listed + ". 2 more hostnames phenix refuses")},
+		{name: "four", count: 4, want: refusal(listed + ". 1 more invalid hostname")},
+		{name: "five", count: 5, want: refusal(listed + ". 2 more invalid hostnames")},
 	}
 
 	for _, tt := range tests {
@@ -3269,10 +3589,13 @@ func TestCheckSourceFreshness(t *testing.T) {
 		return value
 	}
 
+	held := documentsTestTopology(t, "held", bapi.DocumentReference{ID: "doc-1"}.EncodeReference())
+
 	stored := map[string]*store.Config{
 		topology.FullName(): &topology, experiment.FullName(): &experiment, undigestable.FullName(): &undigestable,
+		held.FullName(): &held,
 	}
-	api := &builderAPI{getConfig: func(name string) (*store.Config, error) {
+	api := &builderAPI{drafts: newBuilderFailingHarness(t).service, getConfig: func(name string) (*store.Config, error) {
 		if name == "Topology/broken" {
 			return nil, errors.New("store offline")
 		}
@@ -3293,9 +3616,9 @@ func TestCheckSourceFreshness(t *testing.T) {
 	changed := func(kind, name, again string) builderPublishRefusalView {
 		return builderPublishRefusalView{
 			Status: http.StatusConflict, Code: string(bdoc.CodePublishSourceChanged),
-			Message: fmt.Sprintf("this diagram comes from %[1]s %[2]s. That %[1]s changed on the server after Builder "+
-				"made the diagram. Publish refuses this diagram under any name. To continue, make a new draft of "+
-				"%[1]s %[2]s: %[3]s. Then copy your changes to the new draft", kind, name, again),
+			Message: fmt.Sprintf("%s %s changed on the server after this diagram was made from it, "+
+				"so the diagram cannot be published under any name. %s, then copy your changes to the new draft",
+				kind, name, again),
 		}
 	}
 
@@ -3315,7 +3638,7 @@ func TestCheckSourceFreshness(t *testing.T) {
 		{
 			name: "a source of an unknown kind", source: source("image", "img", stale),
 			want: builderPublishRefusalView{
-				Status: http.StatusUnprocessableEntity, Message: "phenix cannot publish a Builder source of kind image",
+				Status: http.StatusUnprocessableEntity, Message: "cannot publish a Builder source of kind image",
 			},
 		},
 		{
@@ -3324,6 +3647,20 @@ func TestCheckSourceFreshness(t *testing.T) {
 			want: builderPublishRefusalView{
 				Status:  http.StatusForbidden,
 				Message: "checking Builder source Topology/topo: user alice does not have permission",
+			},
+		},
+		{
+			name: "a source whose config the caller may not get", source: source(bdoc.SourceKindTopology, "topo", stale),
+			role: nonBuilderRole(builderPolicy([]string{"topologies"}, []string{"*"}, []string{"get"})),
+			want: builderPublishRefusalView{
+				Status:  http.StatusForbidden,
+				Message: "checking Builder source Topology/topo: user alice does not have permission",
+			},
+		},
+		{
+			name: "a document that cannot be read", source: source(bdoc.SourceKindTopology, "held", stale),
+			want: builderPublishRefusalView{
+				Status: http.StatusInternalServerError, Message: "unable to read the Builder document of topology held",
 			},
 		},
 		{
@@ -3341,11 +3678,11 @@ func TestCheckSourceFreshness(t *testing.T) {
 		},
 		{
 			name: "a changed topology", source: source(bdoc.SourceKindTopology, "topo", stale),
-			want: changed(builderSourceTopology, "topo", "import it again or open its published diagram"),
+			want: changed(builderSourceTopology, "topo", "Import it again or open its published diagram"),
 		},
 		{
 			name: "a changed experiment", source: source(bdoc.SourceKindExperiment, "exp", stale),
-			want: changed(builderSourceExperiment, "exp", "import it again"),
+			want: changed(builderSourceExperiment, "exp", "Import it again"),
 		},
 	}
 
@@ -3438,6 +3775,69 @@ func TestExperimentHoldsDraftPublication(t *testing.T) {
 
 			if diff := cmp.Diff(tt.want, held{owned, unchanged, err != nil}); diff != "" {
 				t.Errorf("experimentHoldsDraftPublication mismatch (-want +got):\n%s", diff)
+			}
+
+			// An update is refused as the caller's fault, unless the experiment has no digest.
+			want := http.StatusConflict
+
+			switch {
+			case tt.want.Failed:
+				want = http.StatusInternalServerError
+			case tt.want.Unchanged:
+				want = 0
+			}
+
+			if got := builderWebStatus(experimentUpdateRefusal(meta, bdoc.NewDocument("draft"), tt.config)); got != want {
+				t.Errorf("experimentUpdateRefusal status = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
+// TestBuilderUpdateMatchesSource lets a draft update only the topology and the
+// experiment that its diagram was imported from.
+func TestBuilderUpdateMatchesSource(t *testing.T) {
+	fromTopology := &bdoc.Source{Kind: bdoc.SourceKindTopology, Name: "topo"}
+	fromExperiment := &bdoc.Source{Kind: bdoc.SourceKindExperiment, Name: "exp", Topology: "topo"}
+
+	type matches struct{ Topology, Experiment bool }
+
+	tests := []struct {
+		name   string
+		source *bdoc.Source
+		token  string
+		// others is set to update another topology and another experiment.
+		others bool
+		want   matches
+	}{
+		{name: "no source"},
+		{name: "a manual diagram", source: &bdoc.Source{Kind: bdoc.SourceKindManual}},
+		{name: "a source of a later version", source: &bdoc.Source{Kind: "image", Name: "topo"}},
+		{name: "the topology", source: fromTopology, want: matches{Topology: true}},
+		{name: "the experiment and its topology", source: fromExperiment, want: matches{Topology: true, Experiment: true}},
+		{name: "another topology", source: fromTopology, others: true},
+		{name: "another experiment", source: fromExperiment, others: true},
+		{name: "an uploaded topology", source: fromTopology, token: "uploaded/Topology/topo"},
+		{name: "an uploaded experiment", source: fromExperiment, token: "uploaded/Experiment/exp"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			document := bdoc.NewDocument("draft")
+			document.Source = tt.source
+			meta := &bapi.DraftMetadata{ID: "draft-1", SourceToken: tt.token}
+			topology, experiment := builderConfig(t, builderKindTopology, "topo"), "exp"
+
+			if tt.others {
+				topology.Metadata.Name, experiment = "other", "other"
+			}
+
+			got := matches{
+				Topology:   topologyUpdateMatchesSource(meta, document, &topology),
+				Experiment: experimentUpdateMatchesSource(meta, document, experiment),
+			}
+			if got != tt.want {
+				t.Errorf("updates that match the source = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
@@ -3656,10 +4056,10 @@ func TestBuilderPublishExperimentStageWarnings(t *testing.T) {
 			want: builderPublishResponse{
 				Stages: []builderPublishStage{{Name: "experiment", Status: "created", Config: "Experiment/exp"}},
 				Warnings: []bdoc.Issue{
-					bdoc.NewIssue(bdoc.CodePublishExperimentUnrecorded, "", "phenix stored the experiment, but did not "+
-						"record which draft published it. Thus this draft cannot update it again"),
+					bdoc.NewIssue(bdoc.CodePublishExperimentUnrecorded, "", "the server stored the experiment, but did not "+
+						"record which draft published it, so this draft cannot update it again"),
 					bdoc.NewIssue(bdoc.CodePublishBroadcastFailed, "",
-						"phenix stored the experiment, but could not broadcast its live update"),
+						"the server stored the experiment, but could not broadcast its live update"),
 				},
 			},
 		},
@@ -3881,7 +4281,7 @@ func TestPublishScenarioStageBroadcastFailure(t *testing.T) {
 			Message: "added topology topo to scenario sc, and scenario other already names it",
 		}},
 		Warnings: []bdoc.Issue{bdoc.NewIssue(bdoc.CodePublishBroadcastFailed, "",
-			"phenix stored scenario sc, but could not broadcast its live update")},
+			"the server stored scenario sc, but could not broadcast its live update")},
 	}
 
 	if diff := cmp.Diff(want, response, cmpopts.EquateEmpty()); diff != "" {
@@ -3932,6 +4332,27 @@ func TestExperimentAlreadyApplied(t *testing.T) {
 		})
 	}
 
+	// phenix refuses to start an experiment with such a VLAN alias.
+	refused := &bdoc.Topology{Spec: projection.Spec, VLANAliases: map[string]int{"$HOME": 5}}
+	if experimentAlreadyApplied(experiment(v1, store.Annotations{"topology": "topo"}), spec, refused, "topo", "") {
+		t.Errorf("experimentAlreadyApplied(a VLAN alias that phenix refuses) = true, want false")
+	}
+
+	if _, _, err := updatedExperimentConfig(
+		experiment("phenix.sandia.gov/v0", nil), spec, projection, "topo", "", nil,
+	); err == nil {
+		t.Errorf("updatedExperimentConfig(Experiment at v0) = nil error, want one")
+	}
+
+	updated, _, err := updatedExperimentConfig(experiment(v1, nil), spec, projection, "topo", "", nil)
+	if err != nil {
+		t.Fatalf("updatedExperimentConfig(Experiment without annotations) returned error: %v", err)
+	}
+
+	if diff := cmp.Diff(store.Annotations{"topology": "topo"}, updated.Metadata.Annotations); diff != "" {
+		t.Errorf("updatedExperimentConfig(Experiment without annotations): annotations mismatch (-want +got):\n%s", diff)
+	}
+
 	if _, err := initializedExperiment(experiment("phenix.sandia.gov/v0", nil)); err == nil {
 		t.Errorf("initializedExperiment(Experiment at v0) = nil error, want one")
 	}
@@ -3957,7 +4378,7 @@ func TestExperimentCreateRefusal(t *testing.T) {
 			name: "reserved, in any case", experiment: "ALL", projection: valid,
 			want: builderPublishRefusalView{
 				Status: http.StatusUnprocessableEntity, Code: string(bdoc.CodePublishExperimentReserved),
-				Message: "experiment ALL is reserved: phenix uses the name to mean every experiment",
+				Message: "experiment ALL is reserved: phēnix uses the name to mean every experiment",
 			},
 		},
 		{
@@ -4081,6 +4502,10 @@ func TestOpenedBuilderFile(t *testing.T) {
 			meta := &bapi.DraftMetadata{SourceToken: tt.token}
 			if got := draftOpenedFile(meta, "topo", tt.want.Digest); got != tt.want.OK {
 				t.Errorf("draftOpenedFile(%q, topo) = %t, want %t", tt.token, got, tt.want.OK)
+			}
+
+			if draftOpenedFile(meta, "other", tt.want.Digest) {
+				t.Errorf("draftOpenedFile(%q, other) = true, want false", tt.token)
 			}
 		})
 	}
@@ -4240,23 +4665,44 @@ func TestBuilderPublishExperimentUpdateRefusals(t *testing.T) {
 	scenario.Version = "phenix.sandia.gov/v0"
 	scenario.Metadata.Annotations = store.Annotations{"topology": "topo"}
 
+	// phenix reads the scenario that an app is copied from in its own store.
+	storetest.UseBolt(t)
+
+	copying := namedScenario(t, "sc", "topo")
+	copying.Spec = map[string]any{"apps": []any{map[string]any{"name": "app", "fromScenario": "gone"}}}
+
+	const withScenario = `{"mode":"topology-experiment","topology":{"name":"topo","action":"create"},` +
+		`"scenario":{"name":"sc"},"experiment":{"name":"exp","action":"update"}}`
+
 	tests := []struct {
 		name, version, body, want string
 		configs                   []store.Config
 		scenarios                 []string
+		// spec is the spec of the stored experiment, unless it is nil.
+		spec map[string]any
 	}{
+		{
+			name: "an app copied from a scenario that does not exist", version: "phenix.sandia.gov/v1",
+			configs: []store.Config{copying}, scenarios: []string{"sc"}, body: withScenario,
+			want: "could not update experiment exp",
+		},
+		{
+			name: "a deploy mode that phenix does not have", version: "phenix.sandia.gov/v1",
+			spec: map[string]any{"topology": map[string]any{"nodes": []any{includeNode("aa")}}, "deployMode": "everywhere"},
+			body: `{"mode":"topology-experiment","topology":{"name":"topo","action":"create"},` +
+				`"experiment":{"name":"exp","action":"update"}}`,
+			want: "experiment exp is not valid",
+		},
 		{
 			name: "an undecodable experiment", version: "phenix.sandia.gov/v0",
 			body: `{"mode":"topology-experiment","topology":{"name":"topo","action":"create"},` +
 				`"experiment":{"name":"exp","action":"update"}}`,
-			want: "phenix cannot decode experiment exp",
+			want: "could not decode experiment exp",
 		},
 		{
 			name: "a scenario phenix cannot read", version: "phenix.sandia.gov/v1",
-			configs: []store.Config{scenario}, scenarios: []string{"sc"},
-			body: `{"mode":"topology-experiment","topology":{"name":"topo","action":"create"},` +
-				`"scenario":{"name":"sc"},"experiment":{"name":"exp","action":"update"}}`,
-			want: "phenix cannot update experiment exp",
+			configs: []store.Config{scenario}, scenarios: []string{"sc"}, body: withScenario,
+			want: "could not update experiment exp",
 		},
 	}
 
@@ -4266,6 +4712,10 @@ func TestBuilderPublishExperimentUpdateRefusals(t *testing.T) {
 			experiment.Version = tt.version
 			experiment.Spec = map[string]any{"topology": map[string]any{"nodes": []any{}}}
 			experiment.Metadata.Annotations = store.Annotations{"topology": "topo"}
+
+			if tt.spec != nil {
+				experiment.Spec = tt.spec
+			}
 
 			document := bdoc.NewDocument("topo")
 			document.Scenarios = tt.scenarios

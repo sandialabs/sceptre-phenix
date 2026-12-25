@@ -278,6 +278,23 @@ describe('mergeDocuments', () => {
     ]);
     expect(result.clashes[0].label).toBe('theirs text');
     expect(nodeOf(result.doc, id).position).toEqual({ x: 400, y: 400 });
+
+    // The name of a device is one choice here too.
+    const { doc, alpha } = sampleDocument();
+    const devices = mergeDocuments(
+      remove(doc, alpha.id),
+      rename(doc, alpha.id, 'mine'),
+      rename(doc, alpha.id, 'theirs'),
+    );
+
+    expect(devices.clashes).toEqual([
+      expect.objectContaining({
+        key: `nodes["${alpha.id}"].name`,
+        base: undefined,
+        mineText: 'mine',
+        theirsText: 'theirs',
+      }),
+    ]);
   });
 
   test('an element one side deleted and the other left as it was is deleted', () => {
@@ -402,6 +419,22 @@ describe('mergeDocuments', () => {
           })[layer.id] ?? layer,
       ),
     );
+    // Together the sides can add more layers than a diagram takes. The merge
+    // keeps them all, and the strict check in the merge review says so.
+    const upTo = (first, last) => ({
+      ...base,
+      layers: Array.from({ length: last - first + 1 }, (_, at) => ({
+        id: last - at,
+        label: `Zone ${last - at}`,
+      })),
+    });
+    const many = mergeDocuments(upTo(0, 0), upTo(0, 30), {
+      ...base,
+      layers: [...upTo(40, 60).layers, ...upTo(0, 0).layers],
+    });
+
+    expect(many.doc.layers).toHaveLength(52);
+    expect(loads(many.doc)).toBe(false);
     // A merge back to the placeholder layers leaves the list out.
     expect(
       mergeDocuments(mine, { ...mine, layers: [] }, mine).doc,
@@ -520,6 +553,53 @@ describe('mergeDocuments', () => {
     expect(interfaces(result.doc)).toEqual([
       expect.objectContaining({ name: 'eth0', address: '10.0.0.5' }),
       expect.objectContaining({ name: 'eth1' }),
+    ]);
+  });
+
+  test('the items of any list in a spec are matched by their id or name', () => {
+    const { doc, alpha } = sampleDocument();
+    const withSpec = (more) =>
+      changeNode(doc, alpha.id, (node) => ({
+        ...node,
+        device: { ...node.device, spec: { ...node.device.spec, ...more } },
+      }));
+    const rules = (...rulesets) => withSpec({ network: { rulesets } });
+    const inbound = { name: 'in', default: 'drop' };
+
+    // A list that both sides added holds the items of both.
+    const added = mergeDocuments(
+      withSpec({ network: {} }),
+      rules(inbound),
+      rules({ name: 'out' }),
+    );
+
+    expect(added.clashes).toEqual([]);
+    expect(nodeOf(added.doc, alpha.id).device.spec.network.rulesets).toEqual([
+      { name: 'out' },
+      inbound,
+    ]);
+
+    // One side removed an item that the other changed.
+    const removed = mergeDocuments(
+      rules(inbound),
+      rules(),
+      rules({ ...inbound, default: 'accept' }),
+    );
+
+    expect(removed.clashes).toEqual([
+      expect.objectContaining({
+        kind: 'removed-mine',
+        label: 'alpha network rulesets in',
+        mineText: 'remove alpha network rulesets in',
+      }),
+    ]);
+
+    // An item without a name is called by its id.
+    const run = (command) => withSpec({ commands: [{ id: 'c1', command }] });
+    const changed = mergeDocuments(run('ls'), run('ps'), run('id'));
+
+    expect(changed.clashes.map((clash) => clash.label)).toEqual([
+      'alpha commands c1 command',
     ]);
   });
 
@@ -748,6 +828,9 @@ describe('mergeDocuments', () => {
     const onlyMine = mergeDocuments(base, withNotes(['first', 'mine']), base);
 
     expect(onlyMine.doc.metadata.notes).toEqual(['first', 'mine']);
+    expect(
+      mergeDocuments(base, withNotes(undefined), base).doc.metadata,
+    ).not.toHaveProperty('notes');
   });
 
   test('grid, layout and source fields clash when both changed them differently', () => {
@@ -974,6 +1057,78 @@ describe('interfaces and the connections that use them', () => {
     expect(specs.flatMap(Object.getOwnPropertySymbols)).toEqual([]);
   });
 
+  test('the other interfaces of a device stay as they are when one is renamed on both sides', () => {
+    const { doc, alpha } = sampleDocument();
+    const [handle] = alpha.device.interfaces;
+    // An entry that is no object, and a list that is none, as an import
+    // keeps them.
+    const withSpecs = (interfaces) =>
+      changeNode(doc, alpha.id, (node) => ({
+        ...node,
+        device: {
+          ...node.device,
+          interfaces: [handle, { id: testId(), name: 'eth1', index: 1 }],
+          spec: { ...node.device.spec, network: { interfaces } },
+        },
+      }));
+    const listed = withSpecs([{ name: 'eth0' }, { name: 'eth1' }, 'x']);
+    const result = mergeDocuments(
+      listed,
+      renameInterface(listed, alpha.id, handle.id, 'lan0'),
+      renameInterface(listed, alpha.id, handle.id, 'wan0'),
+    );
+
+    expect(result.clashes).toHaveLength(1);
+    expect(interfaceNames(result.doc, alpha.id)).toEqual({
+      handles: ['wan0', 'eth1'],
+      spec: ['wan0', 'eth1', undefined],
+    });
+
+    const none = withSpecs('x');
+    const renamed = (name) =>
+      changeNode(none, alpha.id, (node) => ({
+        ...node,
+        device: {
+          ...node.device,
+          interfaces: [{ ...handle, name }, node.device.interfaces[1]],
+        },
+      }));
+    const free = nodeOf(
+      mergeDocuments(none, renamed('lan0'), renamed('wan0')).doc,
+      alpha.id,
+    ).device;
+
+    expect(free.interfaces.map(({ name }) => name)).toEqual(['wan0', 'eth1']);
+    expect(free.spec.network.interfaces).toBe('x');
+  });
+
+  test('a device without interfaces merges field by field', () => {
+    const { doc, bravo } = sampleDocument();
+    // The server leaves an empty list out.
+    const bare = (more) =>
+      changeNode(doc, bravo.id, (node) => ({
+        ...node,
+        device: {
+          hostname: 'bravo',
+          spec: { general: { hostname: 'bravo' } },
+          ...more,
+        },
+      }));
+    const result = mergeDocuments(
+      bare(),
+      bare({ iconKey: 'router' }),
+      bare({ layer: 2 }),
+    );
+
+    expect(result.clashes).toEqual([]);
+    expect(nodeOf(result.doc, bravo.id).device).toEqual({
+      hostname: 'bravo',
+      spec: { general: { hostname: 'bravo' } },
+      iconKey: 'router',
+      layer: 2,
+    });
+  });
+
   test('an interface one side renamed and the other changed is one interface with both changes', () => {
     const { doc: base, alpha } = sampleDocument();
     const handle = alpha.device.interfaces[0];
@@ -1006,7 +1161,7 @@ describe('interfaces and the connections that use them', () => {
       kind: 'removed-theirs',
       label: 'bravo',
       mineText: 'keep bravo with your changes',
-      theirsText: 'delete bravo and drop your connection to it',
+      theirsText: 'delete bravo and your connection to it',
       summary: expect.stringMatching(
         /^They deleted bravo\. You changed .+ and connected it\.$/,
       ),
@@ -1028,7 +1183,7 @@ describe('interfaces and the connections that use them', () => {
       },
     ]);
     expect(droppedText(dropped.dropped)).toBe(
-      `Dropped the connection from bravo to ${nodeLabel(sw)}: someone deleted the device or interface that it connects.`,
+      `Deleted the connection from bravo to ${nodeLabel(sw)}: someone deleted the device or interface that it connects.`,
     );
     // theirs is what a merge with no choice keeps.
     expect(result.dropped).toEqual(dropped.dropped);
@@ -1048,7 +1203,7 @@ describe('interfaces and the connections that use them', () => {
 
     expect(mirrored).toMatchObject({
       kind: 'removed-mine',
-      mineText: 'delete bravo and drop their connection to it',
+      mineText: 'delete bravo and their connection to it',
       theirsText: 'keep bravo with their changes',
     });
   });
@@ -1066,7 +1221,7 @@ describe('interfaces and the connections that use them', () => {
 
     expect(clash).toMatchObject({
       kind: 'removed-mine',
-      mineText: `delete ${name} and drop their connection to it`,
+      mineText: `delete ${name} and their connection to it`,
       theirsText: `keep ${name} with their connection`,
       summary: `You deleted ${name}. They connected it.`,
     });
@@ -1075,6 +1230,28 @@ describe('interfaces and the connections that use them', () => {
 
     expect(nodeOf(gone, sw.id)).toBeUndefined();
     expect(gone.edges).toEqual([]);
+
+    // Two connections are said as such.
+    const charlie = addNode(base, {
+      kind: 'device',
+      hostname: 'charlie',
+      interfaces: [{ name: 'eth0' }],
+    });
+    const both = connectBravo(
+      connectBravo(charlie.doc, sw, bravo).doc,
+      sw,
+      charlie.node,
+    ).doc;
+    const [twice] = mergeDocuments(
+      charlie.doc,
+      remove(charlie.doc, sw.id),
+      both,
+    ).clashes.filter((entry) => entry.key === `nodes["${sw.id}"]`);
+
+    expect(twice).toMatchObject({
+      mineText: `delete ${name} and their connections to it`,
+      theirsText: `keep ${name} with their connections`,
+    });
   });
 
   test('an interface one side removed and the other connected is one clash: removing it drops the connection', () => {
@@ -1091,7 +1268,7 @@ describe('interfaces and the connections that use them', () => {
       kind: 'removed-theirs',
       label: 'bravo interface eth0',
       mineText: 'keep bravo interface eth0 with your connection',
-      theirsText: 'remove bravo interface eth0 and drop your connection to it',
+      theirsText: 'remove bravo interface eth0 and your connection to it',
       summary: 'They removed bravo interface eth0. You connected it.',
     });
 
@@ -1195,6 +1372,23 @@ describe('groups and the nodes in them', () => {
     });
   });
 
+  test('a group one side deleted and the other put several nodes in counts them', () => {
+    const { base, group, bravo } = grouped();
+    const sw = base.nodes.find((node) => node.kind === 'switch');
+    const filled = putIn(putIn(base, bravo.id, group.id), sw.id, group.id);
+    const [clash] = mergeDocuments(
+      base,
+      filled,
+      ungroup(base, group.id),
+    ).clashes;
+
+    expect(clash).toMatchObject({
+      mineText: 'keep Zone A with your 2 nodes in it',
+      theirsText: 'delete Zone A and move your 2 nodes out of it',
+      summary: 'They deleted Zone A. You put 2 nodes in it.',
+    });
+  });
+
   test('a group one side changed as it put nodes in names the change', () => {
     const { base, group, bravo } = grouped();
     // setParent grows the group to hold bravo.
@@ -1279,16 +1473,14 @@ describe('groups and the nodes in them', () => {
         label: 'A group',
         mineText: 'B',
         theirsText: 'no group',
-        summary:
-          'You put A in B. They put B inside A. Builder cannot keep both.',
+        summary: 'You put A in B. They put B inside A. Only one can be kept.',
       }),
       expect.objectContaining({
         key: keyB,
         label: 'B group',
         mineText: 'no group',
         theirsText: 'A',
-        summary:
-          'They put B in A. You put A inside B. Builder cannot keep both.',
+        summary: 'They put B in A. You put A inside B. Only one can be kept.',
       }),
     ]);
 
@@ -1320,6 +1512,24 @@ describe('groups and the nodes in them', () => {
     );
   });
 
+  test('a group both sides added, in a group or around it, clashes once for each group', () => {
+    const { base, group } = grouped();
+    const { node } = addNode(base, { kind: 'group', title: 'Site' });
+    const add = (more) => ({
+      ...base,
+      nodes: [...base.nodes, { ...node, ...more }],
+    });
+    const mine = add({ parentId: group.id });
+    const theirs = putIn(add({}), group.id, node.id);
+    const result = mergeDocuments(base, mine, theirs);
+
+    expect(result.clashes.map((clash) => clash.key).sort()).toEqual(
+      [`nodes["${group.id}"].parentId`, `nodes["${node.id}"].parentId`].sort(),
+    );
+    expect(nodeOf(result.doc, node.id).parentId).toBeUndefined();
+    expect(nodeOf(result.doc, group.id).parentId).toBe(node.id);
+  });
+
   test('a group one side took out of a node before it put the node in that group does not clash', () => {
     const { base: inner, group } = grouped();
     const { doc: base, group: outer } = groupNodes(inner, [group.id], {
@@ -1338,6 +1548,14 @@ describe('groups and the nodes in them', () => {
   test('the notes of a merge name the connections dropped, then the nodes moved', () => {
     expect(mergeNotes({})).toBe('');
     expect(
+      droppedText([
+        { key: 'edges["e"]', label: 'connection from a to b' },
+        { key: 'edges["f"]', label: 'connection from a to c' },
+      ]),
+    ).toBe(
+      'Deleted the connection from a to b and the connection from a to c: someone deleted the devices or interfaces that they connect.',
+    );
+    expect(
       mergeNotes({
         dropped: [{ key: 'edges["e"]', label: 'connection from a to b' }],
         moved: [
@@ -1347,17 +1565,202 @@ describe('groups and the nodes in them', () => {
         ],
       }),
     ).toBe(
-      'Dropped the connection from a to b: someone deleted the device or interface that it connects. Moved x out of G and y out of H: someone deleted their groups. Moved G out of H: groups cannot be inside each other.',
+      'Deleted the connection from a to b: someone deleted the device or interface that it connects. Moved x out of G and y out of H: someone deleted their groups. Moved G out of H: groups cannot be inside each other.',
     );
+  });
+});
+
+// The base of a merge, and the diagram on screen, can come from the local
+// history of the browser, which is opened without the strict check.
+describe('versions that are damaged', () => {
+  test('a version that is no diagram merges as an empty one', () => {
+    const { doc } = sampleDocument();
+    const full = {
+      ...doc,
+      metadata: { ...doc.metadata, createdBy: 'alice' },
+      scenarios: ['ntp'],
+      icons: { logo: { data: 'AAAA' } },
+    };
+    const { $schema, revision, viewport } = full;
+    const { id, createdBy } = full.metadata;
+
+    // Without a base, each side added all that it holds.
+    expect(mergeDocuments(null, full, full).doc).toEqual(full);
+    // An empty side deleted all that the other left as it was. What the
+    // server stamps still comes from theirs, and only the id from mine.
+    for (const [mine, theirs, metadata] of [
+      [null, full, { id, createdBy }],
+      [full, null, { id }],
+    ]) {
+      const result = mergeDocuments(full, mine, theirs);
+
+      expect(result.clashes).toEqual([]);
+      expect(result.doc).toEqual({
+        $schema,
+        revision,
+        viewport,
+        metadata,
+        nodes: [],
+        networks: [],
+        edges: [],
+      });
+    }
+
+    expect(mergeDocuments(null, null, null).doc).toEqual({});
+  });
+
+  test('a node or a connection that is gone is named as deleted', () => {
+    const { doc, alpha, edge } = sampleDocument();
+    const stray = {
+      ...doc,
+      edges: [{ ...edge, sourceNodeId: 'gone' }],
+    };
+    const kept = mergeDocuments(stray, stray, stray);
+
+    expect(kept.doc.edges).toEqual([]);
+    expect(kept.dropped.map((entry) => entry.label)).toEqual([
+      'connection from a deleted node to EXP',
+    ]);
+
+    const inGroup = (parentId) =>
+      changeNode(doc, alpha.id, (node) => ({ ...node, parentId }));
+    const [clash] = mergeDocuments(
+      doc,
+      inGroup('gone'),
+      inGroup('lost'),
+    ).clashes;
+
+    expect(clash.mineText).toBe('a deleted group');
+
+    const orphan = mergeDocuments(
+      inGroup('gone'),
+      inGroup('gone'),
+      inGroup('gone'),
+    );
+
+    expect(nodeOf(orphan.doc, alpha.id)).not.toHaveProperty('parentId');
+    expect(orphan.moved).toEqual([
+      expect.objectContaining({
+        label: 'alpha out of a group',
+        reason: 'deleted',
+      }),
+    ]);
+  });
+
+  test('groups that hold each other in every version end so in none', () => {
+    const group = (id, parentId) => ({
+      id,
+      kind: 'group',
+      position: { x: 0, y: 0 },
+      group: { title: id },
+      parentId,
+    });
+    const loop = {
+      ...sampleDocument().doc,
+      nodes: [group('a', 'b'), group('b', 'a')],
+    };
+    const { doc, moved } = mergeDocuments(loop, loop, loop);
+
+    expect(moved.map((entry) => entry.reason)).toEqual(['nested']);
+    expect(nodeOf(doc, 'a')).not.toHaveProperty('parentId');
+    expect(nodeOf(doc, 'b').parentId).toBe('a');
+  });
+
+  test('an element without a name is called by its id', () => {
+    const { doc } = sampleDocument();
+    const nameless = (description) => ({
+      ...doc,
+      networks: [{ id: 'n1', description }],
+      templates: [{ id: 't1', description }],
+    });
+    const { clashes } = mergeDocuments(
+      nameless('base'),
+      nameless('mine'),
+      nameless('theirs'),
+    );
+
+    expect(clashes.map((clash) => clash.label)).toEqual([
+      'network n1 description',
+      'template t1 description',
+    ]);
+  });
+
+  test('a list in which an id repeats is one value', () => {
+    const { doc, alpha } = sampleDocument();
+    const twice = { ...doc, nodes: [...doc.nodes, doc.nodes[0]] };
+    const result = mergeDocuments(
+      twice,
+      move(twice, alpha.id, { x: 5, y: 5 }),
+      move(twice, alpha.id, { x: 9, y: 9 }),
+    );
+
+    expect(result.clashes.map((clash) => clash.key)).toEqual(['nodes']);
+  });
+
+  test('of two interfaces with one name, the first is the one that the spec describes', () => {
+    const { doc, alpha } = sampleDocument();
+    const [handle] = alpha.device.interfaces;
+    const twins = changeNode(doc, alpha.id, (node) => ({
+      ...node,
+      device: { ...node.device, interfaces: [handle, { ...handle, id: 'b' }] },
+    }));
+    const address = (value) =>
+      changeNode(twins, alpha.id, (node) => ({
+        ...node,
+        device: {
+          ...node.device,
+          spec: {
+            ...node.device.spec,
+            network: { interfaces: [{ name: 'eth0', address: value }] },
+          },
+        },
+      }));
+    const { clashes } = mergeDocuments(
+      twins,
+      address('10.0.0.1'),
+      address('10.0.0.2'),
+    );
+
+    expect(clashes.map((clash) => clash.key)).toEqual([
+      `nodes["${alpha.id}"].device.spec.network.interfaces["${handle.id}"].address`,
+    ]);
+  });
+
+  test('a device name goes whole from the side chosen, though a spec lost its hostname', () => {
+    const { doc: base, alpha } = sampleDocument();
+    const theirs = rename(base, alpha.id, 'Y');
+    const mine = changeNode(rename(base, alpha.id, 'X'), alpha.id, (node) => ({
+      ...node,
+      device: {
+        ...node.device,
+        spec: { ...node.device.spec, general: undefined },
+      },
+    }));
+    const result = mergeDocuments(base, mine, theirs);
+    const { device } = nodeOf(result.doc, alpha.id);
+
+    expect(result.clashes.map((clash) => clash.label)).toEqual(['alpha name']);
+    expect(device.hostname).toBe('Y');
+    expect(device.spec.general).toEqual({ hostname: 'Y' });
+
+    const kept = nodeOf(
+      applyChoices(result, { [result.clashes[0].key]: 'mine' }),
+      alpha.id,
+    ).device;
+
+    expect(kept.hostname).toBe('X');
+    expect(kept.spec.general).toBeUndefined();
   });
 });
 
 describe('merge helpers', () => {
   test('values as a choice shows them', () => {
     expect(valueText(undefined)).toBe('none');
+    expect(valueText([])).toBe('none');
     expect(valueText('')).toBe('empty');
     expect(valueText('router')).toBe('router');
     expect(valueText(true)).toBe('on');
+    expect(valueText(false)).toBe('off');
     expect(valueText({ x: 1.234, y: 2 })).toBe('x 1.23, y 2');
     expect(valueText({ width: 160, height: 80 })).toBe('160 wide, 80 high');
     expect(valueText(['a', 'b'])).toBe('a, b');
@@ -1392,14 +1795,14 @@ describe('merge helpers', () => {
   // conflict note counts fields, as the merge dialog does.
   test('the conflict note counts the fields that clash, not changes', () => {
     expect(clashNote(2, 'alice')).toBe(
-      'You and alice changed 2 fields differently. Review and merge to choose which version to keep.',
+      'You and alice changed 2 fields differently. Select Review and merge to choose which to keep.',
     );
     expect(clashNote(1, 'another editor')).toBe(
-      'You and another editor changed 1 field differently. Review and merge to choose which version to keep.',
+      'You and another editor changed 1 field differently. Select Review and merge to choose which to keep.',
     );
     expect(clashNote(2, 'alice')).not.toMatch(/\bchanges?\b/);
     expect(clashNote(0, 'another tab')).toBe(
-      "Builder cannot merge your changes and another tab's as they are. Review and merge shows why.",
+      "Your changes and another tab's cannot be merged as they are. Review and merge shows why.",
     );
   });
 });

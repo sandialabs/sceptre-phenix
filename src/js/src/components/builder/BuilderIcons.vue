@@ -4,9 +4,8 @@
 <template>
   <div ref="rootEl" class="builder-icons-tab" data-testid="icons-tab">
     <p class="builder-icons-tab__note">
-      An icon is a small image that every user of this server can use in
-      diagrams and templates. A node draws it at 16, 24 or 32 pixels. PNG, JPEG,
-      GIF, WebP and SVG files are converted to a PNG of at most 96 by 96 pixels.
+      Uploaded icons are shared with every user of this server. A PNG, JPEG,
+      GIF, WebP or SVG file is converted to a PNG of at most 96 by 96 pixels.
     </p>
 
     <div class="builder-icons-tab__actions">
@@ -31,7 +30,7 @@
       v-if="showing === 'server' && someLocked"
       class="builder-icons-tab__note"
       data-testid="icons-tab-delete-note">
-      You cannot delete icons from the server's template files.
+      You cannot delete icons that come from a template file on the server.
     </p>
 
     <p class="builder-dialog__message" role="status">
@@ -104,12 +103,11 @@
         v-if="showing === 'builtin'"
         class="builder-icons-tab__note"
         data-testid="icons-tab-builtin-note">
-        These icons are part of phenix. You cannot delete or rename them.
-        Download saves an icon as a PNG file of {{ BUILTIN_ICON_FILE_SIZE }} by
-        {{ BUILTIN_ICON_FILE_SIZE }} pixels.
+        Built-in icons are read-only. Download saves one as a PNG of
+        {{ BUILTIN_ICON_FILE_SIZE }} by {{ BUILTIN_ICON_FILE_SIZE }} pixels.
       </p>
       <div class="builder-field builder-icons-tab__filter">
-        <label for="icons-tab-filter">Filter icons</label>
+        <label for="icons-tab-filter">Filter Icons</label>
         <input
           id="icons-tab-filter"
           v-model="filterText"
@@ -162,7 +160,7 @@
         @dismiss="dismissOutcome" />
 
       <p v-if="!listed.length" data-testid="icons-tab-none-shown">
-        No icon matches the filter.
+        No icons match the filter.
       </p>
       <ul
         v-else-if="showing === 'builtin'"
@@ -330,9 +328,9 @@
     <builder-confirm
       v-if="deleting"
       id="icon-delete"
-      title="Delete icon?"
-      :message="`Delete ${deleting.icon.name} from the server? Diagrams and templates that use it, by any of its names, will show their built-in icon instead.`"
-      confirm-label="Delete"
+      :title="`Delete Icon ${deleting.icon.name}?`"
+      message="This will delete the icon from the server. Diagrams, templates and layer sets that use it will no longer show it, except diagrams with their own copy."
+      confirm-label="Delete icon"
       action="delete"
       @cancel="deleting = null"
       @confirm="confirmDelete" />
@@ -340,7 +338,7 @@
     <builder-confirm
       v-if="deletingSelected"
       id="icons-delete"
-      :title="`Delete ${count(deletingSelected.icons.length, 'icon')}?`"
+      :title="`Delete ${count(deletingSelected.icons.length, 'Icon')}?`"
       :message="selectedQuestion"
       :confirm-label="`Delete ${count(deletingSelected.icons.length, 'icon')}`"
       action="delete"
@@ -441,7 +439,7 @@
   const running = ref(null);
   const outcome = ref(null);
   let summary = null;
-  // Set when the tab goes. An answer that comes later changes nothing.
+  // Set when the tab goes. An answer that comes later moves no focus.
   let closed = false;
 
   // Which list Show shows: 'builtin' (the default) or 'server'.
@@ -534,8 +532,8 @@
   });
 
   // Why an icon was not saved, as the summary of a batch lists it.
-  const NOT_DRAWN = 'The Builder could not draw it as a PNG file.';
-  const NOT_READ = 'The Builder could not read its image.';
+  const NOT_DRAWN = 'It could not be drawn as a PNG file.';
+  const NOT_READ = 'Its image could not be read.';
   const NOT_PNG = 'Its data is not a PNG icon.';
 
   // Saves an icon as a PNG file. A built-in icon is drawn at
@@ -577,20 +575,14 @@
     error.clear();
 
     try {
-      const fileName = await saveIcon(icon);
-
-      if (!closed) {
-        status.set(`Saved ${fileName}.`);
-      }
+      status.set(`Downloaded ${await saveIcon(icon)}.`);
     } catch (caught) {
       const reason =
         caught instanceof BulkError ? caught.reason : library.failure(caught);
 
-      if (!closed) {
-        error.set(
-          `Could not save ${nameOf(icon)}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
-        );
-      }
+      error.set(
+        `Could not download ${nameOf(icon)}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
+      );
     }
   }
 
@@ -600,10 +592,6 @@
       await library.ensure();
     } catch {
       // The library's state says why.
-    }
-
-    if (closed) {
-      return false;
     }
 
     const icon = library.lookup(name);
@@ -639,9 +627,7 @@
   }
 
   async function onUploaded({ icon }) {
-    if (!closed) {
-      await focusCardButton(icon.name, 'icon-preview');
-    }
+    await focusCardButton(icon.name, 'icon-preview');
   }
 
   // --- delete --------------------------------------------------------------
@@ -653,11 +639,12 @@
   }
 
   // Focus on a control that is gone moves to the card at the place of the
-  // deleted one, else to Upload icon…, else to the tab.
+  // deleted one, else to Upload icon…, else to the tab. After the tab goes,
+  // focus stays where it is.
   async function keepFocus(index) {
     await nextTick();
 
-    if (!focusLost()) {
+    if (closed || !focusLost()) {
       return;
     }
 
@@ -675,11 +662,11 @@
   }
 
   async function confirmDelete() {
-    const { icon, index } = deleting.value || {};
+    const { icon, index } = deleting.value;
 
     deleting.value = null;
 
-    if (!icon || busy.value) {
+    if (busy.value) {
       return;
     }
 
@@ -690,15 +677,10 @@
 
     try {
       await library.remove(icon);
-
-      if (!closed) {
-        status.set(`Deleted ${icon.name} from the server.`);
-        await keepFocus(index);
-      }
+      status.set(`Deleted icon ${icon.name}.`);
+      await keepFocus(index);
     } catch (caught) {
-      if (!closed) {
-        error.set(library.failure(caught));
-      }
+      error.set(library.failure(caught));
     } finally {
       busy.value = '';
       busyIcon.value = '';
@@ -743,12 +725,9 @@
   // Focuses the card at a position of the list, which becomes its Tab stop.
   function focusCard(index) {
     const icon = listed.value[index];
-    const card = listEl.value?.children[index];
 
-    if (icon && card) {
-      selection.focused(icon);
-      card.focus();
-    }
+    selection.focused(icon);
+    listEl.value.children[index].focus();
   }
 
   // What the keys change: each is said, as a press of a checkbox is.
@@ -776,7 +755,7 @@
   // Why Delete selected leaves a selected icon as it is.
   const BUILTIN_NOT_DELETED = 'You cannot delete a built-in icon.';
   const SERVER_NOT_DELETED =
-    "You cannot delete an icon from the server's template files.";
+    'You cannot delete an icon that comes from a template file on the server.';
 
   function notDeleted(icons) {
     return icons.map((icon) => ({
@@ -788,7 +767,7 @@
   // The question of Delete selected: the icons it deletes, by name, and how
   // many selected icons it leaves.
   const selectedQuestion = computed(() => {
-    const { icons = [], skipped = [] } = deletingSelected.value || {};
+    const { icons, skipped } = deletingSelected.value;
     const question = iconsDeleteMessage(icons.map((icon) => icon.name));
 
     return skipped.length
@@ -862,9 +841,7 @@
         stop: (caught) => Boolean(library.ends?.(caught)),
       });
 
-      return closed
-        ? null
-        : bulkOutcome(results, (caught) => library.failure(caught)).failures;
+      return bulkOutcome(results, (caught) => library.failure(caught)).failures;
     } finally {
       busy.value = '';
       running.value = null;
@@ -875,11 +852,11 @@
   // answer into its list. The icons it cannot delete are listed with the
   // icons that failed.
   async function confirmDeleteSelected() {
-    const { icons, skipped = [] } = deletingSelected.value || {};
+    const { icons, skipped } = deletingSelected.value;
 
     deletingSelected.value = null;
 
-    if (!icons?.length || busy.value) {
+    if (busy.value) {
       return;
     }
 
@@ -887,16 +864,12 @@
       label: 'Deleting',
     });
 
-    if (!failures) {
-      return;
-    }
-
     const left = [...failures, ...notDeleted(skipped)];
 
     if (left.length) {
       await showOutcome(left, icons.length + skipped.length, 'deleted');
     } else {
-      status.set(`Deleted ${count(icons.length, 'icon')} from the server.`);
+      status.set(`Deleted ${count(icons.length, 'icon')}.`);
       await keepFocus(0);
     }
   }
@@ -914,10 +887,6 @@
       label: 'Downloading',
       limit: 1,
     });
-
-    if (!failures) {
-      return;
-    }
 
     if (failures.length) {
       await showOutcome(failures, icons.length, 'downloaded');

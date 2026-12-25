@@ -247,6 +247,33 @@ describe('a pattern', () => {
     ).toBeNull();
   });
 
+  // A repeat with no least count makes as many copies as what it repeats.
+  test('a repeat in a repeat is nested until it makes over 1000 copies', () => {
+    expect(matcherPatternRule('(?:(?:a{2}){0,}){500}')).toBe('nested');
+    expect(matcherPatternRule('(?:(?:a{2}){0,}){501}')).toBe('invalid');
+  });
+
+  test('a brace that starts no repeat stands for itself', () => {
+    expect(matcherPatternRule('^{plc}$')).toBe('');
+    expect(
+      matchedLayer({ hostname: '{plc}' }, [
+        { id: 1, label: 'C', matchers: { 'general.hostname': '^{plc}$' } },
+      ])?.id,
+    ).toBe(1);
+  });
+
+  // More than the editor keeps compiled.
+  test('each of many patterns is read as itself', () => {
+    const rules = () =>
+      Array.from({ length: 520 }, (_, i) =>
+        matcherPatternRule(i % 2 ? `host-${i}` : `(host-${i}`),
+      );
+    const first = rules();
+
+    expect(first.filter((rule) => rule === 'invalid')).toHaveLength(260);
+    expect(rules()).toEqual(first);
+  });
+
   test('is required, and at most 256 bytes', () => {
     expect(matcherPatternRule('')).toBe('required');
     expect(matcherPatternRule(5)).toBe('required');
@@ -301,15 +328,15 @@ describe('a pattern', () => {
   test('a problem reads as a sentence for the editor', () => {
     expect(matcherPathProblem('general.hostname')).toBe('');
     expect(matcherPathProblem('')).toBe(
-      'Type a field, such as general.hostname.',
+      'Enter a field, such as general.hostname.',
     );
     expect(matcherPathProblem('host name')).toMatch(/joined by dots/);
     expect(matcherPathProblem('a'.repeat(129))).toBe(
-      'A field holds at most 128 bytes.',
+      'A field can be at most 128 bytes.',
     );
     expect(matcherPatternProblem('^plc-')).toBe('');
     expect(matcherPatternProblem('')).toBe(
-      'Type a regular expression, such as ^plc-.',
+      'Enter a regular expression, such as ^plc-.',
     );
     expect(matcherPatternProblem('(?=a)')).toMatch(/lookarounds/);
     expect(matcherPatternProblem('(a+)+')).toBe(
@@ -327,7 +354,7 @@ describe('a pattern', () => {
           Array.from({ length: 17 }, (_, at) => [`general.k${at}`, 'x']),
         ),
       ),
-    ).toBe('A layer has at most 16 node matchers.');
+    ).toBe('A layer can have at most 16 node matchers.');
     expect(matchersProblem({ 'general.hostname': '(' })).toMatch(
       /not a regular expression/,
     );

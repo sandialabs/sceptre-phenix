@@ -10,6 +10,7 @@ import {
 } from '@/builder/api.js';
 import {
   PREFLIGHT_STORAGE_KEY,
+  checkLabel,
   loadPreflightChecks,
   orderedChecks,
   preflightOutcome,
@@ -92,6 +93,9 @@ describe('preflight checks', () => {
     expect(statusText('failed')).toBe('Failed');
     expect(statusText('unavailable')).toBe('Unavailable');
     expect(statusText('odd')).toBe('Unavailable');
+    // A check that a later server names keeps its id.
+    expect(checkLabel('disks')).not.toBe('disks');
+    expect(checkLabel('quotas')).toBe('quotas');
 
     expect(
       preflightOutcome({
@@ -132,7 +136,7 @@ describe('readPreflightReport', () => {
         {
           name: 'capacity',
           status: 'unavailable',
-          issues: [{ message: 'your role may not list the cluster hosts' }],
+          issues: [{ message: 'your role cannot list the cluster hosts' }],
         },
         { name: 'apps', status: 'later', issues: null },
         { status: 'passed' },
@@ -148,7 +152,7 @@ describe('readPreflightReport', () => {
           {
             code: '',
             severity: 'warning',
-            message: 'your role may not list the cluster hosts',
+            message: 'your role cannot list the cluster hosts',
           },
         ],
       },

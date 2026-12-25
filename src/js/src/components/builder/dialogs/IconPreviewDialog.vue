@@ -39,7 +39,7 @@
 
       <div class="icon-preview__nodes">
         <h3 id="icon-preview-nodes" class="icon-preview__heading">
-          At node sizes
+          At Node Sizes
         </h3>
         <!-- The icon as nodes draw it, small, medium and large. Each size
              is named in text. The images are decoration. -->
@@ -88,7 +88,7 @@
         <dd>{{ icon.name }}</dd>
       </div>
       <div v-if="icon.aliases?.length">
-        <dt>Other names</dt>
+        <dt>Other Names</dt>
         <dd>{{ icon.aliases.join(', ') }}</dd>
       </div>
       <div>
@@ -177,10 +177,6 @@
   );
 
   const src = computed(() => {
-    if (props.icon.builtin) {
-      return '';
-    }
-
     const key = isIconName(props.icon.name) ? props.icon.name : 'icon';
 
     return iconSrc(key, { [key]: props.icon });
@@ -188,10 +184,6 @@
 
   // The size the library states, or else the one its data holds.
   const size = computed(() => {
-    if (props.icon.builtin) {
-      return { width: 0, height: 0, bytes: 0 };
-    }
-
     const { width, height, bytes } = props.icon;
 
     return width > 0 && height > 0 && bytes > 0

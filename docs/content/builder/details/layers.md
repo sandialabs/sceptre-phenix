@@ -75,7 +75,7 @@ very long time to match:
   `{1,3}`, and `*` or `+` inside a class or after a `\`, don't count.
 
 When more than one layer matches a device, the option
-`When a device matches more than one layer` decides: `Lowest layer ID wins`
+`Match Conflict Rule` decides: `Lowest layer ID wins`
 (the default) or `Highest layer ID wins`.
 
 A layer you pick for a device beats a matched one. For a device you haven't
@@ -95,10 +95,10 @@ network's color.
 
 ### Editing the Layers
 
-The layers editor, `Layers of this diagram`, opens from `Edit layers…`
+The layers editor, `Layers of This Diagram`, opens from `Edit layers…`
 under `Layer` or `Layers` in the Inspector, the Node Editor,
 [Settings](editor.md#settings) or the command palette (see
-[Layers editor](editor.md#layers-editor)). It has a `Layer set` part (see
+[Layers editor](editor.md#layers-editor)). It has a `Layer Set` part (see
 [Layer sets](#layer-sets)), `Options`, and a row for each layer, highest ID
 first.
 
@@ -126,11 +126,11 @@ the `Layers` tab of the drafts page (see
 
 A diagram holds its own copy of a set's layers and options, linked to the
 set and version it came from, so changing the diagram's layers changes only
-the copy. The `Layer set` part of the editor (and the Inspector with
+the copy. The `Layer Set` part of the editor (and the Inspector with
 nothing selected) says whether the copy is unlinked, current, changed, an
 earlier version, or linked to a set the server no longer has.
 
-- `Use a layer set` and `Apply` replace the layers and options with a
+- `Use a Layer Set` and `Apply` replace the layers and options with a
   linked copy of a set. Devices and switches keep the layers you picked for
   them.
 - `Update from layer set` appears when the set has a newer version. It

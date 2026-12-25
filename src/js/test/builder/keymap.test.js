@@ -6,6 +6,7 @@ import {
   currentPlatform,
   detectPlatform,
   eventToKey,
+  followShortcutSettings,
   isCharacterKey,
   keyCaps,
   keyLabel,
@@ -77,6 +78,7 @@ describe('key specs', () => {
     expect(normalizeKey('esc')).toBe('Escape');
     expect(normalizeKey('Delete')).toBe('Delete');
     expect(normalizeKey('f2')).toBe('F2');
+    expect(normalizeKey('Mod+ ')).toBe('Mod+Space');
     // Shift is what types a character.
     expect(normalizeKey('Shift+?')).toBe('?');
   });
@@ -326,7 +328,7 @@ describe('labels', () => {
 describe('keys a page must not take', () => {
   test('browser and OS keys are reserved, with the reason', () => {
     expect(reservedReason('Mod+T', 'mac')).toBe(
-      'Browsers keep ⌘T to open a new tab and never pass it to the page.',
+      'Browsers keep ⌘T to open a new tab.',
     );
     expect(reservedReason('Mod+Shift+P', 'other')).toMatch(/private window/);
     expect(reservedReason('Mod+W', 'other')).toMatch(/close the tab/);
@@ -355,17 +357,21 @@ describe('keys a page must not take', () => {
     expect(keyRefusal('Mod+T', 'other', { letters: true })).toMatch(/new tab/);
     expect(keyRefusal('Tab', 'other', { letters: true })).toMatch(/operates/);
     expect(keyRefusal('Tab', 'other')).toBe(
-      "Tab already moves focus between the Builder's controls or operates them.",
+      'Tab already moves focus between controls or operates them.',
     );
-    expect(keyRefusal('Shift+ArrowUp', 'mac')).toMatch(/operates/);
+    expect(keyRefusal('Shift+ArrowUp', 'mac')).toMatch(
+      /the controls use Up Arrow/,
+    );
     // The controls take these keys with any modifiers, before the view's
     // shortcuts see them: ⌘⌫ deletes, ⌥↑ moves nodes, Ctrl+Enter selects.
     expect(keyRefusal('Mod+Backspace', 'mac')).toBe(
-      "⌘⌫ already moves focus between the Builder's controls or operates them. The controls take Delete with any modifiers.",
+      '⌘⌫ cannot be a shortcut: the controls use Delete with any modifiers.',
     );
-    expect(keyRefusal('Alt+ArrowUp', 'mac')).toMatch(/operates/);
+    expect(keyRefusal('Alt+ArrowUp', 'mac')).toMatch(
+      /the controls use Up Arrow/,
+    );
     expect(keyRefusal('Mod+Enter', 'other')).toMatch(
-      /^Ctrl\+Enter already .* take Enter with any modifiers\.$/,
+      /^Ctrl\+Enter cannot be .* use Enter with any modifiers\.$/,
     );
     for (const spec of [
       'Mod+Shift+Delete',
@@ -382,7 +388,9 @@ describe('keys a page must not take', () => {
     // Other named keys stay free.
     expect(keyRefusal('Mod+F3', 'other')).toBe('');
     expect(keyRefusal('?', 'mac')).toBe('');
-    expect(keyRefusal('what', 'mac')).toMatch(/not a key combination/);
+    expect(keyRefusal('what', 'mac')).toMatch(
+      /That key combination cannot be a shortcut/,
+    );
   });
 });
 
@@ -449,6 +457,32 @@ describe('customization', () => {
 
     loadShortcutSettings(null);
     expect(keymapState.singleKeys).toBe(true);
+
+    loadShortcutSettings(
+      memoryStorage({
+        [SHORTCUTS_STORAGE_KEY]: '{"keys":null,"singleKeys":false}',
+      }),
+    );
+    expect(keymapState.overrides).toEqual({});
+    expect(keymapState.singleKeys).toBe(false);
+  });
+
+  test('follows a change in another tab, until stopped', () => {
+    const change = (value) => {
+      localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(value));
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: SHORTCUTS_STORAGE_KEY }),
+      );
+    };
+    const stop = followShortcutSettings(window);
+
+    change({ keys: { 'edit.undo': ['Mod+Shift+U'] } });
+    expect(shortcutOverride('edit.undo')).toEqual(['Mod+Shift+U']);
+
+    stop();
+    change({ keys: {} });
+    expect(shortcutOverride('edit.undo')).toEqual(['Mod+Shift+U']);
+    localStorage.removeItem(SHORTCUTS_STORAGE_KEY);
   });
 
   test('stores changes, resets one or all, and keeps the switch apart', () => {

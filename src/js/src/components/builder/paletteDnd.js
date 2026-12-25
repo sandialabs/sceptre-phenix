@@ -46,10 +46,7 @@ const COLUMNS = 5;
  * Where a click, Enter or a command adds a node: the first free slot of a grid
  * walk (see freeSpot), centered in `area` when given, else from (80, 80).
  */
-export function nextPosition(
-  doc,
-  { kind = 'device', shape, area = null, snap = false } = {},
-) {
+export function nextPosition(doc, { kind, shape, area = null, snap = false }) {
   const size = newNodeSize({ kind, shape });
   let origin = ORIGIN;
   let columns = COLUMNS;

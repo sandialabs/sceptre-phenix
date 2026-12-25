@@ -3,6 +3,7 @@ package builder
 import (
 	"bytes"
 	"errors"
+	"math/rand/v2"
 	"strings"
 	"testing"
 
@@ -36,9 +37,22 @@ func TestBuildPayloadCompressesAndDigests(t *testing.T) {
 	}
 }
 
-func TestBuildPayloadRejectsOversizedDocuments(t *testing.T) {
-	if _, err := buildPayload(bytes.Repeat([]byte("a"), MaxDocumentBytes+1)); !errors.Is(err, ErrTooLarge) {
-		t.Errorf("buildPayload(%d bytes) error = %s, want ErrTooLarge", MaxDocumentBytes+1, fmtErr(err))
+// TestBuildPayloadAtTheSizeLimit builds a payload of the largest document,
+// with data that does not compress: a read accepts its compressed size. A
+// document one byte larger is refused.
+func TestBuildPayloadAtTheSizeLimit(t *testing.T) {
+	data := make([]byte, MaxDocumentBytes+1)
+	_, _ = rand.NewChaCha8([32]byte{}).Read(data)
+
+	if load, err := buildPayload(data[:MaxDocumentBytes]); err != nil {
+		t.Errorf("buildPayload(%d bytes) returned error: %s", MaxDocumentBytes, fmtErr(err))
+	} else if size := len(load.compressed); size <= MaxDocumentBytes || size > MaxCompressedBytes {
+		t.Errorf("buildPayload(%d random bytes) compressed to %d bytes, want more than it was and at most %d",
+			MaxDocumentBytes, size, MaxCompressedBytes)
+	}
+
+	if _, err := buildPayload(data); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("buildPayload(%d bytes) error = %s, want ErrTooLarge", len(data), fmtErr(err))
 	}
 }
 
@@ -52,7 +66,9 @@ func TestContentKeyLayout(t *testing.T) {
 		{key: publishedKey("doc-1"), draft: "", ok: true},
 		{key: "drafts/draft-1/snap-1/000003", draft: "", ok: false},
 		{key: "drafts//snap-1", draft: "", ok: false},
+		{key: "drafts/draft-1/", draft: "", ok: false},
 		{key: "published/doc-1/payload-1", draft: "", ok: false},
+		{key: "published/", draft: "", ok: false},
 		{key: "other/thing", draft: "", ok: false},
 	}
 
@@ -132,7 +148,7 @@ func TestReadPayloadDetectsDamagedContent(t *testing.T) {
 
 				h.store.SetValue(NamespaceContent, key, modified)
 			},
-			reason: "phenix cannot decompress the payload",
+			reason: "could not decompress the payload",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -289,7 +305,7 @@ func TestDecompressRejects(t *testing.T) {
 		reason     string
 	}{
 		{name: "data that is not gzip", compressed: []byte("not gzip"), size: 8, reason: "not valid gzip"},
-		{name: "a truncated stream", compressed: load.compressed[:len(load.compressed)-16], size: 4096, reason: "cannot decompress"},
+		{name: "a truncated stream", compressed: load.compressed[:len(load.compressed)-16], size: 4096, reason: "could not decompress"},
 		{name: "fewer bytes than declared", compressed: load.compressed, size: 4097, reason: "is 4096 bytes, expected 4097"},
 		{name: "more bytes than declared", compressed: load.compressed, size: 4095, reason: "is 4096 bytes, expected 4095"},
 		{

@@ -45,11 +45,13 @@ const builderSPABody = "<!doctype html><title>phenix</title>"
 // builderHarness bundles a router serving the Builder routes with the
 // fakes backing it.
 type builderHarness struct {
-	t                 *testing.T
-	router            *mux.Router
-	api               *mux.Router
-	service           *bapi.Service
-	store             *memrecord.Store
+	t       *testing.T
+	router  *mux.Router
+	api     *mux.Router
+	service *bapi.Service
+	store   *memrecord.Store
+	// records is store as the service sees it, whose reads a test can fail.
+	records           *builderRecords
 	configs           store.Configs
 	failConfigKind    string
 	failConfigErr     error
@@ -129,8 +131,10 @@ func newBuilderHarnessWith(t *testing.T, extra []builderOption, configs ...store
 		ids   = new(atomic.Int64)
 	)
 
+	records := &builderRecords{Store: fake, beforeRead: nil}
+
 	service, err := bapi.New(
-		bapi.WithStore(fake),
+		bapi.WithStore(records),
 		bapi.WithClock(func() time.Time { return memrecord.Time(clock.Add(1)) }),
 		bapi.WithIDSource(func() (string, error) {
 			return "id-" + strconv.FormatInt(ids.Add(1), 10), nil
@@ -146,6 +150,7 @@ func newBuilderHarnessWith(t *testing.T, extra []builderOption, configs ...store
 		api:               nil,
 		service:           service,
 		store:             fake,
+		records:           records,
 		configs:           configs,
 		failConfigKind:    "",
 		failConfigErr:     nil,
@@ -704,7 +709,7 @@ func TestBuilderCreateDraftFromPublishedDocument(t *testing.T) {
 					tt.id, recorder.Code, http.StatusNotFound, recorder.Body)
 			}
 
-			if want := "phenix cannot find document " + tt.id; !strings.Contains(recorder.Body.String(), want) {
+			if want := "document " + tt.id + " not found"; !strings.Contains(recorder.Body.String(), want) {
 				t.Errorf("POST /builder/drafts from document %s = %s, want %q", tt.id, recorder.Body, want)
 			}
 		})
@@ -815,6 +820,15 @@ func TestBuilderGetDraft(t *testing.T) {
 	}
 }
 
+// TestNewBuilderDraftResponseWithoutHistory names no snapshot for a draft
+// that has none.
+func TestNewBuilderDraftResponseWithoutHistory(t *testing.T) {
+	got := newBuilderDraftResponse(&bapi.DraftMetadata{ID: "draft-1"})
+	if got.ID != "draft-1" || got.SnapshotID != "" || got.Digest != "" || got.Snapshots != 0 {
+		t.Errorf("newBuilderDraftResponse(no history) = %+v, want draft-1 without a snapshot", got)
+	}
+}
+
 func TestBuilderGetDraftNotFound(t *testing.T) {
 	harness := newBuilderHarness(t)
 
@@ -837,6 +851,21 @@ func TestBuilderGetDraftNotFound(t *testing.T) {
 				t.Errorf("GET %s: status = %d, want %d", tt.path, recorder.Code, http.StatusNotFound)
 			}
 		})
+	}
+
+	const path = "/builder/drafts/id-missing"
+
+	for _, request := range []builderRequest{
+		{method: http.MethodPost, path: path + "/snapshots", body: `{"document":` + string(builderDocument(t, "topo")) + `}`},
+		{method: http.MethodPatch, path: path + "/cursor", body: `{"index":0}`},
+		{method: http.MethodDelete, path: path + "/snapshots/id-1"},
+		{method: http.MethodDelete, path: path},
+	} {
+		request.ifMatch = `"1"`
+
+		if err := builderStatusError(harness.as(builderAlice, nil).do(request), http.StatusNotFound); err != nil {
+			t.Errorf("%s %s: %v", request.method, request.path, err)
+		}
 	}
 }
 
@@ -929,6 +958,16 @@ func TestBuilderSnapshotRoundTrip(t *testing.T) {
 	if diff := cmp.Diff(position{Cursor: 0, Snapshots: 2}, position{moved.Cursor, moved.Snapshots}); diff != "" {
 		t.Errorf("PATCH %s/cursor to index 0 mismatch (-want +got):\n%s", path, diff)
 	}
+
+	// The save is still there to redo, and it is no longer the current one.
+	var redo builderSnapshotDocumentResponse
+
+	harness.doDecode(builderRequest{method: http.MethodGet, path: path + "/snapshots/" + saved.SnapshotID, user: builderAlice},
+		http.StatusOK, &redo)
+
+	if diff := cmp.Diff(current{Current: false, OpID: "op-2"}, current{redo.Snapshot.Current, redo.Snapshot.OpID}); diff != "" {
+		t.Errorf("GET %s/snapshots/%s after the undo mismatch (-want +got):\n%s", path, saved.SnapshotID, diff)
+	}
 }
 
 // TestBuilderDeleteSnapshot deletes a version from a draft's history. The
@@ -1014,6 +1053,7 @@ func TestBuilderCursorRequests(t *testing.T) {
 	}{
 		{name: "neither", body: `{}`, status: http.StatusBadRequest},
 		{name: "both", body: `{"index":0,"snapshotId":"id-2"}`, status: http.StatusBadRequest},
+		{name: "not json", body: `nope`, status: http.StatusBadRequest},
 		{name: "out of range", body: `{"index":9}`, status: http.StatusUnprocessableEntity},
 		{name: "unknown snapshot", body: `{"snapshotId":"nope"}`, status: http.StatusNotFound},
 	}
@@ -1044,6 +1084,28 @@ func TestBuilderCursorRequests(t *testing.T) {
 
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("PUT %s mismatch (-want +got):\n%s", path, diff)
+	}
+}
+
+// TestBuilderSaveRequests refuses a save with no document it can read, and
+// keeps the draft's history.
+func TestBuilderSaveRequests(t *testing.T) {
+	harness := newBuilderHarness(t)
+	draft := harness.createDraft(builderAlice, "topo")
+
+	for name, body := range map[string]string{"missing document": `{"summary":"a"}`, "not json": `nope`} {
+		recorder := harness.do(builderRequest{
+			method: http.MethodPost, path: "/builder/drafts/" + draft.ID + "/snapshots", body: body,
+			user: builderAlice, ifMatch: draft.ETag,
+		})
+
+		if err := builderStatusError(recorder, http.StatusBadRequest); err != nil {
+			t.Errorf("POST /builder/drafts/%s/snapshots (%s): %v", draft.ID, name, err)
+		}
+	}
+
+	if history := mustDraftMeta(t, harness, draft.ID).History; len(history) != 1 {
+		t.Errorf("draft %s after the refused saves has %d snapshots, want 1", draft.ID, len(history))
 	}
 }
 
@@ -1172,10 +1234,7 @@ func TestBuilderPublishedDocumentsRequireCurrentConfigReference(t *testing.T) {
 		t.Fatalf("PutPublishedDocument(current) returned error: %v", err)
 	}
 
-	reference, err := published.Reference().EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference(current) returned error: %v", err)
-	}
+	reference := published.Reference().EncodeReference()
 
 	topology, err := store.NewConfig("Topology/current-topology")
 	if err != nil {
@@ -1234,10 +1293,7 @@ func TestBuilderPublishedDocumentsRequireCurrentConfigReference(t *testing.T) {
 		t.Fatalf("PutPublishedDocument(replacement) returned error: %v", err)
 	}
 
-	replacementReference, err := replacement.Reference().EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference(replacement) returned error: %v", err)
-	}
+	replacementReference := replacement.Reference().EncodeReference()
 
 	topology.Metadata.Annotations[bapi.DocumentAnnotation] = replacementReference
 	harness.configs = append(harness.configs, *topology)
@@ -1302,23 +1358,13 @@ func TestBuilderSchemaRoutes(t *testing.T) {
 	harness.api.Handle("/schemas/{kind}/{version}", weberror.ErrorHandler(GetSchema)).
 		Methods("GET", "OPTIONS")
 
-	want, err := bdoc.SchemaJSON()
-	if err != nil {
-		t.Fatalf("SchemaJSON returned error: %v", err)
-	}
-
-	for path, schema := range map[string]func() ([]byte, error){
+	for path, schema := range map[string]func() []byte{
 		builderSchemaPath:         bdoc.SchemaJSON,
 		builderTemplateSchemaPath: bdoc.TemplateFileSchemaJSON,
 		builderPackageSchemaPath:  bdoc.PackageSchemaJSON,
 		builderLayerSetSchemaPath: bdoc.LayerSetFileSchemaJSON,
 	} {
 		t.Run(path, func(t *testing.T) {
-			served, err := schema()
-			if err != nil {
-				t.Fatalf("the schema of %s: %v", path, err)
-			}
-
 			recorder := harness.as(builderAlice, builderOnlyRole()).do(builderRequest{method: http.MethodGet, path: path})
 			if err := builderStatusError(recorder, http.StatusOK); err != nil {
 				t.Fatalf("GET %s: %v", path, err)
@@ -1329,7 +1375,7 @@ func TestBuilderSchemaRoutes(t *testing.T) {
 			}
 
 			// The exact bytes served to clients.
-			if diff := cmp.Diff(string(served), recorder.Body.String()); diff != "" {
+			if diff := cmp.Diff(string(schema()), recorder.Body.String()); diff != "" {
 				t.Errorf("GET %s schema mismatch (-want +got):\n%s", path, diff)
 			}
 		})
@@ -1340,7 +1386,7 @@ func TestBuilderSchemaRoutes(t *testing.T) {
 		t.Errorf("GET /schemas/topology/v1: status = %d, want %d", other.Code, http.StatusOK)
 	}
 
-	if bytes.Equal(other.Body.Bytes(), want) {
+	if bytes.Equal(other.Body.Bytes(), bdoc.SchemaJSON()) {
 		t.Error("GET /schemas/topology/v1 = the Builder schema, want the generic Topology schema")
 	}
 
@@ -1765,6 +1811,11 @@ func TestBuilderUnreadableDraft(t *testing.T) {
 	bad := harness.createDraft(builderAlice, "bad")
 	harness.damageDraft(bad.ID)
 
+	// No path names a draft of this key, so the listing leaves it out.
+	if _, err := harness.store.CreateRecord(bapi.NamespaceDrafts, "a/b", []byte("not metadata")); err != nil {
+		t.Fatalf("CreateRecord(a/b) returned error: %v", err)
+	}
+
 	var listing struct {
 		Drafts  []builderDraftResponse        `json:"drafts"`
 		Damaged []builderDamagedDraftResponse `json:"damaged"`
@@ -1816,6 +1867,150 @@ func TestBuilderUnreadableDraft(t *testing.T) {
 	}
 }
 
+// TestBuilderStoreFailures answers 500 with fixed words, and writes nothing,
+// when the record store fails at one step of a request.
+func TestBuilderStoreFailures(t *testing.T) {
+	harness := newBuilderHarness(t)
+	published := builderPublish(t, harness, "topo")
+
+	document := bdoc.NewDocument("lab")
+	first := createBuilderPublishDraft(t, harness, document)
+	draft := editBuilderDraft(t, harness, first, document, "aa")
+
+	done := createBuilderPublishDraft(t, harness, bdoc.NewDocument("done"))
+	createDone := `{"mode":"topology","topology":{"name":"done","action":"create"}}`
+	publishBuilderDraft(t, harness, done, createDone, http.StatusOK)
+
+	const createLab = `{"mode":"topology","topology":{"name":"lab","action":"create"}`
+
+	var (
+		path    = "/builder/drafts/" + draft.ID
+		older   = path + "/snapshots/" + first.SnapshotID
+		current = "unable to get the current document of Builder draft " + draft.ID
+		commits = harness.store.Commits()
+		writes  = harness.configWrites
+	)
+
+	for _, tt := range []struct {
+		name    string
+		request builderRequest
+		// read and write are what the store fails, as [builderRecordsDown] takes it.
+		read, write string
+		message     string
+	}{
+		{
+			name: "list the drafts", request: builderRequest{method: http.MethodGet, path: "/builder/drafts"},
+			read: bapi.NamespaceDrafts, message: "unable to list Builder drafts",
+		},
+		{
+			name: "read a draft", request: builderRequest{method: http.MethodGet, path: path},
+			read: bapi.NamespaceContent, message: current,
+		},
+		{
+			name: "read a snapshot", request: builderRequest{method: http.MethodGet, path: older},
+			read:    bapi.NamespaceContent,
+			message: "unable to get snapshot " + first.SnapshotID + " of draft " + draft.ID,
+		},
+		{
+			name: "delete a snapshot", request: builderRequest{method: http.MethodDelete, path: older, ifMatch: draft.ETag},
+			write:   bapi.NamespaceDrafts,
+			message: "unable to delete snapshot " + first.SnapshotID + " of Builder draft " + draft.ID,
+		},
+		{
+			name:    "check a draft before publishing",
+			request: builderRequest{method: http.MethodPost, path: path + "/preflight", body: `{"checks":["apps"]}`},
+			read:    bapi.NamespaceContent, message: current,
+		},
+		{
+			name:    "preview a publication",
+			request: builderRequest{method: http.MethodPost, path: path + "/publish", body: createLab + `,"dryRun":true}`},
+			read:    bapi.NamespaceContent, message: current,
+		},
+		{
+			name: "publish the document it cannot read",
+			request: builderRequest{
+				method: http.MethodPost, path: path + "/publish", body: createLab + "}", ifMatch: draft.ETag,
+			},
+			read: bapi.NamespaceContent, message: current,
+		},
+		{
+			name: "publish the document it cannot store",
+			request: builderRequest{
+				method: http.MethodPost, path: path + "/publish", body: createLab + "}", ifMatch: draft.ETag,
+			},
+			write: bapi.NamespacePublished, message: "unable to store the published Builder document",
+		},
+		{
+			name: "publish again what is published",
+			request: builderRequest{
+				method: http.MethodPost, path: "/builder/drafts/" + done.ID + "/publish", body: createDone, ifMatch: done.ETag,
+			},
+			read: bapi.NamespaceContent, message: "unable to get the current document of Builder draft " + done.ID,
+		},
+		{
+			name: "list the documents", request: builderRequest{method: http.MethodGet, path: "/builder/documents"},
+			read: bapi.NamespacePublished, message: "unable to list Builder documents",
+		},
+		{
+			name: "read a document", request: builderRequest{method: http.MethodGet, path: "/builder/documents/" + published.ID},
+			read: bapi.NamespaceContent, message: "unable to get Builder document " + published.ID,
+		},
+		{
+			name:    "list the layer sets without the default",
+			request: builderRequest{method: http.MethodGet, path: builderLayerSetsRoute},
+			read:    bapi.NamespaceLayerSets + " default", message: "unable to read the default layer set",
+		},
+		{
+			name: "choose the default layer set",
+			request: builderRequest{
+				method: http.MethodPut, path: builderLayerSetsRoute + "/default", body: `{"id":""}`, ifMatch: `"0"`,
+			},
+			read: bapi.NamespaceLayerSets, message: "unable to complete the layer set request",
+		},
+		{
+			name: "add a template",
+			request: builderRequest{
+				method: http.MethodPost, path: builderLibraryPath("/items"),
+				body: `{"templates":[` + builderJSON(t, builderTemplateContentOf("PLC", "")) + `]}`,
+			},
+			write: bapi.NamespaceTemplates, message: "unable to add the templates",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.read != "" {
+				harness.records.beforeRead = builderRecordsDown(tt.read)
+			}
+
+			if tt.write != "" {
+				harness.store.BeforeCreate = builderRecordsDown(tt.write)
+				harness.store.BeforeUpdate = harness.store.BeforeCreate
+			}
+
+			t.Cleanup(func() {
+				harness.records.beforeRead, harness.store.BeforeCreate, harness.store.BeforeUpdate = nil, nil, nil
+			})
+
+			recorder := harness.as(builderAlice, nil).do(tt.request)
+			if err := builderStatusError(recorder, http.StatusInternalServerError); err != nil {
+				t.Fatalf("%s %s: %v", tt.request.method, tt.request.path, err)
+			}
+
+			if got := builderRefusal(t, recorder).Message; got != tt.message {
+				t.Errorf("%s %s: message = %q, want %q", tt.request.method, tt.request.path, got, tt.message)
+			}
+
+			if wait := recorder.Header().Get("Retry-After"); wait != "" {
+				t.Errorf("%s %s: Retry-After = %q, want none", tt.request.method, tt.request.path, wait)
+			}
+		})
+	}
+
+	if got := harness.store.Commits(); got != commits || harness.configWrites != writes {
+		t.Errorf("the failed requests made %d record writes and %d config writes, want none",
+			got-commits, harness.configWrites-writes)
+	}
+}
+
 // TestBuilderDraftLimit refuses a new draft when the server holds the most
 // drafts it may, with the code and a message that says what to do, and lists
 // the limit.
@@ -1843,7 +2038,7 @@ func TestBuilderDraftLimit(t *testing.T) {
 		t.Errorf("POST /builder/drafts past the limit: code = %q, want %q", refusal.Code, bdoc.CodeDraftLimit)
 	}
 
-	if want := "Clean up in the Builder settings"; !strings.Contains(refusal.Message, want) {
+	if want := "Clean up in Builder Settings"; !strings.Contains(refusal.Message, want) {
 		t.Errorf("POST /builder/drafts past the limit: message = %q, want it to name %q", refusal.Message, want)
 	}
 
@@ -2215,8 +2410,7 @@ func TestBuilderWriteJSON(t *testing.T) {
 }
 
 func TestBuilderSchemaHandlerFailures(t *testing.T) {
-	schemaErr := errors.New("injected schema failure")
-	handler := builderSchemaHandler("Test", "test schema", func() ([]byte, error) { return nil, schemaErr })
+	handler := builderSchemaHandler("Test", "test schema", func() []byte { return []byte("{}") })
 
 	tests := []struct {
 		name   string
@@ -2225,7 +2419,6 @@ func TestBuilderSchemaHandlerFailures(t *testing.T) {
 	}{
 		{name: "not a Builder user", req: builderRequestAs(builderAlice, builderConfigsOnlyRole()), status: http.StatusForbidden},
 		{name: "no identity", req: builderRequestAs("", nil), status: http.StatusForbidden},
-		{name: "the schema fails to build", req: builderRequestAs(builderAlice, builderOnlyRole()), status: http.StatusInternalServerError},
 	}
 
 	for _, tt := range tests {
@@ -2267,6 +2460,40 @@ func TestBuilderPath(t *testing.T) {
 	for _, tt := range tests {
 		if got := builderPath(tt.path); got != tt.want {
 			t.Errorf("builderPath(%q) = %t, want %t", tt.path, got, tt.want)
+		}
+	}
+}
+
+// TestBuilderRoutesOnAPlainRouter answers as net/http does what the Builder
+// does not, on a router that has no handlers for it.
+func TestBuilderRoutesOnAPlainRouter(t *testing.T) {
+	router := mux.NewRouter()
+	router.HandleFunc("/health", func(http.ResponseWriter, *http.Request) {}).Methods(http.MethodGet)
+
+	if err := registerBuilderRoutes(router, withBuilderService(newBuilderHarness(t).service)); err != nil {
+		t.Fatalf("registerBuilderRoutes returned error: %v", err)
+	}
+
+	type answer struct {
+		Status       int
+		CacheControl string
+	}
+
+	for _, tt := range []struct {
+		method, path string
+		want         answer
+	}{
+		{http.MethodGet, "/health", answer{Status: http.StatusOK}},
+		{http.MethodPost, "/health", answer{Status: http.StatusMethodNotAllowed}},
+		{http.MethodGet, "/api/v1/builder/no-such-route", answer{Status: http.StatusNotFound}},
+		{http.MethodOptions, "/api/v1/builder/no-such-route", answer{Status: http.StatusNotFound}},
+	} {
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, httptest.NewRequest(tt.method, tt.path, nil))
+
+		got := answer{Status: recorder.Code, CacheControl: recorder.Header().Get("Cache-Control")}
+		if got != tt.want {
+			t.Errorf("%s %s = %+v, want %+v", tt.method, tt.path, got, tt.want)
 		}
 	}
 }

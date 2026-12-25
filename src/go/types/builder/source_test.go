@@ -247,13 +247,13 @@ func TestFromConfigLeavesOutAnnotationsPastTheBounds(t *testing.T) {
 	var found string
 
 	for _, warning := range warnings {
-		if strings.Contains(warning, "did not keep") {
+		if strings.Contains(warning, "that the diagram does not keep") {
 			found = warning
 		}
 	}
 
 	for _, part := range []string{
-		`annotations " ", "a-large", "bad\nkey", "kkkk`, `"n100" and 3 more of the source config.`,
+		`annotations " ", "a-large", "bad\nkey", "kkkk`, `"n100" and 3 more that the diagram does not keep.`,
 		"at most 100 annotations of 256 KiB in all",
 	} {
 		if !strings.Contains(found, part) {
@@ -413,7 +413,7 @@ func TestFromExperimentListsStoredScenario(t *testing.T) {
 // TestFromExperimentWarnsOfScenarioNotStored checks that an experiment whose scenario is not a
 // stored Scenario config it may list, or cannot be looked up, lists none and says so.
 func TestFromExperimentWarnsOfScenarioNotStored(t *testing.T) {
-	const want = `the experiment's scenario "builder-scenario" is not a stored Scenario config. The Builder did not attach it`
+	const want = `the experiment's scenario "builder-scenario" is not a stored Scenario config, so the diagram does not list it`
 
 	var asked []string
 
@@ -439,6 +439,23 @@ func TestFromExperimentWarnsOfScenarioNotStored(t *testing.T) {
 	}
 }
 
+// TestFromConfigNamesEachAnnotationItLeavesOut lists the keys of a few
+// annotations in full, with no count of more.
+func TestFromConfigNamesEachAnnotationItLeavesOut(t *testing.T) {
+	config := loadConfig(t, "topology.json")
+	config.Metadata.Annotations = store.Annotations{" ": "blank key", "bad\nkey": "control character", "topology": "kept"}
+
+	doc, warnings := documentFromConfig(t, config)
+
+	if diff := cmp.Diff(map[string]string{"topology": "kept"}, doc.Source.Annotations); diff != "" {
+		t.Errorf("FromConfig annotations mismatch (-want +got):\n%s", diff)
+	}
+
+	if want := `the source config has annotations " " and "bad\nkey" that the diagram does not keep.`; !containsSubstring(warnings, want) {
+		t.Errorf("FromConfig warnings = %q, want one containing %q", warnings, want)
+	}
+}
+
 // TestFromExperimentScenarioLookups checks which scenario names generation
 // looks up: only a config name, and only for an experiment that names one.
 func TestFromExperimentScenarioLookups(t *testing.T) {
@@ -449,11 +466,11 @@ func TestFromExperimentScenarioLookups(t *testing.T) {
 	}{
 		"a name that is not a config name": {
 			annotation: "two words",
-			warning:    `the experiment's scenario "two words" is not a stored Scenario config. The Builder did not attach it`,
+			warning:    `the experiment's scenario "two words" is not a stored Scenario config, so the diagram does not list it`,
 		},
 		"scenario content and no name": {
 			annotation: "",
-			warning:    "the experiment's scenario is not a stored Scenario config. The Builder did not attach it",
+			warning:    "the experiment's scenario is not a stored Scenario config, so the diagram does not list it",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -531,5 +548,11 @@ func TestSourceDigestOfMapsOfAnyKeys(t *testing.T) {
 
 	if got, err := builder.SourceDigest(config); err != nil || got != want {
 		t.Errorf("SourceDigest(any keys) = %q, %v, want %q", got, err, want)
+	}
+
+	config.Spec["extra"] = map[any]any{"outer": map[any]any{1: "x"}}
+
+	if got, err := builder.SourceDigest(config); err == nil {
+		t.Errorf("SourceDigest(a key that is not text) = %q, nil, want an error", got)
 	}
 }

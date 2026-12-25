@@ -66,14 +66,14 @@
             "
             data-testid="template-description" />
           <p id="template-description-hint" class="builder-hint">
-            The Nodes &amp; Templates section shows this text as a tooltip. The
-            template does not copy it to the node.
+            Shown as a tooltip under Templates. Nodes made from the template do
+            not get it.
           </p>
         </div>
       </form>
 
       <div class="builder-template-editor__fields">
-        <h3 id="template-fields-title">Node fields</h3>
+        <h3 id="template-fields-title">Node Fields</h3>
         <builder-inspector
           ref="inspector"
           :host="host"
@@ -166,20 +166,20 @@
   // marks a template of the library, not of the open diagram.
   const MODES = {
     'diagram-new': {
-      title: () => 'New device template',
+      title: () => 'New Device Template',
       save: 'Save to diagram',
     },
     'diagram-edit': {
-      title: (template) => `Edit template ${template.name}`,
+      title: (template) => `Edit Template ${template.name}`,
       save: 'Save',
     },
     'library-new': {
-      title: () => 'New library template',
+      title: () => 'New Library Template',
       save: 'Save to library',
       library: true,
     },
     'library-edit': {
-      title: (template) => `Edit template ${template.name}`,
+      title: (template) => `Edit Template ${template.name}`,
       save: 'Save',
       library: true,
     },
@@ -192,7 +192,7 @@
   };
 
   const CHANGED_ELSEWHERE =
-    'This template changed after you opened it, by another user or in another window. To replace that version, select Save again. To keep it, select Cancel. Then open the template again.';
+    'This template changed after you opened it. To replace that change, select Save again. To keep it, select Cancel and open the template again.';
 </script>
 
 <script setup>
@@ -511,7 +511,7 @@
 
     if (!saved) {
       await fail(
-        'Could not save the template. The Builder cannot change the diagram now.',
+        'Could not save the template. The diagram cannot be changed now.',
       );
 
       return;

@@ -247,7 +247,7 @@ func builderNotAllowed(actor builderActor, action string) *weberror.WebError {
 // builderNotFound returns the 404 for a missing resource, and for a config
 // the caller may not read. Thus the client cannot tell the two apart.
 func builderNotFound(kind, name string) *weberror.WebError {
-	return weberror.NewWebError(nil, "phenix cannot find %s %s", kind, name).
+	return weberror.NewWebError(nil, "%s %s not found", kind, name).
 		SetStatus(http.StatusNotFound)
 }
 
@@ -377,7 +377,7 @@ func builderWarnCleanup(w http.ResponseWriter, err error, operation, user string
 
 	w.Header().Add(
 		"Warning",
-		fmt.Sprintf("199 phenix %q", operation+" succeeded, but phenix could not remove the superseded content"),
+		fmt.Sprintf("199 phenix %q", operation+" succeeded, but the server could not remove the superseded content"),
 	)
 }
 
@@ -434,11 +434,16 @@ func builderDecode(w http.ResponseWriter, r *http.Request, target any) error {
 // builderDecodeLimit is [builderDecode] for bodies of at most limit
 // bytes.
 func builderDecodeLimit(w http.ResponseWriter, r *http.Request, target any, limit int64) error {
-	err := putil.DecodeJSONStrict(http.MaxBytesReader(w, r.Body, limit), target)
-	if err == nil {
-		return nil
+	if err := putil.DecodeJSONStrict(http.MaxBytesReader(w, r.Body, limit), target); err != nil {
+		return builderBodyRefusal(err, limit)
 	}
 
+	return nil
+}
+
+// builderBodyRefusal returns the refusal of a body that did not decode with
+// err, for bodies of at most limit bytes.
+func builderBodyRefusal(err error, limit int64) *weberror.WebError {
 	var tooLarge *http.MaxBytesError
 
 	switch {
@@ -563,9 +568,7 @@ func builderMethodNotAllowed(router *mux.Router, other http.Handler) http.Handle
 			return
 		}
 
-		if allowed := builderAllowedMethods(router, r); len(allowed) > 0 {
-			w.Header().Set("Allow", strings.Join(allowed, ", "))
-		}
+		w.Header().Set("Allow", strings.Join(builderAllowedMethods(router, r), ", "))
 
 		refusal := weberror.NewWebError(nil, "this path does not allow the %s method", r.Method).
 			WithCode(weberror.Code(bdoc.CodeRequestMethodNotAllowed))
@@ -662,7 +665,7 @@ func (b *builderAPI) routes(router *mux.Router) {
 func (b *builderAPI) schemaRoutes(router *mux.Router) {
 	schemas := []struct {
 		path, handler, name string
-		schema              func() ([]byte, error)
+		schema              func() []byte
 	}{
 		{builderSchemaPath, "BuilderGetSchema", "Builder schema", bdoc.SchemaJSON},
 		{builderTemplateSchemaPath, "BuilderGetTemplateSchema", "schema of Builder template files", bdoc.TemplateFileSchemaJSON},
@@ -678,7 +681,7 @@ func (b *builderAPI) schemaRoutes(router *mux.Router) {
 
 // builderSchemaHandler returns the handler of a GET route that sends the
 // JSON Schema that schema builds. name is the schema's name in messages.
-func builderSchemaHandler(handler, name string, schema func() ([]byte, error)) func(http.ResponseWriter, *http.Request) error {
+func builderSchemaHandler(handler, name string, schema func() []byte) func(http.ResponseWriter, *http.Request) error {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		plog.Debug(plog.TypeSystem, "HTTP handler called", "handler", handler)
 
@@ -686,15 +689,9 @@ func builderSchemaHandler(handler, name string, schema func() ([]byte, error)) f
 			return err
 		}
 
-		body, err := schema()
-		if err != nil {
-			return weberror.NewWebError(err, "unable to build the %s", name).
-				SetStatus(http.StatusInternalServerError)
-		}
-
 		w.Header().Set("Content-Type", mimeJSON)
 
-		_, _ = w.Write(body)
+		_, _ = w.Write(schema())
 
 		return nil
 	}
@@ -833,7 +830,7 @@ func (b *builderAPI) namedDraft(ctx context.Context, draftID string, damaged boo
 	switch {
 	case err == nil:
 		return meta, nil
-	case errors.Is(err, bapi.ErrNotFound), errors.Is(err, bapi.ErrInvalid):
+	case errors.Is(err, bapi.ErrNotFound):
 		return nil, builderNotFound("draft", draftID)
 	}
 

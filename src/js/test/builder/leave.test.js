@@ -293,7 +293,7 @@ describe('saves in the background', () => {
       api,
       store: device,
       actor: 'alice',
-      isOnline: () => online,
+      isOnline: typeof online === 'function' ? online : () => online,
       setTimeout: () => 0,
       clearTimeout: () => {},
     });
@@ -352,6 +352,72 @@ describe('saves in the background', () => {
     expect(seen.said).toEqual(['Saved your changes to Lab.']);
     expect(seen.saved).toBe(1);
     expect(background.pending()).toBe(0);
+
+    // The draft opens again after its saves are done.
+    await background.release('d1');
+    expect(seen.cards).toEqual({});
+  });
+
+  test('are sent again on request, and copied as the page closes', async () => {
+    let online = false;
+    const { queue, api } = await editedQueue({ online: () => online });
+    const { background, seen } = saves();
+
+    await queue.commit({ id: 'c1', label: 'one', snapshot: doc });
+    background.take(queue, { id: 'd1', name: 'Lab' });
+    expect(background.keepForUnload()).toBe(true);
+
+    // An edit that the local store does not hold, and a copy that does not
+    // fit: some may be lost.
+    queue.keepForUnload = () => false;
+    expect(background.keepForUnload()).toBe(false);
+
+    online = true;
+    await background.flush();
+    expect(api.appendSnapshot).toHaveBeenCalledOnce();
+    expect(seen.cards.d1.kind).toBe('saved');
+  });
+
+  test('a draft closed before its queue was ready shows what the queue says', () => {
+    const { background, seen } = saves();
+    const queue = {
+      record: null,
+      state: { status: 'saving', pending: 0 },
+      observe() {},
+    };
+
+    expect(queueBusy(queue)).toBe(true);
+    background.take(queue, { id: 'd1', name: 'Lab' });
+    expect(seen.cards.d1).toEqual({
+      kind: 'saving',
+      text: 'Saving…',
+      pending: 0,
+    });
+  });
+
+  test('say once when they stall and when they go on', async () => {
+    const { background, seen } = saves();
+    let tell;
+
+    background.take(
+      {
+        record: { queue: [{}] },
+        state: { status: 'saving' },
+        observe({ onState }) {
+          tell = (state) => onState({ pending: 1, ...state });
+        },
+      },
+      { id: 'd1', name: 'Lab' },
+    );
+
+    tell({ status: 'offline' });
+    tell({ status: 'offline' });
+    tell({ status: 'saving' });
+    tell({ status: 'idle', heldForTabs: true });
+    expect(seen.said).toEqual([
+      'Could not save your changes to Lab yet. Saving retries automatically.',
+      'Your changes to Lab are not saved yet: another tab has changes to it too.',
+    ]);
   });
 
   test('the card counts down as each change is saved', async () => {
@@ -410,7 +476,7 @@ describe('saves in the background', () => {
     background.take(queue, { id: 'd1', name: 'Lab' });
     expect(seen.cards.d1).toEqual({
       kind: 'retrying',
-      text: 'Offline: 1 change kept on this device. Saving retries automatically.',
+      text: 'Offline: 1 change kept in this browser. Saving retries automatically.',
       pending: 1,
     });
 
@@ -484,7 +550,7 @@ describe('saves in the background', () => {
     });
     expect(card({ status: 'error', retryable: false })).toMatchObject({
       kind: 'stopped',
-      text: 'Not saved: 2 changes kept on this device. Open the draft to see why.',
+      text: 'Not saved: 2 changes kept in this browser. Open the draft to see why.',
     });
     expect(backgroundSaveAnnouncement('stopped', 'Lab')).toBe(
       'Could not save your changes to Lab. Open it to see why.',
@@ -499,6 +565,10 @@ describe('saves in the background', () => {
       kind: 'waiting',
       stop: false,
     });
+    // Held for another tab with nothing of its own left to send.
+    expect(
+      card({ status: 'idle', heldForTabs: true, pending: 0 }),
+    ).toMatchObject({ kind: 'saved', stop: true });
     expect(card({ status: 'saved', pending: 0 })).toMatchObject({
       kind: 'saved',
       stop: true,
@@ -583,10 +653,10 @@ describe('what leaving, Publish and Download say', () => {
     expect(
       unappliedText({
         title: 'Device alpha',
-        fields: ['Memory', 'MAC address (Interface 1)'],
+        fields: ['Memory', 'MAC Address (Interface 1)'],
       }),
     ).toBe(
-      'Your changes to Device alpha in the Inspector cannot be saved until you fix Memory and MAC address (Interface 1).',
+      'Your changes to Device alpha in the Inspector cannot be saved until you fix Memory and MAC Address (Interface 1).',
     );
   });
 
@@ -594,10 +664,10 @@ describe('what leaving, Publish and Download say', () => {
     const unapplied = { title: 'Device alpha', fields: ['Memory'] };
 
     expect(unappliedBlock(unapplied, 'published')).toBe(
-      'Your changes to Device alpha in the Inspector cannot be published until you fix Memory. Fix or cancel them first.',
+      'Your changes to Device alpha in the Inspector cannot be published. Fix Memory, or cancel the changes.',
     );
     expect(unappliedBlock(unapplied, 'downloaded')).toBe(
-      'Your changes to Device alpha in the Inspector cannot be downloaded until you fix Memory. Fix or cancel them first.',
+      'Your changes to Device alpha in the Inspector cannot be downloaded. Fix Memory, or cancel the changes.',
     );
   });
 });
@@ -641,15 +711,15 @@ describe('Publish and Download with edits the Inspector cannot apply', () => {
   test('Download says what blocks it, and saves no file', async () => {
     const html = await renderDialog(DownloadDialog, { unapplied });
     const formats = tags(html, 'button').filter((tag) =>
-      /data-testid="download-(json|yaml|topology-yaml|png|svg|drawio|gexf)"/.test(
+      /data-testid="download-(json|yaml|topology-yaml|png|svg|drawio|gexf|mermaid)"/.test(
         tag,
       ),
     );
 
-    expect(html).toContain('>Download diagram</h2>');
+    expect(html).toContain('>Download Diagram</h2>');
     expect(html).toContain('aria-describedby="download-unapplied"');
     expect(html).toContain(unappliedBlock(unapplied, 'downloaded'));
-    expect(formats).toHaveLength(7);
+    expect(formats).toHaveLength(8);
     expect(formats.filter((tag) => !/\sdisabled\b/.test(tag))).toEqual([]);
   });
 
@@ -697,7 +767,7 @@ describe('the History dialog', () => {
     const html = await renderDialog(HistoryDialog, {}, (store) => {
       store.serverHistory = history;
     });
-    const names = cells(html).map((row) => row[1]);
+    const names = cells(html).map((row) => row[2]);
 
     expect(names).toHaveLength(3);
     expect(names[1]).toBe('Saved unapplied changes to Device alpha, Automatic');
@@ -707,7 +777,7 @@ describe('the History dialog', () => {
     expect(html).toContain('data-testid="history-automatic-hint"');
   });
 
-  test('is a table of number, name, date and user, newest first, with actions named for their row', async () => {
+  test('is a table of number, name, date and user, newest first, with a tick and actions named for their row', async () => {
     const html = await renderDialog(HistoryDialog, {}, (store) => {
       store.serverHistory = history.map((entry, index) => ({
         ...entry,
@@ -724,13 +794,21 @@ describe('the History dialog', () => {
     expect(tags(html, 'h2')[0]).toContain('id="history-dialog-title"');
     expect(html).toMatch(/<h2 id="history-dialog-title"[^>]*>Draft History</);
     expect(table).toContain('aria-labelledby="history-dialog-title"');
-    expect(headers).toEqual(['# Number', 'Name', 'Date', 'User', 'Actions']);
+    expect(headers).toEqual([
+      'Compare',
+      '# Number',
+      'Name',
+      'Date',
+      'User',
+      'Actions',
+    ]);
+    expect(rows[2][0]).toMatch(/^Compare Draft created, /);
     // Numbered from the oldest, which is the draft as created.
-    expect(rows.map((row) => row[0])).toEqual(['3', '2', '1']);
-    expect(rows[2][1]).toBe('Draft created');
-    expect(rows[0][1]).toBe('Applied changes to Device alpha');
-    expect(rows[1][1]).toMatch(/, Current$/);
-    expect(rows.map((row) => row[3])).toEqual(['bob', 'alice', 'alice']);
+    expect(rows.map((row) => row[1])).toEqual(['3', '2', '1']);
+    expect(rows[2][2]).toBe('Draft created');
+    expect(rows[0][2]).toBe('Applied changes to Device alpha');
+    expect(rows[1][2]).toMatch(/, Current$/);
+    expect(rows.map((row) => row[4])).toEqual(['bob', 'alice', 'alice']);
     expect(html).toContain('<time datetime="2026-09-27T10:02:00Z"');
 
     // The name restores too, from a click: the row's Restore is the
@@ -765,7 +843,7 @@ describe('the History dialog', () => {
     expect(restore[1]).toContain('aria-disabled="true"');
     expect(restore[1]).toContain('aria-describedby="history-current-restore"');
     expect(html).toMatch(
-      /id="history-current-restore" hidden[^>]*>\s*This is the current version\.\s*</,
+      /id="history-current-restore" hidden[^>]*>\s*This is the current snapshot\.\s*</,
     );
     expect(remove[2]).toMatch(/aria-label="Delete Draft created, [^"]+"/);
     expect(remove[2]).not.toContain('aria-disabled');
@@ -786,7 +864,7 @@ describe('the History dialog', () => {
     expect(html).not.toContain('history-restore');
     expect(html).not.toContain('history-delete');
     expect(tags(html, 'button').join('')).not.toContain('history-name');
-    expect(cells(html)[0]).toHaveLength(4);
+    expect(cells(html)[0]).toHaveLength(5);
   });
 
   test('says nothing of them when none are listed', async () => {

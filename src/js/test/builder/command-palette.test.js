@@ -12,8 +12,9 @@ import {
   setPlatform,
   setShortcut,
 } from '@/builder/keymap.js';
-import { RECENT_STORAGE_KEY } from '@/builder/recent.js';
+import { RECENT_STORAGE_KEY, rememberCommand } from '@/builder/recent.js';
 import { COUNT_DELAY_MS } from '@/builder/announce.js';
+import { addNode, createDocument } from '@/builder/model.js';
 
 import { context } from './command-context.js';
 import { memoryStorage } from '../helpers/storage.js';
@@ -107,7 +108,7 @@ describe('the command palette', () => {
       'Selection',
       'Structure',
       'Add',
-      'Go to',
+      'Go To',
       'View',
       'Draft',
     ]);
@@ -385,7 +386,7 @@ describe('the command palette', () => {
     const { wrapper, field, opener, ctx } = open({ view: { editing: false } });
 
     expect(field.attributes('placeholder')).toBe(
-      'Type a command or a draft name',
+      'Search commands and draft names',
     );
     opener.remove();
     await press(field, 'Escape');
@@ -423,6 +424,71 @@ describe('the command palette', () => {
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 
+  test('with no match, no key moves or runs anything', async () => {
+    const { wrapper, field } = open();
+
+    await field.setValue('@zqxj');
+    expect(titles(wrapper)).toEqual([]);
+    for (const key of ['ArrowDown', 'PageDown', 'Enter']) {
+      await press(field, key);
+    }
+    await flushPromises();
+
+    expect(field.attributes('aria-activedescendant')).toBeUndefined();
+    expect(wrapper.emitted('close')).toBeUndefined();
+    expect(said(wrapper)).toBe('');
+  });
+
+  test('a list with nothing in it gives a tip only where one helps', async () => {
+    const empty = async (doc, text) => {
+      const { wrapper, field } = open({ store: { doc } });
+
+      await field.setValue(text);
+
+      const lines = wrapper
+        .get('[data-testid="command-palette-empty"]')
+        .findAll('p');
+
+      wrapper.unmount();
+
+      return lines.length;
+    };
+
+    // No node has the name, or there is no node.
+    expect(await empty(sampleDocument().doc, '@no such node')).toBe(2);
+    expect(await empty(createDocument({ name: 'Empty' }), '@')).toBe(1);
+  });
+
+  test('a pointer at rest does not take the highlight back from the keys', async () => {
+    const { wrapper, field } = open({ store: { canUndo: true } });
+    const [first, second, third] = titles(wrapper);
+    const at = (x) =>
+      wrapper
+        .findAll('[role="option"]')[1]
+        .trigger('mousemove', { clientX: x, clientY: 10 });
+
+    expect(highlighted(wrapper)).toBe(first);
+    await at(10);
+    expect(highlighted(wrapper)).toBe(second);
+    await press(field, 'ArrowDown');
+    expect(highlighted(wrapper)).toBe(third);
+    // The list moved under it.
+    await at(10);
+    expect(highlighted(wrapper)).toBe(third);
+    await at(11);
+    expect(highlighted(wrapper)).toBe(second);
+  });
+
+  test('asks to close once', async () => {
+    const { wrapper } = open();
+    const { element } = wrapper.get('button[aria-label="Close dialog"]');
+
+    element.click();
+    element.click();
+
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
   test('Enter during composition chooses nothing', async () => {
     const { wrapper, ctx, field } = open({ store: { canUndo: true } });
 
@@ -432,6 +498,292 @@ describe('the command palette', () => {
 
     expect(wrapper.emitted('close')).toBeUndefined();
     expect(ctx.store.undo).not.toHaveBeenCalled();
+  });
+});
+
+describe('several nodes in the palette', () => {
+  const option = (wrapper, title) =>
+    wrapper
+      .findAll('[role="option"]')
+      .find(
+        (entry) =>
+          entry.get('.builder-command-palette__title').text() === title,
+      );
+
+  // The sample with pump-1, pump-2 and so on.
+  function pumps(size) {
+    let { doc } = sampleDocument();
+    const ids = [];
+
+    for (let i = 1; i <= size; i += 1) {
+      const added = addNode(doc, {
+        kind: 'device',
+        hostname: `pump-${i}`,
+        position: { x: 0, y: i * 100 },
+      });
+
+      doc = added.doc;
+      ids.push(added.node.id);
+    }
+
+    return { doc, ids };
+  }
+
+  // Whether an option shows a check, after checking that its name says so
+  // too.
+  function checked(entry) {
+    const shows = entry.find('.builder-icon--check').exists();
+
+    expect(entry.attributes('aria-label').endsWith(', selected')).toBe(shows);
+
+    return shows;
+  }
+
+  test('a choice of another command has no check, also for a selected node', async () => {
+    const { alpha, doc } = sampleDocument();
+    const { wrapper } = open({
+      store: { doc, selection: { nodes: [alpha.id], edges: [] } },
+      request: { command: 'structure.connect' },
+    });
+
+    await flushPromises();
+    expect(checked(option(wrapper, 'alpha'))).toBe(false);
+  });
+
+  test('a selected node has a check, which follows Shift+Enter', async () => {
+    const { wrapper, field } = open({ request: { query: '@' } });
+    const state = () =>
+      ['EXP', 'alpha', 'bravo'].map((title) => checked(option(wrapper, title)));
+
+    await flushPromises();
+    expect(state()).toEqual([false, false, false]);
+
+    await press(field, 'ArrowDown');
+    await press(field, 'Enter', { shiftKey: true });
+    expect(state()).toEqual([false, true, false]);
+    // The highlight is still what aria-selected says.
+    await press(field, 'ArrowDown');
+    expect(highlighted(wrapper)).toBe('bravo');
+    expect(option(wrapper, 'alpha').attributes('aria-selected')).toBe('false');
+
+    // A command search lists nodes too, and marks them in the same way.
+    await field.setValue('alpha');
+    expect(checked(option(wrapper, 'alpha'))).toBe(true);
+    await option(wrapper, 'alpha').trigger('click', { shiftKey: true });
+    expect(checked(option(wrapper, 'alpha'))).toBe(false);
+  });
+
+  test('a search starts on the best node, below Select all, which Up reaches', async () => {
+    const { doc } = pumps(3);
+    const { wrapper, field } = open({ store: { doc } });
+
+    await field.setValue('@pump');
+    expect(titles(wrapper)).toEqual([
+      'Select all 3 matches',
+      'pump-1',
+      'pump-2',
+      'pump-3',
+    ]);
+    expect(highlighted(wrapper)).toBe('pump-1');
+
+    await press(field, 'ArrowUp');
+    expect(highlighted(wrapper)).toBe('Select all 3 matches');
+    await press(field, 'PageDown');
+    expect(highlighted(wrapper)).toBe('pump-1');
+  });
+
+  test('Enter goes to the best node, not to Select all', async () => {
+    const { doc, ids } = pumps(3);
+    const { ctx, field } = open({ store: { doc } });
+
+    await field.setValue('@pump');
+    await press(field, 'Enter');
+    await flushPromises();
+    expect(ctx.store.selection.nodes).toEqual([ids[0]]);
+  });
+
+  test('Select all selects every match, also those that do not show', async () => {
+    vi.useFakeTimers();
+    const { doc, ids } = pumps(60);
+    const { wrapper, ctx, field } = open({ store: { doc } });
+
+    await field.setValue('@pump');
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(51);
+    expect(wrapper.get('.builder-command-palette__more').text()).toBe(
+      'Showing 50 of 60 nodes. Enter more text to narrow the list.',
+    );
+    expect(await countAfterPause(wrapper)).toBe('60 nodes');
+
+    await press(field, 'ArrowUp');
+    await press(field, 'Enter');
+    await vi.runAllTimersAsync();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+    expect([...ctx.store.selection.nodes].sort()).toEqual([...ids].sort());
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selected 60 nodes',
+    );
+    // A search is not a recent command.
+    expect(localStorage.getItem(RECENT_STORAGE_KEY)).toBeNull();
+  });
+
+  test('Shift+Enter on Select all adds the matches and stays open', async () => {
+    const { doc, ids } = pumps(60);
+    const other = doc.nodes[0].id;
+    const { wrapper, ctx, field } = open({
+      store: { doc, selection: { nodes: [other, ids[0]], edges: [] } },
+    });
+
+    await field.setValue('@pump');
+    await press(field, 'ArrowUp');
+    await press(field, 'Enter', { shiftKey: true });
+    expect(wrapper.emitted('close')).toBeUndefined();
+    expect(said(wrapper)).toBe(
+      'Added 59 nodes to the selection, 61 items selected.',
+    );
+    expect([...ctx.store.selection.nodes].sort()).toEqual(
+      [other, ...ids].sort(),
+    );
+    expect(checked(option(wrapper, 'pump-2'))).toBe(true);
+    expect(highlighted(wrapper)).toBe('Select all 60 matches');
+  });
+});
+
+describe('labels in the palette', () => {
+  // The sample with a third device. alpha and bravo have the role plc, and
+  // charlie has the role hmi.
+  function labelled() {
+    const sample = sampleDocument();
+    const added = addNode(sample.doc, {
+      kind: 'device',
+      hostname: 'charlie',
+      position: { x: 400, y: 400 },
+    });
+    const roles = {
+      [sample.alpha.id]: 'plc',
+      [sample.bravo.id]: 'plc',
+      [added.node.id]: 'hmi',
+    };
+
+    return {
+      ...sample,
+      charlie: added.node,
+      doc: {
+        ...added.doc,
+        nodes: added.doc.nodes.map((node) =>
+          roles[node.id]
+            ? {
+                ...node,
+                device: {
+                  ...node.device,
+                  spec: {
+                    ...node.device.spec,
+                    labels: { role: roles[node.id] },
+                  },
+                },
+              }
+            : node,
+        ),
+      },
+    };
+  }
+
+  test('Enter on the command asks for a label, and Enter on a label selects its devices', async () => {
+    const { doc, alpha, bravo } = labelled();
+    const { wrapper, ctx, field } = open({ store: { doc } });
+
+    await field.setValue('tag');
+    expect(highlighted(wrapper)).toBe('Select devices with label');
+    await press(field, 'Enter');
+    expect(field.element.value).toBe('l:');
+    expect(wrapper.get('[role="listbox"]').attributes('aria-label')).toBe(
+      'Labels',
+    );
+    expect(titles(wrapper)).toEqual(['role', 'role=hmi', 'role=plc']);
+
+    await field.setValue('l:plc');
+    await press(field, 'Enter');
+    await flushPromises();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+    expect(ctx.store.selection).toEqual({
+      nodes: [alpha.id, bravo.id],
+      edges: [],
+    });
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selected 2 devices with label role=plc',
+    );
+  });
+
+  test('Shift+Enter on a recent label adds its devices, as it does under l:', async () => {
+    const { doc, alpha, charlie } = labelled();
+
+    rememberCommand('selection.label', ['label:role=hmi']);
+
+    const { wrapper, ctx } = open({
+      store: { doc, selection: { nodes: [alpha.id], edges: [] } },
+    });
+    const at = titles(wrapper).indexOf('Select devices with label › role=hmi');
+
+    await wrapper
+      .findAll('[role="option"]')
+      [at].trigger('click', { shiftKey: true });
+
+    expect(ctx.store.selection.nodes).toEqual([alpha.id, charlie.id]);
+    expect(wrapper.emitted('close')).toBeUndefined();
+  });
+
+  test('a chosen label is a recent command', async () => {
+    const { doc, charlie } = labelled();
+    const first = open({ store: { doc }, request: { query: 'l:hmi' } });
+
+    await flushPromises();
+    await press(first.field, 'Enter');
+    await flushPromises();
+    first.wrapper.unmount();
+
+    const second = open({ store: { doc } });
+
+    expect(titles(second.wrapper)[0]).toBe(
+      'Select devices with label › role=hmi',
+    );
+    await press(second.field, 'Enter');
+    await flushPromises();
+    expect(second.wrapper.emitted('close')).toHaveLength(1);
+    expect(second.ctx.store.selection.nodes).toEqual([charlie.id]);
+  });
+
+  test('Shift+Enter adds the devices of a label, removes none, and stays open', async () => {
+    const { doc, alpha, bravo, charlie, edge } = labelled();
+    const { wrapper, ctx, field } = open({
+      store: { doc, selection: { nodes: [alpha.id], edges: [edge.id] } },
+      request: { query: 'l:plc' },
+    });
+
+    await flushPromises();
+    await press(field, 'Enter', { shiftKey: true });
+    expect(ctx.store.selection).toEqual({
+      nodes: [alpha.id, bravo.id],
+      edges: [edge.id],
+    });
+    expect(said(wrapper)).toBe(
+      'Added 1 device to the selection, 3 items selected.',
+    );
+
+    // Again: nothing is removed.
+    await press(field, 'Enter', { shiftKey: true });
+    expect(ctx.store.selection.nodes).toEqual([alpha.id, bravo.id]);
+    expect(said(wrapper)).toBe('2 devices already selected, 3 items selected.');
+
+    await field.setValue('l:hmi');
+    await wrapper.get('[role="option"]').trigger('click', { shiftKey: true });
+    expect(ctx.store.selection.nodes).toEqual([alpha.id, bravo.id, charlie.id]);
+    expect(wrapper.emitted('close')).toBeUndefined();
+    expect(ctx.store.announce).not.toHaveBeenCalled();
+
+    await press(field, 'Escape');
+    wrapper.unmount();
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selected alpha, bravo, charlie and 1 connection.',
+    );
   });
 });
 
@@ -446,7 +798,16 @@ describe('the name of an option', () => {
       const { wrapper, field } = open();
       let checked = 0;
 
-      for (const query of ['', 'undo', 'group', 'zoom', '@', '#', 'alp']) {
+      for (const query of [
+        '',
+        'undo',
+        'group',
+        'zoom',
+        '@',
+        '@a',
+        '#',
+        'alp',
+      ]) {
         await field.setValue(query);
 
         for (const option of wrapper.findAll('[role="option"]')) {

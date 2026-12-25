@@ -8,18 +8,17 @@
     <form novalidate @submit.prevent="submit">
       <p class="builder-hint">
         Publishing adds this diagram's topology to each scenario selected here.
-        An experiment published with the topology uses one of them, which the
-        Publish dialog picks.
+        An experiment that you publish with it can use one of them.
       </p>
 
       <fieldset class="builder-field">
-        <legend>Scenarios of this diagram</legend>
+        <legend>Scenarios of This Diagram</legend>
         <p v-if="store.readOnly" class="builder-hint">
-          The selected scenarios are the ones that this diagram uses.
+          This diagram uses the selected scenarios.
         </p>
 
         <template v-if="rows.length > SCENARIO_FILTER_MIN">
-          <label for="scenario-filter">Filter scenarios</label>
+          <label for="scenario-filter">Filter Scenarios</label>
           <input
             id="scenario-filter"
             v-model="filter"
@@ -59,7 +58,7 @@
               :id="`scenario-missing-${index}`"
               class="scenario-list__missing"
               data-testid="scenario-missing">
-              Not found on the server
+              Not on this server
             </span>
             <span v-else class="scenario-list__actions">
               <builder-action-button
@@ -126,7 +125,7 @@
 
       <fieldset v-if="!store.readOnly" class="builder-field">
         <legend id="scenario-file-legend">
-          Upload a scenario (YAML or JSON)
+          Upload a Scenario (YAML or JSON)
         </legend>
         <input
           id="scenario-file"
@@ -140,7 +139,7 @@
           @change="onFile" />
 
         <template v-if="upload.config">
-          <label for="scenario-upload-name">Scenario name</label>
+          <label for="scenario-upload-name">Scenario Name</label>
           <input
             id="scenario-upload-name"
             v-model="upload.name"
@@ -223,14 +222,7 @@
 </template>
 
 <script setup>
-  import {
-    computed,
-    nextTick,
-    onBeforeUnmount,
-    onMounted,
-    reactive,
-    ref,
-  } from 'vue';
+  import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 
   import BuilderActionButton from '../BuilderActionButton.vue';
   import BuilderBusyButton from '../BuilderBusyButton.vue';
@@ -299,9 +291,6 @@
   const pending = ref(null);
   // The scenario editor, while it is open: {mode, name, text}.
   const editor = ref(null);
-  // Whether the dialog has closed, which a request that answers later finds
-  // out.
-  let closed = false;
 
   // The scenario file read, and the name it is stored under.
   const upload = reactive({ config: null, name: '' });
@@ -311,10 +300,6 @@
     if (!store.readOnly) {
       store.fetchSources();
     }
-  });
-
-  onBeforeUnmount(() => {
-    closed = true;
   });
 
   // Names compare as the server compares them in a document: ignoring case.
@@ -348,7 +333,7 @@
   );
 
   function limitText() {
-    return `A diagram lists at most ${MAX_SCENARIOS} scenarios. To select another, clear one first.`;
+    return `A diagram can have at most ${MAX_SCENARIOS} scenarios. To select another, clear one first.`;
   }
 
   // What a box says after its name: that the server does not list the
@@ -391,10 +376,6 @@
     try {
       const config = await store.readScenarioConfig(name);
 
-      if (closed) {
-        return;
-      }
-
       status.clear();
       editor.value = {
         mode,
@@ -402,10 +383,6 @@
         text: scenarioText(config, { editable: mode === 'edit' }),
       };
     } catch (err) {
-      if (closed) {
-        return;
-      }
-
       status.clear();
       error.set(scenarioErrorText(err, `read scenario ${name}`));
     } finally {
@@ -435,10 +412,6 @@
       await store.fetchSources();
     } finally {
       pending.value = null;
-    }
-
-    if (closed) {
-      return;
     }
 
     status.clear();
@@ -479,28 +452,21 @@
   // Builder reads the apps of this version only.
   function unsupportedVersion(apiVersion) {
     return (
-      `This scenario is ${apiVersion}. The Builder stores only ` +
-      `${SCENARIO_API_VERSION} scenarios. Upgrade it to ` +
-      `${SCENARIO_API_VERSION}. Then upload it again.`
+      `This scenario is ${apiVersion}, and only ${SCENARIO_API_VERSION} ` +
+      'scenarios can be stored. Upgrade it to ' +
+      `${SCENARIO_API_VERSION}, then upload it again.`
     );
   }
 
   async function onFile(event) {
-    const file = event.target.files?.[0];
-    // Even no file ends the read of a file chosen before.
-    const reading = readChosenFile(event, 'scenario');
-
     error.clear();
     upload.config = null;
     upload.name = '';
 
-    if (!file) {
-      return;
-    }
+    // Even no file ends the read of a file chosen before.
+    const read = await readChosenFile(event, 'scenario');
 
-    const read = await reading;
-
-    // A file chosen while this one was read replaces it.
+    // No file was chosen, or one chosen while this one was read replaces it.
     if (!read) {
       return;
     }
@@ -522,7 +488,7 @@
       return;
     }
 
-    const config = parsed.value || {};
+    const config = parsed.value;
 
     if (
       !config.apiVersion ||
@@ -531,7 +497,7 @@
       Array.isArray(config.spec)
     ) {
       error.set(
-        'The uploaded Scenario must include apiVersion and an object spec.',
+        'The uploaded scenario must have an apiVersion and a spec object.',
         'file',
       );
 
@@ -575,12 +541,6 @@
 
     error.clear();
 
-    if (!upload.config) {
-      fail('Choose a scenario file to upload.', 'file');
-
-      return;
-    }
-
     const name = upload.name.trim();
     const problem = scenarioNameProblem(name);
 
@@ -600,13 +560,12 @@
 
     if (replaces.value) {
       confirming.value = {
-        title: `Replace scenario ${name}?`,
+        title: `Replace Scenario ${name}?`,
         message:
-          `Storing this file replaces the spec of the scenario "${name}" on ` +
-          'the server, for every diagram and experiment that uses it. The ' +
-          'scenario keeps its annotations and also gets those of the file. ' +
-          'Thus its topology annotation keeps every topology name that it ' +
-          'has. You cannot undo this.',
+          `This will replace the spec of the scenario "${name}" on the ` +
+          'server, for every diagram and experiment that uses it. The ' +
+          'scenario keeps its annotations and its topology names, and adds ' +
+          'the annotations of the file. You cannot undo this.',
         confirmLabel: 'Replace scenario',
         config,
       };
@@ -635,7 +594,7 @@
   // letter case takes the stored config's spelling, which is the config the
   // diagram names from then on. The list never has it twice.
   function listStored(name) {
-    const keep = 'Save scenarios to keep the list in this diagram.';
+    const keep = 'Select Save scenarios to keep the list in this diagram.';
     const index = names.value.findIndex(
       (item) => scenarioKey(item) === scenarioKey(name),
     );

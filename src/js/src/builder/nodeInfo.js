@@ -101,7 +101,7 @@ export function deviceInfo(node) {
         label: 'Interfaces',
         lines: lines(interfaces, (entry) => `${entry.name} — ${entry.address}`),
       },
-      { label: 'OS type', lines: [osType || 'Not set'] },
+      { label: 'OS Type', lines: [osType || 'Not set'] },
     ],
     text: [
       interfaces.length
@@ -125,7 +125,7 @@ function byLabel(a, b) {
 export function switchInfo(network, connected = []) {
   const devices = [...connected].sort(byLabel).map((device) => ({
     label: device.label,
-    addresses: (device.addresses || []).join(', '),
+    addresses: device.addresses.join(', '),
   }));
   const description = cut(network?.description);
 
@@ -133,12 +133,12 @@ export function switchInfo(network, connected = []) {
     rows: [
       { label: 'Network', lines: [network?.name || 'No network'] },
       {
-        label: 'VLAN alias',
-        lines: [isSet(network?.alias) ? String(network.alias) : 'no alias'],
+        label: 'VLAN Alias',
+        lines: [isSet(network?.alias) ? String(network.alias) : 'None'],
       },
       { label: 'Description', lines: [description || 'None'] },
       {
-        label: `Connected devices (${devices.length})`,
+        label: `Connected Devices (${devices.length})`,
         lines: lines(devices, (device) =>
           device.addresses
             ? `${device.label} — ${device.addresses}`

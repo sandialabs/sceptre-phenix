@@ -66,7 +66,7 @@ func lockBuilderPublishing(name string) func() {
 // errBuilderExperimentRunning refuses to update an experiment that is
 // running when the publication gets its lock. At that time, the stages
 // before it are already written.
-var errBuilderExperimentRunning = errors.New("phenix cannot update a running experiment")
+var errBuilderExperimentRunning = errors.New("cannot update a running experiment")
 
 // builderExperimentAnnotation records the draft and document that last published an experiment, and its digest after configure.
 // A draft updates the experiment only while it still has that digest.
@@ -279,14 +279,9 @@ func (b *builderAPI) publishDraft(w http.ResponseWriter, r *http.Request) error 
 		return builderCheckIfMatch(w, ifMatch, meta)
 	}
 
-	snapshot, err := b.drafts.GetCurrentDocument(r.Context(), meta.ID)
+	snapshot, document, err := b.currentDocument(r.Context(), meta.ID)
 	if err != nil {
-		return builderWebError(err, "unable to load the current draft snapshot")
-	}
-
-	document, err := snapshot.Decode()
-	if err != nil {
-		return builderWebError(err, "unable to decode the current draft snapshot")
+		return err
 	}
 
 	topology, projection, warnings, err := document.PublishTopology(request.Topology.Name)
@@ -328,7 +323,7 @@ func (b *builderAPI) publishDraft(w http.ResponseWriter, r *http.Request) error 
 	}
 
 	response.Stages = append(response.Stages, builderPublishStage{
-		Name: builderPublishStageDocument, Status: "created", Message: "phenix stored the immutable Builder document", Config: "",
+		Name: builderPublishStageDocument, Status: "created", Message: "stored the Builder document", Config: "",
 	})
 
 	documentReference := publishedTopologyReference(published, plan.topology.existing)
@@ -337,16 +332,11 @@ func (b *builderAPI) publishDraft(w http.ResponseWriter, r *http.Request) error 
 			builderFileNotWrittenWarning(request.Topology.Name, documentReference.Path)))
 	}
 
-	reference, err := documentReference.EncodeReference()
-	if err != nil {
-		return b.writePublishPartial(w, actor, meta, &response, "document reference", err)
-	}
-
 	if topology.Metadata.Annotations == nil {
 		topology.Metadata.Annotations = store.Annotations{}
 	}
 
-	topology.Metadata.Annotations[bapi.DocumentAnnotation] = reference
+	topology.Metadata.Annotations[bapi.DocumentAnnotation] = documentReference.EncodeReference()
 
 	// A topology that this stage writes is a Builder topology from then on.
 	// The write removes the diagram that the legacy Builder kept on it.
@@ -400,7 +390,7 @@ func (b *builderAPI) publishDraft(w http.ResponseWriter, r *http.Request) error 
 
 	if _, err := b.drafts.DeleteSupersededDocuments(r.Context(), request.Topology.Name, published.ID); err != nil {
 		response.Warnings = append(response.Warnings, bdoc.NewIssue(bdoc.CodePublishCleanupFailed, "",
-			"the publication succeeded, but phenix could not remove the superseded Builder documents"))
+			"the publication succeeded, but the server could not remove the superseded Builder documents"))
 		plog.Error(plog.TypeSystem, "cleaning superseded builder documents", "err", err)
 	}
 
@@ -444,7 +434,7 @@ func (b *builderAPI) publishExperimentStage(
 
 	if !recorded {
 		response.Warnings = append(response.Warnings, bdoc.NewIssue(bdoc.CodePublishExperimentUnrecorded, "",
-			"phenix stored the experiment, but did not record which draft published it. Thus this draft cannot update it again"))
+			"the server stored the experiment, but did not record which draft published it, so this draft cannot update it again"))
 	}
 
 	response.Stages = append(response.Stages, builderPublishStage{
@@ -455,7 +445,7 @@ func (b *builderAPI) publishExperimentStage(
 	if !plan.applied {
 		if err := b.publish.broadcastExperiment(ctx, plan.name, plan.action); err != nil {
 			response.Warnings = append(response.Warnings, bdoc.NewIssue(bdoc.CodePublishBroadcastFailed, "",
-				"phenix stored the experiment, but could not broadcast its live update"))
+				"the server stored the experiment, but could not broadcast its live update"))
 			plog.Error(plog.TypeSystem, "broadcasting published experiment", "err", err)
 		}
 	}
@@ -687,7 +677,7 @@ func publishProjectionRefusal(topologyName string, err error) error {
 			SetStatus(http.StatusUnprocessableEntity).WithCode(weberror.Code(bdoc.CodePublishTopologyInvalid))
 	}
 
-	return weberror.NewWebError(err, "phenix cannot publish topology %s: %s", topologyName, problems).
+	return weberror.NewWebError(err, "cannot publish topology %s: %s", topologyName, problems).
 		SetStatus(http.StatusUnprocessableEntity).WithCode(weberror.Code(bdoc.CodePublishBlocked))
 }
 
@@ -712,7 +702,7 @@ func projectionProblems(err error) (string, bool) {
 	case errors.As(err, &addressErr):
 		problems, one, many = addressErr.Problems, "duplicate address", "duplicate addresses"
 	case errors.As(err, &hostnameErr):
-		problems, one, many = hostnameErr.Problems, "hostname phenix refuses", "hostnames phenix refuses"
+		problems, one, many = hostnameErr.Problems, "invalid hostname", "invalid hostnames"
 	case errors.As(err, &setupErr):
 		problems, one, many = setupErr.Problems, "setting stops the experiment from starting",
 			"settings stop the experiment from starting"
@@ -734,13 +724,13 @@ func projectionProblems(err error) (string, bool) {
 	return problemSentences(shown), true
 }
 
-// problemSentences joins problems as sentences: each starts with a capital letter, unless it starts with phenix.
+// problemSentences joins problems as sentences: each starts with a capital letter.
 func problemSentences(problems []string) string {
 	sentences := make([]string, len(problems))
 
 	for i, problem := range problems {
 		problem = strings.TrimSuffix(strings.TrimSpace(problem), ".")
-		if first, size := utf8.DecodeRuneInString(problem); size > 0 && !strings.HasPrefix(problem, "phenix") {
+		if first, size := utf8.DecodeRuneInString(problem); size > 0 {
 			problem = string(unicode.ToUpper(first)) + problem[size:]
 		}
 
@@ -767,7 +757,7 @@ func mergedIncludesRefusal(actor builderActor, experimentName string, includes b
 
 		return weberror.NewWebError(
 			nil,
-			"phenix cannot update experiment %s: it cannot merge included topology %s: %v",
+			"cannot update experiment %s: cannot merge included topology %s: %v",
 			experimentName, problem.Name, problem.Err,
 		).SetStatus(http.StatusUnprocessableEntity).WithCode(weberror.Code(bdoc.CodePublishExperimentUnmerged))
 	}
@@ -794,13 +784,13 @@ func includedHostnameRefusal(experimentName string, includes bdoc.IncludeReport)
 
 	switch more := len(includes.Refused) - listed; {
 	case more == 1:
-		reasons = append(reasons, "1 more hostname phenix refuses")
+		reasons = append(reasons, "1 more invalid hostname")
 	case more > 1:
-		reasons = append(reasons, fmt.Sprintf("%d more hostnames phenix refuses", more))
+		reasons = append(reasons, fmt.Sprintf("%d more invalid hostnames", more))
 	}
 
 	return weberror.NewWebError(
-		nil, "phenix cannot publish experiment %s: %s", experimentName, problemSentences(reasons),
+		nil, "cannot publish experiment %s: %s", experimentName, problemSentences(reasons),
 	).SetStatus(http.StatusUnprocessableEntity).WithCode(weberror.Code(bdoc.CodePublishIncludeHostname))
 }
 
@@ -818,8 +808,8 @@ func includeClashRefusal(topologyName string, includes bdoc.IncludeReport) error
 	case len(clashes) == 1:
 		return weberror.NewWebError(
 			nil,
-			"phenix cannot publish topology %s: node %s is in this topology and in its included topology %s. "+
-				"phenix rejects duplicate hostnames. Rename the node here or in %s",
+			"cannot publish topology %s: node %s is also in its included topology %s, "+
+				"and phēnix rejects duplicate hostnames. Rename the node here or in %s",
 			topologyName, clashes[0].Hostname, clashes[0].Include, clashes[0].Include,
 		).SetStatus(http.StatusConflict).WithCode(weberror.Code(bdoc.CodePublishIncludeClash))
 	default:
@@ -835,8 +825,8 @@ func includeClashRefusal(topologyName string, includes bdoc.IncludeReport) error
 
 		return weberror.NewWebError(
 			nil,
-			"phenix cannot publish topology %s: nodes %s and %s are in this topology and in its included topologies. "+
-				"phenix rejects duplicate hostnames. Rename them here or in those topologies",
+			"cannot publish topology %s: nodes %s and %s are also in its included topologies, "+
+				"and phēnix rejects duplicate hostnames. Rename them here or in those topologies",
 			topologyName, strings.Join(nodes[:len(nodes)-1], ", "), nodes[len(nodes)-1],
 		).SetStatus(http.StatusConflict).WithCode(weberror.Code(bdoc.CodePublishIncludeClash))
 	}
@@ -895,11 +885,7 @@ func (b *builderAPI) checkSourceFreshness(
 	document *bdoc.Document,
 ) error {
 	source := document.Source
-	if source == nil || source.Kind == bdoc.SourceKindManual {
-		return nil
-	}
-
-	if draftSourceUploaded(meta) {
+	if source == nil || draftSourceUploaded(meta) {
 		return nil
 	}
 
@@ -912,7 +898,7 @@ func (b *builderAPI) checkSourceFreshness(
 	case bdoc.SourceKindManual:
 		return nil
 	default:
-		return weberror.NewWebError(nil, "phenix cannot publish a Builder source of kind %s", source.Kind).
+		return weberror.NewWebError(nil, "cannot publish a Builder source of kind %s", source.Kind).
 			SetStatus(http.StatusUnprocessableEntity)
 	}
 
@@ -957,15 +943,14 @@ func (b *builderAPI) checkSourceFreshness(
 // sourceChangedRefusal refuses a draft whose source config changed after the diagram was made from it.
 // The message suits a draft imported from the config and one uploaded as a Builder file that names it.
 func sourceChangedRefusal(source *bdoc.Source) error {
-	kind, again := builderSourceTopology, "import it again or open its published diagram"
+	kind, again := builderSourceTopology, "Import it again or open its published diagram"
 	if source.Kind == bdoc.SourceKindExperiment {
-		kind, again = builderSourceExperiment, "import it again"
+		kind, again = builderSourceExperiment, "Import it again"
 	}
 
 	return weberror.NewWebError(nil,
-		"this diagram comes from %[1]s %[2]s. That %[1]s changed on the server after Builder made the diagram. "+
-			"Publish refuses this diagram under any name. "+
-			"To continue, make a new draft of %[1]s %[2]s: %[3]s. Then copy your changes to the new draft",
+		"%s %s changed on the server after this diagram was made from it, "+
+			"so the diagram cannot be published under any name. %s, then copy your changes to the new draft",
 		kind, source.Name, again,
 	).SetStatus(http.StatusConflict).WithCode(weberror.Code(bdoc.CodePublishSourceChanged))
 }
@@ -1036,17 +1021,15 @@ func (b *builderAPI) experimentPublishedDocument(ctx context.Context, exp *store
 		return nil
 	}
 
-	_, data, err := b.drafts.GetPublishedDocumentData(ctx, record.DocumentID)
-	if err != nil {
-		plog.Debug(plog.TypeSystem, "reading the document that published an experiment",
-			"experiment", exp.Metadata.Name, "document", record.DocumentID, "err", err)
+	var document *bdoc.Document
 
-		return nil
+	_, data, err := b.drafts.GetPublishedDocumentData(ctx, record.DocumentID)
+	if err == nil {
+		document, err = bdoc.Decode(data)
 	}
 
-	document, err := bdoc.Decode(data)
 	if err != nil {
-		plog.Debug(plog.TypeSystem, "decoding the document that published an experiment",
+		plog.Debug(plog.TypeSystem, "reading the document that published an experiment",
 			"experiment", exp.Metadata.Name, "document", record.DocumentID, "err", err)
 
 		return nil
@@ -1177,7 +1160,7 @@ func (b *builderAPI) openedTopologyFile(
 	case resolved.digest != digest:
 		return none, weberror.NewWebError(
 			nil,
-			"The Builder file of topology %s changed after Builder opened it. Open its diagram again.",
+			"The Builder file of topology %s changed after you opened it. Open its diagram again.",
 			topology,
 		).SetStatus(http.StatusConflict)
 	}
@@ -1252,10 +1235,6 @@ func (b *builderAPI) holdsDraftDocument(
 ) (builderHeldDocument, error) {
 	none := builderHeldDocument{owned: false, unchanged: false, file: false}
 
-	if topology == nil {
-		return none, nil
-	}
-
 	value, ok := topology.Metadata.Annotations[bapi.DocumentAnnotation]
 	if !ok {
 		return none, nil
@@ -1274,8 +1253,7 @@ func (b *builderAPI) holdsDraftDocument(
 	var fileErr *bapi.DocumentFileError
 
 	switch {
-	case errors.As(err, &fileErr),
-		errors.Is(err, bapi.ErrNotFound), errors.Is(err, bapi.ErrCorrupt), errors.Is(err, bapi.ErrInvalid):
+	case errors.As(err, &fileErr), errors.Is(err, bapi.ErrCorrupt):
 		return held, nil
 	case err != nil:
 		return held, builderWebError(err, "unable to read the Builder document of topology %s", name)
@@ -1366,7 +1344,7 @@ func (b *builderAPI) topologyUpdateRefusal(
 		return nil
 	case held.owned && held.file:
 		return weberror.NewWebError(
-			nil, "topology %s is not what its Builder file publishes. Thus this draft cannot update it", name,
+			nil, "topology %s does not match its Builder file, so this draft cannot update it", name,
 		).SetStatus(http.StatusConflict).WithCode(weberror.Code(bdoc.CodePublishTopologyFileMismatch))
 	case held.owned:
 		return weberror.NewWebError(nil, "topology %s changed after this draft published it", name).
@@ -1378,7 +1356,7 @@ func (b *builderAPI) topologyUpdateRefusal(
 	// the file.
 	if opened, _, ok := openedBuilderFile(meta.SourceToken); ok && opened == name {
 		return weberror.NewWebError(
-			nil, "topology %s or its Builder file changed after Builder opened this draft from the file", name,
+			nil, "topology %s or its Builder file changed after this draft was opened from the file", name,
 		).SetStatus(http.StatusConflict).WithCode(weberror.Code(bdoc.CodePublishTopologyFileChanged))
 	}
 
@@ -1469,7 +1447,7 @@ func (b *builderAPI) preflightScenarios(
 	picked := request.scenarioName()
 	if picked != "" && !slices.Contains(document.Scenarios, picked) {
 		return nil, builderScenarioRefusal(
-			weberror.NewWebError(nil, "scenario %s is not one of the scenarios this draft lists", picked),
+			weberror.NewWebError(nil, "scenario %s is not in this diagram", picked),
 			bdoc.CodePublishScenarioNotListed, picked,
 		)
 	}
@@ -1533,8 +1511,7 @@ func (b *builderAPI) listedScenario(actor builderActor, name string) (*store.Con
 	)
 
 	full := store.ConfigFullName(builderKindScenario, name)
-	if full == "" ||
-		!builderConfigAllowed(actor.role, builderVerbGet, full) ||
+	if !builderConfigAllowed(actor.role, builderVerbGet, full) ||
 		!builderKindAllowed(actor.role, builderScenarios, name) {
 		return nil, missing
 	}
@@ -1581,7 +1558,7 @@ func (b *builderAPI) publishScenarioStage(
 		if err != nil {
 			if len(written) > 0 {
 				response.Warnings = append(response.Warnings, bdoc.NewIssue(bdoc.CodePublishScenarioPartial, "", fmt.Sprintf(
-					"phenix added topology %s to %s before the scenario stage failed",
+					"the server added topology %s to %s before the scenario stage failed",
 					topologyName, builderScenarioList(written),
 				)))
 			}
@@ -1593,7 +1570,7 @@ func (b *builderAPI) publishScenarioStage(
 
 		if err := b.publish.broadcastConfig(stored, change.action); err != nil {
 			response.Warnings = append(response.Warnings, bdoc.NewIssue(bdoc.CodePublishBroadcastFailed, "",
-				fmt.Sprintf("phenix stored scenario %s, but could not broadcast its live update", stored.Metadata.Name)))
+				fmt.Sprintf("the server stored scenario %s, but could not broadcast its live update", stored.Metadata.Name)))
 			plog.Error(plog.TypeSystem, "broadcasting published scenario", "scenario", stored.Metadata.Name, "err", err)
 		}
 	}
@@ -1651,16 +1628,16 @@ func (b *builderAPI) preflightExperiment(
 
 	current, err := types.DecodeExperimentFromConfig(*existing)
 	if err != nil {
-		return nil, weberror.NewWebError(err, "phenix cannot decode experiment %s", target.Name).
+		return nil, weberror.NewWebError(err, "could not decode experiment %s", target.Name).
 			SetStatus(http.StatusUnprocessableEntity).WithCode(weberror.Code(bdoc.CodePublishExperimentInvalid))
 	}
 	if current.Running() {
-		return nil, weberror.NewWebError(nil, "phenix cannot update running experiment %s", target.Name).
+		return nil, weberror.NewWebError(nil, "cannot update running experiment %s. Stop it, then publish again", target.Name).
 			SetStatus(http.StatusConflict).WithCode(weberror.Code(bdoc.CodePublishExperimentRunning))
 	}
 
 	if topologyErr != nil {
-		return nil, weberror.NewWebError(topologyErr, "phenix cannot update experiment %s", target.Name).
+		return nil, weberror.NewWebError(topologyErr, "could not update experiment %s", target.Name).
 			SetStatus(http.StatusUnprocessableEntity).WithCode(weberror.Code(bdoc.CodePublishExperimentInvalid))
 	}
 
@@ -1688,7 +1665,7 @@ func (b *builderAPI) preflightExperiment(
 
 	updated, removed, err := plan.rebuild(existing)
 	if err != nil {
-		return nil, weberror.NewWebError(err, "phenix cannot update experiment %s", target.Name).
+		return nil, weberror.NewWebError(err, "could not update experiment %s", target.Name).
 			SetStatus(http.StatusUnprocessableEntity).WithCode(weberror.Code(bdoc.CodePublishExperimentInvalid))
 	}
 
@@ -1708,7 +1685,7 @@ func experimentCreateRefusal(name string, projection *bdoc.Topology) error {
 	const maxBridgeName = 15
 
 	if strings.EqualFold(name, "all") {
-		return weberror.NewWebError(nil, "experiment %s is reserved: phenix uses the name to mean every experiment", name).
+		return weberror.NewWebError(nil, "experiment %s is reserved: phēnix uses the name to mean every experiment", name).
 			SetStatus(http.StatusUnprocessableEntity).WithCode(weberror.Code(bdoc.CodePublishExperimentReserved))
 	}
 
@@ -1841,7 +1818,7 @@ func updatedExperimentConfig(
 	updated.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 
 	// An experiment that names no deploy mode keeps none, since the schema has no "" mode.
-	if mode, ok := updated.Spec["deployMode"].(string); ok && mode == "" {
+	if updated.Spec["deployMode"] == "" {
 		delete(updated.Spec, "deployMode")
 	}
 
@@ -1925,7 +1902,7 @@ func (b *builderAPI) publishConfigStage(
 	if !plan.applied {
 		if err := b.publish.broadcastConfig(written, plan.action); err != nil {
 			response.Warnings = append(response.Warnings, bdoc.NewIssue(bdoc.CodePublishBroadcastFailed, "",
-				"phenix stored the "+stage+", but could not broadcast its live update"))
+				"the server stored the "+stage+", but could not broadcast its live update"))
 			plog.Error(plog.TypeSystem, "broadcasting published "+stage, "err", err)
 		}
 	}
@@ -2078,10 +2055,8 @@ func (b *builderAPI) recordExperimentPublication(name string, publication builde
 			return fmt.Errorf("digesting experiment: %w", err)
 		}
 
-		value, err := json.Marshal(publication)
-		if err != nil {
-			return fmt.Errorf("encoding the publication record: %w", err)
-		}
+		// The record holds only text, so it always encodes.
+		value, _ := json.Marshal(publication)
 
 		annotated := cloneBuilderConfig(current)
 		if annotated.Metadata.Annotations == nil {
@@ -2160,38 +2135,39 @@ func validateBuilderPublishRequest(request builderPublishRequest) error {
 		return err
 	}
 
-	switch request.Mode {
-	case bapi.PublishModeTopology:
+	if request.Mode == bapi.PublishModeTopology {
 		if request.Experiment != nil || request.Scenario != nil {
 			return weberror.NewWebError(nil, "topology-only publication cannot include scenario or experiment targets").
 				SetStatus(http.StatusBadRequest)
 		}
-	case bapi.PublishModeTopologyExperiment:
-		if request.Experiment == nil {
-			return weberror.NewWebError(nil, "topology-experiment publication requires an experiment target").
-				SetStatus(http.StatusBadRequest)
-		}
 
-		if err := validatePublishTarget(builderSourceExperiment, *request.Experiment); err != nil {
-			return err
-		}
+		return nil
+	}
 
-		if request.Scenario != nil && !validPublishName(builderSourceScenario, request.Scenario.Name) {
-			return invalidPublishTarget(builderSourceScenario, request.Scenario.Name)
-		}
+	if request.Experiment == nil {
+		return weberror.NewWebError(nil, "topology-experiment publication requires an experiment target").
+			SetStatus(http.StatusBadRequest)
+	}
+
+	if err := validatePublishTarget(builderSourceExperiment, *request.Experiment); err != nil {
+		return err
+	}
+
+	if request.Scenario != nil && !validPublishName(request.Scenario.Name) {
+		return invalidPublishTarget(builderSourceScenario, request.Scenario.Name)
 	}
 
 	return nil
 }
 
 // validPublishName reports whether name is a config name a publication may
-// name a config of kind by.
-func validPublishName(kind, name string) bool {
-	return name != "" && config.NameRegex.MatchString(name) && store.ConfigFullName(kind, name) != ""
+// name a config by.
+func validPublishName(name string) bool {
+	return name != "" && config.NameRegex.MatchString(name)
 }
 
 func validatePublishTarget(kind string, target builderPublishTarget) error {
-	if !validPublishName(kind, target.Name) {
+	if !validPublishName(target.Name) {
 		return invalidPublishTarget(kind, target.Name)
 	}
 
@@ -2249,10 +2225,9 @@ func experimentAlreadyApplied(
 	projected := *projection
 	projected.VLANAliases = maps.Clone(projection.VLANAliases)
 
-	updated, _, err := updatedExperimentConfig(existing, topologySpec, &projected, topologyName, scenarioName, nil)
-	if err != nil {
-		return false
-	}
+	// It fails for an experiment that does not decode, which this one did, and
+	// for a scenario, and there is none here.
+	updated, _, _ := updatedExperimentConfig(existing, topologySpec, &projected, topologyName, scenarioName, nil)
 
 	want, err := initializedExperiment(updated)
 	if err != nil {
@@ -2327,14 +2302,9 @@ func (b *builderAPI) writePublishRetry(
 	meta *bapi.DraftMetadata,
 	request builderPublishRequest,
 ) error {
-	snapshot, err := b.drafts.GetCurrentDocument(ctx, meta.ID)
+	_, document, err := b.currentDocument(ctx, meta.ID)
 	if err != nil {
-		return builderWebError(err, "unable to load the current draft snapshot")
-	}
-
-	document, err := snapshot.Decode()
-	if err != nil {
-		return builderWebError(err, "unable to decode the current draft snapshot")
+		return err
 	}
 
 	stages := []builderPublishStage{
@@ -2377,7 +2347,7 @@ func (b *builderAPI) writePublishRetry(
 }
 
 // builderPublishRetryAdvice is the message of [bdoc.CodePublishRetryAvailable].
-const builderPublishRetryAdvice = "Publish again with the same choices to finish. The server skips the steps that are already done."
+const builderPublishRetryAdvice = "Publish again with the same choices to finish. The server skips the stages that are already done."
 
 // writePublishPartial answers a publication that failed at stage after the
 // stages before it were written. Unless the draft changed meanwhile, the

@@ -20,7 +20,7 @@ export const PREFLIGHT_CHECKS = Object.freeze([
   Object.freeze({
     id: 'network',
     label: 'Networks',
-    hint: "Compares VLANs with the experiment's range and running experiments, and bridges with the hosts'.",
+    hint: "Compares VLANs with the experiment's range and running experiments, and bridges with those on the hosts.",
   }),
   Object.freeze({
     id: 'disks',
@@ -100,9 +100,8 @@ export function statusText(status) {
 // The summary the dialog shows when the checks are done: "Preflight: 2 passed,
 // 1 failed, 1 unavailable". It leaves out a status that no check has.
 export function preflightOutcome(report) {
-  const checks = Array.isArray(report?.checks) ? report.checks : [];
   const parts = ['passed', 'failed', 'unavailable'].flatMap((status) => {
-    const n = checks.filter((check) => check.status === status).length;
+    const n = report.checks.filter((check) => check.status === status).length;
 
     return n ? [`${n} ${status}`] : [];
   });

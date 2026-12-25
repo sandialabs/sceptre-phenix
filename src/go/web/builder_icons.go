@@ -112,18 +112,14 @@ func newBuilderIconResponse(icon *bapi.LibraryIcon) builderIconResponse {
 
 // builderIconListETag returns the entity tag of a list of the library: a
 // hash of its JSON without the tag.
-func builderIconListETag(list builderIconListResponse) (string, error) {
+func builderIconListETag(list builderIconListResponse) string {
 	list.ETag = ""
 
-	body, err := json.Marshal(list)
-	if err != nil {
-		return "", weberror.NewWebError(err, "unable to encode the icon library").
-			SetStatus(http.StatusInternalServerError)
-	}
-
+	// A list that does not encode is refused when it is written.
+	body, _ := json.Marshal(list)
 	sum := sha256.Sum256(body)
 
-	return `"` + hex.EncodeToString(sum[:16]) + `"`, nil
+	return `"` + hex.EncodeToString(sum[:16]) + `"`
 }
 
 // builderNoneMatch reports whether the If-None-Match header of r names
@@ -152,7 +148,7 @@ func builderNotModified(w http.ResponseWriter, etag string) error {
 // builderIconNotFound is the 404 of a name that names no icon. It never
 // repeats the path it was asked for.
 func builderIconNotFound() *weberror.WebError {
-	return weberror.NewWebError(nil, "phenix cannot find the icon").SetStatus(http.StatusNotFound)
+	return weberror.NewWebError(nil, "icon not found").SetStatus(http.StatusNotFound)
 }
 
 // builderIconError maps a refusal of the icon library to its answer. The
@@ -206,9 +202,7 @@ func (b *builderAPI) listIcons(w http.ResponseWriter, r *http.Request) error {
 		response.Icons = append(response.Icons, newBuilderIconSummary(&icons[i]))
 	}
 
-	if response.ETag, err = builderIconListETag(response); err != nil {
-		return err
-	}
+	response.ETag = builderIconListETag(response)
 
 	if builderNoneMatch(r, response.ETag) {
 		return builderNotModified(w, response.ETag)

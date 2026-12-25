@@ -205,7 +205,7 @@ func (d *Document) locateIssue(issue *Issue) {
 		if index < len(d.Edges) && issue.EdgeID == "" && strings.TrimSpace(d.Edges[index].ID) != "" {
 			issue.EdgeID = d.Edges[index].ID
 		}
-	case keyNetworks:
+	default: // keyNetworks, the last name that elementPath matches
 		if index < len(d.Networks) && issue.NetworkID == "" && strings.TrimSpace(d.Networks[index].ID) != "" {
 			issue.NetworkID = d.Networks[index].ID
 		}
@@ -271,9 +271,9 @@ func (v *validator) validateMetadata() {
 
 	switch {
 	case len(meta.Name) > MaxNameBytes:
-		v.addf(CodeMetadataNameTooLong, metadataPath(keyName), "document name must be at most %d bytes", MaxNameBytes)
+		v.addf(CodeMetadataNameTooLong, metadataPath(keyName), "diagram name must be at most %d bytes", MaxNameBytes)
 	case strings.ContainsFunc(meta.Name, isControl):
-		v.addf(CodeMetadataNameControl, metadataPath(keyName), "document name must not contain control characters")
+		v.addf(CodeMetadataNameControl, metadataPath(keyName), "diagram name must not contain control characters")
 	}
 
 	v.validateUser(metadataPath(keyCreatedBy), meta.CreatedBy)
@@ -302,7 +302,7 @@ func (v *validator) validateNotes(notes []string) {
 	at := metadataPath(keyNotes)
 
 	if len(notes) > MaxDiagramNotes {
-		v.addf(CodeMetadataNotesTooMany, at, "a document can have at most %d notes, not %d", MaxDiagramNotes, len(notes))
+		v.addf(CodeMetadataNotesTooMany, at, "a diagram can have at most %d notes, not %d", MaxDiagramNotes, len(notes))
 	}
 
 	for i, note := range notes {
@@ -378,7 +378,7 @@ func (v *validator) validateNetworks() {
 				v.addf(
 					CodeNetworkNameDuplicate,
 					path+".name",
-					"conflicting network name %q (also networks[%d])",
+					"duplicate network name %q (also networks[%d])",
 					network.Name, prev,
 				)
 			} else {
@@ -402,7 +402,7 @@ func (v *validator) validateNetworks() {
 		}
 
 		if prev, ok := seenAliases[alias]; ok {
-			v.addf(CodeNetworkAliasDuplicate, path+".alias", "conflicting VLAN alias %d (also networks[%d])", alias, prev)
+			v.addf(CodeNetworkAliasDuplicate, path+".alias", "duplicate VLAN alias %d (also networks[%d])", alias, prev)
 		} else {
 			seenAliases[alias] = i
 		}
@@ -517,7 +517,7 @@ func (v *validator) validateDevice(node *Node, path string, i int, seenHostnames
 // it names, which the document has, its colors, its icon size and its layer.
 func (v *validator) validateSwitch(hub *Switch, path string) {
 	if hub.NetworkID == "" {
-		v.addf(CodeSwitchNetworkRequired, path+".networkId", "switch must reference a network")
+		v.addf(CodeSwitchNetworkRequired, path+".networkId", "a switch needs a network")
 	} else if _, ok := v.networksByID[hub.NetworkID]; !ok {
 		v.addf(CodeSwitchNetworkUnknown, path+".networkId", "unknown network %q", hub.NetworkID)
 	}
@@ -836,7 +836,7 @@ func (v *validator) validateTemplates() {
 	if len(v.doc.Templates) > MaxTemplates {
 		v.addf(
 			CodeTemplateListTooMany, keyTemplates,
-			"a document can have at most %d templates, not %d", MaxTemplates, len(v.doc.Templates),
+			"a diagram can have at most %d templates, not %d", MaxTemplates, len(v.doc.Templates),
 		)
 	}
 
@@ -877,7 +877,7 @@ func (v *validator) validateIncludedFrom(name, path string) {
 		v.addf(
 			CodeDeviceIncludedFromNoSource,
 			path,
-			"device is from included topology %q, but the document includes no topologies",
+			"device is from included topology %q, but the diagram includes no topologies",
 			name,
 		)
 	}
@@ -1021,10 +1021,6 @@ type handleIndex map[*Node]map[string]*InterfaceHandle
 // find returns the handle [Device.InterfaceHandle] returns for the device of
 // the node: the first with that ID, or nil.
 func (h handleIndex) find(device *Node, id string) *InterfaceHandle {
-	if device.Device == nil {
-		return nil
-	}
-
 	byID, indexed := h[device]
 	if !indexed {
 		byID = make(map[string]*InterfaceHandle, len(device.Device.Interfaces))
@@ -1125,7 +1121,7 @@ func (v *validator) validateEdges() {
 // document, and the network of the switch it connects to.
 func (v *validator) validateEdgeNetwork(edge *Edge, path string, switchNode *Node) {
 	if edge.NetworkID == "" {
-		v.addf(CodeEdgeNetworkRequired, path+".networkId", "connection must reference a network")
+		v.addf(CodeEdgeNetworkRequired, path+".networkId", "a connection needs a network")
 
 		return
 	}
@@ -1182,7 +1178,7 @@ func (v *validator) validateScenarios() {
 	if len(v.doc.Scenarios) > MaxScenarios {
 		v.addf(
 			CodeScenarioListTooMany, keyScenarios,
-			"a document can have at most %d scenarios, not %d", MaxScenarios, len(v.doc.Scenarios),
+			"a diagram can have at most %d scenarios, not %d", MaxScenarios, len(v.doc.Scenarios),
 		)
 	}
 

@@ -256,15 +256,15 @@ export function layerLabelProblem(label) {
   const text = typeof label === 'string' ? label : '';
 
   if (isBlank(text)) {
-    return 'Type a label for the layer.';
+    return 'Enter a label for the layer.';
   }
 
   if (utf8Length(text) > MAX_LAYER_LABEL_BYTES) {
-    return `A layer label holds at most ${MAX_LAYER_LABEL_BYTES} bytes in UTF-8.`;
+    return `A layer label can be at most ${MAX_LAYER_LABEL_BYTES} bytes.`;
   }
 
   if (hasControlCharacters(text)) {
-    return 'A layer label cannot hold control characters, such as a tab.';
+    return 'A layer label cannot contain control characters, such as a tab.';
   }
 
   return '';
@@ -284,8 +284,8 @@ export function layerColorProblem(color) {
 export function matcherPathProblem(path) {
   return (
     {
-      required: 'Type a field, such as general.hostname.',
-      'too-long': `A field holds at most ${MAX_MATCHER_PATH_BYTES} bytes.`,
+      required: 'Enter a field, such as general.hostname.',
+      'too-long': `A field can be at most ${MAX_MATCHER_PATH_BYTES} bytes.`,
       invalid:
         'A field is keys of letters, digits, _ or -, joined by dots, such as general.hostname.',
     }[matcherPathRule(path)] || ''
@@ -296,8 +296,8 @@ export function matcherPathProblem(path) {
 export function matcherPatternProblem(pattern) {
   return (
     {
-      required: 'Type a regular expression, such as ^plc-.',
-      'too-long': `A pattern holds at most ${MAX_MATCHER_PATTERN_BYTES} bytes.`,
+      required: 'Enter a regular expression, such as ^plc-.',
+      'too-long': `A pattern can be at most ${MAX_MATCHER_PATTERN_BYTES} bytes.`,
       invalid:
         'This is not a regular expression that the server and the editor read the same way. Do not use lookarounds, backreferences, flags or \\p classes.',
       nested:
@@ -320,7 +320,7 @@ export function matchersProblem(matchers) {
   const fields = Object.keys(matchers);
 
   if (fields.length > MAX_LAYER_MATCHERS) {
-    return `A layer has at most ${MAX_LAYER_MATCHERS} node matchers.`;
+    return `A layer can have at most ${MAX_LAYER_MATCHERS} node matchers.`;
   }
 
   for (const field of fields) {
@@ -367,7 +367,7 @@ export function layersProblem(layers) {
   }
 
   if (layers.length > MAX_LAYERS) {
-    return `A diagram has at most ${MAX_LAYERS} layers.`;
+    return `A diagram can have at most ${MAX_LAYERS} layers.`;
   }
 
   const seen = new Set();
@@ -531,7 +531,7 @@ export function nodeLayerState(doc, node) {
 export function layerCounts(doc) {
   const counts = new Map();
 
-  for (const node of doc?.nodes || []) {
+  for (const node of doc.nodes) {
     const id = effectiveNodeLayer(doc, node);
 
     if (id !== null) {
@@ -549,9 +549,9 @@ export function someNodeOnLayer(doc) {
   );
 }
 
-// The layer the diagram offers for an ID (see effectiveLayers), or null.
+// The layer the diagram offers for an ID (see effectiveLayers), if any.
 function layerOf(doc, id) {
-  return effectiveLayers(doc).find((layer) => layer.id === id) || null;
+  return effectiveLayers(doc).find((layer) => layer.id === id);
 }
 
 // The outline color a node takes from its layer while the layerOutlines option
@@ -612,7 +612,7 @@ export function setNodeLayers(doc, ids, layer) {
     return { doc, changed };
   }
 
-  const nodes = (doc.nodes || []).map((node) => {
+  const nodes = doc.nodes.map((node) => {
     if (!listed.has(node.id)) {
       return node;
     }
@@ -647,13 +647,14 @@ export function nextLayerId(layers) {
     return above;
   }
 
-  for (let id = 0; id <= MAX_LAYER_ID; id += 1) {
-    if (!used.has(id)) {
-      return id;
-    }
+  // Fewer than MAX_LAYERS IDs are in use, so one is free.
+  let free = 0;
+
+  while (used.has(free)) {
+    free += 1;
   }
 
-  return null;
+  return free;
 }
 
 // The list with a new layer at the next free ID, or null when it is full or
@@ -762,13 +763,7 @@ export function setLayers(doc, layers) {
 
   if (
     current
-      ? current.length > 0 &&
-        sameLayers(
-          current.map((layer) =>
-            layer && typeof layer === 'object' ? normalizedLayer(layer) : layer,
-          ),
-          kept,
-        )
+      ? current.length > 0 && sameLayers(current.map(normalizedLayer), kept)
       : kept.length === 0
   ) {
     return doc;
@@ -812,15 +807,9 @@ export function relabelLayer(doc, id, label) {
 // that are at the layer `from`, moved to the layer `to`. An included device
 // is not changed.
 function movedLayer(doc, from, to) {
-  const moved = (payload) => {
-    if (payload?.layer !== from) {
-      return payload;
-    }
-
-    return { ...payload, layer: to };
-  };
+  const moved = (payload) => ({ ...payload, layer: to });
   const nodeIds = [];
-  const nodes = (doc.nodes || []).map((node) => {
+  const nodes = doc.nodes.map((node) => {
     if (nodeLayer(node) !== from || includedFrom(node)) {
       return node;
     }
@@ -867,7 +856,7 @@ export function removeLayer(doc, id) {
     return { doc, nodeIds: [] };
   }
 
-  const nodeIds = (doc.nodes || [])
+  const nodeIds = doc.nodes
     .filter((node) => nodeLayer(node) === id)
     .map((node) => node.id);
 
@@ -965,34 +954,32 @@ export function layerSetNameProblem(name, { required = true } = {}) {
   const text = typeof name === 'string' ? name : '';
 
   if (required && isBlank(text)) {
-    return 'Type a name for the layer set.';
+    return 'Enter a name for the layer set.';
   }
 
   if (utf8Length(text) > MAX_LAYER_SET_NAME_BYTES) {
-    return `A layer set name holds at most ${MAX_LAYER_SET_NAME_BYTES} bytes in UTF-8.`;
+    return `A layer set name can be at most ${MAX_LAYER_SET_NAME_BYTES} bytes.`;
   }
 
   return hasControlCharacters(text)
-    ? 'A layer set name cannot hold control characters, such as a tab.'
+    ? 'A layer set name cannot contain control characters, such as a tab.'
     : '';
 }
 
 // Why a layer set description cannot be written, as a sentence, or ''.
 export function layerSetDescriptionProblem(description) {
-  const text = typeof description === 'string' ? description : '';
-
-  if (utf8Length(text) > MAX_LAYER_SET_DESCRIPTION_BYTES) {
-    return `A layer set description holds at most ${MAX_LAYER_SET_DESCRIPTION_BYTES} bytes in UTF-8.`;
+  if (utf8Length(description) > MAX_LAYER_SET_DESCRIPTION_BYTES) {
+    return `A layer set description can be at most ${MAX_LAYER_SET_DESCRIPTION_BYTES} bytes.`;
   }
 
-  return hasControlCharacters(text)
-    ? 'A layer set description cannot hold control characters, such as a line break.'
+  return hasControlCharacters(description)
+    ? 'A layer set description cannot contain control characters, such as a line break.'
     : '';
 }
 
 // The document with new layer set options (see layerSetOptions). A null source
 // unlinks. The layers do not change. A bad value changes nothing.
-export function setLayerSetOptions(doc, changes = {}) {
+export function setLayerSetOptions(doc, changes) {
   const current = layerSetOptions(doc);
   const wanted = { ...current, ...changes };
 
@@ -1083,14 +1070,14 @@ export function sameLayerSetContent(doc, set) {
 // How a diagram's layers stand to their linked set in a library: 'unlinked',
 // 'missing' (deleted, or from another server), 'update' (a later version),
 // 'changed' (the copy differs from its version) or 'linked'.
-export function layerSetLink(doc, sets = []) {
+export function layerSetLink(doc, sets) {
   const { source } = layerSetOptions(doc);
 
   if (!source) {
     return { status: 'unlinked', set: null, source: null };
   }
 
-  const set = (sets || []).find((entry) => entry?.id === source.id) || null;
+  const set = sets.find((entry) => entry?.id === source.id);
 
   if (!set) {
     return { status: 'missing', set: null, source };
@@ -1221,7 +1208,7 @@ export function nodesBounds(nodes, padding = 0) {
 
 // The size addNode gives a new node with no size: its kind's, a circle's, or
 // for a line the box of its two ends.
-export function newNodeSize(options = {}) {
+export function newNodeSize(options) {
   if (options.kind === 'line') {
     return { width: NEW_LINE_LENGTH, height: 1 };
   }
@@ -1307,7 +1294,7 @@ export function findNode(doc, id) {
 
 /** @returns {object|undefined} */
 export function findEdge(doc, id) {
-  return (doc?.edges || []).find((edge) => edge.id === id);
+  return doc.edges.find((edge) => edge.id === id);
 }
 
 /** @returns {object|undefined} */
@@ -1319,7 +1306,7 @@ export function findNetwork(doc, id) {
 // as Go lowercases (goCase.js). Like minimega VLANs, names can differ by case.
 export function networkByName(doc, name) {
   const wanted = goToLower(String(name || ''));
-  const networks = doc?.networks || [];
+  const { networks } = doc;
 
   return (
     networks.find((network) => network.name === name) ||
@@ -1329,9 +1316,7 @@ export function networkByName(doc, name) {
 
 /** Network of a switch node. */
 export function networkOfSwitch(doc, node) {
-  return node?.kind === 'switch'
-    ? findNetwork(doc, node.switch?.networkId)
-    : undefined;
+  return findNetwork(doc, node.switch?.networkId);
 }
 
 /** Interface handles ({id, name, index}) of a device node. */
@@ -1371,7 +1356,7 @@ export function includedReason(node) {
   const from = includedFrom(node);
 
   return from
-    ? `Included topology ${from} defines ${nodeLabel(node)}. This device is read only here. Change it in ${from}.`
+    ? `Included topology ${from} defines ${nodeLabel(node)}, so it is read-only here. Change it in ${from}.`
     : '';
 }
 
@@ -1385,7 +1370,7 @@ export function combineIncluded(doc, name) {
   return {
     ...doc,
     metadata: orderedMetadata({ ...metadataOf(doc), id: newId(), name }),
-    nodes: (doc.nodes || []).map((node) => {
+    nodes: doc.nodes.map((node) => {
       if (!includedFrom(node)) {
         return node;
       }
@@ -1414,7 +1399,7 @@ function includedEndpoint(doc, edge) {
 // The included device on a network, which fixes the network's name: a rename
 // would move the device to a VLAN that its own topology does not name.
 function includedMember(doc, networkId) {
-  for (const edge of doc?.edges || []) {
+  for (const edge of doc.edges) {
     const device = edge.networkId === networkId && includedEndpoint(doc, edge);
 
     if (device) {
@@ -1468,8 +1453,7 @@ function nextNetworkColor(doc) {
   // The palette color fewest networks use, earliest first, so a network
   // added after another was removed does not repeat a color in use.
   const uses = DEFAULT_NETWORK_COLORS.map(
-    (color) =>
-      (doc.networks || []).filter((network) => network.color === color).length,
+    (color) => doc.networks.filter((network) => network.color === color).length,
   );
 
   return DEFAULT_NETWORK_COLORS[uses.indexOf(Math.min(...uses))];
@@ -1477,18 +1461,18 @@ function nextNetworkColor(doc) {
 
 /** Whether a network in the document already uses the color. */
 export function networkColorInUse(doc, color) {
-  return (doc.networks || []).some((network) => network.color === color);
+  return doc.networks.some((network) => network.color === color);
 }
 
 /** Adds a network (VLAN). */
-export function addNetwork(doc, init = {}) {
+export function addNetwork(doc, init) {
   const base =
     String(init.name || 'EXP')
       .trim()
       .replace(/\s+/g, '-') || 'EXP';
   const name = uniqueName(
     base,
-    (doc.networks || []).map((n) => n.name),
+    doc.networks.map((n) => n.name),
     foldKey,
   );
 
@@ -1514,14 +1498,14 @@ export function addNetwork(doc, init = {}) {
   }
 
   return {
-    doc: { ...doc, networks: [...(doc.networks || []), network] },
+    doc: { ...doc, networks: [...doc.networks, network] },
     network,
   };
 }
 
 // Updates a network. A rename changes the VLAN of every connected interface, so
 // the document and the spec agree. '' removes lineStyle, subnet and gateway.
-export function updateNetwork(doc, id, patch = {}) {
+export function updateNetwork(doc, id, patch) {
   const network = findNetwork(doc, id);
 
   if (!network) {
@@ -1579,15 +1563,11 @@ export function updateNetwork(doc, id, patch = {}) {
 // kept here for the places that name a node without the document. Every
 // switch of the network is renamed with it.
 function nameSwitches(doc, networkId) {
-  const name = findNetwork(doc, networkId)?.name;
-
-  if (name === undefined) {
-    return doc;
-  }
+  const { name } = findNetwork(doc, networkId);
 
   return {
     ...doc,
-    nodes: (doc.nodes || []).map((node) =>
+    nodes: doc.nodes.map((node) =>
       node.kind === 'switch' &&
       node.switch?.networkId === networkId &&
       node.label !== name
@@ -1600,7 +1580,7 @@ function nameSwitches(doc, networkId) {
 // The document with every switch named after its network (see nameSwitches),
 // as when a document with a stale switch label is opened.
 export function namedSwitches(doc) {
-  return (doc?.networks || []).reduce(
+  return doc.networks.reduce(
     (next, network) => nameSwitches(next, network.id),
     doc,
   );
@@ -1609,14 +1589,14 @@ export function namedSwitches(doc) {
 /** Removes networks together with their switch nodes and edges. */
 export function removeNetworks(doc, ids) {
   const removing = new Set(
-    (ids || []).filter((id) => !removalRefusal(doc, 'networks', id)),
+    ids.filter((id) => !removalRefusal(doc, 'networks', id)),
   );
 
   if (removing.size === 0) {
     return doc;
   }
 
-  const switches = (doc.nodes || [])
+  const switches = doc.nodes
     .filter(
       (node) => node.kind === 'switch' && removing.has(node.switch?.networkId),
     )
@@ -1633,11 +1613,11 @@ export function removeNetworks(doc, ids) {
 // Whether a connection, or a device interface whose VLAN names it (see
 // networkByName), uses the network. Switches do not count.
 function networkInUse(doc, networkId) {
-  if ((doc?.edges || []).some((edge) => edge.networkId === networkId)) {
+  if (doc.edges.some((edge) => edge.networkId === networkId)) {
     return true;
   }
 
-  return (doc?.nodes || []).some(
+  return doc.nodes.some(
     (node) =>
       node.kind === 'device' &&
       specInterfaces(node).some((iface) => {
@@ -1651,7 +1631,7 @@ function networkInUse(doc, networkId) {
 // The ids of the networks that have a switch on the canvas.
 function switchedNetworks(doc) {
   return new Set(
-    (doc?.nodes || [])
+    doc.nodes
       .filter((node) => node.kind === 'switch')
       .map((node) => node.switch?.networkId),
   );
@@ -1666,7 +1646,7 @@ function dropUnusedNetworks(before, after) {
   const had = switchedNetworks(before);
   const has = switchedNetworks(after);
   const dropped = new Set(
-    (after.networks || [])
+    after.networks
       .filter(
         (network) =>
           had.has(network.id) &&
@@ -1708,16 +1688,13 @@ function deviceSpec(hostname) {
 // A hostname that no device has, ignoring case: `wanted` with white space as
 // dashes, then -2, -3 and so on when it is taken.
 export function uniqueHostname(doc, wanted) {
-  const base =
-    String(wanted || 'node')
-      .trim()
-      .replace(/\s+/g, '-') || 'node';
+  const base = String(wanted).trim().replace(/\s+/g, '-') || 'node';
 
   return uniqueName(
     base,
-    (doc.nodes || [])
+    doc.nodes
       .filter((node) => node.kind === 'device')
-      .map((node) => String(node.device?.hostname ?? '')),
+      .map((node) => String(node.device.hostname)),
     foldKey,
   );
 }
@@ -1725,7 +1702,7 @@ export function uniqueHostname(doc, wanted) {
 // Adds a node of any kind. A switch without a network creates one. `options`
 // takes the node fields and the payload fields of its kind, such as a device's
 // look (LOOK_KEYS) or a line's points, relative to `position`.
-export function addNode(doc, options = {}) {
+export function addNode(doc, options) {
   const kind = options.kind || 'device';
   const position = {
     x: options.position?.x ?? 0,
@@ -1843,7 +1820,7 @@ export function addNode(doc, options = {}) {
           options.label ||
           uniqueName(
             'Group',
-            (doc.nodes || [])
+            doc.nodes
               .filter((entry) => entry.kind === 'group')
               .map((entry) => entry.group?.title || entry.label),
             (value) => value,
@@ -1937,7 +1914,7 @@ export function addNode(doc, options = {}) {
   }
 
   return {
-    doc: { ...next, nodes: [...(next.nodes || []), node] },
+    doc: { ...next, nodes: [...next.nodes, node] },
     node,
     network,
   };
@@ -1961,7 +1938,7 @@ function setSpecHostname(spec, hostname) {
 
 // Updates node presentation and payload. `options.snap` is the user's Snap to
 // grid setting, for a switch that a changed VLAN adds (see connectByVLAN).
-export function updateNode(doc, id, patch = {}, options = {}) {
+export function updateNode(doc, id, patch, options = {}) {
   const node = findNode(doc, id);
 
   if (!node) {
@@ -1984,22 +1961,14 @@ export function updateNode(doc, id, patch = {}, options = {}) {
     updated.position = { x: patch.position.x, y: patch.position.y };
   }
 
-  if (patch.size !== undefined) {
-    if (patch.size === null) {
-      delete updated.size;
-    } else {
-      updated.size = { width: patch.size.width, height: patch.size.height };
-    }
+  if (patch.size) {
+    updated.size = { width: patch.size.width, height: patch.size.height };
   }
 
   if (patch.device && node.kind === 'device') {
     const device = { ...node.device, ...patch.device };
 
-    if (patch.device.spec) {
-      device.spec = deepCopy(patch.device.spec);
-    } else if (node.device.spec) {
-      device.spec = deepCopy(node.device.spec);
-    }
+    device.spec = deepCopy(patch.device.spec || node.device.spec);
 
     if (patch.device.hostname !== undefined) {
       device.hostname = patch.device.hostname;
@@ -2008,14 +1977,6 @@ export function updateNode(doc, id, patch = {}, options = {}) {
     }
 
     setSpecHostname(device.spec, device.hostname);
-
-    if (patch.device.interfaces) {
-      device.interfaces = patch.device.interfaces.map((handle, index) => ({
-        id: handle.id || newId(),
-        name: handle.name,
-        index: handle.index ?? index,
-      }));
-    }
 
     const networks = handleNetworks(doc);
 
@@ -2075,7 +2036,7 @@ export function updateNode(doc, id, patch = {}, options = {}) {
     );
 
     if (!SHAPE_FIGURES.includes(updated.shape.shape)) {
-      updated.shape.shape = node.shape?.shape || SHAPE_FIGURES[0];
+      updated.shape.shape = node.shape.shape;
     }
 
     updated.label = updated.shape.label || '';
@@ -2102,7 +2063,7 @@ export function updateNode(doc, id, patch = {}, options = {}) {
       }
 
       if (!linePoints(updated.line.points)) {
-        updated.line.points = node.line?.points || [];
+        updated.line.points = node.line.points;
       }
 
       updated.label = updated.line.label || '';
@@ -2131,7 +2092,7 @@ export function updateNode(doc, id, patch = {}, options = {}) {
   const live = new Set(deviceHandles(updated).map((handle) => handle.id));
   const pruned = {
     ...next,
-    edges: (next.edges || []).filter((edge) => {
+    edges: next.edges.filter((edge) => {
       const handleId = edge.sourceHandleId || edge.targetHandleId;
       const touchesNode = edge.sourceNodeId === id || edge.targetNodeId === id;
 
@@ -2152,7 +2113,7 @@ export function updateNode(doc, id, patch = {}, options = {}) {
 // Aligns a device's handles (mutated) with its spec's interfaces by name, the
 // only stable key in a spec. With equal counts, a renamed interface keeps the
 // handle, and so the connection, of a lost name whose network its VLAN names.
-function reconcileDeviceHandles(device, sameNetwork = () => true) {
+function reconcileDeviceHandles(device, sameNetwork) {
   const handles = device.interfaces || [];
   // A spec is free-form: interfaces that are no list hold none.
   const listed = device.spec?.network?.interfaces;
@@ -2220,16 +2181,16 @@ function sameAnchors(a, b) {
 // Drops edge.route from each connection whose end nodes moved, resized, changed
 // group or interfaces, or whose handles changed between `before` and `after`.
 function dropStaleRoutes(before, after) {
-  const edges = after?.edges || [];
+  const { edges } = after;
 
   if (before === after || !edges.some((edge) => edge.route)) {
     return after;
   }
 
-  const was = new Map((before?.nodes || []).map((node) => [node.id, node]));
+  const was = new Map(before.nodes.map((node) => [node.id, node]));
   const moved = new Set();
 
-  for (const node of after.nodes || []) {
+  for (const node of after.nodes) {
     const old = was.get(node.id);
 
     if (old !== node && (!old || !sameAnchors(old, node))) {
@@ -2237,7 +2198,7 @@ function dropStaleRoutes(before, after) {
     }
   }
 
-  const wasEdge = new Map((before?.edges || []).map((edge) => [edge.id, edge]));
+  const wasEdge = new Map(before.edges.map((edge) => [edge.id, edge]));
   let dropped = false;
   const kept = edges.map((edge) => {
     const old = wasEdge.get(edge.id);
@@ -2267,17 +2228,13 @@ function dropStaleRoutes(before, after) {
 }
 
 // Moves several nodes at once, so a multi-node drag is one history commit.
-export function moveNodes(doc, moves = []) {
-  if (moves.length === 0) {
-    return doc;
-  }
-
+export function moveNodes(doc, moves) {
   const byId = new Map(moves.map((move) => [move.id, move.position]));
 
   // Positions are absolute, so a group that moves must move its members (and
   // their members). Members that are moved explicitly keep their new position.
   const shift = new Map();
-  const nodes = doc.nodes || [];
+  const { nodes } = doc;
 
   for (const node of nodes) {
     const position = byId.get(node.id);
@@ -2407,7 +2364,7 @@ export function nearestSegment(points, point) {
   let best = 1;
   let bestDistance = Infinity;
 
-  for (let index = 1; index < (points?.length || 0); index += 1) {
+  for (let index = 1; index < points.length; index += 1) {
     const from = points[index - 1];
     const to = points[index];
     const dx = to.x - from.x;
@@ -2441,7 +2398,7 @@ export function nearestSegment(points, point) {
 // A line point's name for its handle and announcements: "the start of uplink",
 // "bend 2 of uplink" or "the end of uplink".
 export function linePointName(node, index) {
-  const count = node?.line?.points?.length || 0;
+  const count = node.line.points.length;
   const name = nodeLabel(node);
 
   if (index === 0) {
@@ -2457,7 +2414,7 @@ export function linePointName(node, index) {
 // `grid.snap` (the user's Snap to grid setting) is on, else on a whole pixel.
 export function snappedLinePoint(node, point, grid) {
   const size = snapStep({ grid }, grid?.snap === true);
-  const origin = node?.position || { x: 0, y: 0 };
+  const origin = node.position;
   const snap = (value, start) =>
     size > 0 ? onStep(start + value, size) - start : onStep(value, 0);
 
@@ -2493,9 +2450,7 @@ export function linePointKey(node, index, event, grid) {
     return null;
   }
 
-  const step = event.shiftKey
-    ? LINE_POINT_FINE_STEP
-    : grid?.size || DEFAULT_GRID_SIZE;
+  const step = event.shiftKey ? LINE_POINT_FINE_STEP : snapStep({ grid }, true);
   const target = {
     x: point.x + arrow[0] * step,
     y: point.y + arrow[1] * step,
@@ -2581,11 +2536,9 @@ export function freeSpot(
   { origin, slot, columns, within = null, ignore = [], snap = false },
 ) {
   const skip = new Set(ignore);
-  const boxes = (doc?.nodes || [])
-    .filter((node) => !skip.has(node.id))
-    .map(boxOf);
+  const boxes = doc.nodes.filter((node) => !skip.has(node.id)).map(boxOf);
   const step = snapStep(doc, snap);
-  const across = Math.max(1, Math.floor(columns) || 1);
+  const across = Math.max(1, Math.floor(columns));
 
   for (let index = 0; index < MAX_SLOTS; index += 1) {
     const position = {
@@ -2597,7 +2550,7 @@ export function freeSpot(
       return null;
     }
 
-    if (within && !contains(within, { ...position, ...size })) {
+    if (within && !contains(within, { ...size, ...position })) {
       continue;
     }
 
@@ -2620,7 +2573,7 @@ export function freeSpot(
 function familyOf(doc, node) {
   return [
     node.id,
-    ...descendantsOf(doc.nodes || [], node.id).map((entry) => entry.id),
+    ...descendantsOf(doc.nodes, node.id).map((entry) => entry.id),
     ...ancestorsOf(doc, node).map((entry) => entry.id),
   ];
 }
@@ -2637,7 +2590,7 @@ function slotsFor(box, origin, columns) {
 // Where a node that moves to group `target` (null for none) goes, and whether
 // that group must grow: a free spot in it or below its members, or a free spot
 // beside the outermost group it leaves. Position is null when it can stay.
-function regroupedPosition(doc, node, target, options = {}) {
+function regroupedPosition(doc, node, target, options) {
   const box = boxOf(node);
   const group = target ? findNode(doc, target) : null;
   const staying = new Set(group ? [group, ...ancestorsOf(doc, group)] : []);
@@ -2645,7 +2598,7 @@ function regroupedPosition(doc, node, target, options = {}) {
   const clear = left.every((entry) => !overlaps(box, boxOf(entry)));
   const moving = [
     node.id,
-    ...descendantsOf(doc.nodes || [], node.id).map((entry) => entry.id),
+    ...descendantsOf(doc.nodes, node.id).map((entry) => entry.id),
   ];
 
   if (group) {
@@ -2678,7 +2631,7 @@ function regroupedPosition(doc, node, target, options = {}) {
       return { position: spot, grow: false };
     }
 
-    const members = (doc.nodes || []).filter(
+    const members = doc.nodes.filter(
       (entry) => entry.parentId === group.id && entry.id !== node.id,
     );
 
@@ -2720,16 +2673,11 @@ function regroupedPosition(doc, node, target, options = {}) {
 // their contents. A node in a group that holds the grown group can stay in
 // that group, which in turn grows to hold it (see fitGroups, which takes
 // `options`).
-function clearGroup(doc, id, options = {}) {
+function clearGroup(doc, id, options) {
   const group = findNode(doc, id);
-
-  if (!group) {
-    return doc;
-  }
-
   const box = boxOf(group);
   const family = new Set(familyOf(doc, group));
-  const covered = (doc.nodes || []).filter(
+  const covered = doc.nodes.filter(
     (entry) => !family.has(entry.id) && overlaps(box, boxOf(entry)),
   );
   const outermost = covered.filter(
@@ -2761,7 +2709,7 @@ function clearGroup(doc, id, options = {}) {
 
 // Grows each group, and the groups that hold it, to hold its members
 // (nodesBounds) with space to spare. Groups never shrink here.
-export function fitGroups(doc, ids = []) {
+export function fitGroups(doc, ids) {
   let next = doc;
   const queue = [...ids];
   const seen = new Set();
@@ -2815,8 +2763,8 @@ export function fitGroups(doc, ids = []) {
 // grid step to spare, and keeps its title readable.
 export function groupMinimumSize(doc, id) {
   const group = findNode(doc, id);
-  const members = (doc?.nodes || []).filter((entry) => entry.parentId === id);
-  const spare = doc?.grid?.size || DEFAULT_GRID_SIZE;
+  const members = doc.nodes.filter((entry) => entry.parentId === id);
+  const spare = snapStep(doc, true);
 
   if (!group || members.length === 0) {
     return { ...GROUP_MIN_SIZE };
@@ -2897,11 +2845,10 @@ export function resizedBox(doc, id, box) {
   let top = onStep(box.y, 0);
   let right = left + Math.max(least.width, Math.round(box.width));
   let bottom = top + Math.max(least.height, Math.round(box.height));
-  const members = (doc?.nodes || []).filter((entry) => entry.parentId === id);
+  const members = doc.nodes.filter((entry) => entry.parentId === id);
 
   if (node?.kind === 'group' && members.length) {
-    const spare = doc?.grid?.size || DEFAULT_GRID_SIZE;
-    const need = nodesBounds(members, spare);
+    const need = nodesBounds(members, snapStep(doc, true));
 
     left = Math.min(left, need.x);
     top = Math.min(top, need.y);
@@ -2998,7 +2945,7 @@ export function isDescendant(doc, candidateId, ancestorId) {
 
 // Wraps nodes in a new group node, around the nodes (see fitGroups).
 export function groupNodes(doc, ids, options = {}) {
-  const members = (ids || [])
+  const members = ids
     .map((id) => findNode(doc, id))
     .filter((node) => node && !node.parentId);
 
@@ -3069,7 +3016,7 @@ function nodeRemoval(doc, ids = []) {
 
   while (changed) {
     changed = false;
-    (doc.nodes || []).forEach((node) => {
+    doc.nodes.forEach((node) => {
       if (
         node.parentId &&
         removing.has(node.parentId) &&
@@ -3097,7 +3044,7 @@ function nodeRemoval(doc, ids = []) {
 
 // Why a removal keeps some targets: the refusal (removalRefusal) of each
 // selected connection, node or nested node that removeElements keeps.
-export function removalKept(doc, selection = {}) {
+export function removalKept(doc, selection) {
   return [
     ...nodeRemoval(doc, selection.nodes).kept,
     ...(selection.edges || [])
@@ -3108,7 +3055,7 @@ export function removalKept(doc, selection = {}) {
 
 // Removes nodes with their descendants, edges and networks. A network whose
 // last switch goes, and that nothing else uses, goes too (dropUnusedNetworks).
-export function removeElements(doc, selection = {}) {
+export function removeElements(doc, selection) {
   const { removing } = nodeRemoval(doc, selection.nodes);
 
   // A node left inside a removed group, such as an included device, moves to
@@ -3128,7 +3075,7 @@ export function removeElements(doc, selection = {}) {
   const removedEdges = new Set(
     (selection.edges || []).filter((id) => !removalRefusal(doc, 'edges', id)),
   );
-  const nodes = (doc.nodes || [])
+  const nodes = doc.nodes
     .filter((node) => !removing.has(node.id))
     .map((node) => {
       if (!removing.has(node.parentId)) {
@@ -3146,7 +3093,7 @@ export function removeElements(doc, selection = {}) {
 
       return kept;
     });
-  const edges = (doc.edges || []).filter(
+  const edges = doc.edges.filter(
     (edge) =>
       !removedEdges.has(edge.id) &&
       !removing.has(edge.sourceNodeId) &&
@@ -3158,7 +3105,7 @@ export function removeElements(doc, selection = {}) {
 
   const pruned = networks.size > 0 ? removeNetworks(next, [...networks]) : next;
   const remaining = new Set(pruned.edges.map((edge) => edge.id));
-  const disconnected = (doc.edges || [])
+  const disconnected = doc.edges
     .filter((edge) => !remaining.has(edge.id))
     .flatMap((edge) => [edge.sourceHandleId, edge.targetHandleId]);
 
@@ -3173,7 +3120,7 @@ export function removeElements(doc, selection = {}) {
 
 // --- interfaces ------------------------------------------------------------
 
-function appendInterface(node, init = {}) {
+function appendInterface(node, init) {
   const base = String(init.name || '').trim() || nextInterfaceName(node);
   const name = uniqueName(
     base,
@@ -3287,7 +3234,7 @@ export function removeInterface(doc, nodeId, handleId) {
   return dropStaleRoutes(doc, {
     ...doc,
     nodes: doc.nodes.map((entry) => (entry.id === nodeId ? copy : entry)),
-    edges: (doc.edges || []).filter(
+    edges: doc.edges.filter(
       (edge) =>
         edge.sourceHandleId !== handleId && edge.targetHandleId !== handleId,
     ),
@@ -3300,7 +3247,7 @@ export function removeInterface(doc, nodeId, handleId) {
 // or null. `find` looks up a node by id, for many connections.
 export function edgeEndpoints(
   doc,
-  connection = {},
+  connection,
   find = (id) => findNode(doc, id),
 ) {
   const source = find(connection.sourceNodeId);
@@ -3330,7 +3277,7 @@ export function edgeEndpoints(
 }
 
 /** Validates a proposed connection against the server's edge rules. */
-export function validateConnection(doc, connection = {}) {
+export function validateConnection(doc, connection) {
   const endpoints = edgeEndpoints(doc, connection);
 
   if (!endpoints) {
@@ -3360,7 +3307,7 @@ export function validateConnection(doc, connection = {}) {
       };
     }
 
-    const used = (doc.edges || []).some(
+    const used = doc.edges.some(
       (edge) =>
         edge.sourceHandleId === handleId || edge.targetHandleId === handleId,
     );
@@ -3380,7 +3327,7 @@ export function validateConnection(doc, connection = {}) {
 // is given. Unless `assign` is false, the interface gets a free address of the
 // network's subnet (`assigned`). `full` marks a full subnet, and `unaddressed`
 // an interface that still needs an address.
-export function connect(doc, connection = {}, { assign = true } = {}) {
+export function connect(doc, connection, { assign = true } = {}) {
   const check = validateConnection(doc, connection);
 
   if (!check.valid) {
@@ -3429,7 +3376,7 @@ export function connect(doc, connection = {}, { assign = true } = {}) {
     edge.lineStyle = connection.lineStyle;
   }
 
-  next = { ...next, edges: [...(next.edges || []), edge] };
+  next = { ...next, edges: [...next.edges, edge] };
 
   // A static interface with no address gets the next free one of the
   // network's subnet, if it has one (see assignAddresses), unless the
@@ -3468,7 +3415,7 @@ export function connect(doc, connection = {}, { assign = true } = {}) {
 // Connects any two nodes by drag-to-connect, as the legacy Builder did. A
 // device joins a switch's network. Two devices get a new network and switch
 // between them. Other pairs are refused with a reason. Results are as connect's.
-export function connectNodes(doc, connection = {}, options = {}) {
+export function connectNodes(doc, connection, options = {}) {
   const check = canConnect(doc, connection);
 
   if (!check.valid) {
@@ -3484,20 +3431,18 @@ export function connectNodes(doc, connection = {}, options = {}) {
 
   const result = connect(doc, connection, options);
 
-  return result.error
-    ? { doc, edges: [], error: result.error }
-    : {
-        doc: result.doc,
-        edges: [result.edge],
-        assigned: result.assigned ? [result.assigned] : [],
-        full: result.full,
-        unaddressed: result.unaddressed ? [result.unaddressed] : [],
-      };
+  return {
+    doc: result.doc,
+    edges: [result.edge],
+    assigned: result.assigned ? [result.assigned] : [],
+    full: result.full,
+    unaddressed: result.unaddressed ? [result.unaddressed] : [],
+  };
 }
 
 // Whether drag-to-connect can join two nodes, and why not. The canvas uses it
 // while dragging, so refused targets never look valid.
-export function canConnect(doc, connection = {}) {
+export function canConnect(doc, connection) {
   const source = findNode(doc, connection.sourceNodeId);
   const target = findNode(doc, connection.targetNodeId);
 
@@ -3556,7 +3501,7 @@ export function canConnect(doc, connection = {}) {
       };
     }
 
-    const used = (doc.edges || []).some(
+    const used = doc.edges.some(
       (edge) =>
         edge.sourceHandleId === handleId || edge.targetHandleId === handleId,
     );
@@ -3582,7 +3527,7 @@ export function canConnect(doc, connection = {}) {
 
 // Joins two devices through a new switch at a free spot between them (see
 // freeSpotBetween), in their group when they share one.
-function connectDevices(doc, a, b, connection, options = {}) {
+function connectDevices(doc, a, b, connection, options) {
   const size = DEFAULT_SIZES.switch;
   const parentId = a.parentId && a.parentId === b.parentId ? a.parentId : '';
   const added = addNode(doc, {
@@ -3600,17 +3545,15 @@ function connectDevices(doc, a, b, connection, options = {}) {
     },
     options,
   );
-  const second = first.error
-    ? first
-    : connect(
-        first.doc,
-        {
-          sourceNodeId: added.node.id,
-          targetNodeId: b.id,
-          targetHandleId: connection.targetHandleId,
-        },
-        options,
-      );
+  const second = connect(
+    first.doc,
+    {
+      sourceNodeId: added.node.id,
+      targetNodeId: b.id,
+      targetHandleId: connection.targetHandleId,
+    },
+    options,
+  );
 
   if (second.error) {
     return { doc, edges: [], error: second.error };
@@ -3668,9 +3611,7 @@ function freeSpotBetween(doc, a, b, size, snap = false) {
       y: middle.y - size.height / 2,
     },
   ].map((spot) => ({ x: onStep(spot.x, step), y: onStep(spot.y, step) }));
-  const obstacles = (doc.nodes || [])
-    .filter((node) => node.kind !== 'group')
-    .map(box);
+  const obstacles = doc.nodes.filter((node) => node.kind !== 'group').map(box);
   const clear = (spot) =>
     obstacles.every(
       (other) =>
@@ -3685,10 +3626,10 @@ function freeSpotBetween(doc, a, b, size, snap = false) {
 
 // Sets a connection's label, color and lineStyle, which are drawn in place of
 // its network's. '' removes any of them.
-export function updateEdge(doc, id, patch = {}) {
+export function updateEdge(doc, id, patch) {
   return {
     ...doc,
-    edges: (doc.edges || []).map((edge) => {
+    edges: doc.edges.map((edge) => {
       if (edge.id !== id) {
         return edge;
       }
@@ -3718,7 +3659,7 @@ export function updateEdge(doc, id, patch = {}) {
 function handleNetworks(doc) {
   const networks = new Map();
 
-  (doc.edges || []).forEach((edge) => {
+  doc.edges.forEach((edge) => {
     const network = findNetwork(doc, edge.networkId);
 
     if (!network) {
@@ -3738,7 +3679,7 @@ function handleNetworks(doc) {
 function setInterfaceVLANs(doc, vlanOf) {
   return {
     ...doc,
-    nodes: (doc.nodes || []).map((node) => {
+    nodes: doc.nodes.map((node) => {
       if (node.kind !== 'device') {
         return node;
       }
@@ -3787,13 +3728,10 @@ export function syncInterfaceVLANs(doc) {
 
 // Empties the VLAN of each of these interfaces that has no connection, so that
 // publishing does not put it on the network that it lost.
-export function clearInterfaceVLANs(doc, handleIds = []) {
+export function clearInterfaceVLANs(doc, handleIds) {
   const clearing = new Set(handleIds.filter(Boolean));
   const connected = new Set(
-    (doc.edges || []).flatMap((edge) => [
-      edge.sourceHandleId,
-      edge.targetHandleId,
-    ]),
+    doc.edges.flatMap((edge) => [edge.sourceHandleId, edge.targetHandleId]),
   );
 
   if (clearing.size === 0) {
@@ -3807,7 +3745,7 @@ export function clearInterfaceVLANs(doc, handleIds = []) {
 
 // A network's first switch, where a connection its VLAN makes goes.
 function firstSwitch(doc, networkId) {
-  return (doc.nodes || []).find(
+  return doc.nodes.find(
     (node) => node.kind === 'switch' && node.switch?.networkId === networkId,
   );
 }
@@ -3816,9 +3754,9 @@ function firstSwitch(doc, networkId) {
 // switch of the network that the VLAN names (case-insensitive), as the
 // Inspector does. A network with no switch gets one beside the device. Another
 // VLAN, or an empty one, leaves the interface unconnected.
-function connectByVLAN(doc, nodeId, previous, options = {}) {
+function connectByVLAN(doc, nodeId, previous, options) {
   const node = findNode(doc, nodeId);
-  const edges = [...(doc.edges || [])];
+  const edges = [...doc.edges];
   const emptied = [];
   const vlanOf = (iface) => String(iface?.vlan ?? '').trim();
   const before = new Map(
@@ -3900,11 +3838,11 @@ export function connectionChanges(before, after, nodeId) {
   const networksBefore = handleNetworks(before);
   const networksAfter = handleNetworks(after);
   const switches = new Set(
-    (before.nodes || [])
+    before.nodes
       .filter((node) => node.kind === 'switch')
       .map((node) => node.id),
   );
-  const added = (after.nodes || [])
+  const added = after.nodes
     .filter((node) => node.kind === 'switch' && !switches.has(node.id))
     .map(
       (node) =>
@@ -3986,7 +3924,7 @@ export function addTemplate(doc, template) {
 
 // Changes the name, description, device or source of a diagram template. An
 // empty description or a null source is removed.
-export function updateTemplate(doc, id, patch = {}) {
+export function updateTemplate(doc, id, patch) {
   const templates = doc.templates || [];
   const index = templates.findIndex((template) => template.id === id);
 
@@ -4041,11 +3979,7 @@ export function removeTemplate(doc, id) {
 export function setViewport(doc, viewport) {
   return {
     ...doc,
-    viewport: {
-      x: viewport?.x ?? 0,
-      y: viewport?.y ?? 0,
-      zoom: viewport?.zoom ?? 1,
-    },
+    viewport: { x: viewport.x, y: viewport.y, zoom: viewport.zoom },
   };
 }
 
@@ -4058,7 +3992,7 @@ export function isGridSize(size) {
 }
 
 // Changes the diagram's grid. A size that isGridSize refuses changes nothing.
-export function setGrid(doc, patch = {}) {
+export function setGrid(doc, patch) {
   if ('size' in patch && !isGridSize(patch.size)) {
     return doc;
   }
@@ -4156,7 +4090,7 @@ export function savedStamp(doc, snapshot) {
 export function sameButStamp(a, b) {
   const same = (left, right, skipped) => {
     const keys = (value) =>
-      Object.keys(value || {}).filter((key) => !skipped.includes(key));
+      Object.keys(value).filter((key) => !skipped.includes(key));
     const own = keys(left);
 
     return (
@@ -4177,7 +4111,7 @@ export function sameButStamp(a, b) {
  * @param {object} patch name, description
  * @returns {object} document
  */
-export function setDocumentInfo(doc, patch = {}) {
+export function setDocumentInfo(doc, patch) {
   const metadata = { ...metadataOf(doc) };
 
   if (patch.name !== undefined) {
@@ -4194,14 +4128,12 @@ export function setDocumentInfo(doc, patch = {}) {
 // Why the server would refuse a diagram note (validateNotes in validate.go), as
 // a sentence, or ''. Blank notes pass, as setDiagramNotes drops them.
 export function diagramNoteProblem(note) {
-  const text = String(note ?? '');
-
-  if (utf8Length(text) > MAX_DIAGRAM_NOTE_BYTES) {
-    return `A note holds at most ${MAX_DIAGRAM_NOTE_BYTES} bytes in UTF-8. This note is longer. Builder does not save it until it is shorter.`;
+  if (utf8Length(note) > MAX_DIAGRAM_NOTE_BYTES) {
+    return `A note can be at most ${MAX_DIAGRAM_NOTE_BYTES} bytes. This note is not saved until it is shorter.`;
   }
 
-  if (hasControlCharactersInLines(text)) {
-    return 'A note cannot hold control characters other than newline and tab. Builder does not save it until you remove them.';
+  if (hasControlCharactersInLines(note)) {
+    return 'A note cannot contain control characters other than newline and tab. This note is not saved until you remove them.';
   }
 
   return '';
@@ -4249,7 +4181,7 @@ export function documentScenarios(doc) {
 }
 
 // Replaces the document's Scenario configs. An empty list removes `scenarios`.
-export function setScenarios(doc, names = []) {
+export function setScenarios(doc, names) {
   const next = { ...doc };
 
   if (names.length === 0) {
@@ -4276,7 +4208,7 @@ export function sourceAnnotations(doc) {
     .filter(
       ([key, value]) => typeof value === 'string' && !isBuilderAnnotation(key),
     )
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    .sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
 // The named apps of v2 Scenario content, in order, each with the hostnames of
@@ -4299,8 +4231,7 @@ export function scenarioApps(content) {
 // Summary counts for status text and the drafts list. The included* counts are
 // for included devices, and for the switches, networks and links only they use.
 export function documentSummary(doc) {
-  const nodes = doc?.nodes || [];
-  const edges = doc?.edges || [];
+  const { nodes, networks, edges } = doc;
   const included = new Set(
     nodes.filter((node) => includedFrom(node)).map((node) => node.id),
   );
@@ -4321,7 +4252,6 @@ export function documentSummary(doc) {
   }
 
   const switches = nodes.filter((node) => node.kind === 'switch');
-  const networks = doc?.networks || [];
 
   return {
     devices: nodes.filter((node) => node.kind === 'device').length,

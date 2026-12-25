@@ -22,8 +22,8 @@ export function unappliedText({ title, fields }, done = 'saved') {
  * What Publish or Download says while the Inspector holds edits that it cannot
  * apply.
  */
-export function unappliedBlock(unapplied, done) {
-  return `${unappliedText(unapplied, done)} Fix or cancel them first.`;
+export function unappliedBlock({ title, fields }, done) {
+  return `Your changes to ${title} in the Inspector cannot be ${done}. Fix ${listOf(fields)}, or cancel the changes.`;
 }
 
 /**
@@ -36,8 +36,8 @@ export function createLeaveGuard({
   editing,
   saveUnapplied,
   ask,
-  sessionOver = () => false,
-  background = null,
+  sessionOver,
+  background,
 }) {
   // Edits the server does not have yet: queued, or being sent.
   function unsavedWork() {
@@ -210,7 +210,7 @@ export function backgroundSaveCard(state) {
         ? { kind: 'retrying', text: describeState(state), stop: false }
         : {
             kind: 'stopped',
-            text: `Not saved: ${count(pending, 'change')} kept on this device. Open the draft to see why.`,
+            text: `Not saved: ${count(pending, 'change')} kept in this browser. Open the draft to see why.`,
             stop: true,
           };
     case 'conflict':
@@ -262,11 +262,7 @@ export function backgroundSaveAnnouncement(kind, name) {
  * The saves of drafts closed with the Drafts button, which continue in the
  * background. A draft that opens again takes over its changes (see release).
  */
-export function createBackgroundSaves({
-  onChange = () => {},
-  announce = () => {},
-  saved = () => {},
-} = {}) {
+export function createBackgroundSaves({ onChange, announce, saved }) {
   // By card key: the queue (null once stopped), the draft's name and its
   // card.
   const saves = new Map();
@@ -281,10 +277,7 @@ export function createBackgroundSaves({
     const { queue } = save;
 
     save.queue = null;
-
-    if (queue) {
-      queue.idle().then(() => queue.dispose());
-    }
+    queue.idle().then(() => queue.dispose());
   }
 
   function update(key, save, state) {

@@ -2,13 +2,17 @@
 // The toolbar, mounted: its roving Tab stop and what each button and menu
 // runs. Its overflow and widths need layout, so Playwright tests them.
 
-import { reactive, watch } from 'vue';
+import { nextTick, reactive, watch } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import fc from 'fast-check';
 
 import BuilderToolbar from '@/components/builder/BuilderToolbar.vue';
-import { loadShortcutSettings, setPlatform } from '@/builder/keymap.js';
+import {
+  loadShortcutSettings,
+  setPlatform,
+  setShortcut,
+} from '@/builder/keymap.js';
 import { LAYOUT_ALGORITHMS } from '@/builder/layouts/index.js';
 
 import { memoryStorage } from '../helpers/storage.js';
@@ -227,6 +231,22 @@ describe('the toolbar, from the keyboard', () => {
       byTestId(wrapper, 'toolbar-history').element,
     ]);
   });
+
+  test('that closes as Retry saving goes away leaves the focus alone', async () => {
+    const wrapper = open({ saveState: { status: 'offline', pending: 1 } });
+    const history = byTestId(wrapper, 'toolbar-history').element;
+    const focus = vi.spyOn(history, 'focus');
+
+    byTestId(wrapper, 'toolbar-retry').element.focus();
+    held.store.saveState = { status: 'saved', pending: 0 };
+    // This runs before what the toolbar waits to do after the same update.
+    nextTick(() => wrapper.unmount());
+    await nextTick();
+    await nextTick();
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+  });
 });
 
 describe('the toolbar’s actions', () => {
@@ -438,7 +458,7 @@ describe('the toolbar’s actions', () => {
 
     await autoGroup.trigger('focus');
     expect(tooltip().text()).toBe(
-      'Group the ungrouped nodes automatically. Alt+Shift+G groups by network',
+      'Group the ungrouped nodes (Alt+Shift+G groups by network)',
     );
     await autoGroup.trigger('blur');
     expect(tooltip().exists()).toBe(false);
@@ -463,13 +483,57 @@ describe('the toolbar’s actions', () => {
     await autoGroup.trigger('focus');
 
     expect(wrapper.get('[data-testid="toolbar-tooltip"]').text()).toMatch(
-      /\. ⌥⇧G groups by network$/,
+      /\(⌥⇧G groups by network\)$/,
     );
     expect(
       document
         .getElementById(autoGroup.attributes('aria-describedby'))
         .textContent.trim(),
-    ).toMatch(/\. Option\+Shift\+G groups by network$/);
+    ).toMatch(/\(Option\+Shift\+G groups by network\)$/);
+  });
+});
+
+describe('the description of a button', () => {
+  const COMMANDS = {
+    undo: 'edit.undo',
+    redo: 'edit.redo',
+    copy: 'edit.copy',
+    paste: 'edit.paste',
+    group: 'structure.group',
+    ungroup: 'structure.ungroup',
+    scenario: 'draft.scenario',
+    download: 'draft.download',
+    upload: 'draft.upload',
+    publish: 'draft.publish',
+    experiment: 'draft.experiment',
+    history: 'draft.history',
+  };
+
+  test('is its keys, and there is none while its command has no key', () => {
+    const described = () => {
+      const wrapper = open({ experimentName: 'plant' });
+      const ids = Object.keys(COMMANDS).map(
+        (key) =>
+          byTestId(wrapper, `toolbar-${key}`).attributes('aria-describedby') ??
+          null,
+      );
+
+      wrapper.unmount();
+
+      return ids;
+    };
+
+    for (const command of Object.values(COMMANDS)) {
+      setShortcut(command, [], memoryStorage());
+    }
+    expect(described().filter(Boolean)).toEqual([]);
+
+    for (const command of Object.values(COMMANDS)) {
+      setShortcut(command, ['Mod+Shift+1'], memoryStorage());
+    }
+    expect(described()).toEqual(
+      Object.keys(COMMANDS).map((key) => `toolbar-tip-${key}`),
+    );
   });
 });
 

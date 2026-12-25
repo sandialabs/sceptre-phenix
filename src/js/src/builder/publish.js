@@ -7,6 +7,7 @@
 import { count, listOf } from './announce.js';
 import { sentence } from './api.js';
 import { LEGACY_ANNOTATION } from './configs.js';
+import { capitalize } from './text.js';
 import { isPlainObject } from './values.js';
 
 // Config names the server accepts: metadata.name in the config schema
@@ -118,7 +119,7 @@ export function configNameProblem(kind, name) {
   // phenix refuses to create an experiment of this name, in any letter
   // case, because it means every experiment.
   if (kind === 'experiment' && name.toLowerCase() === 'all') {
-    return `The experiment name "${name}" is reserved: phenix uses it to mean every experiment. Enter another name.`;
+    return `The experiment name "${name}" is reserved: phēnix uses it to mean every experiment. Enter another name.`;
   }
 
   if (CONFIG_NAME.test(name)) {
@@ -138,7 +139,7 @@ export function configNameProblem(kind, name) {
 
 /** Chooses create or update from the names the server already has. */
 export function actionFor(name, existing = []) {
-  const target = String(name || '').trim();
+  const target = name.trim();
   const names = existing.map((entry) =>
     typeof entry === 'string' ? entry : entry?.name,
   );
@@ -160,7 +161,7 @@ export const FILE_TOKEN = 'builder-file/';
 export const LEGACY_TOKEN = `${UPLOADED_TOKEN}legacy-xml`;
 
 // Whether the draft was imported from the stored topology `name` itself.
-function importedFromTopology(name, draft = {}) {
+function importedFromTopology(name, draft) {
   const { source } = draft;
 
   return (
@@ -174,7 +175,7 @@ function importedFromTopology(name, draft = {}) {
 // decides (topologyUpdateRefusal and preflightExperiment in
 // web/builder_publish.go). docs/content/builder/publishing.md has the cases.
 // The server can also refuse a change the client cannot see (publishRefusal).
-export function draftCanUpdate(kind, name, draft = {}) {
+export function draftCanUpdate(kind, name, draft) {
   const { source, digest = '', documents = [], publication, forked } = draft;
   const token = String(draft.sourceToken || '');
   const uploaded = token.startsWith(UPLOADED_TOKEN);
@@ -226,7 +227,7 @@ export function draftCanUpdate(kind, name, draft = {}) {
 // it after this draft published it), 'source' (draftCanUpdate says no) or ''.
 // Only the draft imported from a topology may replace its legacy diagram
 // (topologyUpdateMatchesSource in web/builder_publish.go).
-export function updateBlocker(kind, name, entries = [], draft = {}) {
+export function updateBlocker(kind, name, entries, draft) {
   if ((draft.changedTargets || []).includes(`${kind}/${name}`)) {
     return 'changed';
   }
@@ -251,7 +252,7 @@ function fileTopology(token) {
 
 // The configs of `kind` this draft last published to or came from, best
 // first. Some are blank. draftCanUpdate decides which it may update.
-function updateCandidates(kind, draft = {}) {
+function updateCandidates(kind, draft) {
   const { source, publication, forked, documents = [] } = draft;
   const token = String(draft.sourceToken || '');
 
@@ -267,7 +268,7 @@ function updateCandidates(kind, draft = {}) {
     ? token.slice(PUBLISHED_TOKEN.length)
     : '';
   const openedEntry = opened
-    ? (documents || []).find(
+    ? documents.find(
         (entry) => entry?.kind === 'Topology' && entry.id === opened,
       )
     : null;
@@ -284,7 +285,7 @@ function updateCandidates(kind, draft = {}) {
 
 // The existing config of `kind` this draft may update, which the Publish
 // dialog offers in one click. It is '' for none, or when `current` holds it.
-export function suggestedName(kind, current, entries = [], draft = {}) {
+export function suggestedName(kind, current, entries, draft) {
   const typed = String(current || '').trim();
   const name = updateCandidates(kind, draft).find(
     (candidate) =>
@@ -304,23 +305,23 @@ export const SOURCE_CHANGED = 'publish.source.changed';
 // That refusal among the issues of a dry run, or null. Publish refuses it
 // under any name, so the dialog warns of it before Publish is selected.
 export function sourceChangedIssue(issues = []) {
-  return (issues || []).find((issue) => issue?.code === SOURCE_CHANGED) || null;
+  return issues.find((issue) => issue?.code === SOURCE_CHANGED) || null;
 }
 
 // Whether the server's topology `name` still has a legacy Builder diagram,
 // which an update replaces.
 export function hasLegacyDiagram(name, entries = []) {
-  return (entries || []).some(
+  return entries.some(
     (entry) => entry?.name === name && entry.builder === LEGACY_ANNOTATION,
   );
 }
 
 // The warning of an import that could not read the legacy Builder diagram
 // of its topology (FromLegacyTopology in types/builder/legacy.go). The
-// document's source keeps this warning. Nothing of that diagram is in the
-// document.
+// document's source keeps this warning, and a stored draft can have its older
+// wording. Nothing of that diagram is in the document.
 const LEGACY_UNREAD =
-  /^The Builder could not read the legacy diagram of topology .+ \(/;
+  /^(?:The Builder could|Could) not read the legacy diagram of topology .+ \(/;
 
 // What an update of topology `name` does with its legacy Builder diagram: ''
 // for none, 'replaced' when converted, 'removed' when the import could not read
@@ -344,25 +345,20 @@ function article(kind) {
 
 // Why an update is blocked (see updateBlocker), and what to do instead.
 function blockedReason(kind, blocker) {
-  const instead = `Enter another name to create a new ${kind}.`;
+  const instead = `enter another name to create a new ${kind}.`;
 
   if (blocker === 'changed') {
     return (
-      'changed after this diagram published it. Publishing would overwrite that change. ' +
-      `Import the ${kind} again to edit it as it is now, or enter another name to create a new ${kind}.`
+      'changed after this draft published it, so publishing would overwrite that change. ' +
+      `Import the ${kind} again to edit it, or ${instead}`
     );
   }
 
-  const loaded =
-    kind === 'topology'
-      ? 'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it'
-      : 'You did not import the diagram from it or publish the diagram to it';
-
-  return `already exists. This diagram cannot update it. ${loaded}. ${instead}`;
+  return `already exists, and this draft cannot update it. Import the ${kind} to edit it, or ${instead}`;
 }
 
 /** The hint under a config name field: what publishing does with that name. */
-export function targetHint(kind, exists, blocker = '', legacy = false) {
+export function targetHint(kind, exists, blocker, legacy = false) {
   if (!exists) {
     return `Publishing creates a new ${kind}.`;
   }
@@ -378,7 +374,7 @@ export function targetHint(kind, exists, blocker = '', legacy = false) {
   }
 
   return legacy === 'removed'
-    ? `${updated} Builder could not read its legacy Builder diagram. Publishing removes it.`
+    ? `${updated} The import could not read its legacy Builder diagram, so publishing removes it.`
     : `${updated} This diagram replaces its legacy Builder diagram.`;
 }
 
@@ -433,9 +429,9 @@ export function overwriteConfirmation(intent) {
   }
 
   return {
-    title: `Replace ${listOf(replaced.map(({ kind, name }) => `${kind} ${name}`))}?`,
+    title: `Replace ${listOf(replaced.map(({ kind, name }) => `${capitalize(kind)} ${name}`))}?`,
     message:
-      `Publishing replaces ${listOf(replaced.map(({ kind, name }) => `the ${kind} "${name}"`))} ` +
+      `This will replace ${listOf(replaced.map(({ kind, name }) => `the ${kind} "${name}"`))} ` +
       'on the server with this diagram. You cannot undo this.',
     confirmLabel: publishLabel(
       intent.topology.action,
@@ -446,17 +442,15 @@ export function overwriteConfirmation(intent) {
 
 // What the Publish dialog says of the listed scenarios: publishing adds the
 // topology to each, in either mode. It is '' for none.
-export function scenarioStageHint(names = []) {
+export function scenarioStageHint(names) {
   if (names.length === 0) {
     return '';
   }
 
   const which =
-    names.length === 1
-      ? `the scenario ${names[0]}`
-      : `each of the scenarios ${listOf(names)}`;
+    names.length === 1 ? `scenario ${names[0]}` : `scenarios ${listOf(names)}`;
 
-  return `Publishing adds this topology to the topology annotation of ${which}. Experiments of the topology can then use it.`;
+  return `Publishing adds this topology to the topology annotation of ${which}.`;
 }
 
 /** The refusal of an existing config name that this draft may not update. */
@@ -467,7 +461,7 @@ function updateProblem(kind, name, blocker = 'source') {
 }
 
 /** Names of the server's scenarios, from strings or source entries. */
-export function scenarioNames(scenarios = []) {
+export function scenarioNames(scenarios) {
   return scenarios
     .map((entry) => (typeof entry === 'string' ? entry : entry?.name))
     .filter(Boolean);
@@ -534,8 +528,8 @@ export function replacedScenarioConfig(stored, uploaded) {
 // Builds the publish intent for a form, or an error with its form field. It
 // refuses an existing name that updateBlocker blocks before anything is sent.
 // The experiment's scenario is one the document lists, or none.
-export function buildPublishIntent(form = {}, context = {}) {
-  const fail = (error, field = '') => ({ intent: null, error, field });
+export function buildPublishIntent(form, context) {
+  const fail = (error, field) => ({ intent: null, error, field });
   const mode = form.mode === 'topology-experiment' ? form.mode : 'topology';
   const topologyName = String(form.topologyName || '').trim();
   const topologyProblem = configNameProblem('topology', topologyName);
@@ -573,10 +567,10 @@ export function buildPublishIntent(form = {}, context = {}) {
     const scenarioName = String(form.scenarioName || '').trim();
 
     if (scenarioName) {
-      if (!(context.scenarios || []).includes(scenarioName)) {
+      if (!context.scenarios.includes(scenarioName)) {
         return fail(
-          `The scenario "${scenarioName}" is not one of this diagram's scenarios. ` +
-            'Choose one of them, or No scenario.',
+          `The scenario "${scenarioName}" is not in this diagram. ` +
+            'Choose one that is, or No scenario.',
           'scenarioName',
         );
       }
@@ -704,8 +698,8 @@ function staleActionRefusal(kind, intent, exists, context) {
 // code. For a stale action, it says what publishing again does. Any other
 // refusal keeps the server's reason. `changed` is the "<kind>/<name>" of a
 // config someone else changed after this draft published it.
-export function publishRefusal(refusal = {}, intent = {}, context = {}) {
-  const { code = '', reason = '', scenario = '' } = refusal || {};
+export function publishRefusal(refusal, intent, context = {}) {
+  const { code = '', reason = '', scenario = '' } = refusal;
   const text = String(reason || '').trim();
   const rule = refusalRule(code);
   const name = intent[rule.kind]?.name;
@@ -750,7 +744,7 @@ export function publishRefusal(refusal = {}, intent = {}, context = {}) {
  * (see readPublishResult in api.js).
  */
 export const PUBLISH_RETRY_ADVICE =
-  'Publish again with the same choices to finish. The server skips the steps that are already done.';
+  'Publish again with the same choices to finish. The server skips the stages that are already done.';
 
 /** A sentence on a publish result, also a partial one, and how to finish it. */
 export function describePublishResult(result) {
@@ -766,8 +760,7 @@ export function describePublishResult(result) {
     return 'Publish failed. It wrote no configs.';
   }
 
-  const failed =
-    'Published with failures. Publish wrote some configs. The list below shows the failed stages.';
+  const failed = 'Publish finished with failures. It wrote some configs.';
 
   return result.retry ? `${failed} ${PUBLISH_RETRY_ADVICE}` : failed;
 }
@@ -789,7 +782,7 @@ const NAMED_DEVICES = 5;
 
 /** What publishing does to a config: "Creates Topology config riverside". */
 export function configChangeText(kind, change) {
-  const { name = '', action = '' } = change || {};
+  const { name, action } = change;
 
   if (action === 'create') {
     return `Creates ${kind} config ${name}`;
@@ -799,12 +792,12 @@ export function configChangeText(kind, change) {
     return `Updates ${kind} config ${name}`;
   }
 
-  return `${kind} config ${name} is unchanged: it already holds this diagram`;
+  return `${kind} config ${name} is unchanged: it already matches this diagram`;
 }
 
 // What publishing does to a topology the Topology config includes, as in
 // "Removes included topology plant-a".
-export function includeChangeText({ name, change } = {}) {
+export function includeChangeText({ name, change }) {
   if (change === 'added') {
     return `Adds included topology ${name}`;
   }
@@ -815,15 +808,15 @@ export function includeChangeText({ name, change } = {}) {
 }
 
 // What publishing does to a listed Scenario config, as in "Adds topology
-// riverside to Scenario water-ops".
-export function scenarioChangeText({ name, change } = {}, topology = '') {
+// riverside to scenario water-ops".
+export function scenarioChangeText({ name, change }, topology) {
   return change === 'annotate'
-    ? `Adds topology ${topology} to Scenario ${name}`
+    ? `Adds topology ${topology} to scenario ${name}`
     : `Scenario ${name} already names topology ${topology}`;
 }
 
 // The devices of a disk image's line: the first few, then how many more.
-function devicesText(devices = []) {
+function devicesText(devices) {
   const more = devices.length - NAMED_DEVICES;
 
   return listOf(
@@ -833,12 +826,7 @@ function devicesText(devices = []) {
 
 // What publishing does to a disk image, and whether the server has it when
 // known, as in "Disk image ubuntu.qc2 is new (web-1 and web-2 use it)".
-export function imageChangeText({
-  name,
-  change,
-  devices = [],
-  onServer = null,
-} = {}) {
+export function imageChangeText({ name, change, devices, onServer }) {
   const used = devicesText(devices);
   const uses = devices.length === 1 ? 'uses' : 'use';
 
@@ -862,7 +850,7 @@ export function imageChangeText({
 
 // What publishing does to a network's VLAN alias, as in "VLAN alias for
 // network ot changes from 101 to 120".
-export function aliasChangeText({ name, from, to, change } = {}) {
+export function aliasChangeText({ name, from, to, change }) {
   switch (change) {
     case 'added':
       return `Sets the VLAN alias for network ${name} to ${to}`;
@@ -878,10 +866,6 @@ export function aliasChangeText({ name, from, to, change } = {}) {
 // How many items the changes name outside the configs: included topologies,
 // scenarios, disk images and VLAN aliases.
 export function changedItems(changes) {
-  if (!changes) {
-    return 0;
-  }
-
   return ['includes', 'scenarios', 'images', 'vlanAliases'].reduce(
     (total, key) => total + (changes[key] || []).length,
     0,
@@ -895,37 +879,37 @@ export function publishChangeGroups(changes) {
     return [];
   }
 
-  const topology = changes.topology?.name || '';
+  const { topology } = changes;
   const groups = [
     {
       key: 'configs',
       title: 'Configs',
       lines: [
-        changes.topology && configChangeText('Topology', changes.topology),
+        configChangeText('Topology', topology),
         changes.experiment &&
           configChangeText('Experiment', changes.experiment),
       ].filter(Boolean),
     },
     {
       key: 'includes',
-      title: 'Included topologies',
-      lines: (changes.includes || []).map(includeChangeText),
+      title: 'Included Topologies',
+      lines: changes.includes.map(includeChangeText),
     },
     {
       key: 'scenarios',
       title: 'Scenarios',
-      lines: (changes.scenarios || []).map((entry) =>
-        scenarioChangeText(entry, topology),
+      lines: changes.scenarios.map((entry) =>
+        scenarioChangeText(entry, topology.name),
       ),
     },
     {
       key: 'images',
-      title: 'Disk images',
-      lines: (changes.images || []).map(imageChangeText),
+      title: 'Disk Images',
+      lines: changes.images.map(imageChangeText),
     },
     {
       key: 'aliases',
-      title: 'VLAN aliases',
+      title: 'VLAN Aliases',
       lines: (changes.vlanAliases || []).map(aliasChangeText),
     },
   ];
@@ -937,12 +921,11 @@ export function publishChangeGroups(changes) {
 // config changes, how many more lines follow and how many warnings.
 export function publishChangesSummary(changes, warnings = 0) {
   const [configs] = publishChangeGroups(changes);
-  const lines = configs?.key === 'configs' ? configs.lines : [];
   const more = changedItems(changes);
-  const said = lines.length ? `${lines.join('. ')}.` : '';
+  const said = `${configs.lines.join('. ')}.`;
   const rest = more
     ? ` ${count(more, 'more line')} below.`
-    : ' Nothing outside the Topology changes.';
+    : ' Nothing else changes.';
   const warned = warnings > 0 ? ` ${count(warnings, 'warning')} below.` : '';
 
   return `What publishing changes: ${said}${rest}${warned}`.replace(

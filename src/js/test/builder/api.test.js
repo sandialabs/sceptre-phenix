@@ -189,7 +189,7 @@ describe('error classification', () => {
   test('messages explain what happened', () => {
     expect(errorMessage('conflict')).toMatch(/changed on the server/i);
     // Nothing here knows whether work was kept locally, so it never says so.
-    expect(errorMessage('offline')).not.toMatch(/kept on this device/i);
+    expect(errorMessage('offline')).not.toMatch(/kept in this browser/i);
     expect(errorMessage('offline')).toMatch(/could not reach the server/i);
     // The server's reason is shown as a sentence.
     expect(
@@ -197,10 +197,14 @@ describe('error classification', () => {
         response: { data: { error: 'no write access' } },
       }),
     ).toBe('No write access.');
+    // A proxy's 413 gives no reason.
+    expect(errorMessage('too-large', httpError(413))).toBe(
+      'This diagram is too large to save.',
+    );
     // Without a reason from the server, a 403 means the role lacks the
     // Builder.
     expect(errorMessage('forbidden', httpError(403))).toBe(
-      'Your role does not include the Builder.',
+      'Your role does not include Builder.',
     );
   });
 
@@ -213,7 +217,7 @@ describe('error classification', () => {
           message:
             'unable to save Builder draft e11aa62f-3289-4051-a661-bc2fa63429ba',
           cause:
-            'builder: invalid request: document: is not a valid builder document: invalid builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
+            'builder: invalid request: document: is not a valid builder document: invalid Builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
         }),
       ),
     ).toBe('Duplicate hostname "node-2".');
@@ -226,11 +230,11 @@ describe('error classification', () => {
     expect(
       serverReason(
         rejected({
-          message: 'the Builder cannot open Scenario configs',
-          cause: 'unsupported config kind for builder document: "Scenario"',
+          message: 'cannot open Scenario configs',
+          cause: 'unsupported config kind for a Builder document: "Scenario"',
         }),
       ),
-    ).toBe('The Builder cannot open Scenario configs.');
+    ).toBe('Cannot open Scenario configs.');
     expect(
       serverReason(
         rejected({ message: 'the config file is not valid JSON or YAML' }),
@@ -248,11 +252,10 @@ describe('error classification', () => {
     expect(
       serverReason(
         rejected({
-          message:
-            'phenix cannot find draft e11aa62f-3289-4051-a661-bc2fa63429ba',
+          message: 'draft e11aa62f-3289-4051-a661-bc2fa63429ba not found',
         }),
       ),
-    ).toBe('Phenix cannot find draft.');
+    ).toBe('Draft not found.');
     // An id inside a longer path takes nothing before it along.
     expect(
       serverReason(
@@ -277,18 +280,18 @@ describe('error classification', () => {
       '/phenix/topologies/0f8fad5b-d9cb-469f-a165-70867728950e/lab.builder.json';
     const missing = refused(
       404,
-      `Builder file ${path} does not exist on this phenix server.`,
+      `Builder file ${path} does not exist on this server.`,
     );
 
     expect(serverSentence(missing)).toBe(
-      `Builder file ${path} does not exist on this phenix server.`,
+      `Builder file ${path} does not exist on this server.`,
     );
     expect(serverReason(missing)).not.toContain('0f8fad5b');
     expect(
       serverSentence(
-        refused(404, 'phenix cannot find Builder document of topology core'),
+        refused(404, 'Builder document of topology core not found'),
       ),
-    ).toBe('Phenix cannot find Builder document of topology core.');
+    ).toBe('Builder document of topology core not found.');
     expect(serverSentence(refused(500, ''))).toBe('');
     expect(serverSentence(new Error('offline'))).toBe('');
     expect(
@@ -299,22 +302,22 @@ describe('error classification', () => {
   test('a refused publish says what to fix', () => {
     const rejected = (data) => ({ response: { status: 422, data } });
     const vlan =
-      'interface "eth1" of device "server" has no VLAN: connect it to a network, or type a VLAN for it';
+      'interface "eth1" of device "server" has no VLAN: connect it to a network, or enter a VLAN for it';
 
     expect(
       errorMessage(
         'invalid',
         rejected({
-          message: `phenix cannot publish topology lab: ${vlan}`,
+          message: `cannot publish topology lab: ${vlan}`,
           cause: `validating topology projection: ${vlan}`,
         }),
       ),
-    ).toBe(`Phenix cannot publish topology lab: ${vlan}.`);
+    ).toBe(`Cannot publish topology lab: ${vlan}.`);
     expect(
       serverReason(
         rejected({
           message: 'Builder document cannot be published as topology lab',
-          cause: `validating topology projection: ${vlan}. interface #2 of device "client" has no VLAN: connect it to a network, or type a VLAN for it`,
+          cause: `validating topology projection: ${vlan}. interface #2 of device "client" has no VLAN: connect it to a network, or enter a VLAN for it`,
         }),
       ),
     ).toBe(`I${vlan.slice(1)} (and 1 more problem).`);
@@ -335,7 +338,7 @@ describe('error classification', () => {
         rejected({
           message: 'Builder document cannot be projected',
           cause:
-            'invalid builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
+            'invalid Builder document: nodes[1].device.hostname: duplicate hostname "node-2" (also nodes[0])',
         }),
       ),
     ).toBe('Duplicate hostname "node-2".');
@@ -418,6 +421,15 @@ describe('envelopes', () => {
 
     expect(saved.history).toBeNull();
     expect(saved.draft.snapshotId).toBe('s2');
+
+    // Nor does an answer with no body hold a document or a tag.
+    expect(readEnvelope({ data: '', headers: {} })).toEqual({
+      draft: {},
+      document: null,
+      history: null,
+      cursor: 0,
+      etag: null,
+    });
   });
 });
 
@@ -467,6 +479,22 @@ describe('client', () => {
     expect(http.calls.some((call) => call.method === 'put')).toBe(false);
   });
 
+  test('a draft is created with its request, and read from the answer', async () => {
+    const { doc } = sampleDocument();
+    const http = fakeHttp({
+      [`post ${DRAFTS_PATH}`]: {
+        data: { draft: { id: 'd1', etag: '"1"' } },
+        headers: {},
+      },
+    });
+    const request = { title: 'Lab', sourceToken: '', document: doc };
+
+    await expect(
+      createBuilderApi(http).createDraft(request),
+    ).resolves.toMatchObject({ draft: { id: 'd1' }, etag: '"1"' });
+    expect(http.calls[0].body).toEqual(request);
+  });
+
   // The server refuses an oversized body before reading it, which Firefox
   // reports as offline, so the client refuses such an upload first.
   test('an upload the server would refuse for its size is not sent', async () => {
@@ -497,7 +525,7 @@ describe('client', () => {
           .appendSnapshot('d1', { document: big }, '"1"')
           .catch((failure) => failure),
       ),
-    ).toBe('This diagram is larger than the 5 MiB the server accepts.');
+    ).toBe('This diagram is larger than the 5 MiB limit.');
     expect(
       errorMessage(
         'too-large',
@@ -505,7 +533,7 @@ describe('client', () => {
           .generate({ content: 'y'.repeat(MAX_DOCUMENT_BYTES + 1) })
           .catch((failure) => failure),
       ),
-    ).toBe('The config file is larger than the 5 MiB the server accepts.');
+    ).toBe('The config file is larger than the 5 MiB limit.');
     expect(
       errorMessage(
         'too-large',
@@ -516,13 +544,150 @@ describe('client', () => {
           })
           .catch((failure) => failure),
       ),
-    ).toBe('The legacy diagram is larger than the 5 MiB the server accepts.');
+    ).toBe('The legacy diagram is larger than the 5 MiB limit.');
     expect(MAX_REQUEST_BYTES).toBe(MAX_DOCUMENT_BYTES + 1024 * 1024);
 
     // Just under the limit, it is sent.
     const fits = { notes: 'x'.repeat(MAX_DOCUMENT_BYTES - 64) };
     await api.appendSnapshot('d1', { document: fits }, '"1"');
     expect(http.calls).toHaveLength(1);
+
+    // The rest of the request has a limit of its own.
+    const summary = 's'.repeat(1024);
+    await api.appendSnapshot('d1', { document: fits, summary }, '"1"');
+    expect(http.calls).toHaveLength(2);
+    await expect(
+      api.appendSnapshot(
+        'd1',
+        { document: fits, summary: 's'.repeat(MAX_REQUEST_BYTES) },
+        '"1"',
+      ),
+    ).rejects.toThrow('This request is larger than the 6 MiB limit.');
+    expect(http.calls).toHaveLength(2);
+  });
+
+  // The body of an answer can be empty or of another shape, as from a proxy
+  // or another version of the server.
+  test.each([
+    ['listDrafts', [], { all: [], published: [], damaged: [] }],
+    [
+      'cleanUpStorage',
+      [],
+      { drafts: [], documents: 0, content: 0, incomplete: false },
+    ],
+    [
+      'getSources',
+      [],
+      { images: [], topologies: [], scenarios: [], experiments: [] },
+    ],
+    [
+      'generate',
+      [{ content: '{}' }],
+      { document: {}, warnings: [], source: null },
+    ],
+    [
+      'convertLegacy',
+      [{ content: '<a/>', name: '' }],
+      { document: undefined, warnings: [], source: null },
+    ],
+    ['resolvePackage', [{}], {}],
+    ['getTopologyDocument', ['core'], { topologyDiffers: false }],
+    ['getDocument', ['p1'], {}],
+    ['createTemplates', [{ templates: [] }], { created: [], collection: null }],
+    [
+      'listLayerSets',
+      [],
+      { layerSets: [], defaultId: null, defaultEtag: null, damaged: 0 },
+    ],
+    ['setDefaultLayerSet', [''], { defaultId: null, defaultEtag: null }],
+  ])(
+    '%s reads an answer with no body as empty',
+    async (method, args, empty) => {
+      const answer = async () => ({ data: null, headers: {} });
+      const api = createBuilderApi({ get: answer, post: answer, put: answer });
+
+      await expect(api[method](...args)).resolves.toEqual(empty);
+    },
+  );
+
+  test('an answer without a topology or a package is refused', async () => {
+    const answers = (data) =>
+      createBuilderApi({ post: async () => ({ data }) });
+
+    for (const data of [null, { package: 'text' }]) {
+      await expect(answers(data).exportTopology({})).rejects.toThrow(
+        'The server sent an unexpected topology.',
+      );
+      await expect(answers(data).buildPackage({}, [])).rejects.toThrow(
+        'The server sent an unexpected package.',
+      );
+    }
+
+    // Without its name, the topology keeps the one asked for, and warnings
+    // of another shape are no warnings.
+    await expect(
+      answers({ yaml: 'spec: {}' }).exportTopology({}, 'core'),
+    ).resolves.toMatchObject({ name: 'core', yaml: 'spec: {}' });
+    await expect(
+      answers({ package: { document: {} }, warnings: 'none' }).buildPackage(
+        {},
+        [],
+      ),
+    ).resolves.toEqual({ package: { document: {} }, warnings: [] });
+  });
+
+  test('a snapshot, a published diagram and the schema are read from their routes', async () => {
+    const { doc } = sampleDocument();
+    const schema = { $defs: {} };
+    const api = createBuilderApi(
+      fakeHttp({
+        'get builder/drafts/d1/snapshots/s1': {
+          data: { document: doc },
+          headers: {},
+        },
+        [`get ${documentPath('p1')}`]: { data: { document: doc } },
+        // The document alone, as the route of a stored document sends it.
+        [`get ${documentPath('p2')}`]: { data: doc },
+        [`get ${SCHEMA_PATH}`]: { data: schema },
+      }),
+    );
+
+    expect((await api.getSnapshot('d1', 's1')).document).toEqual(doc);
+    await expect(api.getDocument('p1')).resolves.toEqual(doc);
+    await expect(api.getDocument('p2')).resolves.toEqual(doc);
+    await expect(api.getSchema()).resolves.toEqual(schema);
+  });
+
+  test('a package is resolved whole, unless it is too large to send', async () => {
+    const http = fakeHttp({
+      'post builder/package/resolve': { data: { dependencies: [] } },
+    });
+    const api = createBuilderApi(http);
+    const pkg = { document: { metadata: { name: 'core' } } };
+
+    await expect(api.resolvePackage(pkg)).resolves.toEqual({
+      dependencies: [],
+    });
+    expect(http.calls[0].body).toEqual(pkg);
+    await expect(
+      api.resolvePackage({ notes: 'x'.repeat(MAX_DOCUMENT_BYTES) }),
+    ).rejects.toThrow('This package is larger than the 5 MiB limit.');
+    expect(http.calls).toHaveLength(1);
+  });
+
+  test('a preflight names the experiment only when there is one', async () => {
+    const http = fakeHttp({
+      'post builder/drafts/d1/preflight': { data: { checks: [] } },
+    });
+    const api = createBuilderApi(http);
+
+    await api.preflight('d1', { checks: ['network'], experiment: 'lab' });
+    await api.preflight('d1', { checks: ['network'] });
+
+    expect(http.calls.map((call) => call.body)).toEqual([
+      { checks: ['network'], experiment: 'lab' },
+      { checks: ['network'] },
+    ]);
   });
 
   test('the cursor moves with PATCH and If-Match', async () => {
@@ -647,6 +812,19 @@ describe('client', () => {
     expect(response.result.partial).toBe(true);
     expect(response.result.failed).toHaveLength(1);
     expect(response.etag).toBe('"4"');
+
+    // Any other failure is not a result.
+    const refused = httpError(409);
+
+    await expect(
+      createBuilderApi(
+        fakeHttp({ 'post builder/drafts/d1/publish': refused }),
+      ).publish(
+        'd1',
+        { mode: 'topology', topology: { name: 'core', action: 'create' } },
+        '"4"',
+      ),
+    ).rejects.toBe(refused);
   });
 
   test('a publish intent keeps the experiment and its scenario, by name alone', () => {
@@ -741,6 +919,26 @@ describe('client', () => {
     expect(result.retry).toBe(false);
   });
 
+  test('stages without a name or a status are read by what they hold', () => {
+    const result = readPublishResult({
+      data: {
+        stages: [
+          { stage: 'topology', ref: 'Topology/core' },
+          { error: 'name taken' },
+        ],
+      },
+    });
+
+    expect(result.stages).toEqual([
+      { name: 'topology', status: 'ok', message: '', config: 'Topology/core' },
+      { name: 'stage', status: 'failed', message: 'name taken', config: null },
+    ]);
+    expect(result.status).toBe('partial');
+    expect(
+      readPublishResult({ data: { stages: [{ error: 'name taken' }] } }).status,
+    ).toBe('failed');
+  });
+
   // The summary says it, so the list of warnings does not repeat it.
   test('a partial publish the server says can be finished is read as such, without the advice in its warnings', () => {
     const result = readPublishResult({
@@ -755,7 +953,7 @@ describe('client', () => {
             code: 'publish.retry.available',
             severity: 'warning',
             message:
-              'Publish again with the same choices to finish. The server skips the steps that are already done.',
+              'Publish again with the same choices to finish. The server skips the stages that are already done.',
           },
           {
             code: 'publish.broadcast.failed',
@@ -832,6 +1030,10 @@ describe('client', () => {
     expect(result.status).toBe('succeeded');
     expect(result.ok).toBe(true);
     expect(result.topology).toEqual({ name: 'core' });
+    expect(readPublishResult({ data: '' })).toMatchObject({
+      ok: true,
+      topology: null,
+    });
   });
 
   // A dry run of the cleanup only asks. The cleanup itself has no query.
@@ -859,13 +1061,19 @@ describe('client', () => {
       content: 0,
       incomplete: false,
     });
-    // A Warning says that a part of the cleanup failed.
+    // A Warning says that a part of the cleanup failed, whether the headers
+    // are an object or have a get method.
     await expect(api.cleanUpStorage()).resolves.toEqual({
       drafts: [],
       documents: 0,
       content: 3,
       incomplete: true,
     });
+    await expect(
+      createBuilderApi({
+        post: async () => ({ headers: new Headers({ Warning: '199 x "y"' }) }),
+      }).cleanUpStorage(),
+    ).resolves.toMatchObject({ incomplete: true });
     expect(http.calls.map(({ method, url }) => `${method} ${url}`)).toEqual([
       'post builder/cleanup?dryRun=true',
       'post builder/cleanup',
@@ -892,14 +1100,16 @@ describe('client', () => {
     const damaged = { id: 'c', createdBy: 'alice', etag: '"7"' };
     const withDamaged = fakeHttp({
       'get builder/drafts': {
-        data: { drafts: [], damaged: [damaged] },
+        data: { drafts: [], published: [{ id: 'p1' }], damaged: [damaged] },
         headers: {},
       },
     });
 
-    await expect(
-      createBuilderApi(withDamaged).listDrafts(),
-    ).resolves.toMatchObject({ damaged: [{ ...damaged, damaged: true }] });
+    await expect(createBuilderApi(withDamaged).listDrafts()).resolves.toEqual({
+      all: [],
+      published: [{ id: 'p1' }],
+      damaged: [{ ...damaged, damaged: true }],
+    });
   });
 
   test('a topology read from its Builder file is listed under a handle', async () => {
@@ -1350,7 +1560,7 @@ describe('the experiment a diagram was published with', () => {
       'Could not open experiment lab-exp. Your session has ended. Log in again.',
     );
     expect(experimentError('lab-exp', new Error('Network Error'))).toBe(
-      'Could not open experiment lab-exp. The Builder could not reach the server. Check the connection and try again.',
+      'Could not open experiment lab-exp. Could not reach the server. Check the connection and try again.',
     );
     // Whatever else the server answers, its own words are not repeated.
     for (const status of [400, 409, 500]) {

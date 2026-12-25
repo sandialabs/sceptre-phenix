@@ -205,7 +205,7 @@
             Read from {{ item.path }}
           </p>
           <p v-if="item.nodeCount != null" class="builder-card__meta">
-            {{ item.nodeCount }} nodes
+            {{ count(item.nodeCount, 'node') }}
           </p>
           <p v-if="item.description" class="builder-card__meta">
             {{ item.description }}
@@ -233,8 +233,7 @@
             class="builder-drafts__damaged"
             :data-testid="`draft-damaged-${item.id}`">
             <builder-icon name="warning" :size="14" />
-            You cannot open this draft, because the Builder cannot read it. A
-            newer version of phenix may have saved it.
+            Cannot open this draft. A newer version of phēnix may have saved it.
           </p>
 
           <div class="builder-card__actions">
@@ -327,7 +326,7 @@
     <builder-confirm
       v-if="confirming"
       id="draft-delete"
-      :title="`Delete draft ${cardName(confirming)}?`"
+      :title="`Delete Draft ${cardName(confirming)}?`"
       :message="deleteMessage()"
       confirm-label="Delete draft"
       action="delete"
@@ -336,8 +335,8 @@
     <builder-confirm
       v-if="confirmingPublished"
       id="published-delete"
-      :title="`Delete topology ${itemLabel(confirmingPublished)}?`"
-      message="This deletes the topology from phēnix. It does not change the drafts and experiments made from it."
+      :title="`Delete Topology ${itemLabel(confirmingPublished)}?`"
+      message="This will delete the topology from phēnix. Drafts and experiments made from it are not changed."
       confirm-label="Delete topology"
       action="delete"
       @cancel="confirmingPublished = null"
@@ -362,7 +361,7 @@
 <script>
   /** Names a listed draft or published diagram apart from every other one: its id. */
   export function cardKey(item) {
-    return item?.id || '';
+    return item.id;
   }
 </script>
 
@@ -569,7 +568,7 @@
   // What each tab lists. Drafts come the latest changed first, and damaged
   // drafts after them.
   const lists = computed(() => ({
-    drafts: [...newestFirst(props.drafts), ...(props.damaged || [])],
+    drafts: [...newestFirst(props.drafts), ...props.damaged],
     published: props.published,
   }));
 
@@ -578,12 +577,12 @@
   // The words of each tab's filter, and the noun of its count.
   const FILTERS = {
     drafts: {
-      label: 'Filter drafts',
+      label: 'Filter Drafts',
       noun: 'draft',
       none: 'No drafts match the filter.',
     },
     published: {
-      label: 'Filter published diagrams',
+      label: 'Filter Published Diagrams',
       noun: 'published diagram',
       none: 'No published diagrams match the filter.',
     },
@@ -616,30 +615,18 @@
   // Download selected saves drafts that can be read and published diagrams
   // stored on the server, not a topology's Builder file.
   function mayDownload(tabId, item) {
-    switch (tabId) {
-      case 'drafts':
-        return !item.damaged;
-      case 'published':
-        return !isFile(item);
-      default:
-        return false;
-    }
+    return tabId === 'drafts' ? !item.damaged : !isFile(item);
   }
 
   // A card can be selected when a bulk action could act on it: every draft
   // (all can be deleted), and a published diagram the user may download or
   // delete.
   function selectable(tabId, item) {
-    switch (tabId) {
-      case 'drafts':
-        return true;
-      case 'published':
-        return (
-          mayDownload(tabId, item) || mayDeletePublished({ id: tabId }, item)
-        );
-      default:
-        return false;
-    }
+    return (
+      tabId === 'drafts' ||
+      mayDownload(tabId, item) ||
+      mayDeletePublished({ id: tabId }, item)
+    );
   }
 
   // The selection of each tab of cards, by cardKey, which also keeps the
@@ -846,20 +833,10 @@
   // Where a card is, for focus to go to the one that takes its place.
   function cardPlace(item, tabId) {
     const key = cardKey(item);
-    const tab = tabId
-      ? tabs.value.find((entry) => entry.id === tabId)
-      : tabs.value.find((entry) =>
-          entry.items.some((listed) => cardKey(listed) === key),
-        );
-    const index = tab
-      ? tab.items.findIndex((listed) => cardKey(listed) === key)
-      : -1;
+    const { items } = tabs.value.find((entry) => entry.id === tabId);
+    const index = items.findIndex((listed) => cardKey(listed) === key);
 
-    return {
-      id: item.id,
-      tab: tab?.id || active.value,
-      index: index >= 0 ? index : 0,
-    };
+    return { id: item.id, tab: tabId, index: Math.max(index, 0) };
   }
 
   // A deleted topology can only come back by publishing a draft again, so
@@ -903,8 +880,7 @@
         return;
       }
 
-      const items =
-        tabs.value.find((entry) => entry.id === pending.tab)?.items || [];
+      const { items } = tabs.value.find((entry) => entry.id === pending.tab);
       const stays = items.some((item) => item.id === pending.id);
 
       await nextTick();
@@ -1005,7 +981,7 @@
   // The question: what goes, by name, and how many. For one card alone,
   // the question is the one its own Delete asks.
   const selectedQuestion = computed(() => {
-    const { tab, items } = confirmingSelected.value || { items: [] };
+    const { tab, items } = confirmingSelected.value;
     const [first] = items;
     const n = items.length;
     const names = items.map(itemLabel);
@@ -1014,14 +990,14 @@
       return n === 1
         ? {
             id: 'published-delete',
-            title: `Delete topology ${itemLabel(first)}?`,
+            title: `Delete Topology ${itemLabel(first)}?`,
             message:
-              'This deletes the topology from phēnix. It does not change the drafts and experiments made from it.',
+              'This will delete the topology from phēnix. Drafts and experiments made from it are not changed.',
             confirmLabel: 'Delete topology',
           }
         : {
             id: 'bulk-delete-published',
-            title: `Delete ${n} topologies?`,
+            title: `Delete ${n} Topologies?`,
             message: topologiesDeleteMessage(names),
             confirmLabel: `Delete ${n} topologies`,
           };
@@ -1030,7 +1006,7 @@
     if (n === 1) {
       return {
         id: 'draft-delete',
-        title: `Delete draft ${cardName(first)}?`,
+        title: `Delete Draft ${cardName(first)}?`,
         message: deleteMessage(),
         confirmLabel: 'Delete draft',
       };
@@ -1038,7 +1014,7 @@
 
     return {
       id: 'bulk-delete',
-      title: `Delete ${n} drafts?`,
+      title: `Delete ${n} Drafts?`,
       message: draftsDeleteMessage(names),
       confirmLabel: `Delete ${n} drafts`,
     };

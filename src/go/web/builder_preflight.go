@@ -98,18 +98,13 @@ func (b *builderAPI) preflightDraft(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 
-	if request.Experiment != "" && !validPublishName(builderSourceExperiment, request.Experiment) {
+	if request.Experiment != "" && !validPublishName(request.Experiment) {
 		return builderPreflightInvalid("the experiment name is not a config name")
 	}
 
-	snapshot, err := b.drafts.GetCurrentDocument(r.Context(), meta.ID)
+	_, document, err := b.currentDocument(r.Context(), meta.ID)
 	if err != nil {
-		return builderWebError(err, "unable to get the current document of Builder draft %s", meta.ID)
-	}
-
-	document, err := bapi.ParseDocument(snapshot.Data)
-	if err != nil {
-		return builderWebError(err, "unable to read the current document of Builder draft %s", meta.ID)
+		return err
 	}
 
 	report := bapi.RunPreflight(r.Context(), document, bapi.PreflightRequest{
@@ -215,7 +210,7 @@ func (e *builderPreflightEnvironment) Bridges(ctx context.Context) (map[string][
 // permission, and that permission for each host by name.
 func (e *builderPreflightEnvironment) schedulableHosts() (mm.Hosts, error) {
 	if !e.actor.role.Allowed("hosts", "list") {
-		return nil, bapi.NewPreflightUnavailable("your role may not list the cluster hosts")
+		return nil, bapi.NewPreflightUnavailable("your role cannot list the cluster hosts")
 	}
 
 	hosts, err := e.hosts()
@@ -240,7 +235,7 @@ func (e *builderPreflightEnvironment) schedulableHosts() (mm.Hosts, error) {
 // (see [builderDiskLister.images]) makes the check unavailable.
 func (e *builderPreflightEnvironment) DiskImages(ctx context.Context) ([]bapi.PreflightImage, error) {
 	if !e.actor.role.Allowed("disks", "list") {
-		return nil, bapi.NewPreflightUnavailable("your role may not list the disk images")
+		return nil, bapi.NewPreflightUnavailable("your role cannot list the disk images")
 	}
 
 	images, err := e.api.disks.images(ctx)
@@ -269,7 +264,7 @@ func (e *builderPreflightEnvironment) DiskImages(ctx context.Context) ([]bapi.Pr
 // name.
 func (e *builderPreflightEnvironment) Apps(context.Context) ([]string, error) {
 	if !e.actor.role.Allowed("applications", "list") {
-		return nil, bapi.NewPreflightUnavailable("your role may not list the apps")
+		return nil, bapi.NewPreflightUnavailable("your role cannot list the apps")
 	}
 
 	available := slices.Clone(e.api.preflight.defaultApps())
@@ -290,13 +285,9 @@ func (e *builderPreflightEnvironment) Apps(context.Context) ([]string, error) {
 // not disclosed.
 func (e *builderPreflightEnvironment) ScenarioApps(_ context.Context, scenario string) ([]string, error) {
 	full := store.ConfigFullName(builderKindScenario, scenario)
-	if full == "" {
-		return nil, fmt.Errorf("scenario %s: %w", scenario, bapi.ErrNotFound)
-	}
-
 	if !builderConfigAllowed(e.actor.role, builderVerbGet, full) ||
 		!builderKindAllowed(e.actor.role, builderScenarios, scenario) {
-		return nil, bapi.NewPreflightUnavailable(fmt.Sprintf("your role may not read scenario %s", scenario))
+		return nil, bapi.NewPreflightUnavailable(fmt.Sprintf("your role cannot read scenario %s", scenario))
 	}
 
 	config, err := e.api.getConfig(full)
@@ -336,10 +327,10 @@ func builderScenarioApps(config *store.Config) []string {
 // caller may read (the configs get and experiments get permissions). One it
 // may not read and one that does not exist are reported alike.
 func (e *builderPreflightEnvironment) Experiment(_ context.Context, name string) (bapi.PreflightExperiment, error) {
-	hidden := bapi.NewPreflightUnavailable(fmt.Sprintf("experiment %s does not exist, or your role may not read it", name))
+	hidden := bapi.NewPreflightUnavailable(fmt.Sprintf("experiment %s does not exist, or your role cannot read it", name))
 
 	full := store.ConfigFullName(kindExperiment, name)
-	if full == "" || !builderConfigAllowed(e.actor.role, builderVerbGet, full) ||
+	if !builderConfigAllowed(e.actor.role, builderVerbGet, full) ||
 		!builderSourceGetAllowed(e.actor.role, kindExperiment, name) {
 		return bapi.PreflightExperiment{}, hidden
 	}
@@ -370,7 +361,7 @@ func (e *builderPreflightEnvironment) VLANsInUse(_ context.Context, except strin
 	var used bapi.PreflightVLANs
 
 	if !e.actor.role.Allowed("experiments", "list") {
-		return used, bapi.NewPreflightUnavailable("your role may not list experiments")
+		return used, bapi.NewPreflightUnavailable("your role cannot list experiments")
 	}
 
 	experiments, err := e.api.listConfigs(builderSourceExperiment)

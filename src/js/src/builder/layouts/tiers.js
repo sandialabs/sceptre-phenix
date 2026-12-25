@@ -57,9 +57,8 @@ export function tierKind(node) {
     return 'switch';
   }
 
-  const spec = node.device?.spec || {};
+  const { spec, iconKey: icon } = node.device;
   const type = String(spec.type || '').toLowerCase();
-  const icon = node.device?.iconKey;
 
   if (spec.external === true || type === 'hil' || icon === 'external') {
     return 'external';
@@ -82,13 +81,9 @@ function readConnections(doc, nodeById) {
   const neighbors = new Map();
   const edges = [];
 
-  for (const edge of doc.edges || []) {
+  for (const edge of doc.edges) {
     const source = nodeById.get(edge.sourceNodeId);
     const target = nodeById.get(edge.targetNodeId);
-
-    if (!source || !target || source === target) {
-      continue;
-    }
 
     edges.push({ id: edge.id, a: source, b: target });
 
@@ -110,7 +105,7 @@ function readConnections(doc, nodeById) {
 function distances(connected, neighbors, selected) {
   const depth = new Map();
   const index = new Map(connected.map((node, at) => [node.id, at]));
-  const degree = (node) => neighbors.get(node.id)?.length || 0;
+  const degree = (node) => neighbors.get(node.id).length;
 
   for (const start of connected) {
     if (depth.has(start.id)) {
@@ -122,7 +117,7 @@ function distances(connected, neighbors, selected) {
     const queue = [start];
 
     for (let at = 0; at < queue.length; at += 1) {
-      for (const next of neighbors.get(queue[at].id) || []) {
+      for (const next of neighbors.get(queue[at].id)) {
         if (!found.has(next.id)) {
           found.add(next.id);
           queue.push(next);
@@ -143,7 +138,7 @@ function distances(connected, neighbors, selected) {
       const switches = members.filter((node) => node.kind === 'switch');
       const most = Math.max(...switches.map(degree));
 
-      roots = [switches.find((node) => degree(node) === most) || members[0]];
+      roots = [switches.find((node) => degree(node) === most)];
     }
 
     let frontier = roots;
@@ -153,7 +148,7 @@ function distances(connected, neighbors, selected) {
       const reached = [];
 
       for (const node of frontier) {
-        for (const next of neighbors.get(node.id) || []) {
+        for (const next of neighbors.get(node.id)) {
           if (!depth.has(next.id)) {
             depth.set(next.id, level);
             reached.push(next);
@@ -221,7 +216,7 @@ function tiersOf(doc, connectable, neighbors) {
  * with both ends. Selected devices and switches are the roots.
  */
 export function tierGraph(doc, options = {}) {
-  const nodes = doc.nodes || [];
+  const { nodes } = doc;
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const order = new Map(nodes.map((node, at) => [node.id, at]));
   const parents = parentsOf(nodes, nodeById);
@@ -265,7 +260,7 @@ export function tierGraph(doc, options = {}) {
   // a root, then the kind, then the document's order.
   const key = (node) => [
     tierOf(node),
-    depth.get(node.id) ?? 0,
+    depth.get(node.id),
     KIND_RANKS[tierKind(node)],
     order.get(node.id),
   ];
@@ -296,7 +291,7 @@ export function tierGraph(doc, options = {}) {
         (group) => group !== target.id && above.includes(group),
       ) || '';
 
-    graphEdges.get(members.has(holder) ? holder : '').push({
+    graphEdges.get(holder).push({
       id,
       sources: [source.id],
       targets: [target.id],
@@ -384,7 +379,7 @@ function placed(graph) {
   const positions = {};
   const sizes = {};
   const walk = (parent, x, y) => {
-    for (const child of parent.children || []) {
+    for (const child of parent.children) {
       const at = { x: x + (child.x || 0), y: y + (child.y || 0) };
 
       if (child.id.startsWith(TIER_BREAK)) {
@@ -417,8 +412,8 @@ function placed(graph) {
 }
 
 /** By layer over the whole document. options.elk replaces the worker. */
-export async function layout(doc, options = {}) {
-  if (!(doc?.nodes || []).length) {
+export async function layout(doc, options) {
+  if (!doc.nodes.length) {
     return { positions: {}, sizes: {} };
   }
 

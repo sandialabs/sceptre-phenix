@@ -52,7 +52,7 @@ describe('field names', () => {
       label: 'Hostname',
       context: '',
     });
-    expect(fieldLabel(device, 'spec.hardware.os_type').label).toBe('OS type');
+    expect(fieldLabel(device, 'spec.hardware.os_type').label).toBe('OS Type');
   });
 
   test('name the list item a field sits in', () => {
@@ -71,12 +71,19 @@ describe('field names', () => {
       label: 'VLAN',
       context: 'Interface 1',
     });
+    // A field that no branch has is named by its key.
+    expect(fieldLabel(device, 'spec.network.interfaces.0.new_field')).toEqual({
+      label: 'New Field',
+      context: 'Interface 1',
+    });
   });
 
   test('singular item nouns keep acronyms', () => {
     expect(itemNoun('Drives')).toBe('drive');
     expect(itemNoun('C2 dependencies')).toBe('C2 dependency');
     expect(itemNoun('Area networks')).toBe('area network');
+    // A list without a title.
+    expect(itemNoun('')).toBe('item');
   });
 });
 
@@ -93,7 +100,7 @@ describe('plain-language errors', () => {
     );
     expect(errorMessage(missing, device)).toBe('Hostname must have a value');
     expect(errorMessage(range, network)).toBe(
-      'VLAN alias must be between 1 and 4094',
+      'VLAN Alias must be between 1 and 4094',
     );
   });
 
@@ -131,7 +138,7 @@ describe('plain-language errors', () => {
       fieldErrors(colored({ lineStyle: 'wavy' }), network).map(
         (error) => error.message,
       ),
-    ).toEqual(['Line style must be one of the listed options']);
+    ).toEqual(['Line Style must be one of the listed options']);
   });
 
   // The Inspector bounds the MTU (see SPEC_BOUNDS in schema.js).
@@ -150,9 +157,20 @@ describe('plain-language errors', () => {
   // Each row: an ajv error (keyword, params, parent schema) and its message.
   test.each([
     [
+      { keyword: 'minLength', params: { limit: 2 } },
+      'must be at least 2 characters',
+    ],
+    [
       { keyword: 'maxLength', params: { limit: 8 } },
       'must be at most 8 characters',
     ],
+    // The schema of a newer server may have a pattern or a format of its own.
+    [
+      { keyword: 'pattern', params: { pattern: '^x' } },
+      'is not in the expected format',
+    ],
+    [{ keyword: 'format', params: { format: 'date' } }, 'must be a valid date'],
+    [{ keyword: 'enum' }, 'must be one of the listed options'],
     [
       {
         keyword: 'minimum',
@@ -213,7 +231,7 @@ describe('plain-language errors', () => {
         keyword: 'additionalProperties',
         params: { additionalProperty: 'extra' },
       },
-      'has a field this editor does not know: "extra"',
+      'has an unknown field: "extra"',
     ],
     [{ keyword: 'oneOf' }, 'does not match any of its kinds'],
     [{ keyword: 'anyOf' }, 'does not match any of its kinds'],
@@ -224,6 +242,14 @@ describe('plain-language errors', () => {
     const error = { instancePath: '/count', ...fields };
 
     expect(errorMessage(error, schema)).toBe(`Count ${text}`);
+  });
+
+  test('an error of the whole form names no field', () => {
+    const [error] = errorsFor(network, 'EXP');
+
+    expect(errorMessage(error, network)).toBe(
+      'This field must be a group of fields',
+    );
   });
 
   // The Inspector checks the text phenix parses (see SPEC_FORMATS in
@@ -251,7 +277,7 @@ describe('plain-language errors', () => {
       'Area 1, Area network 1: Network must be an IPv4 network, with the host part zero, such as 10.0.0.0/24',
       'Router ID must be an IPv4 address, such as 10.0.0.1',
       'Route 1: Destination must be an IPv4 network, with the host part zero, such as 10.0.0.0/24',
-      'Route 1: Next hop must be an IPv4 address, such as 10.0.0.1',
+      'Route 1: Next Hop must be an IPv4 address, such as 10.0.0.1',
     ]);
 
     // Go's time.ParseDuration reads these, and IPv4 networks are what
@@ -315,6 +341,20 @@ describe('plain-language errors', () => {
         message: 'Hostname cannot be empty',
       },
     ]);
+    // An error of any other kind comes last.
+    expect(
+      fieldErrors(
+        [
+          { keyword: 'x-prime', instancePath: '/hostname' },
+          {
+            keyword: 'type',
+            instancePath: '/hostname',
+            params: { type: 'string' },
+          },
+        ],
+        device,
+      ).map((error) => error.message),
+    ).toEqual(['Hostname must be text']);
     expect(fieldErrors(undefined, device)).toEqual([]);
   });
 
@@ -363,6 +403,30 @@ describe('plain-language errors', () => {
     expect(closestBranch(createFormValidator(), branches, undefined)).toBe(
       undefined,
     );
+  });
+
+  // ajv names the error of a branch by the definition the branch refers to,
+  // so there is no branch to choose: the field says it matches none.
+  test('a oneOf without errors of its own branches is one error of the field', () => {
+    const disk = (oneOf) => ({
+      $defs: { path: { type: 'string', minLength: 3 } },
+      properties: { disk: { title: 'Disk', oneOf } },
+    });
+    const messages = (oneOf, value) => {
+      const schema = disk(oneOf);
+
+      return fieldErrors(errorsFor(schema, { disk: value }), schema).map(
+        ({ path, label }) => [path, label],
+      );
+    };
+
+    expect(messages([{ $ref: '#/$defs/path' }], 'a')).toEqual([
+      ['disk', 'Disk'],
+    ]);
+    // Two branches match.
+    expect(messages([{ type: 'string' }, { minLength: 1 }], 'a')).toEqual([
+      ['disk', 'Disk'],
+    ]);
   });
 });
 
@@ -434,6 +498,15 @@ describe('errors that count against a working copy', () => {
     expect(edit(() => {})).toEqual({ errors: [], fields: [] });
   });
 
+  test('every error counts when the element had none', () => {
+    const valid = deviceData();
+    const data = { ...valid, hostname: 'web 01' };
+
+    expect(
+      messages(workingCopyErrors(createFormValidator(), device, data, valid)),
+    ).toEqual(['Hostname cannot contain spaces']);
+  });
+
   test('an edit elsewhere is not held back by them', () => {
     expect(
       edit((spec, data) => {
@@ -450,7 +523,7 @@ describe('errors that count against a working copy', () => {
     });
 
     expect(messages(result)).toEqual([
-      'Interface 1: MAC address must be a MAC address, such as 00:11:22:33:44:55',
+      'Interface 1: MAC Address must be a MAC address, such as 00:11:22:33:44:55',
     ]);
     // For JSON Forms: the error in each interface alternative, and the
     // oneOf they are under, so the field shows only its own alternative's.

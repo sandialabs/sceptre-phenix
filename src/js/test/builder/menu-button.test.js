@@ -97,9 +97,11 @@ describe('the menu button', () => {
     await button.trigger('keydown', { key: 'ArrowUp' });
     expect(focusedLabel()).toBe('Delete');
 
-    // With a modifier, the arrows are someone else's keys.
+    // With a modifier, the arrows are someone else's keys, and so is every
+    // other key.
     await press(wrapper, 'Escape');
     await button.trigger('keydown', { key: 'ArrowDown', altKey: true });
+    await button.trigger('keydown', { key: 'x' });
     expect(button.attributes('aria-expanded')).toBe('false');
   });
 
@@ -162,6 +164,38 @@ describe('the menu button', () => {
     expect(itemsOf(wrapper).map((item) => item.attributes('tabindex'))).toEqual(
       ['-1', '-1', '0', '-1'],
     );
+  });
+
+  test('a key the menu has no use for goes on to the page, and moves nothing', async () => {
+    const wrapper = open();
+    const reached = [];
+    const listener = (event) => reached.push(event.key);
+
+    window.addEventListener('keydown', listener);
+    await buttonOf(wrapper).trigger('click');
+    await press(wrapper, 'F1');
+    await press(wrapper, 'c', { ctrlKey: true });
+    // The menu looks for an item of this letter, and has none.
+    await press(wrapper, 'x');
+    window.removeEventListener('keydown', listener);
+
+    expect(reached).toEqual(['F1', 'c']);
+    expect(focusedLabel()).toBe('Cut');
+  });
+
+  test('closed again before it is drawn, it stays closed', async () => {
+    const wrapper = open();
+    const button = buttonOf(wrapper);
+
+    button.element.focus();
+    button.element.click();
+    button.element.click();
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(button.element);
+    expect(wrapper.emitted('toggle')).toEqual([[true], [false]]);
   });
 
   test('Enter, Space or a click chooses the item, and focus goes back to the button', async () => {
@@ -280,6 +314,12 @@ describe('the menu button', () => {
     await wrapper.vm.$nextTick();
 
     expect(focusedLabel()).toBe('Paste');
+
+    // With no item left, the button takes it.
+    await wrapper.setProps({ items: [] });
+    await wrapper.vm.$nextTick();
+
+    expect(document.activeElement).toBe(buttonOf(wrapper).element);
   });
 });
 

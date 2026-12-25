@@ -19,7 +19,7 @@ import {
 const TEMPLATE_SOURCES = {
   library: 'Library',
   preloaded: 'Server',
-  builtin: 'Built-in',
+  builtin: 'Built-In',
 };
 
 // What the Node Templates tab's Show field calls the collections of each
@@ -66,7 +66,7 @@ function templateImages(template) {
 // is at the layer of `about.layers` (the open diagram's) that its fields match.
 export function templateFields(
   template,
-  { source = '', collections = [], layers = [], matchConflict = '' } = {},
+  { source = '', collections = [], layers = [], matchConflict = '' },
 ) {
   const device = isItem(template?.device) ? template.device : {};
   const spec = isItem(device.spec) ? device.spec : {};
@@ -104,7 +104,7 @@ export function editorTemplateChoices(store) {
   const library = store.templates || null;
   const seen = new Set();
 
-  return (store.paletteTemplateGroups || []).flatMap((group) =>
+  return store.paletteTemplateGroups.flatMap((group) =>
     group.entries
       .filter((entry) => {
         const first = !seen.has(entry.key);
@@ -173,9 +173,9 @@ export function libraryTemplateChoices(library) {
  */
 export function templateSearch(template, library) {
   return {
-    title: template?.name || template?.id || '',
+    title: template.name || template.id,
     fields: templateFields(template, {
-      source: TEMPLATE_SOURCES[template?.source] || '',
+      source: TEMPLATE_SOURCES[template.source],
       collections: collectionNames(library, template),
     }),
   };
@@ -184,8 +184,8 @@ export function templateSearch(template, library) {
 /** What finds a layer set: its name as the title, and its description. */
 export function layerSetSearch(set) {
   return {
-    title: set?.name || set?.id || '',
-    fields: fieldsOf([['Description', set?.description]]),
+    title: set.name || set.id,
+    fields: fieldsOf([['Description', set.description]]),
   };
 }
 
@@ -210,7 +210,7 @@ export function collectionChoices(library) {
     .map((collection) => {
       const value = collectionShowValue(collection);
       const list = COLLECTION_SOURCES[collection.source];
-      const templates = shownList(library, value)?.templates || [];
+      const { templates } = shownList(library, value);
 
       return {
         id: templateKey(collection.source, collection.id),
@@ -231,7 +231,7 @@ export function collectionChoices(library) {
 
 /** The icon library's icons as choices. `value` is the icon's name. */
 export function iconChoices(icons) {
-  return (Array.isArray(icons) ? icons : [])
+  return icons
     .filter((icon) => isItem(icon) && typeof icon.name === 'string')
     .map((icon) => {
       const owner = iconOwnerText(icon);
@@ -243,7 +243,7 @@ export function iconChoices(icons) {
         detail: [owner, size].filter(Boolean).join(' · '),
         icon: 'image',
         fields: fieldsOf([
-          ['Also named', icon.aliases || []],
+          ['Also named', icon.aliases],
           ['Size', size],
           ['Source', owner],
           ['Created by', icon.createdBy],

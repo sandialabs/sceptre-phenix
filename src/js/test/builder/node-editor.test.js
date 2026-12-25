@@ -2,7 +2,7 @@
 // The Node Editor host (nodeEditor.js) and its dialog (NodeEditorDialog.vue),
 // including the status region that records the store's announcements.
 
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { createPinia, setActivePinia } from 'pinia';
@@ -69,6 +69,26 @@ describe('the Node Editor’s host', () => {
     expect(said).toEqual(['Unapplied changes.']);
   });
 
+  test('changes the node through the store', () => {
+    const { store, bravo } = sampleStore();
+    const host = nodeEditorHost(store, bravo.id, { announce: () => {} });
+    const names = () =>
+      findNode(store.doc, bravo.id).device.interfaces.map(({ name }) => name);
+
+    host.addInterface(bravo.id);
+    expect(names()).toEqual(['eth0', 'eth1']);
+    expect(host.canRedo).toBe(false);
+
+    host.removeInterface(bravo.id, bravo.device.interfaces[0].id);
+    expect(names()).toEqual(['eth1']);
+
+    host.remove({ nodes: [bravo.id], edges: [] });
+    expect(findNode(store.doc, bravo.id)).toBeUndefined();
+
+    store.undo();
+    expect(host.canRedo).toBe(true);
+  });
+
   test('a commit is one undo step of the store', () => {
     const { store, alpha } = sampleStore();
     const host = nodeEditorHost(store, alpha.id, { announce: () => {} });
@@ -116,7 +136,7 @@ describe('the Node Editor dialog', () => {
 
     expect(dialog).toContain('aria-labelledby="node-editor-title"');
     expect(html).toMatch(
-      /<h2 id="node-editor-title"[^>]*>Edit device alpha<\/h2>/,
+      /<h2 id="node-editor-title"[^>]*>Edit Device alpha<\/h2>/,
     );
     expect(html).toContain('builder-inspector--editor');
     expect(html).toContain('aria-labelledby="node-editor-title"');
@@ -190,11 +210,11 @@ describe('the Node Editor dialog', () => {
   // The kinds of node the Inspector edits, besides a device, and what the
   // dialog's title calls each.
   const KINDS = [
-    { spec: { kind: 'switch' }, title: 'Edit network EXP' },
-    { spec: { kind: 'group', title: 'Rack' }, title: 'Edit group Rack' },
-    { spec: { kind: 'note', text: 'Check the PLCs' }, title: 'Edit note' },
-    { spec: { kind: 'shape', label: 'DMZ' }, title: 'Edit rectangle DMZ' },
-    { spec: { kind: 'icon', label: 'Internet' }, title: 'Edit icon Internet' },
+    { spec: { kind: 'switch' }, title: 'Edit Network EXP' },
+    { spec: { kind: 'group', title: 'Rack' }, title: 'Edit Group Rack' },
+    { spec: { kind: 'note', text: 'Check the PLCs' }, title: 'Edit Note' },
+    { spec: { kind: 'shape', label: 'DMZ' }, title: 'Edit Rectangle DMZ' },
+    { spec: { kind: 'icon', label: 'Internet' }, title: 'Edit Icon Internet' },
     {
       spec: {
         kind: 'line',
@@ -204,7 +224,7 @@ describe('the Node Editor dialog', () => {
           { x: 80, y: 10 },
         ],
       },
-      title: 'Edit line uplink',
+      title: 'Edit Line uplink',
     },
   ];
 
@@ -268,7 +288,7 @@ describe('the Node Editor dialog', () => {
     expect(html).not.toContain('data-testid="node-editor-apply"');
     expect(html).toMatch(/data-testid="node-editor-cancel"[^>]*>\s*Close\s*</);
     expect(html).toMatch(
-      /id="node-editor-included-note"[^>]*>\s*Included topology plant-base defines this device/,
+      /id="node-editor-included-note"[^>]*>\s*This device comes from included topology plant-base,/,
     );
   });
 
@@ -312,5 +332,227 @@ describe('the mounted Node Editor', () => {
       'Moved alpha',
     );
     expect(unsaidPart(saved, store.dialogSaid)).toBe(saved.text);
+  });
+});
+
+describe('leaving and applying the Node Editor', () => {
+  // Opens the dialog in the page on the node that nodeId picks, after
+  // prepare changed the store.
+  async function open({
+    nodeId = ({ alpha }) => alpha.id,
+    prepare = () => {},
+  } = {}) {
+    const { pinia, ...sample } = sampleStore();
+
+    prepare(sample.store, sample);
+
+    const wrapper = mount(NodeEditorDialog, {
+      attachTo: document.body,
+      props: { nodeId: nodeId(sample) },
+      global: { plugins: [pinia] },
+    });
+    const by = (testid) => wrapper.find(`[data-testid="${testid}"]`);
+
+    await flushPromises();
+
+    return {
+      ...sample,
+      wrapper,
+      by,
+      hostname: wrapper.find('[id="#/properties/hostname-input"]'),
+      async click(testid, { focus = true } = {}) {
+        if (focus) {
+          by(testid).element.focus();
+        }
+
+        by(testid).element.click();
+        await flushPromises();
+      },
+      hostnameInDocument: () =>
+        findNode(sample.store.doc, sample.alpha.id).device.hostname,
+    };
+  }
+
+  // Types without the change event, as before focus leaves the field.
+  function type(field, text) {
+    field.element.focus();
+    field.element.value = text;
+    field.element.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  const focused = () => document.activeElement;
+  // The table of contents and the search read the form on the next frame.
+  const nextFrames = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    await flushPromises();
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  test('Escape on the question keeps editing, with focus back on the field, or on the first one', async () => {
+    const { wrapper, by, click, hostname } = await open();
+    const dialog = wrapper.get('dialog');
+    const description = wrapper.get('[id="#/properties/description-input"]');
+
+    type(description, 'Main PLC');
+    await dialog.trigger('keydown', { key: 'Escape' });
+    await flushPromises();
+    expect(focused()).toBe(by('node-editor-keep').element);
+
+    await dialog.trigger('keydown', { key: 'Escape' });
+    await flushPromises();
+    expect(focused()).toBe(description.element);
+
+    // Asked from Cancel, which the question replaced.
+    await click('node-editor-cancel');
+    await click('node-editor-keep');
+    expect(focused()).toBe(hostname.element);
+    expect(description.element.value).toBe('Main PLC');
+    expect(wrapper.emitted('close')).toBeUndefined();
+  });
+
+  test('Apply takes the text of the field being typed in', async () => {
+    const { wrapper, click, hostname, hostnameInDocument } = await open();
+
+    type(hostname, 'plc-07');
+    // Safari does not move focus to a button that is clicked.
+    await click('node-editor-apply', { focus: false });
+
+    expect(hostnameInDocument()).toBe('plc-07');
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  test('Apply with an error ends the search and moves focus to the list of errors', async () => {
+    const { wrapper, by, click, hostname, hostnameInDocument } = await open();
+
+    await hostname.setValue('');
+    await hostname.trigger('change');
+    await by('node-editor-search').setValue('nameserver');
+    await click('node-editor-apply');
+
+    expect(by('node-editor-error').text()).toMatch(
+      /^Could not apply the changes: /,
+    );
+    expect(by('node-editor-search').element.value).toBe('');
+    expect(wrapper.find('[data-search]').exists()).toBe(false);
+    expect(focused().className).toContain('builder-inspector__error-link');
+    expect(hostnameInDocument()).toBe('alpha');
+    expect(wrapper.emitted('close')).toBeUndefined();
+  });
+
+  test('a draft that becomes read-only applies and saves nothing', async () => {
+    const { store, wrapper, click, hostname, hostnameInDocument } =
+      await open();
+
+    type(hostname, 'plc-07');
+    store.readOnly = true;
+    // Before the page takes Apply away.
+    await click('node-editor-apply', { focus: false });
+
+    expect(wrapper.emitted('close')).toBeUndefined();
+    expect(hostnameInDocument()).toBe('alpha');
+  });
+
+  test('leaving the draft saves the edits, whatever has focus', async () => {
+    const { wrapper, by, hostname, hostnameInDocument } = await open();
+
+    type(hostname, 'plc-07');
+    hostname.element.dispatchEvent(new Event('change', { bubbles: true }));
+    by('node-editor-cancel').element.focus();
+
+    expect(wrapper.vm.saveUnapplied()).toBeNull();
+    expect(hostnameInDocument()).toBe('plc-07');
+  });
+
+  test('a node that is gone leaves focus on the text that says so', async () => {
+    const { wrapper } = await open({ nodeId: () => 'no-such-node' });
+
+    expect(focused()).toBe(wrapper.get('.builder-node-editor__body').element);
+    expect(focused().textContent).toContain('no longer in the diagram');
+  });
+
+  test('Combine into a new draft of an included device goes to the page', async () => {
+    const { wrapper, click } = await open({
+      prepare(store, { alpha }) {
+        const doc = JSON.parse(JSON.stringify(store.doc));
+
+        findNode(doc, alpha.id).device.includedFrom = 'plant-base';
+        store.commit(doc, '');
+      },
+    });
+
+    await click('inspector-combine');
+    expect(wrapper.emitted('combine')).toHaveLength(1);
+  });
+
+  test('a search keeps the field that an edit makes match no more', async () => {
+    const { wrapper, by } = await open();
+    const entry = () =>
+      wrapper.get('[data-outline="spec.network.interfaces.0"]');
+
+    await by('node-editor-search').setValue('eth0');
+    expect(entry().attributes('data-search')).not.toBe('hidden');
+
+    const name = entry().get('[data-path$=".name"] input');
+
+    await name.element.focus();
+    await name.setValue('lan');
+    await name.trigger('change');
+    await nextFrames();
+
+    expect(entry().attributes('data-search')).toBe('holds');
+    expect(focused()).toBe(name.element);
+  });
+
+  test('closed during a search, the sections stay collapsed for the next node', async () => {
+    const first = await open();
+    const collapsed = (wrapper) =>
+      wrapper
+        .get('[data-outline="spec.general"] [aria-expanded]')
+        .attributes('aria-expanded') === 'false';
+
+    await first.click('node-editor-collapse-all');
+    expect(collapsed(first.wrapper)).toBe(true);
+    await first.by('node-editor-search').setValue('memory');
+    expect(collapsed(first.wrapper)).toBe(false);
+    first.wrapper.unmount();
+
+    const second = await open();
+
+    expect(collapsed(second.wrapper)).toBe(true);
+    await second.click('node-editor-expand-all');
+  });
+
+  test('closed as it opens, it watches nothing', async () => {
+    const { pinia, alpha } = sampleStore();
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+
+    mount(NodeEditorDialog, {
+      attachTo: document.body,
+      props: { nodeId: alpha.id },
+      global: { plugins: [pinia] },
+    }).unmount();
+    observe.mockClear();
+    await flushPromises();
+
+    expect(observe).not.toHaveBeenCalled();
+    expect(focused()).toBe(document.body);
+  });
+
+  test('two scrolls in one frame read the layout once', async () => {
+    const { wrapper } = await open();
+    const body = wrapper.get('.builder-node-editor__body');
+
+    await nextFrames();
+
+    const read = vi.spyOn(body.element, 'getBoundingClientRect');
+
+    await body.trigger('scroll');
+    await body.trigger('scroll');
+    await nextFrames();
+    expect(read).toHaveBeenCalledOnce();
   });
 });

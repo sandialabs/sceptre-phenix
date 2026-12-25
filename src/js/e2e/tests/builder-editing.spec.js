@@ -14,6 +14,7 @@ const {
   labDocument,
   summaryText,
   test,
+  uniqueName,
 } = require('./builder-support');
 
 // The grid size of a new document. Drops and drags land on its grid only
@@ -1186,6 +1187,85 @@ test.describe('Builder canvas editing', () => {
     },
   );
 
+  // Each browser has its own rule for :focus-visible on what a key focuses
+  // after a click. The canvas brings it into view under any rule.
+  test(
+    'keys bring what they focus into view: a node after a click, and the label of a connection longer than the canvas',
+    { tag: '@cross-browser' },
+    async ({ page, builder, issues }, testInfo) => {
+      const doc = labDocument(uniqueName(testInfo, 'far'), {
+        hostnames: ['near'],
+      });
+      const [connection] = doc.edges;
+
+      // The connection runs down, then across, so its label is far from the
+      // middle of its box.
+      doc.nodes.at(-1).position = { x: 3000, y: 1500 };
+      connection.route = [
+        { x: 160, y: 48 },
+        { x: 260, y: 48 },
+        { x: 260, y: 1536 },
+        { x: 3000, y: 1536 },
+      ];
+
+      const edge = page.locator('#builder-canvas .vue-flow__edge');
+      const label = page.locator('#builder-canvas .builder-edge__label');
+
+      await builder.openDraft(await builder.seedDraft(doc));
+
+      await test.step('an arrow key after a click brings the node that it focuses into view', async () => {
+        const far = builder.canvasItem('EXP');
+
+        await expect(far).not.toBeInViewport();
+        await builder.canvasItem('near').click();
+        await page.keyboard.press('ArrowRight');
+        await expect(far).toBeFocused();
+        await expect(far).toBeInViewport({ ratio: 0.95 });
+      });
+
+      await test.step('Page Down brings the label of the connection into view', async () => {
+        await expect(label).not.toBeInViewport();
+        await page.keyboard.press('PageDown');
+        await expect(edge).toBeFocused();
+        await expect(label).toBeInViewport({ ratio: 0.95 });
+      });
+
+      await test.step('Enter on the one selected connection shows the hidden Inspector, and the label stays in view', async () => {
+        await page.keyboard.press('Enter');
+        await expect(edge).toHaveAttribute('aria-pressed', 'true');
+        await page.getByTestId('pane-hide-end').click();
+        await expect(builder.inspector).toBeHidden();
+
+        // Drags the canvas until the label is where the Inspector shows.
+        const flow = await page.locator('.vue-flow').boundingBox();
+        const { x } = await label.boundingBox();
+        const start = { x: flow.x + 40, y: flow.y + 40 };
+
+        await drag(page, start, {
+          x: start.x + flow.x + flow.width - 100 - x,
+          y: start.y,
+        });
+        await expect(label).toBeInViewport({ ratio: 0.95 });
+
+        await edge.focus();
+        await page.keyboard.press('Enter');
+        await expect(builder.inspector).toBeVisible();
+        await expect(edge).toHaveAttribute('aria-pressed', 'true');
+        const pane = await builder.inspector.boundingBox();
+        await expect
+          .poll(async () => {
+            const box = await label.boundingBox();
+
+            return box.x + box.width;
+          })
+          .toBeLessThan(pane.x);
+        await expect(label).toBeInViewport({ ratio: 0.95 });
+      });
+
+      expectNoFatal(issues);
+    },
+  );
+
   test('deletes devices with Delete, Backspace and the toolbar, and a network with Remove network', async ({
     page,
     builder,
@@ -1383,7 +1463,7 @@ test.describe('Builder canvas editing', () => {
       );
     });
 
-    await test.step('Move to a group, from the keyboard, moves a member out of its group and back, and Alt+Shift+arrows resize the group', async () => {
+    await test.step('Move to a Group, from the keyboard, moves a member out of its group and back, and Alt+Shift+arrows resize the group', async () => {
       // The Inspector's Move to group, for the selected group.
       const opener = builder.inspectorButton('regroup');
       const dialog = page.getByTestId('regroup-dialog');
@@ -1432,7 +1512,7 @@ test.describe('Builder canvas editing', () => {
       await expect.soft(opener).toHaveAttribute('aria-haspopup', 'dialog');
       await opener.press('Enter');
       await expect(dialog).toBeVisible();
-      await expect.soft(dialog).toHaveAccessibleName('Move to a group');
+      await expect.soft(dialog).toHaveAccessibleName('Move to a Group');
       await expect.soft(dialog).toBeFocused();
       await expect.soft(node).toHaveValue(groupId);
       await expect.soft(group).toHaveValue('');
@@ -1470,7 +1550,7 @@ test.describe('Builder canvas editing', () => {
       await node.selectOption({ label: 'node-2 (device)' });
       await expect.soft(group).toHaveValue('');
       await move.press('Enter');
-      await expect.soft(alert).toHaveText('node-2 is in no group already.');
+      await expect.soft(alert).toHaveText('node-2 is not in a group.');
       await expect.soft(dialog).toBeVisible();
       await expect.soft(move).toBeFocused();
 
@@ -1805,7 +1885,7 @@ test.describe('Builder canvas editing', () => {
     // description says so, and where every shortcut is listed.
     await expect(page.getByTestId('canvas-help')).toHaveCount(0);
     await expect(builder.canvas).toHaveAccessibleDescription(
-      /With a screen reader, use its focus mode \(forms mode in JAWS\) for these keys\. You can also find a node with Go to node in the command palette\. \? lists every shortcut\.$/,
+      /With a screen reader, use its focus mode \(forms mode in JAWS\) for these keys\. Go to node in the command palette also finds a node\. \? lists every shortcut\.$/,
     );
     // From the canvas itself, as after the skip link, Shift and the arrows move
     // the selection and leave the view alone.
@@ -1916,7 +1996,7 @@ test.describe('Builder canvas editing', () => {
       await expect
         .soft(toggle)
         .toHaveAccessibleDescription(
-          'Nodes that you drag or drop, new nodes and the points of lines go to the nearest point of the diagram’s grid. When this is off, they go where you put them. Each diagram has its grid size, in the Inspector.',
+          'Nodes that you move or add, and the points of lines, go to the nearest grid point. Each diagram sets its grid size in the Inspector.',
         );
       await toggle.click();
       await expect(toggle).toBeChecked();
@@ -1944,7 +2024,7 @@ test.describe('Builder canvas editing', () => {
     await test.step("on: a drag lands on the diagram's own grid size", async () => {
       const field = builder.inspector
         .getByTestId('inspector-grid-size')
-        .getByRole('textbox', { name: 'Grid size' });
+        .getByRole('textbox', { name: 'Grid Size' });
       await builder.canvas.focus();
       await page.keyboard.press('Escape');
       await field.fill('24');
@@ -2019,14 +2099,14 @@ test.describe('Builder canvas editing', () => {
     expectNoFatal(issues);
   });
 
-  test("the Inspector's Grid size changes the diagram's grid, which the canvas draws and the server keeps", async ({
+  test("the Inspector's Grid Size changes the diagram's grid, which the canvas draws and the server keeps", async ({
     page,
     builder,
     issues,
   }) => {
     const draft = await blankDraft(builder);
     const section = builder.inspector.getByTestId('inspector-grid-size');
-    const field = section.getByRole('textbox', { name: 'Grid size' });
+    const field = section.getByRole('textbox', { name: 'Grid Size' });
     const gap = () =>
       page.locator('.vue-flow__background pattern').getAttribute('width');
     const size = (doc) => doc.grid.size;
@@ -2221,10 +2301,10 @@ test.describe('Builder canvas editing', () => {
     expect
       .soft(await layoutButton.boundingBox(), 'the busy button stays put')
       .toEqual(box);
+    // The route stays: to remove it as the layout is saved can hang the save.
     release();
     await expect(builder).toHaveAnnounced('Applied ELK layered layout');
     await expect.soft(layoutButton).not.toHaveAttribute('aria-busy');
-    await page.unroute(elk);
     await expect(layoutButton).toHaveAccessibleName('ELK layered layout');
     await expect(shown).toHaveText('ELK layered');
     expect(await layoutButton.boundingBox(), 'the button stays put').toEqual(
@@ -2422,13 +2502,13 @@ test.describe('Builder canvas editing', () => {
       await builder.persisted(draft, groups, []);
     });
 
-    await test.step('Auto-group by name pattern asks for a regular expression, runs it in a worker and says what keeps it from grouping', async () => {
+    await test.step('Auto-Group by Name Pattern asks for a regular expression, runs it in a worker and says what keeps it from grouping', async () => {
       const autoGroup = builder.toolbar('auto-group');
       const groupMenu = page.getByRole('menu', { name: 'Auto-group' });
       const dialog = page.getByRole('dialog', {
-        name: 'Auto-group by name pattern',
+        name: 'Auto-Group by Name Pattern',
       });
-      const field = dialog.getByRole('textbox', { name: 'Name pattern' });
+      const field = dialog.getByRole('textbox', { name: 'Name Pattern' });
       const problem = dialog.getByTestId('group-pattern-error');
       const submit = dialog.getByRole('button', { name: 'Group' });
       const groups = (doc) =>
@@ -2479,7 +2559,7 @@ test.describe('Builder canvas editing', () => {
       await expect
         .soft(field)
         .toHaveAccessibleDescription(
-          /^The pattern is a regular expression\. The Builder matches it against each name and ignores case\. .* For example, \^\[a-z\]\+ puts web-01 and web-02 in a group named web\.$/,
+          /^A regular expression that ignores case\. .* For example, \^\[a-z\]\+ puts web-01 and web-02 in a group named web\.$/,
         );
 
       // No regular expression: the field is invalid, keeps focus, and
@@ -2579,9 +2659,9 @@ test.describe('Builder canvas editing', () => {
 
     await test.step('a pattern that takes too long is ended, and the page goes on answering', async () => {
       const dialog = page.getByRole('dialog', {
-        name: 'Auto-group by name pattern',
+        name: 'Auto-Group by Name Pattern',
       });
-      const field = dialog.getByRole('textbox', { name: 'Name pattern' });
+      const field = dialog.getByRole('textbox', { name: 'Name Pattern' });
       const submit = dialog.getByTestId('group-pattern-submit');
 
       // A name of forty letters and one more character takes (a+)+$ an
@@ -2943,6 +3023,24 @@ test.describe('Builder canvas editing', () => {
       });
       await insert.click();
       await expect.soft(builder).toHaveAnnounced('Added point 2.');
+
+      // Text that is no number is not applied. A point takes parts of a
+      // pixel, so the message does not ask for a whole number.
+      const x = builder.inspector
+        .locator('[data-path="points.0.x"]')
+        .getByRole('spinbutton');
+      const value = await x.inputValue();
+      await x.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('1e');
+      await page.keyboard.press('Tab');
+      await expect
+        .soft(builder.inspector.getByTestId('inspector-error-list'))
+        .toHaveText('Point 1: X must be a number');
+      await expect
+        .soft(builder.inspector.getByTestId('inspector-apply'))
+        .toBeDisabled();
+      await commitField(x, value);
       await builder.apply();
       await builder.persisted(draft, points, [
         { x: 0, y: 0 },
@@ -2954,7 +3052,7 @@ test.describe('Builder canvas editing', () => {
     await test.step('the Inspector draws an arrowhead at the end', async () => {
       await builder.selectNode('Line');
       await builder.inspector
-        .getByRole('checkbox', { name: 'Arrowhead at the end' })
+        .getByRole('checkbox', { name: 'Arrowhead at the End' })
         .check();
       await builder.apply();
 

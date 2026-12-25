@@ -66,6 +66,12 @@ func (d *LegacyDiagram) Cells() int {
 	return len(d.cells)
 }
 
+// MoveCell puts the geometry of a cell at x, also at a number that
+// [DecodeLegacy] never reads.
+func (d *LegacyDiagram) MoveCell(id string, x float64) {
+	d.cells[d.byID[id]].box.x = x
+}
+
 // Codes returns every code, in the order of the registry: grouped by what
 // each is about.
 func Codes() []CodeInfo {
@@ -172,7 +178,17 @@ func ShapeFieldNames(typ reflect.Type) []string {
 	return slices.Sorted(maps.Keys(shapeOf(typ, reflect.Value{}).fields))
 }
 
+// NetworkBefore exposes networkBefore to the external tests.
+func NetworkBefore(first, second string) bool {
+	return networkBefore(first, second)
+}
+
+// CheckPixelData exposes checkPixelData to the external tests.
+func CheckPixelData(joined []byte) error {
+	return checkPixelData(joined)
+}
+
 // AddReferencedDefs exposes addReferencedDefs to the external tests.
-func AddReferencedDefs(defs, pool map[string]any, value any) error {
-	return addReferencedDefs(defs, pool, value)
+func AddReferencedDefs(defs, pool map[string]any, value any) {
+	addReferencedDefs(defs, pool, value)
 }

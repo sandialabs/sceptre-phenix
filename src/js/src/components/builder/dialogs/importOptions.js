@@ -55,7 +55,7 @@ export function importIntro(name, legacy) {
 
 /** What the dialog says when a linked topology is not one it offers. */
 export function notAvailable(name) {
-  return `Topology ${name} is not available to import. It does not exist, or you do not have permission to read it.`;
+  return `Topology ${name} is not available to import. It does not exist, or your role cannot read it.`;
 }
 
 /**
@@ -71,10 +71,10 @@ export function useImportOptions(form, topologies) {
     typed: null,
   });
 
-  const names = computed(() => (topologies() || []).map(nameOf));
+  const names = computed(() => topologies().map(nameOf));
   const chosen = computed(() =>
     form.source === 'stored' && form.kind === 'topology' && form.name
-      ? (topologies() || []).find((entry) => nameOf(entry) === form.name)
+      ? topologies().find((entry) => nameOf(entry) === form.name)
       : null,
   );
   // The chosen file, when it is a Topology config.
@@ -155,7 +155,7 @@ export function useImportOptions(form, topologies) {
     legacy: computed(() => chosen.value?.builder === LEGACY_ANNOTATION),
 
     typeName(text) {
-      state.typed = String(text ?? '');
+      state.typed = text;
     },
 
     problem() {

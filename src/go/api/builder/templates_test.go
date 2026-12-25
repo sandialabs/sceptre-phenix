@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -483,8 +484,9 @@ func TestLibraryAddTemplates(t *testing.T) {
 		})
 	}
 
-	// An id source that fails, or gives an id the library has, fails the
-	// change rather than replacing a template.
+	// An id source that fails, or gives an id that is none, that the library
+	// has or that it gave before, fails the change rather than replacing a
+	// template.
 	broken := errors.New("no more ids")
 
 	if _, err := library.AddTemplates(
@@ -493,10 +495,21 @@ func TestLibraryAddTemplates(t *testing.T) {
 		t.Errorf("AddTemplates(failing id source) = %v, want %v", err, broken)
 	}
 
-	if _, err := library.AddTemplates(
-		[]builder.Template{testTemplate("X")}, func() (string, error) { return earlier[0], nil },
-	); err == nil || errors.Is(err, ErrInvalid) {
-		t.Errorf("AddTemplates(id source giving %q) = %v, want an error that is not ErrInvalid", earlier[0], err)
+	one := []builder.Template{testTemplate("X")}
+	two := []builder.Template{testTemplate("X"), testTemplate("Y")}
+
+	for id, templates := range map[string][]builder.Template{earlier[0]: one, "a/b": one, "again": two} {
+		before := templateIDs(library)
+
+		if _, err := library.AddTemplates(
+			templates, func() (string, error) { return id, nil },
+		); err == nil || errors.Is(err, ErrInvalid) {
+			t.Errorf("AddTemplates(id source giving %q) = %v, want an error that is not ErrInvalid", id, err)
+		}
+
+		if diff := cmp.Diff(before, templateIDs(library)); diff != "" {
+			t.Errorf("template ids after AddTemplates(id source giving %q) mismatch (-want +got):\n%s", id, diff)
+		}
 	}
 }
 
@@ -767,10 +780,75 @@ func TestLibraryCollections(t *testing.T) {
 		t.Errorf("ReplaceCollection(no-such) = %v, want ErrNotFound", err)
 	}
 
-	if _, err := library.AddCollection(
-		CollectionContent{Name: "X", Description: "", TemplateIDs: nil}, func() (string, error) { return collection, nil },
-	); err == nil || errors.Is(err, ErrInvalid) {
-		t.Errorf("AddCollection(id source giving %q) = %v, want an error that is not ErrInvalid", collection, err)
+	for _, id := range []string{collection, "a/b"} {
+		if _, err := library.AddCollection(
+			CollectionContent{Name: "X", Description: "", TemplateIDs: nil}, func() (string, error) { return id, nil },
+		); err == nil || errors.Is(err, ErrInvalid) {
+			t.Errorf("AddCollection(id source giving %q) = %v, want an error that is not ErrInvalid", id, err)
+		}
+	}
+}
+
+// TestLibraryVersionsCountEachChange changes one part of a template or of a
+// collection at a time. Each change gives it a new version, and the same
+// content does not.
+func TestLibraryVersionsCountEachChange(t *testing.T) {
+	h := newHarness(t)
+	template := testTemplate("PLC")
+	id := mustAddTemplates(t, h, template)[0]
+	collection := CollectionContent{Name: "Floor", Description: "", TemplateIDs: nil}
+
+	var collectionID string
+
+	mustUpdate(t, h, func(library *TemplateLibrary) error {
+		var err error
+
+		collectionID, err = library.AddCollection(collection, h.service.NewID)
+
+		return err
+	})
+
+	want := [2]int64{1, 1}
+
+	for _, tt := range []struct {
+		name   string
+		change func()
+		raises [2]int64
+	}{
+		{name: "nothing", change: func() {}},
+		{name: "the name of the template", change: func() { template.Name = "PLC two" }, raises: [2]int64{1, 0}},
+		{name: "the description of the template", change: func() { template.Description = "new" }, raises: [2]int64{1, 0}},
+		{name: "the device of the template", change: func() { template.Device.IconKey = "router" }, raises: [2]int64{1, 0}},
+		{name: "the name of the collection", change: func() { collection.Name = "Floor two" }, raises: [2]int64{0, 1}},
+		{name: "the description of the collection", change: func() { collection.Description = "new" }, raises: [2]int64{0, 1}},
+		{name: "the templates of the collection", change: func() { collection.TemplateIDs = []string{id} }, raises: [2]int64{0, 1}},
+	} {
+		tt.change()
+
+		want[0], want[1] = want[0]+tt.raises[0], want[1]+tt.raises[1]
+
+		library := mustUpdate(t, h, func(library *TemplateLibrary) error {
+			return errors.Join(library.ReplaceTemplate(id, template), library.ReplaceCollection(collectionID, collection))
+		})
+
+		if got := [2]int64{library.Template(id).Version, library.Collection(collectionID).Version}; got != want {
+			t.Errorf("versions after a change of %s = %v, want %v", tt.name, got, want)
+		}
+	}
+}
+
+// TestSameTemplateOfAnUnencodableDevice compares devices of which one holds a
+// number JSON has no encoding for: they are not the same.
+func TestSameTemplateOfAnUnencodableDevice(t *testing.T) {
+	plain, broken := testTemplate("PLC"), testTemplate("PLC")
+	broken.Device.Spec = map[string]any{"weight": math.Inf(1)}
+
+	if sameTemplate(&broken, &plain) || sameTemplate(&plain, &broken) || sameTemplate(&broken, &broken) {
+		t.Error("sameTemplate of a device that does not encode = true, want false")
+	}
+
+	if !sameTemplate(&plain, &plain) {
+		t.Error("sameTemplate of one template = false, want true")
 	}
 }
 
@@ -819,13 +897,13 @@ func TestLibraryCollectionRefusals(t *testing.T) {
 		{
 			name:    "a template of no library",
 			content: CollectionContent{Name: "X", Description: "", TemplateIDs: []string{ids[0], "nowhere"}},
-			want:    `collection names template "nowhere", which this library does not hold`,
+			want:    `collection names template "nowhere", which is not in this library`,
 		},
 		{
 			// A built-in template is read only, and never in the library.
 			name:    "a built-in template",
 			content: CollectionContent{Name: "X", Description: "", TemplateIDs: []string{"server"}},
-			want:    `collection names template "server", which this library does not hold`,
+			want:    `collection names template "server", which is not in this library`,
 		},
 		{
 			name:    "a template twice",
@@ -1011,7 +1089,7 @@ func TestLibraryLimits(t *testing.T) {
 		return err
 	})
 
-	if diff := refusalDiff(LibraryError{Reason: "a library holds at most 200 templates", Limit: true}, err); diff != "" {
+	if diff := refusalDiff(LibraryError{Reason: "a library can have at most 200 templates", Limit: true}, err); diff != "" {
 		t.Errorf("UpdateLibrary(add the 201st template) refusal mismatch (-want +got):\n%s", diff)
 	}
 
@@ -1037,7 +1115,7 @@ func TestLibraryLimits(t *testing.T) {
 		return err
 	})
 
-	if diff := refusalDiff(LibraryError{Reason: "a library holds at most 50 collections", Limit: true}, err); diff != "" {
+	if diff := refusalDiff(LibraryError{Reason: "a library can have at most 50 collections", Limit: true}, err); diff != "" {
 		t.Errorf("UpdateLibrary(add the 51st collection) refusal mismatch (-want +got):\n%s", diff)
 	}
 
@@ -1050,7 +1128,7 @@ func TestLibraryLimits(t *testing.T) {
 
 	err = library.ReplaceCollection(first, CollectionContent{Name: "All", Description: "", TemplateIDs: append(slices.Clone(all), "x")})
 
-	if diff := refusalDiff(LibraryError{Reason: "a collection holds at most 200 templates", Limit: true}, err); diff != "" {
+	if diff := refusalDiff(LibraryError{Reason: "a collection can have at most 200 templates", Limit: true}, err); diff != "" {
 		t.Errorf("ReplaceCollection(201 templates) refusal mismatch (-want +got):\n%s", diff)
 	}
 
@@ -1313,6 +1391,33 @@ func TestUpdateLibraryStoreFailures(t *testing.T) {
 	}
 }
 
+// TestUpdateLibraryWhoseRecordGoesAway removes the library record between the
+// read and the write of a change. The change runs again, on an empty library.
+func TestUpdateLibraryWhoseRecordGoesAway(t *testing.T) {
+	h := newHarness(t)
+
+	mustAddTemplates(t, h, testTemplate("Lost"))
+
+	var before [][]string
+
+	library := mustUpdate(t, h, func(library *TemplateLibrary) error {
+		before = append(before, libraryNames(library))
+		h.store.Drop(NamespaceTemplates, LibraryKey)
+
+		_, err := library.AddTemplates([]builder.Template{testTemplate("New")}, h.service.NewID)
+
+		return err
+	})
+
+	if diff := cmp.Diff([][]string{{"Lost"}, {}}, before); diff != "" {
+		t.Errorf("template names each run of the change got mismatch (-want +got):\n%s", diff)
+	}
+
+	if diff := cmp.Diff([]string{"New"}, libraryNames(library)); diff != "" {
+		t.Errorf("template names after UpdateLibrary mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // unreadableStore is a record store whose reads of one record fail.
 type unreadableStore struct {
 	*memrecord.Store
@@ -1542,6 +1647,10 @@ func damagedLibraryCases(t *testing.T) []damagedLibraryCase {
 			edit: func(library map[string]any) { item(library, "templates", 0)["updatedBy"] = "bad\nname" },
 		},
 		{
+			name: "a template whose creator has a control character",
+			edit: func(library map[string]any) { item(library, "templates", 0)["createdBy"] = "bad\nname" },
+		},
+		{
 			name: "a collection of a template the library does not hold",
 			edit: func(library map[string]any) { item(library, "collections", 0)["templateIds"] = []any{"server", secret} },
 		},
@@ -1555,6 +1664,12 @@ func damagedLibraryCases(t *testing.T) []damagedLibraryCase {
 		{
 			name: "a collection with no name",
 			edit: func(library map[string]any) { item(library, "collections", 0)["name"] = " " },
+		},
+		{
+			name: "a collection with a name that is too long",
+			edit: func(library map[string]any) {
+				item(library, "collections", 0)["name"] = secret + strings.Repeat("n", builder.MaxTemplateNameBytes)
+			},
 		},
 		{
 			name: "a collection with a description that is none",
@@ -1591,6 +1706,10 @@ func damagedLibraryCases(t *testing.T) []damagedLibraryCase {
 		{
 			name: "a collection whose creator has a control character",
 			edit: func(library map[string]any) { item(library, "collections", 0)["createdBy"] = "bad\nname" },
+		},
+		{
+			name: "a collection whose updater has a control character",
+			edit: func(library map[string]any) { item(library, "collections", 0)["updatedBy"] = "bad\nname" },
 		},
 		{
 			name: "too many templates",
@@ -1743,7 +1862,7 @@ func TestLibrarySurvivesCleanup(t *testing.T) {
 
 func TestLibraryErrorKinds(t *testing.T) {
 	invalid := newLibraryErrorf("template %d is wrong", 3)
-	limit := newLibraryLimitErrorf("a library holds at most %d templates", 200)
+	limit := newLibraryLimitErrorf("a library can have at most %d templates", 200)
 
 	if !errors.Is(invalid, ErrInvalid) {
 		t.Errorf("errors.Is(%v, ErrInvalid) = false, want true", invalid)

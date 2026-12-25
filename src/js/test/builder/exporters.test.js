@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import YAML from 'js-yaml';
 
 import {
@@ -42,7 +42,10 @@ import { childOf, parseXML } from './xmlReader.js';
 
 // Stand-ins for the canvas's elements (no DOM here): enough of Element for
 // the image helpers' selectors (classes, `[id]`, `[name="value"]`, `svg *`).
-const fakeDocument = { createElement: (tag) => fakeElement(tag) };
+const fakeDocument = {
+  createElement: (tag) => fakeElement(tag),
+  defaultView: { getComputedStyle: (element) => computedStyle(element) },
+};
 
 function fakeElement(
   tag,
@@ -302,6 +305,10 @@ describe('document download', () => {
       'my-topology.json',
     );
     expect(exportFileName({}, 'png')).toBe('topology.png');
+    // A name with no character that a file name keeps.
+    expect(exportFileName({ metadata: { name: '发电厂' } }, 'png')).toBe(
+      'topology.png',
+    );
     // The name is the metadata's: one at the root is no document's.
     expect(exportFileName({ name: 'Root' }, 'png')).toBe('topology.png');
   });
@@ -366,7 +373,7 @@ describe('the custom icons a Builder file carries', () => {
 
     expect(one.doc).not.toHaveProperty('icons');
     expect(one.note).toBe(
-      "It does not carry the custom icon plc. The server's icon library does not have it. The nodes that name it show their built-in icon.",
+      "It does not carry the custom icon plc, because the server's icon library does not have it. Nodes that use it show their built-in icon.",
     );
 
     // Without a library, only the diagram's own copies are carried.
@@ -377,7 +384,7 @@ describe('the custom icons a Builder file carries', () => {
 
     expect(two.doc.icons).toEqual({ valve: { data: OWN } });
     expect(two.note).toBe(
-      "It does not carry the custom icons plc and hmi. The server's icon library does not have them. The nodes that name them show their built-in icon.",
+      "It does not carry the custom icons plc and hmi, because the server's icon library does not have them. Nodes that use them show their built-in icon.",
     );
   });
 
@@ -392,7 +399,7 @@ describe('the custom icons a Builder file carries', () => {
     const doc = devicesNaming(['plc', 'hmi', 'gone']);
 
     expect(pictureIconNote(doc, library)).toBe(
-      'The Builder could not read the image of the custom icon hmi. The picture does not show it. Try again later.',
+      'Could not read the image of the custom icon hmi, so the picture does not show it. Try again later.',
     );
     // The diagram's own copy is drawn.
     expect(
@@ -408,18 +415,18 @@ describe('the custom icons a Builder file carries', () => {
     };
 
     expect(pictureIconNote(withIconNode, library)).toBe(
-      'The Builder could not read the images of the custom icons hmi and valve. The picture does not show them. Try again later.',
+      'Could not read the images of the custom icons hmi and valve, so the picture does not show them. Try again later.',
     );
     // Without node icons, only icon nodes draw theirs.
     expect(
       pictureIconNote(withIconNode, library, { showNodeIcons: false }),
     ).toBe(
-      'The Builder could not read the image of the custom icon valve. The picture does not show it. Try again later.',
+      'Could not read the image of the custom icon valve, so the picture does not show it. Try again later.',
     );
     expect(pictureIconNote(doc, library, { showNodeIcons: false })).toBe('');
     // A draw.io download names the file.
     expect(pictureIconNote(doc, library, { subject: 'file' })).toBe(
-      'The Builder could not read the image of the custom icon hmi. The file does not show it. Try again later.',
+      'Could not read the image of the custom icon hmi, so the file does not show it. Try again later.',
     );
   });
 
@@ -437,8 +444,8 @@ describe('the custom icons a Builder file carries', () => {
 
     expect(Object.keys(doc.icons)).toEqual(names.slice(0, MAX_DOCUMENT_ICONS));
     expect(note).toBe(
-      "It does not carry the custom icon gone. The server's icon library does not have it. The nodes that name it show their built-in icon. " +
-        `It carries at most ${MAX_DOCUMENT_ICONS} custom icons. It does not carry ${first} and ${second}.`,
+      "It does not carry the custom icon gone, because the server's icon library does not have it. Nodes that use it show their built-in icon. " +
+        `It carries at most ${MAX_DOCUMENT_ICONS} custom icons, so it does not carry ${first} and ${second}.`,
     );
   });
 });
@@ -772,6 +779,18 @@ describe('image content', () => {
     expect(find(pane, 'builder-line__label').id).toBe('label-n1');
   });
 
+  test('a reference to an ID that the canvas does not hold stays as it is', () => {
+    const { pane } = fakeCanvas();
+
+    find(pane, 'builder-edge').setAttribute('marker-end', 'url(#elsewhere)');
+
+    const { copy } = exportCopy(pane);
+
+    expect(find(copy, 'builder-edge').attributes['marker-end']).toBe(
+      'url(#elsewhere)',
+    );
+  });
+
   // html-to-image copies an <svg> without its class styles, so a connection
   // line drawn with no stroke at all until its paint was inlined.
   test('a connection line carries its computed paint inline', () => {
@@ -806,7 +825,6 @@ describe('image content', () => {
       doc,
       format: 'svg',
       toSvg,
-      computedStyle,
     });
 
     const [, options] = toSvg.mock.calls[0];
@@ -849,7 +867,6 @@ describe('image content', () => {
           holder = element.parent;
           throw new Error('canvas too large');
         }),
-        computedStyle,
       }),
     ).rejects.toThrow(/canvas too large/);
     expect(parent.children).toEqual([pane]);
@@ -870,7 +887,6 @@ describe('savers', () => {
       toPng,
       saveAs,
       backgroundColor: '#fff',
-      computedStyle,
     });
 
     expect(url).toContain('data:image/png');
@@ -914,7 +930,6 @@ describe('savers', () => {
         doc,
         format: 'png',
         toPng,
-        computedStyle,
       });
 
       const [, options] = toPng.mock.calls[0];
@@ -942,7 +957,6 @@ describe('savers', () => {
         doc,
         format: 'png',
         toPng,
-        computedStyle,
         devicePixelRatio: 2,
       });
 
@@ -958,7 +972,7 @@ describe('savers', () => {
 
   test('an image is refused without a canvas element', async () => {
     await expect(exportImage({ doc: {}, toPng: vi.fn() })).rejects.toThrow(
-      'No canvas element to download.',
+      'The canvas is not ready.',
     );
   });
 
@@ -1040,20 +1054,20 @@ describe('savers', () => {
 
   test('a saved topology says what keeps it from being published yet', () => {
     expect(describeTopologyExport({ fileName: 'lab.topology.yaml' })).toBe(
-      'Saved lab.topology.yaml.',
+      'Downloaded lab.topology.yaml.',
     );
     expect(
       describeTopologyExport({
         fileName: 'lab.topology.yaml',
         warnings: ['device "a" carries a node spec with hostname "b"'],
         publishBlockers: [
-          'interface "eth1" of device "a" has no VLAN: connect it to a network, or type a VLAN for it',
+          'interface "eth1" of device "a" has no VLAN: connect it to a network, or enter a VLAN for it',
         ],
       }),
     ).toBe(
-      'Saved lab.topology.yaml. Device "a" carries a node spec with hostname "b". ' +
+      'Downloaded lab.topology.yaml. Device "a" carries a node spec with hostname "b". ' +
         'You cannot publish this topology yet. Interface "eth1" of device "a" has no VLAN: ' +
-        'connect it to a network, or type a VLAN for it.',
+        'connect it to a network, or enter a VLAN for it.',
     );
   });
 
@@ -1062,14 +1076,14 @@ describe('savers', () => {
       describeTopologyExport({
         fileName: 'lab.topology.yaml',
         publishBlockers: [
-          'interface "eth1" of device "a" has no VLAN: connect it to a network, or type a VLAN for it',
+          'interface "eth1" of device "a" has no VLAN: connect it to a network, or enter a VLAN for it',
           'IP address 10.0.0.5 is used by interface "eth0" of device "a" and interface "eth0" of device "b"',
         ],
       }),
     ).toBe(
-      'Saved lab.topology.yaml. ' +
+      'Downloaded lab.topology.yaml. ' +
         'You cannot publish this topology yet. Interface "eth1" of device "a" has no VLAN: ' +
-        'connect it to a network, or type a VLAN for it. ' +
+        'connect it to a network, or enter a VLAN for it. ' +
         'IP address 10.0.0.5 is used by interface "eth0" of device "a" and interface "eth0" of device "b".',
     );
   });
@@ -1250,6 +1264,8 @@ function gexfDocument() {
 
 describe('GEXF', () => {
   const modified = '2026-03-04T12:00:00Z';
+
+  afterEach(() => vi.useRealTimers());
 
   test('writes a GEXF 1.3 graph of the devices and networks', () => {
     const { doc } = gexfDocument();
@@ -1664,18 +1680,19 @@ describe('GEXF', () => {
 
   test('writes the same file for the same document', () => {
     const { doc } = gexfDocument();
-    const first = toGEXF(doc, { modified, now: () => new Date(2020, 0, 1) });
+    const first = toGEXF(doc, { modified });
 
     expect(toGEXF(structuredClone(doc), { modified }).text).toBe(first.text);
     // Without its last change, the file is dated today.
-    expect(toGEXF(doc, { now: () => new Date(2026, 0, 2) }).text).toContain(
-      'lastmodifieddate="2026-01-02"',
-    );
+    vi.useFakeTimers({ now: new Date(2026, 0, 2) });
+    expect(toGEXF(doc, {}).text).toContain('lastmodifieddate="2026-01-02"');
   });
 
   // The file's date is this tab's last change, else the shown save's, else
   // the server's last change to the draft.
   test('is dated by the last change known of the diagram', () => {
+    vi.useFakeTimers({ now: new Date(2020, 0, 1) });
+
     const { doc } = gexfDocument();
     const saved = withStamp(doc, { updatedAt: '2026-05-06T12:00:00Z' });
     const times = {
@@ -1684,9 +1701,7 @@ describe('GEXF', () => {
       updated: '2026-03-04T12:00:00Z',
     };
     const dated = (modified) =>
-      /lastmodifieddate="([^"]+)"/.exec(
-        toGEXF(doc, { modified, now: () => new Date(2020, 0, 1) }).text,
-      )[1];
+      /lastmodifieddate="([^"]+)"/.exec(toGEXF(doc, { modified }).text)[1];
 
     expect(lastModified(times)).toBe('2026-07-08T12:00:00Z');
     expect(lastModified({ ...times, changedAt: null })).toBe(
@@ -1738,6 +1753,203 @@ describe('GEXF', () => {
 
     expect(nodes.children).toHaveLength(55);
     expect(edges.children).toHaveLength(50);
+  });
+
+  // One network, and a device on it for each of `devices`: {hostname, label,
+  // position, spec, interfaces}.
+  function networkOf(devices, network = { name: 'EXP' }) {
+    const exp = addNetwork(createDocument({ name: 'Plant' }), network);
+    const sw = addNode(exp.doc, { kind: 'switch', networkId: exp.network.id });
+    let { doc } = sw;
+
+    for (const { interfaces = [{ name: 'eth0' }], spec, ...rest } of devices) {
+      const { doc: next, node } = addNode(doc, {
+        kind: 'device',
+        interfaces: interfaces.map(({ name }) => ({ name })),
+        spec: {
+          general: { hostname: rest.hostname },
+          network: { interfaces },
+          ...spec,
+        },
+        ...rest,
+      });
+
+      doc = node.device.interfaces.reduce(
+        (joined, handle) =>
+          connect(joined, {
+            sourceNodeId: node.id,
+            sourceHandleId: handle.id,
+            targetNodeId: sw.node.id,
+          }).doc,
+        next,
+      );
+    }
+
+    return doc;
+  }
+
+  const nodeNamed = (nodes, label) =>
+    nodes.children.find(({ attributes }) => attributes.label === label);
+
+  test('writes the settings that only some devices and interfaces have', () => {
+    const doc = networkOf([
+      {
+        hostname: 'fw',
+        interfaces: [
+          { name: 'eth0', dns: ['10.0.0.2', '10.0.0.3'], qinq: true },
+          { name: 'eth1', dns: '10.0.0.2', autostart: true },
+        ],
+        spec: {
+          type: 'Firewall',
+          general: { hostname: 'fw', snapshot: true, do_not_boot: false },
+          // A number in quotes is text in a config.
+          hardware: { vcpus: '2', memory: 'much' },
+          injections: [{ src: 'a.conf', dst: '/etc/a.conf' }],
+        },
+      },
+      { hostname: 'hw', interfaces: [], spec: { external: true, network: {} } },
+    ]);
+    const firewall = doc.nodes.find((node) => node.label === 'fw').device;
+
+    firewall.spec.network.rulesets = [{ name: 'in' }, { name: 'out' }];
+    delete doc.nodes.find((node) => node.label === 'hw').device.spec.network;
+
+    const { nodes, edges } = graphOf(toGEXF(doc, { modified }).text);
+    const fw = valuesOf(nodeNamed(nodes, 'fw'));
+
+    expect(fw).toMatchObject({
+      snapshot: 'true',
+      do_not_boot: 'false',
+      vcpus: '2',
+      rulesets: '[in, out]',
+      injections: '[/etc/a.conf]',
+      injection_count: '1',
+    });
+    expect(fw).not.toHaveProperty('memory_mb');
+    expect(fw).not.toHaveProperty('external');
+
+    const hw = nodeNamed(nodes, 'hw');
+
+    expect(valuesOf(hw)).toMatchObject({
+      external: 'true',
+      interface_count: '0',
+      route_count: '0',
+    });
+    // An external device looks different from a VM.
+    expect(vizOf(hw)['viz:shape']).not.toEqual(
+      vizOf(nodeNamed(nodes, 'fw'))['viz:shape'],
+    );
+
+    const [first, second] = edges.children.map(valuesOf);
+
+    expect(first).toMatchObject({ dns: '[10.0.0.2, 10.0.0.3]', qinq: 'true' });
+    expect(first).not.toHaveProperty('autostart');
+    // The DNS servers of an interface are one address or a list.
+    expect(second).toMatchObject({ dns: '[10.0.0.2]', autostart: 'true' });
+  });
+
+  test('gives keys of one form their own columns, and an empty value none', () => {
+    const doc = networkOf([
+      {
+        hostname: 'web',
+        spec: {
+          labels: { 'a b': '1', 'a:b': '2', '!!!': '3' },
+          annotations: { unset: null, huge: 1e300 },
+        },
+      },
+    ]);
+    const { graph, nodes } = graphOf(toGEXF(doc, { modified }).text);
+    const columns = columnsOf(graph, 'node');
+
+    expect(columns).toMatchObject({
+      'label.a_b': { title: 'Label: a b' },
+      'label.a_b_2': { title: 'Label: a:b' },
+      'label.key': { title: 'Label: !!!' },
+      // No whole number type of a reader holds it.
+      'annotation.huge': { type: 'double' },
+    });
+    expect(columns).not.toHaveProperty(['annotation.unset']);
+    expect(valuesOf(nodeNamed(nodes, 'web'))).toMatchObject({
+      'label.a_b': '1',
+      'label.a_b_2': '2',
+      'label.key': '3',
+      'annotation.huge': '1e+300',
+    });
+  });
+
+  // The hostname and the network's name can be empty while they are edited.
+  test('labels a node without a name by its kind, and leaves out an empty label', () => {
+    const doc = networkOf([{ hostname: 'web' }, { hostname: 'db' }]);
+    const [sw, web, db] = doc.nodes;
+
+    web.device.hostname = '';
+    web.label = '';
+    doc.networks[0].name = '';
+    sw.label = '';
+    // Nothing of this name can be in an XML file.
+    db.device.hostname = '\u0007';
+    db.device.interfaces[0].name = '\u0007';
+    db.device.spec.network.interfaces[0].name = '\u0007';
+
+    const { nodes, edges } = graphOf(toGEXF(doc, { modified }).text);
+
+    expect(nodes.children.map(({ attributes }) => attributes.label)).toEqual([
+      'Switch',
+      'device',
+      undefined,
+    ]);
+    expect(edges.children.map(({ attributes }) => attributes.label)).toEqual([
+      'eth0',
+      undefined,
+    ]);
+  });
+
+  test('gives each edge of a device on one network a kind of its own', () => {
+    const doc = networkOf([
+      {
+        hostname: 'web',
+        interfaces: [{ name: 'a b' }, { name: 'a  b' }, { name: 'a   b' }],
+      },
+    ]);
+
+    // A handle's place is optional in a stored diagram.
+    for (const handle of doc.nodes[1].device.interfaces) {
+      delete handle.index;
+    }
+
+    const { edges } = graphOf(toGEXF(doc, { modified }).text);
+
+    expect(edges.children.map(({ attributes }) => attributes.kind)).toEqual([
+      'a b',
+      '#1',
+      '#1 (2)',
+    ]);
+  });
+
+  test('writes a diagram that has no name, colors or place of its own', () => {
+    const doc = networkOf([
+      // The center of a 160 × 96 device here is the origin.
+      { hostname: 'web', position: { x: -80, y: -48 } },
+    ]);
+
+    delete doc.metadata.name;
+    delete doc.networks[0].color;
+
+    const { root, nodes } = graphOf(toGEXF(doc, { modified }).text);
+
+    expect(childOf(childOf(root, 'meta'), 'description')).toBeUndefined();
+    expect(vizOf(nodeNamed(nodes, 'web'))['viz:position']).toEqual({
+      x: '0',
+      y: '0',
+      z: '0',
+    });
+    // The first color of the palette, as the canvas draws the network.
+    expect(vizOf(nodeNamed(nodes, 'EXP'))['viz:color']).toEqual({
+      r: '47',
+      g: '111',
+      b: '191',
+      a: '1',
+    });
   });
 
   // Two devices whose same annotation key holds values of two types, routes

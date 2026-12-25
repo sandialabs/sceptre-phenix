@@ -17,6 +17,7 @@ import {
   MAX_LAYER_LABEL_BYTES,
   MAX_LAYERS,
   PLACEHOLDER_LAYERS,
+  SCHEMA_URI,
 } from '@/builder/model.js';
 import bundle from '@/builder/schema/builder-v1.schema.json';
 import CODES from '@/builder/schema/codes.json';
@@ -362,6 +363,339 @@ describe('document validation', () => {
     expect(errorsOf(broken).length).toBeGreaterThan(0);
   });
 
+  // The sample is a switch (0), alpha (1) and bravo (2), with alpha connected.
+  // Each entry breaks it and returns the errors it must give, as validate.go
+  // words them.
+  const LOWER = 'abcdef00-0000-4000-8000-000000000000';
+  const UPPER = LOWER.toUpperCase();
+  const GROUP = 'abcdef00-0000-4000-8000-000000000001';
+
+  test.each([
+    [
+      'a node of an unknown kind, whose size may leave out a side',
+      ({ nodes: [, , bravo] }) => {
+        Object.assign(bravo, { kind: 'gateway', size: { width: 90 } });
+
+        return [
+          ['node.kind.unknown', 'nodes[2].kind', 'unknown node kind "gateway"'],
+        ];
+      },
+    ],
+    [
+      'a node with no kind',
+      ({ nodes: [, , bravo] }) => {
+        delete bravo.kind;
+
+        return [['node.kind.unknown', 'nodes[2].kind', 'unknown node kind ""']];
+      },
+    ],
+    [
+      'a node without the payload of its kind',
+      ({ nodes: [, , bravo] }) => {
+        delete bravo.device;
+
+        return [
+          [
+            'node.payload.missing',
+            'nodes[2]',
+            'node of kind "device" has no "device" payload',
+          ],
+        ];
+      },
+    ],
+    [
+      'a node with the payload of another kind too',
+      ({ nodes: [, , bravo], networks: [network] }) => {
+        bravo.switch = { networkId: network.id };
+
+        return [
+          [
+            'node.payload.extra',
+            'nodes[2]',
+            'node of kind "device" must not carry a "switch" payload',
+          ],
+        ];
+      },
+    ],
+    [
+      'a node at no finite position',
+      ({ nodes: [, , bravo] }) => {
+        bravo.position = { x: 0, y: '200' };
+
+        return [
+          [
+            'node.position.not-finite',
+            'nodes[2].position',
+            'position values must be finite numbers',
+          ],
+        ];
+      },
+    ],
+    [
+      'IDs of nodes, networks and connections that differ only in case',
+      (doc) => {
+        const [, alpha, bravo] = doc.nodes;
+        const [edge] = doc.edges;
+
+        doc.networks.push({ id: LOWER, name: 'B' }, { id: UPPER, name: 'C' });
+        doc.edges = [
+          { ...edge, id: LOWER, sourceNodeId: LOWER },
+          {
+            ...edge,
+            id: UPPER,
+            sourceNodeId: LOWER,
+            sourceHandleId: testId(),
+          },
+        ];
+        alpha.device.interfaces.push({
+          id: doc.edges[1].sourceHandleId,
+          name: 'eth1',
+        });
+        alpha.device.spec.network.interfaces.push({ name: 'eth1' });
+        alpha.id = LOWER;
+        bravo.id = UPPER;
+
+        return [
+          [
+            'edge.id.duplicate',
+            'edges[1].id',
+            `duplicate connection ID "${UPPER}" (also edges[0])`,
+          ],
+          [
+            'network.id.duplicate',
+            'networks[2].id',
+            `duplicate network ID "${UPPER}" (also networks[1])`,
+          ],
+          [
+            'node.id.duplicate',
+            'nodes[2].id',
+            `duplicate node ID "${UPPER}" (also nodes[1])`,
+          ],
+        ];
+      },
+    ],
+    [
+      'connection points with no ID or no name',
+      ({ nodes: [, , bravo] }) => {
+        bravo.device.interfaces = [{ name: 'eth0' }, { id: testId() }];
+
+        return [
+          [
+            'interface.id.required',
+            'nodes[2].device.interfaces[0].id',
+            'a connection point needs an ID',
+          ],
+          [
+            'interface.name.required',
+            'nodes[2].device.interfaces[1].name',
+            'an interface needs a name',
+          ],
+        ];
+      },
+    ],
+    [
+      'connection point IDs that differ only in case',
+      (doc) => {
+        const [, alpha, bravo] = doc.nodes;
+
+        alpha.device.interfaces[0].id = LOWER;
+        bravo.device.interfaces[0].id = UPPER;
+        doc.edges[0].sourceHandleId = LOWER;
+
+        return [
+          [
+            'interface.id.duplicate',
+            'nodes[2].device.interfaces[0].id',
+            `duplicate connection point ID "${UPPER}" (node "${alpha.id}" also has it)`,
+          ],
+        ];
+      },
+    ],
+    [
+      'a device with no hostname and no spec',
+      ({ nodes: [, , bravo] }) => {
+        bravo.device = {};
+
+        return [
+          [
+            'node.hostname.required',
+            'nodes[2].device.hostname',
+            'a device needs a hostname',
+          ],
+          [
+            'device.spec.required',
+            'nodes[2].device.spec',
+            'a device needs a spec',
+          ],
+        ];
+      },
+    ],
+    [
+      'a hostname with half a surrogate pair, quoted as JSON gives it to the server',
+      ({ nodes: [, , bravo] }) => {
+        bravo.device.hostname = 'b\ud800 c';
+        bravo.device.spec.general.hostname = 'b\ud800 c';
+
+        return [
+          [
+            'node.hostname.whitespace',
+            'nodes[2].device.hostname',
+            'hostname "b\ufffd c" must not contain whitespace',
+          ],
+        ];
+      },
+    ],
+    [
+      'a switch and a connection without a network',
+      ({ nodes: [sw], edges: [edge] }) => {
+        delete sw.switch.networkId;
+        delete edge.networkId;
+
+        return [
+          [
+            'edge.network.required',
+            'edges[0].networkId',
+            'a connection needs a network',
+          ],
+          [
+            'switch.network.required',
+            'nodes[0].switch.networkId',
+            'a switch needs a network',
+          ],
+        ];
+      },
+    ],
+    [
+      'a connection from a node to itself, on a route of no finite points',
+      ({ edges: [edge] }) => {
+        edge.targetNodeId = edge.sourceNodeId;
+        edge.route = [{ x: 0, y: 0 }, null];
+
+        return [
+          [
+            'edge.endpoints.same',
+            'edges[0]',
+            'connection endpoints must differ',
+          ],
+          [
+            'edge.route.not-finite',
+            'edges[0].route',
+            'route points must be finite numbers',
+          ],
+        ];
+      },
+    ],
+    [
+      'a line of no finite points, with an arrow that is not true or false',
+      ({ nodes }) => {
+        nodes.push({
+          id: LOWER,
+          kind: 'line',
+          position: { x: 0, y: 0 },
+          line: { points: [{ x: 0, y: 0 }, { x: 9 }], startArrow: 'yes' },
+        });
+
+        return [
+          [
+            'drawing.points.not-finite',
+            'nodes[3].line.points',
+            'line points must be finite numbers',
+          ],
+          [
+            'drawing.arrow.not-boolean',
+            'nodes[3].line.startArrow',
+            'startArrow must be true or false',
+          ],
+        ];
+      },
+    ],
+    // The chain of parents ends at the group: it is no cycle.
+    [
+      'a node in a group whose own parent is gone',
+      ({ nodes }) => {
+        nodes[2].parentId = GROUP;
+        nodes.push({
+          id: GROUP,
+          kind: 'group',
+          position: { x: 0, y: 0 },
+          parentId: LOWER,
+          group: {},
+        });
+
+        return [
+          [
+            'node.parent.unknown',
+            'nodes[3].parentId',
+            `unknown parent node "${LOWER}"`,
+          ],
+        ];
+      },
+    ],
+    [
+      'a viewport, a note and a source of no known form',
+      (doc) => {
+        doc.viewport.zoom = Infinity;
+        doc.metadata.notes = [7];
+        doc.source = { name: 'core' };
+
+        return [
+          ['metadata.note.not-text', 'metadata.notes[0]', 'note must be text'],
+          ['source.kind.unknown', 'source.kind', 'unknown source kind ""'],
+          [
+            'document.viewport.not-finite',
+            'viewport',
+            'viewport values must be finite numbers',
+          ],
+        ];
+      },
+    ],
+    [
+      'a layer set link without an ID',
+      (doc) => {
+        doc.layerSet = { source: { version: 1 } };
+
+        return [
+          [
+            'layerset.source-id.invalid',
+            'layerSet.source.id',
+            'layer set ID "" must be 1 to 128 letters, digits, ".", "_", ":" or "-"',
+          ],
+        ];
+      },
+    ],
+    [
+      'a document that does not say what it is',
+      (doc) => {
+        delete doc.$schema;
+        delete doc.revision;
+
+        return [
+          [
+            'document.schema.mismatch',
+            '$schema',
+            `expected "${SCHEMA_URI}", got ""`,
+          ],
+          ['document.revision.mismatch', 'revision', 'expected 1, got 0'],
+        ];
+      },
+    ],
+  ])('refuses %s', (_, edit) => {
+    const doc = structuredClone(sampleDocument().doc);
+    const expected = edit(doc);
+
+    expect(
+      errorsOf(doc).map(({ code, path, message }) => [code, path, message]),
+    ).toEqual(expected);
+  });
+
+  test('no document is one error, not a crash', () => {
+    for (const missing of [null, undefined, 'text']) {
+      expect(errorsOf(missing)).toMatchObject([
+        { code: 'document.content.missing', path: '' },
+      ]);
+    }
+  });
+
   // A spec is free-form, and a file or a legacy diagram edited by hand may
   // hold anything in it. The check reports what it finds. It never throws.
   test('interfaces of a spec that are no list of objects are checked without a throw', () => {
@@ -390,9 +724,7 @@ describe('document validation', () => {
       // One with a connection point is told that the list lacks its entry.
       expect(
         errorsOf(withInterfaces(interfaces)).map((issue) => issue.message),
-      ).toEqual([
-        'interface "eth0" has no matching entry in the node\'s Interfaces',
-      ]);
+      ).toEqual(['connection point "eth0" matches no interface of the device']);
     }
   });
 
@@ -442,12 +774,11 @@ describe('document validation', () => {
     ).toEqual([
       {
         path: 'nodes[1].device.interfaces[0].name',
-        message:
-          'interface "eth0" has no matching entry in the node\'s Interfaces',
+        message: 'connection point "eth0" matches no interface of the device',
       },
       {
         path: 'nodes[1].device.spec.general.hostname',
-        message: 'Node hostname must match the device Hostname',
+        message: 'general.hostname must match the device hostname',
       },
     ]);
   });
@@ -557,7 +888,7 @@ describe('interface VLANs and drive images', () => {
     expect(unconnected(sampleDocument().doc)).toEqual([
       {
         level: 'warning',
-        message: `${of} is not connected to a network and has no VLAN. Thus you cannot publish the interface. Connect it, or type a VLAN for it`,
+        message: `${of} is not connected to a network and has no VLAN, which blocks publishing. Connect it, or enter a VLAN for it`,
         blocksPublish: true,
       },
     ]);
@@ -574,7 +905,7 @@ describe('interface VLANs and drive images', () => {
     expect(unconnected(withVLAN('exp'))).toEqual([
       {
         level: 'warning',
-        message: `${of} is not connected on the canvas, and its VLAN "exp" differs from network EXP only in case. phenix treats them as different VLANs. Thus publishing does not put the interface on network EXP`,
+        message: `${of} is not connected on the canvas, and its VLAN "exp" differs from network EXP only in case, so publishing does not put it on that network: phēnix treats them as different VLANs`,
         blocksPublish: undefined,
       },
     ]);
@@ -600,7 +931,7 @@ describe('interface VLANs and drive images', () => {
       blocksPublish: true,
     });
     const handleless =
-      'has no VLAN and no connection point on the canvas. Thus you cannot publish the interface. Type a VLAN for it';
+      'has no VLAN and no connection point on the canvas, which blocks publishing. Enter a VLAN for it';
     const { doc } = withBravo((spec) => {
       spec.network.interfaces[0].vlan = 'EXP';
       spec.network.interfaces.push(
@@ -620,17 +951,17 @@ describe('interface VLANs and drive images', () => {
       },
       none(
         '#2',
-        'has no name and no VLAN. Thus you cannot publish the interface. Name it. Then connect it, or type a VLAN for it',
+        'has no name and no VLAN, which blocks publishing. Name it, then connect it or enter a VLAN for it',
       ),
       none(
         '"eth0" (#3)',
-        'has no VLAN, and another interface has the same name. Thus you cannot connect or publish the interface. Rename it. Then connect it, or type a VLAN for it',
+        'has no VLAN, and another interface has the same name, so it cannot be connected and blocks publishing. Rename it, then connect it or enter a VLAN for it',
       ),
       none('"eth2"', handleless),
       {
         level: 'warning',
         message:
-          'interface "eth3" of "bravo" is not connected on the canvas, and its VLAN "exp" differs from network EXP only in case. phenix treats them as different VLANs. Thus publishing does not put the interface on network EXP',
+          'interface "eth3" of "bravo" is not connected on the canvas, and its VLAN "exp" differs from network EXP only in case, so publishing does not put it on that network: phēnix treats them as different VLANs',
         blocksPublish: undefined,
       },
     ]);
@@ -780,7 +1111,7 @@ describe('interface VLANs and drive images', () => {
           blocksPublish: true,
           message: expect.stringMatching(
             new RegExp(
-              `^hostname "${hostname}" ${why}, so the device cannot be published: `,
+              `^hostname "${hostname}" ${why}, which blocks publishing: `,
             ),
           ),
         },
@@ -844,7 +1175,7 @@ describe('interface VLANs and drive images', () => {
     // A device with no drive cannot be published.
     expect(deviceFieldWarnings(doc, undefined, { disks: [] })).toEqual({
       'spec.hardware.drives': [
-        'The device has no drive, which phenix needs to start it. Add a drive.',
+        'The device has no drive, which phēnix needs to start it. Add a drive.',
       ],
     });
 
@@ -858,10 +1189,65 @@ describe('interface VLANs and drive images', () => {
     ).toEqual({
       hostname: [
         expect.stringMatching(
-          /^Hostname "007" is all digits, so the device cannot be published: .*\.$/,
+          /^Hostname "007" is all digits, which blocks publishing: .*\.$/,
         ),
       ],
     });
+  });
+
+  // The hostname is empty while it is typed, and gone from a damaged draft.
+  test('the warnings of a device without a hostname quote an empty name', () => {
+    const doc = structuredClone(sampleDocument().doc);
+    const [, alpha, bravo] = doc.nodes;
+
+    doc.networks[0].subnet = '10.0.0.0/24';
+
+    for (const { device } of [alpha, bravo]) {
+      delete device.hostname;
+      device.spec.labels = { 'ntp-server': 'eth9' };
+      device.spec.network.interfaces = [
+        { name: 'eth0', vlan: 'EXP', proto: 'static', address: '10.9.0.1' },
+        { name: 'eth1' },
+      ];
+    }
+
+    const messages = validateDocument(doc)
+      .filter((issue) => issue.level === 'warning')
+      .map((issue) => issue.message);
+
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        'interface "eth0" of "" has IP address 10.9.0.1, which is not a host address of network "EXP" (subnet 10.0.0.0/24)',
+        'interface "eth0" of "" has IP address 10.9.0.1 on VLAN "EXP", the same as interface "eth0" of ""',
+        'interface "eth1" of "" has no VLAN and no connection point on the canvas, which blocks publishing. Enter a VLAN for it',
+        expect.stringMatching(/^the ntp-server label of "" is "eth9", /),
+        'device "" has the ntp-server label, but phēnix uses only the first device with it, ""',
+      ]),
+    );
+    expect(messages.join('\n')).not.toContain('undefined');
+    expect(
+      deviceFieldWarnings(doc, bravo.device.spec, { nodeId: bravo.id }),
+    ).toMatchObject({
+      'spec.labels': [
+        'ntp-server: phēnix uses only the first device with this label, "", so the label is ignored here.',
+      ],
+    });
+  });
+
+  // The warning named the device "undefined".
+  test('a device with no hostname and no interfaces is quoted as an empty name', () => {
+    const doc = structuredClone(sampleDocument().doc);
+    const { device } = doc.nodes[2];
+
+    delete device.hostname;
+    device.interfaces = [];
+    device.spec.network.interfaces = [];
+
+    expect(
+      validateDocument(doc)
+        .filter((issue) => issue.code === 'device.interfaces.none')
+        .map((issue) => issue.message),
+    ).toEqual(['device "" has no interfaces']);
   });
 
   // What phenix's apps do not set up as drawn, at the field to change. A
@@ -893,16 +1279,16 @@ describe('interface VLANs and drive images', () => {
         expect.stringMatching(/^The device has no network\.ospf, /),
       ],
       'spec.general.snapshot': [
-        'Without a snapshot, phenix neither injects nor deletes the files of this device.',
+        'Without a snapshot, phēnix neither injects nor deletes the files of this device.',
       ],
       'spec.labels': [
-        'ntp-server: interface "eth1" has no IP address. Thus the experiment fails to start.',
+        'ntp-server: interface "eth1" has no IP address, so the experiment will not start.',
       ],
       'spec.annotations': [
-        'vrouter/enable-ssh: "ETH9" is neither an IP address nor an interface of this device. Thus phenix does not enable SSH.',
-        'phenix/startup-autotunnel: entry 2 is not "port", "port:dport" or "port:host:dport". Thus phenix does not open that tunnel.',
-        'phenix/default-apps: not true or false. Thus phenix runs its default apps. To disable them, type false without quotes.',
-        'phenix/startup-set-hostname: not true or false. Thus phenix sets the hostname. To skip it, type false without quotes.',
+        'vrouter/enable-ssh: "ETH9" is neither an IP address nor an interface of this device, so phēnix does not enable SSH.',
+        'phenix/startup-autotunnel: entry 2 is not "port", "port:dport" or "port:host:dport", so phēnix does not open that tunnel.',
+        'phenix/default-apps: not true or false, so phēnix runs its default apps. To disable them, enter false without quotes.',
+        'phenix/startup-set-hostname: not true or false, so phēnix sets the hostname. To skip that, enter false without quotes.',
       ],
     });
 
@@ -921,6 +1307,57 @@ describe('interface VLANs and drive images', () => {
         network: { ...spec.network, ospf: { router_id: '0.0.0.1', areas: [] } },
       }),
     ).toEqual({});
+  });
+
+  test('the OSPF addresses of a minirouter are checked as the server reads them', () => {
+    const { doc } = sampleDocument();
+    const problems = (ospf, ...addresses) =>
+      Object.entries(
+        deviceFieldWarnings(doc, {
+          type: 'Router',
+          hardware: {
+            os_type: 'minirouter',
+            drives: [{ image: 'minirouter.qc2' }],
+          },
+          network: {
+            interfaces: addresses.map((address, index) => ({
+              name: `eth${index}`,
+              vlan: 'EXP',
+              proto: 'ospf',
+              address,
+            })),
+            ospf,
+          },
+        }),
+      ).map(([path, [message]]) => `${path}: ${message}`);
+    const outside = (index) =>
+      `spec.network.interfaces.${index}.address: This address is in no area network of the device, so the interface is in no OSPF area.`;
+    const area = { area_id: 0, area_networks: [{ network: '10.0.0.0/24' }] };
+
+    // An IPv4 address in IPv6 form is that IPv4 address. IPv6 is not checked.
+    expect(
+      problems(
+        { areas: [area] },
+        '10.0.0.1',
+        '::ffff:10.0.0.5',
+        '::ffff:10.1.0.5',
+        '::10.1.0.6',
+        'fd00::1',
+        'fe80::1%eth0',
+        'none',
+      ),
+    ).toEqual([outside(2)]);
+
+    // The schema reports the wrong shape. Here it holds no address.
+    for (const ospf of [
+      'on',
+      { areas: [5] },
+      { areas: [{ area_networks: [5] }] },
+    ]) {
+      expect(problems(ospf, '10.0.0.1'), JSON.stringify(ospf)).toEqual([
+        outside(0),
+      ]);
+    }
   });
 
   // phenix reads the ntp-server label only of the first device with it, so
@@ -949,7 +1386,7 @@ describe('interface VLANs and drive images', () => {
       }),
     ).toEqual({
       'spec.labels': [
-        'ntp-server: phenix uses only the first device with this label, "alpha". Thus phenix ignores the label here.',
+        'ntp-server: phēnix uses only the first device with this label, "alpha", so the label is ignored here.',
       ],
     });
     expect(
@@ -958,7 +1395,7 @@ describe('interface VLANs and drive images', () => {
       }),
     ).toEqual({
       'spec.labels': [
-        'ntp-server: "eth9" names no interface of this device. Thus the experiment fails to start.',
+        'ntp-server: "eth9" names no interface of this device, so the experiment will not start.',
       ],
     });
     // Bravo is first when alpha has no label.
@@ -966,9 +1403,19 @@ describe('interface VLANs and drive images', () => {
       deviceFieldWarnings(doc, labeled(bravo, 'eth9'), { nodeId: bravo.id }),
     ).toEqual({
       'spec.labels': [
-        'ntp-server: "eth9" names no interface of this device. Thus the experiment fails to start.',
+        'ntp-server: "eth9" names no interface of this device, so the experiment will not start.',
       ],
     });
+    // The schema reports a value that is not text.
+    expect(
+      deviceFieldWarnings(doc, labeled(bravo, 7), { nodeId: bravo.id }),
+    ).toEqual({});
+    bravo.device.spec = labeled(bravo, 7);
+    expect(
+      validateDocument({ ...doc, nodes: [bravo], edges: [] }).filter((issue) =>
+        issue.path.includes('ntp-server'),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -1037,7 +1484,7 @@ describe('IP and MAC addresses that two interfaces use', () => {
         code: 'interface.ip.shared',
         path: 'nodes[1].device.spec.network.interfaces[0].address',
         message:
-          'IP address 10.0.0.5 of interface "eth0" of "alpha" on VLAN "EXP" is also the address of interface "eth0" of "bravo"',
+          'interface "eth0" of "alpha" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "bravo"',
         level: 'warning',
         severity: 'warning',
         blocksPublish: true,
@@ -1048,7 +1495,7 @@ describe('IP and MAC addresses that two interfaces use', () => {
         code: 'interface.ip.shared',
         path: 'nodes[2].device.spec.network.interfaces[0].address',
         message:
-          'IP address 10.0.0.5 of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha"',
+          'interface "eth0" of "bravo" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "alpha"',
         level: 'warning',
         severity: 'warning',
         blocksPublish: true,
@@ -1072,8 +1519,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
       ['10.0.0.5', '\t\v\f10.0.0.5\r\n', '10.0.0.5'],
     ]) {
       expect(pair(fixed(first), fixed(second))).toEqual([
-        `IP address ${first} of interface "eth0" of "alpha" on VLAN "EXP" is also the address of interface "eth0" of "bravo"`,
-        `IP address ${shown} of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha"`,
+        `interface "eth0" of "alpha" has IP address ${first} on VLAN "EXP", the same as interface "eth0" of "bravo"`,
+        `interface "eth0" of "bravo" has IP address ${shown} on VLAN "EXP", the same as interface "eth0" of "alpha"`,
       ]);
     }
 
@@ -1083,8 +1530,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
       ['\taa:bb:cc:dd:ee:ff\n', 'aa:bb:cc:dd:ee:ff'],
     ]) {
       expect(pair({ mac: 'aa:bb:cc:dd:ee:ff' }, { mac: second })).toEqual([
-        'MAC address aa:bb:cc:dd:ee:ff of interface "eth0" of "alpha" on VLAN "EXP" is also the address of interface "eth0" of "bravo"',
-        `MAC address ${shown} of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha"`,
+        'interface "eth0" of "alpha" has MAC address aa:bb:cc:dd:ee:ff on VLAN "EXP", the same as interface "eth0" of "bravo"',
+        `interface "eth0" of "bravo" has MAC address ${shown} on VLAN "EXP", the same as interface "eth0" of "alpha"`,
       ]);
     }
   });
@@ -1093,8 +1540,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
   // interface its address (vrouter.go, vyatta.tmpl).
   test('the address of a QinQ interface is compared', () => {
     expect(pair(fixed('10.0.0.5', { qinq: true }), fixed('10.0.0.5'))).toEqual([
-      'IP address 10.0.0.5 of interface "eth0" of "alpha" on VLAN "EXP" is also the address of interface "eth0" of "bravo"',
-      'IP address 10.0.0.5 of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha"',
+      'interface "eth0" of "alpha" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "bravo"',
+      'interface "eth0" of "bravo" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "alpha"',
     ]);
   });
 
@@ -1123,8 +1570,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
       expect(
         unconnected(isolated('ISOLATED-1'), isolated(' ISOLATED-1 ')),
       ).toEqual([
-        'IP address 10.0.0.1 of interface "eth0" of "alpha" on VLAN "ISOLATED-1" is also the address of interface "eth0" of "bravo"',
-        'IP address 10.0.0.1 of interface "eth0" of "bravo" on VLAN "ISOLATED-1" is also the address of interface "eth0" of "alpha"',
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on VLAN "ISOLATED-1", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has IP address 10.0.0.1 on VLAN "ISOLATED-1", the same as interface "eth0" of "alpha"',
       ]);
       // phenix matches VLAN names exactly.
       expect(
@@ -1137,8 +1584,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
 
       expect(unconnected(mac('ISOLATED-1'), mac('ISOLATED-2'))).toEqual([]);
       expect(unconnected(mac('ISOLATED-1'), mac('ISOLATED-1'))).toEqual([
-        'MAC address 00:00:00:00:00:01 of interface "eth0" of "alpha" on VLAN "ISOLATED-1" is also the address of interface "eth0" of "bravo"',
-        'MAC address 00:00:00:00:00:01 of interface "eth0" of "bravo" on VLAN "ISOLATED-1" is also the address of interface "eth0" of "alpha"',
+        'interface "eth0" of "alpha" has MAC address 00:00:00:00:00:01 on VLAN "ISOLATED-1", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has MAC address 00:00:00:00:00:01 on VLAN "ISOLATED-1", the same as interface "eth0" of "alpha"',
       ]);
     });
 
@@ -1157,8 +1604,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
           isolated('EXP', { bridge: 'lab-a' }),
         ),
       ).toEqual([
-        'IP address 10.0.0.1 of interface "eth0" of "alpha" on VLAN "EXP" of bridge "lab-a" is also the address of interface "eth0" of "bravo"',
-        'IP address 10.0.0.1 of interface "eth0" of "bravo" on VLAN "EXP" of bridge "lab-a" is also the address of interface "eth0" of "alpha"',
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on VLAN "EXP" of bridge "lab-a", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has IP address 10.0.0.1 on VLAN "EXP" of bridge "lab-a", the same as interface "eth0" of "alpha"',
       ]);
       expect(
         unconnected(
@@ -1166,8 +1613,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
           isolated('EXP', { bridge: '' }),
         ),
       ).toEqual([
-        'IP address 10.0.0.1 of interface "eth0" of "alpha" on VLAN "EXP" is also the address of interface "eth0" of "bravo"',
-        'IP address 10.0.0.1 of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha"',
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on VLAN "EXP", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has IP address 10.0.0.1 on VLAN "EXP", the same as interface "eth0" of "alpha"',
       ]);
     });
 
@@ -1175,10 +1622,34 @@ describe('IP and MAC addresses that two interfaces use', () => {
     // external. Until then it is compared with the others that have none.
     test('interfaces without a VLAN are compared with each other only', () => {
       expect(unconnected(isolated(''), isolated('  '))).toEqual([
-        'IP address 10.0.0.1 of interface "eth0" of "alpha" without a VLAN is also the address of interface "eth0" of "bravo"',
-        'IP address 10.0.0.1 of interface "eth0" of "bravo" without a VLAN is also the address of interface "eth0" of "alpha"',
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 without a VLAN, the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has IP address 10.0.0.1 without a VLAN, the same as interface "eth0" of "alpha"',
       ]);
       expect(unconnected(isolated(''), isolated('EXP'))).toEqual([]);
+      expect(
+        unconnected(
+          isolated('', { bridge: 'lab-a' }),
+          isolated('', { bridge: 'lab-a' }),
+        )[0],
+      ).toBe(
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on bridge "lab-a" without a VLAN, the same as interface "eth0" of "bravo"',
+      );
+    });
+
+    // The server finds the interface of a connection point in any case.
+    test('a connection point named in another case connects its interface', () => {
+      const { doc } = withInterfaces({
+        alpha: ([eth0], node) => {
+          Object.assign(eth0, fixed('10.0.0.1', { mask: 24, vlan: 'OLD' }));
+          node.device.interfaces[0].name = 'ETH0';
+        },
+        bravo: ([eth0]) => Object.assign(eth0, fixed('10.0.0.1', { mask: 24 })),
+      });
+
+      expect(addressIssues(doc).map((issue) => issue.message)).toEqual([
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on VLAN "EXP", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has IP address 10.0.0.1 on VLAN "EXP", the same as interface "eth0" of "alpha"',
+      ]);
     });
 
     // A connected interface is published on its network, whatever VLAN its
@@ -1186,8 +1657,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
     test('a connected interface is on its network', () => {
       expect(pair(isolated('ISOLATED-2'), isolated('ISOLATED-2'))).toEqual([]);
       expect(pair(isolated('ISOLATED-2'), isolated('EXP'))).toEqual([
-        'IP address 10.0.0.1 of interface "eth0" of "alpha" on VLAN "EXP" is also the address of interface "eth0" of "bravo"',
-        'IP address 10.0.0.1 of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha"',
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on VLAN "EXP", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has IP address 10.0.0.1 on VLAN "EXP", the same as interface "eth0" of "alpha"',
       ]);
     });
 
@@ -1266,12 +1737,12 @@ describe('IP and MAC addresses that two interfaces use', () => {
         );
 
       expect(messages(fixed('10.0.0.1', { mask: 24 }))).toEqual([
-        'IP address 10.0.0.1 of interface "eth0" of "alpha" on VLAN "ISOLATED-1" is also the address of interface "eth0" of "bravo"',
-        'IP address 10.0.0.1 of interface "eth0" of "bravo" on VLAN "ISOLATED-1" is also the address of interface "eth0" of "alpha"',
+        'interface "eth0" of "alpha" has IP address 10.0.0.1 on VLAN "ISOLATED-1", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has IP address 10.0.0.1 on VLAN "ISOLATED-1", the same as interface "eth0" of "alpha"',
       ]);
       expect(messages({ mac: '00:00:00:00:00:01' })).toEqual([
-        'MAC address 00:00:00:00:00:01 of interface "eth0" of "alpha" on VLAN "ISOLATED-1" is also the address of interface "eth0" of "bravo"',
-        'MAC address 00:00:00:00:00:01 of interface "eth0" of "bravo" on VLAN "ISOLATED-1" is also the address of interface "eth0" of "alpha"',
+        'interface "eth0" of "alpha" has MAC address 00:00:00:00:00:01 on VLAN "ISOLATED-1", the same as interface "eth0" of "bravo"',
+        'interface "eth0" of "bravo" has MAC address 00:00:00:00:00:01 on VLAN "ISOLATED-1", the same as interface "eth0" of "alpha"',
       ]);
     });
   });
@@ -1339,11 +1810,11 @@ describe('IP and MAC addresses that two interfaces use', () => {
     });
 
     expect(addressIssues(doc).map((issue) => issue.message)).toEqual([
-      'IP address 10.0.0.5 of interface "eth0" of "alpha" on VLAN "EXP" is also the address of interface "eth0" of "bravo" and 1 more interface',
-      'IP address 10.0.0.5 of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha" and 1 more interface',
-      'MAC address 00:00:00:00:00:01 of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth1" (#3) of "bravo"',
-      'IP address 10.0.0.5 of interface "eth1" (#2) of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha" and 1 more interface',
-      'MAC address 00-00-00-00-00-01 of interface "eth1" (#3) of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "bravo"',
+      'interface "eth0" of "alpha" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "bravo" and 1 more interface',
+      'interface "eth0" of "bravo" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "alpha" and 1 more interface',
+      'interface "eth0" of "bravo" has MAC address 00:00:00:00:00:01 on VLAN "EXP", the same as interface "eth1" (#3) of "bravo"',
+      'interface "eth1" (#2) of "bravo" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "alpha" and 1 more interface',
+      'interface "eth1" (#3) of "bravo" has MAC address 00-00-00-00-00-01 on VLAN "EXP", the same as interface "eth0" of "bravo"',
     ]);
   });
 
@@ -1369,8 +1840,8 @@ describe('IP and MAC addresses that two interfaces use', () => {
         withInterfaces({ alpha: own, bravo: external('10.0.0.5') }).doc,
       ).map((issue) => issue.message),
     ).toEqual([
-      'IP address 10.0.0.5 of interface "eth0" of "alpha" on VLAN "EXP" is also the address of interface "eth0" of "bravo"',
-      'IP address 10.0.0.5 of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha"',
+      'interface "eth0" of "alpha" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "bravo"',
+      'interface "eth0" of "bravo" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "alpha"',
     ]);
   });
 
@@ -1395,7 +1866,7 @@ describe('IP and MAC addresses that two interfaces use', () => {
       {
         path: 'nodes[2].device.spec.network.interfaces[0].address',
         message:
-          'IP address 10.0.0.5 of interface "eth0" of "bravo" on VLAN "EXP" is also the address of interface "eth0" of "alpha"',
+          'interface "eth0" of "bravo" has IP address 10.0.0.5 on VLAN "EXP", the same as interface "eth0" of "alpha"',
       },
     ]);
     expect(addressIssues({ ...both.doc, source })).toEqual([]);
@@ -1541,7 +2012,7 @@ describe('IP and MAC addresses that two interfaces use', () => {
     ).toMatchObject({
       path: 'nodes[3].device.spec.network.interfaces[3].mac',
       message:
-        'MAC address 02:00:00:ff:ff:ff of interface "eth3" of "host-0" on VLAN "EXP" is also the address of interface "eth3" of "host-1" and 498 more interfaces',
+        'interface "eth3" of "host-0" has MAC address 02:00:00:ff:ff:ff on VLAN "EXP", the same as interface "eth3" of "host-1" and 498 more interfaces',
     });
   });
 });
@@ -1793,9 +2264,7 @@ describe('colors, styles, custom icons and templates', () => {
     // Each key is no icon name, so each is reported, in order.
     const issues = messages(validateIcons(icons(MAX_DOCUMENT_ICONS + 1)));
 
-    expect(issues[0]).toBe(
-      'a document can carry at most 50 custom icons, not 51',
-    );
+    expect(issues[0]).toBe('there can be at most 50 custom icons, not 51');
     expect(issues).toHaveLength(MAX_DOCUMENT_ICONS + 2);
     expect(issues.slice(1)).toEqual([...issues.slice(1)].sort());
     expect(messages(validateIcons(icons(MAX_DOCUMENT_ICONS)))).not.toContain(
@@ -1815,6 +2284,16 @@ describe('colors, styles, custom icons and templates', () => {
       expect.stringContaining('icon name "a b" must be'),
     ]);
     expect(validateIcons({ plc: { data: ICON_DATA } })).toEqual([]);
+
+    // The data of more icons than one session keeps the answers of.
+    for (let shade = 0; shade < 260; shade += 1) {
+      const data = base64Of(png(1, 1, [shade % 256, shade >> 8, 9, 255]));
+
+      expect(validateIcons({ plc: { data } })).toEqual([]);
+    }
+
+    expect(validateIcons({ plc: { data: ICON_DATA } })).toEqual([]);
+    expect(validateIcons({ plc: { data: 'x' } })).toHaveLength(1);
   });
 
   test('templateIssues reports under the path it is given', () => {
@@ -1906,6 +2385,12 @@ describe('colors, styles, custom icons and templates', () => {
         JSON.stringify(broken),
       ).toEqual(['t.name', 't.device.spec']);
     }
+
+    expect(messages(templateIssues(template({ source: {} }), 't'))).toEqual([
+      'template source kind "" is not library, builtin or preloaded',
+      'a template source needs an ID',
+      'template source version must be 1 or more, not 0',
+    ]);
   });
 
   // The server measures a template's device as it encodes it: unset fields

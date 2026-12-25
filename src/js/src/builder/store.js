@@ -232,7 +232,7 @@ function nodeLayerLabel(doc, nodeId) {
 
 // What the Inspector says when it uses the bundled schema.
 const BUNDLED_FIELDS =
-  'The Inspector shows the built-in fields of the Builder instead. These fields may differ from what this server accepts.';
+  'The Inspector shows the built-in fields instead, which may differ from what this server accepts.';
 
 // The codes of the server's refusals of the new topology name of a copy or
 // a combined import (see generate).
@@ -260,9 +260,7 @@ async function forgetLocalDraft(id) {
 // The IDs of drafts with changes on this device that the server lacks, of any
 // user and tab. Clean up keeps away from them (see cleanUpStorage).
 async function unsentDraftIds() {
-  const records = await createDraftStore()
-    .all()
-    .catch(() => []);
+  const records = await createDraftStore().all();
 
   return new Set(
     records
@@ -283,7 +281,7 @@ const OPEN_DRAFT_CLEANED =
 
 // Why a bulk action left out a listed draft that the server no longer
 // finds.
-const DRAFT_DELETED = 'Someone deleted it after Builder read the list.';
+const DRAFT_DELETED = 'Someone deleted it after the list loaded.';
 
 // Deletes a draft and what this device kept for it. On a 412 it retries once
 // with the current ETag. Resolves with null, or with the failure and whether
@@ -325,7 +323,7 @@ function bulkReason(error) {
 // Why a listed diagram could not be saved as a file: the server sent a
 // document this version of the Builder cannot read.
 const UNREADABLE_DOWNLOAD =
-  'Builder cannot read its diagram and did not download it. A newer version of phenix may have saved it.';
+  'Could not read its diagram, so it was not downloaded. A newer version of phēnix may have saved it.';
 
 // Whether a failed download ends the run, as for the other batches. But a
 // diagram that this version cannot read (a DocumentError, which carries no
@@ -364,15 +362,15 @@ async function downloadEach(items, read, { save, onProgress, missing }) {
 // What a layout run is for, in the viewer's terms, and what is dropped
 // when the diagram changes before the run ends.
 const LAYOUT_TASKS = {
-  layout: { name: 'Auto layout', dropped: 'Builder did not apply the layout' },
-  group: { name: 'Auto-group', dropped: 'Builder made no groups' },
+  layout: { name: 'Auto layout', dropped: 'the layout was not applied' },
+  group: { name: 'Auto-group', dropped: 'no groups were made' },
 };
 
 // Why commit refuses an edit: the draft is read only, or a conflict is
 // being resolved (see refuseWhileResolving).
-const READ_ONLY_REFUSAL = 'This draft is read only.';
+const READ_ONLY_REFUSAL = 'This diagram is read-only.';
 const RESOLVING_REFUSAL =
-  'Not changed: the conflict is not resolved yet. Edit again after you resolve it.';
+  'Not changed: the conflict is being resolved. Edit again in a moment.';
 
 // Lays `doc` out for `task` (a LAYOUT_TASKS key). ELK runs in a Web Worker,
 // so layoutRunning refuses a second request. Resolves to the geometry, or to
@@ -382,7 +380,7 @@ async function layOut(store, doc, id, options, task) {
 
   if (store.readOnly) {
     // The page alert reads it, as for any edit (see commit).
-    store.setError('This draft is read only.');
+    store.setError('This diagram is read-only.');
 
     return null;
   }
@@ -426,7 +424,7 @@ async function layOut(store, doc, id, options, task) {
     }
 
     store.setError(
-      `${name} failed. ${known ? error.message : 'Builder could not compute the layout.'}`,
+      `${name} failed. ${known ? error.message : 'Could not compute the layout.'}`,
     );
 
     return null;
@@ -438,7 +436,7 @@ async function layOut(store, doc, id, options, task) {
   // Another edit, an undo or another document since the layout started.
   // Pan and zoom change no entry.
   if (store.history !== history || history.currentEntry().id !== entryId) {
-    store.announce(`The diagram changed during ${name}. ${dropped}.`);
+    store.announce(`The diagram changed during ${name}, so ${dropped}.`);
 
     return null;
   }
@@ -477,6 +475,10 @@ async function makeGroups(store, planned, phrase, options) {
   return grouped.groups;
 }
 
+// Restore and Compare of a snapshot that the server deleted.
+const SNAPSHOT_GONE =
+  'That snapshot is no longer in the draft history. Open Draft History again to see the current list.';
+
 // Bumped when the session ends (see endSession), so a listing that answers
 // after the user logged out is dropped and not shown to the next user.
 let sessionEpoch = 0;
@@ -511,12 +513,12 @@ function forgetUser(store) {
 
 // Why a published topology the server no longer lists was not deleted.
 const PUBLISHED_GONE =
-  'Someone deleted it or published it again after Builder read the list.';
+  'Someone deleted it or published it again after the list loaded.';
 
 // Why a published topology that changed after the list was read (412) was
 // not deleted.
 const PUBLISHED_CHANGED =
-  'It changed after Builder read the list. The list now shows it as it is. Check it, and then delete it again.';
+  'It changed after the list loaded. Check it in the updated list, then delete it again.';
 
 // Why a deleted published topology failed, for a bulk outcome.
 function publishedReason(error) {
@@ -595,7 +597,7 @@ async function libraryWrite(send) {
 // Why a delete of library items was not made: one of them changed after
 // the library was read (412).
 const LIBRARY_CHANGED =
-  'Someone changed the library after Builder read the list. The list now shows the library as it is. Check it, and then delete again.';
+  'Someone changed the library after the list loaded. Check the updated list, then delete again.';
 
 /**
  * A change of the template library that was not sent, with why, in words.
@@ -640,7 +642,7 @@ function openableDocument(payload) {
       error:
         error instanceof DocumentError
           ? error.message
-          : 'Builder could not read the document.',
+          : 'Could not read the diagram.',
     };
   }
 }
@@ -664,7 +666,7 @@ function checkedMerge(doc) {
         : [
             error instanceof DocumentError && error.message
               ? error.message
-              : 'Builder could not read the merged diagram.',
+              : 'Could not read the merged diagram.',
           ],
     };
   }
@@ -672,8 +674,8 @@ function checkedMerge(doc) {
 
 // The selection with only what `doc` still holds.
 function keptSelection(selection, doc) {
-  const nodes = new Set((doc.nodes || []).map((node) => node.id));
-  const edges = new Set((doc.edges || []).map((edge) => edge.id));
+  const nodes = new Set(doc.nodes.map((node) => node.id));
+  const edges = new Set(doc.edges.map((edge) => edge.id));
 
   return {
     nodes: selection.nodes.filter((id) => nodes.has(id)),
@@ -691,11 +693,11 @@ export function signedIn() {
 
 // Why merging a conflict is not available (see mergeConflict).
 const MERGE_NO_BASE =
-  'Merging is not available: the server no longer keeps the version that your changes started from, or Builder could not read it.';
+  'Merging is not available: the server no longer has the snapshot that your changes started from, or it could not be read.';
 const MERGE_SLOW_BASE =
-  'Merging is not available: the server took too long to send the version your changes started from.';
+  'Merging is not available: the server took too long to send the snapshot that your changes started from.';
 const MERGE_NO_THEIRS =
-  'Merging is not available: Builder could not read the version on the server.';
+  'Merging is not available: the server version could not be read.';
 
 // What the save state says, and the live region once, while a conflict's
 // merge runs (see mergeConflict).
@@ -732,7 +734,7 @@ function mergeFailure(error) {
 // dialog's alert (see saveMergeChoices). As in mergeFailure, the message is
 // the error's own.
 export function mergeSaveFailure(error) {
-  return `Builder could not save the merged diagram: ${failureMessage(error).replace(/\.$/, '')}.`;
+  return `Could not save the merged diagram: ${failureMessage(error).replace(/\.$/, '')}.`;
 }
 
 function failureMessage(error) {
@@ -953,8 +955,9 @@ export const useBuilderStore = defineStore('builder', {
     // current snapshot, its cursor and how many snapshots it keeps. null
     // when no draft is open.
     draftHead: null,
-    // The newest snapshot that Save newer history as a new draft copied:
-    // {draftId, snapshotId, name}, the name of the new draft. null before.
+    // The newest snapshot that Save the latest snapshot as a new draft
+    // copied: {draftId, snapshotId, name}, the name of the new draft. null
+    // before.
     newerSaved: null,
     // Whether the History dialog is reading serverHistory from the server,
     // and why that failed, if it did (see fetchHistory).
@@ -1035,7 +1038,7 @@ export const useBuilderStore = defineStore('builder', {
             ?.experiment || ''
         : state.experiment,
     // The drafts the server can no longer read.
-    damagedDrafts: (state) => state.drafts.damaged || [],
+    damagedDrafts: (state) => state.drafts.damaged,
     // The newer snapshots that the next change removes, while the editor
     // shows a snapshot behind the newest (see newerSnapshots in
     // newerHistory.js), with the name of the draft the newest was saved as
@@ -1502,10 +1505,7 @@ export const useBuilderStore = defineStore('builder', {
      * Replaces the document. The payload is decoded strictly. An invalid one is
      * rejected with a message and is not repaired. Returns null on reject.
      */
-    setDocument(
-      payload,
-      { label = 'Document loaded', resetHistory = true, announce = true } = {},
-    ) {
+    setDocument(payload, { label = 'Diagram loaded', announce = true } = {}) {
       const { document, error } = openableDocument(payload);
 
       if (!document) {
@@ -1519,17 +1519,12 @@ export const useBuilderStore = defineStore('builder', {
       // A recovered local history can make the layout's entry current again.
       this.layoutRestore = null;
 
-      if (resetHistory) {
-        this.history.reset(document, label);
-        this.historyChanged();
-        this.openedSeq += 1;
+      this.history.reset(document, label);
+      this.historyChanged();
+      this.openedSeq += 1;
 
-        if (announce) {
-          this.announce(label);
-        }
-      } else {
-        // commit() announces the label.
-        this.commit(document, label);
+      if (announce) {
+        this.announce(label);
       }
 
       this.selection = emptySelection();
@@ -1704,11 +1699,7 @@ export const useBuilderStore = defineStore('builder', {
      * device left (see replayHistory). It skips operations the server holds,
      * and merges a queue based on an older ETag (see mergeConflict).
      */
-    async recoverLocalHistory(
-      serverETag = this.etag,
-      serverHead = null,
-      server = null,
-    ) {
+    async recoverLocalHistory(serverETag, serverHead = null, server = null) {
       if (!this.autosave) {
         return false;
       }
@@ -1743,7 +1734,7 @@ export const useBuilderStore = defineStore('builder', {
         this.serverHistory.map((snapshot) => [snapshot.id, snapshot]),
       );
       const opened = this.history.current();
-      const entries = (local.entries || []).map((entry) => {
+      const entries = local.entries.map((entry) => {
         const snapshotId = applied.snapshotIds.get(entry.id);
 
         return snapshotId
@@ -1793,7 +1784,7 @@ export const useBuilderStore = defineStore('builder', {
       });
 
       this.announce(
-        `Recovered ${count(pending.length, 'unsaved change')} from this device.`,
+        `Recovered ${count(pending.length, 'unsaved change')} from this browser.`,
       );
 
       if (etag !== serverETag) {
@@ -1946,7 +1937,7 @@ export const useBuilderStore = defineStore('builder', {
           this.serverHistory = await builderApi
             .listSnapshots(this.draftId)
             .catch(() => []);
-          this.announce(`Saved your local history as a new draft, ${title}.`);
+          this.announce(`Saved your history as a new draft, ${title}.`);
 
           return envelope;
         } catch (error) {
@@ -2100,7 +2091,7 @@ export const useBuilderStore = defineStore('builder', {
         return missing;
       }
 
-      const held = [...this.history.entries, ...(record.entries || [])].find(
+      const held = [...this.history.entries, ...record.entries].find(
         (entry) => entry.serverSnapshotId === id && entry.snapshot,
       );
 
@@ -2131,7 +2122,7 @@ export const useBuilderStore = defineStore('builder', {
      * autosave.js). The history drops the unsaved entries, which lack the other
      * editor's changes. If rebase throws, the editor state is restored.
      */
-    async saveMerged(merged, server, from, result = {}) {
+    async saveMerged(merged, server, from, result) {
       const { autosave } = this;
       const doc = settleIcons(merged, iconLibrary);
       const entries = [
@@ -2236,7 +2227,7 @@ export const useBuilderStore = defineStore('builder', {
      * saves nothing when the strict check refuses it or another merge runs. A
      * failed save keeps the review, so the user can try again.
      */
-    async saveMergeChoices(choices = {}) {
+    async saveMergeChoices(choices) {
       const { merge, autosave } = this;
 
       if (merge?.status === 'merging' || this.resolvingConflict) {
@@ -2434,7 +2425,7 @@ export const useBuilderStore = defineStore('builder', {
         // Until the list is read again, Publish must not offer to update it.
         this.sources = {
           ...this.sources,
-          topologies: (this.sources.topologies || []).filter(
+          topologies: this.sources.topologies.filter(
             (entry) =>
               (typeof entry === 'string' ? entry : entry?.name) !== name,
           ),
@@ -2465,7 +2456,7 @@ export const useBuilderStore = defineStore('builder', {
 
     // Saves each listed draft's server version as a Builder JSON file, with its
     // custom icons. Failures return with reasons and are not announced.
-    async downloadDrafts(items, { save, onProgress } = {}) {
+    async downloadDrafts(items, { save, onProgress }) {
       return downloadEach(
         items,
         async (item) =>
@@ -2476,7 +2467,7 @@ export const useBuilderStore = defineStore('builder', {
 
     // Saves each listed published diagram as a Builder JSON file, read as
     // readPublished reads it.
-    async downloadPublishedMany(items, { save, onProgress } = {}) {
+    async downloadPublishedMany(items, { save, onProgress }) {
       return downloadEach(
         items,
         async (item) => (await this.readPublished(item.id)).document,
@@ -2498,7 +2489,7 @@ export const useBuilderStore = defineStore('builder', {
         this.schema = normalizeSchemaBundle(payload);
         this.schemaError = usable
           ? ''
-          : `The server sent form fields this editor does not recognize. ${BUNDLED_FIELDS}`;
+          : `Could not read the form fields that the server sent. ${BUNDLED_FIELDS}`;
       } catch (error) {
         this.schema = builderSchemaV1;
         this.schemaError = `${this.describeError(error, "load this server's form fields")} ${BUNDLED_FIELDS}`;
@@ -2666,8 +2657,8 @@ export const useBuilderStore = defineStore('builder', {
         };
         this.announce(
           file
-            ? `Opened the diagram of topology ${target}, read only.`
-            : `Opened published diagram ${name}, read only.`,
+            ? `Opened the diagram of topology ${target}, read-only.`
+            : `Opened published diagram ${name}, read-only.`,
         );
 
         return this.doc;
@@ -2693,7 +2684,7 @@ export const useBuilderStore = defineStore('builder', {
       }
 
       return this.openPublishedDocument(this.published.id, {
-        document: this.published.read || this.doc,
+        document: this.published.read,
         digest: this.published.digest,
       });
     },
@@ -2762,7 +2753,7 @@ export const useBuilderStore = defineStore('builder', {
                     `Opened the draft that published diagram ${name}.`
                 : resumed ||
                     (topology
-                      ? `Opened the draft of the diagram of topology ${topology}.`
+                      ? `Opened the draft of topology ${topology}.`
                       : `Opened the draft of published diagram ${name}.`),
             );
           }
@@ -2853,7 +2844,7 @@ export const useBuilderStore = defineStore('builder', {
         }
       } catch (error) {
         if (epoch === sessionEpoch) {
-          this.setError(this.describeError(error, 'load source catalogs'));
+          this.setError(this.describeError(error, 'list the phēnix configs'));
         }
       }
 
@@ -2913,7 +2904,7 @@ export const useBuilderStore = defineStore('builder', {
         if (!state || state.status !== 'saved' || state.pending > 0) {
           return {
             error:
-              'Your latest changes are not saved on the server yet. The checks would not see them. Wait for the save to finish, or select Retry saving.',
+              'Your latest changes are not saved yet, so the checks would not see them. Wait for the save to finish, or select Retry saving.',
           };
         }
       }
@@ -3018,6 +3009,32 @@ export const useBuilderStore = defineStore('builder', {
       return this.serverHistory;
     },
 
+    // Reads a snapshot of the open draft, decoded as the editor opens it, for
+    // Draft History to compare. It changes nothing in the store. `message` says
+    // why there is no document, or is '' when another draft opened meanwhile.
+    async readSnapshot(snapshotId) {
+      const { draftId } = this;
+      const current = () => this.draftId === draftId;
+
+      try {
+        const envelope = await builderApi.getSnapshot(draftId, snapshotId);
+
+        return {
+          document: current()
+            ? namedSwitches(serverDocument(envelope.document))
+            : null,
+          message: '',
+        };
+      } catch (error) {
+        const why =
+          error?.response?.status === 404
+            ? SNAPSHOT_GONE
+            : this.describeError(error, 'read the snapshot');
+
+        return { document: null, message: current() ? why : '' };
+      }
+    },
+
     // Restores a snapshot: the server's cursor moves to it, and the editor
     // shows it with a new undo history. Returns null when it fails.
     async restoreSnapshot(snapshotId, { label = 'Snapshot restored' } = {}) {
@@ -3033,16 +3050,14 @@ export const useBuilderStore = defineStore('builder', {
         const saved = await this.saveNow();
         if (saved.status !== 'saved' || saved.pending > 0) {
           this.setError(
-            'Your latest changes are not saved yet. You cannot restore history now. Wait for the save to finish, or select Retry saving.',
+            'Your latest changes are not saved yet, so you cannot restore a snapshot. Wait for the save to finish, or select Retry saving.',
           );
 
           return null;
         }
 
         if (!this.serverHistory.some((entry) => entry.id === snapshotId)) {
-          this.setError(
-            'That snapshot is no longer in the draft history. Open Draft History again to see the current list.',
-          );
+          this.setError(SNAPSHOT_GONE);
 
           return null;
         }
@@ -3056,18 +3071,13 @@ export const useBuilderStore = defineStore('builder', {
           // The editor keeps the document on screen, so the server cursor
           // must stay with it.
           await this.autosave.withdrawCursor(snapshotId);
-          this.setError(
-            'Could not restore the snapshot: the server did not move the draft to it. Try again.',
-          );
+          this.setError('Could not restore the snapshot. Try again.');
 
           return null;
         }
 
         // setDocument announces the label.
-        const document = this.setDocument(envelope.document, {
-          label,
-          resetHistory: true,
-        });
+        const document = this.setDocument(envelope.document, { label });
         this.history.currentEntry().serverSnapshotId = snapshotId;
 
         return document;
@@ -3175,8 +3185,8 @@ export const useBuilderStore = defineStore('builder', {
       return true;
     },
 
-    // Save newer history as a new draft: copies the newest snapshot into a new
-    // draft (see duplicateCopy) and stays on the open draft.
+    // Save the latest snapshot as a new draft: copies the newest snapshot
+    // into a new draft (see duplicateCopy) and stays on the open draft.
     async saveNewerAsDraft() {
       if (!this.newerHistory) {
         return null;
@@ -3227,7 +3237,10 @@ export const useBuilderStore = defineStore('builder', {
       } catch (error) {
         if (!this.sessionEndedSince(epoch)) {
           this.setError(
-            this.describeError(error, 'save the newer history as a new draft'),
+            this.describeError(
+              error,
+              'save the latest snapshot as a new draft',
+            ),
           );
         }
 
@@ -3244,7 +3257,7 @@ export const useBuilderStore = defineStore('builder', {
       const { autosave, draftId } = this;
 
       if (!autosave || this.readOnly) {
-        return { deleted: false, message: 'This draft is read only.' };
+        return { deleted: false, message: 'This diagram is read-only.' };
       }
 
       const saved = await this.saveNow();
@@ -3253,7 +3266,7 @@ export const useBuilderStore = defineStore('builder', {
         return {
           deleted: false,
           message:
-            'Your latest changes are not saved yet. You cannot change history now. Wait for the save to finish, or select Retry saving.',
+            'Your latest changes are not saved yet, so you cannot delete a snapshot. Wait for the save to finish, or select Retry saving.',
         };
       }
 
@@ -3306,8 +3319,8 @@ export const useBuilderStore = defineStore('builder', {
         }
 
         const why = {
-          409: 'That is the current snapshot. You cannot delete it. The list now shows the latest history.',
-          412: 'This draft changed on the server after Builder read its history. The list now shows the latest history. Try again.',
+          409: 'You cannot delete the current snapshot. The list now shows the latest history.',
+          412: 'This draft changed on the server after its history loaded. The list now shows the latest history. Try again.',
           404: 'That snapshot is no longer in the draft history. The list now shows the latest history.',
         }[error?.response?.status];
 
@@ -3359,7 +3372,7 @@ export const useBuilderStore = defineStore('builder', {
       this.clearError();
 
       if (this.readOnly) {
-        this.setError('This draft is read only.');
+        this.setError('This diagram is read-only.');
 
         return null;
       }
@@ -3398,8 +3411,8 @@ export const useBuilderStore = defineStore('builder', {
         this.publishing = false;
         this.setError(
           state.status === 'conflict'
-            ? 'This draft changed elsewhere. Resolve the conflict before publishing.'
-            : 'Your latest changes are not saved on the server yet. There is nothing new to publish. Wait for the save to finish, or select Retry saving.',
+            ? 'This draft has a conflict. Resolve it before publishing.'
+            : 'Your latest changes are not saved yet, so publishing would leave them out. Wait for the save to finish, or select Retry saving.',
         );
         this.announce(this.error);
 
@@ -3599,11 +3612,9 @@ export const useBuilderStore = defineStore('builder', {
         if (kind === 'missing' && !uploaded) {
           await this.fetchSources();
 
-          const listed = (
-            this.sources[
-              request.kind === 'experiment' ? 'experiments' : 'topologies'
-            ] || []
-          ).some(
+          const listed = this.sources[
+            request.kind === 'experiment' ? 'experiments' : 'topologies'
+          ].some(
             (entry) =>
               (typeof entry === 'string' ? entry : entry?.name) ===
               request.name,
@@ -3663,7 +3674,7 @@ export const useBuilderStore = defineStore('builder', {
      * config that holds one), for Upload. The open draft stays as it is.
      * Returns null when it fails, which `error` then says.
      */
-    async convertLegacy({ content, name = '' } = {}) {
+    async convertLegacy({ content, name = '' }) {
       this.clearError();
 
       try {
@@ -3701,25 +3712,23 @@ export const useBuilderStore = defineStore('builder', {
       const from = current || 'Untitled diagram';
       const included = this.summary.included;
       const name = uniqueName(`${configName(current) || 'diagram'}-combined`, [
-        ...(this.sources.topologies || []).map((entry) =>
+        ...this.sources.topologies.map((entry) =>
           typeof entry === 'string' ? entry : entry?.name,
         ),
-        ...(drafts || []).map((draft) => draft?.title),
+        ...drafts.map((draft) => draft?.title),
       ]);
-      const combined = combineIncluded(toRaw(this.doc), name);
-
-      this.newDocument({ name });
-
-      const document = this.setDocument(combined, {
-        label: 'Combined diagram',
-        announce: false,
-      });
+      const { document, error } = openableDocument(
+        combineIncluded(toRaw(this.doc), name),
+      );
 
       if (!document) {
+        this.setError(error);
+
         return null;
       }
 
-      // One message once the draft exists, so neither half is lost.
+      // One message once the draft exists, so neither half is lost. The open
+      // draft stays open until the server made the new one.
       return this.createDraft({
         document,
         title: name,
@@ -3728,8 +3737,9 @@ export const useBuilderStore = defineStore('builder', {
           included,
           name,
           from,
-          combined.source.includeTopologies,
+          document.source.includeTopologies,
         ),
+        replaceOpen: true,
       });
     },
 
@@ -3784,7 +3794,7 @@ export const useBuilderStore = defineStore('builder', {
       const from = metadataOf(doc).name || 'Untitled diagram';
       const name = copyName(
         from,
-        (drafts || []).map((draft) => draft?.title || draft?.name),
+        drafts.map((draft) => draft?.title || draft?.name),
       );
       const { document: copy, error } = openableDocument(
         duplicateDocument(toRaw(doc), name),
@@ -3807,7 +3817,7 @@ export const useBuilderStore = defineStore('builder', {
       if (error instanceof DocumentError) {
         const reason = error.message.trim().replace(/\.$/, '');
 
-        return `Could not ${action}. The server sent a diagram the Builder cannot open${reason ? `: ${reason}` : ''}.`;
+        return `Could not ${action}. The server sent a diagram that cannot be opened${reason ? `: ${reason}` : ''}.`;
       }
 
       const kind = classifyError(error);
@@ -3847,7 +3857,7 @@ export const useBuilderStore = defineStore('builder', {
       const kind =
         result.node.kind === 'shape'
           ? kindLabel(result.node).toLowerCase()
-          : options.kind || 'device';
+          : options.kind;
       // A device made from a template of the library also adds a copy of
       // the template, linked to it, in the same step (see withLinkedCopy).
       const linked = withLinkedCopy(result.doc, options.fromTemplate);
@@ -3897,7 +3907,7 @@ export const useBuilderStore = defineStore('builder', {
      * not an edit, and is dropped.
      */
     moveNodes(moves, label) {
-      const changed = (moves || []).filter((move) => {
+      const changed = moves.filter((move) => {
         const node = findNode(this.doc, move.id);
 
         return (
@@ -3915,7 +3925,7 @@ export const useBuilderStore = defineStore('builder', {
         moveNodes(this.doc, changed),
         label ||
           (changed.length === 1
-            ? `Moved ${nodeLabel(findNode(this.doc, changed[0].id)) || 'node'}`
+            ? `Moved ${nodeLabel(findNode(this.doc, changed[0].id))}`
             : `Moved ${changed.length} nodes`),
       );
 
@@ -3935,7 +3945,7 @@ export const useBuilderStore = defineStore('builder', {
       const [only] = moves;
       const label =
         moves.length === 1
-          ? `Moved ${nodeLabel(findNode(this.doc, only.id)) || 'node'} to ` +
+          ? `Moved ${nodeLabel(findNode(this.doc, only.id))} to ` +
             `x ${only.position.x}, y ${only.position.y}`
           : `Moved ${moves.length} nodes ${nudgeDirection(dx, dy)}`;
 
@@ -4045,9 +4055,7 @@ export const useBuilderStore = defineStore('builder', {
       this.doc = gesture.base;
 
       if (gesture.kind === 'resize') {
-        return gesture.size
-          ? this.resizeNode(gesture.ids[0], gesture.size) !== null
-          : false;
+        return this.resizeNode(gesture.ids[0], gesture.size) !== null;
       }
 
       return this.nudgeNodes(gesture.ids, gesture.dx, gesture.dy);
@@ -4068,7 +4076,7 @@ export const useBuilderStore = defineStore('builder', {
       // Keyboard users cannot see the new size, so say it.
       return this.commit(
         resizeNode(this.doc, id, size),
-        `Resized ${nodeLabel(node) || 'node'} to ${size.width} by ${size.height}`,
+        `Resized ${nodeLabel(node)} to ${size.width} by ${size.height}`,
       );
     },
 
@@ -4096,7 +4104,7 @@ export const useBuilderStore = defineStore('builder', {
 
       return this.commit(
         updateNode(this.doc, id, { position, size }),
-        `Resized ${nodeLabel(node) || 'node'} to ${size.width} by ${size.height}`,
+        `Resized ${nodeLabel(node)} to ${size.width} by ${size.height}`,
       );
     },
 
@@ -4172,7 +4180,7 @@ export const useBuilderStore = defineStore('builder', {
         return null;
       }
 
-      const name = nodeLabel(findNode(this.doc, id)) || 'node';
+      const name = nodeLabel(findNode(this.doc, id));
       const group = nodeLabel(findNode(this.doc, parentId));
 
       return this.commit(
@@ -4283,7 +4291,7 @@ export const useBuilderStore = defineStore('builder', {
 
       // commit has said why it refused.
       if (!this.commit(result.doc, 'Connected nodes')) {
-        return { error: this.editRefusal || 'Not connected.' };
+        return { error: this.editRefusal };
       }
 
       this.announceAddresses(
@@ -4299,7 +4307,7 @@ export const useBuilderStore = defineStore('builder', {
     // Says what connections did to interface addresses (see connect in
     // model.js). An unaddressed static interface needs a typed address before
     // the Inspector applies its device.
-    announceAddresses(assigned, full, networkId, unaddressed = []) {
+    announceAddresses(assigned, full, networkId, unaddressed) {
       const named = (entry) =>
         `${entry.name} of ${findNode(this.doc, entry.nodeId)?.device?.hostname}`;
       const set = assigned.map(
@@ -4318,8 +4326,8 @@ export const useBuilderStore = defineStore('builder', {
 
         this.announce(
           parseSubnet(network?.subnet)
-            ? `No address set. Type an address for ${interfaces} in the Inspector, or select Assign addresses.`
-            : `No address set: network ${network?.name} has no subnet. Type an address for ${interfaces} in the Inspector.`,
+            ? `No address set. Enter an address for ${interfaces} in the Inspector, or select Assign addresses.`
+            : `No address set: network ${network?.name} has no subnet. Enter an address for ${interfaces} in the Inspector.`,
         );
       }
 
@@ -4427,10 +4435,10 @@ export const useBuilderStore = defineStore('builder', {
 
       if (took) {
         this.announceAddresses(
-          result.assigned || [],
+          result.assigned,
           result.full,
           result.edges[0]?.networkId,
-          result.unaddressed || [],
+          result.unaddressed,
         );
       }
 
@@ -4465,8 +4473,8 @@ export const useBuilderStore = defineStore('builder', {
         this.refuse(
           kept.length === 1
             ? kept[0]
-            : `Builder deleted nothing: the ${count(kept.length, 'selected item')} ` +
-                `are read only here. ${kept[0]}`,
+            : `Nothing deleted: the ${count(kept.length, 'selected item')} ` +
+                `are read-only here. ${kept[0]}`,
         );
 
         return false;
@@ -4569,7 +4577,7 @@ export const useBuilderStore = defineStore('builder', {
      * (see grouping.js) and lays them out as one commit (see makeGroups).
      * 'pattern' does nothing here: use autoGroupByPattern.
      */
-    async autoGroup(strategy = 'network') {
+    async autoGroup(strategy) {
       if (strategy === 'pattern') {
         return null;
       }
@@ -4608,7 +4616,7 @@ export const useBuilderStore = defineStore('builder', {
       rememberGroupPattern(pattern);
 
       if (this.readOnly) {
-        return refused('This draft is read only.');
+        return refused('This diagram is read-only.');
       }
 
       if (this.layoutRunning) {
@@ -4643,15 +4651,11 @@ export const useBuilderStore = defineStore('builder', {
         return refused(new PatternError('worker').message);
       }
 
-      if (signal?.aborted) {
-        return refused('');
-      }
-
       // An edit, an undo or another document while the pattern ran. The
       // plan is for the earlier diagram.
       if (this.history !== history || history.currentEntry().id !== entryId) {
         this.announce(
-          'The diagram changed during Auto-group. Builder made no groups.',
+          'The diagram changed during Auto-group, so no groups were made.',
         );
 
         return refused('');
@@ -5150,7 +5154,7 @@ export const useBuilderStore = defineStore('builder', {
 
       // One pass over the document, whatever the number of nodes asked for.
       const asked = new Set(nodeIds);
-      const nodes = (this.doc?.nodes || []).filter(
+      const nodes = this.doc.nodes.filter(
         (node) => asked.has(node.id) && LAYER_KINDS.includes(node.kind),
       );
       const kept = nodes.filter((node) => includedReason(node));
@@ -5167,7 +5171,7 @@ export const useBuilderStore = defineStore('builder', {
           this.refuse(
             kept.length === 1
               ? includedReason(kept[0])
-              : `The ${count(kept.length, 'selected node')} are read only here. ${includedReason(kept[0])}`,
+              : `The ${count(kept.length, 'selected node')} are read-only here. ${includedReason(kept[0])}`,
           );
         } else {
           // The read-only nodes cannot change, so the message is about the
@@ -5506,9 +5510,7 @@ export const useBuilderStore = defineStore('builder', {
         target.kind === 'edges' &&
         builderSettings.showConnections === false
       ) {
-        const edge = (this.doc.edges || []).find(
-          (entry) => entry.id === target.id,
-        );
+        const edge = this.doc.edges.find((entry) => entry.id === target.id);
 
         target = {
           kind: 'nodes',
@@ -5549,8 +5551,8 @@ export const useBuilderStore = defineStore('builder', {
     // Without edges, only the nodes: the canvas hides the connections.
     selectAll({ edges = true } = {}) {
       this.selection = {
-        nodes: (this.doc.nodes || []).map((node) => node.id),
-        edges: edges ? (this.doc.edges || []).map((edge) => edge.id) : [],
+        nodes: this.doc.nodes.map((node) => node.id),
+        edges: edges ? this.doc.edges.map((edge) => edge.id) : [],
       };
       this.announce(edges ? 'Selected everything.' : 'Selected every node.');
     },

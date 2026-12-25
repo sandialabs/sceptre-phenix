@@ -11,6 +11,7 @@ import {
   setNodeLayer,
 } from '@/builder/model.js';
 import {
+  addToSelection,
   kindSelection,
   nodeHasLayer,
   pressSelection,
@@ -34,6 +35,7 @@ describe('pressing a node or connection', () => {
     expect(selectionItemName(doc, { kind: 'edges', id: 'gone' })).toBe(
       'the connection',
     );
+    expect(selectionItemName(doc, { kind: 'nodes', id: 'gone' })).toBe('node');
   });
 
   test('a plain press selects the item, says "only" when it drops others, and deselects the only item', () => {
@@ -107,6 +109,27 @@ describe('pressing a node or connection', () => {
     pressSelection(doc, before, { kind: 'edges', id: edge.id });
 
     expect(before).toEqual({ nodes: [alpha.id], edges: [edge.id] });
+  });
+});
+
+describe('adding nodes to the selection', () => {
+  test('keeps what is selected, and counts the nodes that it added', () => {
+    const before = { nodes: ['a', 'b'], edges: ['e'] };
+
+    expect(addToSelection(before, ['b', 'c'], 'device')).toEqual({
+      selection: { nodes: ['a', 'b', 'c'], edges: ['e'] },
+      message: 'Added 1 device to the selection, 4 items selected',
+    });
+    expect(before).toEqual({ nodes: ['a', 'b'], edges: ['e'] });
+  });
+
+  test('removes nothing when all of them are selected', () => {
+    expect(
+      addToSelection({ nodes: ['a', 'b'], edges: [] }, ['b', 'a'], 'device'),
+    ).toEqual({
+      selection: { nodes: ['a', 'b'], edges: [] },
+      message: '2 devices already selected, 2 items selected',
+    });
   });
 });
 
@@ -186,7 +209,7 @@ describe('pressing one of the header’s counts', () => {
 
     expect(kindSelection(layered, 'layers')).toEqual({
       selection: null,
-      message: 'No node is on a layer. There is nothing to select.',
+      message: 'Nothing to select: no node is on a layer.',
     });
 
     // A node may name a layer that the diagram does not define.
@@ -253,7 +276,7 @@ describe('pressing one of the header’s counts', () => {
     expect(bare.networks.map((network) => network.name)).toEqual(['OT']);
     expect(kindSelection(bare, 'networks')).toEqual({
       selection: null,
-      message: 'No switch shows a network. There is nothing to select.',
+      message: 'Nothing to select: no switch shows a network.',
     });
     expect(kindSelection(bare, 'switches')).toEqual({
       selection: null,

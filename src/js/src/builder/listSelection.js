@@ -108,10 +108,8 @@ export function useListSelection(
     }
 
     if (!hasAnchor()) {
-      const start = from && order.includes(keyOf(from)) ? from : item;
-
       base = new Set(keys.value);
-      anchor = keyOf(start);
+      anchor = keyOf(from);
     }
 
     const start = order.indexOf(anchor);
@@ -408,8 +406,6 @@ export function onListKeydown(event, options) {
     case 'delete':
       onDelete();
       break;
-    default:
-      break;
   }
 
   return action;
@@ -481,7 +477,7 @@ export function useCardSelection(
 
     // The keys of the card at `index` (onListKeydown), whose parent is the
     // list. options: locked, canDelete and onDelete.
-    keydown(event, index, options = {}) {
+    keydown(event, index, options) {
       const list = event.currentTarget.parentElement;
       const shown = toValue(items);
       const action = onListKeydown(event, {
@@ -492,10 +488,8 @@ export function useCardSelection(
         columns: columnsOf(list),
         // The card at `to` takes focus and becomes the list's Tab stop.
         focus(to) {
-          if (shown[to] && list.children[to]) {
-            selection.focused(shown[to]);
-            list.children[to].focus();
-          }
+          selection.focused(shown[to]);
+          list.children[to].focus();
         },
       });
 

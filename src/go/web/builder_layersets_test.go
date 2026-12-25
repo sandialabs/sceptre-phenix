@@ -345,6 +345,14 @@ func TestBuilderLayerSetRefusals(t *testing.T) {
 		t.Errorf("PUT %s/missing: %v", builderLayerSetsRoute, err)
 	}
 
+	for _, path := range []string{"/missing", "/default"} {
+		if err := builderStatusError(caller.do(builderRequest{
+			method: http.MethodPut, path: builderLayerSetsRoute + path, body: `{"colour":"red"}`, ifMatch: `"0"`,
+		}), http.StatusBadRequest); err != nil {
+			t.Errorf("PUT %s%s (an unknown field): %v", builderLayerSetsRoute, path, err)
+		}
+	}
+
 	if harness.store.Count("builder.layersets") != 0 {
 		t.Errorf("the refusals stored %v, want nothing", harness.store.Keys("builder.layersets"))
 	}
@@ -530,7 +538,7 @@ func TestBuilderLayerSetErrorStatus(t *testing.T) {
 			name: "a full library", err: &bapi.LayerSetLimitError{Limit: 2},
 			want: answer{
 				Status: http.StatusRequestEntityTooLarge, Code: string(bdoc.CodeLayerSetLibraryFull),
-				Message: "the layer set library holds 2 sets, the most it can hold",
+				Message: "the layer set library can have at most 2 sets",
 			},
 		},
 		{
@@ -539,11 +547,11 @@ func TestBuilderLayerSetErrorStatus(t *testing.T) {
 		},
 		{
 			name: "a set nobody has", err: fmt.Errorf("get: %w", bapi.ErrNotFound),
-			want: answer{Status: http.StatusNotFound, Message: "phenix cannot find layer set ls-1"},
+			want: answer{Status: http.StatusNotFound, Message: "layer set ls-1 not found"},
 		},
 		{
 			name: "a record this version cannot read", err: fmt.Errorf("get: %w", bapi.ErrCorrupt),
-			want: answer{Status: http.StatusConflict, Message: "this version of phenix cannot read layer set ls-1"},
+			want: answer{Status: http.StatusConflict, Message: "this version of phēnix cannot read layer set ls-1"},
 		},
 		{
 			name: "a busy store", err: fmt.Errorf("update: %w", bapi.ErrBusy),

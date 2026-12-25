@@ -110,7 +110,7 @@ export function iconSizeOverrideNote() {
   const size = iconSizeOverride();
 
   return size
-    ? `Your Node icon size setting (${sizeTitle(size)}) overrides this on your canvas.`
+    ? `Your Node Icon Size setting (${sizeTitle(size)}) overrides this on your canvas.`
     : '';
 }
 

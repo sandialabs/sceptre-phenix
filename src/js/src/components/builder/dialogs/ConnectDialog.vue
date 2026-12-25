@@ -2,7 +2,7 @@
      The rules are in structureForms.js. -->
 <template>
   <builder-dialog
-    title="Add a connection"
+    title="Add a Connection"
     title-id="connect-dialog-title"
     class="builder-connect-dialog"
     data-testid="connect-dialog"

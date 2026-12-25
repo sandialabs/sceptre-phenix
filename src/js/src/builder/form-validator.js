@@ -144,7 +144,7 @@ const TYPE_HINTS = {
  * a title.
  */
 export function startCase(key) {
-  return String(key ?? '')
+  return key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .split(/[\s_-]+/)
     .filter(Boolean)
@@ -153,19 +153,33 @@ export function startCase(key) {
 }
 
 /**
+ * A field title as it reads inside a sentence ("Area Networks" gives "area
+ * networks"). Acronyms keep their case.
+ */
+export function inSentence(title) {
+  return title.split(' ').map(lowerFirst).join(' ');
+}
+
+/**
+ * The title of one item of a list field ("Area Networks" gives "Area
+ * Network").
+ */
+export function singularTitle(label) {
+  const title = String(label || 'Item').trim();
+
+  if (/ies$/i.test(title)) {
+    return `${title.slice(0, -3)}y`;
+  }
+
+  return /[^s]s$/i.test(title) ? title.slice(0, -1) : title;
+}
+
+/**
  * The singular noun for one item of a list field ("Drives" gives "drive").
  * Acronyms keep their case.
  */
 export function itemNoun(label) {
-  let noun = String(label || 'item').trim();
-
-  if (/ies$/i.test(noun)) {
-    noun = `${noun.slice(0, -3)}y`;
-  } else if (/[^s]s$/i.test(noun)) {
-    noun = noun.slice(0, -1);
-  }
-
-  return lowerFirst(noun);
+  return inSentence(singularTitle(label));
 }
 
 // The property schema for `key` inside an object schema, looking through
@@ -328,7 +342,7 @@ function hint(error) {
     case 'uniqueItems':
       return 'cannot repeat an item';
     case 'additionalProperties':
-      return `has a field this editor does not know: "${params.additionalProperty}"`;
+      return `has an unknown field: "${params.additionalProperty}"`;
     case 'oneOf':
     case 'anyOf':
       return 'does not match any of its kinds';
@@ -374,7 +388,7 @@ export function closestBranch(ajv, schemas, data) {
       const validate = ajv.compile(schema);
       const distance = validate(data)
         ? [0, 0]
-        : branchDistance(validate.errors || []);
+        : branchDistance(validate.errors);
 
       if (!best || closer(distance, best.distance) < 0) {
         best = { index, distance };
@@ -500,22 +514,19 @@ function signature(error, data) {
 const baseErrors = new WeakMap();
 
 function errorsBefore(validate, base) {
-  const known =
-    base && typeof base === 'object' ? baseErrors.get(base) : undefined;
+  const known = baseErrors.get(base);
 
   if (known?.validate === validate) {
     return known.signatures;
   }
 
   const signatures = new Set(
-    (validate(base) ? [] : validate.errors || []).map((error) =>
+    (validate(base) ? [] : validate.errors).map((error) =>
       signature(error, base),
     ),
   );
 
-  if (base && typeof base === 'object') {
-    baseErrors.set(base, { validate, signatures });
-  }
+  baseErrors.set(base, { validate, signatures });
 
   return signatures;
 }
@@ -527,7 +538,7 @@ function errorsBefore(validate, base) {
  */
 export function workingCopyErrors(ajv, schema, data, base) {
   const validate = ajv.compile(schema);
-  const all = validate(data) ? [] : [...(validate.errors || [])];
+  const all = validate(data) ? [] : [...validate.errors];
 
   if (all.length === 0) {
     return { errors: [], fields: [] };

@@ -779,7 +779,7 @@ func TestIconLibraryHoldsAtMost2000Icons(t *testing.T) {
 
 	if !errors.As(err, &invalid) {
 		t.Errorf("AddIcon(one-too-many) error = %v, want a ValidationError", err)
-	} else if want := "is full: it holds at most 2000 icons"; invalid.Reason != want {
+	} else if want := "can have at most 2000 icons"; invalid.Reason != want {
 		t.Errorf("AddIcon(one-too-many) refused because it %q, want %q", invalid.Reason, want)
 	}
 
@@ -1290,6 +1290,38 @@ func TestDeleteIconRemovesAliases(t *testing.T) {
 	}
 }
 
+// TestDeleteIconRemovesItsLostAliases deletes an icon that lists two old names
+// which no longer lead to it. The one that leads to no icon goes with it. The
+// one that leads to another icon stays, as does an alias the icon never had.
+func TestDeleteIconRemovesItsLostAliases(t *testing.T) {
+	h := newHarness(t)
+
+	mustAddIcon(t, h, testActor, "hmi", iconPixel(t, 2))
+
+	icon := *mustAddIcon(t, h, testActor, "plc", iconPixel(t, 1))
+	icon.Aliases = []string{"Lost", "moved"}
+	h.store.SetValue(NamespaceIcons, "name/plc", iconRecordValue(t, icon))
+
+	for name, target := range map[string]string{"Lost": "gone", "moved": "hmi", "stray": "gone"} {
+		value, err := json.Marshal(aliasRecord(name, target))
+		if err != nil {
+			t.Fatalf("encoding the alias %s returned error: %v", name, err)
+		}
+
+		if _, err := h.store.CreateRecord(NamespaceIcons, iconKey(name), value); err != nil {
+			t.Fatalf("CreateRecord(%s) returned error: %v", iconKey(name), err)
+		}
+	}
+
+	if err := h.service.DeleteIcon(t.Context(), testActor, "plc", iconTag(t, h, "plc")); err != nil {
+		t.Fatalf("DeleteIcon(plc) returned error: %v", err)
+	}
+
+	if diff := cmp.Diff([]string{"name/hmi", "name/moved", "name/stray"}, h.store.Keys(NamespaceIcons)); diff != "" {
+		t.Errorf("icon records after DeleteIcon(plc) mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // TestDeleteIconKeepsAnAliasThatChanged removes or rewrites an alias of the
 // icon after the delete listed it. The delete removes the icon and leaves the
 // alias as the other writer left it.
@@ -1772,6 +1804,11 @@ func TestListIconsSkipsDamagedRecords(t *testing.T) {
 			reason: "points at no other name",
 		},
 		{name: "an alias of a path", value: []byte(`{"kind":"alias","name":"planted","target":"../x"}`), reason: "points at no other name"},
+		{
+			name:   "an alias of a name in upper case",
+			value:  []byte(`{"kind":"alias","name":"planted","target":"X"}`),
+			reason: "points at no other name",
+		},
 		{name: "an alias of another name", value: []byte(`{"kind":"alias","name":"other","target":"x"}`), reason: "names another icon"},
 		{
 			name:   "an alias with an unknown field",
@@ -1839,6 +1876,24 @@ func TestListIconsSkipsDamagedRecords(t *testing.T) {
 
 			mustAddIcon(t, h, testActor, "planted", other)
 		})
+	}
+}
+
+// TestReadIconRecordRefusesAKeyThatIsNoName reads an icon and an alias from a
+// key that matches the name they hold, which is no icon name.
+func TestReadIconRecordRefusesAKeyThatIsNoName(t *testing.T) {
+	t.Parallel()
+
+	const name = "plan ted"
+
+	for kind, value := range map[string][]byte{
+		"icon":  plantedIconValue(t, name, iconPixel(t, 1)),
+		"alias": []byte(`{"kind":"alias","name":"` + name + `","target":"x"}`),
+	} {
+		icon, alias, err := readIconRecord(store.Record{Key: iconKey(name), Value: value})
+		if icon != nil || alias != nil || !errors.Is(err, ErrCorrupt) {
+			t.Errorf("readIconRecord(%s %q) = %+v, %+v, %v; want ErrCorrupt", kind, name, icon, alias, err)
+		}
 	}
 }
 
@@ -2115,6 +2170,15 @@ func TestAddIconOverAliasRaces(t *testing.T) {
 			wantErr: ErrConflict, want: taken,
 		},
 		{
+			name: "an alias whose icon is gone, which a record that cannot be read replaces", plant: dangling,
+			afterDangling: func(h *testHarness) error {
+				h.store.SetValue(NamespaceIcons, "name/plc", []byte("not an icon"))
+
+				return nil
+			},
+			wantErr: ErrConflict, want: []byte("not an icon"),
+		},
+		{
 			name: "an alias whose icon is gone, which the store cannot replace", plant: dangling,
 			failUpdate: true, wantErr: injected, want: dangling,
 		},
@@ -2314,31 +2378,55 @@ func TestRenameIconOntoTakenRecords(t *testing.T) {
 	}
 }
 
-// TestRenameIconWithALostAlias renames an icon whose old name lost its record.
-// The rename succeeds, and does not write the lost record again.
-func TestRenameIconWithALostAlias(t *testing.T) {
-	h := newHarness(t)
-	ctx := context.Background()
+// TestRenameIconWithABrokenAlias renames an icon whose old name has no record,
+// or one that is not its alias. The rename succeeds, and leaves that record as
+// it is.
+func TestRenameIconWithABrokenAlias(t *testing.T) {
+	other := plantedIconValue(t, "plc", iconPixel(t, 2))
 
-	mustAddIcon(t, h, testActor, "plc", iconPixel(t, 1))
+	for _, tt := range []struct {
+		name string
+		// record is the record of the old name, or nil for none.
+		record []byte
+	}{
+		{name: "lost", record: nil},
+		{name: "a record that cannot be read", record: []byte("not an icon")},
+		{name: "another icon", record: other},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			ctx := t.Context()
 
-	if _, err := h.service.RenameIcon(ctx, testActor, "plc", "plc-2"); err != nil {
-		t.Fatalf("RenameIcon(plc, plc-2) returned error: %v", err)
-	}
+			mustAddIcon(t, h, testActor, "plc", iconPixel(t, 1))
 
-	h.store.Drop(NamespaceIcons, "name/plc")
+			if _, err := h.service.RenameIcon(ctx, testActor, "plc", "plc-2"); err != nil {
+				t.Fatalf("RenameIcon(plc, plc-2) returned error: %v", err)
+			}
 
-	renamed, err := h.service.RenameIcon(ctx, testActor, "plc-2", "plc-3")
-	if err != nil {
-		t.Fatalf("RenameIcon(plc-2, plc-3) returned error: %v", err)
-	}
+			if tt.record == nil {
+				h.store.Drop(NamespaceIcons, "name/plc")
+			} else {
+				h.store.SetValue(NamespaceIcons, "name/plc", tt.record)
+			}
 
-	if diff := cmp.Diff(iconNaming{Name: "plc-3", Aliases: []string{"plc", "plc-2"}}, namingOf(renamed)); diff != "" {
-		t.Errorf("RenameIcon(plc-2, plc-3) mismatch (-want +got):\n%s", diff)
-	}
+			renamed, err := h.service.RenameIcon(ctx, testActor, "plc-2", "plc-3")
+			if err != nil {
+				t.Fatalf("RenameIcon(plc-2, plc-3) returned error: %v", err)
+			}
 
-	if keys := h.store.Keys(NamespaceIcons); !slices.Equal(keys, []string{"name/plc-2", "name/plc-3"}) {
-		t.Errorf("icon records after the rename = %q, want [name/plc-2 name/plc-3]", keys)
+			if diff := cmp.Diff(iconNaming{Name: "plc-3", Aliases: []string{"plc", "plc-2"}}, namingOf(renamed)); diff != "" {
+				t.Errorf("RenameIcon(plc-2, plc-3) mismatch (-want +got):\n%s", diff)
+			}
+
+			record, err := h.store.GetRecord(NamespaceIcons, "name/plc")
+			if (tt.record == nil) != errors.Is(err, store.ErrRecordNotExist) || !bytes.Equal(record.Value, tt.record) {
+				t.Errorf("icon record name/plc after the rename = %q, %v; want %q", record.Value, err, tt.record)
+			}
+
+			if diff := cmp.Diff(aliasRecord("plc-2", "plc-3"), storedValue(t, h, "name/plc-2")); diff != "" {
+				t.Errorf("icon record name/plc-2 after the rename mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 

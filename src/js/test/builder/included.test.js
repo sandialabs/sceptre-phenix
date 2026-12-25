@@ -1,7 +1,7 @@
 // Devices from included topologies (device.includedFrom): shown, moved, and
 // otherwise left as their own topology defines them.
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
 // The server lists every draft.
@@ -102,7 +102,7 @@ describe('decoding and validation', () => {
       expect.objectContaining({
         path: 'nodes[2].device.includedFrom',
         message:
-          'device is from included topology "shared", but the document includes no topologies',
+          'device is from included topology "shared", but the diagram includes no topologies',
       }),
     ]);
 
@@ -144,7 +144,7 @@ describe('model', () => {
   test('an included device is never connected differently', () => {
     const { doc, alpha, bravo, sw } = includedDocument();
     const reason =
-      'Included topology shared defines bravo. This device is read only here. Change it in shared.';
+      'Included topology shared defines bravo, so it is read-only here. Change it in shared.';
 
     expect(
       canConnect(doc, { sourceNodeId: bravo.id, targetNodeId: sw.id }),
@@ -229,7 +229,7 @@ describe('model', () => {
     expect(errorsOf(next)).toEqual([]);
     // The member it keeps counts, although only its group was selected.
     expect(removalKept(nested, selection)).toEqual([
-      'Included topology shared defines bravo. This device is read only here. Change it in shared.',
+      'Included topology shared defines bravo, so it is read-only here. Change it in shared.',
     ]);
 
     // With both groups gone it has no group left.
@@ -283,7 +283,7 @@ describe('presentation', () => {
     const { doc, bravo, bravoEdge } = includedDocument();
 
     expect(nodeAccessibleName(doc, bravo)).toBe(
-      'Device bravo, Included from shared, 1 interface, read only, 1 connection, on EXP',
+      'Device bravo, Included from shared, 1 interface, read-only, 1 connection, on EXP',
     );
     // The palette's Disconnect offers its connection, but refuses it.
     expect(
@@ -308,10 +308,9 @@ describe('presentation', () => {
       all: true,
       fields: [],
       note:
-        'Included topology shared defines this device. It is read only ' +
-        'here. Change it in shared, and then import again. You can also ' +
-        'combine the included nodes into a new draft to edit them here. ' +
-        'You can still move it.',
+        'This device comes from included topology shared, so it is ' +
+        'read-only here. Change it in shared and import again, or combine ' +
+        'the included nodes into a new draft. You can still move it.',
     });
 
     const network = inspectorLock(doc, { type: 'node', id: sw.id });
@@ -466,9 +465,21 @@ describe('store', () => {
     expect(store.remove({ nodes: [fixture.bravo.id], edges: [] })).toBe(false);
     expect(store.doc).toBe(before);
     expect(store.notice.text).toBe(
-      'Included topology shared defines bravo. This device is read only here. Change it in shared.',
+      'Included topology shared defines bravo, so it is read-only here. Change it in shared.',
     );
     expect(store.announcement).toBe(store.notice.text);
+  });
+
+  test('deleting only read-only items counts them, and says why for the first', () => {
+    const before = store.doc;
+
+    expect(
+      store.remove({ nodes: [fixture.bravo.id, fixture.sw.id], edges: [] }),
+    ).toBe(false);
+    expect(store.doc).toBe(before);
+    expect(store.announcement).toMatch(
+      /^Nothing deleted: the 2 selected items are read-only here\. ./,
+    );
   });
 
   test('deleting everything keeps what is read only, and says so', () => {
@@ -562,6 +573,9 @@ describe('Combine included nodes into a new draft', () => {
     }));
   });
 
+  // A retry that outlives its test would send a save in a later one.
+  afterEach(() => store.autosave?.dispose());
+
   test('makes a draft linked to no config, named so that no stored topology has the name', async () => {
     const open = store.doc;
     const created = await store.combineIncluded();
@@ -639,6 +653,30 @@ describe('Combine included nodes into a new draft', () => {
     );
   });
 
+  test('names the draft of a diagram with no usable name', async () => {
+    store.sources = { ...store.sources, topologies: ['diagram-combined'] };
+    store.setInfo({ name: '' });
+    await store.combineIncluded();
+
+    expect(api.createDraft.mock.calls[0][0].title).toBe('diagram-combined-2');
+    expect(store.announcement).toMatch(
+      / Draft Untitled diagram is unchanged\. /,
+    );
+  });
+
+  test('a diagram with errors is not combined, and stays open', async () => {
+    store.updateNetwork(store.addNode({ kind: 'switch' }).switch.networkId, {
+      name: '',
+    });
+
+    const before = store.doc;
+
+    await expect(store.combineIncluded()).resolves.toBeNull();
+    expect(store.error).not.toBe('');
+    expect(store.doc).toBe(before);
+    expect(api.createDraft).not.toHaveBeenCalled();
+  });
+
   test('a draft that cannot be made is reported, and nothing says it was', async () => {
     api.createDraft.mockRejectedValueOnce({
       response: { status: 403, data: { message: 'forbidden' } },
@@ -647,6 +685,20 @@ describe('Combine included nodes into a new draft', () => {
     await expect(store.combineIncluded()).resolves.toBeNull();
     expect(store.error).toMatch(/^Could not create the draft\./);
     expect(store.announcement).not.toMatch(/^Combined/);
+  });
+
+  // A refused Combine closed the open draft.
+  test('a draft that cannot be made leaves the open draft open', async () => {
+    api.createDraft.mockRejectedValueOnce({
+      response: { status: 500, data: { message: 'disk full' } },
+    });
+    store.draftId = 'd1';
+
+    const before = store.doc;
+
+    await expect(store.combineIncluded()).resolves.toBeNull();
+    expect(store.draftId).toBe('d1');
+    expect(store.doc).toBe(before);
   });
 });
 

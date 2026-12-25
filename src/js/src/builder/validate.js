@@ -328,10 +328,8 @@ function validateLineStyle(style, path, issues, code) {
 // Why text is not an icon name, in the server's words (IconNameProblem in
 // customicons.go), or ''.
 export function iconNameProblem(name) {
-  const text = typeof name === 'string' ? name : String(name ?? '');
-
   if (typeof name !== 'string' || !ICON_NAME.test(name)) {
-    return `icon name ${quoted(text)} must be 1 to ${MAX_ICON_NAME_BYTES} letters, digits, "_", "@", "." or "-"`;
+    return `icon name ${quoted(name)} must be 1 to ${MAX_ICON_NAME_BYTES} letters, digits, "_", "@", "." or "-"`;
   }
 
   if (name === '.' || name === '..') {
@@ -390,7 +388,7 @@ export function validateIcons(icons, path = 'icons') {
       issues,
       'icon.list.too-many',
       path,
-      `a document can carry at most ${MAX_DOCUMENT_ICONS} custom icons, not ${keys.length}`,
+      `there can be at most ${MAX_DOCUMENT_ICONS} custom icons, not ${keys.length}`,
     );
   }
 
@@ -668,7 +666,7 @@ function validateTemplates(doc, issues) {
       issues,
       'template.list.too-many',
       'templates',
-      `a document can have at most ${MAX_TEMPLATES} templates, not ${doc.templates.length}`,
+      `a diagram can have at most ${MAX_TEMPLATES} templates, not ${doc.templates.length}`,
     );
   }
 
@@ -814,7 +812,7 @@ function validateNotes(notes, issues) {
       issues,
       'metadata.notes.too-many',
       at,
-      `a document can have at most ${MAX_DIAGRAM_NOTES} notes, not ${notes.length}`,
+      `a diagram can have at most ${MAX_DIAGRAM_NOTES} notes, not ${notes.length}`,
     );
   }
 
@@ -871,14 +869,14 @@ function validateMetadata(metadata, issues) {
       issues,
       'metadata.name.too-long',
       'metadata.name',
-      `document name must be at most ${MAX_NAME_BYTES} bytes`,
+      `diagram name must be at most ${MAX_NAME_BYTES} bytes`,
     );
   } else if (hasControlCharacters(name)) {
     issue(
       issues,
       'metadata.name.control',
       'metadata.name',
-      'document name must not contain control characters',
+      'diagram name must not contain control characters',
     );
   }
 
@@ -904,13 +902,13 @@ function validateHeader(doc, issues) {
       issues,
       'document.revision.mismatch',
       'revision',
-      `expected ${SCHEMA_REVISION}, got ${doc.revision ?? ''}`,
+      `expected ${SCHEMA_REVISION}, got ${doc.revision ?? 0}`,
     );
   }
 
   validateMetadata(metadataOf(doc), issues);
 
-  const viewport = doc.viewport || {};
+  const { viewport, grid } = doc;
 
   if (!finite(viewport.x) || !finite(viewport.y) || !finite(viewport.zoom)) {
     issue(
@@ -927,8 +925,6 @@ function validateHeader(doc, issues) {
       'zoom must be a positive number',
     );
   }
-
-  const grid = doc.grid || {};
 
   if (!isGridSize(grid.size)) {
     issue(
@@ -999,7 +995,7 @@ function validateNetworks(doc, issues, networksById) {
   const seenNames = new Map();
   const seenAliases = new Map();
 
-  (doc.networks || []).forEach((network, index) => {
+  doc.networks.forEach((network, index) => {
     const path = `networks[${index}]`;
 
     if (!trimSpace(String(network.id || ''))) {
@@ -1050,7 +1046,7 @@ function validateNetworks(doc, issues, networksById) {
         issues,
         'network.name.duplicate',
         `${path}.name`,
-        `conflicting network name "${network.name}" (also networks[${seenNames.get(network.name)}])`,
+        `duplicate network name "${network.name}" (also networks[${seenNames.get(network.name)}])`,
       );
     } else {
       seenNames.set(network.name, index);
@@ -1088,7 +1084,7 @@ function validateNetworks(doc, issues, networksById) {
         issues,
         'network.alias.duplicate',
         `${path}.alias`,
-        `conflicting VLAN alias ${network.alias} (also networks[${seenAliases.get(network.alias)}])`,
+        `duplicate VLAN alias ${network.alias} (also networks[${seenAliases.get(network.alias)}])`,
       );
     } else {
       seenAliases.set(network.alias, index);
@@ -1214,15 +1210,15 @@ function validateDeviceHandles(node, path, issues, handleOwner) {
         `${handlePath}.id`,
         'a connection point needs an ID',
       );
-    } else if (handleOwner.has(handle.id)) {
+    } else if (handleOwner.has(fold(handle.id))) {
       issue(
         issues,
         'interface.id.duplicate',
         `${handlePath}.id`,
-        `duplicate connection point ID "${handle.id}" (node "${handleOwner.get(handle.id).id}" also has it)`,
+        `duplicate connection point ID "${handle.id}" (node "${handleOwner.get(fold(handle.id)).id}" also has it)`,
       );
     } else {
-      handleOwner.set(handle.id, node);
+      handleOwner.set(fold(handle.id), node);
     }
 
     validateUUID(
@@ -1260,7 +1256,7 @@ function validateDeviceHandles(node, path, issues, handleOwner) {
         issues,
         'interface.name.unmatched',
         `${handlePath}.name`,
-        `interface "${handle.name}" has no matching entry in the node's Interfaces`,
+        `connection point "${handle.name}" matches no interface of the device`,
       );
     }
   });
@@ -1286,14 +1282,14 @@ function validateIncludedFrom(doc, name, path, issues) {
       issues,
       'device.included-from.no-includes',
       `${path}.device.includedFrom`,
-      `device is from included topology "${name}", but the document includes no topologies`,
+      `device is from included topology "${name}", but the diagram includes no topologies`,
     );
   }
 }
 
 // The payload of the device node at index (validateDevice in validate.go).
 // seenHostnames maps each folded hostname to its index. handleOwner maps each
-// connection point id to its node.
+// folded connection point id to its node.
 function validateDevice(
   doc,
   node,
@@ -1341,7 +1337,7 @@ function validateDevice(
       issues,
       'device.hostname.mismatch',
       `${path}.device.spec.general.hostname`,
-      'Node hostname must match the device Hostname',
+      'general.hostname must match the device hostname',
     );
   }
 
@@ -1447,7 +1443,7 @@ function validateNodes(doc, issues, nodesById, networksById, handleOwner) {
           issues,
           'switch.network.required',
           `${path}.switch.networkId`,
-          'switch must reference a network',
+          'a switch needs a network',
         );
       } else if (!networksById.has(node.switch.networkId)) {
         issue(
@@ -1848,7 +1844,7 @@ function validateEdges(doc, issues, nodesById, networksById) {
         issues,
         'edge.network.required',
         `${path}.networkId`,
-        'connection must reference a network',
+        'a connection needs a network',
       );
 
       return;
@@ -1922,7 +1918,7 @@ function validateScenarios(doc, issues) {
       issues,
       'scenario.list.too-many',
       'scenarios',
-      `a document can have at most ${MAX_SCENARIOS} scenarios, not ${scenarios.length}`,
+      `a diagram can have at most ${MAX_SCENARIOS} scenarios, not ${scenarios.length}`,
     );
   }
 
@@ -2074,12 +2070,12 @@ function matcherIssues(matchers, path, issues) {
         issues,
         'layer.matcher-path.invalid',
         at,
-        `node matcher field ${quoted(field)} must be keys of letters, digits, "_" or "-", joined by "."`,
+        `node matcher field ${quoted(field)} must be keys of letters, digits, _ or -, joined by dots`,
       );
     }
 
     const pattern = matchers[field];
-    const patternRule = matcherPatternRule(pattern ?? '');
+    const patternRule = matcherPatternRule(pattern);
 
     if (patternRule === 'required') {
       issue(
@@ -2266,7 +2262,7 @@ export function layerSetIssues(set, path = '') {
       issues,
       'layerset.layers.empty',
       joinPath(path, 'layers'),
-      'a layer set must hold at least one layer',
+      'a layer set needs at least one layer',
     );
   }
 
@@ -2453,9 +2449,7 @@ function validateAnnotations(annotations, issues) {
 function specContext(doc, disks) {
   return {
     networks: new Set(
-      (doc?.networks || [])
-        .map((network) => fold(network?.name))
-        .filter(Boolean),
+      doc.networks.map((network) => fold(network.name)).filter(Boolean),
     ),
     disks: Array.isArray(disks) ? new Set(disks) : null,
   };
@@ -2537,7 +2531,7 @@ function hostnameFinding(hostname, spec) {
 
   const refused = (code, problem, reason) => ({
     code,
-    message: `hostname "${hostname}" ${problem}, so the device cannot be published: ${reason}`,
+    message: `hostname "${hostname}" ${problem}, which blocks publishing: ${reason}`,
     refused: true,
   });
   const windows = goEqualFold(String(spec?.hardware?.os_type ?? ''), 'windows');
@@ -2546,7 +2540,7 @@ function hostnameFinding(hostname, spec) {
     return refused(
       'node.hostname.short',
       'is 1 character long',
-      'phenix requires hostnames of at least 2 characters, as VyOS, Vyatta and Windows do',
+      'phēnix requires hostnames of at least 2 characters, as VyOS, Vyatta and Windows do',
     );
   }
 
@@ -2554,7 +2548,7 @@ function hostnameFinding(hostname, spec) {
     return refused(
       'node.hostname.reserved',
       'is reserved',
-      `minimega uses "all" as its wildcard VM target, so it refuses to launch a VM named "all". A command that targets a VM by name, such as "vm kill all", acts on every VM in the experiment`,
+      `minimega uses "all" as its wildcard VM target and refuses to launch a VM of that name`,
     );
   }
 
@@ -2562,14 +2556,14 @@ function hostnameFinding(hostname, spec) {
     return refused(
       'node.hostname.numeric',
       'is all digits',
-      `minimega reads "vm launch kvm ${hostname}" as a number of VMs to launch, not as a VM name. It also reads a numeric VM target as a VM ID`,
+      `minimega reads "vm launch kvm ${hostname}" as a number of VMs to launch, and a numeric VM target as a VM ID`,
     );
   }
 
   if (goEqualFold(hostname, MINIMEGA_WILDCARD_VM)) {
     return {
       code: 'node.hostname.reserved-case',
-      message: `hostname "${hostname}" differs from the reserved name "all" only by case: minimega accepts it, because its reserved-name check is case-sensitive. But any tool or script that lowercases VM names would treat it as minimega's wildcard for every VM`,
+      message: `hostname "${hostname}" differs from the reserved name "all" only by case: minimega accepts it, but a tool or script that lowercases VM names would treat it as the wildcard for every VM`,
       refused: false,
     };
   }
@@ -2578,14 +2572,14 @@ function hostnameFinding(hostname, spec) {
     return refused(
       'node.hostname.windows-phenix',
       'cannot be used for a Windows node',
-      `the startup app writes the startup script of each Windows node to "<hostname>-startup.ps1" in the startup directory of the experiment. It also puts "phenix-startup.ps1", the startup wrapper that every Windows node runs, in that directory. The two file names collide, so one file overwrites the other`,
+      `the startup app writes the startup script of each Windows node to "<hostname>-startup.ps1", next to "phenix-startup.ps1", the wrapper that every Windows node runs, so one file overwrites the other`,
     );
   }
 
   if (goEqualFold(hostname, PHENIX_HOSTNAME)) {
     return {
       code: 'node.hostname.phenix',
-      message: `hostname "${hostname}" matches "phenix", the hostname that "phenix image" writes into the images it builds. Until the startup app renames them, other VMs built from those images also report "phenix" to miniccc. So a C2 check that finds this node by hostname, such as delay.c2 without useUUID, can match the wrong VM. If you change the os_type of the node to windows, this hostname also blocks publishing`,
+      message: `hostname "${hostname}" matches "phenix", the hostname that "phenix image" gives the images it builds. Until the startup app renames them, other VMs from those images also report "phenix" to miniccc, so a C2 check that finds this node by hostname, such as delay.c2 without useUUID, can match the wrong VM. With os_type windows, this hostname also blocks publishing`,
       refused: false,
     };
   }
@@ -2651,17 +2645,15 @@ function rulesetFindings(spec, hostname, at = '') {
       return [];
     }
 
-    const kind = type
-      ? `The type of the device is ${goQuoted(type)}`
-      : 'The device has no type';
+    const kind = type ? `its type is ${goQuoted(type)}` : 'it has no type';
 
     return [
       {
         code: 'device.rulesets.ignored',
         field: `spec.type`,
         path: `${at}.device.spec.type`,
-        warning: `phenix applies firewall rulesets only to a device of type Router or Firewall. Thus phenix ignores the rulesets of this device.`,
-        issue: `device ${goQuoted(hostname)} has firewall rulesets, but phenix applies them only to a device of type Router or Firewall. ${kind}`,
+        warning: `phēnix applies firewall rulesets only to a device of type Router or Firewall, so it ignores the rulesets of this device.`,
+        issue: `device ${goQuoted(hostname)} has firewall rulesets, but ${kind}, and phēnix applies rulesets only to type Router or Firewall`,
       },
     ];
   }
@@ -2675,15 +2667,15 @@ function rulesetFindings(spec, hostname, at = '') {
       code: 'interface.ruleset.unknown',
       field: `spec.network.interfaces.${index}.${key}`,
       path: `${at}.device.spec.network.interfaces[${index}].${key}`,
-      warning: `The device has no ruleset named ${goQuoted(name)}. Thus phenix applies no ${direction} firewall to this interface.`,
-      issue: `interface ${labels[index]} of ${goQuoted(hostname)} names ruleset ${goQuoted(name)} for ${direction} traffic, but the device has no ruleset of that name. Thus phenix applies no ${direction} firewall to the interface`,
+      warning: `The device has no ruleset named ${goQuoted(name)}, so phēnix applies no ${direction} firewall to this interface.`,
+      issue: `interface ${labels[index]} of ${goQuoted(hostname)} names ruleset ${goQuoted(name)} for ${direction} traffic, but the device has no ruleset of that name, so phēnix applies no ${direction} firewall to the interface`,
     }));
 }
 
 // The interface addresses outside their network's subnet (outsideSubnet in
 // types/builder/warnings.go). An included device is its own topology's to fix.
 function outsideSubnetFindings(doc, members) {
-  return (doc.networks || []).flatMap((network) => {
+  return doc.networks.flatMap((network) => {
     const subnet = parseSubnet(network?.subnet);
 
     if (!subnet) {
@@ -2709,8 +2701,8 @@ function outsideSubnetFindings(doc, members) {
           node,
           index,
           field: `spec.network.interfaces.${index}.address`,
-          warning: `This address is not a host address of subnet ${network.subnet} of network ${goQuoted(network.name)}.`,
-          issue: `IP address ${text} of interface ${label} of ${goQuoted(node.device.hostname ?? '')} is not a host address of subnet ${network.subnet} of network ${goQuoted(network.name)}`,
+          warning: `This is not a host address of network ${goQuoted(network.name)} (subnet ${network.subnet}).`,
+          issue: `interface ${label} of ${goQuoted(node.device.hostname ?? '')} has IP address ${text}, which is not a host address of network ${goQuoted(network.name)} (subnet ${network.subnet})`,
         },
       ];
     });
@@ -2720,7 +2712,7 @@ function outsideSubnetFindings(doc, members) {
 // The networks whose gateway no interface on them holds (unownedGateway in
 // types/builder/warnings.go). Every device counts as a holder.
 function unownedGateways(doc, members) {
-  return (doc.networks || []).flatMap((network, position) => {
+  return doc.networks.flatMap((network, position) => {
     const gateway = parseIPv4(network?.gateway);
     const subnet = parseSubnet(network?.subnet);
 
@@ -2781,14 +2773,14 @@ export function deviceFieldWarnings(
     add(mapField(finding.field), finding.warning);
   });
 
-  const self = (doc?.nodes || []).find((node) => node.id === nodeId);
+  const self = doc.nodes.find((node) => node.id === nodeId);
   const ntpWarning = ntpFieldWarning(doc, spec, self);
 
   if (ntpWarning) {
     add(`spec.labels`, `ntp-server: ${ntpWarning}`);
   }
 
-  const others = (doc?.nodes || []).filter(
+  const others = doc.nodes.filter(
     (node) => node.kind === 'device' && node.id !== nodeId,
   );
   const connections = connectionNetworks(doc);
@@ -2844,7 +2836,7 @@ function ntpFieldWarning(doc, spec, self) {
   }
 
   const first = self
-    ? (doc?.nodes || []).find(
+    ? doc.nodes.find(
         (node) =>
           node.kind === 'device' &&
           !node.device?.includedFrom &&
@@ -2856,7 +2848,7 @@ function ntpFieldWarning(doc, spec, self) {
     : self;
 
   if (first && first !== self) {
-    return `phenix uses only the first device with this label, ${goQuoted(first.device?.hostname ?? '')}. Thus phenix ignores the label here.`;
+    return `phēnix uses only the first device with this label, ${goQuoted(first.device.hostname ?? '')}, so the label is ignored here.`;
   }
 
   const value = labels[NTP_SERVER];
@@ -2928,7 +2920,7 @@ function interfaceWarnings(node, connected, networks) {
 
     const unnamed = !trimSpace(name);
     const shared = !unnamed && names.indexOf(name) !== names.lastIndexOf(name);
-    const subject = `interface ${labels[index]} of "${node.device.hostname}"`;
+    const subject = `interface ${labels[index]} of "${node.device.hostname ?? ''}"`;
     const warn = (code, message, extra = {}) =>
       warnings.push({ index, code, message, ...extra });
     const blocks = { blocksPublish: true };
@@ -2943,25 +2935,25 @@ function interfaceWarnings(node, connected, networks) {
       } else if (handle) {
         warn(
           missing,
-          `${subject} is not connected to a network and has no VLAN. Thus you cannot publish the interface. Connect it, or type a VLAN for it`,
+          `${subject} is not connected to a network and has no VLAN, which blocks publishing. Connect it, or enter a VLAN for it`,
           blocks,
         );
       } else if (unnamed) {
         warn(
           missing,
-          `${subject} has no name and no VLAN. Thus you cannot publish the interface. Name it. Then connect it, or type a VLAN for it`,
+          `${subject} has no name and no VLAN, which blocks publishing. Name it, then connect it or enter a VLAN for it`,
           blocks,
         );
       } else if (shared) {
         warn(
           missing,
-          `${subject} has no VLAN, and another interface has the same name. Thus you cannot connect or publish the interface. Rename it. Then connect it, or type a VLAN for it`,
+          `${subject} has no VLAN, and another interface has the same name, so it cannot be connected and blocks publishing. Rename it, then connect it or enter a VLAN for it`,
           blocks,
         );
       } else {
         warn(
           missing,
-          `${subject} has no VLAN and no connection point on the canvas. Thus you cannot publish the interface. Type a VLAN for it`,
+          `${subject} has no VLAN and no connection point on the canvas, which blocks publishing. Enter a VLAN for it`,
           blocks,
         );
       }
@@ -2981,7 +2973,7 @@ function interfaceWarnings(node, connected, networks) {
     } else if (cased) {
       warn(
         'interface.vlan.case-mismatch',
-        `${subject} is not connected on the canvas, and its VLAN "${vlan}" differs from network ${cased.name} only in case. phenix treats them as different VLANs. Thus publishing does not put the interface on network ${cased.name}`,
+        `${subject} is not connected on the canvas, and its VLAN "${vlan}" differs from network ${cased.name} only in case, so publishing does not put it on that network: phēnix treats them as different VLANs`,
       );
     } else {
       warn(
@@ -2999,7 +2991,7 @@ function networksByName(doc) {
   const exact = new Map();
   const folded = new Map();
 
-  for (const network of doc.networks || []) {
+  for (const network of doc.networks) {
     if (network?.name && !exact.has(network.name)) {
       exact.set(network.name, network);
     }
@@ -3160,14 +3152,14 @@ function connectionNetworks(doc) {
     }
   }
 
-  for (const network of doc?.networks || []) {
+  for (const network of doc.networks) {
     if (network && !networks.has(network.id)) {
       networks.set(network.id, network);
     }
   }
 
   for (const edge of doc?.edges || []) {
-    const ends = edge ? edgeEndpoints(doc, edge, (id) => nodes.get(id)) : null;
+    const ends = edgeEndpoints(doc, edge, (id) => nodes.get(id));
     const network =
       ends?.handleId && ends.device.device
         ? networks.get(ends.switchNode.switch?.networkId)
@@ -3214,7 +3206,7 @@ function publishedVLANs(node, interfaces, connected) {
   const vlans = interfaces.map((iface) => iface?.vlan);
 
   deviceHandles(node).forEach((handle) => {
-    const network = handle ? connected.get(handle.id) : undefined;
+    const network = connected.get(handle.id);
     const index = network ? specInterfaceIndex(interfaces, handle.name) : -1;
 
     if (index >= 0) {
@@ -3409,14 +3401,14 @@ function addressingWarnings(doc, issues) {
     );
   });
 
-  const networks = doc.networks || [];
+  const { networks } = doc;
 
   overlappingSubnets(networks).forEach(({ index, other }) => {
     issue(
       issues,
       'network.subnet.overlap',
       `networks[${index}].subnet`,
-      `subnet ${networks[index].subnet} of network ${goQuoted(networks[index].name)} overlaps subnet ${networks[other].subnet} of network ${goQuoted(networks[other].name)}. Thus a router cannot route between them. Ignore this warning for networks that never connect, such as isolated enclaves that reuse a subnet on purpose`,
+      `subnet ${networks[index].subnet} of network ${goQuoted(networks[index].name)} overlaps subnet ${networks[other].subnet} of network ${goQuoted(networks[other].name)}, so a router cannot route between them. Ignore this warning for networks that never connect, such as isolated enclaves that reuse a subnet on purpose`,
       'warning',
     );
   });
@@ -3459,9 +3451,7 @@ function doNotBoot(spec) {
 }
 
 function osPhrase(osType) {
-  return osType
-    ? `The os_type of the device is ${goQuoted(osType)}`
-    : 'The device has no os_type';
+  return osType ? `os_type ${goQuoted(osType)}` : 'no os_type';
 }
 
 function interfacesPhrase(labels) {
@@ -3479,7 +3469,7 @@ function interfaceByName(interfaces, name) {
 }
 
 function interfaceAddress(iface) {
-  return isPlainObject(iface) ? textOf(iface.address) : '';
+  return textOf(iface.address);
 }
 
 // A finding at a spec field of a device: field is its JSON Forms data path
@@ -3570,14 +3560,14 @@ function setupFindings(spec, hostname, at) {
     if (routing && lower === 'linux') {
       osFinding(
         'device.router-os.unsupported',
-        'phenix configures a router of os_type linux as vyatta, but phenix deprecated it.',
-        `device ${goQuoted(hostname)} is a ${deviceType} with os_type ${goQuoted(osType)}. phenix configures this os_type as vyatta, but phenix deprecated it for routers. Set hardware.os_type to vyatta, vyos or minirouter`,
+        'For a router, os_type linux is deprecated: phēnix configures it as vyatta.',
+        `device ${goQuoted(hostname)} is a ${deviceType} with os_type ${goQuoted(osType)}, which phēnix configures as vyatta but deprecates for routers. Set hardware.os_type to vyatta, vyos or minirouter`,
       );
     } else if (routing && !ROUTER_OS_TYPES.includes(lower)) {
       osFinding(
         'device.router-os.unsupported',
-        'phenix configures a router only when its os_type is vyatta, vyos or minirouter.',
-        `device ${goQuoted(hostname)} is a ${deviceType}, but phenix configures a router only when its os_type is vyatta, vyos or minirouter. ${osPhrase(osType)}. Thus phenix does not configure its routing or firewall. Set hardware.os_type to vyatta, vyos or minirouter`,
+        'phēnix configures a router only when its os_type is vyatta, vyos or minirouter.',
+        `device ${goQuoted(hostname)} is a ${deviceType} with ${osPhrase(osType)}, so phēnix does not configure its routing or firewall. Set hardware.os_type to vyatta, vyos or minirouter`,
       );
     } else if (
       !routing &&
@@ -3587,16 +3577,16 @@ function setupFindings(spec, hostname, at) {
     ) {
       osFinding(
         'device.interfaces.unconfigured',
-        'phenix writes no interface configuration for this os_type. Thus the static interfaces get no address from phenix.',
-        `device ${goQuoted(hostname)} has os_type ${goQuoted(osType)}, for which phenix writes no interface configuration. Thus phenix gives its static ${interfacesPhrase(staticLabels)} no address. Set hardware.os_type to linux, rhel, centos or windows, or set the addresses in its image`,
+        'phēnix writes no interface configuration for this os_type, so the static interfaces get no address.',
+        `device ${goQuoted(hostname)} has os_type ${goQuoted(osType)}, so phēnix writes no interface configuration and gives its static ${interfacesPhrase(staticLabels)} no address. Set hardware.os_type to linux, rhel, centos or windows, or set the addresses in its image`,
       );
     }
 
     if (osType !== 'linux' && serialLabels.length) {
       osFinding(
         'device.serial.unconfigured',
-        'phenix configures serial interfaces only when the os_type is exactly linux.',
-        `device ${goQuoted(hostname)} has serial ${interfacesPhrase(serialLabels)}, but phenix configures serial interfaces only on a device whose os_type is exactly "linux". ${osPhrase(osType)}. Set hardware.os_type to linux`,
+        'phēnix configures serial interfaces only when os_type is exactly linux.',
+        `device ${goQuoted(hostname)} has serial ${interfacesPhrase(serialLabels)} and ${osPhrase(osType)}, but phēnix configures serial interfaces only when os_type is exactly "linux". Set hardware.os_type to linux`,
       );
     }
   }
@@ -3628,8 +3618,8 @@ function injectionsFinding(spec, hostname, at) {
     return fieldFinding(at, `spec.general.snapshot`, {
       code: 'device.injections.unapplied',
       warning:
-        'Without a snapshot, phenix neither injects nor deletes the files of this device.',
-      issue: `device ${goQuoted(hostname)} has ${files}, but its general.snapshot is false. Thus phenix neither injects nor deletes its files. Set general.snapshot to true`,
+        'Without a snapshot, phēnix neither injects nor deletes the files of this device.',
+      issue: `device ${goQuoted(hostname)} has ${files}, but its general.snapshot is false, so phēnix neither injects nor deletes its files. Set general.snapshot to true`,
     });
   }
 
@@ -3646,8 +3636,8 @@ function injectionsFinding(spec, hostname, at) {
   return fieldFinding(at, 'spec.hardware.drives.0.inject_partition', {
     code: 'device.injections.unapplied',
     warning:
-      'With inject partition 0, phenix neither injects nor deletes the files of this device.',
-    issue: `device ${goQuoted(hostname)} has ${files}, but the inject_partition of its first drive is 0. Thus phenix neither injects nor deletes its files. Set hardware.drives[0].inject_partition to the partition that holds the file system`,
+      'With inject partition 0, phēnix neither injects nor deletes the files of this device.',
+    issue: `device ${goQuoted(hostname)} has ${files}, but the inject_partition of its first drive is 0, so phēnix neither injects nor deletes its files. Set hardware.drives[0].inject_partition to the partition that contains the file system`,
   });
 }
 
@@ -3677,8 +3667,8 @@ function ospfFindings(spec, hostname, at) {
           fieldFinding(at, `spec.network.interfaces.${index}.proto`, {
             code: 'device.ospf.missing',
             warning:
-              'The device has no network.ospf, which this proto needs. Thus the experiment fails to start.',
-            issue: `interface ${labels[index]} of ${goQuoted(hostname)} has proto ospf, but the device has no network.ospf. Thus phenix cannot write its router configuration. Thus the experiment fails to start. Add network.ospf to the device, or set the proto of the interface to static`,
+              'The device has no network.ospf, which this proto needs, so the experiment will not start.',
+            issue: `interface ${labels[index]} of ${goQuoted(hostname)} has proto ospf, but the device has no network.ospf, so the experiment will not start. Add network.ospf, or set the proto of the interface to static`,
             blocksPublish: true,
           }),
         ];
@@ -3709,8 +3699,8 @@ function minirouterOSPF(network, interfaces, labels, hostname, at) {
     return indexes.map((index) =>
       outside(
         index,
-        'The device has no network.ospf. Thus this interface is in no OSPF area.',
-        `interface ${labels[index]} of ${goQuoted(hostname)} has proto ospf, but the device has no network.ospf. Thus the interface is in no OSPF area. Add network.ospf with an area network that holds the address of the interface`,
+        'The device has no network.ospf, so this interface is in no OSPF area.',
+        `interface ${labels[index]} of ${goQuoted(hostname)} has proto ospf, but the device has no network.ospf, so the interface is in no OSPF area. Add network.ospf with an area network that contains the address of the interface`,
       ),
     );
   }
@@ -3720,8 +3710,8 @@ function minirouterOSPF(network, interfaces, labels, hostname, at) {
       fieldFinding(at, `spec.network.ospf`, {
         code: 'device.ospf.unused',
         warning:
-          'No interface of the device has proto ospf. Thus minirouter runs OSPF on no interface.',
-        issue: `device ${goQuoted(hostname)} has network.ospf, but none of its interfaces has proto ospf. Thus minirouter runs OSPF on no interface. Set the proto of the interfaces that must run OSPF to ospf, or remove network.ospf`,
+          'No interface of the device has proto ospf, so minirouter does not run OSPF.',
+        issue: `device ${goQuoted(hostname)} has network.ospf, but none of its interfaces has proto ospf, so minirouter does not run OSPF. Set the proto of the interfaces that must run OSPF to ospf, or remove network.ospf`,
       }),
     ];
   }
@@ -3760,8 +3750,8 @@ function minirouterOSPF(network, interfaces, labels, hostname, at) {
       findings.push(
         outside(
           index,
-          'This address is in no area network of the device. Thus the interface is in no OSPF area.',
-          `IP address ${formatIPv4(address)} of interface ${labels[index]} of ${goQuoted(hostname)} is in no area network of its network.ospf. Thus the interface is in no OSPF area. Add an area network that holds the address`,
+          'This address is in no area network of the device, so the interface is in no OSPF area.',
+          `interface ${labels[index]} of ${goQuoted(hostname)} has IP address ${formatIPv4(address)}, which is in no area network of network.ospf, so the interface is in no OSPF area. Add an area network that contains the address`,
         ),
       );
     }
@@ -3776,8 +3766,8 @@ function minirouterOSPF(network, interfaces, labels, hostname, at) {
           {
             code: 'device.ospf-network.unused',
             warning:
-              'No interface with proto ospf has an address in this network. Thus minirouter does not advertise the network.',
-            issue: `OSPF area network ${text} of ${goQuoted(hostname)} holds the address of no interface with proto ospf. Thus minirouter does not advertise the area network. Give an ospf interface of the device an address in the area network, or remove the area network`,
+              'No interface with proto ospf has an address in this network, so minirouter does not advertise it.',
+            issue: `OSPF area network ${text} of ${goQuoted(hostname)} contains the address of no interface with proto ospf, so minirouter does not advertise it. Give an ospf interface of the device an address in that network, or remove the area network`,
           },
         ),
       );
@@ -3835,8 +3825,8 @@ function annotationFindings(spec, hostname, at) {
     add(
       'device.default-apps.invalid',
       DEFAULT_APPS,
-      'phenix/default-apps: not true or false. Thus phenix runs its default apps. To disable them, type false without quotes.',
-      `the phenix/default-apps annotation of ${goQuoted(hostname)} is not true or false. Thus phenix runs its default apps on the device. To disable them, set the annotation to false, not the text "false"`,
+      'phenix/default-apps: not true or false, so phēnix runs its default apps. To disable them, enter false without quotes.',
+      `the phenix/default-apps annotation of ${goQuoted(hostname)} is not true or false, so phēnix runs its default apps on the device. To disable them, set the annotation to false, not the text "false"`,
     );
   }
 
@@ -3847,8 +3837,8 @@ function annotationFindings(spec, hostname, at) {
     add(
       'device.set-hostname.invalid',
       SET_HOSTNAME,
-      'phenix/startup-set-hostname: not true or false. Thus phenix sets the hostname. To skip it, type false without quotes.',
-      `the phenix/startup-set-hostname annotation of ${goQuoted(hostname)} is not true or false. Thus phenix sets the device's hostname. To skip setting it, set the annotation to false, not the text "false"`,
+      'phenix/startup-set-hostname: not true or false, so phēnix sets the hostname. To skip that, enter false without quotes.',
+      `the phenix/startup-set-hostname annotation of ${goQuoted(hostname)} is not true or false, so phēnix sets the hostname of the device. To skip that, set the annotation to false, not the text "false"`,
     );
   }
 
@@ -3863,8 +3853,8 @@ function enableSSHProblem(spec, hostname, value) {
 
   if (typeof value !== 'string') {
     return {
-      warning: 'not text. Thus phenix does not enable SSH.',
-      issue: `the vrouter/enable-ssh annotation of ${goQuoted(hostname)} is not text. Thus phenix does not enable SSH. ${fix}`,
+      warning: 'not text, so phēnix does not enable SSH.',
+      issue: `the vrouter/enable-ssh annotation of ${goQuoted(hostname)} is not text, so phēnix does not enable SSH. ${fix}`,
     };
   }
 
@@ -3877,8 +3867,8 @@ function enableSSHProblem(spec, hostname, value) {
 
   if (index < 0) {
     return {
-      warning: `${goQuoted(value)} is neither an IP address nor an interface of this device. Thus phenix does not enable SSH.`,
-      issue: `the vrouter/enable-ssh annotation of ${goQuoted(hostname)} is ${goQuoted(value)}, which is neither an IP address nor the name of an interface of the device. Thus phenix does not enable SSH. ${fix}`,
+      warning: `${goQuoted(value)} is neither an IP address nor an interface of this device, so phēnix does not enable SSH.`,
+      issue: `the vrouter/enable-ssh annotation of ${goQuoted(hostname)} is ${goQuoted(value)}, so phēnix does not enable SSH. ${fix}`,
     };
   }
 
@@ -3886,8 +3876,8 @@ function enableSSHProblem(spec, hostname, value) {
     const label = interfaceLabels(interfaces)[index];
 
     return {
-      warning: `interface ${label} has no IP address. Thus phenix does not enable SSH.`,
-      issue: `the vrouter/enable-ssh annotation of ${goQuoted(hostname)} names interface ${label}, which has no IP address. Thus phenix does not enable SSH. Give the interface an address, or name another interface`,
+      warning: `interface ${label} has no IP address, so phēnix does not enable SSH.`,
+      issue: `the vrouter/enable-ssh annotation of ${goQuoted(hostname)} names interface ${label}, which has no IP address, so phēnix does not enable SSH. Give the interface an address, or name another interface`,
     };
   }
 
@@ -3907,8 +3897,8 @@ function autotunnelProblems(hostname, value) {
     return [
       {
         warning:
-          'not a list. Thus phenix opens none of the tunnels. Type a list such as ["8080", "2222:22"].',
-        issue: `the phenix/startup-autotunnel annotation of ${goQuoted(hostname)} is not a list. Thus phenix opens none of its tunnels. Set the annotation to a list of texts such as "8080", "2222:22" or "9090:10.0.0.5:80"`,
+          'not a list, so phēnix opens none of the tunnels. Enter a list such as ["8080", "2222:22"].',
+        issue: `the phenix/startup-autotunnel annotation of ${goQuoted(hostname)} is not a list, so phēnix opens none of its tunnels. Set the annotation to a list of text such as "8080", "2222:22" or "9090:10.0.0.5:80"`,
       },
     ];
   }
@@ -3920,8 +3910,8 @@ function autotunnelProblems(hostname, value) {
   if (other >= 0) {
     return [
       {
-        warning: `entry ${other + 1} is not text. Thus phenix opens none of the tunnels.`,
-        issue: `entry ${other + 1} ${of} is not text. Thus phenix opens none of its tunnels. Write each tunnel as ${TUNNEL_FORMS}`,
+        warning: `entry ${other + 1} is not text, so phēnix opens none of the tunnels.`,
+        issue: `entry ${other + 1} ${of} is not text, so phēnix opens none of its tunnels. Write each tunnel as ${TUNNEL_FORMS}`,
       },
     ];
   }
@@ -3935,8 +3925,8 @@ function autotunnelProblems(hostname, value) {
 
     return [
       {
-        warning: `entry ${index + 1} is not ${TUNNEL_FORMS}. Thus phenix does not open that tunnel.`,
-        issue: `entry ${index + 1} ${of} is ${shown}, which is not ${TUNNEL_FORMS}. Thus phenix does not open that tunnel`,
+        warning: `entry ${index + 1} is not ${TUNNEL_FORMS}, so phēnix does not open that tunnel.`,
+        issue: `entry ${index + 1} ${of} is ${shown}, which is not ${TUNNEL_FORMS}, so phēnix does not open that tunnel`,
       },
     ];
   });
@@ -3993,8 +3983,8 @@ function drivesFindings(spec, hostname, at) {
     fieldFinding(at, `spec.hardware.drives`, {
       code: 'device.drives.none',
       warning:
-        'The device has no drive, which phenix needs to start it. Add a drive.',
-      issue: `device ${goQuoted(hostname)} has no drive, which phenix needs to start it. Add a drive to hardware.drives`,
+        'The device has no drive, which phēnix needs to start it. Add a drive.',
+      issue: `device ${goQuoted(hostname)} has no drive, which phēnix needs to start it. Add a drive to hardware.drives`,
       blocksPublish: true,
     }),
   ];
@@ -4032,7 +4022,7 @@ function ntpFindings(doc, connections) {
       finding(
         other,
         'device.ntp-server.ignored',
-        `device ${goQuoted(other.node.device.hostname ?? '')} has the ntp-server label, but phenix uses only the first device with it, ${goQuoted(hostname)}`,
+        `device ${goQuoted(other.node.device.hostname ?? '')} has the ntp-server label, but phēnix uses only the first device with it, ${goQuoted(hostname)}`,
       ),
     );
   const problem =
@@ -4065,7 +4055,7 @@ function ntpFindings(doc, connections) {
       finding(
         first,
         'device.ntp-server.no-mgmt',
-        `routers take their NTP server address from an interface of ${goQuoted(hostname)} on VLAN mgmt, but the device has no such interface. Thus phenix gives the routers no NTP server, unless an ntp app of the scenario names one. Connect an interface of ${goQuoted(hostname)} to a network named mgmt`,
+        `routers take their NTP server address from an interface of ${goQuoted(hostname)} on VLAN mgmt, but the device has none, so the routers get no NTP server unless an ntp app of the scenario names one. Connect an interface of ${goQuoted(hostname)} to a network named mgmt`,
       ),
     );
   }
@@ -4081,8 +4071,8 @@ function ntpLabelProblem(spec, hostname, value) {
 
   if (index < 0) {
     return {
-      warning: `${goQuoted(value)} names no interface of this device. Thus the experiment fails to start.`,
-      issue: `the ntp-server label of ${goQuoted(hostname)} is ${goQuoted(value)}, which names no interface of the device. Thus the experiment fails to start. Set the label to the name of an interface with an IP address`,
+      warning: `${goQuoted(value)} names no interface of this device, so the experiment will not start.`,
+      issue: `the ntp-server label of ${goQuoted(hostname)} is ${goQuoted(value)}, which names no interface of the device, so the experiment will not start. Set the label to the name of an interface with an IP address`,
     };
   }
 
@@ -4090,8 +4080,8 @@ function ntpLabelProblem(spec, hostname, value) {
     const label = interfaceLabels(interfaces)[index];
 
     return {
-      warning: `interface ${label} has no IP address. Thus the experiment fails to start.`,
-      issue: `the ntp-server label of ${goQuoted(hostname)} names interface ${label}, which has no IP address. Thus the experiment fails to start. Give the interface an address, or name another interface`,
+      warning: `interface ${label} has no IP address, so the experiment will not start.`,
+      issue: `the ntp-server label of ${goQuoted(hostname)} names interface ${label}, which has no IP address, so the experiment will not start. Give the interface an address, or name another interface`,
     };
   }
 
@@ -4115,7 +4105,8 @@ function collectWarnings(doc, issues, context) {
       return;
     }
 
-    const named = hostnameFinding(node.device?.hostname, node.device?.spec);
+    const hostname = node.device?.hostname ?? '';
+    const named = hostnameFinding(hostname, node.device?.spec);
 
     if (named) {
       issue(
@@ -4130,30 +4121,20 @@ function collectWarnings(doc, issues, context) {
       );
     }
 
-    specFindings(node.device?.spec, node.device?.hostname, context).forEach(
-      (finding) => {
-        issue(
-          issues,
-          finding.code,
-          `nodes[${index}].${finding.path}`,
-          finding.issue,
-          'warning',
-          { field: finding.field },
-        );
-      },
-    );
+    specFindings(node.device?.spec, hostname, context).forEach((finding) => {
+      issue(
+        issues,
+        finding.code,
+        `nodes[${index}].${finding.path}`,
+        finding.issue,
+        'warning',
+        { field: finding.field },
+      );
+    });
 
     [
-      ...rulesetFindings(
-        node.device?.spec,
-        node.device?.hostname ?? '',
-        `nodes[${index}]`,
-      ),
-      ...deviceSetupFindings(
-        node.device?.spec,
-        node.device?.hostname ?? '',
-        `nodes[${index}]`,
-      ),
+      ...rulesetFindings(node.device?.spec, hostname, `nodes[${index}]`),
+      ...deviceSetupFindings(node.device?.spec, hostname, `nodes[${index}]`),
     ].forEach((finding) => {
       issue(issues, finding.code, finding.path, finding.issue, 'warning', {
         field: finding.field,
@@ -4166,7 +4147,7 @@ function collectWarnings(doc, issues, context) {
         issues,
         'device.interfaces.none',
         `nodes[${index}]`,
-        `device "${node.device?.hostname}" has no interfaces`,
+        `device "${hostname}" has no interfaces`,
         'warning',
         { field: `spec.network.interfaces` },
       );
@@ -4211,7 +4192,7 @@ function collectWarnings(doc, issues, context) {
       issues,
       shared.code,
       `nodes[${devices[shared.device].index}].device.spec.network.interfaces[${shared.index}].${shared.field}`,
-      `${shared.name} ${shared.text} of interface ${shared.label} of "${shared.hostname}"${shared.network} is also the address of ${otherUsers(shared)}`,
+      `interface ${shared.label} of "${shared.hostname}" has ${shared.name} ${shared.text}${shared.network}, the same as ${otherUsers(shared)}`,
       'warning',
       {
         blocksPublish: true,
@@ -4230,7 +4211,7 @@ function collectWarnings(doc, issues, context) {
 
   // Deleting the last switch of a network removes the network too, unless
   // something still uses it (see dropUnusedNetworks in model.js).
-  (doc.networks || []).forEach((network, index) => {
+  doc.networks.forEach((network, index) => {
     if (!switched.has(network.id)) {
       issue(
         issues,

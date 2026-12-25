@@ -4,7 +4,7 @@
   kind waits (see heldCommit).
 -->
 <template>
-  <div v-if="control.visible" class="one-of">
+  <div class="one-of">
     <inspector-field
       :control="control"
       :ids="ids"
@@ -53,8 +53,8 @@
     <builder-confirm
       v-if="pending !== undefined"
       :id="`${ids.input}-switch`"
-      :title="`Switch ${fieldName} to ${pendingLabel}?`"
-      :message="`This change clears the ${fieldName} values that you entered.`"
+      :title="`Switch ${fieldName} to ${branches[pending].label}?`"
+      message="This will clear the values that you entered for the current kind."
       confirm-label="Switch and clear"
       cancel-label="Keep current value"
       @cancel="close"
@@ -105,11 +105,11 @@
   const pending = ref(undefined);
   const picker = ref();
 
-  const fieldName = computed(() => control.value.label || 'this field');
+  const fieldName = computed(() => control.value.label || 'This Field');
 
   const branches = computed(() =>
     createCombinatorRenderInfos(
-      control.value.schema.oneOf || [],
+      control.value.schema.oneOf,
       control.value.rootSchema,
       'oneOf',
       control.value.uischema,
@@ -152,10 +152,6 @@
       }
     },
     { flush: 'post' },
-  );
-
-  const pendingLabel = computed(
-    () => branches.value[pending.value]?.label || '',
   );
 
   const branchUiSchema = computed(() => {
@@ -210,7 +206,7 @@
   // the switch is confirmed. Returns whether it asked.
   function ask(index) {
     if (picker.value) {
-      picker.value.value = String(selectedIndex.value ?? '');
+      picker.value.value = String(selectedIndex.value);
     }
 
     if (index === selectedIndex.value || pending.value !== undefined) {
@@ -233,14 +229,11 @@
   function confirm() {
     const branch = branches.value[pending.value];
 
-    if (branch) {
-      handleChange(
-        control.value.path,
-        createDefaultValue(branch.schema, control.value.rootSchema),
-      );
-      selectedIndex.value = pending.value;
-    }
-
+    handleChange(
+      control.value.path,
+      createDefaultValue(branch.schema, control.value.rootSchema),
+    );
+    selectedIndex.value = pending.value;
     close();
   }
 </script>

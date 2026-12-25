@@ -2,6 +2,7 @@ package builder
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -65,7 +66,7 @@ func parseDocument(data []byte) (*builder.Document, error) {
 func encodeDocument(doc *builder.Document) ([]byte, error) {
 	canonical, err := builder.Encode(doc)
 	if err != nil {
-		return nil, newValidationCause("document", "phenix cannot encode it in canonical form", err)
+		return nil, newValidationCause("document", "cannot be encoded in canonical form", err)
 	}
 
 	if int64(len(canonical)) > MaxDocumentBytes {
@@ -88,15 +89,25 @@ func parseStored(kind, id string, data []byte) (*builder.Document, error) {
 	return doc, nil
 }
 
+// parseTitled is [parseDocument] for the document of a draft. It also returns
+// the title to record for it (see [documentTitle]).
+func parseTitled(data []byte, fallback string) (*builder.Document, string, error) {
+	doc, err := parseDocument(data)
+	if err != nil {
+		return nil, "", err
+	}
+
+	title, err := documentTitle(doc, fallback)
+
+	return doc, title, err
+}
+
 // documentTitle returns the title to record for a document. It prefers the
 // name of the document, so a rename in the builder updates draft metadata. It
 // validates the title and never truncates it. Thus a caller learns that its
 // document name is unusable, and no different title is silently stored.
 func documentTitle(doc *builder.Document, fallback string) (string, error) {
-	title := fallback
-	if doc != nil && doc.Metadata.Name != "" {
-		title = doc.Metadata.Name
-	}
+	title := cmp.Or(doc.Metadata.Name, fallback)
 
 	if err := validateText("title", title, MaxTitleLength, false); err != nil {
 		return "", err

@@ -118,8 +118,8 @@ const EDGE_COLUMNS = [
 
 // --- values ------------------------------------------------------------------
 
-// A label or kind is an xsd:token: no leading, trailing or repeated spaces.
-function token(value) {
+/** One line of text, as an xsd:token: no leading, trailing or repeated spaces. */
+export function token(value) {
   return String(value ?? '')
     .replace(NOT_XML, '')
     .replace(/\s+/g, ' ')
@@ -184,9 +184,9 @@ function textOrNothing(items) {
 }
 
 function cidr(iface) {
-  const mask = integer(iface?.mask);
+  const mask = integer(iface.mask);
 
-  return present(iface?.address) && mask >= 0 && mask <= 128
+  return present(iface.address) && mask >= 0 && mask <= 128
     ? `${iface.address}/${mask}`
     : undefined;
 }
@@ -250,9 +250,7 @@ function annotationValue(value, type) {
     return typeof value === 'string' ? value : JSON.stringify(value);
   }
 
-  return typeof value === 'number' && !Number.isFinite(value)
-    ? undefined
-    : String(value);
+  return String(value);
 }
 
 // A key in the form that a column id accepts: its letters, digits, _ and -,
@@ -296,7 +294,7 @@ function specColumns(devices) {
   const annotations = new Map();
 
   for (const node of devices) {
-    const spec = node.device?.spec || {};
+    const { spec } = node.device;
 
     for (const key of Object.keys(spec.labels || {})) {
       labels.add(key);
@@ -367,8 +365,8 @@ function vizPosition(node) {
   const size = sizeOf(node);
 
   return {
-    x: decimal((node.position?.x ?? 0) + size.width / 2),
-    y: decimal(-((node.position?.y ?? 0) + size.height / 2)),
+    x: decimal(node.position.x + size.width / 2),
+    y: decimal(-(node.position.y + size.height / 2)),
     z: '0',
   };
 }
@@ -384,17 +382,13 @@ function attvalues(values, used) {
     used.add(id);
   }
 
-  return rows.length
-    ? [
-        element(
-          'attvalues',
-          {},
-          rows.map(([id, value]) =>
-            element('attvalue', { for: id, value: String(value) }),
-          ),
-        ),
-      ]
-    : [];
+  return element(
+    'attvalues',
+    {},
+    rows.map(([id, value]) =>
+      element('attvalue', { for: id, value: String(value) }),
+    ),
+  );
 }
 
 // The columns of one class, those something has a value for or that have a
@@ -421,12 +415,12 @@ function staticColumn([id, title, type, fallback]) {
   return { id, title, type, default: fallback };
 }
 
-function deviceLook(device, layerColor = '') {
-  const spec = device?.spec;
+function deviceLook(device, layerColor) {
+  const { spec } = device;
   const look =
-    spec?.external === true
+    spec.external === true
       ? DEVICE_LOOKS.external
-      : DEVICE_LOOKS[spec?.type] || DEVICE_LOOKS.device;
+      : DEVICE_LOOKS[spec.type] || DEVICE_LOOKS.device;
   const chosen = nodeColors(device, layerColor);
 
   return {
@@ -471,8 +465,8 @@ function appsByHost(contents) {
 // publishing writes it (`networkOf`). Its scenario apps are known only with
 // `hostApps` (see appsByHost).
 function deviceValues(node, columns, networkOf, hostApps) {
-  const spec = node.device?.spec || {};
-  const general = spec.general || {};
+  const { spec } = node.device;
+  const { general } = spec;
   const hardware = spec.hardware || {};
   const network = spec.network || {};
   const interfaces = specInterfaces(node).filter(Boolean);
@@ -486,12 +480,12 @@ function deviceValues(node, columns, networkOf, hostApps) {
     (iface) => networkOf(node, iface.name) ?? iface.vlan,
   );
   const names = interfaces.map((iface) => iface.name);
-  const apps = hostApps?.get(node.device?.hostname) || {
+  const apps = hostApps?.get(node.device.hostname) || {
     apps: [],
     disabled: [],
   };
   const values = {
-    hostname: node.device?.hostname,
+    hostname: node.device.hostname,
     description: general.description,
     device_type: spec.type,
     vm_type: general.vm_type,
@@ -506,8 +500,8 @@ function deviceValues(node, columns, networkOf, hostApps) {
     do_not_boot:
       typeof general.do_not_boot === 'boolean' ? general.do_not_boot : null,
     external: spec.external === true ? true : null,
-    icon: node.device?.iconKey,
-    included_from: node.device?.includedFrom,
+    icon: node.device.iconKey,
+    included_from: node.device.includedFrom,
     interfaces: listOrNothing(names),
     interfaces_text: textOrNothing(names),
     interface_count: interfaces.length,
@@ -555,32 +549,30 @@ function deviceValues(node, columns, networkOf, hostApps) {
 }
 
 // The edge's own values: those of the interface it connects.
-function edgeValues(device, iface, handle, network) {
-  const mask = integer(iface?.mask);
-
+function edgeValues(device, iface, network) {
   return {
-    device: device.device?.hostname,
-    network: network?.name,
-    vlan_alias: integer(network?.alias),
-    interface: iface?.name ?? handle?.name,
-    interface_type: iface?.type,
-    proto: iface?.proto,
-    ip_address: iface?.address,
-    mask: present(iface?.address) ? mask : undefined,
+    device: device.device.hostname,
+    network: network.name,
+    vlan_alias: integer(network.alias),
+    interface: iface.name,
+    interface_type: iface.type,
+    proto: iface.proto,
+    ip_address: iface.address,
+    mask: present(iface.address) ? integer(iface.mask) : undefined,
     cidr: cidr(iface),
-    gateway: iface?.gateway,
-    mac: iface?.mac,
-    mtu: positive(iface?.mtu),
-    driver: iface?.driver,
-    bridge: iface?.bridge,
-    dns: listOrNothing(Array.isArray(iface?.dns) ? iface.dns : []),
-    ruleset_in: iface?.ruleset_in,
-    ruleset_out: iface?.ruleset_out,
-    udp_port: positive(iface?.udp_port),
-    baud_rate: positive(iface?.baud_rate),
-    serial_device: iface?.device,
-    qinq: iface?.qinq === true ? true : null,
-    autostart: iface?.autostart === true ? true : null,
+    gateway: iface.gateway,
+    mac: iface.mac,
+    mtu: positive(iface.mtu),
+    driver: iface.driver,
+    bridge: iface.bridge,
+    dns: listOrNothing([iface.dns].flat()),
+    ruleset_in: iface.ruleset_in,
+    ruleset_out: iface.ruleset_out,
+    udp_port: positive(iface.udp_port),
+    baud_rate: positive(iface.baud_rate),
+    serial_device: iface.device,
+    qinq: iface.qinq === true ? true : null,
+    autostart: iface.autostart === true ? true : null,
   };
 }
 
@@ -595,42 +587,33 @@ function groupPath(node, byId) {
     parent = byId.get(parent.parentId)
   ) {
     seen.add(parent.id);
-
-    if (parent.kind === 'group') {
-      path.unshift(nodeLabel(parent));
-    }
+    path.unshift(nodeLabel(parent));
   }
 
   return path;
 }
 
 // A connection as a device, one of its interfaces and a switch, whichever end
-// is which. null for a connection that is not of this form.
+// is which.
 function connectionEnds(edge, byId) {
   const source = byId.get(edge.sourceNodeId);
   const target = byId.get(edge.targetNodeId);
 
-  if (source?.kind === 'device' && target?.kind === 'switch') {
-    return { device: source, handleId: edge.sourceHandleId, sw: target };
-  }
-
-  if (source?.kind === 'switch' && target?.kind === 'device') {
-    return { device: target, handleId: edge.targetHandleId, sw: source };
-  }
-
-  return null;
+  return source.kind === 'device'
+    ? { device: source, handleId: edge.sourceHandleId, sw: target }
+    : { device: target, handleId: edge.targetHandleId, sw: source };
 }
 
 // Each network's node, by network id: the network's first switch, with the
 // color and dash pattern its connections are drawn in.
 function networkHubs(doc) {
   const networks = new Map(
-    (doc?.networks || []).map((network) => [network.id, network]),
+    doc.networks.map((network) => [network.id, network]),
   );
   const hubs = new Map();
 
-  for (const node of doc?.nodes || []) {
-    const networkId = node.kind === 'switch' ? node.switch?.networkId : '';
+  for (const node of doc.nodes) {
+    const networkId = node.kind === 'switch' ? node.switch.networkId : '';
 
     if (networkId && !hubs.has(networkId)) {
       const network = networks.get(networkId);
@@ -641,7 +624,7 @@ function networkHubs(doc) {
         network,
         pattern: style.pattern,
         color:
-          vizColor(network?.color) ||
+          vizColor(network.color) ||
           vizColor(DEFAULT_NETWORK_COLORS[style.token]),
         attached: 0,
       });
@@ -652,29 +635,16 @@ function networkHubs(doc) {
 }
 
 // The connections between a device and a network, each with the device's
-// interface and a unique id.
+// interface.
 function connectionsOf(doc, byId, hubs) {
   const connections = [];
-  const ids = new Set();
 
-  for (const edge of doc?.edges || []) {
+  for (const edge of doc.edges) {
     const ends = connectionEnds(edge, byId);
-    const hub = ends && hubs.get(ends.sw.switch?.networkId);
+    const hub = hubs.get(ends.sw.switch.networkId);
 
-    if (!hub) {
-      continue;
-    }
-
-    let id = String(edge.id);
-
-    for (let n = 2; ids.has(id); n += 1) {
-      id = `${edge.id} (${n})`;
-    }
-
-    ids.add(id);
     hub.attached += 1;
     connections.push({
-      id,
       edge,
       hub,
       device: ends.device,
@@ -711,10 +681,10 @@ function assignKinds(connections) {
     const used = new Set();
 
     for (const connection of pair.length > 1 ? pair : []) {
-      let kind = token(connection.handle?.name);
+      let kind = token(connection.handle.name);
 
       if (!kind || used.has(kind)) {
-        kind = `#${(connection.handle?.index ?? 0) + 1}`;
+        kind = `#${(connection.handle.index ?? 0) + 1}`;
       }
 
       for (let n = 2, base = kind; used.has(kind); n += 1) {
@@ -736,29 +706,29 @@ function nodeElement(node, context) {
   let look;
 
   if (node.kind === 'device') {
-    label = node.device?.hostname || nodeLabel(node);
+    label = node.device.hostname || nodeLabel(node);
     values = {
       kind: 'device',
       ...deviceValues(node, columns, networkOf, hostApps),
     };
     look = deviceLook(node.device, layerOutlineColor(doc, node));
   } else if (node.kind === 'switch') {
-    const hub = hubs.get(node.switch?.networkId);
+    const hub = hubs.get(node.switch.networkId);
 
-    if (hub?.node !== node) {
+    if (hub.node !== node) {
       return null;
     }
 
-    const name = hub.network?.name;
+    const { name, description, alias } = hub.network;
 
     label = name || nodeLabel(node);
     values = {
       kind: 'switch',
-      description: hub.network?.description,
+      description,
       vlans: listOrNothing([name]),
       vlans_text: name,
       network: name,
-      vlan_alias: integer(hub.network?.alias),
+      vlan_alias: integer(alias),
       attached_interfaces: hub.attached,
     };
     look = { color: hub.color, shape: 'square' };
@@ -775,7 +745,7 @@ function nodeElement(node, context) {
     'node',
     { id: String(node.id), label: token(label) || undefined },
     [
-      ...attvalues(values, used),
+      attvalues(values, used),
       look.color && element('viz:color', look.color),
       element('viz:position', vizPosition(node)),
       element('viz:size', { value: String(NODE_SIZE) }),
@@ -787,29 +757,29 @@ function nodeElement(node, context) {
 // A connection's <edge>, labelled with its own label, or its interface's
 // name and address.
 function edgeElement(connection, used) {
-  const { edge, hub, device, handle, iface } = connection;
-  const name = iface?.name ?? handle?.name;
+  const { edge, hub, device, iface } = connection;
   const label =
-    token(edge.label) || token([name, cidr(iface)].filter(present).join(' '));
+    token(edge.label) ||
+    token([iface.name, cidr(iface)].filter(present).join(' '));
   const color = vizColor(edge.color) || hub.color;
 
   return element(
     'edge',
     {
-      id: connection.id,
+      id: String(edge.id),
       source: String(device.id),
       target: String(hub.node.id),
       label: label || undefined,
       kind: connection.kind,
     },
     [
-      ...attvalues(edgeValues(device, iface, handle, hub.network), used),
+      attvalues(edgeValues(device, iface, hub.network), used),
       color && element('viz:color', color),
       element('viz:shape', {
         value:
           EDGE_SHAPES[
             LINE_STYLES.includes(edge.lineStyle) ? edge.lineStyle : hub.pattern
-          ] || 'solid',
+          ],
       }),
     ].filter(Boolean),
   );
@@ -825,16 +795,16 @@ export function lastModified({ changedAt, doc, updated } = {}) {
 
 // YYYY-MM-DD of the day `value` falls on here, or of today when it is no
 // date.
-function day(value, now) {
+function day(value) {
   const date = new Date(value ?? NaN);
-  const when = Number.isNaN(date.getTime()) ? now() : date;
+  const when = Number.isNaN(date.getTime()) ? new Date() : date;
   const pad = (number) => String(number).padStart(2, '0');
 
   return `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`;
 }
 
 function metaElement(doc, lastChange) {
-  const source = doc?.source || {};
+  const source = doc.source || {};
   const keywords = distinct([
     'phenix',
     'Builder',
@@ -843,7 +813,7 @@ function metaElement(doc, lastChange) {
     source.topology,
     ...documentScenarios(doc),
   ]);
-  const description = doc?.metadata?.description || doc?.metadata?.name;
+  const description = doc.metadata.description || doc.metadata.name;
 
   return element('meta', { lastmodifieddate: lastChange }, [
     element('creator', {}, ['phēnix Builder']),
@@ -856,10 +826,9 @@ function metaElement(doc, lastChange) {
  * The diagram as a GEXF 1.3 graph. The same document and options always give
  * the same file. Scenario apps are listed only when `scenarios` is given.
  */
-export function toGEXF(doc, options = {}) {
-  const { modified, now = () => new Date() } = options;
-  const hostApps = appsByHost(options.scenarios);
-  const nodes = doc?.nodes || [];
+export function toGEXF(doc, { modified, scenarios }) {
+  const hostApps = appsByHost(scenarios);
+  const { nodes } = doc;
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const hubs = networkHubs(doc);
   const devices = nodes.filter((node) => node.kind === 'device');
@@ -867,8 +836,8 @@ export function toGEXF(doc, options = {}) {
   const connections = connectionsOf(doc, byId, hubs);
   const connected = new Map(
     connections.map(({ device, handle, hub }) => [
-      `${device.id}\n${handle?.name}`,
-      hub.network?.name,
+      `${device.id}\n${handle.name}`,
+      hub.network.name,
     ]),
   );
   const networkOf = (node, name) => connected.get(`${node.id}\n${name}`);
@@ -900,7 +869,7 @@ export function toGEXF(doc, options = {}) {
       version: '1.3',
     },
     [
-      metaElement(doc, day(modified, now)),
+      metaElement(doc, day(modified)),
       element(
         'graph',
         { mode: 'static', defaultedgetype: 'undirected', idtype: 'string' },

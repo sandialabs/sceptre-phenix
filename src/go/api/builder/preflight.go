@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"phenix/types/builder"
+	v1 "phenix/types/version/v1"
 )
 
 // PreflightCheck names one of the preflight checks that can run on the
@@ -251,25 +252,20 @@ func RunPreflight(
 
 	group.Wait()
 
-	report := PreflightReport{
-		Checks:      results,
-		Passed:      []PreflightCheck{},
-		Failed:      []PreflightCheck{},
-		Unavailable: []PreflightCheck{},
+	named := map[PreflightStatus][]PreflightCheck{
+		PreflightPassed: {}, PreflightFailed: {}, PreflightUnavailable: {},
 	}
 
 	for _, result := range results {
-		switch result.Status {
-		case PreflightPassed:
-			report.Passed = append(report.Passed, result.Name)
-		case PreflightFailed:
-			report.Failed = append(report.Failed, result.Name)
-		case PreflightUnavailable:
-			report.Unavailable = append(report.Unavailable, result.Name)
-		}
+		named[result.Status] = append(named[result.Status], result.Name)
 	}
 
-	return report
+	return PreflightReport{
+		Checks:      results,
+		Passed:      named[PreflightPassed],
+		Failed:      named[PreflightFailed],
+		Unavailable: named[PreflightUnavailable],
+	}
 }
 
 // runPreflightCheck makes one check, and reports it unavailable when it takes
@@ -363,7 +359,7 @@ func unavailableReason(what string, err error) string {
 		return unavailable.Reason
 	}
 
-	return fmt.Sprintf("the server cannot read %s: %v", what, err)
+	return fmt.Sprintf("the server could not read %s: %v", what, err)
 }
 
 // preflightDevice is a device of the document that phenix starts, as a VM or a
@@ -778,9 +774,9 @@ func networkCheck(ctx context.Context, doc *builder.Document, experiment string,
 }
 
 // vlanRangeIssues compares the VLANs the devices of the document use, and the
-// VLAN aliases of its networks, with the VLAN range of the experiment. phenix
-// applies the range only when both of its ends are set. It returns the issues
-// and the part of the summary that says what was compared.
+// VLAN aliases of its networks, with the VLAN range of the experiment (see
+// [v1.VLANSpec.Range]). It returns the issues and the part of the summary that
+// says what was compared.
 func vlanRangeIssues(
 	doc *builder.Document,
 	vlans []string,
@@ -789,19 +785,19 @@ func vlanRangeIssues(
 ) ([]builder.Issue, string) {
 	used := plural(len(vlans), "VLAN", "VLANs")
 
-	if settings.VLANMin <= 0 || settings.VLANMax <= 0 {
+	low, high, ok := v1.VLANSpec{AliasesF: nil, MinF: settings.VLANMin, MaxF: settings.VLANMax}.Range()
+	if !ok {
 		return nil, fmt.Sprintf("the diagram's devices use %s. Experiment %s sets no VLAN range", used, experiment)
 	}
 
 	var (
-		low, high = settings.VLANMin, settings.VLANMax
-		size      = max(high-low+1, 0)
-		issues    []builder.Issue
+		size   = max(high-low+1, 0)
+		issues []builder.Issue
 	)
 
 	if len(vlans) > size {
 		issues = append(issues, builder.NewIssue(builder.CodePreflightNetworkVLANRange, "", fmt.Sprintf(
-			"the diagram's devices use %s, and experiment %s's VLAN range %d to %d holds %s",
+			"the diagram's devices use %s, and experiment %s's VLAN range %d to %d has %s",
 			used, experiment, low, high, plural(size, "VLAN", "VLANs"),
 		)))
 	}
@@ -886,7 +882,7 @@ func aliasesInUse(
 
 	part := "the check compared " + plural(aliased, "VLAN alias", "VLAN aliases") + " with running experiments"
 	if used.Hidden {
-		part += ". The check did not compare running experiments that your role may not list"
+		part += ". The check did not compare running experiments that your role cannot list"
 	}
 
 	return issues, []string{part}, nil
@@ -903,14 +899,14 @@ func wantedBridges(
 ) map[string]*preflightBridgeUse {
 	wanted := make(map[string]*preflightBridgeUse, len(uses))
 
+	if _, used := uses[""]; used && known {
+		wanted[defaultBridge] = nil
+	}
+
+	// An interface can also name the default bridge.
 	for name, use := range uses {
-		switch {
-		case name != "":
+		if name != "" {
 			wanted[name] = use
-		case known:
-			if _, ok := wanted[defaultBridge]; !ok {
-				wanted[defaultBridge] = nil
-			}
 		}
 	}
 

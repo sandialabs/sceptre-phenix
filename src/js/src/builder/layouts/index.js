@@ -30,35 +30,35 @@ export const LAYOUT_ALGORITHMS = Object.freeze([
     label: 'Network cards',
     summary: 'A card per network, on a grid',
     description:
-      'A card per network, its devices in a column grouped by name with the switch at their head, and the cards on a grid.',
+      'One card for each network, with its devices grouped by name in columns beside the switch. The cards are on a grid.',
   },
   {
     id: 'elk',
     label: 'ELK layered',
     summary: 'Clusters by network, left to right',
     description:
-      'Clusters each network’s switch with its devices, a device on several networks in its smallest one, and runs connections left to right between the clusters.',
+      'Each network’s switch is clustered with its devices, and connections run left to right between the clusters. A device on several networks goes in its smallest one.',
   },
   {
     id: 'tiers',
     label: 'By layer',
     summary: 'Diagram layers, top to bottom',
     description:
-      'ELK layered from top to bottom: each node at its layer, the highest layer ID at the top. A node without a layer takes the layer of the nearest node that has one. Without any, firewalls and routers go above switches, and switches above other devices.',
+      'Each node is at its layer, with the highest layer ID at the top. A node without a layer takes the layer of the nearest node that has one. When no node has a layer, firewalls and routers go above switches, and switches above other devices.',
   },
   {
     id: 'dagre',
     label: 'Dagre',
     summary: 'Networks in layers, left to right',
     description:
-      'Dagre from left to right: each network’s devices in a column beside their switch, and the networks in layers along the connections between them. A tall layer wraps into more columns.',
+      'Each network’s devices are in a column beside their switch, and the networks are in layers from left to right, along the connections between them. A tall layer wraps into more columns.',
   },
   {
     id: 'standard',
     label: 'Standard',
     summary: 'Devices above switches, top to bottom',
     description:
-      'The Builder’s original Auto layout: dagre from top to bottom, every device in a row above the switches.',
+      'The original Builder layout: Dagre from top to bottom, with every device in a row above the switches.',
   },
 ]);
 
@@ -108,7 +108,7 @@ const LAYOUTS = {
  */
 export async function runLayout(id, doc, options = {}) {
   const run = LAYOUTS[layoutAlgorithm(id) ? id : DEFAULT_LAYOUT_ALGORITHM];
-  const nodes = doc?.nodes || [];
+  const { nodes } = doc;
   const drawings = nodes.filter((node) => DRAWING_KINDS.includes(node.kind));
 
   if (drawings.length === 0) {
@@ -165,7 +165,7 @@ function groupDepth(node, byId) {
  * never moves, and sizes stay on the grid. Changes `sizes` in place.
  */
 function growAroundDrawings(nodes, byId, positions, sizes) {
-  const at = (node) => positions[node.id] || node.position;
+  const at = (node) => positions[node.id];
   const boxOf = (node) => sizes[node.id] || sizeOf(node);
   const groups = nodes
     .filter((node) => node.kind === 'group')
@@ -178,10 +178,6 @@ function growAroundDrawings(nodes, byId, positions, sizes) {
         node.parentId === group.id &&
         (DRAWING_KINDS.includes(node.kind) || grown.has(node.id)),
     );
-
-    if (members.length === 0) {
-      continue;
-    }
 
     const origin = at(group);
     const size = boxOf(group);

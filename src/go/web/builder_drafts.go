@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -346,7 +347,7 @@ func builderDraftCreateError(err error) error {
 
 	if errors.As(err, &full) {
 		return weberror.NewWebError(
-			nil, "the server holds %d drafts, the most it can hold. Delete drafts, or run Clean up in the Builder settings",
+			nil, "the server can have at most %d drafts. Delete drafts, or select Clean up in Builder Settings",
 			full.Limit,
 		).SetStatus(http.StatusRequestEntityTooLarge).WithCode(weberror.Code(bdoc.CodeDraftLimit))
 	}
@@ -419,9 +420,9 @@ func (b *builderAPI) getDraft(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	snapshot, err := b.drafts.GetCurrentDocument(r.Context(), meta.ID)
+	snapshot, _, err := b.currentDocument(r.Context(), meta.ID)
 	if err != nil {
-		return builderWebError(err, "unable to get the current document of Builder draft %s", meta.ID)
+		return err
 	}
 
 	response := b.draftResponse(actor, meta)
@@ -429,6 +430,23 @@ func (b *builderAPI) getDraft(w http.ResponseWriter, r *http.Request) error {
 	response.History = builderSnapshotHistory(meta)
 
 	return builderWriteJSON(w, http.StatusOK, meta.ETag(), response)
+}
+
+// currentDocument returns the snapshot that the cursor of a draft points at,
+// and the document it holds.
+func (b *builderAPI) currentDocument(ctx context.Context, draftID string) (*bapi.Snapshot, *bdoc.Document, error) {
+	var document *bdoc.Document
+
+	snapshot, err := b.drafts.GetCurrentDocument(ctx, draftID)
+	if err == nil {
+		document, err = snapshot.Decode()
+	}
+
+	if err != nil {
+		return nil, nil, builderWebError(err, "unable to get the current document of Builder draft %s", draftID)
+	}
+
+	return snapshot, document, nil
 }
 
 // deleteDraft - DELETE /builder/drafts/{draft}.
@@ -512,10 +530,8 @@ func (b *builderAPI) getSnapshot(w http.ResponseWriter, r *http.Request) error {
 		return builderWebError(err, "unable to get snapshot %s of draft %s", manifest.ID, meta.ID)
 	}
 
-	current := meta.Current()
-
 	return builderWriteJSON(w, http.StatusOK, meta.ETag(), builderSnapshotDocumentResponse{
-		Snapshot: newBuilderSnapshotResponse(snapshot.Manifest, current != nil && current.ID == manifest.ID),
+		Snapshot: newBuilderSnapshotResponse(snapshot.Manifest, manifest == meta.Current()),
 		Document: snapshot.Data,
 	})
 }
@@ -558,7 +574,7 @@ func (b *builderAPI) deleteSnapshot(w http.ResponseWriter, r *http.Request) erro
 	case manifest == nil:
 		return builderNotFound("snapshot", requested)
 	case manifest.ID == meta.Current().ID:
-		return weberror.NewWebError(nil, "You cannot delete the current version.").
+		return weberror.NewWebError(nil, "you cannot delete the current snapshot").
 			SetStatus(http.StatusConflict).WithCode(weberror.Code(bdoc.CodeDraftSnapshotCurrent))
 	}
 

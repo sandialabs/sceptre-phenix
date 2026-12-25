@@ -82,9 +82,9 @@ export function groupingPhrase(id) {
 // The nodes Auto-group may put in a group: devices and switches in no group,
 // of the selection when there is one.
 function candidatesOf(doc, selection) {
-  const selected = new Set(selection || []);
+  const selected = new Set(selection);
 
-  return (doc.nodes || []).filter(
+  return doc.nodes.filter(
     (node) =>
       (node.kind === 'device' || node.kind === 'switch') &&
       !node.parentId &&
@@ -95,11 +95,11 @@ function candidatesOf(doc, selection) {
 // Each device's networks, and how many devices each network joins, over the
 // whole diagram.
 function networksOfDevices(doc) {
-  const nodes = new Map((doc.nodes || []).map((node) => [node.id, node]));
+  const nodes = new Map(doc.nodes.map((node) => [node.id, node]));
   const joined = new Map();
   const size = new Map();
 
-  for (const edge of doc.edges || []) {
+  for (const edge of doc.edges) {
     const ends = [nodes.get(edge.sourceNodeId), nodes.get(edge.targetNodeId)];
     const device = ends.find((node) => node?.kind === 'device');
     const network = ends.find((node) => node?.kind === 'switch')?.switch
@@ -124,10 +124,7 @@ function networksOfDevices(doc) {
 
 function byNetwork(doc, candidates) {
   const networks = new Map(
-    (doc.networks || []).map((network, index) => [
-      network.id,
-      { ...network, index },
-    ]),
+    doc.networks.map((network, index) => [network.id, { ...network, index }]),
   );
   const { joined, size } = networksOfDevices(doc);
   // The smallest network. Ties go by name, then document order.
@@ -173,7 +170,7 @@ function byNetwork(doc, candidates) {
 // A hostname's family as it is written: "web" of "web-01", "IT" of
 // "IT-WS-01" (prefixOf, keeping the case).
 function familyTitle(hostname) {
-  const head = String(hostname || '').split(/[-_.\s]/)[0];
+  const head = hostname.split(/[-_.\s]/)[0];
 
   return head.replace(/\d+$/, '') || head;
 }
@@ -183,12 +180,10 @@ function byName(doc, candidates) {
 
   const devices = candidates
     .filter((node) => node.kind === 'device')
-    .sort((a, b) =>
-      collator.compare(a.device?.hostname || '', b.device?.hostname || ''),
-    );
+    .sort((a, b) => collator.compare(a.device.hostname, b.device.hostname));
 
   for (const node of devices) {
-    const hostname = node.device?.hostname || '';
+    const { hostname } = node.device;
     const key = prefixOf(hostname);
     const family = families.get(key) || {
       title: familyTitle(hostname),
@@ -207,7 +202,7 @@ function byName(doc, candidates) {
 function inNameOrder(doc, families) {
   const uses = new Map(DEFAULT_NETWORK_COLORS.map((color) => [color, 0]));
 
-  for (const node of doc.nodes || []) {
+  for (const node of doc.nodes) {
     const color = node.kind === 'group' ? node.group?.color : '';
 
     if (uses.has(color)) {
@@ -254,15 +249,15 @@ export function planGroups(doc, strategy, { selection = [] } = {}) {
 export function applyGroups(doc, planned) {
   let next = doc;
   const groups = [];
-  const titles = (doc.nodes || [])
+  const titles = doc.nodes
     .filter((node) => node.kind === 'group')
-    .map((node) => node.group?.title || node.label || '');
+    .map((node) => node.group.title || node.label);
 
   for (const plan of planned) {
     const ids = new Set(plan.members);
     const members = next.nodes.filter((node) => ids.has(node.id));
     const bounds = nodesBounds(members, GROUP_PADDING);
-    const title = uniqueName(plan.title || 'Group', titles, (v) => v, ' ');
+    const title = uniqueName(plan.title, titles, (v) => v, ' ');
     const created = addNode(next, {
       kind: 'group',
       title,
@@ -297,8 +292,7 @@ export function nothingToGroup(strategy, { selected = false } = {}) {
 
 const PATTERN_ERRORS = {
   slow: 'This pattern takes too long to match. Use a simpler one.',
-  worker:
-    'The Builder could not check the pattern. Reload the page to try again.',
+  worker: 'Could not check the pattern. Reload the page to try again.',
 };
 
 /**
@@ -317,12 +311,12 @@ export class PatternError extends Error {
 // The name a pattern is run on: a device's hostname, a switch's label as
 // the canvas shows it.
 function patternName(node) {
-  return node.kind === 'device' ? node.device?.hostname || '' : nodeLabel(node);
+  return node.kind === 'device' ? node.device.hostname : nodeLabel(node);
 }
 
 // Matches in a worker made for this run and ended after it: on its answer,
 // on its failure, or when `signal` aborts.
-async function matchInWorker(pattern, names, { signal } = {}) {
+async function matchInWorker(pattern, names, { signal }) {
   let Matcher;
 
   try {
@@ -344,28 +338,28 @@ async function matchInWorker(pattern, names, { signal } = {}) {
 
     const end = () => worker.terminate();
 
-    if (signal?.aborted) {
+    if (signal.aborted) {
       end();
     } else {
-      signal?.addEventListener('abort', end, { once: true });
+      signal.addEventListener('abort', end, { once: true });
     }
 
     worker.addEventListener('message', ({ data }) => {
       end();
 
-      if (Array.isArray(data?.texts)) {
+      if (Array.isArray(data.texts)) {
         resolve(data.texts);
       } else {
         reject(
           new PatternError(
             'invalid',
-            `That is not a valid regular expression. ${data?.error || ''}`.trim(),
+            `That is not a valid regular expression. ${data.error}`,
           ),
         );
       }
     });
     worker.addEventListener('error', (event) => {
-      event.preventDefault?.();
+      event.preventDefault();
       end();
       reject(new PatternError('worker'));
     });

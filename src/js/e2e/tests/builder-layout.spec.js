@@ -908,6 +908,44 @@ test(
       expect.soft(await canvasWidth(), 'canvas width again').toBe(wide);
     });
 
+    await test.step('after a reload, a hidden column shown beside a widened Inspector gets its room from it', async () => {
+      const start = page.locator('#builder-pane-start');
+      const end = page.locator('#builder-pane-end');
+      const box = async (locator) => {
+        const { x, width } = await locator.boundingBox();
+
+        return { left: x, right: x + width, width };
+      };
+      const before = await box(start);
+
+      await page.getByTestId('pane-hide-start').click();
+      await expect(start).toBeHidden();
+      await builder.openDraft(draft);
+      await expect(start).toBeHidden();
+      await page.getByTestId('pane-toggle-end').click();
+      const widened = await box(end);
+
+      await page.getByTestId('pane-hide-start').click();
+      await expect(start).toBeVisible();
+      const [shown, canvas, inspector] = [
+        await box(start),
+        await box(builder.canvas),
+        await box(end),
+      ];
+
+      expect.soft(shown.width).toBeCloseTo(before.width, 0);
+      expect.soft(inspector.width).toBeLessThan(widened.width);
+      // Side by side in the window, with the canvas at its least width.
+      expect.soft(shown.left).toBeGreaterThanOrEqual(0);
+      expect.soft(canvas.left).toBeGreaterThanOrEqual(shown.right);
+      expect.soft(canvas.width).toBeGreaterThanOrEqual(319);
+      expect.soft(inspector.left).toBeGreaterThanOrEqual(canvas.right);
+      expect.soft(inspector.right).toBeLessThanOrEqual(1440);
+      await expect
+        .soft(page.getByTestId('pane-toggle-end'))
+        .toHaveAttribute('aria-pressed', 'true');
+    });
+
     expectNoFatal(issues);
   },
 );
@@ -1064,7 +1102,7 @@ test(
         start: page.getByTestId('splitter-start'),
         end: page.getByTestId('splitter-end'),
       };
-      // A section of the Inspector that opens: a device's More settings.
+      // A section of the Inspector that opens: a device's More Settings.
       const section = builder.inspector.getByTestId('inspector-section');
       const side = page.locator('#builder-pane-start');
       const minimapHandle = page.getByRole('separator', {
@@ -1472,8 +1510,8 @@ test(
         ]);
       for (const hint of [
         'A virtual machine, container or external device',
-        'A rectangle drawn on the canvas, with no phenix semantics',
-        'A line drawn on the canvas, joined to no node or network, with optional arrowheads',
+        'A drawing that phēnix ignores',
+        'A line with optional arrowheads, not a connection',
       ]) {
         await expect
           .soft(page.locator('.builder-palette'))
@@ -1548,19 +1586,10 @@ test(
         );
       // The drawings describe themselves the same way.
       for (const [item, hint] of [
-        [
-          'rectangle',
-          'A rectangle drawn on the canvas, with no phenix semantics',
-        ],
-        ['circle', 'A circle drawn on the canvas, with no phenix semantics'],
-        [
-          'icon',
-          'A built-in or custom icon drawn on the canvas, with no phenix semantics',
-        ],
-        [
-          'line',
-          'A line drawn on the canvas, joined to no node or network, with optional arrowheads',
-        ],
+        ['rectangle', 'A drawing that phēnix ignores'],
+        ['circle', 'A drawing that phēnix ignores'],
+        ['icon', 'A built-in or custom icon that phēnix ignores'],
+        ['line', 'A line with optional arrowheads, not a connection'],
       ]) {
         await expect
           .soft(builder.palette(item), `${item} description`)
@@ -1570,9 +1599,7 @@ test(
       await line.focus();
       await expect
         .soft(tooltip)
-        .toHaveText(
-          'A line drawn on the canvas, joined to no node or network, with optional arrowheads',
-        );
+        .toHaveText('A line with optional arrowheads, not a connection');
       await line.press('Escape');
       await expect.soft(tooltip).toHaveCount(0);
     });
@@ -1766,7 +1793,7 @@ test('Show coordinates puts rulers in Position units along the canvas edges', as
     await expect
       .soft(toggle)
       .toHaveAccessibleDescription(
-        'Shows X and Y along the edges of the canvas. Use them with Position in the Inspector.',
+        'X and Y rulers along the top and left edges of the canvas, in the units of Position in the Inspector.',
       );
     await toggle.click();
     await expect(toggle).toBeChecked();

@@ -29,10 +29,10 @@ import (
 
 // The messages a conversion of the captured sample diagram warns with.
 const (
-	legacyAddedSwitch = "The Builder added a switch for 1 network that had none in the legacy diagram: b."
-	legacyLeftOutLine = "The Builder did not import 1 line that was not a network link."
-	legacyDecorations = "The Builder kept text and containers as notes and groups. " +
-		"The Builder did not convert their colors, fonts and other formatting."
+	legacyAddedSwitch = "Added a switch for 1 network that had none in the legacy diagram: b."
+	legacyLeftOutLine = "1 line was not imported, because it was not a network connection."
+	legacyDecorations = "Text and containers became notes and groups, " +
+		"without their colors, fonts and other formatting."
 	legacyReplaced   = "This diagram replaced the legacy Builder diagram of topology sample."
 	legacyNotDiagram = "this is not a legacy Builder diagram. A legacy diagram is mxGraph XML, " +
 		"or a Topology config with the builder-xml annotation"
@@ -390,7 +390,7 @@ func TestBuilderConvertLegacyTopologyResolvesIncludes(t *testing.T) {
 
 	harness.decode(recorder, &response)
 
-	const refused = `the Builder could not read included topology "shared"`
+	const refused = `could not read included topology "shared"`
 
 	if !strings.Contains(strings.Join(response.Warnings, "\n"), refused) {
 		t.Errorf("POST /builder/legacy (a topology including shared): warnings = %q, want %q among them", response.Warnings, refused)
@@ -452,6 +452,11 @@ func TestBuilderConvertLegacyRequests(t *testing.T) {
 			message: "name must be at most 512 bytes and must not contain control characters",
 		},
 		{
+			name: "a name with a DEL character", body: `{"content":"<root/>","name":"a\u007fb"}`,
+			status:  http.StatusBadRequest,
+			message: "name must be at most 512 bytes and must not contain control characters",
+		},
+		{
 			name: "content beyond the limit", content: "<root>" + strings.Repeat(" ", bdoc.MaxLegacyBytes) + "</root>",
 			status: http.StatusRequestEntityTooLarge, message: "the legacy diagram is larger than 5242880 bytes",
 		},
@@ -469,7 +474,7 @@ func TestBuilderConvertLegacyRequests(t *testing.T) {
 		{
 			name: "an Experiment config", content: config("Experiment", "exp", "spec: {}\n"),
 			status:  http.StatusUnprocessableEntity,
-			message: "only a Topology config can hold a legacy Builder diagram, not a Experiment config",
+			message: "only a Topology config can have a legacy Builder diagram, not a Experiment config",
 		},
 		{
 			name: "a Topology without a legacy diagram", content: config("topology", "plain", "spec:\n  nodes: []\n"),
@@ -865,8 +870,8 @@ func TestBuilderPublishReplacesLegacyDiagram(t *testing.T) {
 // imported from a topology whose legacy diagram cannot be read, and removes it.
 func TestBuilderPublishRemovesUnreadableLegacyDiagram(t *testing.T) {
 	const (
-		unread  = "The Builder could not read the legacy diagram of topology sample ("
-		removed = "The server could not read the legacy Builder diagram of topology sample. The server removed it."
+		unread  = "Could not read the legacy diagram of topology sample ("
+		removed = "The server could not read the legacy Builder diagram of topology sample and removed it."
 	)
 
 	topology := legacySampleTopology(t)
@@ -928,10 +933,9 @@ func TestBuilderPublishKeepsLegacyTopology(t *testing.T) {
 	const (
 		update    = `{"mode":"topology","topology":{"name":"sample","action":"update"}}`
 		notSource = "topology sample is not the source of this draft"
-		changed   = "this diagram comes from topology sample. That topology changed on the server " +
-			"after Builder made the diagram. Publish refuses this diagram under any name. To continue, " +
-			"make a new draft of topology sample: import it again or open its published diagram. " +
-			"Then copy your changes to the new draft"
+		changed   = "topology sample changed on the server after this diagram was made from it, " +
+			"so the diagram cannot be published under any name. " +
+			"Import it again or open its published diagram, then copy your changes to the new draft"
 	)
 
 	experiment := func(t *testing.T) store.Config {
@@ -1166,12 +1170,24 @@ func TestBuilderConvertDiagram(t *testing.T) {
 		},
 		{
 			name: "a DOCTYPE", content: `<!DOCTYPE x [<!ENTITY a "b">]><mxGraphModel/>`, status: http.StatusUnprocessableEntity,
-			message: "the legacy diagram has a DOCTYPE or entity declaration, which the Builder does not accept",
+			message: "a legacy diagram cannot have a DOCTYPE or entity declaration",
 		},
 		{
 			name: "XML that is not well formed", content: "<mxGraphModel>\n<root>", status: http.StatusUnprocessableEntity,
 			message: "the legacy diagram is not well-formed XML (line 2)",
 		},
+	}
+
+	if refusal := builderLegacyUnreadable(errors.New("reading <secret/>")); refusal.Status != http.StatusUnprocessableEntity ||
+		refusal.Message != "unable to read the legacy diagram" || refusal.Cause != "" {
+		t.Errorf("builderLegacyUnreadable(another error) = %d %q, cause %q, want %d with fixed words",
+			refusal.Status, refusal.Message, refusal.Cause, http.StatusUnprocessableEntity)
+	}
+
+	// The route refuses such a name before it converts.
+	_, _, err = builderConvertDiagram(`<mxGraphModel><root><mxCell id="0"/></root></mxGraphModel>`, "a\x07b")
+	if status := builderWebStatus(err); status != http.StatusUnprocessableEntity {
+		t.Errorf("builderConvertDiagram(a name with a control character) error = %v, want status %d", err, http.StatusUnprocessableEntity)
 	}
 
 	for _, tt := range tests {

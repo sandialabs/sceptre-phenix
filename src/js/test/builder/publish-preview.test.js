@@ -57,7 +57,7 @@ function later() {
 function setup({
   idle = () => false,
   buildIntent = () => ({ intent: INTENT, error: '' }),
-  publishable,
+  publishable = () => true,
 } = {}) {
   const previewPublish = vi.fn();
   const reader = usePublishPreview({
@@ -150,7 +150,7 @@ describe('what publishing changes', () => {
     expect(preview.issues).toEqual([LEGACY_WARNING]);
     expect(status.text).toBe(
       'What publishing changes: Creates Topology config lab. ' +
-        'Nothing outside the Topology changes. 1 warning below.',
+        'Nothing else changes. 1 warning below.',
     );
   });
 

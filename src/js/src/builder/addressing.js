@@ -254,7 +254,7 @@ function networkNames(doc) {
   const exact = new Map();
   const folded = new Map();
 
-  for (const network of doc?.networks || []) {
+  for (const network of doc.networks) {
     if (typeof network?.name !== 'string') {
       continue;
     }
@@ -385,7 +385,7 @@ function routes(node) {
  * so a sorted scan with a stack of holders finds them.
  */
 export function overlappingSubnets(networks) {
-  const ranges = (networks || [])
+  const ranges = networks
     .map((network, index) => ({ index, subnet: parseSubnet(network?.subnet) }))
     .filter(({ subnet }) => subnet)
     .map(({ index, subnet }) => ({
@@ -460,9 +460,7 @@ export function freeAddressFor(doc, nodeId, index) {
     node,
     iface,
   );
-  const network = (doc?.networks || []).find(
-    (entry) => entry && entry.id === networkId,
-  );
+  const network = doc.networks.find((entry) => entry.id === networkId);
   const subnet = parseSubnet(network?.subnet);
 
   if (!subnet) {
@@ -550,9 +548,7 @@ export function suggestedSubnet(doc) {
  * gateway. It never changes a set address or an included device.
  */
 export function assignAddresses(doc, networkId, only) {
-  const network = (doc?.networks || []).find(
-    (entry) => entry?.id === networkId,
-  );
+  const network = doc.networks.find((entry) => entry.id === networkId);
   const subnet = parseSubnet(network?.subnet);
   const none = { doc, assigned: [], full: false, left: 0 };
 
@@ -665,9 +661,7 @@ export function assignAddresses(doc, networkId, only) {
  * before a router set it in the same edit (connectDevices in model.js).
  */
 export function withNetworkGateway(doc, networkId, entries) {
-  const network = (doc?.networks || []).find(
-    (entry) => entry?.id === networkId,
-  );
+  const network = doc.networks.find((entry) => entry.id === networkId);
   const gateway = trimmed(network?.gateway);
   const copies = new Map();
 
@@ -678,9 +672,9 @@ export function withNetworkGateway(doc, networkId, entries) {
   for (const { nodeId, name } of entries) {
     const node =
       copies.get(nodeId) || deviceNodes(doc).find((n) => n.id === nodeId);
-    const index = node
-      ? specInterfacesOf(node).findIndex((iface) => iface?.name === name)
-      : -1;
+    const index = specInterfacesOf(node).findIndex(
+      (iface) => iface?.name === name,
+    );
     const iface = index >= 0 ? specInterfacesOf(node)[index] : undefined;
 
     if (!iface || routes(node) || trimmed(iface.gateway) !== '') {

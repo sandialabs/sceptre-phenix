@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -16,54 +15,43 @@ const exampleCollectionName = "Plant floor"
 
 // TemplateFileSchema returns the self-contained JSON Schema of a template file (see [TemplateFile]) as a freshly built map.
 // [TemplateFile.Validate] checks what JSON Schema cannot express: names that differ only in case, and icon PNG bytes.
-func TemplateFileSchema() (map[string]any, error) {
-	defs, err := PhenixDefs()
-	if err != nil {
-		return nil, err
-	}
-
+func TemplateFileSchema() map[string]any {
+	defs := PhenixDefs()
 	pool := builderDefs()
 	pool[defTemplateFileTemplate] = templateFileTemplateDef()
 
 	root := objectDef([]string{schemaKey, keyName, keyTemplates}, templateFileProperties())
 
-	if err := addReferencedDefs(defs, pool, root); err != nil {
-		return nil, fmt.Errorf("building the template file schema: %w", err)
-	}
+	addReferencedDefs(defs, pool, root)
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = TemplateFileSchemaURI
-	root[keyTitle] = "phenix Builder template file"
-	root[keyDescription] = "One collection of Builder device templates. The Builder exports and imports it, and " +
-		"phenix reads it from its template directory at start."
+	root[keyTitle] = "phēnix Builder Template File"
+	root[keyDescription] = "One collection of Builder device templates. Builder exports and imports it, and phēnix " +
+		"reads it from its template directory at start."
 	root["$defs"] = defs
 
-	return root, nil
+	return root
 }
 
 // addReferencedDefs copies into defs each definition of pool that value refers to, directly or through other definitions.
-// A name that defs already holds stays. A reference to a definition that neither map holds is an error.
-func addReferencedDefs(defs, pool map[string]any, value any) error {
+// A name that defs already holds stays. A reference to a definition that neither map holds adds nothing:
+// TestSchemaHasNoUnresolvedReferences finds one in a Builder schema.
+func addReferencedDefs(defs, pool map[string]any, value any) {
 	pending := localRefs(value, nil)
 
 	for len(pending) > 0 {
 		name := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
 
-		if _, held := defs[name]; held {
-			continue
-		}
-
 		def, found := pool[name]
-		if !found {
-			return fmt.Errorf("a reference names $defs/%s, which no definition has", name)
+		if _, held := defs[name]; held || !found {
+			continue
 		}
 
 		defs[name] = def
 		pending = localRefs(def, pending)
 	}
-
-	return nil
 }
 
 // localRefs appends to names the definition name of every local reference
@@ -91,18 +79,8 @@ func localRefs(value any, names []string) []string {
 
 // TemplateFileSchemaJSON returns [TemplateFileSchema] as deterministic,
 // indented JSON.
-func TemplateFileSchemaJSON() ([]byte, error) {
-	schema, err := TemplateFileSchema()
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := json.MarshalIndent(schema, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("marshaling the template file schema: %w", err)
-	}
-
-	return data, nil
+func TemplateFileSchemaJSON() []byte {
+	return schemaJSON(TemplateFileSchema())
 }
 
 // templateFileProperties returns the schemas of the fields of a template
@@ -137,8 +115,8 @@ func templateFileProperties() map[string]any {
 		keyName: documented(
 			name, "Collection Name",
 			fmt.Sprintf(
-				"Name of the collection that the file holds, 1 to %d bytes on one line. An import of the file makes "+
-					"a collection of this name. phenix lists a file that it reads at start under this name.",
+				"Name of the collection in the file, 1 to %d bytes on one line. An import of the file makes "+
+					"a collection of this name, and phēnix lists a file that it reads at start under this name.",
 				MaxTemplateNameBytes,
 			),
 			[]any{exampleCollectionName},
@@ -159,8 +137,8 @@ func templateFileProperties() map[string]any {
 		keyIcons: documented(
 			icons, "Custom Icons",
 			fmt.Sprintf(
-				"Copies of the custom icons that the templates name, at most %d, each by its icon name. A template "+
-					"can also name an icon that the icon library of the server holds and the file does not hold.",
+				"Copies of the custom icons that the templates name, at most %d, each under its icon name. A template "+
+					"can also name an icon that is in the server's icon library and not in the file.",
 				MaxDocumentIcons,
 			),
 			[]any{map[string]any{exampleIconName: exampleIcon()}},
@@ -197,7 +175,7 @@ func templateFileTemplateDef() map[string]any {
 				keyDescription: documented(
 					description, "Template Description",
 					fmt.Sprintf(
-						"Text shown with the template, at most %d bytes on one line. Builder never writes it into a node.",
+						"Text shown with the template, at most %d bytes on one line. A device made from the template does not get it.",
 						MaxTemplateDescriptionBytes,
 					),
 					[]any{"VyOS router with one static interface"},

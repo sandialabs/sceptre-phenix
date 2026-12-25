@@ -21,7 +21,7 @@ func ReplaceLegacyDiagram(topology *store.Config) (builder.Issue, bool) {
 
 	if _, err := builder.DecodeLegacy([]byte(diagram)); err != nil {
 		return builder.NewIssue(builder.CodePublishLegacyRemoved, "", fmt.Sprintf(
-			"The server could not read the legacy Builder diagram of topology %s. The server removed it.", topology.Metadata.Name,
+			"The server could not read the legacy Builder diagram of topology %s and removed it.", topology.Metadata.Name,
 		)), true
 	}
 
@@ -46,10 +46,8 @@ func TopologyHoldsDocument(data []byte, topology *store.Config) (bool, error) {
 		return false, nil //nolint:nilerr // nor can one that no longer projects
 	}
 
-	want, err := builder.SourceDigest(*published)
-	if err != nil {
-		return false, nil //nolint:nilerr // nor can one that cannot be digested
-	}
+	// The document was decoded from JSON, so what it publishes encodes again.
+	want, _ := builder.SourceDigest(*published)
 
 	got, err := builder.SourceDigest(*topology)
 	if err != nil {

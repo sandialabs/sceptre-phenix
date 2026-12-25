@@ -10,6 +10,6 @@ self.addEventListener('message', ({ data }) => {
   try {
     self.postMessage({ texts: matchTexts(data.pattern, data.names) });
   } catch (error) {
-    self.postMessage({ error: String(error?.message || error) });
+    self.postMessage({ error: error.message });
   }
 });

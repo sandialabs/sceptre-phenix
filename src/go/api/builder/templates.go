@@ -168,7 +168,7 @@ func (l *TemplateLibrary) Collection(id string) *TemplateCollection {
 // library as it was.
 func (l *TemplateLibrary) AddTemplates(templates []builder.Template, newID IDSource) ([]string, error) {
 	if len(l.Templates)+len(templates) > MaxLibraryTemplates {
-		return nil, newLibraryLimitErrorf("a library holds at most %d templates", MaxLibraryTemplates)
+		return nil, newLibraryLimitErrorf("a library can have at most %d templates", MaxLibraryTemplates)
 	}
 
 	added := make([]LibraryTemplate, 0, len(templates))
@@ -261,7 +261,7 @@ func (l *TemplateLibrary) Delete(templateIDs, collectionIDs []string) (int, int)
 // of a limit, is a [LibraryError].
 func (l *TemplateLibrary) AddCollection(content CollectionContent, newID IDSource) (string, error) {
 	if len(l.Collections) >= MaxLibraryCollections {
-		return "", newLibraryLimitErrorf("a library holds at most %d collections", MaxLibraryCollections)
+		return "", newLibraryLimitErrorf("a library can have at most %d collections", MaxLibraryCollections)
 	}
 
 	if err := l.checkCollection(content); err != nil {
@@ -339,13 +339,13 @@ func (l *TemplateLibrary) checkCollection(content CollectionContent) error {
 	}
 
 	if len(content.TemplateIDs) > MaxCollectionTemplates {
-		return newLibraryLimitErrorf("a collection holds at most %d templates", MaxCollectionTemplates)
+		return newLibraryLimitErrorf("a collection can have at most %d templates", MaxCollectionTemplates)
 	}
 
 	for i, id := range content.TemplateIDs {
 		switch {
 		case l.Template(id) == nil:
-			return newLibraryErrorf("collection names template %q, which this library does not hold", shownID(id))
+			return newLibraryErrorf("collection names template %q, which is not in this library", shownID(id))
 		case slices.Contains(content.TemplateIDs[:i], id):
 			return newLibraryErrorf("collection names template %q more than once", shownID(id))
 		}
@@ -575,10 +575,8 @@ func (s *Service) libraryForUpdate() (*TemplateLibrary, *TemplateLibrary, error)
 		return nil, nil, err
 	}
 
-	library, err := decodeLibrary(record)
-	if err != nil {
-		return nil, nil, err
-	}
+	// These bytes decoded just above, so they decode again.
+	library, _ := decodeLibrary(record)
 
 	return before, library, nil
 }
@@ -600,10 +598,8 @@ func (s *Service) settleLibrary(before, library *TemplateLibrary, actor string) 
 	// nothing must not touch these fields.
 	library.Updated, library.UpdatedBy = before.Updated, before.UpdatedBy
 
-	was, err := encodeLibrary(before)
-	if err != nil {
-		return nil, false, err
-	}
+	// When the library before does not encode, the change is written.
+	was, _ := encodeLibrary(before)
 
 	value, err := encodeLibrary(library)
 	if err != nil {

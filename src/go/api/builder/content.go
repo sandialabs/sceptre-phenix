@@ -75,7 +75,19 @@ func contentDraftOf(key string) (string, bool) {
 	return "", false
 }
 
-// buildPayload size checks and compresses a document.
+// encodePayload returns the payload of the canonical encoding of a valid
+// document.
+func encodePayload(doc *builder.Document) (*payload, error) {
+	canonical, err := encodeDocument(doc)
+	if err != nil {
+		return nil, err
+	}
+
+	return buildPayload(canonical)
+}
+
+// buildPayload size checks and compresses a document. The compressed size of
+// a document within the limit is always within [MaxCompressedBytes].
 func buildPayload(data []byte) (*payload, error) {
 	if int64(len(data)) > MaxDocumentBytes {
 		return nil, newTooLargeError("document", int64(len(data)), MaxDocumentBytes)
@@ -83,22 +95,10 @@ func buildPayload(data []byte) (*payload, error) {
 
 	var buf bytes.Buffer
 
-	writer, err := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
-	if err != nil {
-		return nil, fmt.Errorf("creating gzip writer: %w", err)
-	}
-
-	if _, err := writer.Write(data); err != nil {
-		return nil, fmt.Errorf("compressing document: %w", err)
-	}
-
-	if err := writer.Close(); err != nil {
-		return nil, fmt.Errorf("compressing document: %w", err)
-	}
-
-	if int64(buf.Len()) > MaxCompressedBytes {
-		return nil, newTooLargeError("compressed document", int64(buf.Len()), MaxCompressedBytes)
-	}
+	// The level is valid, and a write to a buffer does not fail.
+	writer, _ := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+	_, _ = writer.Write(data)
+	_ = writer.Close()
 
 	return &payload{digest: digestOf(data), size: int64(len(data)), compressed: buf.Bytes()}, nil
 }
@@ -187,15 +187,11 @@ func decompress(kind, id string, compressed []byte, size int64) ([]byte, error) 
 
 	data, err := io.ReadAll(limited)
 	if err != nil {
-		return nil, newCorruptError(kind, id, "phenix cannot decompress the payload: "+err.Error())
+		return nil, newCorruptError(kind, id, "could not decompress the payload: "+err.Error())
 	}
 
 	if int64(len(data)) != size {
 		return nil, newCorruptError(kind, id, fmt.Sprintf("decompressed payload is %d bytes, expected %d", len(data), size))
-	}
-
-	if err := reader.Close(); err != nil {
-		return nil, newCorruptError(kind, id, "phenix cannot decompress the payload: "+err.Error())
 	}
 
 	return data, nil

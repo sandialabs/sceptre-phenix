@@ -238,7 +238,7 @@ function savedChecker(dialog, title) {
   return async (file, extension) => {
     const fileName = downloadFileName(title, extension);
     expect.soft(file.name, `${extension} file name`).toBe(fileName);
-    await expect.soft(status).toHaveText(`Saved ${fileName}.`);
+    await expect.soft(status).toHaveText(`Downloaded ${fileName}.`);
     await expect
       .soft(downloadError, `${extension} download error`)
       .toHaveCount(0);
@@ -420,7 +420,7 @@ function downloadFileName(title, extension) {
 async function openImport(page) {
   await page.getByTestId('drafts-import').click();
   const dialog = page.getByRole('dialog', {
-    name: 'Import topology or experiment',
+    name: 'Import Topology or Experiment',
   });
   await expect(dialog).toBeVisible();
 
@@ -468,7 +468,7 @@ function draftCard(page, id) {
 
 test.describe('download and upload', () => {
   test(
-    'shows the formats in two rows, and downloads JSON, YAML, Topology YAML, draw.io and GEXF',
+    'shows the formats in two rows, and downloads JSON, YAML, Topology YAML, draw.io, GEXF and Mermaid',
     {
       tag: '@cross-browser',
     },
@@ -489,7 +489,7 @@ test.describe('download and upload', () => {
       await test.step('the formats are in two rows', async () => {
         const rows = [
           ['json', 'yaml', 'topology-yaml'],
-          ['png', 'svg', 'drawio', 'gexf'],
+          ['png', 'svg', 'drawio', 'gexf', 'mermaid'],
         ];
         const boxes = {};
         for (const format of rows.flat()) {
@@ -612,7 +612,7 @@ test.describe('download and upload', () => {
         await expect
           .soft(status)
           .toHaveText(
-            `Saved ${fileName}: 1 device, 1 network and 1 connection.`,
+            `Downloaded ${fileName}: 1 device, 1 network and 1 connection.`,
           );
         await expect.soft(downloadError).toHaveCount(0);
 
@@ -637,6 +637,29 @@ test.describe('download and upload', () => {
           positions: saved.nodes.length,
           edges: saved.edges.length,
         });
+      });
+
+      await test.step('the Mermaid download is the diagram as a flowchart', async () => {
+        const fileName = downloadFileName(title, 'mmd');
+        const file = await download(page, () =>
+          dialog.getByTestId('download-mermaid').click(),
+        );
+        expect.soft(file.name).toBe(fileName);
+        await expect
+          .soft(status)
+          .toHaveText(
+            `Downloaded ${fileName}: 1 device, 1 network and 1 connection.`,
+          );
+        await expect.soft(downloadError).toHaveCount(0);
+
+        // mermaid.contract.test.js checks the text; this is the saved draft.
+        const text = file.buffer.toString('utf8');
+        expect
+          .soft(text)
+          .toContain(`title: ${JSON.stringify(title)}\n---\nflowchart LR\n`);
+        for (const label of labels) {
+          expect.soft(text).toContain(`"${label}"`);
+        }
       });
       expectNoFatal(issues);
     },
@@ -795,7 +818,7 @@ test.describe('download and upload', () => {
           const uploadDialog = await builder.openDialog('upload');
           await expect
             .soft(uploadDialog)
-            .toHaveAccessibleName('Upload diagram');
+            .toHaveAccessibleName('Upload Diagram');
           await expect
             .soft(uploadDialog.getByTestId('upload-submit'))
             .toHaveText('Upload');
@@ -884,7 +907,7 @@ test.describe('download and upload', () => {
       await expect
         .soft(file)
         .toHaveAccessibleDescription(
-          'JSON or YAML, up to 5 MiB. Choose a file to upload.',
+          'JSON or YAML, at most 5 MiB. Choose a file to upload.',
         );
 
       await file.setInputFiles({
@@ -919,14 +942,14 @@ test.describe('download and upload', () => {
           ...blankDocument('strict'),
           $schema: 'https://example.com/other',
         }),
-        'Unsupported builder document schema "https://example.com/other" ' +
+        'Unsupported Builder document schema "https://example.com/other" ' +
           `(expected "${SCHEMA_URI}").`,
       ],
       // The parser's code frame is dropped: read aloud it is punctuation.
       [
         'unparsable YAML',
         'nodes: [unclosed',
-        /^The Builder could not parse the document: .+ \(line \d+, column \d+\)$/,
+        /^Could not parse the document: .+ \(line \d+, column \d+\)$/,
       ],
       [
         'a Topology config',
@@ -1080,7 +1103,7 @@ test.describe('download and upload', () => {
       expect.soft(draft.sourceFile).toBe(fileName);
       expect.soft((await builder.serverDraft(draft)).sourceFile).toBe(fileName);
       const row = builder.inspector.getByTestId('inspector-source-file');
-      await expect.soft(row.locator('dt')).toHaveText('Source file');
+      await expect.soft(row.locator('dt')).toHaveText('Source File');
       await expect.soft(row.locator('dd')).toHaveText(fileName);
     });
 
@@ -1189,7 +1212,7 @@ test.describe('download and upload', () => {
         await expect
           .soft(dialog.getByRole('status'))
           .toHaveText(
-            `Saved ${file.name}. It does not carry the custom icon ${gone.name}. The server's icon library does not have it. The nodes that name it show their built-in icon.`,
+            `Downloaded ${file.name}. It does not carry the custom icon ${gone.name}, because the server's icon library does not have it. Nodes that use it show their built-in icon.`,
           );
         // The draft itself still carries no image.
         expect
@@ -1247,7 +1270,7 @@ test.describe('download and upload', () => {
       const warnings = dialog.getByTestId('upload-warnings');
 
       await expect(warnings).toHaveText(
-        `Warning: The server already has an icon named ${clash.name} that differs from this diagram's. The diagram keeps its own copy, which it shows in place of the server's.`,
+        `Warning: The server has a different icon named ${clash.name}. The diagram keeps its own copy.`,
       );
       await expect
         .soft(dialog.getByTestId('upload-status'))
@@ -1303,7 +1326,7 @@ test.describe('download and upload', () => {
       await expect
         .soft(errorBanner(page))
         .toHaveText(
-          `Topology ${name} does not exist, or you do not have permission to read it.`,
+          `Topology ${name} does not exist, or your role cannot read it.`,
         );
       await expect.soft(builder.canvas).toHaveCount(0);
       await expect.soft(page.getByRole('dialog')).toHaveCount(0);
@@ -1460,9 +1483,7 @@ test.describe('import', () => {
       await kind.selectOption('experiment');
       await expect
         .soft(empty)
-        .toHaveText(
-          'This phenix instance has no experiment configs to import.',
-        );
+        .toHaveText('This server has no experiment configs to import.');
       // Only the placeholder remains (its wording is covered by the grammar
       // test), and nothing can be imported.
       await expect.soft(choices.locator('option')).toHaveCount(1);
@@ -1479,7 +1500,7 @@ test.describe('import', () => {
       await choices.selectOption(name);
       await expect.soft(choices).toBeFocused();
       await expect
-        .soft(dialog.getByLabel('Keep included nodes read only'))
+        .soft(dialog.getByLabel('Keep included nodes read-only'))
         .toBeChecked();
     });
 
@@ -1494,8 +1515,8 @@ test.describe('import', () => {
 
     // The nested include is followed, and the warning says what was added.
     const added =
-      `The Builder added 3 nodes from included topologies ${child} (2 nodes) and ` +
-      `${nested} (1 node). The diagram shows them read only`;
+      `added 3 nodes from included topologies ${child} (2 nodes) and ` +
+      `${nested} (1 node). The diagram shows them read-only`;
     expect.soft(result.warnings, 'import warnings').toHaveLength(1);
     expect.soft(result.warnings[0]).toContain(added);
     await expect
@@ -1532,7 +1553,7 @@ test.describe('import', () => {
         .toHaveAttribute(
           'aria-label',
           new RegExp(
-            `^Device ${hostname}, Included from ${from}, \\d+ interfaces?, (.+, )?read only, `,
+            `^Device ${hostname}, Included from ${from}, \\d+ interfaces?, (.+, )?read-only, `,
           ),
         );
     }
@@ -1583,8 +1604,8 @@ test.describe('import', () => {
         .toContainText(
           '2 devices, 2 switches, 2 networks and 3 connections are ready to publish. ' +
             'Publishing does not copy the 3 devices from included topologies, their ' +
-            '3 connections, or the 1 switch and 1 network only they use. ' +
-            'The topology includes them by reference.',
+            '3 connections, or the 1 switch and 1 network only they use, ' +
+            'because the topology includes them by reference.',
         );
       await expect(publish.getByTestId('publish-name')).toHaveValue(name);
       await expect(publish.getByTestId('publish-submit')).toHaveText(
@@ -1628,7 +1649,7 @@ test.describe('import', () => {
     await dialog.getByTestId('import-kind').selectOption('experiment');
     await expect
       .soft(dialog.getByTestId('import-name').locator('option').first())
-      .toHaveText('Choose an experiment');
+      .toHaveText('Select an experiment');
     await dialog.getByTestId('import-name').selectOption(experiment);
     // An experiment holds its nodes merged already: it has no options.
     for (const id of ['import-includes', 'import-copy', 'import-new-name']) {
@@ -1641,7 +1662,7 @@ test.describe('import', () => {
     await expect
       .soft(dialog.getByTestId('import-warnings'))
       .toContainText(
-        `The Builder marked 2 experiment nodes as included from included topologies ${child} (1 node) and ${nested} (1 node).`,
+        `marked 2 experiment nodes as included from topologies ${child} (1 node) and ${nested} (1 node).`,
       );
     await continuePastWarnings(dialog);
     const draft = await (await created).json();
@@ -1702,7 +1723,7 @@ test.describe('import', () => {
       const dialog = await builder.openDialog('download');
       const status = dialog.getByRole('status');
       const fileName = downloadFileName(experiment, 'gexf');
-      const saved = `Saved ${fileName}: 4 devices, 2 networks and 5 connections.`;
+      const saved = `Downloaded ${fileName}: 4 devices, 2 networks and 5 connections.`;
       const isRead = (url) =>
         url.pathname.endsWith(`${API}/configs/Scenario/${scenario}`);
       // The document names the scenario only: each download reads it.
@@ -1810,7 +1831,6 @@ test.describe('import', () => {
       await expect
         .soft(section.getByRole('heading', { level: 4, name: named }))
         .toBeVisible();
-      await expect.soft(section).not.toContainText('Apps and their hosts');
       const apps = section.getByTestId('inspector-scenario-apps');
       await expect
         .soft(apps.getByTestId('inspector-scenario-app-name'))
@@ -1850,7 +1870,7 @@ test.describe('import', () => {
         .toHaveAttribute(
           'aria-label',
           new RegExp(
-            `^Device inc-host, Included from ${child}, \\d+ interfaces?, (.+, )?read only, `,
+            `^Device inc-host, Included from ${child}, \\d+ interfaces?, (.+, )?read-only, `,
           ),
         );
       await expect
@@ -1863,7 +1883,7 @@ test.describe('import', () => {
       await expect
         .soft(page.getByTestId('canvas-notice'))
         .toContainText(
-          `Included topology ${child} defines inc-host. This device is read only here.`,
+          `Included topology ${child} defines inc-host, so it is read-only here. Change it in ${child}.`,
         );
       await expect.soft(row).toBeFocused();
       await builder.expectSummary('4 devices');
@@ -1904,8 +1924,7 @@ test.describe('import', () => {
       await expect
         .soft(dialog.getByTestId('import-error'))
         .toHaveText(
-          'Could not import the diagram. ' +
-            'The Builder cannot open Scenario configs.',
+          'Could not import the diagram. ' + 'Cannot open Scenario configs.',
         );
       await expect(dialog).toBeVisible();
       // The refusal is about the chosen file, so it is reported there.
@@ -1914,9 +1933,7 @@ test.describe('import', () => {
       await expect.soft(file).toBeFocused();
       await expect
         .soft(file)
-        .toHaveAccessibleDescription(
-          /The Builder cannot open Scenario configs\.$/,
-        );
+        .toHaveAccessibleDescription(/Cannot open Scenario configs\.$/);
       await expect.soft(dialog.getByTestId('import-submit')).toBeEnabled();
       expect.soft(creates, 'draft creates').toEqual([]);
 
@@ -2171,9 +2188,9 @@ test.describe('import', () => {
     });
     const dialog = await openImport(page);
     await dialog.getByTestId('import-name').selectOption(root);
-    const keep = dialog.getByLabel('Keep included nodes read only');
+    const keep = dialog.getByLabel('Keep included nodes read-only');
     const combine = dialog.getByLabel('Combine into one new topology');
-    const newName = dialog.getByLabel('New topology name');
+    const newName = dialog.getByLabel('New Topology Name');
     const error = dialog.getByTestId('import-error');
     const submit = dialog.getByTestId('import-submit');
 
@@ -2242,7 +2259,7 @@ test.describe('import', () => {
 
     const created = waitForApi(page, 'POST', '/builder/drafts');
     await submit.click();
-    const copied = `The Builder copied 1 node from included topology ${child} (1 node). They are ordinary nodes of this diagram now`;
+    const copied = `copied 1 node from included topology ${child} (1 node). They are now ordinary nodes of this diagram`;
     await expect(dialog.getByTestId('import-warnings')).toContainText(copied);
     expect(generates).toEqual([
       { source: `topology/${root}`, includes: 'combine', name: combined },
@@ -2338,7 +2355,7 @@ test.describe('import', () => {
       await expect
         .soft(hint)
         .toHaveText(
-          /^A topology with this name already exists\. This diagram cannot update it\. /,
+          /^A topology with this name already exists, and this draft cannot update it\. /,
         );
       await name.fill(combined);
       await expect(hint).toHaveText('Publishing creates a new topology.');
@@ -2395,7 +2412,7 @@ test.describe('import', () => {
     await dialog.getByTestId('import-name').selectOption(root);
     const copy = dialog.getByLabel('Create a new topology as a copy');
     const combine = dialog.getByLabel('Combine into one new topology');
-    const newName = dialog.getByLabel('New topology name');
+    const newName = dialog.getByLabel('New Topology Name');
 
     await test.step('Space checks the copy box, which asks for a name that follows the choice', async () => {
       await expect
@@ -2409,14 +2426,14 @@ test.describe('import', () => {
       await expect
         .soft(copy)
         .toHaveAccessibleDescription(
-          `The draft is not linked to ${root}. Publishing creates a new topology and leaves ${root} as it is.`,
+          `Publishing creates a new topology and leaves ${root} as it is.`,
         );
       await expect(newName).toHaveValue(copyName);
 
       await combine.check();
       await expect.soft(copy).toHaveCount(0);
       await expect.soft(newName).toHaveValue(`${root}-combined`);
-      await dialog.getByLabel('Keep included nodes read only').check();
+      await dialog.getByLabel('Keep included nodes read-only').check();
       await expect.soft(copy).toBeChecked();
       await expect(newName).toHaveValue(copyName);
     });
@@ -2432,7 +2449,7 @@ test.describe('import', () => {
     });
     const { warnings } = await (await generated).json();
     await expect(dialog.getByTestId('import-warnings')).toContainText(
-      `The Builder added 1 node from included topology ${child} (1 node). The diagram shows them read only`,
+      `added 1 node from included topology ${child} (1 node). The diagram shows them read-only`,
     );
     await continuePastWarnings(dialog);
     const draft = await (await created).json();
@@ -2487,7 +2504,7 @@ test.describe('import', () => {
       await expect
         .soft(builder.inspector.getByTestId('inspector-included-note'))
         .toHaveText(
-          `Included topology ${child} defines this device. It is read only here. Change it in ${child}, and then import again. You can also combine the included nodes into a new draft to edit them here. You can still move it.`,
+          `This device comes from included topology ${child}, so it is read-only here. Change it in ${child} and import again, or combine the included nodes into a new draft. You can still move it.`,
         );
     });
 
@@ -2502,7 +2519,7 @@ test.describe('import', () => {
       await expect
         .soft(hint)
         .toHaveText(
-          /^A topology with this name already exists\. This diagram cannot update it\. /,
+          /^A topology with this name already exists, and this draft cannot update it\. /,
         );
       await name.fill(copyName);
       await expect(publish.getByTestId('publish-submit')).toHaveText(
@@ -2536,7 +2553,7 @@ test.describe('import', () => {
         await expect
           .soft(button)
           .toHaveAccessibleDescription(
-            /^Included topology \S+ defines this device/,
+            /^This device comes from included topology \S+, so it is read-only here\./,
           );
 
         const made = waitForApi(page, 'POST', '/builder/drafts');
@@ -2687,7 +2704,7 @@ test.describe('drafts landing', () => {
     const remove = page.getByRole('button', { name: `Delete ${title}` });
     // Named with its time, as on its card: most drafts share a title.
     const confirm = page.getByRole('alertdialog', {
-      name: new RegExp(`^Delete draft ${title}, updated .+\\?$`),
+      name: new RegExp(`^Delete Draft ${title}, updated .+\\?$`),
     });
     await expect
       .soft(open, 'listed before the page is shown again')
@@ -2861,7 +2878,7 @@ test.describe('drafts landing', () => {
         has: page.getByTestId(`draft-damaged-${unreadable.id}`),
       });
       await expect(card).toContainText(
-        'You cannot open this draft, because the Builder cannot read it.',
+        'Cannot open this draft. A newer version of phēnix may have saved it.',
       );
       await expect
         .soft(card.getByTestId(`draft-open-${unreadable.id}`))

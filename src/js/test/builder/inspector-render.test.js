@@ -48,7 +48,14 @@ const formValidator = createFormValidator();
 // fails runaway recursion, and `provides` stands in for the Inspector's.
 async function renderDeviceForm(
   interfaces,
-  { readonly = false, general = {}, spec = {}, look = {}, provides = [] } = {},
+  {
+    readonly = false,
+    general = {},
+    spec = {},
+    look = {},
+    provides = [],
+    change = (schema) => schema,
+  } = {},
 ) {
   let instances = 0;
   const renderers = inspectorRenderers.map((entry) => ({
@@ -85,7 +92,9 @@ async function renderDeviceForm(
     render: () =>
       h(JsonForms, {
         data,
-        schema: schemaForKind(builderSchemaV1, 'device', { spec: data.spec }),
+        schema: change(
+          schemaForKind(builderSchemaV1, 'device', { spec: data.spec }),
+        ),
         uischema: uiSchemaForKind(builderSchemaV1, 'device', {
           spec: data.spec,
         }),
@@ -159,8 +168,8 @@ describe('interface addresses', () => {
     const at = (key) =>
       html.indexOf(`data-path="spec.network.interfaces.0.${key}"`);
 
-    expect(html).toContain('>Interface kind<');
-    expect(at('address')).toBeGreaterThan(html.indexOf('>Interface kind<'));
+    expect(html).toContain('>Interface Kind<');
+    expect(at('address')).toBeGreaterThan(html.indexOf('>Interface Kind<'));
     const order = [
       'address',
       'mask',
@@ -232,10 +241,10 @@ describe('inspector field accessibility', () => {
     );
     expect(html).toMatch(/<option[^>]*>\s*minirouter\s*<\/option>/);
     expect(html).not.toContain('oneOf-');
-    expect(html).toContain('>Interface kind<');
+    expect(html).toContain('>Interface Kind<');
 
     // The unset choice names the value phenix then uses, marked "Default".
-    // OS type is set.
+    // OS Type is set.
     const choices = (key) =>
       /<select[^>]*>([\s\S]*?)<\/select>/
         .exec(html.slice(html.indexOf(`${key}-input`) - 200))?.[1]
@@ -292,7 +301,7 @@ describe('inspector field accessibility', () => {
 
   // Labels, annotations and advanced settings are named rows in More
   // settings, which says what it holds and how much is set.
-  test('keys and values are named rows in the More settings section', async () => {
+  test('keys and values are named rows in the More Settings section', async () => {
     const { html } = await renderDeviceForm([], {
       spec: {
         labels: { 'ntp-server': 'eth0' },
@@ -309,7 +318,7 @@ describe('inspector field accessibility', () => {
         .replace(/\s+/g, ' ')
         .trim(),
     ).toBe(
-      'More settings: miniccc commands, Delay, Injections, Deletions, Advanced settings, Overrides, Labels (1), Annotations (2)',
+      'More Settings: miniccc Commands, Delay, Injections, Deletions, Advanced Settings, Overrides, Labels (1), Annotations (2)',
     );
     // A chevron, decoration only, turns as the section opens.
     expect(summary).toMatch(/<svg[^>]*aria-hidden="true"/);
@@ -330,12 +339,28 @@ describe('inspector field accessibility', () => {
     expect(html).toMatch(/<option value="phenix\/default-apps"/);
   });
 
+  test('More Settings names a field with no title by its key', async () => {
+    const { html } = await renderDeviceForm([], {
+      change(schema) {
+        const changed = JSON.parse(JSON.stringify(schema));
+
+        delete changed.properties.spec.properties.delay.title;
+
+        return changed;
+      },
+    });
+
+    expect(textOf(html.match(/<summary[\s\S]*?<\/summary>/)[0])).toContain(
+      'Commands, Delay, Injections',
+    );
+  });
+
   // A collapsed group, list or entry hides its fields, not its legend or an
   // entry's buttons, and says when it hides an error.
   test('groups, lists and entries collapse, and mark the errors they hide', async () => {
     const collapse = useCollapseState(
       'render-test',
-      ref(['spec.network.interfaces.0.mac']),
+      ref(['spec.network.interfaces.0.mac', 'spec.labels.0']),
     );
 
     collapse.collapseAll(['spec.hardware', 'spec.network.interfaces.0']);
@@ -359,6 +384,10 @@ describe('inspector field accessibility', () => {
         ['Interface 1: eth0, has errors', 'false'],
         ['Interface 2: eth1', 'true'],
       ]),
+    );
+    // More Settings is closed.
+    expect(textOf(html.match(/<summary[\s\S]*?<\/summary>/)[0])).toMatch(
+      /, has errors$/,
     );
     // The hardware fields are hidden, and the group stays in the outline.
     const hardware = html.slice(html.indexOf('data-outline="spec.hardware"'));
@@ -491,7 +520,7 @@ describe('inspector field accessibility', () => {
     // ajv's messages: the form here has no i18n.
     for (const [legend, message] of [
       ['Drives', 'must NOT have fewer than 1 items'],
-      ['Advanced settings', 'must be object,null'],
+      ['Advanced Settings', 'must be object,null'],
     ]) {
       const start = html.lastIndexOf(
         '<fieldset',
@@ -597,6 +626,7 @@ describe('inspector field accessibility', () => {
   test('a read-only form disables every control', async () => {
     const { html } = await renderDeviceForm([dhcp('eth0', 'EXP')], {
       readonly: true,
+      spec: { labels: { 'ntp-server': 'eth0' } },
     });
     const controls = ['input', 'select', 'textarea', 'button'].flatMap((name) =>
       tags(html, name),
@@ -772,7 +802,7 @@ describe('the layer section', () => {
     const [button] = tags(layerSection, 'button');
 
     expect(section).toBeGreaterThan(html.indexOf('</form>'));
-    expect(section).toBeLessThan(html.indexOf('Connection points'));
+    expect(section).toBeLessThan(html.indexOf('Connection Points'));
     expect(html).toMatch(
       /<h3[^>]*><label for="inspector-layer-select"[^>]*>Layer<\/label><\/h3>/,
     );
@@ -828,7 +858,7 @@ describe('the layer section', () => {
     );
 
     expect(textOf(hint[1])).toBe(
-      'The By layer layout puts higher layer IDs above lower ones.',
+      'The By layer layout puts the highest layer ID at the top.',
     );
   });
 
@@ -837,7 +867,7 @@ describe('the layer section', () => {
 
     expect(hub).toContain('data-testid="inspector-layer"');
     expect(textOf(hub)).toContain(
-      'The By layer layout puts higher layer IDs above lower ones.',
+      'The By layer layout puts the highest layer ID at the top.',
     );
     expect(textOf(hub)).not.toContain('The layer of this');
 
@@ -869,7 +899,7 @@ describe('the layer section', () => {
     expect(button).toContain('aria-haspopup="dialog"');
     expect(button).toContain('aria-describedby="inspector-layers-help"');
     expect(textOf(html)).toContain(
-      'This diagram has 7 placeholder layers, Layer 0 to Layer 6.',
+      '7 placeholder layers, Layer 0 to Layer 6, for devices and switches.',
     );
 
     const own = await renderInspector({
@@ -883,7 +913,7 @@ describe('the layer section', () => {
       }),
     });
 
-    expect(textOf(own)).toContain('This diagram has 2 layers.');
+    expect(textOf(own)).toContain('2 layers for devices and switches.');
     expect(
       await renderInspector({ document: true, readOnly: true }),
     ).not.toContain('inspector-layers-edit');
@@ -915,14 +945,14 @@ describe('the layer section', () => {
     const html = await renderInspector({ change: atLayer(3, MATCHING) });
     const section = html.slice(
       html.indexOf('data-testid="inspector-layer"'),
-      html.indexOf('Connection points'),
+      html.indexOf('Connection Points'),
     );
     const [button] = tags(section, 'button').filter((tag) =>
       tag.includes('inspector-layer-use-matched'),
     );
 
     expect(textOf(section)).toContain(
-      'Its fields match Control (general.hostname). The layer that you chose goes first.',
+      'Its fields match Control (general.hostname), but the layer that you chose overrides it.',
     );
     expect(button).toContain(
       'aria-describedby="inspector-layer-select-matched"',
@@ -936,6 +966,16 @@ describe('the layer section', () => {
     expect(section).toContain('--layer-color:#0f766e');
   });
 
+  test('a read-only draft says that a layer is overridden, with no button to change it', async () => {
+    const html = await renderInspector({
+      readOnly: true,
+      change: atLayer(3, MATCHING),
+    });
+
+    expect(html).toContain('data-testid="inspector-layer-matched"');
+    expect(html).not.toContain('inspector-layer-use-matched');
+  });
+
   test('shows no look for a layer whose icon and color do not show', async () => {
     const html = await renderInspector({
       change: atLayer(3, [
@@ -947,8 +987,10 @@ describe('the layer section', () => {
     expect(section).not.toContain('data-testid="inspector-layer-look"');
   });
 
-  test('the diagram lists its layers, and offers Update from layer set for a newer version', async () => {
-    const { html } = await renderWithStore(BuilderInspector, {
+  // The diagram's section, its layers copied from version 1 of a layer set,
+  // while the library holds `items`.
+  const withLayerSets = (items) =>
+    renderWithStore(BuilderInspector, {
       prepare(store) {
         store.doc = {
           ...sampleDocument().doc,
@@ -959,20 +1001,32 @@ describe('the layer section', () => {
           ...store.layerSets,
           status: 'ready',
           loaded: true,
-          items: [
-            {
-              id: 'plant',
-              name: 'Plant',
-              layers: MATCHING,
-              version: 2,
-              matchConflict: 'lowest',
-              layerOutlines: false,
-            },
-          ],
+          items,
         };
         store.select({ nodes: [] });
       },
     });
+
+  test('the diagram says when its layer set was deleted, with no update', async () => {
+    const { html } = await withLayerSets([]);
+
+    expect(textOf(html)).toContain(
+      'Linked to layer set Plant, which is not on this server.',
+    );
+    expect(html).not.toContain('inspector-layers-update');
+  });
+
+  test('the diagram lists its layers, and offers Update from layer set for a newer version', async () => {
+    const { html } = await withLayerSets([
+      {
+        id: 'plant',
+        name: 'Plant',
+        layers: MATCHING,
+        version: 2,
+        matchConflict: 'lowest',
+        layerOutlines: false,
+      },
+    ]);
     const list = html.match(
       /<ul[^>]*data-testid="inspector-layers-list"[\s\S]*?<\/ul>/,
     )[0];
@@ -1077,7 +1131,7 @@ describe('the diagram section', () => {
 
       expect(textOf(block)).toBe(
         `Details Created ${shownTime(stamp.createdAt)} by alice ` +
-          `Last edited ${shownTime(stamp.updatedAt)} by bob@example.com`,
+          `Last Edited ${shownTime(stamp.updatedAt)} by bob@example.com`,
       );
       // A heading and a list, as the Annotations and Scenario blocks are.
       expect(block).toMatch(
@@ -1108,7 +1162,7 @@ describe('the diagram section', () => {
 
       // A user without a time, and a time without a user.
       expect(textOf(some)).toBe(
-        `Details Created by alice Last edited ${shownTime(stamp.updatedAt)}`,
+        `Details Created by alice Last Edited ${shownTime(stamp.updatedAt)}`,
       );
       expect(tags(some, 'time')).toHaveLength(1);
 
@@ -1120,7 +1174,7 @@ describe('the diagram section', () => {
       );
 
       expect(textOf(edited)).toBe(
-        `Details Last edited ${shownTime(stamp.updatedAt)} by bob`,
+        `Details Last Edited ${shownTime(stamp.updatedAt)} by bob`,
       );
       expect(edited).not.toContain('inspector-created');
 
@@ -1140,8 +1194,8 @@ describe('the diagram section', () => {
 
       expect(textOf(details(html))).toBe(
         `Details Created ${shownTime(stamp.createdAt)} by alice ` +
-          `Last edited ${shownTime(stamp.updatedAt)} by bob@example.com ` +
-          'Source file pump station (v2).builder.json',
+          `Last Edited ${shownTime(stamp.updatedAt)} by bob@example.com ` +
+          'Source File pump station (v2).builder.json',
       );
       expect(tags(details(html), 'time')).toHaveLength(2);
 
@@ -1154,7 +1208,7 @@ describe('the diagram section', () => {
         }),
       );
 
-      expect(textOf(only)).toBe('Details Source file <b>x</b>.yaml');
+      expect(textOf(only)).toBe('Details Source File <b>x</b>.yaml');
       expect(only).not.toContain('<b>');
     });
 
@@ -1246,10 +1300,10 @@ describe('the diagram section', () => {
       }
 
       expect(textOf(block)).toContain(
-        'A note holds at most 4096 bytes in UTF-8. This note is longer. Builder does not save it until it is shorter.',
+        'A note can be at most 4096 bytes. This note is not saved until it is shorter.',
       );
       expect(textOf(block)).toContain(
-        'A note cannot hold control characters other than newline and tab. Builder does not save it until you remove them.',
+        'A note cannot contain control characters other than newline and tab. This note is not saved until you remove them.',
       );
     });
 
@@ -1268,7 +1322,7 @@ describe('the diagram section', () => {
       expect(add).toContain(' disabled');
       expect(add).toContain('aria-describedby="inspector-notes-limit"');
       expect(block).toContain('id="inspector-notes-limit"');
-      expect(textOf(block)).toContain('A diagram holds at most 100 notes.');
+      expect(textOf(block)).toContain('A diagram can have at most 100 notes.');
     });
 
     test('a read-only draft shows them as text, with nothing to edit', async () => {
@@ -1340,7 +1394,7 @@ describe('the diagram section', () => {
     // or that is disabled says so beside its name.
     expect(textOf(html)).toContain(
       'Scenarios Scenario ntp-scn (2 apps, 2 hosts, 1 disabled app) ntp alpha, bravo soh (disabled, no hosts) ' +
-        'Scenario secret-scn The Builder does not show the apps of this scenario, because your role cannot read it. ' +
+        'Scenario secret-scn Your role cannot read this scenario, so its apps are not shown. ' +
         'Edit scenarios',
     );
     expect(
@@ -1353,6 +1407,23 @@ describe('the diagram section', () => {
     expect(html).toContain('data-testid="inspector-scenario-1"');
     expect(html).toContain('data-testid="inspector-scenario-2"');
     expect(button).toContain('aria-haspopup="dialog"');
+  });
+
+  test('a scenario with no apps says so, and one that could not be read says that', async () => {
+    const html = await renderInspector({
+      document: true,
+      schema: {
+        storedScenarios: {
+          'empty-scn': { content: { apps: [] }, problem: '', loading: false },
+          'lost-scn': { content: null, problem: 'offline', loading: false },
+        },
+      },
+      patch: { scenarios: ['empty-scn', 'lost-scn'] },
+    });
+
+    expect(textOf(html)).toMatch(
+      /Scenario empty-scn .*No apps\. Scenario lost-scn Could not read its apps\./,
+    );
   });
 
   test('a scenario not read yet reads its apps from the server', async () => {
@@ -1484,7 +1555,7 @@ describe('field state', () => {
 describe('the Default button', () => {
   const MEMORY = {
     value: 512,
-    note: 'phenix uses this value while the field is empty',
+    note: 'phēnix uses this value while the field is empty',
   };
 
   // The reset of a Memory field with the given control, and the changes
@@ -1524,7 +1595,7 @@ describe('the Default button', () => {
 
     expect(resettable.value).toEqual({
       name: 'Reset Memory to the default, 512',
-      description: 'phenix uses this value while the field is empty.',
+      description: 'phēnix uses this value while the field is empty.',
     });
     resetDefault();
     expect(changes).toEqual([['spec.hardware.memory', undefined]]);
@@ -1599,18 +1670,18 @@ describe('the Default button', () => {
       buttons.map((tag) => [(/aria-label="([^"]+)"/.exec(tag) || [])[1], tag]),
     );
 
-    // Type and OS type have other values. Memory has its default, 512, and
+    // Type and OS Type have other values. Memory has its default, 512, and
     // VCPUs shows its default.
     expect(Object.keys(byName).sort()).toEqual([
-      'Reset OS type to the default, linux',
+      'Reset OS Type to the default, linux',
       'Reset Type to the default, VirtualMachine',
     ]);
-    const osType = byName['Reset OS type to the default, linux'];
+    const osType = byName['Reset OS Type to the default, linux'];
     const [, described] = /aria-describedby="([^"]+)"/.exec(osType) || [];
     expect(html).toContain(
-      `<p id="${described}" hidden>phenix uses this value while the field is empty.</p>`,
+      `<p id="${described}" hidden>phēnix uses this value while the field is empty.</p>`,
     );
-    expect(osType).toContain('title="Select to use the default value."');
+    expect(osType).toContain('title="Use the default value"');
     expect(html).toMatch(
       /vcpus-default"[^>]*data-testid="inspector-field-default"/,
     );
@@ -1758,7 +1829,7 @@ test('the Inspector shows the schema error only when there is one', async () => 
   const bundled = await renderInspector({
     schema: {
       schemaError:
-        "Could not load this server's form fields. The Inspector shows the fields built into the Builder instead.",
+        "Could not load this server's form fields. The Inspector shows the built-in fields instead, which may differ from what this server accepts.",
     },
   });
 
@@ -1780,7 +1851,7 @@ describe('colors, line styles and group fields', () => {
       tag.includes('inspector-color__chip'),
     );
 
-  test('a switch has Edge Color, Line style, Outline Color and Fill Color', async () => {
+  test('a switch has Edge Color, Line Style, Outline Color and Fill Color', async () => {
     const html = await renderInspector({
       select: ({ sw }) => sw.id,
       change: ({ doc, sw, network }) =>
@@ -1793,12 +1864,12 @@ describe('colors, line styles and group fields', () => {
         ),
     });
 
-    expect(picker(html, 'color')).toContain('aria-label="Choose edge Color"');
+    expect(picker(html, 'color')).toContain('aria-label="Choose edge color"');
     expect(picker(html, 'outlineColor')).toContain(
-      'aria-label="Choose outline Color"',
+      'aria-label="Choose outline color"',
     );
     expect(picker(html, 'fillColor')).toContain(
-      'aria-label="Choose fill Color"',
+      'aria-label="Choose fill color"',
     );
     expect(
       (html.match(/data-testid="inspector-color-picker"/g) || []).length,
@@ -1823,7 +1894,7 @@ describe('colors, line styles and group fields', () => {
     expect(html).not.toContain('Not set');
   });
 
-  test('a device has Icon size, Outline Color and Fill Color after its Icon', async () => {
+  test('a device has Icon Size, Outline Color and Fill Color after its Icon', async () => {
     const html = await renderInspector({
       change: ({ doc, alpha }) =>
         updateNode(doc, alpha.id, { device: { fillColor: '#ffd400' } }),
@@ -1837,14 +1908,14 @@ describe('colors, line styles and group fields', () => {
       'Large',
     ]);
     expect(picker(html, 'outlineColor')).toContain(
-      'aria-label="Choose outline Color"',
+      'aria-label="Choose outline color"',
     );
     expect(picker(html, 'outlineColor')).toMatch(
       /aria-describedby="[^"]*-current"/,
     );
     expect(fieldOf(html, 'outlineColor')).toMatch(/hidden[^>]*>No color</);
     expect(picker(html, 'fillColor')).toContain(
-      'aria-label="Choose fill Color"',
+      'aria-label="Choose fill color"',
     );
     expect(chip(html, 'fillColor')).toContain('background:#ffd400');
     expect(fieldOf(html, 'fillColor')).toContain('value="#ffd400"');
@@ -1854,7 +1925,7 @@ describe('colors, line styles and group fields', () => {
     ).toBe(2);
   });
 
-  test('a group has Description, Border pattern and Icon, each default named', async () => {
+  test('a group has Description, Border Pattern and Icon, each default named', async () => {
     let group;
     const iconControls = [];
     const html = await renderInspector({
@@ -1895,7 +1966,7 @@ describe('colors, line styles and group fields', () => {
 
   // The form's own renderers, with what the Inspector provides them left
   // out: the choice that stands for no style is still Auto.
-  test('a connection has Label, Color and Line style, which is its network’s unless chosen', async () => {
+  test('a connection has Label, Color and Line Style, which is its network’s unless chosen', async () => {
     const { doc, edge, network } = sampleDocument();
     const styled = updateNetwork(doc, network.id, { lineStyle: 'dashed' });
     const target = inspectorTarget(styled, { type: 'edge', id: edge.id });

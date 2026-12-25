@@ -4,7 +4,11 @@
 
 import bundledSchema from './schema/builder-v1.schema.json';
 
-import { itemNoun, startCase, SUBNET_HOST_KEYWORD } from './form-validator.js';
+import {
+  singularTitle,
+  startCase,
+  SUBNET_HOST_KEYWORD,
+} from './form-validator.js';
 import {
   BORDER_STYLES,
   ICON_SIZE_PIXELS,
@@ -68,7 +72,7 @@ export function specDefName(spec) {
 // untyped `allOf` renders without end and freezes the page. References that
 // would recurse forever stay, with the `$defs` they need.
 function selfContained(schema) {
-  const defs = schema?.$defs || {};
+  const defs = schema.$defs;
   let unresolved = false;
 
   const inline = (value, trail) => {
@@ -252,7 +256,7 @@ const NODE_MAPS = {
     type: ['object', 'null'],
     title: 'Labels',
     description:
-      'Tags of the VM in minimega, each a name and a text value. Some have a meaning in phenix, such as ntp-server and disable-injects.',
+      'Tags of the VM in minimega, each a name and a text value. phēnix acts on some, such as ntp-server and disable-injects.',
     additionalProperties: { type: 'string' },
     [MAP_KEYWORD]: 'text',
     [MAP_KEYS_KEYWORD]: ['ntp-server', 'disable-injects'],
@@ -262,7 +266,7 @@ const NODE_MAPS = {
     type: ['object', 'null'],
     title: 'Annotations',
     description:
-      'Hints for phenix apps, each a name and a value, such as phenix/default-apps set to false. The Builder keeps true, false, numbers and JSON as they are. Any other value is text.',
+      'Hints for phēnix apps, each a name and a value, such as phenix/default-apps set to false. Values of true, false, numbers and JSON keep their type. Any other value is text.',
     [MAP_KEYWORD]: 'value',
     [MAP_KEYS_KEYWORD]: [
       'phenix/default-apps',
@@ -361,43 +365,44 @@ function optionalVLANs(spec) {
 // start-cases untitled keys into "Vm Type", "C 2" or "Qinq". A key matches
 // anywhere in the spec. These labels win over the served schema's titles.
 const SPEC_TITLES = {
-  advanced: 'Advanced settings',
+  advanced: 'Advanced Settings',
   area_id: 'Area ID',
-  area_networks: 'Area networks',
-  baud_rate: 'Baud rate',
-  c2: 'C2 dependencies',
-  cache_mode: 'Cache mode',
+  area_networks: 'Area Networks',
+  baud_rate: 'Baud Rate',
+  c2: 'C2 Dependencies',
+  cache_mode: 'Cache Mode',
   // The commands phenix gives miniccc to run in the VM. miniccc is the
   // tool's name, which stays lowercase (see capitalize in text.js).
-  commands: 'miniccc commands',
+  commands: 'miniccc Commands',
   cpu: 'CPU',
-  dead_interval: 'Dead interval',
+  dead_interval: 'Dead Interval',
   dns: 'DNS',
-  do_not_boot: 'Do not boot',
+  do_not_boot: 'Do Not Boot',
   // An injection's file on the host and in the image.
   dst: 'Destination',
-  hello_interval: 'Hello interval',
+  hello_interval: 'Hello Interval',
   id: 'ID',
-  inject_partition: 'Inject partition',
-  mac: 'MAC address',
+  inject_partition: 'Inject Partition',
+  mac: 'MAC Address',
   mtu: 'MTU',
+  nat: 'NAT',
   // A route's next hop.
-  next: 'Next hop',
-  os_type: 'OS type',
+  next: 'Next Hop',
+  os_type: 'OS Type',
   ospf: 'OSPF',
   proto: 'Protocol',
   qinq: 'QinQ',
-  retransmission_interval: 'Retransmission interval',
+  retransmission_interval: 'Retransmission Interval',
   router_id: 'Router ID',
-  ruleset_in: 'Inbound ruleset',
-  ruleset_out: 'Outbound ruleset',
-  rulesets: 'Firewall rulesets',
+  ruleset_in: 'Inbound Ruleset',
+  ruleset_out: 'Outbound Ruleset',
+  rulesets: 'Firewall Rulesets',
   src: 'Source',
-  udp_port: 'UDP port',
+  udp_port: 'UDP Port',
   useUUID: 'Use UUID',
   vcpus: 'VCPUs',
   vlan: 'VLAN',
-  vm_type: 'VM type',
+  vm_type: 'VM Type',
 };
 
 // Bounds of numeric spec fields that only the Inspector's form checks. A key is
@@ -658,11 +663,9 @@ function readable(schema, key, trail = []) {
   ) {
     next.items = readable(next.items, undefined, trail);
 
-    // The picker for a list item's kind ("Interface kind").
+    // The picker for a list item's kind ("Interface Kind").
     if (next.items.oneOf && !next.items.title && key) {
-      const noun = itemNoun(next.title || startCase(key));
-
-      next.items.title = `${noun[0].toUpperCase()}${noun.slice(1)} kind`;
+      next.items.title = `${singularTitle(next.title || startCase(key))} Kind`;
     }
   }
 
@@ -704,7 +707,7 @@ function readableSpec(spec, hostnameHelp) {
         hostname: {
           ...omit(hostname, ['pattern', 'minLength', 'maxLength', 'format']),
           readOnly: true,
-          title: 'Node hostname',
+          title: 'Node Hostname',
           description: hostnameHelp,
         },
       },
@@ -750,26 +753,21 @@ export const ICON_SIZE_TITLES = {
   large: 'Large',
 };
 
-// The word the Icon size of a device, a switch or a group uses for no size
+// The word the Icon Size of a device, a switch or a group uses for no size
 // of its own: the node then draws the diagram's (see fieldDefault in
 // adapters/forms.js, which names it).
 const ICON_SIZE_UNSET = 'Diagram default';
 
-// What the Icon size of a device, a switch or a group says of itself, after
-// what it sizes ("Size of the group's icon").
-function iconSizeHelp(subject) {
-  const { small, medium, large } = ICON_SIZE_PIXELS;
+// What the Icon Size of a device, a switch or a group says of itself.
+const ICON_SIZE_HELP = `Small is ${ICON_SIZE_PIXELS.small} pixels, Medium ${ICON_SIZE_PIXELS.medium} and Large ${ICON_SIZE_PIXELS.large}. Diagram default uses the icon size of the diagram.`;
 
-  return `${subject} on the canvas: Small (${small} pixels), Medium (${medium}) or Large (${large}). Diagram default draws the size chosen for the whole diagram.`;
-}
-
-// The Icon size of a device, a switch or a group: Diagram default, or one
+// The Icon Size of a device, a switch or a group: Diagram default, or one
 // of the three sizes.
-function iconSizeField(defs, description) {
+function iconSizeField(defs) {
   return {
     ...choiceField(defs.iconSize, ICON_SIZES, ICON_SIZE_TITLES),
-    title: 'Icon size',
-    description,
+    title: 'Icon Size',
+    description: ICON_SIZE_HELP,
     [UNSET_KEYWORD]: ICON_SIZE_UNSET,
   };
 }
@@ -806,7 +804,7 @@ const CUSTOM_ICON_HELP =
 
 // What the Icon field says of the custom icon it also chooses.
 const CUSTOM_ICON_CHOICE =
-  "Choose Custom icon… to use an image of the server's icon library.";
+  "Select Custom icon… to use an image from the server's icon library.";
 
 // What the fields of a device's form say of themselves. A device on the
 // canvas takes its hostname with Apply. A template's device is edited in
@@ -815,24 +813,19 @@ const CUSTOM_ICON_CHOICE =
 // marks it under Templates.
 const DEVICE_HELP = {
   canvas: {
-    hostname: 'Unique hostname. Apply also sets it as the node hostname.',
-    iconKey: `Icon of the node on the canvas. ${CUSTOM_ICON_CHOICE}`,
+    hostname:
+      'Must be unique in the diagram. Apply also sets it as the Node Hostname.',
+    iconKey: CUSTOM_ICON_CHOICE,
     icon: CUSTOM_ICON_HELP,
-    iconSize: iconSizeHelp('Size of the icon'),
-    outlineColor: 'Border color of the node on the canvas.',
-    fillColor:
-      'Background color of the node on the canvas. Text and icon turn black or white to stay readable.',
+    fillColor: 'Text and icon turn black or white to stay readable.',
     specHostname: 'Apply sets it from the device Hostname above.',
   },
   template: {
     hostname:
-      'Name new devices start from. Builder adds a number when another device has the name.',
-    iconKey: `Icon drawn on the canvas and under Templates. ${CUSTOM_ICON_CHOICE}`,
+      'New devices start with this name, with a number added when the name is taken.',
+    iconKey: `Also shown under Templates. ${CUSTOM_ICON_CHOICE}`,
     icon: "An image of the server's icon library, drawn in place of the icon. Devices made from the template name it too.",
-    iconSize: iconSizeHelp('Size of the icon of the devices made from it'),
-    outlineColor: 'Border color of the node on the canvas.',
-    fillColor:
-      'Background color of the node on the canvas. Text and icon turn black or white to stay readable.',
+    fillColor: 'Text and icon turn black or white to stay readable.',
     specHostname: 'Save sets it from the Hostname above.',
   },
 };
@@ -851,22 +844,21 @@ function sizeFields(kind) {
       type: 'number',
       minimum: least.width,
       title: 'Width',
-      description: `Width on the canvas in pixels, at least ${least.width}.`,
+      description: `In canvas pixels, at least ${least.width}.`,
     },
     height: {
       type: 'number',
       minimum: least.height,
       title: 'Height',
-      description: `Height on the canvas in pixels, at least ${least.height}.`,
+      description: `In canvas pixels, at least ${least.height}.`,
     },
   };
 }
 
-function kindSchema(bundle, kind, context = {}) {
-  const source = normalizeSchemaBundle(bundle);
-  const defs = source.$defs || {};
+function kindSchema(bundle, kind, context) {
+  const defs = bundle.$defs;
   const base = {
-    $schema: source.$schema,
+    $schema: bundle.$schema,
     type: 'object',
     additionalProperties: false,
     $defs: defs,
@@ -893,14 +885,13 @@ function kindSchema(bundle, kind, context = {}) {
           },
           icon: {
             ...iconRefField(defs),
-            title: 'Custom icon',
+            title: 'Custom Icon',
             description: help.icon,
           },
-          iconSize: iconSizeField(defs, help.iconSize),
+          iconSize: iconSizeField(defs),
           outlineColor: {
             ...hexColorField(defs),
             title: 'Outline Color',
-            description: help.outlineColor,
           },
           fillColor: {
             ...hexColorField(defs),
@@ -925,13 +916,13 @@ function kindSchema(bundle, kind, context = {}) {
             ...field(defs.network?.properties?.name, { type: 'string' }),
             title: 'Name',
             description:
-              'VLAN name that every interface attached to this switch uses.',
+              'VLAN name of every interface connected to this switch.',
           },
           alias: {
             ...field(defs.network?.properties?.alias, { type: 'integer' }),
-            title: 'VLAN alias',
+            title: 'VLAN Alias',
             description:
-              'Optional integer VLAN alias (1-4094) that Publish writes to an experiment.',
+              'Optional VLAN ID, from 1 to 4094, that Publish writes to an experiment.',
           },
           // The Builder's own: publish writes neither (see addressing.js).
           subnet: {
@@ -939,7 +930,7 @@ function kindSchema(bundle, kind, context = {}) {
             format: 'ipv4-network',
             title: 'Subnet',
             description:
-              'IPv4 network of this network, such as 10.1.0.0/24. A static interface that you connect to it gets the next free address. Publish does not write it.',
+              'IPv4 network, such as 10.1.0.0/24. A static interface that you connect to this network gets the next free address. Publish does not write it.',
           },
           gateway: {
             type: 'string',
@@ -947,7 +938,7 @@ function kindSchema(bundle, kind, context = {}) {
             [SUBNET_HOST_KEYWORD]: 'subnet',
             title: 'Gateway',
             description:
-              'IPv4 address of the router on this network, in its subnet. A router interface that gets an address takes it. Other interfaces that get an address use it as their gateway. Publish does not write it.',
+              'IPv4 address of the router on this network, in its subnet. When interfaces get addresses, a router interface takes this one and the others use it as their gateway. Publish does not write it.',
           },
           description: {
             ...field(defs.network?.properties?.description, {
@@ -958,31 +949,25 @@ function kindSchema(bundle, kind, context = {}) {
           color: {
             ...field(defs.network?.properties?.color, { type: 'string' }),
             title: 'Edge Color',
-            description:
-              "Color of this network's connection lines. Builder never uses color as the only way to identify a network.",
+            description: "Color of this network's connection lines.",
           },
           lineStyle: {
             ...choiceField(defs.lineStyle, LINE_STYLES, LINE_STYLE_TITLES),
-            title: 'Line style',
+            title: 'Line Style',
             description:
-              "Dash pattern of this network's connection lines. Auto selects one from the network's position in the diagram, so networks look different without color.",
+              "Dash pattern of this network's connection lines, to tell networks apart without color.",
             [UNSET_KEYWORD]: 'Auto',
           },
           outlineColor: {
             ...hexColorField(defs),
             title: 'Outline Color',
-            description: 'Border color of this switch on the canvas.',
           },
           fillColor: {
             ...hexColorField(defs),
             title: 'Fill Color',
-            description:
-              'Background color of this switch on the canvas. Text and icon turn black or white to stay readable.',
+            description: 'Text and icon turn black or white to stay readable.',
           },
-          iconSize: iconSizeField(
-            defs,
-            iconSizeHelp("Size of this switch's icon"),
-          ),
+          iconSize: iconSizeField(defs),
         },
       };
     case 'note':
@@ -1025,23 +1010,19 @@ function kindSchema(bundle, kind, context = {}) {
               BORDER_STYLES,
               BORDER_STYLE_TITLES,
             ),
-            title: 'Border pattern',
-            description: "Line pattern of the group's border.",
+            title: 'Border Pattern',
           },
           iconKey: {
             ...field(defs.iconKey, { type: 'string' }),
             title: 'Icon',
-            description: `Icon beside the group's title. ${CUSTOM_ICON_CHOICE}`,
+            description: `Shown beside the group's title. ${CUSTOM_ICON_CHOICE}`,
           },
           icon: {
             ...iconRefField(defs),
-            title: 'Custom icon',
+            title: 'Custom Icon',
             description: CUSTOM_ICON_HELP,
           },
-          iconSize: iconSizeField(
-            defs,
-            iconSizeHelp("Size of the group's icon"),
-          ),
+          iconSize: iconSizeField(defs),
           // Not `collapsed`: the canvas does not draw a collapsed group yet.
           // A document that has it keeps it (applyFormData in forms.js).
         },
@@ -1059,7 +1040,7 @@ function kindSchema(bundle, kind, context = {}) {
             }),
             title: 'Shape',
             description:
-              'The figure drawn. A circle in a box that is not square is an ellipse.',
+              'A circle becomes an ellipse when its width and height differ.',
           },
           label: {
             ...field(defs.shape?.properties?.label, { type: 'string' }),
@@ -1070,12 +1051,11 @@ function kindSchema(bundle, kind, context = {}) {
             ...hexColorField(defs),
             title: 'Fill Color',
             description:
-              'Color inside the shape. Without one, the shape is transparent. The label turns black or white to stay readable.',
+              'Without one, the shape is transparent. The label turns black or white to stay readable.',
           },
           outlineColor: {
             ...hexColorField(defs),
             title: 'Outline Color',
-            description: "Color of the shape's border.",
           },
           borderStyle: {
             ...choiceField(
@@ -1083,9 +1063,7 @@ function kindSchema(bundle, kind, context = {}) {
               BORDER_STYLES,
               BORDER_STYLE_TITLES,
             ),
-            title: 'Border pattern',
-            description:
-              "Line pattern of the shape's border. Without one, the border is solid.",
+            title: 'Border Pattern',
           },
           ...sizeFields('shape'),
         },
@@ -1098,11 +1076,11 @@ function kindSchema(bundle, kind, context = {}) {
           iconKey: {
             ...field(defs.iconKey, { type: 'string' }),
             title: 'Icon',
-            description: `The icon drawn. ${CUSTOM_ICON_CHOICE}`,
+            description: CUSTOM_ICON_CHOICE,
           },
           icon: {
             ...iconRefField(defs),
-            title: 'Custom icon',
+            title: 'Custom Icon',
             description: CUSTOM_ICON_HELP,
           },
           label: {
@@ -1127,29 +1105,24 @@ function kindSchema(bundle, kind, context = {}) {
           color: {
             ...hexColorField(defs),
             title: 'Color',
-            description:
-              'Color of the line. Without one, the line has the text color.',
+            description: 'Without one, the line has the text color.',
           },
           lineStyle: {
             ...choiceField(defs.lineStyle, LINE_STYLES, LINE_STYLE_TITLES),
-            title: 'Line style',
-            description:
-              'Dash pattern of the line. Without one, the line is solid.',
+            title: 'Line Style',
           },
           startArrow: {
             type: 'boolean',
-            title: 'Arrowhead at the start',
-            description: 'Draws an arrowhead at the first point.',
+            title: 'Arrowhead at the Start',
           },
           endArrow: {
             type: 'boolean',
-            title: 'Arrowhead at the end',
-            description: 'Draws an arrowhead at the last point.',
+            title: 'Arrowhead at the End',
           },
           points: {
             type: 'array',
             title: 'Points',
-            description: `Where the line runs, from its start to its end, on the canvas: ${MIN_LINE_POINTS} to ${MAX_LINE_POINTS} points.`,
+            description: `From the start of the line to its end, in canvas pixels. A line has ${MIN_LINE_POINTS} to ${MAX_LINE_POINTS} points.`,
             minItems: MIN_LINE_POINTS,
             maxItems: MAX_LINE_POINTS,
             items: {
@@ -1181,9 +1154,8 @@ function kindSchema(bundle, kind, context = {}) {
           },
           lineStyle: {
             ...choiceField(defs.lineStyle, LINE_STYLES, LINE_STYLE_TITLES),
-            title: 'Line style',
-            description:
-              "Dash pattern of this line, in place of its network's. Its label and the switch it joins still name the network.",
+            title: 'Line Style',
+            description: "Dash pattern, in place of the network's.",
             [UNSET_KEYWORD]: 'Auto',
           },
         },
@@ -1205,7 +1177,5 @@ function kindSchema(bundle, kind, context = {}) {
           },
         },
       };
-    default:
-      return { ...base, title: 'Element', properties: {} };
   }
 }

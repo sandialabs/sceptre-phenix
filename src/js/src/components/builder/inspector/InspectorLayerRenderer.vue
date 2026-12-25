@@ -1,10 +1,9 @@
 <!--
-  The layer as one form field (LAYER_UI_TYPE in adapters/forms.js). Without
-  INSPECTOR_LAYER from the Inspector, it shows nothing.
+  The layer as one form field (LAYER_UI_TYPE in adapters/forms.js), for the
+  Inspector, which provides INSPECTOR_LAYER.
 -->
 <template>
   <inspector-layer
-    v-if="layer?.state.value.ids"
     as="field"
     v-bind="layer.state.value"
     @choose="layer.choose"

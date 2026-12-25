@@ -37,14 +37,14 @@ function issueSubject(doc, issue) {
   return { node, index, iface };
 }
 
-// "interface eth0 of web-01"
+// "interface eth0 on web-01"
 function interfaceName(node, iface, index) {
   const name =
     typeof iface?.name === 'string' && iface.name.trim()
       ? iface.name
       : `${index + 1}`;
 
-  return `interface ${name} of ${node.device.hostname}`;
+  return `interface ${name} on ${node.device.hostname}`;
 }
 
 // The first device of the diagram's own with the hostname of `node`,
@@ -52,7 +52,7 @@ function interfaceName(node, iface, index) {
 function ownNamesake(doc, node) {
   const name = foldKey(node.device.hostname);
 
-  return (doc?.nodes || []).find(
+  return doc.nodes.find(
     (entry) =>
       entry.id !== node.id &&
       entry.kind === 'device' &&
@@ -73,14 +73,12 @@ const FIXES = {
     const from = node.device.hostname;
     const to = uniqueHostname(doc, from);
 
-    return to === from
-      ? null
-      : {
-          name: `Rename ${from} to ${to}`,
-          label: `Renamed ${from} to ${to}`,
-          apply: (current) =>
-            updateNode(current, node.id, { device: { hostname: to } }),
-        };
+    return {
+      name: `Rename ${from} to ${to}`,
+      label: `Renamed ${from} to ${to}`,
+      apply: (current) =>
+        updateNode(current, node.id, { device: { hostname: to } }),
+    };
   },
 
   'interface.ip.shared': (doc, { node, index, iface }) => {

@@ -72,7 +72,8 @@ test('@ matches the name of each node once per query', () => {
     }
 
     if (query === '@host-1') {
-      expect(results.groups[0].items[0].title).toBe('host-1');
+      // After Select all.
+      expect(results.groups[0].items[1].title).toBe('host-1');
     }
   }
 });

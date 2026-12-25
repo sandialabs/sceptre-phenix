@@ -3,7 +3,7 @@
      region, because the Builder's live region waits while a modal is open. -->
 <template>
   <builder-dialog
-    title="Builder settings"
+    title="Builder Settings"
     title-id="settings-dialog-title"
     class="builder-settings"
     data-testid="settings-dialog"
@@ -13,8 +13,8 @@
          This box holds fields, which Tab reaches and scrolls into view. -->
     <div class="builder-settings__body" tabindex="-1">
       <p class="builder-hint builder-settings__intro">
-        Changes apply at once. This browser keeps the settings, also after you
-        log out.
+        Changes apply immediately and stay in this browser, even after you log
+        out.
       </p>
 
       <h3 class="builder-settings__heading">Appearance</h3>
@@ -39,7 +39,7 @@
           </label>
         </div>
         <p id="settings-theme-hint" class="builder-hint">
-          System follows your device’s light or dark appearance.
+          System follows the light or dark appearance of your operating system.
         </p>
       </fieldset>
       <div class="builder-field">
@@ -50,18 +50,18 @@
           Reduce motion
         </builder-switch>
         <p id="settings-motion-hint" class="builder-hint">
-          The canvas pans and zooms at once, and nothing animates.
+          Nothing animates, pan and zoom included.
           {{
             systemReducesMotion
-              ? 'Your device asks for reduced motion, so motion is reduced either way.'
-              : 'Motion is also reduced whenever your device asks for it.'
+              ? 'Your operating system asks for reduced motion, so motion is reduced either way.'
+              : 'Motion is also reduced whenever your operating system asks for it.'
           }}
         </p>
       </div>
 
       <h3 class="builder-settings__heading">Canvas</h3>
       <div class="builder-field">
-        <label for="settings-layout">Default layout</label>
+        <label for="settings-layout">Default Layout</label>
         <select
           id="settings-layout"
           :value="builderSettings.layoutAlgorithm"
@@ -78,8 +78,7 @@
         <p id="settings-layout-hint" class="builder-hint">
           {{ layoutAlgorithm(builderSettings.layoutAlgorithm)?.description }}
           Auto layout and Auto-group use it on a draft whose layout menu says
-          Default. The draft then keeps it, as it keeps a layout you choose in
-          that menu.
+          Default. The draft then keeps it.
         </p>
       </div>
       <div class="builder-field">
@@ -104,7 +103,7 @@
         </builder-switch>
         <p id="settings-node-icons-hint" class="builder-hint">
           The icons of devices, switches and groups, on the canvas and in PNG,
-          SVG and draw.io downloads. The diagram keeps its icons.
+          SVG and draw.io downloads.
         </p>
       </div>
       <div class="builder-field">
@@ -118,7 +117,6 @@
         <p id="settings-node-descriptions-hint" class="builder-hint">
           The descriptions of devices and groups, on the canvas and in PNG, SVG
           and draw.io downloads. A node can also hide its own in the Inspector.
-          The diagram keeps its descriptions.
         </p>
       </div>
       <div class="builder-field">
@@ -130,13 +128,12 @@
           Show connections
         </builder-switch>
         <p id="settings-connections-hint" class="builder-hint">
-          The connections between nodes, on the canvas. Hidden connections
-          cannot be selected. The diagram, its checks and PNG, SVG and draw.io
-          downloads keep them.
+          On the canvas only: checks and downloads still include them. Hidden
+          connections cannot be selected.
         </p>
       </div>
       <fieldset class="builder-field builder-settings__choices">
-        <legend>Node icon size</legend>
+        <legend>Node Icon Size</legend>
         <div class="builder-settings__options">
           <label
             v-for="option in ICON_SIZE_CHOICES"
@@ -154,9 +151,8 @@
           </label>
         </div>
         <p id="settings-icon-size-hint" class="builder-hint">
-          Off uses the sizes of the diagram. Another size replaces them on your
-          canvas and in PNG, SVG and draw.io downloads. The diagram does not
-          change.
+          Off uses the sizes of the diagram. Another size overrides them on your
+          canvas and in PNG, SVG and draw.io downloads.
         </p>
       </fieldset>
       <div class="builder-field">
@@ -168,12 +164,12 @@
           Show coordinates
         </builder-switch>
         <p id="settings-coordinates-hint" class="builder-hint">
-          Shows X and Y along the edges of the canvas. Use them with Position in
-          the Inspector.
+          X and Y rulers along the top and left edges of the canvas, in the
+          units of Position in the Inspector.
         </p>
       </div>
       <fieldset class="builder-field builder-settings__choices">
-        <legend>Zoom when a diagram opens</legend>
+        <legend>Zoom When a Diagram Opens</legend>
         <div class="builder-settings__options">
           <label
             v-for="option in ZOOMS"
@@ -249,9 +245,8 @@
           Snap to grid
         </builder-switch>
         <p id="settings-snap-hint" class="builder-hint">
-          Nodes that you drag or drop, new nodes and the points of lines go to
-          the nearest point of the diagram’s grid. When this is off, they go
-          where you put them. Each diagram has its grid size, in the Inspector.
+          Nodes that you move or add, and the points of lines, go to the nearest
+          grid point. Each diagram sets its grid size in the Inspector.
         </p>
       </div>
       <div class="builder-field">
@@ -263,10 +258,9 @@
           Assign addresses on connect
         </builder-switch>
         <p id="settings-assign-addresses-hint" class="builder-hint">
-          A static interface with no address gets the next free address of the
-          network’s subnet when you connect, paste or duplicate it. When this is
-          off, the interface stays without an address. Assign addresses in the
-          Inspector works either way.
+          A static interface with no address gets the next free address in the
+          subnet of its network when you connect, paste or duplicate it. Assign
+          addresses in the Inspector works either way.
         </p>
       </div>
 
@@ -295,7 +289,7 @@
           Change keyboard shortcuts
         </button>
         <p id="settings-keys-hint" class="builder-hint">
-          Choose other keys for any command, or none.
+          Choose other keys for most commands, or none.
         </p>
       </div>
 
@@ -314,8 +308,8 @@
         <p id="settings-layers-hint" class="builder-hint">
           {{
             diagram
-              ? 'The layers of a diagram are not a setting. The diagram keeps them, and the layers editor changes them.'
-              : 'The layer sets of the server are on the Layers tab. There you change them and choose the default set of the server.'
+              ? 'Layers are saved in the diagram, not in this browser.'
+              : 'Opens the Layers tab, where you edit the layer sets of the server and choose its default set.'
           }}
         </p>
       </div>
@@ -333,9 +327,9 @@
           Clean up…
         </builder-busy-button>
         <p id="settings-cleanup-hint" class="builder-hint">
-          Deletes the drafts of all users that are published and unchanged, and
-          the data the server stores that nothing uses. Published topologies
-          stay. The server holds at most {{ MAX_DRAFTS }} drafts.
+          Deletes the published, unchanged drafts of all users, and stored data
+          that nothing uses. Published topologies stay. The server can have at
+          most {{ MAX_DRAFTS }} drafts.
         </p>
       </div>
     </div>
@@ -377,7 +371,7 @@
   <builder-confirm
     v-if="cleanup.plan"
     id="settings-cleanup-confirm"
-    title="Clean up storage?"
+    title="Clean Up Storage?"
     :message="cleanupQuestion(cleanup.plan)"
     confirm-label="Clean up"
     @confirm="runCleanup"
@@ -469,10 +463,7 @@
   function showKeptPercent() {
     percentError.clear();
     percentText.value = builderSettings.openZoomPercent;
-
-    if (percentField.value) {
-      percentField.value.value = String(builderSettings.openZoomPercent);
-    }
+    percentField.value.value = String(builderSettings.openZoomPercent);
   }
 
   // Rounds a number in the range to the field's step, keeps it, and chooses
@@ -538,7 +529,7 @@
 
     status.set(
       Object.keys(keymapState.overrides).length
-        ? 'Every setting is back to its default. The Builder keeps the shortcut keys that you changed. To reset them, use Change keyboard shortcuts.'
+        ? 'Every setting is back to its default, except the shortcut keys that you changed. To reset them, select Change keyboard shortcuts.'
         : 'Every setting is back to its default.',
     );
   }
@@ -571,10 +562,10 @@
       ? ' The open draft is one of them.'
       : '';
     const kept = drafts
-      ? ' They can be drafts of any user. Their published topologies stay.'
+      ? ' The drafts can belong to any user, and their published topologies stay.'
       : '';
 
-    return `Delete ${cleanupParts(plan, 'published, unchanged draft')}?${open}${kept}`;
+    return `This will delete ${cleanupParts(plan, 'published, unchanged draft')}.${open}${kept}`;
   }
 
   // Asks the server what a cleanup would delete. When there is something,
@@ -607,7 +598,7 @@
     const drafts = n === 1 ? 'a draft' : `${n} drafts`;
     const have = n === 1 ? 'has' : 'have';
 
-    return `Clean up deleted nothing, because ${drafts} that it would delete ${have} changes on this device that are not saved yet. Wait for the saves to finish, and try again.`;
+    return `Clean up deleted nothing, because ${drafts} that it would delete ${have} unsaved changes in this browser. Wait for the saves to finish, and try again.`;
   }
 
   async function runCleanup() {
@@ -634,7 +625,7 @@
       const parts = cleanupParts(result, 'draft');
       const open = result.open ? ' The open draft was one of them.' : '';
       const failed = result.incomplete
-        ? ' Clean up could not remove some stored data. Try again later.'
+        ? ' Clean up could not delete some stored data. Try again later.'
         : '';
 
       status.set(

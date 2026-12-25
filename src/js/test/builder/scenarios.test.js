@@ -58,6 +58,21 @@ describe('scenarioRows', () => {
     expect(scenarioRows(['Plant-NTP'], ['plant-ntp'])).toEqual([
       { name: 'plant-ntp', checked: true, missing: false },
     ]);
+    expect(scenarioRows([], ['plant', 'Plant'])).toEqual([
+      { name: 'plant', checked: false, missing: false },
+    ]);
+  });
+
+  test('names that sort as one keep one order, whatever the server lists first', () => {
+    for (const stored of [
+      ['s2', 's02'],
+      ['s02', 's2'],
+    ]) {
+      expect(scenarioRows([], stored).map((row) => row.name)).toEqual([
+        's02',
+        's2',
+      ]);
+    }
   });
 
   test('the filter keeps the rows whose name has its text, in any case', () => {
@@ -183,6 +198,16 @@ describe('scenarioText', () => {
     });
   });
 
+  // A stored config may lack any of its parts.
+  test('a config without annotations, metadata or spec shows what it has', () => {
+    expect(
+      scenarioText({ metadata: { name: 'plant' } }, { editable: true }),
+    ).toBe('metadata:\n  name: plant\nspec: {}\n');
+    expect(scenarioText({ kind: 'Scenario' })).toBe(
+      'kind: Scenario\nmetadata: {}\nspec: {}\n',
+    );
+  });
+
   test('a new config reads back as it is', () => {
     const config = newScenarioConfig({ metadata: { name: 'plant' } });
 
@@ -216,7 +241,7 @@ describe('readScenarioText', () => {
       error: 'The scenario config must be a YAML object.',
     });
     expect(readScenarioText('a: &x 1\nb: *x').error).toMatch(
-      /^The Builder does not support YAML aliases \(\*name\)\./,
+      /^YAML aliases \(\*name\) are not supported\./,
     );
   });
 
@@ -224,10 +249,13 @@ describe('readScenarioText', () => {
     expect(
       readScenarioText(text(valid).replace('Scenario', 'Topology')),
     ).toEqual({ error: 'The kind must be Scenario, not Topology.' });
+    expect(readScenarioText('spec: {}')).toEqual({
+      error: 'The kind must be Scenario, not empty.',
+    });
     expect(
       readScenarioText(text(valid).replace(V2, 'phenix.sandia.gov/v1')),
     ).toEqual({
-      error: `The apiVersion must be ${V2}. The Builder stores only ${V2} scenarios.`,
+      error: `The apiVersion must be ${V2}.`,
     });
     expect(
       readScenarioText(text(valid.slice(0, 2).concat(valid.slice(4)))),
@@ -265,16 +293,16 @@ describe('readScenarioText', () => {
 describe('scenarioErrorText', () => {
   test('says what a refusal means', () => {
     expect(scenarioErrorText(refused(403), 'read scenario plant')).toBe(
-      'You do not have permission to read scenario plant.',
+      'Your role cannot read scenario plant.',
     );
     expect(scenarioErrorText(refused(401), 'read scenario plant')).toBe(
       'Could not read scenario plant. Your session has ended. Log in again.',
     );
     expect(scenarioErrorText(refused(404), 'read scenario plant')).toBe(
-      'Could not read scenario plant. The server does not have this scenario.',
+      'Could not read scenario plant. This scenario is not on this server.',
     );
     expect(scenarioErrorText(new Error('Network'), 'read scenario plant')).toBe(
-      'Could not read scenario plant. The Builder could not reach the server. Check the connection and try again.',
+      'Could not read scenario plant. Could not reach the server. Check the connection and try again.',
     );
   });
 

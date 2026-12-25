@@ -1,4 +1,4 @@
-// One-click fixes of the Diagram checks (issueFixes.js).
+// One-click fixes of the Diagram Checks (issueFixes.js).
 
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
@@ -121,6 +121,24 @@ describe('the codes', () => {
     expect(issueFix(doc, null)).toBeNull();
     expect(issueFix(doc, { code: 'toString', nodeId: 'd0' })).toBeNull();
   });
+
+  // An issue may be of an earlier version of the diagram.
+  test('an issue about no device or interface of the diagram has no fix', () => {
+    const doc = diagram([[{ address: '10.1.0.5' }]]);
+
+    for (const issue of [
+      { code: 'node.hostname.duplicate', nodeId: 'gone' },
+      { code: 'node.hostname.duplicate', path: 'networks[0].name' },
+      { code: 'interface.ip.shared', path: 'nodes[0]' },
+      {
+        code: 'interface.mac.shared',
+        nodeId: 'd0',
+        field: 'spec.network.interfaces.4.mac',
+      },
+    ]) {
+      expect(issueFix(doc, issue), JSON.stringify(issue)).toBeNull();
+    }
+  });
 });
 
 describe('a duplicate hostname', () => {
@@ -206,7 +224,7 @@ describe('a shared IP address', () => {
     const fix = issueFix(doc, issues[1]);
 
     expect(fix.name).toBe(
-      'Change the IP address of interface eth0 of d1 to 10.1.0.4',
+      'Change the IP address of interface eth0 on d1 to 10.1.0.4',
     );
 
     const fixed = fix.apply(doc);
@@ -236,7 +254,7 @@ describe('a shared IP address', () => {
     const fix = issueFix(doc, router);
 
     expect(fix.name).toBe(
-      'Change the IP address of interface eth0 of d0 to 10.1.0.1, the gateway of network LAN',
+      'Change the IP address of interface eth0 on d0 to 10.1.0.1, the gateway of network LAN',
     );
 
     const fixed = fix.apply(doc);
@@ -255,7 +273,7 @@ describe('a shared IP address', () => {
 
     expect(issueFix(held, first)).toBeNull();
     expect(issueFix(held, second)?.name).toBe(
-      'Change the IP address of interface eth0 of d1 to 10.1.0.2',
+      'Change the IP address of interface eth0 on d1 to 10.1.0.2',
     );
   });
 
@@ -284,7 +302,7 @@ describe('a shared IP address', () => {
     const fix = issueFix(routers, second);
 
     expect(fix?.name).toBe(
-      'Change the IP address of interface eth0 of d1 to 10.1.0.2',
+      'Change the IP address of interface eth0 on d1 to 10.1.0.2',
     );
 
     const fixed = fix.apply(routers);
@@ -306,10 +324,10 @@ describe('a shared IP address', () => {
     const fix = issueFix(plain, issuesOf(plain, 'interface.ip.shared')[0]);
 
     expect(fix.name).toBe(
-      'Change the IP address of interface eth0 of d0 to 10.1.0.1, and make it the gateway of network LAN',
+      'Change the IP address of interface eth0 on d0 to 10.1.0.1, and make it the gateway of network LAN',
     );
     expect(fix.label).toBe(
-      'Changed the IP address of interface eth0 of d0 to 10.1.0.1, and made it the gateway of network LAN',
+      'Changed the IP address of interface eth0 on d0 to 10.1.0.1, and made it the gateway of network LAN',
     );
 
     const fixed = fix.apply(plain);
@@ -413,8 +431,8 @@ describe('a shared MAC address', () => {
 
     const fix = issueFix(doc, issues[0]);
 
-    expect(fix.name).toBe('Clear the MAC address of interface eth0 of d0');
-    expect(fix.label).toBe('Cleared the MAC address of interface eth0 of d0');
+    expect(fix.name).toBe('Clear the MAC address of interface eth0 on d0');
+    expect(fix.label).toBe('Cleared the MAC address of interface eth0 on d0');
 
     const fixed = fix.apply(doc);
 
@@ -423,5 +441,24 @@ describe('a shared MAC address', () => {
     ).toBe(false);
     expect(issuesOf(fixed, 'interface.mac.shared')).toEqual([]);
     expect(findNode(fixed, 'd1')).toEqual(findNode(doc, 'd1'));
+
+    // An interface without a name is named by its position.
+    delete findNode(doc, 'd1').device.spec.network.interfaces[0].name;
+    expect(issueFix(doc, issues[1]).name).toBe(
+      'Clear the MAC address of interface 1 on d1',
+    );
+  });
+
+  test('has no fix on an included device', () => {
+    const mac = '02:00:00:00:00:01';
+    const doc = include(diagram([[{ mac }], [{ mac }]]), 'd1');
+
+    expect(
+      issueFix(doc, {
+        code: 'interface.mac.shared',
+        nodeId: 'd1',
+        field: 'spec.network.interfaces.0.mac',
+      }),
+    ).toBeNull();
   });
 });

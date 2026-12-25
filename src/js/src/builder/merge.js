@@ -158,6 +158,11 @@ function itemLabel(segment) {
   return segment.label ?? segment.item;
 }
 
+// The words a field's label has for a path segment: a key or an item.
+function segmentWords(segment) {
+  return isPlainObject(segment) ? itemLabel(segment) : words(segment);
+}
+
 // What a field is called, from its path within its element. A path segment
 // that is an item ({item}) is shown by its name (see itemLabel), and an
 // interface handle of a device as "interface eth0".
@@ -178,12 +183,9 @@ function fieldLabel(path) {
   const [payload, list, handle, ...rest] = path;
 
   if (payload === 'device' && list === 'interfaces' && isPlainObject(handle)) {
-    return [
-      `interface ${itemLabel(handle)}`,
-      ...rest.map((segment) =>
-        isPlainObject(segment) ? itemLabel(segment) : words(segment),
-      ),
-    ].join(' ');
+    return [`interface ${itemLabel(handle)}`, ...rest.map(segmentWords)].join(
+      ' ',
+    );
   }
 
   return path
@@ -191,9 +193,7 @@ function fieldLabel(path) {
       (segment, index) =>
         !(index === 0 && PAYLOADS.has(segment)) && segment !== 'spec',
     )
-    .map((segment) =>
-      isPlainObject(segment) ? itemLabel(segment) : words(segment),
-    )
+    .map(segmentWords)
     .join(' ');
 }
 
@@ -310,14 +310,14 @@ function endKey(nodeId, handleId) {
 // many of them end at each node, and at each handle of a node (see endKey).
 function connectionsOf(doc, base) {
   const before = new Map(
-    (Array.isArray(base?.edges) ? base.edges : [])
+    (Array.isArray(base.edges) ? base.edges : [])
       .filter(isPlainObject)
       .map((edge) => [edge.id, edge]),
   );
   const uses = new Map();
   const add = (key) => uses.set(key, (uses.get(key) || 0) + 1);
 
-  (Array.isArray(doc?.edges) ? doc.edges : []).forEach((edge) => {
+  (Array.isArray(doc.edges) ? doc.edges : []).forEach((edge) => {
     if (
       !isPlainObject(edge) ||
       sameIgnoringUndefined(before.get(edge.id), edge)
@@ -329,10 +329,6 @@ function connectionsOf(doc, base) {
       [edge.sourceNodeId, edge.sourceHandleId],
       [edge.targetNodeId, edge.targetHandleId],
     ].forEach(([nodeId, handleId]) => {
-      if (nodeId === undefined || nodeId === '') {
-        return;
-      }
-
       add(endKey(nodeId));
 
       if (handleId) {
@@ -363,10 +359,6 @@ function connectionTarget(at) {
   const last = at.path[at.path.length - 1];
   const list = at.path.slice(0, -1).join('.');
 
-  if (!isPlainObject(last)) {
-    return null;
-  }
-
   if (list === HANDLES_PATH.join('.')) {
     return { key: endKey(at.nodeId, last.item), at };
   }
@@ -392,7 +384,7 @@ function connectionTarget(at) {
 // The nodes of `doc` by id.
 function nodesById(doc) {
   return new Map(
-    (Array.isArray(doc?.nodes) ? doc.nodes : [])
+    (Array.isArray(doc.nodes) ? doc.nodes : [])
       .filter(isPlainObject)
       .map((node) => [node.id, node]),
   );
@@ -425,15 +417,11 @@ function createRun(choices, docs) {
   // The names of nodes, for connections: base first, then theirs, then
   // mine, as an element is named.
   [...docs].reverse().forEach((doc) => {
-    (doc?.nodes || []).forEach((node) => {
-      if (node?.id !== undefined) {
-        nodes.set(node.id, node);
-      }
-    });
+    nodesById(doc).forEach((node, id) => nodes.set(id, node));
   });
 
   return {
-    choices: choices || {},
+    choices,
     clashes: [],
     nodes,
     versions: {
@@ -465,14 +453,6 @@ function createRun(choices, docs) {
     // put the node in a group that the other side put inside the node (see
     // the rules at the top of this file). null when it did not.
     nests(base, mine, theirs, at) {
-      if (
-        at.nodeId === undefined ||
-        at.path.length !== 1 ||
-        at.path[0] !== 'parentId'
-      ) {
-        return null;
-      }
-
       const side = sameIgnoringUndefined(base, theirs)
         ? 'mine'
         : sameIgnoringUndefined(base, mine)
@@ -550,7 +530,7 @@ function choiceText(path, value, nodes) {
 
 // What the group `id` is called, from `nodes`.
 function groupName(nodes, id) {
-  return nodeLabel(nodes.get(id)) || 'a removed group';
+  return nodeLabel(nodes.get(id)) || 'a deleted group';
 }
 
 function describeClash(key, base, mine, theirs, at, nodes) {
@@ -577,7 +557,7 @@ function describeClash(key, base, mine, theirs, at, nodes) {
     const { side, count: uses } = at.connected;
     const whose = side === 'mine' ? 'your' : 'their';
     const links = `${whose} ${uses === 1 ? 'connection' : 'connections'}`;
-    const drop = `${undo} ${label} and drop ${links} to it`;
+    const drop = `${undo} ${label} and ${links} to it`;
     const keptWith = at.changed ? `${whose} changes` : links;
     const keep = `keep ${label} with ${keptWith}`;
     const changed = whatChanged(at, base, side === 'mine' ? mine : theirs);
@@ -619,7 +599,7 @@ function describeClash(key, base, mine, theirs, at, nodes) {
     const group = groupName(nodes, parent);
     const [doer, other] = side === 'mine' ? ['You', 'They'] : ['They', 'You'];
 
-    summary = `${doer} put ${at.element} in ${group}. ${other} put ${group} inside ${at.element}. Builder cannot keep both.`;
+    summary = `${doer} put ${at.element} in ${group}. ${other} put ${group} inside ${at.element}. Only one can be kept.`;
   } else if (mine === undefined && base !== undefined) {
     kind = 'removed-mine';
     mineText = `${undo} ${label}`;
@@ -668,25 +648,23 @@ function childAt(at, key) {
   };
 }
 
-// What an element of a document list is called.
+// What an element of a document list (see ELEMENT_LISTS) is called.
 function elementName(list, item, run) {
   const nodeName = (id) => {
     const node = run.nodes.get(id);
 
-    return node ? nodeLabel(node) : 'a removed node';
+    return node ? nodeLabel(node) : 'a deleted node';
   };
 
   switch (list) {
     case 'nodes':
-      return nodeLabel(item) || 'node';
+      return nodeLabel(item);
     case 'networks':
-      return `network ${item?.name || item?.id}`;
+      return `network ${item.name || item.id}`;
     case 'edges':
-      return `connection from ${nodeName(item?.sourceNodeId)} to ${nodeName(item?.targetNodeId)}`;
-    case 'templates':
-      return `template ${item?.name || item?.id}`;
+      return `connection from ${nodeName(item.sourceNodeId)} to ${nodeName(item.targetNodeId)}`;
     default:
-      return String(item?.name || item?.id || list);
+      return `template ${item.name || item.id}`;
   }
 }
 
@@ -702,7 +680,7 @@ function itemAt(at, id, item, run, field) {
       key,
       root: key,
       element: elementName(at.list, item, run),
-      kind: at.list === 'nodes' ? item?.kind : '',
+      kind: at.list === 'nodes' ? item.kind : '',
       nodeId: at.list === 'nodes' ? id : undefined,
       path: [],
       atomic: false,
@@ -712,7 +690,7 @@ function itemAt(at, id, item, run, field) {
     };
   }
 
-  const name = isPlainObject(item) ? item.name : undefined;
+  const { name } = item;
 
   return {
     ...at,
@@ -1183,7 +1161,7 @@ function mergeList(base, mine, theirs, field, at, run) {
 
 // The merged scenarios: theirs without those mine removed, then those mine
 // added. Names compare ignoring case, as the document holds each once that way.
-export function mergeScenarios(base = [], mine = [], theirs = []) {
+export function mergeScenarios(base, mine, theirs) {
   const fold = (name) => String(name).toLowerCase();
   const inBase = new Set((base || []).map(fold));
   const inMine = new Set((mine || []).map(fold));
@@ -1413,14 +1391,14 @@ function settleParents(doc, run, moved) {
 
   const byId = nodesById(doc);
   const { base, mine, theirs } = run.versions;
-  const former = (id) => theirs.get(id) ?? mine.get(id) ?? base.get(id);
+  const former = (id) => theirs.get(id) ?? mine.get(id);
   const isGroup = (id) => byId.get(id)?.kind === 'group';
   const name = (id) => nodeLabel(byId.get(id) ?? former(id)) || 'a group';
   const changes = new Map();
   const move = (node, parentId, reason) => {
     moved.push({
       key: `nodes[${JSON.stringify(node.id)}]`,
-      label: `${nodeLabel(node) || 'a node'} out of ${name(node.parentId)}`,
+      label: `${nodeLabel(node)} out of ${name(node.parentId)}`,
       reason,
     });
     changes.set(node.id, withParent(node, parentId));
@@ -1460,7 +1438,7 @@ function settleParents(doc, run, moved) {
 }
 
 /** What a merge says about the connections it dropped, or '' for none. */
-export function droppedText(dropped = []) {
+export function droppedText(dropped) {
   if (!dropped.length) {
     return '';
   }
@@ -1468,12 +1446,12 @@ export function droppedText(dropped = []) {
   const which = listOf(dropped.map((entry) => `the ${entry.label}`));
 
   return dropped.length === 1
-    ? `Dropped ${which}: someone deleted the device or interface that it connects.`
-    : `Dropped ${which}: someone deleted the devices or interfaces that they connect.`;
+    ? `Deleted ${which}: someone deleted the device or interface that it connects.`
+    : `Deleted ${which}: someone deleted the devices or interfaces that they connect.`;
 }
 
 /** What a merge says about the nodes it moved out of a group, or ''. */
-export function movedText(moved = []) {
+export function movedText(moved) {
   const why = {
     deleted: (one) =>
       one ? 'someone deleted its group' : 'someone deleted their groups',
@@ -1495,7 +1473,7 @@ export function movedText(moved = []) {
 }
 
 /** What a merge says about dropped connections and moved nodes, or ''. */
-export function mergeNotes({ dropped = [], moved = [] } = {}) {
+export function mergeNotes({ dropped = [], moved = [] }) {
   return [droppedText(dropped), movedText(moved)].filter(Boolean).join(' ');
 }
 
@@ -1561,8 +1539,8 @@ export function possessive(from) {
 // panel counts unsaved changes in another unit (one Apply).
 export function clashNote(clashes, from) {
   if (clashes > 0) {
-    return `You and ${from} changed ${count(clashes, 'field')} differently. Review and merge to choose which version to keep.`;
+    return `You and ${from} changed ${count(clashes, 'field')} differently. Select Review and merge to choose which to keep.`;
   }
 
-  return `Builder cannot merge your changes and ${possessive(from)} as they are. Review and merge shows why.`;
+  return `Your changes and ${possessive(from)} cannot be merged as they are. Review and merge shows why.`;
 }

@@ -3,11 +3,14 @@ package builder
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/iotest"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/google/go-cmp/cmp"
@@ -15,6 +18,7 @@ import (
 
 	"phenix/store"
 	"phenix/store/recordtest/memrecord"
+	"phenix/store/storetest"
 	"phenix/types/builder"
 )
 
@@ -260,6 +264,7 @@ func TestDamagedDraftsAreListedWithWhatCanBeRead(t *testing.T) {
 	}{
 		// One field of the wrong type leaves only itself out.
 		{name: "wrong types", json: `{"createdBy":"alice","title":42,"updated":"yesterday"}`, creator: testActor},
+		{name: "a creator of the wrong type", json: `{"createdBy":["alice"],"title":"ok"}`, title: "ok"},
 		// So does one that would not pass validation.
 		{name: "unusable creator", json: `{"createdBy":"al\u0000ice","title":"ok"}`, title: "ok"},
 		// A record that is not JSON leaves only its ID.
@@ -529,15 +534,17 @@ func TestMoveCursorValidation(t *testing.T) {
 
 	meta := createTestDraft(t, h, "v1")
 
-	_, err := h.service.MoveCursor(ctx, MoveCursorRequest{
-		DraftID: meta.ID, Actor: testActor, ExpectedRevision: meta.Revision,
-		Index: 7, SnapshotID: "",
-	})
-	if !errors.Is(err, ErrInvalid) {
-		t.Errorf("MoveCursor(%s, 7) out of range error = %s, want ErrInvalid", meta.ID, fmtErr(err))
+	for _, index := range []int{-1, 1} {
+		_, err := h.service.MoveCursor(ctx, MoveCursorRequest{
+			DraftID: meta.ID, Actor: testActor, ExpectedRevision: meta.Revision,
+			Index: index, SnapshotID: "",
+		})
+		if !errors.Is(err, ErrInvalid) {
+			t.Errorf("MoveCursor(%s, %d) out of range error = %s, want ErrInvalid", meta.ID, index, fmtErr(err))
+		}
 	}
 
-	_, err = h.service.MoveCursor(ctx, MoveCursorRequest{
+	_, err := h.service.MoveCursor(ctx, MoveCursorRequest{
 		DraftID: meta.ID, Actor: testActor, ExpectedRevision: meta.Revision,
 		Index: 0, SnapshotID: "unknown",
 	})
@@ -551,6 +558,12 @@ func TestMoveCursorValidation(t *testing.T) {
 	})
 	if !errors.Is(err, ErrConflict) {
 		t.Errorf("MoveCursor(%s, 0) with a stale revision error = %s, want ErrConflict", meta.ID, fmtErr(err))
+	}
+
+	if _, err := h.service.MoveCursor(ctx, MoveCursorRequest{
+		DraftID: meta.ID, Actor: testActor, ExpectedRevision: store.AnyRevision, Index: 0, SnapshotID: "",
+	}); err != nil {
+		t.Errorf("MoveCursor(%s, 0) at any revision returned error: %s", meta.ID, fmtErr(err))
 	}
 }
 
@@ -1128,7 +1141,7 @@ func TestCreateDraftWhenTheDraftsCannotBeCounted(t *testing.T) {
 func TestDraftLimitErrorMessage(t *testing.T) {
 	err := &DraftLimitError{Limit: MaxDrafts}
 
-	if got, want := err.Error(), "builder: payload too large: the server holds at most 2000 drafts"; got != want {
+	if got, want := err.Error(), "builder: payload too large: the server can have at most 2000 drafts"; got != want {
 		t.Errorf("DraftLimitError.Error() = %q, want %q", got, want)
 	}
 }
@@ -1156,6 +1169,164 @@ func TestNewGivesUUIDs(t *testing.T) {
 
 	if meta.ID == meta.History[0].ID {
 		t.Errorf("CreateDraft(topo) draft and snapshot IDs = %q, want two different IDs", meta.ID)
+	}
+}
+
+// TestNewWithoutAStore asserts there is no service without a record store,
+// which a process that opened no store has.
+func TestNewWithoutAStore(t *testing.T) {
+	storetest.Use(t, nil)
+
+	if service, err := New(); service != nil || !errors.Is(err, ErrInvalid) {
+		t.Errorf("New() without a store = %v, %s; want no service and ErrInvalid", service, fmtErr(err))
+	}
+}
+
+// TestCreateDraftWithoutEntropy creates a draft on a host that gives no random
+// bytes for its ID.
+func TestCreateDraftWithoutEntropy(t *testing.T) {
+	failure := errors.New("no entropy")
+	generator := uuid.DefaultGenerator
+
+	t.Cleanup(func() { uuid.DefaultGenerator = generator }) //nolint:reassign // restore the generator
+
+	uuid.DefaultGenerator = uuid.NewGenWithOptions( //nolint:reassign // a generator that fails
+		uuid.WithRandomReader(iotest.ErrReader(failure)),
+	)
+
+	fake := memrecord.New()
+
+	service, err := New(WithStore(fake))
+	if err != nil {
+		t.Fatalf("New returned error: %v", err)
+	}
+
+	if _, err := service.CreateDraft(t.Context(), CreateDraftRequest{
+		Actor: testActor, Document: testDocument(t, "topo", 0),
+	}); !errors.Is(err, failure) {
+		t.Errorf("CreateDraft(topo) error = %s, want the failure of the random source", fmtErr(err))
+	}
+
+	if got := fake.Commits(); got != 0 {
+		t.Errorf("store commits after the refusal = %d, want 0", got)
+	}
+}
+
+// TestNothingIsStoredWithATimeNoRecordHolds makes each change at a time that
+// JSON has no encoding for. The change fails, and no record is written.
+func TestNothingIsStoredWithATimeNoRecordHolds(t *testing.T) {
+	h := newHarness(t)
+	ctx := t.Context()
+
+	draft := appendTestSnapshot(t, h, createTestDraft(t, h, "topo"), "topo-v2", testActor)
+	templates := mustAddTemplates(t, h, testTemplate("PLC"))
+
+	mustAddIcon(t, h, testActor, "plc", iconPixel(t, 1))
+
+	set, err := h.service.CreateLayerSet(ctx, testActor, testLayerSet("Plant"))
+	if err != nil {
+		t.Fatalf("CreateLayerSet(Plant) returned error: %v", err)
+	}
+
+	h.service.clock = func() time.Time { return time.Date(10000, time.January, 1, 0, 0, 0, 0, time.UTC) }
+	commits := h.store.Commits()
+
+	for _, tt := range []struct {
+		name string
+		call func() error
+	}{
+		{name: "CreateDraft", call: func() error {
+			_, err := h.service.CreateDraft(ctx, CreateDraftRequest{Actor: testActor, Document: testDocument(t, "x", 0)})
+
+			return err
+		}},
+		{name: "AppendSnapshot", call: func() error {
+			_, err := h.service.AppendSnapshot(ctx, AppendSnapshotRequest{
+				DraftID: draft.ID, Actor: testActor, ExpectedRevision: draft.Revision, Document: testDocument(t, "x", 0),
+			})
+
+			return err
+		}},
+		{name: "DeleteSnapshot", call: func() error {
+			_, err := h.service.DeleteSnapshot(ctx, DeleteSnapshotRequest{
+				DraftID: draft.ID, Actor: testActor, ExpectedRevision: draft.Revision, SnapshotID: draft.History[0].ID,
+			})
+
+			return err
+		}},
+		{name: "MoveCursor", call: func() error {
+			_, err := h.service.MoveCursor(ctx, MoveCursorRequest{
+				DraftID: draft.ID, Actor: testActor, ExpectedRevision: draft.Revision, Index: 0,
+			})
+
+			return err
+		}},
+		{name: "MarkPublished", call: func() error {
+			_, err := h.service.MarkPublished(ctx, markPublishedRequest(draft, draft.Revision))
+
+			return err
+		}},
+		{name: "PutPublishedDocument", call: func() error {
+			_, err := h.service.PutPublishedDocument(ctx, PutPublishedDocumentRequest{
+				Target: "topo", Kind: "Topology", Actor: testActor, Document: testDocument(t, "x", 0),
+			})
+
+			return err
+		}},
+		{name: "AddIcon", call: func() error {
+			_, _, err := h.service.AddIcon(ctx, testActor, "hmi", iconPixel(t, 2))
+
+			return err
+		}},
+		{name: "RenameIcon in case only", call: func() error {
+			_, err := h.service.RenameIcon(ctx, testActor, "plc", "PLC")
+
+			return err
+		}},
+		{name: "RenameIcon", call: func() error {
+			_, err := h.service.RenameIcon(ctx, testActor, "plc", "plc-2")
+
+			return err
+		}},
+		{name: "CreateLayerSet", call: func() error {
+			_, err := h.service.CreateLayerSet(ctx, testActor, testLayerSet("Other"))
+
+			return err
+		}},
+		{name: "UpdateLayerSet", call: func() error {
+			_, err := h.service.UpdateLayerSet(ctx, testActor, set.ID, set.ETag(), testLayerSet("Changed"))
+
+			return err
+		}},
+		{name: "UpdateLibrary with a new template", call: func() error {
+			_, err := h.service.UpdateLibrary(ctx, testActor, func(library *TemplateLibrary) error {
+				_, err := library.AddTemplates([]builder.Template{testTemplate("HMI")}, h.service.NewID)
+
+				return err
+			})
+
+			return err
+		}},
+		{name: "UpdateLibrary with a deleted template", call: func() error {
+			_, err := h.service.UpdateLibrary(ctx, testActor, func(library *TemplateLibrary) error {
+				library.Delete(templates, nil)
+
+				return nil
+			})
+
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var refused *json.MarshalerError
+			if err := tt.call(); !errors.As(err, &refused) {
+				t.Errorf("%s in the year 10000 error = %s, want the encoder's", tt.name, fmtErr(err))
+			}
+
+			if got := h.store.Commits(); got != commits {
+				t.Errorf("store commits after the refusal = %d, want %d", got, commits)
+			}
+		})
 	}
 }
 

@@ -154,7 +154,7 @@ function elkGraph({ items, edges, networks }) {
 function cornersOf(graph) {
   const positions = new Map();
   const walk = (parent, x, y) => {
-    for (const child of parent.children || []) {
+    for (const child of parent.children) {
       const at = { x: x + child.x, y: y + child.y };
 
       if (child.id.startsWith(CLUSTER)) {
@@ -175,7 +175,7 @@ function cornersOf(graph) {
 function routesOf(graph) {
   const routes = new Map();
 
-  for (const edge of graph.edges || []) {
+  for (const edge of graph.edges) {
     const [section, ...more] = edge.sections || [];
 
     if (section && !more.length) {
@@ -222,7 +222,7 @@ const middle = (cluster) => cluster.y + cluster.height / 2;
 function placeClusters(graph, scope, corners) {
   const clusters = graph.children;
   const clusterById = new Map(clusters.map((cluster) => [cluster.id, cluster]));
-  const links = (graph.edges || [])
+  const links = graph.edges
     .filter((edge) => edge.id.startsWith(LINK))
     .map((edge) => [
       clusterById.get(edge.sources[0]),
@@ -526,7 +526,7 @@ export function elkEngine() {
     ).catch((error) => {
       engine = null;
       throw new LayoutError(
-        'The Builder could not load the layout engine. Reload the page to try again.',
+        'Could not load the layout engine. Reload the page to try again.',
         { cause: error },
       );
     });
@@ -557,7 +557,7 @@ onBuilderSessionEnd(stopLayoutEngine);
  * ELK layered over each scope (see layoutScopes). options.elk replaces the
  * worker.
  */
-export async function layout(doc, options = {}) {
+export async function layout(doc, options) {
   // One engine for every scope. If it stops during the layout, the other
   // scopes fail, and no other worker starts.
   let elk = options.elk;

@@ -329,13 +329,11 @@ func (b *builderAPI) generateDocument(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		switch {
 		case errors.Is(err, bdoc.ErrUnsupportedKind):
-			return weberror.NewWebError(err, "the Builder cannot open %s configs", config.Kind).
+			return weberror.NewWebError(err, "cannot open %s configs", config.Kind).
 				SetStatus(http.StatusUnprocessableEntity)
 		case errors.Is(err, bdoc.ErrUnsupportedVersion):
-			return weberror.NewWebError(err, "the Builder cannot open %s configs at version %s", config.Kind, config.APIVersion()).
+			return weberror.NewWebError(err, "cannot open %s configs at version %s", config.Kind, config.APIVersion()).
 				SetStatus(http.StatusUnprocessableEntity)
-		case errors.Is(err, bdoc.ErrCombineExperiment):
-			return builderGenerateOnlyTopology()
 		case errors.Is(err, errBuilderScenarioLookup):
 			return weberror.NewWebError(err, "unable to read the scenario of %s", config.FullName()).
 				SetStatus(http.StatusInternalServerError)
@@ -349,10 +347,6 @@ func (b *builderAPI) generateDocument(w http.ResponseWriter, r *http.Request) er
 		// that was read, stored or uploaded.
 		document.NoteCopiedFrom(config.Metadata.Name)
 		document.Detach(newName)
-
-		if err := document.Validate(); err != nil {
-			return builderGenerateFailure(err, config)
-		}
 	}
 
 	if request.Source == "" && len(document.Scenarios) > 0 {
@@ -372,11 +366,8 @@ func (b *builderAPI) generateDocument(w http.ResponseWriter, r *http.Request) er
 		warnings = []string{}
 	}
 
-	source, err := newBuilderSourceResponse(config, request.Source != "")
-	if err != nil {
-		return weberror.NewWebError(err, "unable to describe generated source").
-			SetStatus(http.StatusInternalServerError)
-	}
+	// It fails only when the config has no digest, and the generation made it.
+	source, _ := newBuilderSourceResponse(config, request.Source != "")
 
 	return builderWriteJSON(w, http.StatusOK, "", builderGenerateResponse{
 		Document: data,
@@ -440,7 +431,7 @@ func builderGenerateNewName(request builderGenerateRequest, source *store.Config
 		name = source.Metadata.Name + "-copy"
 	}
 
-	if name == "" || len(name) > bdoc.MaxNameBytes || !config.NameRegex.MatchString(name) {
+	if len(name) > bdoc.MaxNameBytes || !config.NameRegex.MatchString(name) {
 		return "", weberror.NewWebError(
 			nil,
 			"new topology name %q is not valid. Use 1 to %d letters, numbers, underscores, at signs, periods and hyphens",
@@ -499,8 +490,7 @@ var errBuilderScenarioLookup = errors.New("reading the scenario failed")
 func (b *builderAPI) storedScenarioResolver(actor builderActor) bdoc.ScenarioResolver {
 	return func(name string) (bool, error) {
 		full := store.ConfigFullName(builderKindScenario, name)
-		if full == "" ||
-			!builderConfigAllowed(actor.role, builderVerbList, full) ||
+		if !builderConfigAllowed(actor.role, builderVerbList, full) ||
 			!builderKindAllowed(actor.role, builderScenarios, name) {
 			return false, nil
 		}
@@ -523,7 +513,7 @@ func (b *builderAPI) storedScenarioResolver(actor builderActor) bdoc.ScenarioRes
 // this server. The scenario in the file is not imported, and may differ.
 func uploadedExperimentScenarioWarning(document *bdoc.Document, warnings []string) []string {
 	warnings = append(warnings, fmt.Sprintf(
-		"scenario %q is this server's Scenario config of that name, not the copy the experiment file holds",
+		"scenario %q is this server's Scenario config of that name, not the copy in the experiment file",
 		document.Scenarios[0],
 	))
 	document.Source.Warnings = warnings
@@ -546,7 +536,7 @@ func (b *builderAPI) storedSource(
 
 	entry, known := builderSourceKindFor(kind)
 	if !known || !entry.generatable {
-		return nil, weberror.NewWebError(nil, "the Builder cannot open %s configs", kind).
+		return nil, weberror.NewWebError(nil, "cannot open %s configs", kind).
 			SetStatus(http.StatusUnprocessableEntity)
 	}
 
@@ -574,14 +564,14 @@ func (b *builderAPI) storedSource(
 
 // errBuilderIncludeForbidden is the include loader's refusal of a topology
 // the caller may not read.
-var errBuilderIncludeForbidden = errors.New("you do not have permission to read it")
+var errBuilderIncludeForbidden = errors.New("your role cannot read it")
 
 // includedTopologyLoader resolves includeTopologies from the config store only, with the stored source authorization.
 // The Builder never reads a file that an include names, although phenix accepts one.
 func (b *builderAPI) includedTopologyLoader(actor builderActor) bdoc.TopologyLoader {
 	return func(name string) (*store.Config, error) {
 		if strings.ContainsAny(name, `/\`) {
-			return nil, errors.New("the Builder reads included topologies from the config store only, not from files")
+			return nil, errors.New("included topologies are read from the config store only, not from files")
 		}
 
 		full := builderKindTopology + "/" + name

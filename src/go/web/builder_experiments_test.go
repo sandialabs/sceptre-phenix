@@ -46,6 +46,9 @@ func TestBuilderExperimentLinks(t *testing.T) {
 	noTopology := builderConfig(t, kindExperiment, "no-topology")
 	noTopology.Metadata.Annotations = store.Annotations{builderExperimentAnnotation: `{"draftId":"d2"}`}
 
+	unnamed := annotated(kindExperiment, "unnamed", `{"draftId":"d1","documentId":"doc1"}`)
+	unnamed.Metadata.Name = ""
+
 	links := builderExperimentLinks(store.Configs{
 		builderConfig(t, kindExperiment, "by-hand"),
 		annotated(kindExperiment, "not-json", "draft d1"),
@@ -57,6 +60,7 @@ func TestBuilderExperimentLinks(t *testing.T) {
 		annotated(builderKindTopology, "a-topology", `{"draftId":"d1","documentId":"doc1"}`),
 		annotated(kindExperiment, "made", `{"draftId":"d1","documentId":"doc1","digest":"sha256:0"}`),
 		noTopology,
+		unnamed,
 	})
 
 	want := []builderExperimentLink{
@@ -110,6 +114,10 @@ func TestBuilderDocumentExperiment(t *testing.T) {
 		{
 			name: "a published document without a draft", role: experimentRole(), document: fromFile,
 			links: []builderExperimentLink{{name: "exp", topology: "lab", draftID: "", documentID: "doc9"}},
+		},
+		{
+			name: "a link of another draft, without a document", role: experimentRole(), document: document,
+			links: []builderExperimentLink{{name: "exp", topology: "lab", draftID: "d9", documentID: ""}},
 		},
 		{
 			name: "a document published to another kind", role: experimentRole(),

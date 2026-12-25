@@ -82,7 +82,7 @@ export function builtinIconSvg({
   color = BUILTIN_ICON_COLOR,
   size = BUILTIN_ICON_FILE_SIZE,
 }) {
-  const drawing = String(markup || '').replace(/currentColor/g, color);
+  const drawing = markup.replace(/currentColor/g, color);
 
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

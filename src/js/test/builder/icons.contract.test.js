@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import fc from 'fast-check';
 
 import {
@@ -280,7 +280,7 @@ describe('iconPNGProblem', () => {
         pixels,
         end,
       ),
-      'the PNG holds a "tEXt" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks',
+      'the PNG has a "tEXt" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks',
     ],
     [
       'an animation chunk',
@@ -291,17 +291,17 @@ describe('iconPNGProblem', () => {
         pixels,
         end,
       ),
-      'the PNG holds a "acTL" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks',
+      'the PNG has a "acTL" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks',
     ],
     [
       'a color profile chunk',
       concat(SIGNATURE, head, chunk('iCCP', [120, 0, 0]), pixels, end),
-      'the PNG holds a "iCCP" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks',
+      'the PNG has a "iCCP" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks',
     ],
     [
       'a chunk type in lower case',
       concat(SIGNATURE, head, chunk('idat'), pixels, end),
-      'the PNG holds a "idat" chunk: an icon can hold only IHDR, PLTE, tRNS, IDAT and IEND chunks',
+      'the PNG has a "idat" chunk: an icon can have only IHDR, PLTE, tRNS, IDAT and IEND chunks',
     ],
     // Bytes of a palette or of a transparency chunk the pixels do not use
     // would be kept without being part of the image.
@@ -314,27 +314,27 @@ describe('iconPNGProblem', () => {
         pixels,
         end,
       ),
-      'the PNG holds a "PLTE" chunk, which its color type does not use',
+      'the PNG has a "PLTE" chunk, which its color type does not use',
     ],
     [
       'a palette beside color pixels without alpha',
       onePixel(RGB, [1, 2, 3], chunk('PLTE', [97, 98, 99])),
-      'the PNG holds a "PLTE" chunk, which its color type does not use',
+      'the PNG has a "PLTE" chunk, which its color type does not use',
     ],
     [
       'a palette beside grayscale pixels',
       onePixel(GRAY, [0x80], chunk('PLTE', [97, 98, 99])),
-      'the PNG holds a "PLTE" chunk, which its color type does not use',
+      'the PNG has a "PLTE" chunk, which its color type does not use',
     ],
     [
       'a transparent color beside pixels with alpha',
       onePixel(RGBA, [1, 2, 3, 4], chunk('tRNS', [0, 1, 0, 2, 0, 3])),
-      'the PNG holds a "tRNS" chunk, which its color type does not use',
+      'the PNG has a "tRNS" chunk, which its color type does not use',
     ],
     [
       'a transparent shade beside grayscale pixels with alpha',
       onePixel(GRAY_ALPHA, [1, 2], chunk('tRNS', [0, 1])),
-      'the PNG holds a "tRNS" chunk, which its color type does not use',
+      'the PNG has a "tRNS" chunk, which its color type does not use',
     ],
     [
       'bytes after the end',
@@ -348,6 +348,7 @@ describe('iconPNGProblem', () => {
     ],
     ['no end', fixture.subarray(0, 58), 'the PNG is not complete'],
     ['a chunk cut short', fixture.subarray(0, 53), 'the PNG is not complete'],
+    ['less than a chunk', fixture.subarray(0, 60), 'the PNG is not complete'],
     [
       'a chunk longer than the file',
       concat(
@@ -461,6 +462,24 @@ describe('iconSrc', () => {
     // Other data under that name gives the address of that data.
     expect(iconSrc('red', { red: BLUE.entry })).toBe(`${PREFIX}${BLUE.data}`);
     expect(iconSrc('red', icons)).toBe(first);
+  });
+
+  // More than the editor keeps the addresses and the image IDs of.
+  test('gives each of many icons its own address and image ID', () => {
+    const many = Array.from({ length: 260 }, (_, i) =>
+      iconOf([i % 256, i >> 8, 9, 255], `icon-${i}`),
+    );
+    const icons = Object.fromEntries(
+      many.map((icon) => [icon.name, icon.entry]),
+    );
+
+    for (const round of [1, 2]) {
+      expect(
+        many.map(({ name }) => iconSrc(name, icons)),
+        `round ${round}`,
+      ).toEqual(many.map(({ data }) => `${PREFIX}${data}`));
+      expect(new Set(many.map(({ data }) => iconImageId(data))).size).toBe(260);
+    }
   });
 
   test('resolves a copy the document carries before the icon library', () => {
@@ -714,7 +733,9 @@ describe('settleIcons', () => {
 
     // An empty or null `icons` goes too.
     expect('icons' in settleIcons(documentUsing([], {}), null)).toBe(false);
-    expect('icons' in settleIcons(documentUsing([], null), null)).toBe(false);
+    expect(
+      'icons' in settleIcons({ ...documentUsing([]), icons: null }, null),
+    ).toBe(false);
   });
 
   test('keeps the icon every node and template names, whether or not it resolves', () => {
@@ -806,6 +827,8 @@ describe('the icon library index', () => {
       { name: 'hmi', data: BLUE.data },
       { name: 'a b', data: BLUE.data },
       { name: 'listed', id: 'sha256:00' },
+      // An alias another icon has already, and one that is no icon name.
+      { name: 'other', aliases: ['HMI', 'a b'] },
     ]);
 
     expect(index.get('plc-2')).toBe(plc);
@@ -844,21 +867,21 @@ describe('what a list says of an icon', () => {
   test('the library says how many icons it holds of the most it may', () => {
     expect(usageText(null)).toBe('');
     expect(usageText({ icons: [{}, {}, {}], maxIcons: 2000 })).toBe(
-      'The library holds 3 of 2000 icons.',
+      'The library has 3 of 2000 icons.',
     );
-    expect(usageText({ maxIcons: 8 })).toBe('The library holds 0 of 8 icons.');
+    expect(usageText({ maxIcons: 8 })).toBe('The library has 0 of 8 icons.');
     expect(usageText({ icons: [], maxIcons: 0 })).toBe('');
   });
 
   test('the count adds the built-in icons the Icons tab shows', () => {
     expect(usageText({ icons: [], maxIcons: 2000 }, 43)).toBe(
-      'The library holds 43 of 2000 icons.',
+      'The library has 43 of 2000 icons.',
     );
     expect(usageText({ icons: [{}, {}], maxIcons: 2000 }, 43)).toBe(
-      'The library holds 45 of 2000 icons.',
+      'The library has 45 of 2000 icons.',
     );
     expect(usageText({ icons: [{}], maxIcons: 8 }, -2)).toBe(
-      'The library holds 1 of 8 icons.',
+      'The library has 1 of 8 icons.',
     );
     expect(usageText({ icons: [], maxIcons: 0 }, 43)).toBe('');
   });
@@ -873,6 +896,20 @@ describe('what a list says of an icon', () => {
     ]);
     // A new list: the one given keeps its order.
     expect(list[0].name).toBe('plc');
+
+    // An icon without a name goes first, and two of one name keep their order.
+    const [first, second] = [
+      { name: 'plc', id: 1 },
+      { name: 'plc', id: 2 },
+    ];
+
+    expect(sortIcons([first, { id: 3 }, { name: 'PLC' }, second])).toEqual([
+      { id: 3 },
+      { name: 'PLC' },
+      first,
+      second,
+    ]);
+    expect(sortIcons([{ name: 'PLC' }, { name: 'plc' }])[0].name).toBe('PLC');
   });
 });
 
@@ -987,6 +1024,7 @@ describe('making an icon of a file', () => {
     load = async () => {},
     alpha = 255,
     draw = () => {},
+    read = () => {},
     blob,
   } = {}) {
     const log = { urls: [], revoked: [], sources: [], canvases: [], drawn: [] };
@@ -1023,6 +1061,7 @@ describe('making an icon of a file', () => {
             getContext: () => context,
             toBlob(done, type) {
               log.type = type;
+              read();
               done(
                 blob === undefined
                   ? { arrayBuffer: async () => output.buffer }
@@ -1061,6 +1100,41 @@ describe('making an icon of a file', () => {
     ]);
     expect(log.type).toBe('image/png');
     expect(log.revoked).toEqual(['blob:test/0']);
+  });
+
+  test('draws with the image, the canvas and the addresses of the browser', async () => {
+    const output = png(2, 2, [7, 7, 7, 255]);
+    const { deps, log } = browser({ natural: [40, 20], output });
+    const photo = file('dot.png', 'image/png');
+    const canvas = {};
+
+    vi.stubGlobal('URL', deps);
+    vi.stubGlobal(
+      'Image',
+      class {
+        async decode() {
+          Object.assign(this, await deps.loadImage(this.src));
+          this.naturalWidth /= 2;
+        }
+      },
+    );
+    vi.stubGlobal('document', {
+      createElement: (tag) =>
+        Object.assign(canvas, { tag }, deps.createCanvas()),
+    });
+
+    try {
+      expect(await rasterizeIcon(photo)).toEqual({
+        name: 'dot',
+        data: base64Of(output),
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(log.sources).toEqual([photo]);
+    expect(canvas).toMatchObject({ tag: 'canvas', width: 20, height: 20 });
+    expect(log.revoked).toEqual(log.urls);
   });
 
   test('a small bitmap keeps its size, and an SVG is drawn as large as an icon may be', async () => {
@@ -1111,7 +1185,9 @@ describe('making an icon of a file', () => {
     await expect(
       rasterizeIcon(file('fits.png', 'image/png', MAX_ICON_FILE_BYTES), deps),
     ).resolves.toBeTruthy();
-    expect(ICON_FILE_TOO_LARGE).toBe('The image file is larger than 5 MiB.');
+    expect(ICON_FILE_TOO_LARGE).toBe(
+      'The image file is larger than the 5 MiB limit.',
+    );
   });
 
   test('says a file the browser cannot read is not an image', async () => {
@@ -1145,6 +1221,14 @@ describe('making an icon of a file', () => {
         },
       },
     ],
+    [
+      'the canvas refuses to be read',
+      {
+        read: () => {
+          throw new Error('SecurityError');
+        },
+      },
+    ],
     // As one browser leaves an SVG that states no size.
     ['nothing was drawn', { alpha: 0 }],
     ['what comes back is no PNG', { output: new Uint8Array([60, 115, 118]) }],
@@ -1160,7 +1244,7 @@ describe('making an icon of a file', () => {
     ).rejects.toThrow(new IconFileError(ICON_FILE_NOT_CONVERTED));
     expect(log.revoked).toEqual(log.urls);
     expect(ICON_FILE_NOT_CONVERTED).toBe(
-      'The Builder could not convert this image. Save it as a PNG, and then upload it again.',
+      'Could not convert this image. Save it as a PNG, then upload it again.',
     );
   });
 

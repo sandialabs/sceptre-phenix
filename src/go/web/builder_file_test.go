@@ -55,7 +55,7 @@ func (h *builderHarness) addFileTopology(name string, reference bapi.DocumentRef
 	h.t.Helper()
 
 	topology := builderConfig(h.t, builderKindTopology, name)
-	topology.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: encodeBuilderReference(h.t, reference)}
+	topology.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: reference.EncodeReference()}
 	h.configs = append(h.configs, topology)
 }
 
@@ -247,7 +247,7 @@ func TestBuilderTopologyDocument(t *testing.T) {
 	// The pinned file no longer has the digest its topology records.
 	want := builderRefusalAnswer{
 		Status:  http.StatusUnprocessableEntity,
-		Message: "Builder file " + asJSON + " does not match the digest topology copied records for it.",
+		Message: "Builder file " + asJSON + " does not match the digest that topology copied records for it.",
 	}
 	if diff := cmp.Diff(want, refusalAnswerOf(t, harness.getTopologyDocument("copied"))); diff != "" {
 		t.Errorf("GET topology copied document of a changed pinned file mismatch (-want +got):\n%s", diff)
@@ -295,11 +295,11 @@ func TestBuilderTopologyDocumentRefusals(t *testing.T) {
 	}{
 		"outside": {
 			path: outside, status: http.StatusUnprocessableEntity, reason: bapi.DocumentFileOutside,
-			said: "Builder file %s is outside " + harness.files + ", the directory phenix reads Builder files from.",
+			said: "Builder file %s is outside " + harness.files + ", the directory that phēnix reads Builder files from.",
 		},
 		"missing": {
 			path: filepath.Join(harness.files, "topologies", "gone.yaml"), status: http.StatusNotFound,
-			reason: bapi.DocumentFileMissing, said: "Builder file %s does not exist on this phenix server.",
+			reason: bapi.DocumentFileMissing, said: "Builder file %s does not exist on this server.",
 		},
 		"large": {
 			path:   harness.writeBuilderFile(append(bytes.Clone(valid), bytes.Repeat([]byte(" "), bapi.MaxDocumentBytes)...), "large.json"),
@@ -310,13 +310,13 @@ func TestBuilderTopologyDocumentRefusals(t *testing.T) {
 				bytes.ReplaceAll(builderDocument(t, "site"), []byte(bdoc.SchemaURI), []byte(builderFileMarker)), "invalid.json",
 			),
 			status: http.StatusUnprocessableEntity, reason: bapi.DocumentFileInvalid,
-			said: "Builder file %s is not a valid Builder document. Upload it in the Builder to see why.",
+			said: "Builder file %s is not a valid Builder document. Upload it in Builder to see why.",
 		},
 		"repinned": {
 			path:   filepath.Join(harness.files, "topologies", "valid.json"),
 			digest: builderDocumentDigest(t, builderDocument(t, "another")),
 			status: http.StatusUnprocessableEntity, reason: bapi.DocumentFileDigest,
-			said: "Builder file %s does not match the digest topology repinned records for it.",
+			said: "Builder file %s does not match the digest that topology repinned records for it.",
 		},
 	}
 
@@ -406,7 +406,7 @@ func TestBuilderTopologyDocumentNoLeak(t *testing.T) {
 	missingDiff := func(t *testing.T, name string, recorder *httptest.ResponseRecorder) string {
 		t.Helper()
 
-		want := builderRefusalAnswer{Status: http.StatusNotFound, Message: "phenix cannot find Builder document of topology " + name}
+		want := builderRefusalAnswer{Status: http.StatusNotFound, Message: "Builder document of topology " + name + " not found"}
 
 		return cmp.Diff(want, refusalAnswerOf(t, recorder))
 	}
@@ -712,7 +712,7 @@ func TestBuilderCreateDraftFromBuilderFile(t *testing.T) {
 	}{
 		"another digest": {
 			token: builderFileTokenPrefix + "site/" + foreign, status: http.StatusConflict,
-			said: "The Builder file of topology site changed after Builder opened it. Open its diagram again.",
+			said: "The Builder file of topology site changed after you opened it. Open its diagram again.",
 		},
 		"a topology read from the store": {
 			token: builderFileTokenPrefix + "stored/" + stored.Digest, status: http.StatusConflict,
@@ -720,31 +720,31 @@ func TestBuilderCreateDraftFromBuilderFile(t *testing.T) {
 		},
 		"a file that is gone": {
 			token: builderFileTokenPrefix + "gone/" + opened.digest, status: http.StatusNotFound,
-			said: "Builder file " + filepath.Join(harness.files, "gone.yaml") + " does not exist on this phenix server.",
+			said: "Builder file " + filepath.Join(harness.files, "gone.yaml") + " does not exist on this server.",
 		},
 		"a file that is not a document": {
 			token: builderFileTokenPrefix + "invalid/" + opened.digest, status: http.StatusUnprocessableEntity,
 			said: "Builder file " + filepath.Join(harness.files, "invalid.yaml") +
-				" is not a valid Builder document. Upload it in the Builder to see why.",
+				" is not a valid Builder document. Upload it in Builder to see why.",
 		},
 		"a topology that does not exist": {
 			token: builderFileTokenPrefix + "absent/" + opened.digest, status: http.StatusNotFound,
-			said: "phenix cannot find Builder document of topology absent",
+			said: "Builder document of topology absent not found",
 		},
 		"no digest": {
-			token: builderFileTokenPrefix + "site", status: http.StatusNotFound, said: "phenix cannot find Builder document of topology site",
+			token: builderFileTokenPrefix + "site", status: http.StatusNotFound, said: "Builder document of topology site not found",
 		},
 		"a digest that is not one": {
 			token: builderFileTokenPrefix + "site/sha256:abc", status: http.StatusNotFound,
-			said: "phenix cannot find Builder document of topology site/sha256:abc",
+			said: "Builder document of topology site/sha256:abc not found",
 		},
 		"no topology": {
 			token: builderFileTokenPrefix + "/" + opened.digest, status: http.StatusNotFound,
-			said: "phenix cannot find Builder document of topology /" + opened.digest,
+			said: "Builder document of topology /" + opened.digest + " not found",
 		},
 		"a topology with a slash": {
 			token: builderFileTokenPrefix + "site/site/" + opened.digest, status: http.StatusNotFound,
-			said: "phenix cannot find Builder document of topology site/site/" + opened.digest,
+			said: "Builder document of topology site/site/" + opened.digest + " not found",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -774,7 +774,7 @@ func TestBuilderCreateDraftFromBuilderFile(t *testing.T) {
 	// What a refusal of the token says is compared without its cause.
 	ignoreCause := cmpopts.IgnoreFields(builderRefusalAnswer{}, "Cause")
 
-	want := builderRefusalAnswer{Status: http.StatusNotFound, Message: "phenix cannot find Builder document of topology site"}
+	want := builderRefusalAnswer{Status: http.StatusNotFound, Message: "Builder document of topology site not found"}
 	if diff := cmp.Diff(want, refusalAnswerOf(t, recorder), ignoreCause); diff != "" {
 		t.Errorf("POST /builder/drafts as bob, who may not get the topology, mismatch (-want +got):\n%s", diff)
 	}
@@ -795,7 +795,7 @@ func TestBuilderCreateDraftFromBuilderFile(t *testing.T) {
 	recorder, _ = createBuilderFileDraft(t, harness, opened.document, opened.token)
 
 	want = builderRefusalAnswer{
-		Status: http.StatusConflict, Message: "The Builder file of topology site changed after Builder opened it. Open its diagram again.",
+		Status: http.StatusConflict, Message: "The Builder file of topology site changed after you opened it. Open its diagram again.",
 	}
 	if diff := cmp.Diff(want, refusalAnswerOf(t, recorder), ignoreCause); diff != "" {
 		t.Errorf("POST /builder/drafts after the file changed mismatch (-want +got):\n%s", diff)
@@ -975,6 +975,16 @@ func TestBuilderPublishFromEditedFileDraft(t *testing.T) {
 		t.Errorf("publish after the file is gone: %v", err)
 	}
 
+	// The file ties the draft to its own topology only.
+	harness, draft, _, _ = open(false)
+	harness.configs = append(harness.configs, builderConfig(t, builderKindTopology, "other"))
+
+	if _, reason := publishBuilderDraft(t, harness, draft,
+		`{"mode":"topology","topology":{"name":"other","action":"update"}}`, http.StatusConflict); reason !=
+		"topology other is not the source of this draft" {
+		t.Errorf("publish to another topology: refusal = %q, want that it is not the source", reason)
+	}
+
 	harness, draft, _, _ = open(false)
 	editBuilderTopologyByHand(harness, "site")
 
@@ -1057,7 +1067,7 @@ func TestBuilderPublishFromEditedFileDraft(t *testing.T) {
 	writes := harness.configWrites
 
 	for action, want := range map[string]string{
-		"update": "topology pump is not what its Builder file publishes. Thus this draft cannot update it",
+		"update": "topology pump does not match its Builder file, so this draft cannot update it",
 		"create": "config pump already exists. Choose update explicitly",
 	} {
 		t.Run(action, func(t *testing.T) {
@@ -1081,8 +1091,8 @@ func TestBuilderPublishFromEditedFileDraft(t *testing.T) {
 // publishes, and two refusals of it.
 const (
 	fileDraftUpdate  = `{"mode":"topology","topology":{"name":"site","action":"update"}}`
-	fileDraftChanged = "topology site or its Builder file changed after Builder opened this draft from the file"
-	fileDraftDiffers = "topology site is not what its Builder file publishes. Thus this draft cannot update it"
+	fileDraftChanged = "topology site or its Builder file changed after this draft was opened from the file"
+	fileDraftDiffers = "topology site does not match its Builder file, so this draft cannot update it"
 )
 
 // fileDraftRefusalError publishes the draft as an update of topology site,

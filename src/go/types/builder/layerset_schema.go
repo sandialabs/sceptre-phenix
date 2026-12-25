@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"encoding/json"
 	"fmt"
 )
 
@@ -42,13 +41,12 @@ func layerMatchersDef() map[string]any {
 		},
 		"Node Matchers",
 		fmt.Sprintf(
-			"At most %d node matchers. If a device has no chosen layer, the editor puts it in the first layer with "+
-				"a matcher that matches it. The match conflict rule decides which layer is first. Each key is a path of "+
-				"keys joined by dots into the spec of the device, such as general.hostname. A key of digits selects an "+
-				"item of a list. A path "+
-				"to a list matches when an item matches. Each value is a regular expression of 1 to %d bytes, which "+
-				"can match any part of the value. Numbers and booleans match as text. Objects and missing fields "+
-				"never match.",
+			"Node matchers of the layer, at most %d. A device with no chosen layer goes in the first layer with a "+
+				"matcher that matches it. The match conflict rule decides which layer is first. Each key is a path "+
+				"into the device spec: keys of letters, digits, _ or -, joined by dots, such as general.hostname. A "+
+				"key of digits selects an item of a list, and a path to a list matches when an item matches. Each "+
+				"value is a regular expression of 1 to %d bytes, which can match any part of the field value. Numbers "+
+				"and booleans match as text. Objects and missing fields never match.",
 			MaxLayerMatchers, MaxMatcherPatternBytes,
 		),
 		[]any{exampleMatchers()},
@@ -60,8 +58,8 @@ func layerMatchersDef() map[string]any {
 func matchConflictDef() map[string]any {
 	return documented(
 		enumDef(styleEnum(matchConflicts)), "Match Conflict Rule",
-		"Layer that a device gets when the node matchers of more than one layer match it. The rule picks the "+
-			"layer of the lowest ID or of the highest ID. Empty is lowest.",
+		"Which layer a device gets when the node matchers of more than one layer match it: the "+
+			"layer with the lowest ID or with the highest ID. Empty means lowest.",
 		[]any{MatchConflictLowest},
 	)
 }
@@ -86,27 +84,27 @@ func documentLayerSetDef() map[string]any {
 			keyName: documented(
 				layerSetNameDef(0), "Layer Set Name",
 				fmt.Sprintf(
-					"Name of the layer set that the layers came from, at most %d bytes on one line. Empty for "+
-						"layers that no layer set gave.",
+					"Name of the layer set that the layers came from, at most %d bytes on one line. Empty when the "+
+						"layers came from no layer set.",
 					MaxLayerSetNameBytes,
 				),
 				[]any{exampleLayerSetName},
 			),
 			keyMatchConflict: documentedRef(
 				keyMatchConflict, "Match Conflict Rule",
-				"Layer that a device gets when the node matchers of more than one layer match it.",
+				"Which layer a device gets when the node matchers of more than one layer match it.",
 				[]any{MatchConflictHighest},
 			),
 			keyLayerOutlines: documented(
 				boolDef(), "Layer Outlines",
-				"When true, the editor draws the outline of a node in the color of its layer. It does not do this when "+
-					"the node has an outline color of its own or the layer has no color.",
+				"Whether to draw the outline of each node in the color of its layer. A node with an outline color of "+
+					"its own keeps it, and a layer with no color has no effect.",
 				[]any{true},
 			),
 			keySource: documentedRef(
 				defLayerSetSource, "Linked Layer Set",
-				"Layer set of the server, and the version of it, that the editor last copied the layers from or saved "+
-					"them to. The editor offers an update when the layer set has a later version.",
+				"Layer set on the server, and the version of it, that the layers were last copied from or saved to. "+
+					"The editor offers an update when the layer set has a later version.",
 				[]any{exampleLayerSetSource()},
 			),
 		}),
@@ -130,7 +128,7 @@ func layerSetSourceDef() map[string]any {
 			keyID: documented(
 				id, "Layer Set ID",
 				fmt.Sprintf(
-					`ID of a layer set of the server: 1 to %d letters, digits, ".", "_", ":" or "-". The ID of the `+
+					`ID of a layer set on the server: 1 to %d letters, digits, ".", "_", ":" or "-". The ID of the `+
 						"built-in Purdue Model set is %s.",
 					MaxLayerSetIDBytes, BuiltinPurdueLayerSetID,
 				),
@@ -138,11 +136,11 @@ func layerSetSourceDef() map[string]any {
 			),
 			keyVersion: documented(
 				map[string]any{keyType: "integer", "minimum": 1}, "Layer Set Version",
-				"Version of the layer set that the editor last copied the layers from or saved them to.",
+				"Version of the layer set that the layers were last copied from or saved to.",
 				[]any{exampleLayerSetVersion},
 			),
 		}),
-		"Linked Layer Set", "Layer set of the server and one version of it.",
+		"Linked Layer Set", "A layer set on the server and one version of it.",
 		[]any{exampleLayerSetSource()},
 	)
 }
@@ -186,38 +184,26 @@ func exampleDocumentLayerSet() map[string]any {
 // self contained: it holds every Builder definition that the parts of the
 // file refer to. The editor checks what JSON Schema cannot express: layer IDs
 // that repeat, patterns that do not compile, and that an icon is an accepted PNG.
-func LayerSetFileSchema() (map[string]any, error) {
+func LayerSetFileSchema() map[string]any {
 	defs := map[string]any{}
 
 	root := objectDef([]string{schemaKey, keyName, keyLayers}, layerSetFileProperties())
 
-	if err := addReferencedDefs(defs, builderDefs(), root); err != nil {
-		return nil, fmt.Errorf("building the layer set file schema: %w", err)
-	}
+	addReferencedDefs(defs, builderDefs(), root)
 
 	root[schemaKey] = SchemaDialect
 	root["$id"] = LayerSetFileSchemaURI
-	root[keyTitle] = "phenix Builder layer set file"
-	root[keyDescription] = "One Builder layer set: its layers and their options. The Builder downloads and uploads it."
+	root[keyTitle] = "phēnix Builder Layer Set File"
+	root[keyDescription] = "One Builder layer set: its layers and their options. Builder downloads and uploads it."
 	root["$defs"] = defs
 
-	return root, nil
+	return root
 }
 
 // LayerSetFileSchemaJSON returns [LayerSetFileSchema] as deterministic,
 // indented JSON.
-func LayerSetFileSchemaJSON() ([]byte, error) {
-	schema, err := LayerSetFileSchema()
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := json.MarshalIndent(schema, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("marshaling the layer set file schema: %w", err)
-	}
-
-	return data, nil
+func LayerSetFileSchemaJSON() []byte {
+	return schemaJSON(LayerSetFileSchema())
 }
 
 // layerSetFileProperties returns the schemas of the fields of a layer set
@@ -268,13 +254,13 @@ func layerSetFileProperties() map[string]any {
 		),
 		keyMatchConflict: documentedRef(
 			keyMatchConflict, "Match Conflict Rule",
-			"Layer that a device gets when the node matchers of more than one layer match it.",
+			"Which layer a device gets when the node matchers of more than one layer match it.",
 			[]any{MatchConflictLowest},
 		),
 		keyLayerOutlines: documented(
 			boolDef(), "Layer Outlines",
-			"When true, the editor draws the outline of a node in the color of its layer. It does not do this when "+
-				"the node has an outline color of its own or the layer has no color.",
+			"Whether to draw the outline of each node in the color of its layer. A node with an outline color of its "+
+				"own keeps it, and a layer with no color has no effect.",
 			[]any{false},
 		),
 		keyLayers: documented(
@@ -289,8 +275,8 @@ func layerSetFileProperties() map[string]any {
 		keyIcons: documented(
 			icons, "Custom Icons",
 			fmt.Sprintf(
-				"Copies of the custom icons that the set and its layers name, at most %d, each by its icon name. The "+
-					"set can also name an icon that the icon library of the server holds and the file does not hold.",
+				"Copies of the custom icons that the set and its layers name, at most %d, each under its icon name. The "+
+					"set can also name an icon that is in the server's icon library and not in the file.",
 				MaxDocumentIcons,
 			),
 			[]any{map[string]any{exampleIconName: exampleIcon()}},

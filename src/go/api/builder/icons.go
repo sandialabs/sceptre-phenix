@@ -219,7 +219,7 @@ func (s *Service) AddIcon(ctx context.Context, owner, name string, upload []byte
 	}
 
 	if len(icons) >= MaxIcons {
-		return nil, false, newValidationError("icon library", fmt.Sprintf("is full: it holds at most %d icons", MaxIcons))
+		return nil, false, newValidationError("the icon library", fmt.Sprintf("can have at most %d icons", MaxIcons))
 	}
 
 	return s.createIcon(owner, name, data, width, height)
@@ -375,7 +375,7 @@ func (s *Service) RenameIcon(ctx context.Context, caller, name, newName string) 
 	if len(renamed.Aliases) > maxIconAliases {
 		return nil, newValidationError("icon "+icon.Name, fmt.Sprintf(
 			"already has %d old names, the most an icon keeps. Upload the image under the new name instead. "+
-				"Deleting the icon also deletes its old names. Diagrams that use these names then stop showing the icon",
+				"If you delete the icon, diagrams that use its old names stop showing it",
 			len(icon.Aliases)))
 	}
 
@@ -409,12 +409,10 @@ func (s *Service) moveIcon(icon, renamed *LibraryIcon) (*LibraryIcon, error) {
 		return nil, err
 	}
 
-	alias, err := json.Marshal(iconAlias{
+	// An alias holds only text, so marshaling it cannot fail.
+	alias, _ := json.Marshal(iconAlias{
 		Kind: aliasRecordKind, Name: icon.Name, Target: strings.ToLower(renamed.Name),
 	})
-	if err != nil {
-		return nil, fmt.Errorf("encoding the alias %s: %w", icon.Name, err)
-	}
 
 	taken, err := s.reclaimableRecord(icon, renamed)
 	if err != nil {
@@ -481,12 +479,10 @@ func retargetAliases(tx store.RecordTx, renamed *LibraryIcon) {
 
 		alias.Target = target
 
-		value, err := json.Marshal(*alias)
-		if err == nil {
-			_, err = tx.UpdateRecord(NamespaceIcons, key, value, record.Revision)
-		}
+		// An alias holds only text, so marshaling it cannot fail.
+		value, _ := json.Marshal(*alias)
 
-		if err != nil {
+		if _, err := tx.UpdateRecord(NamespaceIcons, key, value, record.Revision); err != nil {
 			plog.Error(
 				plog.TypeSystem, "pointing a builder icon alias at its icon failed",
 				"icon", renamed.Name, "alias", name, "err", err,
@@ -683,14 +679,14 @@ func aliasesOf(records store.Records, icon *LibraryIcon) []store.Record {
 	)
 
 	for _, record := range records {
-		other, alias, err := readIconRecord(record)
+		_, alias, err := readIconRecord(record)
 
 		switch {
 		case err != nil:
 		case alias != nil:
 			targets[record.Key] = iconKeyPrefix + alias.Target
 			aliases = append(aliases, record)
-		case other != nil:
+		default:
 			icons[record.Key] = true
 		}
 	}
@@ -800,12 +796,13 @@ func iconPNG(upload []byte) ([]byte, int, int, error) {
 		))
 	}
 
+	var width, height int
+
 	data, err := builder.NormalizeIconPNG(upload)
-	if err != nil {
-		return nil, 0, 0, newValidationCause(kindIcon, notPNG, err)
+	if err == nil {
+		width, height, err = builder.ValidateIconPNG(data)
 	}
 
-	width, height, err := builder.ValidateIconPNG(data)
 	if err != nil {
 		return nil, 0, 0, newValidationCause(kindIcon, notPNG, err)
 	}

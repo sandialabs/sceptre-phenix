@@ -50,7 +50,7 @@ export class History {
    * Records a new snapshot, dropping any redo entries. Pass `id` when
    * replaying a recovered queue, so local ids survive a reload.
    */
-  push(snapshot, label = 'change', id = newId()) {
+  push(snapshot, label, id = newId()) {
     const entry = { id, label, snapshot };
 
     this.entries = this.entries.slice(0, this.index + 1);
@@ -116,19 +116,16 @@ export class History {
   }
 
   /** Discards history and restarts from `snapshot`. */
-  reset(snapshot, label = 'initial') {
+  reset(snapshot, label) {
     this.entries = [{ id: newId(), label, snapshot }];
     this.index = 0;
   }
 
   /**
-   * Restores entries recorded earlier, such as after recovery from IndexedDB.
+   * Restores entries recorded earlier, such as after recovery from IndexedDB:
+   * at least one.
    */
-  restore(entries, index = entries.length - 1) {
-    if (!entries || entries.length === 0) {
-      return;
-    }
-
+  restore(entries, index) {
     const dropped = Math.max(0, entries.length - this.limit);
 
     this.entries = entries.slice(dropped);

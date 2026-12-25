@@ -55,7 +55,7 @@
         class="control__default control__reset"
         :aria-label="reset.name"
         :aria-describedby="ids.reset"
-        title="Select to use the default value."
+        title="Use the default value"
         data-testid="inspector-field-reset-default"
         @click="onReset">
         <builder-icon name="undo" :size="12" />
@@ -97,7 +97,7 @@
     control: { type: Object, required: true },
     ids: { type: Object, required: true },
     errorText: { type: String, default: '' },
-    warnings: { type: Array, default: () => [] },
+    warnings: { type: Array, required: true },
     fallback: { type: Object, default: undefined },
     changed: { type: Boolean, default: false },
     // The note under the input (see useFieldNote), as useInspectorControl

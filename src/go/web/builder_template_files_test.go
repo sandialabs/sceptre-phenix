@@ -261,6 +261,7 @@ func TestBuilderTemplatesRefuseChangingPreloadedItems(t *testing.T) {
 			`{"name":"Mine","templateIds":["` + template + `"]}`, "",
 		},
 		{"delete a template", http.MethodPost, "/delete", ids([]string{template}, nil), ""},
+		{"delete a template of the last file", http.MethodPost, "/delete", ids([]string{preloaded[1].Templates[0].ID}, nil), ""},
 		{"delete a collection", http.MethodPost, "/delete", ids(nil, []string{collection}), ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -278,7 +279,7 @@ func TestBuilderTemplatesRefuseChangingPreloadedItems(t *testing.T) {
 			}
 
 			// The message says the item is the server's and how to change a copy.
-			for _, want := range []string{"comes from a template file of the phenix server", "into the library to change"} {
+			for _, want := range []string{"comes from a template file on the server", "into the library to change"} {
 				if !strings.Contains(refusal.Message, want) {
 					t.Errorf("%s %s: message = %q, want it to say %q", tt.method, path, refusal.Message, want)
 				}

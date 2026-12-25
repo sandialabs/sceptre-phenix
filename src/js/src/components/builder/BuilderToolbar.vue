@@ -72,9 +72,7 @@
         class="builder-button"
         data-testid="toolbar-delete"
         :aria-keyshortcuts="tips.delete.aria"
-        :aria-describedby="
-          tips.delete.description ? 'toolbar-tip-delete' : undefined
-        "
+        aria-describedby="toolbar-tip-delete"
         v-on="tipFor('delete')"
         :aria-disabled="off.delete || undefined"
         @click="run('delete', deleteSelectionHere)">
@@ -117,9 +115,7 @@
         :items="autoGroupItems"
         :disabled="off.autoGroup"
         :busy="store.autoGrouping"
-        :aria-describedby="
-          tips.autoGroup.description ? 'toolbar-tip-autoGroup' : undefined
-        "
+        aria-describedby="toolbar-tip-autoGroup"
         v-on="tipFor('autoGroup')"
         @toggle="onMenuToggle('autoGroup', $event)"
         @select="chooseAutoGroup">
@@ -143,9 +139,7 @@
         :disabled="off.layout"
         :busy="store.layoutRunning && !store.autoGrouping"
         :aria-label="`${currentLayout.label} layout`"
-        :aria-describedby="
-          tips.layout.description ? 'toolbar-tip-layout' : undefined
-        "
+        aria-describedby="toolbar-tip-layout"
         v-on="tipFor('layout')"
         @toggle="onMenuToggle('layout', $event)"
         @select="chooseLayout">
@@ -371,7 +365,7 @@
   const selectedGroup = computed(() => {
     const id = store.selection.nodes[0];
 
-    return (store.doc.nodes || []).find(
+    return store.doc.nodes.find(
       (node) => node.id === id && node.kind === 'group',
     );
   });
@@ -472,7 +466,7 @@
   let current = null;
 
   function buttons() {
-    return [...(toolbarEl.value?.querySelectorAll('button') || [])];
+    return [...toolbarEl.value.querySelectorAll('button')];
   }
 
   // The template leaves tabindex unbound, so a re-render keeps these values.
@@ -480,7 +474,7 @@
   function syncTabStop() {
     const all = buttons();
     if (!all.includes(current)) {
-      current = all[0] || null;
+      [current] = all;
     }
 
     for (const button of all) {
@@ -569,9 +563,9 @@
 
       return `${
         store.selection.nodes.length
-          ? 'Group the selected nodes automatically'
-          : 'Group the ungrouped nodes automatically'
-      }${keys ? `. ${keys} groups by network` : ''}`;
+          ? 'Group the selected nodes'
+          : 'Group the ungrouped nodes'
+      }${keys ? ` (${keys} groups by network)` : ''}`;
     };
 
     return {

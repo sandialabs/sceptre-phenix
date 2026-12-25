@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -273,7 +275,7 @@ func TestDecodeReportsWrongShapesAsIssues(t *testing.T) {
 				nodes := document["nodes"].([]any)
 				nodes = append(nodes, map[string]any{
 					"id": "8a6b5dbc-2bd3-4a43-9dd2-3c6f3d0b54a1", "kind": "line", "position": map[string]any{"x": 0, "y": 0},
-					"line": map[string]any{"points": []any{}, "endArrow": "yes"},
+					"line": map[string]any{"points": []any{}, "startArrow": 1, "endArrow": "yes"},
 				})
 				document["nodes"] = nodes
 
@@ -287,6 +289,7 @@ func TestDecodeReportsWrongShapesAsIssues(t *testing.T) {
 				"document.field.unknown metadata.author: unknown field \"author\"",
 				"metadata.user.not-text metadata.createdBy: metadata.createdBy must be a string",
 				"metadata.note.not-text metadata.notes[1]: note must be text",
+				"drawing.arrow.not-boolean nodes[" + strconv.Itoa(len(nodes)) + "].line.startArrow: startArrow must be true or false",
 				"drawing.arrow.not-boolean nodes[" + strconv.Itoa(len(nodes)) + "].line.endArrow: endArrow must be true or false",
 				"source.annotation.not-text source.annotations.count: annotation \"count\" must be text",
 				"include.name.required source.includeTopologies[1]: an included topology needs a name",
@@ -295,15 +298,26 @@ func TestDecodeReportsWrongShapesAsIssues(t *testing.T) {
 		{
 			name: "lists that are not lists",
 			edit: func(document map[string]any) {
+				document["nodes"] = map[string]any{}
+				document["networks"] = 3
 				document["edges"] = "none"
 				document["templates"] = map[string]any{}
 				document["source"] = map[string]any{"kind": "manual", "unresolvedIncludes": "plant"}
 			},
 			want: []string{
+				"document.list.missing nodes: nodes must be an array",
+				"document.list.missing networks: networks must be an array",
 				"document.list.missing edges: edges must be an array",
 				"include.list.not-list source.unresolvedIncludes: included topologies must be a list of topology names",
 				"template.list.not-list templates: templates must be a list of templates",
 			},
+		},
+		{
+			name: "an unresolved include that is not text",
+			edit: func(document map[string]any) {
+				document["source"] = map[string]any{"kind": "manual", "unresolvedIncludes": []any{"plant", 5}}
+			},
+			want: []string{"include.name.required source.unresolvedIncludes[1]: an included topology needs a name"},
 		},
 		{
 			// The editor checks no type of a position, so the decoder's own error is kept.
@@ -377,6 +391,20 @@ func TestParseValidates(t *testing.T) {
 
 	if _, err := builder.Parse(valid); err != nil {
 		t.Errorf("Parse(document.json) error = %v, want nil", err)
+	}
+
+	noSpec := loadDocumentFixture(t, "document.json")
+	index := slices.IndexFunc(noSpec.Nodes, func(node builder.Node) bool { return node.Device != nil })
+	noSpec.Nodes[index].Device.Spec = nil
+
+	data, err := json.Marshal(noSpec)
+	if err != nil {
+		t.Fatalf("encoding the document without a spec: %v", err)
+	}
+
+	specPath := "nodes[" + strconv.Itoa(index) + "].device.spec"
+	if _, err := builder.Parse(data); !refusedAt(err, specPath, "a device needs a spec", builder.CodeDeviceSpecRequired) {
+		t.Errorf("Parse(device without a spec) error = %v, want one that the spec is missing at %s", err, specPath)
 	}
 
 	broken := strings.Replace(string(valid), `"id": "`+idNetExp+`"`, `"id": ""`, 1)
@@ -464,16 +492,30 @@ type WalkedLink struct {
 	Link bool `json:"link"`
 }
 
+// WalkedTag and WalkedName are embedded by value in walkedTarget: a struct
+// with a json name, and a type that is no struct.
+type (
+	WalkedTag  struct{ Text string }
+	WalkedName string
+)
+
 // walkedTarget has each kind of field that encoding/json treats in its own way.
 type walkedTarget struct {
 	walkedBase
 	*WalkedLink
+	WalkedTag `json:"tag"`
+	WalkedName
 
 	hidden  string //nolint:unused // the walker must leave it out
 	Skipped string `json:"-"`
 	Plain   string
 	Count   uint    `json:"count"`
 	Ratio   float32 `json:"ratio"`
+
+	At    *time.Time `json:"at"`
+	Addr  netip.Addr `json:"addr"`
+	Pair  [2]int     `json:"pair"`
+	Bytes []byte     `json:"bytes"`
 }
 
 // TestDecodeWalkerFields checks that the decode walker names the keys and
@@ -492,6 +534,13 @@ func TestDecodeWalkerFields(t *testing.T) {
 		"numbers that fit":               {data: `{"count": 3, "ratio": -0.5}`, want: []builder.DecodeProblem{}},
 		"a negative unsigned number":     {data: `{"count": -3}`, want: []builder.DecodeProblem{{Path: "count", Key: "count"}}},
 		"a fraction for unsigned number": {data: `{"count": 1.5}`, want: []builder.DecodeProblem{{Path: "count", Key: "count"}}},
+		"types that decode themselves":   {data: `{"at": "2026-01-02T03:04:05Z", "addr": "10.0.0.1"}`, want: []builder.DecodeProblem{}},
+		"an array and bytes":             {data: `{"pair": [1, 2], "bytes": "AAE="}`, want: []builder.DecodeProblem{}},
+		"a mistyped item of an array":    {data: `{"pair": [1, "b"]}`, want: []builder.DecodeProblem{{Path: "pair[1]", Key: "pair"}}},
+		"named embedded types":           {data: `{"tag": {"Text": "a"}, "WalkedName": "b"}`, want: []builder.DecodeProblem{}},
+		"a field of a named embedded struct": {
+			data: `{"Text": "a"}`, want: []builder.DecodeProblem{{Path: "Text", Key: "Text", Unknown: true}},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := builder.WalkDecode(reflect.TypeFor[walkedTarget](), []byte(test.data))
@@ -529,7 +578,7 @@ func TestEncodeRefusesUnencodableSpec(t *testing.T) {
 				t.Fatalf("Encode(spec with %s) = %s, nil, want an error", name, data)
 			}
 
-			if want := "encoding builder document"; !strings.Contains(err.Error(), want) {
+			if want := "encoding Builder document"; !strings.Contains(err.Error(), want) {
 				t.Errorf("Encode(spec with %s) error = %q, want one containing %q", name, err.Error(), want)
 			}
 		})
