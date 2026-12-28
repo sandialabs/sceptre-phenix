@@ -2,6 +2,7 @@
 // are spies, built on sampleDocument.
 
 import { vi } from 'vitest';
+import { reactive } from 'vue';
 
 import { VIEW_API, createCommandContext } from '@/builder/commands.js';
 
@@ -11,7 +12,8 @@ export const PLATFORMS = ['mac', 'other'];
 
 function fakeStore(overrides = {}) {
   const { doc } = sampleDocument();
-  const store = {
+  // Reactive, as a Pinia store is.
+  const store = reactive({
     doc,
     readOnly: false,
     selection: { nodes: [], edges: [] },
@@ -24,7 +26,7 @@ function fakeStore(overrides = {}) {
     drafts: { all: [] },
     documents: [],
     ...overrides,
-  };
+  });
 
   for (const action of [
     'announce',

@@ -214,6 +214,7 @@ letters, digits, `.`, `_` and `-` turned into one hyphen.
 | `SVG` | `riverside-water.svg` | The same picture, as SVG | A web browser |
 | `draw.io` | `riverside-water.drawio` | The diagram, as a draw.io file | draw.io (diagrams.net) |
 | `Gephi (GEXF)` | `riverside-water.gexf` | The devices, networks and connections, as a GEXF file | Gephi |
+| `Mermaid` | `riverside-water.mmd` | The devices, networks, connections and groups, as a Mermaid flowchart | A Markdown page or another tool that draws Mermaid |
 | `Builder package` | `riverside-water.package.json` or `.package.yaml` | The Builder document, the configs and icons that you tick, and the list of what the diagram needs | `Upload` |
 
 ## File Formats

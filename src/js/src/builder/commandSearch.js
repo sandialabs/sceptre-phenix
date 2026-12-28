@@ -78,6 +78,7 @@ const ICONS = {
   'draft.download.svg': 'image',
   'draft.download.drawio': 'download',
   'draft.download.gexf': 'download',
+  'draft.download.mermaid': 'download',
   'draft.upload': 'upload',
   'draft.publish': 'publish',
   'draft.experiment': 'experiment',
@@ -102,6 +103,7 @@ const FOR_SELECTION = [
 export const NODE_SEARCH =
   'Nodes are found by name, hostname, IP address, MAC address, VLAN or network, annotation, label, description and image. Matches show in that order.';
 const NETWORK_SEARCH = 'Networks are found by name or VLAN alias.';
+const LABEL_SEARCH = 'Labels are found by key or value.';
 export const TEMPLATE_SEARCH =
   'Templates are found by name, description, icon, layer, type, hostname, image, collection and who created or updated them.';
 const COLLECTION_SEARCH =
@@ -118,6 +120,12 @@ const SEARCHES = {
     label: 'Networks',
     noun: 'network',
     tip: NETWORK_SEARCH,
+  },
+  'l:': {
+    command: 'selection.label',
+    label: 'Labels',
+    noun: 'label',
+    tip: LABEL_SEARCH,
   },
   't:': {
     command: 'goto.template',
@@ -141,10 +149,12 @@ const SEARCHES = {
 
 // The prefixes of the libraries, in the order a command search lists them.
 const LIBRARY_PREFIXES = ['t:', 'c:', 'i:'];
+// The prefixes that are a letter and a colon.
+const LETTER_PREFIXES = ['l:', ...LIBRARY_PREFIXES];
 
 /**
  * Splits off the prefix. '>' is accepted and ignored for VS Code habits. A
- * letter prefix (t:, c:, i:) is also found in upper case.
+ * letter prefix (l:, t:, c:, i:) is also found in upper case.
  */
 export function parseQuery(query) {
   const text = String(query || '');
@@ -155,7 +165,7 @@ export function parseQuery(query) {
     return { prefix: first, text: text.slice(1) };
   }
 
-  if (LIBRARY_PREFIXES.includes(letter)) {
+  if (LETTER_PREFIXES.includes(letter)) {
     return { prefix: letter, text: text.slice(2) };
   }
 
@@ -176,6 +186,14 @@ function commandIcon(command) {
  */
 export function stepCount(command) {
   return command.choices ? command.steps?.length || 1 : 0;
+}
+
+/**
+ * Whether the recent list keeps a command. One with a prefix finds a place, so
+ * it is not kept unless it has `remember`.
+ */
+export function isRemembered(command) {
+  return !command.prefix || Boolean(command.remember);
 }
 
 /**
@@ -244,6 +262,26 @@ function choiceItem(command, choice, picked, match = null) {
   };
 }
 
+// The first line of a search for nodes: every match, also those that the list
+// leaves out.
+function allItem(command, choices) {
+  return {
+    key: 'all:nodes',
+    kind: 'all',
+    command,
+    value: choices.map((choice) => choice.value),
+    title: `Select all ${choices.length} matches`,
+    ranges: [],
+    field: null,
+    detail: '',
+    disabled: '',
+    icon: commandIcon(command),
+    keys: [],
+    next: '',
+    hint: '',
+  };
+}
+
 function prefixItem(query, title, detail) {
   return {
     key: `prefix:${query}`,
@@ -261,8 +299,8 @@ function prefixItem(query, title, detail) {
   };
 }
 
-// The choices that match, best first when something is typed, and how many
-// matched in all. `fields: false` matches the names only. A command with
+// The choices that match, best first when something is typed: the items shown,
+// and all that matched. `fields: false` matches the names only. A command with
 // `nameFirst` lists every name match, also letter by letter, before the
 // choices that a field finds.
 function matchChoices(command, choices, picked, text, limit, fields = true) {
@@ -297,6 +335,7 @@ function matchChoices(command, choices, picked, text, limit, fields = true) {
       .slice(0, limit)
       .map(({ choice, match }) => choiceItem(command, choice, picked, match)),
     total: matched.length,
+    matched: matched.map(({ choice }) => choice),
   };
 }
 
@@ -349,7 +388,7 @@ function stepResults(ctx, command, picked, text) {
   );
 }
 
-// --- @ nodes, # networks, t: templates, c: collections and i: icons ---------------
+// --- @ nodes, # networks, l: labels, and t:, c: and i: of the libraries -----------
 
 function prefixResults(ctx, prefix, text, cache) {
   const { label, noun, tip, ...search } = SEARCHES[prefix];
@@ -360,7 +399,7 @@ function prefixResults(ctx, prefix, text, cache) {
     return result(prefix, [], { empty: { title: state, tip: '' }, noun });
   }
 
-  const { items, total } = matchChoices(
+  const { items, total, matched } = matchChoices(
     command,
     prefix === '@' && cache
       ? cache.nodes(ctx.store.doc)
@@ -370,12 +409,21 @@ function prefixResults(ctx, prefix, text, cache) {
     CHOICE_LIMIT,
   );
 
-  return result(prefix, items.length ? [{ id: prefix, label, items }] : [], {
-    total,
-    more: total - items.length,
-    noun,
-    empty: items.length ? null : { title: nothingMatches(text), tip },
-  });
+  const listed =
+    prefix === '@' && text.trim() && total > 1
+      ? [allItem(command, matched), ...items]
+      : items;
+
+  return result(
+    prefix,
+    listed.length ? [{ id: prefix, label, items: listed }] : [],
+    {
+      total,
+      more: total - items.length,
+      noun,
+      empty: items.length ? null : { title: nothingMatches(text), tip },
+    },
+  );
 }
 
 // --- ? help ------------------------------------------------------------------------
@@ -391,6 +439,12 @@ function helpResults(ctx) {
       ),
     editing &&
       prefixItem('#', '# Go to a network', 'Type # and a name or VLAN alias'),
+    editing &&
+      prefixItem(
+        'l:',
+        'l: Select devices with a label',
+        'Type l: and part of a key or value, for example role=plc',
+      ),
     prefixItem(
       't:',
       't: Find a template',
@@ -509,7 +563,7 @@ function recentItem(entry, ctx, listed, index) {
 
   if (
     !command ||
-    command.prefix ||
+    !isRemembered(command) ||
     !listed.includes(command) ||
     availability(command, ctx) !== true
   ) {
@@ -794,6 +848,12 @@ function searchResults(ctx, text, recent) {
               `Search networks for “${typed}”`,
               'By name or VLAN alias',
             ),
+          editing &&
+            prefixItem(
+              `l:${typed}`,
+              `Search labels for “${typed}”`,
+              'By key or value',
+            ),
           prefixItem(
             `t:${typed}`,
             `Search templates for “${typed}”`,
@@ -890,9 +950,9 @@ export function detailParts(item) {
 }
 
 /**
- * What the palette lists. `total` counts every match (suggestions are not
- * matches). `more` counts the matches left out of a long list, and `noun`
- * names them.
+ * What the palette lists. `total` counts every match (suggestions and Select
+ * all are not matches). `more` counts the matches left out of a long list, and
+ * `noun` names them.
  */
 export function paletteResults(
   ctx,
