@@ -263,6 +263,8 @@ const PATHS = {
   // Three stacked sheets: the diagram's layers.
   'layer-group':
     '<path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5l9 4.5 9-4.5"/>',
+  // A tag with its hole: a label of devices.
+  tag: '<path d="M4 4h7.5l9 9-7.5 7.5-9-9z"/><circle cx="8.5" cy="8.5" r="1.2"/>',
   // The drawings of Nodes & Objects: a rectangle, a circle, and a line with a
   // bend and an arrowhead.
   rectangle: '<rect x="3" y="6" width="18" height="12" rx="1"/>',

@@ -951,6 +951,11 @@ class BuilderPage {
       this.page.off('dialog', accept);
     }
 
+    // Unrouting with requests in flight can leave them hanging, so wait until
+    // the landing has loaded its lists.
+    const open = this.page.getByTestId(`draft-open-${draft.id}`);
+    await expect(open).toBeVisible({ timeout: 20000 });
+
     if (offline) {
       await this.page.unroute(offline);
     }
@@ -958,7 +963,7 @@ class BuilderPage {
       await expectOnLanding(this);
     }
 
-    await this.page.getByTestId(`draft-open-${draft.id}`).click();
+    await open.click();
     await expect(this.canvas).toBeVisible();
     if (expectAfterReload) {
       await expectAfterReload(this);

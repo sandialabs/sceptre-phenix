@@ -22,7 +22,7 @@ writes the Topology config for you.
 - Go back: Builder [saves each change](drafts.md), and `Draft History`
   restores an earlier snapshot.
 - [Download](import-upload-download.md) a PNG or SVG picture, a draw.io file,
-  a Gephi (GEXF) file, or a Topology YAML file.
+  a Gephi (GEXF) file, a Mermaid flowchart, or a Topology YAML file.
 - Work from the keyboard with a [command palette](editor.md) and shortcuts.
 
 ## How Builder Fits phēnix

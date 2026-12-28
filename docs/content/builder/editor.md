@@ -173,6 +173,7 @@ The command palette runs commands and finds things. To open it, click
   description (see
   [Finding Nodes](details/palette-and-shortcuts.md#finding-nodes)).
 - Type `#` to find a network by its name or VLAN alias.
+- Type `l:` to select the devices with a label, for example `role=plc`.
 - Type `t:`, `c:` or `i:` for node templates, template collections or custom
   icons, and `?` to see all the prefixes.
 

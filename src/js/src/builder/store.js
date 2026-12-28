@@ -477,6 +477,10 @@ async function makeGroups(store, planned, phrase, options) {
   return grouped.groups;
 }
 
+// Restore and Compare of a snapshot that the server deleted.
+const SNAPSHOT_GONE =
+  'That snapshot is no longer in the draft history. Open Draft History again to see the current list.';
+
 // Bumped when the session ends (see endSession), so a listing that answers
 // after the user logged out is dropped and not shown to the next user.
 let sessionEpoch = 0;
@@ -3018,6 +3022,32 @@ export const useBuilderStore = defineStore('builder', {
       return this.serverHistory;
     },
 
+    // Reads a snapshot of the open draft, decoded as the editor opens it, for
+    // Draft History to compare. It changes nothing in the store. `message` says
+    // why there is no document, or is '' when another draft opened meanwhile.
+    async readSnapshot(snapshotId) {
+      const { draftId } = this;
+      const current = () => this.draftId === draftId;
+
+      try {
+        const envelope = await builderApi.getSnapshot(draftId, snapshotId);
+
+        return {
+          document: current()
+            ? namedSwitches(serverDocument(envelope.document))
+            : null,
+          message: '',
+        };
+      } catch (error) {
+        const why =
+          error?.response?.status === 404
+            ? SNAPSHOT_GONE
+            : this.describeError(error, 'read the snapshot');
+
+        return { document: null, message: current() ? why : '' };
+      }
+    },
+
     // Restores a snapshot: the server's cursor moves to it, and the editor
     // shows it with a new undo history. Returns null when it fails.
     async restoreSnapshot(snapshotId, { label = 'Snapshot restored' } = {}) {
@@ -3040,9 +3070,7 @@ export const useBuilderStore = defineStore('builder', {
         }
 
         if (!this.serverHistory.some((entry) => entry.id === snapshotId)) {
-          this.setError(
-            'That snapshot is no longer in the draft history. Open Draft History again to see the current list.',
-          );
+          this.setError(SNAPSHOT_GONE);
 
           return null;
         }

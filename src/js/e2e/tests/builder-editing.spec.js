@@ -2221,10 +2221,10 @@ test.describe('Builder canvas editing', () => {
     expect
       .soft(await layoutButton.boundingBox(), 'the busy button stays put')
       .toEqual(box);
+    // The route stays: to remove it as the layout is saved can hang the save.
     release();
     await expect(builder).toHaveAnnounced('Applied ELK layered layout');
     await expect.soft(layoutButton).not.toHaveAttribute('aria-busy');
-    await page.unroute(elk);
     await expect(layoutButton).toHaveAccessibleName('ELK layered layout');
     await expect(shown).toHaveText('ELK layered');
     expect(await layoutButton.boundingBox(), 'the button stays put').toEqual(
