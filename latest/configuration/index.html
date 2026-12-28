@@ -4011,6 +4011,10 @@ phēnix sets these itself and ignores them in what you send.</p>
 <p>If someone else saves the config while you're in <code>phenix config edit</code>, your
 save is refused with
 <code>&lt;kind/name&gt; changed while you edited it, so run phenix config edit again</code>.</p>
+<p>phēnix also sets the <code>status</code> of an <a href="#experiment">Experiment</a>, so an update of
+its config keeps the stored <code>status</code>. It refuses to update the config of an
+experiment that is starting, running or stopping. To edit the config of a
+running experiment anyway, use <code>phenix config edit --force</code>.</p>
 <h2 id="applying-files">Applying Files<a class="headerlink" href="#applying-files" title="Permanent link">¶</a></h2>
 <p><a href="../cli/config/#phenix-config-apply">phenix config apply</a> creates the configs
 in the given files that aren't stored yet, and updates the stored ones that

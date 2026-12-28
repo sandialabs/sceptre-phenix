@@ -4527,6 +4527,21 @@ stopping and restarting it.</p>
 <code>all</code> instead of an experiment name to trigger the stage in every experiment.
 The <code>running</code> stage is skipped for experiments that are not running.</p>
 <p>The stage runs in the command's own process, so press Ctrl+C to stop it.</p>
+<p>phēnix keeps a start, a stop, or a config update that occurs during a triggered
+stage. If the stage and another process changed the experiment spec in
+different ways, phēnix keeps the stored spec and the command fails with an error. The status of the
+apps is still stored. To apply the spec changes, trigger the stage again.</p>
+<p>phēnix cannot keep each change:</p>
+<ul>
+<li>A start or a stop that is still in progress can replace what the stage
+  stored.</li>
+<li>If the stage and another process change the status of the same app, phēnix
+  stores the status from the stage. With more than one app, this includes a
+  status stored after the app ended its stage.</li>
+<li>At the end of a <code>post-start</code> stage, phēnix stores the status of the app, also
+  when the stage did not change it.</li>
+</ul>
+<p>If a stage fails, phēnix does not store its spec changes.</p>
 <p><strong>Examples:</strong></p>
 <p>Trigger the running stage for all apps in an experiment:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>phenix<span class="w"> </span>exp<span class="w"> </span>trigger<span class="w"> </span>my-experiment<span class="w"> </span>running
