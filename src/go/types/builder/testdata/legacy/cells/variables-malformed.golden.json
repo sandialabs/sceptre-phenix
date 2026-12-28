@@ -75,7 +75,7 @@
     "kind": "manual",
     "warnings": [
       "Used the legacy defaults for variables the diagram does not define: $DEFAULT_MEMORY = 2048, $DEFAULT_ROUTER_IMAGE = vyos.qc2, $DEFAULT_VCPU = 1 and $DEFAULT_VM_IMAGE = ubuntu.qc2.",
-      "5 placeholders have no value in the diagram. The Builder kept them as text: $COUNT, $DEFAULT_VM, $MY_IMAGE, $OTHER_UNKNOWN and $UNKNOWN."
+      "5 placeholders have no value in the diagram and were kept as text: $COUNT, $DEFAULT_VM, $MY_IMAGE, $OTHER_UNKNOWN and $UNKNOWN."
     ]
   }
 }

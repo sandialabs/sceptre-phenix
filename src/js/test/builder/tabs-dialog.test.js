@@ -148,7 +148,9 @@ describe('Download', () => {
     expect(await createObjectURL.mock.calls[0][0].text()).toBe(
       '{"from":"closed:k1"}',
     );
-    expect(wrapper.get('[role="status"]').text()).toBe('Saved closed.json.');
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      'Downloaded closed.json.',
+    );
     expect(wrapper.find('a').exists()).toBe(false);
     // Downloading chooses nothing, and leaves the dialog open.
     expect(wrapper.emitted('choose')).toBeUndefined();
@@ -159,7 +161,7 @@ describe('Download', () => {
     await flushPromises();
 
     expect(wrapper.get('[role="status"]').text()).toBe(
-      'This browser no longer holds these changes.',
+      'These changes are no longer in this browser.',
     );
   });
 

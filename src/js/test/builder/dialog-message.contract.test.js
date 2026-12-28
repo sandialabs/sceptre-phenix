@@ -85,10 +85,10 @@ describe('dialog messages', () => {
 
   test('parser errors keep their first line, with the position in words', () => {
     const raw =
-      'The Builder could not parse the document: unexpected end of the stream within a flow collection (2:1)\n\n 1 | { not json\n 2 | \n-----^';
+      'Could not parse the document: unexpected end of the stream within a flow collection (2:1)\n\n 1 | { not json\n 2 | \n-----^';
 
     expect(parseErrorText(raw)).toBe(
-      'The Builder could not parse the document: unexpected end of the stream within a flow collection (line 2, column 1)',
+      'Could not parse the document: unexpected end of the stream within a flow collection (line 2, column 1)',
     );
     expect(parseErrorText('Nothing to upload: the document is empty.')).toBe(
       'Nothing to upload: the document is empty.',
@@ -102,7 +102,7 @@ describe('a legacy diagram', () => {
   // is none, so they point at the source that converts it.
   test('text that is XML is pointed at the legacy source', () => {
     const hint =
-      'This is possibly a legacy Builder diagram (XML). Select "Legacy Builder diagram or Topology" to convert it.';
+      'This looks like a legacy Builder diagram (XML). Select "Legacy Builder diagram or Topology" to convert it.';
 
     expect(LEGACY_SOURCE).toBe('Legacy Builder diagram or Topology');
     expect(legacyDiagramHint('<mxGraphModel><root/></mxGraphModel>')).toBe(

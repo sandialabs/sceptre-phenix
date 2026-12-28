@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The Grid size field of the Inspector's Diagram section, mounted and typed
+// The Grid Size field of the Inspector's Diagram section, mounted and typed
 // in: a size applies on change or Enter, and other text stays with an error.
 
 import { describe, expect, test } from 'vitest';
@@ -11,7 +11,7 @@ import { DEFAULT_GRID_SIZE } from '@/builder/model.js';
 import { sampleDocument } from './fixtures.js';
 import { mountInspector, type } from './inspector-mount.js';
 
-const ERROR = 'Grid size must be a whole number from 4 to 200.';
+const ERROR = 'Grid Size must be a whole number from 4 to 200.';
 
 // The Diagram section on the sample document.
 async function openDiagram() {
@@ -29,7 +29,7 @@ async function openDiagram() {
   };
 }
 
-describe('the Inspector’s diagram Grid size', () => {
+describe('the Inspector’s diagram Grid Size', () => {
   test('applies a size the server takes as one step, and keeps other text with an error', async () => {
     const { store, field, error } = await openDiagram();
     const steps = store.history.entries.length;

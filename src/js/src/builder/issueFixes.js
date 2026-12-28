@@ -37,14 +37,14 @@ function issueSubject(doc, issue) {
   return { node, index, iface };
 }
 
-// "interface eth0 of web-01"
+// "interface eth0 on web-01"
 function interfaceName(node, iface, index) {
   const name =
     typeof iface?.name === 'string' && iface.name.trim()
       ? iface.name
       : `${index + 1}`;
 
-  return `interface ${name} of ${node.device.hostname}`;
+  return `interface ${name} on ${node.device.hostname}`;
 }
 
 // The first device of the diagram's own with the hostname of `node`,

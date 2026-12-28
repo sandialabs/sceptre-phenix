@@ -76,9 +76,7 @@ describe('the Builder of a role without the Builder permission', () => {
     expect(notice).toMatch(
       /<h1 id="builder-no-access-title"[^>]*>Builder<\/h1>/,
     );
-    expect(notice).toMatch(
-      /<p[^>]*>Your role does not include the Builder\.<\/p>/,
-    );
+    expect(notice).toMatch(/<p[^>]*>Your role does not include Builder\.<\/p>/);
     expect(html).not.toContain('drafts-blank');
     expect(html).not.toContain('drafts-tab-');
     expect(html).not.toContain('builder-canvas');

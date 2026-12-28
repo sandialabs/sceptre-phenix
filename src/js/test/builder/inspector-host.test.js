@@ -82,7 +82,7 @@ describe('the Inspector on a host of its own', () => {
 
     expect(html).toContain('Device alpha');
     expect(html).toContain('id="inspector-title"');
-    expect(html).toContain('Connection points');
+    expect(html).toContain('Connection Points');
     expect(html).toContain('data-testid="inspector-position"');
     // The store still holds the empty diagram it starts with.
     expect(store.doc.nodes).toEqual([]);
@@ -136,7 +136,7 @@ describe('the template variant', () => {
     expect(html).not.toContain('id="inspector-title"');
     expect(html).not.toContain('builder-inspector__subject');
     expect(html).not.toContain('data-testid="inspector-checks"');
-    expect(html).not.toContain('Connection points');
+    expect(html).not.toContain('Connection Points');
     expect(html).not.toContain('data-testid="inspector-add-interface"');
     expect(html).not.toContain('data-testid="inspector-position"');
     expect(html).not.toContain('data-testid="inspector-actions"');
@@ -153,9 +153,9 @@ describe('the template variant', () => {
     const { html } = await openInspector(props(fakeHost(doc, node.id)));
 
     expect(html).toContain(
-      'Name new devices start from. Builder adds a number when another device has the name.',
+      'New devices start with this name, with a number added when the name is taken.',
     );
-    expect(html).toContain('Icon drawn on the canvas and under Templates.');
+    expect(html).toContain('Also shown under Templates.');
     expect(html).toContain('Save sets it from the Hostname above.');
     expect(html).not.toMatch(/without Apply|Apply also sets/);
   });
@@ -170,10 +170,10 @@ describe('the template variant', () => {
 
     expect(canvas).not.toBe(template);
     expect(canvas.properties.hostname.description).toBe(
-      'Unique hostname. Apply also sets it as the node hostname.',
+      'Must be unique in the diagram. Apply also sets it as the Node Hostname.',
     );
     expect(canvas.properties.iconKey.description).toMatch(
-      /^Icon of the node on the canvas\./,
+      /^Select Custom icon… to use an image from the server's icon library\./,
     );
     // Both describe the same fields with the same rules.
     const rules = (schema) =>
@@ -349,7 +349,7 @@ describe('the editor variant', () => {
     expect(html).not.toContain('builder-inspector__subject');
     expect(html).not.toContain('data-testid="inspector-node-editor"');
     expect(html).toContain('data-testid="inspector-checks"');
-    expect(html).toContain('Connection points');
+    expect(html).toContain('Connection Points');
     expect(html).toContain('aria-describedby="node-editor-ifaces-hint"');
     // Its parts have ids of their own: the Inspector beside the canvas is
     // on the page too.

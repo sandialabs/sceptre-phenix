@@ -20,7 +20,7 @@ export const PREFLIGHT_CHECKS = Object.freeze([
   Object.freeze({
     id: 'network',
     label: 'Networks',
-    hint: "Compares VLANs with the experiment's range and running experiments, and bridges with the hosts'.",
+    hint: "Compares VLANs with the experiment's range and running experiments, and bridges with those on the hosts.",
   }),
   Object.freeze({
     id: 'disks',

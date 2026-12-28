@@ -725,13 +725,13 @@
         return builderTagLabel(cfg) ? this.builderControl(cfg) : '';
       },
       // The name of the tag's link: the tag's own text, then what the link
-      // does, as "builder: open Topology site in the Builder".
+      // does, as "builder: open Topology site in Builder".
       tagControlName(cfg) {
         const name = cfg.metadata.name;
         const does =
           this.tagControl(cfg) === 'open'
-            ? `open Topology ${name} in the Builder`
-            : `import Topology ${name} into the Builder`;
+            ? `open Topology ${name} in Builder`
+            : `import Topology ${name} into Builder`;
 
         return `${builderTagLabel(cfg)}: ${does}`;
       },

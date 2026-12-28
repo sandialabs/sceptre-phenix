@@ -4,7 +4,7 @@
      stop it. -->
 <template>
   <builder-dialog
-    title="Download diagram"
+    title="Download Diagram"
     title-id="download-dialog-title"
     :describedby="unapplied ? 'download-unapplied' : ''"
     @close="$emit('close')">
@@ -153,12 +153,12 @@
     <fieldset
       class="builder-field builder-download__package"
       aria-describedby="download-package-hint">
-      <legend>Builder package</legend>
+      <legend>Builder Package</legend>
       <p id="download-package-hint" class="builder-hint">
-        The package is one file. It holds the diagram and lists what the diagram
-        needs on a phenix server: scenarios, included topologies, templates,
-        custom icons, apps and files. Tick what the file also carries. It never
-        carries file contents, scripts or apps.
+        One file with the diagram and a list of what it needs on a phēnix
+        server: scenarios, included topologies, templates, custom icons, apps
+        and files. Select what the file also carries. It never carries file
+        contents, scripts or apps.
       </p>
       <div class="builder-download__ticks">
         <label
@@ -174,7 +174,7 @@
         </label>
       </div>
       <div class="builder-download__package-actions">
-        <label for="download-package-format">Package format</label>
+        <label for="download-package-format">Package Format</label>
         <select
           id="download-package-format"
           v-model="packageFormat"
@@ -225,7 +225,7 @@
           class="builder-button"
           data-testid="download-package-discard"
           @click="discardPackage">
-          Do not save
+          Do not download
         </button>
         <button
           ref="packageSaveButton"
@@ -234,7 +234,7 @@
           aria-describedby="download-package-held-summary download-package-warnings"
           data-testid="download-package-save"
           @click="savePackage">
-          Save package
+          Download package
         </button>
       </div>
     </div>
@@ -321,7 +321,7 @@
     drawio: 'Preparing draw.io…',
     gexf: 'Preparing Gephi (GEXF)…',
     mermaid: 'Preparing Mermaid…',
-    package: 'Making the Builder package…',
+    package: 'Preparing Builder package…',
   };
 
   // Whether a format's button waits for another format to be made. Edits
@@ -354,7 +354,7 @@
   const packageHeldSummary = computed(() => {
     const warnings = packageHeld.value?.warnings.length || 0;
 
-    return `The package names ${count(warnings, 'thing')} it does not carry. Save it anyway?`;
+    return `The package names ${count(warnings, 'item')} it does not carry. Download it anyway?`;
   });
 
   // Whether the dialog was closed. A package the server sends after that is
@@ -394,7 +394,7 @@
     });
 
     status.set(
-      [`Saved ${exportFileName(doc, map.ext)}.`, note]
+      [`Downloaded ${exportFileName(doc, map.ext)}.`, note]
         .filter(Boolean)
         .join(' '),
     );
@@ -434,7 +434,7 @@
       saveAs,
     });
 
-    status.set(`Saved ${fileName}.`);
+    status.set(`Downloaded ${fileName}.`);
   }
 
   // The Builder package of the diagram, with the sections ticked. When it
@@ -498,7 +498,7 @@
   function discardPackage() {
     packageHeld.value = null;
     packageButton.value?.focus();
-    status.set('The Builder did not save the package.');
+    status.set('The package was not downloaded.');
   }
 
   // The image is made after the ring shows, as it holds the page for a
@@ -528,13 +528,13 @@
       });
 
       status.set(
-        [`Saved ${exportFileName(store.doc, format)}.`, note]
+        [`Downloaded ${exportFileName(store.doc, format)}.`, note]
           .filter(Boolean)
           .join(' '),
       );
     } catch (err) {
       status.clear();
-      error.set(`Image download failed: ${err.message}`);
+      error.set(`Could not download the image. ${err.message}`);
     }
   }
 
@@ -567,10 +567,10 @@
         subject: 'file',
       });
 
-      status.set([`Saved ${fileName}.`, note].filter(Boolean).join(' '));
+      status.set([`Downloaded ${fileName}.`, note].filter(Boolean).join(' '));
     } catch (err) {
       status.clear();
-      error.set(`draw.io download failed: ${err.message}`);
+      error.set(`Could not download the draw.io file. ${err.message}`);
     }
   }
 
@@ -581,15 +581,15 @@
     }
 
     if (problem === 'missing' || problem === 'invalid') {
-      return `the server has no scenario ${name}`;
+      return `scenario ${name} is not on this server`;
     }
 
-    return `the Builder could not read scenario ${name}`;
+    return `could not read scenario ${name}`;
   }
 
   // What the status says of a saved graph or flowchart.
   function savedGraph(fileName, graph) {
-    return `Saved ${fileName}: ${listOf([
+    return `Downloaded ${fileName}: ${listOf([
       count(graph.devices, 'device'),
       count(graph.networks, 'network'),
       count(graph.connections, 'connection'),
@@ -641,7 +641,7 @@
       );
     } catch (err) {
       status.clear();
-      error.set(`GEXF download failed: ${err.message}`);
+      error.set(`Could not download the GEXF file. ${err.message}`);
     }
   }
 
@@ -666,7 +666,7 @@
       );
     } catch (err) {
       status.clear();
-      error.set(`Mermaid download failed: ${err.message}`);
+      error.set(`Could not download the Mermaid file. ${err.message}`);
     }
   }
 

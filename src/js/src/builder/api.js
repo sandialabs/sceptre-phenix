@@ -308,7 +308,7 @@ export class TooLargeError extends Error {
    * @param {number} limit the size the server accepts
    */
   constructor(what, bytes, limit) {
-    super(`${what} is larger than the ${mebibytes(limit)} the server accepts.`);
+    super(`${what} is larger than the ${mebibytes(limit)} limit.`);
     this.name = 'TooLargeError';
     this.bytes = bytes;
     this.limit = limit;
@@ -603,7 +603,7 @@ export function errorMessage(kind, error) {
     case 'unauthenticated':
       return 'Your session has ended. Log in again.';
     case 'forbidden':
-      return detail || 'Your role does not include the Builder.';
+      return detail || 'Your role does not include Builder.';
     case 'missing':
       return detail || 'This draft no longer exists on the server.';
     case 'too-large':
@@ -618,7 +618,7 @@ export function errorMessage(kind, error) {
     case 'offline':
       return error?.code === 'ETIMEDOUT'
         ? 'The server did not answer in time. Check the connection and try again.'
-        : 'The Builder could not reach the server. Check the connection and try again.';
+        : 'Could not reach the server. Check the connection and try again.';
     default:
       return detail || 'The server rejected the request.';
   }
@@ -638,7 +638,7 @@ export function libraryErrorMessage(error) {
   return (
     serverReason(error) ||
     (kind === 'forbidden'
-      ? 'Your role does not include the Builder.'
+      ? 'Your role does not include Builder.'
       : 'The server rejected the request.')
   );
 }

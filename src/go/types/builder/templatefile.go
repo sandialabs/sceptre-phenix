@@ -185,10 +185,10 @@ func (f *TemplateFile) Issues() []Issue {
 
 	switch {
 	case len(f.Templates) == 0:
-		addf(CodeTemplateFileEmpty, keyTemplates, "a template file holds at least one template")
+		addf(CodeTemplateFileEmpty, keyTemplates, "a template file needs at least one template")
 	case len(f.Templates) > MaxTemplateFileTemplates:
 		addf(
-			CodeTemplateFileTooMany, keyTemplates, "a template file holds at most %d templates, not %d",
+			CodeTemplateFileTooMany, keyTemplates, "a template file can have at most %d templates, not %d",
 			MaxTemplateFileTemplates, len(f.Templates),
 		)
 	}

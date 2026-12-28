@@ -153,19 +153,36 @@ export function startCase(key) {
 }
 
 /**
+ * A field title as it reads inside a sentence ("Area Networks" gives "area
+ * networks"). Acronyms keep their case.
+ */
+export function inSentence(title) {
+  return String(title ?? '')
+    .split(' ')
+    .map(lowerFirst)
+    .join(' ');
+}
+
+/**
+ * The title of one item of a list field ("Area Networks" gives "Area
+ * Network").
+ */
+export function singularTitle(label) {
+  const title = String(label || 'Item').trim();
+
+  if (/ies$/i.test(title)) {
+    return `${title.slice(0, -3)}y`;
+  }
+
+  return /[^s]s$/i.test(title) ? title.slice(0, -1) : title;
+}
+
+/**
  * The singular noun for one item of a list field ("Drives" gives "drive").
  * Acronyms keep their case.
  */
 export function itemNoun(label) {
-  let noun = String(label || 'item').trim();
-
-  if (/ies$/i.test(noun)) {
-    noun = `${noun.slice(0, -3)}y`;
-  } else if (/[^s]s$/i.test(noun)) {
-    noun = noun.slice(0, -1);
-  }
-
-  return lowerFirst(noun);
+  return inSentence(singularTitle(label));
 }
 
 // The property schema for `key` inside an object schema, looking through
@@ -328,7 +345,7 @@ function hint(error) {
     case 'uniqueItems':
       return 'cannot repeat an item';
     case 'additionalProperties':
-      return `has a field this editor does not know: "${params.additionalProperty}"`;
+      return `has an unknown field: "${params.additionalProperty}"`;
     case 'oneOf':
     case 'anyOf':
       return 'does not match any of its kinds';

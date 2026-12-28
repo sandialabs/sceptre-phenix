@@ -509,7 +509,7 @@ describe('availability', () => {
     const published = context({ store: { published: { id: 'p1' } } });
 
     expect(availability('draft.duplicate', published)).toBe(
-      'A published diagram has no draft to duplicate. Select Edit first.',
+      'A published diagram has no draft to duplicate. Select Edit as a draft first.',
     );
 
     // On the drafts page it asks which draft, and offers no published
@@ -1284,17 +1284,17 @@ describe('keys and hints', () => {
     expect(hints.canvas).toBe(
       'Arrow keys move to the nodes. Enter selects the focused one. ' +
         'With a screen reader, use its focus mode (forms mode in JAWS) ' +
-        'for these keys. You can also find a node with Go to node in the ' +
-        'command palette. ? lists every shortcut.',
+        'for these keys. Go to node in the command palette also finds a ' +
+        'node. ? lists every shortcut.',
     );
     expect(canvasHints({ readOnly: false, platform: 'mac' }).canvas).toBe(
       'Arrow keys move to the nodes. Return selects the focused one. ' +
         'With a screen reader, use its focus mode (forms mode in JAWS) ' +
-        'for these keys. You can also find a node with Go to node in the ' +
-        'command palette. ? lists every shortcut.',
+        'for these keys. Go to node in the command palette also finds a ' +
+        'node. ? lists every shortcut.',
     );
     expect(canvasHints({ readOnly: true, platform: 'other' }).canvas).toBe(
-      `This draft is read-only. ${hints.canvas}`,
+      `This diagram is read-only. ${hints.canvas}`,
     );
     expect(canvasHints({ readOnly: true, platform: 'other' }).node).not.toMatch(
       /arrow key move|removes/,
@@ -1304,7 +1304,7 @@ describe('keys and hints', () => {
   test('the canvas hint follows the key of the shortcut sheet', () => {
     setShortcut('shortcuts.open', ['Mod+/'], memoryStorage());
     expect(canvasHints({ readOnly: false, platform: 'mac' }).canvas).toMatch(
-      /command palette\. Command\+\/ lists every shortcut\.$/,
+      /command palette also finds a node\. Command\+\/ lists every shortcut\.$/,
     );
 
     // Without a key, it names the button that opens the sheet.
@@ -1315,7 +1315,7 @@ describe('keys and hints', () => {
       const { canvas } = canvasHints({ readOnly, platform: 'other' });
 
       expect(canvas).toMatch(
-        /command palette\. Shortcuts in the header lists every shortcut\.$/,
+        /command palette also finds a node\. Shortcuts in the header lists every shortcut\.$/,
       );
       expect(canvas).not.toContain('?');
     }

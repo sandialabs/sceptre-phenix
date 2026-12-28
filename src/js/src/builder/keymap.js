@@ -680,7 +680,7 @@ export function reservedReason(spec, platform = currentPlatform()) {
 
     switch (entry.by) {
       case 'browser':
-        return `Browsers keep ${label} to ${entry.what} and never pass it to the page.`;
+        return `Browsers keep ${label} to ${entry.what}.`;
       case 'mac':
         return `macOS uses ${label} to ${entry.what}.`;
       default:
@@ -704,7 +704,7 @@ export function keyRefusal(
   const parts = parseKey(spec);
 
   if (!parts) {
-    return 'That is not a key combination that the Builder can use.';
+    return 'That key combination cannot be a shortcut.';
   }
 
   const reserved = reservedReason(spec, platform);
@@ -716,7 +716,7 @@ export function keyRefusal(
   const label = keyLabel(spec, platform);
 
   if (platform !== 'mac' && want.ctrl && want.alt) {
-    return `The Builder does not use ${label}: Ctrl+Alt types characters on many keyboard layouts.`;
+    return `${label} cannot be a shortcut: Ctrl+Alt types characters on many keyboard layouts.`;
   }
 
   if (
@@ -736,8 +736,8 @@ export function keyRefusal(
 
     // The key alone is named once. With modifiers, the key is also named.
     return label === keyLabel(parts.key, platform)
-      ? `${label} already moves focus between the Builder's controls or operates them.`
-      : `${label} already moves focus between the Builder's controls or operates them. The controls take ${alone} with any modifiers.`;
+      ? `${label} already moves focus between controls or operates them.`
+      : `${label} cannot be a shortcut: the controls use ${alone} with any modifiers.`;
   }
 
   return '';

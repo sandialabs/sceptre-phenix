@@ -444,10 +444,10 @@
   "source": {
     "kind": "manual",
     "warnings": [
-      "topology node at index 14 duplicates the hostname of the node at index 13 (\"DUP\"). The Builder skipped it",
-      "topology node at index 15 has no hostname. The Builder skipped it",
-      "The Builder renamed node \"web server 1\" to \"web-server-1\": a hostname cannot hold spaces.",
-      "The Builder renamed node \"from label\" to \"from-label\": a hostname cannot hold spaces."
+      "topology node at index 14 duplicates the hostname of the node at index 13 (\"DUP\") and was skipped",
+      "topology node at index 15 has no hostname and was skipped",
+      "Renamed node \"web server 1\" to \"web-server-1\": a hostname cannot contain spaces.",
+      "Renamed node \"from label\" to \"from-label\": a hostname cannot contain spaces."
     ]
   }
 }

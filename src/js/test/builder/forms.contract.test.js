@@ -80,7 +80,7 @@ describe('generated UI schemas', () => {
     ]);
     expect(section).toMatchObject({
       type: 'Group',
-      label: 'More settings',
+      label: 'More Settings',
       options: { section: true },
     });
     expect(keys(section.elements)).toEqual([
@@ -658,7 +658,7 @@ describe('applying a working copy', () => {
 // A line style, a border pattern and a group's icon each have a choice
 // that stands for none, which names what the canvas then draws.
 describe('what an unset presentation field comes to', () => {
-  test("a network's line style is the pattern of its place in the diagram", () => {
+  test("a network's line style is the pattern of its order in the diagram", () => {
     const { doc, sw, network } = sampleDocument();
     const second = addNetwork(doc, { name: 'MGMT' });
     const other = addNode(second.doc, {
@@ -667,7 +667,7 @@ describe('what an unset presentation field comes to', () => {
     });
     const target = (document, id) =>
       inspectorTarget(document, { type: 'node', id });
-    const note = "Auto: chosen by the network's place in the diagram";
+    const note = "Auto: chosen by the network's order in the diagram";
 
     expect(fieldDefault(target(other.doc, sw.id), 'lineStyle')).toEqual({
       value: 'solid',
@@ -748,8 +748,8 @@ describe('what an unset presentation field comes to', () => {
       ['switch', { type: 'node', id: sw.id }, { name: 'CORE' }, []],
       ['edge', edge1, { label: 'uplink' }, []],
       ['group', group1, { title: 'Edge' }, []],
-      ['edge', edge1, { lineStyle: 'wavy' }, wavy('Line style')],
-      ['group', group1, { borderStyle: 'wavy' }, wavy('Border pattern')],
+      ['edge', edge1, { lineStyle: 'wavy' }, wavy('Line Style')],
+      ['group', group1, { borderStyle: 'wavy' }, wavy('Border Pattern')],
     ]) {
       const base = inspectorTarget(group.doc, selection).data;
       const { fields } = workingCopyErrors(
@@ -1105,7 +1105,7 @@ describe('what an unset field shows', () => {
     // phenix gives a VM 512 megabytes, whatever the schema says.
     expect(fieldDefault(device, 'spec.hardware.memory', memory)).toEqual({
       value: 512,
-      note: 'phenix uses this value while the field is empty',
+      note: 'phēnix uses this value while the field is empty',
     });
     expect(
       fieldDefault(device, 'spec.hardware.drives.1.inject_partition', {}),

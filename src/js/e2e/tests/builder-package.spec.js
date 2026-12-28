@@ -164,7 +164,7 @@ test.describe('Builder packages', () => {
         expect(saved.requirements.scenarios).toEqual([missing, changed]);
         await expect
           .soft(dialog.getByRole('status'))
-          .toHaveText(`Saved ${file.name}.`);
+          .toHaveText(`Downloaded ${file.name}.`);
         await dialog
           .getByRole('button', { name: 'Close', exact: true })
           .click();
@@ -293,7 +293,7 @@ test.describe('Builder packages', () => {
         ).toContainText(`Scenario config ${title}-none does not exist`);
         await expectAccessible(page, {
           include: 'dialog[open]',
-          label: 'Download diagram',
+          label: 'Download Diagram',
         });
         await dialog.getByTestId('download-package-save').click();
       });
@@ -308,7 +308,7 @@ test.describe('Builder packages', () => {
       ).toHaveText('Missing');
       await expectAccessible(page, {
         include: 'dialog[open]',
-        label: 'Upload diagram',
+        label: 'Upload Diagram',
       });
 
       expectNoFatal(issues);
@@ -521,7 +521,7 @@ test.describe('Builder packages', () => {
       await dialog.getByTestId('download-package-discard').click();
       await expect(dialog.getByTestId('download-package-held')).toHaveCount(0);
       await expect(dialog.getByRole('status')).toHaveText(
-        'The Builder did not save the package.',
+        'The package was not downloaded.',
       );
       await expect(dialog.getByTestId('download-package')).toBeFocused();
 

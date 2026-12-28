@@ -8,7 +8,7 @@
  * @returns {string}
  */
 export function deleteMessage() {
-  return 'The Builder removes the draft and its whole history from the server. You cannot undo this.';
+  return 'This will delete the draft and its history. You cannot undo this.';
 }
 
 /**
@@ -17,10 +17,10 @@ export function deleteMessage() {
  */
 export function conflictMessage(by, me) {
   if (by && by === me) {
-    return 'You saved a newer version of this draft in another tab or window. The changes here cannot replace it.';
+    return 'You saved changes to this draft in another tab or window, so the changes here are not saved.';
   }
 
-  return `${by || 'Someone else'} saved a newer version of this draft. Your changes cannot replace it.`;
+  return `${by || 'Someone else'} saved changes to this draft, so yours are not saved.`;
 }
 
 /**

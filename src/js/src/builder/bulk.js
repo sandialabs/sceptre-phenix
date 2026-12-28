@@ -122,7 +122,7 @@ export function bulkDoneMessage(n, noun, plural, done) {
 
 /** The text of the one confirmation for the deletion of several drafts. */
 export function draftsDeleteMessage(names) {
-  return `${describeNames(names)}. The Builder removes the drafts and their whole histories from the server. You cannot undo this.`;
+  return `This will delete ${describeNames(names)}, with their histories. You cannot undo this.`;
 }
 
 /**
@@ -130,14 +130,17 @@ export function draftsDeleteMessage(names) {
  * topologies.
  */
 export function topologiesDeleteMessage(names) {
-  return `${describeNames(names)}. The Builder deletes the topologies from phēnix. It does not change the drafts and experiments made from them.`;
+  return `This will delete ${describeNames(names)} from phēnix. Drafts and experiments made from them are not changed.`;
 }
 
 /**
  * The text of the one confirmation for the deletion of several library icons.
  */
 export function iconsDeleteMessage(names) {
-  return `Delete ${describeNames(names)} from the server? Diagrams and templates that use them, by any of their names, will show their built-in icon instead.`;
+  const [them, copies] =
+    names.length === 1 ? ['it', 'copy'] : ['them', 'copies'];
+
+  return `This will delete ${describeNames(names)} from the server. Diagrams, templates and layer sets that use ${them} will no longer show ${them}, except diagrams with their own ${copies}.`;
 }
 
 /**
@@ -149,5 +152,5 @@ export function layerSetsDeleteMessage(names, builtins = []) {
     ? ` ${describeNames(builtins)} ${builtins.length === 1 ? 'stays' : 'stay'} because you cannot delete a built-in layer set.`
     : '';
 
-  return `Delete ${describeNames(names)} from the server? Diagrams keep their copies of the layers. You cannot undo this.${kept}`;
+  return `This will delete ${describeNames(names)} from the server. Diagrams keep their copies of the layers. You cannot undo this.${kept}`;
 }

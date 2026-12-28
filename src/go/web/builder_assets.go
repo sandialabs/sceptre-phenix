@@ -45,7 +45,7 @@ func encodingSuffix(coding string) string {
 func builderAssetHandler(assets http.FileSystem, next http.Handler) http.Handler {
 	files, err := builderFiles(assets)
 	if err != nil {
-		plog.Warn(plog.TypeSystem, "serving Builder assets uncompressed", "err", err)
+		plog.Warn(plog.TypeSystem, "serving builder assets uncompressed", "err", err)
 
 		return next
 	}

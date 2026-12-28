@@ -285,7 +285,7 @@
   "source": {
     "kind": "manual",
     "warnings": [
-      "The Builder kept text and containers as notes and groups. The Builder did not convert their colors, fonts and other formatting."
+      "Text and containers became notes and groups, without their colors, fonts and other formatting."
     ]
   }
 }

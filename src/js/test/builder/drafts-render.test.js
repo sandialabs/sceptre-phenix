@@ -199,6 +199,19 @@ describe('a draft card', () => {
     );
   });
 
+  // A draft with one node showed "1 nodes".
+  test('counts its nodes', async () => {
+    const counted = [1, 2].map((nodeCount) => ({
+      ...drafts[1],
+      id: `n${nodeCount}`,
+      nodeCount,
+    }));
+    const panel = panelOf(await render({ drafts: counted }), 'drafts');
+
+    expect(textOf(cardOf(panel, 'n1'))).toMatch(/\b1 node\b/);
+    expect(textOf(cardOf(panel, 'n2'))).toMatch(/\b2 nodes\b/);
+  });
+
   test('has Open, Delete and Publish, in that order, in one grid, on every draft', async () => {
     const panel = panelOf(await render({ drafts }), 'drafts');
 
@@ -338,7 +351,7 @@ describe('a draft card', () => {
     expect(buttons(card)).toEqual(['draft-delete']);
     expect(card).toContain('Created by erin');
     expect(card).toMatch(
-      /data-testid="draft-damaged-x1"[\s\S]*?You cannot open this draft, because the Builder cannot read it\./,
+      /data-testid="draft-damaged-x1"[\s\S]*?Cannot open this draft\. A newer version of phēnix may have saved it\./,
     );
     expect(tag(panel, 'data-testid="draft-delete-x2"')).toContain(
       'aria-label="Delete Damaged draft"',

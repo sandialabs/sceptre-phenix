@@ -28,8 +28,8 @@ no `builder-doc`:
 
 1. In the phēnix navigation bar, click `Builder`.
 2. Click `Import`.
-3. Keep `Stored config` and the `Source kind` `Topology`.
-4. In `Source name`, choose the topology. Its name ends in
+3. Keep `Stored config` and the `Source Kind` `Topology`.
+4. In `Source Name`, choose the topology. Its name ends in
    "(legacy Builder diagram)".
 5. Click `Import`.
 6. If the dialog lists [warnings](#warnings), click `Continue to editor`.
@@ -43,7 +43,7 @@ IDs, the notes and the groups. Edit the draft as needed, then replace the
 legacy diagram:
 
 1. Click `Publish`.
-2. In `Topology name`, enter the name of the topology.
+2. In `Topology Name`, enter the name of the topology.
 3. Click `Update topology`.
 4. Click `Update topology` again.
 
@@ -62,11 +62,11 @@ its legacy diagram changes after the import, publishing is refused (see
 
 1. On the drafts page or in the editor toolbar, click `Upload`.
 2. Under `Source`, choose `Legacy Builder diagram or Topology`.
-3. In `Legacy diagram or Topology file`, choose the file.
+3. In `Legacy Diagram or Topology File`, choose the file.
 4. Click `Convert`.
 5. If the dialog lists warnings, click `Continue to editor`.
 
-![The Upload diagram dialog with the source Legacy Builder diagram or Topology and the file sample.xml. The hint gives the files it accepts, up to 5 MiB. The dialog has Cancel and Convert.](../images/builder/upload-legacy.png)
+![The Upload Diagram dialog with the source Legacy Builder diagram or Topology and the file sample.xml. The hint gives the files it accepts, up to 5 MiB. The dialog has Cancel and Convert.](../images/builder/upload-legacy.png)
 
 The file can be up to 5 MiB, and must be one of these:
 
@@ -88,7 +88,7 @@ Devices, switches, connections, text (as notes) and rectangles or containers
 around nodes (as groups) carry over, at twice their old spacing. A line
 between two devices was a direct connection; Builder adds a switch for its
 network. A VLAN ID becomes the
-network's `VLAN alias` when it's a number from 1 to 4094.
+network's `VLAN Alias` when it's a number from 1 to 4094.
 
 For a diagram without a topology, a placeholder such as `$DEFAULT_VCPU` takes
 the diagram's variable, else the legacy default (`DEFAULT_MEMORY` 2048,
@@ -106,15 +106,15 @@ what changed or what Builder placed for you. These are worth a look:
 
 | Warning | What it means |
 |---|---|
-| "The Builder could not read the legacy diagram of topology NAME (…). …" | The draft has the topology's nodes on a grid, and publishing deletes the old diagram |
-| "1 node of the legacy diagram is not in the topology. The Builder did not import it: …" | The topology changed after the diagram was last saved. The draft follows the topology |
+| "Could not read the legacy diagram of topology NAME (…). …" | The draft has the topology's nodes on a grid, and publishing deletes the old diagram |
+| "1 node of the legacy diagram is not in the topology and was not imported: …" | The topology changed after the diagram was last saved. The draft follows the topology |
 | "Used the legacy defaults for variables the diagram does not define: …" | Check the values in the Inspector |
-| "1 placeholder has no value in the diagram. The Builder kept it as text: $NAME." | Replace the text in the Inspector before you publish |
-| "1 item has settings that the Builder could not read. The Builder did not import it: …" | A node in the diagram has damaged settings, so the draft doesn't have it |
-| "1 node has interfaces that the Builder could not read. The Builder did not import these interfaces: …" | The node stays, without those interfaces |
-| "The Builder did not import 1 link whose node has no interface on that network: NODE to NETWORK." | None of the device's interfaces uses that network |
-| "VLAN ID VALUE of network NAME is not a number from 1 to 4094. …", "Network NAME has more than one VLAN ID …" or "VLAN ID ID occurs on networks A and B. The Builder kept it only for A." | A network has no VLAN alias, or kept only one of the IDs it had |
-| "The Builder renamed node "OLD" to "NEW": a hostname cannot hold spaces." | Spaces became hyphens. Networks get the same treatment |
+| "1 placeholder has no value in the diagram and was kept as text: $NAME." | Replace the text in the Inspector before you publish |
+| "1 item has settings that could not be read and was not imported: …" | A node in the diagram has damaged settings, so the draft doesn't have it |
+| "1 node has interfaces that could not be read and were not imported: …" | The node stays, without those interfaces |
+| "1 connection was not imported, because its node has no interface on that network: NODE to NETWORK." | None of the device's interfaces uses that network |
+| "VLAN ID VALUE of network NAME is not a number from 1 to 4094. …", "Network NAME has more than one VLAN ID …" or "VLAN ID ID is on networks A and B. It was kept only for A." | A network has no VLAN alias, or kept only one of the IDs it had |
+| "Renamed node "OLD" to "NEW": a hostname cannot contain spaces." | Spaces became hyphens. Networks get the same treatment |
 
 ## Keeping a Copy of the Old Diagram
 

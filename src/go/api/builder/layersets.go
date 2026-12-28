@@ -84,7 +84,7 @@ type LayerSetLimitError struct {
 }
 
 func (e *LayerSetLimitError) Error() string {
-	return fmt.Sprintf("%v: the layer set library holds at most %d sets", ErrTooLarge, e.Limit)
+	return fmt.Sprintf("%v: the layer set library can have at most %d sets", ErrTooLarge, e.Limit)
 }
 
 // Unwrap allows [errors.Is](err, ErrTooLarge) to succeed.

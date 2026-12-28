@@ -161,7 +161,7 @@ describe('deleting from the landing', () => {
 
     remove.element.focus();
     await remove.trigger('click');
-    expect(confirmName(wrapper)).toBe('Delete draft Bravo?');
+    expect(confirmName(wrapper)).toBe('Delete Draft Bravo?');
 
     await get(wrapper, 'confirm-cancel').trigger('click');
     expect(confirmOf(wrapper).exists()).toBe(false);
@@ -215,7 +215,7 @@ describe('deleting from the landing', () => {
 
     await tab(wrapper, 'published').trigger('click');
     await get(wrapper, 'published-delete-p1').trigger('click');
-    expect(confirmName(wrapper)).toBe('Delete topology lab?');
+    expect(confirmName(wrapper)).toBe('Delete Topology lab?');
 
     await get(wrapper, 'confirm-accept').trigger('click');
     expect(wrapper.emitted('delete-published')).toEqual([
@@ -229,7 +229,7 @@ describe('deleting from the landing', () => {
     await get(wrapper, 'card-select-d1').setValue(true);
     await get(wrapper, 'card-select-d2').setValue(true);
     await get(wrapper, 'bulk-delete-drafts').trigger('click');
-    expect(confirmName(wrapper)).toBe('Delete 2 drafts?');
+    expect(confirmName(wrapper)).toBe('Delete 2 Drafts?');
 
     await get(wrapper, 'confirm-cancel').trigger('click');
     expect(confirmOf(wrapper).exists()).toBe(false);
@@ -238,7 +238,7 @@ describe('deleting from the landing', () => {
 
     // Delete on a card asks the same question.
     await cardsOf(wrapper, 'drafts')[0].trigger('keydown', { key: 'Delete' });
-    expect(confirmName(wrapper)).toBe('Delete 2 drafts?');
+    expect(confirmName(wrapper)).toBe('Delete 2 Drafts?');
     await get(wrapper, 'confirm-accept').trigger('click');
     expect(wrapper.emitted('bulk-delete')).toEqual([
       ['drafts', [DRAFTS[0], DRAFTS[1]], { d1: 'Alpha', d2: 'Bravo' }],
@@ -250,13 +250,13 @@ describe('deleting from the landing', () => {
 
     await get(wrapper, 'card-select-d3').setValue(true);
     await get(wrapper, 'bulk-delete-drafts').trigger('click');
-    expect(confirmName(wrapper)).toBe('Delete draft Charlie?');
+    expect(confirmName(wrapper)).toBe('Delete Draft Charlie?');
     await get(wrapper, 'confirm-cancel').trigger('click');
 
     await tab(wrapper, 'published').trigger('click');
     await get(wrapper, 'bulk-all-published').setValue(true);
     await get(wrapper, 'bulk-delete-published').trigger('click');
-    expect(confirmName(wrapper)).toBe('Delete 2 topologies?');
+    expect(confirmName(wrapper)).toBe('Delete 2 Topologies?');
     await get(wrapper, 'confirm-accept').trigger('click');
     expect(wrapper.emitted('bulk-delete-published')).toEqual([
       [PUBLISHED, { p1: 'lab', p2: 'plant' }],

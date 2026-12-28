@@ -170,7 +170,7 @@ func (s *LayerSet) Issues(path string) []Issue {
 	}
 
 	if len(s.Layers) == 0 {
-		addf(CodeLayerSetLayersEmpty, keyLayers, "a layer set must hold at least one layer")
+		addf(CodeLayerSetLayersEmpty, keyLayers, "a layer set needs at least one layer")
 	}
 
 	return append(issues, layerListIssues(s.Layers, joinIssuePath(path, keyLayers))...)
@@ -344,7 +344,7 @@ func matcherIssues(matchers map[string]string, path string) []Issue {
 			issues = append(issues, NewIssue(
 				CodeLayerMatcherPathInvalid, at,
 				fmt.Sprintf(
-					`node matcher field %q must be keys of letters, digits, "_" or "-", joined by "."`, truncate(field),
+					"node matcher field %q must be keys of letters, digits, _ or -, joined by dots", truncate(field),
 				),
 			))
 		}

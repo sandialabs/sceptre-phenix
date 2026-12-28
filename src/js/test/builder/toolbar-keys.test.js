@@ -438,7 +438,7 @@ describe('the toolbar’s actions', () => {
 
     await autoGroup.trigger('focus');
     expect(tooltip().text()).toBe(
-      'Group the ungrouped nodes automatically. Alt+Shift+G groups by network',
+      'Group the ungrouped nodes (Alt+Shift+G groups by network)',
     );
     await autoGroup.trigger('blur');
     expect(tooltip().exists()).toBe(false);
@@ -463,13 +463,13 @@ describe('the toolbar’s actions', () => {
     await autoGroup.trigger('focus');
 
     expect(wrapper.get('[data-testid="toolbar-tooltip"]').text()).toMatch(
-      /\. ⌥⇧G groups by network$/,
+      /\(⌥⇧G groups by network\)$/,
     );
     expect(
       document
         .getElementById(autoGroup.attributes('aria-describedby'))
         .textContent.trim(),
-    ).toMatch(/\. Option\+Shift\+G groups by network$/);
+    ).toMatch(/\(Option\+Shift\+G groups by network\)$/);
   });
 });
 

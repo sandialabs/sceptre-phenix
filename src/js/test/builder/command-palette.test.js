@@ -108,7 +108,7 @@ describe('the command palette', () => {
       'Selection',
       'Structure',
       'Add',
-      'Go to',
+      'Go To',
       'View',
       'Draft',
     ]);
@@ -386,7 +386,7 @@ describe('the command palette', () => {
     const { wrapper, field, opener, ctx } = open({ view: { editing: false } });
 
     expect(field.attributes('placeholder')).toBe(
-      'Type a command or a draft name',
+      'Search commands and draft names',
     );
     opener.remove();
     await press(field, 'Escape');
@@ -545,7 +545,7 @@ describe('several nodes in the palette', () => {
     await field.setValue('@pump');
     expect(wrapper.findAll('[role="option"]')).toHaveLength(51);
     expect(wrapper.get('.builder-command-palette__more').text()).toBe(
-      'Showing 50 of 60 nodes. Type more to narrow them.',
+      'Showing 50 of 60 nodes. Enter more text to narrow the list.',
     );
     expect(await countAfterPause(wrapper)).toBe('60 nodes');
 

@@ -239,7 +239,7 @@ test(
       await expect.soft(palette.diagram).toHaveCount(0);
       await expect
         .soft(palette.builtin)
-        .toHaveAttribute('aria-label', 'Built-in');
+        .toHaveAttribute('aria-label', 'Built-In');
       await expect.soft(palette.note).toHaveText('');
       await expect
         .soft(palette.plus)
@@ -329,7 +329,7 @@ test('a device template is checked as the Inspector checks a device, and saved i
   await expect(editor.dialog).toBeVisible();
 
   await test.step('the form is the Inspector’s, with the device’s values and nothing of the canvas', async () => {
-    const form = editor.dialog.getByRole('region', { name: 'Node fields' });
+    const form = editor.dialog.getByRole('region', { name: 'Node Fields' });
 
     await expect(form).toBeVisible();
     // What the dialog's status region says from here on, in order: the
@@ -430,7 +430,7 @@ test('a device template is checked as the Inspector checks a device, and saved i
     await expect(editor.dialog).toHaveCount(0);
     await expect(builder).toHaveAnnounced('Added template PLC');
     await expect(palette.plus).toBeFocused();
-    await expect.soft(palette.groups.first()).toHaveText('This diagram');
+    await expect.soft(palette.groups.first()).toHaveText('This Diagram');
 
     await builder.persisted(draft, (doc) => doc.templates.length, 1);
     const doc = await builder.serverDocument(draft);
@@ -451,7 +451,7 @@ test('a device template is checked as the Inspector checks a device, and saved i
     await expect(builder).toHaveAnnounced('Added template PLC');
     await expect(palette.diagram).toHaveCount(0);
     await expect
-      .soft(palette.groups.filter({ hasText: 'This diagram' }))
+      .soft(palette.groups.filter({ hasText: 'This Diagram' }))
       .toHaveCount(0);
     await builder.toolbar('redo').click();
     await expect(palette.entry(saved.id)).toBeVisible();
@@ -539,7 +539,7 @@ test(
       await expect(first).toContainText('Add device');
       await page.keyboard.press('Enter');
       await field.fill('PLC');
-      await expect(first).toContainText('This diagram · plc.qc2');
+      await expect(first).toContainText('This Diagram · plc.qc2');
       await page.keyboard.press('Enter');
       await expect(commands).toHaveCount(0);
       await expect(builder.nodes('device')).toHaveCount(4);
@@ -655,7 +655,7 @@ test(
       await expect(editor.dialog).toBeVisible();
       await expect
         .soft(editor.dialog)
-        .toHaveAccessibleName('Edit template Field remote terminal unit');
+        .toHaveAccessibleName('Edit Template Field remote terminal unit');
       await expect(editor.name).toBeFocused();
       await expect.soft(editor.name).toHaveValue('Field remote terminal unit');
       await expect.soft(editor.description).toHaveValue('Remote terminal unit');
@@ -672,7 +672,7 @@ test(
       // A field with keyboard focus shows its description. Escape hides
       // that, and the dialog stays.
       await expect(editor.tooltip).toHaveText(
-        'Name new devices start from. Builder adds a number when another device has the name.',
+        'New devices start with this name, with a number added when the name is taken.',
       );
       await page.keyboard.press('Escape');
       await expect(editor.tooltip).toHaveCount(0);
@@ -835,7 +835,7 @@ test(
       await expect(palette.diagram).toHaveCount(0);
       await expect(palette.plus).toBeFocused();
       await expect
-        .soft(palette.groups.filter({ hasText: 'This diagram' }))
+        .soft(palette.groups.filter({ hasText: 'This Diagram' }))
         .toHaveCount(0);
       await builder.persisted(draft, (doc) => doc.templates ?? null, null);
 
@@ -906,7 +906,7 @@ test('a template keeps its colors and names its custom icon, which the diagram�
     await expect
       .soft(iconField.getByTestId('inspector-icon'))
       .toHaveAccessibleDescription(
-        "Icon drawn on the canvas and under Templates. Choose Custom icon… to use an image of the server's icon library.",
+        "Also shown under Templates. Select Custom icon… to use an image from the server's icon library.",
       );
     await editor.name.fill('PLC');
     await editor.save.click();
@@ -1071,7 +1071,7 @@ test('a new template starts from a plain device when no device is selected, and 
     await editor.input('spec.general.description').fill('x'.repeat(16 * 1024));
     await editor.save.click();
     await expect(editor.error).toHaveText(
-      'This template is too large to save (16 KiB at most). Remove some of its settings.',
+      'This template is too large to save (at most 16 KiB). Remove some of its settings.',
     );
     await expect.soft(editor.dialog).toBeVisible();
     await editor.input('spec.general.description').fill('Small again');
@@ -1107,9 +1107,9 @@ test('a new template starts from a plain device when no device is selected, and 
     await expect.soft(palette.plus).toHaveAttribute('aria-disabled', 'true');
     await expect
       .soft(palette.plus)
-      .toHaveAccessibleDescription('This diagram is read only.');
+      .toHaveAccessibleDescription('This diagram is read-only.');
     await palette.plus.focus();
-    await expect.soft(palette.tooltip).toHaveText('This diagram is read only.');
+    await expect.soft(palette.tooltip).toHaveText('This diagram is read-only.');
     // It keeps focus, and does nothing.
     await page.keyboard.press('Enter');
     await expect.soft(editor.dialog).toHaveCount(0);
@@ -1212,7 +1212,7 @@ test(
         .toHaveAccessibleName(`Select ${name}`);
       // A template of the library is not read only.
       await expect
-        .soft(library.card(id).getByText('Read only', { exact: true }))
+        .soft(library.card(id).getByText('Read-only', { exact: true }))
         .toHaveCount(0);
       await expect.soft(library.show).toHaveValue('');
       await expect
@@ -1273,10 +1273,10 @@ test(
       }
     });
 
-    await test.step('Filter templates shows the cards that match by name or by a field, and says how many', async () => {
+    await test.step('Filter Templates shows the cards that match by name or by a field, and says how many', async () => {
       await expect
         .soft(library.filter)
-        .toHaveAccessibleName('Filter templates');
+        .toHaveAccessibleName('Filter Templates');
       await library.filter.fill(name);
       await expect(library.list.locator('.builder-card')).toHaveCount(1);
       await expect.soft(library.card(id)).toBeVisible();
@@ -1306,7 +1306,7 @@ test(
     await test.step('Show lists the built-in templates: read only, with View, Duplicate and Download', async () => {
       await library.show.selectOption({ label: 'Built-in templates' });
       await expect(library.builtinNote).toHaveText(
-        'Built-in templates are read only. To change one, select Duplicate. This adds a copy to the library.',
+        'Built-in templates are read-only. To change one, select Duplicate to add a copy to the library.',
       );
       for (const builtin of BUILTIN_TEMPLATE_IDS) {
         await expect
@@ -1322,7 +1322,7 @@ test(
       await expect.soft(router.getByRole('heading')).toHaveText(/Router/);
       await expect
         .soft(library.roTag('builtin', 'router'))
-        .toHaveText('Read only');
+        .toHaveText('Read-only');
       await expect.soft(router).toContainText('Layer 3 router');
       await expect
         .soft(router.getByRole('button'))
@@ -1358,7 +1358,7 @@ test(
         .toHaveText('Template Router');
       await expect
         .soft(editor.dialog.getByTestId('template-origin'))
-        .toHaveText('A built-in template, which is read only');
+        .toHaveText('A built-in template, which is read-only.');
       await expect.soft(editor.name).not.toBeEditable();
       await expect.soft(editor.cancel).toHaveText('Close');
       await expect.soft(editor.save).toHaveText('Duplicate to library');
@@ -1449,7 +1449,7 @@ test(
     await test.step('New template opens the large editor on a plain device, and Save to library adds it', async () => {
       await library.newTemplate.click();
       await expect(editor.dialog).toBeVisible();
-      await expect.soft(title).toHaveText('New library template');
+      await expect.soft(title).toHaveText('New Library Template');
       await expect.soft(editor.save).toHaveText('Save to library');
       await expect(editor.name).toBeFocused();
       await expect.soft(editor.name).toHaveValue('');
@@ -1539,7 +1539,7 @@ test(
     await test.step('Edit opens it with its values, says a name that is taken, and Save replaces it', async () => {
       await library.edit(id).click();
       await expect(editor.dialog).toBeVisible();
-      await expect.soft(title).toHaveText(`Edit template ${name}`);
+      await expect.soft(title).toHaveText(`Edit Template ${name}`);
       await expect.soft(editor.save).toHaveText('Save');
       await expect.soft(editor.name).toHaveValue(name);
       await expect.soft(editor.description).toHaveValue('First words');
@@ -1586,7 +1586,7 @@ test(
       await editor.save.click();
       expect((await refused).status()).toBe(412);
       await expect(editor.error).toHaveText(
-        'This template changed after you opened it, by another user or in another window. To replace that version, select Save again. To keep it, select Cancel. Then open the template again.',
+        'This template changed after you opened it. To replace that change, select Save again. To keep it, select Cancel and open the template again.',
       );
       // Nothing typed is lost, and nothing was replaced.
       await expect.soft(editor.description).toHaveValue('Third words');
@@ -1728,7 +1728,7 @@ test(
       await page.keyboard.press('Enter');
       await field.fill(name);
       // The diagram's copy comes first. It adds no second copy.
-      await expect(first).toContainText('This diagram · ubuntu.qc2');
+      await expect(first).toContainText('This Diagram · ubuntu.qc2');
       await page.keyboard.press('Enter');
       await expect(commands).toHaveCount(0);
       await builder.persisted(draft, hostnames, ['node-a', 'node-a-2']);
@@ -1759,11 +1759,11 @@ test(
       await expect(library.confirm).toBeVisible();
       await expect
         .soft(library.confirm)
-        .toHaveAccessibleName(`Delete template ${name}?`);
+        .toHaveAccessibleName(`Delete Template ${name}?`);
       await expect
         .soft(library.confirm)
         .toHaveAccessibleDescription(
-          'This removes the template from the library and its collections, for all users. Diagrams keep their copies of it. You cannot undo this.',
+          'This will delete the template from the library and its collections, for all users. Diagrams keep their copies. You cannot undo this.',
         );
       await expect.soft(library.accept).toHaveText('Delete template');
       await expect(library.cancel).toBeFocused();
@@ -1859,7 +1859,7 @@ test(
       await expect(builder).toHaveAnnounced(
         `Added device and template ${name}`,
       );
-      await expect(palette.groups.first()).toHaveText('This diagram');
+      await expect(palette.groups.first()).toHaveText('This Diagram');
       await builder.persisted(draft, (doc) => doc.templates?.length ?? 0, 1);
       [{ id: copy }] = (await builder.serverDocument(draft)).templates;
       expect.soft(source(await builder.serverDocument(draft))).toMatchObject({
@@ -2009,7 +2009,7 @@ test('collections group templates of the library, and selected templates are add
   await test.step('New collection needs a name, and makes an empty collection the Show field lists', async () => {
     await library.newCollection.click();
     await expect(dialog.root).toBeVisible();
-    await expect.soft(dialog.root).toHaveAccessibleName('New collection');
+    await expect.soft(dialog.root).toHaveAccessibleName('New Collection');
     await expect(dialog.name).toBeFocused();
     await expect.soft(dialog.save).toHaveText('Create collection');
     await expect.soft(dialog.members).toHaveCount(0);
@@ -2131,7 +2131,7 @@ test('collections group templates of the library, and selected templates are add
     await library.collectItem('new-collection').click();
     await expect(dialog.root).toBeVisible();
     await expect(dialog.members).toHaveText(
-      'Create collection adds the 2 selected templates to the new collection.',
+      'The new collection starts with the 2 selected templates.',
     );
 
     // A name another collection has is said, and allowed.
@@ -2257,7 +2257,7 @@ test('a collection shows what it is and its templates, which are taken out of it
     await expect(dialog.root).toBeVisible();
     await expect
       .soft(dialog.root)
-      .toHaveAccessibleName(`Edit collection ${first}`);
+      .toHaveAccessibleName(`Edit Collection ${first}`);
     await expect.soft(dialog.name).toHaveValue(first);
     await expect.soft(dialog.description).toHaveValue('The first set');
     await expect.soft(dialog.save).toHaveText('Save');
@@ -2276,11 +2276,11 @@ test('a collection shows what it is and its templates, which are taken out of it
     await expect(library.confirm).toBeVisible();
     await expect
       .soft(library.confirm)
-      .toHaveAccessibleName(`Delete collection ${first} two?`);
+      .toHaveAccessibleName(`Delete Collection ${first} two?`);
     await expect
       .soft(library.confirm)
       .toHaveAccessibleDescription(
-        'This removes the collection for all users. Its templates stay in the library.',
+        'This will delete the collection for all users. Its templates stay in the library.',
       );
     await expect.soft(library.accept).toHaveText('Delete collection');
     await library.accept.click();
@@ -2307,13 +2307,13 @@ test('a collection shows what it is and its templates, which are taken out of it
     await library.bulkDelete.click();
     await expect(library.confirm).toBeVisible();
     // The question says what goes: the two of this collection.
-    await expect(library.confirm).toHaveAccessibleName('Delete 2 templates?');
+    await expect(library.confirm).toHaveAccessibleName('Delete 2 Templates?');
     await expect
       .soft(library.confirm)
       .toHaveAccessibleDescription(
-        'This removes the templates from the library and its collections, for all users. Diagrams keep their copies of them. You cannot undo this.',
+        'This will delete the templates from the library and its collections, for all users. Diagrams keep their copies. You cannot undo this.',
       );
-    await expect.soft(library.accept).toHaveText('Delete templates');
+    await expect.soft(library.accept).toHaveText('Delete 2 templates');
     await expect(library.cancel).toBeFocused();
 
     // Cancel deletes nothing, and gives focus back.
@@ -2394,7 +2394,7 @@ test('a template of a diagram is saved to the library naming its icon, and linke
   await builder.openDraft(draft);
 
   await test.step('Save to library, in the menu of a template of the diagram, copies it into the library and links the diagram’s template to it', async () => {
-    await expect(palette.groups.first()).toHaveText('This diagram');
+    await expect(palette.groups.first()).toHaveText('This Diagram');
     await palette.actions(unit.id).click();
     await expect(
       page
@@ -2502,7 +2502,7 @@ test('a template of a diagram is saved to the library naming its icon, and linke
     await expect(library.tab).toHaveText('Node Templates (0)');
     await library.tab.click();
     await expect(library.error).toHaveText(
-      'Could not load the template library. The Builder could not reach the server. Check the connection and try again.',
+      'Could not load the template library. Could not reach the server. Check the connection and try again.',
     );
     await expect.soft(library.retry).toBeVisible();
     await expect.soft(library.list).toHaveCount(0);
@@ -2517,17 +2517,15 @@ test('a template of a diagram is saved to the library naming its icon, and linke
     await expect(palette.builtin.getByRole('button')).toHaveCount(5);
     await expect
       .soft(palette.builtin)
-      .toHaveAttribute('aria-label', 'Built-in');
+      .toHaveAttribute('aria-label', 'Built-In');
     await expect.soft(palette.library).toHaveCount(0);
     await expect(palette.note).toHaveText(
-      'The Builder could not load the template library.',
+      'Could not load the template library.',
     );
     await expect.soft(palette.note).toHaveAttribute('role', 'status');
     await expect
       .soft(palette.retry)
-      .toHaveAccessibleDescription(
-        'The Builder could not load the template library.',
-      );
+      .toHaveAccessibleDescription('Could not load the template library.');
 
     // The built-in Router: its entry is the one the library's has.
     await palette.own('router').click();
@@ -2539,7 +2537,7 @@ test('a template of a diagram is saved to the library naming its icon, and linke
     await expect.soft(palette.builtin.getByRole('button')).toHaveCount(5);
     await expect
       .soft(palette.note)
-      .toHaveText('The Builder could not load the template library.');
+      .toHaveText('Could not load the template library.');
 
     unreachable = false;
     await palette.retry.focus();
@@ -2839,7 +2837,7 @@ for (const scheme of ['light', 'dark']) {
         'data-builder-theme',
         scheme,
       );
-      await expect(palette.groups.first()).toHaveText('This diagram');
+      await expect(palette.groups.first()).toHaveText('This Diagram');
       await expect(palette.own(linked)).toBeVisible();
       await expect(palette.link(copy.id)).toContainText('Update available');
       await expect(notice).toBeVisible();

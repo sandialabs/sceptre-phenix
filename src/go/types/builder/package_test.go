@@ -295,7 +295,7 @@ func TestPackageValidateFindsIssues(t *testing.T) {
 		{
 			name:   "no document",
 			change: func(value map[string]any) { delete(value, "document") },
-			want:   "document: a package holds a Builder document",
+			want:   "document: a package needs a Builder document",
 			code:   builder.CodePackageDocumentMissing,
 		},
 		{
@@ -409,7 +409,7 @@ func TestPackageValidateFindsIssues(t *testing.T) {
 			change: func(value map[string]any) {
 				requirements(value)["files"] = numbered("/phenix/f%d", builder.MaxPackageRequirements+1)
 			},
-			want: fmt.Sprintf("requirements.files: the list holds at most %d entries, not %d",
+			want: fmt.Sprintf("requirements.files: the list can have at most %d entries, not %d",
 				builder.MaxPackageRequirements, builder.MaxPackageRequirements+1),
 			code: builder.CodePackageRequirementsTooMany,
 		},
@@ -423,7 +423,7 @@ func TestPackageValidateFindsIssues(t *testing.T) {
 
 				requirements(value)["images"] = images
 			},
-			want: fmt.Sprintf("requirements.images: the list holds at most %d entries, not %d",
+			want: fmt.Sprintf("requirements.images: the list can have at most %d entries, not %d",
 				builder.MaxPackageRequirements, builder.MaxPackageRequirements+1),
 			code: builder.CodePackageRequirementsTooMany,
 		},
@@ -564,11 +564,11 @@ func TestDecodePackageGivesDocumentIssuesTheirCodes(t *testing.T) {
 
 func TestPackageErrorMessage(t *testing.T) {
 	err := &builder.PackageError{Issues: []builder.Issue{
-		builder.NewIssue(builder.CodePackageDocumentMissing, "document", "a package holds a Builder document"),
+		builder.NewIssue(builder.CodePackageDocumentMissing, "document", "a package needs a Builder document"),
 		builder.NewIssue(builder.CodePackageDocumentInvalid, "", "not a document"),
 	}}
 
-	if got, want := err.Error(), "invalid Builder package: document: a package holds a Builder document. not a document"; got != want {
+	if got, want := err.Error(), "invalid Builder package: document: a package needs a Builder document. not a document"; got != want {
 		t.Errorf("PackageError.Error() = %q, want %q", got, want)
 	}
 
@@ -671,7 +671,7 @@ func TestPackageTrimRequirementsTruncatesImages(t *testing.T) {
 
 	want := []builder.Issue{{
 		Code: builder.CodePackageRequirementsTruncated, Severity: builder.SeverityWarning, Path: "requirements.images",
-		Message: fmt.Sprintf(`The package lists at most %d disk images. Thus it does not list 2 more: `+
+		Message: fmt.Sprintf(`The package lists at most %d disk images, so it does not list 2 more: `+
 			`"img-1000.qc2", "img-1001.qc2".`, builder.MaxPackageRequirements),
 	}}
 	located := cmpopts.IgnoreFields(builder.Issue{}, "NodeID", "EdgeID", "NetworkID", "Field")
@@ -780,7 +780,7 @@ func TestPackageTrimRequirementsNamesWhatItLeavesOut(t *testing.T) {
 				`it must not contain control characters.`),
 		{
 			Code: builder.CodePackageRequirementsTruncated, Severity: builder.SeverityWarning, Path: "requirements.apps",
-			Message: fmt.Sprintf(`The package lists at most %d apps. Thus it does not list 4 more: `+
+			Message: fmt.Sprintf(`The package lists at most %d apps, so it does not list 4 more: `+
 				`"app-1000", "app-1001", "app-1002" and 1 more.`, builder.MaxPackageRequirements),
 		},
 		leftOut("requirements.files",

@@ -16,7 +16,7 @@ templates set, see [Built-in templates](../reference.md#built-in-templates).
 The built-in templates are read only; to change one, duplicate it into the
 server's template library (see [Node Templates](templates.md)).
 
-For a VyOS router such as `edge-rtr`, set `OS type` to `vyos` and the
+For a VyOS router such as `edge-rtr`, set `OS Type` to `vyos` and the
 drive's `Image` to `vyos.qc2`. The `vrouter` app configures the interfaces,
 routes and rulesets of a Router or Firewall (see
 [vrouter App](../../apps.md#vrouter-app)).
@@ -26,14 +26,14 @@ routes and rulesets of a Router or Firewall (see
 A new switch comes with a new network named EXP, then EXP-2 and so on. A
 network's fields are all optional:
 
-- `VLAN alias`, from 1 to 4094. When you publish with an experiment, it
+- `VLAN Alias`, from 1 to 4094. When you publish with an experiment, it
   becomes the network's entry in `vlans.aliases` (see
   [Publishing a topology and an experiment](publishing.md#publishing-a-topology-and-an-experiment)).
 - `Subnet`, an IPv4 network in CIDR form such as `10.1.0.0/24`.
 - `Gateway`, the address of the router on the network. It must be a host
   address in the subnet, such as `10.1.0.1` in `10.1.0.0/24`.
 
-![The Inspector for network CORP, with VLAN alias 120 not yet applied. A note says that CORP cannot be renamed.](../../images/builder/inspector-network.png){ width="352" }
+![The Inspector for network CORP, with VLAN Alias 120 not yet applied. A note says that CORP cannot be renamed.](../../images/builder/inspector-network.png){ width="352" }
 
 Type `#` in the command palette to find a network. A network can have more
 than one switch (after a paste, for example), and `Remove network` in the
@@ -46,7 +46,7 @@ that the network has no switch; add a switch, change the VLAN, or use
 
 ### Subnets and Addresses
 
-Builder gives addresses only to static interfaces (`Interface kind`
+Builder gives addresses only to static interfaces (`Interface Kind`
 `Static or OSPF`) that have none. It never changes an existing address, or
 a device from an included topology.
 
@@ -99,7 +99,7 @@ command palette, opens a dialog with the selection filled in. Pick the
 and the `Switch`, then click `Connect`. The command has no default key (see
 [Customizing shortcuts](palette-and-shortcuts.md#customizing-shortcuts)).
 
-![The Add a connection dialog with Device ws-03, Interface Add a new interface and Switch CORP (CORP), and the Cancel and Connect buttons.](../../images/builder/connect-dialog.png){ width="496" }
+![The Add a Connection dialog with Device ws-03, Interface Add a new interface and Switch CORP (CORP), and the Cancel and Connect buttons.](../../images/builder/connect-dialog.png){ width="496" }
 
 ### Type the VLAN in the Inspector
 
@@ -115,7 +115,7 @@ long as its VLAN names the same network. If you remove one interface and
 add another in the same `Apply`, the new one doesn't inherit the old
 connection; it connects only if its VLAN names a network.
 
-Under `Connection points`, `Disconnect`, `Add connection point` and
+Under `Connection Points`, `Disconnect`, `Add connection point` and
 `Remove connection point` take effect at once, without `Apply`. A
 disconnected interface blocks publishing (see
 [What blocks publishing](publishing.md#what-blocks-publishing)).
@@ -134,7 +134,7 @@ dragging from a connection point still connects it.
 ## Editing Device Settings
 
 See [Editing a node](editor.md#editing-a-node) for the Inspector and the
-[Node Editor](editor.md#node-editor). An interface's `Interface kind` is
+[Node Editor](editor.md#node-editor). An interface's `Interface Kind` is
 `Static or OSPF` (an address you give, or Builder assigns), `DHCP or manual`
 (from DHCP or set inside the VM), or `Serial`. A new interface is
 `Static or OSPF` with `Mask` `24`, and an external device's interfaces are
@@ -144,11 +144,11 @@ every field of the interface, `Name` and `VLAN` included.
 The eye button beside `Description` hides the description on the canvas
 (see
 [Hiding descriptions on the canvas](editor.md#hiding-descriptions-on-the-canvas)).
-`Generate a random MAC address`, beside `MAC address`, writes a locally
+`Generate a random MAC address`, beside `MAC Address`, writes a locally
 administered unicast address that no other interface in the diagram uses;
 click `Apply` to keep it.
 
-`miniccc commands`, under `More settings`, lists the commands that phēnix
+`miniccc Commands`, under `More Settings`, lists the commands that phēnix
 gives miniccc to run in the VM, such as `exec df -h`.
 
 ### Duplicating a Device
@@ -167,7 +167,7 @@ lists no images, the checks skip images.
 
 ### Routes and Rulesets
 
-An interface's `Inbound ruleset` and `Outbound ruleset` suggest the
+An interface's `Inbound Ruleset` and `Outbound Ruleset` suggest the
 device's rulesets, including unapplied ones. The `vrouter` app applies
 rulesets only on a Router or Firewall, and skips a ruleset name the device
 doesn't have; the checks warn about both (see
@@ -175,7 +175,7 @@ doesn't have; the checks warn about both (see
 
 ## Labels and Annotations
 
-Each label or annotation under `More settings` is a `Name` and a `Value`,
+Each label or annotation under `More Settings` is a `Name` and a `Value`,
 as on `web-01`:
 
 ![The Labels and Annotations of web-01: the labels role web and zone dmz, and the annotation phenix/startup-autotunnel with 8080:80.](../../images/builder/inspector-labels.png)
@@ -191,7 +191,7 @@ A note also has a `Color`. Resize a selected note the same way as a group.
 ## Groups
 
 A new group is named "Group" ("Group 2" and so on if that's taken). Its
-`Description` shows on one line under the title, its `Border pattern` is
+`Description` shows on one line under the title, its `Border Pattern` is
 `Dashed` (the default), `Solid`, `Dotted` or `Double`, and its `Icon` is the
 container icon by default. Only `Title` and `Description` wait for `Apply`.
 
@@ -244,7 +244,7 @@ layout so the groups don't overlap, and `Undo` removes the groups.
 ### Grouping by a Name Pattern
 
 1. In `Auto-group`, pick `By name pattern…`.
-2. Type a JavaScript regular expression in `Name pattern`.
+2. Type a JavaScript regular expression in `Name Pattern`.
 3. Click `Group`.
 
 The pattern is matched against each device hostname and switch name,
@@ -277,7 +277,7 @@ the server.
 | Line | `Color` | The line and its arrowheads | `#rrggbb` only |
 
 The swatch button before a color field offers suggested colors,
-`Custom color` and `No color`. A `#rrggbb` field takes no color names,
+`Custom Color` and `No color`. A `#rrggbb` field takes no color names,
 short forms or transparency. A switch's `Outline Color` and `Fill Color` belong to that switch, so two
 switches of one network can differ.
 
@@ -311,7 +311,7 @@ out. `Restore previous layout` stays in the menu until you make some
 other change.
 
 `Auto layout` in the command palette runs the draft's layout again. On a
-draft at `Default`, `Auto layout` and `Auto-group` use the `Default layout`
+draft at `Default`, `Auto layout` and `Auto-group` use the `Default Layout`
 setting (see [Settings](editor.md#settings)), which is `ELK layered` unless
 you change it.
 
@@ -354,7 +354,7 @@ change the layout shown in the layout menu.
 
 ### The Grid
 
-`Grid size`, in the Inspector with nothing selected, is the spacing of the
+`Grid Size`, in the Inspector with nothing selected, is the spacing of the
 grid: a whole number of pixels from 4 to 200, 16 for a new diagram.
 
 `Snap to grid` (in the `Editing` section of [Settings](editor.md#settings),

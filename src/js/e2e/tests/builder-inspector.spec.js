@@ -45,7 +45,7 @@ function interfaceRows(builder) {
 }
 
 // The device `node` on the canvas, its interface handles (without the
-// new-interface handle every device has) and its Connection points rows.
+// new-interface handle every device has) and its Connection Points rows.
 async function connectionPoints(page, builder) {
   const node = builder.node('node', 'device');
   const id = await node.getAttribute('data-node-id');
@@ -240,9 +240,9 @@ function deviceFields(builder) {
     cancel: builder.inspector.getByTestId('inspector-cancel'),
     errors: builder.inspector.getByTestId('inspector-errors'),
     hardware,
-    osType: hardware.getByLabel(/^OS type/),
+    osType: hardware.getByLabel(/^OS Type/),
     image: hardware.getByLabel(/^Image/),
-    specHostname: general.getByLabel('Node hostname'),
+    specHostname: general.getByLabel('Node Hostname'),
     snapshot: general.getByLabel('Snapshot', { exact: true }),
   };
 }
@@ -382,8 +382,8 @@ test.describe('Builder inspector', () => {
       await expect.soft(whole).toHaveCount(0);
 
       // Keyboard focus shows it too, and Escape leaves focus where it is. Tab
-      // comes to Snapshot from Node hostname.
-      await specGroup(builder, 'General').getByLabel('Node hostname').focus();
+      // comes to Snapshot from Node Hostname.
+      await specGroup(builder, 'General').getByLabel('Node Hostname').focus();
       await page.keyboard.press('Tab');
       await expect.soft(snapshot).toBeFocused();
       await expect.soft(tip).toHaveText(text);
@@ -755,7 +755,7 @@ test.describe('Builder inspector', () => {
         await expect.soft(description).toHaveText('Front end web server');
         await expect
           .soft(tooltip.locator('dt'))
-          .toHaveText(['Description', 'Interfaces', 'OS type']);
+          .toHaveText(['Description', 'Interfaces', 'OS Type']);
         await expect.soft(tooltip.locator('dd').last()).toHaveText('windows');
         const box = await tooltip.boundingBox();
         if (box) {
@@ -838,7 +838,7 @@ test.describe('Builder inspector', () => {
         await panOutOfView(page, wrapper);
 
         await button.click();
-        const dialog = page.getByRole('dialog', { name: 'Diagram checks' });
+        const dialog = page.getByRole('dialog', { name: 'Diagram Checks' });
         await expect(dialog).toBeVisible();
         // Each issue names the device it is about, and so does its Go to.
         await expect
@@ -884,7 +884,7 @@ test.describe('Builder inspector', () => {
 
         await button.click();
         await page
-          .getByRole('dialog', { name: 'Diagram checks' })
+          .getByRole('dialog', { name: 'Diagram Checks' })
           .getByRole('button', {
             name: /^Go to device web01: device "web01" has no interfaces/,
           })
@@ -1124,7 +1124,7 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(icon)
         .toHaveAccessibleDescription(
-          /Choose Custom icon… to use an image of the server's icon library\.$/,
+          /Select Custom icon… to use an image from the server's icon library\.$/,
         );
       await expect.soft(icon).toHaveAttribute('aria-expanded', 'false');
       await icon.focus();
@@ -1315,7 +1315,7 @@ test.describe('Builder inspector', () => {
       return read(await builder.serverDocument(draft));
     }
 
-    await test.step('switch Name and VLAN alias apply to its network', async () => {
+    await test.step('switch Name and VLAN Alias apply to its network', async () => {
       await builder.selectNode('EXP');
       await expect.soft(subject(builder)).toHaveText(/^\s*Network EXP\b/);
       await expect
@@ -1324,7 +1324,7 @@ test.describe('Builder inspector', () => {
       await expect.soft(addInterface).toBeHidden();
 
       await fillField(builder.inspector.getByLabel(/^Name/), 'MGMT');
-      await fillField(builder.inspector.getByLabel('VLAN alias'), '101');
+      await fillField(builder.inspector.getByLabel('VLAN Alias'), '101');
       // Pointer path: one click where Apply is drawn, straight from a field
       // that has not committed, applies it.
       await builder.inspector.getByLabel('Description').fill('Management VLAN');
@@ -1342,7 +1342,7 @@ test.describe('Builder inspector', () => {
       // network and the VLAN alias.
       await expect
         .soft(builder.nodes('switch'))
-        .not.toContainText('VLAN alias');
+        .not.toContainText(/VLAN alias/i);
       await expect
         .soft(builder.canvasItem('MGMT'))
         .toHaveAttribute('aria-label', /network MGMT, VLAN alias 101/);
@@ -1379,7 +1379,7 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(builder.inspector.getByTestId('inspector-color-picker'))
         .toHaveCount(3);
-      await expect.soft(picker).toHaveAccessibleName('Choose edge Color');
+      await expect.soft(picker).toHaveAccessibleName('Choose edge color');
       // The switch's outline color, which its selection border hides.
       const outline = () =>
         builder.node('MGMT', 'switch').evaluate((node) => {
@@ -1485,11 +1485,11 @@ test.describe('Builder inspector', () => {
       await expect.soft(picker).toBeFocused();
       await expect.soft(picker).toHaveAttribute('aria-expanded', 'false');
 
-      // Save with the picker's Custom color focused chooses no color: the
+      // Save with the picker's Custom Color focused chooses no color: the
       // color input commits only on its own change.
       await builder.waitSaved();
       await picker.press('Enter');
-      await popup.getByLabel('Custom color').focus();
+      await popup.getByLabel('Custom Color').focus();
       await page.keyboard.press('ControlOrMeta+s');
       await expect.soft(builder).toHaveAnnounced('No changes to save.');
       await expect.soft(popup).toBeVisible();
@@ -1568,25 +1568,25 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(add)
         .toHaveAccessibleDescription(
-          /the change occurs at once, without Apply/,
+          /Changes here apply immediately, without Apply\./,
         );
       await expect
         .soft(builder.inspector.getByRole('button', { name: /interface$/ }))
         .toHaveText(['Add interface']);
 
-      // The hints of Connection points and Position are tooltips on their
+      // The hints of Connection Points and Position are tooltips on their
       // headings, on hover and on focus of their controls.
       const tip = builder.inspector.getByTestId('inspector-tooltip');
       await expect
         .soft(builder.inspector.locator('h3'))
-        .toContainText(['Connection points', 'Position']);
+        .toContainText(['Connection Points', 'Position']);
       await builder.inspector
-        .getByRole('heading', { name: 'Connection points' })
+        .getByRole('heading', { name: 'Connection Points' })
         .hover();
       await expect
         .soft(tip)
         .toHaveText(
-          /^These are the interfaces of this device\. Each interface has a connection point on the canvas to connect from\./,
+          /^Each interface of this device has a connection point on the canvas\. Changes here apply immediately, without Apply\.$/,
         );
       await page.keyboard.press('Escape');
       await expect.soft(tip).toHaveCount(0);
@@ -1595,16 +1595,10 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(builder.inspector.getByLabel('X', { exact: true }))
         .toBeFocused();
-      await expect
-        .soft(tip)
-        .toHaveText(
-          'X and Y are in canvas pixels. Select Move to move the node without dragging it.',
-        );
+      await expect.soft(tip).toHaveText('X and Y are in canvas pixels.');
       await expect
         .soft(builder.inspector.getByLabel('X', { exact: true }))
-        .toHaveAccessibleDescription(
-          'X and Y are in canvas pixels. Select Move to move the node without dragging it.',
-        );
+        .toHaveAccessibleDescription('X and Y are in canvas pixels.');
       await page.keyboard.press('Escape');
 
       // An edit left unapplied and the interface added meanwhile are both
@@ -1732,12 +1726,12 @@ test.describe('Builder inspector', () => {
         });
 
       // The interface is a named group with a named kind picker, apart from the
-      // Connection points list.
+      // Connection Points list.
       const iface = builder.inspector
         .getByRole('group', { name: 'Interfaces', exact: true })
         .getByRole('group', { name: 'Interface 1: eth0' });
       // Added as a connection point, it is a static interface.
-      const kind = iface.getByLabel('Interface kind', { exact: true });
+      const kind = iface.getByLabel('Interface Kind', { exact: true });
       await expect.soft(kind).toHaveValue('0');
       await expect
         .soft(kind.locator('option'))
@@ -1749,7 +1743,7 @@ test.describe('Builder inspector', () => {
       // Switching kind asks first, but only once chosen: a key that steps the
       // closed picker only holds it.
       const confirm = page.getByRole('alertdialog', {
-        name: 'Switch Interface kind to Serial?',
+        name: 'Switch Interface Kind to Serial?',
       });
       await kind.focus();
       await page.keyboard.type('s');
@@ -1826,7 +1820,7 @@ test.describe('Builder inspector', () => {
       const second = list.getByRole('group', { name: 'Interface 2: eth1' });
       await expect.soft(builder).toHaveAnnounced('Added interface 2.');
       await expect
-        .soft(second.getByLabel('Interface kind', { exact: true }))
+        .soft(second.getByLabel('Interface Kind', { exact: true }))
         .toHaveValue('0');
       await expect.soft(second.getByLabel(/^Address/)).toBeFocused();
       await expect.soft(second.getByLabel(/^Type/)).toHaveValue('ethernet');
@@ -1839,14 +1833,14 @@ test.describe('Builder inspector', () => {
             .map((text) => text.replace('*', '').trim()),
         )
         .toEqual([
-          'Interface kind',
+          'Interface Kind',
           'Address',
           'Mask',
           'Gateway',
           'Protocol',
           'Name',
           'VLAN',
-          'MAC address',
+          'MAC Address',
         ]);
 
       await builder.inspector.getByTestId('inspector-cancel').press('Enter');
@@ -1968,7 +1962,7 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(builder.inspector.getByTestId('inspector-checks'))
         .toContainText(
-          'interface "eth0" of "node" is not connected to a network and has no VLAN. Thus you cannot publish the interface',
+          'interface "eth0" of "node" is not connected to a network and has no VLAN, which blocks publishing',
         );
       await expect.soft.poll(vlanOnServer, PERSIST).toEqual({
         vlan: '',
@@ -2306,7 +2300,7 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(builder.inspector.getByTestId('inspector-error-list'))
         .toHaveText(
-          'Interface 1: MAC address must be a MAC address, such as 00:11:22:33:44:55',
+          'Interface 1: MAC Address must be a MAC address, such as 00:11:22:33:44:55',
         );
       await expect.soft(mac).toHaveAttribute('aria-invalid', 'true');
       await expect
@@ -2353,7 +2347,7 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(summary)
         .toHaveText(
-          'More settings: miniccc commands, Delay, Injections, Deletions, Advanced settings, Overrides, Labels, Annotations',
+          'More Settings: miniccc Commands, Delay, Injections, Deletions, Advanced Settings, Overrides, Labels, Annotations',
         );
       await expect.soft(section).toHaveJSProperty('open', false);
       await summary.focus();
@@ -2428,7 +2422,7 @@ test.describe('Builder inspector', () => {
       );
       await fillField(annotations.getByLabel('Annotation 1 Value'), 'false');
 
-      const advanced = map('Advanced settings');
+      const advanced = map('Advanced Settings');
       await advanced
         .getByRole('button', { name: 'Add advanced setting' })
         .click();
@@ -2446,7 +2440,7 @@ test.describe('Builder inspector', () => {
       await expect
         .soft(summary)
         .toHaveText(
-          'More settings: miniccc commands, Delay (1), Injections, Deletions, Advanced settings (1), Overrides, Labels (1), Annotations (1)',
+          'More Settings: miniccc Commands, Delay (1), Injections, Deletions, Advanced Settings (1), Overrides, Labels (1), Annotations (1)',
         );
       await expect
         .soft(labels.getByLabel('Label 1 Name'))
@@ -2760,7 +2754,9 @@ test.describe('Builder inspector', () => {
       await expect.soft(error).toHaveAttribute('role', 'alert');
       await expect
         .soft(error)
-        .toContainText('A note holds at most 4096 bytes in UTF-8');
+        .toContainText(
+          'A note can be at most 4096 bytes. This note is not saved until it is shorter.',
+        );
       await expect(box(1)).toHaveAttribute('aria-invalid', 'true');
 
       const errorId = await error.getAttribute('id');
@@ -2839,12 +2835,12 @@ test.describe('Builder inspector', () => {
 
     await expect
       .soft(builder.inspector.locator('h3'))
-      .toContainText(['Layer', 'Connection points', 'Position']);
+      .toContainText(['Layer', 'Connection Points', 'Position']);
     await expect.soft(layer).toHaveValue('');
     await expect
       .soft(layer)
       .toHaveAccessibleDescription(
-        'The By layer layout puts higher layer IDs above lower ones.',
+        'The By layer layout puts the highest layer ID at the top.',
       );
     await expect
       .soft(layer.locator('option'))
@@ -2941,7 +2937,9 @@ test.describe('Builder inspector', () => {
       await builder.selectNode('web01');
       await expect
         .soft(builder.inspector.getByTestId('inspector-field-note'))
-        .toContainText('because your Show node descriptions setting is off');
+        .toContainText(
+          'Your Show node descriptions setting is off, so your canvas hides descriptions.',
+        );
       await expect.soft(toggle).toHaveAttribute('aria-pressed', 'true');
     });
 
@@ -2983,7 +2981,7 @@ test.describe('Builder inspector', () => {
     const status = dialog.getByTestId('layers-status');
     const rows = dialog.getByTestId('layer-row');
     await expect(dialog).toBeVisible();
-    await expect.soft(dialog).toHaveAccessibleName('Layers of this diagram');
+    await expect.soft(dialog).toHaveAccessibleName('Layers of This Diagram');
     await expect.soft(dialog.getByTestId('layers-placeholders')).toBeVisible();
     await expect.soft(rows).toHaveCount(7);
     await expect
@@ -3044,7 +3042,7 @@ test.describe('Builder inspector', () => {
       await label.press('Tab');
       await expect
         .soft(dialog.getByTestId('layer-label-error'))
-        .toHaveText('Type a label for the layer.');
+        .toHaveText('Enter a label for the layer.');
       await label.fill('Operations');
       await label.press('Tab');
       await expect.soft(dialog.getByTestId('layer-label-error')).toHaveCount(0);
@@ -3232,7 +3230,7 @@ test.describe('Node Editor', () => {
     // with no changes closes it, and focus goes back to the node.
     const expectOpen = async (how) => {
       await expect(editor, how).toBeVisible();
-      await expect.soft(title, how).toHaveText('Edit device node');
+      await expect.soft(title, how).toHaveText('Edit Device node');
       await expect.soft(hostname, how).toBeFocused();
     };
     const close = async (how, label = 'node') => {
@@ -3332,7 +3330,7 @@ test.describe('Node Editor', () => {
       await deviceHostname(builder).fill('plc-02');
       await open.click();
       await expect(editor).toBeVisible();
-      await expect.soft(title).toHaveText('Edit device plc-02');
+      await expect.soft(title).toHaveText('Edit Device plc-02');
       await expect.soft(hostname).toHaveValue('plc-02');
       await close('settled', 'plc-02');
     });
@@ -3488,7 +3486,7 @@ test.describe('Node Editor', () => {
       await page.keyboard.press('Enter');
       await expect(palette).toHaveCount(0);
       await expect(editor).toBeVisible();
-      await expect.soft(title).toHaveText('Edit device node');
+      await expect.soft(title).toHaveText('Edit Device node');
       await editor.getByTestId('node-editor-cancel').click();
       await expect(editor).toHaveCount(0);
       // The chosen node is selected, and focus goes back to it.
@@ -3695,11 +3693,11 @@ test.describe('Node Editor', () => {
         )
         .toBe(true);
       await toc
-        .getByRole('button', { name: 'Connection points', exact: true })
+        .getByRole('button', { name: 'Connection Points', exact: true })
         .click();
       await expect
         .soft(toc.locator('[aria-current="location"]'))
-        .toHaveText('Connection points');
+        .toHaveText('Connection Points');
       await editor.evaluate((dialog) => {
         dialog.style.removeProperty('height');
       });
@@ -3723,8 +3721,8 @@ test.describe('Node Editor', () => {
           'General',
           'Hardware',
           'Network',
-          'More settings',
-          'Connection points',
+          'More Settings',
+          'Connection Points',
           'Position',
         ]);
       await expect

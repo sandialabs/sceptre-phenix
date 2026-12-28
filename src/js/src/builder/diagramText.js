@@ -178,7 +178,7 @@ export function nodeAccessibleName(doc, node, index = scanIndex(doc)) {
   parts.push(...deviceIconWord(node));
 
   if (includedFrom(node)) {
-    parts.push('read only');
+    parts.push('read-only');
   }
 
   const parent = node.parentId ? index.node(node.parentId) : null;

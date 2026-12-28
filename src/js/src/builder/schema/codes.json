@@ -13,7 +13,7 @@
   },
   "device.drives.none": {
     "severity": "error",
-    "description": "A device phenix starts has no drive, which blocks publishing."
+    "description": "A device that phēnix starts has no drive, which blocks publishing."
   },
   "device.enable-ssh.invalid": {
     "severity": "warning",
@@ -45,7 +45,7 @@
   },
   "device.included-from.invalid": {
     "severity": "error",
-    "description": "A device names an included topology, but the name is blank or holds white space."
+    "description": "A device names an included topology, but the name is blank or contains white space."
   },
   "device.included-from.no-includes": {
     "severity": "error",
@@ -53,7 +53,7 @@
   },
   "device.injections.unapplied": {
     "severity": "warning",
-    "description": "A device has file injections or deletions that phenix does not apply, because its snapshot is off or its first drive's inject partition is 0."
+    "description": "A device has file injections or deletions that phēnix does not apply, because its snapshot is off or its first drive's inject partition is 0."
   },
   "device.interfaces.none": {
     "severity": "warning",
@@ -61,7 +61,7 @@
   },
   "device.interfaces.unconfigured": {
     "severity": "warning",
-    "description": "A device has static interfaces, but its os_type is one for which phenix writes no interface configuration."
+    "description": "A device has static interfaces, but phēnix writes no interface configuration for its os_type."
   },
   "device.layer.out-of-range": {
     "severity": "error",
@@ -69,11 +69,11 @@
   },
   "device.ntp-server.ignored": {
     "severity": "warning",
-    "description": "More than one device has the ntp-server label, and phenix uses only the first."
+    "description": "More than one device has the ntp-server label, and phēnix uses only the first."
   },
   "device.ntp-server.invalid": {
     "severity": "error",
-    "description": "The ntp-server label names no interface of its device, or one with no IP address, so the experiment fails to start, which blocks publishing."
+    "description": "The ntp-server label names no interface of its device, or one with no IP address, so the experiment will not start, which blocks publishing."
   },
   "device.ntp-server.no-mgmt": {
     "severity": "warning",
@@ -81,11 +81,11 @@
   },
   "device.ospf-network.unused": {
     "severity": "warning",
-    "description": "An OSPF area network of a minirouter holds the address of none of its interfaces with proto ospf, so minirouter does not advertise it."
+    "description": "An OSPF area network of a minirouter contains no address of its interfaces with proto ospf, so minirouter does not advertise it."
   },
   "device.ospf.missing": {
     "severity": "error",
-    "description": "A Vyatta or VyOS router has an interface with proto ospf but no network.ospf, so the experiment fails to start, which blocks publishing."
+    "description": "A Vyatta or VyOS router has an interface with proto ospf but no network.ospf, so the experiment will not start, which blocks publishing."
   },
   "device.ospf.unused": {
     "severity": "warning",
@@ -93,15 +93,15 @@
   },
   "device.router-os.unsupported": {
     "severity": "warning",
-    "description": "A Router or Firewall has an os_type other than vyatta, vyos or minirouter, so phenix does not configure it as a router."
+    "description": "A Router or Firewall has an os_type other than vyatta, vyos or minirouter, so phēnix does not configure it as a router."
   },
   "device.rulesets.ignored": {
     "severity": "warning",
-    "description": "A device that is not a Router or a Firewall has firewall rulesets, which phenix does not apply."
+    "description": "A device that is not a Router or a Firewall has firewall rulesets, which phēnix does not apply."
   },
   "device.serial.unconfigured": {
     "severity": "warning",
-    "description": "A device has serial interfaces, but phenix sets them up only when its os_type is linux."
+    "description": "A device has serial interfaces, but phēnix sets them up only when its os_type is linux."
   },
   "device.set-hostname.invalid": {
     "severity": "warning",
@@ -117,7 +117,7 @@
   },
   "document.field.unknown": {
     "severity": "error",
-    "description": "An object of the document holds a key that is not one of its fields."
+    "description": "An object of the document has a key that is not one of its fields."
   },
   "document.grid.invalid": {
     "severity": "error",
@@ -141,7 +141,7 @@
   },
   "document.revision.mismatch": {
     "severity": "error",
-    "description": "The document's revision is not the one this phenix reads."
+    "description": "The document's revision is not the one that this version of phēnix reads."
   },
   "document.schema.mismatch": {
     "severity": "error",
@@ -161,11 +161,11 @@
   },
   "draft.limit": {
     "severity": "error",
-    "description": "The server holds 2000 drafts, the most it may. Delete some, or run Clean up in the settings."
+    "description": "The server has 2000 drafts, which is the limit. Delete some, or select Clean up in Builder Settings."
   },
   "draft.snapshot.current": {
     "severity": "error",
-    "description": "A request cannot delete the current version of a draft."
+    "description": "A request cannot delete the current snapshot of a draft."
   },
   "draft.stale": {
     "severity": "error",
@@ -177,7 +177,7 @@
   },
   "drawing.border-style.unknown": {
     "severity": "error",
-    "description": "A shape's border style is not one the Builder draws."
+    "description": "A shape's border style is not solid, dashed, dotted or double."
   },
   "drawing.color.invalid": {
     "severity": "error",
@@ -189,7 +189,7 @@
   },
   "drawing.icon.ambiguous": {
     "severity": "error",
-    "description": "An icon drawing names both or neither of a built-in icon and a custom icon."
+    "description": "An icon drawing names both a built-in icon and a custom icon, or neither."
   },
   "drawing.icon.invalid": {
     "severity": "error",
@@ -197,7 +197,7 @@
   },
   "drawing.line-style.unknown": {
     "severity": "error",
-    "description": "A line's style is not one the Builder draws."
+    "description": "A line's style is not solid, dashed, dotted or dash-dot."
   },
   "drawing.points.not-finite": {
     "severity": "error",
@@ -245,7 +245,7 @@
   },
   "edge.line-style.unknown": {
     "severity": "error",
-    "description": "A connection's line style is not one the Builder draws."
+    "description": "A connection's line style is not solid, dashed, dotted or dash-dot."
   },
   "edge.network.mismatch": {
     "severity": "error",
@@ -269,15 +269,15 @@
   },
   "edge.source.unknown": {
     "severity": "error",
-    "description": "A connection's source is no node of the document."
+    "description": "A connection's source is not a node of the document."
   },
   "edge.target.unknown": {
     "severity": "error",
-    "description": "A connection's target is no node of the document."
+    "description": "A connection's target is not a node of the document."
   },
   "group.border-style.unknown": {
     "severity": "error",
-    "description": "A group's border style is not one the Builder draws."
+    "description": "A group's border style is not solid, dashed, dotted or double."
   },
   "group.hide-description.not-boolean": {
     "severity": "error",
@@ -313,7 +313,7 @@
   },
   "icon.png.invalid": {
     "severity": "error",
-    "description": "A custom icon is not a PNG the Builder accepts."
+    "description": "A custom icon is not a PNG that Builder accepts."
   },
   "import.name.invalid": {
     "severity": "error",
@@ -333,7 +333,7 @@
   },
   "include.name.whitespace": {
     "severity": "error",
-    "description": "The name of an included topology holds white space."
+    "description": "The name of an included topology contains white space."
   },
   "interface.id.duplicate": {
     "severity": "error",
@@ -377,23 +377,23 @@
   },
   "interface.ospf.outside-area": {
     "severity": "warning",
-    "description": "An interface with proto ospf of a minirouter is in no OSPF area network of the device, or the device has no network.ospf. As a result, the interface is in no OSPF area."
+    "description": "A minirouter interface with proto ospf has no address in an OSPF area network of the device, or the device has no network.ospf, so the interface is in no OSPF area."
   },
   "interface.ruleset.unknown": {
     "severity": "warning",
-    "description": "An interface names a firewall ruleset that its device does not have, so phenix applies no firewall to that interface."
+    "description": "An interface names a firewall ruleset that its device does not have, so phēnix applies no firewall to that interface."
   },
   "interface.vlan.case-mismatch": {
     "severity": "warning",
-    "description": "An interface's VLAN differs from a network's name only in case, and phenix does not match them."
+    "description": "An interface's VLAN differs from a network's name only in case, and phēnix does not match them."
   },
   "interface.vlan.implicit": {
     "severity": "warning",
-    "description": "A publish puts an unconnected interface on the network of the diagram that its VLAN names."
+    "description": "An interface is not connected on the canvas, but its VLAN names a network of the diagram, so publishing puts it on that network."
   },
   "interface.vlan.missing": {
     "severity": "error",
-    "description": "An interface of a device phenix starts has no VLAN, which blocks publishing."
+    "description": "An interface of a device that phēnix starts has no VLAN, which blocks publishing."
   },
   "interface.vlan.unknown": {
     "severity": "warning",
@@ -421,7 +421,7 @@
   },
   "layer.label.control": {
     "severity": "error",
-    "description": "A layer label holds a control character."
+    "description": "A layer label contains a control character."
   },
   "layer.label.required": {
     "severity": "error",
@@ -437,7 +437,7 @@
   },
   "layer.matcher-path.invalid": {
     "severity": "error",
-    "description": "A node matcher field is not keys of letters, digits, _ or - joined by dots."
+    "description": "A node matcher field is not keys of letters, digits, _ or -, joined by dots."
   },
   "layer.matcher-path.too-long": {
     "severity": "error",
@@ -445,7 +445,7 @@
   },
   "layer.matcher-pattern.invalid": {
     "severity": "error",
-    "description": "A node matcher pattern is not a regular expression, or it has a repeat that Builder refuses. Builder refuses a repeated group that holds a repeat or an alternation, such as (a+)+. It also refuses more than 3 *, + or {n,} repeats."
+    "description": "A node matcher pattern is not a regular expression, or it has a repeat that is not allowed: a repeated group that contains a repeat or an alternation, such as (a+)+, or more than 3 *, + or {n,} repeats."
   },
   "layer.matcher-pattern.not-text": {
     "severity": "error",
@@ -473,7 +473,7 @@
   },
   "layerset.description.control": {
     "severity": "error",
-    "description": "A layer set description holds a control character."
+    "description": "A layer set description contains a control character."
   },
   "layerset.description.too-long": {
     "severity": "error",
@@ -501,11 +501,11 @@
   },
   "layerset.layers.empty": {
     "severity": "error",
-    "description": "A layer set holds no layer."
+    "description": "A layer set has no layers."
   },
   "layerset.library.full": {
     "severity": "error",
-    "description": "The layer set library holds 200 sets, the most it may."
+    "description": "The layer set library has 200 sets, which is the limit."
   },
   "layerset.match-conflict.unknown": {
     "severity": "error",
@@ -513,7 +513,7 @@
   },
   "layerset.name.control": {
     "severity": "error",
-    "description": "A layer set name holds a control character."
+    "description": "A layer set name contains a control character."
   },
   "layerset.name.required": {
     "severity": "error",
@@ -553,7 +553,7 @@
   },
   "metadata.name.control": {
     "severity": "error",
-    "description": "The document name holds a control character."
+    "description": "The document name contains a control character."
   },
   "metadata.name.too-long": {
     "severity": "error",
@@ -569,7 +569,7 @@
   },
   "metadata.note.control": {
     "severity": "error",
-    "description": "A note of the diagram holds a control character other than newline and tab."
+    "description": "A note of the diagram contains a control character other than newline and tab."
   },
   "metadata.note.not-text": {
     "severity": "error",
@@ -597,7 +597,7 @@
   },
   "metadata.user.control": {
     "severity": "error",
-    "description": "createdBy or updatedBy holds a control character."
+    "description": "createdBy or updatedBy contains a control character."
   },
   "metadata.user.not-text": {
     "severity": "error",
@@ -641,7 +641,7 @@
   },
   "network.line-style.unknown": {
     "severity": "error",
-    "description": "A network's line style is not one the Builder draws."
+    "description": "A network's line style is not solid, dashed, dotted or dash-dot."
   },
   "network.name.duplicate": {
     "severity": "error",
@@ -653,7 +653,7 @@
   },
   "network.name.whitespace": {
     "severity": "error",
-    "description": "A network name holds white space."
+    "description": "A network name contains white space."
   },
   "network.subnet.invalid": {
     "severity": "error",
@@ -673,11 +673,11 @@
   },
   "node.hostname.numeric": {
     "severity": "error",
-    "description": "A device hostname is all digits, which phenix refuses in an experiment."
+    "description": "A device hostname is all digits, which phēnix refuses in an experiment."
   },
   "node.hostname.phenix": {
     "severity": "warning",
-    "description": "A device that is not Windows has the hostname \"phenix\", the hostname of phenix's own images."
+    "description": "A device that is not Windows has the hostname \"phenix\", the hostname of phēnix's own images."
   },
   "node.hostname.required": {
     "severity": "error",
@@ -693,15 +693,15 @@
   },
   "node.hostname.short": {
     "severity": "error",
-    "description": "A device hostname is 1 character long, which phenix refuses."
+    "description": "A device hostname is 1 character long, which phēnix refuses."
   },
   "node.hostname.whitespace": {
     "severity": "error",
-    "description": "A device hostname holds white space."
+    "description": "A device hostname contains white space."
   },
   "node.hostname.windows-phenix": {
     "severity": "error",
-    "description": "A Windows device has the hostname \"phenix\", which phenix refuses in an experiment."
+    "description": "A Windows device has the hostname \"phenix\", which phēnix refuses in an experiment."
   },
   "node.id.duplicate": {
     "severity": "error",
@@ -717,7 +717,7 @@
   },
   "node.kind.unknown": {
     "severity": "error",
-    "description": "A node's kind is not one the Builder knows."
+    "description": "A node's kind is not device, switch, note, group, shape, icon or line."
   },
   "node.parent.cycle": {
     "severity": "error",
@@ -733,7 +733,7 @@
   },
   "node.parent.unknown": {
     "severity": "error",
-    "description": "A node's parent is no node of the document."
+    "description": "A node's parent is not a node of the document."
   },
   "node.payload.extra": {
     "severity": "error",
@@ -793,7 +793,7 @@
   },
   "package.document.missing": {
     "severity": "error",
-    "description": "A package holds no Builder document."
+    "description": "A package has no Builder document."
   },
   "package.icon.missing": {
     "severity": "warning",
@@ -817,11 +817,11 @@
   },
   "package.requirement.control": {
     "severity": "error",
-    "description": "An entry of a package's requirements holds a control character."
+    "description": "An entry of a package's requirements contains a control character."
   },
   "package.requirement.left-out": {
     "severity": "warning",
-    "description": "A name or path that the document or a config holds is blank, longer than 4096 bytes or holds a control character. The package does not list it."
+    "description": "A name or path in the document or in a config is blank, is longer than 4096 bytes or contains a control character. The package does not list it."
   },
   "package.requirement.too-long": {
     "severity": "error",
@@ -833,11 +833,11 @@
   },
   "package.requirements.too-many": {
     "severity": "error",
-    "description": "A list of a package's requirements holds more than 1000 entries."
+    "description": "A list of a package's requirements has more than 1000 entries."
   },
   "package.requirements.truncated": {
     "severity": "warning",
-    "description": "A list of the requirements would hold more than 1000 entries, so the package lists the first 1000."
+    "description": "A list of the requirements would have more than 1000 entries, so the package lists the first 1000."
   },
   "package.schema.mismatch": {
     "severity": "error",
@@ -897,7 +897,7 @@
   },
   "publish.blocked": {
     "severity": "error",
-    "description": "Only publishing refuses the topology. The issues field lists each interface, address or hostname to fix."
+    "description": "The document is valid, but its topology cannot be published. The issues field lists each interface, address or hostname to fix."
   },
   "publish.broadcast.failed": {
     "severity": "warning",
@@ -917,7 +917,7 @@
   },
   "publish.experiment.invalid": {
     "severity": "error",
-    "description": "phenix refuses the experiment a publish would write."
+    "description": "phēnix refuses the experiment that a publish would write."
   },
   "publish.experiment.missing": {
     "severity": "error",
@@ -937,7 +937,7 @@
   },
   "publish.experiment.reserved": {
     "severity": "error",
-    "description": "The experiment is named \"all\", which phenix reserves."
+    "description": "The experiment is named \"all\", which phēnix reserves."
   },
   "publish.experiment.running": {
     "severity": "error",
@@ -961,11 +961,11 @@
   },
   "publish.include.hostname": {
     "severity": "error",
-    "description": "An included topology has a hostname phenix refuses in an experiment."
+    "description": "An included topology has a hostname that phēnix refuses in an experiment."
   },
   "publish.legacy.removed": {
     "severity": "warning",
-    "description": "The server could not read the topology's legacy Builder diagram. The server removed it."
+    "description": "The server could not read the topology's legacy Builder diagram and removed it."
   },
   "publish.legacy.replaced": {
     "severity": "warning",
@@ -997,7 +997,7 @@
   },
   "publish.source.changed": {
     "severity": "error",
-    "description": "The topology or experiment that is the source of a diagram changed on the server after Builder made the diagram."
+    "description": "The topology or experiment that is the source of a diagram changed on the server after the diagram was made from it."
   },
   "publish.stage.failed": {
     "severity": "error",
@@ -1017,7 +1017,7 @@
   },
   "publish.topology.file-changed": {
     "severity": "error",
-    "description": "The topology or its Builder file changed after Builder opened this draft from the file."
+    "description": "The topology or its Builder file changed after this draft was opened from the file."
   },
   "publish.topology.file-mismatch": {
     "severity": "error",
@@ -1025,7 +1025,7 @@
   },
   "publish.topology.invalid": {
     "severity": "error",
-    "description": "phenix's topology schema refuses the topology the document publishes as."
+    "description": "The phēnix topology schema refuses the topology that the document publishes as."
   },
   "publish.topology.missing": {
     "severity": "error",
@@ -1101,7 +1101,7 @@
   },
   "source.annotation-key.control": {
     "severity": "error",
-    "description": "A source annotation key holds a control character."
+    "description": "A source annotation key contains a control character."
   },
   "source.annotation-key.too-long": {
     "severity": "error",
@@ -1153,7 +1153,7 @@
   },
   "template.collection-description.control": {
     "severity": "error",
-    "description": "A collection description holds a control character."
+    "description": "A collection description contains a control character."
   },
   "template.collection-description.too-long": {
     "severity": "error",
@@ -1161,7 +1161,7 @@
   },
   "template.collection-name.control": {
     "severity": "error",
-    "description": "A collection name holds a control character."
+    "description": "A collection name contains a control character."
   },
   "template.collection-name.required": {
     "severity": "error",
@@ -1177,7 +1177,7 @@
   },
   "template.description.control": {
     "severity": "error",
-    "description": "A template description holds a control character."
+    "description": "A template description contains a control character."
   },
   "template.description.too-long": {
     "severity": "error",
@@ -1189,11 +1189,11 @@
   },
   "template.device.unencodable": {
     "severity": "error",
-    "description": "Builder cannot encode a template's device as JSON."
+    "description": "A template's device cannot be encoded as JSON."
   },
   "template.file.empty": {
     "severity": "error",
-    "description": "A template file holds no template."
+    "description": "A template file has no templates."
   },
   "template.file.invalid": {
     "severity": "error",
@@ -1205,7 +1205,7 @@
   },
   "template.file.too-many": {
     "severity": "error",
-    "description": "A template file holds more than 200 templates."
+    "description": "A template file has more than 200 templates."
   },
   "template.hide-description.not-boolean": {
     "severity": "error",
@@ -1217,7 +1217,7 @@
   },
   "template.hostname.whitespace": {
     "severity": "error",
-    "description": "A template's hostname holds white space."
+    "description": "A template's hostname contains white space."
   },
   "template.icon-key.unknown": {
     "severity": "error",
@@ -1245,7 +1245,7 @@
   },
   "template.item.read-only": {
     "severity": "error",
-    "description": "A request changes a built-in template or an item of a template file. These are read only."
+    "description": "A request cannot change a built-in template or an item of a template file. These are read-only."
   },
   "template.item.stale": {
     "severity": "error",
@@ -1265,7 +1265,7 @@
   },
   "template.name.control": {
     "severity": "error",
-    "description": "A template name holds a control character."
+    "description": "A template name contains a control character."
   },
   "template.name.duplicate": {
     "severity": "error",
@@ -1281,7 +1281,7 @@
   },
   "template.source.digest-invalid": {
     "severity": "error",
-    "description": "A template's source digest is not sha256 and 64 lowercase hex digits."
+    "description": "A template's source digest is not sha256: and 64 lowercase hex digits."
   },
   "template.source.id-invalid": {
     "severity": "error",

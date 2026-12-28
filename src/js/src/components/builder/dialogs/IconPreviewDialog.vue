@@ -39,7 +39,7 @@
 
       <div class="icon-preview__nodes">
         <h3 id="icon-preview-nodes" class="icon-preview__heading">
-          At node sizes
+          At Node Sizes
         </h3>
         <!-- The icon as nodes draw it, small, medium and large. Each size
              is named in text. The images are decoration. -->
@@ -88,7 +88,7 @@
         <dd>{{ icon.name }}</dd>
       </div>
       <div v-if="icon.aliases?.length">
-        <dt>Other names</dt>
+        <dt>Other Names</dt>
         <dd>{{ icon.aliases.join(', ') }}</dd>
       </div>
       <div>

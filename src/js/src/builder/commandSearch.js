@@ -31,7 +31,7 @@ const GROUP_ICONS = {
   Selection: 'check',
   Structure: 'layout',
   Add: 'plus',
-  'Go to': 'search',
+  'Go To': 'search',
   View: 'image',
   Draft: 'document',
   Drafts: 'document',
@@ -101,7 +101,7 @@ const FOR_SELECTION = [
 ];
 
 export const NODE_SEARCH =
-  'Nodes are found by name, hostname, IP address, MAC address, VLAN or network, annotation, label, description and image. Matches show in that order.';
+  'Nodes are found by name, hostname, IP address, MAC address, VLAN or network, annotation, label, description and image.';
 const NETWORK_SEARCH = 'Networks are found by name or VLAN alias.';
 const LABEL_SEARCH = 'Labels are found by key or value.';
 export const TEMPLATE_SEARCH =
@@ -352,6 +352,10 @@ function result(mode, groups, { total, more = 0, empty = null, noun } = {}) {
   };
 }
 
+export function stepPrompt(step) {
+  return `Choose ${/^[aeiou]/i.test(step) ? 'an' : 'a'} ${step}`;
+}
+
 function nothingMatches(text) {
   return `Nothing matches “${text.trim()}”.`;
 }
@@ -370,9 +374,7 @@ function stepResults(ctx, command, picked, text) {
 
   return result(
     'step',
-    items.length
-      ? [{ id: 'step', label: `Choose a ${step.toLowerCase()}`, items }]
-      : [],
+    items.length ? [{ id: 'step', label: stepPrompt(step), items }] : [],
     {
       total,
       more: total - items.length,
@@ -435,36 +437,19 @@ function helpResults(ctx) {
       prefixItem(
         '@',
         '@ Go to a node',
-        'Type @ and part of a name, hostname, IP or MAC address, VLAN, network, annotation, label or description',
+        'By name, hostname, IP or MAC address, VLAN, network, annotation, label or description',
       ),
-    editing &&
-      prefixItem('#', '# Go to a network', 'Type # and a name or VLAN alias'),
+    editing && prefixItem('#', '# Go to a network', 'By name or VLAN alias'),
     editing &&
       prefixItem(
         'l:',
         'l: Select devices with a label',
-        'Type l: and part of a key or value, for example role=plc',
+        'By key or value, for example role=plc',
       ),
-    prefixItem(
-      't:',
-      't: Find a template',
-      'Type t: and part of a name, image or collection',
-    ),
-    prefixItem(
-      'c:',
-      'c: Find a collection',
-      'Type c: and part of a name or template name',
-    ),
-    prefixItem(
-      'i:',
-      'i: Find an icon',
-      'Type i: and part of a name, other name or owner',
-    ),
-    prefixItem(
-      '',
-      '> Commands',
-      'The palette starts in commands, so you do not have to type >',
-    ),
+    prefixItem('t:', 't: Find a template', 'By name, image or collection'),
+    prefixItem('c:', 'c: Find a collection', 'By name or template name'),
+    prefixItem('i:', 'i: Find an icon', 'By name, other name or owner'),
+    prefixItem('', '> Commands', 'The default search, so > is optional'),
   ].filter(Boolean);
   const help = ['shortcuts.open', 'help.open'].map((id) =>
     commandItem(getCommand(id), ctx),
@@ -707,7 +692,7 @@ function namedResults(ctx, text) {
   return items.length
     ? {
         id: 'named',
-        label: editing ? 'Go to node' : 'Open draft',
+        label: editing ? 'Go to Node' : 'Open Draft',
         items: items.map((item) => ({ ...item, hint: editing ? '@' : '' })),
       }
     : null;
@@ -834,7 +819,7 @@ function searchResults(ctx, text, recent) {
     [
       {
         id: 'instead',
-        label: 'Try instead',
+        label: 'Try Instead',
         items: [
           editing &&
             prefixItem(
@@ -877,8 +862,8 @@ function searchResults(ctx, text, recent) {
       empty: {
         title: nothingMatches(text),
         tip: editing
-          ? 'The search included commands, node names, templates, collections and icons.'
-          : 'The search included commands, draft names, templates, collections and icons.',
+          ? 'Searched commands, node names, templates, collections and icons.'
+          : 'Searched commands, draft names, templates, collections and icons.',
       },
     },
   );

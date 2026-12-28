@@ -21,7 +21,7 @@
         type="button"
         class="inspector-color__trigger"
         data-testid="inspector-color-picker"
-        :aria-label="`Choose ${lowerFirst(control.label || 'color')}`"
+        :aria-label="`Choose ${inSentence(control.label || 'color')}`"
         aria-haspopup="dialog"
         :aria-expanded="open ? 'true' : 'false'"
         :aria-controls="open ? ids.popup : undefined"
@@ -78,7 +78,7 @@
             :value="customValue"
             @input.stop
             @change.stop="choose($event.target.value)" />
-          Custom color
+          Custom Color
         </label>
         <button
           type="button"
@@ -105,7 +105,7 @@
   import { opaqueHex } from '@/builder/colors.js';
   import { DEFAULT_NETWORK_COLORS } from '@/builder/model.js';
   import { rowTarget } from '@/builder/roving.js';
-  import { lowerFirst } from '@/builder/text.js';
+  import { inSentence } from '@/builder/form-validator.js';
 
   // Names for the suggested colors, which a screen reader reads with each.
   const NAMES = {

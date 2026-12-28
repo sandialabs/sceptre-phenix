@@ -187,7 +187,7 @@ func decompress(kind, id string, compressed []byte, size int64) ([]byte, error) 
 
 	data, err := io.ReadAll(limited)
 	if err != nil {
-		return nil, newCorruptError(kind, id, "phenix cannot decompress the payload: "+err.Error())
+		return nil, newCorruptError(kind, id, "could not decompress the payload: "+err.Error())
 	}
 
 	if int64(len(data)) != size {
@@ -195,7 +195,7 @@ func decompress(kind, id string, compressed []byte, size int64) ([]byte, error) 
 	}
 
 	if err := reader.Close(); err != nil {
-		return nil, newCorruptError(kind, id, "phenix cannot decompress the payload: "+err.Error())
+		return nil, newCorruptError(kind, id, "could not decompress the payload: "+err.Error())
 	}
 
 	return data, nil

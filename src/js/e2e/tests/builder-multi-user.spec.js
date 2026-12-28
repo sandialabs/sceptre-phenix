@@ -159,7 +159,7 @@ test("a session the server ends logs out, and the Builder's data in this browser
   await page.route(snapshots, (route) => route.abort());
   await page.getByTestId('palette-switch').click();
   await expect(page.getByTestId('builder-save-state')).toContainText(
-    'Offline: 1 change kept on this device',
+    'Offline: 1 change kept in this browser',
   );
   expect(await records()).toBe(1);
 

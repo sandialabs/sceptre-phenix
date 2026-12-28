@@ -138,7 +138,7 @@ export function kindSelection(doc, key) {
     if (switches.length === 0) {
       return {
         selection: null,
-        message: 'No switch shows a network. There is nothing to select.',
+        message: 'Nothing to select: no switch shows a network.',
       };
     }
 
@@ -171,7 +171,7 @@ export function kindSelection(doc, key) {
         }
       : {
           selection: null,
-          message: 'No node is on a layer. There is nothing to select.',
+          message: 'Nothing to select: no node is on a layer.',
         };
   }
 

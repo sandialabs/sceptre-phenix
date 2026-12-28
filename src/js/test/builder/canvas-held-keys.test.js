@@ -277,6 +277,6 @@ describe('the store while a key is held', () => {
 
     expect(store.doc).toBe(doc);
     expect(store.keyGesture).toBeNull();
-    expect(store.error).toMatch(/read only/i);
+    expect(store.error).toMatch(/read-only/i);
   });
 });

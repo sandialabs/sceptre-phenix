@@ -475,7 +475,7 @@ describe('Auto-group name patterns', () => {
       'This pattern takes too long to match. Use a simpler one.',
     );
     expect(new PatternError('worker').message).toBe(
-      'The Builder could not check the pattern. Reload the page to try again.',
+      'Could not check the pattern. Reload the page to try again.',
     );
   });
 
@@ -654,7 +654,7 @@ describe('Auto-group in the store', () => {
     store.undo();
     store.readOnly = true;
     expect(await store.autoGroup('name')).toBeNull();
-    expect(store.error).toBe('This draft is read only.');
+    expect(store.error).toBe('This diagram is read-only.');
     expect(store.doc).toEqual(doc);
   });
   describe('by name pattern', () => {
@@ -758,7 +758,7 @@ describe('Auto-group in the store', () => {
         }),
       ).toEqual(
         refused(
-          'The Builder could not check the pattern. Reload the page to try again.',
+          'Could not check the pattern. Reload the page to try again.',
           false,
         ),
       );
@@ -771,7 +771,7 @@ describe('Auto-group in the store', () => {
         }),
       ).toEqual(
         refused(
-          'The Builder could not check the pattern. Reload the page to try again.',
+          'Could not check the pattern. Reload the page to try again.',
           false,
         ),
       );
@@ -837,7 +837,7 @@ describe('Auto-group in the store', () => {
       store.readOnly = true;
       expect(await store.autoGroupByPattern('^wtg')).toEqual({
         groups: null,
-        problem: 'This draft is read only.',
+        problem: 'This diagram is read-only.',
         invalid: false,
       });
       expect(store.doc).toEqual(doc);
@@ -875,7 +875,7 @@ describe('Auto-group in the store', () => {
       answer();
       expect(await late).toEqual({ groups: null, problem: '', invalid: false });
       expect(store.announcement).toBe(
-        'The diagram changed during Auto-group. Builder made no groups.',
+        'The diagram changed during Auto-group, so no groups were made.',
       );
       expect(
         store.doc.nodes.filter((node) => node.kind === 'group'),

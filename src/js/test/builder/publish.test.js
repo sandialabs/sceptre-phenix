@@ -77,9 +77,9 @@ describe('publish intent', () => {
     // No one can undo an update, so Publish asks first, naming what it
     // replaces, and its button says what it does.
     expect(overwriteConfirmation(intent)).toEqual({
-      title: 'Replace topology core and experiment exp?',
+      title: 'Replace Topology core and Experiment exp?',
       message:
-        'Publishing replaces the topology "core" and the experiment "exp" ' +
+        'This will replace the topology "core" and the experiment "exp" ' +
         'on the server with this diagram. You cannot undo this.',
       confirmLabel: 'Update topology and experiment',
     });
@@ -98,9 +98,8 @@ describe('publish intent', () => {
       intent: null,
       field: 'topologyName',
       error:
-        'A topology named "core" already exists. This diagram cannot update it. ' +
-        'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-        'Enter another name to create a new topology.',
+        'A topology named "core" already exists, and this draft cannot update it. ' +
+        'Import the topology to edit it, or enter another name to create a new topology.',
     });
     expect(
       buildPublishIntent(
@@ -115,9 +114,8 @@ describe('publish intent', () => {
       intent: null,
       field: 'experimentName',
       error:
-        'An experiment named "exp" already exists. This diagram cannot update it. ' +
-        'You did not import the diagram from it or publish the diagram to it. ' +
-        'Enter another name to create a new experiment.',
+        'An experiment named "exp" already exists, and this draft cannot update it. ' +
+        'Import the experiment to edit it, or enter another name to create a new experiment.',
     });
     // A topology with its legacy Builder diagram is refused for a draft not
     // imported from it, and updated by the one that was.
@@ -132,9 +130,8 @@ describe('publish intent', () => {
       intent: null,
       field: 'topologyName',
       error:
-        'A topology named "old" already exists. This diagram cannot update it. ' +
-        'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-        'Enter another name to create a new topology.',
+        'A topology named "old" already exists, and this draft cannot update it. ' +
+        'Import the topology to edit it, or enter another name to create a new topology.',
     });
     expect(
       buildPublishIntent(
@@ -232,8 +229,8 @@ describe('publish intent', () => {
     ).toEqual({
       intent: null,
       error:
-        'The scenario "gone" is not one of this diagram\'s scenarios. ' +
-        'Choose one of them, or No scenario.',
+        'The scenario "gone" is not in this diagram. ' +
+        'Choose one that is, or No scenario.',
       field: 'scenarioName',
     });
   });
@@ -266,13 +263,10 @@ describe('publish intent', () => {
   test('says publishing adds the topology to each listed scenario', () => {
     expect(scenarioStageHint([])).toBe('');
     expect(scenarioStageHint(['sc-a'])).toBe(
-      'Publishing adds this topology to the topology annotation of the ' +
-        'scenario sc-a. Experiments of the topology can then use it.',
+      'Publishing adds this topology to the topology annotation of scenario sc-a.',
     );
     expect(scenarioStageHint(['sc-a', 'sc-b', 'sc-c'])).toBe(
-      'Publishing adds this topology to the topology annotation of each of ' +
-        'the scenarios sc-a, sc-b and sc-c. Experiments of the topology ' +
-        'can then use it.',
+      'Publishing adds this topology to the topology annotation of scenarios sc-a, sc-b and sc-c.',
     );
   });
 
@@ -316,7 +310,7 @@ describe('publish intent', () => {
       'Enter a name for the topology.',
     );
     expect(configNameProblem('experiment', 'ALL')).toBe(
-      'The experiment name "ALL" is reserved: phenix uses it to mean every experiment. Enter another name.',
+      'The experiment name "ALL" is reserved: phēnix uses it to mean every experiment. Enter another name.',
     );
     expect(configNameProblem('topology', 'all')).toBe('');
     expect(configNameProblem('experiment', 'lab')).toBe('');
@@ -646,11 +640,11 @@ describe('which configs a draft may update', () => {
     for (const [code, reason] of [
       [
         'publish.topology.file-mismatch',
-        'Topology plant is not what its Builder file publishes. Thus this draft cannot update it.',
+        'Topology plant does not match its Builder file, so this draft cannot update it.',
       ],
       [
         'publish.topology.file-changed',
-        'Topology plant or its Builder file changed after Builder opened this draft from the file.',
+        'Topology plant or its Builder file changed after this draft was opened from the file.',
       ],
     ]) {
       expect(publishRefusal({ code, reason }, intent)).toEqual({
@@ -727,59 +721,69 @@ describe('which configs a draft may update', () => {
   });
 
   // The import says so when it could not read the legacy diagram: the
-  // server's sentence, as FromLegacyTopology words it, kept on the source.
-  test('a legacy Builder diagram the import could not read is removed, not replaced', () => {
-    const entries = [{ name: 'old', builder: 'builder-xml' }, { name: 'new' }];
-    const unread =
-      'The Builder could not read the legacy diagram of topology old ' +
+  // server's sentence, as FromLegacyTopology words it, kept on the source. A
+  // draft that an older server made has the second wording.
+  test.each([
+    'Could not read the legacy diagram of topology old ' +
+      '(the XML is not a legacy Builder diagram: its root element is <mxfile>, not <mxGraphModel>), ' +
+      'so its layout was not used and the nodes were placed automatically.',
+    'The Builder could not read the legacy diagram of topology old ' +
       '(the XML is not a legacy Builder diagram: its root element is <mxfile>, not <mxGraphModel>). ' +
-      'The Builder did not use its layout. The Builder placed the nodes automatically.';
-    const source = (warnings, name = 'old') => ({
-      kind: 'topology',
-      name,
-      warnings,
-    });
+      'The Builder did not use its layout. The Builder placed the nodes automatically.',
+  ])(
+    'a legacy Builder diagram the import could not read is removed, not replaced: %s',
+    (unread) => {
+      const entries = [
+        { name: 'old', builder: 'builder-xml' },
+        { name: 'new' },
+      ];
+      const source = (warnings, name = 'old') => ({
+        kind: 'topology',
+        name,
+        warnings,
+      });
 
-    expect(legacyDiagramUpdate('new', entries, source([unread]))).toBe('');
-    expect(legacyDiagramUpdate('old', ['old'], source([unread]))).toBe('');
-    expect(legacyDiagramUpdate('old', undefined, source([unread]))).toBe('');
+      expect(legacyDiagramUpdate('new', entries, source([unread]))).toBe('');
+      expect(legacyDiagramUpdate('old', ['old'], source([unread]))).toBe('');
+      expect(legacyDiagramUpdate('old', undefined, source([unread]))).toBe('');
 
-    expect(legacyDiagramUpdate('old', entries, source([unread]))).toBe(
-      'removed',
-    );
-    expect(
-      legacyDiagramUpdate(
-        'old',
-        entries,
-        source(['topology node at index 1 was skipped', unread]),
-      ),
-    ).toBe('removed');
+      expect(legacyDiagramUpdate('old', entries, source([unread]))).toBe(
+        'removed',
+      );
+      expect(
+        legacyDiagramUpdate(
+          'old',
+          entries,
+          source(['topology node at index 1 was skipped', unread]),
+        ),
+      ).toBe('removed');
 
-    // A diagram that was converted, with whatever warnings.
-    expect(legacyDiagramUpdate('old', entries)).toBe('replaced');
-    expect(legacyDiagramUpdate('old', entries, source(undefined))).toBe(
-      'replaced',
-    );
-    expect(
-      legacyDiagramUpdate(
-        'old',
-        entries,
-        source([
-          'The Builder did not import 1 line that was not a network link.',
-        ]),
-      ),
-    ).toBe('replaced');
-    // The warning of another topology's import says nothing of this one.
-    expect(legacyDiagramUpdate('old', entries, source([unread], 'new'))).toBe(
-      'replaced',
-    );
-    expect(
-      legacyDiagramUpdate('old', entries, {
-        kind: 'manual',
-        warnings: [unread],
-      }),
-    ).toBe('replaced');
-  });
+      // A diagram that was converted, with whatever warnings.
+      expect(legacyDiagramUpdate('old', entries)).toBe('replaced');
+      expect(legacyDiagramUpdate('old', entries, source(undefined))).toBe(
+        'replaced',
+      );
+      expect(
+        legacyDiagramUpdate(
+          'old',
+          entries,
+          source([
+            '1 line was not imported, because it was not a network connection.',
+          ]),
+        ),
+      ).toBe('replaced');
+      // The warning of another topology's import says nothing of this one.
+      expect(legacyDiagramUpdate('old', entries, source([unread], 'new'))).toBe(
+        'replaced',
+      );
+      expect(
+        legacyDiagramUpdate('old', entries, {
+          kind: 'manual',
+          warnings: [unread],
+        }),
+      ).toBe('replaced');
+    },
+  );
 
   test('the name hint promises an update only when there can be one', () => {
     expect(targetHint('topology', false, 'source')).toBe(
@@ -789,9 +793,8 @@ describe('which configs a draft may update', () => {
       'A topology with this name exists. Publishing updates it.',
     );
     expect(targetHint('topology', true, 'source')).toBe(
-      'A topology with this name already exists. This diagram cannot update it. ' +
-        'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-        'Enter another name to create a new topology.',
+      'A topology with this name already exists, and this draft cannot update it. ' +
+        'Import the topology to edit it, or enter another name to create a new topology.',
     );
     // An update of a topology that has a legacy Builder diagram says what
     // becomes of the diagram. A refusal, and a new topology, do not.
@@ -805,7 +808,7 @@ describe('which configs a draft may update', () => {
     // A diagram the import could not read is not in this one: it is removed.
     expect(targetHint('topology', true, '', 'removed')).toBe(
       'A topology with this name exists. Publishing updates it. ' +
-        'Builder could not read its legacy Builder diagram. Publishing removes it.',
+        'The import could not read its legacy Builder diagram, so publishing removes it.',
     );
     expect(targetHint('topology', true, 'source', 'removed')).toBe(
       targetHint('topology', true, 'source'),
@@ -823,7 +826,7 @@ describe('which configs a draft may update', () => {
       'An experiment with this name exists. Publishing updates it.',
     );
     expect(targetHint('experiment', true, 'source')).toMatch(
-      /^An experiment with this name already exists\. This diagram cannot update it\. .* Enter another name to create a new experiment\.$/,
+      /^An experiment with this name already exists, and this draft cannot update it\. .* enter another name to create a new experiment\.$/,
     );
   });
 });
@@ -1081,9 +1084,8 @@ describe('publish refusals', () => {
       publishRefusal(exists, { topology: { name: 'lab', action: 'create' } }),
     ).toEqual({
       message:
-        'A topology named "lab" already exists. This diagram cannot update it. ' +
-        'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-        'Enter another name to create a new topology.',
+        'A topology named "lab" already exists, and this draft cannot update it. ' +
+        'Import the topology to edit it, or enter another name to create a new topology.',
       field: 'topologyName',
     });
     expect(
@@ -1132,7 +1134,7 @@ describe('publish refusals', () => {
     expect(
       scenario(
         'publish.scenario.not-listed',
-        'Scenario lab is not one of the scenarios this draft lists.',
+        'Scenario lab is not in this diagram.',
         'lab',
       ).field,
     ).toBe('scenarioName');
@@ -1173,9 +1175,8 @@ describe('publish refusals', () => {
 
     expect(refusal({})).toEqual({
       message:
-        'A topology named "lab" already exists. This diagram cannot update it. ' +
-        'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-        'Enter another name to create a new topology.',
+        'A topology named "lab" already exists, and this draft cannot update it. ' +
+        'Import the topology to edit it, or enter another name to create a new topology.',
       field: 'topologyName',
     });
     // The draft imported from it may update it, which publishing again does.
@@ -1195,9 +1196,8 @@ describe('publish refusals', () => {
         publishRefusal({ code: 'publish.topology.not-source', reason }, intent),
       ).toEqual({
         message:
-          'A topology named "lab" already exists. This diagram cannot update it. ' +
-          'You did not import the diagram from it, open the diagram from its published diagram or publish the diagram to it. ' +
-          'Enter another name to create a new topology.',
+          'A topology named "lab" already exists, and this draft cannot update it. ' +
+          'Import the topology to edit it, or enter another name to create a new topology.',
         field: 'topologyName',
       });
     }
@@ -1212,9 +1212,8 @@ describe('publish refusals', () => {
       ),
     ).toEqual({
       message:
-        'An experiment named "lab" already exists. This diagram cannot update it. ' +
-        'You did not import the diagram from it or publish the diagram to it. ' +
-        'Enter another name to create a new experiment.',
+        'An experiment named "lab" already exists, and this draft cannot update it. ' +
+        'Import the experiment to edit it, or enter another name to create a new experiment.',
       field: 'experimentName',
     });
   });
@@ -1226,20 +1225,21 @@ describe('publish refusals', () => {
         {
           code: 'publish.blocked',
           reason:
-            'phenix cannot publish topology lab: interface "eth0" of device "web" has no VLAN',
+            'cannot publish topology lab: interface "eth0" of device "web" has no VLAN',
         },
         intent,
       ),
     ).toEqual({
       message:
-        'Phenix cannot publish topology lab: interface "eth0" of device "web" has no VLAN.',
+        'Cannot publish topology lab: interface "eth0" of device "web" has no VLAN.',
       field: 'topologyName',
     });
     expect(
       publishRefusal(
         {
           code: 'publish.experiment.running',
-          reason: 'phenix cannot update running experiment lab',
+          reason:
+            'cannot update running experiment lab. Stop it, then publish again',
         },
         intent,
       ).field,
@@ -1283,8 +1283,8 @@ describe('publish refusals', () => {
       ),
     ).toEqual({
       message:
-        'The topology "lab" changed after this diagram published it. Publishing would overwrite that change. ' +
-        'Import the topology again to edit it as it is now, or enter another name to create a new topology.',
+        'The topology "lab" changed after this draft published it, so publishing would overwrite that change. ' +
+        'Import the topology again to edit it, or enter another name to create a new topology.',
       field: 'topologyName',
       changed: 'topology/lab',
     });
@@ -1306,8 +1306,8 @@ describe('publish refusals', () => {
     expect(updateBlocker('experiment', 'lab', entries, draft)).toBe('changed');
     expect(updateBlocker('topology', 'lab', entries, draft)).toBe('source');
     expect(targetHint('experiment', true, 'changed')).toBe(
-      'An experiment with this name changed after this diagram published it. Publishing would overwrite that change. ' +
-        'Import the experiment again to edit it as it is now, or enter another name to create a new experiment.',
+      'An experiment with this name changed after this draft published it, so publishing would overwrite that change. ' +
+        'Import the experiment again to edit it, or enter another name to create a new experiment.',
     );
   });
 
@@ -1317,7 +1317,7 @@ describe('publish refusals', () => {
         {
           code: 'publish.experiment.reserved',
           reason:
-            'Experiment all is reserved: phenix uses it to mean every experiment.',
+            'Experiment all is reserved: phēnix uses it to mean every experiment.',
         },
         { ...intent, experiment: { name: 'all', action: 'create' } },
       ).field,
@@ -1364,7 +1364,7 @@ describe('publish result', () => {
   test('describes success, partial failure and failure differently', () => {
     expect(describePublishResult({ ok: true })).toMatch(/succeeded/i);
     expect(describePublishResult({ ok: false, partial: true })).toMatch(
-      /publish wrote some configs/i,
+      /it wrote some configs/i,
     );
     expect(describePublishResult({ ok: false, partial: false })).toMatch(
       /it wrote no configs/i,
@@ -1376,7 +1376,7 @@ describe('publish result', () => {
     expect(
       describePublishResult({ ok: false, partial: true, retry: true }),
     ).toBe(
-      'Published with failures. Publish wrote some configs. The list below shows the failed stages. Publish again with the same choices to finish. The server skips the steps that are already done.',
+      'Publish finished with failures. It wrote some configs. Publish again with the same choices to finish. The server skips the stages that are already done.',
     );
     expect(
       describePublishResult({ ok: false, partial: true, retry: false }),
@@ -1437,7 +1437,7 @@ describe('what publishing changes', () => {
     expect(
       configChangeText('Topology', { name: 'riverside', action: 'unchanged' }),
     ).toBe(
-      'Topology config riverside is unchanged: it already holds this diagram',
+      'Topology config riverside is unchanged: it already matches this diagram',
     );
   });
 
@@ -1450,7 +1450,7 @@ describe('what publishing changes', () => {
       'Removes included topology plant-a',
       'Adds included topology plant-b',
       'Keeps included topology plant-c',
-      'Adds topology riverside to Scenario water-ops',
+      'Adds topology riverside to scenario water-ops',
       'Scenario drill already names topology riverside',
       'Disk image ubuntu.qc2 is new (web-1 and web-2 use it), but the server does not have it',
       'Disk image centos.qc2 is still in use (a, b, c, d, e and 2 more use it), and the server has it',
@@ -1482,7 +1482,7 @@ describe('what publishing changes', () => {
       'Adds included topology a',
     );
     expect(scenarioChangeText({ name: 's', change: 'annotate' }, 't')).toBe(
-      'Adds topology t to Scenario s',
+      'Adds topology t to scenario s',
     );
     expect(
       aliasChangeText({ name: 'ot', from: null, to: 0, change: 'added' }),
@@ -1498,10 +1498,10 @@ describe('what publishing changes', () => {
       ]),
     ).toEqual([
       ['configs', 'Configs', 2],
-      ['includes', 'Included topologies', 3],
+      ['includes', 'Included Topologies', 3],
       ['scenarios', 'Scenarios', 2],
-      ['images', 'Disk images', 3],
-      ['aliases', 'VLAN aliases', 4],
+      ['images', 'Disk Images', 3],
+      ['aliases', 'VLAN Aliases', 4],
     ]);
 
     const topologyOnly = {
@@ -1518,7 +1518,7 @@ describe('what publishing changes', () => {
         key: 'configs',
         title: 'Configs',
         lines: [
-          'Topology config riverside is unchanged: it already holds this diagram',
+          'Topology config riverside is unchanged: it already matches this diagram',
         ],
       },
     ]);
@@ -1540,7 +1540,7 @@ describe('what publishing changes', () => {
       }),
     ).toBe(
       'What publishing changes: Creates Topology config riverside. ' +
-        'Nothing outside the Topology changes.',
+        'Nothing else changes.',
     );
   });
 

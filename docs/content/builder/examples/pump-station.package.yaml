@@ -1,7 +1,7 @@
 # A Builder package of the Pump station diagram, as the Download dialog saves
 # it with Scenario configs and Disk-image requirements ticked: the diagram,
 # the Scenario config it names, and the list of what it needs on a phenix
-# server. Upload it in the Builder to see which of those the server has.
+# server. Upload it in Builder to see which of those the server has.
 $schema: https://phenix.sandia.gov/schemas/builder/package/v1
 document:
   $schema: https://phenix.sandia.gov/schemas/builder/v1

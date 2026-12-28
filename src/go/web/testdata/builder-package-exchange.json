@@ -49,7 +49,7 @@
       {
         "code": "package.config.unreadable",
         "severity": "warning",
-        "message": "Scenario config riverside-ops does not exist on this server, or your role cannot read it. The package names it but does not carry it."
+        "message": "Scenario config riverside-ops does not exist on this server, or your role cannot read it, so the package does not carry it."
       }
     ]
   }

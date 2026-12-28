@@ -45,7 +45,7 @@ describe('the filter of a tab of cards', () => {
     const field = get(wrapper, 'drafts-filter-drafts');
 
     expect(wrapper.get('label[for="drafts-filter-drafts"]').text()).toBe(
-      'Filter drafts',
+      'Filter Drafts',
     );
     expect(get(wrapper, 'drafts-tab-drafts').text()).toBe('Drafts (3)');
 

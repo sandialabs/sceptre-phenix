@@ -295,13 +295,27 @@ describe('the layer set library in the store', () => {
     expect(api.listLayerSets).toHaveBeenCalledTimes(6);
   });
 
+  // A reopened editor got the old version again, so each save was refused.
+  test('a stale save reads the library again for the next edit, and still fails', async () => {
+    await store.fetchLayerSets();
+
+    const stale = httpError(412, 'layerset.stale');
+    const newer = { ...PLANT, version: 3, etag: '"3"' };
+
+    api.updateLayerSet.mockRejectedValueOnce(stale);
+    api.listLayerSets.mockResolvedValueOnce(library([PURDUE, newer]));
+
+    await expect(store.saveLayerSet('plant', PLANT, '"2"')).rejects.toBe(stale);
+    expect(store.findLayerSet('plant').etag).toBe('"3"');
+  });
+
   test('a delete or a default choice that the library changed under reads it again, and says so', async () => {
     await store.fetchLayerSets();
     api.deleteLayerSet.mockRejectedValue(httpError(412, 'layerset.stale'));
     api.setDefaultLayerSet.mockRejectedValue(httpError(412, 'layerset.stale'));
 
     const changed =
-      'Someone changed it after the Builder read the list. The list now shows it as it is. Check it, and then try again.';
+      'Someone changed it after the list loaded. Check the updated list, then try again.';
 
     for (const [action, sent] of [
       [() => store.deleteLayerSet('plant'), 'delete Plant'],
@@ -361,7 +375,7 @@ describe('the layer set library in the store', () => {
       {
         item: OFFICE,
         reason:
-          'Someone changed it after the Builder read the list. The list now shows it as it is. Check it, and then try again.',
+          'Someone changed it after the list loaded. Check the updated list, then try again.',
       },
     ]);
     // Once after the 412, and once at the end.
@@ -395,7 +409,9 @@ describe('the layer set library in the store', () => {
         httpError(412, 'layerset.stale'),
         'save the layer set',
       ),
-    ).toMatch(/^Could not save the layer set\. Someone changed the layer set/);
+    ).toMatch(
+      /^Could not save the layer set\. The layer set changed on the server\./,
+    );
     expect(
       store.describeLayerSetError(new LayerSetError('No.'), 'save it'),
     ).toBe('Could not save it. No.');
@@ -559,7 +575,9 @@ describe('the open diagram’s copy of a layer set', () => {
     expect(
       store.setLayerSetOptions({ matchConflict: 'lowest' }),
     ).not.toBeNull();
-    expect(announced.at(-1)).toBe('Matched nodes go to the lowest layer ID');
+    expect(announced.at(-1)).toBe(
+      'Set the match conflict rule to lowest layer ID',
+    );
     expect(store.setLayerSetOptions({ matchConflict: 'lowest' })).toBeNull();
 
     // An update copies the set again, over the changes.
@@ -570,7 +588,7 @@ describe('the open diagram’s copy of a layer set', () => {
   test('is unlinked in one step, and keeps its layers', () => {
     store.applyLayerSet('plant');
     expect(store.unlinkLayerSet()).not.toBeNull();
-    expect(announced.at(-1)).toBe('Removed the link to layer set Plant');
+    expect(announced.at(-1)).toBe('Unlinked the layers from layer set Plant');
     expect(store.layerSetLink.status).toBe('unlinked');
     expect(store.doc.layers).toHaveLength(2);
     expect(store.unlinkLayerSet()).toBeNull();
@@ -625,6 +643,16 @@ describe('the open diagram’s copy of a layer set', () => {
 
     await expect(store.saveToLayerSet()).rejects.toThrow(/newer version/);
     expect(api.updateLayerSet).not.toHaveBeenCalled();
+  });
+
+  test('a save that the server refuses as stale says to update from the set', async () => {
+    store.applyLayerSet('plant');
+    store.commit(setLayers(store.doc, [{ id: 2, label: 'Two' }]), 'Layers');
+    api.updateLayerSet.mockRejectedValueOnce(httpError(412, 'layerset.stale'));
+
+    await expect(store.saveToLayerSet()).rejects.toThrow(
+      'The layer set has a newer version. Update from the layer set first.',
+    );
   });
 
   test('cannot save to no set, or to a built-in set', async () => {

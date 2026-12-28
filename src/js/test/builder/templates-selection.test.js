@@ -109,7 +109,7 @@ describe('the library’s cards', () => {
     expect(
       document.getElementById(confirm.attributes('aria-labelledby'))
         .textContent,
-    ).toBe('Delete 4 templates?');
+    ).toBe('Delete 4 Templates?');
     expect(confirm.attributes('role')).toBe('alertdialog');
 
     await wrapper.get('[data-testid="confirm-cancel"]').trigger('click');
@@ -145,7 +145,7 @@ describe('the filter of the Node Templates tab', () => {
     const field = wrapper.get('[data-testid="templates-filter"]');
 
     expect(wrapper.get('label[for="templates-filter"]').text()).toBe(
-      'Filter templates',
+      'Filter Templates',
     );
     expect(field.attributes('aria-describedby')).toBe('templates-filter-count');
 

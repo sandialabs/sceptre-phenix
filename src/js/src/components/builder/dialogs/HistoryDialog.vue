@@ -179,9 +179,8 @@
           v-if="listed && store.serverHistory.some(automatic)"
           class="builder-hint"
           data-testid="history-automatic-hint">
-          Automatic: the Builder saved changes that you did not apply in the
-          Inspector. It saved them before you left, published or downloaded the
-          diagram.
+          Automatic: changes that you did not apply in the Inspector, saved
+          before you left, published or downloaded the diagram.
         </p>
         <div v-if="listed" class="builder-history__comparing">
           <builder-busy-button
@@ -193,7 +192,7 @@
             Compare
           </builder-busy-button>
           <p id="history-compare-hint" class="builder-hint">
-            Tick two snapshots to see what changed between them.
+            Select two snapshots to see what changed between them.
           </p>
         </div>
         <div
@@ -268,8 +267,8 @@
     <builder-confirm
       v-if="confirming"
       id="history-confirm"
-      title="Delete snapshot?"
-      :message="`This removes ${confirming.name} from the draft history. You cannot undo this.`"
+      title="Delete Snapshot?"
+      :message="`This will delete ${confirming.name} from the draft history. You cannot undo this.`"
       confirm-label="Delete snapshot"
       @confirm="confirmDelete"
       @cancel="confirming = null" />
@@ -310,7 +309,7 @@
 
   const CURRENT_NOTE = 'You cannot delete the current snapshot';
   // Restoring it would change nothing.
-  const CURRENT_RESTORE_NOTE = 'This is the current version';
+  const CURRENT_RESTORE_NOTE = 'This is the current snapshot';
 
   // Read before the first render, so the dialog opens loading rather than
   // showing the list it had last time. A published diagram shown read only,
@@ -372,7 +371,7 @@
 
     const listing = listed.value
       ? `${count(store.serverHistory.length, 'snapshot')}, newest first.`
-      : 'The server holds no snapshots for this draft yet.';
+      : 'This draft has no snapshots yet.';
 
     return deleted.value ? `${deleted.value} ${listing}` : listing;
   });
@@ -380,7 +379,7 @@
   // What a snapshot changed. The first one has no summary: it is the draft
   // as created.
   function changeName(entry, index) {
-    return entry.summary || (index === 0 ? 'Draft created' : 'Saved version');
+    return entry.summary || (index === 0 ? 'Draft created' : 'Saved snapshot');
   }
 
   // Snapshots are named by their change and time, never by their id: two

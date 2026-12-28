@@ -165,21 +165,21 @@ describe('newerNotice', () => {
     expect(
       newerNotice({ count: 2, newest: LIST[2] }, { me: 'alice', time }),
     ).toBe(
-      'Your next change removes 2 newer snapshots (latest by bob, at 2026-10-26T09:10:00Z).',
+      'Your next change deletes 2 newer snapshots (latest by bob, at 2026-10-26T09:10:00Z).',
     );
     expect(
       newerNotice({ count: 1, newest: LIST[1] }, { me: 'alice', time }),
     ).toBe(
-      'Your next change removes 1 newer snapshot (latest by you, at 2026-10-26T09:05:00Z).',
+      'Your next change deletes 1 newer snapshot (latest by you, at 2026-10-26T09:05:00Z).',
     );
   });
 
   test('says only the count when the newest is not known', () => {
     expect(newerNotice({ count: 3, newest: null })).toBe(
-      'Your next change removes 3 newer snapshots.',
+      'Your next change deletes 3 newer snapshots.',
     );
     expect(newerNotice({ count: 1, newest: { id: 's9' } })).toBe(
-      'Your next change removes 1 newer snapshot.',
+      'Your next change deletes 1 newer snapshot.',
     );
   });
 
@@ -190,7 +190,7 @@ describe('newerNotice', () => {
         { time },
       ),
     ).toBe(
-      'Your next change removes 1 newer snapshot. The latest is saved as draft Pump station (copy).',
+      'Your next change deletes 1 newer snapshot. The latest is saved as draft Pump station (copy).',
     );
   });
 });
@@ -198,10 +198,10 @@ describe('newerNotice', () => {
 describe('restoreNote', () => {
   test('counts the snapshots after the one restored', () => {
     expect(restoreNote(0, 3)).toBe(
-      'Your next change after this restore removes 2 newer snapshots',
+      'Your next change after this restore deletes 2 newer snapshots',
     );
     expect(restoreNote(1, 3)).toBe(
-      'Your next change after this restore removes 1 newer snapshot',
+      'Your next change after this restore deletes 1 newer snapshot',
     );
     expect(restoreNote(2, 3)).toBe('');
   });
