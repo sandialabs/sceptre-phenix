@@ -582,7 +582,7 @@ test('builder/drafts-create-buttons', async ({ page, docs }) => {
   );
 });
 
-for (const action of ['open', 'duplicate', 'delete']) {
+for (const action of ['duplicate', 'delete']) {
   test(`builder/drafts-card-${action}`, async ({ page, docs }) => {
     const id = (await openLanding(docs))['Metro Campus'];
     await frame(page.getByTestId(`draft-${action}-${id}`));
@@ -597,12 +597,6 @@ test('builder/published-diagrams', async ({ page, docs }) => {
 
 test('builder/drafts-layers-tab', async ({ page, docs }) => {
   await openLanding(docs, 'layers');
-  await shootPage(page);
-});
-
-test('builder/icons-tab', async ({ page, docs }) => {
-  await openLanding(docs, 'icons');
-  await page.locator('#icons-tab-show').selectOption('server');
   await shootPage(page);
 });
 
@@ -1373,14 +1367,6 @@ test('builder/node-editor', async ({ page, docs }) => {
   await shootDialog(page);
 });
 
-test('builder/node-editor-collapsed', async ({ page, docs }) => {
-  await openWater(docs);
-  await docs.select('edge-rtr');
-  await page.getByTestId('inspector-node-editor').click();
-  await page.getByTestId('node-editor-collapse-all').click();
-  await shootDialog(page);
-});
-
 test('builder/node-editor-search', async ({ page, docs }) => {
   await openWater(docs);
   await docs.select('edge-rtr');
@@ -1461,13 +1447,6 @@ test('builder/scenario-yaml-edit', async ({ page, docs }) => {
   await openScenarios(docs);
   await page.getByTestId('scenario-edit-riverside-ntp').click();
   await expect(page.getByTestId('scenario-editor-text')).toHaveValue(/apps/);
-  await shootDialog(page);
-});
-
-test('builder/scenario-yaml-view', async ({ page, docs }) => {
-  await openScenarios(docs);
-  await page.getByTestId('scenario-view-riverside-water').click();
-  await expect(page.getByTestId('scenario-editor-view')).toContainText('apps');
   await shootDialog(page);
 });
 
@@ -1680,13 +1659,6 @@ test('builder/template-import', async ({ page }) => {
 
 // --- icons ----------------------------------------------------------------------
 
-test('builder/icon-preview', async ({ page, docs }) => {
-  await openLanding(docs, 'icons');
-  await page.locator('#icons-tab-show').selectOption('server');
-  await page.getByTestId('icon-preview-pump').click();
-  await shootDialog(page);
-});
-
 async function openCustomIcons(docs, document) {
   const { page } = docs;
   await storeIcons(docs);
@@ -1699,20 +1671,5 @@ async function openCustomIcons(docs, document) {
 
 test('builder/custom-icons-dialog', async ({ page, docs }) => {
   await openCustomIcons(docs, diagram('riverside-water'));
-  await shootDialog(page);
-});
-
-test('builder/icons-selected', async ({ page, docs }) => {
-  await tall(page, 1200);
-  const document = diagram('riverside-water');
-  document.icons = {
-    gauge: { data: await iconData(page, '#0891b2') },
-    tank: { data: await iconData(page, '#65a30d') },
-  };
-  await openCustomIcons(docs, document);
-  for (const select of await page.getByTestId('icon-select').all()) {
-    await select.check();
-  }
-  await unfocus(page);
   await shootDialog(page);
 });
