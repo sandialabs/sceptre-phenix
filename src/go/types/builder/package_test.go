@@ -535,6 +535,12 @@ func TestDecodePackageGivesDocumentIssuesTheirCodes(t *testing.T) {
 			code:     builder.CodePackageDocumentInvalid,
 			path:     "document",
 		},
+		{
+			name:     "a field without a name",
+			document: map[string]any{"": true},
+			code:     builder.CodeDocumentFieldUnknown,
+			path:     "document",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			value := packageValue(t, samplePackage(t))
@@ -589,10 +595,16 @@ func TestNewPackageListsTemplatesAndEmptyLists(t *testing.T) {
 	hmi.ID, hmi.Name, hmi.Device.Icon = idTemplate2, "HMI", ""
 	document.Templates = []builder.Template{plc, hmi}
 
-	pkg := builder.NewPackage(document, builder.PackageContents{})
+	pkg := builder.NewPackage(document, builder.PackageContents{
+		Scenarios: map[string]builder.PackageConfig{}, CarryScenarios: true,
+	})
 
 	if err := pkg.Validate(); err != nil {
 		t.Errorf("Validate() = %v, want nil", err)
+	}
+
+	if pkg.Scenarios != nil {
+		t.Errorf("NewPackage() carries scenarios %v, want none", pkg.Scenarios)
 	}
 
 	requirements := packageValue(t, pkg)["requirements"].(map[string]any)
@@ -606,6 +618,34 @@ func TestNewPackageListsTemplatesAndEmptyLists(t *testing.T) {
 		if diff := cmp.Diff(want, requirements[key]); diff != "" {
 			t.Errorf("encoded package requirements.%s mismatch (-want +got):\n%s", key, diff)
 		}
+	}
+}
+
+// TestNewPackageNamesTheUsersOfAnImage lists an image one time for all the devices that boot from
+// it, and one that only a node without a hostname uses with no user.
+func TestNewPackageNamesTheUsersOfAnImage(t *testing.T) {
+	node := func(hostname, image string) any {
+		return map[string]any{
+			"general":  map[string]any{"hostname": hostname},
+			"hardware": map[string]any{"drives": []any{map[string]any{"image": image}}},
+		}
+	}
+
+	topology := packageTopology("pkg-shared")
+	topology.Spec["nodes"] = []any{node("spare-rtu", "bennu.qc2"), node("", "bennu.qc2"), node("", "bare.qc2")}
+
+	pkg := builder.NewPackage(packageDocument(t), builder.PackageContents{
+		Topologies: map[string]builder.PackageConfig{"pkg-shared": topology}, Images: true,
+	})
+
+	want := []builder.PackageImage{
+		{Name: "bare.qc2", UsedBy: []string{}},
+		{Name: "bennu.qc2", UsedBy: []string{"rtu-01", "spare-rtu"}},
+		{Name: "minirouter.qc2", UsedBy: []string{"station-rtr"}},
+		{Name: "windows10.qc2", UsedBy: []string{"eng-ws-01"}},
+	}
+	if diff := cmp.Diff(want, pkg.Requirements.Images); diff != "" {
+		t.Errorf("NewPackage() requirements.images mismatch (-want +got):\n%s", diff)
 	}
 }
 

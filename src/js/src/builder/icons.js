@@ -288,7 +288,7 @@ function isIconImage(data) {
  * The icon that a name names: a document's copy, or else the library's icon. A
  * library icon whose image is not read yet has `pending` and no data.
  */
-export function resolveIcon(name, icons, library = null) {
+export function resolveIcon(name, icons, library) {
   if (!isIconName(name)) {
     return null;
   }
@@ -336,7 +336,7 @@ export function iconSrc(name, icons, library = null) {
 export function indexIcons(icons) {
   const index = new Map();
 
-  for (const icon of icons || []) {
+  for (const icon of icons) {
     if (!isIconName(icon?.name)) {
       continue;
     }
@@ -664,7 +664,7 @@ export function iconNameFromFile(fileName) {
  * in its own proportions. A bitmap is never enlarged. A vector image is drawn
  * as large as an icon can be.
  */
-export function iconCanvasSize(width, height, vector = false) {
+export function iconCanvasSize(width, height, vector) {
   const from = {
     width: width > 0 ? width : MAX_ICON_PIXELS,
     height: height > 0 ? height : MAX_ICON_PIXELS,
@@ -736,7 +736,7 @@ export async function rasterizeIcon(file, deps = {}) {
   }
 
   const vector =
-    file.type === SVG_TYPE || (!file.type && /\.svg$/i.test(file.name || ''));
+    file.type === SVG_TYPE || (!file.type && /\.svg$/i.test(file.name));
   // The browser reads a file with no type as an image by its content, except
   // an SVG, which it identifies only by its type.
   const source =

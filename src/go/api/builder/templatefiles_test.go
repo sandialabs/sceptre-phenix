@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"phenix/store/recordtest/memrecord"
 	"phenix/types/builder"
 	"phenix/util/plog/plogtest"
+	"phenix/util/testenv"
 )
 
 // templateFileText returns a template file of one collection with a template of
@@ -168,7 +170,8 @@ func TestLoadServerTemplates(t *testing.T) {
 	}
 
 	// A directory and a pipe are not regular files.
-	if diff := cmp.Diff([]string{notRegular, notRegular}, []string{problems[2].Reason, problems[3].Reason}); diff != "" {
+	want := []string{errNotRegular.Error(), errNotRegular.Error()}
+	if diff := cmp.Diff(want, []string{problems[2].Reason, problems[3].Reason}); diff != "" {
 		t.Errorf("LoadServerTemplates reasons for e-directory.yaml and f-pipe.yaml mismatch (-want +got):\n%s", diff)
 	}
 
@@ -191,12 +194,12 @@ func TestLoadServerTemplates(t *testing.T) {
 		t.Fatalf("ServerCollections() = %+v, want the two good files", collections)
 	}
 
-	want := []ServerCollection{
+	wantCollections := []ServerCollection{
 		{Name: "NLR Node Templates", File: "a-nlr.json"},
 		{Name: "Sandia Node Templates", Description: "read by a test", File: "b-sandia.yml"},
 	}
 
-	if diff := cmp.Diff(want, collections, cmpopts.IgnoreFields(ServerCollection{}, "ID", "Templates")); diff != "" {
+	if diff := cmp.Diff(wantCollections, collections, cmpopts.IgnoreFields(ServerCollection{}, "ID", "Templates")); diff != "" {
 		t.Errorf("ServerCollections() mismatch (-want +got):\n%s", diff)
 	}
 
@@ -535,8 +538,54 @@ func TestLoadServerTemplatesWhenTheDirectoryIsAFile(t *testing.T) {
 	}
 }
 
+// TestReadTemplateDirectoryThatCannotBeListed reads a directory that the server
+// may open and not search. That is an error, and not a directory of no files.
+func TestReadTemplateDirectoryThatCannotBeListed(t *testing.T) {
+	if os.Geteuid() == 0 {
+		testenv.Skipf(t, "the superuser searches every directory")
+	}
+
+	directory := t.TempDir()
+	writeTemplateFile(t, directory, "plant.yaml", templateFileText("Plant", "", nil, "PLC"))
+
+	if err := os.Chmod(directory, 0o400); err != nil {
+		t.Fatalf("changing the mode of the directory: %v", err)
+	}
+
+	t.Cleanup(func() { _ = os.Chmod(directory, 0o700) })
+
+	if found, err := ReadTemplateDirectory(directory); found != nil || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("ReadTemplateDirectory(directory of mode 0400) = %+v, %v; want nothing and fs.ErrPermission", found, err)
+	}
+}
+
+// TestAddServerIconsSkipsAnImageThatIsNone adds the icons of a file of which
+// one is not a PNG: it is logged, and the other is added.
+func TestAddServerIconsSkipsAnImageThatIsNone(t *testing.T) {
+	h := newHarness(t)
+	logs := plogtest.Capture(t)
+
+	h.service.addServerIcons(t.Context(), &TemplateDirectory{
+		Collections: []ServerCollection{{File: "one.yaml"}},
+		Icons: []map[string]builder.Icon{{
+			"bad": {Data: "not base64"}, "good": {Data: base64.StdEncoding.EncodeToString(iconPixel(t, 1))},
+		}},
+	})
+
+	if diff := cmp.Diff([]string{"good"}, iconNames(t, h)); diff != "" {
+		t.Errorf("icons after addServerIcons mismatch (-want +got):\n%s", diff)
+	}
+
+	records := logs.Records(t, plogtest.Message("builder template file icon cannot be added to the icon library"))
+
+	want := []map[string]string{{"level": "WARN", "file": "one.yaml", "icon": "bad"}}
+	if diff := cmp.Diff(want, logFields(records, "level", "file", "icon")); diff != "" {
+		t.Errorf("log of the icon that is none mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // TestReadTemplateDirectorySizeLimit reads a file at the size limit, and
-// skips a file one byte past it without reading it.
+// skips a file one byte past it.
 func TestReadTemplateDirectorySizeLimit(t *testing.T) {
 	directory := t.TempDir()
 	text := templateFileText("At the limit", "", nil, "PLC") + "#"

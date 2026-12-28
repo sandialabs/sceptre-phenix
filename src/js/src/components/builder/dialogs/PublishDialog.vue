@@ -604,7 +604,7 @@
   watch(() => store.etag, schedulePreview);
 
   const topologyExists = computed(() =>
-    (store.sources.topologies || []).some(
+    store.sources.topologies.some(
       (entry) =>
         (typeof entry === 'string' ? entry : entry?.name) ===
         form.topologyName.trim(),
@@ -612,7 +612,7 @@
   );
 
   const experimentExists = computed(() =>
-    (store.sources.experiments || []).some(
+    store.sources.experiments.some(
       (entry) =>
         (typeof entry === 'string' ? entry : entry?.name) ===
         form.experimentName.trim(),
@@ -921,7 +921,7 @@
       // exists after all. The list is read again, so the form now says so.
       // Changes the server does not hold (a conflict, a save that failed)
       // are settled in the editor, which the drafts page says how to reach.
-      const reason = store.error || 'Could not publish the diagram.';
+      const reason = store.error;
 
       fail(
         props.landing && notSaved() ? `${reason} ${OPEN_TO_RESOLVE}` : reason,

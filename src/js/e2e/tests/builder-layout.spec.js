@@ -908,6 +908,44 @@ test(
       expect.soft(await canvasWidth(), 'canvas width again').toBe(wide);
     });
 
+    await test.step('after a reload, a hidden column shown beside a widened Inspector gets its room from it', async () => {
+      const start = page.locator('#builder-pane-start');
+      const end = page.locator('#builder-pane-end');
+      const box = async (locator) => {
+        const { x, width } = await locator.boundingBox();
+
+        return { left: x, right: x + width, width };
+      };
+      const before = await box(start);
+
+      await page.getByTestId('pane-hide-start').click();
+      await expect(start).toBeHidden();
+      await builder.openDraft(draft);
+      await expect(start).toBeHidden();
+      await page.getByTestId('pane-toggle-end').click();
+      const widened = await box(end);
+
+      await page.getByTestId('pane-hide-start').click();
+      await expect(start).toBeVisible();
+      const [shown, canvas, inspector] = [
+        await box(start),
+        await box(builder.canvas),
+        await box(end),
+      ];
+
+      expect.soft(shown.width).toBeCloseTo(before.width, 0);
+      expect.soft(inspector.width).toBeLessThan(widened.width);
+      // Side by side in the window, with the canvas at its least width.
+      expect.soft(shown.left).toBeGreaterThanOrEqual(0);
+      expect.soft(canvas.left).toBeGreaterThanOrEqual(shown.right);
+      expect.soft(canvas.width).toBeGreaterThanOrEqual(319);
+      expect.soft(inspector.left).toBeGreaterThanOrEqual(canvas.right);
+      expect.soft(inspector.right).toBeLessThanOrEqual(1440);
+      await expect
+        .soft(page.getByTestId('pane-toggle-end'))
+        .toHaveAttribute('aria-pressed', 'true');
+    });
+
     expectNoFatal(issues);
   },
 );

@@ -1,7 +1,7 @@
 // Devices from included topologies (device.includedFrom): shown, moved, and
 // otherwise left as their own topology defines them.
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
 // The server lists every draft.
@@ -470,6 +470,18 @@ describe('store', () => {
     expect(store.announcement).toBe(store.notice.text);
   });
 
+  test('deleting only read-only items counts them, and says why for the first', () => {
+    const before = store.doc;
+
+    expect(
+      store.remove({ nodes: [fixture.bravo.id, fixture.sw.id], edges: [] }),
+    ).toBe(false);
+    expect(store.doc).toBe(before);
+    expect(store.announcement).toMatch(
+      /^Nothing deleted: the 2 selected items are read-only here\. ./,
+    );
+  });
+
   test('deleting everything keeps what is read only, and says so', () => {
     store.selectAll();
     store.removeSelection();
@@ -561,6 +573,9 @@ describe('Combine included nodes into a new draft', () => {
     }));
   });
 
+  // A retry that outlives its test would send a save in a later one.
+  afterEach(() => store.autosave?.dispose());
+
   test('makes a draft linked to no config, named so that no stored topology has the name', async () => {
     const open = store.doc;
     const created = await store.combineIncluded();
@@ -638,6 +653,30 @@ describe('Combine included nodes into a new draft', () => {
     );
   });
 
+  test('names the draft of a diagram with no usable name', async () => {
+    store.sources = { ...store.sources, topologies: ['diagram-combined'] };
+    store.setInfo({ name: '' });
+    await store.combineIncluded();
+
+    expect(api.createDraft.mock.calls[0][0].title).toBe('diagram-combined-2');
+    expect(store.announcement).toMatch(
+      / Draft Untitled diagram is unchanged\. /,
+    );
+  });
+
+  test('a diagram with errors is not combined, and stays open', async () => {
+    store.updateNetwork(store.addNode({ kind: 'switch' }).switch.networkId, {
+      name: '',
+    });
+
+    const before = store.doc;
+
+    await expect(store.combineIncluded()).resolves.toBeNull();
+    expect(store.error).not.toBe('');
+    expect(store.doc).toBe(before);
+    expect(api.createDraft).not.toHaveBeenCalled();
+  });
+
   test('a draft that cannot be made is reported, and nothing says it was', async () => {
     api.createDraft.mockRejectedValueOnce({
       response: { status: 403, data: { message: 'forbidden' } },
@@ -646,6 +685,20 @@ describe('Combine included nodes into a new draft', () => {
     await expect(store.combineIncluded()).resolves.toBeNull();
     expect(store.error).toMatch(/^Could not create the draft\./);
     expect(store.announcement).not.toMatch(/^Combined/);
+  });
+
+  // A refused Combine closed the open draft.
+  test('a draft that cannot be made leaves the open draft open', async () => {
+    api.createDraft.mockRejectedValueOnce({
+      response: { status: 500, data: { message: 'disk full' } },
+    });
+    store.draftId = 'd1';
+
+    const before = store.doc;
+
+    await expect(store.combineIncluded()).resolves.toBeNull();
+    expect(store.draftId).toBe('d1');
+    expect(store.doc).toBe(before);
   });
 });
 

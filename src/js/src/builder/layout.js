@@ -40,7 +40,7 @@ function withRoute(edge, route) {
  * because the new positions would leave it behind.
  */
 export function withGeometry(doc, { positions, sizes = {}, routes = {} }) {
-  const nodes = (doc.nodes || []).map((node) => {
+  const nodes = doc.nodes.map((node) => {
     if (!positions[node.id]) {
       return node;
     }
@@ -53,7 +53,7 @@ export function withGeometry(doc, { positions, sizes = {}, routes = {} }) {
 
     return laid;
   });
-  const edges = (doc.edges || []).map((edge) =>
+  const edges = doc.edges.map((edge) =>
     withRoute(edge, cleanRoute(routes?.[edge.id])),
   );
 
@@ -94,10 +94,10 @@ function sameGeometry(a, b) {
  * restoreGeometry.
  */
 function changedGeometry(before, after) {
-  const laid = new Map((after.nodes || []).map((node) => [node.id, node]));
+  const laid = new Map(after.nodes.map((node) => [node.id, node]));
   const geometry = {};
 
-  for (const node of before.nodes || []) {
+  for (const node of before.nodes) {
     const next = laid.get(node.id);
 
     if (next && !sameGeometry(node, next)) {
@@ -115,7 +115,7 @@ function changedGeometry(before, after) {
  * a size takes its kind's default size. Unlisted nodes do not change.
  */
 function restoreGeometry(doc, geometry) {
-  const nodes = (doc.nodes || []).map((node) => {
+  const nodes = doc.nodes.map((node) => {
     const saved = geometry[node.id];
 
     if (!saved) {
@@ -148,10 +148,10 @@ function sameRoute(a, b) {
  */
 export function layoutChanges(before, after) {
   const geometry = changedGeometry(before, after);
-  const drawn = new Map((after.edges || []).map((edge) => [edge.id, edge]));
+  const drawn = new Map(after.edges.map((edge) => [edge.id, edge]));
   const routes = {};
 
-  for (const edge of before.edges || []) {
+  for (const edge of before.edges) {
     const next = drawn.get(edge.id);
 
     if (next && !sameRoute(edge.route, next.route)) {
@@ -179,9 +179,9 @@ export function layoutChanges(before, after) {
  * A new document with a layout's changes put back: geometry, routes and the
  * layout choice.
  */
-export function restoreLayoutChanges(doc, { geometry, routes = {}, layout }) {
+export function restoreLayoutChanges(doc, { geometry, routes, layout }) {
   const restored = restoreGeometry(doc, geometry);
-  const edges = (restored.edges || []).map((edge) =>
+  const edges = restored.edges.map((edge) =>
     Object.hasOwn(routes, edge.id)
       ? withRoute(edge, cleanRoute(routes[edge.id]))
       : edge,

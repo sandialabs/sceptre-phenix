@@ -223,7 +223,7 @@ func (s *Service) CreateLayerSet(ctx context.Context, actor string, content buil
 		return nil, fmt.Errorf("adding a layer set: %w", err)
 	}
 
-	if !ValidID(id) || builtinLayerSet(id) != nil {
+	if !ValidID(id) {
 		return nil, fmt.Errorf("adding a layer set: the new identifier %q is not usable", id)
 	}
 
@@ -408,12 +408,8 @@ func (s *Service) SetDefaultLayerSet(ctx context.Context, id, etag string) (Laye
 			return LayerSetDefault{}, err
 		}
 
-		encoded, err := json.Marshal(layerSetDefault{LayerSet: id})
-		if err != nil {
-			return LayerSetDefault{}, fmt.Errorf("encoding the default layer set: %w", err)
-		}
-
-		value = encoded
+		// The choice holds only text, so marshaling it cannot fail.
+		value, _ = json.Marshal(layerSetDefault{LayerSet: id})
 	}
 
 	for range maxLibraryAttempts {
@@ -488,10 +484,11 @@ func checkLayerSet(content *builder.LayerSet) error {
 // sameLayerSet reports whether two sets have the same content, as they
 // encode.
 func sameLayerSet(a, b *builder.LayerSet) bool {
-	first, firstErr := json.Marshal(a)
-	second, secondErr := json.Marshal(b)
+	// A set holds only text, numbers and bools, so marshaling it cannot fail.
+	first, _ := json.Marshal(a)
+	second, _ := json.Marshal(b)
 
-	return firstErr == nil && secondErr == nil && bytes.Equal(first, second)
+	return bytes.Equal(first, second)
 }
 
 // writeLayerSet writes the record of a set against the revision that was

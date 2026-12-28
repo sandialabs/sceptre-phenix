@@ -214,7 +214,6 @@ func DecodeLegacy(content []byte) (*LegacyDiagram, error) {
 			if depth == 0 {
 				return reader.diagram, nil
 			}
-		case xml.CharData, xml.Comment, xml.ProcInst:
 		}
 	}
 }
@@ -268,7 +267,6 @@ func (r *legacyReader) start(element xml.StartElement, depth int) error {
 		}
 	case depth == r.container+1:
 		return r.startCell(element)
-	case r.cell == nil:
 	case depth == r.container+2 && r.wrapped && name == legacyElementCell && !r.hasInner:
 		r.hasInner, r.inner = true, true
 		r.readCellAttributes(element)
@@ -414,10 +412,6 @@ func (r *legacyReader) finishCell() {
 	cell := r.cell
 	r.cell = nil
 
-	if cell == nil {
-		return
-	}
-
 	if cell.id == "" {
 		cell.id = "#" + strconv.Itoa(r.count-1)
 	}
@@ -459,12 +453,7 @@ func legacySettings(text string) map[string]any {
 		return nil
 	}
 
-	normalized, err := normalizeSpecMap(settings)
-	if err != nil {
-		return nil
-	}
-
-	return normalized
+	return normalizeJSONSpec(settings)
 }
 
 // jsonDeeperThan reports whether a decoded JSON value nests objects and

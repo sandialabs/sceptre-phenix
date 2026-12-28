@@ -5,7 +5,6 @@
 -->
 <template>
   <fieldset
-    v-if="control.visible"
     ref="root"
     class="array-list inspector-map"
     :class="{ 'array-list--collapsed': collapsed }"
@@ -383,7 +382,7 @@
   }
 
   function rowElements() {
-    return root.value?.querySelectorAll('.inspector-map__row') || [];
+    return root.value.querySelectorAll('.inspector-map__row');
   }
 
   async function add() {

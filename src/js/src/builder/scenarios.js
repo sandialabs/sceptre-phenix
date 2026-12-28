@@ -40,7 +40,7 @@ function byName(a, b) {
 // The Scenarios dialog's rows, by name with the server's spelling. A listed or
 // known name that the server does not list is marked missing, so a row does not
 // go away when its box is cleared.
-export function scenarioRows(listed = [], stored = [], known = []) {
+export function scenarioRows(listed, stored, known = []) {
   const rows = new Map();
 
   stored.forEach((name) => {
@@ -151,7 +151,7 @@ export function scenarioText(config, { editable = false } = {}) {
 // Reads the scenario editor's JSON or YAML text as the config to store, or an
 // error (`parse` for a js-yaml error). With `name`, the config must keep it.
 export function readScenarioText(text, { name = '' } = {}) {
-  if (!String(text || '').trim()) {
+  if (!text.trim()) {
     return { error: 'Enter the scenario config.' };
   }
 

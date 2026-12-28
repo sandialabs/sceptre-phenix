@@ -34,6 +34,10 @@ describe('content digests', () => {
       '𐀀',
       '🚀',
     ]);
+    // The rest of a key decides after the same emoji.
+    expect(canonicalJSON({ '🚀🚀': 3, '🚀b': 2, '🚀a': 1 })).toBe(
+      '{"🚀a":1,"🚀b":2,"🚀🚀":3}',
+    );
     expect(contentDigestSync({ apps: [{ name: 'x', metadata }] })).toBe(
       'sha256:66195a715364924d070855cb9fa3c3d28fa60e0e2c8a529d1865e7b59e4cbad6',
     );

@@ -4,7 +4,7 @@
   icon dialog.
 -->
 <template>
-  <div v-if="control.visible" class="inspector-icon-control">
+  <div class="inspector-icon-control">
     <inspector-field
       :control="control"
       :ids="ids"

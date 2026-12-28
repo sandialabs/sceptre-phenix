@@ -521,12 +521,10 @@
         );
         await focusEdit(set.id);
       } catch (caught) {
-        if (!closed) {
-          fail(
-            store.describeLayerSetError(caught, `upload ${file.name}`),
-            caught?.issues || [],
-          );
-        }
+        fail(
+          store.describeLayerSetError(caught, `upload ${file.name}`),
+          caught?.issues || [],
+        );
       }
     });
   }
@@ -563,9 +561,7 @@
           await focusEdit(copy.id);
         }
       } catch (caught) {
-        if (!closed) {
-          fail(store.describeLayerSetError(caught, `duplicate ${set.name}`));
-        }
+        fail(store.describeLayerSetError(caught, `duplicate ${set.name}`));
       }
     });
   }
@@ -577,22 +573,18 @@
       try {
         await store.setDefaultLayerSet(clear ? null : set.id);
 
-        if (!closed) {
-          status.set(
-            clear
-              ? 'New blank diagrams start with the placeholder layers.'
-              : `New blank diagrams start with a copy of ${set.name}.`,
-          );
-        }
+        status.set(
+          clear
+            ? 'New blank diagrams start with the placeholder layers.'
+            : `New blank diagrams start with a copy of ${set.name}.`,
+        );
       } catch (caught) {
-        if (!closed) {
-          fail(
-            store.describeLayerSetError(
-              caught,
-              clear ? 'clear the default' : `make ${set.name} the default`,
-            ),
-          );
-        }
+        fail(
+          store.describeLayerSetError(
+            caught,
+            clear ? 'clear the default' : `make ${set.name} the default`,
+          ),
+        );
       }
     });
   }
@@ -635,26 +627,17 @@
   }
 
   function confirmDelete() {
-    const { set, index } = deleting.value || {};
+    const { set, index } = deleting.value;
 
     deleting.value = null;
-
-    if (!set) {
-      return;
-    }
-
     run('delete', async () => {
       try {
         await store.deleteLayerSet(set.id);
 
-        if (!closed) {
-          status.set(`Deleted layer set ${set.name}.`);
-          await keepFocus(index);
-        }
+        status.set(`Deleted layer set ${set.name}.`);
+        await keepFocus(index);
       } catch (caught) {
-        if (!closed) {
-          fail(store.describeLayerSetError(caught, `delete ${set.name}`));
-        }
+        fail(store.describeLayerSetError(caught, `delete ${set.name}`));
       }
     });
   }
@@ -755,7 +738,7 @@
       },
     );
 
-    if (!failures || closed) {
+    if (!failures) {
       return;
     }
 
@@ -798,18 +781,14 @@
   // Deletes each selected set that is not built in. The dialog gives focus
   // back to Delete selected, which keeps it while the batch runs.
   async function confirmDeleteSelected() {
-    const { sets, builtins } = deletingSelected.value || {};
-    const chosen = [...(sets || []), ...(builtins || [])];
+    const { sets, builtins } = deletingSelected.value;
+    const chosen = [...sets, ...builtins];
 
     deletingSelected.value = null;
 
-    const result = await runSelected('Deleting', sets || [], (progress) =>
+    const result = await runSelected('Deleting', sets, (progress) =>
       store.deleteLayerSets(chosen, { onProgress: progress }),
     );
-
-    if (!result || closed) {
-      return;
-    }
 
     if (result.failures.length) {
       await showFailures(result.failures, chosen.length, 'deleted');

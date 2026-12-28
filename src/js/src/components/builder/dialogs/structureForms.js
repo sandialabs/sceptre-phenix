@@ -15,7 +15,7 @@ import {
 
 // The first node of `list` the selection holds, by id, or ''.
 function firstSelected(store, list) {
-  const ids = new Set(store.selection?.nodes || []);
+  const ids = new Set(store.selection.nodes);
 
   return list.find((node) => ids.has(node.id))?.id || '';
 }
@@ -41,8 +41,8 @@ export function optionNames(nodes, name) {
       return plain[index];
     }
 
-    const x = Math.round(node.position?.x ?? 0);
-    const y = Math.round(node.position?.y ?? 0);
+    const x = Math.round(node.position.x);
+    const y = Math.round(node.position.y);
 
     return `${plain[index]} at ${x}, ${y}`;
   });
@@ -72,13 +72,13 @@ export function useConnectForm(store) {
   // A device from an included topology keeps its connections, so it is
   // not offered.
   const devices = computed(() =>
-    (store.doc.nodes || []).filter(
+    store.doc.nodes.filter(
       (node) => node.kind === 'device' && !includedFrom(node),
     ),
   );
 
   const switches = computed(() =>
-    (store.doc.nodes || []).filter((node) => node.kind === 'switch'),
+    store.doc.nodes.filter((node) => node.kind === 'switch'),
   );
 
   const form = reactive({
@@ -103,7 +103,7 @@ export function useConnectForm(store) {
     }
 
     const used = new Set(
-      (store.doc.edges || []).flatMap((edge) =>
+      store.doc.edges.flatMap((edge) =>
         [edge.sourceHandleId, edge.targetHandleId].filter(Boolean),
       ),
     );
@@ -214,8 +214,8 @@ export function useConnectForm(store) {
       { announce: false },
     );
 
-    if (!result?.edge) {
-      showError({ refusal: result?.error || 'Could not add the connection.' });
+    if (!result.edge) {
+      showError({ refusal: result.error });
 
       return { done: false, focus: '' };
     }
@@ -242,9 +242,9 @@ export function useConnectForm(store) {
 /** The form of Move to a group: a node, and its new group or No group. */
 export function useRegroupForm(store) {
   // Every node can move to a group or out of one.
-  const movable = computed(() => store.doc.nodes || []);
+  const movable = computed(() => store.doc.nodes);
 
-  const first = findNode(store.doc, store.selection?.nodes?.[0]);
+  const first = findNode(store.doc, store.selection.nodes[0]);
 
   const form = reactive({
     nodeId: first?.id || '',
@@ -258,7 +258,7 @@ export function useRegroupForm(store) {
   // The groups the chosen node can move to: not itself, nor a group inside
   // it.
   const groupChoices = computed(() =>
-    (store.doc.nodes || []).filter(
+    store.doc.nodes.filter(
       (node) =>
         node.kind === 'group' &&
         node.id !== form.nodeId &&

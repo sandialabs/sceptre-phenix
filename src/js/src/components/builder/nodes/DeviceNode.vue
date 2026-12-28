@@ -106,7 +106,7 @@
   import { useNodeInfo } from './nodeTooltip.js';
 
   import { NEW_INTERFACE_HANDLE_ID } from '@/builder/adapters/vueflow.js';
-  import { DEFAULT_ICON_SIZE, iconPixels } from '@/builder/model.js';
+  import { iconPixels } from '@/builder/model.js';
   import { deviceInfo } from '@/builder/nodeInfo.js';
 
   // Vue Flow also passes its node state as attributes. None of them belong
@@ -126,7 +126,7 @@
   );
   const { infoId, infoText } = useNodeInfo(() => deviceInfo(props.data.node));
   const interfaceCount = computed(() => props.data.handles.length);
-  const iconSize = computed(() => props.data.iconSize || DEFAULT_ICON_SIZE);
+  const iconSize = computed(() => props.data.iconSize);
   const { showIcon, iconClass } = useNodeIcon(() => iconSize.value);
 
   function handleStyle(index) {

@@ -106,7 +106,7 @@ const HTML_ESCAPES = {
 // Text as HTML: no character that XML forbids, and every markup character
 // escaped. Line breaks become <br>.
 function html(value) {
-  return String(value ?? '')
+  return String(value)
     .replace(NOT_XML, '')
     .replace(/[&<>"']/g, (char) => HTML_ESCAPES[char])
     .replace(/\r\n?|\n/g, '<br>');
@@ -154,7 +154,7 @@ function styleColor(value) {
   );
 }
 
-const netColor = (token) => light(`--bx-net-${token}`) || light('--bx-net-0');
+const netColor = (token) => light(`--bx-net-${token}`);
 
 // The dash pairs of a line style: dashed, the pattern in pixels (fixDash),
 // or nothing for a solid line.
@@ -298,7 +298,7 @@ const scalar = (value) =>
  * It is an allow-list: no injections, metadata or credentials.
  */
 function deviceData(node) {
-  const spec = node.device?.spec || {};
+  const { spec } = node.device;
   const hardware = spec.hardware || {};
   const interfaces = specInterfaces(node)
     .filter((iface) => iface && typeof iface === 'object')
@@ -338,7 +338,7 @@ function nodeLook(doc, node) {
   let token = false;
 
   if (!outline && node.kind === 'switch') {
-    const network = (doc.networks || []).find(
+    const network = doc.networks.find(
       (entry) => entry.id === node.switch?.networkId,
     );
 
@@ -524,7 +524,7 @@ function noteCell(context, node, place) {
 }
 
 function shapeCell(_, node, place) {
-  const shape = node.shape || {};
+  const { shape } = node;
   const circle = shape.shape === 'circle';
   const own = nodeColors(shape);
   const double = shape.borderStyle === 'double';
@@ -612,13 +612,11 @@ function edgeLabelPairs() {
 // A line drawing: an edge with no ends, through its points. These are
 // relative to the line's box, and the edge's to its container.
 function lineCell(_, node, place) {
-  const line = node.line || {};
-  const points = (Array.isArray(line.points) ? line.points : []).map(
-    (entry) => ({
-      x: place.at.x + finite(Number(entry?.x)),
-      y: place.at.y + finite(Number(entry?.y)),
-    }),
-  );
+  const { line } = node;
+  const points = line.points.map((entry) => ({
+    x: place.at.x + finite(Number(entry?.x)),
+    y: place.at.y + finite(Number(entry?.y)),
+  }));
 
   if (points.length < MIN_LINE_POINTS) {
     return null;
@@ -695,9 +693,7 @@ function connectionCell(context, edge) {
     return null;
   }
 
-  const network = (doc.networks || []).find(
-    (entry) => entry.id === edge.networkId,
-  );
+  const network = doc.networks.find((entry) => entry.id === edge.networkId);
   const shared = networkStyle(doc, edge.networkId);
   const dashArray = LINE_STYLES.includes(edge.lineStyle)
     ? lineDashArray(edge.lineStyle)
@@ -774,7 +770,7 @@ function idMaker() {
   const used = new Set([ROOT_ID, LAYER_ID]);
 
   return (wanted) => {
-    const base = String(wanted ?? '') || 'cell';
+    const base = wanted || 'cell';
     let id = base;
 
     for (let next = 2; used.has(id); next += 1) {
@@ -792,7 +788,7 @@ function idMaker() {
 function placesOf(doc, newId) {
   const nodes = new Map();
 
-  (Array.isArray(doc?.nodes) ? doc.nodes : []).forEach((node, index) => {
+  doc.nodes.forEach((node, index) => {
     if (node && Object.hasOwn(CELLS, node.kind) && !nodes.has(node.id)) {
       nodes.set(node.id, { node, index });
     }
@@ -881,7 +877,7 @@ export function toDrawio(doc, options = {}) {
   };
   const newId = idMaker();
   const places = placesOf(doc, newId);
-  const edges = Array.isArray(doc?.edges) ? doc.edges.filter(Boolean) : [];
+  const { edges, grid } = doc;
   const edgeIds = new Map(edges.map((edge) => [edge, newId(edge.id)]));
   const context = {
     doc,
@@ -914,7 +910,6 @@ export function toDrawio(doc, options = {}) {
     }
   }
 
-  const grid = doc?.grid || {};
   const gridSize = Number.isInteger(grid.size) ? grid.size : DEFAULT_GRID_SIZE;
   const file = element('mxfile', { host: 'phenix', type: 'device' }, [
     element(

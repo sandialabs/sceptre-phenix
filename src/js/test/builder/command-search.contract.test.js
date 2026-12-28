@@ -22,7 +22,7 @@ import {
 } from '@/builder/commands.js';
 
 import { templateFields } from '@/builder/librarySearch.js';
-import { setLayers } from '@/builder/model.js';
+import { addNetwork, setLayers } from '@/builder/model.js';
 
 import { libraryOf, sampleDocument, withTemplates } from './fixtures.js';
 
@@ -159,6 +159,44 @@ describe('with nothing typed', () => {
     expect(titles(results.groups[0])).toContain('Upload…');
     expect(labels(results)).not.toContain('Draft');
   });
+});
+
+test('a recent command that cannot run as it did is left out', () => {
+  const recent = (...entries) =>
+    paletteResults(context(), { recent: entries }).groups.find(
+      (group) => group.label === 'Recent',
+    )?.items;
+
+  // The list is in the browser's storage, so another version can have
+  // written it.
+  expect(
+    recent(
+      { id: 'no.such.command', choices: [] },
+      // Finds a place, so it is not kept.
+      { id: 'goto.node', choices: ['n'] },
+      // For the drafts page.
+      { id: 'drafts.blank', choices: [] },
+      // Nothing to undo now.
+      { id: 'edit.undo', choices: [] },
+      // Its choice is missing, or it asks for none.
+      { id: 'add.device', choices: [] },
+      { id: 'view.reset', choices: ['x'] },
+    ),
+  ).toBeUndefined();
+  // Its choice is there and cannot run now: EXP has no subnet.
+  const sample = sampleDocument();
+  const { doc } = addNetwork(sample.doc, {
+    name: 'LAB',
+    subnet: '10.0.0.0/24',
+  });
+  const results = paletteResults(context({ store: { doc } }), {
+    recent: [{ id: 'structure.assignAddresses', choices: [sample.network.id] }],
+  });
+
+  expect(labels(results)).not.toContain('Recent');
+  expect(recent({ id: 'view.zoomIn', choices: [] })).toMatchObject([
+    { title: 'Zoom in', detail: '', keys: ['=', '+'] },
+  ]);
 });
 
 describe('a command search', () => {
@@ -389,6 +427,21 @@ describe('a command search', () => {
       recent: [{ id: 'add.note', choices: [] }],
     });
     expect(titles(recent.groups[0])[0]).toBe('Add note');
+
+    // A command in the list twice, with other choices, counts from its last
+    // use.
+    const twice = paletteResults(context(), {
+      query: 'add',
+      recent: [
+        { id: 'add.switch', choices: ['a'] },
+        { id: 'add.note', choices: [] },
+        { id: 'add.switch', choices: ['b'] },
+      ],
+    });
+    expect(titles(twice.groups[0]).slice(0, 2)).toEqual([
+      'Add switch',
+      'Add note',
+    ]);
   });
 
   test('of matches alike but for where their words are, one that can run comes first', () => {
@@ -733,6 +786,20 @@ describe('@ nodes', () => {
     ]);
     expect(shown).toMatch(/^description …a+ pump b+… · Device · base\.qc2$/);
     expect(shown.length).toBeLessThan(long.length);
+
+    // An ellipsis only where the text was cut.
+    for (const [description, line] of [
+      [`pump ${'b'.repeat(100)}`, /^description pump b{75}… · Device/],
+      [`${'a'.repeat(100)} pump`, /^description …a{75} pump · Device/],
+    ]) {
+      const cut = withDevices([['n1', 'n1', { general: { description } }]]);
+
+      expect(
+        detailParts(found(cut, '@pump')[0])
+          .map((part) => part.text)
+          .join(''),
+      ).toMatch(line);
+    }
   });
 
   test('a long list is cut, and says how many there are', () => {
@@ -1139,10 +1206,26 @@ describe('a step', () => {
     const first = paletteResults(ctx, { command });
     const second = paletteResults(ctx, { command, picked: [device] });
 
+    expect(paletteResults(ctx, { command, query: 'zz' })).toMatchObject({
+      groups: [],
+      total: 0,
+      empty: { title: 'Nothing matches “zz”.' },
+    });
     expect(first.groups[0].label).toBe('Choose a Device');
     expect(first.groups[0].items[0].next).toBe('step');
     expect(second.groups[0].label).toBe('Choose a Switch');
     expect(titles(second.groups[0])).toEqual(['EXP']);
+  });
+
+  test('says that there is nothing to choose, once the diagram lost it', () => {
+    const { doc } = sampleDocument();
+    const results = paletteResults(
+      context({ store: { doc: { ...doc, networks: [] } } }),
+      { command: getCommand('structure.removeNetwork') },
+    );
+
+    expect(results.groups).toEqual([]);
+    expect(results.empty.title).toBe('There is nothing to choose from.');
   });
 });
 
@@ -1410,6 +1493,45 @@ describe('templates, collections and icons', () => {
         expect.objectContaining({ label: 'Icon', value }),
       );
     }
+  });
+
+  test('t: finds the templates of the open diagram, which no collection holds', () => {
+    const { doc } = sampleDocument();
+    const ctx = libraryContext({
+      store: { doc: { ...doc, templates: [{ ...PUMP, name: 'My pump' }] } },
+    });
+    const mine = (text) =>
+      paletteResults(ctx, { query: `t:${text}` }).groups[0].items.find(
+        (item) => item.title === 'My pump',
+      );
+
+    expect(mine('my').detail).toBe('This Diagram · plc.qc2');
+    // By the collection of the library's template with the same id.
+    expect(mine('pumps')?.field?.label).not.toBe('In collection');
+  });
+
+  // The server lists what its template files hold, checked for an id only.
+  test('a template or a collection without a name goes by its id', () => {
+    const ctx = landing({
+      store: {
+        templates: libraryOf({
+          templates: [{ id: 'bare-one', source: 'preloaded' }],
+          collections: [{ id: 'nameless', source: 'preloaded' }],
+        }),
+      },
+    });
+    const [template] = paletteResults(ctx, { query: 't:bare' }).groups[0].items;
+    const [collection] = paletteResults(ctx, { query: 'c:' }).groups[0].items;
+
+    expect(template).toMatchObject({
+      title: 'bare-one',
+      detail: 'Server · no image',
+      icon: 'server',
+    });
+    expect(collection).toMatchObject({
+      title: 'nameless',
+      detail: 'Server · 0 templates',
+    });
   });
 
   test('a template chosen in the editor adds a device made from it', () => {

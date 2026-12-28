@@ -57,7 +57,7 @@ function later() {
 function setup({
   idle = () => false,
   buildIntent = () => ({ intent: INTENT, error: '' }),
-  publishable,
+  publishable = () => true,
 } = {}) {
   const previewPublish = vi.fn();
   const reader = usePublishPreview({

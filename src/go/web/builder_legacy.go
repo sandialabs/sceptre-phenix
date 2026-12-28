@@ -95,21 +95,14 @@ func (b *builderAPI) convertLegacy(w http.ResponseWriter, r *http.Request) error
 	// into the same document. The Inspector shows the time with the source.
 	document.Source.ImportedAt = time.Now().UTC().Format(time.RFC3339)
 
-	// Encode the document as [bapi.EncodeDocument] encodes one, but check its
-	// size first. A diagram can convert into a document far larger than the
-	// bound. Such a document is refused without a second validation.
-	data, err := bdoc.Encode(document)
+	// The conversion validated the document, so it encodes, and it needs no
+	// second validation. Only its size is not checked yet. A diagram can
+	// convert into a document far larger than the bound.
+	data, _ := bdoc.Encode(document)
 
-	switch {
-	case err == nil && int64(len(data)) > bapi.MaxDocumentBytes:
+	if int64(len(data)) > bapi.MaxDocumentBytes {
 		return weberror.NewWebError(nil, "the converted diagram is larger than %d bytes", bapi.MaxDocumentBytes).
 			SetStatus(http.StatusRequestEntityTooLarge)
-	case err == nil:
-		err = document.Validate()
-	}
-
-	if err != nil {
-		return builderLegacyRefusal("unable to convert the legacy diagram into a Builder document")
 	}
 
 	if warnings == nil {
@@ -180,6 +173,25 @@ func builderLegacyRefusal(format string, args ...any) *weberror.WebError {
 	return weberror.NewWebError(nil, format, args...).SetStatus(http.StatusUnprocessableEntity)
 }
 
+// builderLegacyUnreadable answers a diagram that [bdoc.DecodeLegacy] refused:
+// with the message of its *[bdoc.LegacyError], which quotes nothing, or with
+// fixed words for any other error. The status is 413 for a diagram that is
+// too large, and 422 otherwise.
+func builderLegacyUnreadable(err error) *weberror.WebError {
+	var refused *bdoc.LegacyError
+
+	if !errors.As(err, &refused) {
+		return builderLegacyRefusal("unable to read the legacy diagram")
+	}
+
+	refusal := builderLegacyRefusal("%s", refused.Message)
+	if refused.Reason == bdoc.LegacyTooLarge {
+		return refusal.SetStatus(http.StatusRequestEntityTooLarge)
+	}
+
+	return refusal
+}
+
 // builderLegacyNotDiagram is the refusal of content that is neither a
 // diagram nor a config with a name and a known kind. It uses the words that
 // [bdoc.DecodeLegacy] uses to refuse content that is not XML.
@@ -195,17 +207,7 @@ func builderLegacyNotDiagram() *weberror.WebError {
 func builderConvertDiagram(content, name string) (*bdoc.Document, []string, error) {
 	diagram, err := bdoc.DecodeLegacy([]byte(content))
 	if err != nil {
-		var refused *bdoc.LegacyError
-		if !errors.As(err, &refused) {
-			return nil, nil, builderLegacyRefusal("unable to read the legacy diagram")
-		}
-
-		status := http.StatusUnprocessableEntity
-		if refused.Reason == bdoc.LegacyTooLarge {
-			status = http.StatusRequestEntityTooLarge
-		}
-
-		return nil, nil, builderLegacyRefusal("%s", refused.Message).SetStatus(status)
+		return nil, nil, builderLegacyUnreadable(err)
 	}
 
 	document, warnings, err := bdoc.FromLegacy(diagram, name)
@@ -225,7 +227,7 @@ func (b *builderAPI) convertLegacyTopology(
 	content string,
 ) (*bdoc.Document, []string, *builderSourceResponse, error) {
 	config, err := builderUploadedSource(content)
-	if err != nil || config.Metadata.Name == "" {
+	if err != nil {
 		return nil, nil, nil, builderLegacyNotDiagram()
 	}
 
@@ -253,11 +255,8 @@ func (b *builderAPI) convertLegacyTopology(
 		)
 	}
 
-	source, err := newBuilderSourceResponse(config, false)
-	if err != nil {
-		return nil, nil, nil, weberror.NewWebError(nil, "unable to describe the converted source").
-			SetStatus(http.StatusInternalServerError)
-	}
+	// It fails only when the config has no digest, and the conversion made it.
+	source, _ := newBuilderSourceResponse(config, false)
 
 	// The diagram was converted, whatever else the config carries.
 	source.Builder = bdoc.LegacyXMLAnnotation

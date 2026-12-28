@@ -110,9 +110,8 @@ func TestTamperedDraftMetadataIsRejected(t *testing.T) {
 		"has an empty history": func(raw map[string]any) {
 			raw["history"] = []any{}
 		},
-		"has a cursor outside its history": func(raw map[string]any) {
-			raw["cursor"] = 7
-		},
+		"has a cursor after its history":  set("cursor", 7),
+		"has a cursor before its history": set("cursor", -1),
 		"repeats a snapshot ID": func(raw map[string]any) {
 			history, _ := raw["history"].([]any)
 			first, _ := history[0].(map[string]any)
@@ -276,6 +275,44 @@ func TestTamperedPublishedMetadataIsRejected(t *testing.T) {
 	}
 }
 
+// TestPublishedDocumentWithoutASchema reads a document that was stored before
+// its metadata held the schema.
+func TestPublishedDocumentWithoutASchema(t *testing.T) {
+	h := newHarness(t)
+	doc := publishTestDocument(t, h, "topo", testDocument(t, "topo", 0))
+
+	old := *doc
+	old.Schema = ""
+
+	value, err := encodePublished(&old)
+	if err != nil {
+		t.Fatalf("encodePublished returned error: %v", err)
+	}
+
+	h.store.SetValue(NamespacePublished, doc.ID, value)
+
+	got, _, err := h.service.GetPublishedDocumentData(t.Context(), doc.ID)
+	if err != nil {
+		t.Fatalf("GetPublishedDocumentData(%s) returned error: %s", doc.ID, fmtErr(err))
+	}
+
+	if diff := publishedDiff(&old, got); diff != "" {
+		t.Errorf("GetPublishedDocumentData(%s) mismatch (-want +got):\n%s", doc.ID, diff)
+	}
+}
+
+// TestEncodePublishedSizeLimit refuses metadata that is larger than a record
+// may be.
+func TestEncodePublishedSizeLimit(t *testing.T) {
+	t.Parallel()
+
+	doc := &PublishedDocument{Target: strings.Repeat("t", MaxMetadataBytes)}
+
+	if value, err := encodePublished(doc); value != nil || !errors.Is(err, ErrTooLarge) {
+		t.Errorf("encodePublished(%d byte target) = %d bytes, %s; want ErrTooLarge", MaxMetadataBytes, len(value), fmtErr(err))
+	}
+}
+
 // TestMetadataUnderAnInvalidIDIsDamaged copies a draft and a published
 // document to a key that is no valid ID, with that key as their ID. Each copy
 // is damaged, and each listing leaves it out.
@@ -389,10 +426,7 @@ func TestDecodeReferenceIsStrict(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			encoded, err := want.EncodeReference()
-			if err != nil {
-				t.Fatalf("EncodeReference returned error: %v", err)
-			}
+			encoded := want.EncodeReference()
 
 			got, err := DecodeReference(encoded)
 			if err != nil {
@@ -407,18 +441,13 @@ func TestDecodeReferenceIsStrict(t *testing.T) {
 
 	// The sub-keys are written in a fixed order, and an empty one is left out:
 	// the exact text is the annotation's encoding.
-	encoded, err := DocumentReference{Digest: digest, ID: id, Path: file}.EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference(all three) returned error: %v", err)
-	}
+	encoded := DocumentReference{Digest: digest, ID: id, Path: file}.EncodeReference()
 
 	if diff := cmp.Diff(`{"digest":"`+digest+`","id":"`+id+`","path":"`+file+`"}`, encoded); diff != "" {
 		t.Errorf("EncodeReference(all three) mismatch (-want +got):\n%s", diff)
 	}
 
-	if idOnly, err := (DocumentReference{ID: id}).EncodeReference(); err != nil {
-		t.Errorf("EncodeReference(id) returned error: %v", err)
-	} else if diff := cmp.Diff(`{"id":"`+id+`"}`, idOnly); diff != "" {
+	if diff := cmp.Diff(`{"id":"`+id+`"}`, DocumentReference{ID: id}.EncodeReference()); diff != "" {
 		t.Errorf("EncodeReference(id) mismatch (-want +got):\n%s", diff)
 	}
 

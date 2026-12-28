@@ -2,12 +2,13 @@
 // The Scenario dialog, which edits the Scenario configs a diagram names, and
 // its editor: mounted and driven as a user would.
 
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createPinia } from 'pinia';
 import { flushPromises, mount } from '@vue/test-utils';
 
 import ScenarioDialog from '@/components/builder/dialogs/ScenarioDialog.vue';
 import ScenarioEditorDialog from '@/components/builder/dialogs/ScenarioEditorDialog.vue';
+import { MAX_DOCUMENT_BYTES } from '@/builder/decode.js';
 import { useBuilderStore } from '@/builder/store.js';
 
 import { sampleDocument } from './fixtures.js';
@@ -90,7 +91,46 @@ async function saved(wrapper, store) {
   return store.setScenarios.mock.lastCall?.[0];
 }
 
+// A promise that the test answers.
+function deferred() {
+  const answer = {};
+
+  answer.promise = new Promise((resolve, reject) => {
+    Object.assign(answer, { resolve, reject });
+  });
+
+  return answer;
+}
+
 describe('the list', () => {
+  test('in a read-only draft, it reads nothing again and changes nothing', async () => {
+    const { wrapper, store } = await open({
+      scenarios: ['plant-ntp'],
+      stored: ['plant-ntp'],
+      readOnly: true,
+    });
+
+    expect(store.fetchSources).not.toHaveBeenCalled();
+    expect(box(wrapper, 'plant-ntp').attributes()).toHaveProperty('disabled');
+    expect(byId(wrapper, 'scenario-submit').exists()).toBe(false);
+  });
+
+  test('two boxes set at once add no more than the most a diagram lists', async () => {
+    const listed = Array.from({ length: 19 }, (_, i) => `s${i}`);
+    const { wrapper, store } = await open({
+      scenarios: listed,
+      stored: [...listed, 'plant-dns', 'plant-ntp'],
+    });
+
+    for (const name of ['plant-dns', 'plant-ntp']) {
+      box(wrapper, name).element.click();
+    }
+    await flushPromises();
+
+    expect(textOf(wrapper, 'scenario-error')).toContain('at most 20 scenarios');
+    expect(await saved(wrapper, store)).toEqual([...listed, 'plant-dns']);
+  });
+
   test('a scenario the server does not have is marked, with no View or Edit', async () => {
     const { wrapper, store } = await open({
       scenarios: ['gone'],
@@ -195,6 +235,10 @@ describe('the list', () => {
     expect(textOf(wrapper, 'scenario-count')).toBe('1 scenario selected.');
     expect(store.setScenarios).not.toHaveBeenCalled();
     expect(await saved(wrapper, store)).toEqual(['plant-3']);
+
+    await filter.setValue(' water ');
+    expect(rowNames(wrapper)).toEqual([]);
+    expect(wrapper.text()).toContain('No scenario name contains "water".');
   });
 });
 
@@ -237,8 +281,11 @@ describe('View, Edit and Create new scenario', () => {
       'Loading scenario plant-ntp…',
     );
     expect(document.activeElement).toBe(view.element);
+    store.fetchSources.mockClear();
     await edit.trigger('click');
+    await byId(wrapper, 'scenario-create').trigger('click');
     expect(store.readScenarioConfig).toHaveBeenCalledTimes(1);
+    expect(store.fetchSources).not.toHaveBeenCalled();
 
     answer(STORED_CONFIG);
     await flushPromises();
@@ -551,6 +598,119 @@ describe('uploading a scenario file', () => {
     expect(store.saveScenarioConfig).not.toHaveBeenCalled();
   });
 
+  test('says what is wrong with a file that is too large or has no spec, and forgets a cleared choice', async () => {
+    const { wrapper } = await open();
+    const field = byId(wrapper, 'scenario-file');
+    const choose = (files) => {
+      Object.defineProperty(field.element, 'files', {
+        configurable: true,
+        value: files,
+      });
+
+      return field.trigger('change');
+    };
+    const large = new File(['x'], 'large.yaml');
+
+    Object.defineProperty(large, 'size', { value: MAX_DOCUMENT_BYTES + 1 });
+    await choose([large]);
+    await flushPromises();
+    expect(textOf(wrapper, 'scenario-error')).toContain('5 MiB');
+    expect(field.attributes('aria-invalid')).toBe('true');
+
+    await chooseFile(
+      wrapper,
+      'plant.yaml',
+      SCENARIO_FILE.replace(/spec:[\s\S]*$/, 'spec: []\n'),
+    );
+    expect(textOf(wrapper, 'scenario-error')).toBe(
+      'The uploaded scenario must have an apiVersion and a spec object.',
+    );
+
+    // The slow read of a file that another choice replaced is dropped.
+    const slow = new File([], 'slow.yaml');
+    const text = deferred();
+
+    slow.text = () => text.promise;
+    await choose([slow]);
+    await choose([]);
+    text.resolve(SCENARIO_FILE);
+    await flushPromises();
+    expect(byId(wrapper, 'scenario-error').exists()).toBe(false);
+    expect(nameField(wrapper).exists()).toBe(false);
+
+    await choose([slow]);
+    await chooseFile(
+      wrapper,
+      'plant.yaml',
+      SCENARIO_FILE.replace('plant-ntp', 'plant-dns'),
+    );
+    expect(nameField(wrapper).element.value).toBe('plant-dns');
+  });
+
+  test('a full list stores no other scenario, and replaces one that it names', async () => {
+    const listed = [
+      'Plant-NTP',
+      ...Array.from({ length: 19 }, (_, i) => `s${i}`),
+    ];
+    const { wrapper, store } = await open({ scenarios: listed });
+
+    await chooseFile(wrapper, 'plant.yaml', SCENARIO_FILE);
+    await nameField(wrapper).setValue('plant-dns');
+    await press(byId(wrapper, 'scenario-upload'));
+    expect(textOf(wrapper, 'scenario-error')).toContain('at most 20 scenarios');
+    expect(document.activeElement).toBe(nameField(wrapper).element);
+    expect(store.saveScenarioConfig).not.toHaveBeenCalled();
+
+    await nameField(wrapper).setValue('plant-ntp');
+    await press(byId(wrapper, 'scenario-upload'));
+    expect(store.saveScenarioConfig).toHaveBeenCalledOnce();
+  });
+
+  test('while a scenario is replaced, no key or button stores it again or saves the list', async () => {
+    const { wrapper, store } = await open({ stored: ['plant-ntp'] });
+    const stored = deferred();
+
+    store.saveScenarioConfig.mockReturnValue(stored.promise);
+    await chooseFile(wrapper, 'plant.yaml', SCENARIO_FILE);
+    await press(byId(wrapper, 'scenario-upload'));
+
+    const accept = byId(wrapper, 'confirm-accept').element;
+
+    accept.click();
+    accept.click();
+    await flushPromises();
+    await nameField(wrapper).trigger('keydown', { key: 'Enter' });
+    await byId(wrapper, 'scenario-submit').trigger('click');
+
+    expect(store.saveScenarioConfig).toHaveBeenCalledOnce();
+    expect(byId(wrapper, 'builder-confirm').exists()).toBe(false);
+    expect(store.setScenarios).not.toHaveBeenCalled();
+    expect(wrapper.emitted('close')).toBeUndefined();
+
+    // A server that cannot be reached gives no reason of its own.
+    stored.reject(new Error('Network Error'));
+    await flushPromises();
+    expect(textOf(wrapper, 'scenario-error')).toBe(
+      'Could not store scenario plant-ntp. Could not reach the server. Check the connection and try again.',
+    );
+    expect(document.activeElement).toBe(nameField(wrapper).element);
+  });
+
+  test('a scenario stored after the dialog closed raises no error', async () => {
+    const { wrapper, store } = await open();
+    const stored = deferred();
+
+    store.saveScenarioConfig.mockReturnValue(stored.promise);
+    await chooseFile(wrapper, 'plant.yaml', SCENARIO_FILE);
+    await press(byId(wrapper, 'scenario-upload'));
+    wrapper.unmount();
+    stored.resolve();
+    await flushPromises();
+
+    // The file field is gone: an unguarded use of it fails the run.
+    expect(store.saveScenarioConfig).toHaveBeenCalledOnce();
+  });
+
   test('the server’s refusal is shown, and nothing is listed', async () => {
     const { wrapper, store } = await open();
 
@@ -637,6 +797,7 @@ describe('the scenario editor', () => {
     await byId(wrapper, 'scenario-editor-text').setValue(
       EDIT_TEXT.replace('apps: []', 'apps:\n    - name: ntp'),
     );
+    saveButton.element.click();
     await saveButton.trigger('click');
 
     expect(save).toHaveBeenCalledWith({
@@ -778,5 +939,72 @@ describe('the scenario editor', () => {
     await byId(again, 'scenario-editor-cancel').trigger('click');
     expect(byId(again, 'builder-confirm').exists()).toBe(false);
     expect(again.emitted('close')).toHaveLength(1);
+
+    const created = openEditor({
+      mode: 'create',
+      name: 'plant-ntp',
+      text: EDIT_TEXT,
+      save: vi.fn(),
+    });
+
+    await byId(created, 'scenario-editor-text').setValue('spec: {}');
+    await byId(created, 'scenario-editor-cancel').trigger('click');
+    expect(created.get('#scenario-editor-confirm-message').text()).toBe(
+      'This will discard the new scenario. It is not saved on the server.',
+    );
+  });
+
+  describe('Copy YAML', () => {
+    const view = () =>
+      openEditor({ mode: 'view', name: 'plant-ntp', text: EDIT_TEXT });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    test('puts the config on the clipboard', async () => {
+      const writeText = vi.fn(async () => {});
+
+      vi.stubGlobal('isSecureContext', true);
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+      const wrapper = view();
+
+      await press(byId(wrapper, 'scenario-editor-copy'));
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(EDIT_TEXT);
+      expect(textOf(wrapper, 'scenario-editor-status')).toBe(
+        'Copied the scenario config.',
+      );
+    });
+
+    // Plain HTTP has no clipboard, and a browser can refuse it.
+    test.each([
+      ['on plain HTTP', false, undefined, 'MacIntel', '⌘C'],
+      ['without a clipboard', true, undefined, 'Linux x86_64', 'Ctrl+C'],
+      [
+        'when the browser refuses',
+        true,
+        { writeText: () => Promise.reject(new Error('denied')) },
+        'Win32',
+        'Ctrl+C',
+      ],
+    ])(
+      '%s, it selects the text and names the keys',
+      async (_, isSecureContext, clipboard, platform, keys) => {
+        vi.stubGlobal('isSecureContext', isSecureContext);
+        vi.stubGlobal('navigator', { clipboard, platform });
+
+        const wrapper = view();
+
+        await press(byId(wrapper, 'scenario-editor-copy'));
+        expect(textOf(wrapper, 'scenario-editor-status')).toBe(
+          `Press ${keys} to copy the selected config.`,
+        );
+        expect(document.activeElement).toBe(
+          byId(wrapper, 'scenario-editor-view').element,
+        );
+        expect(globalThis.getSelection().toString()).toBe(EDIT_TEXT);
+      },
+    );
   });
 });

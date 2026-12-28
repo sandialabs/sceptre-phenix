@@ -64,6 +64,8 @@ func TestLayerSetIssues(t *testing.T) {
 	}
 
 	set := valid()
+	set.Icon = iconFixtureName
+
 	if err := set.Validate(); err != nil {
 		t.Fatalf("LayerSet.Validate() of a valid set = %v, want nil", err)
 	}
@@ -279,11 +281,6 @@ func TestIsLayerSetID(t *testing.T) {
 // TestLayerSetFileSchemaPropertiesMatchLayerSet checks that the properties of a layer set file
 // are the fields of a set, its schema and its icons.
 func TestLayerSetFileSchemaPropertiesMatchLayerSet(t *testing.T) {
-	schema, err := builder.LayerSetFileSchema()
-	if err != nil {
-		t.Fatalf("LayerSetFileSchema(): %v", err)
-	}
-
 	fields := jsonFields(t, builder.LayerSet{})
 	want := make([]string, 0, len(fields)+2)
 	want = append(want, "$schema", "icons")
@@ -294,13 +291,13 @@ func TestLayerSetFileSchemaPropertiesMatchLayerSet(t *testing.T) {
 
 	slices.Sort(want)
 
-	if diff := cmp.Diff(want, propertyNames(t, schema)); diff != "" {
+	if diff := cmp.Diff(want, propertyNames(t, builder.LayerSetFileSchema())); diff != "" {
 		t.Errorf("LayerSetFileSchema() properties mismatch with the layer set file fields (-want +got):\n%s", diff)
 	}
 }
 
 func TestSchemaLayerMatchers(t *testing.T) {
-	schema := mustSchema(t)
+	schema := builder.Schema()
 	layer := mapAt(t, mapAt(t, schema, "$defs"), "layer")
 	matchers := mapAt(t, mapAt(t, layer, "properties"), "matchers")
 
@@ -385,6 +382,7 @@ func TestNestedRepeat(t *testing.T) {
 		`\(a+\)+`:            false,
 		`\Q(a+)+\E`:          false,
 		`\x{28}a+\x{29}+`:    false,
+		`(\x{28}a)+`:         false,
 		`\pL+`:               false,
 		`\p{Greek}+`:         false,
 		`(a){2,}`:            false,
@@ -442,6 +440,11 @@ func TestUnboundedRepeats(t *testing.T) {
 		`\p`:                  0,
 		`a\`:                  0,
 		`(?`:                  0,
+		`a*(`:                 1,
+		`a*[`:                 1,
+		`a*[^`:                1,
+		`\P{Greek}+`:          1,
+		`\PL+`:                1,
 		`ñ*é+`:                2,
 	} {
 		t.Run(pattern, func(t *testing.T) {

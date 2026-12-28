@@ -79,11 +79,11 @@ function targets() {
   };
 }
 
-// A node of the canvas, as Vue Flow renders one.
-function nodeOnCanvas(id) {
+// A node or a connection of the canvas, as Vue Flow renders one.
+function nodeOnCanvas(id, kind = 'node') {
   const node = document.createElement('div');
 
-  node.className = 'vue-flow__node';
+  node.className = `vue-flow__${kind}`;
   node.dataset.id = id;
   node.tabIndex = 0;
   canvas().prepend(node);
@@ -562,6 +562,19 @@ describe('the dispatcher', () => {
     expect(ctx.view.focusInspector).toHaveBeenCalledWith({ field: true });
   });
 
+  test('F2 on a canvas connection takes it to the Inspector', () => {
+    const { doc, edge } = sampleDocument();
+    const ctx = context({ store: { doc } });
+    const f2 = keydown(nodeOnCanvas(edge.id, 'edge'), 'F2', 'F2');
+
+    expect(dispatch(f2, ctx)).toBe('edit.rename');
+    expect(ctx.store.select).toHaveBeenCalledExactlyOnceWith({
+      nodes: [],
+      edges: [edge.id],
+    });
+    expect(ctx.view.focusInspector).toHaveBeenCalledWith({ field: true });
+  });
+
   test('Alt+Shift+E on a canvas node opens the Node Editor for it', () => {
     for (const platform of PLATFORMS) {
       setPlatform(platform);
@@ -802,7 +815,12 @@ describe('focus after a command', () => {
     });
 
     t.button.id = 'toolbar-undo';
-    for (const element of [t.node, t.button, byTestId('zoom-in')]) {
+    for (const element of [
+      t.node,
+      nodeOnCanvas('e1', 'edge'),
+      t.button,
+      byTestId('zoom-in'),
+    ]) {
       element.focus();
       expect(runCommand('edit.undo', ctx)).toBe(true);
       expect(focusLost()).toBe(true);
@@ -810,7 +828,32 @@ describe('focus after a command', () => {
       await vi.waitFor(() => expect(document.activeElement).toBe(copy));
       expect(copy).not.toBe(element);
     }
-    expect(ctx.store.undo).toHaveBeenCalledTimes(3);
+    expect(ctx.store.undo).toHaveBeenCalledTimes(4);
+  });
+
+  test('goes to the canvas when a re-rendered element cannot be told from others, or cannot take it', async () => {
+    const t = targets();
+    const ctx = context({ store: { canUndo: true } });
+
+    // Two buttons with one test id, as in a list.
+    root().append(t.button.cloneNode(true));
+    ctx.store.undo.mockImplementationOnce(() => rerender(t.button));
+    t.button.focus();
+    runCommand('edit.undo', ctx);
+    await vi.waitFor(() => expect(document.activeElement).toBe(t.canvas));
+
+    // The button is off now, on every frame.
+    let tries = 0;
+
+    ctx.store.undo.mockImplementationOnce(() => {
+      rerender(t.zoomButton).focus = () => {
+        tries += 1;
+      };
+    });
+    t.zoomButton.focus();
+    runCommand('edit.undo', ctx);
+    await vi.waitFor(() => expect(document.activeElement).toBe(t.canvas));
+    expect(tries).toBe(10);
   });
 
   test('goes to the region of a removed item: the Inspector’s title, or else the canvas', async () => {
@@ -977,5 +1020,12 @@ describe('focus after a command', () => {
     await vi.waitFor(() =>
       expect(document.activeElement.dataset?.id).toBe('g2'),
     );
+
+    // Refused, such as for nodes that are in a group already: focus stays.
+    ctx.store.group.mockImplementation(() => null);
+    t.button.focus();
+    expect(runCommand('structure.group', ctx)).toBe(true);
+    await settle();
+    expect(document.activeElement).toBe(t.button);
   });
 });

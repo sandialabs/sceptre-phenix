@@ -30,8 +30,8 @@ export function focusQuietly(element, options) {
 }
 
 /**
- * @param {() => object|null} getContent the tooltip's content, what
- *   InspectorTooltip draws ({path, text}). None shows no tooltip
+ * @param {() => object} getContent the tooltip's content, what
+ *   InspectorTooltip draws ({path, text})
  */
 export function useFieldTooltip(getContent) {
   // Whether the pointer showed the tooltip, and not keyboard focus.
@@ -48,10 +48,6 @@ export function useFieldTooltip(getContent) {
    */
   function show(anchor, event) {
     const content = getContent();
-
-    if (!content || !anchor) {
-      return;
-    }
 
     whenPointed(event, () => {
       if (hideShown && hideShown !== hideTip) {

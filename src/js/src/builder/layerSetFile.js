@@ -159,7 +159,7 @@ export function layerSetFileText(file) {
  * Saves a layer set as a YAML file, and returns what was saved and what the
  * page says.
  */
-export function downloadLayerSetFile(set, { library = null, saveAs } = {}) {
+export function downloadLayerSetFile(set, { library, saveAs }) {
   const { file, missing, left } = layerSetFileOf(set, library);
   const fileName = layerSetFileName(set?.name);
 
@@ -333,7 +333,7 @@ function layerSetFileIssues(file) {
     issues.push({
       code: 'layerset.file.schema-mismatch',
       path: '$schema',
-      message: `layer set file schema must be "${LAYER_SET_FILE_SCHEMA_URI}", not "${file.$schema ?? ''}"`,
+      message: `layer set file schema must be "${LAYER_SET_FILE_SCHEMA_URI}", not "${file.$schema}"`,
       level: 'error',
       severity: 'error',
     });
@@ -360,7 +360,7 @@ function layerSetFileIssues(file) {
  * place, such as "layers[2].label".
  */
 export function parseLayerSetFile(text) {
-  const input = String(text ?? '');
+  const input = String(text);
   const refuse = (error, issues = []) => ({ ok: false, error, issues });
 
   if (!input.trim()) {

@@ -98,18 +98,13 @@ func (b *builderAPI) preflightDraft(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 
-	if request.Experiment != "" && !validPublishName(builderSourceExperiment, request.Experiment) {
+	if request.Experiment != "" && !validPublishName(request.Experiment) {
 		return builderPreflightInvalid("the experiment name is not a config name")
 	}
 
-	snapshot, err := b.drafts.GetCurrentDocument(r.Context(), meta.ID)
+	_, document, err := b.currentDocument(r.Context(), meta.ID)
 	if err != nil {
-		return builderWebError(err, "unable to get the current document of Builder draft %s", meta.ID)
-	}
-
-	document, err := bapi.ParseDocument(snapshot.Data)
-	if err != nil {
-		return builderWebError(err, "unable to read the current document of Builder draft %s", meta.ID)
+		return err
 	}
 
 	report := bapi.RunPreflight(r.Context(), document, bapi.PreflightRequest{
@@ -290,10 +285,6 @@ func (e *builderPreflightEnvironment) Apps(context.Context) ([]string, error) {
 // not disclosed.
 func (e *builderPreflightEnvironment) ScenarioApps(_ context.Context, scenario string) ([]string, error) {
 	full := store.ConfigFullName(builderKindScenario, scenario)
-	if full == "" {
-		return nil, fmt.Errorf("scenario %s: %w", scenario, bapi.ErrNotFound)
-	}
-
 	if !builderConfigAllowed(e.actor.role, builderVerbGet, full) ||
 		!builderKindAllowed(e.actor.role, builderScenarios, scenario) {
 		return nil, bapi.NewPreflightUnavailable(fmt.Sprintf("your role cannot read scenario %s", scenario))
@@ -339,7 +330,7 @@ func (e *builderPreflightEnvironment) Experiment(_ context.Context, name string)
 	hidden := bapi.NewPreflightUnavailable(fmt.Sprintf("experiment %s does not exist, or your role cannot read it", name))
 
 	full := store.ConfigFullName(kindExperiment, name)
-	if full == "" || !builderConfigAllowed(e.actor.role, builderVerbGet, full) ||
+	if !builderConfigAllowed(e.actor.role, builderVerbGet, full) ||
 		!builderSourceGetAllowed(e.actor.role, kindExperiment, name) {
 		return bapi.PreflightExperiment{}, hidden
 	}

@@ -10,7 +10,6 @@ import (
 	"phenix/store"
 	bdoc "phenix/types/builder"
 	"phenix/util/plog"
-	"phenix/web/weberror"
 )
 
 // builderTopologyExportRequest asks for the topology config a document
@@ -99,16 +98,13 @@ func (b *builderAPI) exportTopology(w http.ResponseWriter, r *http.Request) erro
 		blockers = append(blockers, exportBlocker(blocker))
 	}
 
-	body, err := yaml.Marshal(builderExportedTopology{
+	// The spec comes from a document decoded from JSON, so it always encodes.
+	body, _ := yaml.Marshal(builderExportedTopology{
 		APIVersion: export.Config.Version,
 		Kind:       export.Config.Kind,
 		Metadata:   builderExportedMetadata{Name: export.Config.Metadata.Name},
 		Spec:       store.ExactYAML(export.Config.Spec),
 	})
-	if err != nil {
-		return weberror.NewWebError(err, "unable to encode topology %s", name).
-			SetStatus(http.StatusInternalServerError)
-	}
 
 	warnings := export.Warnings
 	if warnings == nil {

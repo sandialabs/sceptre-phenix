@@ -147,10 +147,10 @@
     return { x: at.x, y: at.y };
   });
 
-  const line = computed(() => props.data.node.line || {});
+  const line = computed(() => props.data.node.line);
   // The points while one is dragged, then the document's.
   const draft = ref(null);
-  const points = computed(() => draft.value || line.value.points || []);
+  const points = computed(() => draft.value || line.value.points);
   const editable = computed(() => Boolean(canvas) && !canvas.store.readOnly);
   const editing = computed(() => props.selected && editable.value);
   const box = computed(() => sizeOf(props.data.node));
@@ -177,9 +177,9 @@
   // ones.
   const labelAt = computed(() => {
     const list = points.value;
-    const index = Math.max(0, Math.floor((list.length - 2) / 2));
-    const from = list[index] || { x: 0, y: 0 };
-    const to = list[index + 1] || from;
+    const index = Math.floor((list.length - 2) / 2);
+    const from = list[index];
+    const to = list[index + 1];
 
     return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
   });
@@ -227,7 +227,7 @@
       return;
     }
 
-    const zoom = canvas.zoom() || 1;
+    const zoom = canvas.zoom();
     const start = drag.from[drag.index];
     const moved = snapped({
       x: start.x + (event.clientX - drag.x) / zoom,
@@ -295,7 +295,7 @@
 
   // --- a focused point ---------------------------------------------------------
 
-  // The line's wrapper, which takes focus when no handle can.
+  // The line's wrapper, which takes focus when Escape leaves a handle.
   function wrapper() {
     return root.value?.closest('.vue-flow__node');
   }
@@ -307,7 +307,7 @@
       );
       const handle = handles?.[Math.min(index, handles.length - 1)];
 
-      (handle || wrapper())?.focus({ preventScroll: true });
+      handle?.focus({ preventScroll: true });
     });
   }
 

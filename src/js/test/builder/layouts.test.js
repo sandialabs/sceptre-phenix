@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { withGeometry } from '@/builder/layout.js';
-import { GRID } from '@/builder/layouts/common.js';
+import { GRID, parentsOf, prefixOf } from '@/builder/layouts/common.js';
 import {
   DEFAULT_LAYOUT_ALGORITHM,
   LAYOUT_ALGORITHMS,
@@ -107,6 +107,57 @@ function countedIds(build) {
   }
 }
 
+// What the names do not order: two networks whose names compare equal, joined
+// both ways, each with two switches and two groups of one title, and more
+// unconnected nodes than a row holds, notes of one text among them.
+function alike() {
+  let doc = createDocument({ name: 'alike' });
+  const make = (options) => {
+    const added = addNode(doc, options);
+
+    doc = added.doc;
+
+    return added.node;
+  };
+  const link = (source, target) => {
+    doc = connect(doc, {
+      sourceNodeId: source.id,
+      targetNodeId: target.id,
+    }).doc;
+  };
+  const switches = ['NET-1', 'NET-01'].map((name) => {
+    const network = addNetwork(doc, { name });
+
+    doc = network.doc;
+
+    return [1, 2].map(() =>
+      make({ kind: 'switch', networkId: network.network.id }),
+    );
+  });
+  const [[one, oneMore], [other, otherMore]] = switches;
+  const there = make({ kind: 'device', hostname: 'GW' });
+  const back = make({ kind: 'device', hostname: 'GW' });
+
+  link(there, one);
+  link(there, other);
+  link(other, back);
+  link(back, one);
+
+  for (const sw of [one, oneMore, other, otherMore]) {
+    const device = make({ kind: 'device', hostname: 'PC' });
+
+    link(device, sw);
+    doc = groupNodes(doc, [device.id], { title: 'Site' }).doc;
+  }
+
+  for (let n = 0; n < 8; n += 1) {
+    make({ kind: 'device', hostname: 'SPARE' });
+    make({ kind: 'note', text: 'Read me' });
+  }
+
+  return doc;
+}
+
 const NETWORK_LAYOUTS = ['elk', 'cards', 'dagre'];
 
 const boxOf = (node) => ({ ...node.position, ...sizeOf(node) });
@@ -154,8 +205,11 @@ function expectTidy(doc, message) {
 }
 
 describe.each(NETWORK_LAYOUTS)('the %s layout', (id) => {
-  test('is deterministic, whatever the order of the document', async () => {
-    const { doc } = range();
+  test.each([
+    ['named apart', () => range().doc],
+    ['named alike', alike],
+  ])('is deterministic, whatever the order of nodes %s', async (_, build) => {
+    const doc = build();
     const shuffled = {
       ...doc,
       nodes: [...doc.nodes].reverse(),
@@ -165,6 +219,7 @@ describe.each(NETWORK_LAYOUTS)('the %s layout', (id) => {
 
     expect(await runLayout(id, doc)).toEqual(first);
     expect(await runLayout(id, shuffled)).toEqual(first);
+    expectTidy(withGeometry(doc, first), id);
   });
 
   test('places every node on the grid, on no other node', async () => {
@@ -177,6 +232,24 @@ describe.each(NETWORK_LAYOUTS)('the %s layout', (id) => {
       expect(node.position.y % GRID).toBe(0);
     }
     expectTidy(laid, id);
+  });
+
+  test('puts what joins no network in rows, each kind apart', async () => {
+    const laid = await laidOut(id, alike());
+    const loose = laid.nodes.filter(
+      (node) =>
+        node.kind === 'note' || node.device?.hostname.startsWith('SPARE'),
+    );
+    const rows = new Set(loose.map((node) => node.position.y));
+    const lowest = (kind) =>
+      Math.max(
+        ...loose
+          .filter((node) => node.kind === kind)
+          .map((node) => node.position.y),
+      );
+
+    expect(rows.size).toBeGreaterThan(1);
+    expect(lowest('note')).toBeGreaterThan(lowest('device'));
   });
 
   test('runs every connection left to right', async () => {
@@ -411,7 +484,81 @@ describe('the network cards layout', () => {
     expect(at(dev['HMI-2']).x).toBeGreaterThan(at(sw.OT).x);
   });
 
-  test('stacks a large network in staggered columns', async () => {
+  // The hostname can be empty while it is edited.
+  test('orders a device without a hostname by its label, "device"', async () => {
+    let { doc } = addNode(createDocument(), {
+      kind: 'switch',
+      networkName: 'LAN',
+    });
+    const [sw] = doc.nodes;
+
+    for (const hostname of ['ZOO', 'EDITED', 'ANT']) {
+      const added = addNode(doc, { kind: 'device', hostname });
+
+      doc = connect(added.doc, {
+        sourceNodeId: added.node.id,
+        targetNodeId: sw.id,
+      }).doc;
+    }
+
+    const edited = structuredClone(doc);
+    const { device } = Object.assign(edited.nodes[2], { label: '' });
+
+    device.hostname = '';
+
+    const laid = await laidOut('cards', edited);
+
+    expect(
+      laid.nodes
+        .filter((node) => node.kind === 'device')
+        .sort((a, b) => a.position.y - b.position.y)
+        .map((node) => node.label),
+    ).toEqual(['ANT', '', 'ZOO']);
+  });
+
+  // By name alone, the lines from the cores to the sites would cross.
+  test('puts each network beside the one it joins, before the order of the names', async () => {
+    let doc = createDocument();
+    const sw = {};
+
+    for (const name of ['CORE-1', 'CORE-2', 'SITE-1', 'SITE-2']) {
+      const network = addNetwork(doc, { name });
+      const added = addNode(network.doc, {
+        kind: 'switch',
+        networkId: network.network.id,
+      });
+
+      doc = added.doc;
+      sw[name] = added.node;
+    }
+    for (const [core, site] of [
+      ['CORE-1', 'SITE-2'],
+      ['CORE-2', 'SITE-1'],
+    ]) {
+      const added = addNode(doc, { kind: 'device', hostname: `FW-${site}` });
+
+      doc = connect(added.doc, {
+        sourceNodeId: added.node.id,
+        targetNodeId: sw[core].id,
+      }).doc;
+      doc = connect(doc, {
+        sourceNodeId: added.node.id,
+        targetNodeId: sw[site].id,
+      }).doc;
+    }
+
+    const laid = await laidOut('cards', doc);
+    const top = (name) =>
+      laid.nodes.find((node) => node.id === sw[name].id).position.y;
+
+    expect(top('CORE-1')).toBeLessThan(top('CORE-2'));
+    expect(top('SITE-2')).toBeLessThan(top('SITE-1'));
+  });
+
+  test.each([
+    ['left of the switch', -1],
+    ['right of the switch that its lines leave', 1],
+  ])('stacks a large network in staggered columns %s', async (_, side) => {
     let doc = createDocument();
     const network = addNetwork(doc, { name: 'BIG' });
     const sw = addNode(network.doc, {
@@ -422,10 +569,12 @@ describe('the network cards layout', () => {
     doc = sw.doc;
     for (let n = 1; n <= 20; n += 1) {
       const added = addNode(doc, { kind: 'device', hostname: `WS-${n}` });
+      const [from, to] =
+        side < 0 ? [added.node, sw.node] : [sw.node, added.node];
 
       doc = connect(added.doc, {
-        sourceNodeId: added.node.id,
-        targetNodeId: sw.node.id,
+        sourceNodeId: from.id,
+        targetNodeId: to.id,
       }).doc;
     }
 
@@ -436,8 +585,36 @@ describe('the network cards layout', () => {
         .map((node) => node.position.x),
     );
 
+    const { x } = laid.nodes.find((node) => node.kind === 'switch').position;
+
     expect(columns.size).toBe(3);
+    expect([...columns].every((at) => Math.sign(at - x) === side)).toBe(true);
     expectTidy(laid, 'cards');
+  });
+});
+
+describe('the groups and families that the layouts read', () => {
+  test('a parent that is missing, is no group or makes a loop is left out', () => {
+    const nodes = [
+      { id: 'site', kind: 'group' },
+      { id: 'in', kind: 'device', parentId: 'site' },
+      { id: 'lost', kind: 'device', parentId: 'gone' },
+      { id: 'on', kind: 'device', parentId: 'in' },
+      { id: 'a', kind: 'group', parentId: 'b' },
+      { id: 'b', kind: 'group', parentId: 'a' },
+    ];
+
+    expect(
+      Object.fromEntries(
+        parentsOf(nodes, new Map(nodes.map((node) => [node.id, node]))),
+      ),
+    ).toEqual({ in: 'site' });
+  });
+
+  test('a name is in the family of its first part, without its number', () => {
+    expect(
+      ['IT-WS-01', 'it_backup', 'plc7', '10-web', '-lab', ''].map(prefixOf),
+    ).toEqual(['IT', 'IT', 'PLC', '10', '-LAB', '']);
   });
 });
 
@@ -579,7 +756,9 @@ describe('the ELK layout', () => {
         workers.push(this);
       }
 
-      addEventListener() {}
+      addEventListener(type, listener) {
+        this.fail = () => listener(new Event(type, { cancelable: true }));
+      }
 
       postMessage(message) {
         this.layouts += message.cmd === 'layout' ? 1 : 0;
@@ -655,6 +834,51 @@ describe('the ELK layout', () => {
       expect(workers).toHaveLength(2);
       expect(workers[1].terminated).toBe(false);
     });
+
+    test('fails when its worker does not start or takes too long, and then starts another', async () => {
+      stopLayoutEngine();
+      vi.stubEnv('MODE', 'production');
+      vi.stubGlobal('Worker', FakeWorker);
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      held = true;
+
+      const { doc } = range();
+      const problem = (promise) =>
+        promise.then(
+          () => '',
+          (error) => error.message,
+        );
+      const refused = problem(runLayout('elk', doc));
+
+      await vi.waitFor(() => expect(workers[0]?.layouts).toBe(1));
+      workers[0].fail();
+      expect(await refused).toBe('The layout engine could not start.');
+      expect(workers[0].terminated).toBe(true);
+
+      const slow = problem(runLayout('elk', doc));
+
+      await vi.waitFor(() => expect(workers[1]?.layouts).toBe(1));
+      await vi.advanceTimersByTimeAsync(60 * 1000);
+      expect(await slow).toBe('The layout took too long.');
+      expect(workers[1].terminated).toBe(true);
+
+      held = false;
+      expect(await problem(runLayout('elk', doc))).toBe('');
+      expect(workers).toHaveLength(3);
+    });
+
+    test('asks for a reload when its code cannot be downloaded', async () => {
+      stopLayoutEngine();
+      vi.doMock('elkjs/lib/elk.bundled.js', () => {
+        throw new Error('404');
+      });
+
+      await expect(runLayout('elk', range().doc)).rejects.toThrow(
+        'Could not load the layout engine. Reload the page to try again.',
+      );
+      vi.doUnmock('elkjs/lib/elk.bundled.js');
+      await expect(runLayout('elk', range().doc)).resolves.toBeTruthy();
+    });
   });
 });
 
@@ -687,6 +911,8 @@ describe('choosing a layout', () => {
       expect(ownLayout(doc), layout).toBe('');
       expect(documentLayout(doc, 'dagre'), layout).toBe('dagre');
       expect(documentLayout(doc), layout).toBe(DEFAULT_LAYOUT_ALGORITHM);
+      // The viewer's stored default can name one too.
+      expect(documentLayout(doc, layout)).toBe(DEFAULT_LAYOUT_ALGORITHM);
     }
   });
 

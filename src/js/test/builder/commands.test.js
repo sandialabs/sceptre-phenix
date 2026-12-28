@@ -39,16 +39,21 @@ import {
 } from '@/builder/keymap.js';
 
 import {
+  addNetwork,
   addNode,
+  groupNodes,
   placeholderLayers,
   setLayers,
   setNodeLayer,
+  updateEdge,
+  updateNetwork,
+  updateNode,
 } from '@/builder/model.js';
 import { nextPosition } from '@/components/builder/paletteDnd.js';
 
 import { PLATFORMS, context } from './command-context.js';
 import { memoryStorage } from '../helpers/storage.js';
-import { sampleDocument } from './fixtures.js';
+import { libraryOf, sampleDocument } from './fixtures.js';
 
 beforeEach(() => {
   loadShortcutSettings(memoryStorage());
@@ -268,6 +273,25 @@ describe('the registry', () => {
   });
 });
 
+// The diagram of sampleDocument with alpha, which is on the network EXP, from
+// an included topology.
+function includedDocument() {
+  const sample = sampleDocument();
+
+  return {
+    ...sample,
+    doc: {
+      ...sample.doc,
+      source: { includeTopologies: ['site-b'] },
+      nodes: sample.doc.nodes.map((node) =>
+        node.id === sample.alpha.id
+          ? { ...node, device: { ...node.device, includedFrom: 'site-b' } }
+          : node,
+      ),
+    },
+  };
+}
+
 describe('availability', () => {
   test('a read-only draft keeps only what does not edit', () => {
     const { doc } = sampleDocument();
@@ -299,6 +323,7 @@ describe('availability', () => {
       'structure.connect',
       'structure.disconnect',
       'structure.removeNetwork',
+      'structure.assignAddresses',
       'structure.setLayer',
       'add.device',
       'add.switch',
@@ -391,6 +416,9 @@ describe('availability', () => {
     expect(
       availability('view.zoomIn', context({ view: { canZoomIn: false } })),
     ).toMatch(/largest zoom/);
+    expect(
+      availability('view.zoomOut', context({ view: { canZoomOut: false } })),
+    ).toMatch(/smallest zoom/);
 
     // The landing's tab commands, for the tab already shown.
     const landing = context({ view: { editing: false, draftsTab: 'drafts' } });
@@ -411,6 +439,63 @@ describe('availability', () => {
     expect(getCommand('settings.layers').detail(landing)).toBe(
       'The layer sets',
     );
+  });
+
+  test('what the diagram or a library must have first', () => {
+    const { doc } = sampleDocument();
+    const inDiagram = (id, part) =>
+      availability(id, context({ store: { doc: { ...doc, ...part } } }));
+    const noDevice = doc.nodes.filter((node) => node.kind !== 'device');
+    const noSwitch = doc.nodes.filter((node) => node.kind !== 'switch');
+
+    expect(inDiagram('structure.connect', { nodes: noDevice })).toBe(
+      'Add a device first.',
+    );
+    expect(inDiagram('structure.connect', { nodes: noSwitch })).toBe(
+      'Add a switch first.',
+    );
+    expect(inDiagram('selection.all', { nodes: [] })).toBe(
+      'The diagram is empty.',
+    );
+    expect(inDiagram('goto.node', { nodes: [] })).toBe('The diagram is empty.');
+    expect(inDiagram('goto.network', { networks: [] })).toBe(
+      'The diagram has no networks.',
+    );
+    expect(inDiagram('structure.assignAddresses', {})).toBe(
+      'No network in the diagram has a subnet.',
+    );
+  });
+
+  // The palette ends a second line without a full stop, as it can put a
+  // matched field before it.
+  test('each second line of a command that can run is a phrase', () => {
+    const { doc, network, alpha } = sampleDocument();
+    const store = {
+      doc: setNodeLayer(
+        updateNetwork(doc, network.id, { subnet: '10.0.0.0/24' }),
+        alpha.id,
+        2,
+      ),
+      canUndo: true,
+      canRestoreLayout: true,
+      experimentName: 'lab-exp',
+      summary: { included: 1 },
+      selection: { nodes: [alpha.id], edges: [] },
+      drafts: { all: [{ id: 'a', title: 'Mine' }] },
+      templates: libraryOf({ collections: [{ name: 'Pumps' }] }),
+    };
+    const view = { icons: [{ name: 'pump' }] };
+
+    for (const editing of [true, false]) {
+      const ctx = context({ store, view: { ...view, editing } });
+      const listed = paletteCommands(ctx).filter(
+        (command) => command.detail && availability(command, ctx) === true,
+      );
+
+      for (const command of listed) {
+        expect(command.detail(ctx), command.id).toMatch(/^(|.*[^.])$/);
+      }
+    }
   });
 
   test('Combine included nodes is offered only where there are some, and makes a draft', () => {
@@ -565,6 +650,13 @@ describe('availability', () => {
       ['Drafts:b', 'Drafts · Created by bob'],
     ]);
     expect(choices[1].keywords).toEqual(['bob']);
+
+    // A draft saved with an empty name has only its id.
+    landing.store.drafts.all = [{ id: 'c', title: '' }];
+    expect(command.choices(landing)[0]).toMatchObject({
+      title: 'c',
+      detail: 'Drafts',
+    });
   });
 
   // A topology read from its Builder file is listed with the published
@@ -650,6 +742,98 @@ describe('availability', () => {
 });
 
 describe('running', () => {
+  test.each([
+    ['edit.copy', 'store', 'copy'],
+    ['edit.paste', 'store', 'paste'],
+    ['edit.duplicate', 'store', 'duplicate'],
+    ['edit.delete', 'store', 'removeSelection'],
+    ['selection.clear', 'store', 'clearSelection'],
+    ['structure.ungroup', 'store', 'ungroup'],
+    ['structure.restoreLayout', 'store', 'restoreLayout'],
+    ['view.theme.dark', 'view', 'setTheme', 'dark'],
+    ['view.minimap', 'view', 'toggleMinimap'],
+    ['goto.canvas', 'view', 'focusCanvas'],
+    ['goto.inspector', 'view', 'focusInspector', { field: false }],
+    ['goto.drafts', 'view', 'closeEditor'],
+    ['draft.history', 'view', 'openHistory'],
+    ['draft.scenario', 'view', 'openDialog', 'scenario'],
+    ['draft.publish', 'view', 'openDialog', 'publish'],
+  ])('%s from the palette calls %s.%s', (id, part, action, ...args) => {
+    const { doc, alpha } = sampleDocument();
+    const { doc: grouped, group } = groupNodes(doc, [alpha.id]);
+    const ctx = context({
+      store: {
+        doc: grouped,
+        selection: { nodes: [group.id], edges: [] },
+        clipboard: { nodes: [{}], edges: [] },
+        canRestoreLayout: true,
+      },
+    });
+
+    expect(runCommand(id, { ...ctx, source: 'palette' })).toBe(true);
+    expect(ctx[part][action]).toHaveBeenCalledOnce();
+    expect(ctx[part][action].mock.calls[0].slice(0, args.length)).toEqual(args);
+  });
+
+  test('Clear selection says so, and Builder help opens the documentation apart', () => {
+    const ctx = context({ store: { selection: { nodes: ['n'], edges: [] } } });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+
+    runCommand('selection.clear', ctx);
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'Selection cleared',
+    );
+
+    runCommand('help.open', ctx);
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/^https:.*builder/),
+      '_blank',
+      'noopener',
+    );
+    open.mockRestore();
+  });
+
+  test('Rename takes the one node or connection, focused or selected', () => {
+    const { doc, sw, edge } = sampleDocument();
+    const renaming = (store, item) => ({
+      ...context({ store: { doc, ...store } }),
+      item,
+    });
+    const selected = renaming({ selection: { nodes: [], edges: [edge.id] } });
+
+    expect(commandTitle('edit.rename', selected)).toBe('Rename connection');
+    expect(runCommand('edit.rename', selected)).toBe(true);
+    expect(selected.store.select).toHaveBeenCalledExactlyOnceWith({
+      nodes: [],
+      edges: [edge.id],
+    });
+    expect(selected.view.focusInspector).toHaveBeenCalledExactlyOnceWith({
+      field: true,
+    });
+
+    // A switch, unless an included device keeps the name of its network.
+    const item = { kind: 'nodes', id: sw.id };
+
+    expect(availability('edit.rename', renaming({}, item))).toBe(true);
+
+    const included = includedDocument();
+
+    expect(
+      availability(
+        'edit.rename',
+        renaming({ doc: included.doc }, { kind: 'nodes', id: included.sw.id }),
+      ),
+    ).toMatch(/^You cannot rename network EXP: alpha /);
+
+    // The focused item is no longer in the diagram.
+    for (const kind of ['nodes', 'edges']) {
+      expect(
+        availability('edit.rename', renaming({}, { kind, id: 'gone' })),
+        kind,
+      ).toBe('Select one node or connection to rename.');
+    }
+  });
+
   test('runs a command, or announces why it cannot', () => {
     const ctx = context({ store: { canUndo: true } });
 
@@ -874,6 +1058,16 @@ describe('running', () => {
         context({ store: { doc: { ...doc, edges: [] } } }),
       ),
     ).toBe('The diagram has no connections.');
+    expect(
+      disconnect.choices(
+        context({
+          store: { doc: updateEdge(doc, doc.edges[0].id, { label: 'uplink' }) },
+        }),
+      )[0],
+    ).toMatchObject({
+      detail: 'network EXP · labeled uplink',
+      keywords: ['EXP', 'uplink'],
+    });
 
     // Remove network removes a network with its switches. It is the one way
     // to remove a network that no switch shows.
@@ -1012,6 +1206,55 @@ describe('running', () => {
 
     await saveDraft(queued);
     expect(queued.store.saveNow).toHaveBeenCalledOnce();
+  });
+
+  test('Assign addresses offers the networks with a subnet', () => {
+    const sample = sampleDocument();
+    const id = sample.network.id;
+    const doc = updateNetwork(addNetwork(sample.doc, { name: 'OT' }).doc, id, {
+      subnet: '10.0.0.0/24',
+    });
+    const ctx = context({ store: { doc } });
+    const command = getCommand('structure.assignAddresses');
+    const choices = command.choices(ctx, []);
+
+    expect(
+      choices.map(({ title, detail, disabled }) => [title, detail, disabled]),
+    ).toEqual([
+      ['EXP', '10.0.0.0/24 · VLAN 100 · 1 switch', ''],
+      ['OT', 'no VLAN alias · 0 switches', 'This network has no subnet.'],
+    ]);
+
+    ctx.store.assignAddresses = vi.fn();
+    expect(runCommand(command, ctx, choices[0], [choices[0]])).toBe(true);
+    expect(ctx.store.assignAddresses).toHaveBeenCalledExactlyOnceWith(id);
+  });
+
+  test('a node in the lists names its image, its group and its included topology', () => {
+    const { doc, alpha, bravo } = includedDocument();
+    const { doc: grouped, group } = groupNodes(
+      updateNode(doc, bravo.id, {
+        device: {
+          spec: { ...bravo.device.spec, hardware: { drives: [] } },
+        },
+      }),
+      [alpha.id, bravo.id],
+    );
+    const named = updateNode(grouped, group.id, { group: { title: 'Plant' } });
+    const details = nodeChoices(named, [alpha.id, bravo.id]).map(
+      (choice) => choice.detail,
+    );
+
+    expect(details).toEqual([
+      'Device · ubuntu.qc2 · in Plant · EXP · included from site-b, read-only',
+      'Device · no image · in Plant',
+    ]);
+    // Connect names the kind where there is no image.
+    expect(
+      getCommand('structure.connect')
+        .choices(context({ store: { doc: named } }), [])
+        .map((choice) => choice.detail),
+    ).toEqual(['ubuntu.qc2', 'Device']);
   });
 
   test('Go to node selects and shows a node, or with Shift adds it', () => {
@@ -1262,6 +1505,10 @@ describe('keys and hints', () => {
     // The visible tooltip keeps the Mac's symbols.
     expect(connectionsHiddenText({ platform: 'mac' })).toBe(
       'Connections are hidden. Press ⌥⇧C to show them.',
+    );
+    setShortcut('view.connections', [], memoryStorage());
+    expect(connectionsHiddenText()).toBe(
+      'Connections are hidden. Show them from the command palette.',
     );
   });
 
@@ -1605,6 +1852,17 @@ describe('layers', () => {
     expect(availability(command, context())).toBe('No node is on a layer.');
   });
 
+  test('Select nodes on layer selects nothing once the layer is empty', () => {
+    const { doc, alpha } = sampleDocument();
+    const ctx = context({ store: { doc: setNodeLayer(doc, alpha.id, 2) } });
+
+    runCommand('selection.layer', ctx, { value: 3 });
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'No node is on this layer.',
+    );
+    expect(ctx.store.select).not.toHaveBeenCalled();
+  });
+
   test('Select nodes on layer counts every node of a layer', () => {
     const { doc, alpha, bravo } = layered();
     const both = setNodeLayer(doc, bravo.id, 3);
@@ -1853,6 +2111,35 @@ describe('Select devices with label', () => {
 });
 
 describe('Go to network', () => {
+  test('a network that no switch shows is listed with the reason', () => {
+    const { doc } = addNetwork(sampleDocument().doc, { name: 'OT' });
+    const ctx = context({ store: { doc } });
+    const choices = getCommand('goto.network').choices(ctx, []);
+
+    expect(choices).toMatchObject([
+      {
+        title: 'EXP',
+        keywords: ['100', 'VLAN 100'],
+        fields: [{ label: 'VLAN', value: 'VLAN 100' }],
+        disabled: '',
+      },
+      {
+        title: 'OT',
+        keywords: [],
+        fields: [],
+        disabled: 'No switch shows this network.',
+      },
+    ]);
+
+    // Its last switch went after the list was drawn.
+    runCommand('goto.network', ctx, { ...choices[1], disabled: '' });
+    expect(ctx.store.announce).toHaveBeenCalledExactlyOnceWith(
+      'No switch shows this network.',
+    );
+    expect(ctx.store.select).not.toHaveBeenCalled();
+    expect(ctx.view.showNode).not.toHaveBeenCalled();
+  });
+
   test('selects the switches of a network and goes to the first one', () => {
     const { doc, sw, network } = sampleDocument();
     const ctx = context({ store: { doc } });
@@ -2017,6 +2304,15 @@ describe('Open Node Editor', () => {
 
     expect(command.direct(ctx)).toBeUndefined();
     expect(command.detail(ctx)).toBe('Choose a node');
+    // Also for a focused connection, whatever node is selected.
+    expect(
+      command.direct({
+        ...context({
+          store: { doc, selection: { nodes: [alpha.id], edges: [] } },
+        }),
+        item: { kind: 'edges', id: doc.edges[0].id },
+      }),
+    ).toBeUndefined();
     // Only devices and switches, found as Go to node finds them.
     const choices = command.choices(ctx, []);
 
@@ -2050,6 +2346,14 @@ describe('Open Node Editor', () => {
     expect(ctx.view.openDialog).toHaveBeenCalledExactlyOnceWith('node-editor', {
       id: sw.id,
     });
+  });
+
+  test('opens nothing for a chosen node that is gone', () => {
+    const ctx = context();
+
+    expect(runCommand('node.edit', ctx, { value: 'gone' })).toBe(true);
+    expect(ctx.store.select).not.toHaveBeenCalled();
+    expect(ctx.view.openDialog).not.toHaveBeenCalled();
   });
 
   test('runs at once on the selected node, from its keys and the palette', () => {

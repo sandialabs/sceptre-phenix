@@ -119,8 +119,7 @@ func FromConfig(config store.Config, options ...GenerateOption) (*Document, []st
 		return nil, nil, ErrCombineExperiment
 	}
 
-	switch kind {
-	case kindTopology:
+	if kind == kindTopology {
 		gen.doc.Source = &Source{ //nolint:exhaustruct // warnings are attached once generation finishes
 			Kind:       SourceKindTopology,
 			Name:       config.Metadata.Name,
@@ -128,7 +127,7 @@ func FromConfig(config store.Config, options ...GenerateOption) (*Document, []st
 		}
 
 		gen.importTopology(spec, config.Metadata.Name)
-	case kindExperiment:
+	} else {
 		gen.doc.Source = &Source{ //nolint:exhaustruct // warnings are attached once generation finishes
 			Kind:       SourceKindExperiment,
 			Name:       config.Metadata.Name,
@@ -327,10 +326,6 @@ func specForConfig(config store.Config, kind string) (map[string]any, error) {
 	spec, err := normalizeSpecMap(config.Spec)
 	if err != nil {
 		return nil, fmt.Errorf("reading %s spec: %w", kind, err)
-	}
-
-	if spec == nil {
-		spec = map[string]any{}
 	}
 
 	return spec, nil
@@ -912,16 +907,10 @@ func (g *generator) warnNotCombined() {
 func (g *generator) includedCounts(resolved []includedTopology) (int, []string) {
 	var (
 		total int
-		parts []string
-		seen  = map[string]bool{}
+		parts = make([]string, 0, len(resolved))
 	)
 
 	for _, topology := range resolved {
-		if seen[topology.name] {
-			continue
-		}
-
-		seen[topology.name] = true
 		count := g.included[topology.name]
 		total += count
 		parts = append(parts, fmt.Sprintf("%s (%s)", topology.name, countOf(count, "node")))
@@ -1146,7 +1135,7 @@ func (g *generator) connect(nodeID string, handle InterfaceHandle, network *Netw
 // aliases that no interface references.
 func (g *generator) importVLANs(value any) {
 	vlans, err := normalizeSpecMap(value)
-	if err != nil || vlans == nil {
+	if err != nil {
 		return
 	}
 
@@ -1440,9 +1429,7 @@ func (g *generator) finish() {
 		g.doc.Edges = []Edge{}
 	}
 
-	if g.doc.Source != nil {
-		g.doc.Source.Warnings = g.warnings
-	}
+	g.doc.Source.Warnings = g.warnings
 }
 
 // groupIncludedDevices puts the topology's own devices first, then those of

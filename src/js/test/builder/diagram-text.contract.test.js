@@ -150,6 +150,18 @@ describe('the diagram in words', () => {
     expect(nodeAccessibleName(doc, blank)).toBe(`Note: ${NOTE_PLACEHOLDER}`);
   });
 
+  test.each([
+    [{ startArrow: true, endArrow: true }, 'Line, arrowheads at both ends'],
+    [{ startArrow: true }, 'Line, arrowhead at its start'],
+    [{ endArrow: true }, 'Line, arrowhead at its end'],
+    [{}, 'Line'],
+  ])('a line with %o is named %s', (arrows, name) => {
+    const { doc } = sampleDocument();
+    const { node } = addNode(doc, { kind: 'line', ...arrows });
+
+    expect(nodeAccessibleName(doc, node)).toBe(name);
+  });
+
   // The canvas shows a device's type, so its name says it. The icon's word
   // follows the shown text, unless the label or the type says it.
   test.each([

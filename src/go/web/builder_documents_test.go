@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -109,6 +110,20 @@ func TestBuilderDamagedDocument(t *testing.T) {
 		},
 	})
 
+	for err, status := range map[error]int{
+		errBuilderRecordsDown:   http.StatusInternalServerError,
+		store.ErrRecordConflict: http.StatusPreconditionFailed,
+	} {
+		harness.store.FailDelete = func(string, string) error { return err }
+
+		recorder := harness.as(builderAlice, nil).do(remove(named, etag))
+		if statusErr := builderStatusError(recorder, status); statusErr != nil {
+			t.Errorf("DELETE %s when the store answers %v: %v", named, err, statusErr)
+		}
+	}
+
+	harness.store.FailDelete = nil
+
 	stale := harness.as(builderAlice, nil).do(remove(named, `"999"`))
 	if stale.Code != http.StatusPreconditionFailed {
 		t.Errorf("DELETE %s with a stale tag: status = %d, want %d: %s",
@@ -157,8 +172,8 @@ func documentsTestTopology(t *testing.T, name, value string) store.Config {
 
 func TestBuilderDocumentReferences(t *testing.T) {
 	configs := store.Configs{
-		documentsTestTopology(t, "stored", encodeBuilderReference(t, bapi.DocumentReference{Digest: documentsTestDigest})),
-		documentsTestTopology(t, "file", encodeBuilderReference(t, bapi.DocumentReference{Path: "/phenix/topologies/file.json"})),
+		documentsTestTopology(t, "stored", bapi.DocumentReference{Digest: documentsTestDigest}.EncodeReference()),
+		documentsTestTopology(t, "file", bapi.DocumentReference{Path: "/phenix/topologies/file.json"}.EncodeReference()),
 		documentsTestTopology(t, "bad", `{"id":""}`),
 		documentsTestTopology(t, "plain", ""),
 	}
@@ -255,6 +270,7 @@ func TestBuilderFileError(t *testing.T) {
 		{reason: bapi.DocumentFileNotRegular, status: http.StatusUnprocessableEntity},
 		{reason: bapi.DocumentFileInvalid, status: http.StatusUnprocessableEntity},
 		{reason: bapi.DocumentFileDigest, status: http.StatusUnprocessableEntity},
+		{reason: "a later reason", status: http.StatusUnprocessableEntity},
 	}
 
 	for _, tt := range tests {
@@ -270,7 +286,40 @@ func TestBuilderFileError(t *testing.T) {
 			if web.Message != fileErr.Error() || web.Cause != "" {
 				t.Errorf("builderFileError(%s) = %q, cause %q, want %q and no cause", tt.reason, web.Message, web.Cause, fileErr.Error())
 			}
+
+			if got := builderFileReason(fileErr); got != string(tt.reason) {
+				t.Errorf("builderFileReason(%s) = %q, want the reason", tt.reason, got)
+			}
 		})
+	}
+
+	invalid := &bapi.DocumentFileError{Reason: bapi.DocumentFileInvalid, Path: "/phenix/lab.json", Root: "/phenix", Topology: "lab"}
+	reasons := map[string]error{
+		"error":                          errors.New("reading /phenix/secret"),
+		string(bapi.DocumentFileInvalid): fmt.Errorf("opening lab: %w", invalid),
+	}
+
+	for want, err := range reasons {
+		if got := builderFileReason(err); got != want {
+			t.Errorf("builderFileReason(%v) = %q, want %q", err, got, want)
+		}
+	}
+}
+
+// TestBuilderReadableTopologyDocumentNames finds no document, and reads no
+// config, for a name that no topology has.
+func TestBuilderReadableTopologyDocumentNames(t *testing.T) {
+	api := &builderAPI{getConfig: func(name string) (*store.Config, error) {
+		t.Errorf("readableTopologyDocument read config %s", name)
+
+		return nil, store.ErrNotExist
+	}}
+	actor := builderActor{user: builderAlice, role: *builderFullRole()}
+
+	for _, name := range []string{"", "a/b", strings.Repeat("n", bapi.MaxTargetLength+1)} {
+		if _, _, err := api.readableTopologyDocument(t.Context(), actor, name); builderWebStatus(err) != http.StatusNotFound {
+			t.Errorf("readableTopologyDocument(%.20q) error = %v, want status %d", name, err, http.StatusNotFound)
+		}
 	}
 }
 
@@ -299,8 +348,8 @@ func TestBuilderCurrentBuilderDocument(t *testing.T) {
 		ID: bapi.PublishedDocumentID("lab", documentsTestDigest), Kind: builderKindTopology,
 		Target: "lab", Digest: documentsTestDigest,
 	}
-	current := documentsTestTopology(t, "lab", encodeBuilderReference(t, bapi.DocumentReference{Digest: documentsTestDigest}))
-	other := documentsTestTopology(t, "lab", encodeBuilderReference(t, bapi.DocumentReference{Digest: "sha256:" + strings.Repeat("f", 64)}))
+	current := documentsTestTopology(t, "lab", bapi.DocumentReference{Digest: documentsTestDigest}.EncodeReference())
+	other := documentsTestTopology(t, "lab", bapi.DocumentReference{Digest: "sha256:" + strings.Repeat("f", 64)}.EncodeReference())
 
 	tests := []struct {
 		name     string
@@ -462,6 +511,14 @@ func TestBuilderDocumentRoutesConfigFailures(t *testing.T) {
 	failGet := func(h *builderHarness) []builderOption {
 		return []builderOption{withBuilderConfigs(h.listConfigs, func(string) (*store.Config, error) { return nil, configErr })}
 	}
+	// The stored topology then holds a value that no JSON can.
+	failEncode := func(h *builderHarness) []builderOption {
+		for i := range h.configs {
+			h.configs[i].Spec = map[string]any{"nodes": make(chan int)}
+		}
+
+		return nil
+	}
 	failDelete := func(err error) func(h *builderHarness) []builderOption {
 		return func(h *builderHarness) []builderOption {
 			ops := h.publishOps()
@@ -519,6 +576,49 @@ func TestBuilderDocumentRoutesConfigFailures(t *testing.T) {
 			status:    http.StatusInternalServerError,
 		},
 		{
+			name:      "list a document of a topology that does not encode",
+			published: true,
+			fail:      failEncode,
+			method:    http.MethodGet,
+			path:      "/builder/documents",
+			status:    http.StatusInternalServerError,
+		},
+		{
+			name:      "get a document of a topology that does not encode",
+			published: true,
+			fail:      failEncode,
+			method:    http.MethodGet,
+			path:      "/builder/documents/{id}",
+			status:    http.StatusInternalServerError,
+		},
+		{
+			name:      "get the document of a topology that does not encode",
+			published: true,
+			fail:      failEncode,
+			method:    http.MethodGet,
+			path:      "/builder/topologies/lab/document",
+			status:    http.StatusInternalServerError,
+		},
+		{
+			name: "get the file of a topology that does not encode",
+			fail: func(h *builderHarness) []builderOption {
+				h.addFileTopology("lab", bapi.DocumentReference{Path: h.writeBuilderFile(builderDocument(t, "lab"), "lab.json")})
+
+				return failEncode(h)
+			},
+			method: http.MethodGet,
+			path:   "/builder/topologies/lab/document",
+			status: http.StatusInternalServerError,
+		},
+		{
+			name:      "delete a document of a topology that does not encode",
+			published: true,
+			fail:      failEncode,
+			method:    http.MethodDelete,
+			path:      "/builder/documents/{id}",
+			status:    http.StatusInternalServerError,
+		},
+		{
 			name:      "delete a config that fails",
 			published: true,
 			fail:      failDelete(configErr),
@@ -571,6 +671,39 @@ func TestBuilderDocumentRoutesConfigFailures(t *testing.T) {
 	}
 }
 
+// TestBuilderDocumentGone answers 404 for an ID no document can have, and for
+// a topology whose document is deleted while it is read.
+func TestBuilderDocumentGone(t *testing.T) {
+	harness := newBuilderHarness(t)
+	document := builderPublish(t, harness, "lab")
+
+	recorder := harness.as(builderAlice, nil).do(builderRequest{method: http.MethodGet, path: "/builder/documents/not%20an%20id"})
+	if err := builderStatusError(recorder, http.StatusNotFound); err != nil {
+		t.Errorf("GET /builder/documents/not an id: %v", err)
+	}
+
+	reads := 0
+	harness.records.beforeRead = func(namespace, key string) error {
+		if namespace != bapi.NamespacePublished {
+			return nil
+		}
+
+		if reads++; reads == 2 {
+			harness.store.Drop(namespace, key)
+		}
+
+		return nil
+	}
+
+	if err := builderStatusError(harness.getTopologyDocument("lab"), http.StatusNotFound); err != nil {
+		t.Errorf("GET topology lab document, deleted meanwhile: %v", err)
+	}
+
+	if reads != 2 {
+		t.Errorf("GET topology lab document read document %s %d times, want 2", document.ID, reads)
+	}
+}
+
 // TestBuilderTopologyDocumentOfADamagedRecord answers 500 for a topology
 // whose reference names a stored record that does not decode.
 func TestBuilderTopologyDocumentOfADamagedRecord(t *testing.T) {
@@ -582,7 +715,7 @@ func TestBuilderTopologyDocumentOfADamagedRecord(t *testing.T) {
 	}
 
 	harness.configs = append(harness.configs,
-		documentsTestTopology(t, "lab", encodeBuilderReference(t, bapi.DocumentReference{ID: id})))
+		documentsTestTopology(t, "lab", bapi.DocumentReference{ID: id}.EncodeReference()))
 
 	recorder := harness.as(builderAlice, nil).do(builderRequest{method: http.MethodGet, path: "/builder/topologies/lab/document"})
 	if err := builderStatusError(recorder, http.StatusInternalServerError); err != nil {

@@ -77,3 +77,31 @@ func TestDocumentNameRulesAgreeWithDraftTitles(t *testing.T) {
 		})
 	}
 }
+
+// TestDocumentTitle gives a draft the name of its document, or the fallback
+// for a document with no name, and never a title that a draft may not have.
+func TestDocumentTitle(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name     string
+		docName  string
+		fallback string
+		want     string
+		wantErr  error
+	}{
+		{name: "the name of the document", docName: "plant", fallback: "before", want: "plant"},
+		{name: "no name", docName: "", fallback: "before", want: "before"},
+		{name: "a name that is too long", docName: strings.Repeat("n", MaxTitleLength+1), fallback: "before", wantErr: ErrInvalid},
+		{name: "a fallback with a control character", docName: "", fallback: "be\nfore", wantErr: ErrInvalid},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := documentTitle(builder.NewDocument(tt.docName), tt.fallback)
+			if got != tt.want || !errors.Is(err, tt.wantErr) {
+				t.Errorf("documentTitle = %q, %s; want %q, %v", got, fmtErr(err), tt.want, tt.wantErr)
+			}
+		})
+	}
+}

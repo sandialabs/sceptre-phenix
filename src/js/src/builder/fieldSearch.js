@@ -78,8 +78,8 @@ function inOrder(word, path) {
  * ignoring case. A number in a path is a whole list index, so "interfaces.1"
  * does not match entry 10.
  */
-export function partMatches(words, { label = '', path = '' }) {
-  const name = String(label).toLowerCase();
+export function partMatches(words, { label, path = '' }) {
+  const name = label.toLowerCase();
   const where = String(path).toLowerCase();
 
   return (

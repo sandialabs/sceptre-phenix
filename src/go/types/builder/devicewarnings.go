@@ -607,9 +607,10 @@ func validTunnel(text string) bool {
 	parts := strings.Split(text, ":")
 
 	port := func(part string) bool {
-		number, err := strconv.Atoi(part)
+		// A text that the pattern matches is a number of at most 5 digits.
+		number, _ := strconv.Atoi(part)
 
-		return tunnelPort.MatchString(part) && err == nil && number >= 1 && number <= maxTunnelPort
+		return tunnelPort.MatchString(part) && number >= 1 && number <= maxTunnelPort
 	}
 	vnc := func(part string) bool { return strings.EqualFold(part, tunnelVNC) }
 

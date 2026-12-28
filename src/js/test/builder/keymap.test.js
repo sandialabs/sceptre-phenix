@@ -6,6 +6,7 @@ import {
   currentPlatform,
   detectPlatform,
   eventToKey,
+  followShortcutSettings,
   isCharacterKey,
   keyCaps,
   keyLabel,
@@ -77,6 +78,7 @@ describe('key specs', () => {
     expect(normalizeKey('esc')).toBe('Escape');
     expect(normalizeKey('Delete')).toBe('Delete');
     expect(normalizeKey('f2')).toBe('F2');
+    expect(normalizeKey('Mod+ ')).toBe('Mod+Space');
     // Shift is what types a character.
     expect(normalizeKey('Shift+?')).toBe('?');
   });
@@ -455,6 +457,32 @@ describe('customization', () => {
 
     loadShortcutSettings(null);
     expect(keymapState.singleKeys).toBe(true);
+
+    loadShortcutSettings(
+      memoryStorage({
+        [SHORTCUTS_STORAGE_KEY]: '{"keys":null,"singleKeys":false}',
+      }),
+    );
+    expect(keymapState.overrides).toEqual({});
+    expect(keymapState.singleKeys).toBe(false);
+  });
+
+  test('follows a change in another tab, until stopped', () => {
+    const change = (value) => {
+      localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(value));
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: SHORTCUTS_STORAGE_KEY }),
+      );
+    };
+    const stop = followShortcutSettings(window);
+
+    change({ keys: { 'edit.undo': ['Mod+Shift+U'] } });
+    expect(shortcutOverride('edit.undo')).toEqual(['Mod+Shift+U']);
+
+    stop();
+    change({ keys: {} });
+    expect(shortcutOverride('edit.undo')).toEqual(['Mod+Shift+U']);
+    localStorage.removeItem(SHORTCUTS_STORAGE_KEY);
   });
 
   test('stores changes, resets one or all, and keeps the switch apart', () => {

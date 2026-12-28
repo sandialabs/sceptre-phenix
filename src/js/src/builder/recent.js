@@ -43,7 +43,7 @@ export function readRecent(storage = pageStorage()) {
 }
 
 /** Puts a command and its choice ids at the head of the recent list. */
-export function rememberCommand(id, choices = [], storage = pageStorage()) {
+export function rememberCommand(id, choices, storage = pageStorage()) {
   const entry = { id, choices: [...choices] };
   const list = [
     entry,

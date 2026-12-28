@@ -80,14 +80,9 @@ func (b *builderAPI) publishPreview(
 		return nil, nil, err
 	}
 
-	snapshot, err := b.drafts.GetCurrentDocument(ctx, meta.ID)
+	snapshot, document, err := b.currentDocument(ctx, meta.ID)
 	if err != nil {
-		return nil, nil, builderWebError(err, "unable to load the current draft snapshot")
-	}
-
-	document, err := snapshot.Decode()
-	if err != nil {
-		return nil, nil, builderWebError(err, "unable to decode the current draft snapshot")
+		return nil, nil, err
 	}
 
 	topology, projection, warnings, err := document.PublishTopology(request.Topology.Name)
@@ -170,17 +165,13 @@ func publishPreviewWarnings(name string, topology *store.Config, plan *builderPu
 func builderPublishIntent(w http.ResponseWriter, r *http.Request) (builderPublishRequest, string, error) {
 	var request builderPublishRequest
 
-	ifMatch, ifMatchErr := builderIfMatch(r)
-	if ifMatchErr != nil && !builderDryRunRequested(w, r) {
-		return request, "", ifMatchErr
+	ifMatch, err := builderIfMatch(r)
+	if err != nil && !builderDryRunRequested(w, r) {
+		return request, "", err
 	}
 
 	if err := builderDecode(w, r, &request); err != nil {
 		return request, "", err
-	}
-
-	if ifMatchErr != nil && !request.DryRun {
-		return request, "", ifMatchErr
 	}
 
 	return request, ifMatch, nil

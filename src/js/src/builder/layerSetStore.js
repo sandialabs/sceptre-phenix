@@ -108,12 +108,12 @@ onBuilderSessionEnd(() => {
 
 // The words of a set in a message: "layer set Purdue Model".
 function setName(set) {
-  return `layer set ${set?.name || set?.id || ''}`.trim();
+  return `layer set ${set.name || set.id}`;
 }
 
 // The content of a set the server stores: a set as the library lists it,
 // with fields of `changes` in place of its own.
-function contentOf(set, changes = {}) {
+function contentOf(set, changes) {
   return layerSetContent({ ...set, ...changes });
 }
 

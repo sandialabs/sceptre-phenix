@@ -60,7 +60,7 @@ export function deviceResources(node) {
 
 // The totals of the nodes that phenix starts, memory in MB. Each node counts
 // once, also when it is given more than once.
-export function resourceTotals(nodes = []) {
+export function resourceTotals(nodes) {
   const seen = new Set();
   const totals = { devices: 0, vcpus: 0, memory: 0 };
 
@@ -83,13 +83,13 @@ export function resourceTotals(nodes = []) {
 
 /** The totals of every device of the diagram. */
 export function diagramResources(doc) {
-  return resourceTotals(doc?.nodes || []);
+  return resourceTotals(doc.nodes);
 }
 
 // The totals of the selected nodes: the selected devices, and the devices in
 // a selected group at any depth.
-export function selectionResources(doc, ids = []) {
-  const nodes = doc?.nodes || [];
+export function selectionResources(doc, ids) {
+  const { nodes } = doc;
   const chosen = new Set(ids);
 
   if (!chosen.size) {

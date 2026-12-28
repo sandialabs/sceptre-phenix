@@ -7,6 +7,7 @@ import { renderToString } from 'vue/server-renderer';
 import { createPinia } from 'pinia';
 
 import BuilderHeaderButtons from '@/components/builder/BuilderHeaderButtons.vue';
+import BuilderKeycaps from '@/components/builder/BuilderKeycaps.vue';
 import BuilderToolbar from '@/components/builder/BuilderToolbar.vue';
 import {
   loadShortcutSettings,
@@ -112,6 +113,14 @@ describe('the header’s Shortcuts button', () => {
     expect(caps(button(editor, 'editor-theme'))).toEqual([]);
     expect(button(await render('drafts'), 'drafts-shortcuts')).toBeNull();
   });
+});
+
+test('a shortcut that names no key draws no key caps', async () => {
+  const html = await renderToString(
+    createSSRApp({ render: () => h(BuilderKeycaps, { spec: 'Mod+' }) }),
+  );
+
+  expect(html).not.toContain('builder-keycaps');
 });
 
 describe('the toolbar’s menus', () => {

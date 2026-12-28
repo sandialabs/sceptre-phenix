@@ -35,7 +35,7 @@
       class="builder-menu__list builder-panel"
       :class="{ 'builder-menu__list--end': alignEnd }"
       :style="shift ? { left: `${-shift}px` } : undefined"
-      :data-testid="testid ? `${testid}-menu` : undefined"
+      :data-testid="`${testid}-menu`"
       @mousedown.prevent
       @keydown="onMenuKeydown">
       <template v-for="(item, index) in items" :key="item.id">
@@ -53,15 +53,15 @@
           "
           :tabindex="index === active ? 0 : -1"
           class="builder-menu__item"
-          :data-testid="testid ? `${testid}-item-${item.id}` : undefined"
+          :data-testid="`${testid}-item-${item.id}`"
           @click="choose(item)"
           @mousemove="focusItem($event.currentTarget)">
           <span class="builder-menu__check" aria-hidden="true">
             <builder-icon v-if="item.checked" name="check" :size="14" />
           </span>
           <builder-icon
-            v-if="item.icon || item.src"
-            :name="item.icon || 'image'"
+            v-if="item.icon"
+            :name="item.icon"
             :src="item.src || ''"
             :size="16"
             class="builder-menu__icon" />
@@ -96,7 +96,7 @@
     // aria-disabled: the button keeps focus, and does not open.
     disabled: { type: Boolean, default: false },
     busy: { type: Boolean, default: false },
-    testid: { type: String, default: '' },
+    testid: { type: String, required: true },
     // The menu's name, in place of the button's.
     menuLabel: { type: String, default: '' },
   });
@@ -162,10 +162,6 @@
   // Focus goes back to the button before the menu goes, so it never falls
   // to the page with the item that had it.
   function hide({ focus = true } = {}) {
-    if (!open.value) {
-      return;
-    }
-
     if (focus) {
       buttonEl.value?.focus({ preventScroll: true });
     }
@@ -225,9 +221,7 @@
       hide();
     } else if (key === 'Enter' || key === ' ') {
       // The items render in order, separators aside.
-      if (props.items[index]) {
-        choose(props.items[index]);
-      }
+      choose(props.items[index]);
     } else if (key.length === 1 && key !== ' ') {
       // The next item whose label starts with the letter, wrapping.
       const letter = key.toLowerCase();

@@ -298,6 +298,19 @@ func TestBuilderPublishDryRunAfterPublishing(t *testing.T) {
 	case after.Changes.Topology.Action != bapi.ChangeUnchanged:
 		t.Errorf("dry run after publishing: topology action = %q, want %q", after.Changes.Topology.Action, bapi.ChangeUnchanged)
 	}
+
+	// The topology still names the draft's document, but its nodes were damaged since.
+	harness.configs[0].Spec = map[string]any{"nodes": "none"}
+
+	damaged, _ := previewBuilderDraft(t, harness, draft, nil,
+		`{"mode":"topology","topology":{"name":"again","action":"create"},"dryRun":true}`)
+	if err := builderStatusError(damaged, http.StatusInternalServerError); err != nil {
+		t.Fatalf("dry run over a damaged topology: %v", err)
+	}
+
+	if got, want := builderRefusal(t, damaged).Message, "unable to describe what publishing changes"; got != want {
+		t.Errorf("dry run over a damaged topology: message = %q, want %q", got, want)
+	}
 }
 
 // The disk images of the image tests: one kept, one added and one no longer used.
@@ -392,6 +405,10 @@ func TestBuilderPublishDryRunComparesDiskImages(t *testing.T) {
 		},
 		"a listing that fails": {
 			disks: failing, role: nil, listed: true,
+			onServer: map[string]*bool{previewKeptImage: nil, previewAddedImage: nil, previewRemovedImage: nil},
+		},
+		"a listing that names no image": {
+			disks: previewDisks(nil, ""), role: nil, listed: true,
 			onServer: map[string]*bool{previewKeptImage: nil, previewAddedImage: nil, previewRemovedImage: nil},
 		},
 		"a role that may not list disks": {
@@ -908,10 +925,7 @@ func TestBuilderPreviewRefusal(t *testing.T) {
 func TestPublishPreviewWarnings(t *testing.T) {
 	const file = "/phenix/topologies/lab.json"
 
-	reference, err := bapi.DocumentReference{Path: file}.EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference(%s) error: %v", file, err)
-	}
+	reference := bapi.DocumentReference{Path: file}.EncodeReference()
 
 	topology := func(annotations map[string]string) *store.Config {
 		config := builderConfig(t, builderKindTopology, "lab")

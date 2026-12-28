@@ -371,7 +371,7 @@ async function ingestCopies(carried, library, words) {
  * library. A copy stays in the draft only when its upload is refused or a
  * library icon of that name has different bytes, each with a warning.
  */
-export async function ingestIcons(doc, library = iconLibrary) {
+export async function ingestIcons(doc, library) {
   const carried = isPlainObject(doc?.icons) ? doc.icons : null;
 
   if (!carried || Object.keys(carried).length === 0) {
@@ -406,7 +406,7 @@ export async function ingestIcons(doc, library = iconLibrary) {
  * Puts the custom icons that a template file carries into the icon library, by
  * the rules of ingestIcons.
  */
-export async function ingestTemplateIcons(icons, library = iconLibrary) {
+export async function ingestTemplateIcons(icons, library) {
   if (
     !icons ||
     typeof icons !== 'object' ||
@@ -444,7 +444,7 @@ export function savedTemplateIcons(template, icons) {
  * Puts a template's custom icon copies into the icon library before the
  * template is saved, by the rules of ingestIcons. The diagram keeps its copies.
  */
-export async function ingestSavedTemplateIcons(icons, library = iconLibrary) {
+export async function ingestSavedTemplateIcons(icons, library) {
   if (!icons || !Object.keys(icons).length) {
     return [];
   }
@@ -465,11 +465,7 @@ export async function ingestSavedTemplateIcons(icons, library = iconLibrary) {
  * Puts the custom icons that a layer set names into the icon library before
  * the set is stored, by the rules of ingestIcons.
  */
-export async function ingestLayerSetIcons(
-  icons,
-  library = iconLibrary,
-  { from = 'file' } = {},
-) {
+export async function ingestLayerSetIcons(icons, library, { from }) {
   if (
     !icons ||
     typeof icons !== 'object' ||

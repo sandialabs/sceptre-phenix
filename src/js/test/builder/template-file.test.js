@@ -43,6 +43,7 @@ import {
 } from '@/builder/templateFile.js';
 import {
   PRELOADED_GROUP_LABEL,
+  collectionNames,
   paletteTemplateGroups,
   preloadedGroupLabel,
   showChoices,
@@ -232,6 +233,28 @@ describe('the server’s collections', () => {
       'Read from a template file on the phēnix server.',
     );
   });
+
+  test('a collection without a name or templates, and a template listed twice', async () => {
+    const template = listed('server-t1', { source: 'preloaded' });
+    const library = libraryOf({
+      templates: [template, { ...template }],
+      collections: [
+        { source: 'preloaded', id: 'a', name: '', templateIds: ['server-t1'] },
+        { source: 'preloaded', id: 'b', name: 'B' },
+      ],
+    });
+
+    delete library.collections[1].templateIds;
+
+    const [server] = paletteTemplateGroups(createDocument(), library);
+
+    expect(server.label).toBe('Server');
+    expect(server.entries.map(({ description }) => description)).toEqual([
+      'From a read-only server collection.',
+    ]);
+    expect(shownList(library, 'preloaded:b').templates).toEqual([]);
+    expect(collectionNames(library, template)).toEqual(['']);
+  });
 });
 
 describe('exporting templates', () => {
@@ -321,6 +344,27 @@ describe('exporting templates', () => {
 
     expect(message).toBe(
       "Downloaded 1 template to plc.templates.yaml. It does not carry the custom icon gone, because the server's icon library does not have it.",
+    );
+
+    // More icons than a file carries, and two the library lacks.
+    const many = Array.from({ length: 53 }, (_, i) => {
+      const template = listed(`t${i}`);
+
+      template.device.icon = `icon-${i}`;
+
+      return template;
+    });
+    const icons = Object.fromEntries(
+      many.slice(2).map(({ device }) => [device.icon, ICON_DATA]),
+    );
+
+    expect(
+      exportTemplateFile(
+        { name: 'Many', templates: many },
+        { library: fakeLibrary(icons), saveAs: () => {}, BlobCtor: class {} },
+      ).message,
+    ).toBe(
+      "Downloaded 53 templates to many.templates.yaml. It does not carry the custom icons icon-0 and icon-1, because the server's icon library does not have them. It carries at most 50 custom icons, so it does not carry icon-52.",
     );
   });
 
@@ -461,6 +505,7 @@ describe('exporting templates', () => {
     );
     expect(templateFileName('..hidden')).toBe('hidden.templates.yaml');
     expect(templateFileName('  ')).toBe('node-templates.templates.yaml');
+    expect(templateFileName('')).toBe('node-templates.templates.yaml');
     expect(templateFileName('Ünïcode')).toBe('n-code.templates.yaml');
   });
 });
@@ -490,6 +535,15 @@ describe('reading a template file', () => {
     });
     expect(parseTemplateFile('a: &x 1\nb: *x\n').error).toMatch(
       /^YAML aliases \(\*name\) are not supported\./,
+    );
+    expect(parseTemplateFile('a: [1').error).toMatch(
+      /^The file is neither JSON nor YAML: /,
+    );
+    expect(parseTemplateFile(fileText({ templates: {} })).error).toBe(
+      'This is not a template file. templates: expected a list.',
+    );
+    expect(parseTemplateFile(fileText({ icons: [] })).error).toBe(
+      'This is not a template file. icons: expected an object.',
     );
     expect(parseTemplateFile('[1, 2]').error).toBe(
       'This is not a template file. file: expected an object.',
@@ -575,6 +629,31 @@ describe('reading a template file', () => {
         'icons',
         expect.stringMatching(/^icon "plc-icon" is not an accepted PNG/),
       ),
+    ]);
+  });
+
+  // The server reads a value left out, or null, as an empty one.
+  test('a file may leave out any value, and lists what it needs', () => {
+    const codes = (file) =>
+      parseTemplateFile(JSON.stringify(file)).issues.map(
+        ({ code, path }) => `${code} ${path}`,
+      );
+
+    expect(codes({})).toEqual([
+      'template.file.schema-mismatch $schema',
+      'template.collection-name.required name',
+      'template.file.empty templates',
+    ]);
+    expect(
+      codes({
+        $schema: TEMPLATE_FILE_SCHEMA_URI,
+        name: 'Plant',
+        templates: [{ name: null, device: null }],
+        icons: null,
+      }),
+    ).toEqual([
+      'template.name.required templates[0].name',
+      'template.spec.required templates[0].device.spec',
     ]);
   });
 

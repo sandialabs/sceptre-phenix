@@ -64,7 +64,7 @@ func (w *decodeWalker) walk(target reflect.Type, value any, path, shape, key str
 		return
 	}
 
-	for target.Kind() == reflect.Pointer && !decodesItself(target) {
+	for target.Kind() == reflect.Pointer {
 		target = target.Elem()
 	}
 
@@ -117,13 +117,12 @@ func (w *decodeWalker) walkObject(target reflect.Type, object map[string]any, pa
 	}
 }
 
-// decodesItself reports whether values of target, or of a pointer to it,
-// decode themselves.
+// decodesItself reports whether values of target decode themselves. A pointer
+// to a type has the methods of the type too.
 func decodesItself(target reflect.Type) bool {
 	pointer := reflect.PointerTo(target)
 
-	return target.Implements(jsonUnmarshalerType) || pointer.Implements(jsonUnmarshalerType) ||
-		target.Implements(textUnmarshalerType) || pointer.Implements(textUnmarshalerType)
+	return pointer.Implements(jsonUnmarshalerType) || pointer.Implements(textUnmarshalerType)
 }
 
 // fitsType reports whether encoding/json decodes value into a Go value of
@@ -132,7 +131,7 @@ func decodesItself(target reflect.Type) bool {
 func fitsType(target reflect.Type, value any) bool {
 	kind := target.Kind()
 
-	switch typed := value.(type) {
+	switch value.(type) {
 	case map[string]any:
 		return kind == reflect.Struct || kind == reflect.Map
 	case []any:
@@ -142,11 +141,12 @@ func fitsType(target reflect.Type, value any) bool {
 		return kind == reflect.String || (kind == reflect.Slice && target.Elem().Kind() == reflect.Uint8)
 	case bool:
 		return kind == reflect.Bool
-	case float64:
-		return fitsNumber(kind, typed)
 	}
 
-	return false
+	// Every other JSON value that is not null is a number.
+	number, _ := value.(float64)
+
+	return fitsNumber(kind, number)
 }
 
 // fitsNumber reports whether a JSON number decodes into a Go value of kind:

@@ -2,6 +2,7 @@ package builder_test
 
 import (
 	"bytes"
+	"compress/zlib"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -474,6 +475,44 @@ func TestIconPNGSize(t *testing.T) {
 		if _, _, err := builder.IconPNGSize(data); !errors.Is(err, builder.ErrInvalidIcon) {
 			t.Errorf("IconPNGSize(%s) error = %v, want ErrInvalidIcon", name, err)
 		}
+	}
+}
+
+// TestCheckPixelData refuses pixel data that the PNG decoder of the standard
+// library refuses first in ValidateIconPNG.
+func TestCheckPixelData(t *testing.T) {
+	const maxPixelBytes = 2 * builder.MaxIconPixels * (8*builder.MaxIconPixels + 1)
+
+	compress := func(size int) []byte {
+		var out bytes.Buffer
+
+		writer := zlib.NewWriter(&out)
+		_, _ = writer.Write(make([]byte, size))
+		_ = writer.Close()
+
+		return out.Bytes()
+	}
+
+	whole := compress(maxPixelBytes)
+	if err := builder.CheckPixelData(whole); err != nil {
+		t.Errorf("CheckPixelData(%d bytes of pixels) = %v, want nil", maxPixelBytes, err)
+	}
+
+	for name, test := range map[string]struct {
+		data    []byte
+		wantMsg string
+	}{
+		"no zlib stream":            {data: []byte("pixels"), wantMsg: "zlib: invalid header"},
+		"a stream that is cut":      {data: whole[:len(whole)-5], wantMsg: "unexpected EOF"},
+		"one byte too many":         {data: compress(maxPixelBytes + 1), wantMsg: "the PNG has too much pixel data"},
+		"a byte after the checksum": {data: append(bytes.Clone(whole), 0), wantMsg: "the PNG has data after its pixels"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := builder.CheckPixelData(test.data)
+			if !errors.Is(err, builder.ErrInvalidIcon) || !strings.Contains(err.Error(), test.wantMsg) {
+				t.Errorf("CheckPixelData() = %v, want ErrInvalidIcon with %q", err, test.wantMsg)
+			}
+		})
 	}
 }
 

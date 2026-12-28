@@ -162,7 +162,7 @@ func TestFormatTime(t *testing.T) {
 // TestSchemaProvenanceProperties checks the schema of the four provenance fields: optional strings,
 // bounded and patterned as the validator checks them.
 func TestSchemaProvenanceProperties(t *testing.T) {
-	metadata := mapAt(t, mapAt(t, mustSchema(t), "$defs"), "metadata")
+	metadata := mapAt(t, mapAt(t, builder.Schema(), "$defs"), "metadata")
 	properties := mapAt(t, metadata, "properties")
 
 	// Bounded text without control characters.
@@ -209,7 +209,7 @@ func TestSchemaProvenanceProperties(t *testing.T) {
 // TestSchemaNotesProperty checks the notes schema: a bounded list of bounded text that takes
 // newlines and tabs but no other control character, and no blank note.
 func TestSchemaNotesProperty(t *testing.T) {
-	metadata := mapAt(t, mapAt(t, mustSchema(t), "$defs"), "metadata")
+	metadata := mapAt(t, mapAt(t, builder.Schema(), "$defs"), "metadata")
 	notes := mapAt(t, mapAt(t, metadata, "properties"), "notes")
 	note := mapAt(t, notes, "items")
 

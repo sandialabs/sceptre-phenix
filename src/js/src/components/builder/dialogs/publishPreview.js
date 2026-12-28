@@ -20,7 +20,7 @@ export function usePublishPreview({
   buildIntent,
   previewPublish,
   idle,
-  publishable = () => true,
+  publishable,
 }) {
   const preview = reactive({
     loading: true,
@@ -91,12 +91,12 @@ export function usePublishPreview({
       return;
     }
 
-    const warnings = answer.warningIssues || [];
+    const warnings = answer.warningIssues;
 
     Object.assign(preview, {
       loading: false,
       changes: answer.changes,
-      issues: [...(answer.errorIssues || []), ...warnings],
+      issues: [...answer.errorIssues, ...warnings],
       error: '',
       blocked: '',
     });

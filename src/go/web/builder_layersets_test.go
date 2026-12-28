@@ -345,6 +345,14 @@ func TestBuilderLayerSetRefusals(t *testing.T) {
 		t.Errorf("PUT %s/missing: %v", builderLayerSetsRoute, err)
 	}
 
+	for _, path := range []string{"/missing", "/default"} {
+		if err := builderStatusError(caller.do(builderRequest{
+			method: http.MethodPut, path: builderLayerSetsRoute + path, body: `{"colour":"red"}`, ifMatch: `"0"`,
+		}), http.StatusBadRequest); err != nil {
+			t.Errorf("PUT %s%s (an unknown field): %v", builderLayerSetsRoute, path, err)
+		}
+	}
+
 	if harness.store.Count("builder.layersets") != 0 {
 		t.Errorf("the refusals stored %v, want nothing", harness.store.Keys("builder.layersets"))
 	}

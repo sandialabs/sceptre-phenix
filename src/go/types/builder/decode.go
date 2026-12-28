@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"unicode/utf8"
 
 	"phenix/util"
 )
@@ -65,9 +64,7 @@ func DecodeReader(reader io.Reader) (*Document, error) {
 		)
 	}
 
-	if err := normalizeDocument(&doc); err != nil {
-		return nil, fmt.Errorf("decoding Builder document: %w", err)
-	}
+	normalizeDocument(&doc)
 
 	return &doc, nil
 }
@@ -76,28 +73,16 @@ func DecodeReader(reader io.Reader) (*Document, error) {
 // templates) canonical, so decoded documents compare equal to generated
 // ones. JSON decodes every number as a float. This function changes integral
 // values back to int.
-func normalizeDocument(doc *Document) error {
+func normalizeDocument(doc *Document) {
 	for i := range doc.Nodes {
-		device := doc.Nodes[i].Device
-		if device == nil || device.Spec == nil {
-			continue
+		if device := doc.Nodes[i].Device; device != nil && device.Spec != nil {
+			device.Spec = normalizeJSONSpec(device.Spec)
 		}
-
-		spec, err := normalizeSpecMap(device.Spec)
-		if err != nil {
-			return fmt.Errorf("nodes[%d].device.spec: %w", i, err)
-		}
-
-		device.Spec = spec
 	}
 
 	for i := range doc.Templates {
-		if err := doc.Templates[i].normalize(); err != nil {
-			return fmt.Errorf("%s[%d].device.spec: %w", keyTemplates, i, err)
-		}
+		doc.Templates[i].Device.normalize()
 	}
-
-	return nil
 }
 
 // Parse strictly decodes and fully validates a builder document.
@@ -133,10 +118,5 @@ func truncate(value string) string {
 		return value
 	}
 
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(value[cut]) {
-		cut--
-	}
-
-	return value[:cut] + "..."
+	return cutBytes(value, limit) + "..."
 }

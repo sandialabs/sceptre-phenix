@@ -171,6 +171,13 @@ describe('the By layer layout', () => {
     expect(note.position.y).toBeGreaterThanOrEqual(bottom(dev.SENSOR));
   });
 
+  test('puts an unconnected device that has a layer in its row', async () => {
+    const { doc, dev } = plant();
+    const { top } = rows(await laidOut(setNodeLayer(doc, dev.SPARE.id, 10)));
+
+    expect(top(dev.SPARE)).toBe(top(dev['PLC-1']));
+  });
+
   test('lays out a diagram without any layer by the kind of each node', async () => {
     const { doc, sw, dev } = plant({ layers: false });
     const laid = await laidOut(doc);

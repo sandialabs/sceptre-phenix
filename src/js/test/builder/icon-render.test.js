@@ -169,6 +169,10 @@ describe('BuilderIcon', () => {
     expect(html).toContain('style="width:16px;height:16px;"');
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('draggable="false"');
+    // A size in percent goes as it is: the icon of an icon node.
+    expect(
+      await render(BuilderIcon, { name: 'server', src: SRC, size: '100%' }),
+    ).toContain('style="width:100%;height:100%;"');
     // No markup of the built-in set, and none of any other kind.
     expect(html).not.toContain('<svg');
     expect(html).not.toContain('<path');

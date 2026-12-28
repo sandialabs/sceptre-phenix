@@ -41,7 +41,7 @@
     selected: { type: Boolean, default: false },
   });
 
-  const shape = computed(() => props.data.node.shape || {});
+  const shape = computed(() => props.data.node.shape);
   const figure = computed(() =>
     shape.value.shape === 'circle' ? 'circle' : 'rectangle',
   );

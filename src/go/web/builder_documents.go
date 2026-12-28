@@ -261,6 +261,18 @@ func builderFileError(err *bapi.DocumentFileError) *weberror.WebError {
 	return weberror.NewWebError(nil, "%s", err.Error()).SetStatus(status)
 }
 
+// builderFileReason returns why a Builder file cannot be used, as the log
+// says it: the reason of a *[bapi.DocumentFileError], or "error".
+func builderFileReason(err error) string {
+	var fileErr *bapi.DocumentFileError
+
+	if errors.As(err, &fileErr) {
+		return string(fileErr.Reason)
+	}
+
+	return "error"
+}
+
 // topologyHoldsProjection reports whether a stored topology's spec is
 // exactly what the Builder document data publishes as that topology (see
 // [bapi.TopologyHoldsDocument]).
@@ -551,19 +563,12 @@ func (b *builderAPI) topologyDocument(
 	}
 
 	if err != nil {
-		reason := "error"
-
-		var fileErr *bapi.DocumentFileError
-		if errors.As(err, &fileErr) {
-			reason = string(fileErr.Reason)
-		}
-
 		plog.Warn(
 			plog.TypeSystem,
 			"builder document file not usable",
 			"topology", name,
 			"path", reference.Path,
-			"reason", reason,
+			"reason", builderFileReason(err),
 		)
 
 		return none, false, err
@@ -686,17 +691,23 @@ func (r *builderDocumentReferences) list(kind string) (store.Configs, error) {
 }
 
 // reference returns the document reference the config named configName
-// holds, or nil when it holds no valid one or does not exist. An invalid
-// reference is logged once, naming the document it was first read for.
+// holds, or nil when it holds no valid one or does not exist.
 func (r *builderDocumentReferences) reference(configName, documentID string) (*bapi.DocumentReference, error) {
-	if reference, looked := r.references[configName]; looked {
-		return reference, nil
-	}
-
 	kind, _, _ := strings.Cut(configName, "/")
 
 	if _, err := r.list(kind); err != nil {
 		return nil, err
+	}
+
+	return r.listedReference(configName, documentID), nil
+}
+
+// listedReference is [builderDocumentReferences.reference] for a config of a
+// kind that is listed already. An invalid reference is logged once, naming
+// the document it was first read for.
+func (r *builderDocumentReferences) listedReference(configName, documentID string) *bapi.DocumentReference {
+	if reference, looked := r.references[configName]; looked {
+		return reference
 	}
 
 	var reference *bapi.DocumentReference
@@ -709,7 +720,7 @@ func (r *builderDocumentReferences) reference(configName, documentID string) (*b
 
 	r.references[configName] = reference
 
-	return reference, nil
+	return reference
 }
 
 // current reports whether document is the one the config it was published to
@@ -739,11 +750,7 @@ func (r *builderDocumentReferences) files() ([]builderFileReference, error) {
 	var files []builderFileReference
 
 	for _, topology := range topologies {
-		reference, err := r.reference(topology.FullName(), "")
-		if err != nil {
-			return nil, err
-		}
-
+		reference := r.listedReference(topology.FullName(), "")
 		if reference != nil && reference.Path != "" {
 			files = append(files, builderFileReference{topology: topology.Metadata.Name, path: reference.Path})
 		}

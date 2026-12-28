@@ -14,8 +14,8 @@
       :aria-label="`${label}: ${name}`"
       @select="onSelect">
       <builder-icon
-        v-if="shown.key || shown.src"
-        :name="shown.key || 'image'"
+        v-if="shown.key"
+        :name="shown.key"
         :src="shown.src"
         :size="18" />
       <span v-else class="builder-layer-icon__none" aria-hidden="true">–</span>

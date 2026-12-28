@@ -57,13 +57,6 @@ func TestValidateRejects(t *testing.T) {
 			wantMsg: `must not carry a "switch" payload`,
 		},
 		{
-			name: "missing payload",
-			mutate: func(d *builder.Document) {
-				nodeWithHostname(d, "host-a").Device = nil
-			},
-			wantMsg: `has no "device" payload`,
-		},
-		{
 			name: "unknown kind",
 			mutate: func(d *builder.Document) {
 				nodeWithHostname(d, "host-a").Kind = "gadget"
@@ -132,16 +125,6 @@ func TestValidateRejects(t *testing.T) {
 			wantMsg: "duplicate network ID",
 		},
 		{
-			name:    "non finite position",
-			mutate:  func(d *builder.Document) { d.Nodes[1].Position.X = math.NaN() },
-			wantMsg: "position values must be finite",
-		},
-		{
-			name:    "non finite viewport",
-			mutate:  func(d *builder.Document) { d.Viewport.Y = math.Inf(-1) },
-			wantMsg: "viewport: viewport values must be finite numbers",
-		},
-		{
 			name:    "blank hostname",
 			mutate:  func(d *builder.Document) { nodeWithHostname(d, "host-a").Device.Hostname = " " },
 			wantMsg: "device.hostname: a device needs a hostname",
@@ -150,16 +133,6 @@ func TestValidateRejects(t *testing.T) {
 			name:    "interface without a name",
 			mutate:  func(d *builder.Document) { nodeWithHostname(d, "router").Device.Interfaces[1].Name = "\t" },
 			wantMsg: "device.interfaces[1].name: an interface needs a name",
-		},
-		{
-			name: "non finite line point",
-			mutate: func(d *builder.Document) {
-				d.Nodes = append(d.Nodes, builder.Node{
-					ID: idLineUplink, Kind: builder.NodeKindLine,
-					Line: &builder.Line{Points: []builder.Position{{X: 0, Y: 0}, {X: 1, Y: math.Inf(1)}}},
-				})
-			},
-			wantMsg: "line.points: line points must be finite numbers",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -243,20 +216,118 @@ func TestValidateRejectsConnections(t *testing.T) {
 			wantMsg: `node of kind "switch" has no "switch" payload`,
 		},
 		{
+			name:    "edge from a device without its payload",
+			mutate:  func(d *builder.Document) { nodeWithHostname(d, "router").Device = nil },
+			wantMsg: "edges[0]: a connection must join one device interface to one switch",
+		},
+		{
+			name:    "edge to a device without its payload",
+			mutate:  func(d *builder.Document) { nodeWithHostname(d, "host-a").Device = nil },
+			wantMsg: "edges[1]: a connection must join one device interface to one switch",
+		},
+		{
 			name:    "route of one point",
 			mutate:  func(d *builder.Document) { d.Edges[0].Route = []builder.Position{{X: 0, Y: 0}} },
 			wantMsg: "edges[0].route: a route must have at least 2 points",
 		},
-		{
-			name: "non finite route point",
-			mutate: func(d *builder.Document) {
-				d.Edges[1].Route = []builder.Position{{X: 0, Y: 0}, {X: math.NaN(), Y: 1}, {X: 2, Y: 2}}
-			},
-			wantMsg: "edges[1].route: route points must be finite numbers",
-		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			checkValidateRejection(t, test.mutate, test.wantMsg)
+		})
+	}
+}
+
+// TestValidateRejectsNumbersThatAreNotFinite gives one issue for a position, size or list of points
+// with a number that JSON cannot hold.
+func TestValidateRejectsNumbersThatAreNotFinite(t *testing.T) {
+	line := func(points ...builder.Position) builder.Node {
+		return builder.Node{ID: idLineUplink, Kind: builder.NodeKindLine, Line: &builder.Line{Points: points}}
+	}
+
+	for name, test := range map[string]struct {
+		set  func(d *builder.Document, number float64)
+		want string
+	}{
+		"viewport x": {
+			set:  func(d *builder.Document, number float64) { d.Viewport.X = number },
+			want: "document.viewport.not-finite viewport: viewport values must be finite numbers",
+		},
+		"viewport y": {
+			set:  func(d *builder.Document, number float64) { d.Viewport.Y = number },
+			want: "document.viewport.not-finite viewport: viewport values must be finite numbers",
+		},
+		"viewport zoom": {
+			set:  func(d *builder.Document, number float64) { d.Viewport.Zoom = number },
+			want: "document.viewport.not-finite viewport: viewport values must be finite numbers",
+		},
+		"node x": {
+			set:  func(d *builder.Document, number float64) { d.Nodes[1].Position.X = number },
+			want: "node.position.not-finite nodes[1].position: position values must be finite numbers",
+		},
+		"node y": {
+			set:  func(d *builder.Document, number float64) { d.Nodes[1].Position.Y = number },
+			want: "node.position.not-finite nodes[1].position: position values must be finite numbers",
+		},
+		"node width": {
+			set:  func(d *builder.Document, number float64) { d.Nodes[1].Size = &builder.Size{Width: number, Height: 80} },
+			want: "node.size.invalid nodes[1].size: size values must be positive finite numbers",
+		},
+		"node height": {
+			set:  func(d *builder.Document, number float64) { d.Nodes[1].Size = &builder.Size{Width: 80, Height: number} },
+			want: "node.size.invalid nodes[1].size: size values must be positive finite numbers",
+		},
+		"line x": {
+			set: func(d *builder.Document, number float64) {
+				d.Nodes = append(d.Nodes, line(builder.Position{X: number, Y: 0}, builder.Position{X: number, Y: 1}))
+			},
+			want: "drawing.points.not-finite nodes[5].line.points: line points must be finite numbers",
+		},
+		"line y": {
+			set: func(d *builder.Document, number float64) {
+				d.Nodes = append(d.Nodes, line(builder.Position{X: 0, Y: 0}, builder.Position{X: 1, Y: number}))
+			},
+			want: "drawing.points.not-finite nodes[5].line.points: line points must be finite numbers",
+		},
+		"route x": {
+			set: func(d *builder.Document, number float64) {
+				d.Edges[1].Route = []builder.Position{{X: 0, Y: 0}, {X: number, Y: 1}, {X: number, Y: 2}}
+			},
+			want: "edge.route.not-finite edges[1].route: route points must be finite numbers",
+		},
+		"route y": {
+			set: func(d *builder.Document, number float64) {
+				d.Edges[1].Route = []builder.Position{{X: 0, Y: 0}, {X: 1, Y: number}}
+			},
+			want: "edge.route.not-finite edges[1].route: route points must be finite numbers",
+		},
+	} {
+		for _, number := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+			t.Run(fmt.Sprint(name, " ", number), func(t *testing.T) {
+				doc := loadDocumentFixture(t, "document.json")
+				test.set(doc, number)
+
+				if diff := cmp.Diff([]string{test.want}, issueLines(builder.ErrorIssues(doc.Validate()))); diff != "" {
+					t.Errorf("Validate() issues mismatch (-want +got):\n%s", diff)
+				}
+			})
+		}
+	}
+}
+
+// TestValidateRejectsNodesWithoutPayload gives one issue for a node of each kind without its payload.
+func TestValidateRejectsNodesWithoutPayload(t *testing.T) {
+	for _, kind := range []builder.NodeKind{
+		builder.NodeKindDevice, builder.NodeKindSwitch, builder.NodeKindNote, builder.NodeKindGroup,
+		builder.NodeKindShape, builder.NodeKindIcon, builder.NodeKindLine,
+	} {
+		t.Run(string(kind), func(t *testing.T) {
+			doc := loadDocumentFixture(t, "document.json")
+			doc.Nodes = append(doc.Nodes, builder.Node{ID: idNoteFree, Kind: kind})
+
+			want := []string{fmt.Sprintf("node.payload.missing nodes[5]: node of kind %q has no %q payload", kind, kind)}
+			if diff := cmp.Diff(want, issueLines(builder.ErrorIssues(doc.Validate()))); diff != "" {
+				t.Errorf("Validate() issues mismatch (-want +got):\n%s", diff)
+			}
 		})
 	}
 }
@@ -773,8 +844,20 @@ func TestLocateIssues(t *testing.T) {
 			issue: builder.Issue{Path: "nodes[1]", NodeID: idDevHost},
 			want:  builder.Issue{Path: "nodes[1]", NodeID: idDevHost},
 		},
+		{
+			desc:  "an issue that names its edge",
+			issue: builder.Issue{Path: "edges[0]", EdgeID: idEDuplicate},
+			want:  builder.Issue{Path: "edges[0]", EdgeID: idEDuplicate},
+		},
+		{
+			desc:  "an issue that names its network",
+			issue: builder.Issue{Path: "networks[0]", NetworkID: idNetUnused},
+			want:  builder.Issue{Path: "networks[0]", NetworkID: idNetUnused},
+		},
 		{desc: "an element with a blank ID", issue: builder.Issue{Path: "edges[1]"}, want: builder.Issue{Path: "edges[1]"}},
-		{desc: "an index past the list", issue: builder.Issue{Path: "networks[2]"}, want: builder.Issue{Path: "networks[2]"}},
+		{desc: "an index past the nodes", issue: builder.Issue{Path: "nodes[5]"}, want: builder.Issue{Path: "nodes[5]"}},
+		{desc: "an index past the edges", issue: builder.Issue{Path: "edges[2]"}, want: builder.Issue{Path: "edges[2]"}},
+		{desc: "an index past the networks", issue: builder.Issue{Path: "networks[2]"}, want: builder.Issue{Path: "networks[2]"}},
 		{
 			desc:  "an index too large for an int",
 			issue: builder.Issue{Path: "nodes[99999999999999999999].id"},

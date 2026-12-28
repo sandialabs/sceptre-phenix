@@ -241,7 +241,7 @@
           :aria-disabled="locked || undefined"
           aria-describedby="layers-outlines-hint"
           data-testid="layers-outlines"
-          @update:model-value="locked || setOption({ layerOutlines: $event })">
+          @update:model-value="setOption({ layerOutlines: $event })">
           Color node outlines with the layer color
         </builder-switch>
         <p id="layers-outlines-hint" class="builder-hint">
@@ -544,10 +544,6 @@
   const libraryOps = {
     add() {
       const added = withLayerAdded(local.layers);
-
-      if (!added) {
-        return null;
-      }
 
       local.layers = added.layers;
 
@@ -889,7 +885,7 @@
   }
 
   async function save() {
-    if (busy.value || viewOnly || flushing) {
+    if (busy.value || flushing) {
       return;
     }
 

@@ -27,6 +27,14 @@ const text = fc.oneof(
   }),
 );
 
+test('text that is missing is empty and blank', () => {
+  for (const missing of [undefined, null]) {
+    expect(capitalize(missing)).toBe('');
+    expect(isBlank(missing)).toBe(true);
+    expect(trimSpace(missing)).toBe('');
+  }
+});
+
 describe('text helpers, for any text', () => {
   test('text is blank exactly when trimming leaves nothing', () => {
     fc.assert(

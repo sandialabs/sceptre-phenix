@@ -2,6 +2,7 @@ package web
 
 import (
 	"io"
+	"io/fs"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -213,6 +214,59 @@ func TestBuilderAssetHandler(t *testing.T) {
 	}
 }
 
+// builderStatlessFiles opens the files of a file system, and cannot say what
+// any of them is.
+type builderStatlessFiles struct{ http.FileSystem }
+
+type builderStatlessFile struct{ http.File }
+
+func (s builderStatlessFiles) Open(name string) (http.File, error) {
+	file, err := s.FileSystem.Open(name)
+
+	return builderStatlessFile{file}, err //nolint:wrapcheck // the wrapped file system's answer
+}
+
+func (builderStatlessFile) Stat() (fs.FileInfo, error) { return nil, fs.ErrPermission }
+
+// TestBuilderAssetHandlerPassesOn leaves to the next handler a Builder file
+// whose size and time it cannot read, and offers no copy of it.
+func TestBuilderAssetHandlerPassesOn(t *testing.T) {
+	assets := builderTestAssets(builderTestList)
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
+
+	req := httptest.NewRequest(http.MethodGet, builderTestWorker, nil)
+	req.Header.Set("Accept-Encoding", "br")
+
+	rec := httptest.NewRecorder()
+	builderAssetHandler(builderStatlessFiles{assets}, next).ServeHTTP(rec, req)
+
+	got := builderTestHeader(rec.Header(), map[string]string{"Content-Encoding": "", "Cache-Control": ""})
+	if diff := cmp.Diff(map[string]string{"Content-Encoding": "", "Cache-Control": ""}, got); rec.Code != http.StatusTeapot || diff != "" {
+		t.Errorf("GET %s = %d, want the next handler's %d with no headers of its own (-want +got):\n%s",
+			builderTestWorker, rec.Code, http.StatusTeapot, diff)
+	}
+}
+
+func TestIsFile(t *testing.T) {
+	assets := builderTestAssets(builderTestList)
+
+	for _, tt := range []struct {
+		name   string
+		assets http.FileSystem
+		file   string
+		want   bool
+	}{
+		{"a file", assets, builderTestWorker, true},
+		{"a directory", assets, "/assets", false},
+		{"no file", assets, "/assets/none.js", false},
+		{"a file that says nothing of itself", builderStatlessFiles{assets}, builderTestWorker, false},
+	} {
+		if got := isFile(tt.assets, tt.file); got != tt.want {
+			t.Errorf("isFile(%s) = %t, want %t", tt.name, got, tt.want)
+		}
+	}
+}
+
 // TestBuilderAssetHandlerContentLength sets Content-Length for a whole
 // compressed file only. Ranges and preconditions apply to the encoding sent.
 func TestBuilderAssetHandlerContentLength(t *testing.T) {
@@ -333,6 +387,7 @@ func TestPreferredEncoding(t *testing.T) {
 		{"deflate, zstd", both, ""},
 		{"br;q=x, gzip", both, "gzip"},
 		{"br;q=2, gzip", both, "gzip"},
+		{"br;q=-1, gzip", both, "gzip"},
 		{"br;q=NaN", both, ""},
 		{"br;level=1;q=0, gzip", both, "gzip"},
 		{"br;q=0, br", both, ""},

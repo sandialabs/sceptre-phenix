@@ -271,6 +271,16 @@ func TestDeviceRenames(t *testing.T) {
 			want:     "",
 		},
 		{
+			name: "a note of the earlier document that became a device",
+			previous: renamesDocument(builder.Node{
+				ID: randomID, Kind: builder.NodeKindNote,
+				Note: &builder.Note{Text: "plc-1", Color: ""}, Device: &builder.Device{Hostname: "plc-1"},
+			}),
+			current:  renamesDocument(renamesDevice(randomID, "plc-1b")),
+			hostname: "plc-1",
+			want:     "",
+		},
+		{
 			name:     "a device node without a device",
 			previous: renamesDocument(builder.Node{ID: randomID, Kind: builder.NodeKindDevice, Device: nil}),
 			current:  renamesDocument(builder.Node{ID: builder.DeviceNodeID("plc-1"), Kind: builder.NodeKindDevice, Device: nil}),

@@ -238,7 +238,10 @@ describe('publish intent', () => {
   // The server refuses these names only after it has written the document,
   // and for an experiment after the topology too.
   test('names the server would refuse are refused before publishing', () => {
-    const topology = buildPublishIntent({ topologyName: 'Untitled topology' });
+    const topology = buildPublishIntent(
+      { topologyName: 'Untitled topology' },
+      {},
+    );
     expect(topology).toEqual({
       intent: null,
       field: 'topologyName',
@@ -249,11 +252,14 @@ describe('publish intent', () => {
         'For example: Untitled-topology',
     });
 
-    const experiment = buildPublishIntent({
-      mode: 'topology-experiment',
-      topologyName: 'core',
-      experimentName: 'bad name',
-    });
+    const experiment = buildPublishIntent(
+      {
+        mode: 'topology-experiment',
+        topologyName: 'core',
+        experimentName: 'bad name',
+      },
+      {},
+    );
     expect(experiment.field).toBe('experimentName');
     expect(experiment.error).toMatch(
       /^The experiment name "bad name" is not valid: it contains a space\. /,
@@ -1553,7 +1559,14 @@ describe('what publishing changes', () => {
             topology: { name: 'riverside', action: 'update' },
             includes: [{ name: 'plant-a', change: 'kept' }, { change: 'x' }],
             scenarios: [],
-            images: [{ name: 'ubuntu.qc2', change: 'kept', devices: null }],
+            images: [
+              { name: 'ubuntu.qc2', change: 'kept', devices: null },
+              { name: 'plc.qc2', devices: ['alpha', 7], onServer: false },
+            ],
+            vlanAliases: [
+              { name: 'EXP', from: 100, to: '101' },
+              { from: 1, to: 2 },
+            ],
           },
           warnings: [{ code: 'publish.file.unchanged', message: 'kept' }],
           errors: [],
@@ -1567,8 +1580,9 @@ describe('what publishing changes', () => {
         scenarios: [],
         images: [
           { name: 'ubuntu.qc2', change: 'kept', devices: [], onServer: null },
+          { name: 'plc.qc2', devices: ['alpha'], onServer: false },
         ],
-        vlanAliases: [],
+        vlanAliases: [{ name: 'EXP', from: 100, to: null }],
       },
       warningIssues: [
         {
@@ -1579,6 +1593,14 @@ describe('what publishing changes', () => {
       ],
       errorIssues: [],
     });
+
+    // A config without an action has none, and an empty answer no changes.
+    expect(
+      readPublishPreview({
+        data: { changes: { topology: { name: 'riverside' } } },
+      }).changes.topology,
+    ).toEqual({ name: 'riverside', action: '' });
+    expect(readPublishPreview({ data: null }).changes).toBeNull();
 
     // A publication the server would refuse has no changes.
     const refused = readPublishPreview({

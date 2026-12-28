@@ -120,10 +120,6 @@
 
     busy.value = false;
 
-    if (closing.signal.aborted) {
-      return;
-    }
-
     if (result.problem) {
       error.set(result.problem, result.invalid ? 'pattern' : '');
       await nextTick();

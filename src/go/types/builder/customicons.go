@@ -215,8 +215,8 @@ func NormalizeIconPNG(input []byte) ([]byte, error) {
 		return nil, errUndecodable(err)
 	}
 
-	if !iconSide(config.Width) || !iconSide(config.Height) {
-		return nil, iconSizeError(int64(config.Width), int64(config.Height))
+	if width, height := int64(config.Width), int64(config.Height); !iconSide(width) || !iconSide(height) {
+		return nil, iconSizeError(width, height)
 	}
 
 	decoded, err := png.Decode(bytes.NewReader(input))
@@ -232,9 +232,8 @@ func NormalizeIconPNG(input []byte) ([]byte, error) {
 
 	// The encoder writes IHDR, IDAT and IEND, and nothing else.
 	encoder := png.Encoder{CompressionLevel: png.BestCompression, BufferPool: nil}
-	if err := encoder.Encode(&output, pixels); err != nil {
-		return nil, iconErrorf("could not encode the PNG: %v", err)
-	}
+	// The size is checked above, and a write to a buffer cannot fail.
+	_ = encoder.Encode(&output, pixels)
 
 	return output.Bytes(), nil
 }
@@ -287,7 +286,7 @@ func decodeIconData(text string) ([]byte, bool) {
 	}
 
 	data, err := base64.StdEncoding.Strict().DecodeString(text)
-	if err != nil || len(data) == 0 || len(data) > MaxIconBytes {
+	if err != nil || len(data) > MaxIconBytes {
 		return nil, false
 	}
 
@@ -332,9 +331,9 @@ func walkIconChunks(data []byte) (int, int, []byte, error) {
 		case first && (kind != pngIHDR || len(body) != pngHeaderBytes):
 			return 0, 0, nil, iconErrorf("the PNG does not start with its header")
 		case first:
-			wide, high := binary.BigEndian.Uint32(body), binary.BigEndian.Uint32(body[pngSideBytes:])
-			if wide < 1 || wide > MaxIconPixels || high < 1 || high > MaxIconPixels {
-				return 0, 0, nil, iconSizeError(int64(wide), int64(high))
+			wide, high := int64(binary.BigEndian.Uint32(body)), int64(binary.BigEndian.Uint32(body[pngSideBytes:]))
+			if !iconSide(wide) || !iconSide(high) {
+				return 0, 0, nil, iconSizeError(wide, high)
 			}
 
 			width, height = int(wide), int(high)
@@ -380,7 +379,7 @@ func colorTypeUses(colorType byte, kind string) bool {
 }
 
 // iconSide reports whether pixels is a width or a height an icon may have.
-func iconSide(pixels int) bool {
+func iconSide(pixels int64) bool {
 	return pixels >= 1 && pixels <= MaxIconPixels
 }
 

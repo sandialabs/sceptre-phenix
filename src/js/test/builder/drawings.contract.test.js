@@ -137,6 +137,9 @@ describe('shapes', () => {
     expect(addNode(doc, { kind: 'shape', shape: 'star' }).node.shape).toEqual({
       shape: 'rectangle',
     });
+    expect(() => addNode(doc, { kind: 'star' })).toThrowError(
+      'Unknown node kind: star',
+    );
     expect(errorsOf(doc)).toEqual([]);
   });
 
@@ -177,6 +180,10 @@ describe('icons', () => {
     ).toEqual({ iconKey: 'firewall', label: 'Internet' });
     expect(
       findNode(updateNode(custom, id, { icon: { icon: '' } }), id).icon,
+    ).toEqual({ iconKey: 'external', label: 'Internet' });
+    // A key that is no built-in icon is the default icon.
+    expect(
+      findNode(updateNode(doc, id, { icon: { iconKey: 'tower' } }), id).icon,
     ).toEqual({ iconKey: 'external', label: 'Internet' });
 
     const unlabelled = findNode(
@@ -352,7 +359,43 @@ describe('lines', () => {
         { x: Number.NaN, y: 0 },
       ]),
     ).toBe(full);
+    // Another edit with such points keeps the points of the line.
+    expect(
+      findNode(
+        updateNode(added.doc, id, { line: { label: 'uplink', points: [] } }),
+        id,
+      ).line,
+    ).toEqual({ label: 'uplink', points: added.node.line.points });
     expect(errorsOf(full)).toEqual([]);
+  });
+
+  test('a point that a node does not have changes nothing', () => {
+    const { doc, alpha, line } = drawnDocument();
+    const at = { x: 1, y: 1 };
+
+    for (const [id, index] of [
+      [line.id, 9],
+      [alpha.id, 0],
+    ]) {
+      expect(moveLinePoint(doc, id, index, at)).toBe(doc);
+      expect(insertLinePoint(doc, id, index, at)).toBe(doc);
+    }
+
+    expect(removeLinePoint(doc, alpha.id, 0)).toBe(doc);
+  });
+
+  // The checks report such points, and draw the size of the line first.
+  test('a line whose points are damaged has a size, and keeps them', () => {
+    const { doc, line } = drawnDocument();
+    const damaged = {
+      ...doc,
+      nodes: [{ id: line.id, kind: 'line', position: {}, line: { points: 5 } }],
+    };
+
+    expect(sizeOf(damaged.nodes[0])).toEqual({ width: 1, height: 1 });
+    expect(
+      findNode(updateNode(damaged, line.id, { label: 'uplink' }), line.id).line,
+    ).toEqual({ points: 5 });
   });
 
   test('a line is resized only by its points', () => {
@@ -487,6 +530,8 @@ describe('lines', () => {
 
     expect(nearestSegment(points, { x: 50, y: 5 })).toBe(1);
     expect(nearestSegment(points, { x: 90, y: 60 })).toBe(2);
+    // Two points at one place are a segment of no length.
+    expect(nearestSegment([points[0], ...points], { x: 90, y: 60 })).toBe(3);
   });
 });
 
@@ -682,6 +727,22 @@ describe('drawings in a diagram', () => {
         around.bottom + 48,
       );
     }
+  });
+
+  test('make their group no wider when it has only to be taller', async () => {
+    const { doc, alpha, bravo } = drawnDocument();
+    const grouped = groupNodes(doc, [alpha.id, bravo.id]);
+    const { group } = grouped;
+    const below = addNode(grouped.doc, {
+      kind: 'shape',
+      parentId: group.id,
+      position: { x: group.position.x + 48, y: group.position.y + 900 },
+    });
+    const { sizes } = await runLayout('cards', grouped.doc);
+    const grown = (await runLayout('cards', below.doc)).sizes;
+
+    expect(grown[group.id].width).toBe(sizes[group.id].width);
+    expect(grown[group.id].height).toBeGreaterThan(sizes[group.id].height);
   });
 
   test('are no part of the GEXF graph', () => {

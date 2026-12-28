@@ -4,11 +4,10 @@
 -->
 <template>
   <fieldset
-    v-if="layout.visible"
     class="group"
     :class="{
       'group--heading': heading,
-      'group--collapsed': collapsible && collapsed,
+      'group--collapsed': !heading && collapsed,
     }"
     v-bind="outlineAttrs">
     <legend v-if="heading" class="group-label">
@@ -16,7 +15,7 @@
         layout.label
       }}</component>
     </legend>
-    <legend v-else-if="collapsible" class="group-label">
+    <legend v-else class="group-label">
       <inspector-disclosure
         :collapsed="collapsed"
         :errors="errors"
@@ -24,12 +23,9 @@
         >{{ layout.label }}</inspector-disclosure
       >
     </legend>
-    <legend v-else-if="layout.label" class="group-label">
-      {{ layout.label }}
-    </legend>
     <div
       v-for="(element, index) in layout.uischema.elements"
-      v-show="!(collapsible && collapsed)"
+      v-show="heading || !collapsed"
       :key="`${layout.path}-${index}`"
       class="group-item">
       <dispatch-renderer
@@ -67,20 +63,17 @@
     Boolean(layout.value.uischema.options?.heading),
   );
   // The data path of the object the group shows, such as "spec.general".
-  const path = computed(() => layout.value.path || '');
-  const collapsible = computed(
-    () => !heading.value && Boolean(layout.value.label) && Boolean(path.value),
-  );
+  const path = computed(() => layout.value.path);
   const { collapsed, errors, toggle } = useCollapsible(path);
 
   const outlineAttrs = computed(() =>
-    collapsible.value
-      ? {
+    heading.value
+      ? {}
+      : {
           'data-outline': path.value,
           'data-outline-label': layout.value.label,
           'data-outline-errors': errors.value ? 'true' : undefined,
           'data-collapse-path': path.value,
-        }
-      : {},
+        },
   );
 </script>

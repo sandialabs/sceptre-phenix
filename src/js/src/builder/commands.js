@@ -102,7 +102,7 @@ export const VIEW_API = [
   // boolean: drags, drops and new nodes go to the grid (a setting)
   'snapToGrid',
   // {width, min, max}: the minimap's width and the widths it may take, in
-  // pixels, or null without a canvas
+  // pixels, or undefined without a canvas
   'minimapSize',
   // {hidden: {start, end}, stacked}: which side columns are hidden, and
   // whether a narrow window stacks the columns, which shows them all
@@ -140,7 +140,7 @@ export const VIEW_API = [
   // one is given
   'openTemplateLibrary',
   // (name) back to the drafts, as closeEditor, then their Icons tab, with
-  // the preview of the icon of that name, if one is given
+  // the preview of the icon of that name
   'openIcons',
   // (id) drafts, published, templates, layers or icons
   'showDraftsTab',
@@ -229,22 +229,22 @@ function hasSelection(store) {
 function selectedGroup(store) {
   const id = store.selection.nodes[0];
 
-  return (store.doc.nodes || []).find(
+  return store.doc.nodes.find(
     (node) => node.id === id && node.kind === 'group',
   );
 }
 
 function devices(doc) {
-  return (doc.nodes || []).filter((node) => node.kind === 'device');
+  return doc.nodes.filter((node) => node.kind === 'device');
 }
 
 function switches(doc) {
-  return (doc.nodes || []).filter((node) => node.kind === 'switch');
+  return doc.nodes.filter((node) => node.kind === 'switch');
 }
 
 // The nodes Open Node Editor offers to choose: the devices and switches.
 function editableNodes(doc) {
-  return (doc.nodes || []).filter(
+  return doc.nodes.filter(
     (node) => node.kind === 'device' || node.kind === 'switch',
   );
 }
@@ -268,7 +268,7 @@ function renameTarget(ctx) {
     return node ? { ...item, name: nodeLabel(node), node } : null;
   }
 
-  return item && (doc.edges || []).some((edge) => edge.id === item.id)
+  return item && doc.edges.some((edge) => edge.id === item.id)
     ? { ...item, name: 'connection', node: null }
     : null;
 }
@@ -472,7 +472,7 @@ export async function ungroupSelection(store) {
 async function groupSelection(store) {
   const group = store.group();
 
-  if (!group || !globalThis.document) {
+  if (!group) {
     return;
   }
 
@@ -540,23 +540,14 @@ function imageOf(node) {
   return (Array.isArray(drives) && drives[0]?.image) || '';
 }
 
-// Items by id. The first item wins, as with find().
 function byId(items) {
-  const map = new Map();
-
-  for (const item of items) {
-    if (!map.has(item.id)) {
-      map.set(item.id, item);
-    }
-  }
-
-  return map;
+  return new Map(items.map((item) => [item.id, item]));
 }
 
 // The networks of each node, read once for the whole document so listing
 // thousands of nodes stays linear. Returns networksOf(node).
 function nodeNetworks(doc) {
-  const networks = doc.networks || [];
+  const { networks } = doc;
   const ids = byId(networks);
   const order = new Map(networks.map((network, index) => [network, index]));
   const named = new Map();
@@ -568,10 +559,10 @@ function nodeNetworks(doc) {
     named.set(name, [...(named.get(name) || []), network]);
   }
 
-  for (const edge of doc.edges || []) {
+  for (const edge of doc.edges) {
     const network = ids.get(edge.networkId);
 
-    for (const id of network ? [edge.sourceNodeId, edge.targetNodeId] : []) {
+    for (const id of [edge.sourceNodeId, edge.targetNodeId]) {
       linked.set(id, (linked.get(id) || new Set()).add(network));
     }
   }
@@ -693,7 +684,7 @@ function nodeFields(node, networks, interfaces, image) {
  */
 export function nodeChoices(doc, ids = null) {
   const plain = toRaw(doc);
-  const nodes = plain.nodes || [];
+  const { nodes } = plain;
   const nodesById = byId(nodes);
   const networksOf = nodeNetworks(plain);
   const wanted = ids && new Set(ids);
@@ -752,7 +743,7 @@ function networkChoices(doc) {
     switchCount.set(id, (switchCount.get(id) || 0) + 1);
   }
 
-  return (plain.networks || []).map((network) => {
+  return plain.networks.map((network) => {
     const on = switchCount.get(network.id) || 0;
 
     return {
@@ -782,7 +773,7 @@ function networkDeviceChoices(doc) {
   const plain = toRaw(doc);
   const members = interfacesByNetwork(plain);
 
-  return (plain.networks || []).map((network) => {
+  return plain.networks.map((network) => {
     const ids = [
       ...new Set((members.get(network.id) || []).map(({ node }) => node.id)),
     ];
@@ -809,7 +800,7 @@ function networkDeviceChoices(doc) {
 function imageDeviceChoices(doc) {
   const devices = new Map();
 
-  for (const node of toRaw(doc).nodes || []) {
+  for (const node of toRaw(doc).nodes) {
     for (const image of driveImages(node)) {
       devices.set(image, (devices.get(image) || new Set()).add(node.id));
     }
@@ -832,7 +823,7 @@ function labelDeviceChoices(doc) {
   const labels = new Map();
   const keys = new Map();
 
-  for (const { id, device } of toRaw(doc).nodes || []) {
+  for (const { id, device } of toRaw(doc).nodes) {
     for (const { key, text } of entryTexts(device?.spec?.labels)) {
       const named = keys.get(key) || { ids: new Set(), texts: new Set() };
 
@@ -873,12 +864,6 @@ function selectNodes(ctx, ids, what) {
 
 // Selects the devices of a choice, and says how many and why.
 function selectDevices(ctx, ids, where) {
-  if (!ids.length) {
-    ctx.store.announce(`No device ${where}.`);
-
-    return;
-  }
-
   selectNodes(ctx, ids, `${count(ids.length, 'device')} ${where}`);
 }
 
@@ -934,7 +919,7 @@ function goToNode(ctx, id) {
   }
 
   store.select({ nodes: [id], edges: [] });
-  store.announce(`Selected ${nodeLabel(findNode(store.doc, id)) || 'node'}`);
+  store.announce(`Selected ${nodeLabel(findNode(store.doc, id))}`);
   ctx.view.showNode(id, { zoomIn: true });
 }
 
@@ -963,7 +948,7 @@ function openLibraryTemplate({ view }, template) {
 function draftChoices(store, { published = true } = {}) {
   const name = (item) => item.name || item.title || item.target || item.id;
   const from = (items, where) =>
-    (items || []).map((item) => ({
+    items.map((item) => ({
       id: `${where}:${item.id}`,
       title: name(item),
       detail: [
@@ -979,7 +964,7 @@ function draftChoices(store, { published = true } = {}) {
     }));
 
   return [
-    ...from(store.drafts?.all, 'Drafts'),
+    ...from(store.drafts.all, 'Drafts'),
     ...(published ? from(store.documents, 'Published Diagrams') : []),
   ];
 }
@@ -992,7 +977,7 @@ function draftChoices(store, { published = true } = {}) {
 function layerTargets(store) {
   const selected = new Set(store.selection.nodes);
 
-  return (toRaw(store.doc).nodes || []).filter(
+  return toRaw(store.doc).nodes.filter(
     (node) => selected.has(node.id) && LAYER_KINDS.includes(node.kind),
   );
 }
@@ -1074,9 +1059,9 @@ function minimapSizeCommand(id, title, width) {
         : true;
     },
     detail: ({ view }) => {
-      const size = view.minimapSize && minimapSize(width(view.minimapSize));
+      const size = minimapSize(width(view.minimapSize));
 
-      return size ? `${size.width} by ${size.height} pixels` : '';
+      return `${size.width} by ${size.height} pixels`;
     },
     run: ({ view }) => view.resizeMinimap(width(view.minimapSize)),
   };
@@ -1301,8 +1286,7 @@ export const COMMANDS = [
       editable(ctx) === true
         ? ctx.store.canUndo || 'Nothing to undo.'
         : READ_ONLY,
-    detail: ({ store }) =>
-      store.canUndo ? `Last change: ${store.history.undoLabel()}` : '',
+    detail: ({ store }) => `Last change: ${store.history.undoLabel()}`,
     run: ({ store }) => store.undo(),
   },
   {
@@ -1325,7 +1309,7 @@ export const COMMANDS = [
     scope: 'editor',
     when: ({ store }) => hasSelection(store) || 'Nothing is selected to copy.',
     // Selected text is the browser's to copy.
-    skipKey: () => Boolean(String(globalThis.window?.getSelection?.() || '')),
+    skipKey: () => Boolean(String(window.getSelection())),
     run: ({ store }) => store.copy(),
   },
   {
@@ -1479,10 +1463,7 @@ export const COMMANDS = [
     keywords: ['everything'],
     keys: ['Mod+A'],
     scope: 'editor',
-    when: ({ store }) =>
-      store.doc.nodes.length > 0 ||
-      (store.doc.edges || []).length > 0 ||
-      'The diagram is empty.',
+    when: ({ store }) => store.doc.nodes.length > 0 || 'The diagram is empty.',
     // Hidden connections are not selected, so no key acts on what the
     // canvas does not show.
     run: ({ store, view }) =>
@@ -1523,7 +1504,7 @@ export const COMMANDS = [
       }),
     run: (ctx, choice) => {
       const doc = toRaw(ctx.store.doc);
-      const ids = (doc.nodes || [])
+      const ids = doc.nodes
         .filter((node) => effectiveNodeLayer(doc, node) === choice.value)
         .map((node) => node.id);
 
@@ -1549,11 +1530,11 @@ export const COMMANDS = [
     keywords: ['network', 'vlan', 'subnet', 'interface', 'connected'],
     steps: ['Network'],
     when: ({ store }) =>
-      (store.doc.networks || []).length > 0 || 'The diagram has no networks.',
+      store.doc.networks.length > 0 || 'The diagram has no networks.',
     detail: () => 'Choose a network',
     choices: ({ store }) => networkDeviceChoices(store.doc),
     run: (ctx, choice) =>
-      selectDevices(ctx, choice.value || [], `on network ${choice.title}`),
+      selectDevices(ctx, choice.value, `on network ${choice.title}`),
   },
   {
     // Selects every device with a drive of a disk image. No keys by
@@ -1568,7 +1549,7 @@ export const COMMANDS = [
     detail: () => 'Choose a disk image',
     choices: ({ store }) => imageDeviceChoices(store.doc),
     run: (ctx, choice) =>
-      selectDevices(ctx, choice.value || [], `using image ${choice.title}`),
+      selectDevices(ctx, choice.value, `using image ${choice.title}`),
   },
   {
     // l: in the palette. Selects every device with a label, or with a label
@@ -1679,9 +1660,7 @@ export const COMMANDS = [
           'Select at least one node to group.'
         : READ_ONLY,
     detail: ({ store }) =>
-      store.selection.nodes.length
-        ? `${count(store.selection.nodes.length, 'node')} selected`
-        : '',
+      `${count(store.selection.nodes.length, 'node')} selected`,
     run: ({ store }) => groupSelection(store),
   },
   {
@@ -1741,7 +1720,7 @@ export const COMMANDS = [
       return switches(ctx.store.doc).length > 0 || 'Add a switch first.';
     },
     detail: () => 'Choose a device, then a switch',
-    choices: ({ store }, picked = []) => {
+    choices: ({ store }, picked) => {
       if (picked.length === 0) {
         return devices(store.doc).map((node) => ({
           id: node.id,
@@ -1796,8 +1775,7 @@ export const COMMANDS = [
     steps: ['Connection'],
     when: (ctx) =>
       editable(ctx) === true
-        ? (ctx.store.doc.edges || []).length > 0 ||
-          'The diagram has no connections.'
+        ? ctx.store.doc.edges.length > 0 || 'The diagram has no connections.'
         : READ_ONLY,
     detail: () => 'Choose a connection to remove',
     choices: ({ store }) =>
@@ -1828,8 +1806,7 @@ export const COMMANDS = [
     steps: ['Network'],
     when: (ctx) =>
       editable(ctx) === true
-        ? (ctx.store.doc.networks || []).length > 0 ||
-          'The diagram has no networks.'
+        ? ctx.store.doc.networks.length > 0 || 'The diagram has no networks.'
         : READ_ONLY,
     detail: () => 'Choose a network to remove with its switches',
     choices: ({ store }) =>
@@ -1850,17 +1827,14 @@ export const COMMANDS = [
     steps: ['Network'],
     when: (ctx) =>
       editable(ctx) === true
-        ? (ctx.store.doc.networks || []).some((network) =>
+        ? ctx.store.doc.networks.some((network) =>
             parseSubnet(network.subnet),
           ) || 'No network in the diagram has a subnet.'
         : READ_ONLY,
     detail: () => 'Choose a network with a subnet',
     choices: ({ store }) =>
       networkChoices(store.doc).map((choice) => {
-        const { subnet } =
-          (toRaw(store.doc).networks || []).find(
-            (network) => network.id === choice.value,
-          ) || {};
+        const { subnet } = findNetwork(toRaw(store.doc), choice.value);
 
         return {
           ...choice,
@@ -1903,7 +1877,7 @@ export const COMMANDS = [
         ].filter(Boolean),
       );
 
-      return named ? `${named} selected` : '';
+      return `${named} selected`;
     },
     choices: ({ store }) => [
       ...layerChoices(store.doc),
@@ -2039,7 +2013,7 @@ export const COMMANDS = [
     prefix: '#',
     steps: ['Network'],
     when: ({ store }) =>
-      (store.doc.networks || []).length > 0 || 'The diagram has no networks.',
+      store.doc.networks.length > 0 || 'The diagram has no networks.',
     choices: ({ store }) => networkChoices(store.doc),
     run: (ctx, choice) => {
       const ids = switches(ctx.store.doc)
@@ -2047,7 +2021,7 @@ export const COMMANDS = [
         .map((node) => node.id);
 
       if (!ids.length) {
-        ctx.store.announce(choice.disabled || 'No switch shows this network.');
+        ctx.store.announce('No switch shows this network.');
 
         return;
       }
@@ -2070,13 +2044,8 @@ export const COMMANDS = [
     views: BOTH,
     prefix: 't:',
     steps: ['Template'],
-    when: (ctx) => {
-      if (viewOf(ctx) === 'editor' && editable(ctx) !== true) {
-        return editable(ctx);
-      }
-
-      return templateChoices(ctx).length > 0 || 'There are no templates.';
-    },
+    // The built-in templates are always there to find.
+    when: (ctx) => (viewOf(ctx) === 'editor' ? editable(ctx) : true),
     detail: (ctx) =>
       viewOf(ctx) === 'editor'
         ? 'Adds a device made from a template'
@@ -2113,8 +2082,7 @@ export const COMMANDS = [
     views: BOTH,
     prefix: 'i:',
     steps: ['Icon'],
-    when: ({ view }) =>
-      (view.icons || []).length > 0 || 'There are no custom icons.',
+    when: ({ view }) => view.icons.length > 0 || 'There are no custom icons.',
     detail: () => 'Shows an icon on the Icons tab',
     choices: ({ view }) => iconChoices(view.icons),
     run: ({ view }, choice) => view.openIcons(choice.value),
@@ -2450,13 +2418,7 @@ export const COMMANDS = [
         : 'A new draft with a copy of a draft, without its history',
     choices: ({ store }) => draftChoices(store, { published: false }),
     direct: (ctx) =>
-      viewOf(ctx) === 'editor'
-        ? {
-            id: 'open',
-            title: ctx.store.doc.metadata?.name || 'This draft',
-            value: null,
-          }
-        : undefined,
+      viewOf(ctx) === 'editor' ? { id: 'open', value: null } : undefined,
     run: ({ view }, choice) => view.duplicateDraft(choice?.value || null),
   },
   {
@@ -2574,32 +2536,20 @@ export function paletteCommands(ctx) {
 export function availability(idOrCommand, ctx) {
   const command = getCommand(idOrCommand);
 
-  if (!command) {
-    return 'There is no such command.';
-  }
-
   if (!viewsOf(command).includes(viewOf(ctx))) {
     return viewOf(ctx) === 'editor'
       ? 'Return to the Drafts page first.'
       : 'Open a draft first.';
   }
 
-  const state = command.when ? command.when(ctx) : true;
-
-  if (state === true) {
-    return true;
-  }
-
-  return typeof state === 'string' && state
-    ? state
-    : `${command.title} is not available now.`;
+  return command.when ? command.when(ctx) : true;
 }
 
 /** The command's title as things are now. */
 export function commandTitle(idOrCommand, ctx) {
   const command = getCommand(idOrCommand);
 
-  return command?.label?.(ctx) || command?.title || '';
+  return command.label?.(ctx) || command.title;
 }
 
 /**
@@ -2650,14 +2600,14 @@ export function runCommand(idOrCommand, ctx, choice, picked) {
 // --- keys --------------------------------------------------------------------------
 
 /** A command's default keys on a platform. */
-export function defaultKeys(idOrCommand, platform = currentPlatform()) {
+export function defaultKeys(idOrCommand, platform) {
   const keys = getCommand(idOrCommand)?.keys;
 
   if (!keys) {
     return [];
   }
 
-  return Array.isArray(keys) ? keys : keys[platform] || [];
+  return Array.isArray(keys) ? keys : keys[platform];
 }
 
 /** Whether users may change a command's keys. */
@@ -2676,11 +2626,6 @@ export function commandKeys(
   { platform = currentPlatform(), all = false } = {},
 ) {
   const command = getCommand(idOrCommand);
-
-  if (!command) {
-    return [];
-  }
-
   const override = isCustomizable(command)
     ? shortcutOverride(command.id)
     : undefined;
@@ -2764,12 +2709,12 @@ export function withShortcut(
 }
 
 function reachOf(command) {
-  return new Set(scopesOf(command).flatMap((scope) => SCOPES[scope] || []));
+  return new Set(scopesOf(command).flatMap((scope) => SCOPES[scope]));
 }
 
 /** Whether a command's keys work in text fields (see dispatchKeydown). */
 export function worksInTextFields(idOrCommand) {
-  return reachOf(getCommand(idOrCommand) || {}).has('field');
+  return reachOf(getCommand(idOrCommand)).has('field');
 }
 
 /**
@@ -2777,20 +2722,16 @@ export function worksInTextFields(idOrCommand) {
  * can.
  */
 export function takesLetters(idOrCommand) {
-  const reach = [...reachOf(getCommand(idOrCommand) || {})];
+  const reach = [...reachOf(getCommand(idOrCommand))];
 
   return reach.length > 0 && reach.every((focus) => focus === 'canvas');
 }
 
 /** The other commands that a key would clash with if this command took it. */
-export function shortcutConflicts(
-  idOrCommand,
-  spec,
-  { platform = currentPlatform() } = {},
-) {
+export function shortcutConflicts(idOrCommand, spec, { platform }) {
   const command = getCommand(idOrCommand);
-  const reach = reachOf(command || {});
-  const views = viewsOf(command || {});
+  const reach = reachOf(command);
+  const views = viewsOf(command);
 
   return COMMANDS.filter(
     (other) =>
@@ -2964,11 +2905,8 @@ export function dispatchKeydown(event, ctx, { root }) {
  * the canvas. Only screen readers get them, so the keys are words.
  */
 export function canvasHints({ readOnly, platform = currentPlatform() }) {
-  const first = (id) => {
-    const [key] = commandKeys(id, { platform });
-
-    return key ? spokenKey(key, platform) : '';
-  };
+  // These commands have fixed keys, so each has one.
+  const first = (id) => spokenKey(commandKeys(id, { platform })[0], platform);
   const select =
     `${first('selection.press')} selects or deselects. ` +
     `${first('selection.toggle')} adds to the selection. ` +

@@ -8,7 +8,7 @@ import { count } from './announce.js';
 // "15 apps, 2 hosts, 1 disabled app". A host counts once.
 export function scenarioCounts(apps) {
   const list = Array.isArray(apps) ? apps : [];
-  const hosts = new Set(list.flatMap((app) => app.hosts || []));
+  const hosts = new Set(list.flatMap((app) => app.hosts));
   const disabled = list.filter((app) => app.disabled).length;
 
   return [

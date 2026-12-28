@@ -3,11 +3,18 @@
 // in its fields: beside the canvas, in the template editor ('template') and
 // in the Node Editor ('editor'). Its markup is in inspector-host.test.js.
 
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 
+import { closeSections } from '@/components/builder/inspector/InspectorSectionRenderer.vue';
+
 import { inspectorTarget } from '@/builder/adapters/forms.js';
-import { addNode, createDocument, findNode } from '@/builder/model.js';
+import {
+  addNode,
+  createDocument,
+  findNode,
+  setNodeLayer,
+} from '@/builder/model.js';
 
 import { sampleDocument } from './fixtures.js';
 import {
@@ -21,6 +28,8 @@ import {
 
 const TEMPLATE = { variant: 'template', labelledby: 'template-fields-title' };
 const EDITOR = { variant: 'editor', labelledby: 'node-editor-title' };
+
+afterEach(closeSections);
 
 // The Inspector mounted on `host`, with `props` beside it.
 async function openInspector(host, props = {}) {
@@ -265,4 +274,96 @@ describe('the editor variant applies the look at once', () => {
     expect(opened.settle()).toBe('');
     expect(host.commits).toHaveLength(1);
   });
+});
+
+describe('the layer in the editor variant’s form', () => {
+  const LAYERS = [
+    { id: 3, label: 'Operations' },
+    { id: 1, label: 'Control', matchers: { 'general.hostname': '^plc' } },
+  ];
+
+  async function openLayer(options) {
+    const { doc, node } = oneDevice();
+    const host = fakeHost({ ...doc, layers: LAYERS }, node.id, {
+      setNodeLayer: vi.fn((id, layer) => {
+        host.doc = setNodeLayer(host.doc, id, layer);
+      }),
+      ...options,
+    });
+    const { wrapper } = await openInspector(host, EDITOR);
+
+    return {
+      wrapper,
+      host,
+      node,
+      select: () => wrapper.get('#node-editor-layer-select'),
+    };
+  }
+
+  test('a choice, and Use matched layer, reach the host at once', async () => {
+    const { wrapper, host, node, select } = await openLayer();
+
+    await select().setValue('3');
+    expect(host.setNodeLayer).toHaveBeenLastCalledWith(node.id, '3');
+    await wrapper
+      .get('[data-testid="inspector-layer-use-matched"]')
+      .trigger('click');
+    await flushPromises();
+    expect(host.setNodeLayer).toHaveBeenLastCalledWith(node.id, '');
+    expect(document.activeElement).toBe(select().element);
+  });
+
+  test('a choice the host refuses shows the node’s layer again, and a read-only host gets none', async () => {
+    const setLayer = vi.fn();
+    const { host, select } = await openLayer({
+      setNodeLayer: setLayer,
+    });
+
+    await select().setValue('3');
+    expect(setLayer).toHaveBeenCalledTimes(1);
+    expect(select().element.value).toBe('');
+
+    // Before the page locks the field.
+    const field = select();
+
+    host.readOnly = true;
+    await field.setValue('3');
+    expect(setLayer).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('the description toggle makes one edit for two presses, and none in a draft that became read-only', async () => {
+  const { doc, node } = oneDevice();
+  const host = fakeHost(doc, node.id);
+  const { wrapper } = await openInspector(host);
+  const button = wrapper.get(
+    '[data-testid="inspector-description-toggle"]',
+  ).element;
+
+  // Each pair comes before the page draws the change between them.
+  host.readOnly = true;
+  button.click();
+  expect(host.commits).toEqual([]);
+
+  host.readOnly = false;
+  button.click();
+  button.click();
+  await flushPromises();
+  expect(host.commits).toHaveLength(1);
+  expect(button.getAttribute('aria-pressed')).toBe('false');
+});
+
+// The Node Editor's outline and search (see NodeEditorDialog.vue).
+test('reveal opens the section that holds an entry and focuses its header, and says when there is none', async () => {
+  const { doc, node } = oneDevice();
+  const { wrapper } = await openInspector(fakeHost(doc, node.id), EDITOR);
+  const section = wrapper.get('details').element;
+  const header = wrapper.get('[data-outline="spec.labels"] button').element;
+
+  expect(section.open).toBe(false);
+  expect(await wrapper.vm.reveal('spec.labels')).toBe(true);
+  expect(section.open).toBe(true);
+  expect(document.activeElement).toBe(header);
+  expect(await wrapper.vm.reveal('spec.gone')).toBe(false);
+  expect(document.activeElement).toBe(header);
 });

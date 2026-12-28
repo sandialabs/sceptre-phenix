@@ -463,10 +463,7 @@
   function showKeptPercent() {
     percentError.clear();
     percentText.value = builderSettings.openZoomPercent;
-
-    if (percentField.value) {
-      percentField.value.value = String(builderSettings.openZoomPercent);
-    }
+    percentField.value.value = String(builderSettings.openZoomPercent);
   }
 
   // Rounds a number in the range to the field's step, keeps it, and chooses

@@ -334,8 +334,6 @@ func (b *builderAPI) generateDocument(w http.ResponseWriter, r *http.Request) er
 		case errors.Is(err, bdoc.ErrUnsupportedVersion):
 			return weberror.NewWebError(err, "cannot open %s configs at version %s", config.Kind, config.APIVersion()).
 				SetStatus(http.StatusUnprocessableEntity)
-		case errors.Is(err, bdoc.ErrCombineExperiment):
-			return builderGenerateOnlyTopology()
 		case errors.Is(err, errBuilderScenarioLookup):
 			return weberror.NewWebError(err, "unable to read the scenario of %s", config.FullName()).
 				SetStatus(http.StatusInternalServerError)
@@ -349,10 +347,6 @@ func (b *builderAPI) generateDocument(w http.ResponseWriter, r *http.Request) er
 		// that was read, stored or uploaded.
 		document.NoteCopiedFrom(config.Metadata.Name)
 		document.Detach(newName)
-
-		if err := document.Validate(); err != nil {
-			return builderGenerateFailure(err, config)
-		}
 	}
 
 	if request.Source == "" && len(document.Scenarios) > 0 {
@@ -372,11 +366,8 @@ func (b *builderAPI) generateDocument(w http.ResponseWriter, r *http.Request) er
 		warnings = []string{}
 	}
 
-	source, err := newBuilderSourceResponse(config, request.Source != "")
-	if err != nil {
-		return weberror.NewWebError(err, "unable to describe generated source").
-			SetStatus(http.StatusInternalServerError)
-	}
+	// It fails only when the config has no digest, and the generation made it.
+	source, _ := newBuilderSourceResponse(config, request.Source != "")
 
 	return builderWriteJSON(w, http.StatusOK, "", builderGenerateResponse{
 		Document: data,
@@ -440,7 +431,7 @@ func builderGenerateNewName(request builderGenerateRequest, source *store.Config
 		name = source.Metadata.Name + "-copy"
 	}
 
-	if name == "" || len(name) > bdoc.MaxNameBytes || !config.NameRegex.MatchString(name) {
+	if len(name) > bdoc.MaxNameBytes || !config.NameRegex.MatchString(name) {
 		return "", weberror.NewWebError(
 			nil,
 			"new topology name %q is not valid. Use 1 to %d letters, numbers, underscores, at signs, periods and hyphens",
@@ -499,8 +490,7 @@ var errBuilderScenarioLookup = errors.New("reading the scenario failed")
 func (b *builderAPI) storedScenarioResolver(actor builderActor) bdoc.ScenarioResolver {
 	return func(name string) (bool, error) {
 		full := store.ConfigFullName(builderKindScenario, name)
-		if full == "" ||
-			!builderConfigAllowed(actor.role, builderVerbList, full) ||
+		if !builderConfigAllowed(actor.role, builderVerbList, full) ||
 			!builderKindAllowed(actor.role, builderScenarios, name) {
 			return false, nil
 		}

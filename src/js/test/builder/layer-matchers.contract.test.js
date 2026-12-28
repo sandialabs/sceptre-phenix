@@ -247,6 +247,33 @@ describe('a pattern', () => {
     ).toBeNull();
   });
 
+  // A repeat with no least count makes as many copies as what it repeats.
+  test('a repeat in a repeat is nested until it makes over 1000 copies', () => {
+    expect(matcherPatternRule('(?:(?:a{2}){0,}){500}')).toBe('nested');
+    expect(matcherPatternRule('(?:(?:a{2}){0,}){501}')).toBe('invalid');
+  });
+
+  test('a brace that starts no repeat stands for itself', () => {
+    expect(matcherPatternRule('^{plc}$')).toBe('');
+    expect(
+      matchedLayer({ hostname: '{plc}' }, [
+        { id: 1, label: 'C', matchers: { 'general.hostname': '^{plc}$' } },
+      ])?.id,
+    ).toBe(1);
+  });
+
+  // More than the editor keeps compiled.
+  test('each of many patterns is read as itself', () => {
+    const rules = () =>
+      Array.from({ length: 520 }, (_, i) =>
+        matcherPatternRule(i % 2 ? `host-${i}` : `(host-${i}`),
+      );
+    const first = rules();
+
+    expect(first.filter((rule) => rule === 'invalid')).toHaveLength(260);
+    expect(rules()).toEqual(first);
+  });
+
   test('is required, and at most 256 bytes', () => {
     expect(matcherPatternRule('')).toBe('required');
     expect(matcherPatternRule(5)).toBe('required');

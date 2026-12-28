@@ -49,11 +49,7 @@
   import { useNodeIcon } from './nodeIconSize.js';
 
   import { drawnColor } from '@/builder/colors.js';
-  import {
-    BORDER_STYLES,
-    DEFAULT_ICON_SIZE,
-    iconPixels,
-  } from '@/builder/model.js';
+  import { BORDER_STYLES, iconPixels } from '@/builder/model.js';
 
   // Vue Flow also passes its node state as attributes. None of them belong
   // on the node's element.
@@ -66,7 +62,7 @@
   });
 
   const accent = computed(() => drawnColor(props.data.node.group?.color));
-  const iconSize = computed(() => props.data.iconSize || DEFAULT_ICON_SIZE);
+  const iconSize = computed(() => props.data.iconSize);
   const { showIcon, iconClass } = useNodeIcon(() => iconSize.value);
   // A pattern the editor does not know, which only an edited file can
   // hold, is drawn as none: dashed.

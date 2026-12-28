@@ -21,8 +21,6 @@ import (
 	"github.com/gorilla/mux"
 
 	bapi "phenix/api/builder"
-	"phenix/store"
-	"phenix/store/recordtest/memrecord"
 	bdoc "phenix/types/builder"
 	"phenix/util/plog/plogtest"
 	"phenix/web/rbac"
@@ -977,60 +975,26 @@ func TestBuilderIconListETag(t *testing.T) {
 		}
 	}
 
-	tag, err := builderIconListETag(list(1, ""))
-	if err != nil {
-		t.Fatalf("builderIconListETag(revision 1) error: %v", err)
-	}
-
+	tag := builderIconListETag(list(1, ""))
 	if !regexp.MustCompile(`^"[0-9a-f]{32}"$`).MatchString(tag) {
 		t.Errorf("builderIconListETag(revision 1) = %s, want 32 hex digits in quotes", tag)
 	}
 
-	if again, err := builderIconListETag(list(1, tag)); err != nil || again != tag {
-		t.Errorf("builderIconListETag(revision 1 with its tag) = %s, %v, want %s", again, err, tag)
+	if again := builderIconListETag(list(1, tag)); again != tag {
+		t.Errorf("builderIconListETag(revision 1 with its tag) = %s, want %s", again, tag)
 	}
 
-	if changed, err := builderIconListETag(list(2, "")); err != nil || changed == tag {
-		t.Errorf("builderIconListETag(revision 2) = %s, %v, want a tag other than %s", changed, err, tag)
+	if changed := builderIconListETag(list(2, "")); changed == tag {
+		t.Errorf("builderIconListETag(revision 2) = %s, want another tag", changed)
 	}
 }
 
-// builderFailingRecords is a record store whose every read fails.
-type builderFailingRecords struct {
-	*memrecord.Store
-}
-
-// errBuilderRecordsDown is why every read of a builderFailingRecords fails.
-var errBuilderRecordsDown = errors.New("the record store is down")
-
-func (builderFailingRecords) ListRecords(string, string) (store.Records, error) {
-	return nil, errBuilderRecordsDown
-}
-
-func (builderFailingRecords) ListRecordKeys(string, string) ([]string, error) {
-	return nil, errBuilderRecordsDown
-}
-
-func (builderFailingRecords) GetRecord(string, string) (store.Record, error) {
-	return store.Record{}, errBuilderRecordsDown
-}
-
-func (builderFailingRecords) RecordTxn(func(store.RecordTx) error) error {
-	return errBuilderRecordsDown
-}
-
-// newBuilderFailingHarness returns a harness whose Builder service reads a
-// record store that fails.
+// newBuilderFailingHarness returns a harness whose record store fails every read.
 func newBuilderFailingHarness(t *testing.T) *builderHarness {
 	t.Helper()
 
-	service, err := bapi.New(bapi.WithStore(builderFailingRecords{Store: memrecord.New()}))
-	if err != nil {
-		t.Fatalf("bapi.New(a failing store) error: %v", err)
-	}
-
 	harness := newBuilderHarness(t)
-	harness.reroute(withBuilderService(service))
+	harness.records.beforeRead = builderRecordsDown("")
 
 	return harness
 }

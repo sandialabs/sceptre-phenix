@@ -18,6 +18,7 @@ import (
 	"phenix/store/recordtest/memrecord"
 	"phenix/store/storetest"
 	"phenix/types"
+	"phenix/util/plog/plogtest"
 )
 
 // hookTestStore keeps configs in a BoltDB and records in memory. beforeList,
@@ -110,7 +111,7 @@ func (h *hookTest) writeTopology(name string, doc *PublishedDocument) error {
 func (h *hookTest) writeReference(name string, ref DocumentReference) error {
 	h.t.Helper()
 
-	return store.Create(h.topology(name, encodeTestReference(h.t, ref))) //nolint:wrapcheck // the store's own error
+	return store.Create(h.topology(name, ref.EncodeReference())) //nolint:wrapcheck // the store's own error
 }
 
 // topology returns a topology config name whose document annotation holds
@@ -127,18 +128,6 @@ func (h *hookTest) topology(name, value string) *store.Config {
 	c.Spec = map[string]any{"nodes": []any{}}
 
 	return c
-}
-
-// encodeTestReference returns ref as a topology's annotation holds it.
-func encodeTestReference(t *testing.T, ref DocumentReference) string {
-	t.Helper()
-
-	encoded, err := ref.EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference returned error: %v", err)
-	}
-
-	return encoded
 }
 
 // topologyUpdated returns the start of the second the topology name was last
@@ -394,7 +383,7 @@ func TestCreatingTopologyDropsAnotherTopologysDocument(t *testing.T) {
 	h := newHookTest(t)
 
 	doc := h.publish("topo", "topo-v1", time.Minute)
-	reference := encodeTestReference(t, doc.Reference())
+	reference := doc.Reference().EncodeReference()
 
 	for name, named := range map[string]bool{"topo": true, "copy": false} {
 		t.Run(name, func(t *testing.T) {
@@ -429,7 +418,7 @@ func TestStoringTopologyChecksItsReference(t *testing.T) {
 
 	own := h.publish("topo", "topo-v1", time.Minute)
 	other := h.publish("other", "other-v1", time.Minute)
-	encode := func(ref DocumentReference) string { return encodeTestReference(t, ref) }
+	encode := func(ref DocumentReference) string { return ref.EncodeReference() }
 
 	for i, test := range []struct {
 		name  string
@@ -624,7 +613,7 @@ func TestRenamingTopologyKeepsItsFile(t *testing.T) {
 				t.Fatalf("config.Get(topology/%s-renamed) returned error: %v", name, err)
 			}
 
-			if got, want := renamed.Metadata.Annotations[DocumentAnnotation], encodeTestReference(t, test.want); got != want {
+			if got, want := renamed.Metadata.Annotations[DocumentAnnotation], test.want.EncodeReference(); got != want {
 				t.Errorf("renamed topology %s document annotation = %q, want %q", name, got, want)
 			}
 		})
@@ -733,8 +722,60 @@ func TestLeaveTopologyDocuments(t *testing.T) {
 	}
 }
 
+// TestDeletingTopologyWithAnUnreadableReference deletes a topology whose
+// reference does not decode. The documents of its name go all the same.
+func TestDeletingTopologyWithAnUnreadableReference(t *testing.T) {
+	h := newHookTest(t)
+	doc := h.publish("topo", "topo-v1", time.Minute)
+	other := h.publish("other", "other-v1", time.Minute)
+
+	// The store takes it past the hook, as an older phenix would have.
+	if err := store.Create(h.topology("topo", `{"id":`)); err != nil {
+		t.Fatalf("storing the topology returned error: %v", err)
+	}
+
+	if err := config.Delete("topology/topo"); err != nil {
+		t.Errorf("config.Delete(topology/topo) returned error: %v", err)
+	}
+
+	if err := h.checkGone(doc); err != nil {
+		t.Error(err)
+	}
+
+	if err := h.checkReadable(other); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestDeletingTopologyWithoutARecordStore runs the hook of a deleted topology
+// in a process with no record store: the hook logs why, and fails nothing.
+func TestDeletingTopologyWithoutARecordStore(t *testing.T) {
+	h := newHookTest(t)
+	doc := h.publish("topo", "topo-v1", time.Minute)
+	deleted := h.topology("topo", doc.Reference().EncodeReference())
+
+	storetest.Use(t, nil)
+
+	logs := plogtest.Capture(t)
+
+	if err := topologyConfigHook(t.Context(), configStageDelete, deleted); err != nil {
+		t.Errorf("topologyConfigHook(delete) without a store returned error: %v", err)
+	}
+
+	records := logs.Records(t, plogtest.Message("deleting the published builder documents of a deleted topology"))
+
+	want := []map[string]string{{"level": "ERROR", "topology": "topo"}}
+	if diff := cmp.Diff(want, logFields(records, "level", "topology")); diff != "" {
+		t.Errorf("log of the failed hook mismatch (-want +got):\n%s", diff)
+	}
+
+	if err := h.checkReadable(doc); err != nil {
+		t.Error(err)
+	}
+}
+
 // TestDeletingTopologyWhenDocumentsCannotBeDeleted asserts a failure to
-// remove the documents does not fail deleting the topology.
+// remove the documents is logged, and does not fail deleting the topology.
 func TestDeletingTopologyWhenDocumentsCannotBeDeleted(t *testing.T) {
 	h := newHookTest(t)
 
@@ -744,9 +785,17 @@ func TestDeletingTopologyWhenDocumentsCannotBeDeleted(t *testing.T) {
 	}
 
 	h.store.FailDelete = func(string, string) error { return errors.New("injected delete failure") }
+	logs := plogtest.Capture(t)
 
 	if err := config.Delete("topology/topo"); err != nil {
 		t.Errorf("config.Delete(topology/topo) returned error: %v", err)
+	}
+
+	records := logs.Records(t, plogtest.Message("deleting the published builder documents of a deleted topology"))
+
+	want := []map[string]string{{"level": "ERROR", "topology": "topo"}}
+	if diff := cmp.Diff(want, logFields(records, "level", "topology")); diff != "" {
+		t.Errorf("log of the failed delete mismatch (-want +got):\n%s", diff)
 	}
 
 	if _, err := config.Get("topology/topo"); !errors.Is(err, store.ErrNotExist) {
@@ -843,6 +892,8 @@ func TestDeleteConfigDocumentsInTheSecondOfTheLastWrite(t *testing.T) {
 
 	type stored struct {
 		content string
+		// other is set for a document of another topology.
+		other bool
 		// at is when the document is stored, from the start of the second
 		// the config was last written in.
 		at time.Duration
@@ -884,6 +935,14 @@ func TestDeleteConfigDocumentsInTheSecondOfTheLastWrite(t *testing.T) {
 			},
 		},
 		{
+			name: "a config that named the document of another topology",
+			docs: []stored{
+				{content: "earlier", at: -time.Second},
+				{content: "in flight", at: 100 * time.Millisecond, kept: true},
+				{content: "elsewhere", other: true, at: 200 * time.Millisecond, named: true, kept: true},
+			},
+		},
+		{
 			name: "a config that named no document",
 			docs: []stored{
 				{content: "earlier", at: -time.Nanosecond},
@@ -900,15 +959,20 @@ func TestDeleteConfigDocumentsInTheSecondOfTheLastWrite(t *testing.T) {
 			docs := make([]*PublishedDocument, 0, len(test.docs))
 			contents := make([][]byte, 0, len(test.docs))
 
-			publish := func(content []byte, at time.Duration) *PublishedDocument {
+			publish := func(doc stored, content []byte, at time.Duration) *PublishedDocument {
 				h.store.Stamp = func() time.Time { return updated.Add(at) }
 
-				return publishTestDocument(t, h, topo, content)
+				target := topo
+				if doc.other {
+					target = "other"
+				}
+
+				return publishTestDocument(t, h, target, content)
 			}
 
 			for _, doc := range test.docs {
 				contents = append(contents, testRandomDocument(t, doc.content, 600))
-				docs = append(docs, publish(contents[len(contents)-1], doc.at))
+				docs = append(docs, publish(doc, contents[len(contents)-1], doc.at))
 
 				if doc.named {
 					deleted.DocumentID = docs[len(docs)-1].ID
@@ -917,7 +981,7 @@ func TestDeleteConfigDocumentsInTheSecondOfTheLastWrite(t *testing.T) {
 
 			for i, doc := range test.docs {
 				if doc.again != 0 {
-					docs[i] = publish(contents[i], doc.again)
+					docs[i] = publish(doc, contents[i], doc.again)
 				}
 			}
 

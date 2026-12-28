@@ -123,8 +123,9 @@ export function fitRoute(points, start, end, tolerance = Infinity) {
   return simplifyRoute(fitted);
 }
 
-// The SVG path of a route with rounded bends, and the point halfway along it
-// for the connection's label.
+// The SVG path of a route that repeats no point (see fitRoute), with rounded
+// bends, and the point halfway along it for the connection's label. A route
+// whose ends are drawn at one place can be that one point.
 export function routePath(points, radius = 8) {
   const at = (point) => `${point.x} ${point.y}`;
   let path = `M${at(points[0])}`;
@@ -133,7 +134,7 @@ export function routePath(points, radius = 8) {
     const [a, b, c] = [points[i - 1], points[i], points[i + 1]];
     const r = Math.min(radius, distance(a, b) / 2, distance(b, c) / 2);
     const towards = (to) => {
-      const length = distance(b, to) || 1;
+      const length = distance(b, to);
 
       return {
         x: b.x + ((to.x - b.x) * r) / length,
@@ -150,21 +151,20 @@ export function routePath(points, radius = 8) {
     .slice(1)
     .map((point, index) => distance(points[index], point));
   let half = lengths.reduce((sum, length) => sum + length, 0) / 2;
+  let i = 0;
 
-  for (let i = 0; i < lengths.length; i += 1) {
-    if (half <= lengths[i] || i === lengths.length - 1) {
-      const share = lengths[i] ? Math.min(1, half / lengths[i]) : 0;
-      const [a, b] = [points[i], points[i + 1]];
-
-      return {
-        path,
-        labelX: a.x + (b.x - a.x) * share,
-        labelY: a.y + (b.y - a.y) * share,
-      };
-    }
-
+  while (half > lengths[i] && i < lengths.length - 1) {
     half -= lengths[i];
+    i += 1;
   }
 
-  return { path, labelX: points[0].x, labelY: points[0].y };
+  const share = lengths[i] ? Math.min(1, half / lengths[i]) : 0;
+  const a = points[i];
+  const b = points[i + 1] ?? a;
+
+  return {
+    path,
+    labelX: a.x + (b.x - a.x) * share,
+    labelY: a.y + (b.y - a.y) * share,
+  };
 }

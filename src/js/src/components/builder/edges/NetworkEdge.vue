@@ -128,7 +128,7 @@
     targetNode: { type: Object, default: null },
     sourceHandleId: { type: String, default: null },
     targetHandleId: { type: String, default: null },
-    data: { type: Object, default: () => ({}) },
+    data: { type: Object, required: true },
     label: { type: String, default: '' },
     selected: { type: Boolean, default: false },
   });
@@ -136,9 +136,7 @@
   // Vue Flow's layer for edge labels, once the canvas has it.
   const labelLayer = inject('builderEdgeLabels', null);
 
-  const style = computed(
-    () => props.data.style || { token: 0, pattern: 'solid', label: '' },
-  );
+  const style = computed(() => props.data.style);
 
   // The color the user gave the connection, else the one they gave its
   // network, drawn in place of the network's token.

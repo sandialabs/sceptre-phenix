@@ -318,6 +318,29 @@ describe('Builder Settings', () => {
     expect(listeners.size).toBe(0);
   });
 
+  test('are kept in the page’s localStorage, and follow another tab’s change to it', () => {
+    setSetting('snapToGrid', true);
+    expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY))).toEqual({
+      snapToGrid: true,
+    });
+
+    localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ showMinimap: false }),
+    );
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SETTINGS_STORAGE_KEY }),
+    );
+    expect({ ...builderSettings }).toEqual({
+      ...SETTING_DEFAULTS,
+      showMinimap: false,
+    });
+
+    resetSettings();
+    expect({ ...builderSettings }).toEqual(SETTING_DEFAULTS);
+    expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toBeNull();
+  });
+
   test('write only the settings whose value changes when read again', () => {
     const storage = memoryStorage();
     const heard = [];

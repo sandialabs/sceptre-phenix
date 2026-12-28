@@ -116,6 +116,22 @@ describe('a copy of a library template', () => {
     expect(templateSource(plc(3)).digest).toBe(copy.source.digest);
   });
 
+  // The list of a server may leave out what a template does not have.
+  test('a template listed by its ID alone is copied, and its copy is current', () => {
+    const bare = { source: 'library', id: LIBRARY_ID };
+    const copy = linkedCopy(bare);
+
+    expect(copy).toMatchObject({
+      name: '',
+      device: {},
+      source: { kind: 'library', id: LIBRARY_ID, version: 1 },
+    });
+    expect(templateLink(copy, libraryOf({ templates: [bare] }))).toMatchObject({
+      state: 'current',
+      edited: false,
+    });
+  });
+
   test('the digest follows the name, the description and the device only', () => {
     const { template } = withCopy(plc());
     const digest = templateCopyDigest(template);
@@ -299,6 +315,14 @@ describe('how a copy stands against the library', () => {
         null,
       ).state,
     ).toBe('deleted');
+  });
+
+  test('a copy whose source has no ID is of no template of the library', () => {
+    const copy = { ...linkedCopy(plc()), source: { kind: 'library' } };
+
+    expect(templateLink(copy, libraryOf({ templates: [plc()] }))).toMatchObject(
+      { state: 'deleted', id: '', version: 1 },
+    );
   });
 
   test('a template that is no copy has no link', () => {
@@ -656,6 +680,34 @@ describe('the links in the store', () => {
       'Linked template PLC to the library',
     );
     expect(store.templateLinks.map((link) => link.state)).toEqual(['current']);
+  });
+
+  test('a template that left the diagram as it was saved is linked to nothing', async () => {
+    const saved = plc(1);
+
+    api.createTemplates.mockResolvedValue({
+      created: [{ id: LIBRARY_ID, etag: '"1"' }],
+      collection: null,
+    });
+
+    const steps = store.history.size;
+
+    // It has no custom icon, so the icon library is not asked.
+    await expect(store.saveTemplateToLibrary(saved)).resolves.toEqual([]);
+    expect(store.unlinkTemplate(saved.id)).toBeNull();
+    expect(store.doc).not.toHaveProperty('templates');
+    expect(store.history.size).toBe(steps);
+  });
+
+  test('a read-only diagram takes no new template, and no change to one it has', () => {
+    const template = store.addTemplate(linkedCopy(plc(1)));
+    const before = store.doc;
+
+    store.readOnly = true;
+
+    expect(store.addTemplate(linkedCopy(plc(1)))).toBeNull();
+    expect(store.updateTemplate(template.id, { name: 'Other' })).toBeNull();
+    expect(store.doc).toBe(before);
   });
 
   test('a read-only diagram takes no update or unlink', async () => {

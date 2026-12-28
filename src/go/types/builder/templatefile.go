@@ -120,13 +120,7 @@ func DecodeTemplateFile(data []byte) (*TemplateFile, error) {
 	}
 
 	for i := range file.Templates {
-		template := file.Templates[i].Template("")
-
-		if err := template.normalize(); err != nil {
-			return nil, fmt.Errorf("%w: %s[%d].device.spec: %w", ErrInvalidTemplateFile, keyTemplates, i, err)
-		}
-
-		file.Templates[i].Device = template.Device
+		file.Templates[i].Device.normalize()
 	}
 
 	return &file, nil

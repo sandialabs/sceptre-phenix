@@ -4,7 +4,6 @@
 -->
 <template>
   <inspector-field
-    v-if="control.visible"
     :control="control"
     :ids="ids"
     :error-text="errorText"
@@ -187,12 +186,9 @@
   function choose(option) {
     const element = field.value;
 
-    if (element) {
-      element.value = option;
-      element.dispatchEvent(new Event('input', { bubbles: true }));
-      element.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
+    element.value = option;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
     close();
   }
 
@@ -234,8 +230,6 @@
           event.stopPropagation();
         }
         close();
-        break;
-      default:
         break;
     }
   }

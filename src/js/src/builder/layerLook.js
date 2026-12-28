@@ -30,8 +30,7 @@ export function layerInk(color) {
 
   const reads = (backgrounds) =>
     backgrounds.every(
-      (background) =>
-        (contrastRatio(color, background) ?? 0) >= MIN_TEXT_CONTRAST,
+      (background) => contrastRatio(color, background) >= MIN_TEXT_CONTRAST,
     );
 
   return {

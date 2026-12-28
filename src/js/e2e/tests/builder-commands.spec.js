@@ -1252,6 +1252,107 @@ test.describe('canvas view commands', () => {
     expectNoFatal(issues);
   });
 
+  test('with reduced motion the view changes at once: for an arrow key, selected devices, Go to node and a check', async ({
+    page,
+    builder,
+    issues,
+  }, testInfo) => {
+    const doc = rangeDocument(uniqueName(testInfo, 'at-once'));
+    const commands = palette(page);
+
+    // The devices are further apart than the canvas is wide. plc-sub-4 has
+    // no connection, which Checks lists.
+    doc.nodes.forEach((node, index) => {
+      node.position.x = Math.min(index, 2) * 1800;
+    });
+    doc.edges.pop();
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await builder.openDraft(await builder.seedDraft(doc));
+
+    // Each view (pan and zoom) that the canvas draws from now on. A change
+    // over time draws many.
+    const views = await page
+      .locator(
+        '#builder-canvas .vue-flow__pane > .vue-flow__transformationpane',
+      )
+      .evaluateHandle((pane) => {
+        const drawn = [];
+
+        new MutationObserver(() => {
+          if (drawn.at(-1) !== pane.style.transform) {
+            drawn.push(pane.style.transform);
+          }
+        }).observe(pane, { attributeFilter: ['style'] });
+
+        return drawn;
+      });
+    const expectAtOnce = async (names) => {
+      for (const name of names) {
+        await expect(builder.canvasItem(name)).toBeInViewport({ ratio: 0.95 });
+      }
+      expect(
+        await views.evaluate((drawn) => drawn.splice(0)),
+        'the views drawn on the way',
+      ).toHaveLength(1);
+    };
+    const selectOnNetwork = async () => {
+      await builder.canvas.focus();
+      await page.keyboard.press('ControlOrMeta+k');
+      await commands.field.fill('select devices on network');
+      await expect(commands.active).toContainText('Select devices on network');
+      await page.keyboard.press('Enter');
+      await expect(commands.active).toContainText('ot-net');
+      await page.keyboard.press('Enter');
+      await expect(commands.dialog).toHaveCount(0);
+    };
+
+    await test.step('an arrow key pans to the node that it focuses', async () => {
+      await builder.canvasItem('hist-01').focus();
+      await expect(builder.canvasItem('plc-sub-3')).not.toBeInViewport();
+      await page.keyboard.press('ArrowRight');
+      await expect(builder.canvasItem('plc-sub-3')).toBeFocused();
+      await expectAtOnce(['plc-sub-3']);
+      expect(await zoomOf(page)).toBe(1);
+    });
+
+    await test.step('selected devices that do not fit at this zoom are zoomed out to', async () => {
+      await selectOnNetwork();
+      await expectAtOnce(['hist-01', 'plc-sub-3']);
+      expect(await zoomOf(page)).toBeLessThan(0.6);
+    });
+
+    await test.step('Go to node zooms in on the node', async () => {
+      await page.keyboard.press('ControlOrMeta+Shift+o');
+      await commands.field.fill('@plc-sub-4');
+      await expect(commands.active).toContainText('plc-sub-4');
+      await page.keyboard.press('Enter');
+      await expect(builder.canvasItem('plc-sub-4')).toBeFocused();
+      await expectAtOnce(['plc-sub-4']);
+      expect(await zoomOf(page)).toBe(1);
+    });
+
+    await test.step('Go to in Checks zooms in on the node that the check is about', async () => {
+      await selectOnNetwork();
+      await expectAtOnce(['hist-01', 'plc-sub-3']);
+
+      await page.getByTestId('builder-checks').click();
+      await page
+        .getByRole('dialog', { name: 'Diagram Checks' })
+        .getByRole('button', { name: /^Go to device plc-sub-4: / })
+        .first()
+        .click();
+      await expect(builder.canvasItem('plc-sub-4')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expectAtOnce(['plc-sub-4']);
+      expect(await zoomOf(page)).toBe(1);
+    });
+
+    expectNoFatal(issues);
+  });
+
   test('Go to node zooms in below 60%, and only pans from there', async ({
     page,
     builder,

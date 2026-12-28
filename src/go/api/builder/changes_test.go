@@ -73,14 +73,15 @@ func boolPointer(value bool) *bool { return &value }
 func intPointer(value int) *int { return &value }
 
 // TestDescribePublishChangesOfANewTopology describes a topology to be created:
-// every include and image is added, and the server's images are unknown.
+// every include and image is added, and the server's images are unknown. A
+// device with an image on two drives is named once.
 func TestDescribePublishChangesOfANewTopology(t *testing.T) {
 	t.Parallel()
 
 	changes := describeChanges(t, PublishState{
 		TopologyName: "riverside",
 		Spec: changesSpec([]string{"plant-a"},
-			changesNode("web-2", "ubuntu.qc2"), changesNode("web-1", "ubuntu.qc2"), changesNode("fw", "vyos.qc2", ""),
+			changesNode("web-2", "ubuntu.qc2"), changesNode("web-1", "ubuntu.qc2", "ubuntu.qc2"), changesNode("fw", "vyos.qc2", ""),
 		),
 		VLANAliases:    map[string]int{"ot": 101},
 		StoredTopology: nil,

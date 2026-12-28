@@ -226,6 +226,10 @@
                   "protocol": "tcp"
                 }
               ]
+            },
+            {
+              "default": "drop",
+              "rules": []
             }
           ]
         },
@@ -481,6 +485,59 @@
       "warnings": []
     },
     {
+      "name": "an address that is not assigned, and one that is not an IP address",
+      "set": [
+        {
+          "path": [
+            "networks",
+            0,
+            "subnet"
+          ],
+          "value": "10.0.0.0/24"
+        },
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "network",
+            "interfaces",
+            0,
+            "address"
+          ],
+          "value": "10.0.0"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "network",
+            "interfaces",
+            0,
+            "proto"
+          ],
+          "value": "manual"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "network",
+            "interfaces",
+            0,
+            "address"
+          ],
+          "value": "192.0.2.1"
+        }
+      ],
+      "warnings": []
+    },
+    {
       "name": "an unconnected interface on the network its VLAN names in another case",
       "set": [
         {
@@ -536,6 +593,76 @@
           "code": "interface.ip.outside-subnet",
           "path": "nodes[1].device.spec.network.interfaces[1].address",
           "message": "interface \"eth1\" of \"router\" has IP address 10.9.0.1, which is not a host address of network \"RESERVED\" (subnet 10.5.0.0/24)",
+          "field": "spec.network.interfaces.1.address"
+        }
+      ]
+    },
+    {
+      "name": "an interface with no name on the first network its VLAN names in another case",
+      "set": [
+        {
+          "path": [
+            "networks",
+            1,
+            "name"
+          ],
+          "value": "exp"
+        },
+        {
+          "path": [
+            "networks",
+            0,
+            "subnet"
+          ],
+          "value": "10.0.0.0/24"
+        },
+        {
+          "path": [
+            "networks",
+            1,
+            "subnet"
+          ],
+          "value": "10.9.0.0/24"
+        },
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "network",
+            "interfaces",
+            1
+          ],
+          "value": {
+            "type": "ethernet",
+            "proto": "static",
+            "address": "10.9.0.1",
+            "mask": 24,
+            "vlan": "Exp"
+          }
+        },
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "interfaces"
+          ],
+          "value": [
+            {
+              "id": "7f010dcd-e23d-514c-9206-3609df999026",
+              "name": "eth0",
+              "index": 0
+            }
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "code": "interface.ip.outside-subnet",
+          "path": "nodes[1].device.spec.network.interfaces[1].address",
+          "message": "interface #2 of \"router\" has IP address 10.9.0.1, which is not a host address of network \"EXP\" (subnet 10.0.0.0/24)",
           "field": "spec.network.interfaces.1.address"
         }
       ]
@@ -941,6 +1068,52 @@
       "warnings": []
     },
     {
+      "name": "a router whose default apps are on",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "type"
+          ],
+          "value": "Router"
+        },
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "hardware",
+            "os_type"
+          ],
+          "value": "windows"
+        },
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "annotations"
+          ],
+          "value": {
+            "phenix/default-apps": true
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.router-os.unsupported",
+          "path": "nodes[1].device.spec.hardware.os_type",
+          "message": "device \"router\" is a Router with os_type \"windows\", so phēnix does not configure its routing or firewall. Set hardware.os_type to vyatta, vyos or minirouter",
+          "field": "spec.hardware.os_type"
+        }
+      ]
+    },
+    {
       "name": "a static interface of os_type other",
       "set": [
         {
@@ -963,6 +1136,47 @@
           "field": "spec.hardware.os_type"
         }
       ]
+    },
+    {
+      "name": "a static interface with no os_type, and a DHCP interface of os_type other",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "hardware",
+            "os_type"
+          ],
+          "delete": true
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "os_type"
+          ],
+          "value": "other"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "network",
+            "interfaces",
+            0,
+            "proto"
+          ],
+          "value": "dhcp"
+        }
+      ],
+      "warnings": []
     },
     {
       "name": "static and ospf interfaces of os_type Other",
@@ -1132,6 +1346,38 @@
           "field": "spec.general.snapshot"
         }
       ]
+    },
+    {
+      "name": "injections with a snapshot",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "injections"
+          ],
+          "value": [
+            {
+              "src": "motd",
+              "dst": "/etc/motd"
+            }
+          ]
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "general",
+            "snapshot"
+          ],
+          "value": true
+        }
+      ],
+      "warnings": []
     },
     {
       "name": "deletions from inject partition 0",
@@ -1325,6 +1571,23 @@
           "field": "spec.hardware.drives"
         }
       ]
+    },
+    {
+      "name": "a virtual machine whose drives are not a list, which the phenix schema refuses",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "drives"
+          ],
+          "value": "ubuntu.qc2"
+        }
+      ],
+      "warnings": []
     },
     {
       "name": "a vyos router with a null drive list",
@@ -1646,6 +1909,9 @@
                   },
                   {
                     "network": "bad"
+                  },
+                  {
+                    "network": "2001:db8::/32"
                   }
                 ]
               }
@@ -1848,6 +2114,67 @@
           "field": "spec.network.ospf"
         }
       ]
+    },
+    {
+      "name": "network.ospf on a minirouter that does not boot",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "type"
+          ],
+          "value": "Router"
+        },
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "hardware",
+            "os_type"
+          ],
+          "value": "minirouter"
+        },
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "general",
+            "do_not_boot"
+          ],
+          "value": true
+        },
+        {
+          "path": [
+            "nodes",
+            1,
+            "device",
+            "spec",
+            "network",
+            "ospf"
+          ],
+          "value": {
+            "router_id": "0.0.0.1",
+            "areas": [
+              {
+                "area_id": 0,
+                "area_networks": [
+                  {
+                    "network": "10.0.0.0/24"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "warnings": []
     },
     {
       "name": "vrouter/enable-ssh of a vyatta router naming an interface with no address",
@@ -2241,7 +2568,10 @@
               "22:10.0.0.5:vnc",
               "5901::Vnc",
               "VNC",
-              "x:VNC"
+              "x:VNC",
+              "22:x",
+              "x:10.0.0.5:22",
+              "22:10.0.0.5:x"
             ]
           }
         }
@@ -2293,6 +2623,24 @@
           "code": "device.autotunnel.invalid",
           "path": "nodes[2].device.spec.annotations.phenix/startup-autotunnel",
           "message": "entry 14 of the phenix/startup-autotunnel annotation of \"host-a\" is \"x:VNC\", which is not \"port\", \"port:dport\" or \"port:host:dport\", so phēnix does not open that tunnel",
+          "field": "spec.annotations.phenix/startup-autotunnel"
+        },
+        {
+          "code": "device.autotunnel.invalid",
+          "path": "nodes[2].device.spec.annotations.phenix/startup-autotunnel",
+          "message": "entry 15 of the phenix/startup-autotunnel annotation of \"host-a\" is \"22:x\", which is not \"port\", \"port:dport\" or \"port:host:dport\", so phēnix does not open that tunnel",
+          "field": "spec.annotations.phenix/startup-autotunnel"
+        },
+        {
+          "code": "device.autotunnel.invalid",
+          "path": "nodes[2].device.spec.annotations.phenix/startup-autotunnel",
+          "message": "entry 16 of the phenix/startup-autotunnel annotation of \"host-a\" is \"x:10.0.0.5:22\", which is not \"port\", \"port:dport\" or \"port:host:dport\", so phēnix does not open that tunnel",
+          "field": "spec.annotations.phenix/startup-autotunnel"
+        },
+        {
+          "code": "device.autotunnel.invalid",
+          "path": "nodes[2].device.spec.annotations.phenix/startup-autotunnel",
+          "message": "entry 17 of the phenix/startup-autotunnel annotation of \"host-a\" is \"22:10.0.0.5:x\", which is not \"port\", \"port:dport\" or \"port:host:dport\", so phēnix does not open that tunnel",
           "field": "spec.annotations.phenix/startup-autotunnel"
         }
       ]
@@ -2366,6 +2714,24 @@
       ]
     },
     {
+      "name": "phenix/startup-set-hostname as false",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "annotations"
+          ],
+          "value": {
+            "phenix/startup-set-hostname": false
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
       "name": "an ntp-server label naming no interface",
       "set": [
         {
@@ -2389,6 +2755,24 @@
           "field": "spec.labels.ntp-server"
         }
       ]
+    },
+    {
+      "name": "an ntp-server label that is not text, which the phenix schema refuses",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "labels"
+          ],
+          "value": {
+            "ntp-server": 5
+          }
+        }
+      ],
+      "warnings": []
     },
     {
       "name": "an ntp-server label naming an interface in capitals",

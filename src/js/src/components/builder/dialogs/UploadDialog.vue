@@ -337,7 +337,7 @@
     } else if (read) {
       form.text = read.text;
       form.file = 'read';
-      form.fileName = read.name || '';
+      form.fileName = read.name;
     }
   }
 
@@ -355,7 +355,7 @@
     } else if (read) {
       Object.assign(legacy, {
         state: 'read',
-        name: read.name || '',
+        name: read.name,
         text: read.text,
       });
     }
@@ -375,7 +375,7 @@
     if (!opened) {
       warnings.value = [];
       status.clear();
-      error.set(store.error);
+      fail(store.error, form.source);
 
       return;
     }
@@ -434,10 +434,7 @@
     if (!result) {
       status.clear();
       // A refused file is reported on the field that chose it.
-      fail(
-        store.error || 'Could not convert the legacy diagram.',
-        store.errorField === 'content' ? 'legacy' : '',
-      );
+      fail(store.error, store.errorField === 'content' ? 'legacy' : '');
 
       return;
     }
@@ -491,7 +488,7 @@
       warnings.value = [];
       packageView.value = null;
       status.clear();
-      error.set(store.error);
+      fail(store.error, form.source);
 
       return;
     }
@@ -527,18 +524,12 @@
     try {
       dependencies = readDependencies(await store.resolvePackage(pkg));
     } catch (err) {
-      if (!closed) {
-        status.clear();
-        fail(store.describeError(err, 'check the package'), '');
-      }
+      status.clear();
+      fail(store.describeError(err, 'check the package'), '');
 
       return;
     } finally {
       busy.value = false;
-    }
-
-    if (closed) {
-      return;
     }
 
     status.set(`The diagram needs ${count(dependencies.length, 'item')}.`);

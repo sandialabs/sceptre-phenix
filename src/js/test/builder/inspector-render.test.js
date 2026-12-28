@@ -48,7 +48,14 @@ const formValidator = createFormValidator();
 // fails runaway recursion, and `provides` stands in for the Inspector's.
 async function renderDeviceForm(
   interfaces,
-  { readonly = false, general = {}, spec = {}, look = {}, provides = [] } = {},
+  {
+    readonly = false,
+    general = {},
+    spec = {},
+    look = {},
+    provides = [],
+    change = (schema) => schema,
+  } = {},
 ) {
   let instances = 0;
   const renderers = inspectorRenderers.map((entry) => ({
@@ -85,7 +92,9 @@ async function renderDeviceForm(
     render: () =>
       h(JsonForms, {
         data,
-        schema: schemaForKind(builderSchemaV1, 'device', { spec: data.spec }),
+        schema: change(
+          schemaForKind(builderSchemaV1, 'device', { spec: data.spec }),
+        ),
         uischema: uiSchemaForKind(builderSchemaV1, 'device', {
           spec: data.spec,
         }),
@@ -330,12 +339,28 @@ describe('inspector field accessibility', () => {
     expect(html).toMatch(/<option value="phenix\/default-apps"/);
   });
 
+  test('More Settings names a field with no title by its key', async () => {
+    const { html } = await renderDeviceForm([], {
+      change(schema) {
+        const changed = JSON.parse(JSON.stringify(schema));
+
+        delete changed.properties.spec.properties.delay.title;
+
+        return changed;
+      },
+    });
+
+    expect(textOf(html.match(/<summary[\s\S]*?<\/summary>/)[0])).toContain(
+      'Commands, Delay, Injections',
+    );
+  });
+
   // A collapsed group, list or entry hides its fields, not its legend or an
   // entry's buttons, and says when it hides an error.
   test('groups, lists and entries collapse, and mark the errors they hide', async () => {
     const collapse = useCollapseState(
       'render-test',
-      ref(['spec.network.interfaces.0.mac']),
+      ref(['spec.network.interfaces.0.mac', 'spec.labels.0']),
     );
 
     collapse.collapseAll(['spec.hardware', 'spec.network.interfaces.0']);
@@ -359,6 +384,10 @@ describe('inspector field accessibility', () => {
         ['Interface 1: eth0, has errors', 'false'],
         ['Interface 2: eth1', 'true'],
       ]),
+    );
+    // More Settings is closed.
+    expect(textOf(html.match(/<summary[\s\S]*?<\/summary>/)[0])).toMatch(
+      /, has errors$/,
     );
     // The hardware fields are hidden, and the group stays in the outline.
     const hardware = html.slice(html.indexOf('data-outline="spec.hardware"'));
@@ -597,6 +626,7 @@ describe('inspector field accessibility', () => {
   test('a read-only form disables every control', async () => {
     const { html } = await renderDeviceForm([dhcp('eth0', 'EXP')], {
       readonly: true,
+      spec: { labels: { 'ntp-server': 'eth0' } },
     });
     const controls = ['input', 'select', 'textarea', 'button'].flatMap((name) =>
       tags(html, name),
@@ -936,6 +966,16 @@ describe('the layer section', () => {
     expect(section).toContain('--layer-color:#0f766e');
   });
 
+  test('a read-only draft says that a layer is overridden, with no button to change it', async () => {
+    const html = await renderInspector({
+      readOnly: true,
+      change: atLayer(3, MATCHING),
+    });
+
+    expect(html).toContain('data-testid="inspector-layer-matched"');
+    expect(html).not.toContain('inspector-layer-use-matched');
+  });
+
   test('shows no look for a layer whose icon and color do not show', async () => {
     const html = await renderInspector({
       change: atLayer(3, [
@@ -947,8 +987,10 @@ describe('the layer section', () => {
     expect(section).not.toContain('data-testid="inspector-layer-look"');
   });
 
-  test('the diagram lists its layers, and offers Update from layer set for a newer version', async () => {
-    const { html } = await renderWithStore(BuilderInspector, {
+  // The diagram's section, its layers copied from version 1 of a layer set,
+  // while the library holds `items`.
+  const withLayerSets = (items) =>
+    renderWithStore(BuilderInspector, {
       prepare(store) {
         store.doc = {
           ...sampleDocument().doc,
@@ -959,20 +1001,32 @@ describe('the layer section', () => {
           ...store.layerSets,
           status: 'ready',
           loaded: true,
-          items: [
-            {
-              id: 'plant',
-              name: 'Plant',
-              layers: MATCHING,
-              version: 2,
-              matchConflict: 'lowest',
-              layerOutlines: false,
-            },
-          ],
+          items,
         };
         store.select({ nodes: [] });
       },
     });
+
+  test('the diagram says when its layer set was deleted, with no update', async () => {
+    const { html } = await withLayerSets([]);
+
+    expect(textOf(html)).toContain(
+      'Linked to layer set Plant, which is not on this server.',
+    );
+    expect(html).not.toContain('inspector-layers-update');
+  });
+
+  test('the diagram lists its layers, and offers Update from layer set for a newer version', async () => {
+    const { html } = await withLayerSets([
+      {
+        id: 'plant',
+        name: 'Plant',
+        layers: MATCHING,
+        version: 2,
+        matchConflict: 'lowest',
+        layerOutlines: false,
+      },
+    ]);
     const list = html.match(
       /<ul[^>]*data-testid="inspector-layers-list"[\s\S]*?<\/ul>/,
     )[0];
@@ -1353,6 +1407,23 @@ describe('the diagram section', () => {
     expect(html).toContain('data-testid="inspector-scenario-1"');
     expect(html).toContain('data-testid="inspector-scenario-2"');
     expect(button).toContain('aria-haspopup="dialog"');
+  });
+
+  test('a scenario with no apps says so, and one that could not be read says that', async () => {
+    const html = await renderInspector({
+      document: true,
+      schema: {
+        storedScenarios: {
+          'empty-scn': { content: { apps: [] }, problem: '', loading: false },
+          'lost-scn': { content: null, problem: 'offline', loading: false },
+        },
+      },
+      patch: { scenarios: ['empty-scn', 'lost-scn'] },
+    });
+
+    expect(textOf(html)).toMatch(
+      /Scenario empty-scn .*No apps\. Scenario lost-scn Could not read its apps\./,
+    );
   });
 
   test('a scenario not read yet reads its apps from the server', async () => {

@@ -307,6 +307,16 @@ describe('the next free spot', () => {
     }
   });
 
+  test('starts over where the walk begins once every spot it tries is taken', () => {
+    const { doc } = addNode(createDocument(), {
+      kind: 'device',
+      position: { x: 0, y: 0 },
+      size: { width: 5000, height: 1e6 },
+    });
+
+    expect(nextPosition(doc, { kind: 'note' })).toEqual({ x: 80, y: 80 });
+  });
+
   test("follows the user's Snap to grid setting, with the diagram's grid size", () => {
     const area = { x: 3001, y: -499, width: 900, height: 600 };
     const at = (grid, snap) =>

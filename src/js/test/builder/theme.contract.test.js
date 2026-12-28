@@ -5,6 +5,7 @@ import {
   DEFAULT_THEME,
   isValidTheme,
   nextTheme,
+  pageMatchMedia,
   prefersDark,
   prefersReducedMotion,
   readStoredTheme,
@@ -121,6 +122,16 @@ describe('builder theme', () => {
     expect(listener).toBe(onChange);
     stop();
     expect(removed).toBe(onChange);
+  });
+
+  test('outside a page there is no media query to read or watch', () => {
+    const onChange = () => {
+      throw new Error('nothing to hear');
+    };
+
+    expect(pageMatchMedia()).toBeUndefined();
+    expect(resolveTheme('system', pageMatchMedia())).toBe('light');
+    expect(watchSystemTheme(pageMatchMedia(), onChange)()).toBeUndefined();
   });
 
   test('the toggle goes from System to the opposite of the system theme, then to its own', () => {

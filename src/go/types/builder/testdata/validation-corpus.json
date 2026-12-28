@@ -12096,6 +12096,102 @@
       "error": "templates[0].device.layer",
       "code": "template.layer.out-of-range",
       "message": "layer must be an integer from 0 to 99"
+    },
+    {
+      "name": "VLAN alias 0",
+      "set": [
+        {
+          "path": [
+            "networks",
+            0,
+            "alias"
+          ],
+          "value": 0
+        }
+      ],
+      "error": "networks[0].alias",
+      "message": "VLAN alias 0 is out of range (1-4094)",
+      "code": "network.alias.out-of-range"
+    },
+    {
+      "name": "network subnet with a negative prefix length",
+      "set": [
+        {
+          "path": [
+            "networks",
+            0,
+            "subnet"
+          ],
+          "value": "10.1.0.0/-1"
+        }
+      ],
+      "error": "networks[0].subnet",
+      "code": "network.subnet.invalid"
+    },
+    {
+      "name": "device included from a topology of a document with no source",
+      "set": [
+        {
+          "path": [
+            "source"
+          ],
+          "delete": true
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "includedFrom"
+          ],
+          "value": "shared"
+        }
+      ],
+      "error": "nodes[2].device.includedFrom",
+      "message": "device is from included topology \"shared\", but the diagram includes no topologies",
+      "code": "device.included-from.no-includes"
+    },
+    {
+      "name": "device included from a topology whose name is a space",
+      "set": [
+        {
+          "path": [
+            "source",
+            "includeTopologies"
+          ],
+          "value": [
+            "shared"
+          ]
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "includedFrom"
+          ],
+          "value": " "
+        }
+      ],
+      "error": "nodes[2].device.includedFrom",
+      "message": "included topology name \" \" must not be blank or contain whitespace",
+      "code": "device.included-from.invalid"
+    },
+    {
+      "name": "connection from a switch to a device without a connection point",
+      "set": [
+        {
+          "path": [
+            "edges",
+            1,
+            "targetHandleId"
+          ],
+          "delete": true
+        }
+      ],
+      "error": "edges[1]",
+      "message": "a connection must join one device interface to one switch",
+      "code": "edge.endpoints.invalid"
     }
   ]
 }

@@ -110,7 +110,7 @@ func fieldOf(typ reflect.Type, value reflect.Value) shapeField {
 
 		var sample reflect.Value
 		if value.IsValid() && value.Len() > 0 {
-			sample = pointee(value.Index(0))
+			sample = reflect.Indirect(value.Index(0))
 		}
 
 		field.kind, field.shape = fieldObjects, shapeOf(elem, sample)
@@ -119,7 +119,7 @@ func fieldOf(typ reflect.Type, value reflect.Value) shapeField {
 	}
 
 	if elem.Kind() == reflect.Struct {
-		field.kind, field.shape = fieldObject, shapeOf(elem, pointee(value))
+		field.kind, field.shape = fieldObject, shapeOf(elem, reflect.Indirect(value))
 
 		return field
 	}
@@ -133,7 +133,7 @@ func fieldOf(typ reflect.Type, value reflect.Value) shapeField {
 	// Init sets a pointer to give a default, also a zero one.
 	if typ.Kind() == reflect.Pointer {
 		field.kind = fieldPointer
-		if value = pointee(value); value.IsValid() {
+		if value = reflect.Indirect(value); value.IsValid() {
 			field.def = value.Interface()
 		}
 
@@ -145,20 +145,6 @@ func fieldOf(typ reflect.Type, value reflect.Value) shapeField {
 	}
 
 	return field
-}
-
-// pointee returns the value that value points to, or value itself when it is
-// not a pointer. It returns an invalid value for a nil pointer.
-func pointee(value reflect.Value) reflect.Value {
-	if !value.IsValid() || value.Kind() != reflect.Pointer {
-		return value
-	}
-
-	if value.IsNil() {
-		return reflect.Value{}
-	}
-
-	return value.Elem()
 }
 
 // strip removes from value, an object of the shape, each field that phenix
@@ -182,19 +168,16 @@ func (s *structShape) strip(value map[string]any, defaults bool) {
 
 // stripItems strips the object, or each object of the list, that item holds.
 func (f shapeField) stripItems(item any, defaults bool) {
-	switch f.kind {
-	case fieldObject:
-		if object, ok := item.(map[string]any); ok {
-			f.shape.strip(object, defaults)
-		}
-	case fieldObjects:
-		list, _ := item.([]any)
+	if object, ok := item.(map[string]any); ok && f.kind == fieldObject {
+		f.shape.strip(object, defaults)
+	}
+
+	if list, ok := item.([]any); ok && f.kind == fieldObjects {
 		for _, entry := range list {
 			if object, ok := entry.(map[string]any); ok {
 				f.shape.strip(object, defaults)
 			}
 		}
-	case fieldScalar, fieldPointer, fieldList, fieldMap:
 	}
 }
 
@@ -205,21 +188,14 @@ func (f shapeField) unset(item any, defaults bool) bool {
 		return true
 	}
 
-	switch f.kind {
-	case fieldScalar:
-		return item == "" || item == 0 || item == false
-	case fieldList, fieldObjects:
-		list, ok := item.([]any)
-
-		return ok && len(list) == 0
-	case fieldMap:
-		object, ok := item.(map[string]any)
-
-		return ok && len(object) == 0
-	case fieldPointer, fieldObject:
+	switch typed := item.(type) {
+	case []any:
+		return len(typed) == 0 && (f.kind == fieldList || f.kind == fieldObjects)
+	case map[string]any:
+		return len(typed) == 0 && f.kind == fieldMap
 	}
 
-	return false
+	return f.kind == fieldScalar && (item == "" || item == 0 || item == false)
 }
 
 // required reports whether the phenix v1 schema requires field key of value,

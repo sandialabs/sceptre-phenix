@@ -261,6 +261,7 @@ func TestBuilderTemplatesRefuseChangingPreloadedItems(t *testing.T) {
 			`{"name":"Mine","templateIds":["` + template + `"]}`, "",
 		},
 		{"delete a template", http.MethodPost, "/delete", ids([]string{template}, nil), ""},
+		{"delete a template of the last file", http.MethodPost, "/delete", ids([]string{preloaded[1].Templates[0].ID}, nil), ""},
 		{"delete a collection", http.MethodPost, "/delete", ids(nil, []string{collection}), ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -72,7 +72,7 @@ export function specDefName(spec) {
 // untyped `allOf` renders without end and freezes the page. References that
 // would recurse forever stay, with the `$defs` they need.
 function selfContained(schema) {
-  const defs = schema?.$defs || {};
+  const defs = schema.$defs;
   let unresolved = false;
 
   const inline = (value, trail) => {
@@ -855,11 +855,10 @@ function sizeFields(kind) {
   };
 }
 
-function kindSchema(bundle, kind, context = {}) {
-  const source = normalizeSchemaBundle(bundle);
-  const defs = source.$defs || {};
+function kindSchema(bundle, kind, context) {
+  const defs = bundle.$defs;
   const base = {
-    $schema: source.$schema,
+    $schema: bundle.$schema,
     type: 'object',
     additionalProperties: false,
     $defs: defs,
@@ -1178,7 +1177,5 @@ function kindSchema(bundle, kind, context = {}) {
           },
         },
       };
-    default:
-      return { ...base, title: 'Element', properties: {} };
   }
 }
