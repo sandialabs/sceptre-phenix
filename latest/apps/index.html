@@ -4238,8 +4238,10 @@ the <a href="../configuration/#topology">topology</a> (see the
 app generates a script that starts a <code>socat</code> process for each serial interface.
 The process creates a pseudo-terminal at the <code>device</code> path of the interface, at
 its <code>baud_rate</code>, and carries the serial traffic over UDP multicast on its
-<code>udp_port</code>. The script also adds a route for multicast traffic through the
-address of the interface.</p>
+<code>udp_port</code>. Each <code>socat</code> process sends on its own interface, so a VM can have
+serial interfaces on more than one VLAN. Give each serial interface on a VM its
+own <code>udp_port</code>. The script also adds a route for other multicast traffic through
+the address of each serial interface.</p>
 <p>The app adds the script to the VM as a disk injection at
 <code>/etc/phenix/serial-startup.bash</code>, along with the <code>serial-startup.service</code>
 systemd unit that runs the script each time the VM boots. The injections are
