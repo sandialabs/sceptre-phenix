@@ -55,7 +55,7 @@
         class="control__default control__reset"
         :aria-label="reset.name"
         :aria-describedby="ids.reset"
-        title="Select to use the default value."
+        title="Use the default value"
         data-testid="inspector-field-reset-default"
         @click="onReset">
         <builder-icon name="undo" :size="12" />

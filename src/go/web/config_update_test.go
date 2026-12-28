@@ -120,7 +120,7 @@ func TestBuilderPublishRefusedByTheConfigHook(t *testing.T) {
 		{
 			name: "running", err: experiment.ErrUpdateRunning,
 			want: bdoc.NewIssue(bdoc.CodePublishExperimentRunning, "",
-				"experiment publication failed: phenix cannot update a running experiment"),
+				"experiment publication failed: cannot update a running experiment"),
 		},
 		{
 			name: "starting", err: &experiment.StartingError{Name: "exp"},

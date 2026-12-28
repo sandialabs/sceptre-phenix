@@ -201,19 +201,19 @@ function exportedMessage(
 
   if (renamed.length) {
     parts.push(
-      `The templates of a file need different names, ignoring case. Thus the file holds ${listOf(renamed.map(({ from, to }) => `"${from}" as "${to}"`))}.`,
+      `Renamed ${listOf(renamed.map(({ from, to }) => `"${from}" to "${to}"`))} in the file, because the template names of a file must differ, ignoring case.`,
     );
   }
 
   if (missing.length) {
     parts.push(
-      `It does not carry ${missing.length === 1 ? 'the custom icon' : 'the custom icons'} ${listOf(missing)}, which the server's icon library does not have.`,
+      `It does not carry ${missing.length === 1 ? 'the custom icon' : 'the custom icons'} ${listOf(missing)}, because the server's icon library does not have ${missing.length === 1 ? 'it' : 'them'}.`,
     );
   }
 
   if (left.length) {
     parts.push(
-      `It carries at most ${MAX_DOCUMENT_ICONS} custom icons. Thus it does not carry ${listOf(left)}.`,
+      `It carries at most ${MAX_DOCUMENT_ICONS} custom icons, so it does not carry ${listOf(left)}.`,
     );
   }
 
@@ -355,13 +355,13 @@ export function templateFileIssues(file) {
     add(
       'template.file.empty',
       'templates',
-      'a template file holds at least one template',
+      'a template file needs at least one template',
     );
   } else if (templates.length > MAX_TEMPLATE_FILE_TEMPLATES) {
     add(
       'template.file.too-many',
       'templates',
-      `a template file holds at most ${MAX_TEMPLATE_FILE_TEMPLATES} templates, not ${templates.length}`,
+      `a template file can have at most ${MAX_TEMPLATE_FILE_TEMPLATES} templates, not ${templates.length}`,
     );
   }
 
@@ -422,7 +422,7 @@ export function parseTemplateFile(text) {
   } catch (error) {
     return refuse(
       error instanceof AliasError
-        ? 'The Builder does not support YAML aliases (*name). Replace each alias with the value it repeats. Then import the file again.'
+        ? 'YAML aliases (*name) are not supported. Replace each alias with the value it repeats. Then import the file again.'
         : `The file is neither JSON nor YAML: ${error.message}`,
     );
   }
@@ -474,11 +474,11 @@ export function importProblem(library, adding) {
   const collections = limits.collections ?? 50;
 
   if (held(library?.items) + adding > templates) {
-    return `The library can hold ${templates} templates. This file would put more than ${templates} in it. Delete some templates first.`;
+    return `The library can have at most ${templates} templates, and this file would exceed that. Delete some templates first.`;
   }
 
   return held(library?.collections) >= collections
-    ? `The library holds ${collections} collections, which is its limit. Delete a collection first.`
+    ? `The library can have at most ${collections} collections. Delete a collection first.`
     : '';
 }
 

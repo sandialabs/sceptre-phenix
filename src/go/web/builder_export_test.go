@@ -282,7 +282,7 @@ func TestBuilderExportTopologyRefusesAsPublishDoes(t *testing.T) {
 				map[string]any{"name": "eth4", "vlan": "EXP"},
 			),
 			exports: true,
-			refusal: "phenix cannot publish topology no-vlan: ",
+			refusal: "cannot publish topology no-vlan: ",
 		},
 		{
 			// phenix's schema requires the key. The export fills in the empty
@@ -296,7 +296,7 @@ func TestBuilderExportTopologyRefusesAsPublishDoes(t *testing.T) {
 				map[string]any{"name": "eth4", "vlan": "EXP"},
 			),
 			exports: true,
-			refusal: "phenix cannot publish topology no-vlan: ",
+			refusal: "cannot publish topology no-vlan: ",
 		},
 		{
 			name:     "invalid MAC address",
@@ -311,7 +311,7 @@ func TestBuilderExportTopologyRefusesAsPublishDoes(t *testing.T) {
 				map[string]any{"name": "eth1", "vlan": "EXP", "mac": "not-a-mac"},
 			),
 			exports:       false,
-			refusal:       "phenix cannot publish topology no-vlan: ",
+			refusal:       "cannot publish topology no-vlan: ",
 			exportRefusal: "Builder document cannot be published as topology no-vlan",
 			exportCause:   `Error at "/mac"`,
 		},
@@ -324,7 +324,7 @@ func TestBuilderExportTopologyRefusesAsPublishDoes(t *testing.T) {
 				map[string]any{"name": "eth2", "vlan": "EXP", "mac": "not-a-mac"},
 			),
 			exports:       false,
-			refusal:       `phenix cannot publish topology no-vlan: IP address 10.0.0.5 on VLAN "EXP" is used by `,
+			refusal:       `cannot publish topology no-vlan: IP address 10.0.0.5 on VLAN "EXP" is used by `,
 			exportRefusal: "Builder document cannot be published as topology no-vlan",
 			exportCause:   `Error at "/mac"`,
 		},
@@ -337,7 +337,7 @@ func TestBuilderExportTopologyRefusesAsPublishDoes(t *testing.T) {
 				map[string]any{"name": "eth1", "vlan": "EXP", "mac": "not-a-mac"},
 			),
 			exports:       false,
-			refusal:       "phenix cannot publish topology no-vlan: ",
+			refusal:       "cannot publish topology no-vlan: ",
 			exportRefusal: "Builder document cannot be published as topology no-vlan",
 			exportCause:   `Error at "/mac"`,
 		},
@@ -442,9 +442,9 @@ func exportedInterfaces(t *testing.T, spec map[string]any) []map[string]any {
 // an address, and names it in publishBlockers as Publish's refusal does.
 func TestBuilderExportTopologyNamesSharedAddresses(t *testing.T) {
 	const (
-		refusal = "phenix cannot publish topology shared: "
+		refusal = "cannot publish topology shared: "
 		shared  = `IP address 10.0.0.5 on VLAN "EXP" is used by interface "eth0" of device "aa" and interface "eth0" of device "bb"`
-		fix     = " has no VLAN: connect it to a network, or type a VLAN for it"
+		fix     = " has no VLAN: connect it to a network, or enter a VLAN for it"
 		noVLAN  = `Interface "eth1" of device "aa"` + fix + `. Interface "eth1" of device "bb"` + fix
 	)
 
@@ -541,7 +541,7 @@ func TestBuilderExportTopologyNamesSharedAddresses(t *testing.T) {
 // TestBuilderExportTopologyNamesHostnames exports the reserved hostname "all"
 // with a blocker, and refuses a one-character hostname as Publish does.
 func TestBuilderExportTopologyNamesHostnames(t *testing.T) {
-	const refusal = "phenix cannot publish topology hostnames: "
+	const refusal = "cannot publish topology hostnames: "
 
 	tests := []struct {
 		name, hostname string

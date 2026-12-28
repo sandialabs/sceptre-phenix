@@ -8,21 +8,17 @@
     data-testid="scenario-editor"
     @close="requestClose">
     <template v-if="mode === 'view'">
-      <p id="scenario-editor-hint" class="builder-hint">
-        This is the Scenario config that the server stores.
-      </p>
       <pre
         ref="viewText"
         class="scenario-code"
         tabindex="0"
         role="region"
-        aria-label="Scenario config (YAML)"
-        aria-describedby="scenario-editor-hint"
+        aria-label="Scenario Config (YAML)"
         data-testid="scenario-editor-view"><code>{{ text }}</code></pre>
     </template>
 
     <div v-else class="builder-field">
-      <label for="scenario-editor-text">Scenario config (YAML)</label>
+      <label for="scenario-editor-text">Scenario Config (YAML)</label>
       <textarea
         id="scenario-editor-text"
         ref="field"
@@ -104,7 +100,7 @@
     <builder-confirm
       v-if="confirming"
       id="scenario-editor-confirm"
-      title="Discard your changes?"
+      title="Discard Your Changes?"
       :message="discardMessage"
       confirm-label="Discard changes"
       cancel-label="Keep editing"
@@ -160,11 +156,11 @@
 
   const title = computed(() => {
     if (props.mode === 'create') {
-      return 'Create new scenario';
+      return 'Create New Scenario';
     }
 
     return props.mode === 'edit'
-      ? `Edit scenario ${props.name}`
+      ? `Edit Scenario ${props.name}`
       : `Scenario ${props.name}`;
   });
 
@@ -174,8 +170,8 @@
 
   const discardMessage = computed(() =>
     props.mode === 'create'
-      ? 'The server does not have this scenario yet. If you close the editor, you lose it.'
-      : `You changed scenario ${props.name}. If you close the editor, you lose your changes.`,
+      ? 'This will discard the new scenario. It is not saved on the server.'
+      : `This will discard your changes to scenario ${props.name}.`,
   );
 
   onMounted(() => {

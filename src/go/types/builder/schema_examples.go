@@ -288,7 +288,7 @@ func exampleSource() map[string]any {
 
 // exampleWarning returns a warning generation raises.
 func exampleWarning() string {
-	return "the Builder could not read included topology " + exampleInclude + ". The diagram does not show its nodes"
+	return "could not read included topology " + exampleInclude + ". The diagram does not show its nodes"
 }
 
 // exampleIcon returns a custom icon.

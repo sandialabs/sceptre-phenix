@@ -132,7 +132,7 @@ describe('readPreflightReport', () => {
         {
           name: 'capacity',
           status: 'unavailable',
-          issues: [{ message: 'your role may not list the cluster hosts' }],
+          issues: [{ message: 'your role cannot list the cluster hosts' }],
         },
         { name: 'apps', status: 'later', issues: null },
         { status: 'passed' },
@@ -148,7 +148,7 @@ describe('readPreflightReport', () => {
           {
             code: '',
             severity: 'warning',
-            message: 'your role may not list the cluster hosts',
+            message: 'your role cannot list the cluster hosts',
           },
         ],
       },

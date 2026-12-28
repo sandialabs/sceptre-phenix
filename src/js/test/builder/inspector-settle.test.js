@@ -281,7 +281,7 @@ describe('a device imported from a phenix experiment', () => {
     });
 
     expect(errors().map((error) => error.message)).toEqual([
-      'Interface 1: MAC address must be a MAC address, such as 00:11:22:33:44:55',
+      'Interface 1: MAC Address must be a MAC address, such as 00:11:22:33:44:55',
     ]);
     expect(settle()).toBe('1 field needs attention');
     expect(spec().network.interfaces[0].mac).toBe('');
@@ -312,7 +312,7 @@ describe('saving unapplied edits before leaving or reading the diagram', () => {
 
     expect(saveUnapplied()).toEqual({
       title: 'Device alpha',
-      fields: ['MAC address (Interface 1)'],
+      fields: ['MAC Address (Interface 1)'],
     });
     expect(store.historyVersion).toBe(version);
     expect(spec().general?.description).not.toBe('Kept');
@@ -874,7 +874,7 @@ describe('the look of every kind is applied without Apply', () => {
     },
   );
 
-  // A Line style or Border pattern stepped to with keys is held, as Icon size
+  // A Line Style or Border Pattern stepped to with keys is held, as Icon Size
   // is (see icon-size.test.js), and applied as one step once the choice is made.
   test.each([
     [

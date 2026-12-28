@@ -76,25 +76,25 @@ func (e *DocumentFileError) Error() string {
 	switch e.Reason {
 	case DocumentFileOutside:
 		return fmt.Sprintf(
-			"Builder file %s is outside %s, the directory phenix reads Builder files from.", e.Path, e.Root,
+			"Builder file %s is outside %s, the directory that phēnix reads Builder files from.", e.Path, e.Root,
 		)
 	case DocumentFileMissing:
-		return fmt.Sprintf("Builder file %s does not exist on this phenix server.", e.Path)
+		return fmt.Sprintf("Builder file %s does not exist on this server.", e.Path)
 	case DocumentFileUnreadable:
-		return fmt.Sprintf("phenix cannot read Builder file %s.", e.Path)
+		return fmt.Sprintf("Could not read Builder file %s.", e.Path)
 	case DocumentFileNotRegular:
 		return fmt.Sprintf("Builder file %s is not a regular file.", e.Path)
 	case DocumentFileTooLarge:
 		return fmt.Sprintf("Builder file %s is larger than 5 MiB.", e.Path)
 	case DocumentFileInvalid:
 		return fmt.Sprintf(
-			"Builder file %s is not a valid Builder document. Upload it in the Builder to see why.", e.Path,
+			"Builder file %s is not a valid Builder document. Upload it in Builder to see why.", e.Path,
 		)
 	case DocumentFileDigest:
-		return fmt.Sprintf("Builder file %s does not match the digest topology %s records for it.", e.Path, e.Topology)
+		return fmt.Sprintf("Builder file %s does not match the digest that topology %s records for it.", e.Path, e.Topology)
 	}
 
-	return fmt.Sprintf("phenix cannot use Builder file %s.", e.Path)
+	return fmt.Sprintf("Cannot use Builder file %s.", e.Path)
 }
 
 // Unwrap lets [errors.Is] match the error of this package the reason

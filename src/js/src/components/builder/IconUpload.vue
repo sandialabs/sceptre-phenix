@@ -33,7 +33,7 @@
     :aria-labelledby="`${prefix}-upload-title`"
     @submit.prevent="submitUpload">
     <h3 :id="`${prefix}-upload-title`" class="icon-upload__heading">
-      Name the new icon
+      Name the New Icon
     </h3>
     <div class="icon-upload__row">
       <builder-icon name="image" :src="srcOf(adding)" :size="32" />
@@ -55,7 +55,8 @@
           @input.stop
           @change.stop />
         <span :id="`${prefix}-upload-hint`" class="builder-hint">
-          Nodes and templates name the icon by it. {{ ICON_NAME_HINT }}
+          Nodes and templates refer to the icon by this name.
+          {{ ICON_NAME_HINT }}
         </span>
       </span>
     </div>

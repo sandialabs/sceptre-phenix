@@ -4,8 +4,7 @@
   <div ref="rootEl" class="builder-layer-sets" data-testid="layer-sets-tab">
     <p class="builder-layer-sets__note">
       A layer set is a list of layers that every user of this server can use. In
-      a diagram, Edit layers… applies a copy of a set. A layer can have node
-      matchers, which put devices at the layer by their fields.
+      a diagram, Edit layers… applies a copy of a set.
     </p>
 
     <div class="builder-layer-sets__actions">
@@ -79,15 +78,15 @@
     </p>
     <template v-else-if="library.loaded">
       <p v-if="library.damaged">
-        The server cannot read
-        {{ count(library.damaged, 'layer set') }}. A newer version of phenix may
+        The server could not read
+        {{ count(library.damaged, 'layer set') }}. A newer version of phēnix may
         have saved {{ library.damaged === 1 ? 'it' : 'them' }}.
       </p>
 
       <builder-card-filter
         v-if="library.items.length"
         id="layer-sets-filter"
-        label="Filter layer sets"
+        label="Filter Layer Sets"
         :model-value="filterText"
         :hint="filterHint"
         :announcement="
@@ -199,7 +198,7 @@
           </p>
           <p class="builder-card__meta" data-testid="layer-set-count">
             {{ count(effectiveLayerList(set.layers).length, 'layer')
-            }}{{ set.builtin ? '. Read only.' : '' }}
+            }}{{ set.builtin ? '. Read-only.' : '' }}
           </p>
           <p v-if="changedText(set)" class="builder-card__meta">
             {{ changedText(set) }}
@@ -278,9 +277,9 @@
     <builder-confirm
       v-if="deleting"
       id="layer-set-delete"
-      title="Delete layer set?"
-      :message="`Delete ${deleting.set.name} from the server? Diagrams keep their copies of its layers. You cannot undo this.`"
-      confirm-label="Delete"
+      :title="`Delete Layer Set ${deleting.set.name}?`"
+      message="This will delete the layer set from the server. Diagrams keep their copies of its layers. You cannot undo this."
+      confirm-label="Delete layer set"
       action="delete"
       @cancel="deleting = null"
       @confirm="confirmDelete" />
@@ -288,7 +287,7 @@
     <builder-confirm
       v-if="deletingSelected"
       id="bulk-delete-layer-sets"
-      :title="`Delete ${count(deletingSelected.sets.length, 'layer set')}?`"
+      :title="`Delete ${count(deletingSelected.sets.length, 'Layer Set')}?`"
       :message="
         layerSetsDeleteMessage(
           deletingSelected.sets.map((set) => set.name),
@@ -424,10 +423,7 @@
       return '';
     }
 
-    return [`Changed${by ? ` by ${by}` : ''}`, at ? `on ${at}` : '']
-      .filter(Boolean)
-      .join(' ')
-      .concat('.');
+    return ['Updated', at, by ? `by ${by}` : ''].filter(Boolean).join(' ');
   }
 
   function clearMessages() {
@@ -502,7 +498,7 @@
     run('upload', async () => {
       if (file.size > MAX_LAYER_SET_FILE_BYTES) {
         fail(
-          `Could not upload ${file.name}. A layer set file holds at most ${MAX_LAYER_SET_FILE_BYTES / (1024 * 1024)} MiB.`,
+          `Could not upload ${file.name}. The file is larger than the ${MAX_LAYER_SET_FILE_BYTES / (1024 * 1024)} MiB limit.`,
         );
 
         return;
@@ -652,7 +648,7 @@
         await store.deleteLayerSet(set.id);
 
         if (!closed) {
-          status.set(`Deleted layer set ${set.name} from the server.`);
+          status.set(`Deleted layer set ${set.name}.`);
           await keepFocus(index);
         }
       } catch (caught) {
@@ -754,7 +750,7 @@
         );
 
         return bulkOutcome(results, (caught) =>
-          `The Builder could not save the file. ${caught?.message || ''}`.trim(),
+          `Could not download the file. ${caught?.message || ''}`.trim(),
         ).failures;
       },
     );
@@ -818,7 +814,7 @@
     if (result.failures.length) {
       await showFailures(result.failures, chosen.length, 'deleted');
     } else {
-      status.set(`Deleted ${count(sets.length, 'layer set')} from the server.`);
+      status.set(`Deleted ${count(sets.length, 'layer set')}.`);
       await keepFocus(0);
     }
   }

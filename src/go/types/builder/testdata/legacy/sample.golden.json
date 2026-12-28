@@ -377,9 +377,9 @@
   "source": {
     "kind": "manual",
     "warnings": [
-      "The Builder added a switch for 1 network that had none in the legacy diagram: b.",
-      "The Builder did not import 1 line that was not a network link.",
-      "The Builder kept text and containers as notes and groups. The Builder did not convert their colors, fonts and other formatting."
+      "Added a switch for 1 network that had none in the legacy diagram: b.",
+      "1 line was not imported, because it was not a network connection.",
+      "Text and containers became notes and groups, without their colors, fonts and other formatting."
     ]
   }
 }

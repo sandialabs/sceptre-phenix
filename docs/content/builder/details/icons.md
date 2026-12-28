@@ -16,7 +16,7 @@ it as a PNG, use the [Icons tab](#built-in-icons-in-the-icons-tab).
 
 Devices, switches and groups draw their icons `Small` (16 pixels), `Medium`
 (24 pixels) or `Large` (32 pixels). Set the size for the whole diagram
-under `Icon size` in the `Diagram` section of the Inspector (click an empty
+under `Icon Size` in the `Diagram` section of the Inspector (click an empty
 part of the canvas); a new diagram uses `Small`. A device, switch or group
 can have its own size, or `Diagram default`, which names the diagram's
 size, as in "Diagram default (Large)".
@@ -32,7 +32,7 @@ Two settings in the `Canvas` section of [Settings](editor.md#settings)
 change how icons look for you only. They don't change the diagram, and
 other users don't see them.
 
-- `Node icon size` is `Off` (the default), `Small`, `Medium` or `Large`.
+- `Node Icon Size` is `Off` (the default), `Small`, `Medium` or `Large`.
   Anything but `Off` draws every node icon at that size, on your canvas and
   in your PNG, SVG and draw.io downloads.
 - `Show node icons` is on by default. Turn it off to hide the icons of
@@ -47,11 +47,11 @@ You manage it from the [Icons tab](#the-icons-tab), the editor, or the REST
 API.
 
 To pick a custom icon, select the node, click `Icon` in the Inspector, and
-pick `Custom icon…` at the end of the list. In the `Custom icons` dialog,
+pick `Custom icon…` at the end of the list. In the `Custom Icons` dialog,
 click `Upload icon…` to add a new image, or `Use` on an icon already
 listed. To go back to a built-in icon, pick it from the list.
 
-![The Custom icons dialog with Upload icon…, Filter icons, and the server icons plc, pump and valve, each with Use and Rename.](../../images/builder/custom-icons-dialog.png){ width="624" }
+![The Custom Icons dialog with Upload icon…, Filter Icons, and the server icons plc, pump and valve, each with Use and Rename.](../../images/builder/custom-icons-dialog.png){ width="624" }
 
 A node stores the name of its custom icon and shows the server's icon of
 that name. If the server has no such icon (because someone deleted it, or
@@ -122,14 +122,14 @@ to the library, as uploaded by you. If the server already has the same
 image under that name, the copy is dropped. The draft keeps its own copy,
 and tells you, when the server has a different image under that name or
 couldn't take the icon (for example, because the library holds 2,000 icons).
-`Add to server` in the `Custom icons` dialog adds a kept copy later.
+`Add to server` in the `Custom Icons` dialog adds a kept copy later.
 
 Copy and paste carry the diagram's copies of the nodes' icons, even into
 another diagram in the same browser tab.
 
 ### Renaming and Deleting Icons
 
-`Rename` is in the `Custom icons` dialog, and `Delete` is on the
+`Rename` is in the `Custom Icons` dialog, and `Delete` is on the
 [Icons tab](#the-icons-tab). Icons that the server added from a template
 file can't be renamed or deleted (see
 [Template files on the server](administration.md#template-files-on-the-server)).
@@ -142,18 +142,19 @@ old names; past that, the server refuses a new name, so upload the image
 under the new name instead. Renaming back to an old name still works.
 
 !!! warning
-    Deleting an icon also deletes its old names. Every diagram and template
-    that uses it, by any name, then shows its built-in icon. The nodes keep
-    the name, so uploading an icon under that name brings it back.
+    Deleting an icon also deletes its old names. Diagrams, templates and
+    layer sets that use it, by any name, no longer show it, except diagrams
+    with their own copy. The nodes keep the name, so uploading an icon under
+    that name brings it back.
 
 ### Several Icons at Once
 
-In the `Custom icons` dialog, each diagram copy under `In this diagram`
+In the `Custom Icons` dialog, each diagram copy under `In This Diagram`
 that the server doesn't have gets a checkbox, and `Add selected to server`
 adds all the checked ones under their names. If some couldn't be added, a
 summary gives the reason for each.
 
-![The Custom icons dialog with checks on the copies gauge and tank under In this diagram, above Add selected to server.](../../images/builder/icons-selected.png){ width="624" }
+![The Custom Icons dialog with checks on the copies gauge and tank under In This Diagram, above Add selected to server.](../../images/builder/icons-selected.png){ width="624" }
 
 ## See Also
 

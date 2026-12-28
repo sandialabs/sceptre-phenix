@@ -1,4 +1,4 @@
-// One-click fixes of the Diagram checks (issueFixes.js).
+// One-click fixes of the Diagram Checks (issueFixes.js).
 
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
@@ -206,7 +206,7 @@ describe('a shared IP address', () => {
     const fix = issueFix(doc, issues[1]);
 
     expect(fix.name).toBe(
-      'Change the IP address of interface eth0 of d1 to 10.1.0.4',
+      'Change the IP address of interface eth0 on d1 to 10.1.0.4',
     );
 
     const fixed = fix.apply(doc);
@@ -236,7 +236,7 @@ describe('a shared IP address', () => {
     const fix = issueFix(doc, router);
 
     expect(fix.name).toBe(
-      'Change the IP address of interface eth0 of d0 to 10.1.0.1, the gateway of network LAN',
+      'Change the IP address of interface eth0 on d0 to 10.1.0.1, the gateway of network LAN',
     );
 
     const fixed = fix.apply(doc);
@@ -255,7 +255,7 @@ describe('a shared IP address', () => {
 
     expect(issueFix(held, first)).toBeNull();
     expect(issueFix(held, second)?.name).toBe(
-      'Change the IP address of interface eth0 of d1 to 10.1.0.2',
+      'Change the IP address of interface eth0 on d1 to 10.1.0.2',
     );
   });
 
@@ -284,7 +284,7 @@ describe('a shared IP address', () => {
     const fix = issueFix(routers, second);
 
     expect(fix?.name).toBe(
-      'Change the IP address of interface eth0 of d1 to 10.1.0.2',
+      'Change the IP address of interface eth0 on d1 to 10.1.0.2',
     );
 
     const fixed = fix.apply(routers);
@@ -306,10 +306,10 @@ describe('a shared IP address', () => {
     const fix = issueFix(plain, issuesOf(plain, 'interface.ip.shared')[0]);
 
     expect(fix.name).toBe(
-      'Change the IP address of interface eth0 of d0 to 10.1.0.1, and make it the gateway of network LAN',
+      'Change the IP address of interface eth0 on d0 to 10.1.0.1, and make it the gateway of network LAN',
     );
     expect(fix.label).toBe(
-      'Changed the IP address of interface eth0 of d0 to 10.1.0.1, and made it the gateway of network LAN',
+      'Changed the IP address of interface eth0 on d0 to 10.1.0.1, and made it the gateway of network LAN',
     );
 
     const fixed = fix.apply(plain);
@@ -413,8 +413,8 @@ describe('a shared MAC address', () => {
 
     const fix = issueFix(doc, issues[0]);
 
-    expect(fix.name).toBe('Clear the MAC address of interface eth0 of d0');
-    expect(fix.label).toBe('Cleared the MAC address of interface eth0 of d0');
+    expect(fix.name).toBe('Clear the MAC address of interface eth0 on d0');
+    expect(fix.label).toBe('Cleared the MAC address of interface eth0 on d0');
 
     const fixed = fix.apply(doc);
 

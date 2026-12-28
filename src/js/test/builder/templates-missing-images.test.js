@@ -187,11 +187,11 @@ describe('Show: Templates with missing images', () => {
     ).toBeDefined();
     expect(cardIds(wrapper)).toEqual([]);
     expect(wrapper.get('[data-testid="templates-empty"]').text()).toBe(
-      'The server’s disk images are unknown. The Builder cannot list the templates with missing images. To see templates, choose another list in Show.',
+      'Cannot list templates with missing images: the server did not list its disk images. To see templates, select another list in Show.',
     );
     expect(store.announcementSeq).toBe(seq + 1);
     expect(store.announcement).toBe(
-      'The server’s disk images are unknown. The Builder cannot list the templates with missing images.',
+      'Cannot list templates with missing images: the server did not list its disk images.',
     );
 
     // A failed read again says nothing more.

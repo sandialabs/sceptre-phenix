@@ -2,7 +2,7 @@
      registry (commands.js). This browser keeps the keys (see keymap.js). -->
 <template>
   <builder-dialog
-    :title="customizing ? 'Change keyboard shortcuts' : 'Keyboard shortcuts'"
+    :title="customizing ? 'Change Keyboard Shortcuts' : 'Keyboard Shortcuts'"
     title-id="shortcuts-dialog-title"
     class="builder-shortcuts"
     :class="{ 'builder-shortcuts--edit': customizing }"
@@ -10,7 +10,7 @@
     <p ref="introEl" class="builder-hint builder-shortcuts__intro">
       {{
         customizing
-          ? 'Changes apply at once and everywhere. Only this browser keeps them.'
+          ? 'Changes apply immediately and stay in this browser.'
           : `Keys for ${platformName}, and where each one works.`
       }}
     </p>
@@ -63,7 +63,7 @@
     </div>
 
     <div class="builder-field builder-shortcuts__filter">
-      <label for="shortcuts-filter">Filter shortcuts</label>
+      <label for="shortcuts-filter">Filter Shortcuts</label>
       <input
         id="shortcuts-filter"
         ref="filterEl"
@@ -74,7 +74,7 @@
         aria-describedby="shortcuts-filter-hint"
         data-testid="shortcuts-filter" />
       <p id="shortcuts-filter-hint" class="builder-hint">
-        An action, or a key such as G
+        A command, or a key such as G
       </p>
     </div>
 

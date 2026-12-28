@@ -54,7 +54,7 @@
       v-if="pending !== undefined"
       :id="`${ids.input}-switch`"
       :title="`Switch ${fieldName} to ${pendingLabel}?`"
-      :message="`This change clears the ${fieldName} values that you entered.`"
+      message="This will clear the values that you entered for the current kind."
       confirm-label="Switch and clear"
       cancel-label="Keep current value"
       @cancel="close"
@@ -105,7 +105,7 @@
   const pending = ref(undefined);
   const picker = ref();
 
-  const fieldName = computed(() => control.value.label || 'this field');
+  const fieldName = computed(() => control.value.label || 'This Field');
 
   const branches = computed(() =>
     createCombinatorRenderInfos(

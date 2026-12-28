@@ -16,7 +16,7 @@ const site = {
   metadata: { name: 'site', annotations: { 'builder-doc': '{}' } },
 };
 
-// The list holds one topology made in the Builder, and viewing it reads it
+// The list holds one topology made in Builder, and viewing it reads it
 // again. roleAllowed reads the role from the mocked Pinia store.
 const getURLs = () => axiosInstance.get.mock.calls.map(([url]) => url);
 vi.mock('@/utils/axios.js', () => ({
@@ -221,7 +221,7 @@ describe('ConfigsList Builder control', () => {
     const link = builderLinkOf(wrapper);
     expect(link.text()).toBe('builder');
     expect(link.attributes('aria-label')).toBe(
-      'builder: open Topology site in the Builder',
+      'builder: open Topology site in Builder',
     );
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toBeTruthy();
     expect((await viewerButton(wrapper)).text()).toBe('Open in Builder');

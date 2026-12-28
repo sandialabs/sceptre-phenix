@@ -656,13 +656,13 @@ describe('templates in the store', () => {
     expect(store.doc.templates).toHaveLength(MAX_TEMPLATES);
     expect(errorsOf(store.doc)).toEqual([]);
     expect(templatesFull(store.doc)).toBe(
-      'This diagram has 50 templates, the most it can hold.',
+      'A diagram can have at most 50 templates.',
     );
 
     expect(store.addTemplate(plcTemplate({ name: 'One more' }))).toBeNull();
     expect(store.doc.templates).toHaveLength(MAX_TEMPLATES);
     expect(announced.at(-1)).toBe(
-      'Not saved. This diagram has 50 templates, the most it can hold.',
+      'Not saved. A diagram can have at most 50 templates.',
     );
   });
 
@@ -734,8 +734,8 @@ describe('templates in the store', () => {
     const added = store.addTemplate(plcTemplate());
 
     expect(store.paletteTemplateGroups.map((group) => group.label)).toEqual([
-      'This diagram',
-      'Built-in',
+      'This Diagram',
+      'Built-In',
     ]);
     expect(store.templateByKey(`diagram:${added.id}`)).toEqual(added);
     expect(store.templateByKey('builtin:router')).toEqual({
@@ -769,7 +769,7 @@ describe('the palette’s groups', () => {
     const groups = paletteTemplateGroups(createDocument());
 
     expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ id: 'builtin', label: 'Built-in' });
+    expect(groups[0]).toMatchObject({ id: 'builtin', label: 'Built-In' });
     expect(groups[0].entries.map((entry) => entry.testid)).toEqual([
       'palette-template-server',
       'palette-template-workstation',
@@ -808,7 +808,7 @@ describe('the palette’s groups', () => {
     const [diagram, builtin] = paletteTemplateGroups(doc);
     const [first, second] = doc.templates;
 
-    expect(diagram).toMatchObject({ id: 'diagram', label: 'This diagram' });
+    expect(diagram).toMatchObject({ id: 'diagram', label: 'This Diagram' });
     expect(diagram.entries).toEqual([
       {
         key: `diagram:${first.id}`,
@@ -893,18 +893,18 @@ describe('what the template editor says before it saves', () => {
     [
       { name: 'n'.repeat(129) },
       'name',
-      'Use a shorter name (128 bytes at most).',
+      'Use a shorter name (at most 128 bytes).',
     ],
     // Bytes, not characters.
     [
       { name: 'é'.repeat(65) },
       'name',
-      'Use a shorter name (128 bytes at most).',
+      'Use a shorter name (at most 128 bytes).',
     ],
     [
       { description: 'd'.repeat(1025) },
       'description',
-      'Use a shorter description (1024 bytes at most).',
+      'Use a shorter description (at most 1024 bytes).',
     ],
   ])('%j', (init, field, message) => {
     expect(templateProblem(plcTemplate(init))).toEqual({ field, message });
@@ -926,7 +926,7 @@ describe('what the template editor says before it saves', () => {
     expect(templateProblem(template)).toEqual({
       field: 'device',
       message:
-        'This template is too large to save (16 KiB at most). Remove some of its settings.',
+        'This template is too large to save (at most 16 KiB). Remove some of its settings.',
     });
   });
 
@@ -938,7 +938,7 @@ describe('what the template editor says before it saves', () => {
     expect(templateProblem(template)).toEqual({
       field: 'device',
       message:
-        'Builder cannot save this template: template hostname "two words" must not contain whitespace.',
+        'Cannot save this template: template hostname "two words" must not contain whitespace.',
     });
   });
 

@@ -149,7 +149,7 @@ describe('the size a node icon is drawn at', () => {
   });
 });
 
-describe('the Node icon size setting', () => {
+describe('the Node Icon Size setting', () => {
   afterEach(() => resetSettings(null));
 
   test('as an override comes before the node’s size and the diagram’s', () => {
@@ -384,7 +384,7 @@ describe('a node’s own icon size', () => {
   });
 });
 
-describe('the Inspector’s Icon size', () => {
+describe('the Inspector’s Icon Size', () => {
   const choices = (field) => field.oneOf.map((branch) => branch.const);
 
   test.each(['device', 'switch', 'group'])(
@@ -393,7 +393,7 @@ describe('the Inspector’s Icon size', () => {
       const schema = schemaForKind(builderSchemaV1, kind, {});
       const field = schema.properties.iconSize;
 
-      expect(field.title).toBe('Icon size');
+      expect(field.title).toBe('Icon Size');
       expect(choices(field)).toEqual(['small', 'medium', 'large']);
       expect(field.oneOf.map((branch) => branch.title)).toEqual([
         'Small',
@@ -401,8 +401,8 @@ describe('the Inspector’s Icon size', () => {
         'Large',
       ]);
       expect(field[UNSET_KEYWORD]).toBe('Diagram default');
-      expect(field.description).toContain('Small (16 pixels)');
-      expect(field.description).toContain('Large (32)');
+      expect(field.description).toContain('Small is 16 pixels');
+      expect(field.description).toContain('Large 32');
     },
   );
 
@@ -607,7 +607,7 @@ async function openInspector(doc, { id = null, readOnly = false } = {}) {
   };
 }
 
-describe('the Inspector’s diagram Icon size', () => {
+describe('the Inspector’s diagram Icon Size', () => {
   // The rendered select, from its opening tag to its end.
   const selectOf = (html) => {
     const start = html.search(
@@ -635,10 +635,10 @@ describe('the Inspector’s diagram Icon size', () => {
     expect(opening).toContain('aria-labelledby="inspector-icon-size-label"');
     expect(opening).toContain('aria-describedby="inspector-icon-size-help"');
     expect(html).toMatch(
-      /<h3 id="inspector-icon-size-label"[^>]*>\s*Icon size\s*<\/h3>/,
+      /<h3 id="inspector-icon-size-label"[^>]*>\s*Icon Size\s*<\/h3>/,
     );
     expect(html).toMatch(
-      /<p id="inspector-icon-size-help"[^>]*>\s*Devices, switches and groups draw their icons at this size, unless one has\s+a size of its own\.\s*<\/p>/,
+      /<p id="inspector-icon-size-help"[^>]*>\s*For devices, switches and groups that have no size of their own\.\s*<\/p>/,
     );
     expect(valuesOf(select)).toEqual(['small', 'medium', 'large']);
     expect(namesOf(select)).toEqual([
@@ -651,7 +651,7 @@ describe('the Inspector’s diagram Icon size', () => {
     expect(html).not.toContain('data-testid="inspector-icon-size-value"');
   });
 
-  test('says when the Node icon size setting overrides it', async () => {
+  test('says when the Node Icon Size setting overrides it', async () => {
     const { doc } = sampleDocument();
 
     try {
@@ -663,7 +663,7 @@ describe('the Inspector’s diagram Icon size', () => {
         'aria-describedby="inspector-icon-size-help inspector-icon-size-override"',
       );
       expect(html).toMatch(
-        /<p id="inspector-icon-size-override"[^>]*>\s*Your Node icon size setting \(Large\) overrides this on your canvas\.\s*<\/p>/,
+        /<p id="inspector-icon-size-override"[^>]*>\s*Your Node Icon Size setting \(Large\) overrides this on your canvas\.\s*<\/p>/,
       );
 
       const readOnly = await openInspector(doc, { readOnly: true });
@@ -692,10 +692,10 @@ describe('the Inspector’s diagram Icon size', () => {
   });
 });
 
-describe('a node’s Icon size in the Inspector', () => {
+describe('a node’s Icon Size in the Inspector', () => {
   afterEach(() => resetSettings(null));
 
-  // The opening tag of the form's Icon size select, and the note under it.
+  // The opening tag of the form's Icon Size select, and the note under it.
   const fieldSelect = (html) =>
     tags(html, 'select').find((tag) =>
       /id="[^"]*iconSize[^"]*-input"/.test(tag),
@@ -706,7 +706,7 @@ describe('a node’s Icon size in the Inspector', () => {
     );
 
   test.each(['device', 'switch', 'group'])(
-    'of a %s says when the Node icon size setting overrides it',
+    'of a %s says when the Node Icon Size setting overrides it',
     async (kind) => {
       const sample = iconDocument();
       const { id } = sample.node[kind];
@@ -719,9 +719,9 @@ describe('a node’s Icon size in the Inspector', () => {
       const select = fieldSelect(html);
       const noteId = select.match(/id="([^"]*)-input"/)[1] + '-note';
 
-      // One note, on the Icon size only, which describes its select.
+      // One note, on the Icon Size only, which describes its select.
       expect(notesOf(html)).toEqual([
-        'Your Node icon size setting (Small) overrides this on your canvas.',
+        'Your Node Icon Size setting (Small) overrides this on your canvas.',
       ]);
       expect(html).toContain(`id="${noteId}"`);
       expect(select).toMatch(
@@ -740,7 +740,7 @@ describe('a node’s Icon size in the Inspector', () => {
     expect(fieldSelect(html)).not.toContain('-note');
   });
 
-  test('a note has no Icon size, and so no note', async () => {
+  test('a note has no Icon Size, and so no note', async () => {
     const sample = iconDocument();
     const note = addNode(sample.doc, { kind: 'note', text: 'n' });
 

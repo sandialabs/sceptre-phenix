@@ -19,25 +19,25 @@ these change a config: that's what `Publish` does (see
 ## Import a Stored Topology
 
 1. On the drafts page, click `Import`.
-2. Keep `Source` set to `Stored config` and `Source kind` set to `Topology`.
-3. In `Source name`, select `riverside-water`. The dialog shows
-   `Included topologies`, because `riverside-water` includes
+2. Keep `Source` set to `Stored config` and `Source Kind` set to `Topology`.
+3. In `Source Name`, select `riverside-water`. The dialog shows
+   `Included Topologies`, because `riverside-water` includes
    `corp-services`.
 4. Click `Import`. The dialog shows 1 warning: the 2 devices from
    `corp-services` are read only.
 5. Click `Continue to editor`.
 
-![The Import dialog: Stored config, Source kind Topology, Source name riverside-water, and the import options.](../images/builder/quickstart-import-dialog.png)
+![The Import dialog: Stored config, Source Kind Topology, Source Name riverside-water, and the import options.](../images/builder/quickstart-import-dialog.png)
 
 The draft gets the name of the config. An import without warnings opens the
 editor straight away.
 
 ## Import an Experiment
 
-Set `Source kind` to `Experiment`, and select the experiment (such as
-`riverside`) in `Source name`. The draft lists the experiment's stored
+Set `Source Kind` to `Experiment`, and select the experiment (such as
+`riverside`) in `Source Name`. The draft lists the experiment's stored
 scenario (when your role can list it), never the copy in the experiment, and
-the experiment's VLAN aliases become the `VLAN alias` of each network. It
+the experiment's VLAN aliases become the `VLAN Alias` of each network. It
 doesn't keep the VLAN range or experiment fields such as `baseDir`, and warns
 about them. Files that experiment apps injected into VMs at start are left
 out without a warning, but the topology's own injections stay. The import
@@ -49,7 +49,7 @@ also removes the values that phēnix added when it created the experiment
 
 1. Click `Import`.
 2. Set `Source` to `Config file`.
-3. In `Topology or Experiment config`, choose the file, for example
+3. In `Topology or Experiment Config`, choose the file, for example
    [pump-station.topology.yaml](examples/pump-station.topology.yaml). It can
    be JSON or YAML, up to 5 MiB.
 4. Click `Import`.
@@ -67,14 +67,14 @@ stored config has the same name.
 
 When the topology includes other topologies, the dialog offers:
 
-- `Keep included nodes read only` (the default). Publishing keeps the
+- `Keep included nodes read-only` (the default). Publishing keeps the
   includes.
 - `Combine into one new topology`, which copies the included nodes into the
   diagram as ordinary devices. Publishing creates a new topology.
 
 For a stored topology that you don't combine, `Create a new topology as a
 copy` is also offered. A copy or a combined import proposes a
-`New topology name` ending in `-copy` or `-combined`, and the draft can't
+`New Topology Name` ending in `-copy` or `-combined`, and the draft can't
 update the source topology.
 
 ## From the Configs Page
@@ -105,11 +105,11 @@ A Builder document is the file that `Download` > `Builder JSON` or
 
 1. On the drafts page or in the editor toolbar, click `Upload`.
 2. Keep `Source` set to `File`.
-3. In `Builder document file`, choose the file, for example
+3. In `Builder Document File`, choose the file, for example
    [pump-station.builder.json](examples/pump-station.builder.json).
 4. Click `Upload`. The new draft has the name in the document.
 
-![The Upload diagram dialog with Source File, and pump-station.builder.json chosen as the Builder document file.](../images/builder/upload-dialog.png)
+![The Upload Diagram dialog with Source File, and pump-station.builder.json chosen as the Builder Document File.](../images/builder/upload-dialog.png)
 
 `Source` can also be `Paste text`, `Published diagram`, or
 `Legacy Builder diagram or Topology`, which converts a diagram of the legacy
@@ -124,7 +124,7 @@ and the dialog tells you why.
 3. Click a format. The browser saves the file.
 4. Click `Close`.
 
-![The Download diagram dialog: the diagram bounds, eight format buttons, the Builder package options, and the saved file.](../images/builder/download-dialog.png)
+![The Download Diagram dialog: the diagram bounds, eight format buttons, the Builder Package options, and the saved file.](../images/builder/download-dialog.png)
 
 [Download Formats](reference.md#download-formats) says what each file holds,
 what opens it, and how it's named. Builder itself can't open a draw.io,
@@ -145,15 +145,15 @@ disk images. It never holds disk images, apps or files, only their names.
 To download a package:
 
 1. Click `Download`.
-2. Under `Builder package`, tick `Scenario configs`, `Included topologies`,
+2. Under `Builder Package`, tick `Scenario configs`, `Included topologies`,
    `Custom icons` or `Disk-image requirements`.
-3. In `Package format`, select JSON or YAML.
+3. In `Package Format`, select JSON or YAML.
 4. Click `Builder package`.
 
 To upload it on the other server:
 
 1. Click `Upload`.
-2. In `Builder document file`, choose the package file.
+2. In `Builder Document File`, choose the package file.
 3. Click `Upload`. The dialog lists each item that the diagram needs as
    `Present`, `Missing`, `Different` or `Not checked`.
 4. For each missing config that you want, tick `Create on this server`.
@@ -161,7 +161,7 @@ To upload it on the other server:
 5. Click `Continue to editor`. Builder creates the ticked configs, adds the
    missing icons, and opens the diagram as a new draft.
 
-![The Upload diagram dialog for pump-station.package.yaml: a scenario is Missing and in the package, three disk images are Missing, and the app ntp is Present.](../images/builder/package-upload.png)
+![The Upload Diagram dialog for pump-station.package.yaml: a scenario is Missing and in the package, three disk images are Missing, and the app ntp is Present.](../images/builder/package-upload.png)
 
 ## See Also
 

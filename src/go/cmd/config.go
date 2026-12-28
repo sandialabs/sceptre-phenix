@@ -238,9 +238,9 @@ func newConfigCreateCmd() *cobra.Command {
   .json, .yaml or .yml. A directory is an error. To read the files of a
   directory, let the shell give them: "phenix config create DIR/*".
 
-  A Builder document (the Builder's JSON or YAML export), a Builder
+  A Builder document (Builder's JSON or YAML export), a Builder
   template file, a Builder package and a Builder layer set file are not
-  configurations. The command refuses such a file. Use the Builder in the web
+  configurations. The command refuses such a file. Use Builder in the web
   UI, or the Builder REST API below /api/v1/builder/, for these files. Upload
   a document and publish it to create its topology. Use Import templates to
   add the templates of a template file. Use Upload to open a package. Use
@@ -412,21 +412,21 @@ func builderFileRefusal(kind, path string) error {
 	case builderFileTemplateFile:
 		return fmt.Errorf(
 			"%s is a Builder template file, not a configuration. To add its Node Templates, use Import templates "+
-				"in the Builder or the Builder REST API (POST /api/v1/builder/templates/items)", path,
+				"in Builder or the Builder REST API (POST /api/v1/builder/templates/items)", path,
 		)
 	case builderFilePackage:
 		return fmt.Errorf(
-			"%s is a Builder package, not a configuration. Upload it in the Builder to open its diagram", path,
+			"%s is a Builder package, not a configuration. Upload it in Builder to open its diagram", path,
 		)
 	case builderFileLayerSetFile:
 		return fmt.Errorf(
 			"%s is a Builder layer set file, not a configuration. "+
-				"Use Upload layer set on the Layers tab of the Builder to add its layer set", path,
+				"Use Upload layer set on the Layers tab in Builder to add its layer set", path,
 		)
 	}
 
 	return fmt.Errorf(
-		"%s is a Builder document, not a configuration. Upload it in the Builder "+
+		"%s is a Builder document, not a configuration. Upload it in Builder "+
 			"or send it to the Builder REST API (/api/v1/builder/drafts). Then publish it to create its topology", path,
 	)
 }

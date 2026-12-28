@@ -20,11 +20,11 @@ To update the topology `riverside-water` from the Riverside Water draft:
 
 1. Open the draft.
 2. Click `Publish`.
-3. Under `What to publish`, keep `Topology only`.
-4. Below `Topology name`, click `Use riverside-water`. The hint says "A
+3. Under `What to Publish`, keep `Topology only`.
+4. Below `Topology Name`, click `Use riverside-water`. The hint says "A
    topology with this name exists. Publishing updates it."
 5. Read `Checks`. It says what is ready to publish.
-6. Click `Update topology`. Builder asks "Replace topology
+6. Click `Update topology`. Builder asks "Replace Topology
    riverside-water?".
 7. Click `Update topology` again.
 8. Click `Close`.
@@ -40,14 +40,14 @@ network, stays in Builder.
 
 ### What Publishing Changes
 
-`What publishing changes`, above the buttons, previews the effect on the
+`What Publishing Changes`, above the buttons, previews the effect on the
 server.
 
-![What publishing changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and the disk images that are still used.](../images/builder/publish-preview.png)
+![What Publishing Changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and the disk images that are still used.](../images/builder/publish-preview.png)
 
 ### Create or Update
 
-The hint under `Topology name` says whether publishing creates or updates
+The hint under `Topology Name` says whether publishing creates or updates
 that topology, and the button names the action (see
 [Publish hints and buttons](reference.md#publish-hints-and-buttons)). A
 draft can update an existing topology when it published that topology, is
@@ -78,18 +78,18 @@ To update `riverside-water` and create the experiment `riverside-lab`:
 
 1. Open the draft.
 2. Click `Publish`.
-3. Under `What to publish`, select `Topology and an experiment`.
-4. Below `Topology name`, click `Use riverside-water`.
-5. In `Experiment name`, enter `riverside-lab`.
-6. Keep `Experiment scenario` at `riverside-water`.
+3. Under `What to Publish`, select `Topology and an experiment`.
+4. Below `Topology Name`, click `Use riverside-water`.
+5. In `Experiment Name`, enter `riverside-lab`.
+6. Keep `Experiment Scenario` at `riverside-water`.
 7. Click `Update topology and create experiment`. Builder asks "Replace
-   topology riverside-water?".
+   Topology riverside-water?".
 8. Click `Update topology and create experiment` again.
 9. Click `Close`.
 
-![The Publish diagram dialog set to Topology and an experiment, with the names, the scenario and What publishing changes.](../images/builder/publish-experiment.png)
+![The Publish Diagram dialog set to Topology and an experiment, with the names, the scenario and What Publishing Changes.](../images/builder/publish-experiment.png)
 
-Publish writes the `VLAN alias` of each network to `vlans.aliases` of the
+Publish writes the `VLAN Alias` of each network to `vlans.aliases` of the
 experiment. A new experiment's name can't be `all`, and on some servers it
 can have at most 15 characters (see
 [Experiment names](details/publishing.md#experiment-names)).
@@ -124,7 +124,7 @@ Under `Checks`, click `Go to` beside an issue to fix it. Here, a copy of
 `historian-01` has an interface with no VLAN (see
 [Example: Riverside Water expansion](details/publishing.md#example-riverside-water-expansion)).
 
-![The Publish diagram dialog: 1 error blocks publishing, because eth0 of historian-01-2 has no VLAN. Create topology is not available.](../images/builder/publish-blocked.png)
+![The Publish Diagram dialog: 1 error blocks publishing, because eth0 of historian-01-2 has no VLAN. Create topology is not available.](../images/builder/publish-blocked.png)
 
 !!! tip
     `Download` > `Topology YAML` saves the topology that Publish would
@@ -135,7 +135,7 @@ Under `Checks`, click `Go to` beside an issue to fix it. Here, a copy of
 After each set of edits, publish again with the same names. Builder won't
 publish again if another draft published the topology since, or someone
 changed it outside Builder (with `phenix config edit`, for example). The
-hint under `Topology name` says which. Either way, edit a draft of the
+hint under `Topology Name` says which. Either way, edit a draft of the
 topology as it is now (see
 [Edit a Published Topology](#edit-a-published-topology)), or publish under
 another name.

@@ -22,19 +22,19 @@ const DIALOGS = [
     name: 'Import',
     component: ImportDialog,
     prefix: 'import',
-    title: 'Import topology or experiment',
+    title: 'Import Topology or Experiment',
   },
   {
     name: 'Upload',
     component: UploadDialog,
     prefix: 'upload',
-    title: 'Upload diagram',
+    title: 'Upload Diagram',
   },
   {
     name: 'Download',
     component: DownloadDialog,
     prefix: 'download',
-    title: 'Download diagram',
+    title: 'Download Diagram',
   },
 ];
 

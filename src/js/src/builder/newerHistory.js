@@ -73,7 +73,7 @@ export function newerNotice(newer, { me = '', time = String } = {}) {
   const latest = [user && `by ${user === me ? 'you' : user}`, when]
     .filter(Boolean)
     .join(', ');
-  const text = `Your next change removes ${count(newer.count, 'newer snapshot')}${
+  const text = `Your next change deletes ${count(newer.count, 'newer snapshot')}${
     latest ? ` (latest ${latest})` : ''
   }.`;
 
@@ -88,6 +88,6 @@ export function restoreNote(index, total) {
   const newer = total - 1 - index;
 
   return newer > 0
-    ? `Your next change after this restore removes ${count(newer, 'newer snapshot')}`
+    ? `Your next change after this restore deletes ${count(newer, 'newer snapshot')}`
     : '';
 }

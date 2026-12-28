@@ -247,13 +247,13 @@ func TestFromConfigLeavesOutAnnotationsPastTheBounds(t *testing.T) {
 	var found string
 
 	for _, warning := range warnings {
-		if strings.Contains(warning, "did not keep") {
+		if strings.Contains(warning, "that the diagram does not keep") {
 			found = warning
 		}
 	}
 
 	for _, part := range []string{
-		`annotations " ", "a-large", "bad\nkey", "kkkk`, `"n100" and 3 more of the source config.`,
+		`annotations " ", "a-large", "bad\nkey", "kkkk`, `"n100" and 3 more that the diagram does not keep.`,
 		"at most 100 annotations of 256 KiB in all",
 	} {
 		if !strings.Contains(found, part) {
@@ -413,7 +413,7 @@ func TestFromExperimentListsStoredScenario(t *testing.T) {
 // TestFromExperimentWarnsOfScenarioNotStored checks that an experiment whose scenario is not a
 // stored Scenario config it may list, or cannot be looked up, lists none and says so.
 func TestFromExperimentWarnsOfScenarioNotStored(t *testing.T) {
-	const want = `the experiment's scenario "builder-scenario" is not a stored Scenario config. The Builder did not attach it`
+	const want = `the experiment's scenario "builder-scenario" is not a stored Scenario config, so the diagram does not list it`
 
 	var asked []string
 
@@ -449,11 +449,11 @@ func TestFromExperimentScenarioLookups(t *testing.T) {
 	}{
 		"a name that is not a config name": {
 			annotation: "two words",
-			warning:    `the experiment's scenario "two words" is not a stored Scenario config. The Builder did not attach it`,
+			warning:    `the experiment's scenario "two words" is not a stored Scenario config, so the diagram does not list it`,
 		},
 		"scenario content and no name": {
 			annotation: "",
-			warning:    "the experiment's scenario is not a stored Scenario config. The Builder did not attach it",
+			warning:    "the experiment's scenario is not a stored Scenario config, so the diagram does not list it",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

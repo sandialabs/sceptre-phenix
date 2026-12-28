@@ -17,7 +17,7 @@ const {
   waitForApi,
 } = require('./builder-support');
 
-// The Details block, and its Source file row.
+// The Details block, and its Source File row.
 function details(builder) {
   return builder.inspector.getByTestId('inspector-details');
 }
@@ -59,7 +59,7 @@ test('a new draft says who made it and who edited it last, and an edit moves onl
 
   const title = uniqueName(testInfo, 'stamped');
   const stamp =
-    await test.step('an edit moves Last edited and leaves Created', async () => {
+    await test.step('an edit moves Last Edited and leaves Created', async () => {
       await nextSecond(madeAt);
       const saved = builder.nextSnapshot();
       await builder.rename(title);

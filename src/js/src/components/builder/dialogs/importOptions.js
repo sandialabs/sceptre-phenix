@@ -55,7 +55,7 @@ export function importIntro(name, legacy) {
 
 /** What the dialog says when a linked topology is not one it offers. */
 export function notAvailable(name) {
-  return `Topology ${name} is not available to import. It does not exist, or you do not have permission to read it.`;
+  return `Topology ${name} is not available to import. It does not exist, or your role cannot read it.`;
 }
 
 /**

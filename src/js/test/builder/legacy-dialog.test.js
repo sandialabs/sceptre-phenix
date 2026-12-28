@@ -27,9 +27,9 @@ async function render(component, props = {}, setup = () => {}) {
 }
 
 const WARNINGS = [
-  'The Builder added a switch for 1 network that had none in the legacy diagram: b.',
-  'The Builder did not import 1 line that was not a network link.',
-  'The Builder kept text and containers as notes and groups. The Builder did not convert their colors, fonts and other formatting.',
+  'Added a switch for 1 network that had none in the legacy diagram: b.',
+  '1 line was not imported, because it was not a network connection.',
+  'Text and containers became notes and groups, without their colors, fonts and other formatting.',
 ];
 
 describe('the Upload dialog', () => {
@@ -81,7 +81,7 @@ describe('the Upload dialog', () => {
 // legacy diagram goes, on the field that holds it.
 describe('the Upload dialog, given XML', () => {
   const XML_HINT =
-    'This is possibly a legacy Builder diagram (XML). ' +
+    'This looks like a legacy Builder diagram (XML). ' +
     'Select "Legacy Builder diagram or Topology" to convert it.';
 
   test('File and Paste text point it at the legacy source, and make no draft', async () => {
@@ -187,7 +187,7 @@ describe.each(['upload', 'import'])('the warnings of %s', (prefix) => {
     const html = await render(ImportWarnings, {
       ...props,
       warnings: [
-        'The Builder renamed node "<b>a</b>" to "a": a hostname cannot hold spaces.',
+        'Renamed node "<b>a</b>" to "a": a hostname cannot contain spaces.',
       ],
     });
 
@@ -223,7 +223,7 @@ describe('the Import dialog', () => {
 
     // The value stays the name the server is asked for.
     expect(options).toEqual([
-      ['', 'Choose a topology'],
+      ['', 'Select a topology'],
       ['plain', 'plain'],
       ['old', 'old (legacy Builder diagram)'],
       ['built', 'built'],

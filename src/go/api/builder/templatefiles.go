@@ -124,7 +124,7 @@ func ReadTemplateDirectory(directory string) (*TemplateDirectory, error) {
 		if read >= MaxServerTemplateFiles {
 			found.Problems = append(found.Problems, TemplateFileProblem{
 				File:   name,
-				Reason: fmt.Sprintf("the directory holds more than %d template files", MaxServerTemplateFiles),
+				Reason: fmt.Sprintf("the directory has more than %d template files", MaxServerTemplateFiles),
 			})
 
 			continue

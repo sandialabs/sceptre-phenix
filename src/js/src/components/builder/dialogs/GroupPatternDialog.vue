@@ -2,7 +2,7 @@
      that the dialog ends when it takes too long, so the page never freezes. -->
 <template>
   <builder-dialog
-    title="Auto-group by name pattern"
+    title="Auto-Group by Name Pattern"
     title-id="group-pattern-dialog-title"
     class="builder-group-pattern"
     data-testid="group-pattern-dialog"
@@ -19,7 +19,7 @@
       </p>
 
       <div class="builder-field">
-        <label for="group-pattern">Name pattern</label>
+        <label for="group-pattern">Name Pattern</label>
         <input
           id="group-pattern"
           ref="field"
@@ -38,11 +38,11 @@
           "
           data-testid="group-pattern-field" />
         <p id="group-pattern-hint" class="builder-hint">
-          The pattern is a regular expression. The Builder matches it against
-          each name and ignores case. Names with the same matched text go in one
-          group, named after that text. If the pattern has parentheses, the
-          Builder uses the text that the first pair matches. For example,
-          <code>^[a-z]+</code> puts web-01 and web-02 in a group named web.
+          A regular expression that ignores case. Names with the same matched
+          text go in one group, named after that text. If the pattern has
+          parentheses, only the text that the first pair matches counts. For
+          example, <code>^[a-z]+</code> puts web-01 and web-02 in a group named
+          web.
         </p>
         <p
           id="group-pattern-error"

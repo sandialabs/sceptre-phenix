@@ -14,9 +14,9 @@ diagram lists one.
 
 ### The List of Scenarios
 
-`Scenarios of this diagram` lists the scenarios on the server, and a
+`Scenarios of This Diagram` lists the scenarios on the server, and a
 scenario that the diagram lists but the server doesn't have shows "Not found
-on the server". With more than 8 scenarios, `Filter scenarios` filters the
+on the server". With more than 8 scenarios, `Filter Scenarios` filters the
 list by name. A diagram lists at most 20, and the dialog tells you to clear
 one before you select another.
 
@@ -36,7 +36,7 @@ change: to store the scenario under a new name, use `Create new scenario`.
 When the server refuses the config, the editor lists each problem and stays
 open.
 
-![The Edit scenario riverside-ntp dialog with the YAML of the scenario in a text field, and the Cancel and Save scenario buttons.](../../images/builder/scenario-yaml-edit.png){ width="1216" }
+![The Edit Scenario riverside-ntp dialog with the YAML of the scenario in a text field, and the Cancel and Save scenario buttons.](../../images/builder/scenario-yaml-edit.png){ width="1216" }
 
 ### Creating a Scenario
 
@@ -50,8 +50,8 @@ that the [Publish dialog](publishing.md#scenarios) offers first.
 ### Uploading a Scenario File
 
 To add a scenario from a file, choose a `phenix.sandia.gov/v2` Scenario
-config (YAML or JSON, up to 5 MiB) in `Upload a scenario (YAML or JSON)`,
-then click `Store and add`. `Scenario name` starts as the file's
+config (YAML or JSON, up to 5 MiB) in `Upload a Scenario (YAML or JSON)`,
+then click `Store and add`. `Scenario Name` starts as the file's
 `metadata.name`, or as the file name when that isn't a valid name.
 
 If the server already has a scenario of that name, Builder asks before it
@@ -62,8 +62,8 @@ every topology it named, so their experiments can still use it.
 ## Included Topologies
 
 When you try to change an included device, Builder tells you where it comes
-from, for example "Included topology corp-services defines dns-01. This
-device is read only here. Change it in corp-services." (see
+from, for example "Included topology corp-services defines dns-01, so it
+is read-only here. Change it in corp-services." (see
 [Fields You Cannot Change](editor.md#fields-you-cannot-change)). You also
 can't delete their connections or remove their network, but you can change
 the network's fields other than its name. The checks give included devices

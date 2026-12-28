@@ -291,8 +291,8 @@
   "source": {
     "kind": "manual",
     "warnings": [
-      "The legacy diagram had 2 layers. The Builder merged them into one layer.",
-      "The Builder kept text and containers as notes and groups. The Builder did not convert their colors, fonts and other formatting."
+      "The legacy diagram had 2 layers, which were merged into one.",
+      "Text and containers became notes and groups, without their colors, fonts and other formatting."
     ]
   }
 }

@@ -176,7 +176,7 @@ func TestConfigCommandsRefuseBuilderFiles(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			err := run(test.args...)
 
-			want := test.args[0] + ` is a Builder document, not a configuration. Upload it in the Builder ` +
+			want := test.args[0] + ` is a Builder document, not a configuration. Upload it in Builder ` +
 				`or send it to the Builder REST API (/api/v1/builder/drafts). Then publish it to create its topology`
 			if err == nil || err.Error() != want {
 				t.Errorf("config create %v error = %v, want %q", test.args, err, want)
@@ -293,12 +293,12 @@ func wantBuilderFileRefusal(path, kind string) string {
 	switch kind {
 	case builderFileTemplateFile:
 		return path + ` is a Builder template file, not a configuration. To add its Node Templates, use Import templates ` +
-			`in the Builder or the Builder REST API (POST /api/v1/builder/templates/items)`
+			`in Builder or the Builder REST API (POST /api/v1/builder/templates/items)`
 	case builderFileLayerSetFile:
 		return path + ` is a Builder layer set file, not a configuration. ` +
-			`Use Upload layer set on the Layers tab of the Builder to add its layer set`
+			`Use Upload layer set on the Layers tab in Builder to add its layer set`
 	default:
-		return path + ` is a Builder package, not a configuration. Upload it in the Builder to open its diagram`
+		return path + ` is a Builder package, not a configuration. Upload it in Builder to open its diagram`
 	}
 }
 

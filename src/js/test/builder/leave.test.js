@@ -410,7 +410,7 @@ describe('saves in the background', () => {
     background.take(queue, { id: 'd1', name: 'Lab' });
     expect(seen.cards.d1).toEqual({
       kind: 'retrying',
-      text: 'Offline: 1 change kept on this device. Saving retries automatically.',
+      text: 'Offline: 1 change kept in this browser. Saving retries automatically.',
       pending: 1,
     });
 
@@ -484,7 +484,7 @@ describe('saves in the background', () => {
     });
     expect(card({ status: 'error', retryable: false })).toMatchObject({
       kind: 'stopped',
-      text: 'Not saved: 2 changes kept on this device. Open the draft to see why.',
+      text: 'Not saved: 2 changes kept in this browser. Open the draft to see why.',
     });
     expect(backgroundSaveAnnouncement('stopped', 'Lab')).toBe(
       'Could not save your changes to Lab. Open it to see why.',
@@ -583,10 +583,10 @@ describe('what leaving, Publish and Download say', () => {
     expect(
       unappliedText({
         title: 'Device alpha',
-        fields: ['Memory', 'MAC address (Interface 1)'],
+        fields: ['Memory', 'MAC Address (Interface 1)'],
       }),
     ).toBe(
-      'Your changes to Device alpha in the Inspector cannot be saved until you fix Memory and MAC address (Interface 1).',
+      'Your changes to Device alpha in the Inspector cannot be saved until you fix Memory and MAC Address (Interface 1).',
     );
   });
 
@@ -594,10 +594,10 @@ describe('what leaving, Publish and Download say', () => {
     const unapplied = { title: 'Device alpha', fields: ['Memory'] };
 
     expect(unappliedBlock(unapplied, 'published')).toBe(
-      'Your changes to Device alpha in the Inspector cannot be published until you fix Memory. Fix or cancel them first.',
+      'Your changes to Device alpha in the Inspector cannot be published. Fix Memory, or cancel the changes.',
     );
     expect(unappliedBlock(unapplied, 'downloaded')).toBe(
-      'Your changes to Device alpha in the Inspector cannot be downloaded until you fix Memory. Fix or cancel them first.',
+      'Your changes to Device alpha in the Inspector cannot be downloaded. Fix Memory, or cancel the changes.',
     );
   });
 });
@@ -646,7 +646,7 @@ describe('Publish and Download with edits the Inspector cannot apply', () => {
       ),
     );
 
-    expect(html).toContain('>Download diagram</h2>');
+    expect(html).toContain('>Download Diagram</h2>');
     expect(html).toContain('aria-describedby="download-unapplied"');
     expect(html).toContain(unappliedBlock(unapplied, 'downloaded'));
     expect(formats).toHaveLength(8);
@@ -773,7 +773,7 @@ describe('the History dialog', () => {
     expect(restore[1]).toContain('aria-disabled="true"');
     expect(restore[1]).toContain('aria-describedby="history-current-restore"');
     expect(html).toMatch(
-      /id="history-current-restore" hidden[^>]*>\s*This is the current version\.\s*</,
+      /id="history-current-restore" hidden[^>]*>\s*This is the current snapshot\.\s*</,
     );
     expect(remove[2]).toMatch(/aria-label="Delete Draft created, [^"]+"/);
     expect(remove[2]).not.toContain('aria-disabled');

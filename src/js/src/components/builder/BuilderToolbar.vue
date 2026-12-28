@@ -569,9 +569,9 @@
 
       return `${
         store.selection.nodes.length
-          ? 'Group the selected nodes automatically'
-          : 'Group the ungrouped nodes automatically'
-      }${keys ? `. ${keys} groups by network` : ''}`;
+          ? 'Group the selected nodes'
+          : 'Group the ungrouped nodes'
+      }${keys ? ` (${keys} groups by network)` : ''}`;
     };
 
     return {

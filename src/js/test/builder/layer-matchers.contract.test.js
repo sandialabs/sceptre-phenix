@@ -301,15 +301,15 @@ describe('a pattern', () => {
   test('a problem reads as a sentence for the editor', () => {
     expect(matcherPathProblem('general.hostname')).toBe('');
     expect(matcherPathProblem('')).toBe(
-      'Type a field, such as general.hostname.',
+      'Enter a field, such as general.hostname.',
     );
     expect(matcherPathProblem('host name')).toMatch(/joined by dots/);
     expect(matcherPathProblem('a'.repeat(129))).toBe(
-      'A field holds at most 128 bytes.',
+      'A field can be at most 128 bytes.',
     );
     expect(matcherPatternProblem('^plc-')).toBe('');
     expect(matcherPatternProblem('')).toBe(
-      'Type a regular expression, such as ^plc-.',
+      'Enter a regular expression, such as ^plc-.',
     );
     expect(matcherPatternProblem('(?=a)')).toMatch(/lookarounds/);
     expect(matcherPatternProblem('(a+)+')).toBe(
@@ -327,7 +327,7 @@ describe('a pattern', () => {
           Array.from({ length: 17 }, (_, at) => [`general.k${at}`, 'x']),
         ),
       ),
-    ).toBe('A layer has at most 16 node matchers.');
+    ).toBe('A layer can have at most 16 node matchers.');
     expect(matchersProblem({ 'general.hostname': '(' })).toMatch(
       /not a regular expression/,
     );

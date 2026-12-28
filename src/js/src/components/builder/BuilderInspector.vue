@@ -274,7 +274,7 @@
         v-if="!template && target.kind === 'device'"
         class="builder-inspector__ifaces"
         data-outline="#connection-points"
-        data-outline-label="Connection points"
+        data-outline-label="Connection Points"
         @focusin="ifacesTip?.onFocusIn($event, ifacesTitle)"
         @focusout="ifacesTip?.hide()">
         <h3
@@ -284,7 +284,7 @@
           data-outline-focus
           @mouseenter="ifacesTip?.show(ifacesTitle, $event)"
           @mouseleave="ifacesTip?.scheduleHide()">
-          Connection points
+          Connection Points
         </h3>
         <p :id="`${idPrefix}-ifaces-hint`" class="builder-visually-hidden">
           {{ ifacesHint }}
@@ -857,7 +857,7 @@
 
   provide(INSPECTOR_FIELD_WARNINGS, duringPress(fieldWarnings));
 
-  // A note under Icon size while the viewer's Node icon size overrides it, and
+  // A note under Icon Size while the viewer's Node Icon Size overrides it, and
   // under Description while the viewer's Show node descriptions is off.
   provide(
     INSPECTOR_FIELD_NOTES,
@@ -870,7 +870,7 @@
 
       if (description && !builderSettings.showNodeDescriptions) {
         notes[description] =
-          'Your canvas shows no descriptions, because your Show node descriptions setting is off.';
+          'Your Show node descriptions setting is off, so your canvas hides descriptions.';
       }
 
       return (path) => notes[path] || '';
@@ -1178,7 +1178,7 @@
   }
 
   // A field's name for a list of those that need fixing: "Memory", or
-  // "MAC address (Interface 1)".
+  // "MAC Address (Interface 1)".
   function fieldName(element, path) {
     const { label, context } = fieldLabel(schemaFor(element), path);
 
@@ -1371,7 +1371,7 @@
     });
   }
 
-  // A key on a look select, such as Icon size: one that steps it holds the
+  // A key on a look select, such as Icon Size: one that steps it holds the
   // choice it steps to, and any other, such as Enter or a shortcut, commits
   // the choice held first. Escape in a look text field, such as a line's
   // Label, puts back the text it committed last.
@@ -1943,7 +1943,7 @@
 
   const positionHint = computed(
     () =>
-      `X and Y are in canvas pixels${target.value?.target?.parentId ? " inside the node's group" : ''}. Select Move to move the node without dragging it.`,
+      `X and Y are in canvas pixels${target.value?.target?.parentId ? " inside the node's group" : ''}.`,
   );
 
   // The ids of the layer's select and hint (see idPrefix).
@@ -2053,8 +2053,8 @@
 
   const ifacesHint = computed(() =>
     lock.value.all
-      ? 'These are the interfaces of this device, as its included topology defines them.'
-      : 'These are the interfaces of this device. Each interface has a connection point on the canvas to connect from. When you add, disconnect or remove an interface, the change occurs at once, without Apply.',
+      ? 'The interfaces of this device, as its included topology defines them.'
+      : 'Each interface of this device has a connection point on the canvas. Changes here apply immediately, without Apply.',
   );
 
   // Assign addresses, under a switch's fields on the canvas (see
@@ -2070,7 +2070,7 @@
     const subnet = target.value?.network?.subnet;
 
     return subnet
-      ? `Select Assign addresses to give each static interface on this network that has no address the next free address in ${subnet}.`
+      ? `Assign addresses gives each static interface on this network without an address the next free one in ${subnet}.`
       : 'This network has no subnet. Apply a Subnet to assign addresses.';
   });
 
@@ -2265,7 +2265,7 @@
 
   // --- sections and list entries that collapse -------------------------
 
-  // The sections, lists and entries that collapse, and the More settings
+  // The sections, lists and entries that collapse, and the More Settings
   // section, which opens and closes.
   function collapsibles() {
     return [...(panel.value?.querySelectorAll('[data-collapse-path]') || [])];

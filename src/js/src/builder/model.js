@@ -256,15 +256,15 @@ export function layerLabelProblem(label) {
   const text = typeof label === 'string' ? label : '';
 
   if (isBlank(text)) {
-    return 'Type a label for the layer.';
+    return 'Enter a label for the layer.';
   }
 
   if (utf8Length(text) > MAX_LAYER_LABEL_BYTES) {
-    return `A layer label holds at most ${MAX_LAYER_LABEL_BYTES} bytes in UTF-8.`;
+    return `A layer label can be at most ${MAX_LAYER_LABEL_BYTES} bytes.`;
   }
 
   if (hasControlCharacters(text)) {
-    return 'A layer label cannot hold control characters, such as a tab.';
+    return 'A layer label cannot contain control characters, such as a tab.';
   }
 
   return '';
@@ -284,8 +284,8 @@ export function layerColorProblem(color) {
 export function matcherPathProblem(path) {
   return (
     {
-      required: 'Type a field, such as general.hostname.',
-      'too-long': `A field holds at most ${MAX_MATCHER_PATH_BYTES} bytes.`,
+      required: 'Enter a field, such as general.hostname.',
+      'too-long': `A field can be at most ${MAX_MATCHER_PATH_BYTES} bytes.`,
       invalid:
         'A field is keys of letters, digits, _ or -, joined by dots, such as general.hostname.',
     }[matcherPathRule(path)] || ''
@@ -296,8 +296,8 @@ export function matcherPathProblem(path) {
 export function matcherPatternProblem(pattern) {
   return (
     {
-      required: 'Type a regular expression, such as ^plc-.',
-      'too-long': `A pattern holds at most ${MAX_MATCHER_PATTERN_BYTES} bytes.`,
+      required: 'Enter a regular expression, such as ^plc-.',
+      'too-long': `A pattern can be at most ${MAX_MATCHER_PATTERN_BYTES} bytes.`,
       invalid:
         'This is not a regular expression that the server and the editor read the same way. Do not use lookarounds, backreferences, flags or \\p classes.',
       nested:
@@ -320,7 +320,7 @@ export function matchersProblem(matchers) {
   const fields = Object.keys(matchers);
 
   if (fields.length > MAX_LAYER_MATCHERS) {
-    return `A layer has at most ${MAX_LAYER_MATCHERS} node matchers.`;
+    return `A layer can have at most ${MAX_LAYER_MATCHERS} node matchers.`;
   }
 
   for (const field of fields) {
@@ -367,7 +367,7 @@ export function layersProblem(layers) {
   }
 
   if (layers.length > MAX_LAYERS) {
-    return `A diagram has at most ${MAX_LAYERS} layers.`;
+    return `A diagram can have at most ${MAX_LAYERS} layers.`;
   }
 
   const seen = new Set();
@@ -965,15 +965,15 @@ export function layerSetNameProblem(name, { required = true } = {}) {
   const text = typeof name === 'string' ? name : '';
 
   if (required && isBlank(text)) {
-    return 'Type a name for the layer set.';
+    return 'Enter a name for the layer set.';
   }
 
   if (utf8Length(text) > MAX_LAYER_SET_NAME_BYTES) {
-    return `A layer set name holds at most ${MAX_LAYER_SET_NAME_BYTES} bytes in UTF-8.`;
+    return `A layer set name can be at most ${MAX_LAYER_SET_NAME_BYTES} bytes.`;
   }
 
   return hasControlCharacters(text)
-    ? 'A layer set name cannot hold control characters, such as a tab.'
+    ? 'A layer set name cannot contain control characters, such as a tab.'
     : '';
 }
 
@@ -982,11 +982,11 @@ export function layerSetDescriptionProblem(description) {
   const text = typeof description === 'string' ? description : '';
 
   if (utf8Length(text) > MAX_LAYER_SET_DESCRIPTION_BYTES) {
-    return `A layer set description holds at most ${MAX_LAYER_SET_DESCRIPTION_BYTES} bytes in UTF-8.`;
+    return `A layer set description can be at most ${MAX_LAYER_SET_DESCRIPTION_BYTES} bytes.`;
   }
 
   return hasControlCharacters(text)
-    ? 'A layer set description cannot hold control characters, such as a line break.'
+    ? 'A layer set description cannot contain control characters, such as a line break.'
     : '';
 }
 
@@ -1371,7 +1371,7 @@ export function includedReason(node) {
   const from = includedFrom(node);
 
   return from
-    ? `Included topology ${from} defines ${nodeLabel(node)}. This device is read only here. Change it in ${from}.`
+    ? `Included topology ${from} defines ${nodeLabel(node)}, so it is read-only here. Change it in ${from}.`
     : '';
 }
 
@@ -4197,11 +4197,11 @@ export function diagramNoteProblem(note) {
   const text = String(note ?? '');
 
   if (utf8Length(text) > MAX_DIAGRAM_NOTE_BYTES) {
-    return `A note holds at most ${MAX_DIAGRAM_NOTE_BYTES} bytes in UTF-8. This note is longer. Builder does not save it until it is shorter.`;
+    return `A note can be at most ${MAX_DIAGRAM_NOTE_BYTES} bytes. This note is not saved until it is shorter.`;
   }
 
   if (hasControlCharactersInLines(text)) {
-    return 'A note cannot hold control characters other than newline and tab. Builder does not save it until you remove them.';
+    return 'A note cannot contain control characters other than newline and tab. This note is not saved until you remove them.';
   }
 
   return '';

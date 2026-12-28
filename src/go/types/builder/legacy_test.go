@@ -29,10 +29,10 @@ var updateLegacyGolden = flag.Bool( //nolint:gochecknoglobals // test flag
 
 // The sentences a conversion of the captured sample diagram warns with.
 const (
-	legacyAddedB      = "The Builder added a switch for 1 network that had none in the legacy diagram: b."
-	legacyOneLine     = "The Builder did not import 1 line that was not a network link."
-	legacyDecorations = "The Builder kept text and containers as notes and groups. " +
-		"The Builder did not convert their colors, fonts and other formatting."
+	legacyAddedB      = "Added a switch for 1 network that had none in the legacy diagram: b."
+	legacyOneLine     = "1 line was not imported, because it was not a network connection."
+	legacyDecorations = "Text and containers became notes and groups, " +
+		"without their colors, fonts and other formatting."
 )
 
 // legacyFile reads a file of testdata/legacy.
@@ -498,10 +498,10 @@ func TestLegacyCells(t *testing.T) {
 	}{
 		"devices": {
 			warnings: []string{
-				`topology node at index 14 duplicates the hostname of the node at index 13 ("DUP"). The Builder skipped it`,
-				"topology node at index 15 has no hostname. The Builder skipped it",
-				`The Builder renamed node "web server 1" to "web-server-1": a hostname cannot hold spaces.`,
-				`The Builder renamed node "from label" to "from-label": a hostname cannot hold spaces.`,
+				`topology node at index 14 duplicates the hostname of the node at index 13 ("DUP") and was skipped`,
+				"topology node at index 15 has no hostname and was skipped",
+				`Renamed node "web server 1" to "web-server-1": a hostname cannot contain spaces.`,
+				`Renamed node "from label" to "from-label": a hostname cannot contain spaces.`,
 			},
 			extra: func(t *testing.T, doc *builder.Document) {
 				t.Helper()
@@ -523,13 +523,13 @@ func TestLegacyCells(t *testing.T) {
 		},
 		"switches": {
 			warnings: []string{
-				"VLAN ID 5000 of network v5000 is not a number from 1 to 4094. The Builder did not import it.",
-				"VLAN ID -1 of network vneg is not a number from 1 to 4094. The Builder did not import it.",
-				"VLAN ID 1.5 of network vfrac is not a number from 1 to 4094. The Builder did not import it.",
-				"Network twin has more than one VLAN ID in the legacy diagram. The Builder kept the first, 300.",
-				"VLAN ID 101 occurs on networks v101 and dupid. The Builder kept it only for v101.",
-				"1 item has settings that the Builder could not read. The Builder did not import it: cell 23.",
-				`The Builder renamed network "my lan" to "my-lan": a network name cannot hold spaces.`,
+				"VLAN ID 5000 of network v5000 is not a number from 1 to 4094 and was not imported.",
+				"VLAN ID -1 of network vneg is not a number from 1 to 4094 and was not imported.",
+				"VLAN ID 1.5 of network vfrac is not a number from 1 to 4094 and was not imported.",
+				"Network twin has more than one VLAN ID in the legacy diagram. Only the first, 300, was kept.",
+				"VLAN ID 101 is on networks v101 and dupid. It was kept only for v101.",
+				"1 item has settings that could not be read and was not imported: cell 23.",
+				`Renamed network "my lan" to "my-lan": a network name cannot contain spaces.`,
 			},
 			extra: func(t *testing.T, doc *builder.Document) {
 				t.Helper()
@@ -541,21 +541,21 @@ func TestLegacyCells(t *testing.T) {
 			},
 		},
 		"links": {warnings: []string{
-			"The Builder added a switch for 2 networks that had none in the legacy diagram: p2p and quiet.",
-			"The Builder did not import 3 links whose nodes have no interface on that network: beta to nowhere, beta to spare and gamma to nowhere.",
-			"The Builder did not import 5 lines that were not network links.",
+			"Added a switch for 2 networks that had none in the legacy diagram: p2p and quiet.",
+			"3 connections were not imported, because their nodes have no interface on that network: beta to nowhere, beta to spare and gamma to nowhere.",
+			"5 lines were not imported, because they were not network connections.",
 			legacyDecorations,
 		}},
-		"decorations": {warnings: []string{"The Builder did not import 1 shape that had no text.", legacyDecorations}},
+		"decorations": {warnings: []string{"1 shape was not imported, because it had no text.", legacyDecorations}},
 		"groups":      {warnings: []string{legacyDecorations}},
 		"structure": {warnings: []string{
-			"The legacy diagram had 2 layers. The Builder merged them into one layer.",
+			"The legacy diagram had 2 layers, which were merged into one.",
 			legacyDecorations,
 		}},
 		"settings": {warnings: []string{
-			"6 items have settings that the Builder could not read. The Builder did not import them: " +
+			"6 items have settings that could not be read and were not imported: " +
 				"a list, a number too large, cell 7, empty, not json and too deep.",
-			"The Builder did not import 1 line that was not a network link.",
+			"1 line was not imported, because it was not a network connection.",
 		}},
 	}
 
@@ -620,8 +620,8 @@ func TestLegacyInterfacesThatCannotBeRead(t *testing.T) {
 	), "interfaces")
 
 	wantWarnings := []string{
-		"The Builder added a switch for 1 network that had none in the legacy diagram: lan.",
-		"3 nodes have interfaces that the Builder could not read. The Builder did not import these interfaces: mixed, object and text.",
+		"Added a switch for 1 network that had none in the legacy diagram: lan.",
+		"3 nodes have interfaces that could not be read and were not imported: mixed, object and text.",
 	}
 	if diff := cmp.Diff(wantWarnings, warnings); diff != "" {
 		t.Errorf("FromLegacy(interfaces) warnings mismatch (-want +got):\n%s", diff)
@@ -660,7 +660,7 @@ func TestLegacyInterfacesThatCannotBeRead(t *testing.T) {
 	// The device of one such node is named in the warning by its hostname.
 	_, warnings = convertLegacy(t, legacyModel(device("2", "only", "x")), "interfaces")
 
-	want := []string{"1 node has interfaces that the Builder could not read. The Builder did not import these interfaces: only."}
+	want := []string{"1 node has interfaces that could not be read and were not imported: only."}
 	if diff := cmp.Diff(want, warnings); diff != "" {
 		t.Errorf("FromLegacy(interfaces of only) warnings mismatch (-want +got):\n%s", diff)
 	}
@@ -668,12 +668,12 @@ func TestLegacyInterfacesThatCannotBeRead(t *testing.T) {
 
 func TestLegacyVariables(t *testing.T) {
 	const (
-		unknown  = "2 placeholders have no value in the diagram. The Builder kept them as text: $OTHER_UNKNOWN and $UNKNOWN."
+		unknown  = "2 placeholders have no value in the diagram and were kept as text: $OTHER_UNKNOWN and $UNKNOWN."
 		defaults = "Used the legacy defaults for variables the diagram does not define: " +
 			"$DEFAULT_MEMORY = 2048, $DEFAULT_ROUTER_IMAGE = vyos.qc2 and $DEFAULT_VM_IMAGE = ubuntu.qc2."
 		allDefaults = "Used the legacy defaults for variables the diagram does not define: " +
 			"$DEFAULT_MEMORY = 2048, $DEFAULT_ROUTER_IMAGE = vyos.qc2, $DEFAULT_VCPU = 1 and $DEFAULT_VM_IMAGE = ubuntu.qc2."
-		allUnknown = "5 placeholders have no value in the diagram. The Builder kept them as text: " +
+		allUnknown = "5 placeholders have no value in the diagram and were kept as text: " +
 			"$COUNT, $DEFAULT_VM, $MY_IMAGE, $OTHER_UNKNOWN and $UNKNOWN."
 	)
 
@@ -720,7 +720,7 @@ func TestLegacyVariablesPastTheLimit(t *testing.T) {
 		t.Errorf("FromLegacy(limit) commands mismatch (-want +got):\n%s", diff)
 	}
 
-	want := "1 placeholder has no value in the diagram. The Builder kept it as text: $V100."
+	want := "1 placeholder has no value in the diagram and was kept as text: $V100."
 	if !slices.Contains(warnings, want) {
 		t.Errorf("FromLegacy(limit) warnings = %q, want %q", warnings, want)
 	}
@@ -873,9 +873,9 @@ func TestLegacySettingsOfOtherShapes(t *testing.T) {
 	), "shapes")
 
 	wantWarnings := []string{
-		"VLAN ID +7 of network plus is not a number from 1 to 4094. The Builder did not import it.",
-		"VLAN ID seven of network word is not a number from 1 to 4094. The Builder did not import it.",
-		`The Builder renamed node "plc one" to "plc-one": a hostname cannot hold spaces.`,
+		"VLAN ID +7 of network plus is not a number from 1 to 4094 and was not imported.",
+		"VLAN ID seven of network word is not a number from 1 to 4094 and was not imported.",
+		`Renamed node "plc one" to "plc-one": a hostname cannot contain spaces.`,
 	}
 	if diff := cmp.Diff(wantWarnings, warnings); diff != "" {
 		t.Errorf("FromLegacy(shapes) warnings mismatch (-want +got):\n%s", diff)
@@ -943,7 +943,7 @@ func TestDecodeLegacyRefusals(t *testing.T) {
 	const (
 		notDiagram = "this is not a legacy Builder diagram. A legacy diagram is mxGraph XML, " +
 			"or a Topology config with the builder-xml annotation"
-		doctype = "the legacy diagram has a DOCTYPE or entity declaration, which the Builder does not accept"
+		doctype = "a legacy diagram cannot have a DOCTYPE or entity declaration"
 	)
 
 	nested := func(levels int) string {
@@ -1105,10 +1105,10 @@ func TestFromLegacyTopologyMerge(t *testing.T) {
 	}
 
 	wantWarnings := []string{
-		"2 nodes of the legacy diagram are not in the topology. The Builder did not import them: gone and gone-too.",
-		"2 nodes of the topology were not in the legacy diagram. The Builder placed them below the diagram: new-1 and new-2.",
-		"The Builder added a switch for 1 network that had none in the legacy diagram: wan.",
-		"1 item has settings that the Builder could not read. The Builder did not import it: nobody.",
+		"2 nodes of the legacy diagram are not in the topology and were not imported: gone and gone-too.",
+		"2 nodes of the topology were not in the legacy diagram and were placed below it: new-1 and new-2.",
+		"Added a switch for 1 network that had none in the legacy diagram: wan.",
+		"1 item has settings that could not be read and was not imported: nobody.",
 	}
 	if diff := cmp.Diff(wantWarnings, warnings); diff != "" {
 		t.Errorf("FromLegacyTopology(site) warnings mismatch (-want +got):\n%s", diff)
@@ -1218,19 +1218,19 @@ func TestFromLegacyTopologyKeepsPlainImport(t *testing.T) {
 		"a model without cells": {legacyModel(), ""},
 		"a diagram cut short": {
 			"<mxGraphModel><root>",
-			"The Builder could not read the legacy diagram of topology site (the legacy diagram is not well-formed XML " +
-				"(line 1)). The Builder did not use its layout. The Builder placed the nodes automatically.",
+			"Could not read the legacy diagram of topology site (the legacy diagram is not well-formed XML " +
+				"(line 1)), so its layout was not used and the nodes were placed automatically.",
 		},
 		"something else": {
 			"not a diagram",
-			"The Builder could not read the legacy diagram of topology site (this is not a legacy Builder diagram. " +
-				"A legacy diagram is mxGraph XML, or a Topology config with the builder-xml annotation). " +
-				"The Builder did not use its layout. The Builder placed the nodes automatically.",
+			"Could not read the legacy diagram of topology site (this is not a legacy Builder diagram. " +
+				"A legacy diagram is mxGraph XML, or a Topology config with the builder-xml annotation), " +
+				"so its layout was not used and the nodes were placed automatically.",
 		},
 		"a diagram that is too large": {
 			"<root>" + strings.Repeat(" ", builder.MaxLegacyBytes) + "</root>",
-			"The Builder could not read the legacy diagram of topology site (the legacy diagram is larger than " +
-				"5242880 bytes). The Builder did not use its layout. The Builder placed the nodes automatically.",
+			"Could not read the legacy diagram of topology site (the legacy diagram is larger than " +
+				"5242880 bytes), so its layout was not used and the nodes were placed automatically.",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1348,7 +1348,7 @@ func TestFromLegacyTopologyResolvesIncludes(t *testing.T) {
 		t.Errorf("FromLegacyTopology(site) includes mismatch (-want +got):\n%s", diff)
 	}
 
-	const placedBelow = "1 node of the topology was not in the legacy diagram. The Builder placed it below the diagram: mail."
+	const placedBelow = "1 node of the topology was not in the legacy diagram and was placed below it: mail."
 	if !containsSubstring(warnings, placedBelow) {
 		t.Errorf("FromLegacyTopology(site) warnings = %q, want one containing %q", warnings, placedBelow)
 	}
@@ -1377,7 +1377,7 @@ func TestLegacyAddedSwitchesAreClear(t *testing.T) {
 	doc, warnings := convertLegacy(t, legacyModel(cells...), "clear")
 
 	want := []string{
-		"The Builder added a switch for 83 networks that had none in the legacy diagram: " +
+		"Added a switch for 83 networks that had none in the legacy diagram: " +
 			"chain, own-00, own-01, own-02, own-03, own-04, own-05, own-06 and 75 more.",
 	}
 	if diff := cmp.Diff(want, warnings); diff != "" {

@@ -2,7 +2,7 @@
      structureForms.js. -->
 <template>
   <builder-dialog
-    title="Move to a group"
+    title="Move to a Group"
     title-id="regroup-dialog-title"
     class="builder-regroup-dialog"
     data-testid="regroup-dialog"

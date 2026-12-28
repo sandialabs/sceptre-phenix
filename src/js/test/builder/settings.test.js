@@ -43,7 +43,7 @@ beforeEach(() => {
   resetSettings(null);
 });
 
-describe('Builder settings', () => {
+describe('Builder Settings', () => {
   test('default to ELK layered, the minimap, node icons at the diagram’s sizes, node descriptions, connections, addresses on connect, no coordinates, no snapping, 100% and the system’s motion', () => {
     expect(SETTINGS_STORAGE_KEY).toBe('phenix.builder.settings');
     expect(SETTING_DEFAULTS).toEqual({
@@ -346,7 +346,7 @@ describe('Builder settings', () => {
 
 // The layer set new diagrams start with is the user's choice on the
 // server, not a setting of this browser.
-describe('the Node icon size setting', () => {
+describe('the Node Icon Size setting', () => {
   test('is Off or one of the icon sizes, and is kept as the others are', () => {
     const storage = memoryStorage();
 
@@ -370,7 +370,7 @@ describe('the Node icon size setting', () => {
     setSetting('nodeIconSize', 'medium', null);
     expect(iconSizeOverride()).toBe('medium');
     expect(iconSizeOverrideNote()).toBe(
-      'Your Node icon size setting (Medium) overrides this on your canvas.',
+      'Your Node Icon Size setting (Medium) overrides this on your canvas.',
     );
 
     setSetting('nodeIconSize', 'off', null);

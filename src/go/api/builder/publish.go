@@ -21,7 +21,7 @@ func ReplaceLegacyDiagram(topology *store.Config) (builder.Issue, bool) {
 
 	if _, err := builder.DecodeLegacy([]byte(diagram)); err != nil {
 		return builder.NewIssue(builder.CodePublishLegacyRemoved, "", fmt.Sprintf(
-			"The server could not read the legacy Builder diagram of topology %s. The server removed it.", topology.Metadata.Name,
+			"The server could not read the legacy Builder diagram of topology %s and removed it.", topology.Metadata.Name,
 		)), true
 	}
 

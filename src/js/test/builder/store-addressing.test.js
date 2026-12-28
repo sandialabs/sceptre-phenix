@@ -227,7 +227,7 @@ describe('network addresses in the store', () => {
     expect(ifaces(bravo.id)[1]).not.toHaveProperty('address');
     expect(said.slice(-2)).toEqual([
       'Connected nodes',
-      'No address set: network EXP has no subnet. Type an address for eth1 of bravo in the Inspector.',
+      'No address set: network EXP has no subnet. Enter an address for eth1 of bravo in the Inspector.',
     ]);
   });
   // With Assign addresses on connect off, the interface stays without an
@@ -248,14 +248,14 @@ describe('network addresses in the store', () => {
       expect(ifaces(bravo.id)[1]).not.toHaveProperty('address');
       expect(said.slice(-2)).toEqual([
         'Connected nodes',
-        'No address set. Type an address for eth1 of bravo in the Inspector, or select Assign addresses.',
+        'No address set. Enter an address for eth1 of bravo in the Inspector, or select Assign addresses.',
       ]);
 
       // Drag-to-connect does the same.
       store.connectNodes({ sourceNodeId: alpha.id, targetNodeId: sw.id });
       expect(ifaces(alpha.id)[1]).not.toHaveProperty('address');
       expect(said.at(-1)).toBe(
-        'No address set. Type an address for eth1 of alpha in the Inspector, or select Assign addresses.',
+        'No address set. Enter an address for eth1 of alpha in the Inspector, or select Assign addresses.',
       );
 
       // Assign addresses works whatever the setting.

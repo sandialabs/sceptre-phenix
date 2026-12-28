@@ -233,8 +233,8 @@ func (b *builderAPI) packageContents(
 			))
 		case errors.Is(err, errBuilderPackageUnreadable):
 			warnings = append(warnings, builderPackageWarning(bdoc.CodePackageConfigUnreadable, fmt.Sprintf(
-				"Scenario config %s does not exist on this server, or your role cannot read it. "+
-					"The package lists none of its apps.",
+				"Scenario config %s does not exist on this server, or your role cannot read it, "+
+					"so the package does not list its apps.",
 				name,
 			)))
 		case err != nil:
@@ -251,7 +251,7 @@ func (b *builderAPI) packageContents(
 	for _, name := range document.Source.IncludeTopologies {
 		if strings.ContainsAny(name, `/\`) {
 			warnings = append(warnings, builderPackageWarning(bdoc.CodePackageIncludeFilePath, fmt.Sprintf(
-				"Included topology %s is a file path. The package names it but does not carry it.", name,
+				"Included topology %s is a file path, so the package does not carry it.", name,
 			)))
 
 			continue
@@ -284,7 +284,7 @@ func builderPackageWarning(code bdoc.Code, message string) bdoc.Issue {
 // carry, because the config does not exist or the caller may not read it.
 func builderUnreadableWarning(what, name string) string {
 	return fmt.Sprintf(
-		"%s %s does not exist on this server, or your role cannot read it. The package names it but does not carry it.",
+		"%s %s does not exist on this server, or your role cannot read it, so the package does not carry it.",
 		what, name,
 	)
 }
@@ -355,7 +355,7 @@ func (b *builderAPI) packageIcons(ctx context.Context, document *bdoc.Document) 
 
 		if len(icons) >= bdoc.MaxDocumentIcons {
 			warnings = append(warnings, builderPackageWarning(bdoc.CodePackageIconsTooMany, fmt.Sprintf(
-				"A package carries at most %d custom icons. Thus it names custom icon %s but does not carry it.",
+				"A package carries at most %d custom icons, so it does not carry custom icon %s.",
 				bdoc.MaxDocumentIcons, name,
 			)))
 
@@ -367,7 +367,7 @@ func (b *builderAPI) packageIcons(ctx context.Context, document *bdoc.Document) 
 		switch {
 		case errors.Is(err, bapi.ErrNotFound):
 			warnings = append(warnings, builderPackageWarning(bdoc.CodePackageIconMissing, fmt.Sprintf(
-				"Custom icon %s is not in the server's icon library. The package names it but does not carry it.", name,
+				"Custom icon %s is not in the server's icon library, so the package does not carry it.", name,
 			)))
 		case err != nil:
 			return nil, builderWebError(err, "unable to read custom icon %s", name)
@@ -468,7 +468,7 @@ func (b *builderAPI) packageDependencies(
 
 	for _, path := range requirements.Files {
 		file := newBuilderDependency(builderDependencyFile, path, false)
-		dependencies = append(dependencies, file.with(builderDependencyUnknown, "Builder does not check files on the phenix server."))
+		dependencies = append(dependencies, file.with(builderDependencyUnknown, "Files on this server are not checked."))
 	}
 
 	return dependencies, nil
@@ -504,7 +504,7 @@ func (b *builderAPI) configDependency(
 
 	switch {
 	case full == "" || !bdoc.IsConfigName(name):
-		return dependency.with(builderDependencyUnknown, "It is not the name of a config. Thus Builder does not check it."), nil
+		return dependency.with(builderDependencyUnknown, "It is not the name of a config, so it is not checked."), nil
 	case !builderConfigAllowed(actor.role, builderVerbGet, full) || !builderKindAllowed(actor.role, resource, name):
 		return dependency.with(
 			builderDependencyUnknown, fmt.Sprintf("Your role cannot read the %s config of this name.", configKind),
@@ -517,7 +517,7 @@ func (b *builderAPI) configDependency(
 	case err != nil:
 		return dependency, err
 	case !exists && carried != nil:
-		return dependency.with(builderDependencyMissing, "The package carries it. Thus you can create it on this server."), nil
+		return dependency.with(builderDependencyMissing, "The package carries it, so you can create it on this server."), nil
 	case !exists:
 		return dependency.with(builderDependencyMissing, "The package does not carry it."), nil
 	case carried == nil || sameBuilderSpec(stored.Spec, carried.Spec):
@@ -525,7 +525,7 @@ func (b *builderAPI) configDependency(
 	}
 
 	return dependency.with(builderDependencyDifferent, fmt.Sprintf(
-		"This server's %s config of this name has another spec. Builder keeps that config as it is.", configKind,
+		"This server's %s config of this name has a different spec. The upload does not change it.", configKind,
 	)), nil
 }
 
@@ -558,14 +558,14 @@ func (b *builderAPI) iconDependencies(
 				builderDependencyMissing, "The diagram carries a copy, which the upload adds to the icon library.",
 			)
 		case errors.Is(err, bapi.ErrNotFound):
-			dependency = dependency.with(builderDependencyMissing, "The nodes that name it show their built-in icon.")
+			dependency = dependency.with(builderDependencyMissing, "Nodes that use it show their built-in icon.")
 		case err != nil:
 			return nil, builderWebError(err, "unable to read custom icon %s", name)
 		case !packaged || icon.Data == carried.Data:
 			dependency = dependency.with(builderDependencyPresent, "")
 		default:
 			dependency = dependency.with(
-				builderDependencyDifferent, "The icon library's icon of this name differs. The diagram keeps its own copy.",
+				builderDependencyDifferent, "The icon library has a different icon of this name. The diagram keeps its own copy.",
 			)
 		}
 
@@ -679,10 +679,10 @@ func builderDiskMatch(name string, found disk.Details) string {
 	}
 
 	if found.FullPath == "" {
-		return fmt.Sprintf("Builder found it by file name %s.", found.Name)
+		return fmt.Sprintf("Found by file name %s.", found.Name)
 	}
 
-	return fmt.Sprintf("Builder found it by file name %s. This server's image is %s.", found.Name, found.FullPath)
+	return fmt.Sprintf("Found by file name %s. This server's image is %s.", found.Name, found.FullPath)
 }
 
 // appDependencies reports whether this server runs each app that the package needs, among the apps the caller may list.

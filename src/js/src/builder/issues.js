@@ -24,27 +24,23 @@ export function issueCounts(issues = []) {
  * does.
  */
 export function publishingText({ errors, warnings, blocking = 0 }) {
-  if (!blocking) {
-    if (errors) {
-      return 'You must fix the errors before you can publish the diagram.';
-    }
-
-    return warnings
-      ? 'Warnings do not stop you from publishing the diagram.'
-      : '';
+  if (!errors && !blocking) {
+    return warnings ? 'You can still publish it.' : '';
   }
 
-  let which = `${blocking} of the warnings`;
-
-  if (blocking === warnings) {
-    which = warnings === 1 ? 'the warning' : 'the warnings';
-  }
-
-  const subject = errors ? `the errors and ${which}` : which;
+  const some = blocking > 0 && blocking < warnings;
+  const named = (n, noun) => (n === 1 ? `the ${noun}` : `the ${noun}s`);
+  const subject = [
+    errors > 0 && named(errors, 'error'),
+    blocking > 0 &&
+      (some ? `${blocking} of the warnings` : named(warnings, 'warning')),
+  ]
+    .filter(Boolean)
+    .join(' and ');
   const listed =
     blocking === 1 ? 'that warning as an error' : 'those warnings as errors';
 
-  return `You must fix ${subject} before you can publish the diagram. Publish lists ${listed}.`;
+  return `Fix ${subject} before you publish.${some ? ` Publish lists ${listed}.` : ''}`;
 }
 
 /**

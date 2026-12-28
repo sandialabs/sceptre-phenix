@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Import templates: a template file read into the library as a new
+// Import Templates: a template file read into the library as a new
 // collection, mounted and driven as a user would.
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -70,7 +70,7 @@ async function importIt(wrapper) {
   await flushPromises();
 }
 
-describe('Import templates', () => {
+describe('Import Templates', () => {
   test('a valid file shows what it holds, and Import adds it to the library as a collection and closes', async () => {
     const { wrapper, store } = open();
 
@@ -228,7 +228,7 @@ describe('Import templates', () => {
         .findAll('[data-testid="template-import-warning"]')
         .map((item) => item.text()),
     ).toEqual([
-      "The server already has an icon named hmi that differs from this file's. The imported templates show the server's icon.",
+      "The server has a different icon named hmi. The imported templates show the server's icon.",
     ]);
     expect(store.announcement).toBe('Imported 1 template as collection Plant.');
     expect(field(wrapper).attributes()).toHaveProperty('disabled');
@@ -254,7 +254,7 @@ describe('Import templates', () => {
     await importIt(wrapper);
 
     expect(byId(wrapper, 'template-import-error').text()).toBe(
-      'Could not import the templates. Your role does not include the Builder.',
+      'Could not import the templates. Your role does not include Builder.',
     );
     expect(byId(wrapper, 'template-import-submit').text()).toBe('Import');
     expect(byId(wrapper, 'template-import-summary').exists()).toBe(true);

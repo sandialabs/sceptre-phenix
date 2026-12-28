@@ -357,7 +357,7 @@ describe('the Node Templates tab', () => {
     const [card] = html.split('<li ').slice(1);
 
     expect(textOf(element(html, 'templates-builtin-note'))).toBe(
-      'Built-in templates are read only. To change one, select Duplicate. This adds a copy to the library.',
+      'Built-in templates are read-only. To change one, select Duplicate to add a copy to the library.',
     );
     expect(
       [...html.matchAll(/data-testid="template-card-builtin-([a-z]+)"/g)].map(
@@ -366,7 +366,7 @@ describe('the Node Templates tab', () => {
     ).toEqual(BUILTIN_TEMPLATES.map((entry) => entry.id));
     expect(card).toContain('data-testid="template-card-builtin-server"');
     expect(textOf(element(card, 'template-read-only-builtin-server'))).toBe(
-      'Read only',
+      'Read-only',
     );
     expect(buttonIds(card)).toEqual([
       'template-view-builtin-server',
@@ -418,10 +418,10 @@ describe('the Node Templates tab', () => {
     const block = element(html, 'collection-block');
 
     expect(textOf(block.match(/<h2[^>]*>[\s\S]*?<\/h2>/)[0])).toBe(
-      'Edge kit Read only',
+      'Edge kit Read-only',
     );
     expect(textOf(element(block, 'collection-preloaded'))).toBe(
-      'Read from a template file on the phenix server. To change a template, select Duplicate. This adds a copy to the library.',
+      'Read from a template file on the phēnix server. To change a template, select Duplicate to add a copy to the library.',
     );
     expect(buttonIds(block)).toEqual([
       'collection-duplicate',
@@ -519,7 +519,7 @@ describe('the Node Templates tab', () => {
     const damaged = await state(libraryOf({ damaged: true }));
 
     expect(textOf(element(damaged, 'templates-damaged'))).toBe(
-      'The Builder cannot read the template library. A newer version of phenix may have saved it.',
+      'Could not read the template library. A newer version of phēnix may have saved it.',
     );
     expect(damaged).toContain('templates-show');
     expect(damaged).not.toContain('templates-empty');
@@ -546,7 +546,7 @@ describe('the collection dialog', () => {
     const [title] = html.match(/<h2[^>]*>[\s\S]*?<\/h2>/);
 
     expect(dialog).toContain('aria-labelledby="collection-dialog-title"');
-    expect(textOf(title)).toBe('New collection');
+    expect(textOf(title)).toBe('New Collection');
     expect(labelOf(html, 'collection-name')).toBe('Name *');
     expect(labelOf(html, 'collection-description')).toBe('Description');
     expect(element(html, 'collection-name')).toContain('required');
@@ -572,10 +572,10 @@ describe('the collection dialog', () => {
     });
 
     expect(textOf(element(one.html, 'collection-members'))).toBe(
-      'Create collection adds the selected template to the new collection.',
+      'The new collection starts with the selected template.',
     );
     expect(textOf(element(three.html, 'collection-members'))).toBe(
-      'Create collection adds the 3 selected templates to the new collection.',
+      'The new collection starts with the 3 selected templates.',
     );
   });
 
@@ -595,7 +595,7 @@ describe('the collection dialog', () => {
     );
 
     expect(textOf(html.match(/<h2[^>]*>[\s\S]*?<\/h2>/)[0])).toBe(
-      'Edit collection Plant floor',
+      'Edit Collection Plant floor',
     );
     expect(element(html, 'collection-name')).toContain('value="Plant floor"');
     expect(element(html, 'collection-description')).toContain(
@@ -690,7 +690,7 @@ describe('the palette’s library', () => {
     });
     const list = listOf(html, 'library');
 
-    expect(groupNames(html)).toEqual(['Library', 'Built-in']);
+    expect(groupNames(html)).toEqual(['Library', 'Built-In']);
     expect(list).toContain('aria-label="Library"');
     expect(buttonIds(list)).toEqual([
       'palette-template-server',
@@ -728,7 +728,7 @@ describe('the palette’s library', () => {
       store.templates = library();
     });
 
-    expect(groupNames(html)).toEqual(['This diagram', 'Library', 'Built-in']);
+    expect(groupNames(html)).toEqual(['This Diagram', 'Library', 'Built-In']);
     expect(html.indexOf('palette-templates-diagram')).toBeLessThan(
       html.indexOf('palette-templates-library'),
     );
@@ -755,7 +755,7 @@ describe('the palette’s library', () => {
     });
     const list = listOf(html, 'preloaded:srv');
 
-    expect(groupNames(html)).toEqual(['Server: Edge kit', 'Built-in']);
+    expect(groupNames(html)).toEqual(['Server: Edge kit', 'Built-In']);
     expect(buttonIds(list)).toEqual(['palette-template-preloaded-fw']);
     expect(
       textOf(
@@ -763,9 +763,7 @@ describe('the palette’s library', () => {
           /<span id="palette-template-preloaded-fw-hint"[^>]*>[\s\S]*?<\/span>/,
         )[0],
       ),
-    ).toBe(
-      'Edge firewall From the server collection Edge kit, which is read only.',
-    );
+    ).toBe('Edge firewall From the read-only server collection Edge kit.');
   });
 
   test('each collection is a section whose header collapses it, and the palette remembers the collapsed ones', async () => {
@@ -790,10 +788,10 @@ describe('the palette’s library', () => {
     const header = (id) => element(html, `palette-section-${id}`);
 
     expect(groupNames(html)).toEqual([
-      'Other library templates',
+      'Other Library Templates',
       'Plant',
       'One',
-      'Built-in',
+      'Built-In',
     ]);
     // The header is a button that names its section and counts its
     // templates, and says whether its list shows.
@@ -844,7 +842,7 @@ describe('the palette’s library', () => {
       store.templates = library();
     });
 
-    expect(groupNames(html)).toEqual(['This diagram', 'Library', 'Built-in']);
+    expect(groupNames(html)).toEqual(['This Diagram', 'Library', 'Built-In']);
     expect(element(html, 'palette-section-diagram')).toContain(
       'aria-expanded="true"',
     );
@@ -880,9 +878,9 @@ describe('the palette’s library', () => {
       };
     });
 
-    expect(groupNames(html)).toEqual(['This diagram', 'Built-in']);
+    expect(groupNames(html)).toEqual(['This Diagram', 'Built-In']);
     expect(textOf(element(html, 'palette-library-note'))).toBe(
-      'The Builder could not load the template library.',
+      'Could not load the template library.',
     );
 
     const retry = element(html, 'palette-library-retry');
@@ -909,7 +907,7 @@ describe('the palette’s library', () => {
       'aria-disabled="true"',
     );
     expect(textOf(element(again.html, 'palette-library-note'))).toBe(
-      'The Builder could not load the template library.',
+      'Could not load the template library.',
     );
   });
 
@@ -920,7 +918,7 @@ describe('the palette’s library', () => {
 
     expect(html).toContain('palette-templates-builtin');
     expect(textOf(element(html, 'palette-library-note'))).toBe(
-      'The Builder cannot read the template library. A newer version of phenix may have saved it.',
+      'Could not read the template library. A newer version of phēnix may have saved it.',
     );
     expect(html).not.toContain('palette-library-retry');
   });
@@ -1067,10 +1065,10 @@ describe('the notice of the diagram’s templates in the Inspector', () => {
       'aria-labelledby="inspector-template-links-title"',
     );
     expect(textOf(section.match(/<h3[^>]*>[\s\S]*?<\/h3>/)[0])).toBe(
-      'Template updates',
+      'Template Updates',
     );
     expect(textOf(element(section, 'inspector-template-links-summary'))).toBe(
-      'The library has a newer version of 2 templates in this diagram. Devices made from these templates do not change.',
+      'The library has a newer version of 2 templates in this diagram. Devices made from these templates are not changed.',
     );
 
     const [plc, hmi] = ids(section);
@@ -1100,7 +1098,7 @@ describe('the notice of the diagram’s templates in the Inspector', () => {
     const [plc, hmi] = ids(section);
 
     expect(textOf(element(section, 'inspector-template-links-summary'))).toBe(
-      'The library has a newer version of 1 template in this diagram. 1 template is no longer in the library or on the server. Devices made from these templates do not change.',
+      'The library has a newer version of 1 template in this diagram. 1 template is no longer in the library or on the server. Devices made from these templates are not changed.',
     );
     expect(
       textOf(element(section, `inspector-template-link-text-${plc}`)),
@@ -1125,13 +1123,13 @@ describe('the template editor on a template of the library', () => {
   const saveText = (html) => textOf(element(html, 'template-save'));
   const titleOf = (html) => textOf(html.match(/<h2[^>]*>[\s\S]*?<\/h2>/)[0]);
 
-  test('a new one: New library template, and Save to library', async () => {
+  test('a new one: New Library Template, and Save to library', async () => {
     const { html } = await render(TemplateDialog, {
       mode: 'library-new',
       template: blankTemplate(),
     });
 
-    expect(titleOf(html)).toBe('New library template');
+    expect(titleOf(html)).toBe('New Library Template');
     expect(saveText(html)).toBe('Save to library');
     expect(element(html, 'template-save')).not.toContain('aria-disabled');
     // The Inspector's own form, as for a template of a diagram.
@@ -1160,7 +1158,7 @@ describe('the template editor on a template of the library', () => {
       },
     );
 
-    expect(titleOf(html)).toBe('Edit template PLC');
+    expect(titleOf(html)).toBe('Edit Template PLC');
     expect(saveText(html)).toBe('Save');
     expect(element(html, 'template-name')).toContain('value="PLC"');
     expect(element(html, 'template-description')).toContain(
@@ -1214,7 +1212,7 @@ describe('the library commands', () => {
 
     expect(command).toMatchObject({
       title: 'Open Node Templates library',
-      group: 'Go to',
+      group: 'Go To',
       keywords: ['template', 'library', 'collection'],
     });
     expect(command.keys).toBeUndefined();
@@ -1302,7 +1300,7 @@ describe('the library commands', () => {
       choices.slice(0, 4).map((choice) => [choice.title, choice.detail]),
     ).toEqual([
       ['Device', 'A virtual machine, container or external device'],
-      ['HMI', 'Other library templates · hmi.qc2'],
+      ['HMI', 'Other Library Templates · hmi.qc2'],
       ['PLC', 'Plant · plc.qc2'],
       ['FW', 'Server: Edge · no image'],
     ]);
@@ -1340,7 +1338,7 @@ describe('a read-only template in the editor', () => {
       `Template ${BUILTIN_TEMPLATES[2].name}`,
     );
     expect(textOf(element(html, 'template-origin'))).toBe(
-      'A built-in template, which is read only',
+      'A built-in template, which is read-only.',
     );
     expect(html).toContain('aria-describedby="template-origin"');
 
@@ -1365,7 +1363,7 @@ describe('a read-only template in the editor', () => {
     );
 
     expect(textOf(element(html, 'template-origin'))).toBe(
-      'Read from a template file on the phenix server',
+      'Read from a template file on the phēnix server.',
     );
     // The node fields are locked.
     expect(html).toMatch(/value="fw"[^>]*readonly|readonly[^>]*value="fw"/);
@@ -1379,7 +1377,7 @@ describe('a read-only template in the editor', () => {
     const { html } = await view(own);
 
     expect(textOf(element(html, 'template-origin'))).toBe(
-      'A template of the library.',
+      'A library template.',
     );
     expect(html).toContain('aria-describedby="template-origin"');
     expect(element(html, 'template-name')).toContain('readonly');

@@ -203,7 +203,7 @@ export function singleKeyHint(platform = currentPlatform()) {
   const mod = platform === 'mac' ? '⌘' : 'Ctrl';
 
   return labels.length
-    ? `${listOf(labels)} work alone, without ${mod}. Set the switch to off if speech input or your screen reader might press them accidentally.`
+    ? `${listOf(labels)} work alone, without ${mod}. Turn them off if speech input or your screen reader might press them accidentally.`
     : 'No shortcut is a single key now.';
 }
 
@@ -216,7 +216,7 @@ function systemKeyReason(spec, platform) {
   const parts = parseKey(spec);
 
   return parts?.meta && platform !== 'mac'
-    ? `Builder does not use ${keyLabel(spec, platform)}: Windows and Linux reserve most shortcuts with the Windows key.`
+    ? `${keyLabel(spec, platform)} cannot be a shortcut: Windows and Linux reserve most shortcuts with the Windows key.`
     : '';
 }
 
@@ -236,7 +236,7 @@ function typedKeyReason(command, spec, platform) {
 
   const mods = platform === 'mac' ? '⌘ or ⌃' : 'Ctrl or Alt';
 
-  return `${keyLabel(spec, platform)} types a character in text fields. ${commandName(command)} also works in text fields. For this reason, its shortcut needs ${mods}.`;
+  return `${keyLabel(spec, platform)} types a character in text fields, and ${commandName(command)} works there too, so the shortcut needs ${mods}.`;
 }
 
 // What giving a command a key would do. `status` is 'refused' (`reason` says
@@ -447,7 +447,7 @@ export function recorderMessage(verdict, name, platform = currentPlatform()) {
 
   if (verdict.inactive && verdict.status !== 'refused') {
     parts.push({
-      text: ' Single-key shortcuts are off. It works only when they are on.',
+      text: ' It will not work while single-key shortcuts are off.',
     });
   }
 

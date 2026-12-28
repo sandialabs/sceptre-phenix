@@ -81,7 +81,7 @@ function textById(html, id) {
   return textOf(found[1]);
 }
 
-describe('the "Included topologies" choice', () => {
+describe('the "Included Topologies" choice', () => {
   test('is offered only for a topology that includes some', () => {
     expect(optionsFor({ name: 'site' }).options.showIncludes).toBe(true);
     expect(optionsFor({ name: 'old-site' }).options.showIncludes).toBe(true);
@@ -177,7 +177,7 @@ describe('"Create a new topology as a copy"', () => {
   });
 });
 
-describe('"New topology name"', () => {
+describe('"New Topology Name"', () => {
   test('is asked for only with a copy or a combined topology', () => {
     const { options } = optionsFor({ name: 'site' });
 
@@ -431,7 +431,7 @@ describe('the dialog as it opens', () => {
     const group = tag(html, 'data-testid="import-includes"');
 
     expect(group).toMatch(/^<fieldset/);
-    expect(html).toMatch(/<legend[^>]*>Included topologies<\/legend>/);
+    expect(html).toMatch(/<legend[^>]*>Included Topologies<\/legend>/);
     expect(textById(html, 'import-includes-hint')).toBe(
       'water includes 3 other topologies.',
     );
@@ -454,7 +454,7 @@ describe('the dialog as it opens', () => {
       'aria-describedby="import-includes-hint import-combine-hint"',
     );
     expect(html).toMatch(
-      /data-testid="import-keep"[^>]*>\s*Keep included nodes read only\s*</,
+      /data-testid="import-keep"[^>]*>\s*Keep included nodes read-only\s*</,
     );
     expect(html).toMatch(
       /data-testid="import-combine"[^>]*>\s*Combine into one new topology\s*</,
@@ -475,7 +475,7 @@ describe('the dialog as it opens', () => {
       /data-testid="import-copy"[^>]*>\s*Create a new topology as a copy\s*</,
     );
     expect(textById(html, 'import-copy-hint')).toBe(
-      'The draft is not linked to water. Publishing creates a new topology and leaves water as it is.',
+      'Publishing creates a new topology and leaves water as it is.',
     );
 
     // No name is asked for until one of the two is chosen.
@@ -515,7 +515,7 @@ describe('the dialog as it opens', () => {
     );
     expect(tag(html, 'value="old"')).toContain('selected');
     expect(textById(html, 'import-legacy-hint')).toBe(
-      'This topology has a legacy Builder diagram. Its layout is converted. Publishing the draft to this topology replaces the legacy diagram.',
+      'This topology has a legacy Builder diagram. Import converts its layout. Publishing the draft to this topology replaces the legacy diagram.',
     );
     // It has no includes: the copy box is the only option.
     expect(html).not.toContain('import-includes');
@@ -529,13 +529,13 @@ describe('the dialog as it opens', () => {
     expect(html).not.toContain('import-combine');
     expect(html).toContain('data-testid="import-copy"');
     expect(textById(html, 'import-copy-hint')).toBe(
-      'The draft is not linked to plain. Publishing creates a new topology and leaves plain as it is.',
+      'Publishing creates a new topology and leaves plain as it is.',
     );
   });
 
   test('the sentence for a topology that is no longer offered names it', () => {
     expect(notAvailable('water')).toBe(
-      'Topology water is not available to import. It does not exist, or you do not have permission to read it.',
+      'Topology water is not available to import. It does not exist, or your role cannot read it.',
     );
   });
 });

@@ -353,7 +353,7 @@ export function createDraftStore(options = {}) {
   // kept on this device.
   const writing = async () => {
     if (born !== generation) {
-      throw new Error('The drafts on this device were cleared.');
+      throw new Error('The drafts in this browser were cleared.');
     }
 
     const database = await db();

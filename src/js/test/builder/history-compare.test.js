@@ -165,7 +165,7 @@ describe('comparing two snapshots in Draft History', () => {
       compare.attributes('aria-describedby'),
     );
 
-    expect(hint.textContent).toMatch(/^\s*Tick two snapshots/);
+    expect(hint.textContent).toMatch(/^\s*Select two snapshots/);
 
     await press(box('s1'), compare);
     expect(disabled(compare)).toBe('true');
@@ -239,7 +239,7 @@ describe('comparing two snapshots in Draft History', () => {
       throw Object.assign(new Error('gone'), {
         response: {
           status: 404,
-          data: { message: 'phenix cannot find snapshot' },
+          data: { message: 'snapshot not found' },
         },
       });
     });

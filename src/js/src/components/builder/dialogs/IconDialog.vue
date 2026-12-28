@@ -1,16 +1,15 @@
-<!-- Custom icons: the server's icon library and the diagram's icon copies. Use
+<!-- Custom Icons: the server's icon library and the diagram's icon copies. Use
      gives the Icon field the chosen name (the `use` event). -->
 <template>
   <builder-dialog
-    title="Custom icons"
+    title="Custom Icons"
     title-id="icon-dialog-title"
     class="builder-icons"
     data-testid="icon-dialog"
     @close="$emit('close')">
     <p class="builder-hint builder-icons__intro">
-      An icon is a small image that every user of this server can use. A node
-      draws it at its icon size: 16, 24 or 32 pixels. PNG, JPEG, GIF, WebP and
-      SVG files are converted to a PNG of at most 96 by 96 pixels.
+      Uploaded icons are shared with every user of this server. A PNG, JPEG,
+      GIF, WebP or SVG file is converted to a PNG of at most 96 by 96 pixels.
     </p>
 
     <!-- Upload icon…, its file chooser and the form that names the new
@@ -40,15 +39,15 @@
 
     <template v-if="diagram.length">
       <h3 class="builder-icons__heading">
-        In this diagram ({{ diagram.length }})
+        In This Diagram ({{ diagram.length }})
       </h3>
       <p class="builder-hint">
-        The diagram carries these copies from the file it was uploaded from.
+        These copies came with the file that this diagram was uploaded from.
       </p>
       <builder-bulk-bar
         v-if="copies.total"
         id="icons-diagram"
-        label="In this diagram"
+        label="In This Diagram"
         :count="copies.count"
         :total="copies.total"
         :state="copies.state"
@@ -139,7 +138,7 @@
     </template>
 
     <h3 class="builder-icons__heading" data-testid="icon-library-heading">
-      Server icons ({{ library.state.icons.length }})
+      Server Icons ({{ library.state.icons.length }})
     </h3>
     <p v-if="usage" class="builder-hint" data-testid="icon-usage">
       {{ usage }}
@@ -155,7 +154,7 @@
         Rename {{ renaming.name }}
       </h3>
       <span class="builder-icons__field">
-        <label for="icon-rename-name">New name</label>
+        <label for="icon-rename-name">New Name</label>
         <input
           id="icon-rename-name"
           ref="renameName"
@@ -176,9 +175,8 @@
           @input.stop
           @change.stop />
         <span id="icon-rename-hint" class="builder-hint">
-          The old name, {{ renaming.name }}, keeps working as another name of
-          this icon, so diagrams and templates that use it keep showing it.
-          {{ ICON_NAME_HINT }}
+          The old name, {{ renaming.name }}, still works, so diagrams and
+          templates that use it keep the icon. {{ ICON_NAME_HINT }}
         </span>
       </span>
       <div class="builder-icons__buttons">
@@ -226,7 +224,7 @@
     </p>
     <template v-else>
       <div class="builder-icons__filter">
-        <label for="icon-filter">Filter icons</label>
+        <label for="icon-filter">Filter Icons</label>
         <input
           id="icon-filter"
           v-model="filterText"
@@ -560,7 +558,7 @@
       renameOpener = null;
       filterText.value = '';
       status.set(
-        `Renamed ${icon.name} to ${renamed?.name || name}. ${icon.name} keeps working as another name of it.`,
+        `Renamed ${icon.name} to ${renamed?.name || name}. ${icon.name} still works as another name.`,
       );
       await focusRow('icon-library-list', renamed?.name || name, 'icon-rename');
     } catch (caught) {

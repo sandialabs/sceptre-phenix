@@ -586,12 +586,12 @@ func TestBuilderGenerateResolvesIncludes(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		`the Builder could not read included topology "secret": you do not have permission to read it. ` +
+		`could not read included topology "secret": your role cannot read it. ` +
 			"The diagram does not show its nodes",
-		`the Builder could not read included topology "../outside.yml": ` +
-			`the Builder reads included topologies from the config store only, not from files. ` +
+		`could not read included topology "../outside.yml": ` +
+			`included topologies are read from the config store only, not from files. ` +
 			"The diagram does not show its nodes",
-		"The Builder added 1 node from included topology visible (1 node).",
+		"added 1 node from included topology visible (1 node).",
 	} {
 		if !slices.ContainsFunc(response.Warnings, func(warning string) bool { return strings.HasPrefix(warning, want) }) {
 			t.Errorf("generating Topology/root: warnings = %q, want one starting with %q", response.Warnings, want)
@@ -763,17 +763,17 @@ func TestBuilderGenerateRequests(t *testing.T) {
 		{
 			name:   "a scenario file is refused for its kind, not for a name",
 			body:   `{"content":"apiVersion: phenix.sandia.gov/v2\nkind: Scenario\nmetadata:\n  name: a b\n","copy":true}`,
-			status: http.StatusUnprocessableEntity, message: "the Builder cannot open Scenario configs",
+			status: http.StatusUnprocessableEntity, message: "cannot open Scenario configs",
 		},
 		{
 			name:   "an image file",
 			body:   `{"content":"apiVersion: phenix.sandia.gov/v1\nkind: Image\nmetadata:\n  name: img\n"}`,
-			status: http.StatusUnprocessableEntity, message: "the Builder cannot open Image configs",
+			status: http.StatusUnprocessableEntity, message: "cannot open Image configs",
 		},
 		{
 			name:   "a topology file at another version",
 			body:   `{"content":"apiVersion: phenix.sandia.gov/v0\nkind: Topology\nmetadata:\n  name: lab\nspec:\n  nodes: []\n"}`,
-			status: http.StatusUnprocessableEntity, message: "the Builder cannot open Topology configs at version v0",
+			status: http.StatusUnprocessableEntity, message: "cannot open Topology configs at version v0",
 		},
 		{
 			name:   "an experiment file no document can be made from",
@@ -994,14 +994,14 @@ func TestBuilderGenerateCombine(t *testing.T) {
 	}
 
 	wantWarnings := []string{
-		`the Builder could not read included topology "secret": you do not have permission to read it. ` +
+		`could not read included topology "secret": your role cannot read it. ` +
 			"The diagram does not show its nodes",
-		`the Builder could not read included topology "../outside.yml": ` +
-			`the Builder reads included topologies from the config store only, not from files. ` +
+		`could not read included topology "../outside.yml": ` +
+			`included topologies are read from the config store only, not from files. ` +
 			"The diagram does not show its nodes",
-		"The Builder copied 1 node from included topology visible (1 node). They are ordinary nodes of this diagram now: " +
+		"copied 1 node from included topology visible (1 node). They are now ordinary nodes of this diagram: " +
 			"changes here do not reach that topology, and later changes there do not reach this diagram.",
-		"The Builder did not combine included topologies secret and ../outside.yml. They stay in includeTopologies, " +
+		"Included topologies secret and ../outside.yml were not combined. They stay in includeTopologies, " +
 			"and publishing keeps the references.",
 	}
 	if diff := cmp.Diff(wantWarnings, response.Warnings); diff != "" {
@@ -1149,8 +1149,8 @@ func TestBuilderGenerateLegacyTopologyChoices(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"The Builder copied 1 node from included topology shared (1 node).",
-		"The Builder did not combine included topology gone. It stays in includeTopologies, and publishing keeps the reference.",
+		"copied 1 node from included topology shared (1 node).",
+		"Included topology gone was not combined. It stays in includeTopologies, and publishing keeps the reference.",
 		legacyDecorations,
 	} {
 		if !slices.ContainsFunc(combined.Source.Warnings, func(warning string) bool { return strings.Contains(warning, want) }) {
@@ -1542,7 +1542,7 @@ func TestBuilderDeleteDocumentWarnsWithConfigHook(t *testing.T) {
 		ifMatch: harness.documentTag(documents[1].ID),
 	}, http.StatusNoContent, nil)
 
-	const warning = `199 phenix "delete published topology succeeded, but phenix could not remove the superseded content"`
+	const warning = `199 phenix "delete published topology succeeded, but the server could not remove the superseded content"`
 
 	if got := recorder.Header().Get("Warning"); got != warning {
 		t.Errorf("DELETE /builder/documents/%s: Warning = %q, want %q", documents[1].ID, got, warning)

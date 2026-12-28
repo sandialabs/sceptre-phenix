@@ -426,13 +426,13 @@ topology, the path and the reason.
 
 | Message | Status | Why |
 |---|---|---|
-| "Builder file … is outside /phenix, the directory phenix reads Builder files from." | 422 | The path isn't below the base directory, or it's below the mount directory |
-| "Builder file … does not exist on this phenix server." | 404 | No file is at the path, or a part of the path is a file |
-| "phenix cannot read Builder file …." | 422 | phēnix has no read permission, a symbolic link isn't allowed, or the read failed |
+| "Builder file … is outside /phenix, the directory that phēnix reads Builder files from." | 422 | The path isn't below the base directory, or it's below the mount directory |
+| "Builder file … does not exist on this server." | 404 | No file is at the path, or a part of the path is a file |
+| "Could not read Builder file …." | 422 | phēnix has no read permission, a symbolic link isn't allowed, or the read failed |
 | "Builder file … is not a regular file." | 422 | The path is a directory, a device or a pipe |
 | "Builder file … is larger than 5 MiB." | 413 | The file is too large |
-| "Builder file … is not a valid Builder document. Upload it in the Builder to see why." | 422 | `Upload` shows the problem (see [Uploading a Builder document](import-upload-download.md#uploading-a-builder-document)) |
-| "Builder file … does not match the digest topology pump-station records for it." | 422 | The file holds a document with a different `digest` |
+| "Builder file … is not a valid Builder document. Upload it in Builder to see why." | 422 | `Upload` shows the problem (see [Uploading a Builder document](import-upload-download.md#uploading-a-builder-document)) |
+| "Builder file … does not match the digest that topology pump-station records for it." | 422 | The file holds a document with a different `digest` |
 
 ### Editing and Publishing
 
@@ -572,7 +572,7 @@ jq '{name: .document.metadata.name, source: .source.fullName, warnings}' generat
   "name": "riverside-water",
   "source": "Topology/riverside-water",
   "warnings": [
-    "The Builder added 2 nodes from included topology corp-services (2 nodes). The diagram shows them read only. Edit them in their own topology. Publishing keeps includeTopologies and does not copy them."
+    "added 2 nodes from included topology corp-services (2 nodes). The diagram shows them read-only: edit them in their own topology. Publishing keeps includeTopologies and does not copy them."
   ]
 }
 ```
@@ -587,7 +587,7 @@ jq '{title: .document.metadata.name, sourceToken: .source.fullName, document}' g
 jq '{id, createdBy, title, etag}' created.json
 ```
 
-To keep the name of an uploaded file (the Inspector's `Source file`), send
+To keep the name of an uploaded file (the Inspector's `Source File`), send
 `sourceFile` beside `document`: a plain file name of at most 255 bytes,
 with no `/` or `\`. The answers to creating and saving a draft have no
 document; they give `createdBy`, `createdAt`, `updatedBy` and `updatedAt`

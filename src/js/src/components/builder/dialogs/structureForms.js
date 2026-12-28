@@ -131,7 +131,7 @@ export function useConnectForm(store) {
     const kinds = (fields) => fields.map((field) => field.kind).join(' and a ');
 
     return [
-      choose.length ? `Choose a ${kinds(choose)}.` : '',
+      choose.length ? `Select a ${kinds(choose)}.` : '',
       add.length ? `Add a ${kinds(add)} to the diagram first.` : '',
     ]
       .filter(Boolean)
@@ -215,7 +215,7 @@ export function useConnectForm(store) {
     );
 
     if (!result?.edge) {
-      showError({ refusal: result?.error || 'Not connected.' });
+      showError({ refusal: result?.error || 'Could not add the connection.' });
 
       return { done: false, focus: '' };
     }
@@ -322,7 +322,7 @@ export function useRegroupForm(store) {
     if (!node) {
       showError(
         movable.value.length
-          ? 'Choose a node.'
+          ? 'Select a node.'
           : 'Add a node to the diagram first.',
         true,
       );
@@ -337,17 +337,15 @@ export function useRegroupForm(store) {
 
       showError(
         group
-          ? `${nodeLabel(node)} is in ${nodeLabel(group)} already.`
-          : `${nodeLabel(node)} is in no group already.`,
+          ? `${nodeLabel(node)} is already in ${nodeLabel(group)}.`
+          : `${nodeLabel(node)} is not in a group.`,
       );
 
       return { done: false, focus: '' };
     }
 
     if (!store.setParent(node.id, groupId || null, { announce: false })) {
-      showError(
-        store.editRefusal || `The Builder did not move ${nodeLabel(node)}.`,
-      );
+      showError(store.editRefusal || `Could not move ${nodeLabel(node)}.`);
 
       return { done: false, focus: '' };
     }

@@ -418,7 +418,7 @@ func TestBuilderIconLibraryIsBounded(t *testing.T) {
 			builderIconsRoute, recorder.Code, http.StatusUnprocessableEntity, recorder.Body)
 	}
 
-	const message = "icon library is full: it holds at most 2000 icons"
+	const message = "the icon library can have at most 2000 icons"
 
 	if got := builderRefusal(t, recorder).Message; got != message {
 		t.Errorf("POST %s (the 2001st icon): message = %q, want %q", builderIconsRoute, got, message)
@@ -627,7 +627,7 @@ func TestBuilderIconRenameAliasLimit(t *testing.T) {
 	}
 
 	want := "icon plc-16 already has 16 old names, the most an icon keeps. Upload the image under the new name instead. " +
-		"Deleting the icon also deletes its old names. Diagrams that use these names then stop showing the icon"
+		"If you delete the icon, diagrams that use its old names stop showing it"
 	if got := builderRefusal(t, recorder).Message; got != want {
 		t.Errorf("PUT %s/plc-16: message = %q, want %q", builderIconsRoute, got, want)
 	}
@@ -658,8 +658,8 @@ func TestBuilderIconNotFound(t *testing.T) {
 					t.Errorf("%s %s: status = %d, want %d: %s", method, icon, recorder.Code, http.StatusNotFound, recorder.Body)
 				}
 
-				if got := builderRefusal(t, recorder).Message; got != "phenix cannot find the icon" {
-					t.Errorf("%s %s: message = %q, want %q", method, icon, got, "phenix cannot find the icon")
+				if got := builderRefusal(t, recorder).Message; got != "icon not found" {
+					t.Errorf("%s %s: message = %q, want %q", method, icon, got, "icon not found")
 				}
 
 				// The answer never repeats the path.
@@ -907,7 +907,7 @@ func TestBuilderIconErrorStatus(t *testing.T) {
 		},
 		{
 			name: "an icon nobody has", err: fmt.Errorf("get: %w", bapi.ErrNotFound),
-			status: http.StatusNotFound, message: "phenix cannot find the icon",
+			status: http.StatusNotFound, message: "icon not found",
 		},
 		{
 			name: "a change during the request", err: fmt.Errorf("rename: %w", bapi.ErrConflict),

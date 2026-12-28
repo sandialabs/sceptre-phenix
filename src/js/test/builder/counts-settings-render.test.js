@@ -1,5 +1,5 @@
 // The header's counts, resource totals and checks button, the Settings dialog
-// and the Auto-group by name pattern dialog, rendered on the server. e2e
+// and the Auto-Group by Name Pattern dialog, rendered on the server. e2e
 // presses them.
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -212,11 +212,11 @@ describe('the Settings dialog', () => {
     resetSettings(null);
   });
 
-  test('names the layout setting Default layout', async () => {
+  test('names the layout setting Default Layout', async () => {
     const html = await render(BuilderSettings);
 
     expect(html).toMatch(
-      /<label for="settings-layout"[^>]*>\s*Default layout\s*<\/label>/,
+      /<label for="settings-layout"[^>]*>\s*Default Layout\s*<\/label>/,
     );
     expect(html).not.toContain('Layout for drafts without one');
   });
@@ -283,10 +283,10 @@ describe('the Settings dialog', () => {
     },
   );
 
-  test('offers Node icon size: Off, Small, Medium or Large, Off until another is chosen', async () => {
+  test('offers Node Icon Size: Off, Small, Medium or Large, Off until another is chosen', async () => {
     const html = await render(BuilderSettings);
     const [, group] = html.match(
-      /<legend[^>]*>Node icon size<\/legend>([\s\S]*?)<\/fieldset>/,
+      /<legend[^>]*>Node Icon Size<\/legend>([\s\S]*?)<\/fieldset>/,
     );
     const radios = [...group.matchAll(/<input\b[^>]*type="radio"[^>]*>/g)].map(
       ([tag]) => tag,
@@ -324,7 +324,7 @@ describe('the Settings dialog', () => {
   test('offers 100%, a fit, and a custom percentage for the zoom a diagram opens with', async () => {
     const html = await render(BuilderSettings);
     const [, group] = html.match(
-      /<legend[^>]*>Zoom when a diagram opens<\/legend>([\s\S]*?)<\/fieldset>/,
+      /<legend[^>]*>Zoom When a Diagram Opens<\/legend>([\s\S]*?)<\/fieldset>/,
     );
     const radios = [...group.matchAll(/<input\b[^>]*type="radio"[^>]*>/g)].map(
       ([tag]) => tag,
@@ -404,7 +404,7 @@ describe('the Settings dialog', () => {
   });
 });
 
-describe('the Auto-group by name pattern dialog', () => {
+describe('the Auto-Group by Name Pattern dialog', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -414,10 +414,10 @@ describe('the Auto-group by name pattern dialog', () => {
     const field = tagOf(html, 'group-pattern-field');
 
     expect(html).toMatch(
-      /<h2 id="group-pattern-dialog-title"[^>]*>Auto-group by name pattern<\/h2>/,
+      /<h2 id="group-pattern-dialog-title"[^>]*>Auto-Group by Name Pattern<\/h2>/,
     );
     expect(html).toMatch(
-      /<label for="group-pattern"[^>]*>Name pattern<\/label>/,
+      /<label for="group-pattern"[^>]*>Name Pattern<\/label>/,
     );
     expect(attribute(field, 'id')).toBe('group-pattern');
     expect(attribute(field, 'type')).toBe('text');

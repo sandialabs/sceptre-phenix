@@ -90,10 +90,10 @@ func doNotBoot(spec map[string]any) bool {
 // osPhrase names a node's os_type in a message.
 func osPhrase(osType string) string {
 	if osType == "" {
-		return "The device has no os_type"
+		return "no os_type"
 	}
 
-	return fmt.Sprintf("The os_type of the device is %q", osType)
+	return fmt.Sprintf("os_type %q", osType)
 }
 
 // interfacesPhrase names interfaces in a message by their labels (see
@@ -204,22 +204,20 @@ func deviceSetupWarnings(node *Node, index int) []Issue {
 		switch routing := isRoutingType(deviceType); {
 		case routing && lower == osTypeLinux:
 			osIssue(CodeDeviceRouterOSUnsupported, fmt.Sprintf(
-				"device %q is a %s with os_type %q. phenix configures this os_type as vyatta, "+
-					"but phenix deprecated it for routers. "+
+				"device %q is a %s with os_type %q, which phēnix configures as vyatta but deprecates for routers. "+
 					"Set hardware.os_type to vyatta, vyos or minirouter",
 				hostname, deviceType, osType,
 			))
 		case routing && !slices.Contains(routerOSTypes, lower):
 			osIssue(CodeDeviceRouterOSUnsupported, fmt.Sprintf(
-				"device %q is a %s, but phenix configures a router only when its os_type is vyatta, vyos or minirouter. "+
-					"%s. Thus phenix does not configure its routing or firewall. "+
+				"device %q is a %s with %s, so phēnix does not configure its routing or firewall. "+
 					"Set hardware.os_type to vyatta, vyos or minirouter",
 				hostname, deviceType, osPhrase(osType),
 			))
 		case !routing && osType != "" && !slices.Contains(startupOSTypes, lower) && len(static) > 0:
 			osIssue(CodeDeviceInterfacesUnset, fmt.Sprintf(
-				"device %q has os_type %q, for which phenix writes no interface configuration. Thus phenix gives its "+
-					"static %s no address. Set hardware.os_type to linux, rhel, centos or windows, "+
+				"device %q has os_type %q, so phēnix writes no interface configuration and gives its static %s "+
+					"no address. Set hardware.os_type to linux, rhel, centos or windows, "+
 					"or set the addresses in its image",
 				hostname, osType, interfacesPhrase(static),
 			))
@@ -227,9 +225,9 @@ func deviceSetupWarnings(node *Node, index int) []Issue {
 
 		if osType != osTypeLinux && len(serial) > 0 {
 			osIssue(CodeDeviceSerialUnset, fmt.Sprintf(
-				"device %q has serial %s, but phenix configures serial interfaces only on a device whose os_type is "+
-					"exactly %q. %s. Set hardware.os_type to linux",
-				hostname, interfacesPhrase(serial), osTypeLinux, osPhrase(osType),
+				"device %q has serial %s and %s, but phēnix configures serial interfaces only when os_type is "+
+					"exactly %q. Set hardware.os_type to linux",
+				hostname, interfacesPhrase(serial), osPhrase(osType), osTypeLinux,
 			))
 		}
 	}
@@ -262,7 +260,7 @@ func injectionsWarning(node *Node, index int) (Issue, bool) {
 
 	if snapshot, ok := specMap(spec, specGeneral)["snapshot"].(bool); ok && !snapshot {
 		return fieldIssue(CodeDeviceInjectionsUnapplied, node, index, "spec.general.snapshot", fmt.Sprintf(
-			"device %q has %s, but its general.snapshot is false. Thus phenix neither injects nor deletes its files. "+
+			"device %q has %s, but its general.snapshot is false, so phēnix neither injects nor deletes its files. "+
 				"Set general.snapshot to true",
 			node.Device.Hostname, files,
 		)), true
@@ -279,8 +277,8 @@ func injectionsWarning(node *Node, index int) (Issue, bool) {
 	}
 
 	return fieldIssue(CodeDeviceInjectionsUnapplied, node, index, "spec.hardware.drives.0.inject_partition", fmt.Sprintf(
-		"device %q has %s, but the inject_partition of its first drive is 0. Thus phenix neither injects nor deletes "+
-			"its files. Set hardware.drives[0].inject_partition to the partition that holds the file system",
+		"device %q has %s, but the inject_partition of its first drive is 0, so phēnix neither injects nor deletes "+
+			"its files. Set hardware.drives[0].inject_partition to the partition that contains the file system",
 		node.Device.Hostname, files,
 	)), true
 }
@@ -333,9 +331,8 @@ func ospfError(node *Node, index int) (Issue, bool) {
 
 		return fieldIssue(CodeDeviceOSPFMissing, node, index, fmt.Sprintf("spec.network.interfaces.%d.proto", k),
 			fmt.Sprintf(
-				"interface %s of %q has proto ospf, but the device has no network.ospf. Thus phenix cannot write its "+
-					"router configuration. Thus the experiment fails to start. Add network.ospf to the device, "+
-					"or set the proto of the interface to static",
+				"interface %s of %q has proto ospf, but the device has no network.ospf, so the experiment will not start. "+
+					"Add network.ospf, or set the proto of the interface to static",
 				router.labels[k], node.Device.Hostname,
 			)), true
 	}
@@ -409,8 +406,8 @@ func ospfWarnings(node *Node, index int) []Issue {
 	if ospf == nil {
 		for _, k := range indexes {
 			outside(k, fmt.Sprintf(
-				"interface %s of %q has proto ospf, but the device has no network.ospf. Thus the interface is in no "+
-					"OSPF area. Add network.ospf with an area network that holds the address of the interface",
+				"interface %s of %q has proto ospf, but the device has no network.ospf, so the interface is in no "+
+					"OSPF area. Add network.ospf with an area network that contains the address of the interface",
 				router.labels[k], hostname,
 			))
 		}
@@ -420,8 +417,8 @@ func ospfWarnings(node *Node, index int) []Issue {
 
 	if len(indexes) == 0 {
 		return []Issue{fieldIssue(CodeDeviceOSPFUnused, node, index, "spec.network.ospf", fmt.Sprintf(
-			"device %q has network.ospf, but none of its interfaces has proto ospf. Thus minirouter runs OSPF on no "+
-				"interface. Set the proto of the interfaces that must run OSPF to ospf, or remove network.ospf",
+			"device %q has network.ospf, but none of its interfaces has proto ospf, so minirouter does not run OSPF. "+
+				"Set the proto of the interfaces that must run OSPF to ospf, or remove network.ospf",
 			hostname,
 		))}
 	}
@@ -445,9 +442,9 @@ func ospfWarnings(node *Node, index int) []Issue {
 
 		if !held {
 			outside(k, fmt.Sprintf(
-				"IP address %s of interface %s of %q is in no area network of its network.ospf. Thus the interface "+
-					"is in no OSPF area. Add an area network that holds the address",
-				address, router.labels[k], hostname,
+				"interface %s of %q has IP address %s, which is in no area network of network.ospf, so the "+
+					"interface is in no OSPF area. Add an area network that contains the address",
+				router.labels[k], hostname, address,
 			))
 		}
 	}
@@ -460,8 +457,8 @@ func ospfWarnings(node *Node, index int) []Issue {
 		warnings = append(warnings, fieldIssue(CodeDeviceOSPFNetworkUnused, node, index,
 			fmt.Sprintf("spec.network.ospf.areas.%d.area_networks.%d.network", network.area, network.index),
 			fmt.Sprintf(
-				"OSPF area network %s of %q holds the address of no interface with proto ospf. Thus minirouter does "+
-					"not advertise the area network. Give an ospf interface of the device an address in the area network, "+
+				"OSPF area network %s of %q contains the address of no interface with proto ospf, so minirouter does "+
+					"not advertise it. Give an ospf interface of the device an address in that network, "+
 					"or remove the area network",
 				network.text, hostname,
 			)))
@@ -501,7 +498,7 @@ func annotationWarnings(node *Node, index int) []Issue {
 	if value, ok := annotations[annotationDefaultApps]; ok {
 		if _, isBool := value.(bool); !isBool {
 			warn(CodeDeviceDefaultAppsInvalid, annotationDefaultApps, fmt.Sprintf(
-				"the phenix/default-apps annotation of %q is not true or false. Thus phenix runs its default apps on "+
+				"the phenix/default-apps annotation of %q is not true or false, so phēnix runs its default apps on "+
 					"the device. To disable them, set the annotation to false, not the text \"false\"",
 				hostname,
 			))
@@ -511,8 +508,8 @@ func annotationWarnings(node *Node, index int) []Issue {
 	if value, ok := annotations[annotationSetHostname]; ok {
 		if _, isBool := value.(bool); !isBool {
 			warn(CodeDeviceSetHostnameInvalid, annotationSetHostname, fmt.Sprintf(
-				"the phenix/startup-set-hostname annotation of %q is not true or false. Thus phenix sets the device's "+
-					"hostname. To skip setting it, set the annotation to false, not the text \"false\"",
+				"the phenix/startup-set-hostname annotation of %q is not true or false, so phēnix sets the hostname "+
+					"of the device. To skip that, set the annotation to false, not the text \"false\"",
 				hostname,
 			))
 		}
@@ -529,7 +526,7 @@ func enableSSHProblem(node *Node, value any) string {
 
 	text, ok := value.(string)
 	if !ok {
-		return fmt.Sprintf("the vrouter/enable-ssh annotation of %q is not text. Thus phenix does not enable SSH. %s",
+		return fmt.Sprintf("the vrouter/enable-ssh annotation of %q is not text, so phēnix does not enable SSH. %s",
 			hostname, fix)
 	}
 
@@ -541,11 +538,11 @@ func enableSSHProblem(node *Node, value any) string {
 
 	switch k := interfaceByName(ifaces, text); {
 	case k < 0:
-		return fmt.Sprintf("the vrouter/enable-ssh annotation of %q is %q, which is neither an IP address nor the "+
-			"name of an interface of the device. Thus phenix does not enable SSH. %s", hostname, text, fix)
+		return fmt.Sprintf("the vrouter/enable-ssh annotation of %q is %q, so phēnix does not enable SSH. %s",
+			hostname, text, fix)
 	case interfaceAddress(ifaces[k]) == "":
-		return fmt.Sprintf("the vrouter/enable-ssh annotation of %q names interface %s, which has no IP address. "+
-			"Thus phenix does not enable SSH. Give the interface an address, or name another interface",
+		return fmt.Sprintf("the vrouter/enable-ssh annotation of %q names interface %s, which has no IP address, "+
+			"so phēnix does not enable SSH. Give the interface an address, or name another interface",
 			hostname, interfaceLabels(ifaces)[k])
 	}
 
@@ -564,8 +561,8 @@ func autotunnelProblems(hostname string, value any) []string {
 	entries, ok := value.([]any)
 	if !ok {
 		return []string{fmt.Sprintf(
-			"the phenix/startup-autotunnel annotation of %q is not a list. Thus phenix opens none of its tunnels. "+
-				`Set the annotation to a list of texts such as "8080", "2222:22" or "9090:10.0.0.5:80"`,
+			"the phenix/startup-autotunnel annotation of %q is not a list, so phēnix opens none of its tunnels. "+
+				`Set the annotation to a list of text such as "8080", "2222:22" or "9090:10.0.0.5:80"`,
 			hostname,
 		)}
 	}
@@ -573,7 +570,7 @@ func autotunnelProblems(hostname string, value any) []string {
 	for n, entry := range entries {
 		if _, isText := entry.(string); !isText && entry != nil {
 			return []string{fmt.Sprintf(
-				"entry %d of the phenix/startup-autotunnel annotation of %q is not text. Thus phenix opens none of its "+
+				"entry %d of the phenix/startup-autotunnel annotation of %q is not text, so phēnix opens none of its "+
 					"tunnels. Write each tunnel as %s",
 				n+1, hostname, forms,
 			)}
@@ -594,8 +591,8 @@ func autotunnelProblems(hostname string, value any) []string {
 		}
 
 		problems = append(problems, fmt.Sprintf(
-			"entry %d of the phenix/startup-autotunnel annotation of %q is %s, which is not %s. "+
-				"Thus phenix does not open that tunnel",
+			"entry %d of the phenix/startup-autotunnel annotation of %q is %s, which is not %s, "+
+				"so phēnix does not open that tunnel",
 			n+1, hostname, shown, forms,
 		))
 	}
@@ -667,7 +664,7 @@ func (d *Document) ntpIssues() ([]Issue, []Issue) {
 
 	for _, other := range servers[1:] {
 		warnings = append(warnings, fieldIssue(CodeDeviceNTPServerIgnored, other.node, other.index, field, fmt.Sprintf(
-			"device %q has the ntp-server label, but phenix uses only the first device with it, %q",
+			"device %q has the ntp-server label, but phēnix uses only the first device with it, %q",
 			other.node.Device.Hostname, hostname,
 		)))
 	}
@@ -676,13 +673,13 @@ func (d *Document) ntpIssues() ([]Issue, []Issue) {
 	case !isText:
 	case named < 0:
 		errs = append(errs, fieldIssue(CodeDeviceNTPServerInvalid, first.node, first.index, field, fmt.Sprintf(
-			"the ntp-server label of %q is %q, which names no interface of the device. Thus the experiment fails to "+
+			"the ntp-server label of %q is %q, which names no interface of the device, so the experiment will not "+
 				"start. Set the label to the name of an interface with an IP address",
 			hostname, name,
 		)))
 	case interfaceAddress(ifaces[named]) == "":
 		errs = append(errs, fieldIssue(CodeDeviceNTPServerInvalid, first.node, first.index, field, fmt.Sprintf(
-			"the ntp-server label of %q names interface %s, which has no IP address. Thus the experiment fails to "+
+			"the ntp-server label of %q names interface %s, which has no IP address, so the experiment will not "+
 				"start. Give the interface an address, or name another interface",
 			hostname, interfaceLabels(ifaces)[named],
 		)))
@@ -692,10 +689,9 @@ func (d *Document) ntpIssues() ([]Issue, []Issue) {
 		return strings.EqualFold(vlan, vlanMgmt)
 	}) {
 		warnings = append(warnings, fieldIssue(CodeDeviceNTPServerNoMgmt, first.node, first.index, field, fmt.Sprintf(
-			"routers take their NTP server address from an interface of %q on VLAN mgmt, but the device has no such "+
-				"interface. Thus phenix gives the routers no NTP server, unless an ntp app of the scenario names one. "+
-				"Connect an interface of %q to "+
-				"a network named mgmt",
+			"routers take their NTP server address from an interface of %q on VLAN mgmt, but the device has none, "+
+				"so the routers get no NTP server unless an ntp app of the scenario names one. "+
+				"Connect an interface of %q to a network named mgmt",
 			hostname, hostname,
 		)))
 	}
@@ -752,7 +748,7 @@ func drivesError(node *Node, index int) (Issue, bool) {
 	}
 
 	return fieldIssue(CodeDeviceDrivesNone, node, index, "spec.hardware.drives", fmt.Sprintf(
-		"device %q has no drive, which phenix needs to start it. Add a drive to hardware.drives",
+		"device %q has no drive, which phēnix needs to start it. Add a drive to hardware.drives",
 		node.Device.Hostname,
 	)), true
 }

@@ -51,9 +51,11 @@ export function emptyLayerSets() {
 // Why a delete or a choice of the default was not made: someone changed the
 // library after it was read.
 const LIBRARY_CHANGED =
-  'Someone changed it after the Builder read the list. The list now shows it as it is. Check it, and then try again.';
+  'Someone changed it after the list loaded. Check the updated list, then try again.';
 
 const NOT_IN_LIBRARY = 'The library does not have this layer set.';
+const NEWER_VERSION =
+  'The layer set has a newer version. Update from the layer set first.';
 
 /** Why Delete selected left a built-in set as it is. */
 export const BUILTIN_NOT_DELETED = 'You cannot delete a built-in layer set.';
@@ -225,7 +227,7 @@ export const layerSetActions = {
     }
 
     if (serverCode(error) === 'layerset.stale') {
-      return `Could not ${action}. Someone changed the layer set after the Builder read it. Read it again, and then make your change again.`;
+      return `Could not ${action}. The layer set changed on the server. Close and reopen this dialog, then make your change again.`;
     }
 
     return `Could not ${action}. ${libraryErrorMessage(error)}`;
@@ -263,11 +265,22 @@ export const layerSetActions = {
       );
     }
 
-    const saved = await builderApi.updateLayerSet(
-      id,
-      layerSetContent(content),
-      etag || set.etag,
-    );
+    let saved;
+
+    try {
+      saved = await builderApi.updateLayerSet(
+        id,
+        layerSetContent(content),
+        etag || set.etag,
+      );
+    } catch (error) {
+      // A reopened editor starts from the version that this read finds.
+      if (serverCode(error) === 'layerset.stale') {
+        await this.fetchLayerSets();
+      }
+
+      throw error;
+    }
 
     await this.fetchLayerSets();
 
@@ -440,7 +453,7 @@ export const layerSetActions = {
 
     return this.commit(
       next,
-      `Removed the link to layer set ${name || source.id}`,
+      `Unlinked the layers from layer set ${name || source.id}`,
     );
   },
 
@@ -455,16 +468,14 @@ export const layerSetActions = {
 
     if (!set) {
       throw new LayerSetError(
-        'The layers are not linked to a layer set of the library. Save them as a new layer set.',
+        'The layers are not linked to a layer set in the library. Save them as a new layer set.',
       );
     }
 
     // The copy starts from the version it is linked to. A later version
     // is someone else's change, which the save must not overwrite.
     if (Number.isInteger(set.version) && set.version > source.version) {
-      throw new LayerSetError(
-        'The layer set has a newer version. Update from the layer set first.',
-      );
+      throw new LayerSetError(NEWER_VERSION);
     }
 
     const content = contentOf(set, layerSetContentOf(this.doc));
@@ -473,7 +484,15 @@ export const layerSetActions = {
       iconLibrary,
       { from: 'diagram' },
     );
-    const saved = await this.saveLayerSet(set.id, content);
+    let saved;
+
+    try {
+      saved = await this.saveLayerSet(set.id, content);
+    } catch (error) {
+      throw serverCode(error) === 'layerset.stale'
+        ? new LayerSetError(NEWER_VERSION)
+        : error;
+    }
 
     return { entry: this.linkLayerSet(saved), set: saved, warnings };
   },
@@ -535,7 +554,7 @@ export const layerSetActions = {
     const label =
       'layerOutlines' in changes
         ? `Turned ${layerOutlines ? 'on' : 'off'} layer colors for node outlines`
-        : `Matched nodes go to the ${matchConflict === MATCH_CONFLICT_HIGHEST ? 'highest' : 'lowest'} layer ID`;
+        : `Set the match conflict rule to ${matchConflict === MATCH_CONFLICT_HIGHEST ? 'highest' : 'lowest'} layer ID`;
 
     return this.commit(next, label);
   },

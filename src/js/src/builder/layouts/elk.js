@@ -526,7 +526,7 @@ export function elkEngine() {
     ).catch((error) => {
       engine = null;
       throw new LayoutError(
-        'The Builder could not load the layout engine. Reload the page to try again.',
+        'Could not load the layout engine. Reload the page to try again.',
         { cause: error },
       );
     });

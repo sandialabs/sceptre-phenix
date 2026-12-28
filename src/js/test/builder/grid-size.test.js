@@ -1,5 +1,5 @@
 // The diagram's grid size: the server's rule, the store's setGrid, and the
-// Grid size field of the Inspector's Diagram section as rendered (typing in
+// Grid Size field of the Inspector's Diagram section as rendered (typing in
 // it is in grid-size-field.test.js).
 
 import { describe, expect, test } from 'vitest';
@@ -111,7 +111,7 @@ describe("the store's setGrid", () => {
     expect(store.setGrid({ size: 0 })).toBeNull();
     store.readOnly = true;
     expect(store.setGrid({ size: 24 })).toBeNull();
-    expect(store.error).toBe('This draft is read only.');
+    expect(store.error).toBe('This diagram is read-only.');
     expect(store.doc.grid.size).toBe(DEFAULT_GRID_SIZE);
     expect(store.history.entries).toHaveLength(steps);
   });
@@ -130,7 +130,7 @@ async function openInspector(doc, { readOnly = false } = {}) {
   return { store, html };
 }
 
-describe('the Inspector’s diagram Grid size', () => {
+describe('the Inspector’s diagram Grid Size', () => {
   const fieldOf = (html) =>
     tags(html, 'input').find((tag) =>
       tag.includes('data-testid="inspector-grid-size-input"'),
@@ -148,7 +148,7 @@ describe('the Inspector’s diagram Grid size', () => {
     expect(field).toContain('aria-describedby="inspector-grid-size-help"');
     expect(field).not.toContain('aria-invalid');
     expect(html).toMatch(
-      /<h3 id="inspector-grid-size-label"[^>]*>\s*Grid size\s*<\/h3>/,
+      /<h3 id="inspector-grid-size-label"[^>]*>\s*Grid Size\s*<\/h3>/,
     );
     expect(html).toContain('id="inspector-grid-size-help"');
     expect(html).not.toContain('data-testid="inspector-grid-size-value"');
@@ -168,7 +168,7 @@ describe('the Inspector’s diagram Grid size', () => {
   });
 });
 
-describe('the Grid size field’s error', () => {
+describe('the Grid Size field’s error', () => {
   // The field's state on a store, outside a component, as the Inspector
   // has it, with the text "abc" refused.
   function refused() {

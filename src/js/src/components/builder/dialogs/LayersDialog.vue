@@ -12,15 +12,16 @@
     <div class="builder-layers-dialog__body" tabindex="-1">
       <template v-if="diagram">
         <p class="builder-hint builder-layers-dialog__intro">
-          The layers of this diagram. The diagram keeps its own copy of them. A
-          device or a switch can be at a layer. The By layer layout puts the
-          highest layer ID at the top.
+          A layer is a level of the diagram, such as a Purdue level, for devices
+          and switches. The By layer layout puts the highest layer ID at the
+          top. A layer set is a list of layers that every user of this server
+          can use.
         </p>
         <p v-if="readOnly" class="builder-hint" data-testid="layers-read-only">
-          This draft is read only. You cannot change its layers.
+          This diagram is read-only.
         </p>
 
-        <h3 class="builder-layers-dialog__heading">Layer set</h3>
+        <h3 class="builder-layers-dialog__heading">Layer Set</h3>
         <p
           id="layers-link"
           class="builder-layers-dialog__link"
@@ -86,7 +87,7 @@
           novalidate
           @submit.prevent="saveAsNew">
           <div class="builder-field">
-            <label for="layers-new-name">Name of the new set</label>
+            <label for="layers-new-name">Name of the New Set</label>
             <input
               id="layers-new-name"
               ref="newName"
@@ -128,7 +129,7 @@
         </form>
 
         <div v-if="!readOnly" class="builder-field builder-layers-dialog__use">
-          <label for="layers-choose">Use a layer set</label>
+          <label for="layers-choose">Use a Layer Set</label>
           <div class="builder-layers-dialog__row">
             <select
               id="layers-choose"
@@ -151,9 +152,9 @@
             </button>
           </div>
           <p id="layers-choose-hint" class="builder-hint">
-            Apply replaces the layers of this diagram with a copy of the set,
-            and links the diagram to the set. Devices and switches keep the
-            layers that you chose for them. Undo puts back the layers you had.
+            Apply replaces the layers and options of this diagram with a linked
+            copy of the set, which you can undo. Devices and switches keep the
+            layers chosen for them.
           </p>
         </div>
       </template>
@@ -163,8 +164,8 @@
           v-if="builtin"
           class="builder-hint builder-layers-dialog__notice"
           data-testid="layers-builtin">
-          This layer set is part of phenix. You cannot change it. Select
-          Duplicate on the Layers tab to make a copy that you can change.
+          This built-in layer set is read-only. To change it, select Duplicate
+          on the Layers tab and edit the copy.
         </p>
         <div class="builder-field">
           <label for="layers-set-name">Name</label>
@@ -218,9 +219,7 @@
 
       <h3 class="builder-layers-dialog__heading">Options</h3>
       <div class="builder-field">
-        <label for="layers-conflict"
-          >When a device matches more than one layer</label
-        >
+        <label for="layers-conflict">Match Conflict Rule</label>
         <select
           id="layers-conflict"
           :value="options.matchConflict"
@@ -232,8 +231,8 @@
           <option :value="MATCH_CONFLICT_HIGHEST">Highest layer ID wins</option>
         </select>
         <p id="layers-conflict-hint" class="builder-hint">
-          The node matchers of more than one layer can match the fields of a
-          device. This rule chooses the layer of the device.
+          Which layer a device gets when the node matchers of more than one
+          layer match it.
         </p>
       </div>
       <div class="builder-field">
@@ -246,8 +245,7 @@
           Color node outlines with the layer color
         </builder-switch>
         <p id="layers-outlines-hint" class="builder-hint">
-          A device or a switch at a layer that has a color gets an outline in
-          that color. An outline color of the node itself goes first.
+          A node that has an outline color of its own keeps it.
         </p>
       </div>
 
@@ -256,9 +254,8 @@
         v-if="diagram && placeholders"
         class="builder-hint"
         data-testid="layers-placeholders">
-        This diagram has no layers of its own. It has
-        {{ PLACEHOLDER_LAYERS }} placeholder layers. Your first change saves
-        them in the diagram.
+        These {{ PLACEHOLDER_LAYERS }} layers are placeholders. Your first
+        change saves them in the diagram.
       </p>
       <layer-rows
         ref="rowsEl"
@@ -319,9 +316,9 @@
   <builder-confirm
     v-if="confirmingClose"
     id="layers-discard"
-    title="Close without saving?"
-    message="You changed this layer set. Close the editor without saving the changes?"
-    confirm-label="Close without saving"
+    title="Discard Your Changes?"
+    message="This will discard your changes to this layer set."
+    confirm-label="Discard changes"
     cancel-label="Keep editing"
     @cancel="confirmingClose = false"
     @confirm="$emit('close')" />
@@ -595,14 +592,14 @@
     if ('layerOutlines' in changes) {
       status.set(
         changes.layerOutlines
-          ? 'Node outlines take the layer color.'
-          : 'Node outlines do not take the layer color.',
+          ? 'Turned on layer colors for node outlines.'
+          : 'Turned off layer colors for node outlines.',
       );
     } else {
       status.set(
         changes.matchConflict === MATCH_CONFLICT_HIGHEST
-          ? 'The highest layer ID wins.'
-          : 'The lowest layer ID wins.',
+          ? 'Set the match conflict rule to highest layer ID.'
+          : 'Set the match conflict rule to lowest layer ID.',
       );
     }
   }
@@ -624,7 +621,7 @@
       .sort((a, b) => b - a);
 
     return ids.length
-      ? `Some nodes are at layer IDs that are not in this list: ${ids.join(', ')}. The editor shows each one as "Layer N".`
+      ? `Some nodes are at layer IDs that are not in this list: ${ids.join(', ')}. Each one shows as "Layer N".`
       : '';
   });
 
@@ -655,11 +652,11 @@
       case 'linked':
         return `Linked to layer set ${name}, version ${source.version}.`;
       case 'changed':
-        return `Linked to layer set ${name}, version ${source.version}. You changed the layers in this diagram after the copy.`;
+        return `Linked to layer set ${name}, version ${source.version}, with changes in this diagram.`;
       case 'update':
-        return `Layer set ${name} has a newer version, ${set.version}. This diagram has a copy of version ${source.version}.`;
+        return `Layer set ${name} has a newer version, ${set.version}. This diagram has version ${source.version}.`;
       case 'missing':
-        return `Linked to layer set ${name}, which the server does not have now.`;
+        return `Linked to layer set ${name}, which is not on this server.`;
       default:
         return 'These layers are not linked to a layer set.';
     }
@@ -669,7 +666,7 @@
     () => link.value.status === 'changed' && !link.value.set?.builtin,
   );
 
-  // The set Use a layer set shows first: the set the layers are linked to,
+  // The set Use a Layer Set shows first: the set the layers are linked to,
   // else the server's default set, else the first.
   const chosen = ref('');
 
@@ -715,7 +712,7 @@
   }
 
   // Retry goes while the library loads. Focus that went with it goes back
-  // to it when the read fails again, else to Use a layer set, else to Save
+  // to it when the read fails again, else to Use a Layer Set, else to Save
   // as new set….
   async function retry() {
     await store.fetchLayerSets();
@@ -779,6 +776,12 @@
       document.querySelector('[data-testid="layers-save-new"]')?.focus();
     } catch (caught) {
       error.set(store.describeLayerSetError(caught, 'save the layer set'));
+      await nextTick();
+
+      // The button goes when the library has a newer version of the set.
+      if (focusLost()) {
+        document.querySelector('[data-testid="layers-update"]')?.focus();
+      }
     } finally {
       busy.value = '';
     }
@@ -867,9 +870,7 @@
       flushing = false;
     }
 
-    error.set(
-      `Some layer fields have errors. Correct them. Then select ${button}.`,
-    );
+    error.set(`Correct the errors in the layer fields, then select ${button}.`);
     rowsEl.value.focusError();
 
     return true;
@@ -948,17 +949,17 @@
 
   const title = computed(() => {
     if (diagram) {
-      return 'Layers of this diagram';
+      return 'Layers of This Diagram';
     }
 
     if (!props.setId) {
-      return 'New layer set';
+      return 'New Layer Set';
     }
 
     // The name as the set has it: the title stays while the name changes.
     const name = editedSet?.name || '';
 
-    return viewOnly ? `Layer set ${name}` : `Edit layer set ${name}`;
+    return viewOnly ? `Layer Set ${name}` : `Edit Layer Set ${name}`;
   });
 
   // The library is read again as the dialog opens, so a newer version of

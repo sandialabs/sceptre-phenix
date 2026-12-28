@@ -199,9 +199,7 @@ describe('the sheet', () => {
     );
     setPlatform('other');
     expect(characterKeyLabels()).toEqual(['?', 'N', '=', '+', '−', 'Shift+1']);
-    expect(singleKeyHint()).toMatch(
-      /without Ctrl\. Set the switch to off if speech/,
-    );
+    expect(singleKeyHint()).toMatch(/without Ctrl\. Turn them off if speech/);
 
     setSingleKeyShortcuts(false, null);
     const zoom = shortcutRow('view.zoomIn');
@@ -240,8 +238,7 @@ describe('the recorder', () => {
   test('refuses reserved keys, letters alone and Ctrl+Alt, with the reason', () => {
     expect(judgeShortcut('view.reset', 'Mod+T')).toMatchObject({
       status: 'refused',
-      reason:
-        'Browsers keep ⌘T to open a new tab and never pass it to the page.',
+      reason: 'Browsers keep ⌘T to open a new tab.',
     });
     expect(judgeShortcut('view.reset', 'Mod+0').reason).toMatch(
       /^Browsers use ⌘0 to zoom/,
@@ -259,7 +256,7 @@ describe('the recorder', () => {
       /^Browsers keep Ctrl\+T/,
     );
     expect(judgeShortcut('view.reset', 'Meta+Shift+L').reason).toBe(
-      'Builder does not use Shift+Meta+L: Windows and Linux reserve most shortcuts with the Windows key.',
+      'Shift+Meta+L cannot be a shortcut: Windows and Linux reserve most shortcuts with the Windows key.',
     );
   });
 
@@ -311,7 +308,7 @@ describe('the recorder', () => {
     expect(judgeShortcut('palette.open', '/')).toMatchObject({
       status: 'refused',
       reason:
-        '/ types a character in text fields. Command palette also works in text fields. For this reason, its shortcut needs ⌘ or ⌃.',
+        '/ types a character in text fields, and Command palette works there too, so the shortcut needs ⌘ or ⌃.',
     });
     expect(judgeShortcut('draft.save', 'Shift+1').status).toBe('refused');
     // With ⌘ or ⌃ it types nothing.
@@ -322,7 +319,7 @@ describe('the recorder', () => {
 
     setPlatform('other');
     expect(judgeShortcut('palette.open', '.').reason).toBe(
-      '. types a character in text fields. Command palette also works in text fields. For this reason, its shortcut needs Ctrl or Alt.',
+      '. types a character in text fields, and Command palette works there too, so the shortcut needs Ctrl or Alt.',
     );
     expect(
       assignShortcut('palette.open', '/', { storage: memoryStorage() }).ok,
@@ -336,7 +333,7 @@ describe('the recorder', () => {
     expect(judgeShortcut('palette.open', 'Alt+E')).toMatchObject({
       status: 'refused',
       reason:
-        '⌥E types a character in text fields. Command palette also works in text fields. For this reason, its shortcut needs ⌘ or ⌃.',
+        '⌥E types a character in text fields, and Command palette works there too, so the shortcut needs ⌘ or ⌃.',
     });
     expect(judgeShortcut('draft.save', 'Alt+/').status).toBe('refused');
     expect(judgeShortcut('palette.open', 'Alt+Shift+K').reason).toMatch(
@@ -346,7 +343,7 @@ describe('the recorder', () => {
       recorderMessage(judgeShortcut('palette.open', 'Alt+E'), 'Command palette')
         .spoken,
     ).toBe(
-      'Option+E types a character in text fields. Command palette also works in text fields. For this reason, its shortcut needs ⌘ or ⌃. Press another shortcut.',
+      'Option+E types a character in text fields, and Command palette works there too, so the shortcut needs ⌘ or ⌃. Press another shortcut.',
     );
     expect(
       assignShortcut('palette.open', 'Alt+E', { storage: memoryStorage() }).ok,
@@ -398,7 +395,7 @@ describe('the recorder', () => {
     expect(verdict).toMatchObject({ status: 'free', inactive: true });
     expect(recorderMessage(verdict, 'Reset view').spoken).toBe(
       '1 is free. Press Enter to keep it, or Escape to cancel. ' +
-        'Single-key shortcuts are off. It works only when they are on.',
+        'It will not work while single-key shortcuts are off.',
     );
   });
 
@@ -412,11 +409,11 @@ describe('the recorder', () => {
     expect(refused.parts).toEqual([
       { text: 'Browsers keep ' },
       { key: true },
-      { text: ' to open a new tab and never pass it to the page.' },
+      { text: ' to open a new tab.' },
       { text: ' Press another shortcut.' },
     ]);
     expect(refused.spoken).toBe(
-      'Browsers keep Command+T to open a new tab and never pass it to the page. Press another shortcut.',
+      'Browsers keep Command+T to open a new tab. Press another shortcut.',
     );
 
     // A reason that does not name the key follows it.
@@ -437,7 +434,7 @@ describe('the recorder', () => {
     );
     expect(dot.parts.filter((part) => part.key)).toHaveLength(1);
     expect(dot.spoken).toBe(
-      '. types a character in text fields. Command palette also works in text fields. For this reason, its shortcut needs ⌘ or ⌃. Press another shortcut.',
+      '. types a character in text fields, and Command palette works there too, so the shortcut needs ⌘ or ⌃. Press another shortcut.',
     );
 
     const conflict = recorderMessage(

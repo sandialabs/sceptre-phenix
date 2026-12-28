@@ -213,12 +213,12 @@ test('a topology that names a Builder file is listed as a file, opens read only,
     await expect
       .soft(banner(page))
       .toHaveText(
-        `You are viewing the diagram of topology ${name}, read from ${file} on the phenix server. ` +
+        `You are viewing the diagram of topology ${name}, read from ${file} on the phēnix server. ` +
           'Edit it as a draft to make changes.',
       );
     await expect
       .soft(builder)
-      .toHaveAnnounced(`Opened the diagram of topology ${name}, read only.`);
+      .toHaveAnnounced(`Opened the diagram of topology ${name}, read-only.`);
     await expect.soft(page.getByTestId('builder-name')).toHaveText(name);
     await builder.expectCounts(
       { devices: 2, switches: 1, networks: 1, links: 2 },
@@ -374,7 +374,7 @@ test('a Builder file phenix cannot use is still listed, and opening it says why'
       reference: { path: files.outside },
       status: 422,
       code: 'request.unprocessable',
-      sentence: `Builder file ${files.outside} is outside ${BASE_DIR}, the directory phenix reads Builder files from.`,
+      sentence: `Builder file ${files.outside} is outside ${BASE_DIR}, the directory that phēnix reads Builder files from.`,
     },
     {
       part: 'missing',
@@ -382,7 +382,7 @@ test('a Builder file phenix cannot use is still listed, and opening it says why'
       reference: { path: files.missing },
       status: 404,
       code: 'request.not-found',
-      sentence: `Builder file ${files.missing} does not exist on this phenix server.`,
+      sentence: `Builder file ${files.missing} does not exist on this server.`,
     },
     {
       part: 'pinned',
@@ -390,7 +390,7 @@ test('a Builder file phenix cannot use is still listed, and opening it says why'
       reference: { path: files.pinned, digest: `sha256:${'0'.repeat(64)}` },
       status: 422,
       code: 'request.unprocessable',
-      sentence: `Builder file ${files.pinned} does not match the digest topology ${names.pinned} records for it.`,
+      sentence: `Builder file ${files.pinned} does not match the digest that topology ${names.pinned} records for it.`,
     },
     {
       part: 'invalid',
@@ -398,7 +398,7 @@ test('a Builder file phenix cannot use is still listed, and opening it says why'
       reference: { path: files.invalid },
       status: 422,
       code: 'request.unprocessable',
-      sentence: `Builder file ${files.invalid} is not a valid Builder document. Upload it in the Builder to see why.`,
+      sentence: `Builder file ${files.invalid} is not a valid Builder document. Upload it in Builder to see why.`,
     },
   ];
   for (const { part, reference } of cases) {
@@ -483,7 +483,7 @@ test('a Builder file changed after it was opened is neither edited nor published
     expect((await created).status()).toBe(409);
     await expect(errorBanner(page)).toHaveText(
       'Could not create the draft. ' +
-        `The Builder file of topology ${name} changed after Builder opened it. Open its diagram again.`,
+        `The Builder file of topology ${name} changed after you opened it. Open its diagram again.`,
     );
     // The diagram stays as it was read, still read only.
     await expect.soft(page.getByTestId('builder-published')).toBeVisible();
@@ -521,7 +521,7 @@ test('a Builder file changed after it was opened is neither edited nor published
     expect(response.status(), await response.text()).toBe(409);
     await expect(dialog.getByTestId('publish-error')).toHaveText(
       'Could not publish the diagram. ' +
-        `Topology ${name} or its Builder file changed after Builder opened this draft from the file.`,
+        `Topology ${name} or its Builder file changed after this draft was opened from the file.`,
     );
     await expect
       .soft(dialog.getByTestId('publish-name'))
@@ -565,9 +565,9 @@ test('a draft of a Builder file that differs from its topology cannot update the
   await openPublishedTab(builder);
   await viewFile(builder, name);
   await expect(banner(page)).toHaveText(
-    `You are viewing the diagram of topology ${name}, read from ${file} on the phenix server. ` +
-      `It differs from topology ${name} as stored. You can publish a draft made from it ` +
-      `as a new topology, not as an update of ${name}. ` +
+    `You are viewing the diagram of topology ${name}, read from ${file} on the phēnix server. ` +
+      `It differs from the stored topology, so a draft made from it can be published ` +
+      `only as a new topology, not as an update of ${name}. ` +
       'Edit it as a draft to make changes.',
   );
   // The server does not stamp a file's document.
@@ -586,7 +586,7 @@ test('a draft of a Builder file that differs from its topology cannot update the
     expect(response.status(), await response.text()).toBe(409);
     await expect(dialog.getByTestId('publish-error')).toHaveText(
       'Could not publish the diagram. ' +
-        `Topology ${name} is not what its Builder file publishes. Thus this draft cannot update it.`,
+        `Topology ${name} does not match its Builder file, so this draft cannot update it.`,
     );
     await expect
       .soft(dialog.getByTestId('publish-name'))
@@ -657,7 +657,7 @@ test(
     await test.step('the read-only view, its banner and its Details', async () => {
       await viewFile(builder, name);
       await expect(banner(page)).toContainText(
-        `It differs from topology ${name} as stored.`,
+        `It differs from the stored topology, so a draft made from it can be published only as a new topology, not as an update of ${name}.`,
       );
       await expect(page.getByTestId('inspector-created')).toBeVisible();
       await expect(page.getByTestId('published-edit')).not.toHaveAttribute(

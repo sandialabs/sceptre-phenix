@@ -139,7 +139,7 @@ export function legacyDiagramHint(text) {
   return String(text || '')
     .trimStart()
     .startsWith('<')
-    ? `This is possibly a legacy Builder diagram (XML). Select "${LEGACY_SOURCE}" to convert it.`
+    ? `This looks like a legacy Builder diagram (XML). Select "${LEGACY_SOURCE}" to convert it.`
     : '';
 }
 

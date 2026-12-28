@@ -324,10 +324,10 @@
   "source": {
     "kind": "manual",
     "warnings": [
-      "The Builder added a switch for 2 networks that had none in the legacy diagram: p2p and quiet.",
-      "The Builder did not import 3 links whose nodes have no interface on that network: beta to nowhere, beta to spare and gamma to nowhere.",
-      "The Builder did not import 5 lines that were not network links.",
-      "The Builder kept text and containers as notes and groups. The Builder did not convert their colors, fonts and other formatting."
+      "Added a switch for 2 networks that had none in the legacy diagram: p2p and quiet.",
+      "3 connections were not imported, because their nodes have no interface on that network: beta to nowhere, beta to spare and gamma to nowhere.",
+      "5 lines were not imported, because they were not network connections.",
+      "Text and containers became notes and groups, without their colors, fonts and other formatting."
     ]
   }
 }

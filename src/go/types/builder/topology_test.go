@@ -489,7 +489,7 @@ func TestPublishTopologyRefusesInterfaceWithoutVLAN(t *testing.T) {
 			}
 
 			want := []string{
-				`interface "eth0" of device "host-a" has no VLAN: connect it to a network, or type a VLAN for it`,
+				`interface "eth0" of device "host-a" has no VLAN: connect it to a network, or enter a VLAN for it`,
 			}
 			if diff := cmp.Diff(want, vlanErr.Problems); diff != "" {
 				t.Errorf("PublishTopology(no-vlan) problems mismatch (-want +got):\n%s", diff)
@@ -608,7 +608,7 @@ func TestPublishTopologyNamesInterfacesByPosition(t *testing.T) {
 		t.Fatalf("PublishTopology(positions) = %v, want an InterfaceVLANError", err)
 	}
 
-	const fix = " has no VLAN: connect it to a network, or type a VLAN for it"
+	const fix = " has no VLAN: connect it to a network, or enter a VLAN for it"
 
 	want := []string{
 		`interface #2 of device "host-a"` + fix,

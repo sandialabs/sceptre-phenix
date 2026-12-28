@@ -559,7 +559,7 @@ function errorBanner(page) {
 
 async function openUpload(page) {
   await page.getByTestId('drafts-upload').click();
-  const dialog = page.getByRole('dialog', { name: 'Upload diagram' });
+  const dialog = page.getByRole('dialog', { name: 'Upload Diagram' });
   await expect(dialog).toBeVisible();
 
   return dialog;
@@ -614,7 +614,7 @@ class BuilderPage {
     this.tracker = tracker;
   }
 
-  // Sets Builder settings (settings.js) for every page load from now on. Call
+  // Sets Builder Settings (settings.js) for every page load from now on. Call
   // it before the Builder opens.
   async useSettings(settings) {
     await this.page.addInitScript((wanted) => {
@@ -809,7 +809,7 @@ class BuilderPage {
     );
   }
 
-  // Connects a device to a switch through the Add a connection dialog. Each
+  // Connects a device to a switch through the Add a Connection dialog. Each
   // argument is an option label or index of its select.
   async connect(device = { index: 1 }, sw = { index: 1 }) {
     const dialog = this.page.getByTestId('connect-dialog');

@@ -63,7 +63,7 @@ function open({
 
 const byId = (wrapper, testId) => wrapper.find(`[data-testid="${testId}"]`);
 
-// What publishing changes, as its section shows it.
+// What Publishing Changes, as its section shows it.
 const section = (wrapper) => byId(wrapper, 'publish-preview');
 
 // Resolves to a promise the test settles, and the function that settles it.
@@ -251,7 +251,7 @@ describe('what publishing changes', () => {
     expect(shown.text()).toContain('1 error');
     expect(shown.text()).not.toContain('blocks publishing');
     expect(byId(shown, 'publish-preview-refuses').text()).toBe(
-      'The server would refuse this.',
+      'The server would refuse to publish.',
     );
     expect(byId(shown, 'publish-preview-configs').exists()).toBe(false);
     expect(byId(shown, 'publish-preview-checks').exists()).toBe(false);
@@ -275,7 +275,7 @@ describe('what publishing changes', () => {
           code: 'interface.vlan.missing',
           severity: 'error',
           message:
-            'interface "eth0" of device "bravo" has no VLAN: connect it to a network, or type a VLAN for it',
+            'interface "eth0" of device "bravo" has no VLAN: connect it to a network, or enter a VLAN for it',
           nodeId: bravo.id,
         },
         clash,
@@ -296,7 +296,7 @@ describe('what publishing changes', () => {
     const text = section(wrapper).text();
 
     expect(text).toContain('The errors listed under Checks block publishing.');
-    expect(text).toContain('The server would refuse this.');
+    expect(text).toContain('The server would refuse to publish.');
     expect(text).toContain(clash.message);
     expect(text).not.toContain('has no VLAN');
   });
@@ -384,7 +384,7 @@ describe('a publication that fails part way', () => {
       {
         name: 'document',
         status: 'created',
-        message: 'phenix stored the immutable Builder document',
+        message: 'stored the Builder document',
       },
       { name: 'topology', status: 'created', config: `Topology/${topology}` },
       {
@@ -442,7 +442,7 @@ describe('a publication that fails part way', () => {
 
     expect(wrapper.find('form').exists()).toBe(false);
     expect(summary.text()).toBe(
-      'Published with failures. Publish wrote some configs. The list below shows the failed stages.',
+      'Publish finished with failures. It wrote some configs.',
     );
     expect(document.activeElement).toBe(summary.element);
     expect(
@@ -602,10 +602,8 @@ describe('a source config that changed', () => {
     code: 'publish.source.changed',
     severity: 'error',
     message:
-      'this diagram comes from topology lab. That topology changed on the server after Builder made the diagram. ' +
-      'Publish refuses this diagram under any name. ' +
-      'To continue, make a new draft of topology lab: import it again or open its published diagram. ' +
-      'Then copy your changes to the new draft',
+      'topology lab changed on the server after this diagram was made from it, so the diagram cannot be published under any name. ' +
+      'Import it again or open its published diagram, then copy your changes to the new draft',
   };
 
   test('the dialog warns of the refusal before Publish, first and only once', async () => {
@@ -630,10 +628,8 @@ describe('a source config that changed', () => {
     const warning = byId(wrapper, 'publish-source-changed');
 
     expect(warning.text()).toBe(
-      'This diagram comes from topology lab. That topology changed on the server after Builder made the diagram. ' +
-        'Publish refuses this diagram under any name. ' +
-        'To continue, make a new draft of topology lab: import it again or open its published diagram. ' +
-        'Then copy your changes to the new draft.',
+      'Topology lab changed on the server after this diagram was made from it, so the diagram cannot be published under any name. ' +
+        'Import it again or open its published diagram, then copy your changes to the new draft.',
     );
     expect(warning.classes()).toContain('builder-hint--warning');
     expect(
@@ -644,14 +640,14 @@ describe('a source config that changed', () => {
         wrapper.find('fieldset').element,
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    // What publishing changes does not list it a second time.
+    // What Publishing Changes does not list it a second time.
     expect(byId(section(wrapper), 'publish-preview-issues').exists()).toBe(
       false,
     );
     expect(
       byId(section(wrapper), 'publish-preview-source-changed').text(),
     ).toBe(
-      'The server refuses to publish this draft. The warning at the top of this dialog says why.',
+      'The server refuses to publish this draft. The warning at the top says why.',
     );
 
     vi.useFakeTimers();

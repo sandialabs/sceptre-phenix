@@ -245,7 +245,7 @@ describe('the editor variant applies the look at once', () => {
       kind === 'device' ? 'Device plc' : kind[0].toUpperCase() + kind.slice(1);
 
     if (key === 'icon') {
-      // The Custom icons dialog lists the server's icons, which no unit
+      // The Custom Icons dialog lists the server's icons, which no unit
       // test has: the form's change is sent as the dialog's choice makes it.
       const data = JSON.parse(
         JSON.stringify(inspectorTarget(host.doc, host.inspectorSelection).data),
