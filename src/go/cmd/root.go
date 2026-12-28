@@ -497,7 +497,7 @@ func applyConfigChange(v *viper.Viper, e fsnotify.Event) {
 		level = v.GetString("log.level")
 	}
 
-	plog.AddHandler("ui-default", plog.NewUIHandler(level, web.PublishPhenixLog))
+	plog.AddHandler("ui-default", plog.NewUIAttrsHandler(level, web.PublishPhenixLog))
 
 	warnRestartSettings()
 }
