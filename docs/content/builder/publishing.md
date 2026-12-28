@@ -83,7 +83,8 @@ A draft can only update the experiment it comes from, or the one it
 published. Stop the experiment first, because Builder refuses to publish to
 a running one. An update also removes the
 [host pins](details/publishing.md#host-pins) of devices that are no longer
-in the topology.
+in the topology. The apps that you disabled when you created the experiment
+stay disabled.
 
 With or without an experiment, Publish adds the topology to the `topology`
 annotation of each [listed scenario](details/publishing.md#scenarios). It

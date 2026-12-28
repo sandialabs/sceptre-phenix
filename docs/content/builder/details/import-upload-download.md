@@ -62,9 +62,9 @@ topologies, `builder legacy` ones included, open in the text editor.
   phēnix starts the VMs.
 - An interface without a VLAN, or with white space in its VLAN, isn't
   connected, because a network name can't contain white space.
-- The annotation `phenix/vm-defaults`, and those whose names start with
-  `builder-`, aren't kept. A draft keeps at most 100 annotations and
-  256 KiB of them, and the import warns about the rest.
+- The annotations `phenix/vm-defaults` and `phenix/disabled-apps`, and those
+  whose names start with `builder-`, aren't kept. A draft keeps at most 100
+  annotations and 256 KiB of them, and the import warns about the rest.
 
 ## Uploading a Builder Document
 

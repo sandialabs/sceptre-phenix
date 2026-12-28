@@ -176,10 +176,14 @@ func TestFromConfigKeepsAnnotationsButTheBuilders(t *testing.T) {
 	// The settings phenix saves on an experiment are its own, so they are not kept.
 	saved := loadConfig(t, "experiment.json")
 	saved.Metadata.Annotations["phenix/vm-defaults"] = `{"host-a":{"cpus":1}}`
+	saved.Metadata.Annotations["phenix/disabled-apps"] = "soh"
 	experiment, _ = documentFromConfig(t, saved)
 
 	if diff := cmp.Diff(want, experiment.Source.Annotations); diff != "" {
-		t.Errorf("FromConfig(experiment.json with phenix/vm-defaults) source annotations mismatch (-want +got):\n%s", diff)
+		t.Errorf(
+			"FromConfig(experiment.json with phenix/vm-defaults and phenix/disabled-apps) source annotations mismatch (-want +got):\n%s",
+			diff,
+		)
 	}
 
 	// Only the Builders' own: none are kept, and the field is left out.

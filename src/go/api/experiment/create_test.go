@@ -57,6 +57,7 @@ func TestCreateRejectsInvalidOptions(t *testing.T) {
 		{name: "a topology annotation", opts: withAnnotation("topology"), want: `"topology"`},
 		{name: "a scenario annotation", opts: withAnnotation("scenario"), want: `"scenario"`},
 		{name: "a saved VM settings annotation", opts: withAnnotation("phenix/vm-defaults"), want: `"phenix/vm-defaults"`},
+		{name: "a saved disabled apps annotation", opts: withAnnotation("phenix/disabled-apps"), want: `"phenix/disabled-apps"`},
 		{name: "a blank annotation key", opts: withAnnotation(" "), want: "keys cannot be empty"},
 		{name: "a blank node annotation key", opts: withNodeAnnotation(" ", "x"), want: "keys cannot be empty"},
 		{name: "a node annotation without a value", opts: withNodeAnnotation("custom/key", nil), want: `"custom/key"`},
@@ -390,11 +391,11 @@ func TestCreateTakesTheLongestDefaultBridge(t *testing.T) { //nolint:paralleltes
 }
 
 // scenarioTestConfig is a scenario of two apps, annotated with topology when it is not "".
-func scenarioTestConfig(name, topology string) *store.Config {
+func scenarioTestConfig(topology string) *store.Config {
 	c := &store.Config{
 		Version:  "phenix.sandia.gov/v2",
 		Kind:     "Scenario",
-		Metadata: store.ConfigMetadata{Name: name},
+		Metadata: store.ConfigMetadata{Name: "scn"},
 		Spec: map[string]any{
 			"apps": []any{map[string]any{"name": "app-a"}, map[string]any{"name": "app-b"}},
 		},
@@ -412,7 +413,7 @@ func scenarioTestConfig(name, topology string) *store.Config {
 func TestCreateStoresTheScenarioAndSettings(t *testing.T) { //nolint:paralleltest // replaces package state
 	useTestStore(t)
 
-	for _, c := range []*store.Config{annotationTestTopology(), scenarioTestConfig("scn", "annotated")} {
+	for _, c := range []*store.Config{annotationTestTopology(), scenarioTestConfig("annotated")} {
 		if err := store.Create(c); err != nil {
 			t.Fatalf("storing %s %s: %v", c.Kind, c.Metadata.Name, err)
 		}
@@ -485,6 +486,111 @@ func TestCreateStoresTheScenarioAndSettings(t *testing.T) { //nolint:paralleltes
 	}
 }
 
+// Two experiments of one scenario, a full run and a run without its slow apps,
+// keep their own disabled apps. The scenarios that they take apps from stay as they were.
+func TestCreateDisablesAppsOfSourceScenarios(t *testing.T) { //nolint:paralleltest // replaces package state
+	useTestStore(t)
+
+	scenario := func(name, topology string, apps ...any) *store.Config {
+		return &store.Config{
+			Version:  "phenix.sandia.gov/v2",
+			Kind:     "Scenario",
+			Metadata: store.ConfigMetadata{Name: name, Annotations: map[string]string{"topology": topology}},
+			Spec:     map[string]any{"apps": apps},
+		}
+	}
+
+	sources := []*store.Config{
+		scenario("monitoring", "other,annotated",
+			map[string]any{
+				"name": "packetbeat", "runPeriodically": "10m",
+				"hosts": []any{map[string]any{"hostname": "server", "metadata": map[string]any{"interval": "10s"}}},
+			},
+			map[string]any{"name": "elasticsearch"}),
+		scenario("attack", "annotated",
+			map[string]any{"name": "caldera", "metadata": map[string]any{"adversary": "discovery"}},
+			map[string]any{"name": "exfil", "disabled": true}),
+	}
+	layered := scenario("exercise", "annotated",
+		map[string]any{"name": "packetbeat", "fromScenario": "monitoring"},
+		map[string]any{"name": "elasticsearch", "fromScenario": "monitoring"},
+		map[string]any{"name": "caldera", "fromScenario": "attack"},
+		map[string]any{"name": "exfil", "fromScenario": "attack"},
+		map[string]any{"name": "scoreboard"})
+
+	for _, c := range append([]*store.Config{annotationTestTopology(), layered}, sources...) {
+		if err := store.Create(c); err != nil {
+			t.Fatalf("storing %s %s: %v", c.Kind, c.Metadata.Name, err)
+		}
+	}
+
+	runs := []struct {
+		name     string
+		disabled []string
+		want     map[string]bool // whether each app is disabled
+	}{
+		{
+			name: "full",
+			want: map[string]bool{"packetbeat": false, "elasticsearch": false, "caldera": false, "exfil": true, "scoreboard": false},
+		},
+		{
+			name:     "quick",
+			disabled: []string{"packetbeat", "caldera", "scoreboard"},
+			want:     map[string]bool{"packetbeat": true, "elasticsearch": false, "caldera": true, "exfil": true, "scoreboard": true},
+		},
+	}
+
+	for _, run := range runs {
+		err := experiment.Create(
+			t.Context(),
+			experiment.CreateWithName(run.name),
+			experiment.CreateWithTopology("annotated"),
+			experiment.CreateWithScenario("exercise"),
+			experiment.CreatedWithDisabledApplications(run.disabled),
+		)
+		if err != nil {
+			t.Fatalf("Create(%s) error = %v", run.name, err)
+		}
+	}
+
+	for _, run := range runs {
+		exp, err := experiment.Get(run.name)
+		if err != nil {
+			t.Fatalf("Get(%s) error = %v", run.name, err)
+		}
+
+		got := map[string]bool{}
+		for _, a := range exp.Spec.Scenario().Apps() {
+			got[a.Name()] = a.Disabled()
+		}
+
+		if diff := cmp.Diff(run.want, got); diff != "" {
+			t.Errorf("Get(%s) disabled apps (-want +got):\n%s", run.name, diff)
+		}
+
+		// a disabled app keeps its settings, for a trigger by hand
+		app := exp.Spec.Scenario().App("packetbeat")
+		if app.RunPeriodically() != "10m" || len(app.Hosts()) != 1 || app.Hosts()[0].Metadata()["interval"] != "10s" {
+			t.Errorf("Get(%s) packetbeat = %+v, want the settings of scenario monitoring", run.name, app)
+		}
+	}
+
+	for _, source := range sources {
+		stored, err := store.NewConfig("scenario/" + source.Metadata.Name)
+		if err != nil {
+			t.Fatalf("store.NewConfig(scenario/%s) error = %v", source.Metadata.Name, err)
+		}
+
+		if err := store.Get(stored); err != nil {
+			t.Fatalf("store.Get(scenario/%s) error = %v", source.Metadata.Name, err)
+		}
+
+		if diff := cmp.Diff(source.Spec, stored.Spec); diff != "" {
+			t.Errorf("scenario/%s after Create() (-want +got):\n%s", source.Metadata.Name, diff)
+		}
+	}
+}
+
 // Create refuses a scenario the store does not hold, or one that is not marked
 // for the topology, and creates nothing.
 func TestCreateRefusesABadScenario(t *testing.T) { //nolint:paralleltest // replaces package state
@@ -494,10 +600,10 @@ func TestCreateRefusesABadScenario(t *testing.T) { //nolint:paralleltest // repl
 		want     string        // the error
 	}{
 		{name: "a scenario that does not exist", want: "scenario doesn't exist"},
-		{name: "a scenario with no topology", scenario: scenarioTestConfig("scn", ""), want: "topology annotation missing from scenario"},
+		{name: "a scenario with no topology", scenario: scenarioTestConfig(""), want: "topology annotation missing from scenario"},
 		{
 			name:     "a scenario of another topology",
-			scenario: scenarioTestConfig("scn", "other"),
+			scenario: scenarioTestConfig("other"),
 			want:     "experiment/scenario topology mismatch for scenario scn",
 		},
 	}
