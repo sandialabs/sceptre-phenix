@@ -52,7 +52,7 @@ export function uniqueName(
   normalize = (value) => value,
   separator = '-',
 ) {
-  const used = new Set([...(taken || [])].map(normalize));
+  const used = new Set([...taken].map(normalize));
 
   if (!used.has(normalize(base))) {
     return base;
@@ -71,7 +71,7 @@ export function uniqueName(
  * A non-cryptographic hash for stable presentation choices, never for identity.
  */
 export function stableHash(value) {
-  const str = String(value ?? '');
+  const str = String(value);
   let hash = 5381;
 
   for (let i = 0; i < str.length; i += 1) {

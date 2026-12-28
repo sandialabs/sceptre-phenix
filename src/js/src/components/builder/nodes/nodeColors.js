@@ -12,7 +12,7 @@ import { iconInk, nodeColors } from '@/builder/colors.js';
  */
 export function useNodeColors(payload, outlines = () => ({})) {
   const colors = computed(() => {
-    const { layerColor = '', defaultOutline = null } = outlines() || {};
+    const { layerColor = '', defaultOutline = null } = outlines();
     const own = nodeColors(payload(), layerColor || '');
     const fallback = own.outline ? null : defaultOutline;
 

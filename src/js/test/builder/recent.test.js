@@ -81,6 +81,22 @@ describe('recent commands', () => {
         }),
       ),
     ).toEqual([{ id: 'edit.undo', choices: ['a'] }]);
+    expect(
+      readRecent(
+        memoryStorage({
+          [RECENT_STORAGE_KEY]: JSON.stringify([
+            { id: 'edit.undo' },
+            { id: 'edit.redo', choices: 'a' },
+          ]),
+        }),
+      ),
+    ).toEqual([
+      { id: 'edit.undo', choices: [] },
+      { id: 'edit.redo', choices: [] },
+    ]);
+    expect(
+      readRecent(memoryStorage({ [RECENT_STORAGE_KEY]: '{"id":"edit.undo"}' })),
+    ).toEqual([]);
   });
 
   test('without storage, or when it refuses, the list lasts as long as the page', () => {

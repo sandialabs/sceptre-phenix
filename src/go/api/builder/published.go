@@ -76,13 +76,11 @@ func PublishedDocumentID(target, digest string) string {
 // EncodeReference returns the compact JSON encoding of a document reference:
 // the value of a config's [DocumentAnnotation] annotation. A sub-key that is
 // empty is left out.
-func (r DocumentReference) EncodeReference() (string, error) {
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", fmt.Errorf("encoding builder document reference: %w", err)
-	}
+func (r DocumentReference) EncodeReference() string {
+	// A reference holds only text, so marshaling it cannot fail.
+	data, _ := json.Marshal(r)
 
-	return string(data), nil
+	return string(data)
 }
 
 // The sub-keys of a document reference.
@@ -196,7 +194,8 @@ type PutPublishedDocumentRequest struct {
 // PutPublishedDocument stores an immutable, content-addressed copy of a
 // published document in one transaction and returns it. The same content
 // published again keeps the intact document but writes its metadata again, so
-// the cleanup grace period starts again. A fresh copy repairs a corrupt one.
+// the cleanup grace period starts again. A fresh copy replaces a document whose
+// metadata or content is corrupt.
 func (s *Service) PutPublishedDocument(ctx context.Context, req PutPublishedDocumentRequest) (*PublishedDocument, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("putting published document: %w", err)
@@ -206,12 +205,12 @@ func (s *Service) PutPublishedDocument(ctx context.Context, req PutPublishedDocu
 		return nil, err
 	}
 
-	canonical, parsed, err := canonicalDocument(req.Document)
+	parsed, err := parseDocument(req.Document)
 	if err != nil {
 		return nil, err
 	}
 
-	load, err := buildPayload(canonical)
+	load, err := encodePayload(parsed)
 	if err != nil {
 		return nil, err
 	}
@@ -281,11 +280,9 @@ func putPublished(tx store.RecordTx, doc *PublishedDocument, value []byte, load 
 	}
 
 	existing, err := decodePublished(record)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		_, err = readPayload(tx, kindPublished, existing.ID, publishedKey(existing.ID), existing.manifest())
 	}
-
-	_, err = readPayload(tx, kindPublished, existing.ID, publishedKey(existing.ID), existing.manifest())
 
 	switch {
 	case err == nil:
@@ -300,7 +297,7 @@ func putPublished(tx store.RecordTx, doc *PublishedDocument, value []byte, load 
 		return nil, err
 	}
 
-	// The content is corrupt or missing, so a fresh copy replaces it.
+	// The metadata or the content is corrupt, so a fresh copy replaces both.
 	if err := putContent(tx, publishedKey(doc.ID), load); err != nil {
 		return nil, err
 	}

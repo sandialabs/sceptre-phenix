@@ -352,7 +352,7 @@
   const packageSaveButton = ref(null);
 
   const packageHeldSummary = computed(() => {
-    const warnings = packageHeld.value?.warnings.length || 0;
+    const warnings = packageHeld.value.warnings.length;
 
     return `The package names ${count(warnings, 'item')} it does not carry. Download it anyway?`;
   });

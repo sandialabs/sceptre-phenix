@@ -88,11 +88,11 @@ function holdLock(locks, tab, waitMs) {
 
 /** This tab's id: the one sessionStorage kept, unless another tab holds its lock. */
 export async function claimTab({
-  storage = null,
+  storage,
   locks = null,
   random = newId,
   waitMs = CLAIM_WAIT_MS,
-} = {}) {
+}) {
   if (!locks?.request) {
     return random();
   }
@@ -213,9 +213,9 @@ export function createTabCoordinator({
   draftId,
   tab,
   state = {},
-  channel = openChannel(draftKey(actor, draftId)),
+  channel,
   locks = null,
-  records = async () => [],
+  records,
   onChange = () => {},
   target = null,
   waitMs = ANSWER_WAIT_MS,
@@ -380,7 +380,7 @@ export function createTabCoordinator({
     watches.set(id, controller);
 
     try {
-      const { held = [] } = await locks.query();
+      const { held } = await locks.query();
 
       if (
         controller.signal.aborted ||
@@ -432,7 +432,7 @@ export function createTabCoordinator({
         left(message.from);
         break;
       case 'chosen':
-        chosen = message.keep || '';
+        chosen = message.keep;
         changed();
         break;
       case 'scan':
@@ -472,7 +472,7 @@ export function createTabCoordinator({
 
     if (locks?.query) {
       try {
-        const { held = [] } = await locks.query();
+        const { held } = await locks.query();
 
         return held.some((lock) => lock.name === lockName(id));
       } catch {
@@ -592,10 +592,6 @@ export function createTabCoordinator({
 
     /** Leaves the other tabs: this tab no longer has the draft. */
     close() {
-      if (ended) {
-        return;
-      }
-
       ended = true;
       clearTimer(posting);
       post({ type: 'bye' });
@@ -610,13 +606,8 @@ export function createTabCoordinator({
   };
 }
 
-// The page's own Web Locks, BroadcastChannel and storages. Unit tests run
-// outside a page and coordinate nothing unless they pass fakes.
+// The page's own Web Locks, BroadcastChannel and storages.
 function page() {
-  if (typeof window === 'undefined') {
-    return {};
-  }
-
   return {
     locks: window.navigator?.locks?.request ? window.navigator.locks : null,
     Channel: window.BroadcastChannel,
@@ -665,16 +656,14 @@ export const builderTabs = {
 
 /** What the editor says of the other tabs and closed tabs' queues with the draft, or ''. */
 export function tabsNotice(state) {
-  const open = (state?.tabs || []).filter((peer) => peer.open);
+  const open = state.tabs.filter((peer) => peer.open);
   const closedChanges = (state?.versions || [])
     .filter((version) => version.where === 'closed')
     .reduce((sum, version) => sum + version.changes, 0);
   const parts = [];
 
   // Tabs where the draft was closed while its changes were being saved.
-  const saving = (state?.tabs || []).filter(
-    (peer) => !peer.open && peer.pending > 0,
-  );
+  const saving = state.tabs.filter((peer) => !peer.open && peer.pending > 0);
 
   if (open.length > 0) {
     const pending = open.reduce((sum, peer) => sum + peer.pending, 0);
@@ -719,9 +708,9 @@ export function tabsNotice(state) {
 // Whether the user must choose the version of unsaved changes to save: a send
 // waits for the choice, or closed tabs left several queues and this tab has none.
 export function needsChoice(state) {
-  const versions = state?.versions || [];
+  const { versions } = state;
 
-  if (state?.status === 'conflict' || versions.length === 0) {
+  if (state.status === 'conflict' || versions.length === 0) {
     return false;
   }
 
@@ -733,8 +722,8 @@ export function needsChoice(state) {
 }
 
 /** The versions the choice lists: this tab's, then other tabs', then closed tabs'. */
-export function choiceRows(state, time = (value) => value || '') {
-  const others = state?.versions || [];
+export function choiceRows(state, time = String) {
+  const others = state.versions;
   const numbered = (where, one, many) => {
     const kind = others.filter((version) => version.where === where);
 
@@ -745,11 +734,11 @@ export function choiceRows(state, time = (value) => value || '') {
   };
   const rows = [
     {
-      id: `tab:${state?.tab || ''}`,
+      id: `tab:${state.tab}`,
       where: 'this',
       name: 'This tab',
-      changes: state?.pending || 0,
-      changedAt: state?.pending ? state.changedAt : null,
+      changes: state.pending,
+      changedAt: state.pending ? state.changedAt : null,
     },
     ...numbered('tab', 'Another tab', 'Other tab'),
     ...numbered('closed', 'A closed tab', 'Closed tab'),
@@ -782,7 +771,7 @@ export async function forkClosedQueue({ api, store, actor, key, title }) {
     [],
     -1,
     found.queue || [],
-    found.entries || [],
+    found.entries,
   );
 
   if (entries.length === 0) {

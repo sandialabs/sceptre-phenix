@@ -198,6 +198,39 @@ describe('network addresses in the store', () => {
     );
   });
 
+  test('a subnet that fills up as addresses are assigned says so, and how many have none', () => {
+    const { alpha, sw, network } = sample;
+
+    store.updateNetwork(network.id, { subnet: '', gateway: '' });
+    store.connect({ sourceNodeId: alpha.id, targetNodeId: sw.id });
+    store.connect({ sourceNodeId: alpha.id, targetNodeId: sw.id });
+    store.updateNetwork(network.id, {
+      subnet: '10.5.0.0/31',
+      gateway: '10.5.0.0',
+    });
+
+    const steps = store.history.size;
+
+    expect(store.assignAddresses(network.id).assigned).toHaveLength(1);
+    expect(said.at(-1)).toBe(
+      'Subnet 10.5.0.0/31 is full: 2 interfaces have no address.',
+    );
+    expect(store.history.size).toBe(steps + 1);
+  });
+
+  test('a read-only diagram gets no address and no connection, and says why once', () => {
+    const { alpha, bravo, network } = sample;
+    const before = store.doc;
+
+    store.readOnly = true;
+
+    expect(store.assignAddresses(network.id)).toBeNull();
+    store.connectNodes({ sourceNodeId: alpha.id, targetNodeId: bravo.id });
+    expect(store.doc).toBe(before);
+    expect(store.error).toBe('This diagram is read-only.');
+    expect(said).toEqual([]);
+  });
+
   test('a network without a subnet is refused', () => {
     const { network } = sample;
 

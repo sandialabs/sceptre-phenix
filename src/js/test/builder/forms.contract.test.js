@@ -8,6 +8,7 @@ import {
 
 import {
   applyFormData,
+  descriptionShownLabel,
   fieldChanged,
   fieldDefault,
   formDataChanged,
@@ -316,6 +317,46 @@ describe('inspector working copy', () => {
     expect(target.data).toEqual({ name: 'Sample', description: '' });
   });
 
+  test('no selection, or an element that is gone, edits nothing', () => {
+    const { doc } = sampleDocument();
+
+    for (const selection of [
+      null,
+      { type: 'node', id: 'gone' },
+      { type: 'edge', id: 'gone' },
+    ]) {
+      expect(inspectorTarget(doc, selection)).toBeNull();
+      expect(applyFormData(doc, selection, { label: 'x' })).toBe(doc);
+    }
+    expect(inspectorTarget(null, { type: 'document' })).toBeNull();
+  });
+
+  // A stored document leaves out what is empty.
+  test('shows what the stored document leaves out as empty', () => {
+    const { doc, sw } = sampleDocument();
+    const group = addNode(doc, { kind: 'group' });
+    const stored = {
+      ...group.doc,
+      metadata: { id: doc.metadata.id },
+      networks: doc.networks.map(({ id, name }) => ({ id, name })),
+      nodes: group.doc.nodes.map((node) =>
+        node.kind === 'group' ? { ...node, label: '', group: {} } : node,
+      ),
+    };
+    const data = (selection) => inspectorTarget(stored, selection).data;
+
+    expect(data({ type: 'document' })).toEqual({ name: '', description: '' });
+    expect(data({ type: 'node', id: sw.id })).toMatchObject({
+      name: 'EXP',
+      description: '',
+      color: '',
+    });
+    expect(data({ type: 'node', id: group.node.id })).toMatchObject({
+      title: '',
+      color: '',
+    });
+  });
+
   // Apply announces "Updated <name>".
   test('names what it edits, for announcements', () => {
     const { doc, alpha, sw, edge } = sampleDocument();
@@ -594,6 +635,101 @@ describe('applying a working copy', () => {
     expect(formDataChanged({ collapsed: false }, { collapsed: true })).toBe(
       true,
     );
+    // Before an element loads, there is no data on either side.
+    expect(formDataChanged(undefined, {})).toBe(false);
+    expect(formDataChanged({}, undefined)).toBe(false);
+  });
+
+  // An emptied field has no key in the form.
+  test.each([
+    [
+      'switch',
+      { networkName: 'LAN' },
+      {
+        name: 'LAN',
+        alias: 200,
+        description: 'Core',
+        color: '#1f7a5a',
+        lineStyle: 'dotted',
+      },
+      { name: 'LAN' },
+    ],
+    ['note', {}, { text: 'Hello', color: '#1f7a5a' }, {}],
+    ['group', {}, { title: 'Core', color: '#1f7a5a' }, {}],
+    [
+      'shape',
+      { size: { width: 80, height: 40 } },
+      {
+        shape: 'circle',
+        label: 'Zone',
+        fillColor: '#ffffff',
+        outlineColor: '#1f7a5a',
+        borderStyle: 'double',
+        width: 90,
+        height: 50,
+      },
+      { shape: 'circle', width: 90, height: 50 },
+    ],
+    [
+      'icon',
+      { size: { width: 80, height: 40 } },
+      { icon: ICON_KEY, label: 'Site', width: 90, height: 50 },
+      { width: 90, height: 50 },
+    ],
+    [
+      'line',
+      {},
+      {
+        label: 'WAN',
+        color: '#1f7a5a',
+        lineStyle: 'dashed',
+        points: [
+          { x: 0, y: 0 },
+          { x: 50, y: 10 },
+        ],
+      },
+      {
+        points: [
+          { x: 0, y: 0 },
+          { x: 50, y: 10 },
+        ],
+      },
+    ],
+  ])('an emptied field of a %s clears it', (kind, options, filled, kept) => {
+    const added = addNode(sampleDocument().doc, { kind, ...options });
+    const selection = { type: 'node', id: added.node.id };
+    const data = (doc) => inspectorTarget(doc, selection).data;
+    const doc = applyFormData(added.doc, selection, filled);
+    const cleared = data(applyFormData(doc, selection, kept));
+
+    expect(data(doc)).toMatchObject(filled);
+    for (const key of Object.keys(filled)) {
+      expect(cleared[key] || '', key).toEqual(kept[key] ?? '');
+    }
+  });
+
+  test('an emptied size, or no points, keeps the drawing as it is', () => {
+    const { doc } = sampleDocument();
+    const size = { width: 80, height: 40 };
+    const shape = addNode(doc, { kind: 'shape', size });
+    const line = addNode(doc, { kind: 'line' });
+
+    expect(
+      findNode(
+        applyFormData(
+          shape.doc,
+          { type: 'node', id: shape.node.id },
+          { shape: 'rectangle' },
+        ),
+        shape.node.id,
+      ).size,
+    ).toEqual(size);
+    expect(
+      findNode(
+        applyFormData(line.doc, { type: 'node', id: line.node.id }, {}),
+        line.node.id,
+      ).line.points,
+    ).toEqual(line.node.line.points);
   });
 
   test('an emptied diagram description clears it', () => {
@@ -817,6 +953,15 @@ describe('what a change of look says', () => {
     ).toBe('Removed the fill color of Device web-01');
   });
 
+  test('names what became of the description', () => {
+    expect(descriptionShownLabel('Device web-01', true)).toBe(
+      'Showed the description of Device web-01 on the canvas',
+    );
+    expect(descriptionShownLabel('Device web-01', false)).toBe(
+      'Hid the description of Device web-01 on the canvas',
+    );
+  });
+
   // A custom icon is said by its name, which is what the field holds.
   test('names a custom icon by its name', () => {
     const title = 'Device web-01';
@@ -1037,6 +1182,14 @@ describe('the most relevant error of a field', () => {
     ];
 
     expect(relevantErrors(errors)).toEqual(errors.slice(1));
+    // Whatever order they come in.
+    expect(relevantErrors([errors[1], errors[0]])).toEqual([errors[1]]);
+    // Of two that are as relevant, the first stays.
+    const tie = [
+      error('pattern', '#/properties/address/pattern'),
+      error('format', '#/properties/address/format'),
+    ];
+    expect(relevantErrors(tie)).toEqual([tie[0]]);
   });
 });
 
@@ -1141,6 +1294,17 @@ describe('what an unset field shows', () => {
       note: "The network's name",
     });
     expect(fieldDefault(connection, 'color', {})).toBe(undefined);
+
+    // Its network lost its name.
+    const nameless = updateNetwork(doc, network.id, { name: '' });
+
+    expect(
+      fieldDefault(
+        inspectorTarget(nameless, { type: 'edge', id: edge.id }),
+        'label',
+        {},
+      ),
+    ).toBe(undefined);
   });
 });
 
@@ -1306,6 +1470,42 @@ describe('merging a working copy into the element as it is now', () => {
     expect(
       mergeFormData(base, [base[1]], [base[0], { ...base[1], vlan: 'X' }]),
     ).toEqual([{ name: 'eth1', vlan: 'X' }]);
+    // Also when the list changed since.
+    expect(
+      mergeFormData(base, [base[1]], [...base, { name: 'eth5', vlan: 'D' }]),
+    ).toEqual([base[1], { name: 'eth5', vlan: 'D' }]);
+    // Renamed to the name of an interface that took its place since: one
+    // interface, with the values of the working copy.
+    expect(
+      mergeFormData(
+        [base[0]],
+        [{ name: 'eth5', vlan: 'A' }],
+        [{ name: 'eth5', vlan: 'D' }],
+      ),
+    ).toEqual([{ name: 'eth5', vlan: 'A' }]);
+  });
+
+  // Drives, injections and DNS servers have no names.
+  test('list items without names merge by place while no list changed its length', () => {
+    const base = [
+      { src: 'a', dst: '/a' },
+      { src: 'b', dst: '/b' },
+    ];
+    const edited = [{ src: 'a', dst: '/etc/a' }, base[1]];
+    const now = [base[0], { src: 'c', dst: '/b' }];
+
+    expect(mergeFormData(base, edited, now)).toEqual([edited[0], now[1]]);
+    expect(mergeFormData(['x', 'y'], ['z', 'y'], ['x', 'w'])).toEqual([
+      'z',
+      'w',
+    ]);
+    // An item was added or removed on one side: the working copy's list wins.
+    for (const [mine, theirs] of [
+      [edited, [...base, { src: 'd' }]],
+      [[...edited, { src: 'd' }], now],
+    ]) {
+      expect(mergeFormData(base, mine, theirs)).toBe(mine);
+    }
   });
 
   test("where both changed a field, the working copy's value wins", () => {
@@ -1316,6 +1516,14 @@ describe('merging a working copy into the element as it is now', () => {
         { name: 'c', color: 'blue' },
       ),
     ).toEqual({ name: 'b', color: 'blue' });
+    // An object that both added.
+    expect(
+      mergeFormData(
+        {},
+        { delay: { timer: '1m' } },
+        { delay: { timer: '5m', user: true } },
+      ),
+    ).toEqual({ delay: { timer: '1m', user: true } });
   });
 });
 
@@ -1422,6 +1630,58 @@ describe('diagram check messages', () => {
       'document ID',
     );
   });
+
+  // The diagram can have an error while it is edited, and the server can
+  // name an element that the diagram here no longer has.
+  test('name each kind of element, also one without a name', () => {
+    const { doc, bravo, network } = sampleDocument();
+    const kinds = ['group', 'note', 'shape', 'icon', 'line'];
+    const names = (from) =>
+      from.nodes
+        .concat(null)
+        .map((_, index) => issueText(from, { path: `nodes[${index}]` }));
+    const drawn = kinds.reduce(
+      (next, kind) => addNode(next, { kind, title: 'Core', label: 'A' }).doc,
+      doc,
+    );
+    const nameless = {
+      ...updateNetwork(
+        updateNode(drawn, bravo.id, { device: { hostname: '' } }),
+        network.id,
+        { name: '' },
+      ),
+    };
+
+    nameless.nodes = nameless.nodes.map((node) =>
+      ['group', 'shape', 'icon', 'line'].includes(node.kind)
+        ? { ...node, [node.kind]: { ...node[node.kind], title: '', label: '' } }
+        : node,
+    );
+
+    expect(names(drawn)).toEqual([
+      'Switch EXP: ',
+      'Device alpha: ',
+      'Device bravo: ',
+      'Group Core: ',
+      'A note: ',
+      'Rectangle A: ',
+      'Icon A: ',
+      'Line A: ',
+      'Node #9: ',
+    ]);
+    expect(names(nameless)).toEqual([
+      'Switch #1: ',
+      'Device alpha: ',
+      'Device #2: ',
+      'A group: ',
+      'A note: ',
+      'A rectangle: ',
+      'A icon: ',
+      'A line: ',
+      'Node #9: ',
+    ]);
+    expect(issueText(nameless, { path: 'networks[0]' })).toBe('Network #1: ');
+  });
 });
 
 // The Inspector's Add interface names a new interface the way a connection
@@ -1458,6 +1718,26 @@ describe('a list item added in the Inspector', () => {
     expect(
       newListItem(doc, selectionOf(alpha), 'spec.network.interfaces', external),
     ).toEqual({ name: 'eth1', proto: 'static', mask: 24 });
+  });
+
+  test("a line's new point is a grid step on from its end", () => {
+    const { doc } = sampleDocument();
+    const added = addNode(doc, {
+      kind: 'line',
+      position: { x: 100, y: 200 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 50, y: 10 },
+      ],
+    });
+    const next = (data) =>
+      newListItem(added.doc, selectionOf(added.node), 'points', data);
+
+    expect(doc.grid.size).toBe(16);
+    expect(next()).toEqual({ x: 166, y: 210 });
+    expect(next({ points: [{ x: 1, y: 2 }] })).toEqual({ x: 17, y: 2 });
+    // From where the line is, once the form has none left.
+    expect(next({ points: [] })).toEqual({ x: 116, y: 200 });
   });
 
   test('other lists and elements add their schema default', () => {
@@ -1526,6 +1806,26 @@ describe('a document change under the Inspector', () => {
         spec: { general: { description: 'Elsewhere' } },
       }).draft.spec.general.description,
     ).toBe('Typed');
+  });
+
+  // A field keeps the value it holds while its data is the same object.
+  test('keeps the items of a list that did not change', () => {
+    const drives = [{ image: 'a.qc2' }, { image: 'b.qc2' }];
+    const loaded = { hostname: 'alpha', drives };
+    const draft = { hostname: 'alpha-2', drives };
+    const now = (...images) => ({
+      hostname: 'alpha',
+      drives: images.map((image) => ({ image })),
+    });
+    const same = rebasedWorkingCopy(loaded, draft, now('a.qc2', 'c.qc2')).draft;
+    const longer = now('a.qc2', 'b.qc2', 'c.qc2');
+
+    expect(same).toEqual({ ...now('a.qc2', 'c.qc2'), hostname: 'alpha-2' });
+    expect(same.drives[0]).toBe(drives[0]);
+    expect(rebasedWorkingCopy(loaded, draft, longer).draft).toEqual({
+      ...longer,
+      hostname: 'alpha-2',
+    });
   });
 
   test('leaves the working copy as it is when the element did not change', () => {

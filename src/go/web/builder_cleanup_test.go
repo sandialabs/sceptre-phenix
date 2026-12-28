@@ -168,6 +168,34 @@ func TestBuilderCleanupWarnsWhenTheOrphanRemovalFails(t *testing.T) {
 		http.StatusNotFound, nil)
 }
 
+// TestBuilderCleanupWarnsWhenADraftStays answers with the drafts it deleted
+// and a Warning when the store refuses to delete another.
+func TestBuilderCleanupWarnsWhenADraftStays(t *testing.T) {
+	harness := newBuilderHarness(t)
+
+	gone, _ := builderPublishedDraft(t, harness, "gone")
+	stays, _ := builderPublishedDraft(t, harness, "stays")
+
+	harness.store.FailDelete = builderRecordsDown(bapi.NamespaceDrafts + " " + stays.ID)
+
+	var response builderCleanupResponse
+
+	recorder := harness.doDecode(builderRequest{method: http.MethodPost, path: builderCleanupPath, user: builderAlice},
+		http.StatusOK, &response)
+
+	if !slices.Equal(response.Drafts, []string{gone.ID}) {
+		t.Errorf("POST %s deleted drafts %q, want only %s", builderCleanupPath, response.Drafts, gone.ID)
+	}
+
+	if builderWarning(recorder) == "" {
+		t.Errorf("POST %s: no Warning, want one for draft %s", builderCleanupPath, stays.ID)
+	}
+
+	if keys := harness.store.Keys(bapi.NamespaceDrafts); !slices.Equal(keys, []string{stays.ID}) {
+		t.Errorf("drafts after the cleanup = %q, want only %s", keys, stays.ID)
+	}
+}
+
 // builderClockHarness returns a harness whose service and store share a
 // clock that the test moves.
 func builderClockHarness(t *testing.T) (*builderHarness, *atomic.Int64) {
@@ -344,9 +372,9 @@ func TestBuilderLiveDocuments(t *testing.T) {
 		{
 			name: "every kind of reference",
 			topologies: store.Configs{
-				topology("digest", encodeBuilderReference(t, bapi.DocumentReference{Digest: digest})),
-				topology("id", encodeBuilderReference(t, bapi.DocumentReference{ID: byID})),
-				topology("file", encodeBuilderReference(t, bapi.DocumentReference{Path: "/phenix/lab.json"})),
+				topology("digest", bapi.DocumentReference{Digest: digest}.EncodeReference()),
+				topology("id", bapi.DocumentReference{ID: byID}.EncodeReference()),
+				topology("file", bapi.DocumentReference{Path: "/phenix/lab.json"}.EncodeReference()),
 				topology("none", ""),
 			},
 			want: []bapi.LiveDocument{
@@ -359,7 +387,7 @@ func TestBuilderLiveDocuments(t *testing.T) {
 			name: "an invalid reference",
 			topologies: store.Configs{
 				topology("bad", "not a reference"),
-				topology("digest", encodeBuilderReference(t, bapi.DocumentReference{Digest: digest})),
+				topology("digest", bapi.DocumentReference{Digest: digest}.EncodeReference()),
 			},
 			want:     []bapi.LiveDocument{{Target: "digest", ID: bapi.PublishedDocumentID("digest", digest)}},
 			complete: false,

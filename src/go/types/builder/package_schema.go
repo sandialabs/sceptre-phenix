@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 )
@@ -17,11 +16,8 @@ const (
 
 // PackageSchema returns the self-contained JSON Schema of a Builder package (see [Package]) as a freshly built map.
 // [Package.Validate] checks what JSON Schema cannot express, such as that the requirements name each carried config.
-func PackageSchema() (map[string]any, error) {
-	defs, err := PhenixDefs()
-	if err != nil {
-		return nil, err
-	}
+func PackageSchema() map[string]any {
+	defs := PhenixDefs()
 
 	maps.Copy(defs, builderDefs())
 
@@ -39,22 +35,12 @@ func PackageSchema() (map[string]any, error) {
 		"server. It can also contain the configs and icons that the document names and the user selected."
 	root["$defs"] = defs
 
-	return root, nil
+	return root
 }
 
 // PackageSchemaJSON returns [PackageSchema] as deterministic, indented JSON.
-func PackageSchemaJSON() ([]byte, error) {
-	schema, err := PackageSchema()
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := json.MarshalIndent(schema, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("marshaling the package schema: %w", err)
-	}
-
-	return data, nil
+func PackageSchemaJSON() []byte {
+	return schemaJSON(PackageSchema())
 }
 
 // packageProperties returns the schemas of the fields of a package.

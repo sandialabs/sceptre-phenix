@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
-// Keys and status messages of two Inspector controls, mounted in the
-// Inspector: Escape in a color field with its picker open
-// (InspectorColorControl), and the count of the suggestions that match
-// (InspectorComboboxControl).
+// The picker of a color field (InspectorColorControl), alone and in the
+// Inspector: its choices, its keys, and what closes it. Also the count of the
+// suggestions that match (InspectorComboboxControl).
 
 import { afterEach, describe, expect, test } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
@@ -11,8 +10,17 @@ import { resetCollapsed } from '@/components/builder/inspector/collapse.js';
 
 import { COUNT_DELAY_MS } from '@/builder/announce.js';
 
+import { DEFAULT_NETWORK_COLORS } from '@/builder/model.js';
+
 import { sampleDocument } from './fixtures.js';
-import { fieldAt, keydown, mountInspector, type } from './inspector-mount.js';
+import {
+  fieldAt,
+  formData,
+  keydown,
+  mountControl,
+  mountInspector,
+  type,
+} from './inspector-mount.js';
 
 afterEach(resetCollapsed);
 
@@ -109,6 +117,122 @@ describe('Escape in a color field', () => {
 
     expect(popup().exists()).toBe(false);
     expect(page.seen).toEqual(['Escape']);
+  });
+});
+
+describe('the picker of a color field', () => {
+  // A color field beside another field, its picker open.
+  async function openPicker(data = {}) {
+    const { wrapper } = await mountControl({
+      schema: {
+        type: 'object',
+        properties: { color: { type: 'string' }, name: { type: 'string' } },
+      },
+      data,
+    });
+    const popup = () => wrapper.find('[data-testid="inspector-color-popup"]');
+    const trigger = wrapper.get('[data-testid="inspector-color-picker"]');
+
+    await trigger.trigger('click');
+    await flushPromises();
+    expect(popup().exists()).toBe(true);
+
+    return {
+      trigger,
+      popup,
+      text: fieldAt(wrapper, 'color'),
+      other: fieldAt(wrapper, 'name'),
+      swatches: popup().findAll('.inspector-color__option'),
+      color: () => formData(wrapper).color,
+    };
+  }
+
+  test('offers each suggested color by a name', async () => {
+    const { swatches } = await openPicker();
+
+    expect(swatches).toHaveLength(DEFAULT_NETWORK_COLORS.length);
+    swatches.forEach((swatch, index) => {
+      expect(swatch.attributes('aria-label')).toMatch(
+        new RegExp(`^[A-Z][a-z]+, ${DEFAULT_NETWORK_COLORS[index]}$`),
+      );
+    });
+  });
+
+  test('Down and Up move a row of four, and stop at the ends', async () => {
+    const { swatches } = await openPicker();
+    const at = () =>
+      swatches.findIndex(({ element }) => element === document.activeElement);
+
+    expect(at()).toBe(0);
+    for (const [key, index] of [
+      ['ArrowRight', 1],
+      ['ArrowDown', 5],
+      ['ArrowDown', swatches.length - 1],
+      ['ArrowUp', swatches.length - 5],
+      ['ArrowUp', 0],
+    ]) {
+      expect(keydown(swatches[at()], key).defaultPrevented, key).toBe(true);
+      expect(at(), key).toBe(index);
+    }
+
+    // Another key is the button's own.
+    expect(keydown(swatches[0], 'Enter').defaultPrevented).toBe(false);
+  });
+
+  test('a custom color, a suggested one and No color each go into the field, and close it', async () => {
+    const { trigger, popup, text, color } = await openPicker();
+    const choose = async (select, change) => {
+      if (!popup().exists()) {
+        await trigger.trigger('click');
+      }
+      await change(popup().get(select));
+      await flushPromises();
+      expect(popup().exists()).toBe(false);
+      expect(document.activeElement).toBe(trigger.element);
+    };
+
+    await choose('input[type="color"]', async (input) => {
+      input.element.value = '#123456';
+      await input.trigger('change');
+    });
+    expect(color()).toBe('#123456');
+    expect(text.element.value).toBe('#123456');
+
+    // The color the field holds already changes nothing.
+    await text.setValue(DEFAULT_NETWORK_COLORS[0]);
+    await text.trigger('change');
+    await choose('[aria-pressed="true"]', (swatch) => swatch.trigger('click'));
+    expect(color()).toBe(DEFAULT_NETWORK_COLORS[0]);
+
+    await choose('.inspector-color__none', (none) => none.trigger('click'));
+    expect(color()).toBeUndefined();
+    expect(text.element.value).toBe('');
+  });
+
+  test('its button, a press outside, and focus in another field close it; a press inside does not', async () => {
+    const { trigger, popup, text, other } = await openPicker();
+    const press = async (target) => {
+      target.element.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await flushPromises();
+    };
+
+    await press(popup());
+    expect(popup().exists()).toBe(true);
+    await trigger.trigger('click');
+    expect(popup().exists()).toBe(false);
+
+    await trigger.trigger('click');
+    text.element.focus();
+    await flushPromises();
+    expect(popup().exists()).toBe(true);
+    await press(other);
+    expect(popup().exists()).toBe(false);
+
+    await trigger.trigger('click');
+    other.element.focus();
+    await flushPromises();
+    expect(popup().exists()).toBe(false);
+    expect(document.activeElement).toBe(other.element);
   });
 });
 

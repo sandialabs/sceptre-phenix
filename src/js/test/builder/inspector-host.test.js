@@ -16,7 +16,7 @@ import {
 } from '@/components/builder/inspector/control.js';
 
 import { inspectorTarget } from '@/builder/adapters/forms.js';
-import { setNodeLayer } from '@/builder/model.js';
+import { groupNodes, setNodeLayer } from '@/builder/model.js';
 import { builderSchemaV1, schemaForKind } from '@/builder/schema.js';
 import { useBuilderStore } from '@/builder/store.js';
 
@@ -57,6 +57,7 @@ async function openInspector(props, edit = null) {
     html,
     store: useBuilderStore(pinia),
     provides: instance.provides,
+    errors: () => instance.exposed.errors.value,
   };
 }
 
@@ -105,6 +106,49 @@ describe('the Inspector on a host of its own', () => {
     expect(icons.entry(ICON_KEY)).toBeUndefined();
     expect(icons.diagram()).toEqual([{ name: 'plc', data: ICON_DATA }]);
   });
+});
+
+// The Node Editor's host keeps its selection when its node goes.
+test('a selection that names no node asks for one, with no form', async () => {
+  const { html, errors } = await openInspector({
+    host: fakeHost(sampleDocument().doc, 'gone'),
+  });
+
+  expect(html).toContain('Select a node or connection to edit its properties.');
+  expect(html).not.toContain('<form');
+  expect(errors()).toEqual([]);
+});
+
+test('the Position hint says when a node is placed inside its group', async () => {
+  const { doc, alpha, bravo } = sampleDocument();
+  const grouped = groupNodes(doc, [alpha.id]).doc;
+  const hint = async (node) =>
+    (await openInspector({ host: fakeHost(grouped, node.id) })).html.match(
+      /X and Y are in canvas pixels[^<]*/,
+    )[0];
+
+  expect(await hint(alpha)).toBe(
+    'X and Y are in canvas pixels inside the node&#39;s group.',
+  );
+  expect(await hint(bravo)).toBe('X and Y are in canvas pixels.');
+});
+
+// A document made elsewhere can lack its connections, or name a network that
+// it does not have.
+test('a connection point says when it has no connection, or one to no known network', async () => {
+  const { doc, alpha } = sampleDocument();
+  const point = async (edges) => {
+    const { html } = await openInspector({
+      host: fakeHost({ ...doc, edges }, alpha.id),
+    });
+
+    return html.match(/builder-inspector__iface-name"[^>]*>([^<]*)</)[1];
+  };
+
+  expect(await point(undefined)).toBe('eth0 — not connected');
+  expect(
+    await point(doc.edges.map((edge) => ({ ...edge, networkId: 'gone' }))),
+  ).toBe('eth0 — unknown network');
 });
 
 describe('the template variant', () => {

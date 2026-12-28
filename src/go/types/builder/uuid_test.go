@@ -66,7 +66,7 @@ func TestDeterministicIDsAreStable(t *testing.T) {
 
 // TestIsUUID also holds the schema's identifier pattern to IsUUID.
 func TestIsUUID(t *testing.T) {
-	identifier := mapAt(t, mapAt(t, mustSchema(t), "$defs"), "identifier")
+	identifier := mapAt(t, mapAt(t, builder.Schema(), "$defs"), "identifier")
 	pattern, _ := identifier["pattern"].(string)
 	matcher := regexp.MustCompile(pattern)
 
@@ -92,6 +92,7 @@ func TestIsUUID(t *testing.T) {
 		{desc: "version 9", value: "49d876d1-571a-9b5c-91b7-aadf5bb5209c", want: false},
 		{desc: "wrong variant", value: "49d876d1-571a-5b5c-11b7-aadf5bb5209c", want: false},
 		{desc: "nil UUID", value: "00000000-0000-0000-0000-000000000000", want: false},
+		{desc: "two more hyphens", value: "49d876d1-571a-5b5c-91b7-aadf5bb5--9c", want: false},
 		{desc: "not hexadecimal", value: "zzzzzzzz-571a-5b5c-91b7-aadf5bb5209c", want: false},
 	} {
 		t.Run(test.desc, func(t *testing.T) {
@@ -101,6 +102,35 @@ func TestIsUUID(t *testing.T) {
 
 			if got := matcher.MatchString(test.value); got != test.want {
 				t.Errorf("schema identifier pattern matches %q = %t, want %t", test.value, got, test.want)
+			}
+		})
+	}
+}
+
+// TestIsDigest also holds the schema's digest pattern to IsDigest.
+func TestIsDigest(t *testing.T) {
+	source := mapAt(t, mapAt(t, mapAt(t, builder.Schema(), "$defs"), "source"), "properties")
+	pattern, _ := mapAt(t, source, "digest")["pattern"].(string)
+	matcher := regexp.MustCompile(pattern)
+	hexadecimal := strings.Repeat("0123456789abcdef", 4)
+
+	for _, test := range []struct {
+		desc, value string
+		want        bool
+	}{
+		{desc: "a digest", value: "sha256:" + hexadecimal, want: true},
+		{desc: "upper case", value: "sha256:" + strings.ToUpper(hexadecimal), want: false},
+		{desc: "one digit short", value: "sha256:" + hexadecimal[1:], want: false},
+		{desc: "no prefix", value: hexadecimal, want: false},
+		{desc: "not hexadecimal", value: "sha256:" + strings.Repeat("g", len(hexadecimal)), want: false},
+	} {
+		t.Run(test.desc, func(t *testing.T) {
+			if got := builder.IsDigest(test.value); got != test.want {
+				t.Errorf("IsDigest(%q) = %t, want %t", test.value, got, test.want)
+			}
+
+			if got := matcher.MatchString(test.value); got != test.want {
+				t.Errorf("schema digest pattern matches %q = %t, want %t", test.value, got, test.want)
 			}
 		})
 	}
@@ -141,12 +171,7 @@ func TestUUIDv5KnownIDs(t *testing.T) {
 // FuzzIsUUID holds IsUUID to the schema's identifier pattern, which the editor checks, and checks
 // that UUIDv5 accepts exactly the namespaces IsUUID accepts, in either case.
 func FuzzIsUUID(f *testing.F) {
-	schema, err := builder.Schema()
-	if err != nil {
-		f.Fatalf("building schema: %v", err)
-	}
-
-	defs, _ := schema["$defs"].(map[string]any)
+	defs, _ := builder.Schema()["$defs"].(map[string]any)
 	identifier, _ := defs["identifier"].(map[string]any)
 
 	pattern, ok := identifier["pattern"].(string)

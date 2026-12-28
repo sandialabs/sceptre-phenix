@@ -96,20 +96,9 @@ func FromLegacy(diagram *LegacyDiagram, name string) (*Document, []string, error
 		return nil, nil, fmt.Errorf("converting the legacy diagram: %w", err)
 	}
 
-	newLegacyOverlay(doc, diagram, notes, hostnames).run()
+	doc.Source = &Source{Kind: SourceKindManual} //nolint:exhaustruct // a bare diagram names no config
 
-	if len(doc.Nodes) == 0 {
-		notes.empty = true
-	}
-
-	warnings = append(warnings, notes.sentences()...)
-	doc.Source = &Source{Kind: SourceKindManual, Warnings: warnings} //nolint:exhaustruct // a bare diagram names no config
-
-	if err := doc.Validate(); err != nil {
-		return nil, nil, fmt.Errorf("the converted diagram is not a valid Builder document: %w", err)
-	}
-
-	return doc, warnings, nil
+	return newLegacyOverlay(doc, diagram, notes, hostnames).apply(warnings)
 }
 
 // FromLegacyTopology generates the document of a Topology config that carries
@@ -141,16 +130,8 @@ func FromLegacyTopology(config store.Config, options ...GenerateOption) (*Docume
 	notes := &legacyNotes{} //nolint:exhaustruct // warnings accumulate
 	overlay := newLegacyOverlay(doc, diagram, notes, nil)
 	overlay.merge = true
-	overlay.run()
 
-	warnings = append(warnings, notes.sentences()...)
-	doc.Source.Warnings = warnings
-
-	if err := doc.Validate(); err != nil {
-		return nil, nil, fmt.Errorf("the converted diagram is not a valid Builder document: %w", err)
-	}
-
-	return doc, warnings, nil
+	return overlay.apply(warnings)
 }
 
 // blank reports a diagram that draws nothing: it has no vertex and no edge,
@@ -217,10 +198,7 @@ func (d *LegacyDiagram) topologyNodes(notes *legacyNotes) ([]any, map[int]string
 		}
 
 		// A deep copy: the diagram stays as it was decoded.
-		spec, err := normalizeSpecMap(cell.settings)
-		if err != nil || spec == nil {
-			continue
-		}
+		spec := normalizeJSONSpec(cell.settings)
 
 		delete(spec, legacyKeyDevice)
 		delete(spec, "schema")
@@ -620,21 +598,22 @@ func newLegacyOverlay(doc *Document, diagram *LegacyDiagram, notes *legacyNotes,
 
 	order := map[string]int{}
 
+	// Generation makes only devices and switches.
 	for i := range doc.Nodes {
 		node := doc.Nodes[i]
 
-		switch node.Kind {
-		case NodeKindDevice:
-			overlay.devices = append(overlay.devices, &node)
-			overlay.byHostname[foldKey(node.Device.Hostname)] = &node
-
-			for _, handle := range node.Device.Interfaces {
-				order[handle.ID] = handle.Index
-			}
-		case NodeKindSwitch:
+		if node.Kind == NodeKindSwitch {
 			overlay.hubs = append(overlay.hubs, &node)
 			overlay.hubOf[node.Switch.NetworkID] = &node
-		case NodeKindNote, NodeKindGroup, NodeKindShape, NodeKindIcon, NodeKindLine:
+
+			continue
+		}
+
+		overlay.devices = append(overlay.devices, &node)
+		overlay.byHostname[foldKey(node.Device.Hostname)] = &node
+
+		for _, handle := range node.Device.Interfaces {
+			order[handle.ID] = handle.Index
 		}
 	}
 
@@ -654,6 +633,21 @@ func newLegacyOverlay(doc *Document, diagram *LegacyDiagram, notes *legacyNotes,
 	}
 
 	return overlay
+}
+
+// apply puts the diagram on the document and adds what the notes say to the
+// warnings, which the source keeps too. It returns the checked document.
+func (o *legacyOverlay) apply(warnings []string) (*Document, []string, error) {
+	o.run()
+
+	warnings = append(warnings, o.notes.sentences()...)
+	o.doc.Source.Warnings = warnings
+
+	if err := o.doc.Validate(); err != nil {
+		return nil, nil, fmt.Errorf("the converted diagram is not a valid Builder document: %w", err)
+	}
+
+	return o.doc, warnings, nil
 }
 
 func (o *legacyOverlay) run() {
@@ -680,7 +674,7 @@ func (o *legacyOverlay) resolveParents() {
 	for i, cell := range cells {
 		o.parents[i] = -1
 
-		if parent, ok := o.diagram.byID[cell.parent]; ok && cell.parent != "" {
+		if parent, ok := o.diagram.byID[cell.parent]; ok {
 			o.parents[i] = parent
 		}
 	}
@@ -977,7 +971,7 @@ func (o *legacyOverlay) readLines() {
 }
 
 func (o *legacyOverlay) cellIndex(id string) int {
-	if index, ok := o.diagram.byID[id]; ok && id != "" {
+	if index, ok := o.diagram.byID[id]; ok {
 		return index
 	}
 
@@ -1000,7 +994,7 @@ func (o *legacyOverlay) link(device, hub int, line *legacyCell) {
 	o.ids = append(o.ids, legacyVLAN{network: name, id: line.settings[keyID]})
 
 	node, target := o.byCell[device], o.byCell[hub]
-	if node == nil || target == nil {
+	if node == nil {
 		return
 	}
 
@@ -1068,14 +1062,8 @@ func (o *legacyOverlay) unlinked(node *Node, network string) {
 // those of the switch cells first, then those of the lines. The first usable
 // ID of a network wins, and no two networks share one.
 func (o *legacyOverlay) assignVLANs() {
+	// A topology gives its networks no VLAN ID.
 	owners := map[int]string{}
-
-	for i := range o.doc.Networks {
-		if alias := o.doc.Networks[i].Alias; alias != nil {
-			owners[*alias] = o.doc.Networks[i].Name
-		}
-	}
-
 	note := o.notes.once
 
 	for _, entry := range o.ids {
@@ -1372,9 +1360,7 @@ func (o *legacyOverlay) placeHubs() {
 	for i := range o.doc.Edges {
 		edge := &o.doc.Edges[i]
 
-		if device := devices[edge.SourceNodeID]; device != nil {
-			linked[edge.TargetNodeID] = append(linked[edge.TargetNodeID], device)
-		}
+		linked[edge.TargetNodeID] = append(linked[edge.TargetNodeID], devices[edge.SourceNodeID])
 	}
 
 	cards := newLegacyCards()
@@ -1542,7 +1528,7 @@ func (o *legacyOverlay) placeRest() {
 		if !o.claimed[node.ID] && node.Kind != NodeKindGroup && node.Kind != NodeKindNote {
 			rest = append(rest, node)
 
-			if node.Kind == NodeKindDevice && o.merge {
+			if node.Kind == NodeKindDevice {
 				o.notes.unplaced = append(o.notes.unplaced, cutBytes(node.Device.Hostname, maxLegacyShown))
 			}
 
@@ -1599,4 +1585,6 @@ func (o *legacyOverlay) finish() {
 
 	// The positions are the diagram's, not those of a layout.
 	o.doc.Layout = ""
+
+	o.notes.empty = !o.merge && len(nodes) == 0
 }

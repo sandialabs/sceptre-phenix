@@ -42,25 +42,19 @@ function lowerCase(text) {
 
   const starts = [];
   const ends = [];
-  let joined = '';
 
   for (let at = 0; at < value.length;) {
     const letter = String.fromCodePoint(value.codePointAt(at));
-    const low = letter.toLowerCase();
+    const units = letter.toLowerCase().length;
 
-    for (let unit = 0; unit < low.length; unit++) {
+    for (let unit = 0; unit < units; unit++) {
       starts.push(at);
       ends.push(at + letter.length);
     }
-    joined += low;
     at += letter.length;
   }
 
-  return {
-    lower: joined.length === lower.length ? lower : joined,
-    starts,
-    ends,
-  };
+  return { lower, starts, ends };
 }
 
 // Ranges of lowerCase(text).lower as ranges of whole letters of the text.
@@ -209,7 +203,6 @@ function spreadText(item, fields) {
   }
 
   return [text || item.title, ...item.fields.map((field) => field.value)]
-    .map((part) => String(part ?? ''))
     .join(' ')
     .toLowerCase();
 }
@@ -301,7 +294,7 @@ export function fieldOrder(a, b) {
 
 /** Splits text into runs for display, marking the matched ones. */
 export function highlightParts(text, ranges = []) {
-  const value = String(text ?? '');
+  const value = String(text);
   const parts = [];
   let last = 0;
 

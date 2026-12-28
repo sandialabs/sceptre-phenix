@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { DRAWIO_MIME, LIGHT_COLORS, toDrawio } from '@/builder/drawio.js';
 import { createDocument } from '@/builder/model.js';
@@ -346,6 +346,27 @@ describe('the draw.io file', () => {
         'eth0: VLAN CORP, 10.10.20.254/24\neth1: VLAN OT, 10.10.30.1/24',
     });
 
+    // A spec is free-form: an interface can lack its name and its VLAN.
+    const { cell: bare } = cellsOf(
+      parse(
+        toDrawio(
+          diagram({
+            nodes: [
+              device(
+                'bare',
+                { x: 0, y: 0 },
+                { spec: { network: { interfaces: [{ proto: 'dhcp' }] } } },
+              ),
+            ],
+          }),
+        ),
+      ),
+    ).get('bare');
+
+    expect(bare.parentElement.getAttribute('interfaces')).toBe(
+      '?: VLAN none, DHCP',
+    );
+
     // An included device has a dashed border and says where it comes from.
     const dns = cells.get('8ce19627-3418-5d84-8060-4df4c86ab6dc');
 
@@ -500,6 +521,39 @@ describe('the draw.io file', () => {
     );
     // A connection with an end that is not in the diagram is left out.
     expect(cells.has('e3')).toBe(false);
+  });
+
+  test('draws a color that has a name by it, and no other CSS color', () => {
+    // What a browser says of each.
+    vi.stubGlobal('CSS', { supports: () => true });
+
+    const networks = ['Teal', 'hsl(180 50% 50%)'].map((color, index) => ({
+      id: `n${index}`,
+      name: `N${index}`,
+      color,
+    }));
+    const cells = cellsOf(
+      parse(
+        toDrawio(
+          diagram({
+            networks,
+            nodes: networks.map(({ id }, index) => ({
+              id: `s${index}`,
+              kind: 'switch',
+              position: { x: 0, y: index * 200 },
+              switch: { networkId: id },
+            })),
+          }),
+        ),
+      ),
+    );
+
+    vi.unstubAllGlobals();
+    expect(styleOf(cells.get('s0').cell).strokeColor).toBe('teal');
+    // The second network keeps the color of its place.
+    expect(styleOf(cells.get('s1').cell).strokeColor).toBe(
+      LIGHT_COLORS['--bx-net-1'],
+    );
   });
 
   test('draws notes', () => {
@@ -711,11 +765,12 @@ describe('the draw.io file', () => {
       networks: [{ id: 'n', name: 'N' }],
       edges: [
         { id: '0', sourceNodeId: '0', targetNodeId: '1', networkId: 'n' },
+        { id: '', sourceNodeId: '0', targetNodeId: '1', networkId: 'n' },
       ],
     });
     const cells = cellsOf(parse(toDrawio(doc)));
 
-    expect([...cells.keys()]).toEqual(['0', '1', '0-2', '1-2', '0-3']);
+    expect([...cells.keys()]).toEqual(['0', '1', '0-2', '1-2', '0-3', 'cell']);
     expect(cells.get('0-3').cell.getAttribute('source')).toBe('0-2');
     expect(cells.get('0-3').cell.getAttribute('target')).toBe('1-2');
   });

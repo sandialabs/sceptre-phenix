@@ -209,6 +209,11 @@ describe('the sheet', () => {
       ['+', true],
     ]);
     expect(shortcutRow('edit.undo').keys[0].off).toBe(false);
+
+    for (const command of COMMANDS.filter(isCustomizable)) {
+      setShortcut(command.id, [], null);
+    }
+    expect(singleKeyHint()).toBe('No shortcut is a single key now.');
   });
 
   test('names commands without the dialog ellipsis', () => {
@@ -399,6 +404,24 @@ describe('the recorder', () => {
     );
   });
 
+  // Keys that operate the Builder's controls: no command can take them, so no
+  // verdict tells of a clash with a command whose keys cannot change.
+  test('refuses each key of the commands whose keys cannot change', () => {
+    const fixed = COMMANDS.filter((command) => !isCustomizable(command));
+
+    expect(fixed.map((command) => command.id)).toContain('edit.rename');
+    for (const platform of ['mac', 'other']) {
+      for (const command of fixed) {
+        for (const key of commandKeys(command, { platform, all: true })) {
+          expect(
+            judgeShortcut('add.device', key, { platform }).status,
+            `${command.id} ${key} (${platform})`,
+          ).toBe('refused');
+        }
+      }
+    }
+  });
+
   test('says what it found, with the key as caps and as words', () => {
     const refused = recorderMessage(
       judgeShortcut('view.reset', 'Mod+T'),
@@ -457,6 +480,12 @@ describe('the recorder', () => {
     ).toBe(
       'Redo already uses Ctrl+Y. Press Enter to make it the only one, or press another shortcut.',
     );
+    expect(
+      recorderMessage(judgeShortcut('edit.duplicate', 'Mod+D'), 'Duplicate')
+        .spoken,
+    ).toBe(
+      'Duplicate already uses Ctrl+D. Press Enter to keep it, or press another shortcut.',
+    );
   });
 });
 
@@ -507,6 +536,7 @@ describe('keeping a key', () => {
 
   test('leaves the other keys of the command it takes one from', () => {
     setPlatform('other');
+    expect(spokenKeys(commandKeys('edit.redo'))).toBe('Ctrl+Shift+Z or Ctrl+Y');
 
     const result = assignShortcut('view.reset', 'Mod+Y', {
       take: true,
@@ -525,6 +555,7 @@ describe('keeping a key', () => {
       false,
     );
     expect(assignShortcut('edit.rename', 'Mod+Shift+F', {}).ok).toBe(false);
+    removeShortcut('edit.rename', { storage: null });
     expect(keymapState.overrides).toEqual({});
   });
 

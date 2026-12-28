@@ -1073,6 +1073,17 @@ describe('the template library in the store', () => {
       ).toEqual(['b']);
     });
 
+    test('one the server lists without templates takes its first', async () => {
+      const [listing] = store.templates.collections;
+
+      delete listing.templateIds;
+      await store.changeCollectionMembers('c1', { add: ['a'] });
+
+      expect(api.updateTemplateCollection.mock.lastCall[1].templateIds).toEqual(
+        ['a'],
+      );
+    });
+
     test('one that is already as asked is not sent', async () => {
       expect(await store.changeCollectionMembers('c1', { add: ['b'] })).toBe(
         false,

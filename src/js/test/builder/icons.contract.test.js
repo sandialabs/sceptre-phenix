@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import fc from 'fast-check';
 
 import {
@@ -348,6 +348,7 @@ describe('iconPNGProblem', () => {
     ],
     ['no end', fixture.subarray(0, 58), 'the PNG is not complete'],
     ['a chunk cut short', fixture.subarray(0, 53), 'the PNG is not complete'],
+    ['less than a chunk', fixture.subarray(0, 60), 'the PNG is not complete'],
     [
       'a chunk longer than the file',
       concat(
@@ -461,6 +462,24 @@ describe('iconSrc', () => {
     // Other data under that name gives the address of that data.
     expect(iconSrc('red', { red: BLUE.entry })).toBe(`${PREFIX}${BLUE.data}`);
     expect(iconSrc('red', icons)).toBe(first);
+  });
+
+  // More than the editor keeps the addresses and the image IDs of.
+  test('gives each of many icons its own address and image ID', () => {
+    const many = Array.from({ length: 260 }, (_, i) =>
+      iconOf([i % 256, i >> 8, 9, 255], `icon-${i}`),
+    );
+    const icons = Object.fromEntries(
+      many.map((icon) => [icon.name, icon.entry]),
+    );
+
+    for (const round of [1, 2]) {
+      expect(
+        many.map(({ name }) => iconSrc(name, icons)),
+        `round ${round}`,
+      ).toEqual(many.map(({ data }) => `${PREFIX}${data}`));
+      expect(new Set(many.map(({ data }) => iconImageId(data))).size).toBe(260);
+    }
   });
 
   test('resolves a copy the document carries before the icon library', () => {
@@ -714,7 +733,9 @@ describe('settleIcons', () => {
 
     // An empty or null `icons` goes too.
     expect('icons' in settleIcons(documentUsing([], {}), null)).toBe(false);
-    expect('icons' in settleIcons(documentUsing([], null), null)).toBe(false);
+    expect(
+      'icons' in settleIcons({ ...documentUsing([]), icons: null }, null),
+    ).toBe(false);
   });
 
   test('keeps the icon every node and template names, whether or not it resolves', () => {
@@ -806,6 +827,8 @@ describe('the icon library index', () => {
       { name: 'hmi', data: BLUE.data },
       { name: 'a b', data: BLUE.data },
       { name: 'listed', id: 'sha256:00' },
+      // An alias another icon has already, and one that is no icon name.
+      { name: 'other', aliases: ['HMI', 'a b'] },
     ]);
 
     expect(index.get('plc-2')).toBe(plc);
@@ -873,6 +896,20 @@ describe('what a list says of an icon', () => {
     ]);
     // A new list: the one given keeps its order.
     expect(list[0].name).toBe('plc');
+
+    // An icon without a name goes first, and two of one name keep their order.
+    const [first, second] = [
+      { name: 'plc', id: 1 },
+      { name: 'plc', id: 2 },
+    ];
+
+    expect(sortIcons([first, { id: 3 }, { name: 'PLC' }, second])).toEqual([
+      { id: 3 },
+      { name: 'PLC' },
+      first,
+      second,
+    ]);
+    expect(sortIcons([{ name: 'PLC' }, { name: 'plc' }])[0].name).toBe('PLC');
   });
 });
 
@@ -987,6 +1024,7 @@ describe('making an icon of a file', () => {
     load = async () => {},
     alpha = 255,
     draw = () => {},
+    read = () => {},
     blob,
   } = {}) {
     const log = { urls: [], revoked: [], sources: [], canvases: [], drawn: [] };
@@ -1023,6 +1061,7 @@ describe('making an icon of a file', () => {
             getContext: () => context,
             toBlob(done, type) {
               log.type = type;
+              read();
               done(
                 blob === undefined
                   ? { arrayBuffer: async () => output.buffer }
@@ -1061,6 +1100,41 @@ describe('making an icon of a file', () => {
     ]);
     expect(log.type).toBe('image/png');
     expect(log.revoked).toEqual(['blob:test/0']);
+  });
+
+  test('draws with the image, the canvas and the addresses of the browser', async () => {
+    const output = png(2, 2, [7, 7, 7, 255]);
+    const { deps, log } = browser({ natural: [40, 20], output });
+    const photo = file('dot.png', 'image/png');
+    const canvas = {};
+
+    vi.stubGlobal('URL', deps);
+    vi.stubGlobal(
+      'Image',
+      class {
+        async decode() {
+          Object.assign(this, await deps.loadImage(this.src));
+          this.naturalWidth /= 2;
+        }
+      },
+    );
+    vi.stubGlobal('document', {
+      createElement: (tag) =>
+        Object.assign(canvas, { tag }, deps.createCanvas()),
+    });
+
+    try {
+      expect(await rasterizeIcon(photo)).toEqual({
+        name: 'dot',
+        data: base64Of(output),
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(log.sources).toEqual([photo]);
+    expect(canvas).toMatchObject({ tag: 'canvas', width: 20, height: 20 });
+    expect(log.revoked).toEqual(log.urls);
   });
 
   test('a small bitmap keeps its size, and an SVG is drawn as large as an icon may be', async () => {
@@ -1143,6 +1217,14 @@ describe('making an icon of a file', () => {
       'drawing throws',
       {
         draw: () => {
+          throw new Error('SecurityError');
+        },
+      },
+    ],
+    [
+      'the canvas refuses to be read',
+      {
+        read: () => {
           throw new Error('SecurityError');
         },
       },

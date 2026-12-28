@@ -52,7 +52,7 @@ export function pictureIconNote(
   library,
   { showNodeIcons = true, subject = 'picture' } = {},
 ) {
-  const nodes = (doc?.nodes || []).filter(
+  const nodes = doc.nodes.filter(
     (node) => showNodeIcons || node?.kind === 'icon',
   );
   const unread = [...iconRefs({ nodes })].filter((name) => {
@@ -102,7 +102,7 @@ export function exportFileName(doc, extension) {
  * diagram.
  */
 export function documentBounds(doc) {
-  const nodes = doc?.nodes || [];
+  const { nodes } = doc;
 
   if (nodes.length === 0) {
     return { x: 0, y: 0, width: 320, height: 240 };
@@ -367,7 +367,6 @@ export async function exportImage(params) {
     toSvg,
     saveAs,
     backgroundColor,
-    computedStyle = (el) => el.ownerDocument.defaultView.getComputedStyle(el),
     devicePixelRatio = element?.ownerDocument?.defaultView?.devicePixelRatio,
   } = params;
 
@@ -381,7 +380,9 @@ export async function exportImage(params) {
   let dataUrl;
 
   try {
-    inlineSvgPaint(copy, computedStyle);
+    inlineSvgPaint(copy, (item) =>
+      item.ownerDocument.defaultView.getComputedStyle(item),
+    );
     dataUrl = await render(copy, {
       backgroundColor,
       width: viewport.width,

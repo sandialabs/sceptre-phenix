@@ -1,6 +1,7 @@
 package builder
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -384,12 +385,18 @@ func (s *Service) GetCurrentDocument(ctx context.Context, draftID string) (*Snap
 		return nil, err
 	}
 
+	return s.currentSnapshot(meta)
+}
+
+// currentSnapshot returns the snapshot the cursor of a draft points at, with
+// verified document bytes.
+func (s *Service) currentSnapshot(meta *DraftMetadata) (*Snapshot, error) {
 	current := meta.Current()
 	if current == nil {
-		return nil, newCorruptError(kindDraft, draftID, "history is empty")
+		return nil, newCorruptError(kindDraft, meta.ID, "history is empty")
 	}
 
-	return s.snapshot(draftID, *current)
+	return s.snapshot(meta.ID, *current)
 }
 
 // GetSnapshot returns a specific snapshot of a draft, with verified document
@@ -430,7 +437,7 @@ func (s *Service) CreateDraft(ctx context.Context, req CreateDraftRequest) (*Dra
 		return nil, err
 	}
 
-	doc, err := parseDocument(req.Document)
+	doc, title, err := parseTitled(req.Document, req.Title)
 	if err != nil {
 		return nil, err
 	}
@@ -439,17 +446,7 @@ func (s *Service) CreateDraft(ctx context.Context, req CreateDraftRequest) (*Dra
 	// draft record all hold the same time.
 	now := s.clock().UTC()
 
-	canonical, err := firstDocument(doc, req, now)
-	if err != nil {
-		return nil, err
-	}
-
-	title, err := documentTitle(doc, req.Title)
-	if err != nil {
-		return nil, err
-	}
-
-	load, err := buildPayload(canonical)
+	load, err := firstPayload(doc, req, now)
 	if err != nil {
 		return nil, err
 	}
@@ -540,14 +537,14 @@ func (s *Service) checkDraftLimit() error {
 	return nil
 }
 
-// firstDocument returns the canonical bytes a new draft is stored with. It
-// returns the origin unchanged, and stamps any other document: it keeps the
-// creator the document names, and sets the last editor to the actor and now.
-func firstDocument(doc *builder.Document, req CreateDraftRequest, now time.Time) ([]byte, error) {
+// firstPayload returns the document a new draft is stored with. It returns
+// the origin unchanged, and stamps any other document: it keeps the creator
+// the document names, and sets the last editor to the actor and now.
+func firstPayload(doc *builder.Document, req CreateDraftRequest, now time.Time) (*payload, error) {
 	if req.Origin != nil {
 		// A copy too large to store is refused below, as any document is.
 		if canonical, err := encodeDocument(doc); err == nil && digestOf(canonical) == req.Origin.Digest {
-			return canonical, nil
+			return buildPayload(canonical)
 		}
 	}
 
@@ -566,7 +563,7 @@ func firstDocument(doc *builder.Document, req CreateDraftRequest, now time.Time)
 
 	doc.SetProvenance(stamp)
 
-	return encodeDocument(doc)
+	return encodePayload(doc)
 }
 
 // AppendSnapshot appends a snapshot to a draft and moves the cursor to it. It
@@ -582,7 +579,9 @@ func (s *Service) AppendSnapshot(ctx context.Context, req AppendSnapshotRequest)
 		return nil, err
 	}
 
-	doc, err := parseDocument(req.Document)
+	// Reject a rename here, before anything durable is written. Do not store
+	// it under a silently shortened title.
+	doc, title, err := parseTitled(req.Document, "")
 	if err != nil {
 		return nil, err
 	}
@@ -593,13 +592,6 @@ func (s *Service) AppendSnapshot(ctx context.Context, req AppendSnapshotRequest)
 	}
 
 	if err := checkRevision(req.DraftID, req.ExpectedRevision, meta.Revision); err != nil {
-		return nil, err
-	}
-
-	// Reject a rename here, before anything durable is written. Do not store
-	// it under a silently shortened title.
-	title, err := documentTitle(doc, meta.Title)
-	if err != nil {
 		return nil, err
 	}
 
@@ -626,16 +618,10 @@ func (s *Service) AppendSnapshot(ctx context.Context, req AppendSnapshotRequest)
 	updated.History = append(updated.History[:updated.Cursor+1:updated.Cursor+1], manifest)
 	updated.Cursor = len(updated.History) - 1
 	stampDraft(updated, req.Actor, now)
-	updated.Title = title
+	updated.Title = cmp.Or(title, meta.Title)
 	updated.Stamp = &stamp
 
 	dropped := slices.Concat(truncated, pruneHistory(updated))
-
-	// Pruning never drops the new snapshot, so only a snapshot larger than the
-	// whole budget can leave the history over it.
-	if total := updated.HistoryBytes(); total > MaxDraftHistoryBytes {
-		return nil, newTooLargeError("draft history", total, MaxDraftHistoryBytes)
-	}
 
 	value, err := encodeDraft(updated)
 	if err != nil {
@@ -774,19 +760,9 @@ func (s *Service) MarkPublished(ctx context.Context, req MarkPublishedRequest) (
 		return nil, err
 	}
 
-	current := meta.Current()
-	if current == nil {
-		return nil, newCorruptError(kindDraft, req.DraftID, "history is empty")
-	}
-
-	if current.ID != req.SnapshotID {
-		return nil, &ConflictError{
-			Kind:     kindDraft,
-			ID:       req.DraftID,
-			Expected: req.ExpectedRevision,
-			Actual:   meta.Revision,
-			Reason:   fmt.Sprintf("snapshot %q is not the current snapshot %q", req.SnapshotID, current.ID),
-		}
+	current, err := publishedSnapshot(meta, req)
+	if err != nil {
+		return nil, err
 	}
 
 	updated := meta.Clone()
@@ -810,6 +786,27 @@ func (s *Service) MarkPublished(ctx context.Context, req MarkPublishedRequest) (
 	}
 
 	return updated, nil
+}
+
+// publishedSnapshot returns the snapshot of the draft that the request
+// publishes. A snapshot that is not the current one is a conflict.
+func publishedSnapshot(meta *DraftMetadata, req MarkPublishedRequest) (*SnapshotManifest, error) {
+	current := meta.Current()
+
+	switch {
+	case current == nil:
+		return nil, newCorruptError(kindDraft, meta.ID, "history is empty")
+	case current.ID != req.SnapshotID:
+		return nil, &ConflictError{
+			Kind:     kindDraft,
+			ID:       meta.ID,
+			Expected: req.ExpectedRevision,
+			Actual:   meta.Revision,
+			Reason:   fmt.Sprintf("snapshot %q is not the current snapshot %q", req.SnapshotID, current.ID),
+		}
+	}
+
+	return current, nil
 }
 
 // DeleteDraft removes a draft and the content of every snapshot it holds, in
@@ -891,12 +888,7 @@ func (s *Service) stampedSnapshot(
 ) (*payload, SnapshotManifest, error) {
 	doc.SetProvenance(stamp)
 
-	canonical, err := encodeDocument(doc)
-	if err != nil {
-		return nil, SnapshotManifest{}, err
-	}
-
-	load, err := buildPayload(canonical)
+	load, err := encodePayload(doc)
 	if err != nil {
 		return nil, SnapshotManifest{}, err
 	}
@@ -1169,9 +1161,16 @@ func validatePublishTargets(req MarkPublishedRequest) error {
 	return nil
 }
 
-// encodeDraft encodes draft metadata and enforces [MaxMetadataBytes], which
-// keeps a record well below the request limits of the backing stores.
+// encodeDraft encodes draft metadata. It enforces [MaxDraftHistoryBytes], and
+// [MaxMetadataBytes], which keeps a record well below the request limits of
+// the backing stores.
 func encodeDraft(meta *DraftMetadata) ([]byte, error) {
+	// Pruning never drops the current snapshot, so only a snapshot larger than
+	// the whole budget can leave the history over it.
+	if total := meta.HistoryBytes(); total > MaxDraftHistoryBytes {
+		return nil, newTooLargeError("draft history", total, MaxDraftHistoryBytes)
+	}
+
 	value, err := json.Marshal(meta)
 	if err != nil {
 		return nil, fmt.Errorf("encoding draft %s: %w", meta.ID, err)

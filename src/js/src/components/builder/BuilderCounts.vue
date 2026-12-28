@@ -134,9 +134,7 @@
       store.select(selection);
     }
 
-    if (message) {
-      store.announce(message);
-    }
+    store.announce(message);
   }
 
   function buttons(list) {

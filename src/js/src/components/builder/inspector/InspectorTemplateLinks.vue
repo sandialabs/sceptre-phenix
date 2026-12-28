@@ -130,7 +130,7 @@
   }
 
   // A row goes once its copy is current, or unlinked, and the notice with
-  // the last row. Focus then moves to the next row's button, or to the
+  // the last row. Focus then moves to the notice's first button, or to the
   // Inspector's heading, so it does not fall to the page.
   async function keepFocus() {
     await nextTick();

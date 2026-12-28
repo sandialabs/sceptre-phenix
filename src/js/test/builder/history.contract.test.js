@@ -41,6 +41,11 @@ describe('history', () => {
     expect(first.id).not.toBe(second.id);
     expect(history.currentEntry().label).toBe('added a switch');
     expect(history.undoLabel()).toBe('added a switch');
+
+    // The oldest entry is the document as opened, which no undo reverses.
+    history.undo();
+    history.undo();
+    expect(history.undoLabel()).toBe('');
   });
 
   test('a recovered ordered log restores entries and cursor', () => {

@@ -90,6 +90,24 @@ describe('choosing which changes to save', () => {
         .attributes('aria-disabled'),
     ).toBe('true');
     await save(wrapper);
+    // Enter in the form submits it past the button.
+    await wrapper.get('form').trigger('submit');
+    expect(wrapper.emitted('choose')).toBeUndefined();
+  });
+
+  test.each([
+    ['a version without a time counts as the oldest', [{}, OTHER], 'tab:t2'],
+    ['this tab is picked when it is the only one', [], 'tab:t1'],
+  ])('%s, and Escape chooses none', async (_, versions, picked) => {
+    const rows = rowsOf(
+      0,
+      versions.map((version) => ({ ...CLOSED, changedAt: '', ...version })),
+    );
+    const wrapper = await open({ rows });
+
+    expect(wrapper.get('input:checked').element.value).toBe(picked);
+    await wrapper.get('dialog').trigger('keydown', { key: 'Escape' });
+    expect(wrapper.emitted('close')).toHaveLength(1);
     expect(wrapper.emitted('choose')).toBeUndefined();
   });
 
@@ -163,6 +181,30 @@ describe('Download', () => {
     expect(wrapper.get('[role="status"]').text()).toBe(
       'These changes are no longer in this browser.',
     );
+  });
+
+  test('two presses make one file, and a dialog closed meanwhile saves none', async () => {
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL');
+    let made;
+    const downloadVersion = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          made = resolve;
+        }),
+    );
+    const wrapper = await open({ rows: rowsOf(2, []), downloadVersion });
+    const download = wrapper.get('[aria-label^="Download"]');
+
+    download.element.click();
+    download.element.click();
+    await flushPromises();
+    expect(downloadVersion).toHaveBeenCalledOnce();
+    expect(download.attributes('aria-busy')).toBe('true');
+
+    wrapper.unmount();
+    made({ name: 'lab.json', text: '{}' });
+    await flushPromises();
+    expect(createObjectURL).not.toHaveBeenCalled();
   });
 
   test('is not offered without a way to read the versions', async () => {

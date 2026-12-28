@@ -101,6 +101,60 @@ func TestMarkPublishedRetryWithDifferentDetailsConflicts(t *testing.T) {
 	}
 }
 
+// TestIsPublishRetryComparesEveryDetail changes one detail of a request that
+// repeats a publication, or of the draft: only an exact repeat is a retry.
+func TestIsPublishRetryComparesEveryDetail(t *testing.T) {
+	t.Parallel()
+
+	const published, current = 4, 5
+
+	for _, tt := range []struct {
+		name   string
+		change func(meta *DraftMetadata, req *MarkPublishedRequest)
+		want   bool
+	}{
+		{name: "an exact repeat", change: func(*DraftMetadata, *MarkPublishedRequest) {}, want: true},
+		{name: "at the current revision", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.ExpectedRevision = current }, want: true},
+		{name: "at any revision", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.ExpectedRevision = store.AnyRevision }, want: true},
+		{name: "at a revision nobody saw", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.ExpectedRevision = 3 }},
+		{name: "another mode", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.Mode = PublishModeTopology }},
+		{name: "another topology", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.TopologyTarget = "x" }},
+		{name: "another action", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.TopologyAction = TopologyActionUpdate }},
+		{name: "another experiment", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.ExperimentTarget = "x" }},
+		{name: "another scenario", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.ScenarioTarget = "x" }},
+		{name: "another document", change: func(_ *DraftMetadata, r *MarkPublishedRequest) { r.DocumentID = "x" }},
+		{name: "a snapshot with other content", change: func(m *DraftMetadata, _ *MarkPublishedRequest) { m.History[0].Digest = "x" }},
+		{name: "a newer snapshot with the same content", change: func(m *DraftMetadata, _ *MarkPublishedRequest) { m.History[0].ID = "snap-2" }},
+		{name: "a publication of another snapshot", change: func(m *DraftMetadata, _ *MarkPublishedRequest) { m.Publication.SnapshotID = "snap-0" }},
+		{name: "a draft never published", change: func(m *DraftMetadata, _ *MarkPublishedRequest) { m.Publication = nil }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			digest := digestOf([]byte("content"))
+			meta := &DraftMetadata{
+				ID: "draft", History: []SnapshotManifest{{ID: "snap-1", Digest: digest}}, Revision: current,
+				Publication: &PublicationState{
+					Mode: PublishModeTopologyExperiment, TopologyTarget: "topo", TopologyAction: TopologyActionCreate,
+					ExperimentTarget: "exp", ScenarioTarget: "scenario", SnapshotID: "snap-1", Digest: digest,
+					Revision: published, DocumentID: "doc-1",
+				},
+			}
+			req := MarkPublishedRequest{
+				DraftID: "draft", Actor: testActor, ExpectedRevision: published, SnapshotID: "snap-1",
+				Mode: PublishModeTopologyExperiment, TopologyTarget: "topo", TopologyAction: TopologyActionCreate,
+				ExperimentTarget: "exp", ScenarioTarget: "scenario", DocumentID: "doc-1",
+			}
+
+			tt.change(meta, &req)
+
+			if got := isPublishRetry(meta, req); got != tt.want {
+				t.Errorf("isPublishRetry(%s) = %t, want %t", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestPublicationTargetValidation(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()

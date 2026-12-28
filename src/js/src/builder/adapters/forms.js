@@ -219,14 +219,14 @@ export function inspectorI18n(schema) {
 export function relevantErrors(errors) {
   const best = new Map();
 
-  for (const error of errors || []) {
+  for (const error of errors) {
     if (COMBINATORS.includes(error.keyword)) {
       continue;
     }
 
     const key = JSON.stringify([
       errorPath(error),
-      String(error.schemaPath || '').replace(/\/[^/]*$/, ''),
+      error.schemaPath.replace(/\/[^/]*$/, ''),
     ]);
     const kept = best.get(key);
 
@@ -237,17 +237,13 @@ export function relevantErrors(errors) {
 
   const keep = new Set(best.values());
 
-  return (errors || []).filter(
+  return errors.filter(
     (error) => COMBINATORS.includes(error.keyword) || keep.has(error),
   );
 }
 
 // The border a group is drawn with when it names none (see builder.css).
 const GROUP_BORDER = 'dashed';
-
-// How far past a line's end the Inspector puts a new point, on a diagram
-// without a grid size.
-const NEW_POINT_STEP = 16;
 
 // What phenix puts in a node spec's unset fields when it runs an experiment
 // (setDefaults in src/go/types/version/v1/node.go, Drive.InjectPartition),
@@ -356,31 +352,31 @@ export function fieldDefault(target, path, schema) {
     : { value, note: 'The default, used while the field is empty' };
 }
 
-// Top-level controls named in `readonly` are shown but cannot be changed.
-function decorate(element, readonly = []) {
-  if (element.type === 'Control' && typeof element.scope === 'string') {
-    const key = element.scope.split('/').pop();
-    const options = { ...element.options };
+// The field that a control shows: the end of its scope. JSON Forms generates
+// for an object schema a layout with one control for each property.
+function controlKey(element) {
+  return element.scope.split('/').pop();
+}
 
-    if (MULTILINE_KEYS.includes(key)) {
-      options.multi = true;
-    }
+// Controls named in `readonly` are shown but cannot be changed.
+function decorate(ui, readonly) {
+  return {
+    ...ui,
+    elements: ui.elements.map((element) => {
+      const key = controlKey(element);
+      const options = { ...element.options };
 
-    if (readonly.includes(element.scope.replace(/^#\/properties\//, ''))) {
-      options.readonly = true;
-    }
+      if (MULTILINE_KEYS.includes(key)) {
+        options.multi = true;
+      }
 
-    return Object.keys(options).length ? { ...element, options } : element;
-  }
+      if (readonly.includes(key)) {
+        options.readonly = true;
+      }
 
-  if (Array.isArray(element.elements)) {
-    return {
-      ...element,
-      elements: element.elements.map((child) => decorate(child, readonly)),
-    };
-  }
-
-  return element;
+      return Object.keys(options).length ? { ...element, options } : element;
+    }),
+  };
 }
 
 // A node spec's fields in the order users look for them. The other fields
@@ -400,16 +396,12 @@ const SPEC_MORE = [
 ];
 
 // The UI schema of a device's spec, which its control renders in place of
-// one generated in the schema's order.
+// one generated in the schema's order. Each spec has labels and annotations
+// (see withNodeMaps in schema.js), so there are always more settings.
 function specLayout(spec, root) {
   const generated = Generate.uiSchema(spec, 'Group', undefined, root);
   const byKey = new Map(
-    (generated.elements || []).map((element) => [
-      String(element.scope || '')
-        .split('/')
-        .pop(),
-      element,
-    ]),
+    generated.elements.map((element) => [controlKey(element), element]),
   );
   const first = SPEC_FIRST.filter((key) => byKey.has(key));
   const more = SPEC_MORE.filter((key) => byKey.has(key));
@@ -421,36 +413,28 @@ function specLayout(spec, root) {
   // InspectorGroupRenderer).
   return {
     type: 'Group',
-    label: spec.title || 'Node',
+    label: spec.title,
     options: { heading: true },
     elements: [
       ...[...first, ...rest].map((key) => byKey.get(key)),
-      ...(more.length
-        ? [
-            {
-              type: 'Group',
-              label: 'More Settings',
-              options: { section: true },
-              elements: more.map((key) => byKey.get(key)),
-            },
-          ]
-        : []),
+      {
+        type: 'Group',
+        label: 'More Settings',
+        options: { section: true },
+        elements: more.map((key) => byKey.get(key)),
+      },
     ],
   };
 }
 
-// Puts the layer control after the last look field of a generated UI
-// schema, or before the spec when it has no look field.
+// Puts the layer control after the last look field of the UI schema of a
+// device or a switch.
 function withLayer(ui) {
-  const elements = ui.elements || [];
-  const keys = elements.map((element) =>
-    String(element.scope || '')
-      .split('/')
-      .pop(),
+  const { elements } = ui;
+  const look = elements.findLastIndex((element) =>
+    LOOK_KEYS.includes(controlKey(element)),
   );
-  const look = keys.findLastIndex((key) => LOOK_KEYS.includes(key));
-  const spec = keys.indexOf('spec');
-  const at = look >= 0 ? look + 1 : spec >= 0 ? spec : elements.length;
+  const at = look + 1;
 
   return {
     ...ui,
@@ -472,7 +456,7 @@ function withOneIconField(ui, schema) {
 
   return {
     ...ui,
-    elements: (ui.elements || []).filter(
+    elements: ui.elements.filter(
       (element) => element.scope !== '#/properties/icon',
     ),
   };
@@ -578,9 +562,8 @@ export function newListItem(doc, selection, path, data) {
   if (target?.kind === 'line' && path === 'points') {
     const points = data?.points ?? target.data.points;
     const last = points[points.length - 1] || target.target.position;
-    const step = doc.grid?.size || NEW_POINT_STEP;
 
-    return { x: Number(last.x) + step, y: Number(last.y) };
+    return { x: Number(last.x) + doc.grid.size, y: Number(last.y) };
   }
 
   if (target?.kind !== 'device' || path !== 'spec.network.interfaces') {
@@ -787,7 +770,7 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
   }
 
   if (selection.type === 'edge') {
-    const edge = (doc.edges || []).find((entry) => entry.id === selection.id);
+    const edge = doc.edges.find((entry) => entry.id === selection.id);
 
     if (!edge) {
       return null;
@@ -795,7 +778,7 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
 
     // Named by its ends and the interfaces there, as the canvas names it.
     const end = (nodeId, handleId) =>
-      connectionEndLabel(findNode(doc, nodeId), handleId) || 'a node';
+      connectionEndLabel(findNode(doc, nodeId), handleId);
 
     return {
       kind: 'edge',
@@ -812,7 +795,7 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
     };
   }
 
-  const node = (doc.nodes || []).find((entry) => entry.id === selection.id);
+  const node = doc.nodes.find((entry) => entry.id === selection.id);
 
   if (!node) {
     return null;
@@ -827,7 +810,7 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
         data: {
           hostname: node.device.hostname,
           ...lookOf(node.device),
-          spec: deepCopy(node.device.spec ?? {}),
+          spec: deepCopy(node.device.spec),
         },
         interfaces: deviceHandles(node),
         // The value its Icon Size gets while it has none (see fieldDefault).
@@ -838,21 +821,21 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
 
       return {
         kind: 'switch',
-        title: `Network ${network ? network.name : ''}`.trim(),
+        title: `Network ${network.name}`.trim(),
         target: node,
         network,
-        networkStyle: network ? networkStyle(doc, network.id) : undefined,
+        networkStyle: networkStyle(doc, network.id),
         diagramIconSize,
         // The network's fields, then the colors and icon size of this switch
         // node itself.
         data: {
-          name: network?.name || '',
-          ...(Number.isInteger(network?.alias) ? { alias: network.alias } : {}),
-          ...(network?.subnet ? { subnet: network.subnet } : {}),
-          ...(network?.gateway ? { gateway: network.gateway } : {}),
-          description: network?.description || '',
-          color: network?.color || '',
-          lineStyle: network?.lineStyle || '',
+          name: network.name,
+          ...(Number.isInteger(network.alias) ? { alias: network.alias } : {}),
+          ...(network.subnet ? { subnet: network.subnet } : {}),
+          ...(network.gateway ? { gateway: network.gateway } : {}),
+          description: network.description || '',
+          color: network.color || '',
+          lineStyle: network.lineStyle || '',
           outlineColor: node.switch?.outlineColor || '',
           fillColor: node.switch?.fillColor || '',
           iconSize: node.switch?.iconSize || '',
@@ -890,7 +873,7 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
         title: kindLabel(node),
         target: node,
         data: {
-          shape: node.shape?.shape || 'rectangle',
+          shape: node.shape.shape,
           label: node.shape?.label || '',
           fillColor: node.shape?.fillColor || '',
           outlineColor: node.shape?.outlineColor || '',
@@ -916,8 +899,8 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
         },
       };
     }
-    case 'line':
-      // Its points where they are on the canvas, not relative to the line.
+    // A line. Its points where they are on the canvas, not relative to it.
+    default:
       return {
         kind: 'line',
         title: 'Line',
@@ -928,14 +911,12 @@ export function inspectorTarget(doc, selection, { template = false } = {}) {
           lineStyle: node.line?.lineStyle || '',
           startArrow: node.line?.startArrow === true,
           endArrow: node.line?.endArrow === true,
-          points: (node.line?.points || []).map((point) => ({
+          points: node.line.points.map((point) => ({
             x: node.position.x + point.x,
             y: node.position.y + point.y,
           })),
         },
       };
-    default:
-      return null;
   }
 }
 
@@ -1171,11 +1152,6 @@ export function keepsWorkingCopy({
   return Boolean(dirty || typing || held || holding || unsent || problems > 0);
 }
 
-// A copy of a JSON value, which shares nothing with it.
-function copyOf(value) {
-  return value === undefined ? undefined : deepCopy(value);
-}
-
 // `next`, with each part that is the same as in `kept` taken from `kept`,
 // and the other parts copied. A form's field whose data is the same object
 // as before keeps what it holds, and does not show its data again.
@@ -1201,7 +1177,7 @@ function keptWhereSame(kept, next) {
     return next.map((item, index) => keptWhereSame(kept[index], item));
   }
 
-  return copyOf(next);
+  return deepCopy(next);
 }
 
 /**
@@ -1215,7 +1191,7 @@ export function rebasedWorkingCopy(loaded, draft, current) {
   }
 
   return {
-    loaded: copyOf(current),
+    loaded: deepCopy(current),
     draft: keptWhereSame(draft, mergeFormData(loaded, draft, current)),
   };
 }
@@ -1250,23 +1226,16 @@ export function applyFormData(doc, selection, data, options = {}) {
           device: {
             hostname: data.hostname,
             ...lookOf(data),
-            spec: deepCopy(data.spec ?? {}),
+            spec: deepCopy(data.spec),
           },
         },
         options,
       );
-    case 'switch': {
-      const network =
-        target.network || findNetwork(doc, target.target.switch?.networkId);
-
-      if (!network) {
-        return doc;
-      }
-
+    case 'switch':
       // The network's fields and the switch's own colors and icon size, as one
       // Undo step. An icon size that the form emptied is the diagram's.
       return updateNode(
-        updateNetwork(doc, network.id, {
+        updateNetwork(doc, target.network.id, {
           name: data.name,
           alias: data.alias === undefined ? null : data.alias,
           subnet: data.subnet ?? '',
@@ -1284,7 +1253,6 @@ export function applyFormData(doc, selection, data, options = {}) {
           },
         },
       );
-    }
     case 'note':
       return updateNode(doc, target.target.id, {
         note: { text: data.text ?? '', color: data.color ?? '' },
@@ -1324,7 +1292,8 @@ export function applyFormData(doc, selection, data, options = {}) {
         },
         ...formSize(target, data),
       });
-    case 'line': {
+    // A line.
+    default: {
       const { position } = target.target;
 
       // The points back relative to the line, which then moves to their
@@ -1343,8 +1312,6 @@ export function applyFormData(doc, selection, data, options = {}) {
         },
       });
     }
-    default:
-      return doc;
   }
 }
 
@@ -1374,9 +1341,7 @@ function elementName(doc, collection, index) {
 
   if (collection === 'edges') {
     const edge = doc.edges?.[index];
-    const device = (doc.nodes || []).find(
-      (node) => node.id === edge?.sourceNodeId,
-    );
+    const device = doc.nodes.find((node) => node.id === edge?.sourceNodeId);
     const network = findNetwork(doc, edge?.networkId);
     const handle = deviceHandles(device).find(
       (entry) => entry.id === edge?.sourceHandleId,
@@ -1389,7 +1354,7 @@ function elementName(doc, collection, index) {
       : `connection #${index + 1}`;
   }
 
-  const nodes = doc.nodes || [];
+  const { nodes } = doc;
   const node = nodes[index];
 
   switch (node?.kind) {

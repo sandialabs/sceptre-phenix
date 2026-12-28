@@ -100,10 +100,7 @@ func TestPublishedDocumentReferenceRoundTrip(t *testing.T) {
 		t.Errorf("Reference() mismatch (-want +got):\n%s", diff)
 	}
 
-	encoded, err := ref.EncodeReference()
-	if err != nil {
-		t.Fatalf("EncodeReference returned error: %v", err)
-	}
+	encoded := ref.EncodeReference()
 
 	// The annotation value is the compact JSON of the reference.
 	if diff := cmp.Diff(`{"digest":"`+doc.Digest+`","id":"`+doc.ID+`"}`, encoded); diff != "" {
@@ -446,6 +443,20 @@ func TestDeletingPublishedDocumentKeepsConcurrentCopies(t *testing.T) {
 	if _, _, err := h.service.GetPublishedDocumentData(ctx, third.ID); err != nil {
 		t.Errorf("GetPublishedDocumentData(%s) of the copy stored after the listing returned error: %s",
 			third.ID, fmtErr(err))
+	}
+
+	// Another process removes the listed documents first. That is no error,
+	// and nothing is counted as removed.
+	h.store.FailDelete = func(namespace, key string) error {
+		if namespace == NamespacePublished {
+			h.store.Drop(namespace, key)
+		}
+
+		return nil
+	}
+
+	if removed, err := h.service.DeleteTargetDocuments(ctx, "topo"); err != nil || removed != 0 {
+		t.Errorf("DeleteTargetDocuments(topo) of documents that are gone = %d, %s; want 0 and no error", removed, fmtErr(err))
 	}
 }
 
@@ -1033,6 +1044,13 @@ func TestPublishedDocumentValidation(t *testing.T) {
 		})
 	}
 
+	// The limit is on the document as it is stored, not as it was sent.
+	if _, err := h.service.PutPublishedDocument(ctx, PutPublishedDocumentRequest{
+		Target: "topo", Kind: "Topology", Actor: testActor, Document: expandingDocument(t),
+	}); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("PutPublishedDocument of a document too large when encoded error = %s, want ErrTooLarge", fmtErr(err))
+	}
+
 	if keys := h.store.Keys(NamespacePublished); len(keys) != 0 {
 		t.Errorf("published records after the refusals = %q, want none", keys)
 	}
@@ -1238,31 +1256,73 @@ func TestPublishedDocumentRefusesBadIdentifiers(t *testing.T) {
 	}
 }
 
-// TestPutPublishedDocumentKeepsADamagedRecord publishes content whose ID names
-// a record that does not decode. The record is not replaced.
-func TestPutPublishedDocumentKeepsADamagedRecord(t *testing.T) {
-	h := newHarness(t)
-	data := testDocument(t, "topo", 0)
-	id := PublishedDocumentID("topo", digestOf(data))
+// TestPutPublishedDocumentRepairsADamagedRecord publishes content whose ID names
+// a record that does not decode or validate. A good record replaces it, whether
+// or not its content is still stored.
+func TestPutPublishedDocumentRepairsADamagedRecord(t *testing.T) {
+	garbage := func(string) string { return "not metadata" }
 
-	record, err := h.store.CreateRecord(NamespacePublished, id, []byte(`{"kind":"Topology"}`))
-	if err != nil {
-		t.Fatalf("CreateRecord(%s) returned error: %v", id, err)
-	}
+	for _, tt := range []struct {
+		name string
+		// damage returns the damaged form of a good record.
+		damage func(good string) string
+		lose   bool
+	}{
+		{name: "not JSON", damage: garbage},
+		{name: "not JSON, lost content", damage: garbage, lose: true},
+		{name: "empty", damage: func(string) string { return "" }},
+		{name: "an unknown field", damage: func(good string) string {
+			return strings.TrimSuffix(good, "}") + `,"later":true}`
+		}},
+		{name: "the record of another target", damage: func(good string) string {
+			return strings.Replace(good, `"target":"topo"`, `"target":"other"`, 1)
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			ctx := context.Background()
+			data := testDocument(t, "topo", 0)
+			doc := publishTestDocument(t, h, "topo", data)
 
-	_, err = h.service.PutPublishedDocument(context.Background(), PutPublishedDocumentRequest{
-		Target: "topo", Kind: "Topology", Actor: testActor, Document: data,
-	})
-	if !errors.Is(err, ErrCorrupt) {
-		t.Errorf("PutPublishedDocument(topo) over a damaged record = %s, want ErrCorrupt", fmtErr(err))
-	}
+			good, err := h.store.GetRecord(NamespacePublished, doc.ID)
+			if err != nil {
+				t.Fatalf("GetRecord(%s) returned error: %v", doc.ID, err)
+			}
 
-	if got, err := h.store.GetRecord(NamespacePublished, id); err != nil || got.Revision != record.Revision {
-		t.Errorf("record %s after the refusal = revision %d, %v; want revision %d", id, got.Revision, err, record.Revision)
-	}
+			h.store.SetValue(NamespacePublished, doc.ID, []byte(tt.damage(string(good.Value))))
 
-	if keys := h.store.Keys(NamespaceContent); len(keys) != 0 {
-		t.Errorf("content after the refusal = %q, want none", keys)
+			if tt.lose {
+				h.store.Drop(NamespaceContent, publishedKey(doc.ID))
+			}
+
+			if _, err := h.service.GetPublishedDocument(ctx, doc.ID); !errors.Is(err, ErrCorrupt) {
+				t.Fatalf("GetPublishedDocument(%s) of the damaged record error = %s, want ErrCorrupt", doc.ID, fmtErr(err))
+			}
+
+			repaired, err := h.service.PutPublishedDocument(ctx, PutPublishedDocumentRequest{
+				Target: "topo", Kind: "Topology", Actor: testActor, Document: data,
+			})
+			if err != nil {
+				t.Fatalf("PutPublishedDocument(topo) over a damaged record returned error: %s", fmtErr(err))
+			}
+
+			got, verified, err := h.service.GetPublishedDocumentData(ctx, doc.ID)
+			if err != nil {
+				t.Fatalf("GetPublishedDocumentData(%s) of the repaired document returned error: %s", doc.ID, fmtErr(err))
+			}
+
+			if diff := cmp.Diff(repaired, got, cmp.AllowUnexported(PublishedDocument{})); diff != "" {
+				t.Errorf("repaired document mismatch (-returned +stored):\n%s", diff)
+			}
+
+			if diff := cmp.Diff(string(data), string(verified)); diff != "" {
+				t.Errorf("content of the repaired document mismatch (-want +got):\n%s", diff)
+			}
+
+			if repaired.Revision <= doc.Revision {
+				t.Errorf("revision of the repaired document = %d, want more than %d", repaired.Revision, doc.Revision)
+			}
+		})
 	}
 }
 

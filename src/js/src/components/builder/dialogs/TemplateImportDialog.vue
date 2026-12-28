@@ -146,19 +146,14 @@
 
   // The name the new collection gets in the library as it is now.
   const collectionName = computed(() =>
-    file.value
-      ? uniqueCollectionName(
-          file.value.name,
-          store.libraryCollections.map((entry) => entry.name),
-        )
-      : '',
+    uniqueCollectionName(
+      file.value.name,
+      store.libraryCollections.map((entry) => entry.name),
+    ),
   );
 
+  // What the file chosen holds. It is read only while there is one.
   const summary = computed(() => {
-    if (!file.value) {
-      return '';
-    }
-
     const icons = Object.keys(file.value.icons || {}).length;
     const holds = [
       count(file.value.templates.length, 'template'),

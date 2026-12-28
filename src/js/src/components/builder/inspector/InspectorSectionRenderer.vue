@@ -5,7 +5,6 @@
 -->
 <template>
   <details
-    v-if="layout.visible"
     class="inspector-section"
     :open="open"
     :data-outline="outlineKey"
@@ -82,9 +81,7 @@
   const collapse = useInspectorCollapse();
 
   function keyOf(element) {
-    return String(element.scope || '')
-      .split('/')
-      .pop();
+    return String(element.scope).split('/').pop();
   }
 
   // The data paths of the fields the section holds, and whether one with

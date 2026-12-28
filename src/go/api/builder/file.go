@@ -143,9 +143,13 @@ func ParseDocumentText(text []byte) (*DocumentFile, error) {
 	return &DocumentFile{Data: canonical, Digest: digestOf(canonical), Document: doc}, nil
 }
 
-// notRegular is the reason this package gives when it refuses a file that is
-// a directory, a named pipe, a device or anything else but a regular file.
-const notRegular = "is not a regular file"
+// errNotRegular and errLarger are the errors of [readRegular] for a file that
+// is a directory, a named pipe, a device or anything else but a regular file,
+// and for one that is larger than its limit.
+var (
+	errNotRegular = errors.New("is not a regular file")
+	errLarger     = errors.New("is larger")
+)
 
 // ReadDocumentFile reads the Builder document at path below root and outside
 // excluded, for a caller that did not choose the path. It opens the file
@@ -298,42 +302,66 @@ func readRegularFile(root, relative string) ([]byte, DocumentFileReason) {
 
 	defer func() { _ = directory.Close() }()
 
-	// Opening a named pipe for reading waits for a writer unless the open is
-	// non-blocking.
-	file, err := directory.OpenFile(relative, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	data, err := readFileIn(directory, relative, MaxDocumentBytes)
 
 	switch {
+	case err == nil:
+		return data, ""
 	// A path through a regular file is missing, the same as a path through a
 	// name that does not exist. Thus the answer does not say which names below
 	// root are files.
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
 		return nil, DocumentFileMissing
-	case err != nil:
-		return nil, DocumentFileUnreadable
+	case errors.Is(err, errNotRegular):
+		return nil, DocumentFileNotRegular
+	case errors.Is(err, errLarger):
+		return nil, DocumentFileTooLarge
+	}
+
+	return nil, DocumentFileUnreadable
+}
+
+// readFileIn returns the content of the regular file of the given name in
+// root, of at most limit bytes. Its error says why the file cannot be used.
+func readFileIn(root *os.Root, name string, limit int64) ([]byte, error) {
+	// Opening a named pipe for reading waits for a writer unless the open is
+	// non-blocking.
+	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, unreadableFile(err)
 	}
 
 	defer func() { _ = file.Close() }()
 
+	return readRegular(file, limit)
+}
+
+// readRegular returns the content of an open regular file, of at most limit
+// bytes. Only the read bounds it, because the size a file reports is not
+// always the size of its content, and the file can grow.
+func readRegular(file *os.File, limit int64) ([]byte, error) {
 	info, err := file.Stat()
 
 	switch {
 	case err != nil:
-		return nil, DocumentFileUnreadable
+		return nil, unreadableFile(err)
 	case !info.Mode().IsRegular():
-		return nil, DocumentFileNotRegular
-	case info.Size() > MaxDocumentBytes:
-		return nil, DocumentFileTooLarge
+		return nil, errNotRegular
 	}
 
-	// The file can grow after its size was read.
-	data, err := io.ReadAll(io.LimitReader(file, MaxDocumentBytes+1))
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 
 	switch {
 	case err != nil:
-		return nil, DocumentFileUnreadable
-	case int64(len(data)) > MaxDocumentBytes:
-		return nil, DocumentFileTooLarge
+		return nil, unreadableFile(err)
+	case int64(len(data)) > limit:
+		return nil, fmt.Errorf("%w than %d bytes", errLarger, limit)
 	}
 
-	return data, ""
+	return data, nil
+}
+
+// unreadableFile is the error for a file that cannot be opened or read.
+func unreadableFile(err error) error {
+	return fmt.Errorf("the server cannot read the file: %w", err)
 }

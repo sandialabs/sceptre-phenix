@@ -230,6 +230,28 @@ describe('whenPointed', () => {
 
     expect(show).not.toHaveBeenCalled();
   });
+
+  // The tooltip lets the pointer through to the control it covers.
+  it('shows nothing for a control under a tooltip that shows', async () => {
+    const whenPointed = await load();
+    const tip = { left: 0, right: 100, top: 0, bottom: 50 };
+    vi.stubGlobal('document', {
+      querySelectorAll: () => [{ getBoundingClientRect: () => tip }],
+    });
+    const show = vi.fn();
+    const point = () => {
+      whenPointed(enter(1000), show);
+      listeners.pointermove({ clientX: 10, clientY: 20, timeStamp: 1001 });
+      vi.runAllTimers();
+    };
+
+    point();
+    expect(show).not.toHaveBeenCalled();
+
+    tip.right = 9;
+    point();
+    expect(show).toHaveBeenCalledTimes(1);
+  });
 });
 
 // The canvas's node tooltip: above its control, after a pointer delay, with
@@ -251,8 +273,11 @@ describe('useFixedTooltip', () => {
   });
 
   // What useFixedTooltip returns, used in a component as it must be, with
-  // the tooltip's element given a size and the box it is placed at.
+  // the tooltip's element given a size and the box it is placed at. `styles`
+  // holds what placing the tooltip sets on it.
   async function mount(options) {
+    const styles = {};
+
     const { createSSRApp, nextTick } = await import('vue');
     const { renderToString } = await import('vue/server-renderer');
     const { useFixedTooltip } =
@@ -288,7 +313,12 @@ describe('useFixedTooltip', () => {
     tooltip.setTipEl({
       ...TIP,
       isConnected: true,
-      style: { removeProperty: () => {}, setProperty: () => {} },
+      style: {
+        removeProperty: (name) => delete styles[name],
+        setProperty: (name, value) => {
+          styles[name] = value;
+        },
+      },
       getBoundingClientRect: () => {
         const { left, top } = tooltip.tip.value;
 
@@ -301,7 +331,7 @@ describe('useFixedTooltip', () => {
       },
     });
 
-    return { tooltip, placed: nextTick };
+    return { tooltip, placed: nextTick, styles };
   }
 
   function fire(type, event) {
@@ -310,8 +340,11 @@ describe('useFixedTooltip', () => {
     }
   }
 
-  // A control at a box, on a canvas when one is given.
-  function control(rect, canvas = null) {
+  const boxed = (rect) => ({ getBoundingClientRect: () => rect });
+
+  // A control at a box. `parents` are the boxes of what it is in, by
+  // selector.
+  function control(rect, parents = {}) {
     const element = {
       rect,
       isConnected: true,
@@ -321,9 +354,7 @@ describe('useFixedTooltip', () => {
       contains: (target) => target === element || target === element.inside,
       getBoundingClientRect: () => element.rect,
       closest: (selector) =>
-        selector === '.builder-canvas' && canvas
-          ? { getBoundingClientRect: () => canvas }
-          : null,
+        parents[selector] ? boxed(parents[selector]) : null,
     };
 
     return element;
@@ -389,7 +420,7 @@ describe('useFixedTooltip', () => {
   it('stays on the canvas that clips its control, and goes when the control leaves it', async () => {
     const canvas = { left: 250, right: 900, top: 150, bottom: 700 };
     const { tooltip, placed } = await mount({ side: 'above', gap: 10 });
-    const node = control(NODE, canvas);
+    const node = control(NODE, { '.builder-canvas': canvas });
 
     // The control shows from the canvas's left edge on, and above it the
     // tooltip would leave the canvas, so it goes below.
@@ -415,8 +446,75 @@ describe('useFixedTooltip', () => {
     const { tooltip } = await mount({ side: 'above' });
 
     tooltip.follow();
-
     expect(vi.getTimerCount()).toBe(0);
+
+    // One that waits to be placed again when it hides is not placed.
+    tooltip.showTip(focus(control(NODE)), 'info');
+    tooltip.follow();
+    tooltip.hideTip();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(tooltip.tip.value).toBeNull();
+  });
+
+  // Beside a control on the side asked for, unless it would leave the
+  // window there. The window is 1000 by 800, and the tooltip 120 by 60.
+  it.each([
+    ['end', [100, 300, 200], { left: 304, top: 200 }],
+    ['end, without room: below', [860, 900, 200], { left: 860, top: 264 }],
+    ['start', [500, 700, 200], { left: 376, top: 200 }],
+    ['start, without room: above', [100, 300, 200], { left: 100, top: 136 }],
+    ['below', [100, 300, 200], { left: 100, top: 264 }],
+    ['below, without room: above', [100, 300, 700], { left: 100, top: 636 }],
+  ])('goes to its side: %s', async (name, [left, right, top], expected) => {
+    const { tooltip, placed } = await mount({ side: name.split(',')[0] });
+
+    tooltip.showTip(
+      focus(control({ left, right, top, bottom: top + 60 })),
+      'hint',
+    );
+    await placed();
+
+    expect(place(tooltip)).toEqual(expected);
+  });
+
+  // Draft History: beside the cell of the buttons, on the side the button is
+  // nearer to, or above the row when the dialog has no room beside the cell.
+  it('goes beside what holds its control, or above its row', async () => {
+    const cell = { left: 400, right: 600, top: 200, bottom: 240 };
+    const { tooltip, placed, styles } = await mount({
+      side: 'end',
+      beside: () => boxed(cell),
+      above: () => boxed({ left: 320, right: 960, top: 200, bottom: 240 }),
+    });
+    const button = control(
+      { left: 410, right: 438, width: 28, top: 206, bottom: 234 },
+      { dialog: { left: 300, right: 980, top: 50, bottom: 700 } },
+    );
+    const show = async () => {
+      tooltip.showTip(focus(button), 'Restore');
+      await placed();
+
+      return place(tooltip);
+    };
+
+    expect(await show()).toEqual({ left: 276, top: 206 });
+
+    button.rect = { ...button.rect, left: 566, right: 594 };
+    expect(await show()).toEqual({ left: 604, top: 206 });
+    expect(styles).toEqual({});
+
+    // The cell at the end of the dialog: centered on the button above the
+    // row, and as wide as the dialog, less a margin, lets it be.
+    Object.assign(cell, { left: 860, right: 960 });
+    button.rect = { ...button.rect, left: 870, right: 898 };
+    expect(await show()).toEqual({ left: 824, top: 136 });
+    expect(styles).toEqual({ 'max-width': '664px' });
+
+    // Beside the cell again, it takes its own width back.
+    Object.assign(cell, { left: 400, right: 600 });
+    button.rect = { ...button.rect, left: 410, right: 438 };
+    expect(await show()).toEqual({ left: 276, top: 206 });
+    expect(styles).toEqual({});
   });
 
   it('shows for the pointer only once it has rested on the control for the delay', async () => {
@@ -568,6 +666,19 @@ describe('useFixedTooltip', () => {
       fire('keydown', event);
       expect(event.stopPropagation).not.toHaveBeenCalled();
     });
+  });
+
+  it('goes after a moment when its control is left with no pointer on the page', async () => {
+    const { tooltip, placed } = await mount();
+
+    tooltip.showTip(focus(control(NODE)), 'hint');
+    await placed();
+    tooltip.scheduleHide();
+    vi.advanceTimersByTime(199);
+    expect(tooltip.tip.value).not.toBeNull();
+
+    vi.advanceTimersByTime(1);
+    expect(tooltip.tip.value).toBeNull();
   });
 
   // WCAG 1.4.13: the pointer can move onto the tooltip.

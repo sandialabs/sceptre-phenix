@@ -55,7 +55,7 @@ func (h *builderHarness) addFileTopology(name string, reference bapi.DocumentRef
 	h.t.Helper()
 
 	topology := builderConfig(h.t, builderKindTopology, name)
-	topology.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: encodeBuilderReference(h.t, reference)}
+	topology.Metadata.Annotations = store.Annotations{bapi.DocumentAnnotation: reference.EncodeReference()}
 	h.configs = append(h.configs, topology)
 }
 
@@ -973,6 +973,16 @@ func TestBuilderPublishFromEditedFileDraft(t *testing.T) {
 
 	if err := fileDraftRefusalError(t, harness, draft, fileDraftChanged); err != nil {
 		t.Errorf("publish after the file is gone: %v", err)
+	}
+
+	// The file ties the draft to its own topology only.
+	harness, draft, _, _ = open(false)
+	harness.configs = append(harness.configs, builderConfig(t, builderKindTopology, "other"))
+
+	if _, reason := publishBuilderDraft(t, harness, draft,
+		`{"mode":"topology","topology":{"name":"other","action":"update"}}`, http.StatusConflict); reason !=
+		"topology other is not the source of this draft" {
+		t.Errorf("publish to another topology: refusal = %q, want that it is not the source", reason)
 	}
 
 	harness, draft, _, _ = open(false)

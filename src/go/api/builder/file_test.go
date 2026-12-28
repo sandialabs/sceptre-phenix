@@ -413,6 +413,48 @@ func TestReadDocumentFileUnreadable(t *testing.T) {
 	}
 }
 
+// TestReadRegularOfAFailingFile reads files that were opened and cannot be
+// read: the operating system refuses to describe one, and to read the other.
+func TestReadRegularOfAFailingFile(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "site.json")
+
+	writeOnly, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatalf("creating the file: %v", err)
+	}
+
+	t.Cleanup(func() { _ = writeOnly.Close() })
+
+	closed, err := os.Open(path)
+	if err != nil {
+		t.Fatalf("opening the file: %v", err)
+	}
+
+	if err := closed.Close(); err != nil {
+		t.Fatalf("closing the file: %v", err)
+	}
+
+	for _, test := range []struct {
+		name string
+		file *os.File
+		want error
+	}{
+		{name: "a closed file", file: closed, want: os.ErrClosed},
+		{name: "a file opened for writing", file: writeOnly, want: syscall.EBADF},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := readRegular(test.file, MaxDocumentBytes)
+			if data != nil || !errors.Is(err, test.want) {
+				t.Errorf("readRegular = %q, %v; want no content and %v", data, err, test.want)
+			}
+		})
+	}
+}
+
 // TestReadDocumentFileDirectories reads below roots and excluded directories with
 // a trailing slash, relative, or missing. No root holds no file.
 func TestReadDocumentFileDirectories(t *testing.T) {

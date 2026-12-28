@@ -18,6 +18,7 @@
     </p>
     <template v-else>
       <div
+        ref="contentEl"
         :aria-busy="store.historyLoading ? 'true' : undefined"
         data-testid="history-content">
         <!-- A table wider than its box scrolls in it, which then takes
@@ -60,7 +61,7 @@
             <tbody>
               <tr
                 v-for="{ entry, index } in rows"
-                :key="entry.id || index"
+                :key="entry.id"
                 :class="{ 'is-current': entry.current }"
                 data-testid="history-row">
                 <td class="builder-history__compare">
@@ -305,6 +306,7 @@
   const problem = useMessage();
   // The snapshot Delete asks about: {entry, index, name}.
   const confirming = ref(null);
+  const contentEl = ref(null);
   const tableEl = ref(null);
 
   const CURRENT_NOTE = 'You cannot delete the current snapshot';
@@ -565,15 +567,11 @@
 
   useKeepOpenForTip(() => Boolean(tip.value));
 
+  onBeforeUnmount(() => resizing?.disconnect());
+
   // The dialog closes once the snapshot is restored, or once the page alert
   // says why it could not be. A second press meanwhile does nothing, and a
   // dialog closed meanwhile leaves the view's next dialog alone.
-  let open = true;
-  onBeforeUnmount(() => {
-    open = false;
-    resizing?.disconnect();
-  });
-
   async function restore(entry) {
     if (busy.value || entry.current) {
       return;
@@ -586,9 +584,7 @@
     } finally {
       restoring.value = '';
     }
-    if (open) {
-      emit('close');
-    }
+    emit('close');
   }
 
   // --- deleting --------------------------------------------------------
@@ -606,7 +602,7 @@
   // The confirmation closes first, which returns focus to the Delete
   // button. Once the row is gone, focus moves to the Delete button that
   // takes its place (the next older snapshot), or the one before it when
-  // it was the last row.
+  // it was the last row. Without a list, it moves to the dialog.
   async function confirmDelete() {
     if (!confirming.value || busy.value) {
       return;
@@ -614,6 +610,7 @@
 
     const { entry, index, name } = confirming.value;
     const row = store.serverHistory.length - 1 - index;
+    const dialog = contentEl.value.closest('dialog');
 
     confirming.value = null;
     deleting.value = entry.id;
@@ -626,10 +623,6 @@
       deleting.value = '';
     }
 
-    if (!open) {
-      return;
-    }
-
     if (result.deleted) {
       deleted.value = `Deleted ${name}.`;
     } else if (result.message) {
@@ -639,16 +632,13 @@
     await nextTick();
 
     // A snapshot still listed keeps focus on its Delete.
-    const buttons = [
-      ...(tableEl.value?.querySelectorAll('[data-testid="history-delete"]') ||
-        []),
-    ];
+    const buttons = dialog.querySelectorAll('[data-testid="history-delete"]');
     const kept = rows.value.findIndex((item) => item.entry.id === entry.id);
     const next = result.deleted
       ? buttons[row] || buttons[row - 1]
       : buttons[kept];
 
-    (next || tableEl.value)?.focus();
+    (next || tableEl.value || dialog).focus();
   }
 </script>
 

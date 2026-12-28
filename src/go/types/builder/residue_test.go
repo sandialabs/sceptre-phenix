@@ -204,6 +204,7 @@ func TestFromExperimentDropsInitDefaults(t *testing.T) {
 		}}},
 		"advanced":  map[string]any{},
 		"overrides": map[string]any{},
+		"commands":  []any{},
 		"external":  nil,
 		"delay":     nil,
 	}
@@ -224,6 +225,44 @@ func TestFromExperimentDropsInitDefaults(t *testing.T) {
 
 	if diff := cmp.Diff(jsonValue(t, want), jsonValue(t, nodeByHostname(t, doc, "host-a").Device.Spec)); diff != "" {
 		t.Errorf("FromConfig(builder-experiment) host-a spec mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// The import keeps an empty list that the phenix schema requires, and an empty value of another type
+// than the field, which phenix does not read as unset.
+func TestFromExperimentKeepsRequiredAndMistypedValues(t *testing.T) {
+	node := func(ospf map[string]any) map[string]any {
+		return map[string]any{
+			"type":     "Router",
+			"general":  map[string]any{"hostname": "router"},
+			"hardware": map[string]any{"os_type": "linux"},
+			"network":  map[string]any{"interfaces": []any{}, "ospf": ospf},
+			"labels":   []any{},
+			"delay":    map[string]any{},
+		}
+	}
+
+	for name, test := range map[string]struct{ ospf, want map[string]any }{
+		"no areas": {
+			ospf: map[string]any{"router_id": "", "areas": []any{}},
+			want: map[string]any{"areas": []any{}},
+		},
+		"an area without networks": {
+			ospf: map[string]any{"areas": []any{map[string]any{"area_id": nil, "area_networks": []any{}}}},
+			want: map[string]any{"areas": []any{map[string]any{"area_networks": []any{}}}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			config := loadConfig(t, "experiment.json")
+			config.Spec["topology"] = map[string]any{"nodes": []any{node(test.ospf)}}
+
+			doc, _ := documentFromConfig(t, config)
+
+			got := jsonValue(t, nodeByHostname(t, doc, "router").Device.Spec)
+			if diff := cmp.Diff(jsonValue(t, node(test.want)), got); diff != "" {
+				t.Errorf("FromConfig(builder-experiment) router spec mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 

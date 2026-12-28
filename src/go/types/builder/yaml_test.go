@@ -139,10 +139,13 @@ func TestJSONFromYAMLScalars(t *testing.T) {
 	t.Parallel()
 
 	for name, test := range map[string]struct{ text, want string }{
-		"a date stays text":         {"a: 2001-01-01", `{"a":"2001-01-01"}`},
-		"a time stays text":         {"a: 2001-01-01T10:00:00Z", `{"a":"2001-01-01T10:00:00Z"}`},
-		"yes and no stay text":      {"a: yes\nb: No\nc: on\nd: OFF\ne: y", `{"a":"yes","b":"No","c":"on","d":"OFF","e":"y"}`},
-		"booleans":                  {"a: true\nb: False\nc: TRUE", `{"a":true,"b":false,"c":true}`},
+		"a date stays text":    {"a: 2001-01-01", `{"a":"2001-01-01"}`},
+		"a time stays text":    {"a: 2001-01-01T10:00:00Z", `{"a":"2001-01-01T10:00:00Z"}`},
+		"yes and no stay text": {"a: yes\nb: No\nc: on\nd: OFF\ne: y", `{"a":"yes","b":"No","c":"on","d":"OFF","e":"y"}`},
+		"booleans": {
+			"a: true\nb: True\nc: TRUE\nd: false\ne: False\nf: FALSE",
+			`{"a":true,"b":true,"c":true,"d":false,"e":false,"f":false}`,
+		},
 		"other spellings of true":   {"a: tRue\nb: truE", `{"a":"tRue","b":"truE"}`},
 		"null":                      {"a: ~\nb: null\nc: Null\nd: NULL\ne:", `{"a":null,"b":null,"c":null,"d":null,"e":null}`},
 		"other spellings of null":   {"a: nUll\nb: nil", `{"a":"nUll","b":"nil"}`},
@@ -172,8 +175,9 @@ func TestJSONFromYAMLScalars(t *testing.T) {
 			`a: !!str 12` + "\nb: !!int \"12\"\nc: !!float 3\nd: !!bool \"true\"\ne: !!null ~",
 			`{"a":"12","b":12,"c":3,"d":true,"e":null}`,
 		},
-		"a tagged quoted null": {"a: !!null '~'\nb: !!null", `{"a":null,"b":null}`},
-		"a tagged key":         {"!!int 0x10: a\n!!str 1: b", `{"1":"b","16":"a"}`},
+		"a tagged quoted null":  {"a: !!null '~'\nb: !!null", `{"a":null,"b":null}`},
+		"a tagged map and list": {"a: !!map {b: !!seq [1]}", `{"a":{"b":[1]}}`},
+		"a tagged key":          {"!!int 0x10: a\n!!str 1: b", `{"1":"b","16":"a"}`},
 		"keys are text": {
 			"1.0: a\ntrue: b\n~: c\n0x10: e\n2001-01-01: f\n\"x y\": g\n1e21: h",
 			`{"1":"a","16":"e","1e+21":"h","2001-01-01":"f","null":"c","true":"b","x y":"g"}`,
@@ -297,6 +301,7 @@ func TestJSONFromYAMLRefusals(t *testing.T) {
 		"an infinite key":             {"a: " + marker + "\n.inf: 1\n", "line 2: a Builder document cannot have an infinite number or one that is not a number"},
 		"a tagged key that is no int": {"!!int " + marker + ": 1\n", "line 1: a Builder document cannot have the tag of this value"},
 		"a quoted empty null":         {"a: !!null ''\nb: " + marker + "\n", "line 1: a Builder document cannot have the tag of this value"},
+		"a null tag on text":          {"a: !!null " + marker + "\n", "line 1: a Builder document cannot have the tag of this value"},
 		"a bool tag on yes":           {"a: !!bool yes\nb: " + marker + "\n", "line 1: a Builder document cannot have the tag of this value"},
 		"a float tag too large":       {"a: !!float 1e999\nb: " + marker + "\n", "line 1: a Builder document cannot have the tag of this value"},
 		"no document":                 {"", "the text has no document"},

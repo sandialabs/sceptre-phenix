@@ -14,6 +14,7 @@ const {
   labDocument,
   summaryText,
   test,
+  uniqueName,
 } = require('./builder-support');
 
 // The grid size of a new document. Drops and drags land on its grid only
@@ -1183,6 +1184,85 @@ test.describe('Builder canvas editing', () => {
         await expect(edge).toHaveAttribute('aria-pressed', 'false');
         await expect(edge).toBeFocused();
       });
+    },
+  );
+
+  // Each browser has its own rule for :focus-visible on what a key focuses
+  // after a click. The canvas brings it into view under any rule.
+  test(
+    'keys bring what they focus into view: a node after a click, and the label of a connection longer than the canvas',
+    { tag: '@cross-browser' },
+    async ({ page, builder, issues }, testInfo) => {
+      const doc = labDocument(uniqueName(testInfo, 'far'), {
+        hostnames: ['near'],
+      });
+      const [connection] = doc.edges;
+
+      // The connection runs down, then across, so its label is far from the
+      // middle of its box.
+      doc.nodes.at(-1).position = { x: 3000, y: 1500 };
+      connection.route = [
+        { x: 160, y: 48 },
+        { x: 260, y: 48 },
+        { x: 260, y: 1536 },
+        { x: 3000, y: 1536 },
+      ];
+
+      const edge = page.locator('#builder-canvas .vue-flow__edge');
+      const label = page.locator('#builder-canvas .builder-edge__label');
+
+      await builder.openDraft(await builder.seedDraft(doc));
+
+      await test.step('an arrow key after a click brings the node that it focuses into view', async () => {
+        const far = builder.canvasItem('EXP');
+
+        await expect(far).not.toBeInViewport();
+        await builder.canvasItem('near').click();
+        await page.keyboard.press('ArrowRight');
+        await expect(far).toBeFocused();
+        await expect(far).toBeInViewport({ ratio: 0.95 });
+      });
+
+      await test.step('Page Down brings the label of the connection into view', async () => {
+        await expect(label).not.toBeInViewport();
+        await page.keyboard.press('PageDown');
+        await expect(edge).toBeFocused();
+        await expect(label).toBeInViewport({ ratio: 0.95 });
+      });
+
+      await test.step('Enter on the one selected connection shows the hidden Inspector, and the label stays in view', async () => {
+        await page.keyboard.press('Enter');
+        await expect(edge).toHaveAttribute('aria-pressed', 'true');
+        await page.getByTestId('pane-hide-end').click();
+        await expect(builder.inspector).toBeHidden();
+
+        // Drags the canvas until the label is where the Inspector shows.
+        const flow = await page.locator('.vue-flow').boundingBox();
+        const { x } = await label.boundingBox();
+        const start = { x: flow.x + 40, y: flow.y + 40 };
+
+        await drag(page, start, {
+          x: start.x + flow.x + flow.width - 100 - x,
+          y: start.y,
+        });
+        await expect(label).toBeInViewport({ ratio: 0.95 });
+
+        await edge.focus();
+        await page.keyboard.press('Enter');
+        await expect(builder.inspector).toBeVisible();
+        await expect(edge).toHaveAttribute('aria-pressed', 'true');
+        const pane = await builder.inspector.boundingBox();
+        await expect
+          .poll(async () => {
+            const box = await label.boundingBox();
+
+            return box.x + box.width;
+          })
+          .toBeLessThan(pane.x);
+        await expect(label).toBeInViewport({ ratio: 0.95 });
+      });
+
+      expectNoFatal(issues);
     },
   );
 
@@ -2943,6 +3023,24 @@ test.describe('Builder canvas editing', () => {
       });
       await insert.click();
       await expect.soft(builder).toHaveAnnounced('Added point 2.');
+
+      // Text that is no number is not applied. A point takes parts of a
+      // pixel, so the message does not ask for a whole number.
+      const x = builder.inspector
+        .locator('[data-path="points.0.x"]')
+        .getByRole('spinbutton');
+      const value = await x.inputValue();
+      await x.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('1e');
+      await page.keyboard.press('Tab');
+      await expect
+        .soft(builder.inspector.getByTestId('inspector-error-list'))
+        .toHaveText('Point 1: X must be a number');
+      await expect
+        .soft(builder.inspector.getByTestId('inspector-apply'))
+        .toBeDisabled();
+      await commitField(x, value);
       await builder.apply();
       await builder.persisted(draft, points, [
         { x: 0, y: 0 },

@@ -108,7 +108,7 @@ const LAYOUTS = {
  */
 export async function runLayout(id, doc, options = {}) {
   const run = LAYOUTS[layoutAlgorithm(id) ? id : DEFAULT_LAYOUT_ALGORITHM];
-  const nodes = doc?.nodes || [];
+  const { nodes } = doc;
   const drawings = nodes.filter((node) => DRAWING_KINDS.includes(node.kind));
 
   if (drawings.length === 0) {
@@ -165,7 +165,7 @@ function groupDepth(node, byId) {
  * never moves, and sizes stay on the grid. Changes `sizes` in place.
  */
 function growAroundDrawings(nodes, byId, positions, sizes) {
-  const at = (node) => positions[node.id] || node.position;
+  const at = (node) => positions[node.id];
   const boxOf = (node) => sizes[node.id] || sizeOf(node);
   const groups = nodes
     .filter((node) => node.kind === 'group')
@@ -178,10 +178,6 @@ function growAroundDrawings(nodes, byId, positions, sizes) {
         node.parentId === group.id &&
         (DRAWING_KINDS.includes(node.kind) || grown.has(node.id)),
     );
-
-    if (members.length === 0) {
-      continue;
-    }
 
     const origin = at(group);
     const size = boxOf(group);

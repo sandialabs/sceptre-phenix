@@ -116,6 +116,12 @@ describe('rulerTicks', () => {
       rulerTicks({ offset: 0, zoom: 1, length: 1e7, spacing: 1 }).ticks,
     ).toHaveLength(200);
   });
+
+  test('without a zoom, are those of 100%', () => {
+    expect(rulerTicks({ offset: 20, zoom: 0, length: 500 })).toEqual(
+      rulerTicks({ offset: 20, zoom: 1, length: 500 }),
+    );
+  });
 });
 
 test('rulerSpan puts a canvas span on the ruler', () => {

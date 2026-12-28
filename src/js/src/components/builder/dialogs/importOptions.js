@@ -71,10 +71,10 @@ export function useImportOptions(form, topologies) {
     typed: null,
   });
 
-  const names = computed(() => (topologies() || []).map(nameOf));
+  const names = computed(() => topologies().map(nameOf));
   const chosen = computed(() =>
     form.source === 'stored' && form.kind === 'topology' && form.name
-      ? (topologies() || []).find((entry) => nameOf(entry) === form.name)
+      ? topologies().find((entry) => nameOf(entry) === form.name)
       : null,
   );
   // The chosen file, when it is a Topology config.
@@ -155,7 +155,7 @@ export function useImportOptions(form, topologies) {
     legacy: computed(() => chosen.value?.builder === LEGACY_ANNOTATION),
 
     typeName(text) {
-      state.typed = String(text ?? '');
+      state.typed = text;
     },
 
     problem() {

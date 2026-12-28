@@ -137,8 +137,7 @@
   const form = ref(null);
   // The merge as it is when the dialog opens: the page behind it is inert,
   // so the diagram does not change while it is open.
-  const review = store.mergeReview();
-  const clashes = review?.clashes || [];
+  const { clashes } = store.mergeReview();
   const from = store.merge?.from || 'another editor';
   // The version kept of each clash, by its key: 'mine' or 'theirs'.
   const choices = reactive({});

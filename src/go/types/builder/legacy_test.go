@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"maps"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -693,36 +694,66 @@ func TestLegacyVariables(t *testing.T) {
 }
 
 // TestLegacyVariablesPastTheLimit uses only the first 100 variables of a
-// diagram, and keeps a placeholder of a later one as text.
+// diagram, and none with a name over 64 or a value over 1024 bytes. The
+// placeholder of each other one stays text.
 func TestLegacyVariablesPastTheLimit(t *testing.T) {
-	entries := make([]map[string]string, 0, 101)
+	type variable struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
+	}
+
+	many := make([]variable, 0, 101)
 	for i := range 101 {
-		entries = append(entries, map[string]string{"name": fmt.Sprintf("V%03d", i), "value": fmt.Sprintf("x%03d", i)})
+		many = append(many, variable{fmt.Sprintf("V%03d", i), fmt.Sprintf("x%03d", i)})
 	}
 
-	encoded, err := json.Marshal(entries)
-	if err != nil {
-		t.Fatalf("encoding the variables: %v", err)
-	}
+	const longestName, longestValue = 64, 1024
 
-	settings := legacyNode("vars")
-	settings["device"] = "server"
-	settings["commands"] = []any{"$V099", "$V100"}
+	name, value := strings.Repeat("N", longestName), strings.Repeat("v", longestValue)
 
-	model := strings.Replace(
-		legacyModel(legacyVertex("2", "vars", settings, "image;html=1;image=/server_blue_vm.png", 40, 40)),
-		`<mxGraphModel grid="1">`, `<mxGraphModel grid="1" experimentVars="`+html.EscapeString(string(encoded))+`">`, 1,
-	)
+	for desc, test := range map[string]struct {
+		variables      []variable
+		commands, want []any
+		unknown        string
+	}{
+		"too many": {
+			variables: many, commands: []any{"$V099", "$V100"}, want: []any{"x099", "$V100"}, unknown: "$V100",
+		},
+		"a long value": {
+			variables: []variable{{"LONGEST", value}, {"LONGER", value + "v"}},
+			commands:  []any{"$LONGEST", "$LONGER"}, want: []any{value, "$LONGER"}, unknown: "$LONGER",
+		},
+		"a long name": {
+			variables: []variable{{name, "a"}, {name + "N", "b"}},
+			commands:  []any{"$" + name, "$" + name + "N"}, want: []any{"a", "$" + name + "N"}, unknown: "$" + name + "N",
+		},
+	} {
+		t.Run(desc, func(t *testing.T) {
+			encoded, err := json.Marshal(test.variables)
+			if err != nil {
+				t.Fatalf("encoding the variables: %v", err)
+			}
 
-	doc, warnings := convertLegacy(t, model, "limit")
+			settings := legacyNode("vars")
+			settings["device"] = "server"
+			settings["commands"] = test.commands
 
-	if diff := cmp.Diff([]any{"x099", "$V100"}, nodeByHostname(t, doc, "vars").Device.Spec["commands"]); diff != "" {
-		t.Errorf("FromLegacy(limit) commands mismatch (-want +got):\n%s", diff)
-	}
+			model := strings.Replace(
+				legacyModel(legacyVertex("2", "vars", settings, "image;html=1;image=/server_blue_vm.png", 40, 40)),
+				`<mxGraphModel grid="1">`, `<mxGraphModel grid="1" experimentVars="`+html.EscapeString(string(encoded))+`">`, 1,
+			)
 
-	want := "1 placeholder has no value in the diagram and was kept as text: $V100."
-	if !slices.Contains(warnings, want) {
-		t.Errorf("FromLegacy(limit) warnings = %q, want %q", warnings, want)
+			doc, warnings := convertLegacy(t, model, "limit")
+
+			if diff := cmp.Diff(test.want, nodeByHostname(t, doc, "vars").Device.Spec["commands"]); diff != "" {
+				t.Errorf("FromLegacy(limit) commands mismatch (-want +got):\n%s", diff)
+			}
+
+			want := "1 placeholder has no value in the diagram and was kept as text: " + test.unknown + "."
+			if !slices.Contains(warnings, want) {
+				t.Errorf("FromLegacy(limit) warnings = %q, want %q", warnings, want)
+			}
+		})
 	}
 }
 
@@ -794,6 +825,8 @@ func TestDecodeLegacyForms(t *testing.T) {
 		legacyLine("4", "2", "3", "lan", 0)
 	plain := legacyModel(cells)
 
+	const far = `<mxGeometry x="900" y="900" width="80" height="80" as="geometry"/>`
+
 	want, _ := convertLegacy(t, plain, "forms")
 	if len(want.Nodes) != 2 || legacyAlias(want, "lan") != 7 {
 		t.Fatalf("FromLegacy(forms) = %s, want 2 nodes and VLAN 7 for lan", asJSON(t, want))
@@ -810,6 +843,15 @@ func TestDecodeLegacyForms(t *testing.T) {
 		"text that is no XML too": plain + " and <<< more",
 		"other elements": strings.Replace(plain, "<root>", `<extra><root><mxCell id="x" vertex="1"/></root></extra><root>`, 1) +
 			"",
+		"a second geometry": strings.Replace(plain, `as="geometry"/></mxCell>`, `as="geometry"/>`+far+`</mxCell>`, 1),
+		"a geometry outside its cell": strings.Replace(
+			plain, `<mxCell style=`, far+`<extra>`+far+`</extra><mxCell style=`, 1,
+		),
+		"an id on the cell in a wrapper": strings.Replace(plain, `<mxCell style=`, `<mxCell id="x" style=`, 1),
+		"flags that are off and other attributes": strings.NewReplacer(
+			`<mxCell id="1"`, `<mxCell id="1" vertex="0"`, `vertex="1"`, `vertex="1" edge="0" connectable="0"`,
+			`<mxGeometry x=`, `<mxGeometry relative="0" rotation="0" x=`,
+		).Replace(plain),
 		"a second root": strings.Replace(plain, "</root>", `</root><root>`+legacyDevice("9", "later", "server", 0, 0)+`</root>`, 1),
 		"a namespace":   strings.Replace(plain, "<mxGraphModel ", `<mxGraphModel xmlns="http://example.com/mx" `, 1),
 	} {
@@ -859,6 +901,135 @@ func TestDecodeLegacyForms(t *testing.T) {
 	})
 }
 
+// TestLegacyLabelOfAWrapper takes the label of a note from the element around its cell, with its tab.
+func TestLegacyLabelOfAWrapper(t *testing.T) {
+	doc, _ := convertLegacy(t, legacyModel(
+		`<object label="outer&#9;label" id="n"><mxCell value="inner label" vertex="1" parent="1"/></object>`,
+	), "labels")
+
+	note := legacyNodes(doc, builder.NodeKindNote)["outer\tlabel"]
+	if note == nil || note.ID != builder.NoteNodeID("legacy/n") {
+		t.Errorf("FromLegacy(labels) nodes = %s, want one note of the label of the wrapper", asJSON(t, doc.Nodes))
+	}
+}
+
+// TestLegacyShapesWithoutArea keeps a rectangle of no width or no height a note, also when it lies
+// on the center of a device: only a rectangle around a device is a group.
+func TestLegacyShapesWithoutArea(t *testing.T) {
+	shape := func(id string, x, y, width, height int) string {
+		return fmt.Sprintf(`<mxCell id="%s" value="%s" vertex="1" parent="1">`+
+			`<mxGeometry x="%d" y="%d" width="%d" height="%d" as="geometry"/></mxCell>`, id, id, x, y, width, height)
+	}
+
+	doc, _ := convertLegacy(t, legacyModel(
+		legacyDevice("2", "alpha", "server", 40, 40),
+		shape("around", 0, 0, 200, 200), shape("no width", 80, 0, 0, 200), shape("no height", 0, 80, 200, 0),
+	), "area")
+
+	if got := slices.Sorted(maps.Keys(legacyNodes(doc, builder.NodeKindGroup))); !slices.Equal(got, []string{"around"}) {
+		t.Errorf("FromLegacy(area) groups = %q, want only around", got)
+	}
+
+	if got := slices.Sorted(maps.Keys(legacyNodes(doc, builder.NodeKindNote))); !slices.Equal(got, []string{"no height", "no width"}) {
+		t.Errorf("FromLegacy(area) notes = %q, want no height and no width", got)
+	}
+}
+
+// TestLegacyGroupThatIsNoRectangle makes a group of an ellipse that is the parent of a cell, and puts
+// in it only its own cells, not a device that lies over it.
+func TestLegacyGroupThatIsNoRectangle(t *testing.T) {
+	doc, _ := convertLegacy(t, legacyModel(
+		`<mxCell id="e" value="cloud" style="ellipse" vertex="1" parent="1">`+
+			`<mxGeometry x="0" y="0" width="400" height="400" as="geometry"/></mxCell>`,
+		`<mxCell id="n" value="inside" vertex="1" parent="e"/>`,
+		legacyDevice("2", "alpha", "server", 100, 100),
+	), "ellipse")
+
+	cloud, inside := legacyNodes(doc, builder.NodeKindGroup)["cloud"], legacyNodes(doc, builder.NodeKindNote)["inside"]
+	if cloud == nil || inside == nil {
+		t.Fatalf("FromLegacy(ellipse) nodes = %s, want the group cloud and the note inside", asJSON(t, doc.Nodes))
+	}
+
+	if inside.ParentID != cloud.ID {
+		t.Errorf("FromLegacy(ellipse) parent of inside = %q, want cloud %q", inside.ParentID, cloud.ID)
+	}
+
+	if got := nodeByHostname(t, doc, "alpha").ParentID; got != "" {
+		t.Errorf("FromLegacy(ellipse) parent of alpha = %q, want none", got)
+	}
+}
+
+// TestLegacyCellsThatAreNoLayers counts as a layer only an undrawn cell below an undrawn root cell,
+// and reads a cell that is both a vertex and an edge as a line.
+func TestLegacyCellsThatAreNoLayers(t *testing.T) {
+	doc, warnings := convertLegacy(t, legacyModel(
+		`<mxCell id="v" value="shape" vertex="1"/><mxCell id="below v" parent="v"/>`,
+		`<mxCell id="e" edge="1"/><mxCell id="below e" parent="e"/>`,
+		`<mxCell id="both" value="both" vertex="1" edge="1" parent="1"/>`,
+	), "layers")
+
+	want := []string{"2 lines were not imported, because they were not network connections.", legacyDecorations}
+	if diff := cmp.Diff(want, warnings); diff != "" {
+		t.Errorf("FromLegacy(layers) warnings mismatch (-want +got):\n%s", diff)
+	}
+
+	if got := slices.Sorted(maps.Keys(legacyNodes(doc, builder.NodeKindNote))); !slices.Equal(got, []string{"shape"}) {
+		t.Errorf("FromLegacy(layers) notes = %q, want only shape", got)
+	}
+}
+
+// TestLegacyLinesOfOneVLAN gives the interfaces of a device on one VLAN, in their order, to the
+// lines of the device to the switches of that VLAN. A line that names a VLAN one of its two devices
+// is not on is reported.
+func TestLegacyLinesOfOneVLAN(t *testing.T) {
+	const count = 6
+
+	vlans := slices.Repeat([]string{"lan"}, count)
+	cells := make([]string, 0, 3+2*count)
+	cells = append(cells, legacyDevice("a", "alpha", "server", 0, 0, vlans...), legacyDevice("b", "beta", "server", 0, 400, "wan"),
+		legacyLine("direct", "a", "b", "lan", nil))
+
+	for i := range count {
+		hub := fmt.Sprintf("s%d", i)
+		cells = append(cells, legacySwitch(hub, "lan", nil, 200*i, 200), legacyLine(fmt.Sprintf("l%d", i), "a", hub, "lan", nil))
+	}
+
+	doc, warnings := convertLegacy(t, legacyModel(cells...), "lines")
+
+	want := map[string]string{}
+	for i, hub := range legacySwitchesOf(doc, "lan") {
+		want[fmt.Sprintf("eth%d", i)] = hub.ID
+	}
+
+	if got := legacyTargets(t, doc, "alpha"); len(want) != count || !maps.Equal(got, want) {
+		t.Errorf("FromLegacy(lines) switches of alpha = %v, want its interfaces in order on %v", got, want)
+	}
+
+	unlinked := "1 connection was not imported, because its node has no interface on that network: beta to lan."
+	if !slices.Contains(warnings, unlinked) {
+		t.Errorf("FromLegacy(lines) warnings = %q, want %q", warnings, unlinked)
+	}
+}
+
+// TestFromLegacyRefusals gives the error of a name that no document can have, and of a diagram whose
+// document Validate refuses.
+func TestFromLegacyRefusals(t *testing.T) {
+	diagram := decodeLegacy(t, legacyModel(legacyDevice("2", "alpha", "server", 40, 40)))
+
+	_, _, err := builder.FromLegacy(diagram, strings.Repeat("a", builder.MaxNameBytes+1))
+	if want := "converting the legacy diagram: "; !errors.Is(err, builder.ErrInvalidDocument) || !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("FromLegacy(name over the limit) error = %v, want ErrInvalidDocument after %q", err, want)
+	}
+
+	diagram.MoveCell("2", math.NaN())
+
+	_, _, err = builder.FromLegacy(diagram, "moved")
+	if want := "the converted diagram is not a valid Builder document: "; !errors.Is(err, builder.ErrInvalidDocument) ||
+		!strings.HasPrefix(err.Error(), want) {
+		t.Errorf("FromLegacy(cell at NaN) error = %v, want ErrInvalidDocument after %q", err, want)
+	}
+}
+
 // TestLegacySettingsOfOtherShapes checks device settings whose general is no object or whose network
 // has no interfaces, and VLAN IDs that are absent or text.
 func TestLegacySettingsOfOtherShapes(t *testing.T) {
@@ -870,11 +1041,15 @@ func TestLegacySettingsOfOtherShapes(t *testing.T) {
 		legacySwitch("4", "plus", "+7", 440, 40),
 		legacySwitch("5", "word", "seven", 640, 40),
 		legacySwitch("6", "spaced", " 12 ", 840, 40),
+		legacySwitch("7", "empty", "", 1040, 40),
+		legacyDevice("8", "blanks", "server", 40, 240, " ", "\ufeff"),
+		legacyVertex("9", "no name", map[string]any{"device": "switch", "name": "\ufeff"}, "", 240, 240),
 	), "shapes")
 
 	wantWarnings := []string{
 		"VLAN ID +7 of network plus is not a number from 1 to 4094 and was not imported.",
 		"VLAN ID seven of network word is not a number from 1 to 4094 and was not imported.",
+		"1 item has settings that could not be read and was not imported: no name.",
 		`Renamed node "plc one" to "plc-one": a hostname cannot contain spaces.`,
 	}
 	if diff := cmp.Diff(wantWarnings, warnings); diff != "" {
@@ -887,10 +1062,20 @@ func TestLegacySettingsOfOtherShapes(t *testing.T) {
 		t.Errorf("FromLegacy(shapes) plc-one spec mismatch (-want +got):\n%s", diff)
 	}
 
-	for network, want := range map[string]int{"none": 0, "plus": 0, "word": 0, "spaced": 12} {
-		if got := legacyAlias(doc, network); got != want {
-			t.Errorf("FromLegacy(shapes) VLAN ID of %s = %d, want %d", network, got, want)
-		}
+	// A VLAN of the white space of a name alone is removed, and a blank one stays as it is.
+	blanks := nodeByHostname(t, doc, "blanks").Device.Spec
+	if diff := cmp.Diff(legacyNode("blanks", " ", "")["network"], blanks["network"]); diff != "" {
+		t.Errorf("FromLegacy(shapes) network of blanks mismatch (-want +got):\n%s", diff)
+	}
+
+	aliases := map[string]int{}
+	for _, network := range doc.Networks {
+		aliases[network.Name] = legacyAlias(doc, network.Name)
+	}
+
+	// A VLAN name of white space alone makes no network.
+	if diff := cmp.Diff(map[string]int{"none": 0, "plus": 0, "word": 0, "spaced": 12, "empty": 0}, aliases); diff != "" {
+		t.Errorf("FromLegacy(shapes) VLAN IDs mismatch (-want +got):\n%s", diff)
 	}
 }
 
@@ -1294,6 +1479,37 @@ func TestFromLegacyTopologyKeepsPlainImport(t *testing.T) {
 	}
 }
 
+// TestFromLegacyTopologyReadsALoneLine reads a diagram that draws nothing but a line: it is not empty,
+// so the conversion says what it left out, and a topology with no nodes gets no other warning.
+func TestFromLegacyTopologyReadsALoneLine(t *testing.T) {
+	model := legacyModel(legacyLine("2", "x", "y", "wan", nil))
+
+	for _, tt := range []struct {
+		name   string
+		config store.Config
+		want   []string
+	}{
+		{
+			name: "a topology with a node", config: legacyTopology("site", model, legacyNode("alpha")),
+			want: []string{
+				"1 node of the topology was not in the legacy diagram and was placed below it: alpha.", legacyOneLine,
+			},
+		},
+		{name: "a topology with no nodes", config: legacyTopology("site", model), want: []string{legacyOneLine}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, warnings, err := builder.FromLegacyTopology(tt.config)
+			if err != nil {
+				t.Fatalf("FromLegacyTopology(site): %v", err)
+			}
+
+			if diff := cmp.Diff(tt.want, warnings); diff != "" {
+				t.Errorf("FromLegacyTopology(site) warnings mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 // TestFromLegacyTopologyResolvesIncludes checks that with a loader the devices of included
 // topologies are shown, and the diagram places those it holds.
 func TestFromLegacyTopologyResolvesIncludes(t *testing.T) {
@@ -1430,6 +1646,56 @@ func TestLegacyAddedSwitchesAreClear(t *testing.T) {
 		if diff := cmp.Diff([]builder.Position{want}, legacyPositions(legacySwitchesOf(doc, network))); diff != "" {
 			t.Errorf("FromLegacy(clear) switches of %s mismatch (-want +got):\n%s", network, diff)
 		}
+	}
+}
+
+// TestLegacyAddedSwitchStaysAboveACard leaves an added switch where it is when a card starts
+// right below it.
+func TestLegacyAddedSwitchStaysAboveACard(t *testing.T) {
+	doc, _ := convertLegacy(t, legacyModel(
+		legacyDevice("2", "alpha", "server", 0, -24, "lan"), legacyDevice("3", "beta", "server", 200, -24, "lan"),
+		legacyDevice("4", "gamma", "server", 100, 24),
+	), "below")
+
+	want := []builder.Position{{X: 192, Y: 0}}
+	if diff := cmp.Diff(want, legacyPositions(legacySwitchesOf(doc, "lan"))); diff != "" {
+		t.Errorf("FromLegacy(below) switch of lan mismatch (-want +got):\n%s", diff)
+	}
+
+	if diff := cmp.Diff(builder.Position{X: 200, Y: 80}, legacyPosition(t, doc, "gamma"), cmpopts.EquateApprox(0, 8)); diff != "" {
+		t.Errorf("FromLegacy(below) gamma mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// TestLegacyAddedSwitchesPastTheLimit places at most 10000 added switches near their devices. The
+// next one is laid out below the diagram.
+func TestLegacyAddedSwitchesPastTheLimit(t *testing.T) {
+	const most = 10_000
+
+	vlans := make([]string, 0, most+1)
+	for i := range most + 1 {
+		vlans = append(vlans, fmt.Sprintf("v%05d", i))
+	}
+
+	// Low is below all the switches that are placed near alpha.
+	diagram := legacyModel(legacyDevice("2", "alpha", "server", 0, 0), legacyDevice("3", "low", "server", 0, 900_000))
+
+	doc, _, err := builder.FromLegacyTopology(
+		legacyTopology("wide", diagram, legacyNode("alpha", vlans...), legacyNode("low")),
+	)
+	if err != nil {
+		t.Fatalf("FromLegacyTopology(wide): %v", err)
+	}
+
+	hubs := doc.SwitchNodes()
+	if len(hubs) != len(vlans) {
+		t.Fatalf("FromLegacyTopology(wide) = %d switches, want %d", len(hubs), len(vlans))
+	}
+
+	low, near, last := legacyPosition(t, doc, "low").Y, hubs[most-1].Position.Y, hubs[most].Position.Y
+	if near >= low || last <= low {
+		t.Errorf("FromLegacyTopology(wide) y of switch %d = %v and of switch %d = %v, want only the last below low at %v",
+			most, near, most+1, last, low)
 	}
 }
 

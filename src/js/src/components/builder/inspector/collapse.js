@@ -99,11 +99,7 @@ export function useCollapseState(variant, errorPaths) {
 
 const NONE = Object.freeze({
   isCollapsed: () => false,
-  collapsedPaths: () => [],
   setCollapsed: () => {},
-  collapseAll: () => {},
-  expandAll: () => {},
-  reveal: () => false,
   inserted: () => {},
   removed: () => {},
   moved: () => {},

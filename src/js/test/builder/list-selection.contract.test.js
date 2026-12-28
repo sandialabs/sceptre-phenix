@@ -244,6 +244,10 @@ describe('ranges, and items that cannot be selected', () => {
     selection.clear();
     selection.extendTo(c);
     expect(ids(selection)).toEqual(['c']);
+
+    // An item that left the list is the end of no range.
+    selection.extendTo(item('gone'));
+    expect(ids(selection)).toEqual(['c']);
   });
 
   test('a checkbox pressed with Shift makes the range as the box now is; without, it is the box', () => {
@@ -462,6 +466,16 @@ describe('the keys of a list', () => {
     expect(listKeyAction(press('ArrowDown'), at(0, { count: 0 }))).toBeNull();
     expect(listKeyAction(press('Enter'), at(0))).toBeNull();
     expect(listKeyAction(press('Tab'), at(0))).toBeNull();
+
+    // Shift with a key that makes no range: nothing is cleared or deleted.
+    const can = { selected: 2, canDelete: true };
+
+    for (const key of ['Escape', 'Delete']) {
+      expect(
+        listKeyAction(press(key, { shiftKey: true }), at(0, can)),
+        key,
+      ).toBeNull();
+    }
   });
 });
 
@@ -523,6 +537,10 @@ describe('a key pressed in a list', () => {
     // Shift and Up takes the last back.
     run(keydown('ArrowUp', { shiftKey: true }), 2);
     expect(selection.count.value).toBe(2);
+
+    // Shift and Space on the last item selects up to it.
+    run(keydown(' ', { shiftKey: true }), 3);
+    expect(selection.state.value).toBe('all');
   });
 
   test('Shift and an arrow key with nothing pressed yet starts at the focused item', () => {
@@ -623,6 +641,11 @@ describe('a checkbox pressed with Shift', () => {
     // A click after it, without Shift, is a plain press.
     shift.keydown({ key: ' ', shiftKey: true });
     shift.pointerdown();
+    shift.click({ shiftKey: false });
+    expect(shift.take()).toBe(false);
+
+    // Shift and Tab onto the box is no press of it.
+    shift.keydown({ key: 'Tab', shiftKey: true });
     shift.click({ shiftKey: false });
     expect(shift.take()).toBe(false);
   });

@@ -4,7 +4,6 @@
 -->
 <template>
   <inspector-field
-    v-if="control.visible"
     :control="control"
     :ids="ids"
     :error-text="errorText"
@@ -55,15 +54,16 @@
   const unset = useUnsetValue(input.control);
 
   const choices = computed(() => {
-    const schema = input.control.value.schema || {};
+    const { schema } = input.control.value;
     const values = Array.isArray(schema.oneOf)
       ? schema.oneOf.map((branch) => ({
           value: branch.const,
           label: branch.title ?? String(branch.const),
         }))
-      : (schema.enum ?? (schema.const === undefined ? [] : [schema.const])).map(
-          (value) => ({ value, label: String(value) }),
-        );
+      : (schema.enum ?? [schema.const]).map((value) => ({
+          value,
+          label: String(value),
+        }));
     // The choice that stands for no value, named after the value the
     // field then comes to, as its choice names it, in the schema's word
     // for it when it has one.
@@ -137,9 +137,7 @@
   );
 
   const selectedLabel = computed(
-    () =>
-      choices.value.find((choice) => choice.key === selected.value)?.label ??
-      selected.value,
+    () => choices.value.find((choice) => choice.key === selected.value).label,
   );
 
   // A synthetic change event on a select with no selection must not clear

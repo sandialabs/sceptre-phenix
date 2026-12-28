@@ -246,10 +246,6 @@ function parseUncached(spec) {
 }
 
 function keyPart(token) {
-  if (typeof token !== 'string' || token.length === 0) {
-    return null;
-  }
-
   if (token.length === 1) {
     if (/[a-z]/i.test(token)) {
       return { key: token.toUpperCase(), kind: 'letter' };
@@ -278,14 +274,8 @@ export function normalizeKey(spec) {
   return parseKey(spec)?.spec || '';
 }
 
-/** The modifiers that a spec or parseKey result needs on a platform. */
-function keyModifiers(spec, platform = currentPlatform()) {
-  const parts = typeof spec === 'string' ? parseKey(spec) : spec;
-
-  if (!parts) {
-    return null;
-  }
-
+/** The modifiers that a parseKey result needs on a platform. */
+function keyModifiers(parts, platform) {
   return {
     ctrl: parts.ctrl || (parts.mod && platform !== 'mac'),
     meta: parts.meta || (parts.mod && platform === 'mac'),
@@ -298,7 +288,7 @@ function keyModifiers(spec, platform = currentPlatform()) {
  * Whether two specs are the same keys on a platform, such as 'Mod+K' and
  * 'Meta+K' on macOS.
  */
-export function sameKey(a, b, platform = currentPlatform()) {
+export function sameKey(a, b, platform) {
   const left = parseKey(a);
   const right = parseKey(b);
 
@@ -368,12 +358,7 @@ function asciiLetter(value) {
  * the spec's, except Shift for a character (Shift is part of typing '?').
  */
 export function matchesKey(event, spec, platform = currentPlatform()) {
-  const parts = typeof spec === 'string' ? parseKey(spec) : spec;
-
-  if (!parts || !event) {
-    return false;
-  }
-
+  const parts = parseKey(spec);
   const want = keyModifiers(parts, platform);
   let ctrl = Boolean(event.ctrlKey);
   let alt = Boolean(event.altKey);
@@ -450,7 +435,7 @@ function keyCap(parts, platform, word) {
 }
 
 function caps(spec, platform, { words = false, keyWords = words } = {}) {
-  const parts = typeof spec === 'string' ? parseKey(spec) : spec;
+  const parts = parseKey(spec);
 
   if (!parts) {
     return [];
@@ -487,7 +472,7 @@ export function keyLabel(spec, platform = currentPlatform()) {
  * The label for running text: keyLabel with named keys as words, such as
  * 'Return'.
  */
-export function keyText(spec, platform = currentPlatform()) {
+export function keyText(spec, platform) {
   return caps(spec, platform, { keyWords: true }).join(
     platform === 'mac' ? '' : '+',
   );
@@ -667,7 +652,7 @@ const OPERATING_KEYS = new Set([
  * Why the browser or the OS keeps a key from the page, or '' when the key is
  * free.
  */
-export function reservedReason(spec, platform = currentPlatform()) {
+export function reservedReason(spec, platform) {
   const label = keyLabel(spec, platform);
 
   for (const entry of RESERVED_KEYS) {
@@ -696,11 +681,7 @@ export function reservedReason(spec, platform = currentPlatform()) {
  * off macOS (AltGr), keys the Builder's controls use, and a letter alone unless
  * `letters` allows it for a canvas-only command.
  */
-export function keyRefusal(
-  spec,
-  platform = currentPlatform(),
-  { letters = false } = {},
-) {
+export function keyRefusal(spec, platform, { letters = false } = {}) {
   const parts = parseKey(spec);
 
   if (!parts) {
@@ -772,7 +753,7 @@ export function eventToKey(event, platform = currentPlatform()) {
   }
 
   let key;
-  const code = String(event.code || '');
+  const { code } = event;
 
   // 'Shift+5' is the 5 above the letters (matchesKey), so no spec names a
   // numpad digit pressed with Shift.
@@ -890,7 +871,7 @@ export function shortcutOverride(id) {
  * It stores what it gets, so check keyRefusal and conflicts first.
  */
 export function setShortcut(id, keys, storage = pageStorage()) {
-  const clean = cleanKeys(keys) || [];
+  const clean = cleanKeys(keys);
 
   keymapState.overrides = { ...keymapState.overrides, [id]: clean };
   saveShortcutSettings(storage);
@@ -925,7 +906,7 @@ export function setSingleKeyShortcuts(on, storage = pageStorage()) {
 /**
  * Follows changes made in another Builder tab. Returns a function that stops.
  */
-export function followShortcutSettings(target = globalThis.window) {
+export function followShortcutSettings(target) {
   return followStorageKey(
     SHORTCUTS_STORAGE_KEY,
     () => loadShortcutSettings(),

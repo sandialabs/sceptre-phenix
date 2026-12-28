@@ -205,7 +205,7 @@ func (d *Document) locateIssue(issue *Issue) {
 		if index < len(d.Edges) && issue.EdgeID == "" && strings.TrimSpace(d.Edges[index].ID) != "" {
 			issue.EdgeID = d.Edges[index].ID
 		}
-	case keyNetworks:
+	default: // keyNetworks, the last name that elementPath matches
 		if index < len(d.Networks) && issue.NetworkID == "" && strings.TrimSpace(d.Networks[index].ID) != "" {
 			issue.NetworkID = d.Networks[index].ID
 		}
@@ -1021,10 +1021,6 @@ type handleIndex map[*Node]map[string]*InterfaceHandle
 // find returns the handle [Device.InterfaceHandle] returns for the device of
 // the node: the first with that ID, or nil.
 func (h handleIndex) find(device *Node, id string) *InterfaceHandle {
-	if device.Device == nil {
-		return nil
-	}
-
 	byID, indexed := h[device]
 	if !indexed {
 		byID = make(map[string]*InterfaceHandle, len(device.Device.Interfaces))

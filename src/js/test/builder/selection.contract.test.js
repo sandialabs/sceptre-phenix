@@ -35,6 +35,7 @@ describe('pressing a node or connection', () => {
     expect(selectionItemName(doc, { kind: 'edges', id: 'gone' })).toBe(
       'the connection',
     );
+    expect(selectionItemName(doc, { kind: 'nodes', id: 'gone' })).toBe('node');
   });
 
   test('a plain press selects the item, says "only" when it drops others, and deselects the only item', () => {

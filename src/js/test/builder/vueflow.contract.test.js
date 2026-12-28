@@ -225,6 +225,10 @@ describe('flow nodes', () => {
     expect(absolutePosition(grouped, child.parentId, relative)).toEqual(
       child.position,
     );
+    expect(absolutePosition(doc, undefined, { x: 3, y: 4 })).toEqual({
+      x: 3,
+      y: 4,
+    });
   });
 
   test('the comment shown on hover is the spec description', () => {
@@ -569,6 +573,35 @@ describe('flow edges', () => {
       toFlowEdges(next).find((entry) => entry.id === edge.id).data.lane,
     ).toEqual({ index: 0, count: 2 });
     expect(toFlowEdges(doc)[0].data.lane).toBeNull();
+  });
+
+  // Out of a switch, the farthest end bends first, and ends equally far
+  // bend in the order of their ids.
+  test('connections out of a switch bend in the other order', () => {
+    const sample = sampleDocument();
+    let doc = { ...sample.doc, edges: [] };
+    const ids = [];
+
+    for (const y of [400, 200, 400, 0, 400]) {
+      const added = addNode(doc, { kind: 'device', position: { x: 500, y } });
+      const connected = connect(added.doc, {
+        sourceNodeId: sample.sw.id,
+        targetNodeId: added.node.id,
+      });
+
+      doc = connected.doc;
+      ids.push(connected.edge.id);
+    }
+
+    const [far1, near, far2, level, far3] = ids;
+    const lanes = edgeLanes(doc);
+
+    expect(
+      [...lanes].sort(([, a], [, b]) => a.index - b.index).map(([id]) => id),
+    ).toEqual([...[far1, far2, far3].sort(), near, level]);
+    expect(edgeLanes({ ...doc, edges: [...doc.edges].reverse() })).toEqual(
+      lanes,
+    );
   });
 
   test('a connection label is part of its name', () => {
@@ -1362,6 +1395,14 @@ describe('fitting large diagrams', () => {
     expect(bare.right).toBe(base.right);
     expect(bare.top).toBe(base.top);
     expect(bare.left + bare.bottom).toBeGreaterThan(base.left + base.bottom);
+
+    // An overlay in the upper half takes room above the nodes.
+    const above = fitPadding(
+      { x: 0, y: 0, width: 7360, height: 2756 },
+      screen,
+      [box(100, 50, 790, 40)],
+    );
+    expect(above).toEqual({ ...base, top: base.top + 40 });
   });
 
   test('the least zoom goes below its usual limit only for a diagram that needs it', () => {

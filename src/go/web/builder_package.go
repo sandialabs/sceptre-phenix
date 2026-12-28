@@ -17,6 +17,7 @@ import (
 	"phenix/app"
 	"phenix/store"
 	bdoc "phenix/types/builder"
+	putil "phenix/util"
 	"phenix/util/plog"
 	"phenix/web/weberror"
 )
@@ -295,7 +296,7 @@ func builderUnreadableWarning(what, name string) string {
 // errBuilderPackageUnreadable.
 func (b *builderAPI) packagedConfig(actor builderActor, kind, resource, name string) (*bdoc.PackageConfig, error) {
 	full := store.ConfigFullName(kind, name)
-	if full == "" || !bdoc.IsConfigName(name) ||
+	if !bdoc.IsConfigName(name) ||
 		!builderConfigAllowed(actor.role, builderVerbGet, full) || !builderKindAllowed(actor.role, resource, name) {
 		return nil, errBuilderPackageUnreadable
 	}
@@ -396,14 +397,13 @@ func (b *builderAPI) resolvePackage(w http.ResponseWriter, r *http.Request) erro
 
 	var body json.RawMessage
 
-	if err := builderDecodeLimit(w, r, &body, bdoc.MaxPackageBytes); err != nil {
-		var refusal *weberror.WebError
-
-		if errors.As(err, &refusal) && refusal.Status == http.StatusRequestEntityTooLarge {
+	if err := putil.DecodeJSONStrict(http.MaxBytesReader(w, r.Body, bdoc.MaxPackageBytes), &body); err != nil {
+		refusal := builderBodyRefusal(err, bdoc.MaxPackageBytes)
+		if refusal.Status == http.StatusRequestEntityTooLarge {
 			refusal.Code = weberror.Code(bdoc.CodePackageTooLarge)
 		}
 
-		return err
+		return refusal
 	}
 
 	pkg, err := bdoc.DecodePackage(body)
@@ -503,7 +503,7 @@ func (b *builderAPI) configDependency(
 	full := store.ConfigFullName(configKind, name)
 
 	switch {
-	case full == "" || !bdoc.IsConfigName(name):
+	case !bdoc.IsConfigName(name):
 		return dependency.with(builderDependencyUnknown, "It is not the name of a config, so it is not checked."), nil
 	case !builderConfigAllowed(actor.role, builderVerbGet, full) || !builderKindAllowed(actor.role, resource, name):
 		return dependency.with(

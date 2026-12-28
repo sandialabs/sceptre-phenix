@@ -343,7 +343,7 @@
   // suggests. The user can also type any other name.
   const experiments = computed(() => [
     ...new Set(
-      (store.sources?.experiments || [])
+      store.sources.experiments
         .map((source) => source?.name)
         .filter((option) => typeof option === 'string' && option !== ''),
     ),
@@ -360,7 +360,7 @@
   // Each check's result with its label, its status in words and its issues
   // in the lists' shape, located in the diagram as the other issues are.
   const results = computed(() =>
-    (preflight.report?.checks || []).map((result) => ({
+    preflight.report.checks.map((result) => ({
       ...result,
       label: checkLabel(result.name),
       statusText: statusText(result.status),

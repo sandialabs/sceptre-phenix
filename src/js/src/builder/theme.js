@@ -57,11 +57,7 @@ export function resolveTheme(theme, matchMedia) {
  * @returns {boolean}
  */
 export function prefersDark(matchMedia) {
-  try {
-    return Boolean(matchMedia?.('(prefers-color-scheme: dark)')?.matches);
-  } catch {
-    return false;
-  }
+  return Boolean(matchMedia?.('(prefers-color-scheme: dark)')?.matches);
 }
 
 /**
@@ -69,11 +65,7 @@ export function prefersDark(matchMedia) {
  * @returns {boolean}
  */
 export function prefersReducedMotion(matchMedia) {
-  try {
-    return Boolean(matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-  } catch {
-    return false;
-  }
+  return Boolean(matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 }
 
 /** Applies the resolved theme to the Builder root element as data attributes. */
@@ -90,19 +82,15 @@ export function applyTheme(element, theme, matchMedia) {
 
 /** Watches the browser's color-scheme preference. Returns an unsubscribe function. */
 export function watchSystemTheme(matchMedia, onChange) {
-  try {
-    const query = matchMedia?.('(prefers-color-scheme: dark)');
+  const query = matchMedia?.('(prefers-color-scheme: dark)');
 
-    if (!query?.addEventListener) {
-      return () => {};
-    }
-
-    query.addEventListener('change', onChange);
-
-    return () => query.removeEventListener('change', onChange);
-  } catch {
+  if (!query?.addEventListener) {
     return () => {};
   }
+
+  query.addEventListener('change', onChange);
+
+  return () => query.removeEventListener('change', onChange);
 }
 
 /** The next theme of the toolbar toggle: the first press from System always changes the colors. */

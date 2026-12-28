@@ -95,6 +95,25 @@ describe('connection routes', () => {
     expect(drawn.path).toBe('M0 0L32 0Q40 0 40 8L40 92Q40 100 48 100L100 100');
     // 200 long: halfway is 60 down the middle stretch.
     expect([drawn.labelX, drawn.labelY]).toEqual([40, 60]);
+    // Two ends at one point, as of nodes on top of each other.
+    expect(
+      routePath([
+        { x: 5, y: 7 },
+        { x: 5, y: 7 },
+      ]),
+    ).toEqual({ path: 'M5 7L5 7', labelX: 5, labelY: 7 });
+    // A stored route between them that fits in a few pixels ends as one point.
+    const at = { x: 1, y: 1 };
+    const short = [
+      { x: 0, y: 0 },
+      { x: 3, y: 0 },
+      { x: 3, y: 3 },
+    ];
+    expect(routePath(fitRoute(short, at, at, 4))).toEqual({
+      path: 'M1 1L1 1',
+      labelX: 1,
+      labelY: 1,
+    });
     // A bend is never rounder than half its shorter stretch.
     expect(
       routePath([

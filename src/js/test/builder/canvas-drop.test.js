@@ -49,6 +49,14 @@ describe('a drop on the canvas', () => {
     expect(store.doc.nodes[0].shape.shape).toBe('circle');
   });
 
+  test('adds the first figure for a shape that names none', async () => {
+    await drop('shape');
+
+    expect(store.doc.nodes.map((node) => node.shape.shape)).toEqual([
+      'rectangle',
+    ]);
+  });
+
   test('ignores a kind the palette does not send', async () => {
     await drop('router');
 

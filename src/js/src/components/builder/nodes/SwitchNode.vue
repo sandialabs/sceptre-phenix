@@ -58,7 +58,7 @@
     drawnNetworkColor,
     needsCasing,
   } from '@/builder/colors.js';
-  import { DEFAULT_ICON_SIZE, iconPixels } from '@/builder/model.js';
+  import { iconPixels } from '@/builder/model.js';
   import { switchInfo } from '@/builder/nodeInfo.js';
   import { SWITCH_HANDLE_ID } from '@/builder/adapters/vueflow.js';
 
@@ -82,28 +82,23 @@
   const { infoId, infoText } = useNodeInfo(() =>
     switchInfo(props.data.network, props.data.connected),
   );
-  const iconSize = computed(() => props.data.iconSize || DEFAULT_ICON_SIZE);
+  const iconSize = computed(() => props.data.iconSize);
   const { showIcon, iconClass } = useNodeIcon(() => iconSize.value);
   // The outline without one of its own: its network's color, as its connections
   // draw it. A user color that fades into the canvas gets a ring.
   const networkOutline = computed(() => {
-    const network = props.data.network;
-    const token = props.data.networkStyle?.token;
-
-    if (!network) {
-      return null;
-    }
-
+    const { network, networkStyle } = props.data;
     const custom = customNetworkColor(network.color);
 
     if (custom) {
       return { color: custom, low: needsCasing(custom) };
     }
 
-    const color =
-      drawnNetworkColor(network.color) ||
-      (Number.isInteger(token) ? `var(--bx-net-${token})` : '');
-
-    return color ? { color, low: null } : null;
+    return {
+      color:
+        drawnNetworkColor(network.color) ||
+        `var(--bx-net-${networkStyle.token})`,
+      low: null,
+    };
   });
 </script>

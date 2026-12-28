@@ -279,14 +279,9 @@ func (b *builderAPI) publishDraft(w http.ResponseWriter, r *http.Request) error 
 		return builderCheckIfMatch(w, ifMatch, meta)
 	}
 
-	snapshot, err := b.drafts.GetCurrentDocument(r.Context(), meta.ID)
+	snapshot, document, err := b.currentDocument(r.Context(), meta.ID)
 	if err != nil {
-		return builderWebError(err, "unable to load the current draft snapshot")
-	}
-
-	document, err := snapshot.Decode()
-	if err != nil {
-		return builderWebError(err, "unable to decode the current draft snapshot")
+		return err
 	}
 
 	topology, projection, warnings, err := document.PublishTopology(request.Topology.Name)
@@ -337,16 +332,11 @@ func (b *builderAPI) publishDraft(w http.ResponseWriter, r *http.Request) error 
 			builderFileNotWrittenWarning(request.Topology.Name, documentReference.Path)))
 	}
 
-	reference, err := documentReference.EncodeReference()
-	if err != nil {
-		return b.writePublishPartial(w, actor, meta, &response, "document reference", err)
-	}
-
 	if topology.Metadata.Annotations == nil {
 		topology.Metadata.Annotations = store.Annotations{}
 	}
 
-	topology.Metadata.Annotations[bapi.DocumentAnnotation] = reference
+	topology.Metadata.Annotations[bapi.DocumentAnnotation] = documentReference.EncodeReference()
 
 	// A topology that this stage writes is a Builder topology from then on.
 	// The write removes the diagram that the legacy Builder kept on it.
@@ -895,11 +885,7 @@ func (b *builderAPI) checkSourceFreshness(
 	document *bdoc.Document,
 ) error {
 	source := document.Source
-	if source == nil || source.Kind == bdoc.SourceKindManual {
-		return nil
-	}
-
-	if draftSourceUploaded(meta) {
+	if source == nil || draftSourceUploaded(meta) {
 		return nil
 	}
 
@@ -1035,17 +1021,15 @@ func (b *builderAPI) experimentPublishedDocument(ctx context.Context, exp *store
 		return nil
 	}
 
-	_, data, err := b.drafts.GetPublishedDocumentData(ctx, record.DocumentID)
-	if err != nil {
-		plog.Debug(plog.TypeSystem, "reading the document that published an experiment",
-			"experiment", exp.Metadata.Name, "document", record.DocumentID, "err", err)
+	var document *bdoc.Document
 
-		return nil
+	_, data, err := b.drafts.GetPublishedDocumentData(ctx, record.DocumentID)
+	if err == nil {
+		document, err = bdoc.Decode(data)
 	}
 
-	document, err := bdoc.Decode(data)
 	if err != nil {
-		plog.Debug(plog.TypeSystem, "decoding the document that published an experiment",
+		plog.Debug(plog.TypeSystem, "reading the document that published an experiment",
 			"experiment", exp.Metadata.Name, "document", record.DocumentID, "err", err)
 
 		return nil
@@ -1251,10 +1235,6 @@ func (b *builderAPI) holdsDraftDocument(
 ) (builderHeldDocument, error) {
 	none := builderHeldDocument{owned: false, unchanged: false, file: false}
 
-	if topology == nil {
-		return none, nil
-	}
-
 	value, ok := topology.Metadata.Annotations[bapi.DocumentAnnotation]
 	if !ok {
 		return none, nil
@@ -1273,8 +1253,7 @@ func (b *builderAPI) holdsDraftDocument(
 	var fileErr *bapi.DocumentFileError
 
 	switch {
-	case errors.As(err, &fileErr),
-		errors.Is(err, bapi.ErrNotFound), errors.Is(err, bapi.ErrCorrupt), errors.Is(err, bapi.ErrInvalid):
+	case errors.As(err, &fileErr), errors.Is(err, bapi.ErrCorrupt):
 		return held, nil
 	case err != nil:
 		return held, builderWebError(err, "unable to read the Builder document of topology %s", name)
@@ -1532,8 +1511,7 @@ func (b *builderAPI) listedScenario(actor builderActor, name string) (*store.Con
 	)
 
 	full := store.ConfigFullName(builderKindScenario, name)
-	if full == "" ||
-		!builderConfigAllowed(actor.role, builderVerbGet, full) ||
+	if !builderConfigAllowed(actor.role, builderVerbGet, full) ||
 		!builderKindAllowed(actor.role, builderScenarios, name) {
 		return nil, missing
 	}
@@ -1840,7 +1818,7 @@ func updatedExperimentConfig(
 	updated.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 
 	// An experiment that names no deploy mode keeps none, since the schema has no "" mode.
-	if mode, ok := updated.Spec["deployMode"].(string); ok && mode == "" {
+	if updated.Spec["deployMode"] == "" {
 		delete(updated.Spec, "deployMode")
 	}
 
@@ -2077,10 +2055,8 @@ func (b *builderAPI) recordExperimentPublication(name string, publication builde
 			return fmt.Errorf("digesting experiment: %w", err)
 		}
 
-		value, err := json.Marshal(publication)
-		if err != nil {
-			return fmt.Errorf("encoding the publication record: %w", err)
-		}
+		// The record holds only text, so it always encodes.
+		value, _ := json.Marshal(publication)
 
 		annotated := cloneBuilderConfig(current)
 		if annotated.Metadata.Annotations == nil {
@@ -2159,38 +2135,39 @@ func validateBuilderPublishRequest(request builderPublishRequest) error {
 		return err
 	}
 
-	switch request.Mode {
-	case bapi.PublishModeTopology:
+	if request.Mode == bapi.PublishModeTopology {
 		if request.Experiment != nil || request.Scenario != nil {
 			return weberror.NewWebError(nil, "topology-only publication cannot include scenario or experiment targets").
 				SetStatus(http.StatusBadRequest)
 		}
-	case bapi.PublishModeTopologyExperiment:
-		if request.Experiment == nil {
-			return weberror.NewWebError(nil, "topology-experiment publication requires an experiment target").
-				SetStatus(http.StatusBadRequest)
-		}
 
-		if err := validatePublishTarget(builderSourceExperiment, *request.Experiment); err != nil {
-			return err
-		}
+		return nil
+	}
 
-		if request.Scenario != nil && !validPublishName(builderSourceScenario, request.Scenario.Name) {
-			return invalidPublishTarget(builderSourceScenario, request.Scenario.Name)
-		}
+	if request.Experiment == nil {
+		return weberror.NewWebError(nil, "topology-experiment publication requires an experiment target").
+			SetStatus(http.StatusBadRequest)
+	}
+
+	if err := validatePublishTarget(builderSourceExperiment, *request.Experiment); err != nil {
+		return err
+	}
+
+	if request.Scenario != nil && !validPublishName(request.Scenario.Name) {
+		return invalidPublishTarget(builderSourceScenario, request.Scenario.Name)
 	}
 
 	return nil
 }
 
 // validPublishName reports whether name is a config name a publication may
-// name a config of kind by.
-func validPublishName(kind, name string) bool {
-	return name != "" && config.NameRegex.MatchString(name) && store.ConfigFullName(kind, name) != ""
+// name a config by.
+func validPublishName(name string) bool {
+	return name != "" && config.NameRegex.MatchString(name)
 }
 
 func validatePublishTarget(kind string, target builderPublishTarget) error {
-	if !validPublishName(kind, target.Name) {
+	if !validPublishName(target.Name) {
 		return invalidPublishTarget(kind, target.Name)
 	}
 
@@ -2248,10 +2225,9 @@ func experimentAlreadyApplied(
 	projected := *projection
 	projected.VLANAliases = maps.Clone(projection.VLANAliases)
 
-	updated, _, err := updatedExperimentConfig(existing, topologySpec, &projected, topologyName, scenarioName, nil)
-	if err != nil {
-		return false
-	}
+	// It fails for an experiment that does not decode, which this one did, and
+	// for a scenario, and there is none here.
+	updated, _, _ := updatedExperimentConfig(existing, topologySpec, &projected, topologyName, scenarioName, nil)
 
 	want, err := initializedExperiment(updated)
 	if err != nil {
@@ -2326,14 +2302,9 @@ func (b *builderAPI) writePublishRetry(
 	meta *bapi.DraftMetadata,
 	request builderPublishRequest,
 ) error {
-	snapshot, err := b.drafts.GetCurrentDocument(ctx, meta.ID)
+	_, document, err := b.currentDocument(ctx, meta.ID)
 	if err != nil {
-		return builderWebError(err, "unable to load the current draft snapshot")
-	}
-
-	document, err := snapshot.Decode()
-	if err != nil {
-		return builderWebError(err, "unable to decode the current draft snapshot")
+		return err
 	}
 
 	stages := []builderPublishStage{

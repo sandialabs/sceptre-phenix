@@ -129,6 +129,13 @@ describe('a template from a device', () => {
     ).toEqual(['']);
     // The node keeps its own.
     expect(node.device.spec.network.interfaces[0].vlan).toBe('EXP');
+
+    // An interface without a VLAN gets none.
+    delete node.device.spec.network.interfaces[0].vlan;
+    expect(
+      templateFromNode(node, { clearVLANs: true }).device.spec.network
+        .interfaces[0],
+    ).not.toHaveProperty('vlan');
   });
 
   test('a device from an included topology makes a template that names none', () => {
@@ -161,6 +168,8 @@ describe('a template from a device', () => {
       badge: 'new',
       spec: { general: { hostname: 'web' } },
     });
+    // A library may list a template without a device.
+    expect(templateDevice(undefined)).toEqual({ spec: {} });
   });
 
   test('the template a new one starts from is the plain device, with no name', () => {

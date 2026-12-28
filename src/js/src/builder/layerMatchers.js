@@ -113,7 +113,7 @@ const CLASS_ESCAPES = new Set([...'dDwWsS']);
 // multiply. `inner` is that number for what the repeat repeats. {0} makes
 // none, and a repeat with no largest count ({2,}) counts its least.
 function repeatCopies(repeat, inner) {
-  if (repeat.most === 0) {
+  if (repeat.most === 0 && !repeat.unbounded) {
     return 0;
   }
 
@@ -416,7 +416,7 @@ function deviceValues(device, keys) {
 export function compileMatchers(layers, conflict = MATCH_CONFLICT_LOWEST) {
   const list = [];
 
-  for (const layer of Array.isArray(layers) ? layers : []) {
+  for (const layer of layers) {
     const matchers = layer?.matchers;
 
     if (
@@ -507,10 +507,6 @@ export function matchedLayer(device, layers, conflict = MATCH_CONFLICT_LOWEST) {
 
   if (entry.matchers.length === 0) {
     return null;
-  }
-
-  if (typeof device !== 'object') {
-    return matchDevice(device, entry.matchers);
   }
 
   if (!entry.matches.has(device)) {

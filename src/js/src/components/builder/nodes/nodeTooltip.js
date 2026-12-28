@@ -50,10 +50,6 @@ export function useNodeInfo(info) {
   // Hide the node's tooltip and release the node's claim on it. Another
   // node's tooltip stays.
   function hide(element) {
-    if (!element) {
-      return;
-    }
-
     tooltip?.release(element);
 
     if (tooltip?.shownOn(element)) {

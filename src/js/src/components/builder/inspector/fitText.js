@@ -84,10 +84,6 @@ const widths = new WeakMap();
 let resizing = null;
 
 function watchWidth(element) {
-  if (typeof ResizeObserver === 'undefined') {
-    return;
-  }
-
   resizing ??= new ResizeObserver((entries) => {
     entries.forEach(({ target, contentRect }) => {
       // A height change is the box's own: fitted, or dragged.

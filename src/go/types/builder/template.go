@@ -251,21 +251,12 @@ func (s *TemplateSource) issues(path string) []Issue {
 	return issues
 }
 
-// normalize makes the device spec of the template canonical, as for a device
-// node (see normalizeDocument).
-func (t *Template) normalize() error {
-	if t.Device.Spec == nil {
-		return nil
+// normalize makes the spec of a template device decoded from JSON canonical,
+// as for a device node (see normalizeDocument).
+func (d *TemplateDevice) normalize() {
+	if d.Spec != nil {
+		d.Spec = normalizeJSONSpec(d.Spec)
 	}
-
-	spec, err := normalizeSpecMap(t.Device.Spec)
-	if err != nil {
-		return err
-	}
-
-	t.Device.Spec = spec
-
-	return nil
 }
 
 // BuiltinTemplates returns a new copy of the templates every template library starts with. Their ids are short names, not UUIDs.
@@ -289,10 +280,8 @@ func BuiltinTemplates() []Template {
 // is its kind's own. Its device is named after its id, has no description
 // (the template's is never written into a node) and no interfaces.
 func builtinTemplate(id, name, description, iconKey string, spec map[string]any) Template {
-	if general, ok := spec[specGeneral].(map[string]any); ok {
-		general[specHostname] = id
-		general[keyDescription] = ""
-	}
+	specSetString(spec, id, specGeneral, specHostname)
+	specSetString(spec, "", specGeneral, keyDescription)
 
 	spec["network"] = map[string]any{"interfaces": []any{}}
 

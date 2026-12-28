@@ -31,7 +31,7 @@ var updateFrontendSchema = flag.Bool( //nolint:gochecknoglobals // test flag
 )
 
 func TestSchemaHeader(t *testing.T) {
-	schema := mustSchema(t)
+	schema := builder.Schema()
 
 	want := map[string]any{
 		"$id":                                 builder.SchemaURI,
@@ -59,8 +59,8 @@ func TestSchemaHeader(t *testing.T) {
 // builderSchema is one schema the Builder serves, with the definitions it must hold.
 type builderSchema struct {
 	name   string
-	schema func() (map[string]any, error)
-	json   func() ([]byte, error)
+	schema func() map[string]any
+	json   func() []byte
 	uri    string
 	holds  []string
 }
@@ -91,11 +91,7 @@ func builderSchemas() []builderSchema {
 func TestSchemaDocumentsEveryProperty(t *testing.T) {
 	for _, tc := range builderSchemas() {
 		t.Run(tc.name, func(t *testing.T) {
-			schema, err := tc.schema()
-			if err != nil {
-				t.Fatalf("building the schema: %v", err)
-			}
-
+			schema := tc.schema()
 			if schema["$id"] != tc.uri {
 				t.Errorf("%s schema $id = %v, want %s", tc.name, schema["$id"], tc.uri)
 			}
@@ -157,7 +153,7 @@ func undocumented(path string, value any, own bool) []string {
 }
 
 func TestSchemaDefinesBuilderStructures(t *testing.T) {
-	defs := mapAt(t, mustSchema(t), "$defs")
+	defs := mapAt(t, builder.Schema(), "$defs")
 
 	for _, name := range []string{
 		"identifier", "iconKey", "position", "size", "viewport", "grid",
@@ -192,11 +188,11 @@ func TestSchemaDefinesBuilderStructures(t *testing.T) {
 	}
 
 	// An optional string.
-	if layout := mapAt(t, mapAt(t, mustSchema(t), "properties"), "layout"); layout["type"] != "string" {
+	if layout := mapAt(t, mapAt(t, builder.Schema(), "properties"), "layout"); layout["type"] != "string" {
 		t.Errorf("Schema() properties.layout.type = %v, want string", layout["type"])
 	}
 
-	if required := mustSchema(t)["required"]; containsAny(required, "layout") {
+	if required := builder.Schema()["required"]; containsAny(required, "layout") {
 		t.Errorf("Schema() required = %v, want it without layout", required)
 	}
 
@@ -228,7 +224,7 @@ func propertyNames(t *testing.T, def map[string]any) []string {
 // TestSchemaPropertiesMatchDocument checks that each schema object lists exactly the fields of its
 // Go type, as the decoder and the schema each refuse keys they lack.
 func TestSchemaPropertiesMatchDocument(t *testing.T) {
-	schema := mustSchema(t)
+	schema := builder.Schema()
 	defs := mapAt(t, schema, "$defs")
 
 	for name, value := range map[string]any{
@@ -303,7 +299,7 @@ func requiredButOmitted(def map[string]any, fields map[string]string) []string {
 // TestSchemaPresentationFields pins the schema of the presentation fields,
 // each bounded the way Document.Validate bounds it.
 func TestSchemaPresentationFields(t *testing.T) {
-	schema := mustSchema(t)
+	schema := builder.Schema()
 	defs := mapAt(t, schema, "$defs")
 
 	want := map[string]string{
@@ -380,7 +376,7 @@ func TestSchemaPresentationFields(t *testing.T) {
 // TestSchemaStyles holds the style enums to the lists Document.Validate
 // checks against, each with the empty default.
 func TestSchemaStyles(t *testing.T) {
-	defs := mapAt(t, mustSchema(t), "$defs")
+	defs := mapAt(t, builder.Schema(), "$defs")
 
 	want := map[string]any{
 		"lineStyle.enum":   []any{"", "solid", "dashed", "dotted", "dash-dot"},
@@ -394,7 +390,7 @@ func TestSchemaStyles(t *testing.T) {
 // TestSchemaVisualNodes holds shape, icon and line nodes to Document.Validate: a required figure,
 // exactly one icon, and a bounded list of points.
 func TestSchemaVisualNodes(t *testing.T) {
-	defs := mapAt(t, mustSchema(t), "$defs")
+	defs := mapAt(t, builder.Schema(), "$defs")
 
 	// A required rectangle or circle.
 	wantShape := map[string]any{"required": []any{"shape"}, "properties.shape.enum": []any{"rectangle", "circle"}}
@@ -432,7 +428,7 @@ func TestSchemaVisualNodes(t *testing.T) {
 // TestSchemaPresentationPatterns checks what the patterns of colors, icon
 // names and icon data take.
 func TestSchemaPresentationPatterns(t *testing.T) {
-	schema := mustSchema(t)
+	schema := builder.Schema()
 	defs := mapAt(t, schema, "$defs")
 	root := mapAt(t, schema, "properties")
 
@@ -492,7 +488,7 @@ func TestSchemaPresentationPatterns(t *testing.T) {
 // TestSchemaBoundsIconsAndTemplates holds the schema of custom icons and
 // templates to the limits Document.Validate enforces.
 func TestSchemaBoundsIconsAndTemplates(t *testing.T) {
-	schema := mustSchema(t)
+	schema := builder.Schema()
 	defs := mapAt(t, schema, "$defs")
 	root := mapAt(t, schema, "properties")
 
@@ -556,7 +552,7 @@ func TestSchemaBoundsIconsAndTemplates(t *testing.T) {
 }
 
 func TestSchemaDiscriminatesNodeKinds(t *testing.T) {
-	defs := mapAt(t, mustSchema(t), "$defs")
+	defs := mapAt(t, builder.Schema(), "$defs")
 	node := mapAt(t, defs, "node")
 
 	branches, ok := node["allOf"].([]any)
@@ -597,11 +593,7 @@ func TestSchemaDiscriminatesNodeKinds(t *testing.T) {
 func TestSchemaHasNoUnresolvedReferences(t *testing.T) {
 	for _, tc := range builderSchemas() {
 		t.Run(tc.name, func(t *testing.T) {
-			data, err := tc.json()
-			if err != nil {
-				t.Fatalf("encoding the schema: %v", err)
-			}
-
+			data := tc.json()
 			if bytes.Contains(data, []byte("#/components/")) {
 				t.Errorf("%s schema contains OpenAPI component references, want none", tc.name)
 			}
@@ -636,17 +628,9 @@ func TestSchemaHasNoUnresolvedReferences(t *testing.T) {
 }
 
 func TestSchemaJSONIsDeterministicAndValidJSON(t *testing.T) {
-	first, err := builder.SchemaJSON()
-	if err != nil {
-		t.Fatalf("marshaling schema: %v", err)
-	}
+	first := builder.SchemaJSON()
 
-	second, err := builder.SchemaJSON()
-	if err != nil {
-		t.Fatalf("marshaling schema: %v", err)
-	}
-
-	if diff := cmp.Diff(string(first), string(second)); diff != "" {
+	if diff := cmp.Diff(string(first), string(builder.SchemaJSON())); diff != "" {
 		t.Errorf("SchemaJSON() differs between calls (-first +second):\n%s", diff)
 	}
 
@@ -658,10 +642,7 @@ func TestSchemaJSONIsDeterministicAndValidJSON(t *testing.T) {
 }
 
 func TestFrontendSchemaBundleMatchesSchemaJSON(t *testing.T) {
-	want, err := builder.SchemaJSON()
-	if err != nil {
-		t.Fatalf("marshaling schema: %v", err)
-	}
+	want := builder.SchemaJSON()
 
 	if *updateFrontendSchema {
 		if err := os.WriteFile(frontendSchemaBundle, want, 0o600); err != nil {
@@ -684,20 +665,16 @@ func TestFrontendSchemaBundleMatchesSchemaJSON(t *testing.T) {
 }
 
 func TestSchemaReturnsIndependentCopies(t *testing.T) {
-	first := mustSchema(t)
+	first := builder.Schema()
 	first["$id"] = "mutated"
 
-	if got := mustSchema(t)["$id"]; got != builder.SchemaURI {
+	if got := builder.Schema()["$id"]; got != builder.SchemaURI {
 		t.Errorf("Schema() $id after changing an earlier result = %v, want %q", got, builder.SchemaURI)
 	}
 }
 
 func TestBundleOpenAPIDefsConvertsNullableSchemas(t *testing.T) {
-	defs, err := builder.PhenixDefs()
-	if err != nil {
-		t.Fatalf("bundling phenix defs: %v", err)
-	}
-
+	defs := builder.PhenixDefs()
 	external := mapAt(t, defs, builder.PhenixDefPrefix+"external_node")
 	hardware := mapAt(t, mapAt(t, external, "properties"), "hardware")
 
@@ -783,18 +760,6 @@ components:
 			}
 		})
 	}
-}
-
-// mustSchema builds the builder schema, failing the test on error.
-func mustSchema(t *testing.T) map[string]any {
-	t.Helper()
-
-	schema, err := builder.Schema()
-	if err != nil {
-		t.Fatalf("building schema: %v", err)
-	}
-
-	return schema
 }
 
 // mapAt returns the object stored under key, failing the test when absent.
@@ -890,7 +855,7 @@ func findKey(value any, want string) bool {
 }
 
 func TestSchemaGeometryBounds(t *testing.T) {
-	defs := mapAt(t, mustSchema(t), "$defs")
+	defs := mapAt(t, builder.Schema(), "$defs")
 
 	for _, path := range [][2]string{{"size", "width"}, {"size", "height"}, {"viewport", "zoom"}} {
 		def := mapAt(t, mapAt(t, mapAt(t, defs, path[0]), "properties"), path[1])
@@ -910,7 +875,7 @@ func TestSchemaGeometryBounds(t *testing.T) {
 }
 
 func TestSchemaSourceCarriesDigestAndUpdatedAt(t *testing.T) {
-	defs := mapAt(t, mustSchema(t), "$defs")
+	defs := mapAt(t, builder.Schema(), "$defs")
 	source := mapAt(t, mapAt(t, defs, "source"), "properties")
 
 	const want = `^sha256:[0-9a-f]{64}$`
@@ -925,7 +890,7 @@ func TestSchemaSourceCarriesDigestAndUpdatedAt(t *testing.T) {
 
 // TestSchemaScenarios pins the scenarios schema: an optional, bounded list of config names.
 func TestSchemaScenarios(t *testing.T) {
-	schema := mustSchema(t)
+	schema := builder.Schema()
 	scenarios := mapAt(t, mapAt(t, schema, "properties"), "scenarios")
 
 	if containsAny(schema["required"], "scenarios") {
@@ -967,10 +932,16 @@ func TestSchemaScenarios(t *testing.T) {
 				invalid, matcher.MatchString(invalid), builder.IsConfigName(invalid))
 		}
 	}
+
+	longest := strings.Repeat("a", builder.MaxScenarioNameBytes)
+	if !builder.IsConfigName(longest) || builder.IsConfigName(longest+"a") {
+		t.Errorf("IsConfigName() of %d and %d bytes = %t and %t, want true and false", len(longest), len(longest)+1,
+			builder.IsConfigName(longest), builder.IsConfigName(longest+"a"))
+	}
 }
 
 func TestSchemaBundlesPhenixV1(t *testing.T) {
-	defs := mapAt(t, mustSchema(t), "$defs")
+	defs := mapAt(t, builder.Schema(), "$defs")
 
 	components := []string{
 		"Experiment", "Topology", "minimega_node", "external_node",
@@ -1014,51 +985,40 @@ func TestSchemaBundlesPhenixV1(t *testing.T) {
 }
 
 func TestPhenixDefsRewritesReferences(t *testing.T) {
-	for _, bundle := range []struct {
-		prefix string
-		defs   func() (map[string]any, error)
-	}{
-		{prefix: builder.PhenixDefPrefix, defs: builder.PhenixDefs},
-	} {
-		t.Run(bundle.prefix, func(t *testing.T) {
-			defs, err := bundle.defs()
-			if err != nil {
-				t.Fatalf("bundling phenix defs: %v", err)
+	const prefix = builder.PhenixDefPrefix
+
+	defs := builder.PhenixDefs()
+	references := 0
+
+	for name, def := range defs {
+		if !strings.HasPrefix(name, prefix) {
+			t.Errorf("PhenixDefs() definition %q, want the prefix %q", name, prefix)
+		}
+
+		for _, reference := range collectRefs(def) {
+			references++
+
+			want := "#/$defs/" + prefix
+			if !strings.HasPrefix(reference, want) {
+				t.Errorf("PhenixDefs() definition %q holds reference %q, want prefix %q", name, reference, want)
 			}
 
-			references := 0
-
-			for name, def := range defs {
-				if !strings.HasPrefix(name, bundle.prefix) {
-					t.Errorf("PhenixDefs() definition %q, want the prefix %q", name, bundle.prefix)
-				}
-
-				for _, reference := range collectRefs(def) {
-					references++
-
-					want := "#/$defs/" + bundle.prefix
-					if !strings.HasPrefix(reference, want) {
-						t.Errorf("PhenixDefs() definition %q holds reference %q, want prefix %q", name, reference, want)
-					}
-
-					if _, ok := defs[strings.TrimPrefix(reference, "#/$defs/")]; !ok {
-						t.Errorf("PhenixDefs() reference %q does not resolve inside the bundle", reference)
-					}
-				}
+			if _, ok := defs[strings.TrimPrefix(reference, "#/$defs/")]; !ok {
+				t.Errorf("PhenixDefs() reference %q does not resolve inside the bundle", reference)
 			}
+		}
+	}
 
-			// static_iface, for one, refers to iface through allOf.
-			if references == 0 {
-				t.Error("PhenixDefs() holds no references, want some")
-			}
-		})
+	// static_iface, for one, refers to iface through allOf.
+	if references == 0 {
+		t.Error("PhenixDefs() holds no references, want some")
 	}
 }
 
 // TestSchemaLayers pins the schema of the layers of the document, and of
 // the layer a node names: bounded the way Document.Validate bounds them.
 func TestSchemaLayers(t *testing.T) {
-	schema := mustSchema(t)
+	schema := builder.Schema()
 	defs := mapAt(t, schema, "$defs")
 
 	// A list of at most MaxLayers layers.
@@ -1134,8 +1094,8 @@ func TestSchemaLayers(t *testing.T) {
 	}
 }
 
-// TestAddReferencedDefs copies each definition a value refers to, through
-// other definitions too, and refuses a reference that names no definition.
+// TestAddReferencedDefs copies each definition a value refers to, through other definitions too. It
+// leaves out a reference to another document and one that names no definition.
 func TestAddReferencedDefs(t *testing.T) {
 	ref := func(name string) map[string]any { return map[string]any{"$ref": "#/$defs/" + name} }
 	pool := map[string]any{
@@ -1143,21 +1103,19 @@ func TestAddReferencedDefs(t *testing.T) {
 		"b": map[string]any{"type": "string"},
 		"c": map[string]any{"type": "number"},
 		"d": ref("missing"),
+		// Not copied over the definition that defs already holds.
+		"held": map[string]any{"type": "boolean"},
 	}
 
 	defs := map[string]any{"held": "kept"}
-	value := map[string]any{"properties": map[string]any{"x": ref("a"), "y": ref("held")}}
+	value := map[string]any{"properties": map[string]any{
+		"x": ref("a"), "y": ref("held"), "z": ref("d"), "elsewhere": map[string]any{"$ref": "https://example.com/c"},
+	}}
 
-	if err := builder.AddReferencedDefs(defs, pool, value); err != nil {
-		t.Fatalf("AddReferencedDefs(a) error = %v, want nil", err)
-	}
+	builder.AddReferencedDefs(defs, pool, value)
 
-	if diff := cmp.Diff(map[string]any{"held": "kept", "a": pool["a"], "b": pool["b"]}, defs); diff != "" {
-		t.Errorf("AddReferencedDefs(a) defs mismatch (-want +got):\n%s", diff)
-	}
-
-	err := builder.AddReferencedDefs(map[string]any{}, pool, ref("d"))
-	if want := "a reference names $defs/missing, which no definition has"; err == nil || err.Error() != want {
-		t.Errorf("AddReferencedDefs(d) error = %v, want %q", err, want)
+	want := map[string]any{"held": "kept", "a": pool["a"], "b": pool["b"], "d": pool["d"]}
+	if diff := cmp.Diff(want, defs); diff != "" {
+		t.Errorf("AddReferencedDefs() defs mismatch (-want +got):\n%s", diff)
 	}
 }

@@ -118,7 +118,7 @@ export function loadPanes(storage) {
 
 // Stores the widths and hidden sides this viewer chose. A side without a width
 // takes the default width again.
-export function savePanes({ widths, widened, hidden } = {}, storage) {
+export function savePanes({ widths, widened, hidden }, storage) {
   const kept = Object.fromEntries(
     PANE_SIDES.filter((side) => Number.isFinite(widths?.[side])).map((side) => [
       side,

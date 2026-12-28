@@ -4,6 +4,7 @@ import {
   fitText,
   fittedHeight,
   MAX_LINES,
+  vFitText,
 } from '@/components/builder/inspector/fitText.js';
 
 // Text boxes two lines tall that grow to fit their text, up to MAX_LINES
@@ -90,5 +91,65 @@ describe('fitText', () => {
 
     fitText(element);
     expect(element.style.height).toBe('');
+  });
+
+  test('a box with v-fit-text fits again when its text or its width changes, and not after its own input', () => {
+    stubStyle();
+
+    let resized;
+    const observed = new Set();
+
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback) {
+          resized = (target, width) =>
+            callback([{ target, contentRect: { width } }]);
+        }
+        observe = (target) => observed.add(target);
+        unobserve = (target) => observed.delete(target);
+      },
+    );
+
+    let content = 50;
+    let input;
+    const { element } = box({ content });
+
+    Object.defineProperty(element, 'scrollHeight', {
+      get: () => content - 2,
+    });
+    Object.assign(element, {
+      value: 'one',
+      addEventListener: (_, listener) => (input = listener),
+      removeEventListener: () => (input = null),
+    });
+    // What the box's height comes to for a text that needs `height`.
+    const after = (height, change) => {
+      content = height;
+      change();
+
+      return element.style.height;
+    };
+    const typed = (value) => {
+      element.value = value;
+      input({ target: element });
+    };
+
+    vFitText.mounted(element);
+    expect(element.style.height).toBe('50px');
+    expect(after(70, () => typed('two'))).toBe('70px');
+    // The update that follows the input, and a height of the box's own.
+    expect(after(90, () => vFitText.updated(element))).toBe('70px');
+    resized(element, 300);
+    expect(element.style.height).toBe('90px');
+    expect(after(110, () => resized(element, 300))).toBe('90px');
+    expect(after(110, () => resized(element, 200))).toBe('110px');
+
+    element.value = 'loaded';
+    expect(after(60, () => vFitText.updated(element))).toBe('60px');
+
+    vFitText.beforeUnmount(element);
+    expect(observed.size).toBe(0);
+    expect(input).toBeNull();
   });
 });

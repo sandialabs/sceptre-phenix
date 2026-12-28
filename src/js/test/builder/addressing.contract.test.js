@@ -260,6 +260,17 @@ describe('addresses of a diagram', () => {
         ({ node, iface }) => `${node.id}.${iface.name}`,
       ),
     ).toEqual(['a.eth1', 'b.eth0', 'b.eth1']);
+
+    // The server leaves out the empty list of connection points, and a
+    // damaged network may have no name.
+    delete doc.nodes[2].device.interfaces;
+    doc.networks.push({ id: 'unnamed' });
+    expect(
+      interfacesOnNetwork(doc, 'lan').map(
+        ({ node, iface }) => `${node.id}.${iface.name}`,
+      ),
+    ).toEqual(['a.eth1', 'b.eth0', 'b.eth1']);
+    expect(interfacesOnNetwork(doc, 'unnamed')).toEqual([]);
   });
 
   test('only static interfaces without an address need one', () => {
@@ -418,6 +429,10 @@ describe('addresses of a diagram', () => {
       gateway: '10.1.0.1',
     });
     expect(freeAddressFor(doc, 'b', 1)?.address).toBe('10.1.0.3');
+
+    // An interface with a gateway of its own keeps it.
+    doc.nodes[2].device.spec.network.interfaces[1].gateway = '10.1.0.9';
+    expect(freeAddressFor(doc, 'b', 1)).not.toHaveProperty('gateway');
 
     // No address, a node that is not a device, or a network without a
     // subnet: no free address.

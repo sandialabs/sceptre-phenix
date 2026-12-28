@@ -747,3 +747,245 @@ describe('the Icons tab’s PNG files and the built-in icons in a batch', () => 
     expect(wrapper.find('[data-testid="bulk-summary"]').exists()).toBe(false);
   });
 });
+
+describe('the Icons tab, with icons that are damaged, gone or busy', () => {
+  const library = (options) =>
+    libraryWith({ icons: [...ICONS, ...MORE], ...options });
+  const bulk = (wrapper, action) =>
+    wrapper.get(`[data-testid="bulk-${action}-icons"]`);
+  const confirms = (wrapper) =>
+    wrapper.find('[data-testid="builder-confirm"]').exists();
+  const accept = (wrapper) =>
+    wrapper.get('[data-testid="confirm-accept"]').trigger('click');
+  // Chooses a file in the hidden file field, as the file picker does.
+  const choose = (wrapper) => {
+    const field = wrapper.get('[data-testid="icons-tab-file"]');
+
+    Object.defineProperty(field.element, 'files', {
+      configurable: true,
+      value: [new File(['<svg/>'], 'pump.svg')],
+    });
+
+    return field.trigger('change');
+  };
+
+  test('an icon with a name no icon can have, or damaged names, keeps its card, and the filter still works', async () => {
+    const { wrapper } = await serverTab({
+      library: library({
+        icons: [
+          { ...ICONS[0], name: 'a/b', aliases: undefined },
+          { ...ICONS[1], aliases: [null] },
+        ],
+      }),
+    });
+    const names = () =>
+      cardsOf(wrapper, 'icons-list').map((item) =>
+        item.attributes('data-icon'),
+      );
+
+    expect(card(wrapper, 'a/b').find('h2 img').exists()).toBe(false);
+    expect(card(wrapper, 'valve').find('h2 img').exists()).toBe(true);
+
+    const filter = wrapper.get('[data-testid="icons-tab-filter"]');
+
+    await filter.setValue('null');
+    expect(names()).toEqual([]);
+    await filter.setValue('ALICE');
+    expect(names()).toEqual(['a/b']);
+  });
+
+  test('the preview stays on an icon that leaves the server, and its Download says why it fails', async () => {
+    const icons = library();
+    const { wrapper } = await serverTab({ library: icons });
+
+    save.mockClear();
+    await button(wrapper, 'View hmi').trigger('click');
+    icons.state.icons = [];
+    await flushPromises();
+    expect(previewTitle(wrapper)).toBe('Icon hmi');
+
+    icons.ensureImages.mockRejectedValue(new Error('The server is down.'));
+    await wrapper.get('[data-testid="icon-preview-download"]').trigger('click');
+    await flushPromises();
+    expect(save).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain(
+      'Could not download hmi: the server is down.',
+    );
+  });
+
+  test('Download saves no file when the data of an icon cannot be read', async () => {
+    const { wrapper } = await serverTab({
+      library: library({ icons: [{ ...ICONS[0], data: 'not base64!' }] }),
+    });
+
+    save.mockClear();
+    await button(wrapper, 'Download hmi').trigger('click');
+    await flushPromises();
+    expect(save).not.toHaveBeenCalled();
+    expect(errorOf(wrapper)).toBe(
+      'Could not download hmi: its data is not a PNG icon.',
+    );
+  });
+
+  test('an uploaded icon that the filter hides clears the filter', async () => {
+    const { wrapper } = await serverTab({
+      rasterize: async () => ({ name: 'boiler', data: ICON_DATA }),
+    });
+    const filter = wrapper.get('[data-testid="icons-tab-filter"]');
+
+    await filter.setValue('hmi');
+    await choose(wrapper);
+    await flushPromises();
+    await wrapper
+      .get('[data-testid="icons-tab-upload-form"]')
+      .trigger('submit');
+    await flushPromises();
+    expect(filter.element.value).toBe('');
+    expect(document.activeElement).toBe(button(wrapper, 'View boiler').element);
+  });
+
+  test('Shift and Space on a checkbox selects the range, in both lists', async () => {
+    const { wrapper } = await serverTab({ library: library() });
+    const range = async (first, last) => {
+      await first.setValue(true);
+      await last.trigger('keydown', { key: ' ', shiftKey: true });
+      await last.trigger('click');
+    };
+
+    await range(box(wrapper, 'hmi'), box(wrapper, 'pump'));
+    expect(statusOf(wrapper)).toBe('3 of 4 selected.');
+
+    await wrapper.get('#icons-tab-show').setValue('builtin');
+
+    const boxes = wrapper.findAll('[data-testid^="builtin-icon-select-"]');
+
+    await range(boxes[0], boxes[4]);
+    expect(statusOf(wrapper)).toBe(`5 of ${boxes.length} selected.`);
+  });
+
+  test('Delete selected and Download selected do nothing with no icon selected, and Cancel deletes none', async () => {
+    const { wrapper, library: icons } = await serverTab({
+      library: library(),
+    });
+
+    save.mockClear();
+    await bulk(wrapper, 'delete').trigger('click');
+    await bulk(wrapper, 'download').trigger('click');
+    await flushPromises();
+    expect(confirms(wrapper)).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+
+    await box(wrapper, 'hmi').setValue(true);
+    await box(wrapper, 'pump').setValue(true);
+    await bulk(wrapper, 'delete').trigger('click');
+    await wrapper.get('[data-testid="confirm-cancel"]').trigger('click');
+    expect(confirms(wrapper)).toBe(false);
+    expect(icons.remove).not.toHaveBeenCalled();
+    expect(statusOf(wrapper)).toBe('2 of 4 selected.');
+  });
+
+  test('while icons download, nothing is deleted, and while icons are deleted, nothing is downloaded', async () => {
+    const icons = library();
+    const { wrapper } = await serverTab({ library: icons });
+    let answer;
+    const held = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+
+    save.mockClear();
+    await box(wrapper, 'hmi').setValue(true);
+    await box(wrapper, 'pump').setValue(true);
+    icons.ensureImages.mockImplementationOnce(held);
+    await bulk(wrapper, 'download').trigger('click');
+    await bulk(wrapper, 'delete').trigger('click');
+    await button(wrapper, 'Delete hmi from the server').trigger('click');
+    expect(confirms(wrapper)).toBe(false);
+    answer();
+    await flushPromises();
+    expect(save).toHaveBeenCalledTimes(2);
+
+    icons.remove.mockImplementation(held);
+    await bulk(wrapper, 'delete').trigger('click');
+    await accept(wrapper);
+    await bulk(wrapper, 'download').trigger('click');
+    await flushPromises();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  // A file picker that is not modal lets the user open a question first.
+  test.each([
+    [1, 'Delete'],
+    [2, 'Delete selected'],
+  ])(
+    'a file that is read as the user answers the question for %i holds %s',
+    async (selected) => {
+      const { wrapper, library: icons } = await serverTab({
+        library: library(),
+        rasterize: () => new Promise(() => {}),
+      });
+
+      for (const name of ['hmi', 'pump'].slice(0, selected)) {
+        await box(wrapper, name).setValue(true);
+      }
+
+      await bulk(wrapper, 'delete').trigger('click');
+      await choose(wrapper);
+      await accept(wrapper);
+      await flushPromises();
+      expect(icons.remove).not.toHaveBeenCalled();
+      expect(box(wrapper, 'hmi').exists()).toBe(true);
+    },
+  );
+
+  test('a refused Delete says why and keeps the card', async () => {
+    const { wrapper } = await serverTab({
+      library: library({ fails: ['hmi'] }),
+    });
+
+    await button(wrapper, 'Delete hmi from the server').trigger('click');
+    await accept(wrapper);
+    await flushPromises();
+    expect(errorOf(wrapper)).toBe('hmi is in use.');
+    expect(card(wrapper, 'hmi').exists()).toBe(true);
+  });
+
+  // With the name form open, there is no Upload icon… to take focus.
+  test('deleting the last icon beside an open name form asks the page to take focus', async () => {
+    const { wrapper } = await serverTab({
+      library: library({ icons: [MORE[0]] }),
+      rasterize: async () => ({ name: 'boiler', data: ICON_DATA }),
+    });
+
+    await choose(wrapper);
+    await flushPromises();
+
+    const remove = button(wrapper, 'Delete pump from the server');
+
+    remove.element.focus();
+    await remove.trigger('click');
+    expect(wrapper.emitted('lost-focus')).toBeUndefined();
+    await accept(wrapper);
+    await flushPromises();
+    expect(wrapper.emitted('lost-focus')).toHaveLength(1);
+  });
+
+  test('icons that the server deletes after the tab goes move no focus and raise no error', async () => {
+    const icons = library();
+    const { wrapper } = await serverTab({ library: icons });
+    const answers = [];
+
+    icons.remove.mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    await box(wrapper, 'hmi').setValue(true);
+    await box(wrapper, 'pump').setValue(true);
+    await bulk(wrapper, 'delete').trigger('click');
+    await accept(wrapper);
+    wrapper.unmount();
+    answers.forEach((answer) => answer());
+    await flushPromises();
+    expect(answers).toHaveLength(2);
+    expect(document.activeElement).toBe(document.body);
+  });
+});

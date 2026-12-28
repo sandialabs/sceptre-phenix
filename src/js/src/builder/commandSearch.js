@@ -177,7 +177,7 @@ export function parseQuery(query) {
  * @returns {string} a BuilderIcon name
  */
 function commandIcon(command) {
-  return ICONS[command.id] || GROUP_ICONS[command.group] || 'keyboard';
+  return ICONS[command.id] || GROUP_ICONS[command.group];
 }
 
 /**
@@ -185,7 +185,7 @@ function commandIcon(command) {
  * @returns {number} how many choices it asks for
  */
 export function stepCount(command) {
-  return command.choices ? command.steps?.length || 1 : 0;
+  return command.choices ? command.steps.length : 0;
 }
 
 /**
@@ -242,7 +242,7 @@ function commandItem(
   };
 }
 
-function choiceItem(command, choice, picked, match = null) {
+function choiceItem(command, choice, picked, match) {
   return {
     key: `choice:${command.id}:${[...picked, choice].map((c) => c.id).join('/')}`,
     kind: 'choice',
@@ -250,8 +250,8 @@ function choiceItem(command, choice, picked, match = null) {
     choice,
     picked,
     title: choice.title,
-    ranges: match?.ranges || [],
-    field: match?.field || null,
+    ranges: match.ranges,
+    field: match.field || null,
     detail: choice.detail || '',
     disabled: choice.disabled || '',
     icon: choice.icon || commandIcon(command),
@@ -363,7 +363,7 @@ function nothingMatches(text) {
 // --- a step's choices ------------------------------------------------------------
 
 function stepResults(ctx, command, picked, text) {
-  const step = command.steps?.[picked.length] || 'Choice';
+  const step = command.steps[picked.length];
   const { items, total } = matchChoices(
     command,
     command.choices(ctx, picked),
@@ -467,7 +467,7 @@ function selectionName(store) {
   const { nodes, edges } = store.selection;
 
   if (nodes.length === 1 && edges.length === 0) {
-    return nodeLabel(findNode(store.doc, nodes[0])) || 'node';
+    return nodeLabel(findNode(store.doc, nodes[0]));
   }
 
   return listOf(
@@ -491,7 +491,7 @@ export function selectionSummary(store) {
 
   const parts = [
     ...(nodes.length <= 3
-      ? nodes.map((id) => nodeLabel(findNode(store.doc, id)) || 'node')
+      ? nodes.map((id) => nodeLabel(findNode(store.doc, id)))
       : [count(nodes.length, 'node')]),
     edges.length && count(edges.length, 'connection'),
   ].filter(Boolean);
@@ -584,7 +584,7 @@ function recentItem(entry, ctx, listed, index) {
     title: [commandTitle(command, ctx), ...picked.map((c) => c.title)].join(
       ' › ',
     ),
-    detail: last ? last.detail || '' : command.detail?.(ctx) || '',
+    detail: last ? last.detail : command.detail?.(ctx) || '',
     icon: 'clock',
     keys: last ? [] : commandKeys(command),
     next: '',
@@ -648,7 +648,7 @@ function namedNodes(ctx, command, text) {
   const doc = toRaw(ctx.store.doc);
   const { items } = matchChoices(
     command,
-    (doc.nodes || []).map((node) => ({ id: node.id, title: nodeLabel(node) })),
+    doc.nodes.map((node) => ({ id: node.id, title: nodeLabel(node) })),
     [],
     text,
     NAMED_LIMIT,
@@ -882,7 +882,7 @@ function excerpt(value, ranges) {
     return { text: value, ranges };
   }
 
-  const first = ranges[0]?.[0] ?? 0;
+  const [[first]] = ranges;
   const start = Math.max(
     0,
     Math.min(first - FIELD_LEAD, value.length - FIELD_SHOWN),
@@ -904,7 +904,7 @@ function excerpt(value, ranges) {
  * A long value shows only the part around its match.
  */
 export function detailParts(item) {
-  const { detail = '', field } = item;
+  const { detail, field } = item;
 
   if (!field) {
     return detail ? [{ text: detail, match: false }] : [];
@@ -930,7 +930,7 @@ export function detailParts(item) {
   return [
     ...(lead ? [{ text: lead, match: false }] : []),
     ...highlightParts(shown.text, shown.ranges),
-    ...(detail ? [{ text: ` · ${detail}`, match: false }] : []),
+    { text: ` · ${detail}`, match: false },
   ];
 }
 

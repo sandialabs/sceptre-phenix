@@ -36,7 +36,7 @@ function renamed(doc, id, name) {
 
 // The dialog over `mine` and `theirs`, both changed from the sample bob
 // saved, once it has opened (its onMounted has run).
-async function open(change) {
+async function open(change, { from = 'bob' } = {}) {
   const pinia = createPinia();
   const store = useBuilderStore(pinia);
   const { doc: base, alpha, bravo } = sampleDocument();
@@ -45,7 +45,7 @@ async function open(change) {
   store.doc = mine;
   store.merge = {
     status: 'review',
-    from: 'bob',
+    from,
     reason: '',
     clashes: 1,
     base,
@@ -68,7 +68,18 @@ const twoClashes = (base, alpha, bravo) => ({
   theirs: renamed(renamed(base, alpha.id, 'theirs'), bravo.id, 'bravo-theirs'),
 });
 
+// Both add a device charlie: no field clashes, but the merged diagram has
+// two devices of one hostname, which the strict check refuses.
+const twoCharlies = (base) => {
+  const { doc } = addNode(base, { kind: 'device', hostname: 'charlie' });
+  const theirs = addNode(base, { kind: 'device', hostname: 'charlie' }).doc;
+
+  return { mine: doc, theirs };
+};
+
 const save = (wrapper) => wrapper.get('[data-testid="merge-save"]');
+const progress = (wrapper) =>
+  wrapper.get('.builder-visually-hidden[role="status"]').text();
 const countOf = (wrapper) => wrapper.get('[data-testid="merge-count"]').text();
 
 describe('the merge dialog', () => {
@@ -98,6 +109,14 @@ describe('the merge dialog', () => {
     );
   });
 
+  test('names another editor when the server did not say who saved', async () => {
+    const { wrapper } = await open(twoClashes, { from: '' });
+
+    expect(wrapper.get('#merge-dialog-intro').text()).toContain(
+      'another editor',
+    );
+  });
+
   test('a deleted device offers to delete it or keep it with the other changes', async () => {
     const { wrapper } = await open((base, _, bravo) => ({
       mine: {
@@ -117,14 +136,7 @@ describe('the merge dialog', () => {
   });
 
   test('with nothing to choose, lists why the merged diagram is refused, offers only Cancel, and Save merged is unavailable', async () => {
-    // Both add a device charlie: no field clashes, but the merged diagram
-    // has two devices of one hostname, which the strict check refuses.
-    const charlie = (doc) =>
-      addNode(doc, { kind: 'device', hostname: 'charlie' }).doc;
-    const { wrapper } = await open((base) => ({
-      mine: charlie(base),
-      theirs: charlie(base),
-    }));
+    const { wrapper } = await open(twoCharlies);
 
     expect(wrapper.get('#merge-dialog-intro').text()).toMatch(
       /You and bob made no changes that clash, so there is nothing to\s+choose\./,
@@ -206,5 +218,110 @@ describe('choosing in the merge dialog', () => {
     ]);
     expect(wrapper.emitted('merged')).toHaveLength(1);
     expect(wrapper.find('[data-testid="merge-error"]').exists()).toBe(false);
+  });
+
+  test('while it saves, a second submit saves nothing more, and the choices stay when the save is refused', async () => {
+    const { wrapper, store } = await open(twoClashes);
+    let settle;
+    const saveChoices = vi.spyOn(store, 'saveMergeChoices').mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+
+    await wrapper.get('[data-testid="merge-all-mine"]').trigger('click');
+    await wrapper.get('form').trigger('submit');
+    await wrapper.get('form').trigger('submit');
+    expect(saveChoices).toHaveBeenCalledTimes(1);
+    expect(progress(wrapper)).toBe('Saving the merged diagram…');
+
+    settle({ saved: false, issues: ['nodes[1]: duplicate hostname "mine"'] });
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="merge-error"]').text()).toBe(
+      'Could not save the merged diagram. Change your choices, or cancel to save your history as a new draft or discard it.',
+    );
+    expect(wrapper.get('[data-testid="merge-issues"]').text()).toContain(
+      'duplicate hostname "mine"',
+    );
+    expect(countOf(wrapper)).toBe('2 of 2 chosen');
+    expect(progress(wrapper)).toBe('');
+    expect(wrapper.emitted('merged')).toBeUndefined();
+
+    // Another choice may change the outcome, so the refusal goes.
+    await wrapper.get('[data-testid="merge-all-theirs"]').trigger('click');
+    expect(wrapper.find('[data-testid="merge-error"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="merge-issues"]').exists()).toBe(false);
+  });
+
+  test.each([
+    [
+      'a save that fails',
+      (saveChoices) =>
+        saveChoices.mockResolvedValue({
+          saved: false,
+          issues: [],
+          error: 'Could not save the merged diagram: disk full.',
+        }),
+      'Could not save the merged diagram: disk full. Try again, or cancel to save your history as a new draft or discard it.',
+    ],
+    [
+      'a save that throws',
+      (saveChoices) => saveChoices.mockRejectedValue(new Error('bad base')),
+      'Could not save the merged diagram: bad base. Try again, or cancel to save your history as a new draft or discard it.',
+    ],
+    [
+      'a newer version that arrived',
+      (saveChoices) =>
+        saveChoices.mockResolvedValue({ saved: false, busy: true, issues: [] }),
+      'Another change arrived, so the merge starts again.',
+    ],
+  ])(
+    '%s says so, and the same choices can be saved again',
+    async (_, answer, message) => {
+      const { wrapper, store } = await open(twoClashes);
+      const saveChoices = vi.spyOn(store, 'saveMergeChoices');
+
+      answer(saveChoices);
+      await wrapper.get('[data-testid="merge-all-mine"]').trigger('click');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="merge-error"]').text()).toBe(message);
+      expect(wrapper.emitted('merged')).toBeUndefined();
+
+      saveChoices.mockResolvedValue({ saved: true });
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      expect(saveChoices.mock.calls[1]).toEqual(saveChoices.mock.calls[0]);
+      expect(wrapper.emitted('merged')).toHaveLength(1);
+    },
+  );
+
+  test('with nothing to choose, Save merged says the problems again and saves nothing', async () => {
+    const { wrapper, store } = await open(twoCharlies);
+    const saveChoices = vi.spyOn(store, 'saveMergeChoices');
+    const said = wrapper.get('[data-testid="merge-error"]').element;
+
+    await save(wrapper).trigger('click');
+
+    const again = wrapper.get('[data-testid="merge-error"]');
+
+    expect(again.text()).toMatch(
+      /^Could not save the merged diagram because of the problems below\./,
+    );
+    // A new element, which a screen reader reads out again.
+    expect(again.element).not.toBe(said);
+    expect(saveChoices).not.toHaveBeenCalled();
+  });
+
+  test('Cancel and Escape close it, with nothing saved', async () => {
+    const { wrapper, store } = await open(twoClashes);
+    const saveChoices = vi.spyOn(store, 'saveMergeChoices');
+
+    await wrapper.get('[data-testid="merge-cancel"]').trigger('click');
+    await wrapper.get('dialog').trigger('cancel');
+    expect(wrapper.emitted('close')).toHaveLength(2);
+    expect(saveChoices).not.toHaveBeenCalled();
   });
 });
