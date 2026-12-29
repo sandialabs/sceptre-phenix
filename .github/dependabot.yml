@@ -67,7 +67,7 @@ updates:
       - dependency-name: github.com/gorilla/mux
 
   - package-ecosystem: npm
-    directories: [/src/js, /src/js/e2e]
+    directories: [/src/js, /src/js/e2e, /src/js/perf]
     patterns: ['*']
     multi-ecosystem-group: npm
     cooldown:
