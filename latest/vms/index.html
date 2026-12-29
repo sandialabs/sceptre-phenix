@@ -5273,8 +5273,8 @@ running VM, do the steps that follow.</p>
 <p>To delete a snapshot from every cluster node, use
 <code>phenix vm snapshot delete &lt;experiment-name&gt; &lt;vm-name&gt; &lt;snapshot-name&gt;</code>. The experiment should be stopped before doing this, since phēnix refuses a snapshot whose disk a running VM uses.</p>
 <p>The VM must have its snapshot flag set and only one disk. phēnix refuses a VM
-with more than one disk, because a snapshot holds only the first disk
-(<a href="https://github.com/sandialabs/sceptre-phenix/issues/145">#145</a>).</p>
+with more than one disk, because a snapshot saves and restores only the first
+disk of a VM.</p>
 <p>phēnix keeps the snapshot files on the cluster node that runs the VM, in
 <code>&lt;base-dir.phenix&gt;/images/&lt;experiment-name&gt;/files</code>. The list shows the
 snapshots on all nodes. A restore of a VM on a node other than the head node
@@ -5843,7 +5843,7 @@ reason in its tooltip, such as <code>Cannot reset disk: the VM is paused. Resume
 paused VMs first</code>.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../images/vm_reset_disk_confirm.png" data-desc-position="bottom"><img alt="Reset the Disk of the site-1-hmi VM dialog that tells that the disk goes back to its state at the start of the experiment, with Cancel and Reset buttons." class="center" src="../images/vm_reset_disk_confirm.png" width="500"></a></p>
 <h3 id="command-line_14">Command Line<a class="headerlink" href="#command-line_14" title="Permanent link">¶</a></h3>
-<p>To reset the first disk to the initial pre-boot state, run the following command.</p>
+<p>To reset every disk to the initial pre-boot state, run the following command.</p>
 <div class="language-shell highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>phenix<span class="w"> </span>vm<span class="w"> </span>reset-disk<span class="w"> </span>&lt;experiment-name&gt;<span class="w"> </span><span class="o">[</span>vm<span class="w"> </span>name<span class="o">]</span><span class="w"> </span><span class="o">[</span>--label<span class="w"> </span>&lt;label&gt;<span class="o">]</span>
 </span></code></pre></div>
 <p>The command kills a running or paused VM before it resets the disk, and then

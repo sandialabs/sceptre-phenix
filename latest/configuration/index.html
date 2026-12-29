@@ -4154,6 +4154,9 @@ regardless of case. The inject partition must be NTFS, and the minimega
 host needs <code>lowntfs-3g</code>; without it, minimega silently falls back to a
 case-sensitive mount.</p>
 </div>
+<p>When <code>general.snapshot</code> is <code>true</code>, phēnix creates a separate snapshot of every
+drive, so none of the base images are modified. File injections and deletions
+apply only to the first drive.</p>
 <h4 id="delay-start">Delay Start<a class="headerlink" href="#delay-start" title="Permanent link">¶</a></h4>
 <p>It is possible to delay the start of a VM with the <code>delay</code> value. There are
 three options available to set, but only one option can be set:</p>

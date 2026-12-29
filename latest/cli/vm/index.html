@@ -7361,7 +7361,7 @@
 <h3 id="synopsis_24">Synopsis<a class="headerlink" href="#synopsis_24" title="Permanent link">¶</a></h3>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-104-1"><a id="__codelineno-104-1" name="__codelineno-104-1" href="#__codelineno-104-1"></a>Resets the disk state to the initial pre-boot disk state for running, paused or powered off VM(s)
 </span><span id="__span-104-2"><a id="__codelineno-104-2" name="__codelineno-104-2" href="#__codelineno-104-2"></a>
-</span><span id="__span-104-3"><a id="__codelineno-104-3" name="__codelineno-104-3" href="#__codelineno-104-3"></a>  Used to reset the disk state for the first disk for running, paused or powered off virtual machine(s) for a specific
+</span><span id="__span-104-3"><a id="__codelineno-104-3" name="__codelineno-104-3" href="#__codelineno-104-3"></a>  Used to reset the disk state for every disk for running, paused or powered off virtual machine(s) for a specific
 </span><span id="__span-104-4"><a id="__codelineno-104-4" name="__codelineno-104-4" href="#__codelineno-104-4"></a>  experiment.  The VM's snapshot flag must be set to true in order to use this command. The command
 </span><span id="__span-104-5"><a id="__codelineno-104-5" name="__codelineno-104-5" href="#__codelineno-104-5"></a>  kills a running or paused VM before it resets the disk, and then starts the VM again.
 </span></code></pre></div>
@@ -7488,7 +7488,7 @@
 </span><span id="__span-122-6"><a id="__codelineno-122-6" name="__codelineno-122-6" href="#__codelineno-122-6"></a>
 </span><span id="__span-122-7"><a id="__codelineno-122-7" name="__codelineno-122-7" href="#__codelineno-122-7"></a>  To create or restore a snapshot, the VM must have its snapshot flag set and
 </span><span id="__span-122-8"><a id="__codelineno-122-8" name="__codelineno-122-8" href="#__codelineno-122-8"></a>  exactly one disk. phenix refuses a VM with more than one disk, because a
-</span><span id="__span-122-9"><a id="__codelineno-122-9" name="__codelineno-122-9" href="#__codelineno-122-9"></a>  snapshot holds only the first disk (sandialabs/sceptre-phenix#145).
+</span><span id="__span-122-9"><a id="__codelineno-122-9" name="__codelineno-122-9" href="#__codelineno-122-9"></a>  snapshot saves and restores only the first disk of a VM.
 </span><span id="__span-122-10"><a id="__codelineno-122-10" name="__codelineno-122-10" href="#__codelineno-122-10"></a>
 </span><span id="__span-122-11"><a id="__codelineno-122-11" name="__codelineno-122-11" href="#__codelineno-122-11"></a>  phenix keeps the snapshot files on the cluster node that runs the VM, in
 </span><span id="__span-122-12"><a id="__codelineno-122-12" name="__codelineno-122-12" href="#__codelineno-122-12"></a>  &lt;base-dir.phenix&gt;/images/&lt;experiment name&gt;/files. The list shows the

@@ -4432,6 +4432,9 @@ the same <code>store.endpoint</code> as <code>phenix ui</code>, and work through
 </tr>
 </tbody>
 </table>
+<p>The snapshot of a VM's first drive is named
+<code>&lt;head-node&gt;_&lt;experiment-name&gt;_&lt;vm-name&gt;_snapshot</code>. The snapshots of the other
+drives add <code>_1</code>, <code>_2</code>, and so on to that name.</p>
 <p>A large minimega log can fill the disk too. Rotate or delete it, for example
 with <code>logrotate</code> and its <code>copytruncate</code> option.</p>
 <h3 id="a-vm-does-not-start-failed-to-get-write-lock">A VM Does Not Start: <code>Failed to get "write" lock</code><a class="headerlink" href="#a-vm-does-not-start-failed-to-get-write-lock" title="Permanent link">¶</a></h3>
