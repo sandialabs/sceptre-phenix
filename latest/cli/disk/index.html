@@ -4165,7 +4165,7 @@
 </span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>  directory. With --unsafe, only the name of the backing image changes: use
 </span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>  it only when the new backing image holds the same data. Give --independent
 </span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>  in place of &lt;backing&gt; to copy all data into &lt;disk&gt; and remove its backing
-</span><span id="__span-22-8"><a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>  image.
+</span><span id="__span-22-8"><a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>  image. That copy is necessary, so --independent does not work with --unsafe.
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>phenix disk rebase &lt;disk&gt; [&lt;backing&gt;] [flags]
 </span></code></pre></div>
