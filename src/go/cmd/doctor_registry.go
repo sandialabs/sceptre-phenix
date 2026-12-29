@@ -562,6 +562,13 @@ func doctorChecks() []doctorCheckDef {
 			},
 		},
 		{
+			id: keyRecordingMaxSize, group: doctorGroupUI, name: keyRecordingMaxSize,
+			hint: hintText("set " + keyRecordingMaxSize + " to a whole number of MiB, such as 10240"),
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(recordingMaxSizeCheck(viperWith(keyRecordingMaxSize, in.text(keyRecordingMaxSize))))
+			},
+		},
+		{
 			id: "ui.jwt-signing-key", group: doctorGroupAuth, name: "ui.jwt-signing-key",
 			hint: func(c doctorCheck) string {
 				if c.Status == doctorFail {

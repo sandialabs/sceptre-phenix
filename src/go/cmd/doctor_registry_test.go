@@ -79,6 +79,7 @@ func fakeDoctorInput(dir string, settings map[string]string) *doctorInput {
 		"ui.shutdown-grace-period": "5",
 		"ui.netflow.max-size":      "100",
 		"ui.captures.max-size":     "10240",
+		"ui.recordings.max-size":   "10240",
 		"ui.jwt-lifetime":          "24h",
 		"ui.users":                 "alice:Alicepass1!:global-admin",
 		"ui.listen-endpoint":       "0.0.0.0:3000",
@@ -253,6 +254,7 @@ func TestDoctorChecksFromInput(t *testing.T) {
 		"ui.shutdown-grace-period ui.shutdown-grace-period pass",
 		"ui.netflow.max-size ui.netflow.max-size pass",
 		"ui.captures.max-size ui.captures.max-size pass",
+		"ui.recordings.max-size ui.recordings.max-size pass",
 		"ui.jwt-signing-key ui.jwt-signing-key pass",
 		"ui.jwt-lifetime ui.jwt-lifetime pass",
 		"ui.users ui.users pass",
@@ -459,6 +461,10 @@ func TestDoctorChecksFromInput(t *testing.T) {
 		"bad capture size": {
 			settings: map[string]string{"ui.captures.max-size": "1.5"},
 			want:     with("ui.captures.max-size", "ui.captures.max-size ui.captures.max-size fail", false),
+		},
+		"bad recording size": {
+			settings: map[string]string{"ui.recordings.max-size": "-1"},
+			want:     with("ui.recordings.max-size", "ui.recordings.max-size ui.recordings.max-size fail", false),
 		},
 		"auth settings phenix ui misreads": {
 			settings: map[string]string{"ui.jwt-lifetime": "24", "ui.users": "bob:Bobpass1!", "ui.jwt-signing-key": "dev|bob"},
@@ -721,7 +727,7 @@ func TestParseDoctorSkip(t *testing.T) {
 			args: []string{"--skip", "env, store.endpoint", "--skip", "ui"},
 			want: []string{
 				"env", "env-overrides", "proxy-env", "store.endpoint", "ui.captures.max-size", "ui.netflow.max-size",
-				"ui.shutdown-grace-period",
+				"ui.recordings.max-size", "ui.shutdown-grace-period",
 			},
 		},
 		"auth, tls and socket groups": {
@@ -879,7 +885,7 @@ func TestDoctorTextOutput(t *testing.T) {
 				"directory:", "/home/alice", "config:", filepath.Join(dir, "config.yaml"), "container:", "no",
 				"time:", "2026-10-30T12:00:00Z",
 				"\nSETTING", "store.endpoint", "\nCHECK", "minimega", "FAIL",
-				"\nFAIL: 1 failed, 1 warned, 62 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key\n",
+				"\nFAIL: 1 failed, 1 warned, 63 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key\n",
 				"  minimega: start minimega",
 			},
 			wantNot: []string{"hostname:", "doctor-test-host", "```", "  ui.jwt-signing-key: set"},
@@ -905,8 +911,8 @@ func TestDoctorTextOutput(t *testing.T) {
 			opts: doctorOptions{output: "text", problems: true},
 			want: []string{
 				"\nCHECK", "ui.jwt-signing-key", "WARN", "minimega", "FAIL",
-				"\nFAIL: 1 failed, 1 warned, 62 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key. " +
-					"87 passing or skipped checks hidden\n",
+				"\nFAIL: 1 failed, 1 warned, 63 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key. " +
+					"88 passing or skipped checks hidden\n",
 			},
 			wantNot: []string{" PASS ", " SKIP "},
 		},

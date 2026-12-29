@@ -153,6 +153,10 @@ func Start(ctx context.Context, opts ...ServerOption) error {
 		return fmt.Errorf("invalid ui.captures.max-size %d MiB: it must not be negative", o.captureMaxSize)
 	}
 
+	if o.recordingMaxSize < 0 {
+		return fmt.Errorf("invalid ui.recordings.max-size %d MiB: it must not be negative", o.recordingMaxSize)
+	}
+
 	fileServerEndpoint, err := NormalizeFileServerEndpoint(o.fileServerEndpoint)
 	if err != nil {
 		return fmt.Errorf("invalid ui.file-server-endpoint: %w", err)

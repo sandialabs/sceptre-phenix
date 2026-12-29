@@ -123,7 +123,7 @@ output gives the fix, often with the exact command.
 | `store-file` | `files` | The store isn't a whole BoltDB file. | Restore a backup, or move it so phēnix creates an empty store. |
 | `log.system.path`, `log.console` | `files` | This user can't write or create the log file. | Use a file or directory this user can write. |
 | `base-dir.phenix`, `base-dir.minimega`, `base-dir.injects`, `base-dir.topologies`, `mount-dir` | `dirs` | The path isn't a directory. | Point the setting at a directory this user can use. |
-| `ui.shutdown-grace-period`, `ui.netflow.max-size`, `ui.captures.max-size` | `ui` | `phenix ui` would refuse the value. | Set a whole number: seconds, or MiB for the sizes. |
+| `ui.shutdown-grace-period`, `ui.netflow.max-size`, `ui.captures.max-size`, `ui.recordings.max-size` | `ui` | `phenix ui` would refuse the value. | Set a whole number: seconds, or MiB for the sizes. |
 | `ui.jwt-signing-key` | `auth` | A development key doesn't name a user and a role. | Write it as <code>dev&#124;&lt;user&gt;&#124;&lt;role&gt;</code>. |
 | `ui.jwt-lifetime` | `auth` | The value is under a minute, such as `24` (nanoseconds). | Use a unit, such as `24h`. |
 | `ui.users` | `auth` | An entry isn't `name:password:role[:resource...]`, so `phenix ui` skips it. | Fix the entry. |

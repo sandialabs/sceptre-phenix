@@ -26,6 +26,8 @@ const (
 	DefaultNetflowMaxSize = 100 << 20
 	// DefaultCaptureMaxSize is the most MiB of each packet capture file that minimega 3.4.0 or later writes.
 	DefaultCaptureMaxSize = 10240
+	// DefaultRecordingMaxSize is the most MiB of each VNC screen recording that minimega 3.5.0 or later writes.
+	DefaultRecordingMaxSize = 10240
 
 	// TunnelerDownloadDir holds the phenix-tunneler builds the server offers,
 	// relative to the directory it starts in.
@@ -82,6 +84,9 @@ type serverOptions struct {
 
 	// captureMaxSize is the most MiB of each packet capture file; 0 sets no limit
 	captureMaxSize int64
+
+	// recordingMaxSize is the most MiB of each VNC screen recording; 0 sets no limit
+	recordingMaxSize int64
 }
 
 func newServerOptions(opts ...ServerOption) serverOptions {
@@ -93,9 +98,10 @@ func newServerOptions(opts ...ServerOption) serverOptions {
 		features:    make(map[string]bool),
 		systemLog:   plog.LogFilePath,
 
-		shutdownGrace:  DefaultShutdownGracePeriod,
-		netflowMaxSize: DefaultNetflowMaxSize,
-		captureMaxSize: DefaultCaptureMaxSize,
+		shutdownGrace:    DefaultShutdownGracePeriod,
+		netflowMaxSize:   DefaultNetflowMaxSize,
+		captureMaxSize:   DefaultCaptureMaxSize,
+		recordingMaxSize: DefaultRecordingMaxSize,
 	}
 
 	for _, opt := range opts {
@@ -308,6 +314,14 @@ func ServeWithRuntimeSettings(s *runtimesettings.Settings) ServerOption {
 func ServeWithCaptureMaxSize(mib int64) ServerOption {
 	return func(o *serverOptions) {
 		o.captureMaxSize = mib
+	}
+}
+
+// ServeWithRecordingMaxSize sets the most MiB of each VNC screen recording that
+// minimega 3.5.0 or later writes; 0 sets no limit.
+func ServeWithRecordingMaxSize(mib int64) ServerOption {
+	return func(o *serverOptions) {
+		o.recordingMaxSize = mib
 	}
 }
 

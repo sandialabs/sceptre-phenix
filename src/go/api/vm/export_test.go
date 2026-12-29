@@ -31,3 +31,11 @@ func CaptureFileOf(expName, out, format string) string {
 func CaptureFormatOf(ctx context.Context, opts CaptureOptions) (string, error) {
 	return opts.format(ctx)
 }
+
+// RecordingBaseOf is recordingBase, the free file name, without the extension, of the recordings of the VM vmName.
+func RecordingBaseOf(vmName string, now time.Time, taken func(base string) (bool, error)) (string, error) {
+	return recordingBase(vmName, now, taken)
+}
+
+// ErrRecordingNamesTaken is the error of a recording start when no name is free.
+var ErrRecordingNamesTaken = errRecordingNamesTaken

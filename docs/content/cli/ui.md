@@ -37,6 +37,7 @@ phenix ui [flags]
       --minimega-console              enable minimega console access in UI
       --netflow.max-size int          maximum size in megabytes of each recorded netflow capture (0 does not record) (default 100)
       --proxy-auth-header string      header containing username when using proxy authentication
+      --recordings.max-size int       maximum size in megabytes of each VNC screen recording that minimega writes (0 sets no limit) (default 10240)
       --shutdown-grace-period int     how many seconds stopping the server may take to close connections and finish work (0 does not wait) (default 5)
       --tls-cert string               path to TLS cert file
       --tls-key string                path to TLS key file

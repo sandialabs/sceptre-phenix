@@ -863,6 +863,177 @@ phenix vm qos set my-exp web IF0 --rate 10mbit
       --rate string    Rate limit, a whole number of kbit, mbit or gbit, such as 10mbit
 ```
 
+## phenix vm record
+
+Record the VNC console of a VM
+
+### Synopsis
+
+```text
+Record the VNC console of a VM
+
+  A screen recording (.fb) holds the screen. A keyboard recording (.kb) holds
+  the key presses and the pointer events. minimega writes both to the
+  recordings folder of the experiment's files. Recording needs minimega 3.4.0
+  or later. Pause and the size limit of ui.recordings.max-size need minimega
+  3.5.0 or later.
+```
+
+```text
+phenix vm record [flags]
+```
+
+### Options
+
+```text
+  -h, --help   help for record
+```
+
+## phenix vm record list
+
+List the recordings and the running replays of an experiment or a VM
+
+### Synopsis
+
+```text
+List the recordings and the running replays of an experiment or a VM
+
+  Prints the VM, type, state, start time, size and path of each recording. A
+  stopped experiment lists its recording files too. With a VM name, lists only
+  the recordings of that VM. -o json and -o yaml print the lists with the
+  fields of GET /experiments/{exp}/recordings.
+```
+
+```text
+phenix vm record list <experiment name> [<vm name>] [flags]
+```
+
+### Examples
+
+```text
+phenix vm record list my-exp
+phenix vm record list my-exp web -o json
+```
+
+### Options
+
+```text
+  -h, --help            help for list
+  -o, --output string   Output format (table, json, yaml) (default "table")
+```
+
+## phenix vm record pause
+
+Pause the recordings of a VM
+
+### Synopsis
+
+```text
+Pause the recordings of a VM
+
+  The paused time is not in the file. With no type, pauses each recording of
+  the VM.
+```
+
+```text
+phenix vm record pause <experiment name> <vm name> [screen|keyboard] [flags]
+```
+
+### Examples
+
+```text
+phenix vm record pause my-exp web
+phenix vm record pause my-exp web keyboard
+```
+
+### Options
+
+```text
+  -h, --help   help for pause
+```
+
+## phenix vm record resume
+
+Continue the paused recordings of a VM in the same files
+
+```text
+phenix vm record resume <experiment name> <vm name> [screen|keyboard] [flags]
+```
+
+### Examples
+
+```text
+phenix vm record resume my-exp web
+phenix vm record resume my-exp web keyboard
+```
+
+### Options
+
+```text
+  -h, --help   help for resume
+```
+
+## phenix vm record start
+
+Start recording the console of a VM
+
+### Synopsis
+
+```text
+Start recording the console of a VM
+
+  With no type, starts both recordings, or none when one of them fails. Prints
+  the path of each file, relative to the experiment's files directory. The VM
+  must run.
+```
+
+```text
+phenix vm record start <experiment name> <vm name> [screen|keyboard] [flags]
+```
+
+### Examples
+
+```text
+phenix vm record start my-exp web
+phenix vm record start my-exp web screen
+```
+
+### Options
+
+```text
+  -h, --help   help for start
+```
+
+## phenix vm record stop
+
+Stop the recordings of a VM
+
+### Synopsis
+
+```text
+Stop the recordings of a VM
+
+  With no type, stops each recording of the VM. The files stay in the
+  experiment's files directory.
+```
+
+```text
+phenix vm record stop <experiment name> <vm name> [screen|keyboard] [flags]
+```
+
+### Examples
+
+```text
+phenix vm record stop my-exp web
+phenix vm record stop my-exp web screen
+```
+
+### Options
+
+```text
+  -h, --help   help for stop
+```
+
 ## phenix vm redeploy
 
 Redeploy running experiment VM(s)
@@ -893,6 +1064,116 @@ phenix vm redeploy <experiment name> [vm name] [flags]
   -m, --mem int             Amount of memory in megabytes (a multiple of 512 from 512 to 131072; 0 keeps the current value)
   -p, --partition int       Partition of the new disk to inject files into (used only with --disk and --replicate-injects) (default 1)
   -r, --replicate-injects   Recreate disk snapshot and VM injections
+```
+
+## phenix vm replay
+
+Replay a keyboard recording on VMs
+
+```text
+phenix vm replay [flags]
+```
+
+### Options
+
+```text
+  -h, --help   help for replay
+```
+
+## phenix vm replay pause
+
+Pause the replay on one or more VMs
+
+```text
+phenix vm replay pause <experiment name> <vm name>... [flags]
+```
+
+### Examples
+
+```text
+phenix vm replay pause my-exp web
+phenix vm replay pause my-exp web db
+```
+
+### Options
+
+```text
+  -h, --help   help for pause
+```
+
+## phenix vm replay resume
+
+Continue the paused replay on one or more VMs
+
+```text
+phenix vm replay resume <experiment name> <vm name>... [flags]
+```
+
+### Examples
+
+```text
+phenix vm replay resume my-exp web
+phenix vm replay resume my-exp web db
+```
+
+### Options
+
+```text
+  -h, --help   help for resume
+```
+
+## phenix vm replay start
+
+Replay a keyboard recording on one or more VMs
+
+### Synopsis
+
+```text
+Replay a keyboard recording on one or more VMs
+
+  The recording is a path that phenix vm record list prints, such as
+  recordings/web-20260929-153012.kb. The VMs must run. Recording and replay
+  work on Linux and Windows guests. A replay needs a US keyboard layout and the
+  screen layout of the recording on the VM. phenix does not check what the file
+  holds.
+```
+
+```text
+phenix vm replay start <experiment name> <recording> <vm name>... [flags]
+```
+
+### Examples
+
+```text
+phenix vm replay start my-exp recordings/web-20260929-153012.kb web
+phenix vm replay start my-exp recordings/web-20260929-153012.kb web db
+```
+
+### Options
+
+```text
+  -h, --help   help for start
+```
+
+## phenix vm replay stop
+
+Stop the replay on one or more VMs
+
+```text
+phenix vm replay stop <experiment name> <vm name>... [flags]
+```
+
+### Examples
+
+```text
+phenix vm replay stop my-exp web
+phenix vm replay stop my-exp web db
+```
+
+### Options
+
+```text
+  -h, --help   help for stop
 ```
 
 ## phenix vm reset-disk

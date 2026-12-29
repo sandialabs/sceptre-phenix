@@ -444,6 +444,24 @@ func captureMaxSizeCheck(v *viper.Viper) doctorCheck {
 	return check
 }
 
+// recordingMaxSizeCheck fails for a ui.recordings.max-size in v phenix ui refuses.
+func recordingMaxSizeCheck(v *viper.Viper) doctorCheck {
+	check := doctorCheck{Name: keyRecordingMaxSize, Status: doctorPass, Detail: ""}
+
+	size, err := recordingMaxSize(v)
+
+	switch {
+	case err != nil:
+		check.Status, check.Detail = doctorFail, err.Error()
+	case size == 0:
+		check.Detail = "0, so minimega sets no limit on screen recordings"
+	default:
+		check.Detail = strconv.FormatInt(size, 10) + " MiB"
+	}
+
+	return check
+}
+
 // minimegaCheck asks minimega, through probe, for its version, waiting at
 // most timeout, and explains a failure to connect.
 func minimegaCheck(

@@ -117,6 +117,7 @@ func vmCmdOutput(args ...string) (string, error) {
 		newVMInfoCmd(), newVMPauseCmd(), newVMResumeCmd(), newVMRestartCmd(), newVMResetDiskCmd(),
 		newVMRedeployCmd(), newVMShutdownCmd(), newVMKillCmd(), newVMSetCmd(), newVMNetCmd(),
 		newVMCaptureCmd(), newVMMemorySnapshotCmd(), newVMMountCmd(), newVMUnmountCmd(), newVMSnapshotCmd(), newVMCommitCmd(),
+		newVMRecordCmd(), newVMReplayCmd(),
 	)
 	root.AddCommand(vmCmd)
 	root.SetArgs(append([]string{"vm"}, args...))
