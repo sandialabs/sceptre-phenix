@@ -115,6 +115,8 @@ versions by hand, in all of these places at the same time:
     `prek.toml`, `src/go/prek.toml`, and `examples/go/prek.toml`.
   - For a new minimum Go version, also the `go` line in `src/go/go.mod` and
     `examples/go/go.mod`, and the requirements in `README.md`.
+  - For a new minimum Go version, also the `gomod` version limits in
+    `.github/dependabot.yml`.
 - Node.js release:
   - The `node` image tags in `docker/Dockerfile` and
     `.devcontainer/Dockerfile`.
