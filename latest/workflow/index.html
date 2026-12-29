@@ -504,6 +504,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-phenix-workflow-delete-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The phenix workflow delete Command
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The phenix workflow delete Command">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#delete-the-stored-configs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Delete the Stored Configs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#variables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3368,6 +3396,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-phenix-workflow-delete-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The phenix workflow delete Command
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The phenix workflow delete Command">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#delete-the-stored-configs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Delete the Stored Configs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#variables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3557,7 +3613,8 @@
 <p>A <strong>topology directory</strong> holds everything phēnix needs to run an experiment:
 its configs, the files to inject into its VMs, and a <strong>workflow config</strong>
 (<code>phenix.yml</code>) that says whether to create, update, start or restart the
-experiment. <code>phenix workflow apply</code> deploys such a directory in one command.
+experiment. <code>phenix workflow apply</code> deploys such a directory in one command,
+and <code>phenix workflow delete</code> removes the deployment again.
 It runs on the phēnix host (or in the phēnix container) and talks to the
 running <code>phenix ui</code> server through its unix socket. CI jobs and scripts can
 call the same <a href="#api">REST API</a>.</p>
@@ -3802,11 +3859,112 @@ current directory first.</p>
 <td style="text-align: left;">Follow symlinks in <code>phenix-injects/</code> and copy targets as regular files or directories.</td>
 </tr>
 <tr>
+<td style="text-align: left;"><code>phenix workflow delete helloworld -n</code></td>
+<td style="text-align: left;">Show what <a href="#the-phenix-workflow-delete-command"><code>phenix workflow delete</code></a> would remove. Nothing changes.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>phenix workflow delete helloworld -f</code></td>
+<td style="text-align: left;">Stop the running <code>helloworld</code> deployment and delete it.</td>
+</tr>
+<tr>
 <td style="text-align: left;"><code>: "${BRANCH:?}" &amp;&amp; phenix workflow apply ./site -b "${BRANCH//\//-}" -f</code></td>
 <td style="text-align: left;">In CI, deploy a checkout under its git branch name (<code>/</code> isn't allowed in a branch name).</td>
 </tr>
 </tbody>
 </table>
+<h2 id="the-phenix-workflow-delete-command">The <code>phenix workflow delete</code> Command<a class="headerlink" href="#the-phenix-workflow-delete-command" title="Permanent link">¶</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>phenix<span class="w"> </span>workflow<span class="w"> </span>delete<span class="w"> </span>&lt;NAME&gt;<span class="w"> </span><span class="o">[</span>flags<span class="o">]</span>
+</span></code></pre></div>
+<p><code>NAME</code> is the <a href="#branch-name">branch name</a> of a deployment, not a directory.
+The command removes what <code>phenix workflow apply</code> deployed under that name:</p>
+<ol>
+<li>The experiment <a href="#actions">mapped</a> to the branch name. The server deletes
+   it as <code>phenix experiment delete</code> does.</li>
+<li>The injects directory, <code>&lt;base-dir.injects&gt;/&lt;name&gt;</code>.</li>
+<li>The hidden <code>.&lt;name&gt;.tmp-*</code> and <code>.&lt;name&gt;.old-*</code> leftovers of interrupted
+   runs next to it.</li>
+</ol>
+<p>It keeps the stored configs, such as the topology and the scenario, unless
+you give <a href="#delete-the-stored-configs"><code>--configs</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Flag</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>-n, --dry-run</code></td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;">Show what the command would remove, and change nothing.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-f, --force</code></td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;">Stop a running experiment before the delete.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>--configs</code></td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;">Also delete the <a href="#delete-the-stored-configs">configs</a> that <code>phenix workflow apply</code> stored for the branch name.</td>
+</tr>
+</tbody>
+</table>
+<p>The global flags <code>--unix-socket</code>, <code>--base-dir.injects</code> and <code>--log.level</code> also
+apply, as they do for <code>phenix workflow apply</code>.</p>
+<ul>
+<li>A running experiment needs <code>-f</code>. Without it, the command removes nothing
+  and exits with an error. A dry run gives the same error.</li>
+<li>When more than one experiment is mapped to the branch name, the command
+  removes nothing and exits with an error.</li>
+<li>When no experiment is mapped, the command still removes the injects
+  directory and the leftovers. When nothing exists for the name, it logs
+  <code>nothing to delete for branch name &lt;name&gt;</code> and exits 0, so you can run it
+  again safely.</li>
+<li>When the topology of another experiment injects a file from the injects
+  directory or from a leftover, or injects a directory that holds one, the
+  command keeps the directory and the leftovers. It logs a warning that names
+  those experiments. Delete those experiments or change their injections,
+  then run the command again. The server checks only the absolute <code>src</code>
+  paths of the injections in the experiments' topologies.</li>
+</ul>
+<p>With <code>-n</code>, the command writes one line for each item to standard output and
+changes nothing:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>would stop experiment helloworld
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>would delete experiment helloworld
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>would delete directory /phenix/injects/helloworld
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>would delete staging leftover /phenix/injects/.helloworld.tmp-ABCDEFGHIJKLMNOPQRSTUVWXYZ
+</span></code></pre></div>
+<p>A kept directory shows as <code>would keep directory &lt;dir&gt;: the experiments &lt;names&gt;
+inject files from the injects of &lt;name&gt;</code>, and a kept leftover as
+<code>would keep staging leftover &lt;path&gt;: ...</code> with the same reason.</p>
+<h3 id="delete-the-stored-configs">Delete the Stored Configs<a class="headerlink" href="#delete-the-stored-configs" title="Permanent link">¶</a></h3>
+<p><code>phenix workflow apply</code> marks each topology, scenario and image config that it
+stores with the branch name, in the <code>phenix.workflow/branch</code> annotation. With
+<code>--configs</code>, the delete also removes the configs with that mark:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>phenix<span class="w"> </span>workflow<span class="w"> </span>delete<span class="w"> </span>helloworld<span class="w"> </span>--configs<span class="w"> </span>-n
+</span></code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>would delete experiment helloworld
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>would delete config Scenario/helloworld
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>would delete config Topology/helloworld
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>would keep config Topology/shared: the experiments other-lab use it
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>would delete directory /phenix/injects/helloworld
+</span></code></pre></div>
+<ul>
+<li>A config that another experiment uses stays, and the command logs a warning
+  that names those experiments. An experiment uses its topology, each topology
+  that this one includes, its scenario, and each scenario that an app names in
+  <code>fromScenario</code>.</li>
+<li>The mark belongs to the last branch name that stored the config. A config
+  that was there before the apply gets the mark too when the apply updates it.
+  <code>phenix config apply</code> keeps the mark, and <code>phenix config diff</code> ignores it.</li>
+<li>User, role and experiment configs in <code>phenix-configs/</code> never get the mark.
+  Use <code>phenix config delete</code> or <code>phenix experiment delete</code> for them.</li>
+<li>A config that an older phēnix version stored has no mark. Run
+  <code>phenix workflow apply</code> again to add it, or use <code>phenix config delete</code>.</li>
+</ul>
 <h2 id="variables">Variables<a class="headerlink" href="#variables" title="Permanent link">¶</a></h2>
 <p><code>phenix workflow apply</code> fills in the <code>${NAME}</code> and <code>${NAME:default}</code>
 placeholders of each file in <code>phenix-configs/</code> and of the workflow config to
@@ -3829,22 +3987,22 @@ has it:</p>
 <p>The command sends only the shell variables whose names are valid variable
 names, and stops when the variables are larger than 1 MiB as JSON.</p>
 <p>For example, a topology directory can hold its defaults in <code>.env</code>:</p>
-<div class="language-text highlight"><span class="filename">helloworld/.env</span><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>SITE=lab
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>MEMORY=2048
+<div class="language-text highlight"><span class="filename">helloworld/.env</span><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>SITE=lab
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>MEMORY=2048
 </span></code></pre></div>
 <p>A config uses the variables, and gives a default to a variable that is
 optional:</p>
-<div class="language-yaml highlight"><span class="filename">helloworld/phenix-configs/topology.yml (part)</span><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="w">    </span><span class="nt">general</span><span class="p">:</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">      </span><span class="nt">hostname</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${SITE}-host-01</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nt">hardware</span><span class="p">:</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">      </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${MEMORY}</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">      </span><span class="nt">drives</span><span class="p">:</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${IMAGE:ubuntu.qc2}</span>
+<div class="language-yaml highlight"><span class="filename">helloworld/phenix-configs/topology.yml (part)</span><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="w">    </span><span class="nt">general</span><span class="p">:</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">      </span><span class="nt">hostname</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${SITE}-host-01</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="nt">hardware</span><span class="p">:</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">      </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${MEMORY}</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">      </span><span class="nt">drives</span><span class="p">:</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${IMAGE:ubuntu.qc2}</span>
 </span></code></pre></div>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w">                      </span><span class="c1"># lab-host-01, 2048, ubuntu.qc2</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w"> </span>-e<span class="w"> </span><span class="nv">MEMORY</span><span class="o">=</span><span class="m">4096</span><span class="w">       </span><span class="c1"># lab-host-01, 4096, ubuntu.qc2</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nv">MEMORY</span><span class="o">=</span><span class="m">8192</span><span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w">          </span><span class="c1"># 2048: .env overrides the shell</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="nv">MEMORY</span><span class="o">=</span><span class="m">8192</span><span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w"> </span>-e<span class="w"> </span>MEMORY<span class="w">  </span><span class="c1"># 8192: -e copies it from the shell</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w">                      </span><span class="c1"># lab-host-01, 2048, ubuntu.qc2</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w"> </span>-e<span class="w"> </span><span class="nv">MEMORY</span><span class="o">=</span><span class="m">4096</span><span class="w">       </span><span class="c1"># lab-host-01, 4096, ubuntu.qc2</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="nv">MEMORY</span><span class="o">=</span><span class="m">8192</span><span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w">          </span><span class="c1"># 2048: .env overrides the shell</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="nv">MEMORY</span><span class="o">=</span><span class="m">8192</span><span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w"> </span>-e<span class="w"> </span>MEMORY<span class="w">  </span><span class="c1"># 8192: -e copies it from the shell</span>
 </span></code></pre></div>
 <p>The command checks every variable in the <code>preflight</code> step, before it changes
 anything:</p>
@@ -3881,7 +4039,7 @@ first of these values:</p>
 </ol>
 <p>The server logs each warning with the file, the line and the variable, and the
 command logs it in the <code>plan</code> step:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>/phenix/topologies/common/net.yml line 3: no variable SITE in the request or in the server environment, and the placeholder has no default; phenix used an empty string
+<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>/phenix/topologies/common/net.yml line 3: no variable SITE in the request or in the server environment, and the placeholder has no default; phenix used an empty string
 </span></code></pre></div>
 <p>A warning is for one file, variable and kind. It gives the first line and the
 count of the other lines, for example <code>line 3 (and 2 other lines)</code>. The server
@@ -3898,19 +4056,19 @@ with the variables and the branch name filled in. The text is what the server
 has after an apply. The command does not contact the server and changes
 nothing. It does not read the topology files that <code>includeTopologies</code> names,
 so a <code>-e</code> variable that only such a file uses is an error in <code>render</code>.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>phenix<span class="w"> </span>workflow<span class="w"> </span>render<span class="w"> </span>helloworld<span class="w"> </span>-b<span class="w"> </span>helloworld-2<span class="w"> </span>-e<span class="w"> </span><span class="nv">MEMORY</span><span class="o">=</span><span class="m">4096</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>phenix<span class="w"> </span>workflow<span class="w"> </span>render<span class="w"> </span>helloworld<span class="w"> </span>-b<span class="w"> </span>helloworld-2<span class="w"> </span>-e<span class="w"> </span><span class="nv">MEMORY</span><span class="o">=</span><span class="m">4096</span>
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a># phenix-configs/topology.yml
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>apiVersion: phenix.sandia.gov/v1
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>kind: Topology
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>metadata:
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>  name: helloworld-2
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>...
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>---
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a># phenix.yml
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>apiVersion: phenix.sandia.gov/v0
-</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>kind: Workflow
-</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>...
+<div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a># phenix-configs/topology.yml
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>apiVersion: phenix.sandia.gov/v1
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>kind: Topology
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>metadata:
+</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>  name: helloworld-2
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>...
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>---
+</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a># phenix.yml
+</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>apiVersion: phenix.sandia.gov/v0
+</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>kind: Workflow
+</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>...
 </span></code></pre></div>
 <p>The command takes <code>-b</code>, <code>-c</code>, <code>-e</code>, <code>--env-file</code> and <code>--set</code>, and gives the
 same variable and <code>--set</code> errors as <code>phenix workflow apply</code>, except that a
@@ -3920,26 +4078,26 @@ shows the value of each variable that a file uses.</p>
 <h2 id="workflow-config">Workflow Config<a class="headerlink" href="#workflow-config" title="Permanent link">¶</a></h2>
 <p>The workflow config is a phēnix config of kind <code>Workflow</code>. It isn't stored in
 phēnix; it's sent with each apply. <code>spec: {}</code> applies every default.</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">phenix.sandia.gov/v0</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Workflow</span>
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="nt">metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
-</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">  </span><span class="nt">auto</span><span class="p">:</span>
-</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">    </span><span class="nt">create</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${BRANCH_NAME}</span>
-</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="nt">update</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="nt">restart</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">  </span><span class="nt">topology</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${BRANCH_NAME}</span>
-</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">  </span><span class="nt">scenario</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${BRANCH_NAME}</span>
-</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="w">  </span><span class="nt">vlans</span><span class="p">:</span>
-</span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="w">    </span><span class="nt">EXP</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">101</span>
-</span><span id="__span-11-13"><a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="w">  </span><span class="nt">schedules</span><span class="p">:</span>
-</span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a><span class="w">    </span><span class="nt">host-01</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">compute1</span>
-</span><span id="__span-11-15"><a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a><span class="w">  </span><span class="nt">deployMode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span>
-</span><span id="__span-11-16"><a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a><span class="w">  </span><span class="nt">useGREMesh</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span><span id="__span-11-17"><a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="w">  </span><span class="nt">vlanRange</span><span class="p">:</span>
-</span><span id="__span-11-18"><a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a><span class="w">    </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
-</span><span id="__span-11-19"><a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a><span class="w">    </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">200</span>
-</span><span id="__span-11-20"><a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a><span class="w">  </span><span class="nt">defaultBridge</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">phenix</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">phenix.sandia.gov/v0</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Workflow</span>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="nt">metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">  </span><span class="nt">auto</span><span class="p">:</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">    </span><span class="nt">create</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${BRANCH_NAME}</span>
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="w">    </span><span class="nt">update</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="w">    </span><span class="nt">restart</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">  </span><span class="nt">topology</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${BRANCH_NAME}</span>
+</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">  </span><span class="nt">scenario</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${BRANCH_NAME}</span>
+</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">  </span><span class="nt">vlans</span><span class="p">:</span>
+</span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">    </span><span class="nt">EXP</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">101</span>
+</span><span id="__span-15-13"><a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="w">  </span><span class="nt">schedules</span><span class="p">:</span>
+</span><span id="__span-15-14"><a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="w">    </span><span class="nt">host-01</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">compute1</span>
+</span><span id="__span-15-15"><a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="w">  </span><span class="nt">deployMode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span>
+</span><span id="__span-15-16"><a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="w">  </span><span class="nt">useGREMesh</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-15-17"><a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="w">  </span><span class="nt">vlanRange</span><span class="p">:</span>
+</span><span id="__span-15-18"><a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="w">    </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+</span><span id="__span-15-19"><a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a><span class="w">    </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">200</span>
+</span><span id="__span-15-20"><a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a><span class="w">  </span><span class="nt">defaultBridge</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">phenix</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -4099,61 +4257,62 @@ still fail after the injects and configs are in place, but before the
 experiment changes.</p>
 <h2 id="validation-errors">Validation Errors<a class="headerlink" href="#validation-errors" title="Permanent link">¶</a></h2>
 <p>When a config fails schema validation, phēnix explains each error in one line:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&lt;item&gt; "&lt;hostname|name&gt;" (line N): &lt;what&gt; (at &lt;sub-path&gt;)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>&lt;item&gt; "&lt;hostname|name&gt;" (line N): &lt;what&gt; (at &lt;sub-path&gt;)
 </span></code></pre></div>
 <p>When the missing key is somewhere else in the same item (usually indented at
 the wrong level), a <code>hint:</code> line follows. For example, here the second node's
 <code>image</code> is one level too high:</p>
-<div class="language-yaml highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-13-1"> 1</a></span>
-<span class="normal"><a href="#__codelineno-13-2"> 2</a></span>
-<span class="normal"><a href="#__codelineno-13-3"> 3</a></span>
-<span class="normal"><a href="#__codelineno-13-4"> 4</a></span>
-<span class="normal"><a href="#__codelineno-13-5"> 5</a></span>
-<span class="normal"><a href="#__codelineno-13-6"> 6</a></span>
-<span class="normal"><a href="#__codelineno-13-7"> 7</a></span>
-<span class="normal"><a href="#__codelineno-13-8"> 8</a></span>
-<span class="normal"><a href="#__codelineno-13-9"> 9</a></span>
-<span class="normal"><a href="#__codelineno-13-10">10</a></span>
-<span class="normal"><a href="#__codelineno-13-11">11</a></span>
-<span class="normal"><a href="#__codelineno-13-12">12</a></span>
-<span class="normal"><a href="#__codelineno-13-13">13</a></span>
-<span class="normal"><a href="#__codelineno-13-14">14</a></span>
-<span class="normal"><a href="#__codelineno-13-15">15</a></span>
-<span class="normal"><a href="#__codelineno-13-16">16</a></span>
-<span class="normal"><a href="#__codelineno-13-17">17</a></span>
-<span class="normal"><a href="#__codelineno-13-18">18</a></span>
-<span class="normal"><a href="#__codelineno-13-19">19</a></span>
-<span class="normal"><a href="#__codelineno-13-20">20</a></span>
-<span class="normal"><a href="#__codelineno-13-21">21</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">phenix.sandia.gov/v1</span>
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Topology</span>
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">helloworld</span>
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6"></a><span class="w">  </span><span class="nt">nodes</span><span class="p">:</span>
-</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">VirtualMachine</span>
-</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8"></a><span class="w">    </span><span class="nt">general</span><span class="p">:</span>
-</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9"></a><span class="w">      </span><span class="nt">hostname</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">host-01</span>
-</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10"></a><span class="w">    </span><span class="nt">hardware</span><span class="p">:</span>
-</span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11"></a><span class="w">      </span><span class="nt">os_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">linux</span>
-</span><span id="__span-13-12"><a id="__codelineno-13-12" name="__codelineno-13-12"></a><span class="w">      </span><span class="nt">drives</span><span class="p">:</span>
-</span><span id="__span-13-13"><a id="__codelineno-13-13" name="__codelineno-13-13"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu.qc2</span>
-</span><span id="__span-13-14"><a id="__codelineno-13-14" name="__codelineno-13-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">VirtualMachine</span>
-</span><span id="__span-13-15"><a id="__codelineno-13-15" name="__codelineno-13-15"></a><span class="w">    </span><span class="nt">general</span><span class="p">:</span>
-</span><span id="__span-13-16"><a id="__codelineno-13-16" name="__codelineno-13-16"></a><span class="w">      </span><span class="nt">hostname</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">host-02</span>
-</span><span id="__span-13-17"><a id="__codelineno-13-17" name="__codelineno-13-17"></a><span class="w">    </span><span class="nt">hardware</span><span class="p">:</span>
-</span><span id="__span-13-18"><a id="__codelineno-13-18" name="__codelineno-13-18"></a><span class="w">      </span><span class="nt">os_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">linux</span>
-</span><span id="__span-13-19"><a id="__codelineno-13-19" name="__codelineno-13-19"></a><span class="w">      </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu.qc2</span>
-</span><span id="__span-13-20"><a id="__codelineno-13-20" name="__codelineno-13-20"></a><span class="w">      </span><span class="nt">drives</span><span class="p">:</span>
-</span><span id="__span-13-21"><a id="__codelineno-13-21" name="__codelineno-13-21"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">interface</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">virtio</span>
+<div class="language-yaml highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-17-1"> 1</a></span>
+<span class="normal"><a href="#__codelineno-17-2"> 2</a></span>
+<span class="normal"><a href="#__codelineno-17-3"> 3</a></span>
+<span class="normal"><a href="#__codelineno-17-4"> 4</a></span>
+<span class="normal"><a href="#__codelineno-17-5"> 5</a></span>
+<span class="normal"><a href="#__codelineno-17-6"> 6</a></span>
+<span class="normal"><a href="#__codelineno-17-7"> 7</a></span>
+<span class="normal"><a href="#__codelineno-17-8"> 8</a></span>
+<span class="normal"><a href="#__codelineno-17-9"> 9</a></span>
+<span class="normal"><a href="#__codelineno-17-10">10</a></span>
+<span class="normal"><a href="#__codelineno-17-11">11</a></span>
+<span class="normal"><a href="#__codelineno-17-12">12</a></span>
+<span class="normal"><a href="#__codelineno-17-13">13</a></span>
+<span class="normal"><a href="#__codelineno-17-14">14</a></span>
+<span class="normal"><a href="#__codelineno-17-15">15</a></span>
+<span class="normal"><a href="#__codelineno-17-16">16</a></span>
+<span class="normal"><a href="#__codelineno-17-17">17</a></span>
+<span class="normal"><a href="#__codelineno-17-18">18</a></span>
+<span class="normal"><a href="#__codelineno-17-19">19</a></span>
+<span class="normal"><a href="#__codelineno-17-20">20</a></span>
+<span class="normal"><a href="#__codelineno-17-21">21</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">phenix.sandia.gov/v1</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Topology</span>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">helloworld</span>
+</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6"></a><span class="w">  </span><span class="nt">nodes</span><span class="p">:</span>
+</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">VirtualMachine</span>
+</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8"></a><span class="w">    </span><span class="nt">general</span><span class="p">:</span>
+</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9"></a><span class="w">      </span><span class="nt">hostname</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">host-01</span>
+</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10"></a><span class="w">    </span><span class="nt">hardware</span><span class="p">:</span>
+</span><span id="__span-17-11"><a id="__codelineno-17-11" name="__codelineno-17-11"></a><span class="w">      </span><span class="nt">os_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">linux</span>
+</span><span id="__span-17-12"><a id="__codelineno-17-12" name="__codelineno-17-12"></a><span class="w">      </span><span class="nt">drives</span><span class="p">:</span>
+</span><span id="__span-17-13"><a id="__codelineno-17-13" name="__codelineno-17-13"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu.qc2</span>
+</span><span id="__span-17-14"><a id="__codelineno-17-14" name="__codelineno-17-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">VirtualMachine</span>
+</span><span id="__span-17-15"><a id="__codelineno-17-15" name="__codelineno-17-15"></a><span class="w">    </span><span class="nt">general</span><span class="p">:</span>
+</span><span id="__span-17-16"><a id="__codelineno-17-16" name="__codelineno-17-16"></a><span class="w">      </span><span class="nt">hostname</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">host-02</span>
+</span><span id="__span-17-17"><a id="__codelineno-17-17" name="__codelineno-17-17"></a><span class="w">    </span><span class="nt">hardware</span><span class="p">:</span>
+</span><span id="__span-17-18"><a id="__codelineno-17-18" name="__codelineno-17-18"></a><span class="w">      </span><span class="nt">os_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">linux</span>
+</span><span id="__span-17-19"><a id="__codelineno-17-19" name="__codelineno-17-19"></a><span class="w">      </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu.qc2</span>
+</span><span id="__span-17-20"><a id="__codelineno-17-20" name="__codelineno-17-20"></a><span class="w">      </span><span class="nt">drives</span><span class="p">:</span>
+</span><span id="__span-17-21"><a id="__codelineno-17-21" name="__codelineno-17-21"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">interface</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">virtio</span>
 </span></code></pre></div></td></tr></tbody></table></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>nodes[1] "host-02" (line 21): property "image" is missing (at hardware.drives[0].image)
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>  hint: "image:" is on line 19 under nodes[1].hardware, but the schema expects it at nodes[1].hardware.drives[0].image
+<div class="language-text highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>nodes[1] "host-02" (line 21): property "image" is missing (at hardware.drives[0].image)
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>  hint: "image:" is on line 19 under nodes[1].hardware, but the schema expects it at nodes[1].hardware.drives[0].image
 </span></code></pre></div>
 <p><code>phenix config create</code>, the web UI's config editor and API errors (in
 <code>metadata.validation</code>) show the same lines.</p>
 <h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">¶</a></h2>
-<p>The command uses two endpoints, listed under the <code>Workflow</code> tag in the
-<a href="../api/">API docs</a>.</p>
+<p><code>phenix workflow apply</code> uses the first two endpoints, and
+<code>phenix workflow delete</code> the third. The <a href="../api/">API docs</a> list them under the
+<code>Workflow</code> tag.</p>
 <table>
 <thead>
 <tr>
@@ -4170,11 +4329,16 @@ the wrong level), a <code>hint:</code> line follows. For example, here the secon
 <td style="text-align: left;"><code>POST /api/v1/workflow/apply/{branch}</code></td>
 <td style="text-align: left;">Apply the workflow config and return the <a href="#actions">action</a> as JSON.</td>
 </tr>
+<tr>
+<td style="text-align: left;"><code>DELETE /api/v1/workflow/apply/{branch}</code></td>
+<td style="text-align: left;">Delete the experiment mapped to the branch, and on request the configs stored for it. Clients remove the injects directory after it.</td>
+</tr>
 </tbody>
 </table>
-<p>Send the file as the body with <code>Content-Type: application/x-yaml</code> or
-<code>application/json</code>, plus an
-<a href="../api/#authentication">auth token</a> when authentication is enabled.</p>
+<p>For a POST, send the file as the body with <code>Content-Type: application/x-yaml</code>
+or <code>application/json</code>. DELETE takes no body. Add an
+<a href="../api/#authentication">auth token</a> to each request when authentication is
+enabled.</p>
 <p>The server fills in <code>${BRANCH_NAME}</code> with the branch of the URL and keeps
 every other placeholder as written. A client fills in the other placeholders
 before it sends a file, or sends <a href="#variables">variables</a> with it.</p>
@@ -4196,10 +4360,10 @@ The server logs each warning. The audit records name the used variables, but
 never their values. An apply dry run reads each topology file that the
 topology of the workflow config includes, for every plan, so it reports a line
 break in an included file.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nv">API</span><span class="o">=</span>http://localhost:3000/api/v1/workflow
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"SITE": "lab"}'</span><span class="w"> </span>&gt;<span class="w"> </span>vars.json
-</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-F<span class="w"> </span><span class="s1">'config=@phenix.yml;type=application/x-yaml'</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">  </span>-F<span class="w"> </span><span class="s1">'variables=&lt;vars.json;type=application/json'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/apply/helloworld?dryRun=true"</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nv">API</span><span class="o">=</span>http://localhost:3000/api/v1/workflow
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"SITE": "lab"}'</span><span class="w"> </span>&gt;<span class="w"> </span>vars.json
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-F<span class="w"> </span><span class="s1">'config=@phenix.yml;type=application/x-yaml'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="w">  </span>-F<span class="w"> </span><span class="s1">'variables=&lt;vars.json;type=application/json'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/apply/helloworld?dryRun=true"</span>
 </span></code></pre></div>
 <p>A config's <code>kind</code> and <code>metadata.name</code> can use no placeholder but
 <code>${BRANCH_NAME}</code> and the variables that the request sends.</p>
@@ -4214,7 +4378,7 @@ break in an included file.</p>
 <tbody>
 <tr>
 <td style="text-align: left;"><code>dryRun=true</code></td>
-<td style="text-align: left;">both</td>
+<td style="text-align: left;">all</td>
 <td style="text-align: left;">Run every check and change nothing.</td>
 </tr>
 <tr>
@@ -4232,6 +4396,21 @@ break in an included file.</p>
 <td style="text-align: left;">apply</td>
 <td style="text-align: left;">A tag to store on the experiment. Repeatable.</td>
 </tr>
+<tr>
+<td style="text-align: left;"><code>force=true</code></td>
+<td style="text-align: left;">delete</td>
+<td style="text-align: left;">Stop a running experiment before the delete. Without it, a running experiment gets 409.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>configs=true</code></td>
+<td style="text-align: left;">delete</td>
+<td style="text-align: left;">Also delete the <a href="#delete-the-stored-configs">configs stored for the branch</a>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>injects=&lt;dir&gt;</code></td>
+<td style="text-align: left;">delete</td>
+<td style="text-align: left;">The absolute path of the injects directory that you remove after the delete. The default is <code>&lt;base-dir.injects&gt;/&lt;branch&gt;</code> of the server.</td>
+</tr>
 </tbody>
 </table>
 <p>To <a href="../configuration/#setting-fields">set fields</a>, add a <code>sets</code> part to the
@@ -4239,34 +4418,53 @@ multipart body: a JSON array such as <code>["spec.auto.restart=false"]</code>. T
 server sets them after it fills in the variables and before it validates the
 config. They go in the body, not the URL, because a value can be a secret.</p>
 <p>This is what the command does, minus the injects, for one topology config:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nv">API</span><span class="o">=</span>http://localhost:3000/api/v1/workflow
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nv">YAML</span><span class="o">=</span><span class="s1">'Content-Type: application/x-yaml'</span>
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
-</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="c1"># 1. Check the config</span>
-</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$YAML</span><span class="s2">"</span><span class="w"> </span>--data-binary<span class="w"> </span>@phenix-configs/topology.yml<span class="w"> </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/configs/helloworld?dryRun=true"</span>
-</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
-</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="c1"># 2. Plan the apply, naming the config that step 3 stores</span>
-</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$YAML</span><span class="s2">"</span><span class="w"> </span>--data-binary<span class="w"> </span>@phenix.yml<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">  </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/apply/helloworld?dryRun=true&amp;pending=Topology/helloworld"</span>
-</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>
-</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="c1"># 3. Store the config</span>
-</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$YAML</span><span class="s2">"</span><span class="w"> </span>--data-binary<span class="w"> </span>@phenix-configs/topology.yml<span class="w"> </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/configs/helloworld"</span>
-</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a>
-</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a><span class="c1"># 4. Apply, only if the plan is still the one step 2 returned</span>
-</span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$YAML</span><span class="s2">"</span><span class="w"> </span>--data-binary<span class="w"> </span>@phenix.yml<span class="w"> </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/apply/helloworld?expect=createAndStart"</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nv">API</span><span class="o">=</span>http://localhost:3000/api/v1/workflow
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="nv">YAML</span><span class="o">=</span><span class="s1">'Content-Type: application/x-yaml'</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="c1"># 1. Check the config</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$YAML</span><span class="s2">"</span><span class="w"> </span>--data-binary<span class="w"> </span>@phenix-configs/topology.yml<span class="w"> </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/configs/helloworld?dryRun=true"</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="c1"># 2. Plan the apply, naming the config that step 3 stores</span>
+</span><span id="__span-20-8"><a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$YAML</span><span class="s2">"</span><span class="w"> </span>--data-binary<span class="w"> </span>@phenix.yml<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-20-9"><a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">  </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/apply/helloworld?dryRun=true&amp;pending=Topology/helloworld"</span>
+</span><span id="__span-20-10"><a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a>
+</span><span id="__span-20-11"><a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="c1"># 3. Store the config</span>
+</span><span id="__span-20-12"><a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$YAML</span><span class="s2">"</span><span class="w"> </span>--data-binary<span class="w"> </span>@phenix-configs/topology.yml<span class="w"> </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/configs/helloworld"</span>
+</span><span id="__span-20-13"><a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a>
+</span><span id="__span-20-14"><a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="c1"># 4. Apply, only if the plan is still the one step 2 returned</span>
+</span><span id="__span-20-15"><a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--fail-with-body<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$YAML</span><span class="s2">"</span><span class="w"> </span>--data-binary<span class="w"> </span>@phenix.yml<span class="w"> </span><span class="s2">"</span><span class="nv">$API</span><span class="s2">/apply/helloworld?expect=createAndStart"</span>
 </span></code></pre></div>
 <p>The apply returns its plan:</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="p">{</span><span class="nt">"action"</span><span class="p">:</span><span class="s2">"createAndStart"</span><span class="p">,</span><span class="nt">"experiment"</span><span class="p">:</span><span class="s2">"helloworld"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">""</span><span class="p">,</span><span class="nt">"dryRun"</span><span class="p">:</span><span class="kc">false</span><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="p">{</span><span class="nt">"action"</span><span class="p">:</span><span class="s2">"createAndStart"</span><span class="p">,</span><span class="nt">"experiment"</span><span class="p">:</span><span class="s2">"helloworld"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">""</span><span class="p">,</span><span class="nt">"dryRun"</span><span class="p">:</span><span class="kc">false</span><span class="p">}</span>
 </span></code></pre></div>
+<p>The delete returns what it did. <code>experiment</code> is empty when no experiment
+is mapped to the branch, and <code>injectsUsedBy</code> names the other experiments with
+an injection from <code>injectsDir</code> or its leftovers. <code>injectsUsedByHidden</code> is true
+when that list leaves out experiments that your role can't list. Keep the
+directory and the leftovers when the list isn't empty or
+<code>injectsUsedByHidden</code> is true. With <code>configs=true</code>, <code>configs</code> names the
+configs that it deleted, and <code>configsKept</code> those that other experiments use,
+with the experiments in <code>usedBy</code>. <code>warnings</code> holds the warnings of the
+stop, such as VMs that minimega could not kill:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="p">{</span><span class="nt">"branch"</span><span class="p">:</span><span class="s2">"helloworld"</span><span class="p">,</span><span class="nt">"dryRun"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nt">"experiment"</span><span class="p">:</span><span class="s2">"helloworld"</span><span class="p">,</span><span class="nt">"stopped"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"configs"</span><span class="p">:[</span><span class="s2">"Topology/helloworld"</span><span class="p">],</span><span class="nt">"configsKept"</span><span class="p">:[],</span><span class="nt">"injectsDir"</span><span class="p">:</span><span class="s2">"/phenix/injects/helloworld"</span><span class="p">,</span><span class="nt">"injectsUsedBy"</span><span class="p">:[],</span><span class="nt">"injectsUsedByHidden"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nt">"warnings"</span><span class="p">:[]}</span>
+</span></code></pre></div>
+<p>It returns 409 and changes nothing when more than one experiment is mapped to
+the branch, or when the experiment runs and <code>force</code> isn't set. The request
+needs the <code>workflow:delete</code> permission, and <code>experiments:delete</code> for the
+mapped experiment. With <code>force</code>, a running experiment also needs
+<code>experiments/stop:update</code>. With <code>configs=true</code>, it also needs
+<code>configs:delete</code> for each config stored for the branch. A dry run needs the
+same permissions.</p>
 <p>On the phēnix host, the unix socket needs no authentication:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--unix-socket<span class="w"> </span>/tmp/phenix.sock<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/x-yaml'</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w">  </span>--data-binary<span class="w"> </span>@phenix.yml<span class="w"> </span><span class="s1">'http://unix/api/v1/workflow/apply/helloworld?dryRun=true'</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--unix-socket<span class="w"> </span>/tmp/phenix.sock<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/x-yaml'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">  </span>--data-binary<span class="w"> </span>@phenix.yml<span class="w"> </span><span class="s1">'http://unix/api/v1/workflow/apply/helloworld?dryRun=true'</span>
 </span></code></pre></div>
 <h2 id="docker-compose">Docker Compose<a class="headerlink" href="#docker-compose" title="Permanent link">¶</a></h2>
 <p>With Docker Compose, run the command inside the <code>phenix</code> container, where the
 socket is:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>phenix<span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w"> </span>-n
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>phenix<span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>/phenix/topologies/helloworld<span class="w"> </span>-f
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>phenix<span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>helloworld<span class="w"> </span>-n
+</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>phenix<span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>apply<span class="w"> </span>/phenix/topologies/helloworld<span class="w"> </span>-f
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>phenix<span class="w"> </span>phenix<span class="w"> </span>workflow<span class="w"> </span>delete<span class="w"> </span>helloworld<span class="w"> </span>-f
 </span></code></pre></div>
 <p>Keep topology directories under <code>/phenix</code> (the same path in the container)
 and pass an absolute path or a bare name. To change a <a href="#settings">setting</a>,
@@ -4275,18 +4473,45 @@ container.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">¶</a></h2>
 <p>Two <a href="../settings/#settings-reference">settings</a> apply; use absolute paths for
 both. <code>base-dir.injects</code> (default <code>&lt;base-dir.phenix&gt;/injects</code>) is where
-injects go, and the server's value wins unless you give <code>--base-dir.injects</code>.
-<code>base-dir.topologies</code> (default <code>&lt;base-dir.phenix&gt;/topologies</code>) is where a
+injects go and where <code>phenix workflow delete</code> removes them, and the server's
+value wins unless you give <code>--base-dir.injects</code>. <code>base-dir.topologies</code> (default <code>&lt;base-dir.phenix&gt;/topologies</code>) is where a
 <code>NAME</code> is looked up.</p>
 <h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">¶</a></h2>
 <ul>
-<li>There's no web UI for workflow apply. A CI job on another machine can call
+<li>There's no web UI for workflow apply or workflow delete. A CI job on another machine can call
   the REST API, but must get the injects onto the phēnix host itself.</li>
 <li>Of the REST API, only the two workflow endpoints take
   <a href="#api">variables</a>. <code>POST /api/v1/configs</code>,
   <code>PUT /api/v1/configs/{kind}/{name}</code> and the web UI don't.</li>
 <li>An apply dry run can reveal whether a file exists on the server; grant
   <code>workflow:create</code> only to trusted roles.</li>
+<li>A delete dry run can reveal which directories other experiments inject
+  files from, and whether a config is stored for a branch name; grant
+  <code>workflow:delete</code> only to trusted roles.</li>
+<li><code>phenix workflow delete</code> finds the other users of an injects directory only
+  through the absolute <code>src</code> paths of the injections in the experiments'
+  topologies. It doesn't find a file that an app or a script reads from the
+  directory.</li>
+<li><code>phenix workflow delete --configs</code> checks only which experiments use a
+  config. It doesn't check if another stored topology or scenario names it.</li>
+<li>When a topology includes a <a href="#included-topology-files">file</a> that includes a
+  stored topology, <code>--configs</code> reads the file as it is now, with the default of
+  each variable, and skips a file that it can't read. It can delete a topology
+  that another experiment got through a different value, an older file or a
+  skipped file. That experiment keeps its nodes, but an apply that updates it
+  needs the topology again if the file still names it.</li>
+<li>Any role that can create or update a topology, scenario or image config can
+  mark it with any branch name. <code>--configs</code> for that branch name then deletes
+  the config if no experiment uses it. If the role that deletes doesn't have
+  <code>configs:delete</code> for the config, the request gets a 403 and deletes nothing,
+  and the audit log names the config. Use <code>-n</code> to see the configs first.</li>
+<li>A copy of a config, such as one made with <code>phenix config get</code>, keeps the
+  <code>phenix.workflow/branch</code> annotation, so <code>--configs</code> deletes the copy too. To
+  prevent that, remove the annotation from the file before you first store the
+  copy, or from the stored copy with <code>phenix config edit</code>.</li>
+<li>Don't run <code>phenix workflow apply</code> and <code>phenix workflow delete</code> for the same
+  branch name at the same time. The delete removes the injects directory and
+  the staging copies that the apply is writing.</li>
 </ul>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">¶</a></h2>
 <ul>
@@ -4295,7 +4520,8 @@ injects go, and the server's value wins unless you give <code>--base-dir.injects
   root), or start <code>phenix ui</code> with <code>--unix-socket-gid</code> set to your group.</li>
 <li><strong>The server doesn't answer.</strong> Check that <code>phenix ui</code> is running on the
   <code>--unix-socket</code> path (<code>/tmp/phenix.sock</code> by default).</li>
-<li><strong>The server doesn't support workflow dry runs or workflow variables.</strong>
+<li><strong>The server doesn't support workflow dry runs, workflow variables or
+  workflow delete.</strong>
   Upgrade the server.</li>
 <li><strong>A variable is not set.</strong> A file has a <code>${NAME}</code> placeholder with no value
   and no default. The error records name the variable, the file and the line.
@@ -4317,11 +4543,22 @@ injects go, and the server's value wins unless you give <code>--base-dir.injects
   that stops in <code>apply</code> can have changed the experiment.</li>
 <li><strong>Hidden <code>.&lt;name&gt;.tmp-*</code> or <code>.&lt;name&gt;.old-*</code> entries in
   <code>&lt;base-dir.injects&gt;</code>.</strong> An interrupted run left them. Remove them when no
-  other run is active.</li>
+  other run is active. <code>phenix workflow delete &lt;name&gt;</code> also removes them, but
+  it deletes the mapped experiment and the injects directory too.</li>
+<li><strong>The delete asks for <code>-f</code>.</strong> The experiment mapped to the branch name
+  runs. Nothing changed; run it again with <code>-f</code> to stop and delete it.</li>
+<li><strong>The delete kept the injects directory.</strong> Another experiment injects a
+  file from it or from a leftover, or injects a directory that holds it, and
+  the warning names it. Delete that experiment or change its
+  injections, then run <code>phenix workflow delete</code> again.</li>
+<li><strong>The delete kept a config.</strong> Without <code>--configs</code>, it keeps them all. With
+  it, the warning names the experiments that use the config. A config without
+  the <a href="#delete-the-stored-configs">mark</a> of the branch name also stays.</li>
 <li><strong>No <code>commit</code> tag.</strong> Git refuses a repository another user owns (common
   under <code>docker exec</code>). Add the directory to git's <code>safe.directory</code>.</li>
-<li><strong>No output.</strong> <code>--log.level</code> at <code>warn</code> or higher hides the plan and result;
-  rely on the exit status.</li>
+<li><strong>No output.</strong> <code>--log.level</code> at <code>warn</code> or higher hides the plan and result
+  of <code>phenix workflow apply</code>; rely on the exit status. The <code>would ...</code> lines of
+  <code>phenix workflow delete -n</code> always go to standard output.</li>
 </ul>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>

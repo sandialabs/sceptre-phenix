@@ -3834,13 +3834,19 @@ token (see <a href="#refused-tokens">Refused Tokens</a>).</p>
 <td style="text-align: left;"><code>config-delete</code></td>
 <td style="text-align: left;"><code>configuration</code></td>
 <td style="text-align: left;"><code>deletion</code></td>
-<td style="text-align: left;"><code>DELETE /configs/{kind}/{name}</code></td>
+<td style="text-align: left;"><code>DELETE /configs/{kind}/{name}</code>, and each config that <code>DELETE /workflow/apply/{branch}?configs=true</code> deletes (<code>phenix.workflow.branch</code>)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>workflow-apply</code></td>
 <td style="text-align: left;"><code>configuration</code></td>
 <td style="text-align: left;"><code>change</code></td>
 <td style="text-align: left;"><code>POST /workflow/apply/{branch}</code> (<code>phenix.workflow.branch</code>, <code>phenix.workflow.action</code>, and <code>phenix.workflow.variables</code> when the request used a variable: the sorted names of the variables that the workflow config or an included topology file used, never their values)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>workflow-delete</code></td>
+<td style="text-align: left;"><code>configuration</code></td>
+<td style="text-align: left;"><code>deletion</code></td>
+<td style="text-align: left;"><code>DELETE /workflow/apply/{branch}</code> (<code>phenix.workflow.branch</code>, <code>phenix.workflow.force</code> when it is set, <code>phenix.workflow.stopped</code> when the request stopped the experiment, and <code>phenix.config.name</code> in a refusal because the role may not delete that config)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>settings-update</code></td>

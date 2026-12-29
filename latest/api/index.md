@@ -147,7 +147,7 @@ Some of these routes take an `Idempotency-Key` header, so a retry returns the fi
 
 The phēnix API can be used to integrate phēnix with external systems. Known integrations include:
 
-- [Workflow](https://phenix.sceptre.dev/latest/workflow/index.md) - deploy a topology directory with `phenix workflow apply`, or drive experiment topology/scenario updates from a git-based CI/CD pipeline reacting to push events.
+- [Workflow](https://phenix.sceptre.dev/latest/workflow/index.md) - deploy a topology directory with `phenix workflow apply`, delete it with `phenix workflow delete`, or drive experiment topology/scenario updates from a git-based CI/CD pipeline reacting to push events.
 - [Builder](https://phenix.sceptre.dev/latest/builder/details/administration/#api) - create, edit and publish drafts, convert legacy diagrams, and manage packages, icons and templates under `/api/v1/builder/`.
 
 ## See Also

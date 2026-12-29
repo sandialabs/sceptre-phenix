@@ -473,7 +473,7 @@ Some of these routes take an `Idempotency-Key` header, so a retry returns the fi
 
 The phēnix API can be used to integrate phēnix with external systems. Known integrations include:
 
-- [Workflow](https://phenix.sceptre.dev/latest/workflow/index.md) - deploy a topology directory with `phenix workflow apply`, or drive experiment topology/scenario updates from a git-based CI/CD pipeline reacting to push events.
+- [Workflow](https://phenix.sceptre.dev/latest/workflow/index.md) - deploy a topology directory with `phenix workflow apply`, delete it with `phenix workflow delete`, or drive experiment topology/scenario updates from a git-based CI/CD pipeline reacting to push events.
 - [Builder](https://phenix.sceptre.dev/latest/builder/details/administration/#api) - create, edit and publish drafts, convert legacy diagrams, and manage packages, icons and templates under `/api/v1/builder/`.
 
 ## See Also
@@ -4026,8 +4026,9 @@ A success logs at `INFO` with `event.outcome` `success`. A refusal or a failure 
 | `request-auth`                                             | `authentication` | `info`                 | any API or file server request refused for its token (`event.reason`), at most once a minute for each client address and reason (see [Refused Tokens](#refused-tokens))                                                                                                                                                                                                                                                           |
 | `config-create`                                            | `configuration`  | `creation`             | `POST /configs`, `POST /workflow/configs/{branch}` for a new config (and its refusal by a role that may neither create nor update configs; `phenix.workflow.variables` when the request used a variable, also in a refusal for the config name: the sorted names, never values), and `PUT /configs/{kind}/{name}` refusals of the new name it renames a config to                                                                 |
 | `config-update`                                            | `configuration`  | `change`               | `PUT /configs/{kind}/{name}`, `POST /workflow/configs/{branch}` for a stored config (`phenix.workflow.variables` when the request used a variable, also in a refusal for the config name: the sorted names, never values)                                                                                                                                                                                                         |
-| `config-delete`                                            | `configuration`  | `deletion`             | `DELETE /configs/{kind}/{name}`                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `config-delete`                                            | `configuration`  | `deletion`             | `DELETE /configs/{kind}/{name}`, and each config that `DELETE /workflow/apply/{branch}?configs=true` deletes (`phenix.workflow.branch`)                                                                                                                                                                                                                                                                                           |
 | `workflow-apply`                                           | `configuration`  | `change`               | `POST /workflow/apply/{branch}` (`phenix.workflow.branch`, `phenix.workflow.action`, and `phenix.workflow.variables` when the request used a variable: the sorted names of the variables that the workflow config or an included topology file used, never their values)                                                                                                                                                          |
+| `workflow-delete`                                          | `configuration`  | `deletion`             | `DELETE /workflow/apply/{branch}` (`phenix.workflow.branch`, `phenix.workflow.force` when it is set, `phenix.workflow.stopped` when the request stopped the experiment, and `phenix.config.name` in a refusal because the role may not delete that config)                                                                                                                                                                        |
 | `settings-update`                                          | `configuration`  | `change`               | `POST /settings` (`phenix.settings.changed`)                                                                                                                                                                                                                                                                                                                                                                                      |
 | `experiment-create`                                        | `configuration`  | `creation`             | `POST /experiments`                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `experiment-update`                                        | `configuration`  | `change`               | `PATCH /experiments/{name}`, and the VLAN pin and range routes `PUT` and `DELETE .../vlans/aliases/{alias}`, `PUT` and `DELETE .../vlans/range`, `POST .../vlans/pin-live`                                                                                                                                                                                                                                                        |
@@ -8670,7 +8671,7 @@ The following global flags are supported by all `phenix` subcommands. The [CLI r
 | Flag                           | Type     | Default                                                                        | Description                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------ | -------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--base-dir.builder-templates` | `string` | `<base-dir.phenix>/builder/templates`                                          | Directory of Builder node template files that `phenix ui` reads at start. See [Template files on the server](https://phenix.sceptre.dev/latest/builder/details/administration/#template-files-on-the-server).                                                                                                                    |
-| `--base-dir.injects`           | `string` | `<base-dir.phenix>/injects`                                                    | Directory that `phenix workflow apply` stages topology injects into. The `phenix ui` server reports its value to the CLI, and the flag on the `phenix workflow apply` command line overrides it. See [Workflow](https://phenix.sceptre.dev/latest/workflow/index.md).                                                            |
+| `--base-dir.injects`           | `string` | `<base-dir.phenix>/injects`                                                    | Directory that `phenix workflow apply` stages topology injects into, and that `phenix workflow delete` removes them from. The `phenix ui` server reports its value to the CLI, and the flag on the command line overrides it. See [Workflow](https://phenix.sceptre.dev/latest/workflow/index.md).                               |
 | `--base-dir.minimega`          | `string` | `/tmp/minimega`                                                                | Base minimega directory.                                                                                                                                                                                                                                                                                                         |
 | `--base-dir.phenix`            | `string` | `/phenix`                                                                      | Base phēnix directory.                                                                                                                                                                                                                                                                                                           |
 | `--base-dir.topologies`        | `string` | `<base-dir.phenix>/topologies`                                                 | Directory that `phenix workflow apply` looks up topology directory names in. See [Workflow](https://phenix.sceptre.dev/latest/workflow/index.md).                                                                                                                                                                                |
@@ -8720,7 +8721,7 @@ phēnix colors the statuses in tables, the rows of `phenix doctor`, warnings and
 | `ui.captures.max-size`       | `PHENIX_UI_CAPTURES_MAX_SIZE`       | `10240`                                                                        | Maximum size in megabytes of each packet capture file that minimega writes, as a whole number. `0` sets no limit; a negative value, or one that is not a whole number, is refused at startup. Also `phenix ui --captures.max-size`. See [Capture Options](https://phenix.sceptre.dev/latest/packet-captures/#capture-options). **(Restart Required)**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `ui.unix-socket-gid`         | `PHENIX_UI_UNIX_SOCKET_GID`         | `-1`                                                                           | ID of a group that may write to the unix socket of `phenix ui`. `-1` does not change the group. Also `phenix ui --unix-socket-gid`. The deprecated key `unix-socket-gid` (`PHENIX_UNIX_SOCKET_GID`) still works when this key is not set, and `phenix ui` then writes a warning to standard error. See [Deprecations](https://phenix.sceptre.dev/latest/deprecations/#deprecated-settings). **(Restart Required)**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `mount-dir`                  | `PHENIX_MOUNT_DIR`                  | `<base-dir.phenix>/mounts`                                                     | Base directory used for VM filesystem mounts created via `phenix vm mount`. See [Mount a VM](https://phenix.sceptre.dev/latest/vms/#mount-a-vm).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `base-dir.injects`           | `PHENIX_BASE_DIR_INJECTS`           | `<base-dir.phenix>/injects`                                                    | Directory that `phenix workflow apply` stages a topology directory's `phenix-injects/` into, as `<base-dir.injects>/<name>`. The phēnix server's value is used unless `--base-dir.injects` is given; see [Workflow](https://phenix.sceptre.dev/latest/workflow/#settings). Use an absolute path. **(Restart Required)**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `base-dir.injects`           | `PHENIX_BASE_DIR_INJECTS`           | `<base-dir.phenix>/injects`                                                    | Directory that `phenix workflow apply` stages a topology directory's `phenix-injects/` into, as `<base-dir.injects>/<name>`, and that `phenix workflow delete` removes it from. The phēnix server's value is used unless `--base-dir.injects` is given; see [Workflow](https://phenix.sceptre.dev/latest/workflow/#settings). Use an absolute path. **(Restart Required)**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `base-dir.topologies`        | `PHENIX_BASE_DIR_TOPOLOGIES`        | `<base-dir.phenix>/topologies`                                                 | Directory where `phenix workflow apply NAME` looks for `NAME` when `NAME` isn't an existing path. Use an absolute path. See [Workflow](https://phenix.sceptre.dev/latest/workflow/index.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `base-dir.builder-templates` | `PHENIX_BASE_DIR_BUILDER_TEMPLATES` | `<base-dir.phenix>/builder/templates`                                          | Directory of Builder node template files (`*.yaml`, `*.yml`, `*.json`) that `phenix ui` reads at start as read-only server collections. Use an absolute path. See [Template files on the server](https://phenix.sceptre.dev/latest/builder/details/administration/#template-files-on-the-server). **(Restart Required)**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
@@ -12091,7 +12092,7 @@ WebShark loads a whole capture into the browser, so large captures (hundreds of 
 
 # Workflow
 
-A **topology directory** holds everything phēnix needs to run an experiment: its configs, the files to inject into its VMs, and a **workflow config** (`phenix.yml`) that says whether to create, update, start or restart the experiment. `phenix workflow apply` deploys such a directory in one command. It runs on the phēnix host (or in the phēnix container) and talks to the running `phenix ui` server through its unix socket. CI jobs and scripts can call the same [REST API](#api).
+A **topology directory** holds everything phēnix needs to run an experiment: its configs, the files to inject into its VMs, and a **workflow config** (`phenix.yml`) that says whether to create, update, start or restart the experiment. `phenix workflow apply` deploys such a directory in one command, and `phenix workflow delete` removes the deployment again. It runs on the phēnix host (or in the phēnix container) and talks to the running `phenix ui` server through its unix socket. CI jobs and scripts can call the same [REST API](#api).
 
 ## Quick Start
 
@@ -12234,7 +12235,68 @@ Don't run the command from inside a topology directory you didn't write: phēnix
 | `phenix workflow apply helloworld --restart=false`                                                | Update the configs without starting or restarting the experiment, even if `phenix.yml` has `auto.restart: true`. `phenix.yml` is not changed. |
 | `phenix workflow apply helloworld --set 'spec.nodes[general.hostname=plc1].hardware.memory=4096'` | Give the VM `plc1` 4096 MB of memory for this run. The topology file is not changed.                                                          |
 | `phenix workflow apply helloworld --follow-inject-symlinks`                                       | Follow symlinks in `phenix-injects/` and copy targets as regular files or directories.                                                        |
+| `phenix workflow delete helloworld -n`                                                            | Show what [`phenix workflow delete`](#the-phenix-workflow-delete-command) would remove. Nothing changes.                                      |
+| `phenix workflow delete helloworld -f`                                                            | Stop the running `helloworld` deployment and delete it.                                                                                       |
 | `: "${BRANCH:?}" && phenix workflow apply ./site -b "${BRANCH//\//-}" -f`                         | In CI, deploy a checkout under its git branch name (`/` isn't allowed in a branch name).                                                      |
+
+## The `phenix workflow delete` Command
+
+```bash
+phenix workflow delete <NAME> [flags]
+```
+
+`NAME` is the [branch name](#branch-name) of a deployment, not a directory. The command removes what `phenix workflow apply` deployed under that name:
+
+1. The experiment [mapped](#actions) to the branch name. The server deletes it as `phenix experiment delete` does.
+1. The injects directory, `<base-dir.injects>/<name>`.
+1. The hidden `.<name>.tmp-*` and `.<name>.old-*` leftovers of interrupted runs next to it.
+
+It keeps the stored configs, such as the topology and the scenario, unless you give [`--configs`](#delete-the-stored-configs).
+
+| Flag            | Default | Description                                                                                                    |
+| --------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| `-n, --dry-run` | `false` | Show what the command would remove, and change nothing.                                                        |
+| `-f, --force`   | `false` | Stop a running experiment before the delete.                                                                   |
+| `--configs`     | `false` | Also delete the [configs](#delete-the-stored-configs) that `phenix workflow apply` stored for the branch name. |
+
+The global flags `--unix-socket`, `--base-dir.injects` and `--log.level` also apply, as they do for `phenix workflow apply`.
+
+- A running experiment needs `-f`. Without it, the command removes nothing and exits with an error. A dry run gives the same error.
+- When more than one experiment is mapped to the branch name, the command removes nothing and exits with an error.
+- When no experiment is mapped, the command still removes the injects directory and the leftovers. When nothing exists for the name, it logs `nothing to delete for branch name <name>` and exits 0, so you can run it again safely.
+- When the topology of another experiment injects a file from the injects directory or from a leftover, or injects a directory that holds one, the command keeps the directory and the leftovers. It logs a warning that names those experiments. Delete those experiments or change their injections, then run the command again. The server checks only the absolute `src` paths of the injections in the experiments' topologies.
+
+With `-n`, the command writes one line for each item to standard output and changes nothing:
+
+```text
+would stop experiment helloworld
+would delete experiment helloworld
+would delete directory /phenix/injects/helloworld
+would delete staging leftover /phenix/injects/.helloworld.tmp-ABCDEFGHIJKLMNOPQRSTUVWXYZ
+```
+
+A kept directory shows as `would keep directory <dir>: the experiments <names> inject files from the injects of <name>`, and a kept leftover as `would keep staging leftover <path>: ...` with the same reason.
+
+### Delete the Stored Configs
+
+`phenix workflow apply` marks each topology, scenario and image config that it stores with the branch name, in the `phenix.workflow/branch` annotation. With `--configs`, the delete also removes the configs with that mark:
+
+```bash
+phenix workflow delete helloworld --configs -n
+```
+
+```text
+would delete experiment helloworld
+would delete config Scenario/helloworld
+would delete config Topology/helloworld
+would keep config Topology/shared: the experiments other-lab use it
+would delete directory /phenix/injects/helloworld
+```
+
+- A config that another experiment uses stays, and the command logs a warning that names those experiments. An experiment uses its topology, each topology that this one includes, its scenario, and each scenario that an app names in `fromScenario`.
+- The mark belongs to the last branch name that stored the config. A config that was there before the apply gets the mark too when the apply updates it. `phenix config apply` keeps the mark, and `phenix config diff` ignores it.
+- User, role and experiment configs in `phenix-configs/` never get the mark. Use `phenix config delete` or `phenix experiment delete` for them.
+- A config that an older phēnix version stored has no mark. Run `phenix workflow apply` again to add it, or use `phenix config delete`.
 
 ## Variables
 
@@ -12450,14 +12512,15 @@ nodes[1] "host-02" (line 21): property "image" is missing (at hardware.drives[0]
 
 ## API
 
-The command uses two endpoints, listed under the `Workflow` tag in the [API docs](https://phenix.sceptre.dev/latest/api/index.md).
+`phenix workflow apply` uses the first two endpoints, and `phenix workflow delete` the third. The [API docs](https://phenix.sceptre.dev/latest/api/index.md) list them under the `Workflow` tag.
 
-| Endpoint                                 | Description                                                          |
-| ---------------------------------------- | -------------------------------------------------------------------- |
-| `POST /api/v1/workflow/configs/{branch}` | Create or update one config.                                         |
-| `POST /api/v1/workflow/apply/{branch}`   | Apply the workflow config and return the [action](#actions) as JSON. |
+| Endpoint                                 | Description                                                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/v1/workflow/configs/{branch}` | Create or update one config.                                                                                                         |
+| `POST /api/v1/workflow/apply/{branch}`   | Apply the workflow config and return the [action](#actions) as JSON.                                                                 |
+| `DELETE /api/v1/workflow/apply/{branch}` | Delete the experiment mapped to the branch, and on request the configs stored for it. Clients remove the injects directory after it. |
 
-Send the file as the body with `Content-Type: application/x-yaml` or `application/json`, plus an [auth token](https://phenix.sceptre.dev/latest/api/#authentication) when authentication is enabled.
+For a POST, send the file as the body with `Content-Type: application/x-yaml` or `application/json`. DELETE takes no body. Add an [auth token](https://phenix.sceptre.dev/latest/api/#authentication) to each request when authentication is enabled.
 
 The server fills in `${BRANCH_NAME}` with the branch of the URL and keeps every other placeholder as written. A client fills in the other placeholders before it sends a file, or sends [variables](#variables) with it.
 
@@ -12472,12 +12535,15 @@ curl -sS --fail-with-body -X POST -F 'config=@phenix.yml;type=application/x-yaml
 
 A config's `kind` and `metadata.name` can use no placeholder but `${BRANCH_NAME}` and the variables that the request sends.
 
-| Query parameter     | Endpoint            | Description                                                                                                          |
-| ------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `dryRun=true`       | both                | Run every check and change nothing.                                                                                  |
-| `pending=<ref>`     | apply, dry run only | A config you'll store before the real apply. `<ref>` is the `pending` value its config dry run returned. Repeatable. |
-| `expect=<action>`   | apply               | Return 409 and change nothing when the server plans another action.                                                  |
-| `tag=<key>=<value>` | apply               | A tag to store on the experiment. Repeatable.                                                                        |
+| Query parameter     | Endpoint            | Description                                                                                                                              |
+| ------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `dryRun=true`       | all                 | Run every check and change nothing.                                                                                                      |
+| `pending=<ref>`     | apply, dry run only | A config you'll store before the real apply. `<ref>` is the `pending` value its config dry run returned. Repeatable.                     |
+| `expect=<action>`   | apply               | Return 409 and change nothing when the server plans another action.                                                                      |
+| `tag=<key>=<value>` | apply               | A tag to store on the experiment. Repeatable.                                                                                            |
+| `force=true`        | delete              | Stop a running experiment before the delete. Without it, a running experiment gets 409.                                                  |
+| `configs=true`      | delete              | Also delete the [configs stored for the branch](#delete-the-stored-configs).                                                             |
+| `injects=<dir>`     | delete              | The absolute path of the injects directory that you remove after the delete. The default is `<base-dir.injects>/<branch>` of the server. |
 
 To [set fields](https://phenix.sceptre.dev/latest/configuration/#setting-fields), add a `sets` part to the multipart body: a JSON array such as `["spec.auto.restart=false"]`. The server sets them after it fills in the variables and before it validates the config. They go in the body, not the URL, because a value can be a secret.
 
@@ -12507,6 +12573,14 @@ The apply returns its plan:
 {"action":"createAndStart","experiment":"helloworld","reason":"","dryRun":false}
 ```
 
+The delete returns what it did. `experiment` is empty when no experiment is mapped to the branch, and `injectsUsedBy` names the other experiments with an injection from `injectsDir` or its leftovers. `injectsUsedByHidden` is true when that list leaves out experiments that your role can't list. Keep the directory and the leftovers when the list isn't empty or `injectsUsedByHidden` is true. With `configs=true`, `configs` names the configs that it deleted, and `configsKept` those that other experiments use, with the experiments in `usedBy`. `warnings` holds the warnings of the stop, such as VMs that minimega could not kill:
+
+```json
+{"branch":"helloworld","dryRun":false,"experiment":"helloworld","stopped":true,"configs":["Topology/helloworld"],"configsKept":[],"injectsDir":"/phenix/injects/helloworld","injectsUsedBy":[],"injectsUsedByHidden":false,"warnings":[]}
+```
+
+It returns 409 and changes nothing when more than one experiment is mapped to the branch, or when the experiment runs and `force` isn't set. The request needs the `workflow:delete` permission, and `experiments:delete` for the mapped experiment. With `force`, a running experiment also needs `experiments/stop:update`. With `configs=true`, it also needs `configs:delete` for each config stored for the branch. A dry run needs the same permissions.
+
 On the phēnix host, the unix socket needs no authentication:
 
 ```bash
@@ -12521,34 +12595,45 @@ With Docker Compose, run the command inside the `phenix` container, where the so
 ```bash
 docker exec phenix phenix workflow apply helloworld -n
 docker exec phenix phenix workflow apply /phenix/topologies/helloworld -f
+docker exec phenix phenix workflow delete helloworld -f
 ```
 
 Keep topology directories under `/phenix` (the same path in the container) and pass an absolute path or a bare name. To change a [setting](#settings), set its environment variable in the `phenix` service and recreate the container.
 
 ## Settings
 
-Two [settings](https://phenix.sceptre.dev/latest/settings/#settings-reference) apply; use absolute paths for both. `base-dir.injects` (default `<base-dir.phenix>/injects`) is where injects go, and the server's value wins unless you give `--base-dir.injects`. `base-dir.topologies` (default `<base-dir.phenix>/topologies`) is where a `NAME` is looked up.
+Two [settings](https://phenix.sceptre.dev/latest/settings/#settings-reference) apply; use absolute paths for both. `base-dir.injects` (default `<base-dir.phenix>/injects`) is where injects go and where `phenix workflow delete` removes them, and the server's value wins unless you give `--base-dir.injects`. `base-dir.topologies` (default `<base-dir.phenix>/topologies`) is where a `NAME` is looked up.
 
 ## Limitations
 
-- There's no web UI for workflow apply. A CI job on another machine can call the REST API, but must get the injects onto the phēnix host itself.
+- There's no web UI for workflow apply or workflow delete. A CI job on another machine can call the REST API, but must get the injects onto the phēnix host itself.
 - Of the REST API, only the two workflow endpoints take [variables](#api). `POST /api/v1/configs`, `PUT /api/v1/configs/{kind}/{name}` and the web UI don't.
 - An apply dry run can reveal whether a file exists on the server; grant `workflow:create` only to trusted roles.
+- A delete dry run can reveal which directories other experiments inject files from, and whether a config is stored for a branch name; grant `workflow:delete` only to trusted roles.
+- `phenix workflow delete` finds the other users of an injects directory only through the absolute `src` paths of the injections in the experiments' topologies. It doesn't find a file that an app or a script reads from the directory.
+- `phenix workflow delete --configs` checks only which experiments use a config. It doesn't check if another stored topology or scenario names it.
+- When a topology includes a [file](#included-topology-files) that includes a stored topology, `--configs` reads the file as it is now, with the default of each variable, and skips a file that it can't read. It can delete a topology that another experiment got through a different value, an older file or a skipped file. That experiment keeps its nodes, but an apply that updates it needs the topology again if the file still names it.
+- Any role that can create or update a topology, scenario or image config can mark it with any branch name. `--configs` for that branch name then deletes the config if no experiment uses it. If the role that deletes doesn't have `configs:delete` for the config, the request gets a 403 and deletes nothing, and the audit log names the config. Use `-n` to see the configs first.
+- A copy of a config, such as one made with `phenix config get`, keeps the `phenix.workflow/branch` annotation, so `--configs` deletes the copy too. To prevent that, remove the annotation from the file before you first store the copy, or from the stored copy with `phenix config edit`.
+- Don't run `phenix workflow apply` and `phenix workflow delete` for the same branch name at the same time. The delete removes the injects directory and the staging copies that the apply is writing.
 
 ## Troubleshooting
 
 - **Permission denied.** Your user may not have write access to the socket or the injects directory. Run as the user that runs `phenix ui` (usually root), or start `phenix ui` with `--unix-socket-gid` set to your group.
 - **The server doesn't answer.** Check that `phenix ui` is running on the `--unix-socket` path (`/tmp/phenix.sock` by default).
-- **The server doesn't support workflow dry runs or workflow variables.** Upgrade the server.
+- **The server doesn't support workflow dry runs, workflow variables or workflow delete.** Upgrade the server.
 - **A variable is not set.** A file has a `${NAME}` placeholder with no value and no default. The error records name the variable, the file and the line. Set it with `-e NAME=value` or in an env file, write `${NAME:default}`, or write `$${NAME}` to keep the text `${NAME}`. Nothing changed.
 - **A variable from the shell is not used.** `sudo` and `docker exec` don't pass your shell environment, an env file overrides the shell, and a variable whose name starts with `PHENIX_` needs `-e NAME`. Run `phenix workflow render` to see the values.
 - **The run asks for `-f`.** The plan would restart a running experiment. Nothing changed; run it again with `-f`.
 - **The plan changed (409).** The experiment was started or stopped between the `plan` and `apply` steps. Run it again.
 - **The injects destination is refused.** It overlaps a topology directory, or the server reports a relative `base-dir.injects`. Check `base-dir.injects` and `-b`.
 - **A run stopped partway.** The injects and stored configs stay in place, and the error says what changed. Fix the cause and run it again. Only a run that stops in `apply` can have changed the experiment.
-- **Hidden `.<name>.tmp-*` or `.<name>.old-*` entries in `<base-dir.injects>`.** An interrupted run left them. Remove them when no other run is active.
+- **Hidden `.<name>.tmp-*` or `.<name>.old-*` entries in `<base-dir.injects>`.** An interrupted run left them. Remove them when no other run is active. `phenix workflow delete <name>` also removes them, but it deletes the mapped experiment and the injects directory too.
+- **The delete asks for `-f`.** The experiment mapped to the branch name runs. Nothing changed; run it again with `-f` to stop and delete it.
+- **The delete kept the injects directory.** Another experiment injects a file from it or from a leftover, or injects a directory that holds it, and the warning names it. Delete that experiment or change its injections, then run `phenix workflow delete` again.
+- **The delete kept a config.** Without `--configs`, it keeps them all. With it, the warning names the experiments that use the config. A config without the [mark](#delete-the-stored-configs) of the branch name also stays.
 - **No `commit` tag.** Git refuses a repository another user owns (common under `docker exec`). Add the directory to git's `safe.directory`.
-- **No output.** `--log.level` at `warn` or higher hides the plan and result; rely on the exit status.
+- **No output.** `--log.level` at `warn` or higher hides the plan and result of `phenix workflow apply`; rely on the exit status. The `would ...` lines of `phenix workflow delete -n` always go to standard output.
 
 ## See Also
 
@@ -15175,7 +15260,7 @@ phenix [flags]
 
 ```text
       --base-dir.builder-templates string   directory of the Builder template files phenix ui reads at start (default: <base-dir.phenix>/builder/templates)
-      --base-dir.injects string             base directory for staged workflow injects (default: <base-dir.phenix>/injects; workflow apply uses the server's value unless this flag is given)
+      --base-dir.injects string             base directory for staged workflow injects (default: <base-dir.phenix>/injects; workflow apply and workflow delete use the server's value unless this flag is given)
       --base-dir.minimega string            base minimega directory (default "/tmp/minimega")
       --base-dir.phenix string              base phenix directory (default "/phenix")
       --base-dir.topologies string          base directory for topology directories (default: <base-dir.phenix>/topologies)
@@ -15752,8 +15837,9 @@ Create or update configurations from files
   because their files do not hold the password hash and the tokens.
 
   A comparison looks at the apiVersion, kind, name, annotations and spec. It
-  ignores the fields that phenix sets: created, updated, revision, status and
-  the experiment name. "phenix config diff" shows the differences. phenix
+  ignores the fields that phenix sets: created, updated, revision, status, the
+  experiment name, and the phenix.workflow/branch annotation of a Topology,
+  Scenario or Image. "phenix config diff" shows the differences. phenix
   adds values to an experiment configuration when it stores it. Thus, apply
   an experiment file that "phenix config get" wrote, or the file is always
   different.
@@ -15975,7 +16061,8 @@ Show how configuration files differ from the stored configurations
 
   The diff shows the apiVersion, kind, name, annotations and spec, as YAML
   with sorted keys. It ignores the fields that phenix sets: created, updated,
-  revision, status and the experiment name. A configuration that config diff
+  revision, status, the experiment name, and the phenix.workflow/branch
+  annotation of a Topology, Scenario or Image. A configuration that config diff
   shows as the same is one that config apply does not change.
 
   The command exits with 0 when no configuration differs, 1 when one or more
@@ -20402,8 +20489,8 @@ Workflow management
 Workflow management
 
   Deploy topology directories through the running phenix server over its
-  unix socket (--unix-socket), and print their configs with the variables
-  filled in.
+  unix socket (--unix-socket), print their configs with the variables
+  filled in, and delete what a deploy made.
 ```
 
 ```text
@@ -20591,6 +20678,92 @@ docker exec phenix phenix workflow apply /phenix/topologies/helloworld -f
       --name string              same as -b/--branch-name
       --restart                  the same as --set spec.auto.restart=<bool>
   -s, --set stringArray          change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
+```
+
+## phenix workflow delete
+
+Delete what workflow apply deployed for a branch name
+
+### Synopsis
+
+```text
+Delete what workflow apply deployed for a branch name
+
+  NAME is the branch name of the deployment, not a directory. delete
+  removes:
+
+    the experiment mapped to NAME, through the phenix server
+    <base-dir.injects>/NAME, the injects directory
+    .NAME.tmp-* and .NAME.old-*, the staging copies of workflow apply,
+      such as the leftovers of an interrupted apply
+
+  Do not run delete and workflow apply for the same NAME at the same time.
+  delete removes the injects directory and the staging copies that apply
+  writes.
+
+  delete keeps the stored configs unless you give --configs. That flag
+  also removes the Topology, Scenario and Image configs that workflow apply
+  stored for NAME, through the phenix server. A config that another
+  experiment uses stays, with a warning that names those experiments. A
+  config that an older phenix stored has no record of NAME. Use phenix
+  config delete for it.
+
+  delete does not stop a running experiment unless you give -f. When the
+  experiment runs and -f is not given, or when more than one experiment is
+  mapped to NAME, delete removes nothing and exits with an error.
+
+  delete keeps the injects directory and the staging copies when the
+  topology of another experiment has an injection whose absolute source
+  path is in one of them, or is a directory that holds one. It logs a
+  warning that names those experiments. Relative source paths are not
+  checked.
+
+  The injects directory is in --base-dir.injects when it is given on the
+  command line, else in the base-dir.injects of the server, else in the
+  local setting. When nothing exists for NAME, delete logs that there is
+  nothing to delete and exits 0, so you can run it again.
+
+  -n writes one "would ..." line for each item that delete would stop,
+  delete or keep, and changes nothing. Progress is logged at the info
+  level, and a kept injects directory at the warn level.
+```
+
+```text
+phenix workflow delete <NAME> [flags]
+```
+
+### Examples
+
+```text
+# Delete the experiment and the injects of the branch name helloworld
+phenix workflow delete helloworld
+
+# Show what delete would remove; change nothing
+phenix workflow delete helloworld -n
+
+# Stop the running experiment, then delete it
+phenix workflow delete helloworld -f
+
+# Also delete the configs that workflow apply stored for helloworld
+phenix workflow delete helloworld --configs
+
+# Use a non-default socket
+phenix --unix-socket /run/phenix.sock workflow delete helloworld
+
+# Delete the injects in another injects directory
+phenix --base-dir.injects /srv/injects workflow delete helloworld
+
+# Compose deployment; the socket is inside the container
+docker exec phenix phenix workflow delete helloworld -f
+```
+
+### Options
+
+```text
+      --configs   also delete the configs that workflow apply stored for the branch name
+  -n, --dry-run   show what the command would remove, and change nothing
+  -f, --force     stop a running experiment before the delete
+  -h, --help      help for delete
 ```
 
 ## phenix workflow render

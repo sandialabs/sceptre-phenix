@@ -3595,7 +3595,7 @@ check; unset the variable to use the file's value.</p>
 <td style="text-align: left;"><code>--base-dir.injects</code></td>
 <td style="text-align: left;"><code>string</code></td>
 <td style="text-align: left;"><code>&lt;base-dir.phenix&gt;/injects</code></td>
-<td style="text-align: left;">Directory that <code>phenix workflow apply</code> stages topology injects into. The <code>phenix ui</code> server reports its value to the CLI, and the flag on the <code>phenix workflow apply</code> command line overrides it. See <a href="../workflow/">Workflow</a>.</td>
+<td style="text-align: left;">Directory that <code>phenix workflow apply</code> stages topology injects into, and that <code>phenix workflow delete</code> removes them from. The <code>phenix ui</code> server reports its value to the CLI, and the flag on the command line overrides it. See <a href="../workflow/">Workflow</a>.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>--base-dir.minimega</code></td>
@@ -3860,7 +3860,7 @@ and errors. Set <code>--color</code>, the <code>color</code> setting or <code>PH
 <td style="text-align: left;"><code>base-dir.injects</code></td>
 <td style="text-align: left;"><code>PHENIX_BASE_DIR_INJECTS</code></td>
 <td style="text-align: left;"><code>&lt;base-dir.phenix&gt;/injects</code></td>
-<td style="text-align: left;">Directory that <code>phenix workflow apply</code> stages a topology directory's <code>phenix-injects/</code> into, as <code>&lt;base-dir.injects&gt;/&lt;name&gt;</code>. The phēnix server's value is used unless <code>--base-dir.injects</code> is given; see <a href="../workflow/#settings">Workflow</a>. Use an absolute path. <strong>(Restart Required)</strong></td>
+<td style="text-align: left;">Directory that <code>phenix workflow apply</code> stages a topology directory's <code>phenix-injects/</code> into, as <code>&lt;base-dir.injects&gt;/&lt;name&gt;</code>, and that <code>phenix workflow delete</code> removes it from. The phēnix server's value is used unless <code>--base-dir.injects</code> is given; see <a href="../workflow/#settings">Workflow</a>. Use an absolute path. <strong>(Restart Required)</strong></td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>base-dir.topologies</code></td>
