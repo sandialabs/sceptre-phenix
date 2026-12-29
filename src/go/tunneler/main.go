@@ -122,7 +122,11 @@ var serveCmd = &cobra.Command{ //nolint:gochecknoglobals // cobra command
 		} else if username != "" {
 			fmt.Printf("Password for %s: ", username) //nolint:forbidigo // CLI output
 
-			prev, err := term.MakeRaw(0)
+			// On Windows, file descriptor 0 is not the console, and a write to
+			// standard input fails.
+			stdin := int(os.Stdin.Fd())
+
+			prev, err := term.MakeRaw(stdin)
 			if err != nil {
 				return fmt.Errorf(
 					"unable to put terminal into raw mode for hiding password: %w",
@@ -130,15 +134,20 @@ var serveCmd = &cobra.Command{ //nolint:gochecknoglobals // cobra command
 				)
 			}
 
-			terminal := term.NewTerminal(os.Stdin, "")
+			terminal := term.NewTerminal(struct {
+				io.Reader
+				io.Writer
+			}{os.Stdin, os.Stdout}, "")
 
 			passwd, err := terminal.ReadPassword("")
+			restoreErr := term.Restore(stdin, prev)
+
 			if err != nil {
 				return fmt.Errorf("unable to read password entered by user: %w", err)
 			}
 
-			if err := term.Restore(0, prev); err != nil {
-				return fmt.Errorf("unable to restore terminal mode to previous state: %w", err)
+			if restoreErr != nil {
+				return fmt.Errorf("unable to restore terminal mode to previous state: %w", restoreErr)
 			}
 
 			var (

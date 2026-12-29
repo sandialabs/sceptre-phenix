@@ -101,6 +101,41 @@ func TestProgramForwardsTraffic(t *testing.T) {
 	}
 }
 
+// serve reads the password from the terminal and logs in with it. Backspace
+// removes the whole é, which is two bytes.
+func TestProgramLogsInWithPassword(t *testing.T) {
+	const want = "jdoe:secret"
+
+	logins := make(chan string, 1)
+
+	// refuses the login, so that serve ends
+	phenix := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, password, _ := r.BasicAuth()
+		logins <- user + ":" + password
+
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(phenix.Close)
+
+	serve := exec.CommandContext(t.Context(), tunnelerProgram(t), "serve", phenix.URL, "--username", "jdoe")
+	serve.Stdin = typeInTerminal(t, "secreté\b\r")
+	serve.WaitDelay = time.Second
+
+	stop := time.AfterFunc(30*time.Second, func() { _ = serve.Process.Kill() })
+	defer stop.Stop()
+
+	out, err := serve.CombinedOutput()
+
+	select {
+	case got := <-logins:
+		if got != want {
+			t.Errorf("serve logged in as %q, want %q", got, want)
+		}
+	default:
+		t.Errorf("serve ended without a login: %v\n%s", err, out)
+	}
+}
+
 // tunnelerProgram gives the path of the program that programEnv names, or of a new build.
 func tunnelerProgram(t *testing.T) string {
 	t.Helper()
