@@ -404,7 +404,7 @@ func (s Scorch) stopFilebeat(ctx context.Context, cmd *exec.Cmd, port int) {
 
 				return
 			}
-			resp, err := http.DefaultClient.Do(req) //nolint:gosec // G704 asks the local Filebeat that scorch started
+			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				plog.Error(
 					plog.TypePhenixApp,

@@ -328,7 +328,7 @@ func (e doctorEnv) boltFreePages(path string, size int64) (uint64, uint64, strin
 		pageSize = uint64(first.pageSize)
 	}
 
-	next, err := e.readAt(path, int64(min(pageSize, math.MaxInt64)), boltPageHeader+boltMetaSize) //nolint:gosec // G115 bounded
+	next, err := e.readAt(path, int64(min(pageSize, math.MaxInt64)), boltPageHeader+boltMetaSize)
 	if err != nil {
 		return 0, 0, err.Error()
 	}

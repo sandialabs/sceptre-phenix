@@ -138,7 +138,7 @@ func (e *entry) get(ctx context.Context) map[string][]Result {
 
 		e.inflight, e.started = done, time.Now()
 
-		go e.run(done)
+		go e.run(done) //nolint:gosec // G118 outlives the request
 	}
 
 	started := e.started

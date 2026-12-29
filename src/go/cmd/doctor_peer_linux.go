@@ -42,7 +42,7 @@ func socketPeer(ctx context.Context, path string, timeout time.Duration) (int, e
 	)
 
 	if err := raw.Control(func(fd uintptr) {
-		cred, credErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) //nolint:gosec // G115 a descriptor fits an int
+		cred, credErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
 	}); err != nil {
 		return 0, fmt.Errorf("reading the socket of %s: %w", path, err)
 	}

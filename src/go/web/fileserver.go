@@ -418,7 +418,7 @@ func loginFileServerUser(r *http.Request, req *LoginRequest) (string, error) {
 	method := http.MethodGet
 
 	if req != nil {
-		data, err := json.Marshal(req)
+		data, err := json.Marshal(req) //nolint:gosec // G117 the login request carries the password
 		if err != nil {
 			return "", fmt.Errorf("building login request: %w", err)
 		}
@@ -458,7 +458,7 @@ func loginFileServerUser(r *http.Request, req *LoginRequest) (string, error) {
 
 // setFileServerTokenCookie stores the phenix auth token for browser form requests.
 func setFileServerTokenCookie(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124 phenix can serve plain HTTP
 		Name:     fileServerTokenCookie,
 		Value:    encodeFileServerTokenCookie(token),
 		Path:     "/",
@@ -484,7 +484,7 @@ func decodeFileServerTokenCookie(value string) (string, error) {
 
 // clearFileServerTokenCookie expires the fileserver auth cookie.
 func clearFileServerTokenCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124 phenix can serve plain HTTP
 		Name:     fileServerTokenCookie,
 		Value:    "",
 		Path:     "/",
@@ -547,7 +547,7 @@ func uploadExperimentFiles(authEnabled bool) http.HandlerFunc {
 		}
 
 		dir := exp.FilesDir()
-		if err := os.MkdirAll(dir, 0o750); err != nil { //nolint:gosec // G703 the experiment's own files directory
+		if err := os.MkdirAll(dir, 0o750); err != nil {
 			failed(uploaded, "creating experiment files directory", err)
 
 			return

@@ -141,7 +141,7 @@ func applyServerOptions(socket string) error {
 		return fmt.Errorf("creating server options request: %w", err)
 	}
 
-	resp, err := serverOptionsClient(socket).Do(req) //nolint:gosec // G704 the phenix ui socket the user configured
+	resp, err := serverOptionsClient(socket).Do(req)
 	if err != nil {
 		return nil
 	}

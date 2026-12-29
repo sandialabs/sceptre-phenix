@@ -1066,7 +1066,7 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	rep.stopMarking()
 
 	if background {
-		go finishStart(ctx, exp, o.dryrun, steps, o.errChan, rep)
+		go finishStart(ctx, exp, o.dryrun, steps, o.errChan, rep) //nolint:gosec // G118 outlives the request
 	}
 
 	for _, hook := range hooks["start"] {

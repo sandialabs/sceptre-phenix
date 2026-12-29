@@ -158,6 +158,7 @@ BoltDB also doesn't shrink the store file when phēnix deletes data. To compact
 a store with many free pages:
 
 1. Stop `phenix ui` and copy the store file to a backup.
+
 2. Compact it with the bbolt tool:
 
     ```bash

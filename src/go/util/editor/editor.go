@@ -46,7 +46,7 @@ func EditData(data []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	defer func() { _ = os.Remove(file.Name()) }() //nolint:gosec // G703 the temporary file it created
+	defer func() { _ = os.Remove(file.Name()) }()
 
 	if _, err := io.Copy(file, bytes.NewReader(data)); err != nil {
 		return nil, err
@@ -62,7 +62,7 @@ func EditData(data []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	bytes, err := os.ReadFile(file.Name()) //nolint:gosec // G703 the temporary file it created
+	bytes, err := os.ReadFile(file.Name())
 	if err != nil {
 		return nil, err
 	}

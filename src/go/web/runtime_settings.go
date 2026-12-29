@@ -206,7 +206,7 @@ func writeJSON(w http.ResponseWriter, body any) error {
 	}
 
 	w.Header().Set("Content-Type", mimeJSON)
-	_, _ = w.Write(data) //nolint:gosec // G705 JSON, not HTML
+	_, _ = w.Write(data)
 
 	return nil
 }

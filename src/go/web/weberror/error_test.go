@@ -331,13 +331,13 @@ func TestUpgradeError(t *testing.T) {
 
 	got := map[string]string{
 		"Content-Type":          rec.Header().Get("Content-Type"),
-		"Sec-Websocket-Version": rec.Header().Get("Sec-Websocket-Version"),
+		"Sec-WebSocket-Version": rec.Header().Get("Sec-WebSocket-Version"),
 		"code":                  string(body.Code),
 		"message has reason":    strconv.FormatBool(strings.Contains(body.Message, "websocket")),
 	}
 	want := map[string]string{
 		"Content-Type":          "application/json",
-		"Sec-Websocket-Version": "13",
+		"Sec-WebSocket-Version": "13",
 		"code":                  string(CodeInvalidRequest),
 		"message has reason":    "true",
 	}

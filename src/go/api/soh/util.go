@@ -1795,7 +1795,7 @@ func runValidator(ctx context.Context, script, input, label string) error {
 	if err != nil {
 		return fmt.Errorf("unable to create %s validator script", label)
 	}
-	defer func() { _ = os.Remove(f.Name()) }() //nolint:gosec // G703 the temporary file it created
+	defer func() { _ = os.Remove(f.Name()) }()
 
 	if _, err := f.WriteString(script); err != nil {
 		_ = f.Close()
@@ -1808,7 +1808,7 @@ func runValidator(ctx context.Context, script, input, label string) error {
 		return fmt.Errorf("bash command is not available for %s validation", label)
 	}
 
-	cmd := exec.CommandContext(ctx, bash, f.Name()) //nolint:gosec // G702 runs the script it wrote with bash
+	cmd := exec.CommandContext(ctx, bash, f.Name())
 	cmd.Stdin = strings.NewReader(input)
 
 	if err := cmd.Run(); err != nil {

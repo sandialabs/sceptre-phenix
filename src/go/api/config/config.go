@@ -207,7 +207,7 @@ func Init() error {
 		case ".yaml", ".yml":
 			var err error
 
-			body, err = os.ReadFile(path)
+			body, err = os.ReadFile(path) //nolint:gosec // G122 the server's own configs folder
 			if err != nil {
 				return fmt.Errorf("reading %s: %w", path, err)
 			}
@@ -218,7 +218,7 @@ func Init() error {
 		case ".json":
 			var err error
 
-			body, err = os.ReadFile(path)
+			body, err = os.ReadFile(path) //nolint:gosec // G122 the server's own configs folder
 			if err != nil {
 				return fmt.Errorf("reading %s: %w", path, err)
 			}

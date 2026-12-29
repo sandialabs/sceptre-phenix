@@ -88,7 +88,9 @@ The Go example demonstrates how to use the core `phenix` packages without extern
 Let's modify the Go app to add a new log message.
 
 1. Open `examples/go/main.go`.
+
 2. Find the `running` case in the `executeStage` function.
+
 3. Add a new log line:
 
     ```go

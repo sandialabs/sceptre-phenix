@@ -253,7 +253,7 @@ func (cw *compressWriter) write(b []byte) (int, error) {
 		return cw.zw.Write(b)
 	}
 
-	return cw.ResponseWriter.Write(b)
+	return cw.ResponseWriter.Write(b) //nolint:gosec // G705 the handler's own body
 }
 
 func bodyAllowed(code int) bool {

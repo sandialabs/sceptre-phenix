@@ -125,7 +125,7 @@ func missingJSONFields(schema *openapi3.Schema, model reflect.Type) []string {
 	for index := range model.NumField() {
 		field := model.Field(index)
 
-		jsonName := strings.Split(field.Tag.Get("json"), ",")[0]
+		jsonName, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if jsonName == "" {
 			jsonName = field.Name
 		}

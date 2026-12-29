@@ -49,7 +49,7 @@ func GetLoggingSettings() LoggingSettings {
 
 // clampInt32 returns n, or the nearest int32 to n.
 func clampInt32(n int) int32 {
-	return int32(max(min(n, math.MaxInt32), math.MinInt32)) //nolint:gosec // clamped to the int32 range
+	return int32(max(min(n, math.MaxInt32), math.MinInt32))
 }
 
 // logLimitChange is a log file limit that UpdateAllSettings changes.

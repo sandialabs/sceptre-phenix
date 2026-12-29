@@ -3,6 +3,7 @@
 # directory, so paths below are relative to examples/go.
 # See the root prek.toml for general notes on this repository's prek setup.
 
+update.cooldown_days = 30
 default_language_version.golang = "1.24"
 # See the root prek.toml: without this, each hook also runs at the commit-msg stage.
 default_stages = ["pre-commit"]
@@ -17,13 +18,13 @@ lint = 2
 [[repos]]
 repo = "https://github.com/golangci/golangci-lint"
 # NOTE: keep in sync with the golangci-lint version pinned in src/go/prek.toml.
-# See that file for why `language_version = "1.25"` is pinned below.
-rev = "v2.10.1"
+# See that file for why `language_version = "1.26"` is pinned below.
+rev = "v2.15.0"
 
 [[repos.hooks]]
 id = "golangci-lint-fmt"
 args = ["-c", "../../src/go/.golangci.yml"]
-language_version = "1.25"
+language_version = "1.26"
 priority = "format"
 
 [[repos.hooks]]
@@ -31,5 +32,5 @@ id = "golangci-lint-full"
 # --allow-parallel-runners avoids lock contention with the concurrently
 # running src/go nested project's own golangci-lint-full invocation.
 args = ["-c", "../../src/go/.golangci.yml", "--fix", "--allow-parallel-runners"]
-language_version = "1.25"
+language_version = "1.26"
 priority = "lint"

@@ -177,7 +177,7 @@ func serverChecks(
 	c := client(socket, timeout)
 	defer c.CloseIdleConnections()
 
-	resp, err := c.Do(req) //nolint:gosec // G704 the phenix server the user configured
+	resp, err := c.Do(req)
 	if err != nil {
 		return []doctorCheck{serverDialCheck(socket, timeout, lstat, err)}, false
 	}

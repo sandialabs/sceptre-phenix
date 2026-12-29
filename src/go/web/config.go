@@ -906,7 +906,7 @@ func configMediaType(r *http.Request, action string) (string, error) {
 // request. A body that is not a valid multipart form, or that has no
 // fileupload file, is a 400. A failure to store the upload is a 500.
 func uploadedConfigFile(r *http.Request) (multipart.File, *multipart.FileHeader, error) {
-	err := r.ParseMultipartForm(MaxUploadSize)
+	err := r.ParseMultipartForm(MaxUploadSize) //nolint:gosec // G120 the rest of a larger file goes to disk
 	if err == nil {
 		file, handler, ferr := r.FormFile("fileupload")
 		if ferr == nil {

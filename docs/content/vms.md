@@ -1041,6 +1041,7 @@ shows each VM's host and IP address, and lets you edit the following:
     `phenix/startup-autotunnel` annotation opens when the experiment starts.
     To change them, edit the annotation. The `Select visible columns` button
     shows or hides the columns of the table.
+
 1. From a running experiment, click on the VM name and then `Redeploy` in
 `More actions` on its details card. You are able to edit the following:
     * CPUs

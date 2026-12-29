@@ -45,7 +45,7 @@ func useExperiments(t *testing.T, exps ...*types.Experiment) {
 		return nil
 	}).AnyTimes()
 	m.EXPECT().List(gomock.Any()).DoAndReturn(func(...string) (store.Configs, error) {
-		var list store.Configs
+		list := make(store.Configs, 0, len(configs))
 		for _, name := range slices.Sorted(maps.Keys(configs)) {
 			list = append(list, configs[name])
 		}

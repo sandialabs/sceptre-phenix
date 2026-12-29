@@ -482,7 +482,7 @@ func builderWriteJSON(w http.ResponseWriter, status int, etag string, payload an
 	w.Header().Set("Content-Type", mimeJSON)
 	w.WriteHeader(status)
 
-	_, _ = w.Write(body) //nolint:gosec // XSS via taint analysis
+	_, _ = w.Write(body)
 
 	return nil
 }

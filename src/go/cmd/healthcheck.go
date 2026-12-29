@@ -155,7 +155,7 @@ func runHealthcheck(cmd *cobra.Command, target string, timeout time.Duration, ou
 		},
 	}
 
-	resp, err := client.Do(req) //nolint:gosec // G704 the user names the target
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errUnhealthy, err)
 	}
@@ -186,12 +186,12 @@ func runHealthcheck(cmd *cobra.Command, target string, timeout time.Duration, ou
 func printHealth(out io.Writer, code int, body []byte) {
 	var resp health.Response
 	if err := json.Unmarshal(body, &resp); err != nil || resp.Status == "" {
-		_, _ = fmt.Fprintf(out, "unknown (%d)\n", code) //nolint:gosec // G705 prints to the terminal
+		_, _ = fmt.Fprintf(out, "unknown (%d)\n", code)
 
 		return
 	}
 
-	_, _ = fmt.Fprintf(out, "%s (%d)\n", resp.Status, code) //nolint:gosec // G705 prints to the terminal
+	_, _ = fmt.Fprintf(out, "%s (%d)\n", resp.Status, code)
 
 	keys := make([]string, 0, len(resp.Checks))
 	for key := range resp.Checks {

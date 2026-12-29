@@ -367,7 +367,7 @@ func variablesBody(text []byte, contentType string, vars map[string]string, sets
 func (c *workflowClient) do(req *http.Request) (int, []byte, error) {
 	plog.Debug(plog.TypeSystem, "phenix server request", "method", req.Method, "url", req.URL.String(), "bytes", req.ContentLength)
 
-	resp, err := c.http.Do(req) //nolint:gosec // G704 the phenix server the user configured
+	resp, err := c.http.Do(req)
 	if err != nil {
 		if req.Context().Err() != nil {
 			return 0, nil, endedRequestError(req, err)
