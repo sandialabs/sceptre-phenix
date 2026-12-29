@@ -1131,17 +1131,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#advanced" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Advanced
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1634,34 +1623,6 @@
     
   
     Layers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../details/icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
   
 
     
@@ -3394,17 +3355,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#advanced" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Advanced
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3436,35 +3386,29 @@
 
 
 <h1 id="the-editor">The Editor<a class="headerlink" href="#the-editor" title="Permanent link">¶</a></h1>
-<p>The editor is where you draw and change a diagram. Builder saves each change
-and checks the diagram as you work. The editor has five areas: the header,
-the toolbar, <code>Nodes &amp; Objects</code> on the left, the canvas, and the Inspector on
-the right.</p>
+<p>The editor is where you draw and change a diagram. It has five areas: the
+header, the toolbar, <code>Nodes &amp; Objects</code> on the left, the canvas, and the
+Inspector on the right.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/overview-editor-areas.png" data-desc-position="bottom"><img alt="The editor with the Riverside Water diagram, with a labeled box around each area: Header, Toolbar, Nodes &amp; Objects, Canvas and Inspector." src="../../images/builder/overview-editor-areas.png"></a></p>
 <h2 id="header">Header<a class="headerlink" href="#header" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/editor-header.png" data-desc-position="bottom"><img alt="The editor header: Drafts, the name Riverside Water with its pencil, the resource totals, the counts, No issues, and the view buttons." src="../../images/builder/editor-header.png"></a></p>
-<p>The header has <code>Drafts</code> (back to the drafts page), the diagram name, the
-vCPU and memory <a href="../details/editor/#resource-totals">totals</a> of the devices
-that phēnix starts, and a count of each kind of item. Click a count to
-<a href="../details/editor/#selecting-by-kind">select everything of that kind</a>. Then
-come the checks button and the view buttons.</p>
+<p>Beside the diagram name, the header shows the vCPU and memory
+<a href="../details/editor/#resource-totals">totals</a> of the devices that phēnix
+starts, and a count of each kind of item. Click a count to
+<a href="../details/editor/#selecting-by-kind">select everything of that kind</a>.</p>
 <p>To rename the diagram:</p>
 <ol>
-<li>Click <code>Edit diagram name</code> (the pencil). A field replaces the name.</li>
+<li>Click <code>Edit diagram name</code> (the pencil).</li>
 <li>Type the new name.</li>
 <li>Press <kbd>Enter</kbd>.</li>
 </ol>
-<p>The diagram name isn't the topology name. You pick that when you
-<a href="../publishing/">publish</a>.</p>
+<p>The diagram name isn't the topology name, which you pick in the
+<a href="../publishing/">Publish dialog</a>.</p>
 <h2 id="toolbar">Toolbar<a class="headerlink" href="#toolbar" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/editor-toolbar.png" data-desc-position="bottom"><img alt="The editor toolbar from Undo to Draft History, with the layout menu set to ELK layered and the save state All changes saved." src="../../images/builder/editor-toolbar.png"></a></p>
-<p>Most toolbar buttons do what their names say. <code>Ungroup</code> removes a selected
-group but keeps its nodes, and <code>Auto-group</code> groups nodes by network or by
-name. <code>Upload</code> opens a diagram file as a new draft. <code>Exp</code> opens the
-experiment you published, while it exists, and <code>Draft History</code> restores an
-earlier snapshot of the draft.</p>
-<p>The save state comes last, for example <code>All changes saved</code>. If a save fails,
-<code>Retry saving</code> shows up next to it (see <a href="../drafts/">Drafts</a>).</p>
+<p><code>Exp</code> opens the experiment that this diagram published, and shows only
+while that experiment exists. The <a href="../drafts/#how-drafts-save">save state</a>
+comes last.</p>
 <h2 id="canvas">Canvas<a class="headerlink" href="#canvas" title="Permanent link">¶</a></h2>
 <ul>
 <li>Click a node or a connection to select it. <kbd>Shift</kbd>+click adds a
@@ -3472,64 +3416,54 @@ earlier snapshot of the draft.</p>
   selection.</li>
 <li>Drag a node to move it, or drag an empty spot to pan.</li>
 <li>Zoom with the mouse wheel or the zoom buttons at the bottom left.</li>
-<li>To connect a device to a switch, drag from the device's connection point
-  to the switch (see <a href="../diagrams/">Diagrams</a>).</li>
+<li>To <a href="../diagrams/#connect-an-interface">connect a device to a switch</a>, drag
+  from the device's connection point to the switch.</li>
 </ul>
 <p>Hover over a device or a switch to see its
 <a href="../details/editor/#info-tooltips">info tooltip</a>. <code>Reset view</code> in the header
 resets the zoom, the minimap and the side columns, and doesn't change the
-diagram (see <a href="../details/editor/#canvas">Canvas</a>).</p>
+diagram.</p>
 <h2 id="side-columns">Side Columns<a class="headerlink" href="#side-columns" title="Permanent link">¶</a></h2>
-<p>Click an item in <code>Nodes &amp; Objects</code> (<code>Device</code>, <code>Switch</code>, <code>Note</code>, <code>Group</code> or a
-drawing) to add it, or drag it onto the canvas. <code>Templates</code> lists the device
-templates (see <a href="../templates/">Templates and Icons</a>). You can widen, hide or
-resize this column and the Inspector (see
-<a href="../details/editor/#side-columns">Side Columns</a>).</p>
+<p>Click an item in <code>Nodes &amp; Objects</code> to add it, or drag it onto the canvas.
+<code>Templates</code>, below the items, lists the <a href="../templates/">device templates</a>.
+The two toggles and the <a href="../details/editor/#side-columns">splitter</a> beside
+this column, and beside the Inspector, widen, hide and resize it.</p>
 <h2 id="inspector">Inspector<a class="headerlink" href="#inspector" title="Permanent link">¶</a></h2>
 <p>The Inspector shows the fields of the selected node or connection. With
-nothing or several items selected, it shows the diagram's own fields, such as
-<code>Name</code>, <code>Description</code>, <code>Layers</code>, <code>Notes</code> and <code>Scenarios</code> (see
-<a href="../details/editor/#with-nothing-selected">With Nothing Selected</a>).</p>
+nothing or several items selected, it shows the
+<a href="../details/editor/#with-nothing-selected">diagram's own fields</a>, such as
+<code>Name</code>, <code>Description</code>, <code>Layers</code>, <code>Notes</code> and <code>Scenarios</code>.</p>
 <h3 id="editing-a-node">Editing a Node<a class="headerlink" href="#editing-a-node" title="Permanent link">¶</a></h3>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/inspector-device.png" data-desc-position="bottom"><img alt="The Inspector for the device edge-rtr: the header buttons, Hostname, Icon and colors, then the General and Hardware sections with Default buttons." src="../../images/builder/inspector-device.png" width="352"></a></p>
-<p>Select a node to see its fields. A field marked * is required, and a field
-that isn't at its default has a <code>Default</code> button.</p>
-<p>To change fields:</p>
+<p>A field marked * is required, and a field that isn't at its default has a
+<code>Default</code> button. To change fields:</p>
 <ol>
-<li>Change one or more fields. A bar at the bottom says <code>Unapplied changes</code>,
-   with <code>Apply</code> and <code>Cancel</code>.</li>
+<li>Change one or more fields. A bar at the bottom says <code>Unapplied changes</code>.</li>
 <li>Click <code>Apply</code>, or press <kbd>Enter</kbd> in a field. Builder changes the
    diagram and saves it.</li>
 </ol>
-<p>If you select another node without applying, the Inspector applies the
-valid changes and drops the rest. <code>Icon</code>, the colors and <code>Layer</code> take effect
-right away, without <code>Apply</code> (see
-<a href="../details/editor/#fields-that-take-effect-at-once">Fields That Take Effect at Once</a>).
-<code>Custom icon…</code>, at the end of the <code>Icon</code> list, opens the <code>Custom Icons</code>
-dialog (see <a href="../templates/">Templates and Icons</a>).</p>
-<p>You can move a device from an included topology, but you can't change it,
-and nothing in a published diagram can change (see
-<a href="../details/editor/#fields-you-cannot-change">Fields You Cannot Change</a>).
-Other kinds of nodes have
-<a href="../details/editor/#other-kinds-of-nodes">their own fields</a>. A switch's
-<code>Assign addresses</code> fills in the addresses of its network (see
-<a href="../details/editor/#addresses-of-a-network">Addresses of a Network</a>).</p>
+<p>If you select another node without applying, the Inspector applies your
+changes. It drops them all if one of them has an error, or if you can still
+<code>Redo</code>. <code>Icon</code>, the colors
+and <code>Layer</code> don't wait for <code>Apply</code>: they
+<a href="../details/editor/#fields-that-apply-immediately">take effect right away</a>.</p>
+<p>The fields of a device from an
+<a href="../diagrams/#included-topologies">included topology</a> are read-only, and so is
+everything in a published diagram.</p>
 <h2 id="node-editor">Node Editor<a class="headerlink" href="#node-editor" title="Permanent link">¶</a></h2>
 <p>The Node Editor shows the fields of one node in a large dialog, along with
 the node's checks. To open it, double-click the node, or click
 <code>Open Node Editor</code> in the Inspector header.</p>
-<p><code>Search fields</code> finds a field by its label, such as <code>memory</code>, or by its YAML
-path in the Topology config, such as <code>network.interfaces[0].vlan</code> (see
-<a href="../details/editor/#searching-the-fields">Searching the Fields</a>). Empty the
-box to see all the fields again.</p>
+<p><a href="../details/editor/#searching-the-fields"><code>Search fields</code></a> finds a field by
+its label, such as <code>memory</code>, or by its YAML path in the Topology config, such
+as <code>network.interfaces[0].vlan</code>.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/node-editor-search.png" data-desc-position="bottom"><img alt="The Node Editor of edge-rtr with vlan in Search fields: 3 fields match, and the Network section shows the VLAN field of each interface." src="../../images/builder/node-editor-search.png"></a></p>
 <p><code>Apply</code> applies all your changes as one <code>Undo</code> step and closes the Node
-Editor. If you cancel with unapplied changes, Builder asks before it throws
-them away.</p>
+Editor.</p>
 <h2 id="checks-and-warnings">Checks and Warnings<a class="headerlink" href="#checks-and-warnings" title="Permanent link">¶</a></h2>
 <p>Builder checks the diagram as you edit it. Each node and connection with an
 issue gets a mark on the canvas: a cross for an error, or a triangle for
-warnings only.</p>
+warnings only. The checks button in the header counts the issues.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/checks-dialog.png" data-desc-position="bottom"><img alt="The Diagram Checks dialog with 1 warning about eth0 of historian-01-2, with its code and Go to, above the Preflight section." src="../../images/builder/checks-dialog.png"></a></p>
 <p>To fix an issue:</p>
 <ol>
@@ -3539,15 +3473,15 @@ warnings only.</p>
    Inspector shows it.</li>
 <li>Fix the field.</li>
 </ol>
-<p>You can't publish until you fix the errors. Some warnings also block
-<code>Publish</code>, and the dialog says so (see
-<a href="../details/publishing/#what-blocks-publishing">What Blocks Publishing</a>).
-Some issues have a <code>Fix</code> button, and <code>Undo</code> reverts each fix (see
-<a href="../details/checks/#fixing-an-issue-in-one-step">Fixing an Issue in One Step</a>).</p>
-<p>Builder also warns about settings that phēnix accepts but doesn't apply the
-way the diagram shows them (see
+<p>You can't publish until you fix the errors and the
+<a href="../publishing/#what-blocks-publishing">warnings that block publishing</a>. Some
+issues have a
+<a href="../details/checks/#fixing-an-issue-in-one-step"><code>Fix</code> button</a>, and <code>Undo</code>
+reverts each fix.</p>
+<p>Builder also warns about values that phēnix accepts but doesn't apply the way
+the diagram shows them: see
 <a href="../details/checks/#rulesets-and-addresses">Rulesets and Addresses</a> and
-<a href="../details/checks/#device-settings">Device Settings</a>).</p>
+<a href="../details/checks/#device-settings">Device Settings</a>.</p>
 <h2 id="preflight">Preflight<a class="headerlink" href="#preflight" title="Permanent link">¶</a></h2>
 <p><code>Preflight</code>, at the bottom of <code>Diagram Checks</code>, asks the phēnix server to
 check the saved draft against the server and its cluster. Its four checks
@@ -3556,66 +3490,51 @@ nothing and start no VMs or experiments.</p>
 <p>To run Preflight:</p>
 <ol>
 <li>Click the checks button in the header.</li>
-<li>Under <code>Preflight</code>, tick the checks.</li>
-<li>Optional: in <code>Experiment (optional)</code>, enter the name of the experiment.</li>
+<li>Under <code>Preflight</code>, select the checks to run.</li>
+<li>Optional: in <code>Experiment (optional)</code>, enter the experiment whose VLAN
+   range and default bridge the <code>Networks</code> check uses.</li>
 <li>Click <code>Run</code>. Builder saves your latest changes first.</li>
 </ol>
 <p>Each check shows <code>Passed</code>, <code>Failed</code> or <code>Unavailable</code>. <code>Unavailable</code> means
-Builder couldn't do all of the check, for example because it couldn't
-connect to minimega (see <a href="../details/checks/#preflight">Preflight</a>).</p>
+that Builder couldn't do all of the check, for example because it couldn't
+connect to minimega. <a href="../details/checks/#preflight">Preflight</a> says what each
+check compares.</p>
 <h2 id="command-palette">Command Palette<a class="headerlink" href="#command-palette" title="Permanent link">¶</a></h2>
 <p>The command palette runs commands and finds things. To open it, click
 <code>Commands</code> in the header, or press <kbd>Ctrl</kbd>+<kbd>K</kbd>
 (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/command-palette.png" data-desc-position="bottom"><img alt="The command palette with the filter layout: and its 5 layout results, with ELK layered marked as the current layout." src="../../images/builder/command-palette.png"></a></p>
+<p>Type words to find commands, for example <code>layout</code>. A prefix finds other
+things:</p>
 <ul>
-<li>Type words to find commands, for example <code>layout</code>.</li>
-<li>Type <code>@</code> to find a node by its hostname, address, VLAN, label or
-  description (see
-  <a href="../details/palette-and-shortcuts/#finding-nodes">Finding Nodes</a>).</li>
-<li>Type <code>#</code> to find a network by its name or VLAN alias.</li>
-<li>Type <code>l:</code> to select the devices with a label, for example <code>role=plc</code>.</li>
-<li>Type <code>t:</code>, <code>c:</code> or <code>i:</code> for node templates, template collections or custom
-  icons, and <code>?</code> to see all the prefixes.</li>
+<li><code>@</code> finds a <a href="../details/palette-and-shortcuts/#finding-nodes">node</a> by its
+  hostname, address, VLAN, label or description.</li>
+<li><code>#</code> finds a network by its name or VLAN alias.</li>
+<li><code>l:</code> selects the devices with a label, for example <code>role=plc</code>.</li>
+<li><code>t:</code>, <code>c:</code> and <code>i:</code> find device templates, template collections and
+  custom icons.</li>
+<li><code>?</code> lists all the prefixes.</li>
 </ul>
 <h2 id="keyboard-shortcuts">Keyboard Shortcuts<a class="headerlink" href="#keyboard-shortcuts" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/shortcuts-sheet.png" data-desc-position="bottom"><img alt="The Keyboard Shortcuts sheet with Single-key shortcuts on, Change shortcuts, Filter Shortcuts, and the shortcut groups in three columns with the keys of the platform." src="../../images/builder/shortcuts-sheet.png"></a></p>
 <p>To see all the shortcuts, click <code>Shortcuts</code> in the header, or press
-<kbd>?</kbd> outside a text field. The ones you'll use most are
-<kbd>Ctrl</kbd>+<kbd>Z</kbd> (<code>Undo</code>), <kbd>Ctrl</kbd>+<kbd>D</kbd>
-(<code>Duplicate</code>), <kbd>Delete</kbd> and <kbd>N</kbd> (add a device). On macOS,
-use <kbd>⌘</kbd> in place of <kbd>Ctrl</kbd>. The full list is in the
-<a href="../reference/#keyboard-shortcuts">Reference</a>, and <code>Change shortcuts</code> in the
-sheet gives any command other keys (see
-<a href="../details/palette-and-shortcuts/#customizing-shortcuts">Customizing Shortcuts</a>).</p>
+<kbd>?</kbd> outside a text field. The
+<a href="../reference/#keyboard-shortcuts">Reference</a> lists the default keys, and
+<code>Change shortcuts</code> in the sheet
+<a href="../details/palette-and-shortcuts/#customizing-shortcuts">gives most commands other keys</a>.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/settings-dialog.png" data-desc-position="bottom"><img alt="The Builder Settings dialog with its Appearance, Canvas, Editing, Keyboard, Layers and Storage groups, and Reset to defaults and Done." src="../../images/builder/settings-dialog.png"></a></p>
 <p>To open <code>Builder Settings</code>, click <code>Settings</code> in the header, or press
 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>
-(<kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>S</kbd> on macOS). Changes apply right
-away. The settings belong to your browser, not to the diagram, and stay
-after you log out. For each setting and its default, see
-<a href="../details/editor/#settings">Settings</a>.</p>
-<h2 id="advanced">Advanced<a class="headerlink" href="#advanced" title="Permanent link">¶</a></h2>
-<ul>
-<li><kbd>?</kbd>, <kbd>N</kbd> and the zoom keys work without <kbd>Ctrl</kbd>
-  until you turn off <code>Single-key shortcuts</code> (see
-  <a href="../details/palette-and-shortcuts/#single-key-shortcuts">Single-Key Shortcuts</a>).</li>
-<li><code>Clean up…</code>, in <code>Builder Settings</code>, deletes the published, unchanged
-  drafts of all users and the stored data that nothing uses (see
-  <a href="../administration/">Administration</a>).</li>
-<li><code>Edit layers…</code>, in the Inspector, the Node Editor, <code>Builder Settings</code> and
-  the command palette, opens the
-  <a href="../details/editor/#layers-editor">layers editor</a> for the open diagram.</li>
-<li>Focus mode hides the phēnix navigation bar, so Builder fills the window.
-  Click <code>Focus mode</code> in the header, or press
-  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>
-  (<kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>F</kbd> on macOS).</li>
-<li>The theme button cycles through <code>System</code>, <code>Light</code> and <code>Dark</code>. It changes
-  only Builder (see <a href="../details/editor/#themes">Themes</a>).</li>
-<li>You can use Builder with only a keyboard, or with a screen reader (see
-  <a href="../../accessibility/#builder">Accessibility</a>).</li>
-</ul>
+(<kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>S</kbd> on macOS). The
+<a href="../details/editor/#settings">settings</a> belong to your browser, not to the
+diagram.</p>
+<p>Two more header buttons change only your view. <code>Focus mode</code> hides the phēnix
+navigation bar, so Builder fills the window
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, or
+<kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>F</kbd> on macOS). The
+<a href="../details/editor/#themes">theme</a> button cycles through <code>System</code>, <code>Light</code> and
+<code>Dark</code>, and changes only Builder, not the rest of phēnix.</p>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
 <li><a href="../details/editor/">The Editor: Details</a>: rules and limits of each part.</li>
@@ -3624,6 +3543,8 @@ after you log out. For each setting and its default, see
 <li><a href="../details/palette-and-shortcuts/">Command Palette and Shortcuts: Details</a>:
   search prefixes and custom shortcuts.</li>
 <li><a href="../diagrams/">Diagrams</a>: add, connect, group and lay out nodes.</li>
+<li><a href="../../accessibility/#builder">Accessibility</a>: Builder with only a keyboard,
+  or with a screen reader.</li>
 </ul>
 
 

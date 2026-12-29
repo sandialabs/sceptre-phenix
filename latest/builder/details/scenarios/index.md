@@ -1,46 +1,36 @@
 # Scenarios and Included Topologies: Details
 
-Info
-
-This page goes deeper than the short guide: [Diagrams](https://phenix.sceptre.dev/latest/builder/diagrams/#scenarios).
+These are the rules of scenarios and included topologies that [Diagrams](https://phenix.sceptre.dev/latest/builder/diagrams/#scenarios) leaves out.
 
 ## Scenarios
 
-Publishing adds the topology to the `topology` annotation of each scenario that the diagram lists (see [Scenarios](https://phenix.sceptre.dev/latest/builder/details/publishing/#scenarios)). Besides `Scenarios` in the toolbar, `Add scenario` in the Inspector (with nothing selected) opens the dialog. The button says `Edit scenarios` once the diagram lists one.
-
-### The List of Scenarios
-
-`Scenarios of This Diagram` lists the scenarios on the server, and a scenario that the diagram lists but the server doesn't have shows "Not found on the server". With more than 8 scenarios, `Filter Scenarios` filters the list by name. A diagram lists at most 20, and the dialog tells you to clear one before you select another.
-
-`Cancel` leaves the diagram's list as it was, but a scenario that you stored on the server stays there. In a published diagram, you can only view the scenarios.
+`Scenarios of This Diagram` lists the scenarios on the server, and marks a scenario that the diagram lists but the server doesn't have, which [stops a publish](https://phenix.sceptre.dev/latest/builder/details/publishing/#scenarios).
 
 ### Viewing and Editing a Scenario
 
-`View` shows the scenario as read-only YAML, with `Copy YAML`.
+`Save scenario` replaces the stored scenario with your text, annotations included. The name can't change: to store the scenario under a new name, use `Create new scenario`.
 
-`Edit` opens the YAML in a text field, and `Save scenario` replaces the stored scenario with your text, annotations included. The name can't change: to store the scenario under a new name, use `Create new scenario`. When the server refuses the config, the editor lists each problem and stays open.
-
-### Creating a Scenario
-
-`Create new scenario` opens the editor on a Scenario config with no apps, named after the diagram plus `-scenario` (such as `Riverside-Water-scenario`). Its `topology` annotation names the topology that the [Publish dialog](https://phenix.sceptre.dev/latest/builder/details/publishing/#scenarios) offers first. `Create scenario` stores it on the server and checks it. Click `Save scenarios` to keep it in the diagram.
+`Create new scenario` starts from a Scenario config with no apps, named after the diagram plus `-scenario` (such as `Riverside-Water-scenario`). Its `topology` annotation names the topology that the [Publish dialog](https://phenix.sceptre.dev/latest/builder/details/publishing/#publishing-a-topology) offers first.
 
 ### Uploading a Scenario File
 
-To add a scenario from a file, choose a `phenix.sandia.gov/v2` Scenario config (YAML or JSON, up to 5 MiB) in `Upload a Scenario (YAML or JSON)`, then click `Store and add`. `Scenario Name` starts as the file's `metadata.name`, or as the file name when that isn't a valid name.
+`Upload a Scenario (YAML or JSON)` takes a `phenix.sandia.gov/v2` Scenario config of up to 5 MiB. `Scenario Name` starts as the `metadata.name` of the file, or as the file name for a `metadata.name` that isn't a valid name.
 
-If the server already has a scenario of that name, Builder asks before it replaces it. The stored scenario gets the file's spec, and keeps its own annotations while adding those of the file. Its `topology` annotation keeps every topology it named, so their experiments can still use it.
+If the server already has a scenario of that name, Builder asks before it replaces it. The stored scenario gets the spec of the file, and keeps its own annotations while it adds those of the file. Its `topology` annotation keeps each topology that it named, so their experiments can still use it.
 
 ## Included Topologies
 
-When you try to change an included device, Builder tells you where it comes from, for example "Included topology corp-services defines dns-01, so it is read-only here. Change it in corp-services." (see [Fields You Cannot Change](https://phenix.sceptre.dev/latest/builder/details/editor/#fields-you-cannot-change)). You also can't delete their connections or remove their network, but you can change the network's fields other than its name. The checks give included devices no warnings, but do check the diagram's own devices against them. Publishing doesn't copy included devices (see [Included Topologies](https://phenix.sceptre.dev/latest/builder/details/publishing/#included-topologies)).
+You can't delete the connections of an included device or remove its network, but you can change that network's fields other than its name. The [checks](https://phenix.sceptre.dev/latest/builder/details/checks/#checks-and-warnings) compare the diagram's own devices with the included ones.
 
 ### Making Included Devices Editable
 
-Besides `Combine into a new draft` in the Inspector, you can run `Combine included nodes into a new draft` from the command palette, or choose `Combine into one new topology` when you import the topology.
+`Combine included nodes into a new draft` in the command palette, and `Combine into one new topology` in an import, do the same as `Combine into a new draft` in the Inspector.
 
-The new draft is named after the diagram plus "-combined" (such as `Riverside-Water-combined`, with a number when that name is taken), and the open draft doesn't change. Its devices are normal devices that the checks include, and it has no link to the original topology. If the diagram never had the nodes of an included topology, `includeTopologies` still names it, and Builder says so: "It still includes NAME, whose nodes are not in the diagram."
+- The new draft is named after the diagram plus `-combined`, such as `Riverside-Water-combined`, and the open draft doesn't change.
+- The checks include its devices, and it has no link to the original topology.
+- If the diagram never had the nodes of an included topology, `includeTopologies` still names that topology, and Builder says so.
 
 ## See Also
 
 - [Scenario](https://phenix.sceptre.dev/latest/configuration/#scenario): what a Scenario config holds.
-- [Create a New Experiment](https://phenix.sceptre.dev/latest/experiments/#create-a-new-experiment): starting an experiment from a topology and one of its scenarios.
+- [Create a New Experiment](https://phenix.sceptre.dev/latest/experiments/#create-a-new-experiment): an experiment from a topology and one of its scenarios.

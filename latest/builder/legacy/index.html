@@ -1321,17 +1321,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#keeping-a-copy-of-the-old-diagram" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Keeping a Copy of the Old Diagram
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1553,34 +1542,6 @@
     
   
     Layers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../details/icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
   
 
     
@@ -3230,17 +3191,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#keeping-a-copy-of-the-old-diagram" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Keeping a Copy of the Old Diagram
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3319,71 +3269,58 @@ the line, phēnix deletes the diagram.</p>
 <p><code>Import</code> converts the diagram of a stored topology that has <code>builder-xml</code> and
 no <code>builder-doc</code>:</p>
 <ol>
-<li>In the phēnix navigation bar, click <code>Builder</code>.</li>
-<li>Click <code>Import</code>.</li>
-<li>Keep <code>Stored config</code> and the <code>Source Kind</code> <code>Topology</code>.</li>
-<li>In <code>Source Name</code>, choose the topology. Its name ends in
-   "(legacy Builder diagram)".</li>
-<li>Click <code>Import</code>.</li>
-<li>If the dialog lists <a href="#warnings">warnings</a>, click <code>Continue to editor</code>.</li>
+<li>Click <code>Import</code>, choose the topology in <code>Source Name</code>, where its name ends
+   in "(legacy Builder diagram)", and click <code>Import</code>. If the dialog lists
+   warnings, click <code>Continue to editor</code>.</li>
+<li>Edit the draft as needed.</li>
+<li>Click <code>Publish</code>, and enter the name of the topology in <code>Topology Name</code>.</li>
+<li>Click <code>Update topology</code>, and click it again to confirm.</li>
 </ol>
 <p>On the <code>Configs</code> page, the <code>builder legacy</code> tag and the viewer's
 <code>Import into Builder</code> button open the same dialog.</p>
 <p>The draft takes its nodes from the topology. The old diagram supplies only
 each node's position and icon (matched by hostname), the switches, the VLAN
-IDs, the notes and the groups. Edit the draft as needed, then replace the
-legacy diagram:</p>
-<ol>
-<li>Click <code>Publish</code>.</li>
-<li>In <code>Topology Name</code>, enter the name of the topology.</li>
-<li>Click <code>Update topology</code>.</li>
-<li>Click <code>Update topology</code> again.</li>
-</ol>
+IDs, the notes and the groups.</p>
 <p>Nothing changes on the server until you publish. Publishing deletes
-<code>builder-xml</code>, writes <code>builder-doc</code>, and changes the tag to <code>builder</code>. It
-deletes the old diagram even if the import couldn't read it.</p>
+<code>builder-xml</code>, writes <code>builder-doc</code>, and changes the tag to <code>builder</code>. To
+keep a copy of the old diagram, download the topology from the <code>Configs</code>
+page before you publish: the file holds the XML, and <code>Upload</code> can convert it
+again. To open the old editor, use phēnix 1.0.0 or an earlier release.</p>
 <p>Only the draft imported from the topology itself can replace its legacy
 diagram. Any other draft has to publish under a new name. If the topology or
 its legacy diagram changes after the import, publishing is refused (see
-<a href="../details/publishing/#when-the-source-config-changed">When the source config changed</a>).</p>
+<a href="../publishing/#when-the-source-config-changed">When the source config changed</a>).</p>
 <h2 id="converting-a-file">Converting a File<a class="headerlink" href="#converting-a-file" title="Permanent link">¶</a></h2>
-<p><code>Upload</code> converts a legacy diagram in a file:</p>
-<ol>
-<li>On the drafts page or in the editor toolbar, click <code>Upload</code>.</li>
-<li>Under <code>Source</code>, choose <code>Legacy Builder diagram or Topology</code>.</li>
-<li>In <code>Legacy Diagram or Topology File</code>, choose the file.</li>
-<li>Click <code>Convert</code>.</li>
-<li>If the dialog lists warnings, click <code>Continue to editor</code>.</li>
-</ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/upload-legacy.png" data-desc-position="bottom"><img alt="The Upload Diagram dialog with the source Legacy Builder diagram or Topology and the file sample.xml. The hint gives the files it accepts, up to 5 MiB. The dialog has Cancel and Convert." src="../../images/builder/upload-legacy.png"></a></p>
-<p>The file can be up to 5 MiB, and must be one of these:</p>
+<p><code>Upload</code> converts a legacy diagram in a file. Under <code>Source</code>, choose
+<code>Legacy Builder diagram or Topology</code>.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/upload-legacy.png" data-desc-position="bottom"><img alt="The Upload Diagram dialog with the source Legacy Builder diagram or Topology and the file sample.xml." src="../../images/builder/upload-legacy.png"></a></p>
+<p>The file is one of these:</p>
 <ul>
 <li>An XML file from <code>Save to Disk</code> in the legacy Builder. Its root element is
-  <code>mxGraphModel</code> (or a bare <code>root</code>).</li>
+  <code>mxGraphModel</code> (or a bare <code>root</code>). draw.io files (<code>mxfile</code>) and compressed
+  or base64-encoded diagrams don't convert.</li>
 <li>A Topology config, as YAML or JSON, with the <code>builder-xml</code> annotation, such
   as one downloaded from the <code>Configs</code> page.</li>
 </ul>
-<p>draw.io files (<code>mxfile</code>) and compressed or base64-encoded diagrams don't
-convert. For a Topology config without the annotation, use <code>Import</code> instead.</p>
 <p>A diagram file without its topology has only the node settings that the
 diagram itself holds. A draft converted from a file always publishes a new
 topology, even if a stored one has the same name.</p>
 <h2 id="what-is-converted">What Is Converted<a class="headerlink" href="#what-is-converted" title="Permanent link">¶</a></h2>
 <p>Devices, switches, connections, text (as notes) and rectangles or containers
 around nodes (as groups) carry over, at twice their old spacing. A line
-between two devices was a direct connection; Builder adds a switch for its
-network. A VLAN ID becomes the
-network's <code>VLAN Alias</code> when it's a number from 1 to 4094.</p>
+between two devices was a direct connection, so Builder adds a switch for its
+network. A VLAN ID becomes the network's <code>VLAN Alias</code> when it's a number from
+1 to 4094.</p>
 <p>For a diagram without a topology, a placeholder such as <code>$DEFAULT_VCPU</code> takes
 the diagram's variable, else the legacy default (<code>DEFAULT_MEMORY</code> 2048,
 <code>DEFAULT_VCPU</code> 1, <code>DEFAULT_VM_IMAGE</code> <code>ubuntu.qc2</code>, <code>DEFAULT_ROUTER_IMAGE</code>
 <code>vyos.qc2</code>).</p>
-<p>Styling (colors, fonts, shapes, arrows), edge labels, waypoints, layers
+<p>Styling (colors, fonts, shapes, arrows), connection labels, waypoints, layers
 (merged into one), page settings, tooltips, links, images, shapes without
 text, and lines that don't join a device to a network are left out.</p>
 <h2 id="warnings">Warnings<a class="headerlink" href="#warnings" title="Permanent link">¶</a></h2>
 <p>The dialog lists warnings before it makes the draft. Most of them only say
-what changed or what Builder placed for you. These are worth a look:</p>
+what was left out or what Builder placed for you. These are worth a look:</p>
 <table>
 <thead>
 <tr>
@@ -3393,12 +3330,12 @@ what changed or what Builder placed for you. These are worth a look:</p>
 </thead>
 <tbody>
 <tr>
-<td>"Could not read the legacy diagram of topology NAME (…). …"</td>
-<td>The draft has the topology's nodes on a grid, and publishing deletes the old diagram</td>
+<td>"Could not read the legacy diagram of topology NAME …"</td>
+<td>Publishing deletes the old diagram anyway, so <a href="#converting-a-stored-topology">keep a copy</a> first</td>
 </tr>
 <tr>
 <td>"1 node of the legacy diagram is not in the topology and was not imported: …"</td>
-<td>The topology changed after the diagram was last saved. The draft follows the topology</td>
+<td>The topology changed after the diagram was last saved, and the draft follows the topology</td>
 </tr>
 <tr>
 <td>"Used the legacy defaults for variables the diagram does not define: …"</td>
@@ -3408,37 +3345,13 @@ what changed or what Builder placed for you. These are worth a look:</p>
 <td>"1 placeholder has no value in the diagram and was kept as text: $NAME."</td>
 <td>Replace the text in the Inspector before you publish</td>
 </tr>
-<tr>
-<td>"1 item has settings that could not be read and was not imported: …"</td>
-<td>A node in the diagram has damaged settings, so the draft doesn't have it</td>
-</tr>
-<tr>
-<td>"1 node has interfaces that could not be read and were not imported: …"</td>
-<td>The node stays, without those interfaces</td>
-</tr>
-<tr>
-<td>"1 connection was not imported, because its node has no interface on that network: NODE to NETWORK."</td>
-<td>None of the device's interfaces uses that network</td>
-</tr>
-<tr>
-<td>"VLAN ID VALUE of network NAME is not a number from 1 to 4094. …", "Network NAME has more than one VLAN ID …" or "VLAN ID ID is on networks A and B. It was kept only for A."</td>
-<td>A network has no VLAN alias, or kept only one of the IDs it had</td>
-</tr>
-<tr>
-<td>"Renamed node "OLD" to "NEW": a hostname cannot contain spaces."</td>
-<td>Spaces became hyphens. Networks get the same treatment</td>
-</tr>
 </tbody>
 </table>
-<h2 id="keeping-a-copy-of-the-old-diagram">Keeping a Copy of the Old Diagram<a class="headerlink" href="#keeping-a-copy-of-the-old-diagram" title="Permanent link">¶</a></h2>
-<p>Before you publish, download the topology from the <code>Configs</code> page. The file
-holds the XML, and <code>Upload</code> can convert it again. To open the old editor,
-use phēnix 1.0.0 or an earlier release.</p>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
 <li><a href="../import-upload-download/">Import, Upload and Download</a>: the other ways
   to bring a topology into Builder.</li>
-<li><a href="../troubleshooting/#import-and-upload">Troubleshooting</a>: import and upload
+<li><a href="../troubleshooting/">Troubleshooting</a>: permission, saving and publishing
   problems.</li>
 <li><a href="../../configuration/">Configuration Files</a>: Topology configs and their
   annotations.</li>

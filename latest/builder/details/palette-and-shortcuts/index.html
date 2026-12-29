@@ -1439,17 +1439,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#finding-templates-collections-and-icons" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Finding Templates, Collections and Icons
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#finding-nodes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1461,10 +1450,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#finding-devices-by-label" class="md-nav__link">
+  <a href="#finding-templates-collections-and-icons" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Finding Devices by Label
+        Finding Templates, Collections and Icons
       
     </span>
   </a>
@@ -1589,34 +1578,6 @@
     
   
     Layers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
   
 
     
@@ -3223,17 +3184,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#finding-templates-collections-and-icons" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Finding Templates, Collections and Icons
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#finding-nodes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3245,10 +3195,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#finding-devices-by-label" class="md-nav__link">
+  <a href="#finding-templates-collections-and-icons" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Finding Devices by Label
+        Finding Templates, Collections and Icons
       
     </span>
   </a>
@@ -3342,222 +3292,85 @@
 
 
 <h1 id="command-palette-and-shortcuts-details">Command Palette and Shortcuts: Details<a class="headerlink" href="#command-palette-and-shortcuts-details" title="Permanent link">¶</a></h1>
-<div class="admonition info">
-<p class="admonition-title">Info</p>
-<p>This page goes deeper than the short guide:
-<a href="../../editor/#command-palette">The Editor</a>.</p>
-</div>
+<p>These are the search rules of the command palette and the rules for your
+own shortcuts. <a href="../../editor/#command-palette">The Editor</a> shows how to open
+the palette, and the <a href="../../reference/#keyboard-shortcuts">Reference</a> has
+the default keys.</p>
 <h2 id="command-palette">Command Palette<a class="headerlink" href="#command-palette" title="Permanent link">¶</a></h2>
-<p>The palette also works on the drafts page, and
-<kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS) opens it
-even from a text field. When you open it, <code>Recent</code> shows your last commands,
-and the first group holds commands for the selected items. A command that
-doesn't apply says why, for example
-<code>Unavailable: There is no earlier layout to restore.</code></p>
+<p>The palette also works on the drafts page.</p>
 <ul>
-<li>Some commands also match other words. For example, type <code>export</code> to see
-  every download format. Each one opens the <code>Download Diagram</code> dialog and
-  starts that download (see
-  <a href="../import-upload-download/#downloading">Downloading</a>).</li>
-<li>A command marked <code>›</code> has a second step. For example, <code>Add device</code> then
-  lists <code>Device</code> and each device template. In the empty field, press
-  <kbd>Backspace</kbd> to go back a step.</li>
+<li>Some commands also match other words. For example, <code>export</code> finds each
+  download format.</li>
 <li>Without a prefix, the palette also shows up to three matching templates,
   collections and icons.</li>
-<li>On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection, or
-  removes it. On a label, it adds the label's devices. The palette stays open.</li>
+<li>A list shows at most 50 choices, so enter more text to see the others.</li>
 </ul>
-<p>Some useful commands:</p>
-<table>
-<thead>
-<tr>
-<th>Command</th>
-<th>Group</th>
-<th>What it does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Open Node Editor</code></td>
-<td>Edit</td>
-<td>Opens the <a href="../editor/#node-editor">Node Editor</a> on the selected node.</td>
-</tr>
-<tr>
-<td><code>Edit layers…</code></td>
-<td>General</td>
-<td>Opens the <a href="../editor/#layers-editor">layers editor</a>. On the drafts page, it shows the <code>Layers</code> tab.</td>
-</tr>
-<tr>
-<td><code>Set layer of selection</code></td>
-<td>Structure</td>
-<td>Asks for a layer, or <code>No layer</code>, and puts each selected device and switch at it as one <code>Undo</code> step. A device with <code>No layer</code> goes to the layer that its fields match, if any. Nodes from included topologies keep their layers.</td>
-</tr>
-<tr>
-<td><code>Select nodes on layer</code></td>
-<td>Selection</td>
-<td>Selects each node at a layer, chosen for the node or matched by its fields.</td>
-</tr>
-<tr>
-<td><code>Select devices on network</code></td>
-<td>Selection</td>
-<td>Selects each device with an interface on a network: connected to one of its switches, or, with no connection, naming the network in its VLAN.</td>
-</tr>
-<tr>
-<td><code>Select devices using image</code></td>
-<td>Selection</td>
-<td>Selects each device with a drive of a disk image.</td>
-</tr>
-<tr>
-<td><code>Select devices with label</code></td>
-<td>Selection</td>
-<td>Selects each device with a label (see <a href="#finding-devices-by-label">Finding Devices by Label</a>).</td>
-</tr>
-<tr>
-<td><code>Assign addresses</code></td>
-<td>Structure</td>
-<td>Assigns addresses on a network with a subnet (see <a href="../editor/#addresses-of-a-network">Addresses of a Network</a>).</td>
-</tr>
-<tr>
-<td><code>Add a connection…</code>, <code>Move to a group…</code></td>
-<td>Add, Structure</td>
-<td>Opens the dialog of the <a href="../editor/#the-inspector-header">Inspector header</a>.</td>
-</tr>
-<tr>
-<td><code>Show or hide connections</code></td>
-<td>View</td>
-<td>Hides or shows the connections on your canvas.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="finding-templates-collections-and-icons">Finding Templates, Collections and Icons<a class="headerlink" href="#finding-templates-collections-and-icons" title="Permanent link">¶</a></h3>
-<p>The palette finds templates, collections and icons by name and by the fields
-below. When a field matches and the name doesn't, the second line shows the
-field, for example <code>Updated by: bob</code> or <code>In collection: Pumps</code>.</p>
-<table>
-<thead>
-<tr>
-<th>Prefix</th>
-<th>Finds</th>
-<th>Fields</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>t:</code></td>
-<td>Node templates</td>
-<td>Description, icon, custom icon, layer, type, hostname, image, collection, who created or updated it, and its source (<code>Library</code>, <code>Server</code> or <code>Built-In</code>, or in the editor, its section in <code>Nodes &amp; Templates</code>)</td>
-</tr>
-<tr>
-<td><code>c:</code></td>
-<td>Template collections</td>
-<td>Description, the names of its templates, who created or updated it, and its source (<code>Library collections</code> or <code>Server</code>)</td>
-</tr>
-<tr>
-<td><code>i:</code></td>
-<td>Custom icons</td>
-<td>Other names, size, who created or updated it, and its source (the user who uploaded it, or <code>Server</code>)</td>
-</tr>
-</tbody>
-</table>
-<p>In the editor, a template adds a device. On the drafts page, it opens in the
-template editor. A collection opens on the <code>Node Templates</code> tab, and an icon
-on the <code>Icons</code> tab; from the editor, either one closes the editor first.</p>
+<p><code>Select nodes on layer</code>, <code>Select devices on network</code>,
+<code>Select devices using image</code> and <code>Select devices with label</code> select by one
+layer, network, disk image or label. A device is on a network through a
+connection to one of its switches or, with no connection, through a <code>VLAN</code>
+that names the network.</p>
 <h3 id="finding-nodes">Finding Nodes<a class="headerlink" href="#finding-nodes" title="Permanent link">¶</a></h3>
-<p>Type <code>@</code> and some text to find a node by its name, then by these fields, in
-this order: hostname, IP address, MAC address, VLAN or network (with its VLAN
-alias), annotation, label, description and image. When a field matches and
-the name doesn't, the second line shows it, for example
-<code>eth0 IP address 10.10.30.20</code> or <code>label role=historian</code>.</p>
+<p><code>@</code> puts a match on the name first, then a match on another field, in the
+order that the palette lists the fields.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/command-palette-search.png" data-desc-position="bottom"><img alt="The command palette with @10.10.20: seven nodes, each with the matched address underlined on its second line." src="../../../images/builder/command-palette-search.png" width="592"></a></p>
-<p>Selected nodes have a checkmark. When two or more nodes match, the line above
-them, for example <code>Select all 7 matches</code>, selects every one, even when the
-list shows only the first 50.</p>
-<p>To find the historian by name:</p>
-<ol>
-<li>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).</li>
-<li>Type <code>@hist</code>. The palette shows historian-01 and the note that names it.</li>
-<li>Press <kbd>Enter</kbd>. The canvas selects historian-01, and the
-   Inspector shows it.</li>
-</ol>
-<p>If the zoom is below 60% when you go to a node, the canvas zooms to 100%, or
-to your <code>Zoom When a Diagram Opens</code> percentage when that's larger. From 60%
-up, the zoom stays the same, and the canvas only moves the node into view.
-<code>Go to network</code> and <code>Go to</code> in the checks work the same way.</p>
-<p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>
-(<kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>O</kbd> on macOS) opens the palette at
-<code>Go to node</code>, which lists all nodes.</p>
-<h3 id="finding-devices-by-label">Finding Devices by Label<a class="headerlink" href="#finding-devices-by-label" title="Permanent link">¶</a></h3>
-<p>Type <code>l:</code> to list the labels of your devices, for example <code>role=plc</code>, with
-the number of devices that have each one. When a key has several values, the
-key is also listed alone, for any value. Press <kbd>Enter</kbd> on a label to
-select its devices.</p>
-<h2 id="keyboard-shortcuts">Keyboard Shortcuts<a class="headerlink" href="#keyboard-shortcuts" title="Permanent link">¶</a></h2>
-<p>The default shortcuts are in the
-<a href="../../reference/#keyboard-shortcuts">Reference</a>. In the shortcuts sheet, type
-in <code>Filter Shortcuts</code> to find an action or a key, such as <code>G</code>.</p>
-<p><kbd>N</kbd> on the canvas adds a plain device in the visible part of the
-canvas, and moves focus to it. Commands such as <code>Reset view</code> have no keys
-until you set some (see <a href="#customizing-shortcuts">Customizing Shortcuts</a>).</p>
-<h3 id="keys-on-the-canvas">Keys on the Canvas<a class="headerlink" href="#keys-on-the-canvas" title="Permanent link">¶</a></h3>
-<p>The diagram is one <kbd>Tab</kbd> stop. The canvas keys work on the canvas,
-its nodes and its connections, but not on the zoom buttons.</p>
 <ul>
-<li>From the canvas itself, the arrow keys go to the node nearest the middle
-  of the view.</li>
-<li>When the focused node shows its <a href="../editor/#info-tooltips">info tooltip</a>,
-  the first <kbd>Esc</kbd> closes the tooltip, and the second clears the
-  selection.</li>
-<li><kbd>Delete</kbd> deletes the focused item, or the whole selection when
-  the focused item is part of it.</li>
-<li>With <kbd>Alt</kbd>+<kbd>Shift</kbd> (<kbd>⌥</kbd>+<kbd>⇧</kbd> on macOS),
-  <kbd>→</kbd> and <kbd>↓</kbd> make the selected item larger, and
-  <kbd>←</kbd> and <kbd>↑</kbd> make it smaller.</li>
-<li>A second <kbd>Shift</kbd>+<kbd>1</kbd> restores the view from before the
-  fit.</li>
-<li>While the connections are hidden, the arrow keys go only to nodes, and
-  <kbd>PgDn</kbd> and <kbd>PgUp</kbd> say <code>Connections are hidden.</code> with the
-  keys that show them.</li>
+<li><kbd>Shift</kbd>+<kbd>Enter</kbd> changes the selection and keeps the
+  palette open.</li>
+<li><code>Select all 7 matches</code>, above the nodes, selects each match, even the
+  ones that the list doesn't show.</li>
+<li>If the zoom is below 60%, going to a node zooms the canvas to 100%, or to
+  your <code>Zoom When a Diagram Opens</code> percentage, whichever is larger. From
+  60% up, the canvas only moves the node into view. <code>Go to network</code> and
+  <code>Go to</code> in the checks work the same way.</li>
 </ul>
-<p>In a published diagram, you can select and copy items, but not change them.
-For screen reader use, see
+<p><code>l:</code> lists the labels of your devices, such as <code>role=plc</code>, with the number
+of devices that have each one. A key that has several values is also listed
+alone, for any value.</p>
+<h3 id="finding-templates-collections-and-icons">Finding Templates, Collections and Icons<a class="headerlink" href="#finding-templates-collections-and-icons" title="Permanent link">¶</a></h3>
+<p>A template or a collection is also found by its source, such as <code>Library</code>
+or <code>Server</code>. In the editor, a template adds a device. On the drafts page, it
+opens in the template editor. A collection opens on the <code>Node Templates</code>
+tab, and an icon on the <code>Icons</code> tab. From the editor, either one closes the
+editor first.</p>
+<h2 id="keyboard-shortcuts">Keyboard Shortcuts<a class="headerlink" href="#keyboard-shortcuts" title="Permanent link">¶</a></h2>
+<p><kbd>N</kbd> adds a plain device in the visible part of the canvas, and
+moves focus to it. Some commands, such as <code>Reset view</code>, have no keys until
+you <a href="#customizing-shortcuts">set some</a>.</p>
+<h3 id="keys-on-the-canvas">Keys on the Canvas<a class="headerlink" href="#keys-on-the-canvas" title="Permanent link">¶</a></h3>
+<p>The diagram is one <kbd>Tab</kbd> stop, and the
+<a href="../../reference/#keyboard-shortcuts">Reference</a> lists its keys.</p>
+<ul>
+<li>While the connections are hidden, the arrow keys go only to nodes, and
+  <kbd>PgDn</kbd> and <kbd>PgUp</kbd> tell you the keys that show the
+  connections.</li>
+<li>In a published diagram, you can select and copy items, but not change
+  them.</li>
+</ul>
+<p>For screen reader use, see
 <a href="../../../accessibility/#screen-readers">Accessibility</a>.</p>
 <h3 id="single-key-shortcuts">Single-Key Shortcuts<a class="headerlink" href="#single-key-shortcuts" title="Permanent link">¶</a></h3>
-<p><kbd>?</kbd>, <kbd>N</kbd>, <kbd>=</kbd>, <kbd>+</kbd>, <kbd>−</kbd> and
-<kbd>Shift</kbd>+<kbd>1</kbd> work without <kbd>Ctrl</kbd> or <kbd>⌘</kbd>.
-To turn them off, switch off <code>Single-key shortcuts</code> in the shortcuts sheet or
-in Settings. The palette and the buttons still run those commands. For when
-to turn them off, see <a href="../../../accessibility/#builder">Accessibility</a>.</p>
+<p>Some keys work without <kbd>Ctrl</kbd> or <kbd>⌘</kbd>, such as
+<kbd>?</kbd> and <kbd>N</kbd>. To turn them off, switch off
+<code>Single-key shortcuts</code> in the shortcuts sheet or in Settings. The palette
+and the buttons still run those commands.</p>
 <h3 id="customizing-shortcuts">Customizing Shortcuts<a class="headerlink" href="#customizing-shortcuts" title="Permanent link">¶</a></h3>
-<p>You can give any command other keys, or no keys. For example, to run
-<code>Reset view</code> with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>
-(<kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>R</kbd> on macOS):</p>
-<ol>
-<li>Click <code>Shortcuts</code> in the header.</li>
-<li>Click <code>Change shortcuts</code>. The sheet changes to
-   <code>Change Keyboard Shortcuts</code> and lists all commands.</li>
-<li>In <code>Filter Shortcuts</code>, type <code>reset view</code>.</li>
-<li>On the <code>Reset view</code> row, click <code>Change</code>. The row says
-   <code>Press the new shortcut</code>.</li>
-<li>Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. The row shows the
-   keys and says that they're free.</li>
-<li>Press <kbd>Enter</kbd>, or click <code>Keep</code>.</li>
-<li>Click <code>Done</code>, then close the sheet.</li>
-</ol>
+<p>You can give a command other keys, or no keys, except the canvas commands
+with <a href="../../reference/#keyboard-shortcuts">fixed keys</a>. In the shortcuts
+sheet, click <code>Change shortcuts</code>, then <code>Change</code> on the row of a command.
+Press the new keys, then click <code>Keep</code>.</p>
+<ul>
+<li>If another command already uses the keys, the row says so. <code>Use for</code> and
+  the command name moves the keys to this command.</li>
+<li><code>Remove</code> leaves a command with no keys, and <code>Reset</code> gives it its default
+  keys. <code>Reset all shortcuts</code> resets each command.</li>
+</ul>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/shortcuts-customize.png" data-desc-position="bottom"><img alt="The Change Keyboard Shortcuts sheet filtered by reset view: the Reset view row shows Alt+Shift+R, with Keep and Cancel." src="../../../images/builder/shortcuts-customize.png"></a></p>
-<p>If another command already uses the keys, the row says so, for example that
-<kbd>Ctrl</kbd>+<kbd>G</kbd> already runs <code>Group selection</code>. Click
-<code>Use for</code> and the command name, such as <code>Use for Reset view</code>, to move the
-keys to this command, or press other keys. You can't choose keys that the
-browser keeps for itself, such as <kbd>Ctrl</kbd>+<kbd>T</kbd>.</p>
-<p>Each changed row has <code>Remove</code> (no keys) and <code>Reset</code> (its default keys), and
-<code>Reset all shortcuts</code> resets every command. Your keys belong to this browser,
-and stay after you log out.</p>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
-<li><a href="../../reference/">Reference</a>: the default shortcuts, limits and codes.</li>
 <li><a href="../editor/">The Editor: Details</a>: the parts of the editor that these
   commands act on.</li>
-<li><a href="../../templates/">Templates and Icons</a>: node templates, collections and
+<li><a href="../../templates/">Templates and Icons</a>: device templates, collections and
   custom icons.</li>
 </ul>
 

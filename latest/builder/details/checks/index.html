@@ -1570,34 +1570,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../scenarios/" class="md-nav__link">
         
   
@@ -3264,209 +3236,147 @@
 
 
 <h1 id="checks-and-preflight-details">Checks and Preflight: Details<a class="headerlink" href="#checks-and-preflight-details" title="Permanent link">¶</a></h1>
-<div class="admonition info">
-<p class="admonition-title">Info</p>
-<p>This page goes deeper than the short guide:
-<a href="../../editor/#checks-and-warnings">The Editor</a>.</p>
-</div>
+<p>These are the rules of the diagram checks and of Preflight.
+<a href="../../editor/#checks-and-warnings">The Editor</a> shows how to use them, and
+<a href="../../reference/#codes">Codes</a> has the rule and the default severity of
+each code.</p>
 <h2 id="checks-and-warnings">Checks and Warnings<a class="headerlink" href="#checks-and-warnings" title="Permanent link">¶</a></h2>
-<p><code>Go to</code> on an issue about a network goes to its switch. An issue about the
-whole diagram, or about a network with no switch, has no <code>Go to</code>. The
-<code>Publish Diagram</code> dialog shows the warnings that block publishing as errors
-(see
-<a href="../publishing/#what-blocks-publishing">What blocks publishing</a>). For the code
-and default severity of each issue, see <a href="../../reference/#codes">Codes</a>.</p>
-<p>Devices from included topologies get no warnings, because they belong to
-their own topology. A hostname that an included device also uses is still an
-error, though, and an address that it also uses is a warning.</p>
-<p>When the server doesn't list its disk images, the dialog says
-<code>Drive images are not checked: the server did not list its disk images.</code>
-Otherwise, a drive image that the server doesn't have is a warning.</p>
+<ul>
+<li>Devices from included topologies get no warnings, because they belong to
+  their own topology. A hostname that an included device also uses is still
+  an error, and an address that it also uses is a warning.</li>
+<li>A drive image that the server doesn't have is a warning. If the server
+  doesn't list its disk images, the checks skip the images.</li>
+<li>An issue about the whole diagram, or about a network with no switch, has
+  no <code>Go to</code>.</li>
+</ul>
 <h3 id="rulesets-and-addresses">Rulesets and Addresses<a class="headerlink" href="#rulesets-and-addresses" title="Permanent link">¶</a></h3>
-<p>phēnix accepts these settings, but they don't work the way the diagram shows
-them. None of these warnings blocks publishing. <code>Publish</code> and the Topology
-YAML download list them too.</p>
-<table>
-<thead>
-<tr>
-<th>Warning</th>
-<th>Code</th>
-<th>Go to opens</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>A device that isn't a Router or a Firewall has firewall rulesets, or an interface that names one. The <code>vrouter</code> app ignores them.</td>
-<td><code>device.rulesets.ignored</code></td>
-<td>The <code>Type</code> of the device</td>
-</tr>
-<tr>
-<td>An <code>Inbound Ruleset</code> or <code>Outbound Ruleset</code> of an interface names no ruleset of its device, so the <code>vrouter</code> app applies no firewall to that interface.</td>
-<td><code>interface.ruleset.unknown</code></td>
-<td>The ruleset field</td>
-</tr>
-<tr>
-<td>An interface's address isn't a host address of its network's subnet.</td>
-<td><code>interface.ip.outside-subnet</code></td>
-<td>The <code>Address</code></td>
-</tr>
-<tr>
-<td>No interface on a network has the network's gateway address. Interfaces of external devices and of included topologies count.</td>
-<td><code>network.gateway.unowned</code></td>
-<td>The <code>Gateway</code> of the network</td>
-</tr>
-<tr>
-<td>The subnets of two networks overlap.</td>
-<td><code>network.subnet.overlap</code></td>
-<td>The <code>Subnet</code> of the network</td>
-</tr>
-</tbody>
-</table>
-<p>Overlapping subnets are a problem only when the networks connect, for example
-through a router. If you reuse a subnet on purpose in isolated enclaves, you
-can ignore this warning.</p>
+<p>phēnix accepts these settings, but they don't work the way the diagram
+shows them: a ruleset that the <code>vrouter</code> app doesn't apply
+(<code>device.rulesets.ignored</code>, <code>interface.ruleset.unknown</code>), an address
+outside the subnet of its network (<code>interface.ip.outside-subnet</code>), a
+gateway address that no interface has (<code>network.gateway.unowned</code>), and
+subnets that overlap (<code>network.subnet.overlap</code>). For the gateway address,
+the interfaces of external devices and of included topologies count.</p>
+<p>None of these warnings blocks publishing. <code>Publish</code> and the Topology YAML
+download list them too.</p>
 <h3 id="device-settings">Device Settings<a class="headerlink" href="#device-settings" title="Permanent link">¶</a></h3>
-<p>phēnix apps don't apply these device settings the way the diagram shows them.
-The Inspector shows these warnings at the field, and <code>Publish</code> and the
-Topology YAML download list them too. Three of them block publishing.</p>
-<p>Devices from included topologies and external devices get none of these
-warnings (phēnix still reads the <code>ntp-server</code> label of an external device). A
-device whose <code>phenix/default-apps</code> annotation is <code>false</code> isn't configured by
-the phēnix apps, so it gets no warning about its OS type, interfaces, OSPF or
-<code>vrouter/enable-ssh</code>. It still gets the others.</p>
+<p>phēnix apps don't apply these device settings the way the diagram shows
+them. The Inspector shows these warnings at the field, and <code>Publish</code> and
+the Topology YAML download list them too. The three that stop the device
+or the experiment from starting also
+<a href="../../publishing/#what-blocks-publishing">block publishing</a>.</p>
 <table>
 <thead>
 <tr>
-<th>Warning</th>
 <th>Code</th>
-<th>Go to opens</th>
+<th>What happens</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>A device has no drive under <code>Drives</code>. phēnix needs a drive to start it. This blocks publishing.</td>
 <td><code>device.drives.none</code></td>
-<td><code>Add drive</code> under <code>Drives</code></td>
+<td>phēnix can't start the device.</td>
 </tr>
 <tr>
-<td>A Router or Firewall has an OS type other than <code>vyatta</code>, <code>vyos</code> or <code>minirouter</code>, so phēnix doesn't configure its routing or firewall. phēnix still configures <code>linux</code> as Vyatta, but this is deprecated.</td>
 <td><code>device.router-os.unsupported</code></td>
-<td><code>OS Type</code></td>
+<td>phēnix doesn't configure the routing or the firewall. It still configures <code>linux</code> as Vyatta, but this is deprecated.</td>
 </tr>
 <tr>
-<td>A device that isn't a Router or Firewall has static interfaces, and an OS type other than <code>linux</code>, <code>rhel</code>, <code>centos</code> or <code>windows</code>, for example <code>other</code>. phēnix writes no interface configuration for it.</td>
 <td><code>device.interfaces.unconfigured</code></td>
-<td><code>OS Type</code></td>
+<td>phēnix doesn't configure the static interfaces. It does so only on a Router or Firewall, or for OS type <code>linux</code>, <code>rhel</code>, <code>centos</code> or <code>windows</code>.</td>
 </tr>
 <tr>
-<td>A device has serial interfaces, but its OS type isn't exactly <code>linux</code>, the only one on which phēnix sets them up.</td>
 <td><code>device.serial.unconfigured</code></td>
-<td><code>OS Type</code></td>
+<td>phēnix doesn't set up the serial interfaces.</td>
 </tr>
 <tr>
-<td>A device has file injections or deletions, but <code>Snapshot</code> is off, or the <code>Inject Partition</code> of its first drive is 0, so phēnix doesn't apply them.</td>
 <td><code>device.injections.unapplied</code></td>
-<td><code>Snapshot</code>, or the <code>Inject Partition</code> of the drive</td>
+<td>phēnix doesn't apply the file injections or deletions.</td>
 </tr>
 <tr>
-<td>A Vyatta or VyOS router (OS type <code>vyatta</code>, <code>vyos</code> or <code>linux</code>) has an <code>ospf</code> interface but no <code>network.ospf</code>. The experiment doesn't start. This blocks publishing.</td>
 <td><code>device.ospf.missing</code></td>
-<td>The <code>Protocol</code> of the interface</td>
+<td>The experiment doesn't start. A Vyatta or VyOS router has OS type <code>vyatta</code>, <code>vyos</code> or <code>linux</code>.</td>
 </tr>
 <tr>
-<td>An <code>ospf</code> interface of a minirouter has an address in no area network of its <code>network.ospf</code>, or the device has no <code>network.ospf</code>. The interface is in no OSPF area.</td>
 <td><code>interface.ospf.outside-area</code></td>
-<td>The <code>Address</code> of the interface</td>
+<td>The interface of the minirouter is in no OSPF area.</td>
 </tr>
 <tr>
-<td>An area network of a minirouter holds the address of none of its <code>ospf</code> interfaces, so minirouter doesn't advertise it.</td>
 <td><code>device.ospf-network.unused</code></td>
-<td>The area network</td>
+<td>minirouter doesn't advertise the area network.</td>
 </tr>
 <tr>
-<td>A minirouter has <code>network.ospf</code>, but no <code>ospf</code> interface.</td>
 <td><code>device.ospf.unused</code></td>
-<td><code>network.ospf</code></td>
+<td>The minirouter has <code>network.ospf</code>, but no <code>ospf</code> interface.</td>
 </tr>
 <tr>
-<td>The <code>ntp-server</code> label names no interface of its device, or one with no IP address. The experiment doesn't start. This blocks publishing.</td>
 <td><code>device.ntp-server.invalid</code></td>
-<td>The value of the label</td>
+<td>The experiment doesn't start.</td>
 </tr>
 <tr>
-<td>More than one device has the <code>ntp-server</code> label. phēnix uses only the first one, in the order of the diagram.</td>
 <td><code>device.ntp-server.ignored</code></td>
-<td>The value of the label</td>
+<td>phēnix uses only the first device with the <code>ntp-server</code> label, in the order of the diagram.</td>
 </tr>
 <tr>
-<td>The diagram has Vyatta or VyOS routers, and the <code>ntp-server</code> device has no interface on VLAN <code>mgmt</code> (in any case). The routers get no NTP server, unless an <code>ntp</code> app of the scenario names one.</td>
 <td><code>device.ntp-server.no-mgmt</code></td>
-<td>The value of the label</td>
+<td>The Vyatta and VyOS routers get no NTP server, unless an <code>ntp</code> app of the scenario names one. VLAN <code>mgmt</code> matches in any case.</td>
 </tr>
 <tr>
-<td>The <code>vrouter/enable-ssh</code> annotation of a Vyatta or VyOS router isn't an IP address or the name of an interface with an IP address, so phēnix doesn't enable SSH. No other device reads this annotation.</td>
 <td><code>device.enable-ssh.invalid</code></td>
-<td>The value of the annotation</td>
+<td>phēnix doesn't enable SSH. Only Vyatta and VyOS routers read this annotation.</td>
 </tr>
 <tr>
-<td>An entry of the <code>phenix/startup-autotunnel</code> annotation isn't <code>"port"</code>, <code>"port:dport"</code> or <code>"port:host:dport"</code> with ports from 1 to 65535 (a <code>dport</code> of <code>VNC</code>, in any case, permits an empty host). phēnix skips each bad entry, and opens no tunnel when the value isn't a list of texts.</td>
 <td><code>device.autotunnel.invalid</code></td>
-<td>The value of the annotation</td>
+<td>phēnix skips each bad entry, and opens no tunnel for a value that isn't a list of texts. Ports are 1 to 65535, and a <code>dport</code> of <code>VNC</code>, in any case, permits an empty host.</td>
 </tr>
 <tr>
-<td>The <code>phenix/default-apps</code> annotation isn't <code>true</code> or <code>false</code>, for example the text <code>"false"</code>. phēnix runs its default apps.</td>
 <td><code>device.default-apps.invalid</code></td>
-<td>The value of the annotation</td>
+<td>phēnix runs its default apps. The text <code>"false"</code> isn't <code>false</code>.</td>
 </tr>
 <tr>
-<td>The <code>phenix/startup-set-hostname</code> annotation is not <code>true</code> or <code>false</code>, for example the text <code>"false"</code>. phenix sets the hostname.</td>
 <td><code>device.set-hostname.invalid</code></td>
-<td>The value of the annotation</td>
+<td>phēnix sets the hostname.</td>
 </tr>
 </tbody>
 </table>
-<p>phēnix matches interface names in any case, so <code>ETH0</code> names <code>eth0</code>. In the
-Inspector, the values of the <code>ntp-server</code> label and the <code>vrouter/enable-ssh</code>
-annotation suggest the device's interface names.</p>
+<p>Devices from included topologies and external devices get none of these
+warnings, but phēnix still reads the <code>ntp-server</code> label of an external
+device. A device whose <code>phenix/default-apps</code> annotation is <code>false</code> isn't
+configured by the phēnix apps, so it gets no warning about its OS type,
+interfaces, OSPF or <code>vrouter/enable-ssh</code>. It still gets the others. phēnix
+matches interface names in any case, so <code>ETH0</code> names <code>eth0</code>.</p>
 <h3 id="fixing-an-issue-in-one-step">Fixing an Issue in One Step<a class="headerlink" href="#fixing-an-issue-in-one-step" title="Permanent link">¶</a></h3>
-<p>Some issues have a <code>Fix</code> button that says what it does, for example
-<code>Fix: Rename web-01 to web-01-2</code>. The dialog stays open, and <code>Undo</code> reverts
-each fix as one step.</p>
+<p>Three issues have a <code>Fix</code> button:</p>
 <table>
 <thead>
 <tr>
-<th>Issue</th>
 <th>Code</th>
 <th>What Fix does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Two devices have the same hostname</td>
 <td><code>node.hostname.duplicate</code></td>
-<td>Renames the device to the next free hostname, such as <code>web-01-2</code>. When the other device is from an included topology, Fix renames the one in this diagram.</td>
+<td>Renames the device to the next free hostname, such as <code>web-01-2</code>. If the other device is from an included topology, Fix renames the one in this diagram.</td>
 </tr>
 <tr>
-<td>Interfaces on one network use the same IP address</td>
 <td><code>interface.ip.shared</code></td>
-<td>Gives the interface the first free address of the subnet, with the same gateway rules as <a href="../editor/#addresses-of-a-network">Assign addresses</a>.</td>
+<td>Gives the interface the first free address of the subnet, by the rules of <a href="../diagrams/#subnets-and-addresses">Assign addresses</a>.</td>
 </tr>
 <tr>
-<td>Interfaces on one network use the same MAC address</td>
 <td><code>interface.mac.shared</code></td>
-<td>Clears the MAC address of the interface, so phēnix makes one when the experiment starts.</td>
+<td>Clears the MAC address of the interface, so phēnix makes one at the start of the experiment.</td>
 </tr>
 </tbody>
 </table>
-<p>There's no <code>Fix</code> when the draft is read only, or when the device is from an
-included topology, which has to fix it. For an IP address, there's no <code>Fix</code>
-when the interface is on no network, its network has no subnet, or the
-subnet has no free address. Set a <code>Subnet</code> for the network, or type a new
-address in the Inspector. A router keeps the gateway address, so its
-interface gets no <code>Fix</code>. When several routers have the gateway address, the
-first one keeps it, and Fix gives each other router a free address.</p>
+<p>A read-only draft has no <code>Fix</code>, and neither has a device from an included
+topology: that topology has to fix it. For an IP address, the interface
+must be on a network that has a subnet with a free address. A router keeps
+the gateway address, so its interface gets no <code>Fix</code>. If several routers
+have the gateway address, the first one keeps it, and Fix gives each other
+router a free address.</p>
 <h2 id="preflight">Preflight<a class="headerlink" href="#preflight" title="Permanent link">¶</a></h2>
-<p>The steps to run Preflight are in the <a href="../../editor/#preflight">guide</a>.</p>
 <table>
 <thead>
 <tr>
@@ -3477,44 +3387,40 @@ first one keeps it, and Fix gives each other router a free address.</p>
 <tbody>
 <tr>
 <td><code>Host capacity</code></td>
-<td>The <code>hardware.vcpus</code> and <code>hardware.memory</code> of each device that isn't external, against the free resources of the schedulable cluster hosts. Unset values count as 1 vCPU and 512 MB. Each device must fit on one host, and too little free memory fails the check. Too few free CPUs is only a warning, because VMs can share CPUs.</td>
+<td>Each device that isn't external, against the free CPUs and memory of the schedulable cluster hosts. Unset values count as 1 vCPU and 512 MB.</td>
 </tr>
 <tr>
 <td><code>Networks</code></td>
-<td>The VLANs of the devices and the VLAN aliases of the networks, against the VLAN range of the experiment that you name, if it sets one. The aliases, against the VLANs of the running experiments. The bridges of the interfaces and the experiment's default bridge (<code>phenix</code> without an experiment), against the bridges of the schedulable hosts. A missing bridge is only a warning, because minimega creates it when the experiment starts.</td>
+<td>The VLANs and the VLAN aliases, against the VLAN range of the experiment that you name and the VLANs of the running experiments. The bridges, against those of the schedulable hosts: the default bridge is <code>phenix</code> without an experiment.</td>
 </tr>
 <tr>
 <td><code>Disk images</code></td>
-<td>Each drive image, by file name, against the disk images of the server. The kind must agree: a VM or ISO image for a kvm device, a container image for a container. A new image can take up to 10 seconds to show up.</td>
+<td>Each drive image, by file name and kind, against the disk images of the server. A new image can take up to 10 seconds to show up.</td>
 </tr>
 <tr>
 <td><code>Scenario apps</code></td>
-<td>Each app that the diagram's scenarios run, against the default apps, the built-in apps and the user apps on the server's <code>PATH</code>. Disabled apps don't count.</td>
+<td>Each app that the scenarios of the diagram run, against the default apps, the built-in apps and the user apps on the <code>PATH</code> of the server. Disabled apps don't count.</td>
 </tr>
 </tbody>
 </table>
-<p>The report gives a total, for example <code>Preflight: 3 passed, 1 unavailable</code>.
-Each issue has its code, and an issue about a device or a network has
-<code>Go to</code>. The report stays until the diagram changes.</p>
+<p>Too few free CPUs and a missing bridge are only warnings: VMs can share
+CPUs, and minimega creates the bridge at the start of the experiment.
+The report stays until the diagram changes.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/preflight-report.png" data-desc-position="bottom"><img alt="The Preflight report on a server without minimega: 1 passed, 3 unavailable, with the code preflight.unavailable on Host capacity, Networks and Disk images." src="../../../images/builder/preflight-report.png"></a></p>
-<p>A check is <code>Unavailable</code> when Builder couldn't do all of it, and Builder still
-does the other checks. The issue gives the cause:</p>
+<p>If a check is <code>Unavailable</code>, Builder still does the other checks. These are
+the causes:</p>
 <ul>
-<li>Your role doesn't have the permission the check needs (see
-  <a href="../administration/#what-each-task-needs">What each task needs</a>).</li>
+<li>Your role doesn't have the permission that the check needs (see
+  <a href="../administration/#what-each-task-needs">What Each Task Needs</a>).</li>
 <li>Builder can't connect to minimega.</li>
 <li>The server lists no disk images, or doesn't list them within 10 seconds.</li>
 <li>The check took longer than 20 seconds.</li>
 </ul>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
-<li><a href="../../troubleshooting/">Troubleshooting</a>: what to do when Builder or a
-  publish doesn't behave.</li>
-<li><a href="../publishing/">Publishing: Details</a>: what blocks publishing, and what
-  publishing writes.</li>
+<li><a href="../../troubleshooting/">Troubleshooting</a>: problems with Builder or with
+  a publish, and their fixes.</li>
 <li><a href="../../../apps/">Apps</a>: the default apps that these warnings refer to.</li>
-<li><a href="../diagrams/">Building a Diagram: Details</a>: subnets, addresses and
-  connections.</li>
 </ul>
 
 

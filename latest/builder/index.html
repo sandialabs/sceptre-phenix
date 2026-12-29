@@ -1538,34 +1538,6 @@
   
   
     <li class="md-nav__item">
-      <a href="details/icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="details/scenarios/" class="md-nav__link">
         
   
@@ -3205,33 +3177,33 @@
 
 <h1 id="builder">Builder<a class="headerlink" href="#builder" title="Permanent link">¶</a></h1>
 <p>Builder is the graphical topology editor in the phēnix web UI. You draw
-devices, switches and connections on a canvas, and when you publish, Builder
+devices, switches and connections on a canvas. When you publish, Builder
 writes the Topology config for you.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../images/builder/overview-editor.png" data-desc-position="bottom"><img alt="The Builder editor with the Riverside Water diagram: header, toolbar, Nodes &amp; Objects, the canvas with its groups, and the Inspector." src="../images/builder/overview-editor.png"></a></p>
 <h2 id="what-you-can-do">What You Can Do<a class="headerlink" href="#what-you-can-do" title="Permanent link">¶</a></h2>
 <ul>
 <li><a href="diagrams/">Draw a diagram</a> with devices, switches (one network each),
-  connections, groups, notes and drawings, and arrange it by hand or with one
-  of five automatic layouts.</li>
+  connections, groups, notes and drawings, and arrange it by hand or with an
+  automatic layout.</li>
 <li><a href="import-upload-download/">Import</a> a Topology or Experiment config as a new
   draft, or upload a diagram file, for example from another phēnix server.</li>
 <li>Add devices from <a href="templates/">templates</a>, kept in the diagram or in a
   shared library.</li>
-<li><a href="editor/">Check</a> the diagram as you work, for issues such as an interface
-  with no VLAN or two devices with one hostname.</li>
+<li><a href="editor/#checks-and-warnings">Check</a> the diagram as you work, for issues
+  such as an interface with no VLAN or two devices with one hostname.</li>
 <li><a href="publishing/">Publish</a> a Topology config, and optionally an Experiment
   config with one of its scenarios.</li>
 <li>Go back: Builder <a href="drafts/">saves each change</a>, and <code>Draft History</code>
   restores an earlier snapshot.</li>
-<li><a href="import-upload-download/">Download</a> a PNG or SVG picture, a draw.io file,
-  a Gephi (GEXF) file, a Mermaid flowchart, or a Topology YAML file.</li>
-<li>Work from the keyboard with a <a href="editor/">command palette</a> and shortcuts.</li>
+<li><a href="import-upload-download/#download">Download</a> a PNG or SVG picture, or a
+  draw.io, Gephi (GEXF), Mermaid or Topology YAML file.</li>
+<li>Work from the keyboard with a <a href="editor/#command-palette">command palette</a>
+  and shortcuts.</li>
 </ul>
 <h2 id="how-builder-fits-phenix">How Builder Fits phēnix<a class="headerlink" href="#how-builder-fits-phenix" title="Permanent link">¶</a></h2>
-<p>A diagram lives in a draft on the phēnix server. Drafts aren't configs: the
-<code>Configs</code> page doesn't list them, and editing one writes nothing. Only
-<code>Publish</code> writes a Topology or Experiment config, so until then you can change
-as much as you want.</p>
+<p>A diagram lives in a draft on the phēnix server. A draft isn't a config: the
+<code>Configs</code> page doesn't list it, and it changes no Topology or Experiment
+config until you publish it.</p>
 <p>A published topology names its diagram. On the <code>Configs</code> page it has the tag
 <code>builder</code>, which opens the diagram in Builder again. An experiment runs from
 the Topology config, not from the diagram.</p>
@@ -3239,23 +3211,18 @@ the Topology config, not from the diagram.</p>
 <p>Positions, groups, notes, colors, icons and layers live only in the diagram.
 Publishing leaves them out, but a Builder JSON download keeps them.</p>
 <h2 id="where-to-start">Where to Start<a class="headerlink" href="#where-to-start" title="Permanent link">¶</a></h2>
-<p>Click <code>Builder</code> in the navigation bar to open it.</p>
-<ol>
-<li>Do the <a href="tutorial/">Tutorial</a>. It takes about 10 minutes and ends with a
-   published topology and an experiment.</li>
-<li>Read the page for the feature you need. Each one links to a details page
-   with the rules and limits.</li>
-<li>When something doesn't work, see <a href="troubleshooting/">Troubleshooting</a>.
-   Messages, codes, shortcuts and limits are in the <a href="reference/">Reference</a>.</li>
-</ol>
+<p>Click <code>Builder</code> in the navigation bar, then do the <a href="tutorial/">Tutorial</a>,
+which takes about 10 minutes and ends with a published topology and an
+experiment.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Earlier phēnix releases had a different graphical editor, also named
-Builder. Builder converts its diagrams when you import or upload them (see
-<a href="legacy/">Legacy Builder</a>).</p>
+Builder. To convert its diagrams, see <a href="legacy/">Legacy Builder</a>.</p>
 </div>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
+<li><a href="troubleshooting/">Troubleshooting</a> and <a href="reference/">Reference</a>:
+  messages, codes, shortcuts and limits.</li>
 <li><a href="administration/">Administration</a>: Builder permissions, libraries and
   storage.</li>
 <li><a href="../configuration/">Configuration</a>: the configs that Builder publishes.</li>

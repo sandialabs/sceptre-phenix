@@ -1121,17 +1121,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#from-the-configs-page" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From the Configs Page
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#what-an-import-keeps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1584,34 +1573,6 @@
     
   
     Layers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../details/icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
   
 
     
@@ -3250,17 +3211,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#from-the-configs-page" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From the Configs Page
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#what-an-import-keeps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3346,47 +3296,39 @@
 <li><code>Download</code> saves the open diagram as a file, in one of eight formats or as
   a Builder package.</li>
 </ul>
-<p>Apart from <code>Create on this server</code> in a
-<a href="#move-a-diagram-with-a-builder-package">Builder package</a> upload, none of
-these change a config: that's what <code>Publish</code> does (see
-<a href="../publishing/">Publishing</a>). For the rules and the less common cases, see
-<a href="../details/import-upload-download/">Import, Upload and Download: Details</a>.</p>
+<p>None of these changes a config, apart from <code>Create on this server</code> in a
+<a href="#move-a-diagram-with-a-builder-package">Builder package</a> upload. To write a
+config, <a href="../publishing/">publish</a> the draft.</p>
 <h2 id="import-a-stored-topology">Import a Stored Topology<a class="headerlink" href="#import-a-stored-topology" title="Permanent link">¶</a></h2>
 <ol>
 <li>On the drafts page, click <code>Import</code>.</li>
-<li>Keep <code>Source</code> set to <code>Stored config</code> and <code>Source Kind</code> set to <code>Topology</code>.</li>
-<li>In <code>Source Name</code>, select <code>riverside-water</code>. The dialog shows
-   <code>Included Topologies</code>, because <code>riverside-water</code> includes
-   <code>corp-services</code>.</li>
-<li>Click <code>Import</code>. The dialog shows 1 warning: the 2 devices from
-   <code>corp-services</code> are read only.</li>
+<li>In <code>Source Name</code>, select <code>riverside-water</code>.</li>
+<li>Click <code>Import</code>. The dialog shows 1 warning: the 2 devices from the
+   included topology <code>corp-services</code> are read-only.</li>
 <li>Click <code>Continue to editor</code>.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/quickstart-import-dialog.png" data-desc-position="bottom"><img alt="The Import dialog: Stored config, Source Kind Topology, Source Name riverside-water, and the import options." src="../../images/builder/quickstart-import-dialog.png"></a></p>
 <p>The draft gets the name of the config. An import without warnings opens the
-editor straight away.</p>
+editor straight away. On the <code>Configs</code> page, <code>Import into Builder</code> in the
+viewer of a topology with no Builder diagram
+<a href="../details/import-upload-download/#from-the-configs-page">opens the same dialog</a>,
+set to that topology.</p>
 <h2 id="import-an-experiment">Import an Experiment<a class="headerlink" href="#import-an-experiment" title="Permanent link">¶</a></h2>
 <p>Set <code>Source Kind</code> to <code>Experiment</code>, and select the experiment (such as
-<code>riverside</code>) in <code>Source Name</code>. The draft lists the experiment's stored
-scenario (when your role can list it), never the copy in the experiment, and
-the experiment's VLAN aliases become the <code>VLAN Alias</code> of each network. It
-doesn't keep the VLAN range or experiment fields such as <code>baseDir</code>, and warns
-about them. Files that experiment apps injected into VMs at start are left
-out without a warning, but the topology's own injections stay. The import
-also removes the values that phēnix added when it created the experiment
-(see
-<a href="../details/import-upload-download/#importing-an-experiment">Importing an Experiment</a>).</p>
+<code>riverside</code>) in <code>Source Name</code>. For a role that can list it, the draft lists
+the experiment's stored scenario, never the copy in the experiment. The
+experiment's VLAN aliases become the <code>VLAN Alias</code> of each network.</p>
+<p>The import warns about what it doesn't keep: the VLAN range, and experiment
+fields such as <code>baseDir</code>. Without a warning, it leaves out the files that
+experiment apps injected into VMs at start, and the
+<a href="../details/import-upload-download/#importing-an-experiment">values that phēnix added</a>
+as it created the experiment. The topology's own injections stay.</p>
 <h2 id="import-a-config-file">Import a Config File<a class="headerlink" href="#import-a-config-file" title="Permanent link">¶</a></h2>
-<ol>
-<li>Click <code>Import</code>.</li>
-<li>Set <code>Source</code> to <code>Config file</code>.</li>
-<li>In <code>Topology or Experiment Config</code>, choose the file, for example
-   <a href="../examples/pump-station.topology.yaml">pump-station.topology.yaml</a>. It can
-   be JSON or YAML, up to 5 MiB.</li>
-<li>Click <code>Import</code>.</li>
-</ol>
-<p>A draft from a config file can only publish a new topology, even when a
-stored config has the same name.</p>
+<p>To import a file, set <code>Source</code> to <code>Config file</code> and choose a Topology or
+Experiment config, for example
+<a href="../examples/pump-station.topology.yaml">pump-station.topology.yaml</a>. A draft
+from a config file can only publish a new topology. It can't update a stored
+config, not even one with the same name.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Builder keeps each <code>${NAME}</code> and <code>${NAME:default}</code> in the file as
@@ -3395,96 +3337,75 @@ server's environment, so edit such values in the draft before you
 publish.</p>
 </div>
 <h2 id="import-options">Import Options<a class="headerlink" href="#import-options" title="Permanent link">¶</a></h2>
-<p>When the topology includes other topologies, the dialog offers:</p>
-<ul>
-<li><code>Keep included nodes read-only</code> (the default). Publishing keeps the
-  includes.</li>
-<li><code>Combine into one new topology</code>, which copies the included nodes into the
-  diagram as ordinary devices. Publishing creates a new topology.</li>
-</ul>
-<p>For a stored topology that you don't combine, <code>Create a new topology as a
-copy</code> is also offered. A copy or a combined import proposes a
-<code>New Topology Name</code> ending in <code>-copy</code> or <code>-combined</code>, and the draft can't
-update the source topology.</p>
-<h2 id="from-the-configs-page">From the Configs Page<a class="headerlink" href="#from-the-configs-page" title="Permanent link">¶</a></h2>
-<p>On the <code>Configs</code> page, the tag <code>builder</code> marks a topology with a Builder
-diagram and opens it in Builder, and <code>builder legacy</code> marks one from the
-legacy Builder. A topology without a diagram has <code>Import into Builder</code> in
-its viewer, which opens the <code>Import</code> dialog set to that topology.</p>
+<p>For a topology that includes other topologies, the dialog offers
+<code>Keep included nodes read-only</code> (the default) and
+<code>Combine into one new topology</code>, which copies the included nodes into the
+diagram as ordinary devices. For a stored topology that you don't combine,
+it also offers <code>Create a new topology as a copy</code>.</p>
+<p>A copy or a combined import proposes a <code>New Topology Name</code> ending in <code>-copy</code>
+or <code>-combined</code>, and its draft can't update the source topology.</p>
 <h2 id="what-an-import-keeps">What an Import Keeps<a class="headerlink" href="#what-an-import-keeps" title="Permanent link">¶</a></h2>
 <p>An import keeps every node, as a device with all of its settings, in the
 order of the config. Each VLAN becomes a network with a switch, and each
-interface connects to the switch of its VLAN. Devices of included
-topologies are read only, unless you combine them. The config's annotations
-show in the Inspector with nothing selected, but publishing doesn't write
-them.</p>
-<p>Devices are laid out in rows on a grid with the switches below them (the
-<code>Default</code> layout). A config has no subnets or gateways, so networks get
-none. A warning names every other change (see
-<a href="../details/import-upload-download/#what-an-import-keeps">What an Import Keeps</a>).</p>
+interface connects to the switch of its VLAN. The config's annotations show
+in the Inspector with nothing selected, but publishing doesn't write them.</p>
+<p>A config has no positions, subnets or gateways. The import puts the devices
+in rows on a grid with the switches below them (the <code>Default</code> layout), and
+the networks get no subnet. A warning names
+<a href="../details/import-upload-download/#what-an-import-keeps">every other change</a>.</p>
 <h2 id="upload-a-builder-document">Upload a Builder Document<a class="headerlink" href="#upload-a-builder-document" title="Permanent link">¶</a></h2>
 <p>A Builder document is the file that <code>Download</code> &gt; <code>Builder JSON</code> or
 <code>Builder YAML</code> saves. To open one as a new draft:</p>
 <ol>
 <li>On the drafts page or in the editor toolbar, click <code>Upload</code>.</li>
-<li>Keep <code>Source</code> set to <code>File</code>.</li>
 <li>In <code>Builder Document File</code>, choose the file, for example
    <a href="../examples/pump-station.builder.json">pump-station.builder.json</a>.</li>
 <li>Click <code>Upload</code>. The new draft has the name in the document.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/upload-dialog.png" data-desc-position="bottom"><img alt="The Upload Diagram dialog with Source File, and pump-station.builder.json chosen as the Builder Document File." src="../../images/builder/upload-dialog.png"></a></p>
 <p><code>Source</code> can also be <code>Paste text</code>, <code>Published diagram</code>, or
-<code>Legacy Builder diagram or Topology</code>, which converts a diagram of the legacy
-Builder (see <a href="../legacy/">Legacy Builder</a>). <code>Upload</code> refuses configs, template
-and layer set files, files that aren't JSON or YAML, and files over 5 MiB,
-and the dialog tells you why.</p>
+<code>Legacy Builder diagram or Topology</code>, which converts a diagram of the
+<a href="../legacy/">legacy Builder</a>. <code>Upload</code> refuses any other config, and a
+file over 5 MiB. For a Topology or Experiment config, use <code>Import</code>.</p>
 <h2 id="download">Download<a class="headerlink" href="#download" title="Permanent link">¶</a></h2>
-<ol>
-<li>Open the draft.</li>
-<li>Click <code>Download</code>.</li>
-<li>Click a format. The browser saves the file.</li>
-<li>Click <code>Close</code>.</li>
-</ol>
+<p><code>Download</code> in the editor toolbar saves the open diagram in the format that
+you click.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/download-dialog.png" data-desc-position="bottom"><img alt="The Download Diagram dialog: the diagram bounds, eight format buttons, the Builder Package options, and the saved file." src="../../images/builder/download-dialog.png"></a></p>
 <p><a href="../reference/#download-formats">Download Formats</a> says what each file holds,
 what opens it, and how it's named. Builder itself can't open a draw.io,
 Gephi (GEXF) or Mermaid file.</p>
-<p><code>Topology YAML</code> saves even when the diagram can't be published yet, and
-lists each reason, so it's a quick way to see what blocks publishing.
+<p><code>Topology YAML</code> also saves a diagram that can't be published yet, and lists
+each reason, so it's a quick way to see what blocks publishing.
 <code>phenix config create</code> stores the file as a topology without its diagram. To
 store both, publish the draft.</p>
 <h2 id="move-a-diagram-with-a-builder-package">Move a Diagram With a Builder Package<a class="headerlink" href="#move-a-diagram-with-a-builder-package" title="Permanent link">¶</a></h2>
 <p>A Builder package moves a diagram to another phēnix server. It's one JSON or
-YAML file with the diagram, the configs and icons that you tick, and a list
-of everything the diagram needs, such as scenarios, included topologies and
-disk images. It never holds disk images, apps or files, only their names.</p>
-<p>To download a package:</p>
-<ol>
-<li>Click <code>Download</code>.</li>
-<li>Under <code>Builder Package</code>, tick <code>Scenario configs</code>, <code>Included topologies</code>,
-   <code>Custom icons</code> or <code>Disk-image requirements</code>.</li>
-<li>In <code>Package Format</code>, select JSON or YAML.</li>
-<li>Click <code>Builder package</code>.</li>
-</ol>
+YAML file with the diagram, the configs and icons that you select, and a list
+of everything else that the diagram needs there. It names disk images, apps
+and files, but never holds them.</p>
+<p>To download a package, select what it carries under <code>Builder Package</code> in the
+<code>Download Diagram</code> dialog, then click <code>Builder package</code>.</p>
 <p>To upload it on the other server:</p>
 <ol>
 <li>Click <code>Upload</code>.</li>
 <li>In <code>Builder Document File</code>, choose the package file.</li>
 <li>Click <code>Upload</code>. The dialog lists each item that the diagram needs as
    <code>Present</code>, <code>Missing</code>, <code>Different</code> or <code>Not checked</code>.</li>
-<li>For each missing config that you want, tick <code>Create on this server</code>.
+<li>For each missing config that you want, select <code>Create on this server</code>.
    Builder never replaces a config that the server has.</li>
-<li>Click <code>Continue to editor</code>. Builder creates the ticked configs, adds the
-   missing icons, and opens the diagram as a new draft.</li>
+<li>Click <code>Continue to editor</code>. Builder creates the selected configs, adds
+   the missing icons, and opens the diagram as a new draft.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/package-upload.png" data-desc-position="bottom"><img alt="The Upload Diagram dialog for pump-station.package.yaml: a scenario is Missing and in the package, three disk images are Missing, and the app ntp is Present." src="../../images/builder/package-upload.png"></a></p>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
+<li><a href="../details/import-upload-download/">Import, Upload and Download: Details</a>:
+  the rules and the less common cases.</li>
 <li><a href="../reference/#file-formats">File Formats</a>: each Builder file, its size
   limit and its JSON Schema.</li>
 <li><a href="../administration/#a-builder-file-beside-a-topology">A Builder File Beside a Topology</a>:
   keeping a diagram in a repository next to its topology.</li>
-<li><a href="../troubleshooting/#import-and-upload">Troubleshooting</a>: imports and
+<li><a href="../troubleshooting/#other-problems">Troubleshooting</a>: imports and
   uploads that don't work as expected.</li>
 <li><a href="../../configuration/">Configuration</a>: <code>phenix config create</code> and the
   configs that an import reads.</li>

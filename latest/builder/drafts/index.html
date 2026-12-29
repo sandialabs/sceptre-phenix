@@ -987,17 +987,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#open-a-draft" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Open a Draft
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#how-drafts-save" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1082,67 +1071,6 @@
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Advanced">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#damaged-drafts" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Damaged Drafts
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#logging-out" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Logging Out
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-same-draft-in-two-tabs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The Same Draft in Two Tabs
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#draft-merging" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Draft Merging
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-draft-limit" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The Draft Limit
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1667,34 +1595,6 @@
     
   
     Layers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../details/icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
   
 
     
@@ -3311,17 +3211,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#open-a-draft" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Open a Draft
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#how-drafts-save" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3407,67 +3296,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Advanced">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#damaged-drafts" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Damaged Drafts
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#logging-out" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Logging Out
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-same-draft-in-two-tabs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The Same Draft in Two Tabs
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#draft-merging" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Draft Merging
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-draft-limit" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The Draft Limit
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -3503,70 +3331,61 @@
 
 <h1 id="drafts">Drafts<a class="headerlink" href="#drafts" title="Permanent link">¶</a></h1>
 <p>A draft is a diagram saved on the phēnix server, along with its history.
-Builder saves each change you make, and only <code>Publish</code> writes a config.</p>
+Builder saves each change you make to the draft. Until you publish, no
+Topology config changes.</p>
 <h2 id="the-drafts-page">The Drafts Page<a class="headerlink" href="#the-drafts-page" title="Permanent link">¶</a></h2>
 <p>Click <code>Builder</code> in the navigation bar to open the drafts page.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/drafts-page.png" data-desc-position="bottom"><img alt="The drafts page with its buttons, five tabs, a filter field and three draft cards." src="../../images/builder/drafts-page.png"></a></p>
-<p><code>Commands</code> opens the command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>, or
-<kbd>⌘</kbd>+<kbd>K</kbd> on macOS). The <code>Node Templates</code> and <code>Icons</code> tabs
-are covered in <a href="../templates/">Templates and Icons</a>.</p>
 <p>The <code>Drafts</code> tab lists every user's drafts, most recently changed first, and
-any Builder user can open, change and delete any of them. <code>Publish</code> on a card
-opens the <code>Publish Diagram</code> dialog without the editor (see
-<a href="../details/drafts/#publishing-from-the-drafts-page">Publishing from the drafts page</a>).
-To find a draft, type part of its name or a user name in <code>Filter Drafts</code>.</p>
+any Builder user can open, change and delete any of them. To find a draft,
+type part of its name or a user name in <code>Filter Drafts</code>. <code>Publish</code> on a card
+opens the publish dialog without the editor. While a draft is open,
+the address bar has its link, <code>/builder?draft=&lt;id&gt;</code>, which works for any
+Builder user.</p>
+<p>The <code>Node Templates</code> and <code>Icons</code> tabs are covered in
+<a href="../templates/">Templates and Icons</a>.</p>
 <h2 id="create-a-draft">Create a Draft<a class="headerlink" href="#create-a-draft" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/drafts-create-buttons.png" data-desc-position="bottom"><img alt="The Blank diagram, Import and Upload buttons at the top of the drafts page." src="../../images/builder/drafts-create-buttons.png" width="357"></a></p>
 <ul>
-<li><code>Blank diagram</code> opens a new draft named "Untitled topology". It adds a
-  number to the name when a draft has it.</li>
+<li><code>Blank diagram</code> opens a new draft named "Untitled topology", or "Untitled
+  topology 2" and so on.</li>
 <li><code>Import</code> makes a draft from a Topology or Experiment config, stored in
   phēnix or in a file.</li>
 <li><code>Upload</code> makes a draft from a Builder JSON or YAML file, pasted text, a
   published diagram, or a <a href="../legacy/">legacy Builder</a> diagram.</li>
 </ul>
-<p>See <a href="../import-upload-download/">Import, Upload and Download</a> for the details.
-To edit a published diagram, see
-<a href="#the-published-diagrams-tab">The Published Diagrams Tab</a>.</p>
-<h2 id="open-a-draft">Open a Draft<a class="headerlink" href="#open-a-draft" title="Permanent link">¶</a></h2>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/drafts-card-open.png" data-desc-position="bottom"><img alt="The Metro Campus draft card, with a box around Open." src="../../images/builder/drafts-card-open.png" width="355"></a></p>
-<p>Click <code>Open</code> on the draft card, or use the command palette:</p>
-<ol>
-<li>Press <kbd>Ctrl</kbd>+<kbd>K</kbd>.</li>
-<li>Enter <code>open draft</code> and press <kbd>Enter</kbd>.</li>
-<li>Enter part of the name and press <kbd>Enter</kbd>.</li>
-</ol>
-<p>To go back to the list, click <code>Drafts</code> in the editor header. While a draft is
-open, the address bar shows a link to it that works for any Builder user.</p>
+<p><a href="../import-upload-download/">Import, Upload and Download</a> has the steps for
+<code>Import</code> and <code>Upload</code>.</p>
 <h2 id="how-drafts-save">How Drafts Save<a class="headerlink" href="#how-drafts-save" title="Permanent link">¶</a></h2>
-<p>There's no Save button: Builder saves each change to the server as you make
-it, and the save state in the toolbar shows where your changes are, for
-example <code>All changes saved</code> (see <a href="../reference/#save-states">Save states</a>).
-<code>Save now</code> (<kbd>Ctrl</kbd>+<kbd>S</kbd>, or <kbd>⌘</kbd>+<kbd>S</kbd> on
-macOS) sends them right away.</p>
-<p>If the server can't be reached, Builder keeps your changes in this browser
-and you can keep editing. It sends them on its own once the server answers
-again, or when you click <code>Retry saving</code> (see
-<a href="../details/drafts/#working-offline">Working offline</a>).</p>
+<p>There's no Save button. Builder saves each change to the server as you make
+it, and the <a href="../reference/#save-states">save state</a> in the toolbar shows where
+your changes are, for example <code>All changes saved</code>. To send them right away,
+press <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on macOS).</p>
+<p>If the server can't be reached, you can keep editing. Builder
+<a href="../details/drafts/#working-offline">keeps your changes in this browser</a> and
+sends them once the server answers again, or after you click <code>Retry saving</code>.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline and the Retry saving button." src="../../images/builder/save-state-offline.png"></a></p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Logging out deletes unsent changes from the browser, so wait until the
+save state says <code>All changes saved</code> first.</p>
+</div>
 <h2 id="draft-history">Draft History<a class="headerlink" href="#draft-history" title="Permanent link">¶</a></h2>
 <p>Each saved change is a snapshot. <code>Draft History</code> in the toolbar lists the
-snapshots, newest first, with <code>Current</code> marking the one you're on.</p>
+snapshots, newest first.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/draft-history.png" data-desc-position="bottom"><img alt="The Draft History dialog with three snapshots, the newest marked Current." src="../../images/builder/draft-history.png"></a></p>
-<p>To go back, click <code>Restore</code> on an earlier snapshot. The newer snapshots
-stay, and a notice above the toolbar says how many your next change will
-delete. <code>Return to latest</code> goes back to the newest one, and
-<code>Save the latest snapshot as a new draft</code> copies it to a new draft.</p>
+<p>To go back, click <code>Restore</code> on an earlier snapshot. <code>Undo</code> and <code>Redo</code> move
+the current snapshot the same way, one change at a time.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>A change after a restore or an undo deletes all newer snapshots,
-including other users' snapshots.</p>
+including other users' snapshots. To keep them, first click
+<code>Return to latest</code> in the notice above the toolbar.
+<code>Save the latest snapshot as a new draft</code> keeps a copy of the newest
+one.</p>
 </div>
-<p><code>Undo</code> and <code>Redo</code> also move the current snapshot, one change at a time. To
-delete a snapshot (but not the current one), click <code>Delete</code> in its row, then
-<code>Delete snapshot</code>; this can't be undone. A snapshot marked <code>Automatic</code> holds
-Inspector changes you didn't apply, which Builder saved when you left,
-published or downloaded the draft.</p>
+<p>A snapshot marked <code>Automatic</code> holds Inspector changes you didn't apply, which
+Builder saved as you left, published or downloaded the draft.</p>
 <h2 id="duplicate-a-draft">Duplicate a Draft<a class="headerlink" href="#duplicate-a-draft" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/drafts-card-duplicate.png" data-desc-position="bottom"><img alt="The Metro Campus draft card, with a box around Duplicate." src="../../images/builder/drafts-card-duplicate.png" width="355"></a></p>
 <p><code>Duplicate</code> on a card makes a new draft from the current diagram and opens
@@ -3575,12 +3394,8 @@ topology or experiment, so publishing it asks for a new topology name and
 makes a new topology.</p>
 <h2 id="delete-a-draft">Delete a Draft<a class="headerlink" href="#delete-a-draft" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/drafts-card-delete.png" data-desc-position="bottom"><img alt="The Metro Campus draft card, with a box around Delete." src="../../images/builder/drafts-card-delete.png" width="355"></a></p>
-<ol>
-<li>Click <code>Delete</code> on the draft card.</li>
-<li>Click <code>Delete draft</code>.</li>
-</ol>
-<p>This deletes the draft and its history for good, but not the configs it
-published.</p>
+<p><code>Delete</code> on a card deletes the draft and its history for good, but not the
+configs it published.</p>
 <h2 id="select-several-drafts">Select Several Drafts<a class="headerlink" href="#select-several-drafts" title="Permanent link">¶</a></h2>
 <p>Check the cards, then click <code>Download selected</code> to save a Builder JSON file
 for each, or <code>Delete selected</code> to delete them all after one question. You can
@@ -3589,50 +3404,40 @@ also <a href="../details/drafts/#selecting-with-the-keyboard">select cards with 
 <h2 id="the-published-diagrams-tab">The Published Diagrams Tab<a class="headerlink" href="#the-published-diagrams-tab" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/published-diagrams.png" data-desc-position="bottom"><img alt="The Published Diagrams tab with the cards riverside-water and pump-station, which has the tag File." src="../../images/builder/published-diagrams.png"></a></p>
 <p>This tab lists each topology that has a Builder diagram, and <code>Open</code> shows
-the diagram read only.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/published-view.png" data-desc-position="bottom"><img alt="Riverside Water open read only, with the Edit as a draft button above the toolbar." src="../../images/builder/published-view.png"></a></p>
+the diagram read-only.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/published-view.png" data-desc-position="bottom"><img alt="Riverside Water open read-only, with the Edit as a draft button above the toolbar." src="../../images/builder/published-view.png"></a></p>
 <p>To change it, click <code>Edit as a draft</code> (the <code>builder</code> tag on the <code>Configs</code>
 page does the same). Builder opens the draft that already published the
-diagram or was made from it, or else makes a new one. That draft can publish
-to the topology again. If the diagram was published with an experiment, <code>Exp</code>
-on the card and in the editor toolbar opens the experiment.</p>
+diagram or was made from it, whoever created it, or else makes a new one.
+That draft can publish to the topology again if the topology still matches the
+diagram. For a diagram published with an experiment, <code>Exp</code> on the card and in
+the editor toolbar opens the experiment.</p>
 <p><code>Delete</code> on a card deletes the Topology config from phēnix, but not the
 drafts and experiments made from it. A card tagged <code>File</code> gets its diagram
 from a <a href="../details/drafts/#diagrams-read-from-a-file">Builder file on the server</a>
 and has no <code>Delete</code>.</p>
 <h2 id="the-layers-tab">The Layers Tab<a class="headerlink" href="#the-layers-tab" title="Permanent link">¶</a></h2>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/drafts-layers-tab.png" data-desc-position="bottom"><img alt="The Layers tab with the cards Purdue Model, which is built in, and Lakeside plant zones, which is the default set." src="../../images/builder/drafts-layers-tab.png"></a></p>
-<p>This tab is the server's library of layer sets (named lists of
-<a href="../diagrams/">layers</a> and their options), shared by all users. The built-in
-<code>Purdue Model</code> set has the seven Purdue levels, from L0 Process to L5
-Enterprise; to change it, <code>Duplicate</code> it and change the copy. <code>Set default</code>
-makes a set the server's default, and each <code>Blank diagram</code> starts with a copy
-of it (see <a href="../details/drafts/#the-layers-tab">The Layers tab</a>).</p>
+<p>This tab is the server's <a href="../details/layers/#the-layers-tab">library</a> of
+<a href="../diagrams/#layers">layer sets</a>. To change the built-in <code>Purdue Model</code> set,
+<code>Duplicate</code> it and change the copy. <code>Set default</code> makes a set the server's
+default, and each <code>Blank diagram</code> then starts with a linked copy of it.</p>
 <h2 id="advanced">Advanced<a class="headerlink" href="#advanced" title="Permanent link">¶</a></h2>
-<h3 id="damaged-drafts">Damaged Drafts<a class="headerlink" href="#damaged-drafts" title="Permanent link">¶</a></h3>
-<p>A draft that this server can't read has <code>Delete</code> but no <code>Open</code> (see
-<a href="../details/drafts/#damaged-drafts">Damaged drafts</a>).</p>
-<h3 id="logging-out">Logging Out<a class="headerlink" href="#logging-out" title="Permanent link">¶</a></h3>
-<p>Logging out deletes unsent changes from the browser, so wait until the save
-state says <code>All changes saved</code> first (see
-<a href="../details/drafts/#logging-out">Logging out</a>).</p>
-<h3 id="the-same-draft-in-two-tabs">The Same Draft in Two Tabs<a class="headerlink" href="#the-same-draft-in-two-tabs" title="Permanent link">¶</a></h3>
-<p>Don't open one draft in more than one browser tab: if both tabs hold unsaved
-changes, Builder can save only one tab's changes (see
-<a href="../details/drafts/#same-draft-in-multiple-tabs">Same draft in multiple tabs</a>).</p>
-<h3 id="draft-merging">Draft Merging<a class="headerlink" href="#draft-merging" title="Permanent link">¶</a></h3>
-<p>If another user saves the draft before your changes reach the server, Builder
-merges their changes with yours, field by field. When changes clash, it shows
-<code>This draft changed on the server</code> and you pick which changes to keep (see
-<a href="../details/drafts/#draft-merging">Draft merging</a>).</p>
-<h3 id="the-draft-limit">The Draft Limit<a class="headerlink" href="#the-draft-limit" title="Permanent link">¶</a></h3>
-<p>At its draft limit, the server refuses new drafts. To make space, delete
-drafts or click <code>Clean up…</code> in <code>Settings</code> (see
-<a href="../details/drafts/#limits">Limits</a>).</p>
+<ul>
+<li>Don't open one draft in
+  <a href="../details/drafts/#same-draft-in-multiple-tabs">more than one browser tab</a>.
+  Builder can save the unsaved changes of only one tab.</li>
+<li>If another user saves the draft before your changes reach the server,
+  Builder <a href="../details/drafts/#draft-merging">merges</a> their changes with yours,
+  field by field. For changes that clash, it shows
+  <code>This draft changed on the server</code> and you pick which ones to keep.</li>
+<li>At its <a href="../reference/#limits">draft limit</a>, the server refuses new drafts.
+  To make space, delete drafts or click <code>Clean up…</code> in <code>Settings</code>.</li>
+</ul>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
-<li><a href="../editor/">The Editor</a>: the toolbar, Inspector and settings of an open
-  draft.</li>
+<li><a href="../editor/">The Editor</a>: the toolbar, the Inspector and the checks of an
+  open draft.</li>
 <li><a href="../publishing/">Publishing</a>: turn a draft into Topology and Experiment
   configs.</li>
 <li><a href="../troubleshooting/">Troubleshooting</a>: save, merge and offline problems.</li>

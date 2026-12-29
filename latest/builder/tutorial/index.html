@@ -1046,17 +1046,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#more-detail" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        More Detail
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -1595,34 +1584,6 @@
     
   
     Layers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../details/icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
   
 
     
@@ -3326,17 +3287,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#more-detail" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        More Detail
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -3375,12 +3325,13 @@ corporate network and an OT network behind a firewall.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>phenix<span class="w"> </span>config<span class="w"> </span>create<span class="w"> </span>corp-services.topology.yaml<span class="w"> </span>riverside-water.topology.yaml<span class="w"> </span>riverside-water.scenario.yaml
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>phenix<span class="w"> </span>experiment<span class="w"> </span>create<span class="w"> </span>riverside<span class="w"> </span>-t<span class="w"> </span>riverside-water<span class="w"> </span>-s<span class="w"> </span>riverside-water
 </span></code></pre></div>
-<p>Or, in the web UI, upload the three configs on the <code>Configs</code> page (see
-<a href="../../configuration/#create-a-config">Create a Config</a>), then create the
-experiment <code>riverside</code> on the <code>Experiments</code> page with the topology and the
-scenario <code>riverside-water</code> (see
-<a href="../../experiments/#create-a-new-experiment">Create a New Experiment</a>).</p>
-<p>Other pages use a few more example files, which you don't need now:
+<p>Or, in the web UI,
+<a href="../../configuration/#create-a-config">upload the three configs</a> on the
+<code>Configs</code> page, then
+<a href="../../experiments/#create-a-new-experiment">create the experiment</a> <code>riverside</code>
+on the <code>Experiments</code> page with the topology and the scenario
+<code>riverside-water</code>.</p>
+<p>The other pages use a few more example files, which you don't need now:
 <a href="../examples/pump-station.topology.yaml">pump-station.topology.yaml</a>,
 <a href="../examples/pump-station.builder.json">pump-station.builder.json</a>,
 <a href="../examples/pump-station.package.yaml">pump-station.package.yaml</a>,
@@ -3393,8 +3344,8 @@ and <a href="../examples/node-templates.yaml">node-templates.yaml</a>.</p>
 <li>Click <code>Import</code>.</li>
 <li>In the <code>Import Topology or Experiment</code> dialog, select <code>riverside-water</code>
    under <code>Source Name</code>. Leave the other fields as they are.</li>
-<li>Click <code>Import</code>. The dialog says "This import has 1 warning.": <code>dns-01</code> and
-   <code>ntp-01</code> come from the included topology <code>corp-services</code> and are read only.</li>
+<li>Click <code>Import</code>. The dialog shows one warning: <code>dns-01</code> and <code>ntp-01</code> come
+   from the included topology <code>corp-services</code>, so they are read-only.</li>
 <li>Click <code>Continue to editor</code>.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/quickstart-import-dialog.png" data-desc-position="bottom"><img alt="The Import Topology or Experiment dialog with Stored config, Source Kind Topology and Source Name riverside-water selected." src="../../images/builder/quickstart-import-dialog.png"></a></p>
@@ -3416,7 +3367,7 @@ saves every change, and the toolbar shows the save state, for example
 <ol>
 <li>Under <code>Templates</code> in the left column, click <code>Workstation</code>. A device named
    <code>workstation</code> appears on the canvas, and the Inspector on the right shows
-   its settings.</li>
+   its fields.</li>
 <li>In the Inspector, set <code>Hostname</code> to <code>ws-03</code> and <code>Description</code> to
    <code>Engineering workstation</code>.</li>
 <li>Under <code>Network</code>, click <code>Add interface</code>. The new interface is <code>eth0</code>, with
@@ -3425,7 +3376,7 @@ saves every change, and the toolbar shows the save state, for example
 <li>Click <code>Apply</code>.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/quickstart-ws03.png" data-desc-position="bottom"><img alt="Interface eth0 of ws-03 in the Inspector with Address 10.10.20.103, Mask 24, Gateway 10.10.20.1 and VLAN CORP, and the Apply and Cancel buttons." src="../../images/builder/quickstart-ws03.png" width="354"></a></p>
-<p>Because the VLAN names the CORP network, Builder connects <code>eth0</code> to the CORP
+<p>The VLAN names the CORP network, so Builder connects <code>eth0</code> to the CORP
 switch. The header now counts 13 devices and 16 connections and says
 <code>No issues</code>. A server that lists its disk images can also warn about an
 image it doesn't have, but that warning doesn't block publishing.</p>
@@ -3433,8 +3384,8 @@ image it doesn't have, but that warning doesn't block publishing.</p>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
 <p>You can also connect a device with the mouse: drag from the <code>+</code> handle
-under the device to a switch. Builder adds the interface and, when the
-network has a subnet, gives it the next free address.</p>
+under the device to a switch. Builder adds the interface. On a network
+with a subnet, the interface also gets the next free address.</p>
 </div>
 <h2 id="step-4-fix-a-warning">Step 4: Fix a Warning<a class="headerlink" href="#step-4-fix-a-warning" title="Permanent link">¶</a></h2>
 <ol>
@@ -3444,13 +3395,14 @@ network has a subnet, gives it the next free address.</p>
    and the header says <code>1 warning</code>.</li>
 <li>Click <code>1 warning</code>. The <code>Diagram Checks</code> dialog says that <code>eth0</code> of
    <code>historian-01-2</code> has no VLAN.</li>
-<li>Click <code>Go to</code> beside the warning. The canvas selects the copy.</li>
+<li>Click <code>Go to</code> beside the warning. The dialog closes, and the canvas
+   selects the copy.</li>
 <li>Click <code>Delete</code> in the toolbar. The header says <code>No issues</code> again.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/tutorial-checks-warning.png" data-desc-position="bottom"><img alt="The Diagram Checks dialog with 1 warning: eth0 of historian-01-2 has no VLAN, with its code and a Go to button." src="../../images/builder/tutorial-checks-warning.png"></a></p>
-<p>A warning like this one blocks publishing, because the experiment would fail
-or misbehave with it. Other warnings are only for your information (see
-<a href="../editor/">The Editor</a>).</p>
+<p>A warning like this one blocks publishing, because the experiment fails or
+misbehaves with it. Other warnings are only for your information (see
+<a href="../publishing/#what-blocks-publishing">What Blocks Publishing</a>).</p>
 <h2 id="step-5-add-the-scenario">Step 5: Add the Scenario<a class="headerlink" href="#step-5-add-the-scenario" title="Permanent link">¶</a></h2>
 <p>To publish an experiment with a scenario, add the scenario to the diagram:</p>
 <ol>
@@ -3463,22 +3415,22 @@ or misbehave with it. Other warnings are only for your information (see
 <ol>
 <li>Click <code>Publish</code> in the toolbar. The <code>Publish Diagram</code> dialog opens.</li>
 <li>Under <code>What to Publish</code>, select <code>Topology and an experiment</code>.</li>
-<li>Keep <code>Topology Name</code> <code>riverside-water</code>. The hint says "A topology with this
-   name exists. Publishing updates it."</li>
+<li>Keep <code>Topology Name</code> <code>riverside-water</code>. That topology exists, so
+   publishing updates it.</li>
 <li>Enter <code>Experiment Name</code> <code>riverside-lab</code>.</li>
 <li>Keep <code>Experiment Scenario</code> <code>riverside-water</code>.</li>
 <li>Read <code>Checks</code>. It says that 11 devices, 4 switches, 4 networks and 14
    connections are ready to publish. The two included devices aren't copied,
    because the topology includes <code>corp-services</code> by reference.</li>
-<li>Click <code>Update topology and create experiment</code>. Builder asks "Replace
-   Topology riverside-water?".</li>
+<li>Click <code>Update topology and create experiment</code>. Builder asks before it
+   replaces the topology.</li>
 <li>Click <code>Update topology and create experiment</code> again.</li>
-<li>The dialog says "Published. Every stage succeeded." Click <code>Close</code>.</li>
+<li>The dialog lists the result of each stage. Click <code>Close</code>.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-experiment.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog set to Topology and an experiment, with Topology Name riverside-water, Experiment Name riverside-lab and Experiment Scenario riverside-water." src="../../images/builder/publish-experiment.png"></a></p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/tutorial-publish-result.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog after publishing: Published. Every stage succeeded, with the result of each stage, and Close." src="../../images/builder/tutorial-publish-result.png"></a></p>
-<p>phēnix keeps no earlier version of a config, so Builder always asks before it
-replaces one (see <a href="../publishing/">Publishing</a>).</p>
+<p>Builder always asks before it replaces a config, because phēnix keeps no
+earlier version of one.</p>
 <h2 id="step-7-open-the-result">Step 7: Open the Result<a class="headerlink" href="#step-7-open-the-result" title="Permanent link">¶</a></h2>
 <ul>
 <li>The Topology config <code>riverside-water</code> now has <code>ws-03</code>. On the <code>Configs</code>
@@ -3498,27 +3450,19 @@ replaces one (see <a href="../publishing/">Publishing</a>).</p>
 <li>Click <code>Close</code>.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/download-options.png" data-desc-position="bottom"><img alt="The Download Diagram dialog with the formats Builder JSON, Builder YAML, Topology YAML, PNG, SVG, draw.io, Gephi (GEXF) and Mermaid, and the Builder Package options." src="../../images/builder/download-options.png" width="480"></a></p>
-<p>The same dialog saves <code>Builder JSON</code>, which <code>Upload</code> opens again, and
-<code>Topology YAML</code>, the Topology config that Publish would write. To move the
-diagram to another phēnix server, download a <code>Builder package</code> (see
+<p>The same dialog saves <code>Builder JSON</code>, which <code>Upload</code> opens again, and a
+<code>Builder package</code>, which moves the diagram to another phēnix server (see
 <a href="../import-upload-download/">Import, Upload and Download</a>).</p>
 <h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">¶</a></h2>
 <ul>
-<li>To publish later edits, click <code>Publish</code> again with the same names.</li>
-<li>To go back to an earlier version, use <code>Draft History</code> (see
+<li>To publish later edits, click <code>Publish</code> again with the same names (see
+  <a href="../publishing/">Publishing</a>).</li>
+<li>To go back to an earlier snapshot, use <code>Draft History</code> (see
   <a href="../drafts/">Drafts</a>).</li>
 <li>To draw more, see <a href="../diagrams/">Diagrams</a> and
   <a href="../templates/">Templates and Icons</a>.</li>
 <li>If something doesn't work as this page says, see
   <a href="../troubleshooting/">Troubleshooting</a>.</li>
-</ul>
-<h2 id="more-detail">More Detail<a class="headerlink" href="#more-detail" title="Permanent link">¶</a></h2>
-<ul>
-<li><a href="../details/import-upload-download/#from-a-stored-config">From a stored config</a></li>
-<li><a href="../details/diagrams/#layouts">Layouts</a></li>
-<li><a href="../details/diagrams/#type-the-vlan-in-the-inspector">Type the VLAN in the Inspector</a></li>
-<li><a href="../details/publishing/#publishing-a-topology-and-an-experiment">Publishing a topology and an experiment</a></li>
-<li><a href="../reference/#publish-results">Publish results</a></li>
 </ul>
 
 

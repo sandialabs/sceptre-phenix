@@ -57,7 +57,6 @@ phēnix defines, deploys, and manages cyber experiments on minimega. Each link b
 - [Diagrams](https://phenix.sceptre.dev/latest/builder/details/diagrams/index.md)
 - [Drafts](https://phenix.sceptre.dev/latest/builder/details/drafts/index.md)
 - [The Editor](https://phenix.sceptre.dev/latest/builder/details/editor/index.md)
-- [Icons](https://phenix.sceptre.dev/latest/builder/details/icons/index.md)
 - [Import, Upload and Download](https://phenix.sceptre.dev/latest/builder/details/import-upload-download/index.md)
 - [Layers](https://phenix.sceptre.dev/latest/builder/details/layers/index.md)
 - [Command Palette and Shortcuts](https://phenix.sceptre.dev/latest/builder/details/palette-and-shortcuts/index.md)

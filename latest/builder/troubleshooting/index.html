@@ -1166,17 +1166,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#import-and-upload" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Import and Upload
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#other-problems" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1540,34 +1529,6 @@
     
   
     Layers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../details/icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
   
 
     
@@ -3195,17 +3156,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#import-and-upload" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Import and Upload
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#other-problems" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3248,11 +3198,10 @@
 
 
 <h1 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">¶</a></h1>
-<p>What you might see when something goes wrong in Builder, and what to do about
-it. The save states, codes and limits are in the <a href="../reference/">Reference</a>.</p>
+<p>This page lists the problems that you can see in Builder, with the cause and
+the fix of each one. A message that gives its own cause and fix isn't listed.
+The save states, codes and limits are in the <a href="../reference/">Reference</a>.</p>
 <h2 id="permissions">Permissions<a class="headerlink" href="#permissions" title="Permanent link">¶</a></h2>
-<p>For what each permission allows, see
-<a href="../administration/#permissions">Permissions</a>.</p>
 <table>
 <thead>
 <tr>
@@ -3263,33 +3212,25 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 </thead>
 <tbody>
 <tr>
-<td>No <code>Builder</code> link in the navigation bar, or "Your role does not include Builder."</td>
+<td>No <code>Builder</code> link in the navigation bar, "Your role does not include Builder.", or "Only Builder can edit this configuration" on the <code>Configs</code> page</td>
 <td>Your role has no <code>builder</code> <code>use</code> permission.</td>
-<td>Ask an administrator for the <code>Builder</code> role or the <code>builder</code> policy.</td>
+<td>Ask an administrator for the <code>Builder</code> role or the <code>builder</code> policy (see <a href="../administration/#permissions">Permissions</a>).</td>
 </tr>
 <tr>
-<td>A button such as <code>Publish</code> or <code>Import</code> is missing or grayed out, or "Your role cannot publish diagrams." in the command palette</td>
-<td>Your role doesn't allow that task (publishing needs <code>configs</code> <code>update</code>), or it's a published diagram, which opens read only.</td>
-<td>See <a href="../details/administration/#what-each-task-needs">What each task needs</a> and <a href="../details/drafts/#published-diagrams">Published diagrams</a>.</td>
-</tr>
-<tr>
-<td>"Only Builder can edit this configuration" on the <code>Configs</code> page</td>
-<td>The topology has a Builder diagram, and your role has no <code>builder</code> <code>use</code>.</td>
-<td>Ask for the <code>builder</code> policy.</td>
+<td><code>Publish</code> or another button is missing or grayed out, or "Your role cannot publish diagrams." in the command palette</td>
+<td>Your role doesn't allow that task (publishing needs <code>configs</code> <code>update</code>), or it's a published diagram, which opens read-only.</td>
+<td>See <a href="../details/administration/#what-each-task-needs">What each task needs</a> and <a href="../drafts/#the-published-diagrams-tab">The Published Diagrams tab</a>.</td>
 </tr>
 <tr>
 <td>"Topology … does not exist, or your role cannot read it."</td>
 <td>The topology was deleted, or your role can't list it.</td>
 <td>Ask for <code>configs</code> <code>list</code> and <code>topologies</code> <code>list</code> on it.</td>
 </tr>
-<tr>
-<td>"You cannot save changes to this draft"</td>
-<td>Your role no longer includes Builder.</td>
-<td>Ask for the permission, and click <code>Download</code> to keep a copy.</td>
-</tr>
 </tbody>
 </table>
 <h2 id="saving">Saving<a class="headerlink" href="#saving" title="Permanent link">¶</a></h2>
+<p>The save state in the editor toolbar names each problem with a save.
+<a href="../reference/#save-states">Save states</a> lists all of them.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline: 1 change kept in this browser. Saving retries automatically., and the Retry saving button." src="../../images/builder/save-state-offline.png"></a></p>
 <table>
 <thead>
@@ -3302,38 +3243,18 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 <tbody>
 <tr>
 <td>"Offline: …"</td>
-<td>The server can't be reached or didn't answer in time. The browser keeps your changes.</td>
+<td>The server can't be reached or didn't answer in time.</td>
 <td>Keep the tab open, or click <code>Retry saving</code>. See <a href="../details/drafts/#working-offline">Working offline</a>.</td>
 </tr>
 <tr>
 <td>"This draft changed on the server"</td>
-<td>Someone saved a newer version first, and the changes can't merge on their own.</td>
-<td>Click <code>Review and merge</code>, <code>Save my history as a new draft</code> or <code>Discard mine and load the server version</code>. See <a href="../details/drafts/#draft-merging">Draft merging</a>.</td>
-</tr>
-<tr>
-<td>"This draft is also open in another tab"</td>
-<td>The draft is open in two tabs.</td>
-<td>Close one. If both have unsaved changes, pick one in <code>Choose Which Changes to Save</code>.</td>
-</tr>
-<tr>
-<td>"Could not save: someone deleted this draft from the server. …"</td>
-<td>Another user deleted the draft.</td>
-<td><code>Download</code> a copy, then upload it as a new draft.</td>
-</tr>
-<tr>
-<td>"Could not save your last change. …"</td>
-<td>The server refused the diagram (two devices with one hostname, say). The message names the issue.</td>
-<td>Fix it; the next change saves.</td>
+<td>Another save reached the server first, and the changes can't merge on their own.</td>
+<td>Choose what to keep in the panel that opens. See <a href="../details/drafts/#draft-merging">Draft merging</a>.</td>
 </tr>
 <tr>
 <td>The sign-in page opens while you work</td>
 <td>Your session ended (by default after 24 hours).</td>
 <td>Log in. Changes the server didn't have yet are lost. See <a href="../details/drafts/#logging-out">Logging out</a>.</td>
-</tr>
-<tr>
-<td>A new draft is refused, with a hint to delete drafts or run <code>Clean up…</code></td>
-<td>The server holds 2,000 drafts, its limit.</td>
-<td>Delete drafts, or run <code>Clean up…</code> in <code>Settings</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -3349,7 +3270,7 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 <tbody>
 <tr>
 <td>"N errors block publishing" under <code>Checks</code></td>
-<td>The diagram has errors, or a warning that blocks publishing (such as an interface with no VLAN).</td>
+<td>The diagram has errors, or warnings that block publishing, such as an interface with no VLAN.</td>
 <td>Click <code>Go to</code> next to each issue and fix it. See <a href="../publishing/#what-blocks-publishing">What blocks publishing</a>.</td>
 </tr>
 <tr>
@@ -3358,61 +3279,19 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 <td>Use another name, or import the topology and edit that draft. See <a href="../publishing/#publish-again">Publish again</a>.</td>
 </tr>
 <tr>
-<td>"A topology with this name changed after this draft published it, …"</td>
-<td>The topology was changed outside Builder after this draft published it.</td>
-<td>Import it again, or use another name.</td>
-</tr>
-<tr>
 <td>"Topology … changed on the server after this diagram was made from it, so the diagram cannot be published under any name. …"</td>
-<td>The source config changed after Builder made the draft from it.</td>
-<td>Make a new draft from the config and copy your changes over. See <a href="../publishing/#when-the-source-config-changed">When the source config changed</a>.</td>
+<td>The topology or experiment that the draft was made from changed later.</td>
+<td>Make a new draft from it and copy your changes over. See <a href="../publishing/#when-the-source-config-changed">When the source config changed</a>.</td>
 </tr>
 <tr>
 <td>"Could not publish the diagram. Scenario … does not exist.", "… does not have permission", or "Not on this server" in the <code>Scenarios</code> dialog</td>
 <td>A listed scenario doesn't exist, or your role can't read or update it.</td>
-<td>Create the scenario, ask for access to it, or clear its checkbox and click <code>Save scenarios</code>. See <a href="../details/scenarios/#the-list-of-scenarios">Scenarios</a>.</td>
-</tr>
-<tr>
-<td>"Cannot publish topology …: node … is also in its included topology …"</td>
-<td>The diagram and an included topology share a hostname.</td>
-<td>Rename one of the devices.</td>
+<td>Create the scenario, ask for access to it, or clear its checkbox and click <code>Save scenarios</code>. See <a href="../details/scenarios/#scenarios">Scenarios</a>.</td>
 </tr>
 <tr>
 <td>"Publish finished with failures. …"</td>
 <td>A stage failed after earlier ones were written, for example because the experiment is running.</td>
 <td>Fix the cause, click <code>Back</code>, and publish again with the same names. See <a href="../reference/#publish-results">Publish results</a>.</td>
-</tr>
-</tbody>
-</table>
-<h2 id="import-and-upload">Import and Upload<a class="headerlink" href="#import-and-upload" title="Permanent link">¶</a></h2>
-<table>
-<thead>
-<tr>
-<th>What you see</th>
-<th>Why</th>
-<th>What to do</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Upload</code> refuses a Topology or Experiment config, a template file or a layer set file</td>
-<td>Each has its own place.</td>
-<td>Use <code>Import</code> with <code>Config file</code>, <code>Import templates</code> on the <code>Node Templates</code> tab, or <code>Upload layer set…</code> on the <code>Layers</code> tab.</td>
-</tr>
-<tr>
-<td>"Could not convert the legacy diagram. …"</td>
-<td>The file isn't a legacy diagram, or it's a Topology config without <code>builder-xml</code>.</td>
-<td>See <a href="../legacy/#converting-a-file">Converting a File</a>.</td>
-</tr>
-<tr>
-<td>A package upload shows <code>Missing</code>, <code>Different</code> or <code>Not checked</code> items</td>
-<td>The server lacks the item, has another version, or can't check it.</td>
-<td>Tick <code>Create on this server</code> for a missing config in the package. Builder adds missing custom icons itself; add other items yourself. See <a href="../details/import-upload-download/#uploading-a-package">Uploading a package</a>.</td>
-</tr>
-<tr>
-<td><code>phenix config create</code>, <code>phenix config apply</code> or <code>phenix config diff</code> refuses a file as "not a configuration"</td>
-<td>It's a Builder document, package, template file or layer set file.</td>
-<td>Add it in Builder instead. See <a href="../details/import-upload-download/#builder-documents-and-phenix-config-create">Builder documents</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -3427,34 +3306,34 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 </thead>
 <tbody>
 <tr>
-<td>"A newer version of phēnix may have saved it." on a draft card, the template library or a layer set</td>
-<td>A newer phēnix saved it, so this one can't read it.</td>
-<td>Use that version. A draft can also be deleted: see <a href="../details/drafts/#damaged-drafts">Damaged drafts</a>.</td>
+<td>A package upload shows <code>Missing</code>, <code>Different</code> or <code>Not checked</code> items</td>
+<td>The server lacks the item, has another version, or can't check it.</td>
+<td>Select <code>Create on this server</code> for a missing config in the package. Builder adds missing custom icons itself. Add other items yourself. See <a href="../details/import-upload-download/#uploading-a-package">Uploading a package</a>.</td>
 </tr>
 <tr>
-<td>"Auto layout failed. The layout engine could not start.", "Could not load the layout engine. …", or "Could not check the pattern." in <code>Auto-group</code></td>
+<td>"A newer version of phēnix may have saved it." on a draft card, the template library or a layer set</td>
+<td>This phēnix can't read it, for example because a newer phēnix saved it.</td>
+<td>Use the version that saved it. You can also delete a draft: see <a href="../details/drafts/#deleting-a-draft">Deleting a draft</a>.</td>
+</tr>
+<tr>
+<td>"Auto layout failed. The layout engine could not start.", "Could not load the layout engine. …", or "Could not check the pattern. …" in <code>Auto-group</code></td>
 <td>A proxy or content security policy may be blocking the layout engine.</td>
-<td>Reload the page. Ask the administrator to let the proxy serve the phēnix scripts and allow same-origin workers (<a href="../details/administration/#availability">Availability</a>).</td>
+<td>If a reload doesn't help, ask the administrator to let the proxy serve the phēnix scripts and allow same-origin workers (see <a href="../details/administration/#availability">Availability</a>).</td>
 </tr>
 <tr>
 <td>A Preflight check shows <code>Unavailable</code></td>
-<td>Your role lacks its permission, Builder can't reach minimega, the server lists no disk images, or the check took over 20 seconds.</td>
-<td>Read the cause under the check; the others still run. See <a href="../details/checks/#preflight">Preflight</a>.</td>
+<td>The server couldn't do the check, and the report gives the cause.</td>
+<td>The other checks still run. See <a href="../details/checks/#preflight">Preflight</a> for each cause.</td>
 </tr>
 <tr>
 <td><code>Icon</code> shows "(custom icon not found: the node shows its built-in icon)"</td>
 <td>The icon was deleted, or the diagram came from another server.</td>
-<td>Upload an icon with that name. See <a href="../details/icons/#custom-icons">Custom icons</a>.</td>
+<td>Upload an icon with that name. See <a href="../templates/#custom-icons">Custom icons</a>.</td>
 </tr>
 <tr>
 <td>"The layer set has a newer version. Update from the layer set first."</td>
 <td>Someone saved the layer set after the diagram copied it.</td>
 <td>Click <code>Update from layer set</code> (this replaces your changes to the copy), redo your changes, then <code>Save to layer set</code>.</td>
-</tr>
-<tr>
-<td>"A library can have at most 200 templates." when you save a template</td>
-<td>The library is full.</td>
-<td>Delete templates nobody uses. See <a href="../reference/#limits">Limits</a>.</td>
 </tr>
 </tbody>
 </table>

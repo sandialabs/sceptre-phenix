@@ -1665,34 +1665,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../details/icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../details/scenarios/" class="md-nav__link">
         
   
@@ -3458,117 +3430,89 @@
 
 
 <h1 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">¶</a></h1>
-<p>These are the tables that the other Builder pages link to, from save states
-to error codes. The details page of each feature explains the rules behind
-them.</p>
+<p>These are the tables that the other Builder pages link to. The details page
+of each feature has the rules behind them.</p>
 <h2 id="save-states">Save States<a class="headerlink" href="#save-states" title="Permanent link">¶</a></h2>
-<p>The save state sits next to <code>Draft History</code> in the editor toolbar (see
-<a href="../details/drafts/#how-drafts-save">How drafts save</a>).</p>
+<p>The save state is next to <code>Draft History</code> in the editor toolbar.</p>
 <table>
 <thead>
 <tr>
 <th>Save state</th>
 <th>What it means</th>
-<th>What to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>All changes saved</td>
 <td>The server has all your changes.</td>
-<td>Nothing.</td>
 </tr>
 <tr>
-<td>Saving changes, Saving 2 changes</td>
-<td>Builder is sending changes.</td>
-<td>Wait.</td>
-</tr>
-<tr>
-<td>2 unsaved changes</td>
-<td>Changes are waiting to be sent.</td>
-<td>Wait, or press <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on macOS) to <code>Save now</code>.</td>
+<td>2 unsaved changes, Saving changes, Saving 2 changes</td>
+<td>Changes are waiting for the server or on their way to it. <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on macOS) sends them now.</td>
 </tr>
 <tr>
 <td>Offline: 1 change kept in this browser. Saving retries automatically.</td>
-<td>The server can't be reached or didn't answer in time. This browser keeps your changes.</td>
-<td>Keep working. See <a href="../details/drafts/#working-offline">Working offline</a>.</td>
+<td>The server can't be reached or didn't answer in time (see <a href="../details/drafts/#working-offline">Working offline</a>). With nothing to send, the state is "Offline: no unsaved changes".</td>
 </tr>
 <tr>
 <td>Offline: 2 changes kept only in this tab. Keep it open. Saving retries automatically.</td>
-<td>The server can't be reached, and the browser can't store the changes.</td>
-<td>Keep the tab open until it says All changes saved.</td>
-</tr>
-<tr>
-<td>Offline: no unsaved changes</td>
-<td>The server can't be reached, and nothing is waiting.</td>
-<td>Nothing.</td>
+<td>The browser can't store the changes, so closing the tab loses them.</td>
 </tr>
 <tr>
 <td>1 change not saved yet. Choose which changes to save.</td>
-<td>Another tab of this browser has changes to this draft.</td>
-<td>See <a href="../details/drafts/#same-draft-in-multiple-tabs">Same draft in multiple tabs</a>.</td>
-</tr>
-<tr>
-<td>Merging your changes with the server version…</td>
-<td>Someone saved a newer version first, and Builder is merging it with yours.</td>
-<td>Wait. See <a href="../details/drafts/#draft-merging">Draft merging</a>.</td>
-</tr>
-<tr>
-<td>This draft changed on the server</td>
-<td>Someone saved a newer version first, and some changes clash or merging isn't available.</td>
-<td>See <a href="../details/drafts/#draft-merging">Draft merging</a>.</td>
+<td>Another tab of this browser has changes to this draft. See <a href="../details/drafts/#same-draft-in-multiple-tabs">Same draft in multiple tabs</a>.</td>
 </tr>
 <tr>
 <td>Not saved: you chose another tab's changes</td>
-<td>In another tab of this browser, you chose to save that tab's changes.</td>
-<td>Nothing. Builder keeps this tab's changes as a new draft.</td>
+<td>Builder keeps this tab's changes as a new draft.</td>
 </tr>
 <tr>
-<td>Could not save: someone deleted this draft from the server. Select Download to keep a copy of the diagram.</td>
-<td>Another user deleted the draft.</td>
-<td>Click <code>Download</code> (see <a href="../details/import-upload-download/#downloading">Downloading</a>), then upload the file as a new draft.</td>
+<td>Merging your changes with the server version…</td>
+<td>Another save reached the server first, and Builder is merging the server version with your changes.</td>
+</tr>
+<tr>
+<td>This draft changed on the server</td>
+<td>The server version clashes with your changes, or merging isn't available. See <a href="../details/drafts/#draft-merging">Draft merging</a>.</td>
+</tr>
+<tr>
+<td>Could not save: someone deleted this draft from the server. …</td>
+<td>To keep working, click <code>Download</code>, then upload the file as a new draft.</td>
 </tr>
 <tr>
 <td>You cannot save changes to this draft</td>
-<td>Your role no longer includes Builder.</td>
-<td>Ask an administrator for Builder access (see <a href="../details/administration/#permissions">Permissions</a>). Click <code>Download</code> to keep a copy.</td>
+<td>Your role no longer includes Builder. Click <code>Download</code> to keep a copy, and ask an administrator for access (see <a href="../administration/#permissions">Permissions</a>).</td>
 </tr>
 <tr>
 <td>Could not save your last change. … Saving resumes when you fix the diagram.</td>
 <td>The server refused the diagram, for example for two devices with one hostname. The message names the error.</td>
-<td>Fix it (see <a href="../details/checks/#checks-and-warnings">Checks and warnings</a>). The next change saves the diagram.</td>
 </tr>
 <tr>
 <td>Could not save your last undo or redo: the server no longer has that snapshot. …</td>
-<td>You undid or redid to a snapshot that the server deleted, such as one past the limit of 50.</td>
-<td>Nothing. Your next edit saves the diagram as shown.</td>
+<td>You undid or redid to a snapshot that the server deleted, such as one past the limit of 50. Your next change saves the diagram as shown.</td>
 </tr>
 <tr>
 <td>Could not save. … Delete part of the diagram, or select Download to keep a copy.</td>
-<td>The diagram is too large for the server to save. The message says why.</td>
-<td>Remove part of the diagram, or click <code>Download</code> to keep a copy.</td>
+<td>The diagram is too large for the server to save.</td>
 </tr>
 <tr>
 <td>Could not save your changes. … Saving retries automatically.</td>
 <td>The server refused the save for another reason, which the message names.</td>
-<td>Wait, or click <code>Retry saving</code>.</td>
 </tr>
 </tbody>
 </table>
-<p><code>Retry saving</code> shows up when you're offline, or when another try can fix a
-failed save. It sends the waiting changes right away.</p>
+<p><code>Retry saving</code> shows while you're offline, and after a failed save that
+another try can fix. It sends the waiting changes right away.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline: 1 change kept in this browser. Saving retries automatically., and the Retry saving button." src="../../images/builder/save-state-offline.png"></a></p>
 <h2 id="keyboard-shortcuts">Keyboard Shortcuts<a class="headerlink" href="#keyboard-shortcuts" title="Permanent link">¶</a></h2>
-<p>To see the shortcuts for your platform, press <kbd>?</kbd> outside a text field,
-or click <code>Shortcuts</code> in the editor header. "Not in text fields" means the keys
-do nothing while you're typing in a text field or an Inspector field. You
-can give any command other keys (see
-<a href="../details/palette-and-shortcuts/#customizing-shortcuts">Customizing shortcuts</a>).</p>
+<p>These are the default keys. <kbd>?</kbd> or <code>Shortcuts</code> in the header lists
+the keys for your platform. In a text field or an Inspector field, only
+<code>Command palette</code>, <code>Focus mode</code> and <code>Save now</code> run, and the other keys go to
+the field.</p>
+<p>In the editor and on the drafts page:</p>
 <table>
 <thead>
 <tr>
 <th>Action</th>
-<th>Where it works</th>
 <th>Windows and Linux</th>
 <th>macOS</th>
 </tr>
@@ -3576,221 +3520,215 @@ can give any command other keys (see
 <tbody>
 <tr>
 <td>Command palette</td>
-<td>Editor and Drafts page, text fields too</td>
 <td><kbd>Ctrl</kbd>+<kbd>K</kbd></td>
 <td><kbd>⌘</kbd>+<kbd>K</kbd></td>
 </tr>
 <tr>
 <td>Keyboard shortcuts</td>
-<td>Editor and Drafts page, not in text fields</td>
 <td><kbd>?</kbd></td>
 <td><kbd>?</kbd></td>
 </tr>
 <tr>
 <td>Settings…</td>
-<td>Editor and Drafts page, not in text fields</td>
 <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td>
 <td><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>S</kbd></td>
 </tr>
 <tr>
+<td>Focus mode</td>
+<td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td>
+<td><kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>F</kbd></td>
+</tr>
+</tbody>
+</table>
+<p>In the editor only:</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Windows and Linux</th>
+<th>macOS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Save now</td>
+<td><kbd>Ctrl</kbd>+<kbd>S</kbd></td>
+<td><kbd>⌘</kbd>+<kbd>S</kbd></td>
+</tr>
+<tr>
 <td>Undo</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td>
 <td><kbd>⌘</kbd>+<kbd>Z</kbd></td>
 </tr>
 <tr>
 <td>Redo</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd></td>
 <td><kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>Z</kbd></td>
 </tr>
 <tr>
 <td>Copy</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>C</kbd></td>
 <td><kbd>⌘</kbd>+<kbd>C</kbd></td>
 </tr>
 <tr>
 <td>Paste</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>V</kbd></td>
 <td><kbd>⌘</kbd>+<kbd>V</kbd></td>
 </tr>
 <tr>
 <td>Duplicate</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>D</kbd></td>
 <td><kbd>⌘</kbd>+<kbd>D</kbd></td>
 </tr>
 <tr>
-<td>Delete selection</td>
-<td>Canvas</td>
-<td><kbd>Delete</kbd> or <kbd>Backspace</kbd></td>
-<td><kbd>⌫</kbd> or <kbd>⌦</kbd></td>
-</tr>
-<tr>
-<td>Rename</td>
-<td>Canvas</td>
-<td><kbd>F2</kbd></td>
-<td><kbd>F2</kbd></td>
-</tr>
-<tr>
-<td>Open Node Editor</td>
-<td>Editor, not in text fields</td>
-<td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td>
-<td><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>E</kbd></td>
-</tr>
-<tr>
 <td>Select all</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>A</kbd></td>
 <td><kbd>⌘</kbd>+<kbd>A</kbd></td>
 </tr>
 <tr>
-<td>Clear selection</td>
-<td>Canvas</td>
-<td><kbd>Esc</kbd></td>
-<td><kbd>esc</kbd></td>
-</tr>
-<tr>
-<td>Select or deselect the focused item</td>
-<td>Canvas</td>
-<td><kbd>Enter</kbd> or <kbd>Space</kbd></td>
-<td><kbd>↩</kbd> or <kbd>Space</kbd></td>
-</tr>
-<tr>
-<td>Add the focused item to the selection, or remove it</td>
-<td>Canvas</td>
-<td><kbd>Shift</kbd>+<kbd>Enter</kbd></td>
-<td><kbd>⇧</kbd>+<kbd>↩</kbd></td>
-</tr>
-<tr>
-<td>Move to the nearest node in that direction</td>
-<td>Canvas</td>
-<td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td>
-<td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td>
-</tr>
-<tr>
-<td>Move through the connections of the focused node</td>
-<td>Canvas</td>
-<td><kbd>PgDn</kbd> or <kbd>PgUp</kbd></td>
-<td><kbd>⇟</kbd> or <kbd>⇞</kbd></td>
-</tr>
-<tr>
-<td>Move the selected nodes 10 pixels</td>
-<td>Canvas</td>
-<td><kbd>Shift</kbd> with an arrow key</td>
-<td><kbd>⇧</kbd> with an arrow key</td>
-</tr>
-<tr>
-<td>Resize the selected group, note, shape or icon 10 pixels</td>
-<td>Canvas</td>
-<td><kbd>Alt</kbd>+<kbd>Shift</kbd> with an arrow key</td>
-<td><kbd>⌥</kbd>+<kbd>⇧</kbd> with an arrow key</td>
+<td>Open Node Editor</td>
+<td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td>
+<td><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>E</kbd></td>
 </tr>
 <tr>
 <td>Group selection</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>G</kbd></td>
 <td><kbd>⌘</kbd>+<kbd>G</kbd></td>
 </tr>
 <tr>
 <td>Ungroup</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td>
 <td><kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>G</kbd></td>
 </tr>
 <tr>
 <td>Auto-group by network</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td>
 <td><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>G</kbd></td>
 </tr>
 <tr>
 <td>Auto layout</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td>
 <td><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>L</kbd></td>
 </tr>
 <tr>
-<td>Add device</td>
-<td>Canvas</td>
-<td><kbd>N</kbd></td>
-<td><kbd>N</kbd></td>
-</tr>
-<tr>
 <td>Go to node</td>
-<td>Editor, not in text fields</td>
 <td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td>
 <td><kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>O</kbd></td>
 </tr>
 <tr>
+<td>Show or hide connections</td>
+<td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td>
+<td><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>C</kbd></td>
+</tr>
+</tbody>
+</table>
+<p>On the canvas, its nodes and its connections, but not on the zoom buttons:</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Windows and Linux</th>
+<th>macOS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add device</td>
+<td><kbd>N</kbd></td>
+<td><kbd>N</kbd></td>
+</tr>
+<tr>
 <td>Zoom in</td>
-<td>Canvas</td>
 <td><kbd>=</kbd> or <kbd>+</kbd></td>
 <td><kbd>=</kbd> or <kbd>+</kbd></td>
 </tr>
 <tr>
 <td>Zoom out</td>
-<td>Canvas</td>
 <td><kbd>−</kbd></td>
 <td><kbd>−</kbd></td>
 </tr>
 <tr>
 <td>Fit diagram to view</td>
-<td>Canvas</td>
 <td><kbd>Shift</kbd>+<kbd>1</kbd></td>
 <td><kbd>⇧</kbd>+<kbd>1</kbd></td>
 </tr>
 <tr>
-<td>Show or hide connections</td>
-<td>Editor, not in text fields</td>
-<td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td>
-<td><kbd>⌥</kbd>+<kbd>⇧</kbd>+<kbd>C</kbd></td>
+<td>Delete selection</td>
+<td><kbd>Delete</kbd> or <kbd>Backspace</kbd></td>
+<td><kbd>⌫</kbd> or <kbd>⌦</kbd></td>
 </tr>
 <tr>
-<td>Focus mode</td>
-<td>Editor and Drafts page, text fields too</td>
-<td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td>
-<td><kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>F</kbd></td>
+<td>Rename</td>
+<td><kbd>F2</kbd></td>
+<td><kbd>F2</kbd></td>
 </tr>
 <tr>
-<td>Save now</td>
-<td>Editor, text fields too</td>
-<td><kbd>Ctrl</kbd>+<kbd>S</kbd></td>
-<td><kbd>⌘</kbd>+<kbd>S</kbd></td>
+<td>Clear selection</td>
+<td><kbd>Esc</kbd></td>
+<td><kbd>esc</kbd></td>
+</tr>
+<tr>
+<td>Select or deselect the focused item</td>
+<td><kbd>Enter</kbd> or <kbd>Space</kbd></td>
+<td><kbd>↩</kbd> or <kbd>Space</kbd></td>
+</tr>
+<tr>
+<td>Add the focused item to the selection, or remove it</td>
+<td><kbd>Shift</kbd>+<kbd>Enter</kbd></td>
+<td><kbd>⇧</kbd>+<kbd>↩</kbd></td>
+</tr>
+<tr>
+<td>Move to the nearest node in that direction</td>
+<td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td>
+<td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td>
+</tr>
+<tr>
+<td>Move through the focused node's connections</td>
+<td><kbd>PgDn</kbd> or <kbd>PgUp</kbd></td>
+<td><kbd>⇟</kbd> or <kbd>⇞</kbd></td>
+</tr>
+<tr>
+<td>Move the selected nodes 10 pixels</td>
+<td><kbd>Shift</kbd> with an arrow key</td>
+<td><kbd>⇧</kbd> with an arrow key</td>
+</tr>
+<tr>
+<td>Resize the selected group, note, shape or icon 10 pixels</td>
+<td><kbd>Alt</kbd>+<kbd>Shift</kbd> with an arrow key</td>
+<td><kbd>⌥</kbd>+<kbd>⇧</kbd> with an arrow key</td>
 </tr>
 </tbody>
 </table>
-<p>"Canvas" means the canvas, its nodes and its connections (not the zoom
-buttons). A few things the table doesn't show:</p>
+<p>The keys from <code>Delete selection</code> to the end of the last table are fixed. To
+give another command other keys, see
+<a href="../details/palette-and-shortcuts/#customizing-shortcuts">Customizing shortcuts</a>.
+<kbd>?</kbd>, <kbd>N</kbd>, <kbd>=</kbd>, <kbd>+</kbd>, <kbd>−</kbd> and
+<kbd>Shift</kbd>+<kbd>1</kbd> are the
+<a href="../details/palette-and-shortcuts/#single-key-shortcuts">single-key shortcuts</a>,
+which you can turn off.</p>
+<p>What the tables don't show:</p>
 <ul>
 <li>From the canvas itself, the arrow keys go to the node nearest the middle of
-  the view. While connections are hidden, they go only to nodes.</li>
+  the view.</li>
 <li><kbd>Delete</kbd> deletes the focused item, or the whole selection when the
   focused item is part of it.</li>
 <li>With <kbd>Alt</kbd>+<kbd>Shift</kbd> (<kbd>⌥</kbd>+<kbd>⇧</kbd> on macOS),
   <kbd>→</kbd> and <kbd>↓</kbd> make the item larger, and <kbd>←</kbd> and
   <kbd>↑</kbd> make it smaller.</li>
-<li>Pressing <kbd>Shift</kbd>+<kbd>1</kbd> a second time restores the view from
-  before the fit.</li>
+<li>A second <kbd>Shift</kbd>+<kbd>1</kbd> restores the view from before the
+  fit.</li>
 <li>When the focused node shows its
   <a href="../details/editor/#info-tooltips">info tooltip</a>, the first <kbd>Esc</kbd>
   closes the tooltip and the second clears the selection.</li>
+<li>On a Mac keyboard without <kbd>⇟</kbd> and <kbd>⇞</kbd>, use <kbd>Fn</kbd>
+  with <kbd>↓</kbd> and <kbd>↑</kbd>.</li>
+<li>The keys that select cards on the drafts page are in
+  <a href="../details/drafts/#selecting-with-the-keyboard">Selecting with the keyboard</a>.</li>
 </ul>
-<p><kbd>?</kbd>, <kbd>N</kbd>, <kbd>=</kbd>, <kbd>+</kbd>, <kbd>−</kbd> and
-<kbd>Shift</kbd>+<kbd>1</kbd> work without <kbd>Ctrl</kbd> or <kbd>⌘</kbd>
-until you turn off <code>Single-key shortcuts</code> (see
-<a href="../details/palette-and-shortcuts/#single-key-shortcuts">Single-key shortcuts</a>).</p>
-<p>On a Mac keyboard without <kbd>⇟</kbd> and <kbd>⇞</kbd>, use <kbd>Fn</kbd>
-with <kbd>↓</kbd> and <kbd>↑</kbd>. For the keys that select cards on the
-drafts page, see
-<a href="../details/drafts/#selecting-with-the-keyboard">Selecting with the keyboard</a>.</p>
 <h2 id="publish-hints-and-buttons">Publish Hints and Buttons<a class="headerlink" href="#publish-hints-and-buttons" title="Permanent link">¶</a></h2>
 <p>In the <code>Publish Diagram</code> dialog, the hint under <code>Topology Name</code> says what
 publishing will do with that name, and the button names the action. The hint
-under <code>Experiment Name</code> works the same way (see
-<a href="../details/publishing/#create-or-update">Create or update</a>).</p>
+under <code>Experiment Name</code> works the same way.</p>
 <table>
 <thead>
 <tr>
@@ -3808,23 +3746,21 @@ under <code>Experiment Name</code> works the same way (see
 <td><code>Update topology</code></td>
 </tr>
 <tr>
+<td>"… This diagram replaces its legacy Builder diagram." or "… The import could not read its legacy Builder diagram, so publishing removes it."</td>
+<td><code>Update topology</code>. See <a href="../legacy/#converting-a-stored-topology">Converting a stored topology</a>.</td>
+</tr>
+<tr>
 <td>"A topology with this name already exists, and this draft cannot update it. …"</td>
-<td>None: Builder won't publish. Enter another name.</td>
+<td><code>Create topology</code>, but Builder refuses to publish. See <a href="../publishing/#create-or-update">Create or update</a>.</td>
 </tr>
 <tr>
 <td>"A topology with this name changed after this draft published it, so publishing would overwrite that change. …"</td>
-<td>None: Builder won't publish. See <a href="../details/publishing/#publishing-again">Publishing again</a>.</td>
-</tr>
-<tr>
-<td>"… This diagram replaces its legacy Builder diagram." or "… The import could not read its legacy Builder diagram, so publishing removes it."</td>
-<td><code>Update topology</code>. See <a href="../details/publishing/#replacing-a-legacy-builder-diagram">Replacing a legacy Builder diagram</a>.</td>
+<td><code>Create topology</code>, but Builder refuses to publish. See <a href="../publishing/#publish-again">Publish again</a>.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="publish-results">Publish Results<a class="headerlink" href="#publish-results" title="Permanent link">¶</a></h2>
-<p>After a publish, the dialog lists each stage and its result (see
-<a href="../details/publishing/#the-result">The result</a>).</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-result.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog after publishing: Published. Every stage succeeded., with the document, topology, scenario and draft stages, and Close." src="../../images/builder/publish-result.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-result.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog after publishing: Published. Every stage succeeded., with the document, topology, scenario and draft stages." src="../../images/builder/publish-result.png"></a></p>
 <table>
 <thead>
 <tr>
@@ -3837,7 +3773,7 @@ under <code>Experiment Name</code> works the same way (see
 <tr>
 <td><code>document</code></td>
 <td>The published copy of the diagram, on the <code>Published Diagrams</code> tab</td>
-<td><code>created</code>, or <code>skipped</code> when you publish again and the publication was already complete</td>
+<td><code>created</code></td>
 </tr>
 <tr>
 <td><code>topology</code></td>
@@ -3857,47 +3793,25 @@ under <code>Experiment Name</code> works the same way (see
 <tr>
 <td><code>draft</code></td>
 <td>The draft records what it published</td>
-<td><code>ok</code>, or <code>skipped</code> when you publish again and the publication was already complete</td>
+<td><code>ok</code></td>
 </tr>
 </tbody>
 </table>
-<p>The headline is one of these:</p>
-<table>
-<thead>
-<tr>
-<th>Headline</th>
-<th>What it means</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>"Published. Every stage succeeded."</td>
-<td>Every stage succeeded.</td>
-</tr>
-<tr>
-<td>"Publish finished with failures. …"</td>
-<td>A stage failed after the server wrote earlier ones. Fix the cause, click <code>Back</code>, and publish again with the same names. The stages that already succeeded show <code>skipped</code>.</td>
-</tr>
-<tr>
-<td>"Publish failed. It wrote no configs."</td>
-<td>A stage failed before the server wrote any config, and the list shows which. Fix the cause, click <code>Back</code>, and publish again.</td>
-</tr>
-</tbody>
-</table>
+<p>A stage that fails shows <code>failed</code>, and the headline is "Publish finished
+with failures. …": the server wrote the stages before it. To finish the
+publish, see <a href="../publishing/#the-result">The Result</a>.</p>
 <p>When the server refuses the publish before it writes anything, the form
-stays open, and <code>Checks</code> gives the reason after "Could not publish the
-diagram."</p>
+stays open and gives the reason after "Could not publish the diagram."</p>
 <h2 id="built-in-templates">Built-in Templates<a class="headerlink" href="#built-in-templates" title="Permanent link">¶</a></h2>
-<p><code>Device</code> under <code>Nodes &amp; Objects</code> adds a device with default settings. Here
-it is next to the five built-in templates, which are read only (see
-<a href="../details/diagrams/#adding-devices">Adding devices</a>).</p>
+<p><code>Device</code> under <code>Nodes &amp; Objects</code> adds a device with default settings. The
+other rows are the five built-in templates, which are read-only.</p>
 <table>
 <thead>
 <tr>
 <th>Item</th>
 <th>Hostname</th>
 <th>Type</th>
-<th>OS type</th>
+<th>OS Type</th>
 <th>Image</th>
 </tr>
 </thead>
@@ -3947,9 +3861,7 @@ it is next to the five built-in templates, which are read only (see
 </tbody>
 </table>
 <h2 id="built-in-icons">Built-in Icons<a class="headerlink" href="#built-in-icons" title="Permanent link">¶</a></h2>
-<p>Devices, groups and icon drawings show a built-in icon, which you pick under
-<code>Icon</code> in the Inspector. The icon is only a picture: it doesn't change the
-device's phēnix settings (see <a href="../details/icons/#built-in-icons">Built-in icons</a>).</p>
+<p>Devices, groups and icon drawings show one of these icons.</p>
 <table>
 <thead>
 <tr>
@@ -3960,7 +3872,7 @@ device's phēnix settings (see <a href="../details/icons/#built-in-icons">Built-
 <tbody>
 <tr>
 <td>Computers</td>
-<td><code>Server</code> (any virtual machine, and the default for a device), <code>Desktop</code>, <code>Laptop</code>, <code>Smartphone</code>, <code>Printer</code>, <code>NTP Server</code></td>
+<td><code>Server</code> (the default for a device), <code>Desktop</code>, <code>Laptop</code>, <code>Smartphone</code>, <code>Printer</code>, <code>NTP Server</code></td>
 </tr>
 <tr>
 <td>Networks</td>
@@ -3976,15 +3888,11 @@ device's phēnix settings (see <a href="../details/icons/#built-in-icons">Built-
 </tr>
 <tr>
 <td>Tools</td>
-<td><code>Terminal</code>, <code>pfSense</code>, <code>Wireshark</code>, <code>Zeek</code> (a network sensor)</td>
+<td><code>Terminal</code>, <code>pfSense</code>, <code>Wireshark</code>, <code>Zeek</code></td>
 </tr>
 <tr>
 <td>People and roles</td>
-<td><code>Hacker</code> (an attacker), <code>Black Hat</code> (a threat actor), <code>Human</code>, <code>Robot</code> (a bot or a script)</td>
-</tr>
-<tr>
-<td>Other roles</td>
-<td><code>Lizard</code> and <code>Fox</code>, for a role with no other icon, such as a team mascot</td>
+<td><code>Hacker</code>, <code>Black Hat</code>, <code>Human</code>, <code>Robot</code>, and <code>Lizard</code> and <code>Fox</code> for a role with no other icon</td>
 </tr>
 <tr>
 <td>Servers</td>
@@ -3997,11 +3905,10 @@ affiliated with or endorsed by them. The
 <a href="https://github.com/sandialabs/sceptre-phenix/blob/main/src/js/src/components/builder/ICON_NOTICES.md">icon notices</a>
 give the source and license of each icon that comes from another work.</p>
 <h2 id="purdue-model-layer-set">Purdue Model Layer Set<a class="headerlink" href="#purdue-model-layer-set" title="Permanent link">¶</a></h2>
-<p>The built-in layer set <code>Purdue Model</code> gives each level of the Purdue model a
-layer (see
-<a href="../details/layers/#example-map-layers-to-the-purdue-model">Example: map layers to the Purdue model</a>).
-Level 3.5 gets ID 4, because a layer ID is an integer. The set has no node
-matchers.</p>
+<p>The built-in layer set <code>Purdue Model</code> has a layer for each level of the
+Purdue model (see
+<a href="../diagrams/#example-the-purdue-model">Example: the Purdue model</a>). Level 3.5
+gets ID 4, because a layer ID is an integer. The set has no node matchers.</p>
 <table>
 <thead>
 <tr>
@@ -4065,73 +3972,52 @@ matchers.</p>
 </tbody>
 </table>
 <h2 id="download-formats">Download Formats<a class="headerlink" href="#download-formats" title="Permanent link">¶</a></h2>
-<p><code>Download</code> in the editor toolbar saves the open diagram as one file (see
-<a href="../details/import-upload-download/#downloading">Downloading</a>). The file name
-is the diagram name in lower case, with each run of characters other than
-letters, digits, <code>.</code>, <code>_</code> and <code>-</code> turned into one hyphen.</p>
+<p>A downloaded file is named after the diagram, in lowercase, with each run of
+characters other than letters, digits, <code>.</code>, <code>_</code> and <code>-</code> turned into one
+hyphen.</p>
 <table>
 <thead>
 <tr>
 <th>Button</th>
 <th>File for Riverside Water</th>
 <th>What it holds</th>
-<th>Open it with</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>Builder JSON</code></td>
-<td><code>riverside-water.json</code></td>
-<td>The whole Builder document</td>
-<td><code>Upload</code></td>
-</tr>
-<tr>
-<td><code>Builder YAML</code></td>
-<td><code>riverside-water.yaml</code></td>
-<td>The same, as YAML</td>
-<td><code>Upload</code></td>
+<td><code>Builder JSON</code>, <code>Builder YAML</code></td>
+<td><code>riverside-water.json</code>, <code>riverside-water.yaml</code></td>
+<td>The whole Builder document, for <code>Upload</code></td>
 </tr>
 <tr>
 <td><code>Topology YAML</code></td>
 <td><code>riverside-water.topology.yaml</code></td>
-<td>The Topology config that <code>Publish</code> would write</td>
-<td><code>phenix config create</code>, or <code>Import</code> as a config file</td>
+<td>The Topology config that <code>Publish</code> would write, for <code>phenix config create</code> or for <code>Import</code> as a config file</td>
 </tr>
 <tr>
-<td><code>PNG</code></td>
-<td><code>riverside-water.png</code></td>
+<td><code>PNG</code>, <code>SVG</code></td>
+<td><code>riverside-water.png</code>, <code>riverside-water.svg</code></td>
 <td>A picture of the whole diagram</td>
-<td>An image viewer</td>
-</tr>
-<tr>
-<td><code>SVG</code></td>
-<td><code>riverside-water.svg</code></td>
-<td>The same picture, as SVG</td>
-<td>A web browser</td>
 </tr>
 <tr>
 <td><code>draw.io</code></td>
 <td><code>riverside-water.drawio</code></td>
-<td>The diagram, as a draw.io file</td>
-<td>draw.io (diagrams.net)</td>
+<td>The diagram as a drawing for draw.io (diagrams.net)</td>
 </tr>
 <tr>
 <td><code>Gephi (GEXF)</code></td>
 <td><code>riverside-water.gexf</code></td>
-<td>The devices, networks and connections, as a GEXF file</td>
-<td>Gephi</td>
+<td>The devices, networks and connections as a graph for Gephi</td>
 </tr>
 <tr>
 <td><code>Mermaid</code></td>
 <td><code>riverside-water.mmd</code></td>
-<td>The devices, networks, connections and groups, as a Mermaid flowchart</td>
-<td>A Markdown page or another tool that draws Mermaid</td>
+<td>The devices, networks, connections and groups as a Mermaid flowchart</td>
 </tr>
 <tr>
 <td><code>Builder package</code></td>
 <td><code>riverside-water.package.json</code> or <code>.package.yaml</code></td>
-<td>The Builder document, the configs and icons that you tick, and the list of what the diagram needs</td>
-<td><code>Upload</code></td>
+<td>The Builder document, the configs and icons that you select, and the list of what the diagram needs, for <code>Upload</code></td>
 </tr>
 </tbody>
 </table>
@@ -4151,12 +4037,12 @@ letters, digits, <code>.</code>, <code>_</code> and <code>-</code> turned into o
 <td>Builder document (JSON or YAML)</td>
 <td><code>$schema: https://phenix.sandia.gov/schemas/builder/v1</code> and <code>revision: 1</code></td>
 <td>5 MiB</td>
-<td><code>Upload</code> on the drafts page or in the editor, or the <a href="../details/administration/#api">REST API</a></td>
+<td><code>Upload</code> on the drafts page or in the editor, the <a href="../details/administration/#api">REST API</a>, or a <a href="../details/administration/#builder-documents-in-files">Builder file</a> on the server</td>
 <td><code>/api/v1/schemas/builder/v1</code></td>
 </tr>
 <tr>
 <td>Builder package (<code>.package.json</code> or <code>.package.yaml</code>)</td>
-<td>The package <code>$schema</code></td>
+<td><code>$schema: https://phenix.sandia.gov/schemas/builder/package/v1</code></td>
 <td>5 MiB</td>
 <td><code>Upload</code></td>
 <td><code>/api/v1/schemas/builder/package/v1</code></td>
@@ -4193,195 +4079,182 @@ letters, digits, <code>.</code>, <code>_</code> and <code>-</code> turned into o
 </table>
 <p><code>phenix config create</code>, <code>phenix config apply</code> and <code>phenix config diff</code>
 refuse the first four kinds of file (see
-<a href="../details/import-upload-download/#builder-documents-and-phenix-config-create">Builder documents and phenix config create</a>).
-For the fields of each file, see
-<a href="../details/import-upload-download/#builder-json-and-yaml">Builder JSON and YAML</a>,
-<a href="../details/templates/#downloading-and-importing-templates">Downloading and importing templates</a>
-and <a href="../details/import-upload-download/#layer-set-files">Layer set files</a>.</p>
+<a href="../details/import-upload-download/#builder-documents-and-phenix-config-create">Builder documents and phenix config create</a>).</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">¶</a></h2>
+<p>The size limit of each file is in <a href="#file-formats">File Formats</a>.</p>
 <table>
 <thead>
 <tr>
+<th>Area</th>
 <th>What</th>
 <th>Limit</th>
-<th>More</th>
 </tr>
 </thead>
 <tbody>
 <tr>
+<td><a href="../details/drafts/">Drafts</a></td>
 <td>Drafts on the server, damaged drafts included</td>
 <td>2,000</td>
-<td><a href="../details/drafts/#limits">Limits</a></td>
 </tr>
 <tr>
-<td>Snapshots of a draft</td>
-<td>50, and 50 MiB in total. Past either limit, phēnix deletes the oldest.</td>
-<td><a href="../details/drafts/#limits">Limits</a></td>
-</tr>
-<tr>
-<td>A diagram (a Builder document)</td>
-<td>5 MiB</td>
 <td></td>
+<td>Snapshots of a draft</td>
+<td>50, and 50 MiB in total. Past either limit, phēnix deletes the oldest</td>
 </tr>
 <tr>
-<td>A Builder file, a config file, an uploaded document or package</td>
+<td></td>
+<td>A diagram, as JSON</td>
 <td>5 MiB</td>
-<td><a href="../details/administration/#which-files-phenix-reads">Which files phenix reads</a></td>
 </tr>
 <tr>
-<td>Custom icons that a diagram holds</td>
-<td>50</td>
-<td><a href="../details/icons/#the-diagram-and-its-icons">The diagram and its icons</a></td>
-</tr>
-<tr>
-<td>Templates in a diagram</td>
-<td>50</td>
-<td><a href="../details/templates/#diagram-templates">Diagram templates</a></td>
-</tr>
-<tr>
-<td>Notes of a diagram</td>
-<td>100, each at most 4096 bytes</td>
-<td><a href="../details/editor/#with-nothing-selected">With nothing selected</a></td>
-</tr>
-<tr>
-<td>Annotations that a draft keeps from an imported config</td>
-<td>100, at most 256 KiB in total</td>
-<td><a href="../details/import-upload-download/#what-an-import-keeps">What an import keeps</a></td>
-</tr>
-<tr>
-<td>Scenarios that a diagram lists</td>
-<td>20</td>
-<td><a href="../details/scenarios/#scenarios">Scenarios</a></td>
-</tr>
-<tr>
-<td>VLAN alias of a network</td>
-<td>1 to 4094</td>
-<td><a href="../details/diagrams/#adding-switches-and-networks">Adding switches and networks</a></td>
-</tr>
-<tr>
-<td>Layers of a diagram</td>
-<td>32, IDs from 0 to 99</td>
-<td><a href="../details/layers/#layers">Layers</a></td>
-</tr>
-<tr>
-<td>Layer label</td>
-<td>1 to 64 bytes, no control characters</td>
-<td><a href="../details/layers/#layers">Layers</a></td>
-</tr>
-<tr>
-<td>Node matchers of a layer</td>
-<td>16. A field has at most 128 bytes, and a pattern at most 256 bytes</td>
-<td><a href="../details/layers/#layers">Layers</a></td>
-</tr>
-<tr>
-<td>Points of a line drawing</td>
-<td>2 to 64</td>
-<td><a href="../details/diagrams/#shapes-icons-and-lines">Shapes, icons and lines</a></td>
-</tr>
-<tr>
-<td>Grid size</td>
-<td>4 to 200 pixels</td>
-<td><a href="../details/diagrams/#the-grid">The grid</a></td>
-</tr>
-<tr>
-<td>Auto-group name pattern</td>
-<td>200 characters. Builder matches the first 255 characters of a name, cuts a group name to 80, and stops a pattern after 2 seconds</td>
-<td><a href="../details/diagrams/#grouping-by-a-name-pattern">Grouping by a name pattern</a></td>
-</tr>
-<tr>
-<td>Icons on the server</td>
-<td>2,000. An icon is a PNG of at most 96 × 96 pixels and 40,960 bytes, from a file of at most 5 MiB. An icon keeps at most 16 old names</td>
-<td><a href="../details/icons/#custom-icons">Custom icons</a></td>
-</tr>
-<tr>
-<td>Custom icon name</td>
-<td>1 to 64 letters, digits, <code>_</code>, <code>@</code>, <code>.</code> or <code>-</code></td>
-<td><a href="../details/icons/#uploading-an-icon">Uploading an icon</a></td>
-</tr>
-<tr>
-<td>Icons from template files</td>
-<td>1,000 of the 2,000</td>
-<td><a href="../details/administration/#template-files-on-the-server">Template files on the server</a></td>
-</tr>
-<tr>
-<td>Templates in the library</td>
-<td>200</td>
-<td><a href="../details/templates/#the-template-library">The template library</a></td>
-</tr>
-<tr>
-<td>Collections in the library</td>
-<td>50</td>
-<td><a href="../details/templates/#collections">Collections</a></td>
-</tr>
-<tr>
-<td>Templates in a collection</td>
-<td>200</td>
-<td><a href="../details/templates/#collections">Collections</a></td>
-</tr>
-<tr>
-<td>Whole template library</td>
-<td>512 KiB</td>
-<td><a href="../details/templates/#the-template-library">The template library</a></td>
-</tr>
-<tr>
-<td>Template name, collection name</td>
-<td>1 to 128 bytes, one line</td>
-<td><a href="../details/templates/#the-template-editor">The template editor</a></td>
-</tr>
-<tr>
-<td>Template description, collection description</td>
-<td>1024 bytes, one line</td>
-<td><a href="../details/templates/#the-template-editor">The template editor</a></td>
-</tr>
-<tr>
-<td>A template's device, as JSON</td>
-<td>16 KiB</td>
-<td><a href="../details/templates/#the-template-editor">The template editor</a></td>
-</tr>
-<tr>
-<td>Template file</td>
-<td>8 MiB, 1 to 200 templates, 50 custom icons</td>
-<td><a href="../details/templates/#downloading-and-importing-templates">Downloading and importing templates</a></td>
-</tr>
-<tr>
-<td>Template files the server reads</td>
-<td>50, each at most 8 MiB</td>
-<td><a href="../details/administration/#template-files-on-the-server">Template files on the server</a></td>
-</tr>
-<tr>
-<td>Layer sets in the library</td>
-<td>200, plus the built-in set. A set has 1 to 32 layers</td>
-<td><a href="../details/drafts/#the-layers-tab">The Layers tab</a></td>
-</tr>
-<tr>
-<td>A layer set file</td>
-<td>4 MiB. A request that adds or replaces a set, 1 MiB</td>
-<td><a href="../details/import-upload-download/#layer-set-files">Layer set files</a></td>
-</tr>
-<tr>
-<td>Package requirements</td>
-<td>1000 entries of each kind, each at most 4096 bytes</td>
-<td><a href="../details/import-upload-download/#downloading-a-package">Downloading a package</a></td>
-</tr>
-<tr>
-<td>PNG and SVG downloads</td>
-<td>The longer side at most 4096 pixels</td>
-<td><a href="../details/import-upload-download/#png-and-svg">PNG and SVG</a></td>
-</tr>
-<tr>
+<td><a href="../details/editor/">The editor</a></td>
 <td>Diagram name</td>
 <td>512 bytes</td>
-<td><a href="../details/import-upload-download/#the-metadata-of-a-diagram">The metadata of a diagram</a></td>
 </tr>
 <tr>
+<td></td>
+<td>Notes of a diagram</td>
+<td>100, each at most 4096 bytes</td>
+</tr>
+<tr>
+<td><a href="../details/scenarios/">Scenarios</a></td>
+<td>Scenarios that a diagram lists</td>
+<td>20</td>
+</tr>
+<tr>
+<td><a href="../details/diagrams/">Diagrams</a></td>
+<td>VLAN alias of a network</td>
+<td>1 to 4094</td>
+</tr>
+<tr>
+<td></td>
+<td>Points of a line drawing</td>
+<td>2 to 64</td>
+</tr>
+<tr>
+<td></td>
+<td>Grid size</td>
+<td>4 to 200 pixels</td>
+</tr>
+<tr>
+<td></td>
+<td>Auto-group name pattern</td>
+<td>200 characters. Builder matches the first 255 characters of a name, cuts a group name to 80, and stops a pattern after 2 seconds</td>
+</tr>
+<tr>
+<td><a href="../details/layers/">Layers</a></td>
+<td>Layers of a diagram</td>
+<td>32, IDs from 0 to 99</td>
+</tr>
+<tr>
+<td></td>
+<td>Layer label</td>
+<td>1 to 64 bytes, no control characters</td>
+</tr>
+<tr>
+<td></td>
+<td>Node matchers of a layer</td>
+<td>16. A field has at most 128 bytes, and a pattern at most 256 bytes</td>
+</tr>
+<tr>
+<td></td>
+<td>Layer sets in the library</td>
+<td>200, plus the built-in set. A set has 1 to 32 layers</td>
+</tr>
+<tr>
+<td></td>
+<td>A request that adds or replaces a layer set</td>
+<td>1 MiB</td>
+</tr>
+<tr>
+<td><a href="../details/templates/">Templates and icons</a></td>
+<td>Templates in a diagram</td>
+<td>50</td>
+</tr>
+<tr>
+<td></td>
+<td>Templates in the library</td>
+<td>200</td>
+</tr>
+<tr>
+<td></td>
+<td>Collections in the library</td>
+<td>50</td>
+</tr>
+<tr>
+<td></td>
+<td>Templates in a collection</td>
+<td>200</td>
+</tr>
+<tr>
+<td></td>
+<td>Whole template library</td>
+<td>512 KiB</td>
+</tr>
+<tr>
+<td></td>
+<td>Template name, collection name</td>
+<td>1 to 128 bytes, one line</td>
+</tr>
+<tr>
+<td></td>
+<td>Template description, collection description</td>
+<td>1024 bytes, one line</td>
+</tr>
+<tr>
+<td></td>
+<td>A template's device, as JSON</td>
+<td>16 KiB</td>
+</tr>
+<tr>
+<td></td>
+<td>Template files that the server reads</td>
+<td>50</td>
+</tr>
+<tr>
+<td></td>
+<td>Custom icons that a diagram holds</td>
+<td>50</td>
+</tr>
+<tr>
+<td></td>
+<td>Custom icons on the server</td>
+<td>2,000, at most 1,000 of them from template files. An icon is a PNG of at most 96 × 96 pixels and 40,960 bytes, from a file of at most 5 MiB. An icon keeps at most 16 old names</td>
+</tr>
+<tr>
+<td></td>
+<td>Custom icon name</td>
+<td>1 to 64 letters, digits, <code>_</code>, <code>@</code>, <code>.</code> or <code>-</code></td>
+</tr>
+<tr>
+<td><a href="../details/import-upload-download/">Files</a></td>
+<td>Annotations that a draft keeps from an imported config</td>
+<td>100, at most 256 KiB in total</td>
+</tr>
+<tr>
+<td></td>
+<td>Package requirements</td>
+<td>1000 entries of each kind, each at most 4096 bytes</td>
+</tr>
+<tr>
+<td></td>
+<td>PNG and SVG downloads</td>
+<td>The longer side at most 4096 pixels</td>
+</tr>
+<tr>
+<td><a href="../details/publishing/">Publishing</a></td>
 <td>Experiment name</td>
 <td>15 characters, when the server names each experiment's bridge after the experiment</td>
-<td><a href="../details/publishing/#experiment-names">Experiment names</a></td>
 </tr>
 <tr>
-<td>Time Builder waits for the server</td>
-<td>60 seconds for a save, 30 for a read, 15 for the version that a merge starts from, and 20 for each preflight check. 10 minutes for publishing, preflight, imports, downloads, packages and cleanup</td>
-<td><a href="../details/drafts/#working-offline">Working offline</a></td>
+<td>Waiting for the server</td>
+<td>A save, a read, and the snapshot that a merge starts from</td>
+<td>60, 30 and 15 seconds</td>
+</tr>
+<tr>
+<td></td>
+<td>Publishing, Preflight, an import, the Topology YAML download, a package and <code>Clean up…</code></td>
+<td>10 minutes. The server stops each Preflight check after 20 seconds</td>
 </tr>
 </tbody>
 </table>
@@ -4430,10 +4303,9 @@ meaning, and a new rule gets a new code.</p>
 </tr>
 </tbody>
 </table>
-<p><a href="#codes">Codes</a> gives the default severity of each code. Some issues block
-only publishing, such as an interface without a VLAN. A draft may keep them,
-so the editor shows them as warnings on the canvas, and the
-<code>Publish Diagram</code> dialog shows them as errors.</p>
+<p><a href="#codes">Codes</a> gives the default severity of each code. An issue that
+blocks only publishing, such as an interface without a VLAN, is a warning in
+the editor and an error in the <code>Publish Diagram</code> dialog.</p>
 <p>An unknown key in an object of the document (<code>document.field.unknown</code>) is an
 issue at its path. A value of the wrong type is an issue only where the
 editor also checks the type, such as a number in <code>createdBy</code>
@@ -4462,8 +4334,8 @@ type, such as a node position that is text, with a message of its own.</p>
 </span></code></pre></div>
 <p>A refusal about a scenario that the draft lists (<code>publish.scenario.*</code>) names
 that scenario in <code>metadata.scenario</code>.</p>
-<p>These are the HTTP statuses of the codes. A refusal without a code of its own
-gets the <code>request.*</code> or <code>server.*</code> code of its status.</p>
+<p>The table gives the HTTP status of each code. A refusal without a code of
+its own gets the <code>request.*</code> or <code>server.*</code> code of its status.</p>
 <table>
 <thead>
 <tr>
@@ -4516,12 +4388,12 @@ gets the <code>request.*</code> or <code>server.*</code> code of its status.</p>
 </table>
 <p><code>OPTIONS</code> on a Builder route gets 204 and the same <code>Allow</code> header as a 405
 answer for that path, and does nothing else.</p>
-<p>Where else issues show up in answers:</p>
+<p>Issues also show up in these answers:</p>
 <ul>
 <li>In <code>package.invalid</code>, each issue has a <code>package.*</code> code, or, for the
   package's document, a document code at a path below <code>document</code>.</li>
-<li>A publication that goes through lists its warnings in <code>warnings</code>. A
-  partial publication lists its failures in <code>errors</code>.</li>
+<li>A publication lists its warnings in <code>warnings</code>, and a partial publication
+  its failures in <code>errors</code>.</li>
 <li>The Topology YAML download (<code>POST /builder/export/topology</code>) lists issues
   in <code>warnings</code> and <code>publishBlockers</code>. <code>publishBlockers</code> has one issue for
   each check that only publishing makes, with the code of its first issue.</li>

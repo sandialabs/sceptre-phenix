@@ -12,7 +12,7 @@
         <link rel="canonical" href="https://phenix.sceptre.dev/latest/builder/details/scenarios/">
       
       
-        <link rel="prev" href="../icons/">
+        <link rel="prev" href="../layers/">
       
       
         <link rel="next" href="../templates/">
@@ -1448,34 +1448,6 @@
                 
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../icons/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Icons
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
     
   
   
@@ -1551,32 +1523,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#the-list-of-scenarios" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The List of Scenarios
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#viewing-and-editing-a-scenario" class="md-nav__link">
     <span class="md-ellipsis">
       
         Viewing and Editing a Scenario
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#creating-a-scenario" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating a Scenario
       
     </span>
   </a>
@@ -3212,32 +3162,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#the-list-of-scenarios" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The List of Scenarios
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#viewing-and-editing-a-scenario" class="md-nav__link">
     <span class="md-ellipsis">
       
         Viewing and Editing a Scenario
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#creating-a-scenario" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating a Scenario
       
     </span>
   </a>
@@ -3320,77 +3248,51 @@
 
 
 <h1 id="scenarios-and-included-topologies-details">Scenarios and Included Topologies: Details<a class="headerlink" href="#scenarios-and-included-topologies-details" title="Permanent link">¶</a></h1>
-<div class="admonition info">
-<p class="admonition-title">Info</p>
-<p>This page goes deeper than the short guide:
-<a href="../../diagrams/#scenarios">Diagrams</a>.</p>
-</div>
+<p>These are the rules of scenarios and included topologies that
+<a href="../../diagrams/#scenarios">Diagrams</a> leaves out.</p>
 <h2 id="scenarios">Scenarios<a class="headerlink" href="#scenarios" title="Permanent link">¶</a></h2>
-<p>Publishing adds the topology to the <code>topology</code> annotation of each scenario
-that the diagram lists (see <a href="../publishing/#scenarios">Scenarios</a>). Besides
-<code>Scenarios</code> in the toolbar, <code>Add scenario</code> in the Inspector (with nothing
-selected) opens the dialog. The button says <code>Edit scenarios</code> once the
-diagram lists one.</p>
-<h3 id="the-list-of-scenarios">The List of Scenarios<a class="headerlink" href="#the-list-of-scenarios" title="Permanent link">¶</a></h3>
-<p><code>Scenarios of This Diagram</code> lists the scenarios on the server, and a
-scenario that the diagram lists but the server doesn't have shows "Not found
-on the server". With more than 8 scenarios, <code>Filter Scenarios</code> filters the
-list by name. A diagram lists at most 20, and the dialog tells you to clear
-one before you select another.</p>
-<p><code>Cancel</code> leaves the diagram's list as it was, but a scenario that you stored
-on the server stays there. In a published diagram, you can only view the
-scenarios.</p>
+<p><code>Scenarios of This Diagram</code> lists the scenarios on the server, and marks a
+scenario that the diagram lists but the server doesn't have, which
+<a href="../publishing/#scenarios">stops a publish</a>.</p>
 <h3 id="viewing-and-editing-a-scenario">Viewing and Editing a Scenario<a class="headerlink" href="#viewing-and-editing-a-scenario" title="Permanent link">¶</a></h3>
-<p><code>View</code> shows the scenario as read-only YAML, with <code>Copy YAML</code>.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/scenario-yaml-view.png" data-desc-position="bottom"><img alt="The Scenario riverside-water dialog with the YAML of the scenario, and the Copy YAML and Close buttons." src="../../../images/builder/scenario-yaml-view.png" width="1216"></a></p>
-<p><code>Edit</code> opens the YAML in a text field, and <code>Save scenario</code> replaces the
-stored scenario with your text, annotations included. The name can't
-change: to store the scenario under a new name, use <code>Create new scenario</code>.
-When the server refuses the config, the editor lists each problem and stays
-open.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/scenario-yaml-edit.png" data-desc-position="bottom"><img alt="The Edit Scenario riverside-ntp dialog with the YAML of the scenario in a text field, and the Cancel and Save scenario buttons." src="../../../images/builder/scenario-yaml-edit.png" width="1216"></a></p>
-<h3 id="creating-a-scenario">Creating a Scenario<a class="headerlink" href="#creating-a-scenario" title="Permanent link">¶</a></h3>
-<p><code>Create new scenario</code> opens the editor on a Scenario config with no apps,
-named after the diagram plus <code>-scenario</code> (such as
-<code>Riverside-Water-scenario</code>). Its <code>topology</code> annotation names the topology
-that the <a href="../publishing/#scenarios">Publish dialog</a> offers first.
-<code>Create scenario</code> stores it on the server and checks it. Click
-<code>Save scenarios</code> to keep it in the diagram.</p>
+<p><code>Save scenario</code> replaces the stored scenario with your text, annotations
+included. The name can't change: to store the scenario under a new name,
+use <code>Create new scenario</code>.</p>
+<p><code>Create new scenario</code> starts from a Scenario config with no apps, named
+after the diagram plus <code>-scenario</code> (such as <code>Riverside-Water-scenario</code>).
+Its <code>topology</code> annotation names the topology that the
+<a href="../publishing/#publishing-a-topology">Publish dialog</a> offers first.</p>
 <h3 id="uploading-a-scenario-file">Uploading a Scenario File<a class="headerlink" href="#uploading-a-scenario-file" title="Permanent link">¶</a></h3>
-<p>To add a scenario from a file, choose a <code>phenix.sandia.gov/v2</code> Scenario
-config (YAML or JSON, up to 5 MiB) in <code>Upload a Scenario (YAML or JSON)</code>,
-then click <code>Store and add</code>. <code>Scenario Name</code> starts as the file's
-<code>metadata.name</code>, or as the file name when that isn't a valid name.</p>
+<p><code>Upload a Scenario (YAML or JSON)</code> takes a <code>phenix.sandia.gov/v2</code> Scenario
+config of up to 5 MiB. <code>Scenario Name</code> starts as the <code>metadata.name</code> of the
+file, or as the file name for a <code>metadata.name</code> that isn't a valid name.</p>
 <p>If the server already has a scenario of that name, Builder asks before it
-replaces it. The stored scenario gets the file's spec, and keeps its own
-annotations while adding those of the file. Its <code>topology</code> annotation keeps
-every topology it named, so their experiments can still use it.</p>
+replaces it. The stored scenario gets the spec of the file, and keeps its
+own annotations while it adds those of the file. Its <code>topology</code> annotation
+keeps each topology that it named, so their experiments can still use it.</p>
 <h2 id="included-topologies">Included Topologies<a class="headerlink" href="#included-topologies" title="Permanent link">¶</a></h2>
-<p>When you try to change an included device, Builder tells you where it comes
-from, for example "Included topology corp-services defines dns-01, so it
-is read-only here. Change it in corp-services." (see
-<a href="../editor/#fields-you-cannot-change">Fields You Cannot Change</a>). You also
-can't delete their connections or remove their network, but you can change
-the network's fields other than its name. The checks give included devices
-no warnings,
-but do check the diagram's own devices against them. Publishing doesn't copy
-included devices (see <a href="../publishing/#included-topologies">Included Topologies</a>).</p>
+<p>You can't delete the connections of an included device or remove its
+network, but you can change that network's fields other than its name. The
+<a href="../checks/#checks-and-warnings">checks</a> compare the diagram's own devices
+with the included ones.</p>
 <h3 id="making-included-devices-editable">Making Included Devices Editable<a class="headerlink" href="#making-included-devices-editable" title="Permanent link">¶</a></h3>
-<p>Besides <code>Combine into a new draft</code> in the Inspector, you can run
-<code>Combine included nodes into a new draft</code> from the command palette, or
-choose <code>Combine into one new topology</code> when you import the topology.</p>
-<p>The new draft is named after the diagram plus "-combined" (such as
-<code>Riverside-Water-combined</code>, with a number when that name is taken), and the
-open draft doesn't change. Its devices
-are normal devices that the checks include, and it has no link to the
-original topology. If the diagram never had the nodes of an included
-topology, <code>includeTopologies</code> still names it, and Builder says so: "It still
-includes NAME, whose nodes are not in the diagram."</p>
+<p><code>Combine included nodes into a new draft</code> in the command palette, and
+<code>Combine into one new topology</code> in an import, do the same as
+<code>Combine into a new draft</code> in the Inspector.</p>
+<ul>
+<li>The new draft is named after the diagram plus <code>-combined</code>, such as
+  <code>Riverside-Water-combined</code>, and the open draft doesn't change.</li>
+<li>The checks include its devices, and it has no link to the original
+  topology.</li>
+<li>If the diagram never had the nodes of an included topology,
+  <code>includeTopologies</code> still names that topology, and Builder says so.</li>
+</ul>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
 <li><a href="../../../configuration/#scenario">Scenario</a>: what a Scenario config holds.</li>
 <li><a href="../../../experiments/#create-a-new-experiment">Create a New Experiment</a>:
-  starting an experiment from a topology and one of its scenarios.</li>
+  an experiment from a topology and one of its scenarios.</li>
 </ul>
 
 
