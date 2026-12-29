@@ -9,6 +9,8 @@
         <meta name="author" content="activeshadow and dnkcom">
       
       
+        <link rel="canonical" href="https://phenix.sceptre.dev/latest/troubleshooting/">
+      
       
         <link rel="prev" href="../minimega/">
       
@@ -549,6 +551,34 @@
     
   
     API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Agents
   
 
     
@@ -4171,7 +4201,9 @@ can be lost. Set <code>store.endpoint</code> to a path on a local disk.</p>
 <p>BoltDB also doesn't shrink the store file when phēnix deletes data. To compact
 a store with many free pages:</p>
 <ol>
-<li>Stop <code>phenix ui</code> and copy the store file to a backup.</li>
+<li>
+<p>Stop <code>phenix ui</code> and copy the store file to a backup.</p>
+</li>
 <li>
 <p>Compact it with the bbolt tool:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>go<span class="w"> </span>install<span class="w"> </span>go.etcd.io/bbolt/cmd/bbolt@latest
