@@ -1508,7 +1508,8 @@ func (s SOH) portTest(
 
 // portCheckCommand builds the command that lists the listeners that match
 // port, in the form <port>, :<port>, <ip>: or <ip>:<port>: `ss` on Linux and
-// Get-NetTCPConnection and Get-NetUDPEndpoint on Windows.
+// the .NET listener lists on Windows. Get-NetUDPEndpoint takes over ten seconds
+// on a Windows DNS server, which holds thousands of UDP sockets.
 func portCheckCommand(osType, port string) (string, error) {
 	target := strings.Split(port, ":")
 
@@ -1537,11 +1538,11 @@ func portCheckCommand(osType, port string) (string, error) {
 		// a module. `$ProgressPreference` cannot be set directly: minimega
 		// expands the `$`.
 		script := "Set-Variable ProgressPreference SilentlyContinue; " +
-			"@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue; " +
-			"Get-NetUDPEndpoint -ErrorAction SilentlyContinue)"
+			"@([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners(); " +
+			"[Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveUdpListeners())"
 
 		if addr != "" {
-			script += " | Where-Object LocalAddress -eq " + psQuote(addr)
+			script += " | Where-Object Address -eq " + psQuote(addr)
 		}
 
 		if num != "" {
@@ -1549,7 +1550,7 @@ func portCheckCommand(osType, port string) (string, error) {
 				num = psQuote(num)
 			}
 
-			script += " | Where-Object LocalPort -eq " + num
+			script += " | Where-Object Port -eq " + num
 		}
 
 		return ccExecCommand("powershell", "-NoProfile", "-Command", script+" | Select-Object -First 1")
