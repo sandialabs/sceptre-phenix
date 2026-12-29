@@ -59,6 +59,8 @@ Once the build is complete, you can install the generated package:
 sudo apt install ./build/deb/phenix_<version>_amd64.deb
 ```
 
+The Python apps, schedulers, and SCORCH components in the package need Python 3.12, which Ubuntu 24.04 has. The package also installs shell completion for Bash, Zsh, and Fish.
+
 Each [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases) also attaches the `.deb` and SPDX JSON software bills of materials (SBOMs) of it and of the phenix and JIT UI container images. The Debian package is for amd64 only. On arm64, run phēnix from the container image.
 
 ### Shell Completion

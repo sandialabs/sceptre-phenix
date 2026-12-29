@@ -1,0 +1,6 @@
+phenix (@VERSION@) stable; urgency=medium
+
+  * Build phenix @VERSION@. For the changes, see
+    https://github.com/sandialabs/sceptre-phenix/blob/main/CHANGELOG.md
+
+ -- Sandia National Laboratories <emulytics@sandia.gov>  @DATE@

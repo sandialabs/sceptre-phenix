@@ -88,7 +88,11 @@ enable it.
 
 ### Installing Without Docker
 
-To run phēnix without Docker on an amd64 host, install the Debian package. Download the `.deb` from a [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases), or build it with `./scripts/build-deb.sh` on a Debian or Ubuntu host (the build itself uses Docker, and puts the package in `build/deb/`). To build from source (Go 1.24+ and Node.js 24+), see the [repository README](https://github.com/sandialabs/sceptre-phenix#readme).
+To run phēnix without Docker on an amd64 host, install the Debian package. Download the `.deb` from a [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases), or build it with `./scripts/build-deb.sh` (the build uses Docker, and puts the package in `build/deb/`). To build from source (Go 1.24+ and Node.js 24+), see the [repository README](https://github.com/sandialabs/sceptre-phenix#readme).
+
+The Python apps, schedulers, and Scorch components in the package need Python 3.12, which Ubuntu 24.04 has. The package includes its own versions of Filebeat and vmdb2, so apt removes the `filebeat` and `vmdb2` packages when you install it.
+
+The Python packages that the apps use are in `/opt/phenix/python`. If you write your own Python app or Scorch component, put `import sys; sys.path.insert(0, "/opt/phenix/python")` before its other imports. Otherwise, Python uses an older package of the distribution when one is installed.
 
 ### Accessing the CLI & Shell Completion
 

@@ -25,6 +25,7 @@
 # Documentation, examples, and agent skills
 /docs/                        @GhostofGoes @cmulk @nblair2 @glattercj @activeshadow
 /examples/                    @glattercj @nblair2 @GhostofGoes
+/packaging/                   @glattercj @GhostofGoes
 /scripts/                     @glattercj
 /scripts/go-fuzz.sh           @GhostofGoes
 /scripts/ci-image-go-cache.sh @GhostofGoes
