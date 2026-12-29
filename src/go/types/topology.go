@@ -6,6 +6,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/mitchellh/mapstructure"
 
@@ -125,9 +127,20 @@ func decodeTopologySpec(c store.Config) (ifaces.TopologySpec, error) {
 // the YAML file at that path, with its ${NAME} placeholders filled in by read.
 // Including a topology loads it this way.
 func LoadTopology(source string, read IncludeReader) (*store.Config, error) {
-	stored, text, err := findTopology(source)
-	if err != nil || stored != nil {
-		return stored, err
+	// Try to load from the store first
+	stored, storeErr := storedTopology(source)
+	if storeErr == nil {
+		return stored, nil
+	}
+
+	// Fallback to loading from a file (absolute or relative)
+	text, err := readTopologyFile(source)
+	if err != nil {
+		if !errors.Is(storeErr, store.ErrNotExist) {
+			return nil, fmt.Errorf("%w: %w", err, storeErr)
+		}
+
+		return nil, err
 	}
 
 	text, err = read(source, text)
@@ -138,28 +151,29 @@ func LoadTopology(source string, read IncludeReader) (*store.Config, error) {
 	return store.DecodeConfigYAML(text)
 }
 
-// findTopology returns the stored topology config named source. When the
-// store does not have it, it returns the text of the file at that path.
-func findTopology(source string) (*store.Config, []byte, error) {
-	// Try to load from the store first
-	if c, err := store.NewConfig("Topology/" + source); err == nil {
-		err := store.Get(c)
-		if err == nil {
-			return c, nil, nil
-		}
+// storedTopology returns the stored topology config named name. The error
+// wraps [store.ErrNotExist] when the store does not have it, which includes a
+// path. Each other error means that the store could not tell.
+func storedTopology(name string) (*store.Config, error) {
+	c, err := store.NewConfig("Topology/" + name)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", store.ErrNotExist, err)
 	}
 
-	// Fallback to loading from a file (absolute or relative)
-	if _, err := os.Stat(source); err == nil {
-		b, err := os.ReadFile(source)
-		if err != nil {
-			return nil, nil, err
-		}
-
-		return nil, b, nil
+	if err := store.Get(c); err != nil {
+		return nil, fmt.Errorf("getting topology %s: %w", name, err)
 	}
 
-	return nil, nil, fmt.Errorf("could not find topology %s", source)
+	return c, nil
+}
+
+// readTopologyFile returns the text of the topology file at path.
+func readTopologyFile(path string) ([]byte, error) {
+	if _, err := os.Stat(path); err != nil {
+		return nil, fmt.Errorf("could not find topology %s", path)
+	}
+
+	return os.ReadFile(path)
 }
 
 // IncludedTopologyFiles returns each topology file that c includes by a path,
@@ -173,17 +187,62 @@ func IncludedTopologyFiles(c store.Config, path string, lookup envsubst.Lookup) 
 		root = includeKey(nil, path)
 	}
 
-	walk := includeWalk{lookup: lookup, seen: map[string]bool{root: true}, files: nil}
+	walk := includeWalk{lookup: lookup, seen: map[string]bool{root: true}, files: nil, err: nil}
 	walk.follow(c)
 
 	return walk.files
 }
 
-// includeWalk is the state of one [IncludedTopologyFiles] call.
+// StoredTopologies returns the sorted names of the stored topologies that an
+// experiment is made of: the topology named name, those in includes, and each
+// one that these include, directly or through other includes. An include is a
+// name or a path. A placeholder in an included file takes its default. A
+// topology that does not exist or does not decode is skipped, and so is a file
+// that cannot be read. The error is about the store: it could not read a
+// topology, so the names can lack some.
+func StoredTopologies(name string, includes []string) ([]string, error) {
+	unset := func(string) (string, bool) { return "", false }
+	walk := includeWalk{lookup: unset, seen: map[string]bool{}, files: nil, err: nil}
+
+	// Unlike an include, name is never a path.
+	if c := walk.stored(name); c != nil {
+		walk.seen[includeKey(c, "")] = true
+		walk.follow(*c)
+	}
+
+	walk.followAll(includes)
+
+	var names []string
+
+	for key := range walk.seen {
+		if stored, ok := strings.CutPrefix(key, storedKey); ok {
+			names = append(names, stored)
+		}
+	}
+
+	slices.Sort(names)
+
+	return names, walk.err
+}
+
+// includeWalk is the state of one [IncludedTopologyFiles] or
+// [StoredTopologies] call. err holds the errors of the store.
 type includeWalk struct {
 	lookup envsubst.Lookup
 	seen   map[string]bool
 	files  []envsubst.File
+	err    error
+}
+
+// stored returns the stored topology config named name, or nil. It keeps the
+// error of a store that could not tell.
+func (w *includeWalk) stored(name string) *store.Config {
+	c, err := storedTopology(name)
+	if err != nil && !errors.Is(err, store.ErrNotExist) {
+		w.err = errors.Join(w.err, err)
+	}
+
+	return c
 }
 
 func (w *includeWalk) follow(c store.Config) {
@@ -192,27 +251,33 @@ func (w *includeWalk) follow(c store.Config) {
 		return
 	}
 
-	v1Spec, ok := spec.(*v1.TopologySpec)
-	if !ok {
-		return
+	if v1Spec, ok := spec.(*v1.TopologySpec); ok {
+		w.followAll(v1Spec.IncludeTopologiesF)
 	}
+}
 
-	for _, include := range v1Spec.IncludeTopologiesF {
-		stored, text, err := findTopology(include)
+func (w *includeWalk) followAll(includes []string) {
+	for _, include := range includes {
+		stored := w.stored(include)
 
 		key := includeKey(stored, include)
-		if err != nil || w.seen[key] {
+		if w.seen[key] {
 			continue
 		}
 
-		w.seen[key] = true
-
 		if stored != nil {
+			w.seen[key] = true
 			w.follow(*stored)
 
 			continue
 		}
 
+		text, err := readTopologyFile(include)
+		if err != nil {
+			continue
+		}
+
+		w.seen[key] = true
 		w.files = append(w.files, envsubst.File{Path: include, Text: text})
 
 		if child, err := store.DecodeConfigYAML(envsubst.Expand(text, w.lookup)); err == nil {
@@ -221,11 +286,14 @@ func (w *includeWalk) follow(c store.Config) {
 	}
 }
 
+// storedKey starts the [includeKey] of a stored config.
+const storedKey = "stored:"
+
 // includeKey names a topology once in a walk: the name of a stored config, or
 // the absolute path of a file.
 func includeKey(stored *store.Config, path string) string {
 	if stored != nil {
-		return "stored:" + stored.Metadata.Name
+		return storedKey + stored.Metadata.Name
 	}
 
 	if abs, err := filepath.Abs(path); err == nil {

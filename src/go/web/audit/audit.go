@@ -28,6 +28,7 @@ const (
 const (
 	maxForwardedIP = 64 // an IPv6 address with a zone and port fits
 	maxPath        = 1024
+	maxError       = 4096 // an error can quote request fields
 )
 
 // Action is an audited action, its ECS event.action.
@@ -66,9 +67,10 @@ const (
 	ConfigUpdate Action = "config-update"
 	ConfigDelete Action = "config-delete"
 
-	// Workflows applied, and the server's settings.
+	// Workflows applied and deleted, and the server's settings.
 
 	WorkflowApply  Action = "workflow-apply"
+	WorkflowDelete Action = "workflow-delete"
 	SettingsUpdate Action = "settings-update"
 
 	// Experiments and their apps.
@@ -225,6 +227,7 @@ var kinds = map[Action]kind{
 	ConfigDelete: {categoryConfiguration, typeDeletion},
 
 	WorkflowApply:  {categoryConfiguration, typeChange},
+	WorkflowDelete: {categoryConfiguration, typeDeletion},
 	SettingsUpdate: {categoryConfiguration, typeChange},
 
 	ExperimentCreate:   {categoryConfiguration, typeCreation},
@@ -434,7 +437,7 @@ func emit(r *http.Request, e event, f Fields) {
 	attrs = append(attrs, subject(f)...)
 
 	if e.err != nil {
-		attrs = append(attrs, "error.message", e.err.Error())
+		attrs = append(attrs, "error.message", bounded(e.err.Error(), maxError))
 	}
 
 	plog.Audit(e.level, e.msg, attrs...)
@@ -484,6 +487,12 @@ func actor(r *http.Request, user, path string) []any {
 	}
 
 	return append(attrs, "http.request.method", r.Method, "url.path", bounded(path, maxPath))
+}
+
+// Bounded is s cut as the path of a request is, for a value in Extra that a
+// client chose.
+func Bounded(s string) string {
+	return bounded(s, maxPath)
 }
 
 // bounded is s cut, on a rune boundary, to at most n bytes, so that a value

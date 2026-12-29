@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -126,6 +127,146 @@ func TestWorkflowApplyIsAudited(t *testing.T) {
 			if n := len(events()); n != 1 {
 				t.Errorf("POST /workflow/apply/main (%s) logged %d audit events, want 1", tc.name, n)
 			}
+		})
+	}
+}
+
+// Deleting a workflow deployment is audited with its branch, the experiment,
+// the dry-run flag, force and whether the request stopped the experiment: a
+// refusal, a dry run, a real delete, and a running experiment without force.
+func TestWorkflowDeleteIsAudited(t *testing.T) { //nolint:paralleltest // replaces package globals
+	cases := []struct {
+		name    string
+		deny    bool
+		running bool
+		query   string
+		outcome string
+		want    map[string]any
+		wantErr string
+	}{
+		{
+			name: "refused", deny: true, query: "force=true", outcome: "failure",
+			want: map[string]any{
+				"event.reason": "forbidden", "phenix.experiment.name": nil, "phenix.dry_run": nil,
+				"phenix.workflow.force": nil, "phenix.workflow.stopped": nil,
+			},
+		},
+		{
+			name: "dry run", running: true, query: "dryRun=true&force=true", outcome: "success",
+			want: map[string]any{
+				"event.type": []string{"info"}, "msg": "checked phenix workflow deployment",
+				"phenix.experiment.name": "lab", "phenix.dry_run": true,
+				"phenix.workflow.force": true, "phenix.workflow.stopped": nil,
+			},
+		},
+		{
+			name: "real delete", outcome: "success",
+			want: map[string]any{
+				"event.type": []string{"deletion"}, "msg": "deleted phenix workflow deployment",
+				"phenix.experiment.name": "lab", "phenix.dry_run": nil,
+				"phenix.workflow.force": nil, "phenix.workflow.stopped": nil,
+			},
+		},
+		{
+			name: "running without force", running: true, outcome: "failure",
+			want: map[string]any{
+				"phenix.experiment.name": "lab", "phenix.dry_run": nil,
+				"phenix.workflow.force": nil, "phenix.workflow.stopped": nil,
+			},
+			wantErr: "is running",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			useBaseDirTest(t)
+			useInjectsBase(t, "/phenix/injects")
+			createWorkflowTestConfig(t, workflowLabExperiment(tc.running))
+
+			events := captureAudit(t)
+
+			serveDeleteWorkflow(t, deleteWorkflowRequest(workflowTestRole(!tc.deny), "lab", tc.query))
+
+			fields := map[string]any{
+				"user.name": "test-user", "phenix.workflow.branch": "lab", "event.category": "configuration",
+				"url.path": "/api/v1/workflow/apply/lab",
+			}
+
+			maps.Copy(fields, tc.want)
+
+			event := wantAudit(t, events(), "workflow-delete", tc.outcome, fields)
+
+			if tc.wantErr != "" && event != nil {
+				wantErrorMessage(t, event, tc.wantErr)
+			}
+
+			if n := len(events()); n != 1 {
+				t.Errorf("DELETE /workflow/apply/lab (%s) logged %d audit events, want 1", tc.name, n)
+			}
+		})
+	}
+}
+
+// A refused or failed workflow request logs a long branch name cut to the
+// length that a request path has in an audit record, and an error that quotes
+// the name cut too.
+func TestWorkflowAuditCutsALongBranch(t *testing.T) {
+	const apply, configs = "/api/v1/workflow/apply/", "/api/v1/workflow/configs/"
+
+	branch := strings.Repeat("b", 1<<20)
+	invalid := branch + "!"
+
+	for _, tc := range []struct {
+		name    string
+		role    rbac.Role
+		method  string
+		path    string
+		branch  string
+		handler weberror.ErrorHandler
+		action  string
+		want    map[string]any
+	}{
+		{
+			name: "delete refused", role: workflowTestRole(false), method: http.MethodDelete, path: apply, branch: branch,
+			handler: DeleteWorkflow, action: "workflow-delete", want: map[string]any{"event.reason": "forbidden"},
+		},
+		{
+			name: "delete of an invalid name", role: workflowTestRole(true), method: http.MethodDelete, path: apply, branch: invalid,
+			handler: DeleteWorkflow, action: "workflow-delete",
+			want: map[string]any{"error.message": (`invalid branch name: invalid branch name "` + branch)[:4096]},
+		},
+		{
+			name: "apply refused", role: workflowTestRole(false), method: http.MethodPost, path: apply, branch: branch,
+			handler: ApplyWorkflow, action: "workflow-apply", want: map[string]any{"event.reason": "forbidden"},
+		},
+		{
+			name: "config refused", role: workflowTestRole(false), method: http.MethodPost, path: configs, branch: branch,
+			handler: WorkflowUpsertConfig, action: "config-create", want: map[string]any{"event.reason": "forbidden"},
+		},
+		{
+			name: "config refused by its name", role: testRole("configs", "create", "Topology/other"),
+			method: http.MethodPost, path: configs, branch: branch, handler: WorkflowUpsertConfig, action: "config-create",
+			want: map[string]any{"event.reason": "forbidden", "phenix.config.name": "Topology/named"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			useTestStore(t)
+
+			events := captureAudit(t)
+
+			req := deleteWorkflowRequest(tc.role, tc.branch, "")
+			req.Method, req.URL.Path = tc.method, tc.path+tc.branch
+			req.Header.Set("Content-Type", mimeJSON)
+			req.Body = io.NopCloser(strings.NewReader(
+				`{"apiVersion": "phenix.sandia.gov/v1", "kind": "Topology", "metadata": {"name": "named"}, "spec": {}}`,
+			))
+
+			tc.handler.ServeHTTP(httptest.NewRecorder(), req)
+
+			want := map[string]any{"phenix.workflow.branch": branch[:1024], "url.path": (tc.path + branch)[:1024]}
+			maps.Copy(want, tc.want)
+
+			wantAudit(t, events(), tc.action, "failure", want)
 		})
 	}
 }

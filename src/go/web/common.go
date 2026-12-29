@@ -441,6 +441,12 @@ type stopOutcome struct {
 // stopExperiment stops the experiment; force marks it stopped even when minimega cannot kill its VMs,
 // which otherwise answers 502 with the metadata retry=force, and keep keeps the VMs' injection snapshots.
 func stopExperiment(name string, force, keep bool) (stopOutcome, error) {
+	return stopExperimentIf(name, force, keep, nil)
+}
+
+// stopExperimentIf is [stopExperiment] that first calls check, when it is not nil, while it holds the lock
+// of the experiment. On an error of check it changes nothing and returns that error.
+func stopExperimentIf(name string, force, keep bool, check func() error) (stopOutcome, error) {
 	if err := cache.LockExperimentForStopping(name); err != nil {
 		err := weberror.NewWebError(err, "unable to lock experiment %s for stopping", name)
 
@@ -448,6 +454,13 @@ func stopExperiment(name string, force, keep bool) (stopOutcome, error) {
 	}
 
 	defer cache.UnlockExperiment(name)
+
+	if check != nil {
+		if err := check(); err != nil {
+			return stopOutcome{}, err
+		}
+	}
+
 	defer cache.KeepExperimentStopping(name)()
 
 	broker.Broadcast(

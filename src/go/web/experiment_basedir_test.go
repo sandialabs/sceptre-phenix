@@ -15,6 +15,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"phenix/api/experiment"
+	"phenix/api/workflow"
 	"phenix/store"
 	"phenix/util/common"
 	"phenix/util/file"
@@ -240,6 +241,10 @@ func TestAPIDeletesLeaveABaseDirOutsideTheExperimentsFolder(t *testing.T) { //no
 			name: "POST /configs/delete", handler: DeleteConfigs, method: http.MethodPost,
 			target: "/api/v1/configs/delete", body: `{"kind":"experiment"}`,
 		},
+		{
+			name: "DELETE /workflow/apply/lab", handler: DeleteWorkflow, method: http.MethodDelete,
+			target: "/api/v1/workflow/apply/lab", vars: map[string]string{"branch": "lab"},
+		},
 	}
 
 	for _, rt := range routes {
@@ -260,6 +265,8 @@ func TestAPIDeletesLeaveABaseDirOutsideTheExperimentsFolder(t *testing.T) { //no
 				if err != nil {
 					t.Fatal(err)
 				}
+
+				c.Metadata.Annotations = store.Annotations{workflow.BranchAnnotation: "lab"}
 
 				if err := store.Create(c); err != nil {
 					t.Fatal(err)

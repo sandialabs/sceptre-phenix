@@ -69,13 +69,13 @@ socket (`--unix-socket`, `/tmp/phenix.sock` by default), as the user
 - `job`, `logs`, `experiment netflow`, and `vm forward`: each subcommand
 - `admin user|role create|update|delete` and `admin token create`, except
   `admin user|role delete --dry-run`, which reads the store only
-- `workflow apply` and `experiment trigger --cancel`
+- `workflow apply|delete` and `experiment trigger --cancel`
 - `experiment scorch --status|--cancel|--cleanup|--clear`
 
 Without the server, they fail with
 `phenix ui is not running (no socket at <path>), and <reason>`.
-`workflow apply` fails with `phenix server unreachable` instead. Start the
-server, or give `--unix-socket` the socket of the server.
+`workflow apply|delete` fails with `phenix server unreachable` instead. Start
+the server, or give `--unix-socket` the socket of the server.
 
 ## Stored configs as YAML
 

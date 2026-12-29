@@ -312,3 +312,137 @@ func TestIncludedTopologyFiles(t *testing.T) { //nolint:paralleltest // replaces
 		})
 	}
 }
+
+// TestStoredTopologies checks that the walk finds each stored topology once,
+// through files and stored topologies, stops at a cycle, and does not take the
+// name of the topology as a path.
+func TestStoredTopologies(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	storetest.UseBolt(t)
+	t.Chdir(t.TempDir())
+
+	text := "apiVersion: phenix.sandia.gov/v1\nkind: Topology\nmetadata:\n  name: file\n" +
+		"spec:\n  includeTopologies: ['${NAME:core}', '${UNSET}']\n  nodes: []\n"
+	if err := os.WriteFile("file.yaml", []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	storeTopology(t, topoConfig("site", []string{"net", "missing"}))
+	storeTopology(t, topoConfig("net", []string{"site", "file.yaml"}))
+	storeTopology(t, topoConfig("core", nil))
+
+	tests := []struct {
+		name, topology string
+		includes       []string
+		want           []string
+	}{
+		{name: "nested, with a cycle and a file", topology: "site", want: []string{"core", "net", "site"}},
+		{name: "own includes", topology: "gone", includes: []string{"file.yaml", "gone-too"}, want: []string{"core"}},
+		{name: "name of a file", topology: "file.yaml", want: nil},
+		{name: "none", topology: "", want: nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := types.StoredTopologies(tt.topology, tt.includes)
+			if err != nil {
+				t.Fatalf("StoredTopologies(%q, %q) error = %v", tt.topology, tt.includes, err)
+			}
+
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("StoredTopologies(%q, %q) mismatch (-want +got):\n%s", tt.topology, tt.includes, diff)
+			}
+		})
+	}
+}
+
+// unreadableStore is a store whose Get fails with err for the config named name.
+type unreadableStore struct {
+	store.Store
+
+	name string
+	err  error
+}
+
+func (s unreadableStore) Get(c *store.Config) error {
+	if c.Metadata.Name == s.name {
+		return s.err
+	}
+
+	return s.Store.Get(c) //nolint:wrapcheck // the store under test
+}
+
+// TestLoadTopologyUnreadableStore checks that a store that cannot be read does
+// not stop the load of a file, and is the cause in the error without a file.
+func TestLoadTopologyUnreadableStore(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	busy := errors.New("timeout")
+
+	storetest.Use(t, unreadableStore{Store: storetest.UseBolt(t), name: "net", err: busy})
+	t.Chdir(t.TempDir())
+
+	read := types.ExpandIncludes(os.LookupEnv)
+
+	if got, err := types.LoadTopology("net", read); !errors.Is(err, busy) {
+		t.Errorf("LoadTopology(net) without a file = %+v, %v, want errors.Is(err, %v)", got, err, busy)
+	}
+
+	if err := os.Mkdir("net", 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := types.LoadTopology("net", read); !errors.Is(err, busy) {
+		t.Errorf("LoadTopology(net) with a directory = %+v, %v, want errors.Is(err, %v)", got, err, busy)
+	}
+
+	if err := os.Remove("net"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile("net", []byte("kind: Topology\nmetadata:\n  name: file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := types.LoadTopology("net", read)
+	if err != nil {
+		t.Fatalf("LoadTopology(net) with a file error = %v", err)
+	}
+
+	if got.Metadata.Name != "file" {
+		t.Errorf("LoadTopology(net) with a file = %s, want file", got.Metadata.Name)
+	}
+}
+
+// TestStoredTopologiesUnreadableStore checks that a topology that the store
+// cannot read is an error, wherever the walk meets it: its includes are
+// unknown. A file or a directory of that name does not hide the error.
+func TestStoredTopologiesUnreadableStore(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	busy := errors.New("timeout")
+
+	paths := map[string]func(name string) error{
+		"no file":   func(string) error { return nil },
+		"file":      func(name string) error { return os.WriteFile(name, []byte("kind: Topology\n"), 0o600) },
+		"directory": func(name string) error { return os.Mkdir(name, 0o700) },
+	}
+
+	for _, name := range []string{"site", "net", "own"} {
+		for path, create := range paths {
+			t.Run(name+", "+path, func(t *testing.T) {
+				db := storetest.UseBolt(t)
+
+				t.Chdir(t.TempDir())
+
+				if err := create(name); err != nil {
+					t.Fatal(err)
+				}
+
+				storeTopology(t, topoConfig("site", []string{"net"}))
+				storeTopology(t, topoConfig("net", nil))
+				storeTopology(t, topoConfig("own", nil))
+				storetest.Use(t, unreadableStore{Store: db, name: name, err: busy})
+
+				if got, err := types.StoredTopologies("site", []string{"own"}); !errors.Is(err, busy) {
+					t.Errorf("StoredTopologies(site) = %q, %v, want errors.Is(err, %v)", got, err, busy)
+				}
+			})
+		}
+	}
+}

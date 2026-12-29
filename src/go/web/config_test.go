@@ -20,6 +20,7 @@ import (
 	"github.com/gorilla/mux"
 	"gopkg.in/yaml.v3"
 
+	"phenix/api/workflow"
 	"phenix/store"
 	"phenix/store/storetest"
 	v1 "phenix/types/version/v1"
@@ -611,6 +612,11 @@ func TestConfigWritesExpandOnlyBranchName(t *testing.T) {
 				"braces":   "${PHENIX_WEB_TEST_SECRET}",
 				"default":  "${PHENIX_WEB_TEST_SECRET:fallback}",
 				"noBraces": "$PHENIX_WEB_TEST_SECRET",
+			}
+
+			// Only the workflow route marks a config with its branch.
+			if tt.vars["branch"] != "" {
+				want[workflow.BranchAnnotation] = tt.branch
 			}
 
 			if len(stored) != 1 {
