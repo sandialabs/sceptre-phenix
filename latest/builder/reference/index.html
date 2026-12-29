@@ -3459,12 +3459,12 @@ them.</p>
 <td>Wait, or press <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd>+<kbd>S</kbd> on macOS) to <code>Save now</code>.</td>
 </tr>
 <tr>
-<td>Offline: 1 change kept on this device. Saving retries automatically.</td>
+<td>Offline: 1 change kept in this browser. Saving retries automatically.</td>
 <td>The server can't be reached or didn't answer in time. This browser keeps your changes.</td>
 <td>Keep working. See <a href="../details/drafts/#working-offline">Working offline</a>.</td>
 </tr>
 <tr>
-<td>Offline: 2 changes not stored anywhere yet. Keep this tab open. Saving retries automatically.</td>
+<td>Offline: 2 changes kept only in this tab. Keep it open. Saving retries automatically.</td>
 <td>The server can't be reached, and the browser can't store the changes.</td>
 <td>Keep the tab open until it says All changes saved.</td>
 </tr>
@@ -3504,17 +3504,17 @@ them.</p>
 <td>Ask an administrator for Builder access (see <a href="../details/administration/#permissions">Permissions</a>). Click <code>Download</code> to keep a copy.</td>
 </tr>
 <tr>
-<td>Could not save your last change. … When you fix the diagram, the Builder saves it again.</td>
+<td>Could not save your last change. … Saving resumes when you fix the diagram.</td>
 <td>The server refused the diagram, for example for two devices with one hostname. The message names the error.</td>
 <td>Fix it (see <a href="../details/checks/#checks-and-warnings">Checks and warnings</a>). The next change saves the diagram.</td>
 </tr>
 <tr>
-<td>Could not save your last undo or redo: the server no longer keeps that step. …</td>
+<td>Could not save your last undo or redo: the server no longer has that snapshot. …</td>
 <td>You undid or redid to a snapshot that the server deleted, such as one past the limit of 50.</td>
 <td>Nothing. Your next edit saves the diagram as shown.</td>
 </tr>
 <tr>
-<td>Could not save. … Remove part of the diagram, or select Download to keep a copy.</td>
+<td>Could not save. … Delete part of the diagram, or select Download to keep a copy.</td>
 <td>The diagram is too large for the server to save. The message says why.</td>
 <td>Remove part of the diagram, or click <code>Download</code> to keep a copy.</td>
 </tr>
@@ -3527,7 +3527,7 @@ them.</p>
 </table>
 <p><code>Retry saving</code> shows up when you're offline, or when another try can fix a
 failed save. It sends the waiting changes right away.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline: 1 change kept on this device. Saving retries automatically., and the Retry saving button." src="../../images/builder/save-state-offline.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline: 1 change kept in this browser. Saving retries automatically., and the Retry saving button." src="../../images/builder/save-state-offline.png"></a></p>
 <h2 id="keyboard-shortcuts">Keyboard Shortcuts<a class="headerlink" href="#keyboard-shortcuts" title="Permanent link">¶</a></h2>
 <p>To see the shortcuts for your platform, press <kbd>?</kbd> outside a text field,
 or click <code>Shortcuts</code> in the editor header. "Not in text fields" means the keys
@@ -3629,13 +3629,13 @@ can give any command other keys (see
 <td><kbd>↩</kbd> or <kbd>Space</kbd></td>
 </tr>
 <tr>
-<td>Add the focused item to the selection, or remove it from the selection</td>
+<td>Add the focused item to the selection, or remove it</td>
 <td>Canvas</td>
 <td><kbd>Shift</kbd>+<kbd>Enter</kbd></td>
 <td><kbd>⇧</kbd>+<kbd>↩</kbd></td>
 </tr>
 <tr>
-<td>Move to the nearest node in the direction of the arrow key</td>
+<td>Move to the nearest node in that direction</td>
 <td>Canvas</td>
 <td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td>
 <td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td>
@@ -3757,9 +3757,9 @@ with <kbd>↓</kbd> and <kbd>↑</kbd>. For the keys that select cards on the
 drafts page, see
 <a href="../details/drafts/#selecting-with-the-keyboard">Selecting with the keyboard</a>.</p>
 <h2 id="publish-hints-and-buttons">Publish Hints and Buttons<a class="headerlink" href="#publish-hints-and-buttons" title="Permanent link">¶</a></h2>
-<p>In the <code>Publish diagram</code> dialog, the hint under <code>Topology name</code> says what
+<p>In the <code>Publish Diagram</code> dialog, the hint under <code>Topology Name</code> says what
 publishing will do with that name, and the button names the action. The hint
-under <code>Experiment name</code> works the same way (see
+under <code>Experiment Name</code> works the same way (see
 <a href="../details/publishing/#create-or-update">Create or update</a>).</p>
 <table>
 <thead>
@@ -3778,15 +3778,15 @@ under <code>Experiment name</code> works the same way (see
 <td><code>Update topology</code></td>
 </tr>
 <tr>
-<td>"A topology with this name already exists. This diagram cannot update it. …"</td>
+<td>"A topology with this name already exists, and this draft cannot update it. …"</td>
 <td>None: Builder won't publish. Enter another name.</td>
 </tr>
 <tr>
-<td>"A topology with this name changed after this diagram published it. Publishing would overwrite that change. …"</td>
+<td>"A topology with this name changed after this draft published it, so publishing would overwrite that change. …"</td>
 <td>None: Builder won't publish. See <a href="../details/publishing/#publishing-again">Publishing again</a>.</td>
 </tr>
 <tr>
-<td>"… This diagram replaces its legacy Builder diagram." or "… Builder could not read its legacy Builder diagram. Publishing removes it."</td>
+<td>"… This diagram replaces its legacy Builder diagram." or "… The import could not read its legacy Builder diagram, so publishing removes it."</td>
 <td><code>Update topology</code>. See <a href="../details/publishing/#replacing-a-legacy-builder-diagram">Replacing a legacy Builder diagram</a>.</td>
 </tr>
 </tbody>
@@ -3794,7 +3794,7 @@ under <code>Experiment name</code> works the same way (see
 <h2 id="publish-results">Publish Results<a class="headerlink" href="#publish-results" title="Permanent link">¶</a></h2>
 <p>After a publish, the dialog lists each stage and its result (see
 <a href="../details/publishing/#the-result">The result</a>).</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-result.png" data-desc-position="bottom"><img alt="The Publish diagram dialog after publishing: Published. Every stage succeeded., with the document, topology, scenario and draft stages, and Close." src="../../images/builder/publish-result.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-result.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog after publishing: Published. Every stage succeeded., with the document, topology, scenario and draft stages, and Close." src="../../images/builder/publish-result.png"></a></p>
 <table>
 <thead>
 <tr>
@@ -3845,7 +3845,7 @@ under <code>Experiment name</code> works the same way (see
 <td>Every stage succeeded.</td>
 </tr>
 <tr>
-<td>"Published with failures. …"</td>
+<td>"Publish finished with failures. …"</td>
 <td>A stage failed after the server wrote earlier ones. Fix the cause, click <code>Back</code>, and publish again with the same names. The stages that already succeeded show <code>skipped</code>.</td>
 </tr>
 <tr>
@@ -4403,7 +4403,7 @@ meaning, and a new rule gets a new code.</p>
 <p><a href="#codes">Codes</a> gives the default severity of each code. Some issues block
 only publishing, such as an interface without a VLAN. A draft may keep them,
 so the editor shows them as warnings on the canvas, and the
-<code>Publish diagram</code> dialog shows them as errors.</p>
+<code>Publish Diagram</code> dialog shows them as errors.</p>
 <p>An unknown key in an object of the document (<code>document.field.unknown</code>) is an
 issue at its path. A value of the wrong type is an issue only where the
 editor also checks the type, such as a number in <code>createdBy</code>
@@ -4416,13 +4416,13 @@ type, such as a node position that is text, with a message of its own.</p>
 (<code>publish.blocked</code>), <code>issues</code> lists each warning and error:</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"publish.blocked"</span><span class="p">,</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"topology lab cannot be published: interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or type a VLAN for it"</span><span class="p">,</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"cause"</span><span class="p">:</span><span class="w"> </span><span class="s2">"validating topology projection: interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or type a VLAN for it"</span><span class="p">,</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cannot publish topology lab: Interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or enter a VLAN for it"</span><span class="p">,</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"cause"</span><span class="p">:</span><span class="w"> </span><span class="s2">"validating topology projection: interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or enter a VLAN for it"</span><span class="p">,</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">"issues"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="p">{</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">      </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"interface.vlan.missing"</span><span class="p">,</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">      </span><span class="nt">"severity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"error"</span><span class="p">,</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or type a VLAN for it"</span><span class="p">,</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"interface \"eth1\" of device \"web\" has no VLAN: connect it to a network, or enter a VLAN for it"</span><span class="p">,</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">      </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"nodes[2].device.spec.network.interfaces[1]"</span><span class="p">,</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">      </span><span class="nt">"nodeId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"4113dfc0-f4be-57f9-8115-6cecd1f1aea3"</span><span class="p">,</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">      </span><span class="nt">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spec.network.interfaces.1.vlan"</span>
@@ -4531,7 +4531,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>document.revision.mismatch</code></td>
 <td>error</td>
-<td>The document's revision is not the one this phenix reads.</td>
+<td>The document's revision is not the one that this version of phēnix reads.</td>
 </tr>
 <tr>
 <td><code>document.list.missing</code></td>
@@ -4566,7 +4566,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>document.field.unknown</code></td>
 <td>error</td>
-<td>An object of the document holds a key that is not one of its fields.</td>
+<td>An object of the document has a key that is not one of its fields.</td>
 </tr>
 <tr>
 <td><code>metadata.not-object</code></td>
@@ -4591,7 +4591,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>metadata.name.control</code></td>
 <td>error</td>
-<td>The document name holds a control character.</td>
+<td>The document name contains a control character.</td>
 </tr>
 <tr>
 <td><code>metadata.user.not-text</code></td>
@@ -4606,7 +4606,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>metadata.user.control</code></td>
 <td>error</td>
-<td>createdBy or updatedBy holds a control character.</td>
+<td>createdBy or updatedBy contains a control character.</td>
 </tr>
 <tr>
 <td><code>metadata.time.not-text</code></td>
@@ -4646,7 +4646,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>metadata.note.control</code></td>
 <td>error</td>
-<td>A note of the diagram holds a control character other than newline and tab.</td>
+<td>A note of the diagram contains a control character other than newline and tab.</td>
 </tr>
 <tr>
 <td><code>network.id.required</code></td>
@@ -4671,7 +4671,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>network.name.whitespace</code></td>
 <td>error</td>
-<td>A network name holds white space.</td>
+<td>A network name contains white space.</td>
 </tr>
 <tr>
 <td><code>network.name.duplicate</code></td>
@@ -4681,7 +4681,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>network.line-style.unknown</code></td>
 <td>error</td>
-<td>A network's line style is not one the Builder draws.</td>
+<td>A network's line style is not solid, dashed, dotted or dash-dot.</td>
 </tr>
 <tr>
 <td><code>network.alias.out-of-range</code></td>
@@ -4751,7 +4751,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>node.kind.unknown</code></td>
 <td>error</td>
-<td>A node's kind is not one the Builder knows.</td>
+<td>A node's kind is not device, switch, note, group, shape, icon or line.</td>
 </tr>
 <tr>
 <td><code>node.payload.missing</code></td>
@@ -4771,7 +4771,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>node.hostname.whitespace</code></td>
 <td>error</td>
-<td>A device hostname holds white space.</td>
+<td>A device hostname contains white space.</td>
 </tr>
 <tr>
 <td><code>node.hostname.duplicate</code></td>
@@ -4781,7 +4781,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>node.hostname.short</code></td>
 <td>error</td>
-<td>A device hostname is 1 character long, which phenix refuses.</td>
+<td>A device hostname is 1 character long, which phēnix refuses.</td>
 </tr>
 <tr>
 <td><code>node.hostname.reserved</code></td>
@@ -4791,12 +4791,12 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>node.hostname.numeric</code></td>
 <td>error</td>
-<td>A device hostname is all digits, which phenix refuses in an experiment.</td>
+<td>A device hostname is all digits, which phēnix refuses in an experiment.</td>
 </tr>
 <tr>
 <td><code>node.hostname.windows-phenix</code></td>
 <td>error</td>
-<td>A Windows device has the hostname "phenix", which phenix refuses in an experiment.</td>
+<td>A Windows device has the hostname "phenix", which phēnix refuses in an experiment.</td>
 </tr>
 <tr>
 <td><code>node.hostname.reserved-case</code></td>
@@ -4806,7 +4806,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>node.hostname.phenix</code></td>
 <td>warning</td>
-<td>A device that is not Windows has the hostname "phenix", the hostname of phenix's own images.</td>
+<td>A device that is not Windows has the hostname "phenix", the hostname of phēnix's own images.</td>
 </tr>
 <tr>
 <td><code>node.parent.self</code></td>
@@ -4816,7 +4816,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>node.parent.unknown</code></td>
 <td>error</td>
-<td>A node's parent is no node of the document.</td>
+<td>A node's parent is not a node of the document.</td>
 </tr>
 <tr>
 <td><code>node.parent.not-group</code></td>
@@ -4871,7 +4871,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>device.included-from.invalid</code></td>
 <td>error</td>
-<td>A device names an included topology, but the name is blank or holds white space.</td>
+<td>A device names an included topology, but the name is blank or contains white space.</td>
 </tr>
 <tr>
 <td><code>device.included-from.no-includes</code></td>
@@ -4886,7 +4886,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>device.drives.none</code></td>
 <td>error</td>
-<td>A device phenix starts has no drive, which blocks publishing.</td>
+<td>A device that phēnix starts has no drive, which blocks publishing.</td>
 </tr>
 <tr>
 <td><code>device.image.unknown</code></td>
@@ -4896,32 +4896,32 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>device.rulesets.ignored</code></td>
 <td>warning</td>
-<td>A device that is not a Router or a Firewall has firewall rulesets, which phenix does not apply.</td>
+<td>A device that is not a Router or a Firewall has firewall rulesets, which phēnix does not apply.</td>
 </tr>
 <tr>
 <td><code>device.router-os.unsupported</code></td>
 <td>warning</td>
-<td>A Router or Firewall has an os_type other than vyatta, vyos or minirouter, so phenix does not configure it as a router.</td>
+<td>A Router or Firewall has an os_type other than vyatta, vyos or minirouter, so phēnix does not configure it as a router.</td>
 </tr>
 <tr>
 <td><code>device.interfaces.unconfigured</code></td>
 <td>warning</td>
-<td>A device has static interfaces, but its os_type is one for which phenix writes no interface configuration.</td>
+<td>A device has static interfaces, but phēnix writes no interface configuration for its os_type.</td>
 </tr>
 <tr>
 <td><code>device.serial.unconfigured</code></td>
 <td>warning</td>
-<td>A device has serial interfaces, but phenix sets them up only when its os_type is linux.</td>
+<td>A device has serial interfaces, but phēnix sets them up only when its os_type is linux.</td>
 </tr>
 <tr>
 <td><code>device.injections.unapplied</code></td>
 <td>warning</td>
-<td>A device has file injections or deletions that phenix does not apply, because its snapshot is off or its first drive's inject partition is 0.</td>
+<td>A device has file injections or deletions that phēnix does not apply, because its snapshot is off or its first drive's inject partition is 0.</td>
 </tr>
 <tr>
 <td><code>device.ospf.missing</code></td>
 <td>error</td>
-<td>A Vyatta or VyOS router has an interface with proto ospf but no network.ospf, so the experiment fails to start, which blocks publishing.</td>
+<td>A Vyatta or VyOS router has an interface with proto ospf but no network.ospf, so the experiment will not start, which blocks publishing.</td>
 </tr>
 <tr>
 <td><code>device.ospf.unused</code></td>
@@ -4931,17 +4931,17 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>device.ospf-network.unused</code></td>
 <td>warning</td>
-<td>An OSPF area network of a minirouter holds the address of none of its interfaces with proto ospf, so minirouter does not advertise it.</td>
+<td>An OSPF area network of a minirouter contains no address of its interfaces with proto ospf, so minirouter does not advertise it.</td>
 </tr>
 <tr>
 <td><code>device.ntp-server.invalid</code></td>
 <td>error</td>
-<td>The ntp-server label names no interface of its device, or one with no IP address, so the experiment fails to start, which blocks publishing.</td>
+<td>The ntp-server label names no interface of its device, or one with no IP address, so the experiment will not start, which blocks publishing.</td>
 </tr>
 <tr>
 <td><code>device.ntp-server.ignored</code></td>
 <td>warning</td>
-<td>More than one device has the ntp-server label, and phenix uses only the first.</td>
+<td>More than one device has the ntp-server label, and phēnix uses only the first.</td>
 </tr>
 <tr>
 <td><code>device.ntp-server.no-mgmt</code></td>
@@ -5001,17 +5001,17 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>interface.vlan.missing</code></td>
 <td>error</td>
-<td>An interface of a device phenix starts has no VLAN, which blocks publishing.</td>
+<td>An interface of a device that phēnix starts has no VLAN, which blocks publishing.</td>
 </tr>
 <tr>
 <td><code>interface.vlan.implicit</code></td>
 <td>warning</td>
-<td>A publish puts an unconnected interface on the network of the diagram that its VLAN names.</td>
+<td>An interface is not connected on the canvas, but its VLAN names a network of the diagram, so publishing puts it on that network.</td>
 </tr>
 <tr>
 <td><code>interface.vlan.case-mismatch</code></td>
 <td>warning</td>
-<td>An interface's VLAN differs from a network's name only in case, and phenix does not match them.</td>
+<td>An interface's VLAN differs from a network's name only in case, and phēnix does not match them.</td>
 </tr>
 <tr>
 <td><code>interface.vlan.unknown</code></td>
@@ -5041,12 +5041,12 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>interface.ruleset.unknown</code></td>
 <td>warning</td>
-<td>An interface names a firewall ruleset that its device does not have, so phenix applies no firewall to that interface.</td>
+<td>An interface names a firewall ruleset that its device does not have, so phēnix applies no firewall to that interface.</td>
 </tr>
 <tr>
 <td><code>interface.ospf.outside-area</code></td>
 <td>warning</td>
-<td>An interface with proto ospf of a minirouter is in no OSPF area network of the device, or the device has no network.ospf. As a result, the interface is in no OSPF area.</td>
+<td>A minirouter interface with proto ospf has no address in an OSPF area network of the device, or the device has no network.ospf, so the interface is in no OSPF area.</td>
 </tr>
 <tr>
 <td><code>switch.network.required</code></td>
@@ -5076,7 +5076,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>group.border-style.unknown</code></td>
 <td>error</td>
-<td>A group's border style is not one the Builder draws.</td>
+<td>A group's border style is not solid, dashed, dotted or double.</td>
 </tr>
 <tr>
 <td><code>group.icon-key.unknown</code></td>
@@ -5111,12 +5111,12 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>drawing.border-style.unknown</code></td>
 <td>error</td>
-<td>A shape's border style is not one the Builder draws.</td>
+<td>A shape's border style is not solid, dashed, dotted or double.</td>
 </tr>
 <tr>
 <td><code>drawing.icon.ambiguous</code></td>
 <td>error</td>
-<td>An icon drawing names both or neither of a built-in icon and a custom icon.</td>
+<td>An icon drawing names both a built-in icon and a custom icon, or neither.</td>
 </tr>
 <tr>
 <td><code>drawing.icon-key.unknown</code></td>
@@ -5146,7 +5146,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>drawing.line-style.unknown</code></td>
 <td>error</td>
-<td>A line's style is not one the Builder draws.</td>
+<td>A line's style is not solid, dashed, dotted or dash-dot.</td>
 </tr>
 <tr>
 <td><code>drawing.arrow.not-boolean</code></td>
@@ -5181,17 +5181,17 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>edge.line-style.unknown</code></td>
 <td>error</td>
-<td>A connection's line style is not one the Builder draws.</td>
+<td>A connection's line style is not solid, dashed, dotted or dash-dot.</td>
 </tr>
 <tr>
 <td><code>edge.source.unknown</code></td>
 <td>error</td>
-<td>A connection's source is no node of the document.</td>
+<td>A connection's source is not a node of the document.</td>
 </tr>
 <tr>
 <td><code>edge.target.unknown</code></td>
 <td>error</td>
-<td>A connection's target is no node of the document.</td>
+<td>A connection's target is not a node of the document.</td>
 </tr>
 <tr>
 <td><code>edge.endpoints.same</code></td>
@@ -5281,7 +5281,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>layer.label.control</code></td>
 <td>error</td>
-<td>A layer label holds a control character.</td>
+<td>A layer label contains a control character.</td>
 </tr>
 <tr>
 <td><code>layer.icon-key.unknown</code></td>
@@ -5316,7 +5316,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>layer.matcher-path.invalid</code></td>
 <td>error</td>
-<td>A node matcher field is not keys of letters, digits, _ or - joined by dots.</td>
+<td>A node matcher field is not keys of letters, digits, _ or -, joined by dots.</td>
 </tr>
 <tr>
 <td><code>layer.matcher-pattern.not-text</code></td>
@@ -5336,7 +5336,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>layer.matcher-pattern.invalid</code></td>
 <td>error</td>
-<td>A node matcher pattern is not a regular expression, or it has a repeat that Builder refuses. Builder refuses a repeated group that holds a repeat or an alternation, such as (a+)+. It also refuses more than 3 *, + or {n,} repeats.</td>
+<td>A node matcher pattern is not a regular expression, or it has a repeat that is not allowed: a repeated group that contains a repeat or an alternation, such as (a+)+, or more than 3 *, + or {n,} repeats.</td>
 </tr>
 <tr>
 <td><code>layerset.not-object</code></td>
@@ -5356,7 +5356,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>layerset.name.control</code></td>
 <td>error</td>
-<td>A layer set name holds a control character.</td>
+<td>A layer set name contains a control character.</td>
 </tr>
 <tr>
 <td><code>layerset.description.too-long</code></td>
@@ -5366,7 +5366,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>layerset.description.control</code></td>
 <td>error</td>
-<td>A layer set description holds a control character.</td>
+<td>A layer set description contains a control character.</td>
 </tr>
 <tr>
 <td><code>layerset.icon-key.unknown</code></td>
@@ -5391,7 +5391,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>layerset.layers.empty</code></td>
 <td>error</td>
-<td>A layer set holds no layer.</td>
+<td>A layer set has no layers.</td>
 </tr>
 <tr>
 <td><code>layerset.source-id.invalid</code></td>
@@ -5426,7 +5426,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>layerset.library.full</code></td>
 <td>error</td>
-<td>The layer set library holds 200 sets, the most it may.</td>
+<td>The layer set library has 200 sets, which is the limit.</td>
 </tr>
 <tr>
 <td><code>layerset.default.unknown</code></td>
@@ -5476,7 +5476,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>source.annotation-key.control</code></td>
 <td>error</td>
-<td>A source annotation key holds a control character.</td>
+<td>A source annotation key contains a control character.</td>
 </tr>
 <tr>
 <td><code>include.list.not-list</code></td>
@@ -5491,7 +5491,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>include.name.whitespace</code></td>
 <td>error</td>
-<td>The name of an included topology holds white space.</td>
+<td>The name of an included topology contains white space.</td>
 </tr>
 <tr>
 <td><code>template.list.not-list</code></td>
@@ -5531,7 +5531,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>template.name.control</code></td>
 <td>error</td>
-<td>A template name holds a control character.</td>
+<td>A template name contains a control character.</td>
 </tr>
 <tr>
 <td><code>template.name.duplicate</code></td>
@@ -5546,7 +5546,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>template.description.control</code></td>
 <td>error</td>
-<td>A template description holds a control character.</td>
+<td>A template description contains a control character.</td>
 </tr>
 <tr>
 <td><code>template.spec.required</code></td>
@@ -5561,7 +5561,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>template.hostname.whitespace</code></td>
 <td>error</td>
-<td>A template's hostname holds white space.</td>
+<td>A template's hostname contains white space.</td>
 </tr>
 <tr>
 <td><code>template.icon-key.unknown</code></td>
@@ -5596,7 +5596,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>template.device.unencodable</code></td>
 <td>error</td>
-<td>Builder cannot encode a template's device as JSON.</td>
+<td>A template's device cannot be encoded as JSON.</td>
 </tr>
 <tr>
 <td><code>template.device.too-large</code></td>
@@ -5621,7 +5621,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>template.source.digest-invalid</code></td>
 <td>error</td>
-<td>A template's source digest is not sha256 and 64 lowercase hex digits.</td>
+<td>A template's source digest is not sha256: and 64 lowercase hex digits.</td>
 </tr>
 <tr>
 <td><code>template.file.invalid</code></td>
@@ -5636,12 +5636,12 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>template.file.empty</code></td>
 <td>error</td>
-<td>A template file holds no template.</td>
+<td>A template file has no templates.</td>
 </tr>
 <tr>
 <td><code>template.file.too-many</code></td>
 <td>error</td>
-<td>A template file holds more than 200 templates.</td>
+<td>A template file has more than 200 templates.</td>
 </tr>
 <tr>
 <td><code>template.collection-name.required</code></td>
@@ -5656,7 +5656,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>template.collection-name.control</code></td>
 <td>error</td>
-<td>A collection name holds a control character.</td>
+<td>A collection name contains a control character.</td>
 </tr>
 <tr>
 <td><code>template.collection-description.too-long</code></td>
@@ -5666,12 +5666,12 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>template.collection-description.control</code></td>
 <td>error</td>
-<td>A collection description holds a control character.</td>
+<td>A collection description contains a control character.</td>
 </tr>
 <tr>
 <td><code>template.item.read-only</code></td>
 <td>error</td>
-<td>A request changes a built-in template or an item of a template file. These are read only.</td>
+<td>A request cannot change a built-in template or an item of a template file. These are read-only.</td>
 </tr>
 <tr>
 <td><code>template.item.stale</code></td>
@@ -5701,7 +5701,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>icon.png.invalid</code></td>
 <td>error</td>
-<td>A custom icon is not a PNG the Builder accepts.</td>
+<td>A custom icon is not a PNG that Builder accepts.</td>
 </tr>
 <tr>
 <td><code>package.invalid</code></td>
@@ -5721,7 +5721,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>package.document.missing</code></td>
 <td>error</td>
-<td>A package holds no Builder document.</td>
+<td>A package has no Builder document.</td>
 </tr>
 <tr>
 <td><code>package.document.invalid</code></td>
@@ -5776,7 +5776,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>package.requirements.too-many</code></td>
 <td>error</td>
-<td>A list of a package's requirements holds more than 1000 entries.</td>
+<td>A list of a package's requirements has more than 1000 entries.</td>
 </tr>
 <tr>
 <td><code>package.requirement.blank</code></td>
@@ -5791,7 +5791,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>package.requirement.control</code></td>
 <td>error</td>
-<td>An entry of a package's requirements holds a control character.</td>
+<td>An entry of a package's requirements contains a control character.</td>
 </tr>
 <tr>
 <td><code>package.config.unreadable</code></td>
@@ -5816,22 +5816,22 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>package.requirement.left-out</code></td>
 <td>warning</td>
-<td>A name or path that the document or a config holds is blank, longer than 4096 bytes or holds a control character. The package does not list it.</td>
+<td>A name or path in the document or in a config is blank, is longer than 4096 bytes or contains a control character. The package does not list it.</td>
 </tr>
 <tr>
 <td><code>package.requirements.truncated</code></td>
 <td>warning</td>
-<td>A list of the requirements would hold more than 1000 entries, so the package lists the first 1000.</td>
+<td>A list of the requirements would have more than 1000 entries, so the package lists the first 1000.</td>
 </tr>
 <tr>
 <td><code>publish.blocked</code></td>
 <td>error</td>
-<td>Only publishing refuses the topology. The issues field lists each interface, address or hostname to fix.</td>
+<td>The document is valid, but its topology cannot be published. The issues field lists each interface, address or hostname to fix.</td>
 </tr>
 <tr>
 <td><code>publish.topology.invalid</code></td>
 <td>error</td>
-<td>phenix's topology schema refuses the topology the document publishes as.</td>
+<td>The phēnix topology schema refuses the topology that the document publishes as.</td>
 </tr>
 <tr>
 <td><code>publish.topology.exists</code></td>
@@ -5861,7 +5861,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>publish.topology.file-changed</code></td>
 <td>error</td>
-<td>The topology or its Builder file changed after Builder opened this draft from the file.</td>
+<td>The topology or its Builder file changed after this draft was opened from the file.</td>
 </tr>
 <tr>
 <td><code>publish.experiment.exists</code></td>
@@ -5891,12 +5891,12 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>publish.experiment.invalid</code></td>
 <td>error</td>
-<td>phenix refuses the experiment a publish would write.</td>
+<td>phēnix refuses the experiment that a publish would write.</td>
 </tr>
 <tr>
 <td><code>publish.experiment.reserved</code></td>
 <td>error</td>
-<td>The experiment is named "all", which phenix reserves.</td>
+<td>The experiment is named "all", which phēnix reserves.</td>
 </tr>
 <tr>
 <td><code>publish.experiment.name-too-long</code></td>
@@ -5911,7 +5911,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>publish.source.changed</code></td>
 <td>error</td>
-<td>The topology or experiment that is the source of a diagram changed on the server after Builder made the diagram.</td>
+<td>The topology or experiment that is the source of a diagram changed on the server after the diagram was made from it.</td>
 </tr>
 <tr>
 <td><code>publish.scenario.missing</code></td>
@@ -5936,7 +5936,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>publish.include.hostname</code></td>
 <td>error</td>
-<td>An included topology has a hostname phenix refuses in an experiment.</td>
+<td>An included topology has a hostname that phēnix refuses in an experiment.</td>
 </tr>
 <tr>
 <td><code>publish.target.invalid</code></td>
@@ -5971,7 +5971,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>publish.legacy.removed</code></td>
 <td>warning</td>
-<td>The server could not read the topology's legacy Builder diagram. The server removed it.</td>
+<td>The server could not read the topology's legacy Builder diagram and removed it.</td>
 </tr>
 <tr>
 <td><code>publish.experiment.unrecorded</code></td>
@@ -6071,12 +6071,12 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 <tr>
 <td><code>draft.snapshot.current</code></td>
 <td>error</td>
-<td>A request cannot delete the current version of a draft.</td>
+<td>A request cannot delete the current snapshot of a draft.</td>
 </tr>
 <tr>
 <td><code>draft.limit</code></td>
 <td>error</td>
-<td>The server holds 2000 drafts, the most it may. Delete some, or run Clean up in the settings.</td>
+<td>The server has 2000 drafts, which is the limit. Delete some, or select Clean up in Builder Settings.</td>
 </tr>
 <tr>
 <td><code>import.name.invalid</code></td>

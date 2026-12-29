@@ -3233,7 +3233,7 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 </thead>
 <tbody>
 <tr>
-<td>No <code>Builder</code> link in the navigation bar, or "Your role does not include the Builder."</td>
+<td>No <code>Builder</code> link in the navigation bar, or "Your role does not include Builder."</td>
 <td>Your role has no <code>builder</code> <code>use</code> permission.</td>
 <td>Ask an administrator for the <code>Builder</code> role or the <code>builder</code> policy.</td>
 </tr>
@@ -3248,7 +3248,7 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 <td>Ask for the <code>builder</code> policy.</td>
 </tr>
 <tr>
-<td>"Topology … does not exist, or you do not have permission to read it."</td>
+<td>"Topology … does not exist, or your role cannot read it."</td>
 <td>The topology was deleted, or your role can't list it.</td>
 <td>Ask for <code>configs</code> <code>list</code> and <code>topologies</code> <code>list</code> on it.</td>
 </tr>
@@ -3260,7 +3260,7 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 </tbody>
 </table>
 <h2 id="saving">Saving<a class="headerlink" href="#saving" title="Permanent link">¶</a></h2>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline: 1 change kept on this device. Saving retries automatically., and the Retry saving button." src="../../images/builder/save-state-offline.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline: 1 change kept in this browser. Saving retries automatically., and the Retry saving button." src="../../images/builder/save-state-offline.png"></a></p>
 <table>
 <thead>
 <tr>
@@ -3283,7 +3283,7 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 <tr>
 <td>"This draft is also open in another tab"</td>
 <td>The draft is open in two tabs.</td>
-<td>Close one. If both have unsaved changes, pick one in <code>Choose which changes to save</code>.</td>
+<td>Close one. If both have unsaved changes, pick one in <code>Choose Which Changes to Save</code>.</td>
 </tr>
 <tr>
 <td>"Could not save: someone deleted this draft from the server. …"</td>
@@ -3323,32 +3323,32 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 <td>Click <code>Go to</code> next to each issue and fix it. See <a href="../publishing/#what-blocks-publishing">What blocks publishing</a>.</td>
 </tr>
 <tr>
-<td>"A topology with this name already exists. This diagram cannot update it. …"</td>
+<td>"A topology with this name already exists, and this draft cannot update it. …"</td>
 <td>The draft didn't come from that topology and never published to it.</td>
 <td>Use another name, or import the topology and edit that draft. See <a href="../publishing/#publish-again">Publish again</a>.</td>
 </tr>
 <tr>
-<td>"A topology with this name changed after this diagram published it. …"</td>
+<td>"A topology with this name changed after this draft published it, …"</td>
 <td>The topology was changed outside Builder after this draft published it.</td>
 <td>Import it again, or use another name.</td>
 </tr>
 <tr>
-<td>"This diagram comes from topology …. … Publish refuses this diagram under any name. …"</td>
+<td>"Topology … changed on the server after this diagram was made from it, so the diagram cannot be published under any name. …"</td>
 <td>The source config changed after Builder made the draft from it.</td>
 <td>Make a new draft from the config and copy your changes over. See <a href="../publishing/#when-the-source-config-changed">When the source config changed</a>.</td>
 </tr>
 <tr>
-<td>"Could not publish the diagram. Scenario … does not exist.", "… does not have permission", or "Not found on the server" in the <code>Scenarios</code> dialog</td>
+<td>"Could not publish the diagram. Scenario … does not exist.", "… does not have permission", or "Not on this server" in the <code>Scenarios</code> dialog</td>
 <td>A listed scenario doesn't exist, or your role can't read or update it.</td>
 <td>Create the scenario, ask for access to it, or clear its checkbox and click <code>Save scenarios</code>. See <a href="../details/scenarios/#the-list-of-scenarios">Scenarios</a>.</td>
 </tr>
 <tr>
-<td>"Phenix cannot publish topology …: node … is in this topology and in its included topology …"</td>
+<td>"Cannot publish topology …: node … is also in its included topology …"</td>
 <td>The diagram and an included topology share a hostname.</td>
 <td>Rename one of the devices.</td>
 </tr>
 <tr>
-<td>"Published with failures. …"</td>
+<td>"Publish finished with failures. …"</td>
 <td>A stage failed after earlier ones were written, for example because the experiment is running.</td>
 <td>Fix the cause, click <code>Back</code>, and publish again with the same names. See <a href="../reference/#publish-results">Publish results</a>.</td>
 </tr>
@@ -3397,12 +3397,12 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 </thead>
 <tbody>
 <tr>
-<td>"A newer version of phenix may have saved it." on a draft card, the template library or a layer set</td>
+<td>"A newer version of phēnix may have saved it." on a draft card, the template library or a layer set</td>
 <td>A newer phēnix saved it, so this one can't read it.</td>
 <td>Use that version. A draft can also be deleted: see <a href="../details/drafts/#damaged-drafts">Damaged drafts</a>.</td>
 </tr>
 <tr>
-<td>"Auto layout failed. The layout engine could not start.", "… could not load the layout engine. …", or "The Builder could not check the pattern." in <code>Auto-group</code></td>
+<td>"Auto layout failed. The layout engine could not start.", "Could not load the layout engine. …", or "Could not check the pattern." in <code>Auto-group</code></td>
 <td>A proxy or content security policy may be blocking the layout engine.</td>
 <td>Reload the page. Ask the administrator to let the proxy serve the phēnix scripts and allow same-origin workers (<a href="../details/administration/#availability">Availability</a>).</td>
 </tr>
@@ -3422,7 +3422,7 @@ it. The save states, codes and limits are in the <a href="../reference/">Referen
 <td>Click <code>Update from layer set</code> (this replaces your changes to the copy), redo your changes, then <code>Save to layer set</code>.</td>
 </tr>
 <tr>
-<td>"A library holds at most 200 templates." when you save a template</td>
+<td>"A library can have at most 200 templates." when you save a template</td>
 <td>The library is full.</td>
 <td>Delete templates nobody uses. See <a href="../reference/#limits">Limits</a>.</td>
 </tr>

@@ -3587,7 +3587,7 @@ its interfaces say which VLANs the hardware is on (see
 <p>A switch is one network. To add one, click <code>Switch</code> under
 <code>Nodes &amp; Objects</code>, set its <code>Name</code> in the Inspector, and click <code>Apply</code>.
 Renaming a network changes the VLAN of each interface on it.</p>
-<p>A network can also have a <code>VLAN alias</code> (1 to 4094, written to
+<p>A network can also have a <code>VLAN Alias</code> (1 to 4094, written to
 <code>vlans.aliases</code> when you publish with an experiment), a <code>Subnet</code> and a
 <code>Gateway</code>. A new network gets a suggested subnet, which you can change or
 clear. With a subnet, each static interface you connect gets the next free
@@ -3604,12 +3604,12 @@ address, and <code>Assign addresses</code> fills in the ones that have none (see
 <li>In the Inspector, click <code>Add interface</code> under <code>Network</code>, enter <code>Address</code>
   <code>10.10.20.103</code> and <code>VLAN</code> <code>CORP</code>, and click <code>Apply</code>.</li>
 </ul>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/connect-dialog.png" data-desc-position="bottom"><img alt="The Add a connection dialog for ws-03, with Add a new interface and Switch CORP." src="../../images/builder/connect-dialog.png" width="496"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/connect-dialog.png" data-desc-position="bottom"><img alt="The Add a Connection dialog for ws-03, with Add a new interface and Switch CORP." src="../../images/builder/connect-dialog.png" width="496"></a></p>
 <p>CORP has no subnet, so type the address of <code>eth0</code> yourself or give CORP a
 subnet first. A typed VLAN never gives an address, and one that names no
 network leaves the interface unconnected.</p>
 <p>To disconnect an interface, click <code>Disconnect</code> next to it under
-<code>Connection points</code>, or select the connection and press <kbd>Delete</kbd>
+<code>Connection Points</code>, or select the connection and press <kbd>Delete</kbd>
 (<kbd>⌫</kbd> on macOS). The interface stays with no VLAN, which blocks
 publishing until you connect or remove it. To hide connections on your
 canvas only, see
@@ -3617,10 +3617,10 @@ canvas only, see
 <h2 id="edit-device-settings">Edit Device Settings<a class="headerlink" href="#edit-device-settings" title="Permanent link">¶</a></h2>
 <p>Change a device's fields in the Inspector or the Node Editor, then click
 <code>Apply</code> (see <a href="../editor/">The Editor</a>). Changing an interface's
-<code>Interface kind</code> clears the interface, so set the kind first. <code>Routes</code> and
-<code>Firewall rulesets</code> are under <code>Network</code>, and the <code>vrouter</code> app applies them
+<code>Interface Kind</code> clears the interface, so set the kind first. <code>Routes</code> and
+<code>Firewall Rulesets</code> are under <code>Network</code>, and the <code>vrouter</code> app applies them
 on a Router or Firewall when the experiment starts. Labels and annotations
-are under <code>More settings</code>.</p>
+are under <code>More Settings</code>.</p>
 <p>To duplicate a device, select it and press <kbd>Ctrl</kbd>+<kbd>D</kbd>
 (<kbd>⌘</kbd>+<kbd>D</kbd> on macOS). The copy, such as <code>historian-01-2</code>,
 keeps every setting but not its connections, so you'll get a warning until
@@ -3651,11 +3651,11 @@ and they take no connections. Add one under <code>Nodes &amp; Objects</code>, th
 <h2 id="colors-line-styles-and-icon-size">Colors, Line Styles and Icon Size<a class="headerlink" href="#colors-line-styles-and-icon-size" title="Permanent link">¶</a></h2>
 <p>Most things on the canvas have color fields in the Inspector, and a
 switch's <code>Edge Color</code> colors its whole network (see
-<a href="../details/diagrams/#colors">Colors</a>). <code>Line style</code>, on a network or a
+<a href="../details/diagrams/#colors">Colors</a>). <code>Line Style</code>, on a network or a
 single connection, is <code>Auto</code>, <code>Solid</code>, <code>Dashed</code>, <code>Dotted</code> or <code>Dash-dot</code>.
-<code>Auto</code> picks a pattern from the network's place in the diagram, so networks
+<code>Auto</code> picks a pattern from the network's order in the diagram, so networks
 differ even without color.</p>
-<p><code>Icon size</code> in the <code>Diagram</code> section of the Inspector draws icons <code>Small</code>,
+<p><code>Icon Size</code> in the <code>Diagram</code> section of the Inspector draws icons <code>Small</code>,
 <code>Medium</code> or <code>Large</code>, and a device, switch or group can have its own size
 (see <a href="../details/icons/#icon-size">Icon size</a>).</p>
 <h2 id="icons">Icons<a class="headerlink" href="#icons" title="Permanent link">¶</a></h2>
@@ -3676,7 +3676,7 @@ fields, for example hostnames that start with <code>plc-</code> (see
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/layers-dialog.png" data-desc-position="bottom"><img alt="The layers editor of Lakeside Water Treatment, linked to a layer set, with a row for each of its layers." src="../../images/builder/layers-dialog.png" width="752"></a></p>
 <h3 id="layer-sets">Layer Sets<a class="headerlink" href="#layer-sets" title="Permanent link">¶</a></h3>
 <p>A layer set is a reusable list of layers in the server's library. In the
-layers editor, <code>Use a layer set</code> gives the diagram a linked copy of a set,
+layers editor, <code>Use a Layer Set</code> gives the diagram a linked copy of a set,
 and <code>Save to layer set</code> saves your changes back as its next version (see
 <a href="../details/layers/#layer-sets">Layer sets</a>).</p>
 <h3 id="example-the-purdue-model">Example: The Purdue Model<a class="headerlink" href="#example-the-purdue-model" title="Permanent link">¶</a></h3>
@@ -3684,7 +3684,7 @@ and <code>Save to layer set</code> saves your changes back as its next version (
 "L5 Enterprise" (ID 6) down to "L0 Process" (ID 0) (see
 <a href="../reference/#purdue-model-layer-set">Purdue Model layer set</a>). To use it,
 open the layers editor, pick <code>Purdue Model (built-in)</code> under
-<code>Use a layer set</code>, and click <code>Apply</code>. To see it in a full diagram, upload
+<code>Use a Layer Set</code>, and click <code>Apply</code>. To see it in a full diagram, upload
 <a href="../examples/lakeside-treatment.builder.json">lakeside-treatment.builder.json</a>
 and pick <code>By layer</code> in the layout menu.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/lakeside-by-layer.png" data-desc-position="bottom"><img alt="Lakeside Water Treatment after By layer, with mail-01 at the top and the field devices at the bottom." src="../../images/builder/lakeside-by-layer.png" width="476"></a></p>
@@ -3701,7 +3701,7 @@ and pick <code>By layer</code> in the layout menu.</p>
 <tbody>
 <tr>
 <td><code>Network cards</code></td>
-<td>A card for each network, the switch above its devices.</td>
+<td>A card for each network, the devices in columns beside the switch.</td>
 </tr>
 <tr>
 <td><code>ELK layered</code></td>
@@ -3745,7 +3745,7 @@ the topology uses one of them (see <a href="../publishing/">Publishing</a>). To 
 stored scenario <code>riverside-water</code>:</p>
 <ol>
 <li>Click <code>Scenarios</code> in the toolbar.</li>
-<li>Under <code>Scenarios of this diagram</code>, check <code>riverside-water</code>.</li>
+<li>Under <code>Scenarios of This Diagram</code>, check <code>riverside-water</code>.</li>
 <li>Click <code>Save scenarios</code>.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/scenario-dialog.png" data-desc-position="bottom"><img alt="The Scenarios dialog with four scenarios, each with a checkbox, View and Edit." src="../../images/builder/scenario-dialog.png"></a></p>

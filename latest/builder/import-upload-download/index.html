@@ -3324,22 +3324,22 @@ these change a config: that's what <code>Publish</code> does (see
 <h2 id="import-a-stored-topology">Import a Stored Topology<a class="headerlink" href="#import-a-stored-topology" title="Permanent link">¶</a></h2>
 <ol>
 <li>On the drafts page, click <code>Import</code>.</li>
-<li>Keep <code>Source</code> set to <code>Stored config</code> and <code>Source kind</code> set to <code>Topology</code>.</li>
-<li>In <code>Source name</code>, select <code>riverside-water</code>. The dialog shows
-   <code>Included topologies</code>, because <code>riverside-water</code> includes
+<li>Keep <code>Source</code> set to <code>Stored config</code> and <code>Source Kind</code> set to <code>Topology</code>.</li>
+<li>In <code>Source Name</code>, select <code>riverside-water</code>. The dialog shows
+   <code>Included Topologies</code>, because <code>riverside-water</code> includes
    <code>corp-services</code>.</li>
 <li>Click <code>Import</code>. The dialog shows 1 warning: the 2 devices from
    <code>corp-services</code> are read only.</li>
 <li>Click <code>Continue to editor</code>.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/quickstart-import-dialog.png" data-desc-position="bottom"><img alt="The Import dialog: Stored config, Source kind Topology, Source name riverside-water, and the import options." src="../../images/builder/quickstart-import-dialog.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/quickstart-import-dialog.png" data-desc-position="bottom"><img alt="The Import dialog: Stored config, Source Kind Topology, Source Name riverside-water, and the import options." src="../../images/builder/quickstart-import-dialog.png"></a></p>
 <p>The draft gets the name of the config. An import without warnings opens the
 editor straight away.</p>
 <h2 id="import-an-experiment">Import an Experiment<a class="headerlink" href="#import-an-experiment" title="Permanent link">¶</a></h2>
-<p>Set <code>Source kind</code> to <code>Experiment</code>, and select the experiment (such as
-<code>riverside</code>) in <code>Source name</code>. The draft lists the experiment's stored
+<p>Set <code>Source Kind</code> to <code>Experiment</code>, and select the experiment (such as
+<code>riverside</code>) in <code>Source Name</code>. The draft lists the experiment's stored
 scenario (when your role can list it), never the copy in the experiment, and
-the experiment's VLAN aliases become the <code>VLAN alias</code> of each network. It
+the experiment's VLAN aliases become the <code>VLAN Alias</code> of each network. It
 doesn't keep the VLAN range or experiment fields such as <code>baseDir</code>, and warns
 about them. Files that experiment apps injected into VMs at start are left
 out without a warning, but the topology's own injections stay. The import
@@ -3350,7 +3350,7 @@ also removes the values that phēnix added when it created the experiment
 <ol>
 <li>Click <code>Import</code>.</li>
 <li>Set <code>Source</code> to <code>Config file</code>.</li>
-<li>In <code>Topology or Experiment config</code>, choose the file, for example
+<li>In <code>Topology or Experiment Config</code>, choose the file, for example
    <a href="../examples/pump-station.topology.yaml">pump-station.topology.yaml</a>. It can
    be JSON or YAML, up to 5 MiB.</li>
 <li>Click <code>Import</code>.</li>
@@ -3367,14 +3367,14 @@ publish.</p>
 <h2 id="import-options">Import Options<a class="headerlink" href="#import-options" title="Permanent link">¶</a></h2>
 <p>When the topology includes other topologies, the dialog offers:</p>
 <ul>
-<li><code>Keep included nodes read only</code> (the default). Publishing keeps the
+<li><code>Keep included nodes read-only</code> (the default). Publishing keeps the
   includes.</li>
 <li><code>Combine into one new topology</code>, which copies the included nodes into the
   diagram as ordinary devices. Publishing creates a new topology.</li>
 </ul>
 <p>For a stored topology that you don't combine, <code>Create a new topology as a
 copy</code> is also offered. A copy or a combined import proposes a
-<code>New topology name</code> ending in <code>-copy</code> or <code>-combined</code>, and the draft can't
+<code>New Topology Name</code> ending in <code>-copy</code> or <code>-combined</code>, and the draft can't
 update the source topology.</p>
 <h2 id="from-the-configs-page">From the Configs Page<a class="headerlink" href="#from-the-configs-page" title="Permanent link">¶</a></h2>
 <p>On the <code>Configs</code> page, the tag <code>builder</code> marks a topology with a Builder
@@ -3398,11 +3398,11 @@ none. A warning names every other change (see
 <ol>
 <li>On the drafts page or in the editor toolbar, click <code>Upload</code>.</li>
 <li>Keep <code>Source</code> set to <code>File</code>.</li>
-<li>In <code>Builder document file</code>, choose the file, for example
+<li>In <code>Builder Document File</code>, choose the file, for example
    <a href="../examples/pump-station.builder.json">pump-station.builder.json</a>.</li>
 <li>Click <code>Upload</code>. The new draft has the name in the document.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/upload-dialog.png" data-desc-position="bottom"><img alt="The Upload diagram dialog with Source File, and pump-station.builder.json chosen as the Builder document file." src="../../images/builder/upload-dialog.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/upload-dialog.png" data-desc-position="bottom"><img alt="The Upload Diagram dialog with Source File, and pump-station.builder.json chosen as the Builder Document File." src="../../images/builder/upload-dialog.png"></a></p>
 <p><code>Source</code> can also be <code>Paste text</code>, <code>Published diagram</code>, or
 <code>Legacy Builder diagram or Topology</code>, which converts a diagram of the legacy
 Builder (see <a href="../legacy/">Legacy Builder</a>). <code>Upload</code> refuses configs, template
@@ -3415,7 +3415,7 @@ and the dialog tells you why.</p>
 <li>Click a format. The browser saves the file.</li>
 <li>Click <code>Close</code>.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/download-dialog.png" data-desc-position="bottom"><img alt="The Download diagram dialog: the diagram bounds, eight format buttons, the Builder package options, and the saved file." src="../../images/builder/download-dialog.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/download-dialog.png" data-desc-position="bottom"><img alt="The Download Diagram dialog: the diagram bounds, eight format buttons, the Builder Package options, and the saved file." src="../../images/builder/download-dialog.png"></a></p>
 <p><a href="../reference/#download-formats">Download Formats</a> says what each file holds,
 what opens it, and how it's named. Builder itself can't open a draw.io,
 Gephi (GEXF) or Mermaid file.</p>
@@ -3431,15 +3431,15 @@ disk images. It never holds disk images, apps or files, only their names.</p>
 <p>To download a package:</p>
 <ol>
 <li>Click <code>Download</code>.</li>
-<li>Under <code>Builder package</code>, tick <code>Scenario configs</code>, <code>Included topologies</code>,
+<li>Under <code>Builder Package</code>, tick <code>Scenario configs</code>, <code>Included topologies</code>,
    <code>Custom icons</code> or <code>Disk-image requirements</code>.</li>
-<li>In <code>Package format</code>, select JSON or YAML.</li>
+<li>In <code>Package Format</code>, select JSON or YAML.</li>
 <li>Click <code>Builder package</code>.</li>
 </ol>
 <p>To upload it on the other server:</p>
 <ol>
 <li>Click <code>Upload</code>.</li>
-<li>In <code>Builder document file</code>, choose the package file.</li>
+<li>In <code>Builder Document File</code>, choose the package file.</li>
 <li>Click <code>Upload</code>. The dialog lists each item that the diagram needs as
    <code>Present</code>, <code>Missing</code>, <code>Different</code> or <code>Not checked</code>.</li>
 <li>For each missing config that you want, tick <code>Create on this server</code>.
@@ -3447,7 +3447,7 @@ disk images. It never holds disk images, apps or files, only their names.</p>
 <li>Click <code>Continue to editor</code>. Builder creates the ticked configs, adds the
    missing icons, and opens the diagram as a new draft.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/package-upload.png" data-desc-position="bottom"><img alt="The Upload diagram dialog for pump-station.package.yaml: a scenario is Missing and in the package, three disk images are Missing, and the app ntp is Present." src="../../images/builder/package-upload.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/package-upload.png" data-desc-position="bottom"><img alt="The Upload Diagram dialog for pump-station.package.yaml: a scenario is Missing and in the package, three disk images are Missing, and the app ntp is Present." src="../../images/builder/package-upload.png"></a></p>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
 <li><a href="../reference/#file-formats">File Formats</a>: each Builder file, its size

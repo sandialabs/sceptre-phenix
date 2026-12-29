@@ -3564,11 +3564,11 @@ Its counts are one device and one connection higher.</p>
 13 connections are ready to publish." It counts the 2 included devices and
 their 2 connections separately. Before an update, Builder asks you to
 confirm:</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/quickstart-publish-confirm.png" data-desc-position="bottom"><img alt="The question Replace topology riverside-water?, which says that you cannot undo this, with Cancel and Update topology." src="../../../images/builder/quickstart-publish-confirm.png"></a></p>
-<p>Each time the dialog opens, <code>Topology name</code> starts as the diagram name made
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/quickstart-publish-confirm.png" data-desc-position="bottom"><img alt="The question Replace Topology riverside-water?, which says that you cannot undo this, with Cancel and Update topology." src="../../../images/builder/quickstart-publish-confirm.png"></a></p>
+<p>Each time the dialog opens, <code>Topology Name</code> starts as the diagram name made
 into a config name. When the draft can update a topology, a <code>Use</code> button
 below the field fills in its name: the topology the draft last published
-to, or else the one it comes from. <code>Experiment name</code> has the same button.</p>
+to, or else the one it comes from. <code>Experiment Name</code> has the same button.</p>
 <p>Config names can only use letters, numbers, <code>_</code>, <code>@</code>, <code>.</code> and <code>-</code>, with no
 spaces. While a name breaks the rule, the field says why, such as "it
 contains a space", and a refusal suggests a valid form, such as
@@ -3582,18 +3582,18 @@ They aren't published. <code>Download</code> &gt; <code>Topology YAML</code> sho
 exactly as Publish writes it (see
 <a href="../import-upload-download/#topology-yaml">Topology YAML</a>).</p>
 <h3 id="what-publishing-changes">What Publishing Changes<a class="headerlink" href="#what-publishing-changes" title="Permanent link">¶</a></h3>
-<p><code>What publishing changes</code> is a dry run against the server, using the last
+<p><code>What Publishing Changes</code> is a dry run against the server, using the last
 saved snapshot and the names in the form. It updates when you change the
 form and after each save. Included topologies and disk images are compared
 with the topology as it is now, and a new experiment gets every VLAN alias.</p>
 <p>If your role can list the server's disk images, each disk image line ends
 ", and the server has it" or ", but the server does not have it".</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/publish-preview.png" data-desc-position="bottom"><img alt="What publishing changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and five disk images are still used." src="../../../images/builder/publish-preview.png"></a></p>
-<p>With nothing to show, it says "Nothing outside the Topology changes." Below
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/publish-preview.png" data-desc-position="bottom"><img alt="What Publishing Changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and five disk images are still used." src="../../../images/builder/publish-preview.png"></a></p>
+<p>With nothing to show, it says "Nothing else changes." Below
 the lists are the warnings that publishing would give, with their codes,
 such as <code>publish.legacy.replaced</code>.</p>
 <p>When the server would refuse the publish, its reasons come first, with
-"The server would refuse this." These are only the problems that <code>Checks</code>
+"The server would refuse to publish." These are only the problems that <code>Checks</code>
 doesn't already list, such as a hostname that an included topology also
 uses, or a scenario that doesn't exist. The button stays available, because
 the server checks again when you publish.</p>
@@ -3625,7 +3625,7 @@ imported config.</p>
 <a href="../../reference/#publish-results">Publish results</a>. A successful update
 looks like this:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Published. Every stage succeeded.
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>document: created — phenix stored the immutable Builder document
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>document: created — stored the Builder document
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>topology: updated
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>scenario: skipped — scenario riverside-water already names topology riverside-water
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>draft: ok
@@ -3638,7 +3638,7 @@ refuses the publish before it writes anything, the form stays open and
 <h2 id="publishing-a-topology-and-an-experiment">Publishing a Topology and an Experiment<a class="headerlink" href="#publishing-a-topology-and-an-experiment" title="Permanent link">¶</a></h2>
 <p>If you publish the topology and an experiment right after
 <a href="#publishing-a-topology">Publishing a Topology</a>, the result is:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>document: created — phenix stored the immutable Builder document
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>document: created — stored the Builder document
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>topology: skipped
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>scenario: skipped — scenario riverside-water already names topology riverside-water
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>experiment: created
@@ -3665,13 +3665,13 @@ While it exists, <code>Exp</code> in the toolbar opens it (see
 annotation names topologies separated by commas, for example
 <code>topology: riverside-water,riverside-water-b</code>. Only an exact name counts:
 <code>riverside-water-old</code> doesn't name <code>riverside-water</code>.</p>
-<p><code>Experiment scenario</code> defaults to the first scenario the diagram lists. When
+<p><code>Experiment Scenario</code> defaults to the first scenario the diagram lists. When
 the diagram lists none, the dialog has no <code>Scenarios</code> part and the
 experiment has no scenario.</p>
 <p>Publish refuses before it writes anything when a listed scenario doesn't
 exist or you can't read it ("Scenario NAME does not exist."), or when you
 can't update a scenario whose annotation needs the topology. For a scenario
-that shows "Not found on the server" in the <code>Scenarios</code> dialog, clear its
+that shows "Not on this server" in the <code>Scenarios</code> dialog, clear its
 box and click <code>Save scenarios</code>, or store it again.</p>
 <p>The <code>Scenarios</code> dialog writes its changes to Scenario configs at once, and
 <code>Cancel</code> doesn't undo them.</p>
@@ -3741,7 +3741,7 @@ a name also marks its field.</p>
 The copy keeps the address 10.10.30.20, and its eth0 isn't connected.
 <code>Publish</code> shows this error, and <code>Create topology</code> isn't available:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>1 error blocks publishing
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>Error: interface "eth0" of "historian-01-2" is not connected to a network and has no VLAN. Thus you cannot publish the interface. Connect it, or type a VLAN for it
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>Error: interface "eth0" of "historian-01-2" is not connected to a network and has no VLAN, which blocks publishing. Connect it, or enter a VLAN for it
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  Device historian-01-2  interface.vlan.missing
 </span></code></pre></div>
 <p>The address isn't an error yet, because historian-01-2 is on no network.</p>
@@ -3775,9 +3775,8 @@ topology names it and doesn't copy them:</p>
 topologies that Builder couldn't combine stay in <code>includeTopologies</code>, and
 the <code>Checks</code> summary says so.</p>
 <p>If an included topology gets a hostname that the diagram also uses after
-the import, Publish refuses: "phenix cannot publish topology
-riverside-water: node dns-01 is in this topology and in its included
-topology corp-services. …". Rename the node here or in <code>corp-services</code>.</p>
+the import, Publish refuses: "cannot publish topology riverside-water: node
+dns-01 is also in its included topology corp-services, …". Rename the node here or in <code>corp-services</code>.</p>
 <h2 id="publishing-again">Publishing Again<a class="headerlink" href="#publishing-again" title="Permanent link">¶</a></h2>
 <p>The draft remembers what it published, even when that snapshot is no
 longer in <code>Draft History</code>. For the hints you see when another draft
@@ -3791,11 +3790,10 @@ diagram that the draft comes from. When the config no longer exists, the
 draft publishes as a new diagram.</p>
 <p>The warning at the top of the Publish dialog reads:</p>
 <blockquote>
-<p>This diagram comes from topology riverside-water. That topology changed
-on the server after Builder made the diagram. Publish refuses this
-diagram under any name. To continue, make a new draft of topology
-riverside-water: import it again or open its published diagram. Then copy
-your changes to the new draft.</p>
+<p>Topology riverside-water changed on the server after this diagram was
+made from it, so the diagram cannot be published under any name. Import it
+again or open its published diagram, then copy your changes to the new
+draft.</p>
 </blockquote>
 <p>For a draft made from an experiment, the message names the experiment and
 tells you to import it again. <code>Copy</code> and <code>Paste</code> work between drafts that
@@ -3811,11 +3809,11 @@ topology is still what that diagram publishes. If not, the server refuses
 with one of these reasons, and the form stays open:</p>
 <ul>
 <li>"Could not publish the diagram. Topology pump-station or its Builder file
-  changed after Builder opened this draft from the file."</li>
-<li>"Could not publish the diagram. Topology pump-station is not what its
-  Builder file publishes. Thus this draft cannot update it."</li>
+  changed after this draft was opened from the file."</li>
+<li>"Could not publish the diagram. Topology pump-station does not match its
+  Builder file, so this draft cannot update it."</li>
 </ul>
-<p>Publish under a new topology name instead. The hint under <code>Topology name</code>
+<p>Publish under a new topology name instead. The hint under <code>Topology Name</code>
 says "A topology with this name exists. Publishing updates it." in all
 cases, so it won't warn you beforehand. When the file comes from an import
 of a config, such as <code>pump-station.builder.json</code> from <code>pump-station</code>, the

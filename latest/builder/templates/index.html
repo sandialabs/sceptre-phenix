@@ -3333,7 +3333,7 @@ operations, see <a href="../details/templates/">Node Templates: Details</a> and
 </thead>
 <tbody>
 <tr>
-<td><code>This diagram</code></td>
+<td><code>This Diagram</code></td>
 <td>Templates saved in the diagram, which go everywhere the diagram goes.</td>
 </tr>
 <tr>
@@ -3341,7 +3341,7 @@ operations, see <a href="../details/templates/">Node Templates: Details</a> and
 <td>One library on the phēnix server, shared by all its users.</td>
 </tr>
 <tr>
-<td><code>Built-in</code></td>
+<td><code>Built-In</code></td>
 <td>Five read-only templates (see <a href="../reference/#built-in-templates">Built-in Templates</a>).</td>
 </tr>
 <tr>
@@ -3353,12 +3353,12 @@ operations, see <a href="../details/templates/">Node Templates: Details</a> and
 <h2 id="add-a-device-from-a-template">Add a Device From a Template<a class="headerlink" href="#add-a-device-from-a-template" title="Permanent link">¶</a></h2>
 <p>Under <code>Templates</code> in <code>Nodes &amp; Objects</code>, click a template or drag it onto the
 canvas.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/palette-templates.png" data-desc-position="bottom"><img alt="Nodes &amp; Objects with the Templates sections This diagram, Riverside lab and Server: Example Plant Templates, and the menu of a template open." src="../../images/builder/palette-templates.png" width="240"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/palette-templates.png" data-desc-position="bottom"><img alt="Nodes &amp; Objects with the Templates sections This Diagram, Riverside lab and Server: Example Plant Templates, and the menu of a template open." src="../../images/builder/palette-templates.png" width="240"></a></p>
 <p>The new device gets the template's hostname (numbered when the name is
 taken, such as <code>plc-2</code>), icon, icon size and layer, and a connection point
 for each interface, but no connections. Later changes to the template don't
 change the device. A library or server template also adds a linked copy of
-itself to <code>This diagram</code>.</p>
+itself to <code>This Diagram</code>.</p>
 <h2 id="make-a-diagram-template">Make a Diagram Template<a class="headerlink" href="#make-a-diagram-template" title="Permanent link">¶</a></h2>
 <p>To save <code>ws-01</code> of Riverside Water as a template of the diagram:</p>
 <ol>
@@ -3371,7 +3371,7 @@ itself to <code>This diagram</code>.</p>
 <p>The template keeps everything of the device except its connections, and
 <code>Undo</code> reverses the save. With no device, or several nodes, selected, it
 starts from a plain device.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/template-editor.png" data-desc-position="bottom"><img alt="The New device template editor made from ws-01, with its template fields, Node fields and Save to diagram." src="../../images/builder/template-editor.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/template-editor.png" data-desc-position="bottom"><img alt="The New Device Template editor made from ws-01, with its template fields, Node Fields and Save to diagram." src="../../images/builder/template-editor.png"></a></p>
 <p>In the template's menu, <code>Save to library</code> adds a copy to the library and
 links the template to it. <code>Delete</code> doesn't ask first, but <code>Undo</code> brings the
 template back.</p>
@@ -3422,7 +3422,7 @@ one. To import one:</p>
    templates and 1 custom icon."</li>
 <li>Click <code>Import</code>.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/template-import.png" data-desc-position="bottom"><img alt="The Import templates dialog with node-templates.yaml as the Template file, the description of the file, and Cancel and Import." src="../../images/builder/template-import.png" width="592"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/template-import.png" data-desc-position="bottom"><img alt="The Import Templates dialog with node-templates.yaml as the Template File, the description of the file, and Cancel and Import." src="../../images/builder/template-import.png" width="592"></a></p>
 <p>The templates go into a new collection named after the <code>name</code> in the file.
 For the format, see <a href="../reference/#file-formats">File Formats</a> and the example
 <a href="../examples/node-templates.yaml">node-templates.yaml</a>.</p>
@@ -3437,17 +3437,17 @@ collection, shown as <code>Server:</code> and its name (see
 <li>Select the device, the group or the icon drawing.</li>
 <li>In the Inspector, click <code>Icon</code>.</li>
 <li>Select <code>Custom icon…</code> at the end of the list.</li>
-<li>In the <code>Custom icons</code> dialog, click <code>Use</code> on a listed icon, or click
+<li>In the <code>Custom Icons</code> dialog, click <code>Use</code> on a listed icon, or click
    <code>Upload icon…</code> and select an image file.</li>
 <li>For an upload, enter the icon name, then click <code>Add icon</code>.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/custom-icons-dialog.png" data-desc-position="bottom"><img alt="The Custom icons dialog with Upload icon… and the server icons plc, pump and valve, each with Use and Rename." src="../../images/builder/custom-icons-dialog.png" width="624"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/custom-icons-dialog.png" data-desc-position="bottom"><img alt="The Custom Icons dialog with Upload icon… and the server icons plc, pump and valve, each with Use and Rename." src="../../images/builder/custom-icons-dialog.png" width="624"></a></p>
 <p>A custom icon keeps its own colors in both themes, so use an image that is
 clear on light and dark backgrounds. For the files that <code>Upload icon…</code>
 takes, see <a href="../details/icons/#uploading-an-icon">Uploading an Icon</a>.</p>
 <p>The <code>Icons</code> tab of the drafts page lists the built-in and server icons. You
 can view and download them there, and delete the ones that users uploaded.
-<code>Rename</code> in the <code>Custom icons</code> dialog renames an uploaded icon, and the old
+<code>Rename</code> in the <code>Custom Icons</code> dialog renames an uploaded icon, and the old
 name keeps working. Deleting an icon changes no diagram: its nodes show their
 built-in icon until someone uploads an icon of that name.</p>
 <p>A Builder JSON or YAML download carries a copy of each icon that the diagram

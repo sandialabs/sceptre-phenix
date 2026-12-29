@@ -3242,7 +3242,7 @@
 <h2 id="checks-and-warnings">Checks and Warnings<a class="headerlink" href="#checks-and-warnings" title="Permanent link">¶</a></h2>
 <p><code>Go to</code> on an issue about a network goes to its switch. An issue about the
 whole diagram, or about a network with no switch, has no <code>Go to</code>. The
-<code>Publish diagram</code> dialog shows the warnings that block publishing as errors
+<code>Publish Diagram</code> dialog shows the warnings that block publishing as errors
 (see
 <a href="../publishing/#what-blocks-publishing">What blocks publishing</a>). For the code
 and default severity of each issue, see <a href="../../reference/#codes">Codes</a>.</p>
@@ -3250,7 +3250,7 @@ and default severity of each issue, see <a href="../../reference/#codes">Codes</
 their own topology. A hostname that an included device also uses is still an
 error, though, and an address that it also uses is a warning.</p>
 <p>When the server doesn't list its disk images, the dialog says
-<code>The Builder does not check drive images, because the server did not list its disk images.</code>
+<code>Drive images are not checked: the server did not list its disk images.</code>
 Otherwise, a drive image that the server doesn't have is a warning.</p>
 <h3 id="rulesets-and-addresses">Rulesets and Addresses<a class="headerlink" href="#rulesets-and-addresses" title="Permanent link">¶</a></h3>
 <p>phēnix accepts these settings, but they don't work the way the diagram shows
@@ -3271,7 +3271,7 @@ YAML download list them too.</p>
 <td>The <code>Type</code> of the device</td>
 </tr>
 <tr>
-<td>An <code>Inbound ruleset</code> or <code>Outbound ruleset</code> of an interface names no ruleset of its device, so the <code>vrouter</code> app applies no firewall to that interface.</td>
+<td>An <code>Inbound Ruleset</code> or <code>Outbound Ruleset</code> of an interface names no ruleset of its device, so the <code>vrouter</code> app applies no firewall to that interface.</td>
 <td><code>interface.ruleset.unknown</code></td>
 <td>The ruleset field</td>
 </tr>
@@ -3321,22 +3321,22 @@ the phēnix apps, so it gets no warning about its OS type, interfaces, OSPF or
 <tr>
 <td>A Router or Firewall has an OS type other than <code>vyatta</code>, <code>vyos</code> or <code>minirouter</code>, so phēnix doesn't configure its routing or firewall. phēnix still configures <code>linux</code> as Vyatta, but this is deprecated.</td>
 <td><code>device.router-os.unsupported</code></td>
-<td><code>OS type</code></td>
+<td><code>OS Type</code></td>
 </tr>
 <tr>
 <td>A device that isn't a Router or Firewall has static interfaces, and an OS type other than <code>linux</code>, <code>rhel</code>, <code>centos</code> or <code>windows</code>, for example <code>other</code>. phēnix writes no interface configuration for it.</td>
 <td><code>device.interfaces.unconfigured</code></td>
-<td><code>OS type</code></td>
+<td><code>OS Type</code></td>
 </tr>
 <tr>
 <td>A device has serial interfaces, but its OS type isn't exactly <code>linux</code>, the only one on which phēnix sets them up.</td>
 <td><code>device.serial.unconfigured</code></td>
-<td><code>OS type</code></td>
+<td><code>OS Type</code></td>
 </tr>
 <tr>
-<td>A device has file injections or deletions, but <code>Snapshot</code> is off, or the <code>Inject partition</code> of its first drive is 0, so phēnix doesn't apply them.</td>
+<td>A device has file injections or deletions, but <code>Snapshot</code> is off, or the <code>Inject Partition</code> of its first drive is 0, so phēnix doesn't apply them.</td>
 <td><code>device.injections.unapplied</code></td>
-<td><code>Snapshot</code>, or the <code>Inject partition</code> of the drive</td>
+<td><code>Snapshot</code>, or the <code>Inject Partition</code> of the drive</td>
 </tr>
 <tr>
 <td>A Vyatta or VyOS router (OS type <code>vyatta</code>, <code>vyos</code> or <code>linux</code>) has an <code>ospf</code> interface but no <code>network.ospf</code>. The experiment doesn't start. This blocks publishing.</td>

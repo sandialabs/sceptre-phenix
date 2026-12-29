@@ -3825,13 +3825,13 @@
 come last on the <code>Drafts</code> tab.</p>
 <p>"Updated" on a draft card, for example "Updated Sep 29, 2026, 1:02 PM by
 alice", counts any activity on the draft: an edit, an undo, a restore, a
-deleted snapshot or a publish. That's why it can differ from <code>Last edited</code> in
+deleted snapshot or a publish. That's why it can differ from <code>Last Edited</code> in
 the <a href="../editor/#with-nothing-selected">Inspector</a>, which shows when the
 content was saved.</p>
 <h3 id="filtering-the-lists">Filtering the Lists<a class="headerlink" href="#filtering-the-lists" title="Permanent link">¶</a></h3>
-<p><code>Filter drafts</code> and <code>Filter published diagrams</code> match the name, or the user
-who created or last changed the item. <code>Filter layer sets</code> matches the name or
-description, and <code>Filter templates</code> matches the name and whatever <code>t:</code> finds
+<p><code>Filter Drafts</code> and <code>Filter Published Diagrams</code> match the name, or the user
+who created or last changed the item. <code>Filter Layer Sets</code> matches the name or
+description, and <code>Filter Templates</code> matches the name and whatever <code>t:</code> finds
 in the command palette (see
 <a href="../templates/#the-node-templates-tab">The Node Templates tab</a>).</p>
 <p>Filters match the way the
@@ -3857,7 +3857,7 @@ the drafts.</p>
 address bar shows it while the draft is open, so a reload opens the same
 draft.</p>
 <h2 id="publishing-from-the-drafts-page">Publishing from the Drafts Page<a class="headerlink" href="#publishing-from-the-drafts-page" title="Permanent link">¶</a></h2>
-<p><code>Publish</code> on a card opens the <code>Publish diagram</code> dialog without the editor (see
+<p><code>Publish</code> on a card opens the <code>Publish Diagram</code> dialog without the editor (see
 <a href="../publishing/">Publishing</a>). If the diagram has errors, the dialog lists them
 and won't publish; click <code>Open draft</code> to fix them. Closing the dialog doesn't
 stop a running publish, and pending changes keep saving.</p>
@@ -3867,7 +3867,7 @@ sending pending changes, <code>Save now</code> applies the valid Inspector chang
 you haven't applied with <code>Apply</code>. For every save state, see
 <a href="../../reference/#save-states">Save states</a>.</p>
 <h3 id="working-offline">Working Offline<a class="headerlink" href="#working-offline" title="Permanent link">¶</a></h3>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline: 1 change kept on this device. Saving retries automatically., and the Retry saving button." src="../../../images/builder/save-state-offline.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/save-state-offline.png" data-desc-position="bottom"><img alt="The toolbar with the save state Offline: 1 change kept in this browser. Saving retries automatically., and the Retry saving button." src="../../../images/builder/save-state-offline.png"></a></p>
 <p>Unsent changes stay in this browser even after you close the tab, and Builder
 sends them the next time you open the draft in the same browser.
 <a href="#logging-out">Logging out</a> deletes them.</p>
@@ -3886,12 +3886,12 @@ result counts the changes from the older snapshot to the newer one, such as
 "4 nodes added".</p>
 <h3 id="newer-snapshots">Newer Snapshots<a class="headerlink" href="#newer-snapshots" title="Permanent link">¶</a></h3>
 <p>While you're on an older snapshot, the notice above the toolbar reads like
-"Your next change removes 2 newer snapshots (latest by bob, Oct 26, 2026,
+"Your next change deletes 2 newer snapshots (latest by bob, Oct 26, 2026,
 10:00 AM)."</p>
 <ul>
 <li>After <code>Undo</code>, <code>Return to latest</code> works like <code>Redo</code> and keeps your undo
   steps. Otherwise it restores the newest snapshot.</li>
-<li><code>Save newer history as a new draft</code> copies the newest snapshot to a new,
+<li><code>Save the latest snapshot as a new draft</code> copies the newest snapshot to a new,
   unpublished draft, for example "Riverside Water (copy)". Like
   <a href="#duplicating-a-draft">a duplicate</a>, it publishes as a new topology.</li>
 </ul>
@@ -4084,15 +4084,15 @@ shortcuts and settings (see <a href="../administration/#storage">Storage</a>).</
 <h2 id="same-draft-in-multiple-tabs">Same Draft in Multiple Tabs<a class="headerlink" href="#same-draft-in-multiple-tabs" title="Permanent link">¶</a></h2>
 <p>When a draft is open in more than one browser tab, each tab shows a notice
 under the header:</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/two-tabs-warning.png" data-desc-position="bottom"><img alt="The notice This draft is also open in another tab, where all changes are saved. Changes made in both tabs cannot both be kept." src="../../../images/builder/two-tabs-warning.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/two-tabs-warning.png" data-desc-position="bottom"><img alt="The notice This draft is also open in another tab, where all changes are saved. If both tabs have unsaved changes, you choose which to save, and the other becomes a new draft." src="../../../images/builder/two-tabs-warning.png"></a></p>
 <p>If more than one tab holds unsaved changes, for example after offline work,
 Builder can save only one tab's changes, so it opens the
-<code>Choose which changes to save</code> dialog:</p>
+<code>Choose Which Changes to Save</code> dialog:</p>
 <ol>
-<li>Under <code>Version to save</code>, choose a version, for example "This tab: 1
+<li>Under <code>Changes to Save</code>, choose a tab, for example "This tab: 1
    change, last at Sep 29, 2026, 1:01:26 PM". <code>Download</code> saves this tab's
    version as a file.</li>
-<li>Click <code>Save this version</code>.</li>
+<li>Click <code>Use this choice</code>.</li>
 </ol>
 <p>Builder saves each other version as a new draft with " (local copy)" after
 its name, and the tab with that version switches to it. <code>Decide later</code> closes
@@ -4138,7 +4138,7 @@ devices with one hostname, the <code>This draft changed on the server</code> pan
 under the header. Your unsaved changes stay on this device, and new edits
 don't save until you choose:</p>
 <ul>
-<li><code>Review and merge</code> opens the <code>Merge changes from alice</code> dialog.</li>
+<li><code>Review and merge</code> opens the <code>Merge Changes</code> dialog.</li>
 <li><code>Save my history as a new draft</code> saves your version as a new draft, for
   example "Riverside Water (local copy)", and opens it. If that save stops
   partway, Builder deletes the incomplete draft.</li>
@@ -4146,7 +4146,7 @@ don't save until you choose:</p>
   changes for good. If Builder can't read the newer version, it keeps your
   changes.</li>
 </ul>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/merge-dialog.png" data-desc-position="bottom"><img alt="The Merge changes from alice dialog with Keep mine chosen for the ws-01 name, and no choice yet for its description." src="../../../images/builder/merge-dialog.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/merge-dialog.png" data-desc-position="bottom"><img alt="The Merge Changes dialog with Keep mine chosen for the ws-01 name, and no choice yet for its description." src="../../../images/builder/merge-dialog.png"></a></p>
 <p>In the dialog, pick <code>Keep mine</code> or <code>Keep theirs</code> for each clash, or click
 <code>Keep all mine</code> or <code>Keep all theirs</code>. <code>Save merged</code> saves the result, with
 every change that doesn't clash, on top of the newer version.</p>

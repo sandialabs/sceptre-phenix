@@ -3468,11 +3468,11 @@ apply. You'll find <code>Publish</code> in the toolbar, in the command palette a
 <ol>
 <li>Open the draft.</li>
 <li>Click <code>Publish</code>.</li>
-<li>Under <code>What to publish</code>, keep <code>Topology only</code>.</li>
-<li>Below <code>Topology name</code>, click <code>Use riverside-water</code>. The hint says "A
+<li>Under <code>What to Publish</code>, keep <code>Topology only</code>.</li>
+<li>Below <code>Topology Name</code>, click <code>Use riverside-water</code>. The hint says "A
    topology with this name exists. Publishing updates it."</li>
 <li>Read <code>Checks</code>. It says what is ready to publish.</li>
-<li>Click <code>Update topology</code>. Builder asks "Replace topology
+<li>Click <code>Update topology</code>. Builder asks "Replace Topology
    riverside-water?".</li>
 <li>Click <code>Update topology</code> again.</li>
 <li>Click <code>Close</code>.</li>
@@ -3484,11 +3484,11 @@ each connected interface as its <code>vlan</code>. Everything else, such as posi
 groups, notes, drawings, icons, layers, and the <code>Subnet</code> and <code>Gateway</code> of a
 network, stays in Builder.</p>
 <h3 id="what-publishing-changes">What Publishing Changes<a class="headerlink" href="#what-publishing-changes" title="Permanent link">¶</a></h3>
-<p><code>What publishing changes</code>, above the buttons, previews the effect on the
+<p><code>What Publishing Changes</code>, above the buttons, previews the effect on the
 server.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-preview.png" data-desc-position="bottom"><img alt="What publishing changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and the disk images that are still used." src="../../images/builder/publish-preview.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-preview.png" data-desc-position="bottom"><img alt="What Publishing Changes: Updates Topology config riverside-water, Keeps included topology corp-services, the scenario already names the topology, and the disk images that are still used." src="../../images/builder/publish-preview.png"></a></p>
 <h3 id="create-or-update">Create or Update<a class="headerlink" href="#create-or-update" title="Permanent link">¶</a></h3>
-<p>The hint under <code>Topology name</code> says whether publishing creates or updates
+<p>The hint under <code>Topology Name</code> says whether publishing creates or updates
 that topology, and the button names the action (see
 <a href="../reference/#publish-hints-and-buttons">Publish hints and buttons</a>). A
 draft can update an existing topology when it published that topology, is
@@ -3514,17 +3514,17 @@ publish again with the same names. Stages that are already done show
 <ol>
 <li>Open the draft.</li>
 <li>Click <code>Publish</code>.</li>
-<li>Under <code>What to publish</code>, select <code>Topology and an experiment</code>.</li>
-<li>Below <code>Topology name</code>, click <code>Use riverside-water</code>.</li>
-<li>In <code>Experiment name</code>, enter <code>riverside-lab</code>.</li>
-<li>Keep <code>Experiment scenario</code> at <code>riverside-water</code>.</li>
+<li>Under <code>What to Publish</code>, select <code>Topology and an experiment</code>.</li>
+<li>Below <code>Topology Name</code>, click <code>Use riverside-water</code>.</li>
+<li>In <code>Experiment Name</code>, enter <code>riverside-lab</code>.</li>
+<li>Keep <code>Experiment Scenario</code> at <code>riverside-water</code>.</li>
 <li>Click <code>Update topology and create experiment</code>. Builder asks "Replace
-   topology riverside-water?".</li>
+   Topology riverside-water?".</li>
 <li>Click <code>Update topology and create experiment</code> again.</li>
 <li>Click <code>Close</code>.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-experiment.png" data-desc-position="bottom"><img alt="The Publish diagram dialog set to Topology and an experiment, with the names, the scenario and What publishing changes." src="../../images/builder/publish-experiment.png"></a></p>
-<p>Publish writes the <code>VLAN alias</code> of each network to <code>vlans.aliases</code> of the
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-experiment.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog set to Topology and an experiment, with the names, the scenario and What Publishing Changes." src="../../images/builder/publish-experiment.png"></a></p>
+<p>Publish writes the <code>VLAN Alias</code> of each network to <code>vlans.aliases</code> of the
 experiment. A new experiment's name can't be <code>all</code>, and on some servers it
 can have at most 15 characters (see
 <a href="../details/publishing/#experiment-names">Experiment names</a>).</p>
@@ -3553,7 +3553,7 @@ these warnings, which the Publish dialog lists as errors:</p>
 <p>Under <code>Checks</code>, click <code>Go to</code> beside an issue to fix it. Here, a copy of
 <code>historian-01</code> has an interface with no VLAN (see
 <a href="../details/publishing/#example-riverside-water-expansion">Example: Riverside Water expansion</a>).</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-blocked.png" data-desc-position="bottom"><img alt="The Publish diagram dialog: 1 error blocks publishing, because eth0 of historian-01-2 has no VLAN. Create topology is not available." src="../../images/builder/publish-blocked.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-blocked.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog: 1 error blocks publishing, because eth0 of historian-01-2 has no VLAN. Create topology is not available." src="../../images/builder/publish-blocked.png"></a></p>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
 <p><code>Download</code> &gt; <code>Topology YAML</code> saves the topology that Publish would
@@ -3563,7 +3563,7 @@ write, and lists every issue that blocks publishing.</p>
 <p>After each set of edits, publish again with the same names. Builder won't
 publish again if another draft published the topology since, or someone
 changed it outside Builder (with <code>phenix config edit</code>, for example). The
-hint under <code>Topology name</code> says which. Either way, edit a draft of the
+hint under <code>Topology Name</code> says which. Either way, edit a draft of the
 topology as it is now (see
 <a href="#edit-a-published-topology">Edit a Published Topology</a>), or publish under
 another name.</p>

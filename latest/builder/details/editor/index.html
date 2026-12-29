@@ -3874,7 +3874,7 @@ run. The keys in the tooltips of the layout menu and <code>Auto-group</code> run
 <h2 id="canvas">Canvas<a class="headerlink" href="#canvas" title="Permanent link">¶</a></h2>
 <ul>
 <li>With <code>Snap to grid</code> on in <a href="#settings">Settings</a>, nodes go to the diagram's
-  grid (see <code>Grid size</code> in <a href="#with-nothing-selected">With Nothing Selected</a>).</li>
+  grid (see <code>Grid Size</code> in <a href="#with-nothing-selected">With Nothing Selected</a>).</li>
 <li><kbd>Shift</kbd> and an arrow key move the selected nodes 10 pixels,
   ignoring the grid. Builder saves the move as one undo step when you
   release the key (see <a href="../diagrams/#arranging-by-hand">Arranging by hand</a>).</li>
@@ -3890,7 +3890,7 @@ pixels, and a band marks the extent of the selected nodes. For a node in a
 group, <code>Position</code> counts from the group's top left corner, so it won't agree
 with the rulers.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/canvas-coordinates.png" data-desc-position="bottom"><img alt="The canvas with Show coordinates on: X and Y rulers, with a band on each ruler at the extent of edge-rtr." src="../../../images/builder/canvas-coordinates.png" width="600"></a></p>
-<p><code>Reset view</code> resets the zoom to your <code>Zoom when a diagram opens</code> setting,
+<p><code>Reset view</code> resets the zoom to your <code>Zoom When a Diagram Opens</code> setting,
 shows the minimap (unless <code>Show the minimap</code> is off) and both side columns
 at their default sizes, resets the collapsed and opened sections, and
 scrolls the columns to the top. To hide
@@ -3952,17 +3952,17 @@ its name, and it expands when you go to that field, or when <code>Apply</code> o
 Inspector, the Node Editor and the template editor each keep their own.
 <code>Reset view</code> expands everything.</p>
 <h3 id="with-nothing-selected">With Nothing Selected<a class="headerlink" href="#with-nothing-selected" title="Permanent link">¶</a></h3>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/inspector-diagram.png" data-desc-position="bottom"><img alt="The Inspector with nothing selected: Name, Description, Icon size, Grid size, Layers, Details, Annotations, Notes and Scenarios of Riverside Water." src="../../../images/builder/inspector-diagram.png" width="352"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/inspector-diagram.png" data-desc-position="bottom"><img alt="The Inspector with nothing selected: Name, Description, Icon Size, Grid Size, Layers, Details, Annotations, Notes and Scenarios of Riverside Water." src="../../../images/builder/inspector-diagram.png" width="352"></a></p>
 <p>The <code>Diagram</code> section has these fields. A published diagram shows them as
 text.</p>
 <ul>
 <li><code>Name</code> and <code>Description</code>, which need <code>Apply</code>.</li>
-<li><code>Template updates</code> shows only when a linked template of the diagram needs
+<li><code>Template Updates</code> shows only when a linked template of the diagram needs
   attention (see <a href="../templates/#linked-templates">Linked templates</a>).</li>
-<li><code>Icon size</code>: <code>Small</code>, <code>Medium</code> or <code>Large</code> (see
-  <a href="../icons/#icon-size">Icon size</a>). Your own <code>Node icon size</code> setting
+<li><code>Icon Size</code>: <code>Small</code>, <code>Medium</code> or <code>Large</code> (see
+  <a href="../icons/#icon-size">Icon size</a>). Your own <code>Node Icon Size</code> setting
   overrides it on your canvas, but the diagram keeps its size.</li>
-<li><code>Grid size</code>: the spacing of the canvas grid in pixels, a whole number from
+<li><code>Grid Size</code>: the spacing of the canvas grid in pixels, a whole number from
   4 to 200 (16 by default). Nodes go to the grid only while <code>Snap to grid</code> is
   on in <a href="#settings">Settings</a>.</li>
 <li><code>Layers</code>: the diagram's layers, or a note that it has the 7 placeholder
@@ -3986,13 +3986,13 @@ Builder won't save a note that's too long, or that holds a control character
 other than a line break or a tab.</p>
 <h3 id="editing-a-node">Editing a Node<a class="headerlink" href="#editing-a-node" title="Permanent link">¶</a></h3>
 <p>The steps are in the <a href="../../editor/#editing-a-node">guide</a>. A device's less
-common fields, such as <code>miniccc commands</code>, <code>Injections</code>, <code>Labels</code> and
-<code>Annotations</code>, are under <code>More settings</code>, which you click to open. Under
+common fields, such as <code>miniccc Commands</code>, <code>Injections</code>, <code>Labels</code> and
+<code>Annotations</code>, are under <code>More Settings</code>, which you click to open. Under
 <code>Layer</code>, a device with no chosen layer can be at the layer that its fields
 match (see <a href="../layers/#layers">Layers</a>), and <code>Use matched layer</code> removes the
 chosen layer. For colors, see <a href="../diagrams/#colors">Colors</a>.</p>
 <p>An empty optional field shows the value that phēnix uses, for example
-<code>Default (kvm)</code> for <code>VM type</code>. <code>Default</code> empties an optional field, or gives
+<code>Default (kvm)</code> for <code>VM Type</code>. <code>Default</code> empties an optional field, or gives
 a required field its default value.</p>
 <p>Some fields don't accept every value:</p>
 <ul>
@@ -4013,7 +4013,7 @@ from what this server accepts (see <a href="../administration/#permissions">Perm
 <h3 id="other-kinds-of-nodes">Other Kinds of Nodes<a class="headerlink" href="#other-kinds-of-nodes" title="Permanent link">¶</a></h3>
 <ul>
 <li>A switch is one network. Its fields are the network's <code>Name</code>,
-  <code>VLAN alias</code>, <code>Subnet</code>, <code>Gateway</code> and <code>Description</code>, plus its look,
+  <code>VLAN Alias</code>, <code>Subnet</code>, <code>Gateway</code> and <code>Description</code>, plus its look,
   <code>Layer</code>, <code>Addresses</code> and <code>Position</code> (see
   <a href="../diagrams/#adding-switches-and-networks">Adding switches and networks</a>
   and <a href="#addresses-of-a-network">Addresses of a Network</a>).</li>
@@ -4045,15 +4045,15 @@ see <a href="../diagrams/#subnets-and-addresses">Subnets and addresses</a>.</p>
 <tbody>
 <tr>
 <td>Device</td>
-<td><code>Icon</code>, <code>Icon size</code>, <code>Outline Color</code>, <code>Fill Color</code></td>
+<td><code>Icon</code>, <code>Icon Size</code>, <code>Outline Color</code>, <code>Fill Color</code></td>
 </tr>
 <tr>
 <td>Switch</td>
-<td><code>Edge Color</code>, <code>Line style</code>, <code>Outline Color</code>, <code>Fill Color</code>, <code>Icon size</code></td>
+<td><code>Edge Color</code>, <code>Line Style</code>, <code>Outline Color</code>, <code>Fill Color</code>, <code>Icon Size</code></td>
 </tr>
 <tr>
 <td>Group</td>
-<td><code>Color</code>, <code>Border pattern</code>, <code>Icon</code>, <code>Icon size</code></td>
+<td><code>Color</code>, <code>Border Pattern</code>, <code>Icon</code>, <code>Icon Size</code></td>
 </tr>
 <tr>
 <td>Note</td>
@@ -4061,7 +4061,7 @@ see <a href="../diagrams/#subnets-and-addresses">Subnets and addresses</a>.</p>
 </tr>
 <tr>
 <td>Rectangle or circle</td>
-<td><code>Fill Color</code>, <code>Outline Color</code>, <code>Border pattern</code></td>
+<td><code>Fill Color</code>, <code>Outline Color</code>, <code>Border Pattern</code></td>
 </tr>
 <tr>
 <td>Icon</td>
@@ -4069,11 +4069,11 @@ see <a href="../diagrams/#subnets-and-addresses">Subnets and addresses</a>.</p>
 </tr>
 <tr>
 <td>Line</td>
-<td><code>Label</code>, <code>Color</code>, <code>Line style</code></td>
+<td><code>Label</code>, <code>Color</code>, <code>Line Style</code></td>
 </tr>
 <tr>
 <td>Connection</td>
-<td><code>Label</code>, <code>Color</code>, <code>Line style</code></td>
+<td><code>Label</code>, <code>Color</code>, <code>Line Style</code></td>
 </tr>
 </tbody>
 </table>
@@ -4096,7 +4096,7 @@ but <code>Publish</code> and the checks aren't affected.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/icon-menu.png" data-desc-position="bottom"><img alt="The Icon menu of edge-rtr: Default (Server), Server, Desktop, Laptop and more built-in icons, with a check mark on Router." src="../../../images/builder/icon-menu.png" width="352"></a></p>
 <p><code>Icon</code> opens the list of built-in icons. <code>Default</code>, at the start of the list,
 is the icon a node gets when it has no icon of its own (an icon drawing has
-no <code>Default</code>). <code>Custom icon…</code>, at the end, opens the <code>Custom icons</code> dialog
+no <code>Default</code>). <code>Custom icon…</code>, at the end, opens the <code>Custom Icons</code> dialog
 (see <a href="../icons/#custom-icons">Custom icons</a>).</p>
 <h3 id="fields-you-cannot-change">Fields You Cannot Change<a class="headerlink" href="#fields-you-cannot-change" title="Permanent link">¶</a></h3>
 <ul>
@@ -4141,7 +4141,7 @@ fields.</p>
 the search empties, and the sections stay expanded so you can see the
 fields with errors.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">¶</a></h2>
-<p><code>Builder settings</code> also opens from the drafts page.</p>
+<p><code>Builder Settings</code> also opens from the drafts page.</p>
 <table>
 <thead>
 <tr>
@@ -4162,11 +4162,11 @@ fields with errors.</p>
 <td>Appearance</td>
 <td><code>Reduce motion</code></td>
 <td>Off</td>
-<td>The canvas pans and zooms at once, and nothing animates. Motion is also reduced when your device asks for it.</td>
+<td>The canvas pans and zooms at once, and nothing animates. Motion is also reduced when your operating system asks for it.</td>
 </tr>
 <tr>
 <td>Canvas</td>
-<td><code>Default layout</code></td>
+<td><code>Default Layout</code></td>
 <td><code>ELK layered</code></td>
 <td>The layout for a draft whose layout menu says <code>Default</code> (see <a href="../diagrams/#layouts">Layouts</a>). The draft then keeps that layout.</td>
 </tr>
@@ -4196,7 +4196,7 @@ fields with errors.</p>
 </tr>
 <tr>
 <td>Canvas</td>
-<td><code>Node icon size</code></td>
+<td><code>Node Icon Size</code></td>
 <td><code>Off</code></td>
 <td><code>Small</code>, <code>Medium</code> or <code>Large</code> replaces the diagram's icon sizes on your canvas and in your PNG, SVG and draw.io downloads. Other users see the diagram's sizes.</td>
 </tr>
@@ -4208,7 +4208,7 @@ fields with errors.</p>
 </tr>
 <tr>
 <td>Canvas</td>
-<td><code>Zoom when a diagram opens</code></td>
+<td><code>Zoom When a Diagram Opens</code></td>
 <td><code>100%</code></td>
 <td><code>100%</code>, <code>Fit the whole diagram in view</code>, or <code>Custom</code> with a percentage from 20 to 200, rounded to a multiple of 5. <code>Reset view</code> uses this zoom too.</td>
 </tr>
@@ -4263,10 +4263,10 @@ it would delete has changes on this device that the server doesn't have.</p>
 change. To keep a copy, click <code>Download</code> first.</p>
 </div>
 <h2 id="layers-editor">Layers Editor<a class="headerlink" href="#layers-editor" title="Permanent link">¶</a></h2>
-<p>The layers editor, <code>Layers of this diagram</code>, changes the layers of the open
+<p>The layers editor, <code>Layers of This Diagram</code>, changes the layers of the open
 diagram. Open it with <code>Edit layers…</code> in the Inspector (with nothing
 selected, or beside the <code>Layer</code> of a device or a switch), in the Node Editor,
-in <code>Builder settings</code>, or in the command palette.</p>
+in <code>Builder Settings</code>, or in the command palette.</p>
 <p>Each change is one <code>Undo</code> step. A diagram with the placeholder layers saves
 them with your first change. In a published diagram, the layers editor is
 read only. For its parts, see <a href="../layers/#editing-the-layers">Editing the layers</a>.</p>
@@ -4279,7 +4279,7 @@ focus mode fills only the window. If you leave full screen from the browser,
 focus mode stays on. Focus mode stays on between the drafts page and the
 editor, and ends when you use its button or keys, or leave Builder.</p>
 <h2 id="themes">Themes<a class="headerlink" href="#themes" title="Permanent link">¶</a></h2>
-<p><code>System</code> follows the light or dark appearance of your device. Each click of
+<p><code>System</code> follows the light or dark appearance of your operating system. Each click of
 the theme button picks the next theme. On a device with a light appearance,
 the order is System, Dark, Light; on a dark one, it's System, Light, Dark.
 <code>Theme</code> in <a href="#settings">Settings</a> sets the same choice.</p>

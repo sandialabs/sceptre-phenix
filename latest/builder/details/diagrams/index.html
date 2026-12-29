@@ -3748,7 +3748,7 @@ the visible canvas and selects it. For what <code>Device</code> and the five bui
 templates set, see <a href="../../reference/#built-in-templates">Built-in templates</a>.
 The built-in templates are read only; to change one, duplicate it into the
 server's template library (see <a href="../templates/">Node Templates</a>).</p>
-<p>For a VyOS router such as <code>edge-rtr</code>, set <code>OS type</code> to <code>vyos</code> and the
+<p>For a VyOS router such as <code>edge-rtr</code>, set <code>OS Type</code> to <code>vyos</code> and the
 drive's <code>Image</code> to <code>vyos.qc2</code>. The <code>vrouter</code> app configures the interfaces,
 routes and rulesets of a Router or Firewall (see
 <a href="../../../apps/#vrouter-app">vrouter App</a>).</p>
@@ -3756,14 +3756,14 @@ routes and rulesets of a Router or Firewall (see
 <p>A new switch comes with a new network named EXP, then EXP-2 and so on. A
 network's fields are all optional:</p>
 <ul>
-<li><code>VLAN alias</code>, from 1 to 4094. When you publish with an experiment, it
+<li><code>VLAN Alias</code>, from 1 to 4094. When you publish with an experiment, it
   becomes the network's entry in <code>vlans.aliases</code> (see
   <a href="../publishing/#publishing-a-topology-and-an-experiment">Publishing a topology and an experiment</a>).</li>
 <li><code>Subnet</code>, an IPv4 network in CIDR form such as <code>10.1.0.0/24</code>.</li>
 <li><code>Gateway</code>, the address of the router on the network. It must be a host
   address in the subnet, such as <code>10.1.0.1</code> in <code>10.1.0.0/24</code>.</li>
 </ul>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/inspector-network.png" data-desc-position="bottom"><img alt="The Inspector for network CORP, with VLAN alias 120 not yet applied. A note says that CORP cannot be renamed." src="../../../images/builder/inspector-network.png" width="352"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/inspector-network.png" data-desc-position="bottom"><img alt="The Inspector for network CORP, with VLAN Alias 120 not yet applied. A note says that CORP cannot be renamed." src="../../../images/builder/inspector-network.png" width="352"></a></p>
 <p>Type <code>#</code> in the command palette to find a network. A network can have more
 than one switch (after a paste, for example), and <code>Remove network</code> in the
 command palette deletes it with all its switches and connections.</p>
@@ -3772,7 +3772,7 @@ unconnected interface's <code>VLAN</code> still names it. In that case the check
 that the network has no switch; add a switch, change the VLAN, or use
 <code>Remove network</code>. A diagram that you open or upload keeps all its networks.</p>
 <h3 id="subnets-and-addresses">Subnets and Addresses<a class="headerlink" href="#subnets-and-addresses" title="Permanent link">¶</a></h3>
-<p>Builder gives addresses only to static interfaces (<code>Interface kind</code>
+<p>Builder gives addresses only to static interfaces (<code>Interface Kind</code>
 <code>Static or OSPF</code>) that have none. It never changes an existing address, or
 a device from an included topology.</p>
 <p>An assigned address is the next free host address in the subnet: not the
@@ -3815,7 +3815,7 @@ command palette, opens a dialog with the selection filled in. Pick the
 <code>Device</code>, the <code>Interface</code> (<code>Add a new interface</code> or one with no connection)
 and the <code>Switch</code>, then click <code>Connect</code>. The command has no default key (see
 <a href="../palette-and-shortcuts/#customizing-shortcuts">Customizing shortcuts</a>).</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/connect-dialog.png" data-desc-position="bottom"><img alt="The Add a connection dialog with Device ws-03, Interface Add a new interface and Switch CORP (CORP), and the Cancel and Connect buttons." src="../../../images/builder/connect-dialog.png" width="496"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/connect-dialog.png" data-desc-position="bottom"><img alt="The Add a Connection dialog with Device ws-03, Interface Add a new interface and Switch CORP (CORP), and the Cancel and Connect buttons." src="../../../images/builder/connect-dialog.png" width="496"></a></p>
 <h3 id="type-the-vlan-in-the-inspector">Type the VLAN in the Inspector<a class="headerlink" href="#type-the-vlan-in-the-inspector" title="Permanent link">¶</a></h3>
 <p>Applying a network's name in an interface's <code>VLAN</code> field connects the
 interface to that network's switch, as the <a href="../../tutorial/">quick start</a>
@@ -3826,7 +3826,7 @@ network moves the connection. A renamed interface keeps its connection as
 long as its VLAN names the same network. If you remove one interface and
 add another in the same <code>Apply</code>, the new one doesn't inherit the old
 connection; it connects only if its VLAN names a network.</p>
-<p>Under <code>Connection points</code>, <code>Disconnect</code>, <code>Add connection point</code> and
+<p>Under <code>Connection Points</code>, <code>Disconnect</code>, <code>Add connection point</code> and
 <code>Remove connection point</code> take effect at once, without <code>Apply</code>. A
 disconnected interface blocks publishing (see
 <a href="../publishing/#what-blocks-publishing">What blocks publishing</a>).</p>
@@ -3841,7 +3841,7 @@ include them. While they're hidden you can't select a connection, but
 dragging from a connection point still connects it.</p>
 <h2 id="editing-device-settings">Editing Device Settings<a class="headerlink" href="#editing-device-settings" title="Permanent link">¶</a></h2>
 <p>See <a href="../editor/#editing-a-node">Editing a node</a> for the Inspector and the
-<a href="../editor/#node-editor">Node Editor</a>. An interface's <code>Interface kind</code> is
+<a href="../editor/#node-editor">Node Editor</a>. An interface's <code>Interface Kind</code> is
 <code>Static or OSPF</code> (an address you give, or Builder assigns), <code>DHCP or manual</code>
 (from DHCP or set inside the VM), or <code>Serial</code>. A new interface is
 <code>Static or OSPF</code> with <code>Mask</code> <code>24</code>, and an external device's interfaces are
@@ -3850,10 +3850,10 @@ every field of the interface, <code>Name</code> and <code>VLAN</code> included.<
 <p>The eye button beside <code>Description</code> hides the description on the canvas
 (see
 <a href="../editor/#hiding-descriptions-on-the-canvas">Hiding descriptions on the canvas</a>).
-<code>Generate a random MAC address</code>, beside <code>MAC address</code>, writes a locally
+<code>Generate a random MAC address</code>, beside <code>MAC Address</code>, writes a locally
 administered unicast address that no other interface in the diagram uses;
 click <code>Apply</code> to keep it.</p>
-<p><code>miniccc commands</code>, under <code>More settings</code>, lists the commands that phēnix
+<p><code>miniccc Commands</code>, under <code>More Settings</code>, lists the commands that phēnix
 gives miniccc to run in the VM, such as <code>exec df -h</code>.</p>
 <h3 id="duplicating-a-device">Duplicating a Device<a class="headerlink" href="#duplicating-a-device" title="Permanent link">¶</a></h3>
 <p><code>Duplicate</code> pastes a copy of the selected nodes next to them, with every
@@ -3866,13 +3866,13 @@ address. Give the copy its own hostname and address (see
 them, and an image the server doesn't have is a warning. When the server
 lists no images, the checks skip images.</p>
 <h3 id="routes-and-rulesets">Routes and Rulesets<a class="headerlink" href="#routes-and-rulesets" title="Permanent link">¶</a></h3>
-<p>An interface's <code>Inbound ruleset</code> and <code>Outbound ruleset</code> suggest the
+<p>An interface's <code>Inbound Ruleset</code> and <code>Outbound Ruleset</code> suggest the
 device's rulesets, including unapplied ones. The <code>vrouter</code> app applies
 rulesets only on a Router or Firewall, and skips a ruleset name the device
 doesn't have; the checks warn about both (see
 <a href="../checks/#rulesets-and-addresses">Rulesets and addresses</a>).</p>
 <h2 id="labels-and-annotations">Labels and Annotations<a class="headerlink" href="#labels-and-annotations" title="Permanent link">¶</a></h2>
-<p>Each label or annotation under <code>More settings</code> is a <code>Name</code> and a <code>Value</code>,
+<p>Each label or annotation under <code>More Settings</code> is a <code>Name</code> and a <code>Value</code>,
 as on <code>web-01</code>:</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/inspector-labels.png" data-desc-position="bottom"><img alt="The Labels and Annotations of web-01: the labels role web and zone dmz, and the annotation phenix/startup-autotunnel with 8080:80." src="../../../images/builder/inspector-labels.png"></a></p>
 <p>Builder reads an annotation value as YAML: <code>true</code>, <code>false</code> and numbers
@@ -3882,7 +3882,7 @@ configure a node (see <a href="../../../apps/">Apps</a>).</p>
 <p>A note also has a <code>Color</code>. Resize a selected note the same way as a group.</p>
 <h2 id="groups">Groups<a class="headerlink" href="#groups" title="Permanent link">¶</a></h2>
 <p>A new group is named "Group" ("Group 2" and so on if that's taken). Its
-<code>Description</code> shows on one line under the title, its <code>Border pattern</code> is
+<code>Description</code> shows on one line under the title, its <code>Border Pattern</code> is
 <code>Dashed</code> (the default), <code>Solid</code>, <code>Dotted</code> or <code>Double</code>, and its <code>Icon</code> is the
 container icon by default. Only <code>Title</code> and <code>Description</code> wait for <code>Apply</code>.</p>
 <p><code>Group</code> under <code>Nodes &amp; Objects</code> adds an empty group. To move a node into a
@@ -3926,7 +3926,7 @@ layout so the groups don't overlap, and <code>Undo</code> removes the groups.</p
 <h3 id="grouping-by-a-name-pattern">Grouping by a Name Pattern<a class="headerlink" href="#grouping-by-a-name-pattern" title="Permanent link">¶</a></h3>
 <ol>
 <li>In <code>Auto-group</code>, pick <code>By name pattern…</code>.</li>
-<li>Type a JavaScript regular expression in <code>Name pattern</code>.</li>
+<li>Type a JavaScript regular expression in <code>Name Pattern</code>.</li>
 <li>Click <code>Group</code>.</li>
 </ol>
 <p>The pattern is matched against each device hostname and switch name,
@@ -4001,7 +4001,7 @@ the server.</p>
 </tbody>
 </table>
 <p>The swatch button before a color field offers suggested colors,
-<code>Custom color</code> and <code>No color</code>. A <code>#rrggbb</code> field takes no color names,
+<code>Custom Color</code> and <code>No color</code>. A <code>#rrggbb</code> field takes no color names,
 short forms or transparency. A switch's <code>Outline Color</code> and <code>Fill Color</code> belong to that switch, so two
 switches of one network can differ.</p>
 <p>A device's or switch's outline uses the first of these that applies: its
@@ -4027,7 +4027,7 @@ selection, and keeps group members inside their group and other nodes
 out. <code>Restore previous layout</code> stays in the menu until you make some
 other change.</p>
 <p><code>Auto layout</code> in the command palette runs the draft's layout again. On a
-draft at <code>Default</code>, <code>Auto layout</code> and <code>Auto-group</code> use the <code>Default layout</code>
+draft at <code>Default</code>, <code>Auto layout</code> and <code>Auto-group</code> use the <code>Default Layout</code>
 setting (see <a href="../editor/#settings">Settings</a>), which is <code>ELK layered</code> unless
 you change it.</p>
 <p>Publishing and a Topology YAML download ignore positions and layouts.</p>
@@ -4060,7 +4060,7 @@ plant.</p>
 and holding the keys down makes one <code>Undo</code> step. A move by hand doesn't
 change the layout shown in the layout menu.</p>
 <h3 id="the-grid">The Grid<a class="headerlink" href="#the-grid" title="Permanent link">¶</a></h3>
-<p><code>Grid size</code>, in the Inspector with nothing selected, is the spacing of the
+<p><code>Grid Size</code>, in the Inspector with nothing selected, is the spacing of the
 grid: a whole number of pixels from 4 to 200, 16 for a new diagram.</p>
 <p><code>Snap to grid</code> (in the <code>Editing</code> section of <a href="../editor/#settings">Settings</a>,
 or in the command palette) is off by default. When it's on, nodes that you

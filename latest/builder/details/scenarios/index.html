@@ -3302,9 +3302,9 @@ that the diagram lists (see <a href="../publishing/#scenarios">Scenarios</a>). B
 selected) opens the dialog. The button says <code>Edit scenarios</code> once the
 diagram lists one.</p>
 <h3 id="the-list-of-scenarios">The List of Scenarios<a class="headerlink" href="#the-list-of-scenarios" title="Permanent link">¶</a></h3>
-<p><code>Scenarios of this diagram</code> lists the scenarios on the server, and a
+<p><code>Scenarios of This Diagram</code> lists the scenarios on the server, and a
 scenario that the diagram lists but the server doesn't have shows "Not found
-on the server". With more than 8 scenarios, <code>Filter scenarios</code> filters the
+on the server". With more than 8 scenarios, <code>Filter Scenarios</code> filters the
 list by name. A diagram lists at most 20, and the dialog tells you to clear
 one before you select another.</p>
 <p><code>Cancel</code> leaves the diagram's list as it was, but a scenario that you stored
@@ -3318,7 +3318,7 @@ stored scenario with your text, annotations included. The name can't
 change: to store the scenario under a new name, use <code>Create new scenario</code>.
 When the server refuses the config, the editor lists each problem and stays
 open.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/scenario-yaml-edit.png" data-desc-position="bottom"><img alt="The Edit scenario riverside-ntp dialog with the YAML of the scenario in a text field, and the Cancel and Save scenario buttons." src="../../../images/builder/scenario-yaml-edit.png" width="1216"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/scenario-yaml-edit.png" data-desc-position="bottom"><img alt="The Edit Scenario riverside-ntp dialog with the YAML of the scenario in a text field, and the Cancel and Save scenario buttons." src="../../../images/builder/scenario-yaml-edit.png" width="1216"></a></p>
 <h3 id="creating-a-scenario">Creating a Scenario<a class="headerlink" href="#creating-a-scenario" title="Permanent link">¶</a></h3>
 <p><code>Create new scenario</code> opens the editor on a Scenario config with no apps,
 named after the diagram plus <code>-scenario</code> (such as
@@ -3328,8 +3328,8 @@ that the <a href="../publishing/#scenarios">Publish dialog</a> offers first.
 <code>Save scenarios</code> to keep it in the diagram.</p>
 <h3 id="uploading-a-scenario-file">Uploading a Scenario File<a class="headerlink" href="#uploading-a-scenario-file" title="Permanent link">¶</a></h3>
 <p>To add a scenario from a file, choose a <code>phenix.sandia.gov/v2</code> Scenario
-config (YAML or JSON, up to 5 MiB) in <code>Upload a scenario (YAML or JSON)</code>,
-then click <code>Store and add</code>. <code>Scenario name</code> starts as the file's
+config (YAML or JSON, up to 5 MiB) in <code>Upload a Scenario (YAML or JSON)</code>,
+then click <code>Store and add</code>. <code>Scenario Name</code> starts as the file's
 <code>metadata.name</code>, or as the file name when that isn't a valid name.</p>
 <p>If the server already has a scenario of that name, Builder asks before it
 replaces it. The stored scenario gets the file's spec, and keeps its own
@@ -3337,8 +3337,8 @@ annotations while adding those of the file. Its <code>topology</code> annotation
 every topology it named, so their experiments can still use it.</p>
 <h2 id="included-topologies">Included Topologies<a class="headerlink" href="#included-topologies" title="Permanent link">¶</a></h2>
 <p>When you try to change an included device, Builder tells you where it comes
-from, for example "Included topology corp-services defines dns-01. This
-device is read only here. Change it in corp-services." (see
+from, for example "Included topology corp-services defines dns-01, so it
+is read-only here. Change it in corp-services." (see
 <a href="../editor/#fields-you-cannot-change">Fields You Cannot Change</a>). You also
 can't delete their connections or remove their network, but you can change
 the network's fields other than its name. The checks give included devices

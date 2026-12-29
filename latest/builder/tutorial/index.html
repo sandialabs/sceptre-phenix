@@ -3361,13 +3361,13 @@ and <a href="../examples/node-templates.yaml">node-templates.yaml</a>.</p>
 <ol>
 <li>Click <code>Builder</code> in the navigation bar. The drafts page opens.</li>
 <li>Click <code>Import</code>.</li>
-<li>In the <code>Import topology or experiment</code> dialog, select <code>riverside-water</code>
-   under <code>Source name</code>. Leave the other fields as they are.</li>
+<li>In the <code>Import Topology or Experiment</code> dialog, select <code>riverside-water</code>
+   under <code>Source Name</code>. Leave the other fields as they are.</li>
 <li>Click <code>Import</code>. The dialog says "This import has 1 warning.": <code>dns-01</code> and
    <code>ntp-01</code> come from the included topology <code>corp-services</code> and are read only.</li>
 <li>Click <code>Continue to editor</code>.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/quickstart-import-dialog.png" data-desc-position="bottom"><img alt="The Import topology or experiment dialog with Stored config, Source kind Topology and Source name riverside-water selected." src="../../images/builder/quickstart-import-dialog.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/quickstart-import-dialog.png" data-desc-position="bottom"><img alt="The Import Topology or Experiment dialog with Stored config, Source Kind Topology and Source Name riverside-water selected." src="../../images/builder/quickstart-import-dialog.png"></a></p>
 <p>A new draft named <code>riverside-water</code> opens in the editor. From now on Builder
 saves every change, and the toolbar shows the save state, for example
 <code>All changes saved</code>.</p>
@@ -3390,7 +3390,7 @@ saves every change, and the toolbar shows the save state, for example
 <li>In the Inspector, set <code>Hostname</code> to <code>ws-03</code> and <code>Description</code> to
    <code>Engineering workstation</code>.</li>
 <li>Under <code>Network</code>, click <code>Add interface</code>. The new interface is <code>eth0</code>, with
-   <code>Interface kind</code> set to <code>Static or OSPF</code> and <code>Mask</code> set to <code>24</code>.</li>
+   <code>Interface Kind</code> set to <code>Static or OSPF</code> and <code>Mask</code> set to <code>24</code>.</li>
 <li>Enter <code>Address</code> <code>10.10.20.103</code>, <code>Gateway</code> <code>10.10.20.1</code> and <code>VLAN</code> <code>CORP</code>.</li>
 <li>Click <code>Apply</code>.</li>
 </ol>
@@ -3412,12 +3412,12 @@ network has a subnet, gives it the next free address.</p>
 <li>Press <kbd>Ctrl</kbd>+<kbd>D</kbd> (<kbd>⌘</kbd>+<kbd>D</kbd> on macOS). A
    copy named <code>historian-01-2</code> appears with an interface that isn't connected,
    and the header says <code>1 warning</code>.</li>
-<li>Click <code>1 warning</code>. The <code>Diagram checks</code> dialog says that <code>eth0</code> of
+<li>Click <code>1 warning</code>. The <code>Diagram Checks</code> dialog says that <code>eth0</code> of
    <code>historian-01-2</code> has no VLAN.</li>
 <li>Click <code>Go to</code> beside the warning. The canvas selects the copy.</li>
 <li>Click <code>Delete</code> in the toolbar. The header says <code>No issues</code> again.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/tutorial-checks-warning.png" data-desc-position="bottom"><img alt="The Diagram checks dialog with 1 warning: eth0 of historian-01-2 has no VLAN, with its code and a Go to button." src="../../images/builder/tutorial-checks-warning.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/tutorial-checks-warning.png" data-desc-position="bottom"><img alt="The Diagram Checks dialog with 1 warning: eth0 of historian-01-2 has no VLAN, with its code and a Go to button." src="../../images/builder/tutorial-checks-warning.png"></a></p>
 <p>A warning like this one blocks publishing, because the experiment would fail
 or misbehave with it. Other warnings are only for your information (see
 <a href="../editor/">The Editor</a>).</p>
@@ -3425,28 +3425,28 @@ or misbehave with it. Other warnings are only for your information (see
 <p>To publish an experiment with a scenario, add the scenario to the diagram:</p>
 <ol>
 <li>Click <code>Scenarios</code> in the toolbar.</li>
-<li>Under <code>Scenarios of this diagram</code>, check <code>riverside-water</code>.</li>
+<li>Under <code>Scenarios of This Diagram</code>, check <code>riverside-water</code>.</li>
 <li>Click <code>Save scenarios</code>.</li>
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/scenario-dialog.png" data-desc-position="bottom"><img alt="The Scenarios dialog with four scenarios, each with a checkbox, View and Edit." src="../../images/builder/scenario-dialog.png"></a></p>
 <h2 id="step-6-publish">Step 6: Publish<a class="headerlink" href="#step-6-publish" title="Permanent link">¶</a></h2>
 <ol>
-<li>Click <code>Publish</code> in the toolbar. The <code>Publish diagram</code> dialog opens.</li>
-<li>Under <code>What to publish</code>, select <code>Topology and an experiment</code>.</li>
-<li>Keep <code>Topology name</code> <code>riverside-water</code>. The hint says "A topology with this
+<li>Click <code>Publish</code> in the toolbar. The <code>Publish Diagram</code> dialog opens.</li>
+<li>Under <code>What to Publish</code>, select <code>Topology and an experiment</code>.</li>
+<li>Keep <code>Topology Name</code> <code>riverside-water</code>. The hint says "A topology with this
    name exists. Publishing updates it."</li>
-<li>Enter <code>Experiment name</code> <code>riverside-lab</code>.</li>
-<li>Keep <code>Experiment scenario</code> <code>riverside-water</code>.</li>
+<li>Enter <code>Experiment Name</code> <code>riverside-lab</code>.</li>
+<li>Keep <code>Experiment Scenario</code> <code>riverside-water</code>.</li>
 <li>Read <code>Checks</code>. It says that 11 devices, 4 switches, 4 networks and 14
    connections are ready to publish. The two included devices aren't copied,
    because the topology includes <code>corp-services</code> by reference.</li>
 <li>Click <code>Update topology and create experiment</code>. Builder asks "Replace
-   topology riverside-water?".</li>
+   Topology riverside-water?".</li>
 <li>Click <code>Update topology and create experiment</code> again.</li>
 <li>The dialog says "Published. Every stage succeeded." Click <code>Close</code>.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-experiment.png" data-desc-position="bottom"><img alt="The Publish diagram dialog set to Topology and an experiment, with Topology name riverside-water, Experiment name riverside-lab and Experiment scenario riverside-water." src="../../images/builder/publish-experiment.png"></a></p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/tutorial-publish-result.png" data-desc-position="bottom"><img alt="The Publish diagram dialog after publishing: Published. Every stage succeeded, with the result of each stage, and Close." src="../../images/builder/tutorial-publish-result.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/publish-experiment.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog set to Topology and an experiment, with Topology Name riverside-water, Experiment Name riverside-lab and Experiment Scenario riverside-water." src="../../images/builder/publish-experiment.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/tutorial-publish-result.png" data-desc-position="bottom"><img alt="The Publish Diagram dialog after publishing: Published. Every stage succeeded, with the result of each stage, and Close." src="../../images/builder/tutorial-publish-result.png"></a></p>
 <p>phēnix keeps no earlier version of a config, so Builder always asks before it
 replaces one (see <a href="../publishing/">Publishing</a>).</p>
 <h2 id="step-7-open-the-result">Step 7: Open the Result<a class="headerlink" href="#step-7-open-the-result" title="Permanent link">¶</a></h2>
@@ -3467,7 +3467,7 @@ replaces one (see <a href="../publishing/">Publishing</a>).</p>
 <li>Click <code>PNG</code>. The browser saves <code>riverside-water.png</code>.</li>
 <li>Click <code>Close</code>.</li>
 </ol>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/download-options.png" data-desc-position="bottom"><img alt="The Download diagram dialog with the formats Builder JSON, Builder YAML, Topology YAML, PNG, SVG, draw.io, Gephi (GEXF) and Mermaid, and the Builder package options." src="../../images/builder/download-options.png" width="480"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../images/builder/download-options.png" data-desc-position="bottom"><img alt="The Download Diagram dialog with the formats Builder JSON, Builder YAML, Topology YAML, PNG, SVG, draw.io, Gephi (GEXF) and Mermaid, and the Builder Package options." src="../../images/builder/download-options.png" width="480"></a></p>
 <p>The same dialog saves <code>Builder JSON</code>, which <code>Upload</code> opens again, and
 <code>Topology YAML</code>, the Topology config that Publish would write. To move the
 diagram to another phēnix server, download a <code>Builder package</code> (see

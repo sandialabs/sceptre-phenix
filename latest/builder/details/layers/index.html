@@ -3390,7 +3390,7 @@ very long time to match:</p>
   <code>{1,3}</code>, and <code>*</code> or <code>+</code> inside a class or after a <code>\</code>, don't count.</li>
 </ul>
 <p>When more than one layer matches a device, the option
-<code>When a device matches more than one layer</code> decides: <code>Lowest layer ID wins</code>
+<code>Match Conflict Rule</code> decides: <code>Lowest layer ID wins</code>
 (the default) or <code>Highest layer ID wins</code>.</p>
 <p>A layer you pick for a device beats a matched one. For a device you haven't
 picked a layer for, the first choice under <code>Layer</code> names the matched layer
@@ -3405,10 +3405,10 @@ outline each device or switch in its layer's color. A node's own
 <code>Outline Color</code> still wins, and for a switch the layer color beats its
 network's color.</p>
 <h3 id="editing-the-layers">Editing the Layers<a class="headerlink" href="#editing-the-layers" title="Permanent link">¶</a></h3>
-<p>The layers editor, <code>Layers of this diagram</code>, opens from <code>Edit layers…</code>
+<p>The layers editor, <code>Layers of This Diagram</code>, opens from <code>Edit layers…</code>
 under <code>Layer</code> or <code>Layers</code> in the Inspector, the Node Editor,
 <a href="../editor/#settings">Settings</a> or the command palette (see
-<a href="../editor/#layers-editor">Layers editor</a>). It has a <code>Layer set</code> part (see
+<a href="../editor/#layers-editor">Layers editor</a>). It has a <code>Layer Set</code> part (see
 <a href="#layer-sets">Layer sets</a>), <code>Options</code>, and a row for each layer, highest ID
 first.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/layers-dialog.png" data-desc-position="bottom"><img alt="The layers editor of Lakeside Water Treatment, linked to the layer set Lakeside plant zones, with a row for each of its seven layers." src="../../../images/builder/layers-dialog.png" width="752"></a></p>
@@ -3432,11 +3432,11 @@ the <code>Layers</code> tab of the drafts page (see
 <a href="../drafts/#the-layers-tab">The Layers tab</a>).</p>
 <p>A diagram holds its own copy of a set's layers and options, linked to the
 set and version it came from, so changing the diagram's layers changes only
-the copy. The <code>Layer set</code> part of the editor (and the Inspector with
+the copy. The <code>Layer Set</code> part of the editor (and the Inspector with
 nothing selected) says whether the copy is unlinked, current, changed, an
 earlier version, or linked to a set the server no longer has.</p>
 <ul>
-<li><code>Use a layer set</code> and <code>Apply</code> replace the layers and options with a
+<li><code>Use a Layer Set</code> and <code>Apply</code> replace the layers and options with a
   linked copy of a set. Devices and switches keep the layers you picked for
   them.</li>
 <li><code>Update from layer set</code> appears when the set has a newer version. It

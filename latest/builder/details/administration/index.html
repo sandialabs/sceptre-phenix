@@ -4210,17 +4210,17 @@ topology, the path and the reason.</p>
 </thead>
 <tbody>
 <tr>
-<td>"Builder file … is outside /phenix, the directory phenix reads Builder files from."</td>
+<td>"Builder file … is outside /phenix, the directory that phēnix reads Builder files from."</td>
 <td>422</td>
 <td>The path isn't below the base directory, or it's below the mount directory</td>
 </tr>
 <tr>
-<td>"Builder file … does not exist on this phenix server."</td>
+<td>"Builder file … does not exist on this server."</td>
 <td>404</td>
 <td>No file is at the path, or a part of the path is a file</td>
 </tr>
 <tr>
-<td>"phenix cannot read Builder file …."</td>
+<td>"Could not read Builder file …."</td>
 <td>422</td>
 <td>phēnix has no read permission, a symbolic link isn't allowed, or the read failed</td>
 </tr>
@@ -4235,12 +4235,12 @@ topology, the path and the reason.</p>
 <td>The file is too large</td>
 </tr>
 <tr>
-<td>"Builder file … is not a valid Builder document. Upload it in the Builder to see why."</td>
+<td>"Builder file … is not a valid Builder document. Upload it in Builder to see why."</td>
 <td>422</td>
 <td><code>Upload</code> shows the problem (see <a href="../import-upload-download/#uploading-a-builder-document">Uploading a Builder document</a>)</td>
 </tr>
 <tr>
-<td>"Builder file … does not match the digest topology pump-station records for it."</td>
+<td>"Builder file … does not match the digest that topology pump-station records for it."</td>
 <td>422</td>
 <td>The file holds a document with a different <code>digest</code></td>
 </tr>
@@ -4468,7 +4468,7 @@ does. <code>POST /builder/generate</code> writes nothing:</p>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"riverside-water"</span><span class="p">,</span>
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Topology/riverside-water"</span><span class="p">,</span>
 </span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span><span class="nt">"warnings"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="s2">"The Builder added 2 nodes from included topology corp-services (2 nodes). The diagram shows them read only. Edit them in their own topology. Publishing keeps includeTopologies and does not copy them."</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="s2">"added 2 nodes from included topology corp-services (2 nodes). The diagram shows them read-only: edit them in their own topology. Publishing keeps includeTopologies and does not copy them."</span>
 </span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">  </span><span class="p">]</span>
 </span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="p">}</span>
 </span></code></pre></div>
@@ -4479,7 +4479,7 @@ topology, so the draft can publish back to <code>riverside-water</code>:</p>
 </span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">      </span>-d<span class="w"> </span>@-<span class="w"> </span><span class="s2">"</span><span class="nv">$PHENIX</span><span class="s2">/api/v1/builder/drafts"</span><span class="w"> </span>&gt;<span class="w"> </span>created.json
 </span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>jq<span class="w"> </span><span class="s1">'{id, createdBy, title, etag}'</span><span class="w"> </span>created.json
 </span></code></pre></div>
-<p>To keep the name of an uploaded file (the Inspector's <code>Source file</code>), send
+<p>To keep the name of an uploaded file (the Inspector's <code>Source File</code>), send
 <code>sourceFile</code> beside <code>document</code>: a plain file name of at most 255 bytes,
 with no <code>/</code> or <code>\</code>. The answers to creating and saving a draft have no
 document; they give <code>createdBy</code>, <code>createdAt</code>, <code>updatedBy</code> and <code>updatedAt</code>

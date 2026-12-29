@@ -3744,7 +3744,7 @@
 <p>The phēnix server converts the config into a diagram that holds what phēnix
 would read from the config.</p>
 <h3 id="from-a-stored-config">From a Stored Config<a class="headerlink" href="#from-a-stored-config" title="Permanent link">¶</a></h3>
-<p>In <code>Source name</code>, "(legacy Builder diagram)" marks a topology that the
+<p>In <code>Source Name</code>, "(legacy Builder diagram)" marks a topology that the
 legacy Builder saved. The import converts its diagram, and publishing the
 draft to the same topology replaces the legacy diagram (see
 <a href="../../legacy/#converting-a-stored-topology">Converting a Stored Topology</a>).</p>
@@ -3794,7 +3794,7 @@ store: the draft keeps that include, and the import warns. With
 <code>Create a new topology as a copy</code>, included nodes stay read only. To make
 the included nodes of a draft editable later, see
 <a href="../scenarios/#making-included-devices-editable">Making Included Devices Editable</a>.</p>
-<p><code>New topology name</code> proposes the source name with <code>-copy</code> or <code>-combined</code>,
+<p><code>New Topology Name</code> proposes the source name with <code>-copy</code> or <code>-combined</code>,
 such as <code>riverside-water-copy</code>, numbered when a topology has that name. It
 follows the config name rule (see
 <a href="../publishing/#publishing-a-topology">Publishing a Topology</a>), is at most 512
@@ -3864,13 +3864,13 @@ same diagram, with the maker and creation time that the document names (see
 <a href="#who-made-and-last-saved-a-diagram">Who Made and Last Saved a Diagram</a>).</p>
 <p>The other sources:</p>
 <ul>
-<li><code>Paste text</code>: paste the document into <code>Document text (JSON or YAML)</code>. The
+<li><code>Paste text</code>: paste the document into <code>Document Text (JSON or YAML)</code>. The
   draft has no source file.</li>
 <li><code>Published diagram</code>: choose a diagram, then click <code>Open</code>. This opens the
   same draft as <code>Edit as a draft</code> (see
   <a href="../drafts/#published-diagrams">Published Diagrams</a>). "(File)" after a
   topology name marks a diagram that phēnix reads from a file on the server.</li>
-<li><code>Legacy Builder diagram or Topology</code>: in <code>Legacy diagram or Topology file</code>,
+<li><code>Legacy Builder diagram or Topology</code>: in <code>Legacy Diagram or Topology File</code>,
   choose a legacy Builder diagram file, or a Topology config file that holds
   one in its <code>builder-xml</code> annotation, then click <code>Convert</code> (see
   <a href="../../legacy/#converting-a-file">Converting a File</a>).</li>
@@ -3982,7 +3982,7 @@ Builder file in the config (see
 and lists each problem that publishing would report (see
 <a href="../publishing/#what-blocks-publishing">What Blocks Publishing</a>). When phēnix
 can't accept the config at all, it shows the error and saves nothing.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/download-topology-blockers.png" data-desc-position="bottom"><img alt="The Download diagram dialog: riverside-water-expansion.topology.yaml was saved, but it cannot be published yet, because interface eth0 of device historian-01-2 has no VLAN." src="../../../images/builder/download-topology-blockers.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/download-topology-blockers.png" data-desc-position="bottom"><img alt="The Download Diagram dialog: riverside-water-expansion.topology.yaml was saved, but it cannot be published yet, because interface eth0 of device historian-01-2 has no VLAN." src="../../../images/builder/download-topology-blockers.png"></a></p>
 <h3 id="png-and-svg">PNG and SVG<a class="headerlink" href="#png-and-svg" title="Permanent link">¶</a></h3>
 <p><code>PNG</code> and <code>SVG</code> draw the whole diagram, in the bounds that the dialog shows,
 with the longer side at most 4096 pixels and the background of the theme in
@@ -4000,7 +4000,7 @@ diagram. The file has one page, in the light theme's colors:</p>
 <li>Devices and switches are boxes, groups are containers whose nodes move
   with them, and notes, shapes, icons and lines are separate shapes.</li>
 <li>Connections keep their labels, colors, line styles and layout routes.</li>
-<li><code>Show node icons</code>, <code>Show node descriptions</code> and <code>Node icon size</code> apply
+<li><code>Show node icons</code>, <code>Show node descriptions</code> and <code>Node Icon Size</code> apply
   (see <a href="../editor/#settings">Settings</a>).</li>
 <li>Custom icons are included. If Builder can't read one, the file shows the
   built-in icon and the dialog says so.</li>
@@ -4058,7 +4058,7 @@ dialog says so.</p>
 <p>The server serves the JSON Schema of the package format at
 <code>/api/v1/schemas/builder/package/v1</code>.</p>
 <h3 id="downloading-a-package">Downloading a Package<a class="headerlink" href="#downloading-a-package" title="Permanent link">¶</a></h3>
-<p>The ticks under <code>Builder package</code> choose what the file carries:</p>
+<p>The ticks under <code>Builder Package</code> choose what the file carries:</p>
 <ul>
 <li><code>Scenario configs</code>: the Scenario configs that the diagram names.</li>
 <li><code>Included topologies</code>: the Topology configs that the diagram includes. An
@@ -4075,13 +4075,13 @@ Disk <code>images</code>, each with its devices in <code>usedBy</code>, come wit
 <a href="../../examples/pump-station.package.yaml">pump-station.package.yaml</a>, with
 <code>Scenario configs</code> and <code>Disk-image requirements</code> ticked.</p>
 <p>If a config doesn't exist, or your role can't read it, the package lists it
-but doesn't carry it, and the dialog names it: click <code>Save package</code> or
-<code>Do not save</code>. A carried config has no creation and update times, and no
+but doesn't carry it, and the dialog names it: click <code>Download package</code> or
+<code>Do not download</code>. A carried config has no creation and update times, and no
 <code>builder-*</code> annotations. The list holds at most 1000 entries of each kind,
 each at most 4096 bytes with no control characters, and the dialog names any
 entry it leaves out, with its <a href="../../reference/#error-codes">error code</a>.</p>
 <h3 id="uploading-a-package">Uploading a Package<a class="headerlink" href="#uploading-a-package" title="Permanent link">¶</a></h3>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/package-upload.png" data-desc-position="bottom"><img alt="The Upload diagram dialog for pump-station.package.yaml: pump-station-ntp is Missing and in the package, with a clear Create on this server checkbox. Three disk images are Missing, and the app ntp is Present." src="../../../images/builder/package-upload.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/package-upload.png" data-desc-position="bottom"><img alt="The Upload Diagram dialog for pump-station.package.yaml: pump-station-ntp is Missing and in the package, with a clear Create on this server checkbox. Three disk images are Missing, and the app ntp is Present." src="../../../images/builder/package-upload.png"></a></p>
 <p>Each entry shows its status, and "in the package" when the file carries it:</p>
 <ul>
 <li><code>Present</code>: the server has it. For a config or an icon that the package
@@ -4164,7 +4164,7 @@ the file.</p>
 <p>A Builder document isn't a config. <code>phenix config create</code>,
 <code>phenix config apply</code> and <code>phenix config diff</code> refuse one:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gp">$ </span>phenix<span class="w"> </span>config<span class="w"> </span>create<span class="w"> </span>pump-station.builder.json
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="go">Error: pump-station.builder.json is a Builder document, not a configuration. Upload it in the Builder or send it to the Builder REST API (/api/v1/builder/drafts). Then publish it to create its topology</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="go">Error: pump-station.builder.json is a Builder document, not a configuration. Upload it in Builder or send it to the Builder REST API (/api/v1/builder/drafts). Then publish it to create its topology</span>
 </span></code></pre></div>
 <p>These commands take files only, so <code>examples/*</code> in a shell gives them each
 file of a directory, and a subdirectory in the match is an error. Use a
@@ -4172,11 +4172,11 @@ pattern that leaves out the Builder files, such as
 <code>examples/*.topology.yaml</code>.</p>
 <p>They refuse a template file, a Builder package and a layer set file too:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="gp">$ </span>phenix<span class="w"> </span>config<span class="w"> </span>create<span class="w"> </span>node-templates.yaml
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="go">Error: node-templates.yaml is a Builder template file, not a configuration. To add its Node Templates, use Import templates in the Builder or the Builder REST API (POST /api/v1/builder/templates/items)</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="go">Error: node-templates.yaml is a Builder template file, not a configuration. To add its Node Templates, use Import templates in Builder or the Builder REST API (POST /api/v1/builder/templates/items)</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="gp">$ </span>phenix<span class="w"> </span>config<span class="w"> </span>create<span class="w"> </span>pump-station.package.yaml
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="go">Error: pump-station.package.yaml is a Builder package, not a configuration. Upload it in the Builder to open its diagram</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="go">Error: pump-station.package.yaml is a Builder package, not a configuration. Upload it in Builder to open its diagram</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="gp">$ </span>phenix<span class="w"> </span>config<span class="w"> </span>create<span class="w"> </span>purdue-model.layers.yaml
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="go">Error: purdue-model.layers.yaml is a Builder layer set file, not a configuration. Use Upload layer set on the Layers tab of the Builder to add its layer set</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="go">Error: purdue-model.layers.yaml is a Builder layer set file, not a configuration. Use Upload layer set on the Layers tab in Builder to add its layer set</span>
 </span></code></pre></div>
 <p>In <code>examples/*</code>, <code>examples</code> holds the
 <a href="../../tutorial/#the-example-lab">example configs</a>. From a script, use the

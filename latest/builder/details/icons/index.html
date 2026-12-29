@@ -3382,7 +3382,7 @@ it as a PNG, use the <a href="#built-in-icons-in-the-icons-tab">Icons tab</a>.</
 <h2 id="icon-size">Icon Size<a class="headerlink" href="#icon-size" title="Permanent link">¶</a></h2>
 <p>Devices, switches and groups draw their icons <code>Small</code> (16 pixels), <code>Medium</code>
 (24 pixels) or <code>Large</code> (32 pixels). Set the size for the whole diagram
-under <code>Icon size</code> in the <code>Diagram</code> section of the Inspector (click an empty
+under <code>Icon Size</code> in the <code>Diagram</code> section of the Inspector (click an empty
 part of the canvas); a new diagram uses <code>Small</code>. A device, switch or group
 can have its own size, or <code>Diagram default</code>, which names the diagram's
 size, as in "Diagram default (Large)".</p>
@@ -3394,7 +3394,7 @@ ends with an ellipsis. Downloads draw icons at their sizes.</p>
 change how icons look for you only. They don't change the diagram, and
 other users don't see them.</p>
 <ul>
-<li><code>Node icon size</code> is <code>Off</code> (the default), <code>Small</code>, <code>Medium</code> or <code>Large</code>.
+<li><code>Node Icon Size</code> is <code>Off</code> (the default), <code>Small</code>, <code>Medium</code> or <code>Large</code>.
   Anything but <code>Off</code> draws every node icon at that size, on your canvas and
   in your PNG, SVG and draw.io downloads.</li>
 <li><code>Show node icons</code> is on by default. Turn it off to hide the icons of
@@ -3407,10 +3407,10 @@ one icon library of up to 2,000 custom icons (built-in icons don't count).
 You manage it from the <a href="#the-icons-tab">Icons tab</a>, the editor, or the REST
 API.</p>
 <p>To pick a custom icon, select the node, click <code>Icon</code> in the Inspector, and
-pick <code>Custom icon…</code> at the end of the list. In the <code>Custom icons</code> dialog,
+pick <code>Custom icon…</code> at the end of the list. In the <code>Custom Icons</code> dialog,
 click <code>Upload icon…</code> to add a new image, or <code>Use</code> on an icon already
 listed. To go back to a built-in icon, pick it from the list.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/custom-icons-dialog.png" data-desc-position="bottom"><img alt="The Custom icons dialog with Upload icon…, Filter icons, and the server icons plc, pump and valve, each with Use and Rename." src="../../../images/builder/custom-icons-dialog.png" width="624"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/custom-icons-dialog.png" data-desc-position="bottom"><img alt="The Custom Icons dialog with Upload icon…, Filter Icons, and the server icons plc, pump and valve, each with Use and Rename." src="../../../images/builder/custom-icons-dialog.png" width="624"></a></p>
 <p>A node stores the name of its custom icon and shows the server's icon of
 that name. If the server has no such icon (because someone deleted it, or
 the diagram came from another server), <code>Icon</code> says
@@ -3464,11 +3464,11 @@ to the library, as uploaded by you. If the server already has the same
 image under that name, the copy is dropped. The draft keeps its own copy,
 and tells you, when the server has a different image under that name or
 couldn't take the icon (for example, because the library holds 2,000 icons).
-<code>Add to server</code> in the <code>Custom icons</code> dialog adds a kept copy later.</p>
+<code>Add to server</code> in the <code>Custom Icons</code> dialog adds a kept copy later.</p>
 <p>Copy and paste carry the diagram's copies of the nodes' icons, even into
 another diagram in the same browser tab.</p>
 <h3 id="renaming-and-deleting-icons">Renaming and Deleting Icons<a class="headerlink" href="#renaming-and-deleting-icons" title="Permanent link">¶</a></h3>
-<p><code>Rename</code> is in the <code>Custom icons</code> dialog, and <code>Delete</code> is on the
+<p><code>Rename</code> is in the <code>Custom Icons</code> dialog, and <code>Delete</code> is on the
 <a href="#the-icons-tab">Icons tab</a>. Icons that the server added from a template
 file can't be renamed or deleted (see
 <a href="../administration/#template-files-on-the-server">Template files on the server</a>).
@@ -3480,16 +3480,17 @@ old names; past that, the server refuses a new name, so upload the image
 under the new name instead. Renaming back to an old name still works.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>Deleting an icon also deletes its old names. Every diagram and template
-that uses it, by any name, then shows its built-in icon. The nodes keep
-the name, so uploading an icon under that name brings it back.</p>
+<p>Deleting an icon also deletes its old names. Diagrams, templates and
+layer sets that use it, by any name, no longer show it, except diagrams
+with their own copy. The nodes keep the name, so uploading an icon under
+that name brings it back.</p>
 </div>
 <h3 id="several-icons-at-once">Several Icons at Once<a class="headerlink" href="#several-icons-at-once" title="Permanent link">¶</a></h3>
-<p>In the <code>Custom icons</code> dialog, each diagram copy under <code>In this diagram</code>
+<p>In the <code>Custom Icons</code> dialog, each diagram copy under <code>In This Diagram</code>
 that the server doesn't have gets a checkbox, and <code>Add selected to server</code>
 adds all the checked ones under their names. If some couldn't be added, a
 summary gives the reason for each.</p>
-<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/icons-selected.png" data-desc-position="bottom"><img alt="The Custom icons dialog with checks on the copies gauge and tank under In this diagram, above Add selected to server." src="../../../images/builder/icons-selected.png" width="624"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/icons-selected.png" data-desc-position="bottom"><img alt="The Custom Icons dialog with checks on the copies gauge and tank under In This Diagram, above Add selected to server." src="../../../images/builder/icons-selected.png" width="624"></a></p>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">¶</a></h2>
 <ul>
 <li><a href="../templates/">Node Templates: Details</a>: templates carry icons too.</li>
