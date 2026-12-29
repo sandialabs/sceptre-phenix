@@ -487,6 +487,23 @@ func TestGetUsersErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("a password that is not text stays out of the error", func(t *testing.T) {
+		storetest.UseBolt(t)
+
+		const marker = "s3cr3t-marker"
+
+		userStoreRaw(t, "user/grace", map[string]any{"username": "grace", "password": []any{marker}})
+
+		_, listErr := GetUsers()
+		_, getErr := GetUser("grace")
+
+		for name, err := range map[string]error{"GetUsers()": listErr, "GetUser(grace)": getErr} {
+			if err == nil || strings.Contains(err.Error(), marker) || !strings.Contains(err.Error(), "'password'") {
+				t.Errorf("%s error = %v, want an error that names the password key and not %q", name, err, marker)
+			}
+		}
+	})
+
 	t.Run("a missing user", func(t *testing.T) {
 		storetest.UseBolt(t)
 

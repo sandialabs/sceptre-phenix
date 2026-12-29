@@ -23,7 +23,6 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/gorilla/mux"
-	"github.com/mitchellh/mapstructure"
 	"gopkg.in/yaml.v2"
 
 	bapi "phenix/api/builder"
@@ -33,6 +32,7 @@ import (
 	ifaces "phenix/types/interfaces"
 	v1 "phenix/types/version/v1"
 	"phenix/util/common"
+	"phenix/util/mapdecode"
 	"phenix/web/middleware"
 	"phenix/web/rbac"
 	"phenix/web/weberror"
@@ -321,7 +321,7 @@ func (h *builderHarness) publishOps() builderPublishOps {
 func (h *builderHarness) decodeTopology(config store.Config) (ifaces.TopologySpec, error) {
 	var spec v1.TopologySpec
 
-	if err := mapstructure.WeakDecode(config.Spec, &spec); err != nil {
+	if err := mapdecode.Weak(config.Spec, &spec); err != nil {
 		return nil, err
 	}
 

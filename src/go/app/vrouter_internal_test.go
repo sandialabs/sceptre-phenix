@@ -992,6 +992,104 @@ func TestVrouterProcessIPSecErrors(t *testing.T) {
 	}
 }
 
+// A decode error of IPSec or SNMP metadata names the key of the wrong type and
+// leaves the value out, because the value is a pre-shared key or a community
+// name.
+func TestVrouterDecodeErrorsHideSecrets(t *testing.T) {
+	t.Parallel()
+
+	const marker = "s3cr3t-marker"
+
+	ipsec := func(secret any) error {
+		md := map[string]any{"ipsec": []any{map[string]any{
+			"local": "192.168.1.1", "remote": "192.168.2.1", "peer": "192.168.2.1", "secret": secret,
+		}}}
+
+		var v Vrouter
+
+		_, err := v.processIPSec(md, vrouterTopology(), vrouterNetIfaces(), true)
+
+		return err
+	}
+
+	// The second site has the value of the wrong type.
+	secondIPSec := func(secret any) error {
+		md := map[string]any{"ipsec": []any{
+			map[string]any{"local": "192.168.1.1", "remote": "192.168.2.1", "peer": "192.168.2.1", "secret": []any{"first"}},
+			map[string]any{"local": "192.168.1.1", "remote": "192.168.3.1", "peer": "192.168.3.1", "secret": secret},
+		}}
+
+		var v Vrouter
+
+		_, err := v.processIPSec(md, vrouterTopology(), vrouterNetIfaces(), true)
+
+		return err
+	}
+
+	snmp := func(name any) error {
+		md := map[string]any{"snmp": map[string]any{"communities": []any{map[string]any{"name": name}}}}
+
+		_, err := Vrouter{}.processSNMP(md, vrouterTopology())
+
+		return err
+	}
+
+	secondSNMP := func(name any) error {
+		md := map[string]any{"snmp": map[string]any{"communities": []any{
+			map[string]any{"name": []any{"first"}}, map[string]any{"name": name},
+		}}}
+
+		_, err := Vrouter{}.processSNMP(md, vrouterTopology())
+
+		return err
+	}
+
+	tests := []struct {
+		name   string
+		decode func(any) error
+		value  any
+		leak   string // the text of value in a message
+		key    string
+	}{
+		{name: "ipsec secret as a whole number", decode: ipsec, value: 12345678, leak: "12345678", key: "ipsec[0].secret"},
+		{
+			name: "ipsec secret as a JSON number", decode: ipsec, value: float64(12345678), leak: "1.2345678e+07",
+			key: "ipsec[0].secret",
+		},
+		{name: "ipsec secret in a list", decode: ipsec, value: []any{marker}, leak: marker, key: "ipsec[0].secret"},
+		{
+			name: "ipsec secret in a map", decode: ipsec, value: map[string]any{"key": marker}, leak: marker,
+			key: "ipsec[0].secret",
+		},
+		{name: "snmp community as a whole number", decode: snmp, value: 12345678, leak: "12345678", key: "communities[0].name"},
+		{name: "snmp community in a list", decode: snmp, value: []any{marker}, leak: marker, key: "communities[0].name"},
+		{
+			name: "second ipsec secret as a whole number", decode: secondIPSec, value: 12345678, leak: "12345678",
+			key: "ipsec[1].secret",
+		},
+		{name: "second snmp community in a list", decode: secondSNMP, value: []any{marker}, leak: marker, key: "communities[1].name"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := tt.decode(tt.value)
+			if err == nil {
+				t.Fatalf("decode(%s) error = nil, want an error", tt.name)
+			}
+
+			if strings.Contains(err.Error(), tt.leak) {
+				t.Errorf("decode(%s) error = %q, want no %q in it", tt.name, err, tt.leak)
+			}
+
+			if !strings.Contains(err.Error(), tt.key) {
+				t.Errorf("decode(%s) error = %q, want the key %q in it", tt.name, err, tt.key)
+			}
+		})
+	}
+}
+
 // On Vyatta the template names the peer after remote, so peer is not needed there.
 func TestVrouterProcessIPSecVyattaWithoutPeer(t *testing.T) {
 	t.Parallel()

@@ -22,6 +22,7 @@ import (
 	ifaces "phenix/types/interfaces"
 	"phenix/types/version"
 	"phenix/util"
+	"phenix/util/mapdecode"
 	"phenix/util/mm"
 	"phenix/util/mm/mmcli"
 	"phenix/util/plog"
@@ -858,7 +859,7 @@ func (v *Vrouter) processIPSec(
 
 	var ipsec IPSecConfig
 
-	err := mapstructure.Decode(md, &ipsec)
+	err := mapdecode.WithoutValues(md, &ipsec)
 	if err != nil {
 		return nil, fmt.Errorf("decoding IPSec config: %w", err)
 	}
@@ -983,7 +984,7 @@ func (Vrouter) processSNMP(md map[string]any, topo ifaces.TopologySpec) (*SNMPCo
 
 	var snmp SNMPConfig
 
-	err := mapstructure.Decode(raw, &snmp)
+	err := mapdecode.WithoutValues(raw, &snmp)
 	if err != nil {
 		return nil, fmt.Errorf("decoding SNMP config: %w", err)
 	}

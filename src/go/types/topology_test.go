@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -158,6 +159,55 @@ spec:
 
 	if diff := cmp.Diff([]string{"web", "from-file"}, nodeHostnames(got)); diff != "" {
 		t.Errorf("DecodeTopologyFromConfig() hostnames (-want +got):\n%s", diff)
+	}
+}
+
+// An included topology file is not checked against the schema, so the decode
+// refuses empty text for a number, which a ${NAME} placeholder with no value
+// gives.
+func TestDecodeTopologyFromConfigRefusesEmptyNumbers(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	storetest.UseBolt(t)
+
+	tests := []struct {
+		name string
+		line string
+		key  string
+	}{
+		{name: "partition of a drive", line: `drives: [{image: child.qc2, inject_partition: ""}]`, key: "inject_partition"},
+		{name: "memory", line: `memory: ""`, key: "memory"},
+	}
+
+	for _, tt := range tests { //nolint:paralleltest // replaces the phenix store
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "child.yaml")
+			body := `apiVersion: phenix.sandia.gov/v1
+kind: Topology
+metadata:
+  name: child
+spec:
+  nodes:
+  - type: VirtualMachine
+    general:
+      hostname: from-file
+    hardware:
+      os_type: linux
+      ` + tt.line + "\n"
+
+			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := types.DecodeTopologyFromConfig(topoConfig("top", []string{path}, "web"))
+			if err == nil {
+				t.Fatalf("DecodeTopologyFromConfig() = %v, want an error", nodeHostnames(got))
+			}
+
+			for _, want := range []string{tt.key, "empty text is not a number"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("DecodeTopologyFromConfig() error = %q, want %q in it", err, want)
+				}
+			}
+		})
 	}
 }
 

@@ -14,12 +14,12 @@ import (
 
 	"github.com/activeshadow/structs"
 	"github.com/dgrijalva/jwt-go"
-	"github.com/mitchellh/mapstructure"
 	"golang.org/x/crypto/bcrypt"
 
 	"phenix/api/config"
 	"phenix/store"
 	v1 "phenix/types/version/v1"
+	"phenix/util/mapdecode"
 )
 
 // passwordCost is the bcrypt cost of stored password hashes.
@@ -150,7 +150,7 @@ func GetUsers() ([]*User, error) {
 	for i, c := range configs {
 		var u v1.UserSpec
 
-		err := mapstructure.Decode(c.Spec, &u)
+		err := mapdecode.WithoutValues(c.Spec, &u)
 		if err != nil {
 			return nil, fmt.Errorf("decoding user config: %w", err)
 		}
@@ -168,7 +168,7 @@ func GetUser(uname string) (*User, error) {
 	}
 
 	var u v1.UserSpec
-	if err := mapstructure.Decode(c.Spec, &u); err != nil {
+	if err := mapdecode.WithoutValues(c.Spec, &u); err != nil {
 		return nil, fmt.Errorf("decoding user config: %w", err)
 	}
 

@@ -20,6 +20,7 @@ import (
 	"phenix/types/version"
 	v1 "phenix/types/version/v1"
 	"phenix/util/file"
+	"phenix/util/mapdecode"
 )
 
 const (
@@ -226,7 +227,7 @@ func decodeDoctorTopology(c store.Config) []*v1.Node {
 	}
 
 	var spec v1.TopologySpec
-	if err := mapstructure.WeakDecode(c.Spec, &spec); err != nil {
+	if err := mapdecode.Weak(c.Spec, &spec); err != nil {
 		return nil
 	}
 
