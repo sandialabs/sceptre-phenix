@@ -78,7 +78,12 @@ jobs:
           git switch gh-pages
           cp /tmp/CNAME CNAME
           cp /tmp/swagger.html swagger.html
-          git add CNAME swagger.html
+          # An agent looks for llms.txt at the root of the site. Its links are
+          # absolute, so the copy needs no change. They must name the version
+          # that mike deployed: stop if a change to the build lost it.
+          grep -q "$(cat /tmp/CNAME)/latest/" latest/llms.txt
+          cp latest/llms.txt llms.txt
+          git add CNAME swagger.html llms.txt
           if ! git diff --cached --quiet; then
             git commit --message='docs: update Pages root assets'
           fi
