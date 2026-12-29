@@ -921,18 +921,14 @@ func eachAtOnce(
 			continue
 		}
 
-		calls.Add(1)
-
-		go func() {
-			defer calls.Done()
-
+		calls.Go(func() {
 			errs[i] = do(exp)
 
 			// the command returns the failures only after every call ends
 			if errs[i] != nil && len(experiments) > 1 {
 				plog.Error(plog.TypeSystem, failed, "exp", exp.Metadata.Name, "err", errs[i])
 			}
-		}()
+		})
 	}
 
 	calls.Wait()

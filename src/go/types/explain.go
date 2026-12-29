@@ -136,8 +136,7 @@ func schemaLeaves(err error, prefix []string) []schemaLeaf {
 	}
 
 	// An allOf error's cause is its failing part's error.
-	var part *openapi3.SchemaError
-	if errors.As(se.Origin, &part) {
+	if _, ok := errors.AsType[*openapi3.SchemaError](se.Origin); ok {
 		return schemaLeaves(se.Origin, slices.Concat(prefix, se.JSONPointer()))
 	}
 

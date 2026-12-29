@@ -359,7 +359,7 @@ func TestVMDefaultsInVMResponses(t *testing.T) {
 		annotation string
 		want       map[string]*int // each VM's default CPUs, nil for null defaults
 	}{
-		{name: "saved settings", annotation: savedSettingsJSON, want: map[string]*int{"a": ptr(1), "b": ptr(2), "c": nil}},
+		{name: "saved settings", annotation: savedSettingsJSON, want: map[string]*int{"a": new(1), "b": new(2), "c": nil}},
 		{name: "no saved settings", want: map[string]*int{"a": nil, "b": nil, "c": nil}},
 		{name: "saved settings that do not decode", annotation: "{", want: map[string]*int{"a": nil, "b": nil, "c": nil}},
 	}

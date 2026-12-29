@@ -317,8 +317,7 @@ func TestEncodeDocumentValidates(t *testing.T) {
 		t.Errorf("EncodeDocument(note without a note) error = %s, want ErrInvalid", fmtErr(err))
 	}
 
-	var invalid *ValidationError
-	if !errors.As(err, &invalid) {
+	if invalid, ok := errors.AsType[*ValidationError](err); !ok {
 		t.Errorf("EncodeDocument(note without a note) error = %s, want a *ValidationError", fmtErr(err))
 	} else if invalid.Cause == nil {
 		t.Errorf("EncodeDocument(note without a note) error = %s, want a *ValidationError carrying its cause", fmtErr(err))

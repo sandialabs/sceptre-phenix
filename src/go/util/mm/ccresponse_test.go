@@ -111,13 +111,9 @@ func TestWaitForResponseSharesPolling(t *testing.T) { //nolint:paralleltest // s
 	)
 
 	for i, id := range fake.ids {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			errs[i] = waitForResponse(context.Background(), ccCommand{ns: "exp", id: id}, 10*time.Second)
-		}()
+		})
 	}
 
 	polltest.Until(t, "every caller waits", func() bool { return waiters("exp") == count })
@@ -245,15 +241,11 @@ func TestWaitForResponseNamespacesPollSeparately(t *testing.T) { //nolint:parall
 	var wg sync.WaitGroup
 
 	for _, ns := range []string{"a", "b"} {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			if err := waitForResponse(context.Background(), ccCommand{ns: ns, id: "1"}, time.Second); err != nil {
 				t.Errorf("waitForResponse(%s, 1) error = %v", ns, err)
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

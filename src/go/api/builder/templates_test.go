@@ -1299,11 +1299,7 @@ func TestUpdateLibraryConcurrent(t *testing.T) {
 	var group sync.WaitGroup
 
 	for i := range writers {
-		group.Add(1)
-
-		go func() {
-			defer group.Done()
-
+		group.Go(func() {
 			for {
 				_, err := h.service.UpdateLibrary(context.Background(), testActor, func(library *TemplateLibrary) error {
 					_, err := library.AddTemplates([]builder.Template{testTemplate(fmt.Sprintf("W%d", i))}, h.service.NewID)
@@ -1320,7 +1316,7 @@ func TestUpdateLibraryConcurrent(t *testing.T) {
 					return
 				}
 			}
-		}()
+		})
 	}
 
 	group.Wait()

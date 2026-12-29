@@ -107,8 +107,7 @@ func runQemuImgInfo(ctx context.Context, path string, chain bool) ([]byte, error
 
 	out, err := exec.CommandContext(ctx, "qemu-img", args...).Output()
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			return nil, fmt.Errorf("qemu-img info %s: %s", path, strings.TrimSpace(string(exitErr.Stderr)))
 		}
 
@@ -429,11 +428,7 @@ func resolveLocal(paths []string, details map[string]Details) {
 	)
 
 	for i, path := range paths {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			workers <- struct{}{}
 			defer func() { <-workers }()
 
@@ -454,7 +449,7 @@ func resolveLocal(paths []string, details map[string]Details) {
 			}
 
 			results[i] = chainDetails(entry, locked)
-		}()
+		})
 	}
 
 	wg.Wait()

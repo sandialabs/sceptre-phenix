@@ -51,8 +51,7 @@ func startAllRefused(err error) []string {
 	var names []string
 
 	for _, err := range errs {
-		var starting *experiment.StartingError
-		if errors.As(err, &starting) {
+		if starting, ok := errors.AsType[*experiment.StartingError](err); ok {
 			names = append(names, starting.Name)
 		}
 	}
@@ -431,8 +430,7 @@ func TestEachAtOnceSortsByName(t *testing.T) {
 
 	if errors.As(err, &joined) {
 		for _, err := range joined.Unwrap() {
-			var named eachAtOnceError
-			if errors.As(err, &named) {
+			if named, ok := errors.AsType[eachAtOnceError](err); ok {
 				failed = append(failed, string(named))
 			}
 		}

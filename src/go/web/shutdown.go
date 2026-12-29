@@ -93,8 +93,7 @@ func (s *uiServer) shutdown(cause error) {
 	ctx, cancel := context.WithTimeout(context.Background(), s.grace)
 	defer cancel()
 
-	var signal SignalError
-	if errors.As(cause, &signal) {
+	if signal, ok := errors.AsType[SignalError](cause); ok {
 		plog.Info(plog.TypeSystem, "shutting down server", "signal", signal.Signal.String(), "grace_period", s.grace.String())
 	} else {
 		plog.Info(plog.TypeSystem, "shutting down server", "reason", cause.Error(), "grace_period", s.grace.String())

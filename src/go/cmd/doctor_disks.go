@@ -70,8 +70,7 @@ func (in *doctorInput) scanImages(ctx context.Context) (string, disk.ChainScan, 
 	case s.err != nil:
 		err := s.err
 
-		var perr *fs.PathError
-		if errors.As(err, &perr) {
+		if perr, ok := errors.AsType[*fs.PathError](err); ok {
 			err = perr.Err
 		}
 

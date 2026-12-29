@@ -68,10 +68,6 @@ func describeChanges(t *testing.T, state PublishState) *PublishChanges {
 	return changes
 }
 
-func boolPointer(value bool) *bool { return &value }
-
-func intPointer(value int) *int { return &value }
-
 // TestDescribePublishChangesOfANewTopology describes a topology to be created:
 // every include and image is added, and the server's images are unknown. A
 // device with an image on two drives is named once.
@@ -169,9 +165,9 @@ func TestDescribePublishChangesOfAnUpdate(t *testing.T) {
 	}
 
 	wantImages := []ImageChange{
-		{Name: "/phenix/images/centos.qc2", Change: ItemAdded, Devices: []string{"web-2"}, OnServer: boolPointer(true)},
-		{Name: "old.qc2", Change: ItemRemoved, Devices: []string{"db"}, OnServer: boolPointer(false)},
-		{Name: "ubuntu.qc2", Change: ItemKept, Devices: []string{"web-1"}, OnServer: boolPointer(true)},
+		{Name: "/phenix/images/centos.qc2", Change: ItemAdded, Devices: []string{"web-2"}, OnServer: new(true)},
+		{Name: "old.qc2", Change: ItemRemoved, Devices: []string{"db"}, OnServer: new(false)},
+		{Name: "ubuntu.qc2", Change: ItemKept, Devices: []string{"web-1"}, OnServer: new(true)},
 	}
 	if diff := cmp.Diff(wantImages, changes.Images); diff != "" {
 		t.Errorf("DescribePublishChanges(update).Images mismatch (-want +got):\n%s", diff)
@@ -238,9 +234,9 @@ func TestDescribePublishChangesOfAnExperiment(t *testing.T) {
 	})
 
 	wantCreated := []VLANAliasChange{
-		{Name: "corp", From: nil, To: intPointer(120), Change: ItemAdded},
-		{Name: "it", From: nil, To: intPointer(7), Change: ItemAdded},
-		{Name: "ot", From: nil, To: intPointer(120), Change: ItemAdded},
+		{Name: "corp", From: nil, To: new(120), Change: ItemAdded},
+		{Name: "it", From: nil, To: new(7), Change: ItemAdded},
+		{Name: "ot", From: nil, To: new(120), Change: ItemAdded},
 	}
 	if diff := cmp.Diff(&ConfigChange{Name: "lab", Action: ChangeCreate}, created.Experiment); diff != "" {
 		t.Errorf("DescribePublishChanges(new experiment).Experiment mismatch (-want +got):\n%s", diff)
@@ -262,10 +258,10 @@ func TestDescribePublishChangesOfAnExperiment(t *testing.T) {
 	})
 
 	wantUpdated := []VLANAliasChange{
-		{Name: "corp", From: intPointer(120), To: intPointer(120), Change: ItemKept},
-		{Name: "dmz", From: intPointer(5), To: nil, Change: ItemRemoved},
-		{Name: "it", From: nil, To: intPointer(7), Change: ItemAdded},
-		{Name: "ot", From: intPointer(101), To: intPointer(120), Change: ItemChanged},
+		{Name: "corp", From: new(120), To: new(120), Change: ItemKept},
+		{Name: "dmz", From: new(5), To: nil, Change: ItemRemoved},
+		{Name: "it", From: nil, To: new(7), Change: ItemAdded},
+		{Name: "ot", From: new(101), To: new(120), Change: ItemChanged},
 	}
 	if diff := cmp.Diff(&ConfigChange{Name: "lab", Action: ChangeUpdate}, updated.Experiment); diff != "" {
 		t.Errorf("DescribePublishChanges(stored experiment).Experiment mismatch (-want +got):\n%s", diff)

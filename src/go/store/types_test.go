@@ -846,8 +846,8 @@ func TestDecodeConfigYAMLKeepsMapKeys(t *testing.T) {
 func jsonFieldCount(typ reflect.Type) int {
 	count := 0
 
-	for i := range typ.NumField() {
-		if typ.Field(i).Tag.Get("json") != "-" {
+	for field := range typ.Fields() {
+		if field.Tag.Get("json") != "-" {
 			count++
 		}
 	}

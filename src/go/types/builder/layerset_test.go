@@ -59,7 +59,7 @@ func TestLayerSetIssues(t *testing.T) {
 	valid := func() builder.LayerSet {
 		return builder.LayerSet{
 			Name: "Plant levels", Description: "", IconKey: "", Icon: "", MatchConflict: "", LayerOutlines: false,
-			Layers: []builder.Layer{{ID: layerID(1), Label: "Control"}},
+			Layers: []builder.Layer{{ID: new(1), Label: "Control"}},
 		}
 	}
 
@@ -108,7 +108,7 @@ func TestLayerSetIssues(t *testing.T) {
 			func(s *builder.LayerSet) {
 				s.Layers = nil
 				for id := range builder.MaxLayers + 1 {
-					s.Layers = append(s.Layers, builder.Layer{ID: layerID(id), Label: "L"})
+					s.Layers = append(s.Layers, builder.Layer{ID: new(id), Label: "L"})
 				}
 			},
 			builder.CodeLayerListTooMany, "layers",
@@ -181,7 +181,7 @@ func TestMatcherPatternsFollowGo(t *testing.T) {
 	} {
 		t.Run(pattern, func(t *testing.T) {
 			doc := loadDocumentFixture(t, "document.json")
-			doc.Layers = []builder.Layer{{ID: layerID(1), Label: "Control", Matchers: map[string]string{"general.hostname": pattern}}}
+			doc.Layers = []builder.Layer{{ID: new(1), Label: "Control", Matchers: map[string]string{"general.hostname": pattern}}}
 
 			err := doc.Validate()
 
@@ -333,7 +333,7 @@ func TestSchemaLayerMatchers(t *testing.T) {
 			}
 
 			doc := loadDocumentFixture(t, "document.json")
-			doc.Layers = []builder.Layer{{ID: layerID(1), Label: "Control", Matchers: map[string]string{path: "x"}}}
+			doc.Layers = []builder.Layer{{ID: new(1), Label: "Control", Matchers: map[string]string{path: "x"}}}
 
 			err := doc.Validate()
 
@@ -473,7 +473,7 @@ func FuzzMatcherPatternRepeats(f *testing.F) {
 
 		set := builder.LayerSet{
 			Name:   "fuzz",
-			Layers: []builder.Layer{{ID: layerID(1), Label: "L", Matchers: map[string]string{"general.hostname": pattern}}},
+			Layers: []builder.Layer{{ID: new(1), Label: "L", Matchers: map[string]string{"general.hostname": pattern}}},
 		}
 		set.Issues("set")
 	})

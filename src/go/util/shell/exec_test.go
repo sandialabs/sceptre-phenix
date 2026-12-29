@@ -304,8 +304,7 @@ func TestExecCommandLongLines(t *testing.T) {
 				t.Errorf("ExecCommand() error = %v, want one that wraps bufio.ErrTooLong", got.err)
 			}
 
-			var exitErr *exec.ExitError
-			if errors.As(got.err, &exitErr) {
+			if _, ok := errors.AsType[*exec.ExitError](got.err); ok {
 				t.Errorf("ExecCommand() error = %v, want no exit error: the command exits 0", got.err)
 			}
 		})

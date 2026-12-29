@@ -446,8 +446,7 @@ func reason(err error) string {
 		return "permission denied"
 	}
 
-	var perr *fs.PathError
-	if errors.As(err, &perr) {
+	if perr, ok := errors.AsType[*fs.PathError](err); ok {
 		return perr.Err.Error()
 	}
 

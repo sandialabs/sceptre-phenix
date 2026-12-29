@@ -310,13 +310,9 @@ func TestPopulateStageRuntimeReadsOnce(t *testing.T) {
 	errs := make([]error, apps)
 
 	for i := range apps {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			errs[i] = app.PopulateStageRuntime(ctx, exps[i])
-		}()
+		})
 	}
 
 	wg.Wait()

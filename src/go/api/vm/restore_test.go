@@ -122,14 +122,12 @@ func TestRestore(t *testing.T) {
 				case strings.HasPrefix(cmd.Base, "vm flush "):
 					return test.flush
 				case strings.HasPrefix(cmd.Base, "vm config clone "):
-					other.Add(1)
 
-					go func() {
-						defer other.Done()
+					other.Go(func() {
 						defer mm.LockVMConfig("exp")()
 
 						lockedAt = len(received())
-					}()
+					})
 				}
 
 				return nil

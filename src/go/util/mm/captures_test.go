@@ -227,7 +227,7 @@ func TestGetNamespaceCaptures(t *testing.T) { //nolint:paralleltest // shares th
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			received := useFakeMinimega(t, answering(map[string][]*minicli.Response{"capture pcap namespace": tc.resps}))
-			useMinimegaVersion(t, answered(tc.answer), true)
+			useMinimegaVersion(t, new(tc.answer), true)
 
 			got, err := GetNamespaceCaptures(NS("exp"), Context(t.Context()))
 			checkErr(t, "GetNamespaceCaptures()", err, tc.wantErr)
@@ -320,7 +320,7 @@ func TestStartNamespaceCapture(t *testing.T) { //nolint:paralleltest // shares t
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			received := useFakeMinimega(t, answeringAll(tc.resps))
-			useMinimegaVersion(t, answered(tc.answer), true)
+			useMinimegaVersion(t, new(tc.answer), true)
 
 			opts := append([]Option{NS("exp"), CaptureFile(file), Context(t.Context())}, tc.opts...)
 
@@ -367,7 +367,7 @@ func TestStopNamespaceCapture(t *testing.T) { //nolint:paralleltest // shares th
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			received := useFakeMinimega(t, answeringAll(tc.resps))
-			useMinimegaVersion(t, answered(supportedAnswer), true)
+			useMinimegaVersion(t, new(supportedAnswer), true)
 
 			got, err := StopNamespaceCapture(NS("exp"), CaptureID(tc.id), Context(t.Context()))
 			checkErr(t, "StopNamespaceCapture()", err, tc.wantErr)
@@ -384,7 +384,7 @@ func TestStopNamespaceCapture(t *testing.T) { //nolint:paralleltest // shares th
 
 	t.Run("older minimega", func(t *testing.T) {
 		received := useFakeMinimega(t, nil)
-		useMinimegaVersion(t, answered(unsupportedAnswer), true)
+		useMinimegaVersion(t, new(unsupportedAnswer), true)
 
 		_, err := StopNamespaceCapture(NS("exp"), CaptureID("3"))
 		checkErr(t, "StopNamespaceCapture()", err, ErrCaptureUnsupported)
@@ -471,7 +471,7 @@ func TestGetBridgeMirrors(t *testing.T) { //nolint:paralleltest // shares the fa
 
 				return answering(nil)(cmd)
 			})
-			useMinimegaVersion(t, answered(supportedAnswer), true)
+			useMinimegaVersion(t, new(supportedAnswer), true)
 
 			got, err := GetBridgeMirrors(MirrorHosts(tc.hosts), Context(t.Context()))
 			checkErr(t, "GetBridgeMirrors()", err, tc.wantErr)
@@ -490,7 +490,7 @@ func TestGetBridgeMirrors(t *testing.T) { //nolint:paralleltest // shares the fa
 
 	t.Run("older minimega", func(t *testing.T) {
 		received := useFakeMinimega(t, nil)
-		useMinimegaVersion(t, answered(unsupportedAnswer), true)
+		useMinimegaVersion(t, new(unsupportedAnswer), true)
 
 		_, err := GetBridgeMirrors(MirrorHosts([]string{"head"}))
 		checkErr(t, "GetBridgeMirrors()", err, ErrCaptureUnsupported)
@@ -584,7 +584,7 @@ func TestGetExperimentCapturesRefreshed(t *testing.T) { //nolint:paralleltest //
 			}))
 
 			if tc.watching {
-				useMinimegaVersion(t, answered(tc.answer), true)
+				useMinimegaVersion(t, new(tc.answer), true)
 			} else {
 				useMinimegaVersion(t, nil, false)
 				queryVersion = askMinimegaVersion
@@ -622,7 +622,7 @@ func TestGetExperimentCapturesChecked(t *testing.T) { //nolint:paralleltest // s
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			useFakeMinimega(t, answering(map[string][]*minicli.Response{captureCmd: tc.resps}))
-			useMinimegaVersion(t, answered(unsupportedAnswer), true)
+			useMinimegaVersion(t, new(unsupportedAnswer), true)
 
 			got, err := GetExperimentCapturesChecked(NS("exp"), Context(t.Context()))
 			checkErr(t, "GetExperimentCapturesChecked()", err, tc.wantErr)

@@ -46,9 +46,7 @@ func TestOpenAPIDocumentsEverySoHField(t *testing.T) {
 			wantTypes, types = map[string]string{}, map[string]string{}
 		)
 
-		for index := range model.NumField() {
-			field := model.Field(index)
-
+		for field := range model.Fields() {
 			name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
 			if name == "-" {
 				continue

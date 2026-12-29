@@ -105,13 +105,11 @@ func vlanCmdRunCase(t *testing.T, tc vlanCmdCase, configs ...store.Config) {
 
 	args := strings.Join(tc.args, " ")
 
-	var conflict *vlan.ConflictError
-
 	switch {
 	case tc.humanized != "":
 		vlanCmdCheck(t, tc.args, err, "", tc.humanized)
 	case tc.conflict:
-		if !errors.As(err, &conflict) {
+		if _, ok := errors.AsType[*vlan.ConflictError](err); !ok {
 			t.Errorf("phenix vlan %s error = %v, want a VLAN conflict", args, err)
 		}
 	case !errors.Is(err, tc.wantErr):

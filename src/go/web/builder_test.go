@@ -1686,8 +1686,7 @@ func TestBuilderDocumentDocumented(t *testing.T) {
 func jsonFieldNames(model reflect.Type) []string {
 	names := make([]string, 0, model.NumField())
 
-	for index := range model.NumField() {
-		field := model.Field(index)
+	for field := range model.Fields() {
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 
 		switch {

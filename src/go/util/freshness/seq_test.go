@@ -31,11 +31,7 @@ func TestSeqIsStrictlyIncreasing(t *testing.T) {
 	)
 
 	for range goroutines {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			var last uint64
 
 			for range calls {
@@ -54,7 +50,7 @@ func TestSeqIsStrictlyIncreasing(t *testing.T) {
 
 				last = s
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

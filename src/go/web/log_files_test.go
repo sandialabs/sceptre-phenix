@@ -39,15 +39,13 @@ func writeLogFile(t *testing.T, name, contents string) string {
 	return path
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // GET /logs/files lists phenix's log file and minimega's, each available or
 // with why not: not configured, not written yet, or not a file.
 func TestGetLogFiles(t *testing.T) {
 	var (
 		phenix   = writeLogFile(t, "phenix.log", "phenix\n")
 		minimega = writeLogFile(t, "minimega.log", "minimega log\n")
-		phenixOK = LogFile{Name: "phenix", Available: true, Size: ptr[int64](7)}
+		phenixOK = LogFile{Name: "phenix", Available: true, Size: new(int64(7))}
 	)
 
 	for name, tc := range map[string]struct {
@@ -56,7 +54,7 @@ func TestGetLogFiles(t *testing.T) {
 	}{
 		"both": {
 			phenix, minimega,
-			[]LogFile{phenixOK, {Name: "minimega", Available: true, Size: ptr[int64](13)}},
+			[]LogFile{phenixOK, {Name: "minimega", Available: true, Size: new(int64(13))}},
 		},
 		"minimega not configured": {
 			phenix, "",
@@ -80,7 +78,7 @@ func TestGetLogFiles(t *testing.T) {
 			"", minimega,
 			[]LogFile{
 				{Name: "phenix", Reason: "the phenix server writes no system log file"},
-				{Name: "minimega", Available: true, Size: ptr[int64](13)},
+				{Name: "minimega", Available: true, Size: new(int64(13))},
 			},
 		},
 	} {

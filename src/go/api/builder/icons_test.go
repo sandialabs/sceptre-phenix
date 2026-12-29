@@ -696,10 +696,8 @@ func TestAddIconRefuses(t *testing.T) {
 				t.Errorf("AddIcon(%q) = %+v, created %t; want no icon", test.icon, icon, created)
 			}
 
-			var invalid *ValidationError
-
 			if test.field != "" {
-				if !errors.As(err, &invalid) {
+				if invalid, ok := errors.AsType[*ValidationError](err); !ok {
 					t.Errorf("AddIcon(%q) error = %v, want a ValidationError", test.icon, err)
 				} else if invalid.Field != test.field || !strings.HasSuffix(invalid.Reason, test.reason) {
 					t.Errorf("AddIcon(%q) refused field %q because it %q, want field %q because it ends %q",
@@ -707,12 +705,10 @@ func TestAddIconRefuses(t *testing.T) {
 				}
 			}
 
-			var limit *TooLargeError
-
 			if errors.Is(test.is, ErrTooLarge) {
 				want := TooLargeError{What: kindIcon, Size: MaxIconUploadBytes + 1, Limit: MaxIconUploadBytes}
 
-				if !errors.As(err, &limit) {
+				if limit, ok := errors.AsType[*TooLargeError](err); !ok {
 					t.Errorf("AddIcon(%q) error = %v, want a TooLargeError", test.icon, err)
 				} else if diff := cmp.Diff(want, *limit); diff != "" {
 					t.Errorf("AddIcon(%q) limit mismatch (-want +got):\n%s", test.icon, diff)
@@ -775,9 +771,7 @@ func TestIconLibraryHoldsAtMost2000Icons(t *testing.T) {
 		t.Errorf("AddIcon(one-too-many) = %+v, created %t; want no icon", icon, created)
 	}
 
-	var invalid *ValidationError
-
-	if !errors.As(err, &invalid) {
+	if invalid, ok := errors.AsType[*ValidationError](err); !ok {
 		t.Errorf("AddIcon(one-too-many) error = %v, want a ValidationError", err)
 	} else if want := "can have at most 2000 icons"; invalid.Reason != want {
 		t.Errorf("AddIcon(one-too-many) refused because it %q, want %q", invalid.Reason, want)
@@ -1172,15 +1166,13 @@ func TestRenameIconRefuses(t *testing.T) {
 
 			switch {
 			case test.taken != nil:
-				var taken *IconNameTakenError
-				if !errors.As(err, &taken) {
+				if taken, ok := errors.AsType[*IconNameTakenError](err); !ok {
 					t.Errorf("RenameIcon(%q, %q) error = %v, want an IconNameTakenError", test.from, test.to, err)
 				} else if diff := cmp.Diff(*test.taken, *taken); diff != "" {
 					t.Errorf("RenameIcon(%q, %q) IconNameTakenError mismatch (-want +got):\n%s", test.from, test.to, diff)
 				}
 			case test.invalidField != "":
-				var invalid *ValidationError
-				if !errors.As(err, &invalid) {
+				if invalid, ok := errors.AsType[*ValidationError](err); !ok {
 					t.Errorf("RenameIcon(%q, %q) error = %v, want a ValidationError", test.from, test.to, err)
 				} else if invalid.Field != test.invalidField {
 					t.Errorf("RenameIcon(%q, %q) ValidationError field = %q, want %q", test.from, test.to, invalid.Field, test.invalidField)

@@ -257,8 +257,7 @@ func runVMAction(req vmRequest, a *vmAction) ([]byte, error) {
 
 		status := http.StatusInternalServerError
 
-		var werr *weberror.WebError
-		if errors.As(err, &werr) {
+		if werr, ok := errors.AsType[*weberror.WebError](err); ok {
 			status = werr.Status
 		}
 
@@ -608,11 +607,7 @@ func runVMActions(ctx context.Context, run *job.Run, req vmRequest, action *vmAc
 	)
 
 	for range min(bulkVMWorkers, len(names)) {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for name := range queue {
 				one := req
 				one.name = name
@@ -634,7 +629,7 @@ func runVMActions(ctx context.Context, run *job.Run, req vmRequest, action *vmAc
 					run.ItemSucceeded(name, json.RawMessage(body))
 				}
 			}
-		}()
+		})
 	}
 
 dispatch:

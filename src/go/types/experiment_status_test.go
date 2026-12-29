@@ -477,15 +477,11 @@ func TestExperimentUpdateAppStatusConcurrentWriters(t *testing.T) { //nolint:par
 	for i := range writers {
 		stale := experimentStored(t)
 
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			errs[i] = stale.UpdateAppStatus(fmt.Sprintf("app%d", i), func(status map[string]any) {
 				status["writer"] = i
 			})
-		}()
+		})
 	}
 
 	wg.Wait()

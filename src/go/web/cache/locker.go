@@ -135,11 +135,7 @@ func keepLocked(key string, status Status, timeout time.Duration) func() {
 		wg   sync.WaitGroup
 	)
 
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		ticker := time.NewTicker(timeout / renewalsPerTimeout)
 		defer ticker.Stop()
 
@@ -153,7 +149,7 @@ func keepLocked(key string, status Status, timeout time.Duration) func() {
 				}
 			}
 		}
-	}()
+	})
 
 	return func() {
 		once.Do(func() { close(done) })

@@ -355,6 +355,13 @@ linters:
         - prometheus.ExponentialBuckets.*
         - prometheus.LinearBuckets
 
+    modernize:
+      # embedlit sets the fields of an embedded struct by their promoted names
+      # (Go 1.27). exhaustruct then reports the embedded struct as a missing
+      # field.
+      disable:
+        - embedlit
+
     nakedret:
       # Make an issue if func has more lines of code than this setting, and it has naked returns.
       # Default: 30

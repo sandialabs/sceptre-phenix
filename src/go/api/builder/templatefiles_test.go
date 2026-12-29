@@ -412,8 +412,7 @@ func TestServerIconsBelongToNoUser(t *testing.T) {
 	// Its name is refused to an upload in words that name the server.
 	_, _, err := h.service.AddIcon(ctx, "phenix", "FRESH", iconPixel(t, 3))
 
-	var taken *IconNameTakenError
-	if !errors.As(err, &taken) {
+	if taken, ok := errors.AsType[*IconNameTakenError](err); !ok {
 		t.Errorf("AddIcon(FRESH) over the server's icon = %v, want an IconNameTakenError", err)
 	} else if diff := cmp.Diff(
 		`icon name "FRESH" belongs to an icon the server added from its template files. Choose another name`,

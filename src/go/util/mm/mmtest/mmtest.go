@@ -280,11 +280,7 @@ func start() error {
 	current.listener = listener
 	current.mu.Unlock()
 
-	current.serving.Add(1)
-
-	go func() {
-		defer current.serving.Done()
-
+	current.serving.Go(func() {
 		for {
 			conn, err := listener.Accept()
 			if err != nil {
@@ -314,7 +310,7 @@ func start() error {
 				current.mu.Unlock()
 			}()
 		}
-	}()
+	})
 
 	return nil
 }

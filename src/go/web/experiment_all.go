@@ -104,11 +104,7 @@ func eachItemAtOnce(ctx context.Context, run *job.Run, names []string, do func(n
 	var calls sync.WaitGroup
 
 	for _, name := range names {
-		calls.Add(1)
-
-		go func() {
-			defer calls.Done()
-
+		calls.Go(func() {
 			defer func() {
 				if p := recover(); p != nil {
 					plog.Error(plog.TypeSystem, "job item panicked", "exp", name, "job", run.ID(), "panic", p)
@@ -118,7 +114,7 @@ func eachItemAtOnce(ctx context.Context, run *job.Run, names []string, do func(n
 
 			run.ItemStarted(name)
 			do(name)
-		}()
+		})
 	}
 
 	calls.Wait()

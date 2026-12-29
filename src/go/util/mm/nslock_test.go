@@ -97,11 +97,7 @@ func TestKeyedMutexConcurrent(t *testing.T) {
 	}
 
 	for g := range goroutines {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for r := range rounds {
 				key := keys[(g+r)%len(keys)]
 				unlock := k.lock(key)
@@ -115,7 +111,7 @@ func TestKeyedMutexConcurrent(t *testing.T) {
 				holders[key].Add(-1)
 				unlock()
 			}
-		}()
+		})
 	}
 
 	wg.Wait()
@@ -257,15 +253,11 @@ func TestRedeployVMSequencesDoNotInterleave(t *testing.T) { //nolint:paralleltes
 	})
 
 	for _, vm := range vms {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			if err := (Minimega{}).RedeployVM(NS("exp"), VMName(vm), CPU(2)); err != nil {
 				t.Errorf("RedeployVM(%s) error = %v", vm, err)
 			}
-		}()
+		})
 	}
 
 	polltest.Until(t, "every launch waits for the VM config lock", func() bool { return vmConfigLocks.refs("exp") == len(vms)+1 })

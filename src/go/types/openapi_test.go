@@ -122,9 +122,7 @@ func TestConfigSchemaDocumented(t *testing.T) {
 func missingJSONFields(schema *openapi3.Schema, model reflect.Type) []string {
 	var missing []string
 
-	for index := range model.NumField() {
-		field := model.Field(index)
-
+	for field := range model.Fields() {
 		jsonName, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if jsonName == "" {
 			jsonName = field.Name

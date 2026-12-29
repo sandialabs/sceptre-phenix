@@ -44,13 +44,9 @@ func TestGroupMergesCallsBeforeSeal(t *testing.T) {
 	})
 
 	for i := range callers {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			results[i] = value(group.Do(context.Background(), "k", fn))
-		}()
+		})
 	}
 
 	// Whichever caller arrives first runs fn; the rest wait for its result.
@@ -426,16 +422,12 @@ func TestGroupKeepsKeysApart(t *testing.T) {
 		got[k] = make([]string, callersPerKey)
 
 		for c := range callersPerKey {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				key := fmt.Sprintf("k%d", k)
 				got[k][c] = value(group.Do(context.Background(), key, func(context.Context, func()) (string, error) {
 					return key, nil
 				}))
-			}()
+			})
 		}
 	}
 

@@ -90,8 +90,7 @@ func DeleteWorkflow(w http.ResponseWriter, r *http.Request) error {
 		deleted.Extra = append(deleted.Extra, "phenix.workflow.stopped", true)
 	}
 
-	var refused *deleteNotAllowedError
-	if errors.As(err, &refused) {
+	if refused, ok := errors.AsType[*deleteNotAllowedError](err); ok {
 		deleted.Experiment, deleted.Config = refused.experiment, refused.config
 		audit.Denied(r, audit.WorkflowDelete, denied, deleted)
 

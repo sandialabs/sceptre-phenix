@@ -166,11 +166,7 @@ func TestExecC2CommandSerializesFilterPerNamespace(t *testing.T) { //nolint:para
 	})
 
 	for i := range callers {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			vm := []string{"vm1", "vm2"}[i%2]
 
 			_, err := (Minimega{}).ExecC2Command(
@@ -179,7 +175,7 @@ func TestExecC2CommandSerializesFilterPerNamespace(t *testing.T) { //nolint:para
 			if err != nil {
 				t.Errorf("ExecC2Command(%s) error = %v", vm, err)
 			}
-		}()
+		})
 	}
 
 	// One caller's command is posted and held; the others wait for the

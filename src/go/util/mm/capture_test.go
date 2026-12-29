@@ -210,7 +210,7 @@ func TestStartVMCapture(t *testing.T) { //nolint:paralleltest // shares the fake
 				answer = unsupportedAnswer
 			}
 
-			useMinimegaVersion(t, answered(answer), true)
+			useMinimegaVersion(t, new(answer), true)
 
 			err := StartVMCapture(append([]Option{NS("exp"), VMName("a"), CaptureInterface(1), CaptureFile(tc.file)},
 				tc.opts...)...)

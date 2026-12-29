@@ -162,14 +162,10 @@ func TestOpenAPIParsedOnce(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for i := range callers {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			schema, err := GetVersionedValidatorForKind("Topology", "v1")
 			got[i] = call{schema: schema, err: err}
-		}()
+		})
 	}
 
 	wg.Wait()

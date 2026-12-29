@@ -1958,16 +1958,12 @@ func handleDelayedVMs(
 	}
 
 	if len(c2s) > 0 {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			// at most one error per C2-delayed VM, so errChan has room for them
 			for _, err := range waitForC2(ctx, ns, c2s, c2Check, started, owns) {
 				errChan <- err
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

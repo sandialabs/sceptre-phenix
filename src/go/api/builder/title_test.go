@@ -70,8 +70,7 @@ func TestDocumentNameRulesAgreeWithDraftTitles(t *testing.T) {
 				Document: namedDocument(t, tt.docName), Summary: "",
 			})
 
-			var invalid *builder.ValidationError
-			if !errors.As(err, &invalid) {
+			if _, ok := errors.AsType[*builder.ValidationError](err); !ok {
 				t.Errorf("CreateDraft(%.20q) = %s, want a *builder.ValidationError", tt.docName, fmtErr(err))
 			}
 		})

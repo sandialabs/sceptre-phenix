@@ -128,11 +128,7 @@ type C2ParallelCommand struct {
 // ScheduleC2ParallelCommand runs cmd in the background. When an expected func
 // asks for a retry, cmd runs again after the delay, without its slot meanwhile.
 func ScheduleC2ParallelCommand(ctx context.Context, cmd *C2ParallelCommand) {
-	cmd.Wait.Add(1)
-
-	go func() {
-		defer cmd.Wait.Done()
-
+	cmd.Wait.Go(func() {
 		delay, retry := cmd.run(ctx)
 		if !retry {
 			return
@@ -143,7 +139,7 @@ func ScheduleC2ParallelCommand(ctx context.Context, cmd *C2ParallelCommand) {
 		}
 
 		ScheduleC2ParallelCommand(ctx, cmd)
-	}()
+	})
 }
 
 // run runs cmd once in a limiter slot. It returns the delay and true when an
@@ -222,9 +218,7 @@ func (cmd *C2ParallelCommand) check(
 		return 0, false, true
 	}
 
-	var retry C2RetryError
-
-	if errors.As(err, &retry) {
+	if retry, ok := errors.AsType[C2RetryError](err); ok {
 		return retry.Delay, true, false
 	}
 

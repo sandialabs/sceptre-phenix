@@ -274,11 +274,7 @@ func pollLaunch(ctx context.Context, ns string, vms []string, rep *progressRepor
 		wg           sync.WaitGroup
 	)
 
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 
@@ -300,7 +296,7 @@ func pollLaunch(ctx context.Context, ns string, vms []string, rep *progressRepor
 
 			rep.count(PhaseLaunchVMs, launched)
 		}
-	}()
+	})
 
 	return func() {
 		cancel()

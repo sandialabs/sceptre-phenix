@@ -36,8 +36,6 @@ type diskVM struct {
 	external         bool
 }
 
-func boolPtr(b bool) *bool { return &b }
-
 // diskSpec is an experiment spec of the VMs, deployed in mode with the schedules, with the defaults Init sets.
 func diskSpec(mode string, schedules map[string]string, vms ...diskVM) ifaces.ExperimentSpec {
 	exp := types.NewExperiment(store.ConfigMetadata{Name: "exp"})
@@ -60,7 +58,7 @@ func diskSpec(mode string, schedules map[string]string, vms ...diskVM) ifaces.Ex
 		}
 
 		if vm.external {
-			node.ExternalF = boolPtr(true)
+			node.ExternalF = new(true)
 		}
 
 		nodes = append(nodes, node)
@@ -116,7 +114,7 @@ func diskTexts(warnings []error, problems []DiskProblem) ([]string, []string) {
 func TestCheckDisksClassifies(t *testing.T) {
 	t.Parallel()
 
-	off := boolPtr(false)
+	off := new(false)
 	unknown := errors.New("minimega is busy")
 
 	tests := []struct {
@@ -242,7 +240,7 @@ func TestCheckDisksClassifies(t *testing.T) {
 			vms: func(string, string) []diskVM {
 				return []diskVM{
 					{name: "ext", drives: []string{"gone.qc2"}, external: true},
-					{name: "off", drives: []string{"gone.qc2"}, noBoot: boolPtr(true)},
+					{name: "off", drives: []string{"gone.qc2"}, noBoot: new(true)},
 				}
 			},
 		},
@@ -490,7 +488,7 @@ func TestCheckDisksBootingBeforeApps(t *testing.T) {
 	t.Parallel()
 
 	images := t.TempDir()
-	on := boolPtr(true)
+	on := new(true)
 	spec := diskSpec("", nil,
 		diskVM{name: "a", drives: []string{"a.qc2"}, noBoot: on}, diskVM{name: "b", drives: []string{"b.qc2"}, noBoot: on})
 
@@ -668,8 +666,7 @@ func TestCheckOutcome(t *testing.T) {
 				t.Errorf("error = %v, want broken disks %t", err, tc.wantBroken)
 			}
 
-			var bde *BrokenDisksError
-			if errors.As(err, &bde) {
+			if bde, ok := errors.AsType[*BrokenDisksError](err); ok {
 				if diff := cmp.Diff(tc.problems, bde.Problems, cmpopts.IgnoreUnexported(DiskProblem{})); diff != "" {
 					t.Errorf("BrokenDisksError problems mismatch (-want +got):\n%s", diff)
 				}
@@ -777,7 +774,7 @@ func TestCheckDisksProperties(t *testing.T) {
 				vm.drives[j] = drive + ".img"
 			}
 
-			vm.noBoot = boolPtr(rapid.Bool().Draw(rt, "do not boot"))
+			vm.noBoot = new(rapid.Bool().Draw(rt, "do not boot"))
 			if broken && !*vm.noBoot {
 				want = append(want, vm.name)
 			}
@@ -915,8 +912,7 @@ func TestCheckDisksWithOptions(t *testing.T) {
 				gotWarnings = append(gotWarnings, strings.TrimPrefix(strings.SplitN(w.Error(), ":", 2)[0], "VM "))
 			}
 
-			var bde *BrokenDisksError
-			if errors.As(err, &bde) {
+			if bde, ok := errors.AsType[*BrokenDisksError](err); ok {
 				for _, p := range bde.Problems {
 					gotProblems = append(gotProblems, p.VM)
 				}
@@ -948,7 +944,7 @@ func TestBootingVMs(t *testing.T) {
 		{
 			name: "VMs not marked do not boot",
 			spec: diskSpec("", nil,
-				diskVM{name: "unset"}, diskVM{name: "boots", noBoot: boolPtr(false)}, diskVM{name: "off", noBoot: boolPtr(true)}),
+				diskVM{name: "unset"}, diskVM{name: "boots", noBoot: new(false)}, diskVM{name: "off", noBoot: new(true)}),
 			want: map[string]bool{"unset": true, "boots": true},
 		},
 	}
@@ -969,7 +965,7 @@ func TestBootingVMs(t *testing.T) {
 func TestCollectDisks(t *testing.T) {
 	t.Parallel()
 
-	off := boolPtr(false)
+	off := new(false)
 	spec := diskSpec("", nil,
 		diskVM{name: "a", drives: []string{"base.qc2", "", "tools.ISO"}, cdrom: "install.iso"},
 		diskVM{name: "b", drives: []string{"/abs/../shared.qc2"}, cdrom: "tools.ISO", snapshot: off},
@@ -1055,8 +1051,8 @@ func TestDiskcheckWords(t *testing.T) {
 		}{
 			{b: nil, unset: true, want: true},
 			{b: nil, unset: false, want: false},
-			{b: boolPtr(true), unset: false, want: true},
-			{b: boolPtr(false), unset: true, want: false},
+			{b: new(true), unset: false, want: true},
+			{b: new(false), unset: true, want: false},
 		} {
 			if got := derefBool(tc.b, tc.unset); got != tc.want {
 				t.Errorf("derefBool(%v, %t) = %t, want %t", tc.b, tc.unset, got, tc.want)

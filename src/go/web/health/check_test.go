@@ -171,13 +171,9 @@ func TestEvaluateRunsOnceForConcurrentRequests(t *testing.T) {
 	statuses := make(chan Status, 50)
 
 	for range cap(statuses) {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			statuses <- r.Evaluate(t.Context()).Status
-		}()
+		})
 	}
 
 	polltest.Until(t, "the check runs", func() bool { return runs.Load() > 0 })

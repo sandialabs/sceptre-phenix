@@ -878,8 +878,8 @@ func TestDocumentIconNames(t *testing.T) {
 	}
 	document.Templates = []builder.Template{{Name: "plc", Device: builder.TemplateDevice{Icon: "c-icon"}}}
 	document.Layers = []builder.Layer{
-		{ID: layerID(1), Label: "Control", Icon: "d-icon"},
-		{ID: layerID(2), Label: "Operations", IconKey: "server"},
+		{ID: new(1), Label: "Control", Icon: "d-icon"},
+		{ID: new(2), Label: "Operations", IconKey: "server"},
 	}
 
 	if got, want := document.IconNames(), []string{"a-icon", "b-icon", "c-icon", "d-icon"}; !slices.Equal(got, want) {
