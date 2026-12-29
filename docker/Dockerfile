@@ -80,7 +80,7 @@ RUN /tmp/build-webshark.sh /webshark /opt/webshark
 
 
 # ** appsbuilder **
-FROM docker.io/library/golang:1.24.13 AS appsbuilder
+FROM docker.io/library/golang:1.27.5 AS appsbuilder
 
 ARG INSTALL_CERTS=
 COPY docker/install-certs.sh /tmp/install-certs.sh
@@ -108,7 +108,7 @@ RUN CGO_ENABLED=0 GOOS=linux go install -trimpath ./...
 
 
 # ** gobuilder **
-FROM docker.io/library/golang:1.24.13 AS gobuilder
+FROM docker.io/library/golang:1.27.5 AS gobuilder
 
 RUN apt-get update \
   && apt-get install -y protobuf-compiler xz-utils

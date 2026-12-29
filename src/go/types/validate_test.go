@@ -9,6 +9,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"gopkg.in/yaml.v3"
 
 	"phenix/store"
 	"phenix/types"
@@ -212,6 +213,149 @@ func TestValidateConfigSpecErrorChain(t *testing.T) {
 
 	if err := checkSchemaError(types.ValidateConfigSpec(cfg), []string{"apps", "0", "name"}, "required"); err != nil {
 		t.Errorf("ValidateConfigSpec(Scenario without an app name): %v", err)
+	}
+}
+
+// mapKeyDocs are YAML documents by name that are valid but for %s, a place for
+// a map key.
+func mapKeyDocs() map[string]string {
+	return map[string]string{
+		"Scenario": "apiVersion: phenix.sandia.gov/v2\nkind: Scenario\nmetadata:\n  name: s\n" +
+			"spec:\n  apps:\n  - name: ntp\n    metadata:\n      %s: x\n",
+		"Topology": "apiVersion: phenix.sandia.gov/v1\nkind: Topology\nmetadata:\n  name: t\n" +
+			"spec:\n  nodes:\n  - type: VirtualMachine\n    general:\n      hostname: host-00\n" +
+			"    annotations:\n      site:\n        %s: rack\n" +
+			"    hardware:\n      os_type: linux\n      drives:\n      - image: ubuntu.qc2\n",
+		"Workflow": "apiVersion: phenix.sandia.gov/v0\nkind: Workflow\nspec:\n  vlans:\n    %s: 101\n",
+	}
+}
+
+// mapKeys are YAML map keys that are not text.
+func mapKeys() []string {
+	return []string{"1", "0644", "2026-01-01", "true"}
+}
+
+// checkMapKeyError returns an error unless err is a validation failure for a
+// map key that is not text, and its text ends with path, the path of the map.
+func checkMapKeyError(err error, path string) error {
+	if err == nil {
+		return fmt.Errorf("error = nil, want %w", store.ErrMapKey)
+	}
+
+	if !errors.Is(err, types.ErrValidationFailed) || !errors.Is(err, store.ErrMapKey) {
+		return fmt.Errorf("error = %w, want %w that wraps %w", err, types.ErrValidationFailed, store.ErrMapKey)
+	}
+
+	if !strings.HasSuffix(err.Error(), " in "+path) {
+		return fmt.Errorf("error = %w, want it to end with the path %s", err, path)
+	}
+
+	return nil
+}
+
+// TestValidateSchemaRefusesMapKeys checks that a document with a map key that
+// is not text is invalid, also when encoding/json writes the key as text.
+func TestValidateSchemaRefusesMapKeys(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		kind, ver string
+		whole     bool // the schema is that of the whole document, not of its spec
+		wantPath  string
+	}{
+		{kind: "Scenario", ver: "v2", whole: false, wantPath: "apps[0].metadata"},
+		{kind: "Topology", ver: "v1", whole: false, wantPath: "nodes[0].annotations.site"},
+		{kind: "Workflow", ver: "v0", whole: true, wantPath: "spec.vlans"},
+	} {
+		validate := func(t *testing.T, key string) error {
+			t.Helper()
+
+			var doc map[string]any
+			if err := yaml.Unmarshal(fmt.Appendf(nil, mapKeyDocs()[tc.kind], key), &doc); err != nil {
+				t.Fatalf("yaml.Unmarshal(%s with the key %s) error = %v", tc.kind, key, err)
+			}
+
+			if tc.whole {
+				return types.ValidateSchema(tc.kind, tc.ver, doc)
+			}
+
+			return types.ValidateSchema(tc.kind, tc.ver, doc["spec"])
+		}
+
+		t.Run(tc.kind+" text", func(t *testing.T) {
+			t.Parallel()
+
+			if err := validate(t, `"1"`); err != nil {
+				t.Errorf(`ValidateSchema(%s with the key "1") error = %v, want nil`, tc.kind, err)
+			}
+		})
+
+		for _, key := range mapKeys() {
+			t.Run(tc.kind+" "+key, func(t *testing.T) {
+				t.Parallel()
+
+				if err := checkMapKeyError(validate(t, key), tc.wantPath); err != nil {
+					t.Errorf("ValidateSchema(%s with the key %s): %v", tc.kind, key, err)
+				}
+			})
+		}
+	}
+}
+
+// TestValidateConfigRefusesMapKeys checks that ValidateConfig refuses a map key
+// that is not text in the spec and in the status, and that ValidateConfigSpec
+// gives its error, whose path starts with spec.
+func TestValidateConfigRefusesMapKeys(t *testing.T) {
+	t.Parallel()
+
+	const status = "status:\n  apps:\n    ntp:\n      %s: x\n"
+
+	for _, tc := range []struct {
+		name, doc string
+		wantPath  string
+	}{
+		{name: "Scenario spec", doc: mapKeyDocs()["Scenario"], wantPath: "spec.apps[0].metadata"},
+		{name: "Topology spec", doc: mapKeyDocs()["Topology"], wantPath: "spec.nodes[0].annotations.site"},
+		{
+			name:     "status",
+			doc:      strings.Replace(mapKeyDocs()["Scenario"], "%s", "text", 1) + status,
+			wantPath: "status.apps.ntp",
+		},
+	} {
+		decode := func(t *testing.T, key string) store.Config {
+			t.Helper()
+
+			cfg, err := store.DecodeConfigYAML(fmt.Appendf(nil, tc.doc, key))
+			if err != nil {
+				t.Fatalf("DecodeConfigYAML(%s with the key %s) error = %v", tc.name, key, err)
+			}
+
+			return *cfg
+		}
+
+		t.Run(tc.name+" text", func(t *testing.T) {
+			t.Parallel()
+
+			if err := types.ValidateConfigSpec(decode(t, `"1"`)); err != nil {
+				t.Errorf(`ValidateConfigSpec(%s with the key "1") error = %v, want nil`, tc.name, err)
+			}
+		})
+
+		for _, key := range mapKeys() {
+			t.Run(tc.name+" "+key, func(t *testing.T) {
+				t.Parallel()
+
+				cfg := decode(t, key)
+
+				if err := checkMapKeyError(types.ValidateConfig(cfg), tc.wantPath); err != nil {
+					t.Errorf("ValidateConfig(%s with the key %s): %v", tc.name, key, err)
+				}
+
+				if err := checkMapKeyError(types.ValidateConfigSpec(cfg), tc.wantPath); err != nil {
+					t.Errorf("ValidateConfigSpec(%s with the key %s): %v", tc.name, key, err)
+				}
+			})
+		}
 	}
 }
 

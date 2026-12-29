@@ -165,8 +165,13 @@ type normalizedView struct {
 
 // normalizedYAML returns the parts of c that a comparison looks at as YAML
 // with sorted keys. A JSON round trip first gives numbers and maps one form,
-// whether they came from YAML, JSON or the store.
+// whether they came from YAML, JSON or the store. A map key in the spec that is
+// not text is an error that wraps [store.ErrMapKey].
 func normalizedYAML(c *store.Config) ([]byte, error) {
+	if err := store.CheckMapKeys("spec", c.Spec); err != nil {
+		return nil, fmt.Errorf("normalizing config %s: %w", c.FullName(), err)
+	}
+
 	var view normalizedView
 
 	view.Version, view.Kind, view.Metadata.Name = c.Version, c.Kind, c.Metadata.Name

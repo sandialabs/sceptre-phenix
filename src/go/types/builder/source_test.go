@@ -552,7 +552,20 @@ func TestSourceDigestOfMapsOfAnyKeys(t *testing.T) {
 
 	config.Spec["extra"] = map[any]any{"outer": map[any]any{1: "x"}}
 
-	if got, err := builder.SourceDigest(config); err == nil {
-		t.Errorf("SourceDigest(a key that is not text) = %q, nil, want an error", got)
+	if got, err := builder.SourceDigest(config); !errors.Is(err, store.ErrMapKey) {
+		t.Errorf("SourceDigest(a key that is not text) = %q, %v, want %v", got, err, store.ErrMapKey)
+	}
+
+	config.Spec["extra"] = []any{map[any]any{1: "x"}}
+
+	if got, err := builder.SourceDigest(config); !errors.Is(err, store.ErrMapKey) {
+		t.Errorf("SourceDigest(a key that is not text, in a list) = %q, %v, want %v", got, err, store.ErrMapKey)
+	}
+
+	// The digest of a topology with a legacy diagram refuses the key too.
+	config.Metadata.Annotations = map[string]string{builder.LegacyXMLAnnotation: "<mxGraphModel/>"}
+
+	if got, err := builder.ImportDigest(config); !errors.Is(err, store.ErrMapKey) {
+		t.Errorf("ImportDigest(a key that is not text) = %q, %v, want %v", got, err, store.ErrMapKey)
 	}
 }

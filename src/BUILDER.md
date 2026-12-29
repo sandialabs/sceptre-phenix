@@ -87,7 +87,7 @@ routes, request bodies, ETag rules, and permissions are in
 - When JS compares or folds a name that Go also compares, use
   `goEqualFold`, `goToLower`, or `foldKey` (`builder/goCase.js`), not
   `toLowerCase`. The case tests (`types/builder/case_test.go`) skip on a Go
-  with another Unicode version. Run them with Go 1.24 or 1.25.
+  with another Unicode version. Run them with Go 1.27.
 - Code that places, counts, or colors nodes by layer uses
   `effectiveNodeLayer`, not `nodeLayer`.
 - Leave the Vue Flow `snapToGrid` prop unbound. It snaps each node when it

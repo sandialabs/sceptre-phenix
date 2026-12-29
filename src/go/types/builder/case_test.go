@@ -19,8 +19,8 @@ import (
 )
 
 // caseTableUnicode is the Unicode version of the Go that builds phenix (Go
-// 1.24 and 1.25). The web UI's copy of Go's case mapping is of this version.
-const caseTableUnicode = "15.0.0"
+// 1.27). The web UI's copy of Go's case mapping is of this version.
+const caseTableUnicode = "17.0.0"
 
 // frontendCaseTable is the web UI's copy of Go's case mapping (goCase.js
 // reads it). It must match [caseTableJSON].
@@ -146,7 +146,7 @@ func skipOtherUnicode(t *testing.T) {
 
 	if unicode.Version != caseTableUnicode {
 		t.Skipf("%s has Unicode %s, and the Go that builds phenix has Unicode %s: "+
-			"run this test with Go 1.24 or 1.25, as CI does", runtime.Version(), unicode.Version, caseTableUnicode)
+			"run this test with Go 1.27, as CI does", runtime.Version(), unicode.Version, caseTableUnicode)
 	}
 }
 
