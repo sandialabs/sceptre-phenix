@@ -688,8 +688,8 @@ func TestChecksReportEachOutcome(t *testing.T) { //nolint:paralleltest // replac
 
 	winPort := func(port string) string {
 		return "exp/win: powershell -NoProfile -Command 'Set-Variable ProgressPreference SilentlyContinue; " +
-			"@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue; " +
-			"Get-NetUDPEndpoint -ErrorAction SilentlyContinue) | Where-Object LocalPort -eq " + port + " | Select-Object -First 1' (uuid)"
+			"@([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners(); " +
+			"[Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveUdpListeners()) | Where-Object Port -eq " + port + " | Select-Object -First 1' (uuid)"
 	}
 
 	answers := map[string]string{

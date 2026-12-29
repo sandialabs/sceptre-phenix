@@ -165,8 +165,8 @@ func TestCheckCommands(t *testing.T) {
 	const (
 		dockerTmpl = `{{if .State.Health}}{{.State.Health.Status}}` +
 			`{{else}}{{if .State.Running}}running{{else}}{{.State.Status}}{{end}}{{end}}`
-		netPrefix = `Set-Variable ProgressPreference SilentlyContinue; @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue; ` +
-			`Get-NetUDPEndpoint -ErrorAction SilentlyContinue)`
+		netPrefix = `Set-Variable ProgressPreference SilentlyContinue; @([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners(); ` +
+			`[Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveUdpListeners())`
 	)
 
 	tests := []struct {
@@ -264,17 +264,17 @@ func TestCheckCommands(t *testing.T) {
 		{
 			name: "windows port", build: portCheckCommand, osType: "windows", value: ":22",
 			want: `powershell -NoProfile -Command '` + netPrefix +
-				` | Where-Object LocalPort -eq 22 | Select-Object -First 1'`,
+				` | Where-Object Port -eq 22 | Select-Object -First 1'`,
 		},
 		{
 			name: "windows address and port", build: portCheckCommand, osType: "windows", value: "10.0.0.1:443",
 			want: `powershell -NoProfile -Command "` + netPrefix +
-				` | Where-Object LocalAddress -eq '10.0.0.1' | Where-Object LocalPort -eq 443 | Select-Object -First 1"`,
+				` | Where-Object Address -eq '10.0.0.1' | Where-Object Port -eq 443 | Select-Object -First 1"`,
 		},
 		{
 			name: "windows address and named port", build: portCheckCommand, osType: "windows", value: "host-1:http",
 			want: `powershell -NoProfile -Command "` + netPrefix +
-				` | Where-Object LocalAddress -eq 'host-1' | Where-Object LocalPort -eq 'http' | Select-Object -First 1"`,
+				` | Where-Object Address -eq 'host-1' | Where-Object Port -eq 'http' | Select-Object -First 1"`,
 		},
 		{
 			name: "listener with a space", build: portCheckCommand, osType: "linux", value: "80 or sport = 22",
