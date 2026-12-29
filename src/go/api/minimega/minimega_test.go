@@ -1,6 +1,7 @@
 package minimega_test
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,7 +49,9 @@ func fakeMinimega(t *testing.T, handle func(miniclient.Request) []miniclient.Res
 			go func() {
 				defer func() { _ = conn.Close() }()
 
-				dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
+				// A buffered reader takes all that the client sent. Bytes that stay unread
+				// turn the close into a reset on Linux, and the client then gets no EOF.
+				dec, enc := json.NewDecoder(bufio.NewReader(conn)), json.NewEncoder(conn)
 
 				for {
 					var req miniclient.Request

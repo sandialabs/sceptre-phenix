@@ -4,6 +4,7 @@
 package mmtest
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -360,7 +361,9 @@ func stop() {
 func serve(conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 
-	dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
+	// A buffered reader takes all that the client sent. Bytes that stay unread
+	// turn the close into a reset on Linux, and the client then gets no EOF.
+	dec, enc := json.NewDecoder(bufio.NewReader(conn)), json.NewEncoder(conn)
 
 	for {
 		var req miniclient.Request
