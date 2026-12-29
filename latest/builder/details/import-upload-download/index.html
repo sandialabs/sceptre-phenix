@@ -1770,6 +1770,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#mermaid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mermaid
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3586,6 +3597,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#mermaid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mermaid
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3857,8 +3879,8 @@ same diagram, with the maker and creation time that the document names (see
 goes to <code>Import</code>, a template file to <code>Import templates</code> on the
 <code>Node Templates</code> tab (see <a href="../templates/#importing">Importing</a>), and a layer
 set file to the <code>Layers</code> tab (see <a href="#layer-set-files">Layer Set Files</a>). For an XML file, use the
-<code>Legacy Builder diagram or Topology</code> source. Builder can't convert a draw.io
-or GEXF file.</p>
+<code>Legacy Builder diagram or Topology</code> source. Builder can't convert a draw.io,
+GEXF or Mermaid file.</p>
 <h2 id="downloading">Downloading<a class="headerlink" href="#downloading" title="Permanent link">¶</a></h2>
 <p><code>Download</code> makes one file at a time. It works in every draft you can open,
 view-only drafts and published diagrams included, and the command palette
@@ -4016,6 +4038,22 @@ columns, and the dialog says why.</p>
 <p>To filter the graph, use the <code>Network</code> and <code>IP address</code> columns of the
 edges, or the <code>VLANs (text)</code> column of the nodes, which holds a device's
 VLANs with <code>|</code> between them, such as <code>INTERNET|DMZ|CORP</code> for edge-rtr.</p>
+<h3 id="mermaid">Mermaid<a class="headerlink" href="#mermaid" title="Permanent link">¶</a></h3>
+<p><code>Mermaid</code> saves the diagram as a <a href="https://mermaid.js.org/">Mermaid</a>
+flowchart, which is text. To show it on a Markdown page, for example on
+GitHub or GitLab, paste the file into a <code>mermaid</code> code block. In the
+flowchart:</p>
+<ul>
+<li>Devices are boxes, switches are hexagons, and groups are subgraphs.</li>
+<li>A connection is labeled with the interface and the network, such as
+  "eth0: CORP", or with its own label in place of the network. It is dotted
+  unless its line style is solid.</li>
+<li>Mermaid places the nodes itself. Positions, colors, icons, notes, shapes
+  and lines aren't in the file.</li>
+</ul>
+<p>With its default limits, Mermaid 11 refuses a diagram of more than 500
+connections or 50,000 characters. Builder saves the file anyway, and the
+dialog says so.</p>
 <h2 id="moving-a-diagram-with-a-builder-package">Moving a Diagram With a Builder Package<a class="headerlink" href="#moving-a-diagram-with-a-builder-package" title="Permanent link">¶</a></h2>
 <p>The server serves the JSON Schema of the package format at
 <code>/api/v1/schemas/builder/package/v1</code>.</p>

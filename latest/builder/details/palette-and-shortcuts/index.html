@@ -1430,6 +1430,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#finding-devices-by-label" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finding Devices by Label
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3203,6 +3214,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#finding-devices-by-label" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finding Devices by Label
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3312,7 +3334,8 @@ doesn't apply says why, for example
   <kbd>Backspace</kbd> to go back a step.</li>
 <li>Without a prefix, the palette also shows up to three matching templates,
   collections and icons.</li>
-<li>On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection.</li>
+<li>On a node, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds it to the selection, or
+  removes it. On a label, it adds the label's devices. The palette stays open.</li>
 </ul>
 <p>Some useful commands:</p>
 <table>
@@ -3353,6 +3376,11 @@ doesn't apply says why, for example
 <td><code>Select devices using image</code></td>
 <td>Selection</td>
 <td>Selects each device with a drive of a disk image.</td>
+</tr>
+<tr>
+<td><code>Select devices with label</code></td>
+<td>Selection</td>
+<td>Selects each device with a label (see <a href="#finding-devices-by-label">Finding Devices by Label</a>).</td>
 </tr>
 <tr>
 <td><code>Assign addresses</code></td>
@@ -3411,6 +3439,9 @@ alias), annotation, label, description and image. When a field matches and
 the name doesn't, the second line shows it, for example
 <code>eth0 IP address 10.10.30.20</code> or <code>label role=historian</code>.</p>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../images/builder/command-palette-search.png" data-desc-position="bottom"><img alt="The command palette with @10.10.20: seven nodes, each with the matched address underlined on its second line." src="../../../images/builder/command-palette-search.png" width="592"></a></p>
+<p>Selected nodes have a checkmark. When two or more nodes match, the line above
+them, for example <code>Select all 7 matches</code>, selects every one, even when the
+list shows only the first 50.</p>
 <p>To find the historian by name:</p>
 <ol>
 <li>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).</li>
@@ -3425,6 +3456,11 @@ up, the zoom stays the same, and the canvas only moves the node into view.
 <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>
 (<kbd>⇧</kbd>+<kbd>⌘</kbd>+<kbd>O</kbd> on macOS) opens the palette at
 <code>Go to node</code>, which lists all nodes.</p>
+<h3 id="finding-devices-by-label">Finding Devices by Label<a class="headerlink" href="#finding-devices-by-label" title="Permanent link">¶</a></h3>
+<p>Type <code>l:</code> to list the labels of your devices, for example <code>role=plc</code>, with
+the number of devices that have each one. When a key has several values, the
+key is also listed alone, for any value. Press <kbd>Enter</kbd> on a label to
+select its devices.</p>
 <h2 id="keyboard-shortcuts">Keyboard Shortcuts<a class="headerlink" href="#keyboard-shortcuts" title="Permanent link">¶</a></h2>
 <p>The default shortcuts are in the
 <a href="../../reference/#keyboard-shortcuts">Reference</a>. In the shortcuts sheet, type
