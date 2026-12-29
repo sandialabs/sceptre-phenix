@@ -69,7 +69,7 @@ func (p *passwordReader) read(prompt string, confirm bool) (string, error) {
 	}
 
 	f, ok := p.in.(*os.File)
-	if !ok || !term.IsTerminal(int(f.Fd())) { //nolint:gosec // G115 file descriptors fit in an int
+	if !ok || !term.IsTerminal(int(f.Fd())) {
 		return "", errNoPasswordInput
 	}
 
@@ -94,7 +94,7 @@ func (p *passwordReader) read(prompt string, confirm bool) (string, error) {
 func (p *passwordReader) readTerminal(f *os.File, prompt string) (string, error) {
 	fmt.Fprint(p.prompt, prompt)
 
-	b, err := term.ReadPassword(int(f.Fd())) //nolint:gosec // G115 file descriptors fit in an int
+	b, err := term.ReadPassword(int(f.Fd()))
 
 	fmt.Fprintln(p.prompt)
 

@@ -363,7 +363,7 @@ func sharkSource(ctx context.Context, g capability.Grant) (*livecapture.Tap, *os
 		t.Local = local
 	}
 
-	f, err := os.Open(t.Local) //nolint:gosec // G703 the grant's file, checked by experiment.LocalFile
+	f, err := os.Open(t.Local)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %s", errSharkCaptureNotFound, t.File)
 	}

@@ -66,4 +66,6 @@ RUN /tmp/install-certs.sh && rm /tmp/install-certs.sh
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
   NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 
+# devcontainer.json names this user, so a numeric ID is not necessary
+# hadolint ignore=DL3066
 USER ubuntu

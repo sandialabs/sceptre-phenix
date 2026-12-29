@@ -279,7 +279,7 @@ func stageStartupC2Script(src, relPath string) error {
 		return fmt.Errorf("reading startup script: %w", err)
 	}
 
-	if err := os.WriteFile(dst, content, 0o600); err != nil {
+	if err := os.WriteFile(dst, content, 0o600); err != nil { //nolint:gosec // G703 a script name phenix made
 		return fmt.Errorf("writing startup C2 script: %w", err)
 	}
 

@@ -52,7 +52,7 @@ func cloneFile(ctx context.Context, src, dst string, progress func(n int64)) err
 
 	tmp := filepath.Join(filepath.Dir(dst), "."+filepath.Base(dst)+".partial-"+hex.EncodeToString(suffix))
 
-	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm()) //nolint:gosec // G703 a sibling of dst
+	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
 	if err != nil {
 		return fmt.Errorf("cloning %s: %w", src, err)
 	}
@@ -173,7 +173,7 @@ func RemoveStalePartials(dir string, before time.Time) (int, error) {
 			return nil //nolint:nilerr // a file gone or in use is not stale
 		}
 
-		if err := os.Remove(p); err != nil {
+		if err := os.Remove(p); err != nil { //nolint:gosec // G122 only a stale partial clone
 			return err //nolint:wrapcheck // wrapped below
 		}
 

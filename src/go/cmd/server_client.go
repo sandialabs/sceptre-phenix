@@ -45,7 +45,7 @@ func (c *serverClient) open(ctx context.Context, method, path string, query url.
 
 	plog.Debug(plog.TypeSystem, "phenix server request", "method", req.Method, "url", req.URL.String())
 
-	resp, err := c.http.Do(req) //nolint:gosec // G704 the phenix server the user configured
+	resp, err := c.http.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, endedRequestError(req, err)

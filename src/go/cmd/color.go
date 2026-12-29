@@ -74,7 +74,7 @@ func colorFlagInArgs(args []string) (string, bool) {
 // printCommandError writes err as cobra does, after "Error:" in red. It reads
 // --color from args, because cobra does not parse the flags of an unknown command.
 func printCommandError(w io.Writer, args []string, err error) {
-	_, _ = fmt.Fprintln(w, startupPalette(w, args).Red("Error:"), err.Error()) //nolint:gosec // G705 prints to the terminal
+	_, _ = fmt.Fprintln(w, startupPalette(w, args).Red("Error:"), err.Error())
 }
 
 // configWarningf writes a warning about the config files to w, which phenix
@@ -83,5 +83,5 @@ func printCommandError(w io.Writer, args []string, err error) {
 func configWarningf(w io.Writer, args []string, format string, a ...any) {
 	label := startupPalette(w, args).Yellow("warning:")
 
-	_, _ = fmt.Fprintf(w, "phenix: %s %s\n", label, fmt.Sprintf(format, a...)) //nolint:gosec // G705 prints to the terminal
+	_, _ = fmt.Fprintf(w, "phenix: %s %s\n", label, fmt.Sprintf(format, a...))
 }

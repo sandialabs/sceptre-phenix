@@ -61,7 +61,7 @@ func GetSchemaSpec(w http.ResponseWriter, r *http.Request) error {
 		return weberror.NewWebError(nil, "unknown version %s", ver)
 	}
 
-	err = yaml.Unmarshal(schemaText, &spec)
+	err = yaml.Unmarshal(schemaText, &spec) //nolint:gosec // G709 an embedded schema
 	if err != nil {
 		err := weberror.NewWebError(err, "unable to process %s spec", ver)
 

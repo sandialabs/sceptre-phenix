@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/gorilla/mux"
@@ -764,7 +765,7 @@ func socketRoutes() []route {
 	}
 
 	// for phenix experiment scorch
-	return append(routes, scorchSocketRoutes()...)
+	return slices.Concat(routes, scorchSocketRoutes())
 }
 
 // scorchSocketRoutes are the SCORCH routes the Unix socket serves as well.

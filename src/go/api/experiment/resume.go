@@ -345,7 +345,7 @@ func ResumeStart(ctx context.Context, name string, errChan chan error) (bool, er
 		"exp", name, "delayed_vms", len(plan.delays)+len(plan.c2s), "post_start", plan.postStart,
 	)
 
-	go finishStart(ctx, exp, false, steps, errChan, nil)
+	go finishStart(ctx, exp, false, steps, errChan, nil) //nolint:gosec // G118 outlives the caller
 
 	return true, nil
 }

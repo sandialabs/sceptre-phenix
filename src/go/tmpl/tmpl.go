@@ -131,13 +131,13 @@ func CreateFileFromTemplate(name string, data any, filename string) error {
 	}
 
 	if err == nil {
-		if rerr := os.Rename(f.Name(), filename); rerr != nil { //nolint:gosec // G703 the temporary file it created
+		if rerr := os.Rename(f.Name(), filename); rerr != nil {
 			err = fmt.Errorf("replacing template file: %w", rerr)
 		}
 	}
 
 	if err != nil {
-		_ = os.Remove(f.Name()) //nolint:gosec // G703 the temporary file it created
+		_ = os.Remove(f.Name())
 
 		return err
 	}

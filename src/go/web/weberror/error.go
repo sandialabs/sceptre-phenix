@@ -123,7 +123,7 @@ func Error(w http.ResponseWriter, message string, status int) {
 
 // UpgradeError answers a failed websocket handshake as the JSON Error body; it is a gorilla Upgrader's Error.
 func UpgradeError(w http.ResponseWriter, _ *http.Request, status int, reason error) {
-	w.Header().Set("Sec-Websocket-Version", "13")
+	w.Header().Set("Sec-WebSocket-Version", "13")
 	Error(w, reason.Error(), status)
 }
 

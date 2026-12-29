@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 
@@ -359,7 +360,7 @@ func TestDoctorRedactProperties(t *testing.T) {
 			t.Fatalf("redact(password %q) = %q, want %s", password, got, redacted)
 		}
 
-		keptText := strings.Join(rapid.SliceOfN(rapid.SampledFrom(append(kept, "::1", "::", "admin@foo.com")), 1, 6).
+		keptText := strings.Join(rapid.SliceOfN(rapid.SampledFrom(slices.Concat(kept, []string{"::1", "::", "admin@foo.com"})), 1, 6).
 			Draw(t, "kept"), rapid.SampledFrom([]string{" ", ", ", " / ", "="}).Draw(t, "keptSep"))
 		if got := r.redact(keptText); got != keptText {
 			t.Fatalf("redact(%q) = %q, want the defaults kept", keptText, got)

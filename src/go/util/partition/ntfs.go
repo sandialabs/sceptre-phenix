@@ -200,12 +200,12 @@ func ntfsGeometry(boot []byte, size int64) (ntfsGeo, error) {
 	}
 
 	geo.cluster = bps * spc
-	if spc == 0 || bits.OnesCount64(uint64(spc)) != 1 || geo.cluster > ntfsClusterMax {
+	if spc == 0 || bits.OnesCount64(uint64(spc)) != 1 || geo.cluster > ntfsClusterMax { //nolint:gosec // G115 not negative
 		return geo, fmt.Errorf("%w: %d sectors per cluster", errNTFS, spc)
 	}
 
 	// a negative value is the record size as a power of two
-	switch v := int64(int8(boot[ntfsRecordSizeAt])); {
+	switch v := int64(int8(boot[ntfsRecordSizeAt])); { //nolint:gosec // G115 a signed byte
 	case v > 0:
 		geo.record = v * geo.cluster
 	case v < 0 && v >= -ntfsRecordLog2Max:
@@ -380,8 +380,8 @@ func (g ntfsGeo) firstRun(rec []byte, size int64) (int64, int64, error) {
 // leUint is the little-endian unsigned number in b, of at most 8 bytes.
 func leUint(b []byte) uint64 {
 	var v uint64
-	for i := len(b) - 1; i >= 0; i-- {
-		v = v<<byteBits | uint64(b[i])
+	for _, c := range slices.Backward(b) {
+		v = v<<byteBits | uint64(c)
 	}
 
 	return v

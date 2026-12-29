@@ -80,7 +80,7 @@ func TriggerExperimentApps(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	go func() { _ = runTriggeredApps(context.Background(), name, stage, apps, query) }()
+	go func() { _ = runTriggeredApps(context.Background(), name, stage, apps, query) }() //nolint:gosec // G118 outlives the request
 
 	audit.Success(r, audit.AppTrigger, "experiment apps triggered", triggered)
 	w.WriteHeader(http.StatusNoContent)

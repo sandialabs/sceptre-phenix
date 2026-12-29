@@ -269,7 +269,7 @@ func run(ctx context.Context, triggerSub, delayedSub <-chan any) {
 
 			// asks minimega for the VM and a screenshot, so it runs on its own
 			// rather than holding up every other client's messages
-			go publishDelayedStart(delayed, expName, vmName)
+			go publishDelayedStart(delayed, expName, vmName) //nolint:gosec // G118 no request waits for it
 		case cli := <-register:
 			if closer != nil {
 				cli.shutdown(closer.code, closer.reason)

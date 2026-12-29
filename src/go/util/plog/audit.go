@@ -3,6 +3,7 @@ package plog
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 )
 
@@ -24,7 +25,7 @@ func Audit(l slog.Level, msg string, args ...any) {
 	ctx := context.WithValue(context.Background(), auditKey{}, true)
 	attrs := []any{logAttrType, TypeAudit, auditTimestampKey, time.Now().UTC().Format(time.RFC3339Nano)}
 
-	logger.Log(ctx, l, msg, append(attrs, args...)...)
+	logger.Log(ctx, l, msg, slices.Concat(attrs, args)...)
 }
 
 // isAudit reports whether ctx is that of an Audit record.

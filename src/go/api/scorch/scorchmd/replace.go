@@ -83,7 +83,7 @@ func (d *DistributionSpec) Generate() (any, error) {
 			mean = d.Exponential.Mean
 		}
 
-		val = rand.ExpFloat64() * mean
+		val = rand.ExpFloat64() * mean //nolint:gosec // G404 sample values, not secrets
 	default:
 		minVal := d.Uniform.Minimum
 

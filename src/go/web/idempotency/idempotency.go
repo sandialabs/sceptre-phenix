@@ -159,7 +159,7 @@ func (s *Store) Wrap(next http.Handler) http.Handler {
 
 			w.Header().Set(ReplayedHeader, "true")
 			w.WriteHeader(kept.status)
-			_, _ = w.Write(kept.body) //nolint:gosec // G705 replays a response this server wrote
+			_, _ = w.Write(kept.body)
 		case mismatch:
 			weberror.Error(w, "a different request already used this Idempotency-Key", http.StatusUnprocessableEntity)
 		case inFlight:

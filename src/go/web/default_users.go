@@ -17,7 +17,7 @@ const (
 // DefaultUser is one ui.users entry, name:password:role[:resource...].
 type DefaultUser struct {
 	Name      string
-	Password  string //nolint:gosec // G117 the entry's password, which no caller logs
+	Password  string
 	Role      string
 	Resources []string
 }

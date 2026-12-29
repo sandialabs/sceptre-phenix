@@ -602,9 +602,9 @@ func TestStreamCaptureWebSocketRefusesPlainRequest(t *testing.T) {
 	w := httptest.NewRecorder()
 	streamCaptureWebSocket(w, httptest.NewRequest(http.MethodGet, "/stream", nil), nil, false)
 
-	if w.Code != http.StatusBadRequest || w.Header().Get("Sec-Websocket-Version") != "13" {
-		t.Errorf("streamCaptureWebSocket(plain GET) = %d Sec-Websocket-Version %q, want %d %q",
-			w.Code, w.Header().Get("Sec-Websocket-Version"), http.StatusBadRequest, "13")
+	if w.Code != http.StatusBadRequest || w.Header().Get("Sec-WebSocket-Version") != "13" {
+		t.Errorf("streamCaptureWebSocket(plain GET) = %d Sec-WebSocket-Version %q, want %d %q",
+			w.Code, w.Header().Get("Sec-WebSocket-Version"), http.StatusBadRequest, "13")
 	}
 }
 

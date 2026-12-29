@@ -223,7 +223,7 @@ install-dev: bin/mockgen bin/protoc-gen-go
 	# real-time linting, and what you get running `golangci-lint` directly for
 	# quick ad-hoc checks. Keep the version in sync with prek.toml/../prek.toml
 	# so editor and manual runs match prek/CI results.
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b $(GOBIN) v2.10.1
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b $(GOBIN) v2.15.0
 
 bin/mockgen:
 	$(HOSTENV) go install github.com/golang/mock/mockgen

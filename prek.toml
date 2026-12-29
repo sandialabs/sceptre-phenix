@@ -47,7 +47,7 @@ lint-late = 3
 # and reject the version tags in the workflows.
 [[repos]]
 repo = "https://github.com/zizmorcore/zizmor-pre-commit"
-rev = "v1.32.0"
+rev = "v1.33.1"
 
 [[repos.hooks]]
 id = "zizmor"
@@ -143,7 +143,7 @@ priority = "lint"
 # Spell checking
 [[repos]]
 repo = "https://github.com/codespell-project/codespell"
-rev = "v2.4.2"
+rev = "v2.4.3"
 
 [[repos.hooks]]
 id = "codespell"
@@ -164,7 +164,7 @@ priority = "lint"
 #   install the ShellCheck binary.
 [[repos]]
 repo = "https://github.com/shellcheck-py/shellcheck-py"
-rev = "v0.11.0.1"
+rev = "v0.11.0.1-1"
 
 [[repos.hooks]]
 id = "shellcheck"
@@ -177,29 +177,24 @@ priority = "lint"
 # Go: golangci-lint config verify (does not require generated files)
 [[repos]]
 repo = "https://github.com/golangci/golangci-lint"
-# NOTE: intentionally newer than the v2.10.1 pinned in src/go/prek.toml and
-# examples/go/prek.toml (which matches main's CI). `config verify`'s schema
-# validation in v2.10.1 doesn't yet recognize some linters/settings already
-# used in .golangci.yml (godoclint, embeddedstructfieldcheck, funcorder,
-# exhaustruct's allow-empty-returns), even though `golangci-lint run` itself
-# accepts them fine on that version. v2.12.2 validates cleanly.
-rev = "v2.12.2"
+# NOTE: keep in sync with the golangci-lint version pinned in src/go/prek.toml.
+rev = "v2.15.0"
 
 [[repos.hooks]]
 id = "golangci-lint-config-verify"
 entry = "golangci-lint config verify -c src/go/.golangci.yml"
-# Pinned to the 1.25 minor version band (v2.12.2 needs Go 1.25+ to build)
+# Pinned to the 1.26 minor version band (v2.15.0 needs Go 1.26+ to build)
 # rather than left unconstrained ("default"/go.mod auto-detection): see
 # src/go/prek.toml for why an unconstrained request is unsafe (can resolve
 # to a much newer Go release that golangci-lint can't be built with reliably).
-language_version = "1.25"
+language_version = "1.26"
 priority = "format"
 
 
 # Python (examples/python): Ruff linting and formatting
 [[repos]]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
-rev = "v0.16.4"
+rev = "v0.17.6"
 
 [[repos.hooks]]
 id = "ruff-format"
@@ -224,7 +219,7 @@ priority = "lint"
 # Markdown linting
 [[repos]]
 repo = "https://github.com/rvben/rumdl-pre-commit"
-rev = "v0.2.58"
+rev = "v0.3.9"
 
 [[repos.hooks]]
 id = "rumdl"      # Lint only; add args [--fix] to auto-fix
@@ -287,7 +282,7 @@ priority = "lint"
 # pre-commit hook, so it can work in CI without docker-in-docker.
 [[repos]]
 repo = "https://github.com/AleksaC/hadolint-py"
-rev = "v2.14.0"
+rev = "v2.15.1"
 
 [[repos.hooks]]
 id = "hadolint"
@@ -303,7 +298,7 @@ priority = "format"
 # YAML: yamllint
 [[repos]]
 repo = "https://github.com/adrienverge/yamllint.git"
-rev = "v1.29.0"
+rev = "v1.38.0"
 
 [[repos.hooks]]
 id = "yamllint"
@@ -317,7 +312,7 @@ priority = "lint"
 # Enforce conventional commit messages
 [[repos]]
 repo = "https://github.com/compilerla/conventional-pre-commit"
-rev = "v4.4.0"
+rev = "v4.5.0"
 
 [[repos.hooks]]
 id = "conventional-pre-commit"

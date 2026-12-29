@@ -40,7 +40,7 @@ func OpenRegular(path string) (*os.File, error) {
 		return nil, fmt.Errorf("opening %s: %w", path, ErrSystemDir)
 	}
 
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0) //nolint:gosec // G703 the image a topology names
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, fmt.Errorf("opening disk image: %w", err)
 	}

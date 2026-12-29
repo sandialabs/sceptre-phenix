@@ -160,7 +160,7 @@ func genTabularResponse(t *rapid.T) (*minicli.Response, []string) {
 
 	header := rapid.SliceOfDistinct(rapid.SampledFrom(names), rapid.ID[string]).Draw(t, "header")
 	row := rapid.SliceOfN(rapid.StringMatching(`[a-z]{0,3}`), 0, len(header)+2).Draw(t, "row")
-	columns := rapid.SliceOfDistinct(rapid.SampledFrom(append(names, "host")), rapid.ID[string]).Draw(t, "columns")
+	columns := rapid.SliceOfDistinct(rapid.SampledFrom(slices.Concat(names, []string{"host"})), rapid.ID[string]).Draw(t, "columns")
 
 	return mmtest.Tabular(rapid.StringMatching(`[a-z]{1,4}`).Draw(t, "host"), header, row), columns
 }

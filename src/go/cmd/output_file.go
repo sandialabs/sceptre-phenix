@@ -26,7 +26,7 @@ func isStdoutPath(path string) bool {
 func isTerminalFile(w io.Writer) bool {
 	f, ok := w.(*os.File)
 
-	return ok && term.IsTerminal(int(f.Fd())) //nolint:gosec // G115 file descriptors fit in an int
+	return ok && term.IsTerminal(int(f.Fd()))
 }
 
 // refuseTerminal returns an error when w is a terminal. what names the binary
@@ -72,13 +72,13 @@ func writeOutput(cmd *cobra.Command, path string, write func(io.Writer) error) e
 	}
 
 	if err == nil {
-		if err = os.Rename(partial, path); err != nil { //nolint:gosec // G703 the user's own output path
+		if err = os.Rename(partial, path); err != nil {
 			err = fmt.Errorf("writing %s: %w", path, err)
 		}
 	}
 
 	if err != nil {
-		_ = os.Remove(partial) //nolint:gosec // G703 the file this function made
+		_ = os.Remove(partial)
 
 		return err
 	}

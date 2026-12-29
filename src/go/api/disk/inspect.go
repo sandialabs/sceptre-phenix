@@ -234,7 +234,7 @@ func inspect(ctx context.Context, image Details, qemuImg string) (Inspection, []
 	if qcow && headerErr == nil {
 		if g, err := diskchain.ParseGeometry(f, h); err == nil {
 			found.Qcow = qcowHeader(h, g)
-			found.VirtualBytes = int64(min(g.VirtualSize, 1<<62)) //nolint:gosec,mnd // G115 cut to fit an int64
+			found.VirtualBytes = int64(min(g.VirtualSize, 1<<62)) //nolint:mnd // cut to fit an int64
 		}
 	}
 

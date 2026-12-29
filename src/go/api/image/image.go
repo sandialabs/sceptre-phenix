@@ -871,7 +871,7 @@ func readScript(name string) (string, error) {
 		}
 
 		var resp *http.Response
-		resp, err = http.DefaultClient.Do(req) //nolint:gosec // G704 (SSRF): the user names the script URL
+		resp, err = http.DefaultClient.Do(req)
 		if err != nil {
 			return "", fmt.Errorf("getting script via HTTP(s): %w", err)
 		}
@@ -884,7 +884,7 @@ func readScript(name string) (string, error) {
 
 		body = resp.Body
 	case "file":
-		body, err = os.Open(loc) //nolint:gosec // G703 (path traversal): the user names the script file
+		body, err = os.Open(loc)
 		if err != nil {
 			return "", fmt.Errorf("opening script file: %w", err)
 		}
