@@ -17,6 +17,7 @@ import (
 	"golang.org/x/net/websocket"
 
 	"phenix/api/experiment"
+	"phenix/api/vm"
 	ifaces "phenix/types/interfaces"
 	"phenix/util/mm"
 	"phenix/util/plog"
@@ -52,6 +53,9 @@ func findTopologyNode(exp, name string) ifaces.NodeSpec {
 
 // vncProbeTimeout bounds the dial of a probe to the VM's VNC server.
 const vncProbeTimeout = 3 * time.Second
+
+// vncRecordingTimeout is how long a VNC session waits for minimega to list the recordings of the VM.
+const vncRecordingTimeout = 3 * time.Second
 
 const (
 	// vncAttachWindow is how long a user's repeated attaches to a VM are not audited.
@@ -133,6 +137,11 @@ func GetVNC(w http.ResponseWriter, r *http.Request) error {
 
 	session := newVNCSession(exp, name, info)
 	session.setBanners(name, node.Annotations()["vncBanner"])
+	session.Recording = vncRecordings(ctx, exp, name)
+
+	if requestGone(r) {
+		return nil
+	}
 
 	// set no-cache headers
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate") // HTTP 1.1.
@@ -144,6 +153,34 @@ func GetVNC(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return writeJSON(w, session)
+}
+
+// vncRecordings are the recordings of the VM name of the experiment exp that run or are paused, or nil when phenix does
+// not know them, so that the console opens without them.
+func vncRecordings(ctx context.Context, exp, name string) []vncRecording {
+	limited, cancel := context.WithTimeout(ctx, vncRecordingTimeout)
+	defer cancel()
+
+	list, err := vm.Recordings(limited, exp, name)
+	if err != nil {
+		if ctx.Err() == nil {
+			plog.Warn(plog.TypeSystem, "listing the recordings for a VNC session", "exp", exp, "vm", name, "err", err)
+		}
+
+		return nil
+	}
+
+	recordings := make([]vncRecording, 0, len(list.Recordings))
+
+	for _, r := range list.Recordings {
+		if r.State == mm.RecordingRuns || r.State == mm.RecordingPaused {
+			recordings = append(recordings, vncRecording{
+				Type: r.Type, Paused: r.State == mm.RecordingPaused, ElapsedSeconds: r.ElapsedSeconds,
+			})
+		}
+	}
+
+	return recordings
 }
 
 // vncInfoError is the web error for err from mm.GetVNCInfo.
@@ -278,6 +315,13 @@ type vncClipboard struct {
 	Mode string `json:"mode"`
 }
 
+// vncRecording is a recording of the VM that runs or is paused.
+type vncRecording struct {
+	Type           string `json:"type"`
+	Paused         bool   `json:"paused"`
+	ElapsedSeconds *int64 `json:"elapsedSeconds,omitempty"`
+}
+
 // vncSession is what the UI needs to open the VM's VNC console, as GET /experiments/{exp}/vms/{name}/vnc answers it.
 type vncSession struct {
 	Experiment string `json:"experiment"`
@@ -287,10 +331,12 @@ type vncSession struct {
 	Banners   vncBanners   `json:"banners"`
 	Display   vncDisplay   `json:"display"`
 	Clipboard vncClipboard `json:"clipboard"`
+	// Recording is null when phenix does not know the recordings of the VM.
+	Recording []vncRecording `json:"recording"`
 }
 
-// newVNCSession is the VNC session of VM vm of experiment exp, with the display and clipboard mode of info and no
-// banner lines.
+// newVNCSession is the VNC session of VM vm of experiment exp, with the display and clipboard mode of info, no banner
+// lines, and no known recordings.
 func newVNCSession(exp, vm string, info mm.VNCInfo) *vncSession {
 	defaults := bannerConfig{Lines: []string{}, BackgroundColor: defaultBannerBackground, TextColor: defaultBannerText}
 
@@ -307,6 +353,7 @@ func newVNCSession(exp, vm string, info mm.VNCInfo) *vncSession {
 		// Only virtio-vga has the resize hook in QEMU.
 		Display:   vncDisplay{VGA: info.VGA, RemoteResize: info.VGA == "virtio"},
 		Clipboard: vncClipboard{Mode: clipboard},
+		Recording: nil,
 	}
 }
 

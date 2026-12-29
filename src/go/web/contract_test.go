@@ -318,6 +318,13 @@ func contractRoutes() []contractRoute {
 		created     = []int{http.StatusCreated}
 		done        = []int{http.StatusNoContent}
 		running     = []int{http.StatusConflict}
+		recordings  = func(verb string) []rbac.Role {
+			return one(testRole("vms/recordings", verb, contractExp+"/"+contractVM))
+		}
+		playback    = func(verb string) []rbac.Role { return one(testRole("vms/playback", verb, contractExp+"/"+contractVM)) }
+		replay      = append(playback("create"), filesGet)
+		unsupported = []int{http.StatusNotImplemented}
+		none        = []int{http.StatusNotFound}
 		vlansList   = testRole("vlans", "list")
 		expPatch    = testRole("experiments", verbPatch, contractExp)
 	)
@@ -405,6 +412,23 @@ func contractRoutes() []contractRoute {
 			want: []int{http.StatusConflict},
 		},
 		{method: "GET", path: vm + "/vnc/ws", need: one(testRole("vms/vnc", "get", contractExp+"/"+contractVM))},
+		// recordings and replays: minimega 3.4.0 cannot pause a recording
+		{method: "GET", path: exp + "/recordings", need: one(testRole("experiments/files", "list", contractExp)), want: ok},
+		{method: "GET", path: vm + "/recordings", need: recordings("list"), want: ok},
+		{method: "POST", path: vm + "/recordings", body: `{"types":["screen"]}`, need: recordings("create"), want: running},
+		{method: "PATCH", path: vm + "/recordings", body: `{"paused":true}`, need: recordings("update"), want: unsupported},
+		{method: "DELETE", path: vm + "/recordings", need: recordings("delete"), want: none},
+		{method: "POST", path: vm + "/playback", body: `{"path":"recordings/a.kb"}`, need: replay, want: running},
+		{method: "PATCH", path: vm + "/playback", body: `{"paused":true}`, need: playback("update"), want: none},
+		{method: "DELETE", path: vm + "/playback", need: playback("delete"), want: none},
+		{method: "POST", path: exp + "/vms/actions", body: `{"action":"record","vms":["test-vm"]}`, need: recordings("create")},
+		{method: "POST", path: exp + "/vms/actions", body: `{"action":"pauseRecording","vms":["test-vm"]}`, need: recordings("update")},
+		{method: "POST", path: exp + "/vms/actions", body: `{"action":"resumeRecording","vms":["test-vm"]}`, need: recordings("update")},
+		{method: "POST", path: exp + "/vms/actions", body: `{"action":"stopRecording","vms":["test-vm"]}`, need: recordings("delete")},
+		{
+			method: "POST", path: exp + "/vms/actions", body: `{"action":"replay","vms":["test-vm"],"path":"recordings/a.kb"}`,
+			need: replay,
+		},
 		{
 			method: "POST", path: vm + "/screenshots", need: one(testRole("vms/screenshot", "create", contractExp+"/"+contractVM)),
 			want: running,
@@ -1452,6 +1476,9 @@ func strictQueryErrorCases() map[string]contractErrorCase {
 		"free VLANs outside_ranges not bool": bad("/api/v1/vlans/free?outside_ranges=yes"),
 		"configs of an empty kind":           bad("/api/v1/configs?kind="),
 		"SoH of an empty statusFilter":       bad(exp + "/soh?statusFilter="),
+		"recording stop of an empty type": {
+			method: "DELETE", path: exp + "/vms/" + contractVM + "/recordings?type=", want: http.StatusBadRequest,
+		},
 	}
 }
 
@@ -1480,6 +1507,75 @@ func workflowDeleteErrorCases() map[string]contractErrorCase {
 		"workflow delete with a bare force": {method: "DELETE", path: path + "?force", want: http.StatusBadRequest},
 		"workflow delete of a running experiment without force": {
 			method: "DELETE", prepare: mapped, want: http.StatusConflict,
+		},
+	}
+}
+
+// recordingErrorCases are TestContractErrors' VNC recording and replay cases.
+func recordingErrorCases() map[string]contractErrorCase {
+	const (
+		vm      = contractExpPath + "/vms/" + contractVM
+		missing = contractExpPath + "/vms/missing-vm"
+		other   = "/api/v1/experiments/" + contractOther
+		play    = `{"path":"recordings/a.kb"}`
+		pause   = `{"paused":true}`
+	)
+
+	return map[string]contractErrorCase{
+		"recording of an unknown type": {
+			method: "POST", path: vm + "/recordings", body: `{"types":["fb"]}`, want: http.StatusBadRequest,
+		},
+		"recording with an unknown field": {
+			method: "POST", path: vm + "/recordings", body: `{"type":"screen"}`, want: http.StatusBadRequest,
+		},
+		"recording of a VM that is not running": {method: "POST", path: vm + "/recordings", want: http.StatusConflict},
+		"recording of unknown VM":               {method: "POST", path: missing + "/recordings", want: http.StatusNotFound},
+		"recording in unknown experiment": {
+			method: "POST", path: other + "/vms/" + contractVM + "/recordings", want: http.StatusNotFound,
+		},
+		"recordings of unknown experiment": {method: "GET", path: other + "/recordings", want: http.StatusNotFound},
+		"recordings of unknown VM":         {method: "GET", path: missing + "/recordings", want: http.StatusNotFound},
+		"recordings of a VM of unknown experiment": {
+			method: "GET", path: other + "/vms/" + contractVM + "/recordings", want: http.StatusNotFound,
+		},
+		"recording pause without paused": {method: "PATCH", path: vm + "/recordings", body: `{}`, want: http.StatusBadRequest},
+		"recording pause of an unknown type": {
+			method: "PATCH", path: vm + "/recordings?type=fb", body: pause, want: http.StatusBadRequest,
+		},
+		"recording pause that minimega cannot do": {
+			method: "PATCH", path: vm + "/recordings", body: pause, want: http.StatusNotImplemented,
+		},
+		"recording pause of unknown VM": {
+			method: "PATCH", path: missing + "/recordings", body: pause, want: http.StatusNotFound,
+		},
+		"recording stop of an unknown type": {
+			method: "DELETE", path: vm + "/recordings?type=fb", want: http.StatusBadRequest,
+		},
+		"recording stop with nothing recorded": {method: "DELETE", path: vm + "/recordings", want: http.StatusNotFound},
+		"recording stop of unknown VM":         {method: "DELETE", path: missing + "/recordings", want: http.StatusNotFound},
+		"replay outside recordings": {
+			method: "POST", path: vm + "/playback", body: `{"path":"a.log"}`, want: http.StatusBadRequest,
+		},
+		"replay without a path": {method: "POST", path: vm + "/playback", body: `{}`, want: http.StatusBadRequest},
+		"replay with an unknown field": {
+			method: "POST", path: vm + "/playback", body: `{"path":"recordings/a.kb","vm":"x"}`, want: http.StatusBadRequest,
+		},
+		"replay on a VM that is not running": {method: "POST", path: vm + "/playback", body: play, want: http.StatusConflict},
+		"replay on unknown VM":               {method: "POST", path: missing + "/playback", body: play, want: http.StatusNotFound},
+		"replay in unknown experiment": {
+			method: "POST", path: other + "/vms/" + contractVM + "/playback", body: play, want: http.StatusNotFound,
+		},
+		"replay pause without paused": {method: "PATCH", path: vm + "/playback", body: `{}`, want: http.StatusBadRequest},
+		"replay pause of unknown VM":  {method: "PATCH", path: missing + "/playback", body: pause, want: http.StatusNotFound},
+		"replay stop of unknown VM":   {method: "DELETE", path: missing + "/playback", want: http.StatusNotFound},
+		"replay stop with no replay":  {method: "DELETE", path: vm + "/playback", want: http.StatusNotFound},
+		"VM action with an unknown recording type": {
+			method: "POST", path: contractExpPath + "/vms/actions", body: `{"action":"record","vms":["test-vm"],"types":["fb"]}`,
+			want: http.StatusBadRequest,
+		},
+		"VM action replay without a path": {
+			method: "POST", path: contractExpPath + "/vms/actions", body: `{"action":"replay","vms":["test-vm"]}`,
+			want: http.StatusBadRequest,
 		},
 	}
 }
@@ -1553,7 +1649,7 @@ func TestContractErrors(t *testing.T) {
 
 	for _, cases := range []map[string]contractErrorCase{
 		jobAndCaptureErrorCases(), experimentCaptureErrorCases(), fileAndVMErrorCases(), configAndRouteErrorCases(),
-		vlanErrorCases(), strictQueryErrorCases(), workflowDeleteErrorCases(),
+		vlanErrorCases(), strictQueryErrorCases(), workflowDeleteErrorCases(), recordingErrorCases(),
 	} {
 		for name, tc := range cases {
 			t.Run(name, func(t *testing.T) { checkContractError(t, spec, name, tc) })
@@ -1654,6 +1750,8 @@ func TestContractJSONContentType(t *testing.T) {
 		exp + "/vms",
 		vm,
 		vm + "/captures",
+		exp + "/recordings",
+		vm + "/recordings",
 		vm + "/forwards",
 		vm + "/files?path=etc",
 		exp + "/scorch/terminals",

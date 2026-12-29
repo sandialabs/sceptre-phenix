@@ -103,15 +103,19 @@ phenix vm shutdown <experiment-name> --label all
 
 ### API
 
-`POST /api/v1/experiments/<name>/vms/actions` runs one power action (`start`,
-`pause`, `restart`, `shutdown`, `kill` or `resetDisk`) on several VMs as a
-[background job](jobs.md):
+`POST /api/v1/experiments/<name>/vms/actions` runs one action (`start`,
+`pause`, `restart`, `shutdown`, `kill`, `resetDisk`, `record`,
+`pauseRecording`, `resumeRecording`, `stopRecording` or `replay`) on several
+VMs as a [background job](jobs.md):
 
 ```bash
 curl -X POST -H "X-Phenix-Auth-Token: Bearer $TOKEN" \
   -d '{"action": "restart", "vms": ["web", "db", "fw"]}' \
   http://localhost:3000/api/v1/experiments/exp1/vms/actions
 ```
+
+`replay` takes the recording in `path`, and the recording actions take an
+optional `types` list.
 
 The job records each VM's outcome. A VM your role may not act on is skipped,
 and a VM busy with another action fails and is marked retryable.

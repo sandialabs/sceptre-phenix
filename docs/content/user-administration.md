@@ -473,6 +473,59 @@ development key in `ui.jwt-signing-key` names.
 | Exp. Scoped | yes |
 | Res. Scoped | yes |
 
+#### Resource: `vms/recordings`
+
+|      |      |
+|------|------|
+| Verb | list |
+| Desc | get the VNC recordings of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | create |
+| Desc | start recording the console of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | update |
+| Desc | pause or resume the recordings of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | delete |
+| Desc | stop the recordings of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+#### Resource: `vms/playback`
+
+|      |      |
+|------|------|
+| Verb | create |
+| Desc | replay a keyboard recording on a specific experiment VM, with `experiments/files` `get` for the recording |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | update |
+| Desc | pause or resume the replay on a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | delete |
+| Desc | stop the replay on a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
 #### Resource: `exp/captureSubnet`
 
 |      |      |
@@ -1106,6 +1159,13 @@ spec:
     verbs:
     - create
   - resources:
+    - "vms/recordings"
+    - "vms/playback"
+    verbs:
+    - create
+    - update
+    - delete
+  - resources:
     - "experiments/files"
     verbs:
     - create
@@ -1121,6 +1181,11 @@ spec:
     verbs:
     - list
 ```
+
+!!! note
+    At startup, `phenix ui` adds the `vms/recordings` and `vms/playback`
+    policy to each stored role that may start packet captures and open the
+    console, for the same names.
 
 #### Experiment Viewer (`experiment-viewer`)
 

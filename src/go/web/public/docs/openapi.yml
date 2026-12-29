@@ -3534,6 +3534,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  "/experiments/{exp}/recordings":
+    get:
+      tags:
+        - Experiments
+      summary: Get the VNC recordings of an experiment
+      description: >-
+        Lists the screen and keyboard recordings in the experiment files. For
+        a running experiment, it also lists what minimega records and replays
+        now. The listing of the files is reused for a few seconds, so a new
+        file may not have its size yet. `X-Phenix-Observed-At` says when it
+        was read. Needs the `experiments/files` `list` permission. A recording
+        or a replay of a VM is left out unless the role has the
+        `vms/recordings` `list` permission on the VM.
+      operationId: getExperimentsNameRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+      responses:
+        "200":
+          description: the recordings and the replays
+          headers:
+            X-Phenix-Observed-At:
+              $ref: "#/components/headers/ObservedAt"
+            X-Phenix-Stale:
+              $ref: "#/components/headers/Stale"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordingList"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: >-
+            minimega could not list the files of every cluster node, or its
+            recordings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   "/experiments/{exp}/netflow":
     get:
       tags:
@@ -5703,14 +5751,16 @@ paths:
       tags:
         - Virtual Machines
         - Jobs
-      summary: Take one power action on several VMs in a background job
+      summary: Take one action on several VMs in a background job
       description: >-
         Starts a `vms.action` background job that takes the action on each VM,
         four at a time, exactly as the VM's own route does (the same
         permission, lock, websocket messages and logs). A VM the role may not
         act on is skipped with `you do not have permission`, and a VM another
         action holds fails with `retryable` set. Each succeeded item's `result`
-        is the VM as the single-VM route returns it (none for `kill`).
+        is what the single-VM route returns: the VM for a power action (none
+        for `kill`), `{"paths": [...]}` for `record`, and none for the other
+        recording actions and `replay`.
         Canceling the job starts no more VMs, and the VMs in progress finish.
 
         Before a `start` or `restart`, the job checks the disk and CD-ROM
@@ -5740,13 +5790,20 @@ paths:
                 action:
                   title: Action
                   description: >-
-                    the power action to take on each VM. Each action matches a
+                    the action to take on each VM. Each action matches a
                     single-VM route and permission: `start` (POST .../start,
                     `vms/start` `update`), `pause` (POST .../stop, `vms/stop`
                     `update`), `restart` (POST .../restart, `vms/restart`
                     `update`), `shutdown` (POST .../shutdown, `vms/shutdown`
                     `update`), `resetDisk` (POST .../reset, `vms/reset`
-                    `update`) and `kill` (DELETE .../{name}, `vms` `delete`).
+                    `update`), `kill` (DELETE .../{name}, `vms` `delete`),
+                    `record` (POST .../recordings, `vms/recordings`
+                    `create`), `pauseRecording` and `resumeRecording` (PATCH
+                    .../recordings, `vms/recordings` `update`),
+                    `stopRecording` (DELETE .../recordings, `vms/recordings`
+                    `delete`) and `replay` (POST .../playback, `vms/playback`
+                    `create`, and `experiments/files` `get` on the
+                    experiment).
                   type: string
                   enum:
                     - start
@@ -5755,6 +5812,11 @@ paths:
                     - shutdown
                     - kill
                     - resetDisk
+                    - record
+                    - pauseRecording
+                    - resumeRecording
+                    - stopRecording
+                    - replay
                 vms:
                   title: VMs
                   type: array
@@ -5763,6 +5825,25 @@ paths:
                   maxItems: 1000
                   items:
                     type: string
+                types:
+                  title: Types
+                  description: >-
+                    the types that a recording action acts on, both when it is
+                    absent or empty. The other actions ignore it
+                  type: array
+                  items:
+                    type: string
+                    enum: [screen, keyboard]
+                  example: [screen]
+                path:
+                  title: Path
+                  description: >-
+                    the recording that `replay` plays, a path under
+                    `recordings/`, relative to the experiment's files
+                    directory. `replay` needs it, and the other actions
+                    ignore it
+                  example: recordings/web-20260929-153012.kb
+                  type: string
             example:
               action: restart
               vms:
@@ -5784,8 +5865,10 @@ paths:
                 $ref: "#/components/schemas/Job"
         "400":
           description: >-
-            an unknown action, a malformed body, no VMs or more than 1000, or
-            an invalid `Idempotency-Key`
+            an unknown action, a malformed body, no VMs or more than 1000, an
+            unknown type for a recording action, no `path` or one that is not a
+            clean path under `recordings/` for `replay`, or an invalid
+            `Idempotency-Key`
           content:
             application/json:
               schema:
@@ -6763,8 +6846,9 @@ paths:
         cached. A websocket handshake cannot give an HTTP error, so after a
         websocket failure the UI sends `probe=true`. The server then also
         connects to the VM's VNC port, with a 3-second timeout, and closes
-        the connection. phenix needs a minimega release whose `vm info` has
-        the `vga` column. Needs the `vms/vnc` `get` permission.
+        the connection. The recordings of the VM are null when minimega does
+        not list them within 3 seconds. phenix needs a minimega release whose
+        `vm info` has the `vga` column. Needs the `vms/vnc` `get` permission.
       operationId: getExperimentsNameVmsNameVnc
       parameters:
         - $ref: "#/components/parameters/ExpName"
@@ -6868,6 +6952,450 @@ paths:
         "503":
           description: >-
             the server is shutting down (`Retry-After` says when to try again)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/experiments/{exp}/vms/{name}/recordings":
+    get:
+      tags:
+        - Virtual Machines
+      summary: List what minimega records and replays on a VM
+      description: >-
+        Lists only what minimega lists for the VM: the recordings that run,
+        that are paused, or that ended by themselves, and the replay. The
+        recordings have no `size` and no `modified`. `GET
+        /experiments/{exp}/recordings` lists the files. Needs the
+        `vms/recordings` `list` permission.
+      operationId: getExperimentsNameVmsNameRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      responses:
+        "200":
+          description: the recordings and the replay, none for a stopped experiment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordingList"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment does not exist, or its topology does not have the VM
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the experiment could not be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: minimega could not list its recordings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - Virtual Machines
+      summary: Record the VNC console of a VM
+      description: >-
+        Records the screen, or the key presses and the pointer events of the
+        console, or both, into new files in the experiment files. It starts
+        all the recordings that `types` names or none of them. No body, and no
+        `types`, starts both. The files are
+        `recordings/<vm>-<YYYYMMDD-HHMMSS>.fb` for the screen and the same
+        name with `.kb` for the keyboard, with the UTC time. The server never
+        replaces a file: when the name is taken, it adds `_1`, `_2` and so on
+        to it. Recording needs minimega 3.4.0 or later. With minimega 3.5.0 or
+        later, `ui.recordings.max-size` limits the size of a screen recording.
+        Needs the `vms/recordings` `create` permission.
+      operationId: postExperimentsNameVmsNameRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                types:
+                  title: Types
+                  description: the recordings to start, both when it is absent or empty
+                  type: array
+                  items:
+                    type: string
+                    enum: [screen, keyboard]
+                  example: [screen]
+      responses:
+        "201":
+          description: the recordings started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordingPaths"
+        "400":
+          description: a malformed body, an unknown field, or an unknown type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment does not exist, or its topology does not have the VM
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            the experiment or the VM is not running, the VM has no VNC screen
+            (minimega has no KVM VM of that name), or a recording of a type to
+            start already runs or is paused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: a recording could not be started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "501":
+          description: >-
+            the minimega of the head node is too old to record. The message has
+            the reason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - Virtual Machines
+      summary: Pause or resume the recordings of a VM
+      description: >-
+        Pauses the recordings of the VM, or resumes them in the same files. A
+        recording that is already in that state stays as it is. Needs minimega
+        3.5.0 or later, and the `vms/recordings` `update` permission.
+      operationId: patchExperimentsNameVmsNameRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+        - name: type
+          in: query
+          description: the one type of recording to act on. Without it, both types.
+          required: false
+          schema:
+            type: string
+            enum: [screen, keyboard]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - paused
+              additionalProperties: false
+              properties:
+                paused:
+                  title: Paused
+                  description: true to pause, false to resume
+                  example: true
+                  type: boolean
+      responses:
+        "204":
+          description: the recordings are paused, or run
+        "400":
+          description: a malformed body, an unknown field, no `paused`, or an unknown `type`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: >-
+            the experiment does not exist, its topology does not have the VM,
+            or no recording of the type runs or is paused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: the experiment is not running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: a recording could not be paused or resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "501":
+          description: >-
+            the minimega of the head node is too old to pause a recording. The
+            message has the reason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - Virtual Machines
+      summary: Stop the recordings of a VM
+      description: >-
+        Stops the recordings of the VM. It also removes a recording that
+        reached its size limit from the list of the VM. The files stay. Needs
+        the `vms/recordings` `delete` permission.
+      operationId: deleteExperimentsNameVmsNameRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+        - name: type
+          in: query
+          description: the one type of recording to act on. Without it, both types.
+          required: false
+          schema:
+            type: string
+            enum: [screen, keyboard]
+      responses:
+        "204":
+          description: the recordings stopped
+        "400":
+          description: an unknown `type`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: >-
+            the experiment does not exist, its topology does not have the VM,
+            or minimega lists no recording of the type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: the experiment is not running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: a recording could not be stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/experiments/{exp}/vms/{name}/playback":
+    post:
+      tags:
+        - Virtual Machines
+      summary: Replay a keyboard recording on a VM
+      description: >-
+        Types the key presses and the pointer events of a recording in the
+        experiment files into the console of the VM. A VM has one replay at a
+        time. Recording and replay work on Linux and Windows guests. A replay
+        needs a US keyboard layout and the screen layout of the recording on
+        the VM. phenix does not check what the file holds. Needs minimega
+        3.4.0 or later, the `vms/playback` `create` permission on the VM, and
+        the `experiments/files` `get` permission on the experiment.
+      operationId: postExperimentsNameVmsNamePlayback
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - path
+              additionalProperties: false
+              properties:
+                path:
+                  title: Path
+                  description: >-
+                    the recording to replay, a path under `recordings/`,
+                    relative to the experiment's files directory
+                  example: recordings/web-20260929-153012.kb
+                  type: string
+      responses:
+        "204":
+          description: the replay started
+        "400":
+          description: >-
+            a malformed body, an unknown field, no `path`, a `path` that is not a
+            clean path under `recordings/`, or a recording that minimega still
+            writes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: >-
+            the experiment does not exist, its topology does not have the VM,
+            or the experiment files do not have the recording
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            the experiment or the VM is not running, the VM has no VNC screen
+            (minimega has no KVM VM of that name), or a replay already runs on
+            the VM
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the replay could not be started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "501":
+          description: >-
+            the minimega of the head node is too old to replay a recording. The
+            message has the reason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - Virtual Machines
+      summary: Pause or resume the replay on a VM
+      description: >-
+        Pauses the replay, or resumes it where it stopped. A replay that is
+        already in that state stays as it is. Needs the `vms/playback`
+        `update` permission.
+      operationId: patchExperimentsNameVmsNamePlayback
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - paused
+              additionalProperties: false
+              properties:
+                paused:
+                  title: Paused
+                  description: true to pause, false to resume
+                  example: true
+                  type: boolean
+      responses:
+        "204":
+          description: the replay is paused, or runs
+        "400":
+          description: a malformed body, an unknown field, or no `paused`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: >-
+            the experiment does not exist, its topology does not have the VM,
+            or no replay runs on the VM
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: the experiment is not running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the replay could not be paused or resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - Virtual Machines
+      summary: Stop the replay on a VM
+      description: >-
+        Ends the replay. Needs the `vms/playback` `delete` permission.
+      operationId: deleteExperimentsNameVmsNamePlayback
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+        - $ref: "#/components/parameters/VMName"
+      responses:
+        "204":
+          description: the replay stopped
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: >-
+            the experiment does not exist, its topology does not have the VM,
+            or no replay runs on the VM
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: the experiment is not running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the replay could not be stopped
           content:
             application/json:
               schema:
@@ -15515,8 +16043,10 @@ paths:
         `config`, `user`, `job` or `disks` change, `apps/<app>` trigger
         progress, a SCORCH `apps/scorch` update, or a `log` entry. A client
         gets only the messages its role may see, each checked against the
-        permission of the route that made the change. It gets `log` entries
-        only once it subscribes, and only when its role may `get` `logs`.
+        permission of the route that made the change, except the recording and
+        replay events, which each user who may open the VM's console gets. It
+        gets `log` entries only once it subscribes, and only when its role may
+        `get` `logs`.
 
         An experiment start sends the `experiment` actions `starting`, then
         `progress`, then `start` or `errorStarting`. After `start`, more
@@ -15527,6 +16057,15 @@ paths:
         `errorStopping` has `operation`, `phase`, `step` and `error`. The
         `apps/<app>` messages of an app run name its lifecycle stage in
         `stage`.
+
+        A change to the VNC recordings of a VM sends an
+        `experiment/vm/recording` message, and a change to its replay an
+        `experiment/vm/playback` message, both named `<exp>/<vm>`, with the
+        action `start`, `pause`, `resume` or `stop`. The result of the first
+        is `{"types": ["screen", "keyboard"]}`, the types that changed, and the
+        second has none. Each client whose role may `get` the VM's `vms/vnc`
+        gets them. A recording or a replay that ends by itself sends no
+        message.
 
         A client sends JSON `WebSocketRequest`s, of at most 2 KiB:
 
@@ -16348,6 +16887,7 @@ components:
         - banners
         - display
         - clipboard
+        - recording
       properties:
         experiment:
           title: Experiment
@@ -16424,6 +16964,226 @@ components:
                 - pasteAsKeys
                 - bidirectional
               example: pasteAsKeys
+        recording:
+          title: Recording
+          description: >-
+            the recordings of the VM that run or are paused, one for each type.
+            Null when phenix does not know them
+          type: array
+          nullable: true
+          items:
+            type: object
+            required:
+              - type
+              - paused
+            properties:
+              type:
+                title: Type
+                description: what is recorded
+                type: string
+                enum: [screen, keyboard]
+                example: screen
+              paused:
+                title: Paused
+                description: whether the recording is paused
+                example: false
+                type: boolean
+              elapsedSeconds:
+                title: Elapsed Seconds
+                description: the recorded time, absent for a paused recording
+                example: 75
+                type: integer
+    Recording:
+      title: Recording
+      description: A VNC recording of an experiment.
+      type: object
+      required:
+        - path
+        - name
+        - vm
+        - type
+        - state
+        - started
+        - host
+      properties:
+        path:
+          title: Path
+          description: >-
+            the file, relative to the experiment's files directory. Empty for
+            a file outside it, such as one that a minimega command named
+          example: recordings/web-20260929-153012.fb
+          type: string
+        name:
+          title: Name
+          description: the base name of the file
+          example: web-20260929-153012.fb
+          type: string
+        vm:
+          title: VM
+          description: >-
+            the VM, from minimega while it lists the recording, else from the
+            name of the file. Empty when the name does not give one
+          example: web
+          type: string
+        type:
+          title: Type
+          description: the screen, or the key presses and the pointer events of the console
+          type: string
+          enum: [screen, keyboard]
+          example: screen
+        state:
+          title: State
+          description: >-
+            `full` when the recording reached its size limit: its file is
+            closed, and minimega still lists it. `stopped` for each other
+            closed file
+          type: string
+          enum: [recording, paused, full, stopped]
+          example: recording
+        started:
+          title: Started
+          description: >-
+            when the recording started, from the name of the file (RFC 3339,
+            UTC). Empty when the name does not give it
+          example: "2026-09-29T15:30:12Z"
+          type: string
+        elapsedSeconds:
+          title: Elapsed Seconds
+          description: the recorded time, only for a recording that runs
+          example: 75
+          type: integer
+        size:
+          title: Size
+          description: >-
+            the size of the file in bytes, which can be a few seconds old.
+            Absent when the listing of the files does not have the file yet,
+            and in the list of a VM
+          example: 4194304
+          type: integer
+        modified:
+          title: Modified
+          description: when the file last changed, absent when `size` is
+          example: "2026-09-29T15:31:27Z"
+          type: string
+        host:
+          title: Host
+          description: the host of the VM while minimega lists the recording, else empty
+          example: compute1
+          type: string
+    Playback:
+      title: Playback
+      description: A replay of a keyboard recording on a VM.
+      type: object
+      required:
+        - vm
+        - path
+        - paused
+        - host
+      properties:
+        vm:
+          title: VM
+          description: the VM that the replay types into
+          example: web
+          type: string
+        path:
+          title: Path
+          description: >-
+            the recording, relative to the experiment's files directory. Empty
+            for a file outside it
+          example: recordings/web-20260929-153012.kb
+          type: string
+        paused:
+          title: Paused
+          description: whether the replay is paused
+          example: false
+          type: boolean
+        remainingSeconds:
+          title: Remaining Seconds
+          description: the time until the replay ends, absent for a paused replay
+          example: 30
+          type: integer
+        host:
+          title: Host
+          description: the host of the VM
+          example: compute1
+          type: string
+    RecordingSupport:
+      title: Recording Support
+      description: What phenix can do with the VNC recordings of the head node's minimega, and why not.
+      type: object
+      required:
+        - available
+        - pause
+      properties:
+        available:
+          title: Available
+          description: whether phenix can record and replay, which needs minimega 3.4.0 or later
+          example: true
+          type: boolean
+        reason:
+          title: Reason
+          description: why it cannot, absent when it can
+          example: requires minimega 3.4.0 or later; the head node runs 3.3.0
+          type: string
+        pause:
+          title: Pause
+          description: >-
+            whether minimega can pause a recording and limit the size of a
+            screen recording, which needs minimega 3.5.0 or later
+          example: false
+          type: boolean
+        pauseReason:
+          title: Pause Reason
+          description: why it cannot, absent when it can
+          example: requires minimega 3.5.0 or later; the head node runs 3.4.0
+          type: string
+        version:
+          title: Version
+          description: the minimega version of the head node, absent when it is not known
+          example: 3.4.0
+          type: string
+    RecordingList:
+      title: Recording List
+      description: VNC recordings and replays, each sorted by VM, then by path.
+      type: object
+      required:
+        - recordings
+        - playbacks
+        - support
+      properties:
+        recordings:
+          title: Recordings
+          description: the recordings
+          type: array
+          items:
+            $ref: "#/components/schemas/Recording"
+        playbacks:
+          title: Playbacks
+          description: the replays that run or are paused
+          type: array
+          items:
+            $ref: "#/components/schemas/Playback"
+        support:
+          title: Support
+          description: what phenix can do with the recordings
+          allOf:
+            - $ref: "#/components/schemas/RecordingSupport"
+    RecordingPaths:
+      title: Recording Paths
+      description: The files of recordings.
+      type: object
+      required:
+        - paths
+      properties:
+        paths:
+          title: Paths
+          description: the files, relative to the experiment's files directory, the screen recording first
+          type: array
+          items:
+            type: string
+          example:
+            - recordings/web-20260929-153012.fb
+            - recordings/web-20260929-153012.kb
     VNCBanner:
       title: VNC Banner
       description: >-
@@ -24120,8 +24880,8 @@ components:
           type: object
           description: >-
             what the item's action returned, such as the VM it left (as GET
-            /experiments/{exp}/vms/{name} returns it). The websocket does not
-            send it
+            /experiments/{exp}/vms/{name} returns it) or the `paths` of the
+            recordings that it started. The websocket does not send it
     JobProgress:
       title: Job Progress
       description: The progress of a job.

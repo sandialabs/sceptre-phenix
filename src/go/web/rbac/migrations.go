@@ -91,6 +91,62 @@ func addScreenshotCreate(role *v1.RoleSpec) bool {
 	return addCompanion(role, snapshotsResource, "create", screenshotResource, "create")
 }
 
+// The resources of recording a VM's VNC console and of replaying into it, and
+// the two that a role must have to gain them: starting packet captures (create)
+// and opening the console (get).
+const (
+	recordingsResource = "vms/recordings"
+	playbackResource   = "vms/playback"
+	capturesResource   = "vms/captures"
+	vncResource        = "vms/vnc"
+)
+
+// EnsureVNCRecordingPermission lets the stored roles, and users' roles, that
+// may start packet captures and open the console record and replay it, on the
+// same names, as the default Experiment User role does.
+func EnsureVNCRecordingPermission() error {
+	return updateRoles(addVNCRecording)
+}
+
+// addVNCRecording lets the role record and replay the consoles of the VMs that
+// it may capture packets of, and reports whether it changed the role. A
+// recording holds what the console shows, and a replay types into it, so a role
+// that may not open the console on the same names gains nothing.
+func addVNCRecording(role *v1.RoleSpec) bool {
+	var added []*v1.PolicySpec
+
+	for _, policy := range role.Policies {
+		if !grants(policy, capturesResource, "create") {
+			continue
+		}
+
+		sameNames := func(resource, verb string) func(*v1.PolicySpec) bool {
+			return func(p *v1.PolicySpec) bool {
+				return grants(p, resource, verb) && slices.Equal(p.ResourceNames, policy.ResourceNames)
+			}
+		}
+
+		if !slices.ContainsFunc(role.Policies, sameNames(vncResource, "get")) {
+			continue
+		}
+
+		records := sameNames(recordingsResource, "create")
+		if slices.ContainsFunc(role.Policies, records) || slices.ContainsFunc(added, records) {
+			continue
+		}
+
+		added = append(added, &v1.PolicySpec{
+			Resources:     []string{recordingsResource, playbackResource},
+			ResourceNames: slices.Clone(policy.ResourceNames),
+			Verbs:         []string{"create", "update", "delete"},
+		})
+	}
+
+	role.Policies = append(role.Policies, added...)
+
+	return len(added) > 0
+}
+
 // updateRoles applies change to each stored role and each user's role, and
 // saves those that it reports as changed.
 func updateRoles(change func(*v1.RoleSpec) bool) error {
@@ -135,10 +191,6 @@ func updateRoles(change func(*v1.RoleSpec) bool) error {
 func addCompanion(role *v1.RoleSpec, resource, verb, toResource, toVerb string) bool {
 	var added []*v1.PolicySpec
 
-	grants := func(p *v1.PolicySpec, resource, verb string) bool {
-		return coversResource(p, resource) && (slices.Contains(p.Verbs, verb) || slices.Contains(p.Verbs, "*"))
-	}
-
 	grantsTo := func(p *v1.PolicySpec) bool { return grants(p, toResource, toVerb) }
 
 	for _, policy := range role.Policies {
@@ -164,6 +216,11 @@ func addCompanion(role *v1.RoleSpec, resource, verb, toResource, toVerb string) 
 	role.Policies = append(role.Policies, added...)
 
 	return len(added) > 0
+}
+
+// grants reports whether the policy grants verb on resource, for any name.
+func grants(policy *v1.PolicySpec, resource, verb string) bool {
+	return coversResource(policy, resource) && (slices.Contains(policy.Verbs, verb) || slices.Contains(policy.Verbs, "*"))
 }
 
 // coversResource reports whether one of the policy's resource patterns matches

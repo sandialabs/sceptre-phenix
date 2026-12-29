@@ -294,6 +294,8 @@ token (see [Refused Tokens](#refused-tokens)).
 | `disk-download` | `file` | `access` | `GET /disks/download`; refusals of `GET /disks/checksum` |
 | `vm-snapshot`, `vm-commit`, `vm-memory-snapshot` | `file` | `creation` | `POST .../vms/{name}/snapshots`, `/commit`, `/memorySnapshot` |
 | `vm-screenshot` | `file` | `creation` | `POST .../vms/{name}/screenshots`, naming the saved PNG file in `phenix.file.target_path` |
+| `recording-start`, `recording-pause`, `recording-resume`, `recording-stop` | `host` | `start`, `change`, `change`, `end` | `POST`, `PATCH` and `DELETE .../vms/{name}/recordings`, `POST .../vms/actions` with `record`, `pauseRecording`, `resumeRecording` and `stopRecording`, naming the types in `phenix.recording.types` |
+| `replay-start`, `replay-pause`, `replay-resume`, `replay-stop` | `host` | `start`, `change`, `change`, `end` | `POST`, `PATCH` and `DELETE .../vms/{name}/playback`, `POST .../vms/actions` with `replay`; a start names the recording in `file.path` |
 | `vm-restore` | `file` | `change` | `POST .../vms/{name}/snapshots/{snapshot}` |
 | `vm-mount`, `vm-unmount` | `session` | `start`, `end` | `POST .../vms/{name}/mount`, `DELETE .../vms/{name}/unmount` |
 | `vm-file-upload`, `vm-file-copy` | `file` | `creation` | `PUT .../vms/{name}/files/upload`, `POST .../vms/{name}/files/copy` |
@@ -337,6 +339,7 @@ A few things to know when you read these events:
 | `phenix.experiment.force` | `true` for an experiment stop forced with `?force=true` |
 | `phenix.settings.changed`, `phenix.settings.values` | the settings a `settings-update` changes, and their new values, other than any that could be a secret |
 | `phenix.vm.changed` | the VM settings a `vm-update` changes, without their values |
+| `phenix.recording.types` | the types of recordings a recording action asked for: `screen`, `keyboard` |
 | `phenix.token.expires` | when a created token expires |
 | `phenix.config.name`, `phenix.config.new_name` | the config acted on, as `Kind/name`, and the name an update renames it to |
 | `phenix.app.names` | the apps a trigger names |

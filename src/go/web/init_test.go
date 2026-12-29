@@ -75,6 +75,20 @@ func TestInitIsIdempotent(t *testing.T) {
 		t.Fatalf("saving the old experiment-admin role: %v", err)
 	}
 
+	expUser, err := rbac.RoleFromConfig("experiment-user")
+	if err != nil {
+		t.Fatalf("rbac.RoleFromConfig(experiment-user) error = %v", err)
+	}
+
+	// as stored before VNC recordings had permissions
+	expUser.Spec.Policies = slices.DeleteFunc(expUser.Spec.Policies, func(p *v1.PolicySpec) bool {
+		return slices.Contains(p.Resources, "vms/recordings")
+	})
+
+	if err := expUser.Save(); err != nil {
+		t.Fatalf("saving the old experiment-user role: %v", err)
+	}
+
 	if cmp.Equal(defaults, storedSpecs(t)) {
 		t.Fatal("the old store holds the default roles, want older ones")
 	}
