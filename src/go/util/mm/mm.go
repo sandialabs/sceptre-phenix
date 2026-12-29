@@ -49,6 +49,17 @@ type MM interface { //nolint:interfacebloat // legacy interface
 	GetNamespaceCaptures(...Option) ([]NamespaceCapture, error)
 	GetBridgeMirrors(...Option) ([]BridgeMirror, error)
 
+	StartVNCRecording(...Option) error
+	StopVNCRecording(...Option) error
+	PauseVNCRecording(...Option) error
+	ContinueVNCRecording(...Option) error
+	GetVNCRecordings(...Option) (VNCRecordings, error)
+
+	StartVNCPlayback(...Option) error
+	PauseVNCPlayback(...Option) error
+	ContinueVNCPlayback(...Option) error
+	StopVNCPlayback(...Option) error
+
 	GetClusterHosts(schedOnly, diskUsage bool) (Hosts, error)
 	GetNamespaceHosts(context.Context, string) (Hosts, error)
 	Headnode() string

@@ -637,14 +637,16 @@ files.
 ### Opening a File
 
 Click a text file's name (`.json`, `.jsonl`, `.log`, `.txt`, `.yaml` or
-`.yml`) to read it in the browser, up to 10 MiB. Click a capture file's name
+`.yml`, or a `.kb` keyboard recording in `recordings/`) to read it in the
+browser, up to 10 MiB. Click a capture file's name
 (`.pcap`, `.pcapng` or `.cap`, optionally gzipped) to open it in
 [WebShark](webshark.md#viewing-captures), if WebShark is installed. Download
 anything else. An interrupted download resumes.
 
 You can't view, download or delete a `.pcap` file that a running capture is
 still writing. Stop the capture first, or watch it live in
-[WebShark](webshark.md#viewing-captures).
+[WebShark](webshark.md#viewing-captures). The same is true for a `.fb` or `.kb`
+file that a VNC recording still writes, also while the recording is paused.
 
 ### Acting on Several Files
 

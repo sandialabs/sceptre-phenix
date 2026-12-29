@@ -18,6 +18,15 @@ import (
 
 var DefaultClusterFiles ClusterFiles = new(MMClusterFiles) //nolint:gochecknoglobals // default implementation
 
+// RecordingsDir is the folder of an experiment's files directory that holds its VNC recordings.
+const RecordingsDir = "recordings"
+
+// The categories of the VNC recordings of an experiment.
+const (
+	CategoryScreenRecording   = "Screen Recording"
+	CategoryKeyboardRecording = "Keyboard Recording"
+)
+
 const snapshotBoth = "both"
 const scorchComponentIndex = 2
 
@@ -193,6 +202,23 @@ func extensionCategory(name string) string {
 	return ""
 }
 
+// recordingCategory is the category of the VNC recording at p, a path relative to the experiment's files directory, or
+// "" for a file that is not a .fb or .kb file under RecordingsDir.
+func recordingCategory(p string) string {
+	if !strings.HasPrefix(p, RecordingsDir+"/") {
+		return ""
+	}
+
+	switch filepath.Ext(p) {
+	case ".fb":
+		return CategoryScreenRecording
+	case ".kb":
+		return CategoryKeyboardRecording
+	}
+
+	return ""
+}
+
 // listExperimentFiles asks minimega for every file in the experiment's files
 // directory, on the mesh nodes and the headnode, and categorizes them. A
 // directory that does not exist lists as empty (minimega's `file list` globs
@@ -244,7 +270,10 @@ func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 				continue
 			}
 
-			if strings.Contains(file.Path, "scorch") {
+			// asked first: the name of a recorded VM can hold the word scorch
+			if recording := recordingCategory(file.Path); recording != "" {
+				file.Categories = append(file.Categories, recording)
+			} else if strings.Contains(file.Path, "scorch") {
 				file.Categories = append(file.Categories, "Scorch Artifact")
 
 				directories := strings.Split(filepath.Dir(file.Path), "/")
@@ -295,7 +324,7 @@ func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 			file.Categories = append(file.Categories, "Backing Image")
 		}
 
-		if util.StringSliceContains(plain, extension) {
+		if util.StringSliceContains(plain, extension) || recordingCategory(file.Path) == CategoryKeyboardRecording {
 			file.PlainText = true
 		}
 

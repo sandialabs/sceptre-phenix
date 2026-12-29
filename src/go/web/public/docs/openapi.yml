@@ -3005,7 +3005,7 @@ paths:
           description: >-
             a body that is not valid JSON or is larger than 1 MiB, no paths, a
             path that is not clean and relative to the files directory, or a
-            pcap a running capture is still writing
+            file that a running capture or VNC recording is still writing
           content:
             application/json:
               schema:
@@ -3261,8 +3261,8 @@ paths:
           $ref: "#/components/responses/NotModified"
         "400":
           description: >-
-            the path is not clean and relative to the files directory, or a
-            running capture is still writing the pcap
+            the path is not clean and relative to the files directory, or names
+            a file that a running capture or VNC recording is still writing
           content:
             application/json:
               schema:
@@ -3351,8 +3351,8 @@ paths:
           $ref: "#/components/responses/NotModified"
         "400":
           description: >-
-            the path is not clean and relative to the files directory, or a
-            running capture is still writing the pcap
+            the path is not clean and relative to the files directory, or names
+            a file that a running capture or VNC recording is still writing
           content:
             application/json:
               schema:
@@ -3421,8 +3421,9 @@ paths:
         "400":
           description: >-
             the path is not clean and relative to the files directory, or names
-            a pcap that a running capture is still writing. Also a path with
-            characters that minimega would read as a glob or several arguments.
+            a file that a running capture or VNC recording is still writing.
+            Also a path with characters that minimega would read as a glob or
+            several arguments.
           content:
             application/json:
               schema:
@@ -3503,8 +3504,8 @@ paths:
                 $ref: "#/components/schemas/FileChecksum"
         "400":
           description: >-
-            the path is not clean and relative to the files directory, or a
-            running capture is still writing the pcap
+            the path is not clean and relative to the files directory, or names
+            a file that a running capture or VNC recording is still writing
           content:
             application/json:
               schema:

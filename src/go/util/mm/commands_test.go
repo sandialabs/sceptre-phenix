@@ -103,7 +103,8 @@ func errOnly(call func() error) func() (any, error) {
 //
 //nolint:maintidx // one table
 func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the fake minimega
-	vnc := inExp(`.columns "vnc_port","vga","bidirectional-copy-paste" .filter name=a .filter type=kvm vm info`)
+	vnc := inExp(`.columns "vnc_port","vga","bidirectional-copy-paste","state" .filter name=a .filter type=kvm vm info`)
+	vncColumns := []string{"vnc_port", "vga", "bidirectional-copy-paste", stateColumn}
 	host := inExp(`.columns "name" .filter name=a vm info`)
 	state := inExp(`.columns "state" .filter name=a vm info summary`)
 
@@ -235,22 +236,18 @@ func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the
 		"GetVNCInfo": {
 			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
 			answers: map[string][]*minicli.Response{
-				vmInfoCmd: {mmtest.Tabular(
-					"compute1", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"5901", "virtio", "true"},
-				)},
+				vmInfoCmd: {mmtest.Tabular("compute1", vncColumns, []string{"5901", "virtio", "true", "RUNNING"})},
 			},
 			sent: []string{vnc},
-			want: VNCInfo{Host: "compute1", Port: 5901, VGA: "virtio", BidirectionalCopyPaste: true},
+			want: VNCInfo{Host: "compute1", Port: 5901, VGA: "virtio", BidirectionalCopyPaste: true, State: "RUNNING"},
 		},
-		"GetVNCInfo without copy and paste": {
+		"GetVNCInfo of a paused VM without copy and paste": {
 			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
 			answers: map[string][]*minicli.Response{
-				vmInfoCmd: {mmtest.Tabular(
-					"compute2", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"43691", "std", "false"},
-				)},
+				vmInfoCmd: {mmtest.Tabular("compute2", vncColumns, []string{"43691", "std", "false", "PAUSED"})},
 			},
 			sent: []string{vnc},
-			want: VNCInfo{Host: "compute2", Port: 43691, VGA: "std", BidirectionalCopyPaste: false},
+			want: VNCInfo{Host: "compute2", Port: 43691, VGA: "std", BidirectionalCopyPaste: false, State: "PAUSED"},
 		},
 		"GetVNCInfo of a missing VM": {
 			call:   func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
@@ -276,9 +273,7 @@ func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the
 		"GetVNCInfo of a VNC port that is not a number": {
 			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
 			answers: map[string][]*minicli.Response{
-				vmInfoCmd: {mmtest.Tabular(
-					"compute1", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"none", "std", "false"},
-				)},
+				vmInfoCmd: {mmtest.Tabular("compute1", vncColumns, []string{"none", "std", "false", "RUNNING"})},
 			},
 			sent:    []string{vnc},
 			want:    VNCInfo{},

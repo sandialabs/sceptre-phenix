@@ -1821,16 +1821,17 @@ func InvalidateFiles(name string) {
 // LocalFile returns the headnode path of one of the experiment's files, by its
 // path relative to the experiment's files directory as listed (see
 // FilesObserved), copying it to the headnode first if only a mesh node has it.
-// It refuses a capture file a running capture still writes (a
-// *CaptureWritingError, which wraps mm.ErrCaptureExists). ctx bounds its
-// minimega calls.
+// It refuses a file that a running capture still writes (a
+// *CaptureWritingError, which wraps mm.ErrCaptureExists) and one that a VNC
+// recording still writes (a *RecordingWritingError, which wraps
+// ErrRecordingWriting). ctx bounds its minimega calls.
 func LocalFile(ctx context.Context, name, filePath string) (string, error) {
 	clean, err := cleanFilePath(filePath)
 	if err != nil {
 		return "", err
 	}
 
-	err = captureChecker(ctx, name)(clean)
+	err = writingChecker(ctx, name)(clean)
 	if err != nil {
 		return "", err
 	}

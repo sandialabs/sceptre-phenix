@@ -36,7 +36,8 @@ var listingHeader = []string{"dir", "name", "size", "modified"} //nolint:gocheck
 
 // The listing asks the mesh nodes and then the headnode for the experiment's
 // files, keeps the first copy of each path, leaves out Filebeat files other
-// than its log, and categorizes the files by folder and extension.
+// than its log, and categorizes the files by folder and extension. A VNC
+// recording of a VM with scorch in its name is not a Scorch artifact.
 //
 //nolint:paralleltest // replaces the listing cache and minimega
 func TestListExperimentFilesCategorizes(t *testing.T) {
@@ -64,6 +65,11 @@ func TestListExperimentFilesCategorizes(t *testing.T) {
 				row("vm__snap.state", "8"),
 				row("vm__snap.hdd", "9"),
 				row("base.qcow2", "11"),
+				row("recordings/web-1.fb", "14"),
+				row("recordings/web-1.kb", "15"),
+				row("recordings/scorch-vm.kb", "16"),
+				row("notes.kb", "17"),
+				row("scorch/1/tap/recordings/a.fb", "18"),
 				[]string{"", "exp/files/blob.bin", "big", "yesterday"},
 			)}
 		}
@@ -105,6 +111,11 @@ func TestListExperimentFilesCategorizes(t *testing.T) {
 		file("vm__snap.state", 8, false, "VM Memory Snapshot"),
 		file("vm__snap.hdd", 9, false, "VM Disk Snapshot"),
 		file("base.qcow2", 11, false, "Backing Image"),
+		file("recordings/web-1.fb", 14, false, "Screen Recording"),
+		file("recordings/web-1.kb", 15, true, "Keyboard Recording"),
+		file("recordings/scorch-vm.kb", 16, true, "Keyboard Recording"),
+		file("notes.kb", 17, false, "Unknown"),
+		file("scorch/1/tap/recordings/a.fb", 18, false, "Scorch Artifact", "1", "tap"),
 		{Name: "blob.bin", Path: "blob.bin", Date: "yesterday", Size: 0, Categories: []string{"Unknown"}},
 	}
 

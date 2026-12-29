@@ -144,6 +144,101 @@ func TestCaptureSupportOf(t *testing.T) {
 	}
 }
 
+// The recording support names what minimega lacks: every VNC recording before 3.4.0, and pause and the size limit
+// before 3.5.0. Err and PauseErr give the reasons.
+func TestRecordingSupport(t *testing.T) { //nolint:paralleltest // replaces package state
+	const (
+		silent     = "; minimega did not answer"
+		unreadable = `; cannot read the minimega version "minimega devel"`
+		records    = "requires minimega 3.4.0 or later"
+		pauses     = "requires minimega 3.5.0 or later"
+	)
+
+	for name, tc := range map[string]struct {
+		answer *string
+		want   RecordingSupport
+	}{
+		"3.3.0": {
+			answer: answered(unsupportedAnswer),
+			want: RecordingSupport{
+				Available: false, Reason: records + "; the head node runs 3.3.0",
+				Pause: false, PauseReason: pauses + "; the head node runs 3.3.0", Version: "3.3.0",
+			},
+		},
+		"3.4.0": {
+			answer: answered(supportedAnswer),
+			want: RecordingSupport{
+				Available: true, Reason: "", Pause: false, PauseReason: pauses + "; the head node runs 3.4.0", Version: "3.4.0",
+			},
+		},
+		"3.5.0-rc1": {
+			answer: answered("minimega 3.5.0-rc1 abc 2027-01-01"),
+			want:   RecordingSupport{Available: true, Reason: "", Pause: true, PauseReason: "", Version: "3.5.0-rc1"},
+		},
+		"3.5.0, the answer that other tests give": {
+			answer: answered(mmtest.VersionWithRecordingPause),
+			want:   RecordingSupport{Available: true, Reason: "", Pause: true, PauseReason: "", Version: "3.5.0"},
+		},
+		"no answer": {
+			want: RecordingSupport{
+				Available: false, Reason: records + silent, Pause: false, PauseReason: pauses + silent, Version: "",
+			},
+		},
+		"an unreadable answer": {
+			answer: answered("minimega devel"),
+			want: RecordingSupport{
+				Available: false, Reason: records + unreadable, Pause: false, PauseReason: pauses + unreadable, Version: "",
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			useMinimegaVersion(t, tc.answer, true)
+
+			got := RecordingSupportStatus()
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("RecordingSupportStatus() mismatch (-want +got):\n%s", diff)
+			}
+
+			if diff := cmp.Diff(tc.want, QueryRecordingSupport(t.Context())); diff != "" {
+				t.Errorf("QueryRecordingSupport() mismatch (-want +got):\n%s", diff)
+			}
+
+			if err := got.Err(); (err == nil) != tc.want.Available ||
+				err != nil && (!errors.Is(err, ErrRecordingUnsupported) || !strings.HasSuffix(err.Error(), ": "+tc.want.Reason)) {
+				t.Errorf("%+v.Err() = %v, want nil when available, else %v with the reason", got, err, ErrRecordingUnsupported)
+			}
+
+			if err := got.PauseErr(); (err == nil) != tc.want.Pause ||
+				err != nil && (!errors.Is(err, ErrRecordingPauseUnsupported) || !strings.HasSuffix(err.Error(), ": "+tc.want.PauseReason)) {
+				t.Errorf("%+v.PauseErr() = %v, want nil when it can pause, else %v with the reason",
+					got, err, ErrRecordingPauseUnsupported)
+			}
+		})
+	}
+}
+
+// A process with no startup check asks minimega for its version at its first recording call.
+func TestQueryRecordingSupportAsksOnce(t *testing.T) { //nolint:paralleltest // replaces package state
+	useMinimegaVersion(t, nil, false)
+
+	q := &versionQueries{answer: mmtest.VersionWithRecordingPause}
+	queryVersion = q.query
+
+	if s := RecordingSupportStatus(); s.Available || q.count() != 0 {
+		t.Errorf("RecordingSupportStatus() = %+v after %d version queries, want it off after 0", s, q.count())
+	}
+
+	for range 2 {
+		if s := QueryRecordingSupport(t.Context()); !s.Available || !s.Pause {
+			t.Errorf("QueryRecordingSupport() after an answer of 3.5.0 = %+v, want it on", s)
+		}
+	}
+
+	if got := q.count(); got != 1 {
+		t.Errorf("version queries = %d, want 1", got)
+	}
+}
+
 // Until minimega answers, the support is off and says so.
 func TestCaptureSupportStatusWithoutAnswer(t *testing.T) { //nolint:paralleltest // replaces package state
 	useMinimegaVersion(t, nil, true)
