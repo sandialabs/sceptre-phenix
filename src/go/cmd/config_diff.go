@@ -28,7 +28,8 @@ func newConfigDiffCmd() *cobra.Command {
 
   The diff shows the apiVersion, kind, name, annotations and spec, as YAML
   with sorted keys. It ignores the fields that phenix sets: created, updated,
-  revision, status and the experiment name. A configuration that config diff
+  revision, status, the experiment name, and the phenix.workflow/branch
+  annotation of a Topology, Scenario or Image. A configuration that config diff
   shows as the same is one that config apply does not change.
 
   The command exits with 0 when no configuration differs, 1 when one or more

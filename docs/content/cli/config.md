@@ -49,8 +49,9 @@ Create or update configurations from files
   because their files do not hold the password hash and the tokens.
 
   A comparison looks at the apiVersion, kind, name, annotations and spec. It
-  ignores the fields that phenix sets: created, updated, revision, status and
-  the experiment name. "phenix config diff" shows the differences. phenix
+  ignores the fields that phenix sets: created, updated, revision, status, the
+  experiment name, and the phenix.workflow/branch annotation of a Topology,
+  Scenario or Image. "phenix config diff" shows the differences. phenix
   adds values to an experiment configuration when it stores it. Thus, apply
   an experiment file that "phenix config get" wrote, or the file is always
   different.
@@ -272,7 +273,8 @@ Show how configuration files differ from the stored configurations
 
   The diff shows the apiVersion, kind, name, annotations and spec, as YAML
   with sorted keys. It ignores the fields that phenix sets: created, updated,
-  revision, status and the experiment name. A configuration that config diff
+  revision, status, the experiment name, and the phenix.workflow/branch
+  annotation of a Topology, Scenario or Image. A configuration that config diff
   shows as the same is one that config apply does not change.
 
   The command exits with 0 when no configuration differs, 1 when one or more

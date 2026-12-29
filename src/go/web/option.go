@@ -347,6 +347,7 @@ func GetOptions(w http.ResponseWriter, r *http.Request) error {
 		"workflow-dry-run":   true,
 		"workflow-variables": true,
 		"workflow-sets":      true,
+		"workflow-delete":    true, // the server has DELETE /workflow/apply/{branch}
 	}
 
 	body, err := json.Marshal(options)

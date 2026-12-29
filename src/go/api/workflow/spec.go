@@ -13,7 +13,8 @@ import (
 
 const (
 	// BranchAnnotation is the experiment annotation that maps an experiment to
-	// a workflow branch.
+	// a workflow branch. On a config of another kind, it names the branch that a
+	// workflow stored the config for (see [MarkConfig]).
 	BranchAnnotation = "phenix.workflow/branch"
 
 	// TagsAnnotation is the experiment annotation that holds the tags passed to

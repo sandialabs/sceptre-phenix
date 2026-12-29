@@ -214,6 +214,10 @@ type testStore struct {
 	// fail, when set, returns the error of the operation op ("list", "get",
 	// "create", "update" or "delete") on a config of kind, or nil
 	fail func(op, kind string) error
+	// listed, when set, runs after each List of kinds, without the lock, as another request would
+	listed func(kinds []string)
+	// deleted, when set, runs after each Delete that removed a config, without the lock
+	deleted func(c store.Config)
 }
 
 // failed returns the error fail gives op on kind; the caller holds s.mu.
@@ -252,6 +256,29 @@ func failTestStore(t *testing.T, op, kind string, err error) {
 	})
 }
 
+// failTestStoreOnce is failTestStore for only the next operation op on a
+// config of kind.
+func failTestStoreOnce(t *testing.T, op, kind string, err error) {
+	t.Helper()
+
+	failTestStore(t, op, kind, err)
+
+	s, _ := store.DefaultStore.(*testStore)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	fail := s.fail
+	s.fail = func(o, k string) error {
+		err := fail(o, k)
+		if err != nil {
+			s.fail = nil // the caller holds s.mu
+		}
+
+		return err
+	}
+}
+
 // testRecords keeps a testStore's records, such as the Builder's, in memory.
 // The testStore answers every config call itself.
 type testRecords struct {
@@ -273,6 +300,21 @@ func (s *testStore) find(c *store.Config) int {
 }
 
 func (s *testStore) List(kinds ...string) (store.Configs, error) {
+	configs, err := s.list(kinds...)
+
+	s.mu.Lock()
+	listed := s.listed
+	s.mu.Unlock()
+
+	if listed != nil {
+		listed(kinds)
+	}
+
+	return configs, err
+}
+
+// list is List without the listed hook.
+func (s *testStore) list(kinds ...string) (store.Configs, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -397,6 +439,23 @@ func (s *testStore) Update(c *store.Config) error {
 }
 
 func (s *testStore) Delete(c *store.Config) error {
+	if err := s.delete(c); err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	deleted := s.deleted
+	s.mu.Unlock()
+
+	if deleted != nil {
+		deleted(*c)
+	}
+
+	return nil
+}
+
+// delete is Delete without the deleted hook.
+func (s *testStore) delete(c *store.Config) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -407,6 +466,10 @@ func (s *testStore) Delete(c *store.Config) error {
 	i := s.find(c)
 	if i < 0 {
 		return fmt.Errorf("%s/%s: %w", c.Kind, c.Metadata.Name, store.ErrNotExist)
+	}
+
+	if c.IfRevision != 0 && c.IfRevision != s.configs[i].Metadata.Revision {
+		return fmt.Errorf("%s/%s: %w", c.Kind, c.Metadata.Name, store.ErrConflict)
 	}
 
 	s.configs = slices.Delete(s.configs, i, i+1)

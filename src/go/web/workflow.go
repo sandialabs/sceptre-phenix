@@ -52,7 +52,7 @@ func ApplyWorkflow(w http.ResponseWriter, r *http.Request) error {
 		ctx     = r.Context()
 		role, _ = ctx.Value(middleware.ContextKeyRole).(rbac.Role)
 		branch  = mux.Vars(r)["branch"]
-		applied = audit.Fields{Extra: []any{"phenix.workflow.branch", branch}}
+		applied = audit.Fields{Extra: []any{"phenix.workflow.branch", audit.Bounded(branch)}}
 	)
 
 	if !role.Allowed("workflow", "create") {
@@ -655,7 +655,8 @@ func updateFromWorkflow(
 // WorkflowUpsertConfig - POST /workflow/configs/{branch}.
 //
 // It creates or updates a config, with ${BRANCH_NAME} in the body expanded to
-// the branch and the fields of the set query parameters set. With dryRun=true
+// the branch and the fields of the set query parameters set, and marks it with
+// the branch for a later workflow delete. With dryRun=true
 // it runs every check but stores nothing, runs no config hook and responds
 // 200 with what the upsert would do.
 //
@@ -675,7 +676,7 @@ func WorkflowUpsertConfig(w http.ResponseWriter, r *http.Request) error {
 	if !role.Allowed("configs", "create") && !role.Allowed("configs", "update") {
 		user, _ := ctx.Value(middleware.ContextKeyUser).(string)
 		audit.Denied(r, audit.ConfigCreate, "creating or updating config not allowed",
-			audit.Fields{Extra: []any{"phenix.workflow.branch", scope}})
+			audit.Fields{Extra: []any{"phenix.workflow.branch", audit.Bounded(scope)}})
 
 		err := weberror.NewWebError(
 			nil,
@@ -739,7 +740,7 @@ func WorkflowUpsertConfig(w http.ResponseWriter, r *http.Request) error {
 	filled.nameConfig(name)
 	filled.logWarnings()
 
-	extra := filled.auditVariables([]any{"phenix.workflow.branch", scope})
+	extra := filled.auditVariables([]any{"phenix.workflow.branch", audit.Bounded(scope)})
 
 	exists, err := authorizeConfigWrite(r, role, name, extra)
 	if err != nil {
@@ -836,6 +837,8 @@ func upsertWorkflowConfig(src []byte, u configUpsert) (*store.Config, error) {
 	if err := setFields(u.sets, cfg); err != nil {
 		return nil, err
 	}
+
+	workflow.MarkConfig(cfg, u.scope)
 
 	name := u.name
 

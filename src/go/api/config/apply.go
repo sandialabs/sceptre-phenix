@@ -47,6 +47,18 @@ func RegisterServerAnnotation(key string) {
 	serverAnnotations = append(serverAnnotations, key)
 }
 
+// keptAnnotations maps an annotation key to the config kinds that it is kept
+// on (see [RegisterKeptAnnotation]).
+var keptAnnotations = map[string][]string{} //nolint:gochecknoglobals // registered at init, as hooks are
+
+// RegisterKeptAnnotation makes [Compare] ignore the annotation key, which
+// phenix sets, on a config of one of kinds, and [Apply] keep its stored value
+// when it updates the config. Call it from an init function, as
+// [RegisterConfigHook].
+func RegisterKeptAnnotation(key string, kinds ...string) {
+	keptAnnotations[key] = kinds
+}
+
 // ApplyOrder compares the kinds of a and b in the order that [Apply] must
 // take them: Topology, Scenario, Experiment, Image, Role, then other kinds.
 // Use it with [slices.SortStableFunc] to keep the file order in each kind.
@@ -85,8 +97,9 @@ func (c *Comparison) Changed() bool {
 // Compare compares c, a config from a file, with the stored config of its kind
 // and name: apiVersion, kind, name, annotations and spec. It ignores the fields
 // phenix sets: created, updated, revision, status, an experiment's name and the
-// annotations of [RegisterServerAnnotation]. It sets c.Kind as the store spells
-// it. The error wraps [ErrApplyKind] for a kind it does not take.
+// annotations of [RegisterServerAnnotation] and [RegisterKeptAnnotation]. It
+// sets c.Kind as the store spells it. The error wraps [ErrApplyKind] for a kind
+// it does not take.
 func Compare(c *store.Config) (*Comparison, error) {
 	ref, err := applyRef(c)
 	if err != nil {
@@ -163,6 +176,12 @@ func normalizedYAML(c *store.Config) ([]byte, error) {
 		for _, key := range serverAnnotations {
 			delete(view.Metadata.Annotations, key)
 		}
+
+		for key, kinds := range keptAnnotations {
+			if slices.Contains(kinds, c.Kind) {
+				delete(view.Metadata.Annotations, key)
+			}
+		}
 	}
 
 	if c.Spec != nil {
@@ -230,6 +249,7 @@ func ApplySkipCreateValidation() ApplyOption {
 // config edit, an update goes through [Update], refuses a running experiment
 // with [ErrRunningExperiment], keeps the stored status and experiment name, and
 // fails with [store.ErrConflict] when the config changed after Apply read it.
+// It also keeps the stored annotations of [RegisterKeptAnnotation].
 func Apply(c *store.Config, opts ...ApplyOption) (ApplyAction, error) {
 	o := applyOptions{ctx: context.Background()} //nolint:exhaustruct // functional options pattern
 	for _, opt := range opts {
@@ -270,6 +290,8 @@ func Apply(c *store.Config, opts ...ApplyOption) (ApplyAction, error) {
 		}
 	}
 
+	keepAnnotations(c, stored)
+
 	c.Status = stored.Status
 	c.Metadata.Revision = 0
 	c.IfRevision = stored.Metadata.Revision
@@ -287,6 +309,23 @@ func Apply(c *store.Config, opts ...ApplyOption) (ApplyAction, error) {
 	}
 
 	return ApplyUpdated, nil
+}
+
+// keepAnnotations sets the stored value of each annotation of
+// [RegisterKeptAnnotation] on c.
+func keepAnnotations(c, stored *store.Config) {
+	for key, kinds := range keptAnnotations {
+		value, ok := stored.Metadata.Annotations[key]
+		if !ok || !slices.Contains(kinds, stored.Kind) {
+			continue
+		}
+
+		if c.Metadata.Annotations == nil {
+			c.Metadata.Annotations = make(store.Annotations, 1)
+		}
+
+		c.Metadata.Annotations[key] = value
+	}
 }
 
 func applyCreate(c *store.Config, o applyOptions) (ApplyAction, error) {
