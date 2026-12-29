@@ -3,3 +3,4 @@ mike==2.2.0
 pymdown-extensions==13.1.2
 mkdocs-redirects==1.2.3
 mkdocs-glightbox==0.5.3
+mkdocs-llmstxt==0.5.1

@@ -17,7 +17,7 @@ const repoRoot = "../../.."
 func TestRepoExampleConfigsValidate(t *testing.T) {
 	for _, pattern := range []string{
 		"src/go/api/config/default/*.yml",
-		"skills/*/examples/*.yaml",
+		"skills/*/assets/*.yaml",
 		"docs/content/builder/examples/*.topology.yaml",
 		"docs/content/builder/examples/*.scenario.yaml",
 		"docs/content/builder/examples/roles/*.yaml",

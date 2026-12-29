@@ -166,8 +166,10 @@ install-dev:
 	$(call check-command,protoc,$(INSTALL_HINT_PROTOC))
 	$(call check-command,npm,$(INSTALL_HINT_NPM))
 	@if ! command -v prek > /dev/null; then \
-		curl --proto '=https' --tlsv1.2 -LsSf https://github.com/j178/prek/releases/download/v0.4.14/prek-installer.sh | sh; \
+		curl --proto '=https' --tlsv1.2 -LsSf https://github.com/j178/prek/releases/download/v0.5.10/prek-installer.sh | sh; \
 	fi
+	# Stop when prek is older than prek.toml needs: such a prek installs only some hooks
+	prek validate-config prek.toml
 	prek install
 	$(MAKE) -C src/go install-dev
 	$(MAKE) -C src/js install-dev
