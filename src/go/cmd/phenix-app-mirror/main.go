@@ -1042,7 +1042,7 @@ func buildMirrorCommand(
 // createMirrorArg returns the ovs-vsctl argument that creates the mirror. The
 // minimega tags let phenix count the mirror in the budget of the experiment.
 func createMirrorArg(name, experiment string, ids, vlans []string) (string, error) {
-	err := validateToken("experiment name", experiment, vlanAliasRegex)
+	err := validateToken("experiment name", experiment, experimentNameRegex)
 	if err != nil {
 		return "", err
 	}

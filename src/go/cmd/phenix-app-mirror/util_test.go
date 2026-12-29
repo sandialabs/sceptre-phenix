@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -154,6 +155,14 @@ func TestCreateMirrorArg(t *testing.T) {
 	got, err := createMirrorArg("abc123", "exp1", []string{"@i0", "@i1"}, []string{"101", "102"})
 	if err != nil || got != want {
 		t.Errorf("createMirrorArg(exp1) = %q, %v, want %q, nil", got, err, want)
+	}
+
+	// phenix accepts each of these as an experiment name
+	for _, name := range []string{"lab@1", "exp_1.a-b"} {
+		got, err := createMirrorArg("abc123", name, []string{"@i0"}, []string{"101"})
+		if err != nil || !strings.Contains(got, "external_ids:minimega-namespace="+name+" ") {
+			t.Errorf("createMirrorArg(experiment %q) = %q, %v, want the name in the tag, nil", name, got, err)
+		}
 	}
 
 	for _, name := range []string{"", "exp 1", "exp1 -- del-br phenix", "$(id)", "--"} {

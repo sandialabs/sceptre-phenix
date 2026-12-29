@@ -47,6 +47,8 @@ func countMirrors(out string) (int, error) {
 var (
 	ovsTokenRegex  = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,15}$`)
 	vlanAliasRegex = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+	// experimentNameRegex has the characters of config.NameRegex in phenix/api/config.
+	experimentNameRegex = regexp.MustCompile(`^[A-Za-z0-9_@.-]+$`)
 )
 
 // validateOVSToken ensures a metadata-provided value is a single, safe token
