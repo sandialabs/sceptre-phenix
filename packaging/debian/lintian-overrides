@@ -7,7 +7,6 @@ phenix: file-in-unusual-dir [usr/local/bin/*]
 # Go builds these programs without cgo, so they are static.
 phenix: statically-linked-binary [opt/phenix/downloads/tunneler/*]
 phenix: statically-linked-binary [usr/local/bin/*]
-phenix: statically-linked-binary [usr/share/filebeat/bin/filebeat-god]
 # phenix serves these programs to clients of other platforms.
 phenix: binary-from-other-architecture [opt/phenix/downloads/tunneler/*]
 phenix: executable-not-elf-or-script [opt/phenix/downloads/tunneler/*]
@@ -15,10 +14,12 @@ phenix: executable-not-elf-or-script [opt/phenix/downloads/tunneler/*]
 phenix: unstripped-binary-or-object [usr/local/bin/phenix-app-mirror]
 # These files are as Elastic supplies them. filebeat.yml can hold credentials, so only root reads it.
 phenix: arch-dependent-file-in-usr-share [usr/share/filebeat/bin/*]
+# filebeat-god is a static C program with its symbols.
+phenix: statically-linked-binary [usr/share/filebeat/bin/filebeat-god]
 phenix: unstripped-binary-or-object [usr/share/filebeat/bin/filebeat-god]
 phenix: non-standard-file-perm 0600 != 0644 [etc/filebeat/filebeat.yml]
-# Upstream supplies no manual page for Filebeat, and none in the right format for vmdb2.
-phenix: no-manual-page [usr/bin/*]
+# Elastic supplies no manual page for Filebeat.
+phenix: no-manual-page [usr/bin/filebeat]
 # These files are as the wheels of the Python packages supply them.
 phenix: embedded-library * [opt/phenix/python/*]
 phenix: unstripped-binary-or-object [opt/phenix/python/*]
@@ -30,5 +31,5 @@ phenix: shell-script-fails-syntax-check [opt/phenix/python/phenix_apps/apps/hard
 # The sceptre app copies these fonts to Windows VMs.
 phenix: duplicate-font-file also in * [opt/phenix/python/phenix_apps/apps/sceptre/*]
 phenix: truetype-font-prohibits-installable-embedding * [opt/phenix/python/phenix_apps/apps/sceptre/*]
-# preinst changes the owner of directories only, to root. The tag is about hard links, and a directory has none.
+# The tag is about hard links to files of other users. preinst gives root only directories, which have no hard links, and paths that the user who built an old package still owns.
 phenix: recursive-privilege-change * [preinst:*]

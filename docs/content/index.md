@@ -90,7 +90,9 @@ enable it.
 
 To run phēnix without Docker on an amd64 host, install the Debian package. Download the `.deb` from a [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases), or build it with `./scripts/build-deb.sh` (the build uses Docker, and puts the package in `build/deb/`). To build from source (Go 1.24+ and Node.js 24+), see the [repository README](https://github.com/sandialabs/sceptre-phenix#readme).
 
-The Python apps, schedulers, and Scorch components in the package need Python 3.12, which Ubuntu 24.04 has. The package includes its own versions of Filebeat and vmdb2, so apt removes the `filebeat` and `vmdb2` packages when you install it.
+Most of the Python apps, schedulers, and Scorch components in the package need Python 3.12, which Ubuntu 24.04 has. The package includes its own versions of Filebeat and vmdb2, so apt removes the `filebeat` and `vmdb2` packages when you install it.
+
+The first upgrade from v2026.12.21 or earlier asks about each file in `/etc/filebeat` that you edited. From v2026.10.02 or earlier, it also asks about files that you did not edit, because the package has a newer Filebeat. For an unattended upgrade, add `-o Dpkg::Options::=--force-confold` to the `apt-get install` command. It keeps your files, and saves each new version next to them as `<file>.dpkg-dist`.
 
 The Python packages that the apps use are in `/opt/phenix/python`. If you write your own Python app or Scorch component, put `import sys; sys.path.insert(0, "/opt/phenix/python")` before its other imports. Otherwise, Python uses an older package of the distribution when one is installed.
 

@@ -55,12 +55,13 @@ mkdir -p "${DEBIAN_DIR}"/usr/share/bash-completion/completions
 mkdir -p "${DEBIAN_DIR}"/usr/share/doc/phenix
 mkdir -p "${DEBIAN_DIR}"/usr/share/fish/vendor_completions.d
 mkdir -p "${DEBIAN_DIR}"/usr/share/lintian/overrides
+mkdir -p "${DEBIAN_DIR}"/usr/share/man/man1
 mkdir -p "${DEBIAN_DIR}"/usr/share/zsh/vendor-completions
 
 # 3. Extract artifacts from the docker image. A missing one stops the build.
 echo "Extracting artifacts from the docker image..."
 CONTAINER_ID=$(docker create "${BUILD_IMAGE}")
-trap 'docker rm "${CONTAINER_ID}" > /dev/null' EXIT
+trap 'docker rm -f ${CONTAINER_ID} ${PACKAGE_CONTAINER_ID} > /dev/null' EXIT
 
 copy_artifact() {
     echo "  - Copying $1..."
@@ -85,6 +86,7 @@ for name in .ambient .git .gitignore .radicle debian; do
     rm -rf "${DEBIAN_DIR}/opt/vmdb2/${name}"
 done
 ln -s /opt/vmdb2/vmdb2 "${DEBIAN_DIR}"/usr/bin/vmdb2
+gzip -9n < "${DEBIAN_DIR}"/opt/vmdb2/vmdb2.1 > "${DEBIAN_DIR}"/usr/share/man/man1/vmdb2.1.gz
 
 # phenix-apps, minimega, and each package that they need: pip installed these, and nothing else, in the image.
 SITE_PACKAGES=$(docker run --rm "${BUILD_IMAGE}" python3 -c "import site; print(site.getsitepackages()[0])")
@@ -95,18 +97,24 @@ find "${DEBIAN_DIR}/opt" -type d -name __pycache__ -prune -exec rm -rf {} +
 # Python programs of the host, such as a custom user app, find the packages
 # after those of the distribution. The programs in this package find them first.
 echo "${PYTHON_DIR}" > "${DEBIAN_DIR}"/usr/lib/python3/dist-packages/phenix.pth
-for program in "${DEBIAN_DIR}"/usr/local/bin/phenix-*; do
-    if ! head -n 1 "${program}" | LC_ALL=C grep -q '^#!.*python'; then
-        continue
-    fi
+
+set_python_path() {
     sed '/^import sys$/a\
-sys.path.insert(0, "'"${PYTHON_DIR}"'")' "${program}" > "${BIN_DIR}/patched"
+sys.path.insert(0, "'"${PYTHON_DIR}"'")' "$1" > "${BIN_DIR}/patched"
     if ! grep -q '^sys\.path\.insert' "${BIN_DIR}/patched"; then
-        echo "Error: could not set the Python path of ${program}"
+        echo "Error: could not set the Python path of $1"
         exit 1
     fi
-    cat "${BIN_DIR}/patched" > "${program}"
+    cat "${BIN_DIR}/patched" > "$1"
+}
+
+for program in "${DEBIAN_DIR}"/usr/local/bin/phenix-*; do
+    if head -n 1 "${program}" | LC_ALL=C grep -q '^#!.*python'; then
+        set_python_path "${program}"
+    fi
 done
+# The Kafka component starts this script with python3, so the script does not get the path of the component.
+set_python_path "${DEBIAN_DIR}${PYTHON_DIR}"/phenix_apps/apps/scorch/kafka/kafka_listener.py
 
 # Shell completion
 docker run --rm "${BUILD_IMAGE}" phenix completion bash > "${DEBIAN_DIR}"/usr/share/bash-completion/completions/phenix
@@ -155,8 +163,11 @@ chmod 755 "${DEBIAN_DIR}"/DEBIAN/{preinst,postinst,prerm,postrm}
 # only Docker. All files belong to root, not to the user who runs this script.
 echo "Building .deb package..."
 DEB=${BUILD_DIR}/phenix_${VERSION}_${DEB_ARCH}.deb
-docker run --rm -v "${DEBIAN_DIR}:/package:ro" "${BUILD_IMAGE}" \
-    sh -c 'dpkg-deb --root-owner-group --build /package /tmp/phenix.deb >&2 && cat /tmp/phenix.deb' > "${DEB}.tmp"
+# No bind mount: the Docker host does not have the paths of the development container.
+PACKAGE_CONTAINER_ID=$(docker create "${BUILD_IMAGE}" dpkg-deb --root-owner-group --build /package /phenix.deb)
+docker cp -q "${DEBIAN_DIR}" "${PACKAGE_CONTAINER_ID}":/package
+docker start -a "${PACKAGE_CONTAINER_ID}"
+docker cp -q "${PACKAGE_CONTAINER_ID}":/phenix.deb "${DEB}.tmp"
 mv "${DEB}.tmp" "${DEB}"
 
 echo "Done! The .deb package is located at ${DEB}"

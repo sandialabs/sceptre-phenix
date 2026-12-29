@@ -59,7 +59,7 @@ Once the build is complete, you can install the generated package:
 sudo apt install ./build/deb/phenix_<version>_amd64.deb
 ```
 
-The Python apps, schedulers, and SCORCH components in the package need Python 3.12, which Ubuntu 24.04 has. The package also installs shell completion for Bash, Zsh, and Fish.
+Most of the Python apps, schedulers, and SCORCH components in the package need Python 3.12, which Ubuntu 24.04 has. The package also installs shell completion for Bash, Zsh, and Fish.
 
 To check a package that you built, lint it and test its installation in a container:
 
