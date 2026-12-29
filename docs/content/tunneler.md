@@ -41,6 +41,26 @@ executable (on Linux/macOS, `chmod +x phenix-tunneler-<os>-<arch>`).
     `downloads/tunneler` directory must exist in the directory the phēnix
     server runs from when it starts). This will be the case if you have a typical deployment using the Docker image.
 
+Each [phēnix release on GitHub](https://github.com/sandialabs/sceptre-phenix/releases)
+also has these builds, so you can install the tunneler before you have access to
+a phēnix server. The commands below find the build for your machine, install it
+as `phenix-tunneler`, and add it to your `PATH`. The first command of each pair
+downloads from the latest release, and the second from your phēnix server. If a
+command fails with a 404, that release or server does not have the install
+scripts: download the binary from the `Tunneler` page, as described above.
+
+```shell
+# Linux and macOS
+curl -fsSL https://github.com/sandialabs/sceptre-phenix/releases/latest/download/install-tunneler.sh | bash
+curl -fsSL https://phenix.example.com/downloads/tunneler/install-tunneler.sh | bash -s -- --url https://phenix.example.com
+```
+
+```powershell
+# Windows
+irm https://github.com/sandialabs/sceptre-phenix/releases/latest/download/install-tunneler.ps1 | iex
+& ([scriptblock]::Create((irm https://phenix.example.com/downloads/tunneler/install-tunneler.ps1))) -Url https://phenix.example.com
+```
+
 ## Starting the Tunneler Server
 
 Once downloaded, start the tunneler's local proxy server with the `serve`

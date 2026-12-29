@@ -51,6 +51,10 @@ func TestTunnelerDownloads(t *testing.T) {
 			path: "/downloads/tunneler/phenix-tunneler-windows-amd64.exe", status: http.StatusOK, body: "windows",
 			disposition: "attachment; filename=phenix-tunneler-windows-amd64.exe",
 		},
+		"serves an install script": {
+			path: "/downloads/tunneler/install-tunneler.sh", status: http.StatusOK, body: "script",
+			disposition: "attachment; filename=install-tunneler.sh",
+		},
 		"answers 404 for a build not installed": {
 			path: "/downloads/tunneler/phenix-tunneler-linux-arm64", status: http.StatusNotFound,
 		},
@@ -117,7 +121,7 @@ func TestTunnelerDownloads(t *testing.T) {
 }
 
 // installTunnelers fills dir with two builds, a link to a third build outside
-// dir, a broken link, a hidden file and a directory.
+// dir, an install script, a broken link, a hidden file and a directory.
 func installTunnelers(t *testing.T, dir string) {
 	t.Helper()
 
@@ -130,6 +134,7 @@ func installTunnelers(t *testing.T, dir string) {
 	for path, content := range map[string]string{
 		filepath.Join(dir, "phenix-tunneler-linux-amd64"):  "linux",
 		filepath.Join(dir, "phenix-tunneler-darwin-arm64"): "darwin",
+		filepath.Join(dir, "install-tunneler.sh"):          "script",
 		filepath.Join(dir, ".hidden"):                      "hidden",
 		outside:                                            "windows",
 	} {

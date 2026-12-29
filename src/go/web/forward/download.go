@@ -21,10 +21,14 @@ import (
 // to the directory phenix runs in.
 const tunnelerDir = "downloads/tunneler"
 
+// installScriptPrefix starts the name of each script that installs a build
+// (scripts/install-tunneler.sh and .ps1). The scripts are in tunnelerDir too.
+const installScriptPrefix = "install-tunneler."
+
 // ListTunnelers - GET /downloads/tunneler.
 //
-// Lists the builds installed in the downloads directory (none without one), including links to files elsewhere; a broken
-// link or one to a directory is left out.
+// Lists the builds installed in the downloads directory (none without one), including links to files elsewhere; an
+// install script, a broken link or a link to a directory is left out.
 func ListTunnelers(w http.ResponseWriter, _ *http.Request) error {
 	entries, err := os.ReadDir(tunnelerDir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -36,6 +40,10 @@ func ListTunnelers(w http.ResponseWriter, _ *http.Request) error {
 	names := []string{}
 
 	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), installScriptPrefix) {
+			continue
+		}
+
 		// only what GetTunneler serves
 		if !strings.HasPrefix(entry.Name(), ".") && isBuild(filepath.Join(tunnelerDir, entry.Name())) {
 			names = append(names, entry.Name())
@@ -60,6 +68,8 @@ func isBuild(path string) bool {
 }
 
 // GetTunneler - GET /downloads/tunneler/{name}.
+//
+// Serves a build or an install script.
 func GetTunneler(w http.ResponseWriter, r *http.Request) error {
 	name := mux.Vars(r)["name"]
 

@@ -269,6 +269,7 @@ COPY --from=appsbuilder /go/bin/phenix-app-* /usr/local/bin
 COPY --from=gobuilder /phenix/bin/phenix   /usr/local/bin/phenix
 
 COPY --from=gobuilder /phenix/src/go/bin/phenix-tunneler-* /opt/phenix/downloads/tunneler/
+COPY scripts/install-tunneler.sh scripts/install-tunneler.ps1 /opt/phenix/downloads/tunneler/
 COPY --from=websharkbuilder /opt/webshark /opt/phenix/webshark
 
 # Update GitHub workflow config to change the minimum version of minimega

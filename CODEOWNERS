@@ -30,6 +30,7 @@
 /scripts/ci-image-go-cache.sh @GhostofGoes
 /scripts/ci-rebase-only.sh    @GhostofGoes
 /scripts/go-test-split.sh     @GhostofGoes
+/scripts/install-tunneler.*   @GhostofGoes
 /scripts/vuln-report.sh       @GhostofGoes
 /scripts/check-changelog.sh   @cmulk @nblair2 @GhostofGoes
 /scripts/check-agent-docs.py  @GhostofGoes
