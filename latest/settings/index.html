@@ -3524,7 +3524,7 @@ config file, it creates an empty <code>config.yaml</code> in <code>$HOME/.config
 <li><strong>System Configuration (<code>config.yaml</code>)</strong>: Configures the phēnix <em>daemon</em> itself. It controls <em>how</em> the service runs (e.g., log levels, API ports, storage backend connection strings).</li>
 <li><strong>Data Store (BoltDB)</strong>: Stores the <em>application state</em>. It holds <em>what</em> phēnix manages (e.g., defined experiments, topologies, user accounts, active VM states).</li>
 </ul>
-<p>Deleting <code>config.yaml</code> resets daemon behavior to defaults. Deleting the Data Store results in data loss (experiments, users, etc.).</p>
+<p>Deleting <code>config.yaml</code> resets daemon behavior to defaults. Delete it only while <code>phenix ui</code> is stopped (see <a href="../troubleshooting/#do-not-delete-configyaml">Do Not Delete <code>config.yaml</code></a>). Deleting the Data Store results in data loss (experiments, users, etc.).</p>
 <h2 id="store-configuration">Store Configuration<a class="headerlink" href="#store-configuration" title="Permanent link">¶</a></h2>
 <p>The phenix tool uses a bbolt key-value data store, a single file with no external dependencies that is only accessible on one machine. Set its path with the <code>bolt://</code> store endpoint (e.g. <code>bolt:///etc/phenix/store.bdb</code>).
 phenix no longer supports the <code>etcd://</code> store endpoint.</p>
@@ -3538,7 +3538,7 @@ phenix no longer supports the <code>etcd://</code> store endpoint.</p>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1"># Revert a setting to default</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>phenix<span class="w"> </span>settings<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>log.level
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="c1"># Reset all settings</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="c1"># Reset all settings (deletes the config file)</span>
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>phenix<span class="w"> </span>settings<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>--all
 </span></code></pre></div>
 <p><code>phenix settings set</code> gives the value the type of the flag of the setting. For
@@ -3546,13 +3546,15 @@ example, <code>log.system.max-size</code> takes an integer, <code>ui.jwt-lifetim
 duration such as <code>24h</code>, and <code>ui.users</code> takes a comma-separated list. A string
 setting, such as <code>ui.jwt-signing-key</code>, keeps the text as it is, so <code>0123</code> stays
 <code>0123</code>. The command refuses a value that does not have the type of the setting.</p>
-<p><code>phenix settings set</code> and <code>phenix settings unset</code> change only the key. The
-comments, the key order and the other keys in the file stay. A new key goes at
-the end of its section. An empty section, such as <code>{}</code>, changes to block style
-when you set a key in it. When you unset a key that is not in the file, the
-file does not change.</p>
+<p><code>phenix settings set</code> and <code>phenix settings unset &lt;key&gt;</code> change only the key.
+The comments, the key order and the other keys in the file stay. A new key
+goes at the end of its section. An empty section, such as <code>{}</code>, changes to
+block style when you set a key in it. When you unset a key that is not in the
+file, the file does not change.</p>
 <p>Both commands write to the config file that phēnix read, and refuse to change
-one that isn't YAML.</p>
+one that isn't YAML. <code>phenix settings unset --all</code> deletes that file. Before
+you run it while <code>phenix ui</code> runs, see
+<a href="../troubleshooting/#do-not-delete-configyaml">Do Not Delete <code>config.yaml</code></a>.</p>
 <h2 id="checking-the-configuration">Checking the Configuration<a class="headerlink" href="#checking-the-configuration" title="Permanent link">¶</a></h2>
 <p><code>phenix doctor</code> checks the configuration without a running <code>phenix ui</code>. It
 shows where each setting comes from. See <a href="../doctor/">Doctor</a>.</p>

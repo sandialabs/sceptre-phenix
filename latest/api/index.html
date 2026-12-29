@@ -3499,9 +3499,10 @@ for details.</p>
 <p>A role without the permission a route needs gets <code>403</code> (or <code>404</code> on a few
 routes, so they don't reveal another user's job, console or capture token). An
 unknown path under <code>/api/v1</code> gets <code>404</code>, and a wrong method gets <code>405</code>. With
-authentication disabled, every request acts as <code>global-admin</code>. With
-<code>--base-path</code>, the <code>Location</code> headers of new jobs and configs include the base
-path.</p>
+authentication disabled, every request acts as <code>global-admin</code>. Then, and with
+a development key, <code>/login</code> and <code>/signup</code> get <code>400</code>, since no request needs a
+token. With <code>--base-path</code>, the <code>Location</code> headers of new jobs and configs
+include the base path.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">¶</a></h2>
 <p>Errors are JSON with a <code>message</code>, the underlying <code>cause</code>, and a <code>code</code> (match
 on the <code>code</code>, since the message may change). Some add a <code>metadata</code> or
