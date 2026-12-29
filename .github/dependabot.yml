@@ -63,6 +63,22 @@ updates:
     ignore:
       # These need a newer Go than the project targets, and move with it.
       - dependency-name: golang.org/x/*
+      - dependency-name: github.com/fatih/color
+        versions: ['>= 1.19.0']
+      - dependency-name: github.com/gofrs/uuid/v5
+        versions: ['>= 5.5.0']
+      # These versions need code changes, bump by hand
+      - dependency-name: github.com/olekukonko/tablewriter
+        update-types: [version-update:semver-major]
+      - dependency-name: github.com/spf13/pflag
+        versions: ['>= 1.1.0']
+      - dependency-name: github.com/spf13/viper
+        versions: ['>= 1.12.0']
+      - dependency-name: go.etcd.io/bbolt
+        versions: ['>= 1.3.7']
+      # From this version, phenix accepts invalid configs.
+      - dependency-name: github.com/getkin/kin-openapi
+        versions: ['>= 0.121.0']
       # v1.8.1 serves the UI's index.html instead of a 405 for wrong-method API requests.
       - dependency-name: github.com/gorilla/mux
 

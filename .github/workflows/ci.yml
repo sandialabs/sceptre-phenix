@@ -77,6 +77,17 @@ jobs:
       - name: Install system dependencies
         # tests that need qemu-img, sfdisk or mkfs fail rather than skip in CI (util/testenv)
         run: sudo apt-get update -q && sudo apt-get install -y protobuf-compiler qemu-utils fdisk dosfstools e2fsprogs
+      # Dependabot runs these commands in a checkout without the generated code.
+      - name: Check that the Go modules resolve without the generated code
+        run: |
+          for dir in src/go examples/go; do
+            (cd "$dir" && go get && go mod tidy)
+          done
+          if ! git diff --exit-code -- src/go/go.mod examples/go/go.mod; then
+            echo "::error::go mod tidy changes go.mod when the generated code is missing: run go mod tidy, or import the module in a tools.go file"
+            exit 1
+          fi
+          git checkout -- src/go/go.sum examples/go/go.sum
       - name: Generate code
         working-directory: src/go
         run: make generate
