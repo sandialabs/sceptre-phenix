@@ -45,11 +45,11 @@ phenix healthcheck --url https://phenix.example.com/readyz
 ### Options
 
 ```text
-  -h, --help               help for healthcheck
-  -o, --output string      Output format (text, json) (default "text")
-      --ready              check readiness (/readyz) rather than liveness (/healthz)
-      --timeout duration   how long to wait for an answer (default 5s)
-      --url string         URL to check, instead of the one derived from the UI settings
+  -h, --help[=true|false]    help for healthcheck
+  -o, --output string        Output format (text, json) (default "text")
+      --ready[=true|false]   check readiness (/readyz) rather than liveness (/healthz)
+      --timeout duration     how long to wait for an answer (default 5s)
+      --url string           URL to check, instead of the one derived from the UI settings
 ```
 
 ## See Also

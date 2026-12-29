@@ -15,7 +15,7 @@ phenix vlan [flags]
 ### Options
 
 ```text
-  -h, --help   help for vlan
+  -h, --help[=true|false]   help for vlan
 ```
 
 ## phenix vlan alias
@@ -60,11 +60,11 @@ phenix vlan alias <experiment name> <alias name> --unpin
 ### Options
 
 ```text
-      --dry-run         Show what the command would change, and change nothing
-  -f, --force           Pin the alias even when another experiment or namespace uses the VLAN ID, minimega blacklists it, or minimega does not answer
-  -h, --help            help for alias
-  -o, --output string   Output format (table, json, yaml) (default "table")
-      --unpin           Clear the pin of the alias, so minimega gives it an ID at start
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -f, --force[=true|false]     Pin the alias even when another experiment or namespace uses the VLAN ID, minimega blacklists it, or minimega does not answer
+  -h, --help[=true|false]      help for alias
+  -o, --output string          Output format (table, json, yaml) (default "table")
+      --unpin[=true|false]     Clear the pin of the alias, so minimega gives it an ID at start
 ```
 
 ## phenix vlan blacklist
@@ -88,8 +88,8 @@ phenix vlan blacklist [flags]
 ### Options
 
 ```text
-  -h, --help            help for blacklist
-  -o, --output string   Output format (table, json, yaml) (default "table")
+  -h, --help[=true|false]   help for blacklist
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix vlan blacklist add
@@ -103,7 +103,7 @@ phenix vlan blacklist add <vlan id> [flags]
 ### Options
 
 ```text
-  -h, --help   help for add
+  -h, --help[=true|false]   help for add
 ```
 
 ## phenix vlan blacklist remove
@@ -125,8 +125,8 @@ phenix vlan blacklist remove <vlan id> [flags]
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for remove
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for remove
 ```
 
 ## phenix vlan check
@@ -162,7 +162,7 @@ phenix vlan check my-exp --range 100-199
 
 ```text
       --alias stringArray   Pin a VLAN alias to a VLAN ID, as <alias>=<vlan id> (repeatable)
-  -h, --help                help for check
+  -h, --help[=true|false]   help for check
   -o, --output string       Output format (table, json, yaml) (default "table")
       --range string        Replace the VLAN range, as <min>-<max>
 ```
@@ -197,12 +197,12 @@ phenix vlan free --outside-ranges
 ### Options
 
 ```text
-      --count int        Number of VLAN IDs in a row to find (default 1)
-  -h, --help             help for free
-      --max int          Highest VLAN ID to give (default 4094)
-      --min int          Lowest VLAN ID to give (default 1)
-  -o, --output string    Output format (table, json, yaml) (default "table")
-      --outside-ranges   Give only VLAN IDs outside the VLAN range of each experiment
+      --count int                     Number of VLAN IDs in a row to find (default 1)
+  -h, --help[=true|false]             help for free
+      --max int                       Highest VLAN ID to give (default 4094)
+      --min int                       Lowest VLAN ID to give (default 1)
+  -o, --output string                 Output format (table, json, yaml) (default "table")
+      --outside-ranges[=true|false]   Give only VLAN IDs outside the VLAN range of each experiment
 ```
 
 ## phenix vlan list
@@ -242,12 +242,12 @@ phenix vlan list -o csv > vlans.csv
 ### Options
 
 ```text
-  -e, --experiment string   Show only this experiment or minimega namespace
-  -h, --help                help for list
-      --issues              Show only the rows with an issue
-  -o, --output string       Output format (table, json, yaml, csv) (default "table")
-      --state string        Show only the rows in this state: pinned, allocated or blacklisted
-      --vlan string         Show only the rows of this VLAN ID
+  -e, --experiment string     Show only this experiment or minimega namespace
+  -h, --help[=true|false]     help for list
+      --issues[=true|false]   Show only the rows with an issue
+  -o, --output string         Output format (table, json, yaml, csv) (default "table")
+      --state string          Show only the rows in this state: pinned, allocated or blacklisted
+      --vlan string           Show only the rows of this VLAN ID
 ```
 
 ## phenix vlan pin-live
@@ -270,7 +270,7 @@ phenix vlan pin-live <experiment name> [flags]
 ### Options
 
 ```text
-  -h, --help   help for pin-live
+  -h, --help[=true|false]   help for pin-live
 ```
 
 ## phenix vlan range
@@ -313,11 +313,11 @@ phenix vlan range <experiment name> --clear
 ### Options
 
 ```text
-      --clear           Clear the VLAN range of the experiment
-      --dry-run         Show what the command would change, and change nothing
-  -f, --force           Set the range even when it overlaps the VLAN range of another experiment
-  -h, --help            help for range
-  -o, --output string   Output format (table, json, yaml) (default "table")
+      --clear[=true|false]     Clear the VLAN range of the experiment
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -f, --force[=true|false]     Set the range even when it overlaps the VLAN range of another experiment
+  -h, --help[=true|false]      help for range
+  -o, --output string          Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix vlan release
@@ -341,8 +341,8 @@ phenix vlan release <namespace> [flags]
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for release
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for release
 ```
 
 ## See Also

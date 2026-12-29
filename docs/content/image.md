@@ -56,21 +56,21 @@ Examples:
   phenix image create --size 2G --variant mingui --release noble --compress --overlays foobar --packages foo --scripts bar <image name>
 
 Flags:
-  -l, --components string    List of components from the mirror to download packages from (separated by comma)
-  -c, --compress             Compress image after creation (does not apply to raw image)
-  -f, --format string        Format of disk image (default "qcow2")
-  -h, --help                 help for create
-  -k, --kernel-args string   List of parameters which grub will pass to the Linux kernel (e.g. 'net.ifnames=0','consoleblank=0'); separated by comma). Warning: each comma starts a new parameter, so a value with a comma, such as console=ttyS0,115200n8, is split, which can make the build fail.
-  -m, --mirror string        Debootstrap mirror (must match release) (default "http://us.archive.ubuntu.com/ubuntu")
-      --no-virtuals          Don't add virtual filesystem mounts to chroot before executing scripts when running vmdb2 (default is 'false')
-  -O, --overlays string      List of overlay names (include full path; separated by comma)
-  -P, --packages string      List of packages to include in addition to those provided by variant (separated by comma)
-  -R, --ramdisk              Create a kernel/initrd pair in addition to a disk image
-  -r, --release string       OS release codename (default "noble")
-  -T, --scripts string       List of scripts to include in addition to the defaults (include full path; separated by comma)
-  -s, --size string          Image size to use (default "10G")
-      --skip-default-pkgs    Skip default packages typically included in all builds
-  -v, --variant string       Image variant to use (default "minbase")
+  -l, --components string                List of components from the mirror to download packages from (separated by comma)
+  -c, --compress[=true|false]            Compress image after creation (does not apply to raw image)
+  -f, --format string                    Format of disk image (default "qcow2")
+  -h, --help[=true|false]                help for create
+  -k, --kernel-args string               List of parameters which grub will pass to the Linux kernel (e.g. 'net.ifnames=0','consoleblank=0'); separated by comma). Warning: each comma starts a new parameter, so a value with a comma, such as console=ttyS0,115200n8, is split, which can make the build fail.
+  -m, --mirror string                    Debootstrap mirror (must match release) (default "http://us.archive.ubuntu.com/ubuntu")
+      --no-virtuals[=true|false]         Don't add virtual filesystem mounts to chroot before executing scripts when running vmdb2 (default is 'false')
+  -O, --overlays string                  List of overlay names (include full path; separated by comma)
+  -P, --packages string                  List of packages to include in addition to those provided by variant (separated by comma)
+  -R, --ramdisk[=true|false]             Create a kernel/initrd pair in addition to a disk image
+  -r, --release string                   OS release codename (default "noble")
+  -T, --scripts string                   List of scripts to include in addition to the defaults (include full path; separated by comma)
+  -s, --size string                      Image size to use (default "10G")
+      --skip-default-pkgs[=true|false]   Skip default packages typically included in all builds
+  -v, --variant string                   Image variant to use (default "minbase")
 ```
 
 The `vmdb2` configuration file can be read by running the following command:
@@ -100,12 +100,12 @@ Examples:
   phenix image build --very-verbose --output </path/to/dir/>
 
 Flags:
-  -c, --cache           Cache rootfs as tar archive
-      --dry-run         Do everything but actually call out to vmdb2
-  -h, --help            help for build
-  -o, --output string   Specify the output directory for the disk image to be saved to
-  -v, --verbose         Enable verbose output
-  -x, --very-verbose    Enable very verbose output, additionally writes output log file to <image name>.log
+  -c, --cache[=true|false]          Cache rootfs as tar archive
+      --dry-run[=true|false]        Do everything but actually call out to vmdb2
+  -h, --help[=true|false]           help for build
+  -o, --output string               Specify the output directory for the disk image to be saved to
+  -v, --verbose[=true|false]        Enable verbose output
+  -x, --very-verbose[=true|false]   Enable very verbose output, additionally writes output log file to <image name>.log
 ```
 
 ## Miscellaneous Commands

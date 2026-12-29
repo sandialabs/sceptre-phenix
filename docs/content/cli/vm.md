@@ -15,7 +15,7 @@ phenix vm [flags]
 ### Options
 
 ```text
-  -h, --help   help for vm
+  -h, --help[=true|false]   help for vm
 ```
 
 ## phenix vm capture
@@ -38,7 +38,7 @@ phenix vm capture [flags]
 ### Options
 
 ```text
-  -h, --help   help for capture
+  -h, --help[=true|false]   help for capture
 ```
 
 ## phenix vm capture list
@@ -70,8 +70,8 @@ phenix vm capture list my-exp web -o json
 ### Options
 
 ```text
-  -h, --help            help for list
-  -o, --output string   Output format (table, json, yaml) (default "table")
+  -h, --help[=true|false]   help for list
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix vm capture start
@@ -85,8 +85,8 @@ phenix vm capture start <experiment name> <vm name> <iface name/index> <output f
 ### Options
 
 ```text
-      --format string   capture file format, pcapng or pcap (default "pcapng")
-  -h, --help            help for start
+      --format string       capture file format, pcapng or pcap (default "pcapng")
+  -h, --help[=true|false]   help for start
 ```
 
 ## phenix vm capture start-subnet
@@ -100,9 +100,9 @@ phenix vm capture start-subnet <experiment name> <subnet> [flags]
 ### Options
 
 ```text
-  -f, --filter string   Filter to restrict the list of VMs
-      --format string   capture file format, pcapng or pcap (default "pcapng")
-  -h, --help            help for start-subnet
+  -f, --filter string       Filter to restrict the list of VMs
+      --format string       capture file format, pcapng or pcap (default "pcapng")
+  -h, --help[=true|false]   help for start-subnet
 ```
 
 ## phenix vm capture start-vlan
@@ -125,9 +125,9 @@ phenix vm capture start-vlan <experiment name> <vlan alias> [flags]
 ### Options
 
 ```text
-  -f, --filter string   Filter to restrict the list of VMs
-      --format string   capture file format, pcapng or pcap (default "pcapng")
-  -h, --help            help for start-vlan
+  -f, --filter string       Filter to restrict the list of VMs
+      --format string       capture file format, pcapng or pcap (default "pcapng")
+  -h, --help[=true|false]   help for start-vlan
 ```
 
 ## phenix vm capture stop
@@ -151,8 +151,8 @@ phenix vm capture stop <experiment name> <vm name> [iface name/index] [flags]
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for stop
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for stop
 ```
 
 ## phenix vm capture stop-all
@@ -166,8 +166,8 @@ phenix vm capture stop-all <experiment name> [flags]
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for stop-all
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for stop-all
 ```
 
 ## phenix vm capture stop-subnet
@@ -181,9 +181,9 @@ phenix vm capture stop-subnet <experiment name> <subnet> [flags]
 ### Options
 
 ```text
-      --dry-run         Show what the command would change, and change nothing
-  -f, --filter string   Filter to restrict the list of VMs
-  -h, --help            help for stop-subnet
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -f, --filter string          Filter to restrict the list of VMs
+  -h, --help[=true|false]      help for stop-subnet
 ```
 
 ## phenix vm capture stop-vlan
@@ -206,9 +206,9 @@ phenix vm capture stop-vlan <experiment name> <vlan alias> [flags]
 ### Options
 
 ```text
-      --dry-run         Show what the command would change, and change nothing
-  -f, --filter string   Filter to restrict the list of VMs
-  -h, --help            help for stop-vlan
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -f, --filter string          Filter to restrict the list of VMs
+  -h, --help[=true|false]      help for stop-vlan
 ```
 
 ## phenix vm capture stream
@@ -235,9 +235,9 @@ phenix vm capture stream <experiment name> <vm name> <iface name/index> [flags]
 ### Options
 
 ```text
-      --from-now             Skip the packets captured before the command started
-  -h, --help                 help for stream
-  -O, --output-file string   Write the capture to this file instead of stdout
+      --from-now[=true|false]   Skip the packets captured before the command started
+  -h, --help[=true|false]       help for stream
+  -O, --output-file string      Write the capture to this file instead of stdout
 ```
 
 ## phenix vm cdrom
@@ -260,7 +260,7 @@ phenix vm cdrom [flags]
 ### Options
 
 ```text
-  -h, --help   help for cdrom
+  -h, --help[=true|false]   help for cdrom
 ```
 
 ## phenix vm cdrom eject
@@ -280,7 +280,7 @@ phenix vm cdrom eject my-exp web
 ### Options
 
 ```text
-  -h, --help   help for eject
+  -h, --help[=true|false]   help for eject
 ```
 
 ## phenix vm cdrom insert
@@ -310,7 +310,7 @@ phenix vm cdrom insert my-exp web /phenix/images/tools.iso
 ### Options
 
 ```text
-  -h, --help   help for insert
+  -h, --help[=true|false]   help for insert
 ```
 
 ## phenix vm commit
@@ -351,7 +351,7 @@ phenix vm commit my-exp web web-configured.qc2
 ### Options
 
 ```text
-  -h, --help   help for commit
+  -h, --help[=true|false]   help for commit
 ```
 
 ## phenix vm cp
@@ -392,8 +392,8 @@ phenix vm cp myexp host-01:/var/log/syslog ./syslog
 ### Options
 
 ```text
-  -h, --help               help for cp
-      --timeout duration   How long to wait for the VM to complete the copy (default 1m0s)
+  -h, --help[=true|false]   help for cp
+      --timeout duration    How long to wait for the VM to complete the copy (default 1m0s)
 ```
 
 ## phenix vm exec
@@ -432,8 +432,8 @@ phenix vm exec myexp host-01 -- sh -c 'ps aux | grep nginx'
 ### Options
 
 ```text
-  -h, --help               help for exec
-      --timeout duration   How long to wait for the command to complete (default 1m0s)
+  -h, --help[=true|false]   help for exec
+      --timeout duration    How long to wait for the command to complete (default 1m0s)
 ```
 
 ## phenix vm forward
@@ -460,7 +460,7 @@ phenix vm forward [flags]
 ### Options
 
 ```text
-  -h, --help   help for forward
+  -h, --help[=true|false]   help for forward
 ```
 
 ## phenix vm forward add
@@ -494,7 +494,7 @@ phenix vm forward add my-exp web vnc
 ### Options
 
 ```text
-  -h, --help                 help for add
+  -h, --help[=true|false]    help for add
       --host string          Destination host, as the cluster node of the VM reaches it (default "127.0.0.1")
       --source-port string   Port for phenix-tunneler to listen on (default the destination port)
 ```
@@ -526,8 +526,8 @@ phenix vm forward list my-exp web -o json
 ### Options
 
 ```text
-  -h, --help            help for list
-  -o, --output string   Output format (table, json, yaml) (default "table")
+  -h, --help[=true|false]   help for list
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix vm forward remove
@@ -556,9 +556,9 @@ phenix vm forward remove my-exp web 22
 ### Options
 
 ```text
-      --dry-run       Show what the command would change, and change nothing
-  -h, --help          help for remove
-      --host string   Destination host of the forward (default "127.0.0.1")
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for remove
+      --host string            Destination host of the forward (default "127.0.0.1")
 ```
 
 ## phenix vm info
@@ -603,11 +603,11 @@ phenix vm info <experiment name> [vm name] [flags]
 
 ```text
   -f, --filter stringArray   Filter output by column value (COLUMN=VALUE); may be repeated
-  -h, --help                 help for info
+  -h, --help[=true|false]    help for info
       --host stringArray     Cluster host to filter VMs by, named exactly as minimega reports it; may be repeated
   -l, --label stringArray    Label to filter VMs (supports glob patterns); use 'all' to select every VM
   -o, --output string        Output format (table, json, yaml) (default "table")
-  -t, --taps                 Include tap interface names in the table
+  -t, --taps[=true|false]    Include tap interface names in the table
 ```
 
 ## phenix vm kill
@@ -630,9 +630,9 @@ phenix vm kill <experiment name> [vm name] [flags]
 ### Options
 
 ```text
-      --dry-run             Show what the command would change, and change nothing
-  -h, --help                help for kill
-  -l, --label stringArray   Label to filter VMs (supports glob patterns); use 'all' to select every VM
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for kill
+  -l, --label stringArray      Label to filter VMs (supports glob patterns); use 'all' to select every VM
 ```
 
 ## phenix vm memory-snapshot
@@ -655,7 +655,7 @@ phenix vm memory-snapshot <experiment name> <vm name> <snapshot file path> [flag
 ### Options
 
 ```text
-  -h, --help   help for memory-snapshot
+  -h, --help[=true|false]   help for memory-snapshot
 ```
 
 ## phenix vm mount
@@ -682,7 +682,7 @@ phenix vm mount <experiment name> <vm name> [flags]
 ### Options
 
 ```text
-  -h, --help   help for mount
+  -h, --help[=true|false]   help for mount
 ```
 
 ## phenix vm net
@@ -706,7 +706,7 @@ phenix vm net [flags]
 ### Options
 
 ```text
-  -h, --help   help for net
+  -h, --help[=true|false]   help for net
 ```
 
 ## phenix vm net connect
@@ -720,7 +720,7 @@ phenix vm net connect <experiment name> <vm name> <iface index> <vlan id> [flags
 ### Options
 
 ```text
-  -h, --help   help for connect
+  -h, --help[=true|false]   help for connect
 ```
 
 ## phenix vm net disconnect
@@ -734,8 +734,8 @@ phenix vm net disconnect <experiment name> <vm name> <iface index> [flags]
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for disconnect
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for disconnect
 ```
 
 ## phenix vm pause
@@ -749,7 +749,7 @@ phenix vm pause <experiment name> [vm name] [flags]
 ### Options
 
 ```text
-  -h, --help                help for pause
+  -h, --help[=true|false]   help for pause
   -l, --label stringArray   Label to filter VMs (supports glob patterns); use 'all' to select every VM
 ```
 
@@ -775,7 +775,7 @@ phenix vm qos [flags]
 ### Options
 
 ```text
-  -h, --help   help for qos
+  -h, --help[=true|false]   help for qos
 ```
 
 ## phenix vm qos clear
@@ -805,7 +805,7 @@ phenix vm qos clear my-exp web
 ### Options
 
 ```text
-  -h, --help   help for clear
+  -h, --help[=true|false]   help for clear
 ```
 
 ## phenix vm qos get
@@ -826,8 +826,8 @@ phenix vm qos get my-exp web IF0 -o json
 ### Options
 
 ```text
-  -h, --help            help for get
-  -o, --output string   Output format (table, json, yaml) (default "table")
+  -h, --help[=true|false]   help for get
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix vm qos set
@@ -857,10 +857,10 @@ phenix vm qos set my-exp web IF0 --rate 10mbit
 ### Options
 
 ```text
-      --delay string   Delay to add to each packet, in us, ms or s, such as 100ms
-  -h, --help           help for set
-      --loss string    Percent of packets to drop, from 0 up to 100, such as 0.5
-      --rate string    Rate limit, a whole number of kbit, mbit or gbit, such as 10mbit
+      --delay string        Delay to add to each packet, in us, ms or s, such as 100ms
+  -h, --help[=true|false]   help for set
+      --loss string         Percent of packets to drop, from 0 up to 100, such as 0.5
+      --rate string         Rate limit, a whole number of kbit, mbit or gbit, such as 10mbit
 ```
 
 ## phenix vm redeploy
@@ -886,13 +886,13 @@ phenix vm redeploy <experiment name> [vm name] [flags]
 ### Options
 
 ```text
-  -c, --cpu int             Number of VM CPUs (1-16 is valid; 0 keeps the current value)
-  -d, --disk string         New first disk: <path>[,<interface>][,<cache>]
-  -h, --help                help for redeploy
-  -l, --label stringArray   Label to filter VMs (supports glob patterns); use 'all' to select every VM
-  -m, --mem int             Amount of memory in megabytes (a multiple of 512 from 512 to 131072; 0 keeps the current value)
-  -p, --partition int       Partition of the new disk to inject files into (used only with --disk and --replicate-injects) (default 1)
-  -r, --replicate-injects   Recreate disk snapshot and VM injections
+  -c, --cpu int                          Number of VM CPUs (1-16 is valid; 0 keeps the current value)
+  -d, --disk string                      New first disk: <path>[,<interface>][,<cache>]
+  -h, --help[=true|false]                help for redeploy
+  -l, --label stringArray                Label to filter VMs (supports glob patterns); use 'all' to select every VM
+  -m, --mem int                          Amount of memory in megabytes (a multiple of 512 from 512 to 131072; 0 keeps the current value)
+  -p, --partition int                    Partition of the new disk to inject files into (used only with --disk and --replicate-injects) (default 1)
+  -r, --replicate-injects[=true|false]   Recreate disk snapshot and VM injections
 ```
 
 ## phenix vm reset-disk
@@ -916,9 +916,9 @@ phenix vm reset-disk <experiment name> [vm name] [flags]
 ### Options
 
 ```text
-      --dry-run             Show what the command would change, and change nothing
-  -h, --help                help for reset-disk
-  -l, --label stringArray   Label to filter VMs (supports glob patterns); use 'all' to select every VM
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for reset-disk
+  -l, --label stringArray      Label to filter VMs (supports glob patterns); use 'all' to select every VM
 ```
 
 ## phenix vm restart
@@ -932,7 +932,7 @@ phenix vm restart <experiment name> [vm name] [flags]
 ### Options
 
 ```text
-  -h, --help                help for restart
+  -h, --help[=true|false]   help for restart
   -l, --label stringArray   Label to filter VMs (supports glob patterns); use 'all' to select every VM
 ```
 
@@ -947,7 +947,7 @@ phenix vm resume <experiment name> [vm name] [flags]
 ### Options
 
 ```text
-  -h, --help                help for resume
+  -h, --help[=true|false]   help for resume
   -l, --label stringArray   Label to filter VMs (supports glob patterns); use 'all' to select every VM
 ```
 
@@ -984,7 +984,7 @@ phenix vm screenshot my-exp web --size 800 > web.png
 ### Options
 
 ```text
-  -h, --help                 help for screenshot
+  -h, --help[=true|false]    help for screenshot
   -O, --output-file string   Write the PNG image to this file ("-" for stdout)
       --size int             Longest side of the image in pixels, from 1 to 4096 (0 for the full size)
 ```
@@ -1036,19 +1036,19 @@ phenix vm set <experiment name> --label role=server --label-changes tier=web --a
 ### Options
 
 ```text
-      --annotation stringArray      VM annotation in key=value form (may be repeated; replaces all of the annotations of the VM)
-      --append-labels               Append the provided labels to the VM's existing labels instead of replacing the labels
-  -c, --cpu int                     Number of VM CPUs (1-16 is valid)
-  -d, --disk string                 VM backing disk image file
-      --do-not-boot                 Set the do-not-boot flag for the VM
-  -h, --help                        help for set
-      --host string                 Cluster host to run the VM on (an empty value lets the scheduler choose the host)
-      --interface string            Connect an interface to a VLAN alias or ID as <index>=<vlan>, or disconnect it as <index>= (running experiments only)
-  -l, --label stringArray           Label to filter VMs (supports glob patterns); use 'all' to select every VM
-  -L, --label-changes stringArray   VM label(s) to add or edit in key=value form (may be repeated)
-  -m, --mem int                     Amount of memory in megabytes (a multiple of 512 from 512 to 131072)
-  -p, --partition int               Partition of the first disk to inject files into (0 turns off disk injection)
-      --snapshot                    Set the snapshot (non-persistent) flag for the VM
+      --annotation stringArray       VM annotation in key=value form (may be repeated; replaces all of the annotations of the VM)
+      --append-labels[=true|false]   Append the provided labels to the VM's existing labels instead of replacing the labels
+  -c, --cpu int                      Number of VM CPUs (1-16 is valid)
+  -d, --disk string                  VM backing disk image file
+      --do-not-boot[=true|false]     Set the do-not-boot flag for the VM
+  -h, --help[=true|false]            help for set
+      --host string                  Cluster host to run the VM on (an empty value lets the scheduler choose the host)
+      --interface string             Connect an interface to a VLAN alias or ID as <index>=<vlan>, or disconnect it as <index>= (running experiments only)
+  -l, --label stringArray            Label to filter VMs (supports glob patterns); use 'all' to select every VM
+  -L, --label-changes stringArray    VM label(s) to add or edit in key=value form (may be repeated)
+  -m, --mem int                      Amount of memory in megabytes (a multiple of 512 from 512 to 131072)
+  -p, --partition int                Partition of the first disk to inject files into (0 turns off disk injection)
+      --snapshot[=true|false]        Set the snapshot (non-persistent) flag for the VM
 ```
 
 ## phenix vm shutdown
@@ -1071,9 +1071,9 @@ phenix vm shutdown <experiment name> [vm name] [flags]
 ### Options
 
 ```text
-      --dry-run             Show what the command would change, and change nothing
-  -h, --help                help for shutdown
-  -l, --label stringArray   Label to filter VMs (supports glob patterns); use 'all' to select every VM
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for shutdown
+  -l, --label stringArray      Label to filter VMs (supports glob patterns); use 'all' to select every VM
 ```
 
 ## phenix vm snapshot
@@ -1108,7 +1108,7 @@ phenix vm snapshot [flags]
 ### Options
 
 ```text
-  -h, --help   help for snapshot
+  -h, --help[=true|false]   help for snapshot
 ```
 
 ## phenix vm snapshot create
@@ -1143,7 +1143,7 @@ phenix vm snapshot create my-exp web before-update
 ### Options
 
 ```text
-  -h, --help   help for create
+  -h, --help[=true|false]   help for create
 ```
 
 ## phenix vm snapshot delete
@@ -1175,8 +1175,8 @@ phenix vm snapshot delete my-exp web web__before-update
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for delete
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for delete
 ```
 
 ## phenix vm snapshot list
@@ -1201,8 +1201,8 @@ phenix vm snapshot list <experiment name> <vm name> [flags]
 ### Options
 
 ```text
-  -h, --help            help for list
-  -o, --output string   Output format (table, json, yaml) (default "table")
+  -h, --help[=true|false]   help for list
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix vm snapshot restore
@@ -1233,7 +1233,7 @@ phenix vm snapshot restore my-exp web web__before-update
 ### Options
 
 ```text
-  -h, --help   help for restore
+  -h, --help[=true|false]   help for restore
 ```
 
 ## phenix vm unmount
@@ -1255,7 +1255,7 @@ phenix vm unmount <experiment name> <vm name> [flags]
 ### Options
 
 ```text
-  -h, --help   help for unmount
+  -h, --help[=true|false]   help for unmount
 ```
 
 ## See Also

@@ -25,7 +25,7 @@ phenix workflow [flags]
 ### Options
 
 ```text
-  -h, --help   help for workflow
+  -h, --help[=true|false]   help for workflow
 ```
 
 ## phenix workflow apply
@@ -192,17 +192,17 @@ docker exec phenix phenix workflow apply /phenix/topologies/helloworld -f
 ### Options
 
 ```text
-  -b, --branch-name string       workflow branch name (default: base name of the topology directory); it does not rename an experiment
-  -c, --config string            workflow config, relative to the topology directory unless absolute (default "phenix.yml")
-  -n, --dry-run                  check every config and the workflow config, log the server's plan, and change nothing
-  -e, --env stringArray          set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
-      --env-file stringArray     read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
-      --follow-inject-symlinks   follow symlinks in phenix-injects/ and copy targets as regular files and directories
-  -f, --force                    allow apply to stop, reconfigure and restart a running experiment
-  -h, --help                     help for apply
-      --name string              same as -b/--branch-name
-      --restart                  the same as --set spec.auto.restart=<bool>
-  -s, --set stringArray          change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
+  -b, --branch-name string                    workflow branch name (default: base name of the topology directory); it does not rename an experiment
+  -c, --config string                         workflow config, relative to the topology directory unless absolute (default "phenix.yml")
+  -n, --dry-run[=true|false]                  check every config and the workflow config, log the server's plan, and change nothing
+  -e, --env stringArray                       set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
+      --env-file stringArray                  read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
+      --follow-inject-symlinks[=true|false]   follow symlinks in phenix-injects/ and copy targets as regular files and directories
+  -f, --force[=true|false]                    allow apply to stop, reconfigure and restart a running experiment
+  -h, --help[=true|false]                     help for apply
+      --name string                           same as -b/--branch-name
+      --restart[=true|false]                  the same as --set spec.auto.restart=<bool>
+  -s, --set stringArray                       change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
 ```
 
 ## phenix workflow delete
@@ -285,10 +285,10 @@ docker exec phenix phenix workflow delete helloworld -f
 ### Options
 
 ```text
-      --configs   also delete the configs that workflow apply stored for the branch name
-  -n, --dry-run   show what the command would remove, and change nothing
-  -f, --force     stop a running experiment before the delete
-  -h, --help      help for delete
+      --configs[=true|false]   also delete the configs that workflow apply stored for the branch name
+  -n, --dry-run[=true|false]   show what the command would remove, and change nothing
+  -f, --force[=true|false]     stop a running experiment before the delete
+  -h, --help[=true|false]      help for delete
 ```
 
 ## phenix workflow render
@@ -354,7 +354,7 @@ phenix workflow render helloworld --set 'spec.nodes[general.hostname=plc1].hardw
   -c, --config string          workflow config, relative to the topology directory unless absolute (default "phenix.yml")
   -e, --env stringArray        set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
       --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
-  -h, --help                   help for render
+  -h, --help[=true|false]      help for render
       --name string            same as -b/--branch-name
   -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
 ```

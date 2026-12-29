@@ -46,14 +46,14 @@ phenix doctor --report
 ### Options
 
 ```text
-  -h, --help                help for doctor
-  -x, --no-print-settings   leave out the settings list
-  -o, --output string       Output format (text, json) (default "text")
-  -p, --problems-only       show only the checks that warn or fail (the summary still counts every check)
-      --report              print the output in a fenced block to paste into a bug report, with host names, addresses, user names and secrets replaced
-      --skip strings        checks or groups of checks to skip, comma-separated or repeated (such as minimega or ui.jwt-signing-key)
-      --strict              exit 1 when a check warns, not only when one fails
-      --timeout duration    how long to wait for each answer of minimega, phenix ui or ovs-vsctl, for the store lock, and for each check that reads many files, such as disk-chains, leftovers and image-locks (default 3s)
+  -h, --help[=true|false]                help for doctor
+  -x, --no-print-settings[=true|false]   leave out the settings list
+  -o, --output string                    Output format (text, json) (default "text")
+  -p, --problems-only[=true|false]       show only the checks that warn or fail (the summary still counts every check)
+      --report[=true|false]              print the output in a fenced block to paste into a bug report, with host names, addresses, user names and secrets replaced
+      --skip strings                     checks or groups of checks to skip, comma-separated or repeated (such as minimega or ui.jwt-signing-key)
+      --strict[=true|false]              exit 1 when a check warns, not only when one fails
+      --timeout duration                 how long to wait for each answer of minimega, phenix ui or ovs-vsctl, for the store lock, and for each check that reads many files, such as disk-chains, leftovers and image-locks (default 3s)
 ```
 
 ## See Also

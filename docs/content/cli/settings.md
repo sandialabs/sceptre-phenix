@@ -15,7 +15,7 @@ phenix settings [flags]
 ### Options
 
 ```text
-  -h, --help   help for settings
+  -h, --help[=true|false]   help for settings
 ```
 
 ## phenix settings db
@@ -35,7 +35,7 @@ phenix settings db [flags]
 ### Options
 
 ```text
-  -h, --help   help for db
+  -h, --help[=true|false]   help for db
 ```
 
 ## phenix settings db edit
@@ -62,7 +62,7 @@ phenix settings db edit Password MinLength 20
 ### Options
 
 ```text
-  -h, --help   help for edit
+  -h, --help[=true|false]   help for edit
 ```
 
 ## phenix settings db list
@@ -76,9 +76,9 @@ phenix settings db list [category] [flags]
 ### Options
 
 ```text
-  -h, --help            help for list
-      --json            Output as JSON (the same as -o json)
-  -o, --output string   Output format (table, json, yaml) (default "table")
+  -h, --help[=true|false]   help for list
+      --json[=true|false]   Output as JSON (the same as -o json)
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix settings get
@@ -106,9 +106,9 @@ phenix settings get log -o json
 ### Options
 
 ```text
-  -h, --help            help for get
-      --json            Output as JSON (the same as -o json)
-  -o, --output string   Output format (table, json, yaml) (default "yaml")
+  -h, --help[=true|false]   help for get
+      --json[=true|false]   Output as JSON (the same as -o json)
+  -o, --output string       Output format (table, json, yaml) (default "yaml")
 ```
 
 ## phenix settings list
@@ -122,10 +122,10 @@ phenix settings list [flags]
 ### Options
 
 ```text
-      --filter string   Filter settings by key prefix
-  -h, --help            help for list
-      --json            Output as JSON (the same as -o json)
-  -o, --output string   Output format (table, json, yaml) (default "table")
+      --filter string       Filter settings by key prefix
+  -h, --help[=true|false]   help for list
+      --json[=true|false]   Output as JSON (the same as -o json)
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix settings set
@@ -152,7 +152,7 @@ phenix settings set log.system.max-size 200
 ### Options
 
 ```text
-  -h, --help   help for set
+  -h, --help[=true|false]   help for set
 ```
 
 ## phenix settings unset
@@ -180,9 +180,9 @@ phenix settings unset --all
 ### Options
 
 ```text
-      --all       Unset all settings (delete configuration file)
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for unset
+      --all[=true|false]       Unset all settings (delete configuration file)
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for unset
 ```
 
 ## See Also

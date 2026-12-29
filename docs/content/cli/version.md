@@ -23,6 +23,6 @@ phenix version [flags]
 ### Options
 
 ```text
-  -h, --help            help for version
-  -o, --output string   Output format (text, json, yaml) (default "text")
+  -h, --help[=true|false]   help for version
+  -o, --output string       Output format (text, json, yaml) (default "text")
 ```

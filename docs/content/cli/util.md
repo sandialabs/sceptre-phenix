@@ -15,7 +15,7 @@ phenix util [flags]
 ### Options
 
 ```text
-  -h, --help   help for util
+  -h, --help[=true|false]   help for util
 ```
 
 ## phenix util app-json
@@ -29,9 +29,9 @@ phenix util app-json <experiment name> [flags]
 ### Options
 
 ```text
-  -h, --help            help for app-json
-  -o, --output string   Output format (json, yaml) (default "json")
-  -p, --pretty          Print indented JSON (the same as -o json)
+  -h, --help[=true|false]     help for app-json
+  -o, --output string         Output format (json, yaml) (default "json")
+  -p, --pretty[=true|false]   Print indented JSON (the same as -o json)
 ```
 
 ## phenix util role-table
@@ -45,9 +45,9 @@ phenix util role-table [flags]
 ### Options
 
 ```text
-  -h, --help            help for role-table
-  -o, --output string   Output format (csv, markdown, json, yaml) (default "csv")
-  -p, --pretty          Print the table as markdown (the same as -o markdown)
+  -h, --help[=true|false]     help for role-table
+  -o, --output string         Output format (csv, markdown, json, yaml) (default "csv")
+  -p, --pretty[=true|false]   Print the table as markdown (the same as -o markdown)
 ```
 
 ## phenix util scheduler-json
@@ -82,8 +82,8 @@ phenix util scheduler-json my-exp | phenix-scheduler-custom
 ### Options
 
 ```text
-  -h, --help            help for scheduler-json
-  -o, --output string   Output format (json, yaml) (default "json")
+  -h, --help[=true|false]   help for scheduler-json
+  -o, --output string       Output format (json, yaml) (default "json")
 ```
 
 ## phenix util scorch-json
@@ -138,14 +138,14 @@ phenix util scorch-json my-exp capture --replace '{{DURATION}}=30' -o json \
 ### Options
 
 ```text
-      --count int             Pass of the loop, from 0
-  -h, --help                  help for scorch-json
-      --loop int              Depth of the loop, 0 for the run (default: the first loop that runs the component)
-  -o, --output string         Output format (json, yaml) (default "json")
-      --replace stringArray   Value of a replacement as KEY=VALUE, read as JSON when it is valid JSON
-      --run int               Index of the SCORCH run (default: the first run that runs the component)
-      --runtime               Add the cluster hosts and the VMs of the experiment
-      --stage string          Stage: configure, start, stop, cleanup (default: the first stage that runs the component)
+      --count int              Pass of the loop, from 0
+  -h, --help[=true|false]      help for scorch-json
+      --loop int               Depth of the loop, 0 for the run (default: the first loop that runs the component)
+  -o, --output string          Output format (json, yaml) (default "json")
+      --replace stringArray    Value of a replacement as KEY=VALUE, read as JSON when it is valid JSON
+      --run int                Index of the SCORCH run (default: the first run that runs the component)
+      --runtime[=true|false]   Add the cluster hosts and the VMs of the experiment
+      --stage string           Stage: configure, start, stop, cleanup (default: the first stage that runs the component)
 ```
 
 ## See Also

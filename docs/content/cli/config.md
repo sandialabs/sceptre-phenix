@@ -24,7 +24,7 @@ phenix config [flags]
 ### Options
 
 ```text
-  -h, --help   help for config
+  -h, --help[=true|false]   help for config
 ```
 
 ## phenix config apply
@@ -100,13 +100,13 @@ phenix config apply topology.yml --set 'spec.nodes[general.hostname=plc1].hardwa
 ### Options
 
 ```text
-      --dry-run                Show what the command would change, and change nothing
-  -e, --env stringArray        set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
-      --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
-  -f, --filename stringArray   Configuration file to apply (repeatable); the same as an argument
-  -h, --help                   help for apply
-  -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
-      --skip-validation        Skip schema validation of new configurations (updates are always validated)
+      --dry-run[=true|false]           Show what the command would change, and change nothing
+  -e, --env stringArray                set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
+      --env-file stringArray           read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
+  -f, --filename stringArray           Configuration file to apply (repeatable); the same as an argument
+  -h, --help[=true|false]              help for apply
+  -s, --set stringArray                change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
+      --skip-validation[=true|false]   Skip schema validation of new configurations (updates are always validated)
 ```
 
 ## phenix config create
@@ -167,11 +167,11 @@ phenix config create topology.yml --set 'spec.nodes[general.hostname=plc1].hardw
 ### Options
 
 ```text
-  -e, --env stringArray        set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
-      --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
-  -h, --help                   help for create
-  -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
-      --skip-validation        Skip configuration spec validation against schema
+  -e, --env stringArray                set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
+      --env-file stringArray           read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
+  -h, --help[=true|false]              help for create
+  -s, --set stringArray                change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
+      --skip-validation[=true|false]   Skip configuration spec validation against schema
 ```
 
 ## phenix config delete
@@ -216,8 +216,8 @@ phenix config delete 'topology/cm-*' --dry-run
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for delete
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for delete
 ```
 
 ## phenix config delete all
@@ -251,8 +251,8 @@ phenix config delete all topology --dry-run
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for all
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for all
 ```
 
 ## phenix config diff
@@ -315,7 +315,7 @@ phenix config diff topology.yml --set 'spec.nodes[0].hardware.memory=4096'
 ```text
   -e, --env stringArray        set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
       --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
-  -h, --help                   help for diff
+  -h, --help[=true|false]      help for diff
   -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
 ```
 
@@ -338,8 +338,8 @@ phenix config edit <kind/name> [flags]
 ### Options
 
 ```text
-      --force   override checks (only applies to configs for running experiments)
-  -h, --help    help for edit
+      --force[=true|false]   override checks (only applies to configs for running experiments)
+  -h, --help[=true|false]    help for edit
 ```
 
 ## phenix config get
@@ -372,9 +372,9 @@ phenix config get topology/foo -o json
 ### Options
 
 ```text
-  -h, --help            help for get
-  -o, --output string   Output format (yaml, json) (default "yaml")
-  -p, --pretty          Pretty print the JSON output (JSON output is always indented)
+  -h, --help[=true|false]     help for get
+  -o, --output string         Output format (yaml, json) (default "yaml")
+  -p, --pretty[=true|false]   Pretty print the JSON output (JSON output is always indented)
 ```
 
 ## phenix config list
@@ -409,8 +409,8 @@ phenix config list topology -o json
 ### Options
 
 ```text
-  -h, --help            help for list
-  -o, --output string   Output format (table, json, yaml) (default "table")
+  -h, --help[=true|false]   help for list
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## See Also

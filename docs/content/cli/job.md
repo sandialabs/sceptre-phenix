@@ -28,7 +28,7 @@ phenix job [flags]
 ### Options
 
 ```text
-  -h, --help   help for job
+  -h, --help[=true|false]   help for job
 ```
 
 ## phenix job cancel
@@ -54,8 +54,8 @@ phenix job cancel <ID> [flags]
 ### Options
 
 ```text
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for cancel
+      --dry-run[=true|false]   Show what the command would change, and change nothing
+  -h, --help[=true|false]      help for cancel
 ```
 
 ## phenix job get
@@ -69,8 +69,8 @@ phenix job get <ID> [flags]
 ### Options
 
 ```text
-  -h, --help            help for get
-  -o, --output string   Output format (table, json, yaml) (default "table")
+  -h, --help[=true|false]   help for get
+  -o, --output string       Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix job list
@@ -94,11 +94,11 @@ phenix job list --experiment exp1 --active -o json
 ### Options
 
 ```text
-      --active              only jobs queued or running
-      --experiment string   only the jobs of this experiment
-  -h, --help                help for list
-      --kind string         only jobs of this kind (vms.action, files.archive, disk.clone, experiments.start, experiments.stop, experiments.restart, experiments.trigger, experiments.periodic)
-  -o, --output string       Output format (table, json, yaml) (default "table")
+      --active[=true|false]   only jobs queued or running
+      --experiment string     only the jobs of this experiment
+  -h, --help[=true|false]     help for list
+      --kind string           only jobs of this kind (vms.action, files.archive, disk.clone, experiments.start, experiments.stop, experiments.restart, experiments.trigger, experiments.periodic)
+  -o, --output string         Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix job wait
@@ -130,9 +130,9 @@ phenix job wait j0f3a9c2e81b4d7a6 --timeout 10m
 ### Options
 
 ```text
-  -h, --help               help for wait
-  -o, --output string      Output format (table, json, yaml) (default "table")
-      --timeout duration   give up after this long (0 waits until the job finishes)
+  -h, --help[=true|false]   help for wait
+  -o, --output string       Output format (table, json, yaml) (default "table")
+      --timeout duration    give up after this long (0 waits until the job finishes)
 ```
 
 ## See Also
