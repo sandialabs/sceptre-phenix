@@ -216,12 +216,15 @@ const AXE_TAGS = [
 // as `axe-<label>`, and fails on any violation. Run it in Chromium only.
 // The scan runs with reduced motion, so a toast that another worker causes
 // shows at full opacity at once, and a fade cannot fail color-contrast.
-async function expectNoAxeViolations(page, label) {
+// `only` is a selector for a scan of one part of the page, such as an open
+// menu, which hides a part of the buttons under it.
+async function expectNoAxeViolations(page, label, only) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   let results;
   try {
     await animationsDone(page);
-    results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    const scan = new AxeBuilder({ page }).withTags(AXE_TAGS);
+    results = await (only ? scan.include(only) : scan).analyze();
   } finally {
     await page.emulateMedia({ reducedMotion: null });
   }

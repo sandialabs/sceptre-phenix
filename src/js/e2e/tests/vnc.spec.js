@@ -257,7 +257,7 @@ test.describe('recordings and replays on the VNC console page', () => {
       await item('Stop screen recording');
       await expect(page.locator('.vnc-rec-tag')).toHaveCount(0);
 
-      await item('Replay a recording…');
+      await item('Replay a recording');
       const dialog = page.locator('.replay-card');
       await expect(menu).toBeHidden();
       await dialog.getByRole('button', { name: 'Replay on 1 VM' }).click();

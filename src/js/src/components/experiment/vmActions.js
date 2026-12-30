@@ -401,7 +401,7 @@ export const VM_ACTIONS = {
     blocked: (vm) => (records(vm, 'keyboard') === false ? NOT_RECORDED : null),
   },
   replay: {
-    label: 'Replay a recording…',
+    label: 'Replay a recording',
     verb: 'replay a recording',
     description: 'Type a recorded keyboard and mouse input into the VM',
     icon: 'forward',

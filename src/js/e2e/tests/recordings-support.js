@@ -26,7 +26,10 @@ function recording(name, state = 'stopped', fields = {}) {
     type: name.endsWith('.fb') ? 'screen' : 'keyboard',
     state,
     started: vm ? `${t.slice(0, 3).join('-')}T${t.slice(3).join(':')}Z` : '',
-    ...(state === 'recording' && { elapsedSeconds: 133 }),
+    // minimega gives the time while it records, the server that of a file
+    ...(state === 'recording'
+      ? { elapsedSeconds: 133 }
+      : vm && { durationSeconds: 268 }),
     size: 4096,
     host: state === 'stopped' ? '' : 'compute-1',
     ...fields,
@@ -184,9 +187,11 @@ async function standInRecordings(
     const body = request.postDataJSON();
     if (request.method() === 'GET') {
       const listed = (row) => row.vm === vm && row.state !== 'stopped';
+      // this route does not read the files, which give the duration
+      const withoutFile = ({ durationSeconds: _, ...row }) => row;
       return route.fulfill({
         json: list(
-          state.recordings.filter(listed),
+          state.recordings.filter(listed).map(withoutFile),
           state.playbacks.filter((row) => row.vm === vm),
         ),
       });
@@ -235,7 +240,11 @@ async function standInRecordings(
       const name = uploadName(request);
       state.changes.push(`upload ${name}`);
       await beforeUpload(name);
-      state.recordings = [...state.recordings, recording(name)];
+      // the server gives an uploaded file no duration
+      const uploaded = recording(name, 'stopped', {
+        durationSeconds: undefined,
+      });
+      state.recordings = [...state.recordings, uploaded];
       return route.fulfill({
         status: 201,
         json: { paths: [`recordings/${name}`] },

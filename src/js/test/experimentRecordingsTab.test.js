@@ -63,11 +63,26 @@ const recording = (vmName, type, state, fields = {}) => {
 
 // the rows of the accepted mockup
 const BOARD = [
-  recording('web', 'screen', 'recording', { size: 148 * MIB }),
-  recording('web', 'keyboard', 'recording', { size: 6246 }),
-  recording('plc', 'screen', 'paused', { size: 31 * MIB }),
-  recording('hmi', 'screen', 'full', { size: 10240 * MIB }),
-  recording('db', 'screen', 'stopped', { size: 48.2 * MIB }),
+  recording('web', 'screen', 'recording', {
+    size: 148 * MIB,
+    elapsedSeconds: 133,
+  }),
+  recording('web', 'keyboard', 'recording', {
+    size: 6246,
+    elapsedSeconds: 133,
+  }),
+  recording('plc', 'screen', 'paused', {
+    size: 31 * MIB,
+    durationSeconds: 75,
+  }),
+  recording('hmi', 'screen', 'full', {
+    size: 10240 * MIB,
+    durationSeconds: 3725,
+  }),
+  recording('db', 'screen', 'stopped', {
+    size: 48.2 * MIB,
+    durationSeconds: 268,
+  }),
   recording('', 'keyboard', 'stopped', {
     path: 'recordings/login-setup.kb',
     name: 'login-setup.kb',
@@ -192,22 +207,46 @@ afterEach(() => {
 describe('the recordings', () => {
   const cells = (wrapper) =>
     tableRows(wrapper).map((row) =>
-      ['VM', 'Type', 'File', 'Status', 'Started', 'Size'].map((label) =>
-        // the age of a recording changes with the clock
-        textOf(row[label]).replace(/ \(.* ago\)$/, ''),
+      ['VM', 'Type', 'File', 'Status', 'Started', 'Duration', 'Size'].map(
+        (label) =>
+          // the age of a recording changes with the clock
+          textOf(row[label]).replace(/ \(.* ago\)$/, ''),
       ),
+    );
+
+  // the buttons of each row, as the kind of each and its column
+  const columns = (wrapper) =>
+    tableRows(wrapper).map((row) =>
+      row.Actions.findAll('.recording-actions > *').map((slot) => [
+        slot.find('a, button').attributes('aria-label').split(' ')[0],
+        Number(
+          slot
+            .classes()
+            .join(' ')
+            .match(/recording-action-(\d)/)[1],
+        ),
+      ]),
     );
 
   it('shows each with its state, time, size, and the actions for it', async () => {
     const wrapper = await mountTab();
     const time = '2026-09-29T15:30:12Z';
+    const [web, keys, plc, hmi, db] = BOARD.map((row) => row.name);
     expect(cells(wrapper)).toEqual([
-      ['web', 'Screen', BOARD[0].name, 'Recording', time, '148.0 MiB'],
-      ['web', 'Keyboard', BOARD[1].name, 'Recording', time, '6.1 KiB'],
-      ['plc', 'Screen', BOARD[2].name, 'Paused', time, '31.0 MiB'],
-      ['hmi', 'Screen', BOARD[3].name, 'Full', time, '10.0 GiB'],
-      ['db', 'Screen', BOARD[4].name, 'Stopped', time, '48.2 MiB'],
-      ['—None', 'Keyboard', 'login-setup.kb', 'Stopped', '—None', '1.2 KiB'],
+      ['web', 'Screen', web, 'Recording', time, '02:13', '148.0 MiB'],
+      ['web', 'Keyboard', keys, 'Recording', time, '02:13', '6.1 KiB'],
+      ['plc', 'Screen', plc, 'Paused', time, '01:15', '31.0 MiB'],
+      ['hmi', 'Screen', hmi, 'Full', time, '1:02:05', '10.0 GiB'],
+      ['db', 'Screen', db, 'Stopped', time, '04:28', '48.2 MiB'],
+      [
+        '—None',
+        'Keyboard',
+        'login-setup.kb',
+        'Stopped',
+        '—None',
+        '—Unknown',
+        '1.2 KiB',
+      ],
     ]);
     expect(tableRows(wrapper)[3].Status.find('.tag').classes()).toContain(
       'is-warning',
@@ -227,12 +266,96 @@ describe('the recordings', () => {
         'Delete db-20260929-153012.fb',
       ],
       [
-        'Replay… login-setup.kb',
+        'Replay login-setup.kb',
         'Download login-setup.kb',
         'Delete login-setup.kb',
       ],
     ]);
   });
+
+  it('counts up the time of a recording, and takes that of a file from the server', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const durations = (wrapper) => cells(wrapper).map((row) => row[5]);
+    // without a start, whose age has a timer of its own
+    const rows = (...indexes) =>
+      indexes.map((index) => ({ ...BOARD[index], started: '' }));
+    // minimega gives no time for a paused recording, and the server gives
+    // none for the uploaded file
+    const list = listOf({ recordings: rows(0, 2, 5) });
+    const wrapper = await mountTab(list);
+    expect(durations(wrapper)).toEqual(['02:13', '01:15', '—Unknown']);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(durations(wrapper)).toEqual(['02:16', '01:15', '—Unknown']);
+
+    // the clock stops with the last recording that counts up
+    list.recordings = rows(2, 4);
+    await flushPromises();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(durations(wrapper)).toEqual(['01:15', '04:28']);
+  });
+
+  it.each([
+    [
+      true,
+      [
+        [
+          ['Pause', 1],
+          ['Stop', 3],
+        ],
+        [
+          ['Pause', 1],
+          ['Stop', 3],
+        ],
+        [
+          ['Resume', 1],
+          ['Stop', 3],
+        ],
+        [
+          ['Play', 1],
+          ['Download', 2],
+          ['Stop', 3],
+        ],
+        [
+          ['Play', 1],
+          ['Download', 2],
+          ['Delete', 3],
+        ],
+        [
+          ['Replay', 1],
+          ['Download', 2],
+          ['Delete', 3],
+        ],
+      ],
+    ],
+    [
+      false,
+      [
+        [],
+        [],
+        [],
+        [
+          ['Play', 1],
+          ['Download', 2],
+        ],
+        [
+          ['Play', 1],
+          ['Download', 2],
+          ['Delete', 3],
+        ],
+        // no Replay: Download and Delete stay in their columns
+        [
+          ['Download', 2],
+          ['Delete', 3],
+        ],
+      ],
+    ],
+  ])(
+    'keeps each kind of button in its column (running: %s)',
+    async (running, expected) => {
+      expect(columns(await mountTab(listOf(), { running }))).toEqual(expected);
+    },
+  );
 
   it('controls no recording and no replay of a stopped experiment', async () => {
     const wrapper = await mountTab(
@@ -386,9 +509,9 @@ describe('a control that cannot be used', () => {
       ['vms/playback', 'update', 'demo/historian'],
     ],
     ['Stop the replay on plc', ['vms/playback', 'delete', 'demo/plc']],
-    ['Replay… login-setup.kb', ['vms/playback', 'create']],
-    ['Replay… login-setup.kb', ['experiments/files', 'get', 'demo']],
-    ['Replay… login-setup.kb', ['vms', 'list']],
+    ['Replay login-setup.kb', ['vms/playback', 'create']],
+    ['Replay login-setup.kb', ['experiments/files', 'get', 'demo']],
+    ['Replay login-setup.kb', ['vms', 'list']],
   ])('%s names the permission %j', async (name, permission) => {
     const list = () => listOf({ playbacks: REPLAYS });
     expect(reasonOf(await mountTab(list()), name)).toBe(null);
@@ -446,7 +569,7 @@ describe('a control that cannot be used', () => {
       { support: WITHOUT_PAUSE },
     ],
     [
-      'Replay… login-setup.kb',
+      'Replay login-setup.kb',
       `Cannot replay a recording: ${OLD}`,
       { support: { available: false, reason: OLD, pause: false } },
     ],
@@ -459,12 +582,12 @@ describe('a control that cannot be used', () => {
   it.each([
     ['vms/playback', 'create'],
     ['experiments/files', 'get'],
-  ])('Replay… names %s %s before the old minimega', async (...first) => {
+  ])('Replay names %s %s before the old minimega', async (...first) => {
     const files = ['experiments/files', 'get', 'demo'];
     rbac.allowed = denyOnly(first, files);
     const support = { available: false, reason: OLD, pause: false };
     const wrapper = await mountTab(listOf({ support }));
-    expect(reasonOf(wrapper, 'Replay… login-setup.kb')).toBe(
+    expect(reasonOf(wrapper, 'Replay login-setup.kb')).toBe(
       `Your role does not permit this action (${first.join(' ')})`,
     );
   });
@@ -477,7 +600,7 @@ describe('a control that cannot be used', () => {
       'Resume all',
       'Stop all',
       'Pause web-20260929-153012.fb',
-      'Replay… login-setup.kb',
+      'Replay login-setup.kb',
     ]) {
       expect(reasonOf(wrapper, name)).toBe(null);
     }
@@ -675,7 +798,7 @@ describe('the file of a recording', () => {
 });
 
 // replayModal.test.js covers the dialog
-describe('Replay…', () => {
+describe('Replay', () => {
   it('opens its dialog with the recording of the row and no VM', async () => {
     const web = recording('web', 'keyboard', 'stopped');
     const recordings = [web, BOARD.at(-1)];
@@ -687,7 +810,7 @@ describe('Replay…', () => {
     }));
     await click(
       await mountTab(listOf({ recordings })),
-      'Replay… login-setup.kb',
+      'Replay login-setup.kb',
     );
     await importsDone();
     const dialog = document.querySelector('.modal');
@@ -726,7 +849,7 @@ describe('Upload', () => {
 
 describe.each([
   ['Upload', '@/recordings/UploadModal.vue'],
-  ['Replay… login-setup.kb', '@/recordings/ReplayModal.vue'],
+  ['Replay login-setup.kb', '@/recordings/ReplayModal.vue'],
 ])('the code of the dialog of %s', (name, path) => {
   const modals = () => document.querySelectorAll('.modal');
   const spins = (wrapper, button) =>
@@ -776,7 +899,7 @@ describe.each([
     // a second click, and one for the other dialog
     await click(wrapper, name);
     await click(wrapper, 'Upload');
-    await click(wrapper, 'Replay… login-setup.kb');
+    await click(wrapper, 'Replay login-setup.kb');
     expect(modals()).toHaveLength(0);
 
     release();

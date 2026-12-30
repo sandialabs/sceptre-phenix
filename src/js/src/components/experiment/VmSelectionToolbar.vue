@@ -14,10 +14,57 @@
           :aria-disabled="button.reason ? 'true' : undefined"
           :class="['button', button.type]"
           :icon-left="button.icon"
-          :label="button.text"
           @click="button.reason || click(button.action)">
         </b-button>
       </b-tooltip>
+    </b-field>
+    <b-field v-if="!modifyOpen">
+      <!-- not a modal in a narrow window: a pick can take the toolbar away
+           before Buefy lets the page scroll again -->
+      <b-dropdown
+        ref="recordingMenu"
+        class="vm-recording-menu"
+        aria-role="menu"
+        position="is-bottom-left"
+        :mobile-modal="false"
+        :trigger-tabindex="-1">
+        <template #trigger>
+          <b-button
+            type="is-light"
+            icon-left="video"
+            icon-right="caret-down"
+            aria-label="Recording of selected VMs">
+            Recording
+          </b-button>
+        </template>
+        <b-dropdown-item
+          v-for="item in recordingItems"
+          :key="item.action"
+          class="vm-recording-item"
+          aria-role="menuitem"
+          :aria-label="item.label"
+          :aria-description="item.reason ?? undefined"
+          :disabled="!!item.reason"
+          :aria-disabled="item.reason ? 'true' : undefined"
+          @click="click(item.action)"
+          @keydown.enter.prevent="$event.currentTarget.click()"
+          @keydown.space.prevent="$event.currentTarget.click()"
+          @focus="showReason(item, true)"
+          @blur="showReason(item, false)">
+          <b-tooltip
+            :ref="`reason-${item.action}`"
+            :label="item.reason ?? ''"
+            :active="!!item.reason"
+            type="is-light"
+            position="is-left"
+            multilined
+            append-to-body
+            class="vm-recording-tip">
+            <b-icon :icon="item.icon" size="is-small" />
+            <span>{{ item.text }}</span>
+          </b-tooltip>
+        </b-dropdown-item>
+      </b-dropdown>
     </b-field>
     <hr style="width: 1px; height: 100%; margin: 0" />
   </b-field>
@@ -77,37 +124,31 @@
       type: 'is-light',
       icon: 'edit',
     },
-    // with their text, as Record and Resume recording have the same icon
+  ];
+  // the items of the Recording menu, which is the last of the main buttons
+  const RECORDING_MENU = [
     {
       action: 'record',
-      tooltip: 'record',
       label: 'Record selected VMs',
       text: 'Record',
-      type: 'is-light',
       icon: 'video',
     },
     {
       action: 'pauseRecording',
-      tooltip: 'pause recording',
       label: 'Pause recording of selected VMs',
       text: 'Pause recording',
-      type: 'is-light',
       icon: 'circle-pause',
     },
     {
       action: 'resumeRecording',
-      tooltip: 'resume recording',
       label: 'Resume recording of selected VMs',
       text: 'Resume recording',
-      type: 'is-light',
       icon: 'video',
     },
     {
       action: 'stopRecording',
-      tooltip: 'stop recording',
       label: 'Stop recording of selected VMs',
       text: 'Stop recording',
-      type: 'is-danger',
       icon: 'video-slash',
     },
   ];
@@ -181,16 +222,50 @@
     computed: {
       // the buttons that show; one with a `reason` cannot be taken now
       buttons() {
-        return (this.modifyOpen ? STATE_BAR : MAIN_BAR).map((button) => ({
-          ...button,
-          reason:
-            this.deniedReason(button.action) ??
-            this.unsupportedReason(button.action),
-        }));
+        return this.withReasons(this.modifyOpen ? STATE_BAR : MAIN_BAR);
+      },
+
+      recordingItems() {
+        return this.withReasons(RECORDING_MENU);
       },
     },
 
+    // Buefy puts the menu role on an inner element, which gets its name here
+    mounted() {
+      this.nameRecordingMenu();
+    },
+    updated() {
+      this.nameRecordingMenu();
+    },
+
     methods: {
+      // each action with the reason why it cannot be taken now, or null
+      withReasons(actions) {
+        return actions.map((action) => ({
+          ...action,
+          reason:
+            this.deniedReason(action.action) ??
+            this.unsupportedReason(action.action),
+        }));
+      },
+
+      // Shows the reason of a greyed menu item while the item has the focus:
+      // the tooltip is inside the item, so it gets no focus of its own.
+      showReason({ action, reason }, on) {
+        const tooltip = this.$refs[`reason-${action}`]?.[0];
+        if (on && reason) tooltip?.open();
+        else tooltip?.close();
+      },
+
+      // the menu is gone while the modify state actions are open
+      nameRecordingMenu() {
+        const menu =
+          this.$refs.recordingMenu?.$el.querySelector('.dropdown-content');
+        menu?.setAttribute('aria-label', 'Recording of selected VMs');
+        // Buefy marks the menu as modal, which ARIA allows only for a dialog
+        menu?.removeAttribute('aria-modal');
+      },
+
       // Why the role may not take the action on the selection: the first
       // permission it lacks on one of the VMs, or null when it may.
       deniedReason(action) {
@@ -225,3 +300,18 @@
     },
   };
 </script>
+
+<style scoped>
+  .vm-recording-item {
+    white-space: nowrap;
+  }
+
+  /* the tooltip's trigger fills the row, so the whole row shows it */
+  .vm-recording-item :deep(.vm-recording-tip),
+  .vm-recording-item :deep(.vm-recording-tip .tooltip-trigger) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+  }
+</style>

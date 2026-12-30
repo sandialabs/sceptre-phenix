@@ -2833,6 +2833,17 @@
     margin-left: 0px !important;
   }
 
+  /* A gap of 6px before the count of a tab, which the tab takes out of its
+     left padding: each count stays where it was beside the toolbar. */
+  .captures-count,
+  .recordings-count {
+    margin-left: 0.5em;
+  }
+
+  :deep(.tabs a:has(.captures-count, .recordings-count)) {
+    padding-left: 0.625em;
+  }
+
   :deep(.b-tabs .tab-content) {
     padding: 1rem 0 0 0;
   }

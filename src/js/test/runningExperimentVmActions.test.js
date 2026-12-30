@@ -126,6 +126,10 @@ const MAIN_BAR = [
   'Create backing images for selected VMs',
   'Create snapshots of selected VMs',
   'Modify state of selected VMs',
+  'Recording of selected VMs',
+];
+// the items of the Recording menu, by aria-label
+const RECORDING_MENU = [
   'Record selected VMs',
   'Pause recording of selected VMs',
   'Resume recording of selected VMs',
@@ -1925,7 +1929,8 @@ describe('actions on VMs', () => {
   it('opens nothing when every VM is skipped', async () => {
     const page = await showing();
     const labels = [
-      ...MAIN_BAR.filter((label) => !label.startsWith('Modify')),
+      ...MAIN_BAR.filter((label) => !/^(Modify|Recording) /.test(label)),
+      ...RECORDING_MENU,
       ...STATE_BAR.filter((label) => !label.startsWith('Close')),
     ];
     for (const label of labels) await act(page, label, ['gone']);
@@ -2189,10 +2194,10 @@ describe('recording VMs', () => {
     );
     expect(
       tooltipButtons(page).filter(({ tooltip }) => tooltip === reason),
-    ).toMatchObject([
-      { label: 'Pause recording of selected VMs', disabled: true },
-      { label: 'Pause recording', disabled: true },
-    ]);
+    ).toMatchObject([{ label: 'Pause recording', disabled: true }]);
+    expect(
+      byLabel(page, 'Pause recording of selected VMs').attributes(),
+    ).toMatchObject({ 'aria-disabled': 'true', 'aria-description': reason });
   });
 });
 

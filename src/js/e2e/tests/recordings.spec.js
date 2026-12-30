@@ -59,6 +59,23 @@ const button = (scope, name) =>
   scope.getByRole('button', { name, exact: true });
 const dialogOf = (page, name) => page.getByRole('dialog', { name });
 
+// How many places (left edge and width) the buttons in each of the three
+// columns of the row actions have: 1 when they are in line over the rows.
+const columnPlaces = (tab) =>
+  Promise.all(
+    [1, 2, 3].map(async (column) => {
+      const places = await tab
+        .locator(`.recording-action-${column} .button`)
+        .evaluateAll((buttons) =>
+          buttons.map((el) => {
+            const { left, width } = el.getBoundingClientRect();
+            return `${Math.round(left)} ${Math.round(width)}`;
+          }),
+        );
+      return new Set(places).size;
+    }),
+  );
+
 const kb = (name, bytes = fixture('3.6.0.kb')) => ({
   name,
   mimeType: 'application/octet-stream',
@@ -153,6 +170,10 @@ test('the tab of a stopped experiment lists the files with no recording buttons'
   await expect(
     tab.getByRole('button', { name: /^(Record|Pause|Resume|Stop|Replay)/ }),
   ).toHaveCount(0);
+  // Download and Delete are in line, also in the row of a keyboard recording,
+  // which has no button before them
+  await expect(rowOf(page, 'login-setup.kb').locator('.button')).toHaveCount(2);
+  expect(await columnPlaces(tab)).toEqual([1, 1, 1]);
   // the player opens in a window of its own, with the session of this one
   const play = tab.getByRole('link', { name: 'Play web-20260929-153012.fb' });
   await expect(play).toHaveAttribute('target', '_blank');
@@ -217,7 +238,7 @@ test('the replay dialog starts a recording on the VMs that the user checks', asy
     recordings: [recording('login-setup.kb')],
   });
   await rowOf(page, 'login-setup.kb')
-    .getByRole('button', { name: 'Replay… login-setup.kb' })
+    .getByRole('button', { name: 'Replay login-setup.kb' })
     .click();
   const dialog = page.locator('.replay-card');
   await expect(dialog.getByRole('status')).toHaveText(
@@ -249,7 +270,7 @@ test('the replay dialog starts a recording on the VMs that the user checks', asy
 for (const [name, code, card] of [
   // neither the script nor the styles
   ['Upload', /\/assets\/UploadModal-/, '.upload-card'],
-  ['Replay… login-setup.kb', /\/assets\/ReplayModal-[^/]*\.js/, '.replay-card'],
+  ['Replay login-setup.kb', /\/assets\/ReplayModal-[^/]*\.js/, '.replay-card'],
 ]) {
   test(
     `${name} opens its dialog on the next click when the code did not load`,
@@ -308,8 +329,12 @@ test('the VM table records one VM from its row and the selected VMs from the too
   for (const name of ['web', 'db']) {
     await selectVm(page, name);
   }
+  // the menu of the selected VMs, from the keyboard alone
   const toolbar = page.locator('.vm-selection-toolbar');
-  await button(toolbar, 'Pause recording of selected VMs').click();
+  await button(toolbar, 'Recording of selected VMs').press('Enter');
+  await toolbar
+    .getByRole('menuitem', { name: 'Pause recording of selected VMs' })
+    .press('Enter');
   await expect(mark('web')).toHaveAccessibleName('Recording paused');
   await expect(
     page.getByText('The db VM is not being recorded.'),
@@ -318,6 +343,31 @@ test('the VM table records one VM from its row and the selected VMs from the too
     'start screen+keyboard web',
     'pause screen+keyboard web',
   ]);
+});
+
+test('the Recording menu is one Tab stop, and shows why an item with the focus is greyed out', async ({
+  page,
+}) => {
+  const reason = 'requires minimega 3.6.0 or later; the head node runs 3.4.0';
+  await openExperiment(page, 'vms', {
+    support: { available: true, pause: false, pauseReason: reason },
+  });
+  await selectVm(page, 'web');
+  const toolbar = page.locator('.vm-selection-toolbar');
+  await button(toolbar, 'Modify state of selected VMs').focus();
+  await page.keyboard.press('Tab');
+  await expect(button(toolbar, 'Recording of selected VMs')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await toolbar
+    .getByRole('menuitem', { name: 'Pause recording of selected VMs' })
+    .focus();
+  const tip = page.locator('.tooltip-content:visible', {
+    hasText: `Cannot pause recording: ${reason}`,
+  });
+  await expect(tip).toBeVisible();
+  // in front of the page, as when the pointer is over the item: Buefy keeps
+  // a closed tooltip of the page body behind the page
+  await expect(tip.locator('xpath=../..')).toHaveCSS('z-index', '99');
 });
 
 test.describe('layout', () => {
@@ -332,6 +382,18 @@ test.describe('layout', () => {
       const controls =
         '.b-tabs > nav.tabs li, .exp-toolbar button, .exp-toolbar input[type="text"]';
       expect(await badBoxes(experimentPage, controls)).toEqual([]);
+      // the count has a gap before it, which the tab takes out of its left
+      // padding: the count stays inside the room that the toolbar leaves
+      const spaces = await page
+        .locator('.b-tabs > nav.tabs a', {
+          has: page.locator('.recordings-count'),
+        })
+        .evaluate((tab) => [
+          getComputedStyle(tab.querySelector('.recordings-count')).marginLeft,
+          getComputedStyle(tab).paddingLeft,
+          getComputedStyle(tab).paddingRight,
+        ]);
+      expect(spaces).toEqual(['6px', '10px', '16px']);
 
       await selectVm(page, 'web');
       await expect(page.locator('.vm-selection-toolbar')).toBeVisible();
@@ -343,6 +405,8 @@ test.describe('layout', () => {
       expect(
         await badBoxes(tab, '.recordings-bar button, tbody .button'),
       ).toEqual([]);
+      // Play and Replay, and Stop and Delete, have one size and one place
+      expect(await columnPlaces(tab)).toEqual([1, 1, 1]);
       expect(await badBoxes(experimentPage, controls)).toEqual([]);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     });
@@ -409,7 +473,7 @@ test.describe('layout', () => {
     await button(upload, 'Cancel').click();
 
     await recordingsTab(page)
-      .getByRole('button', { name: /^Replay…/ })
+      .getByRole('button', { name: /^Replay/ })
       .click();
     const replay = page.locator('.replay-card');
     await expect(replay.locator('.replay-vm')).toHaveCount(VMS.length);
@@ -512,7 +576,7 @@ test.describe('axe scans of the recordings', () => {
   test('the replay dialog', { tag: '@axe' }, async ({ page }) => {
     await openExperiment(page, 'recordings', { recordings: ROWS });
     await rowOf(page, 'login-setup.kb')
-      .getByRole('button', { name: /^Replay…/ })
+      .getByRole('button', { name: /^Replay/ })
       .click();
     const dialog = page.locator('.replay-card');
     await button(dialog, 'Select all').click();
@@ -527,8 +591,19 @@ test.describe('axe scans of the recordings', () => {
       await openExperiment(page, 'vms', { recordings: ROWS });
       await expect(page.locator('.recording-mark')).toHaveCount(2);
       await selectVm(page, 'web');
-      await expect(page.locator('.vm-selection-toolbar')).toBeVisible();
+      const toolbar = page.locator('.vm-selection-toolbar');
+      await expect(toolbar).toBeVisible();
       await expectNoAxeViolations(page, 'recordings-vm-table');
+
+      await button(toolbar, 'Recording of selected VMs').click();
+      await expect(
+        toolbar.getByRole('menu', { name: 'Recording of selected VMs' }),
+      ).toBeVisible();
+      await expectNoAxeViolations(
+        page,
+        'recordings-vm-menu',
+        '.vm-recording-menu',
+      );
     },
   );
 });

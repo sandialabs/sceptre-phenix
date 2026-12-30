@@ -1664,7 +1664,7 @@ describe('the recordings and the replay of a VM', () => {
     answers[LIST] = list([], [REPLAY]);
     await open();
     expect(
-      control(page, 'Replay a recording…').attributes('aria-disabled'),
+      control(page, 'Replay a recording').attributes('aria-disabled'),
     ).toBe('true');
     expect(textOf(replayTag())).toBe('REPLAY 03:10 left');
     await vi.advanceTimersByTimeAsync(3000);
@@ -1925,7 +1925,7 @@ describe('the recordings and the replay of a VM', () => {
     };
     await open('/vnc?vm=demo/kali&vm=demo/web');
     await page.findAll('.vnc-pane')[1].trigger('pointerdown');
-    await control(page, 'Replay a recording…').trigger('click');
+    await control(page, 'Replay a recording').trigger('click');
     await importsDone();
     const boxes = [...document.querySelectorAll('.replay-vm')].map((box) => [
       textOf(box.querySelector('b')),
@@ -1943,7 +1943,7 @@ describe('the recordings and the replay of a VM', () => {
     const spins = () =>
       page.find('.vnc-actions-trigger').attributes('aria-busy') === 'true';
     const pickReplay = async () => {
-      await control(page, 'Replay a recording…').trigger('click');
+      await control(page, 'Replay a recording').trigger('click');
       await flushPromises();
     };
 

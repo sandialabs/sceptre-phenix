@@ -10,9 +10,6 @@
     </b-notification>
 
     <div class="recordings-bar">
-      <p class="recordings-intro">
-        phēnix saves each recording as a file of the experiment.
-      </p>
       <div class="recordings-buttons">
         <b-tooltip
           :label="uploadReason ?? ''"
@@ -162,7 +159,26 @@
           <span aria-hidden="true">—</span><span class="is-sr-only">None</span>
         </template>
       </b-table-column>
-      <b-table-column field="size" label="Size" numeric v-slot="props">
+      <b-table-column
+        field="duration"
+        label="Duration"
+        cell-class="recording-duration nowrap-cell"
+        numeric
+        v-slot="props">
+        <template v-if="durationText(props.row)">
+          {{ durationText(props.row) }}
+        </template>
+        <template v-else>
+          <span aria-hidden="true">—</span
+          ><span class="is-sr-only">Unknown</span>
+        </template>
+      </b-table-column>
+      <b-table-column
+        field="size"
+        label="Size"
+        cell-class="nowrap-cell"
+        numeric
+        v-slot="props">
         {{ props.row.size == null ? '' : bytesText(props.row.size) }}
       </b-table-column>
       <b-table-column
@@ -174,6 +190,7 @@
           <b-tooltip
             v-for="action in rowActions(props.row)"
             :key="action.name"
+            :class="`recording-action-${action.column}`"
             :label="action.reason ?? ''"
             :active="!!action.reason"
             type="is-dark"
@@ -221,6 +238,7 @@
   import { runRecordingJob } from '@/recordings/recordingJobs.js';
   import {
     clockText,
+    elapsedAt,
     isActiveRecording,
     isKeyboardFile,
     isScreenFile,
@@ -257,6 +275,10 @@
   // the VMs of the rows, each one time
   const vmsOf = (rows) => [...new Set(rows.map((row) => row.vm))];
 
+  // whether the time of a row counts up: minimega gives it while it records
+  const hasLiveTime = (row) =>
+    row.state === 'recording' && row.elapsedSeconds != null;
+
   // why minimega cannot pause a recording, after what that rules out, or null
   const pauseBlocked = (what, support) =>
     support?.pause === false ? `Cannot ${what}: ${support.pauseReason}` : null;
@@ -278,10 +300,11 @@
     },
     setup(props) {
       return {
-        clock: useCountdownClock(() =>
-          props.list.playbacks.some(
-            (p) => !p.paused && p.remainingSeconds != null,
-          ),
+        clock: useCountdownClock(
+          () =>
+            props.list.playbacks.some(
+              (p) => !p.paused && p.remainingSeconds != null,
+            ) || props.list.recordings.some(hasLiveTime),
         ),
         bytesText,
         playbackName,
@@ -607,6 +630,19 @@
         });
       },
 
+      // How long a row recorded, as a clock: the time of minimega, which counts
+      // up, while it records, else what the server gives from the file. ''
+      // when neither is known.
+      durationText(row) {
+        if (hasLiveTime(row)) {
+          const { readAt } = this.list;
+          return clockText(elapsedAt(row.elapsedSeconds, readAt, this.clock));
+        }
+        return row.durationSeconds == null
+          ? ''
+          : clockText(row.durationSeconds);
+      },
+
       // the time left of a replay, '' when the server gives none
       replayTime({ paused, remainingSeconds }) {
         if (paused) return 'paused';
@@ -655,7 +691,9 @@
         ];
       },
 
-      // the buttons of a row, in order
+      // The buttons of a row, in order. The `column` of each is its place in
+      // the row: 1 for Pause, Resume, Play, or Replay, 2 for Download, and 3
+      // for Stop or Delete.
       rowActions(row) {
         const active = isActiveRecording(row);
         const stopped = row.state === 'stopped';
@@ -673,6 +711,7 @@
         const id = `pause ${key}`;
         return {
           name: 'pause',
+          column: 1,
           id,
           text,
           icon: paused ? 'video' : 'circle-pause',
@@ -701,6 +740,7 @@
         const id = `stop ${key}`;
         return {
           name: 'stop',
+          column: 3,
           id,
           text: 'Stop',
           icon: 'video-slash',
@@ -724,6 +764,7 @@
           roleAllowed('experiments/files', verb, this.experiment);
         const play = {
           name: 'play',
+          column: 1,
           text: 'Play',
           icon: 'film',
           type: 'is-light',
@@ -737,8 +778,9 @@
         };
         const replay = {
           name: 'replay',
+          column: 1,
           id: `replay ${row.key}`,
-          text: 'Replay…',
+          text: 'Replay',
           icon: 'forward',
           type: 'is-light',
           reason: this.replayReason,
@@ -746,6 +788,7 @@
         };
         const download = {
           name: 'download',
+          column: 2,
           id: `download ${row.key}`,
           text: 'Download',
           icon: 'file-download',
@@ -754,6 +797,7 @@
         };
         const remove = {
           name: 'delete',
+          column: 3,
           id: `delete ${row.key}`,
           text: 'Delete',
           icon: 'trash',
@@ -833,15 +877,8 @@
 <style scoped>
   .recordings-bar {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
+    justify-content: flex-end;
     margin-bottom: 0.75rem;
-  }
-
-  .recordings-intro {
-    margin: 0 !important;
   }
 
   /* a wider gap parts Upload from the actions on all VMs */
@@ -885,8 +922,35 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* the clock keeps its width while it counts up */
+  :deep(.recording-duration) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Three columns of one width each, so that each kind of button is in line
+     over the rows. A row leaves the column of a button that it lacks empty. */
   .recording-actions {
-    display: inline-flex;
+    display: inline-grid;
+    grid-template-columns:
+      minmax(5.75rem, max-content) minmax(6.5rem, max-content)
+      minmax(5.25rem, max-content);
     gap: 5px;
+  }
+
+  .recording-action-1 {
+    grid-column: 1;
+  }
+
+  .recording-action-2 {
+    grid-column: 2;
+  }
+
+  .recording-action-3 {
+    grid-column: 3;
+  }
+
+  .recording-actions :deep(.tooltip-trigger),
+  .recording-actions :deep(.button) {
+    width: 100%;
   }
 </style>

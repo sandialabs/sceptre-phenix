@@ -768,7 +768,7 @@ describe('the Actions menu', () => {
       .findComponent({ name: 'BDropdown' });
     await wrapper.find('.vnc-actions-trigger').trigger('click');
     await vi.waitFor(() => expect(dropdown.vm.isActive).toBe(true));
-    menuItem(wrapper, 'Replay a recording…').element.click();
+    menuItem(wrapper, 'Replay a recording').element.click();
     wrapper.vm.closePanels();
     await new Promise((done) => setTimeout(done, 10));
     expect(dropdown.vm.isActive).toBe(false);
@@ -797,7 +797,7 @@ describe('the Actions menu', () => {
       'Record screen',
       'Record keyboard and mouse',
       'Pause recording',
-      'Replay a recording…',
+      'Replay a recording',
       'Recordings',
       '---',
       'Insert CD-ROM',
@@ -839,7 +839,7 @@ describe('the Actions menu', () => {
     ['Record screen', 'recordScreen'],
     ['Record keyboard and mouse', 'recordKeyboard'],
     ['Pause recording', 'pauseRecording'],
-    ['Replay a recording…', 'replay'],
+    ['Replay a recording', 'replay'],
     ['Recordings', 'recordings'],
     ['Insert CD-ROM', 'cdrom'],
     ['Edit labels', 'labels'],
@@ -888,7 +888,7 @@ describe('the Actions menu', () => {
           textOf(row.find('.vnc-actions-label')) +
           (row.attributes('aria-disabled') === 'true' ? ' (disabled)' : ''),
       );
-    expect(group).toEqual([...rows, 'Replay a recording…', 'Recordings']);
+    expect(group).toEqual([...rows, 'Replay a recording', 'Recordings']);
   });
 
   it.each([
@@ -914,7 +914,7 @@ describe('the Actions menu', () => {
       ['vms', 'list', 'demo/web'],
     );
     const wrapper = await mountToolbar();
-    for (const text of ['Replay a recording…', 'Recordings']) {
+    for (const text of ['Replay a recording', 'Recordings']) {
       const item = menuItem(wrapper, text);
       expect(item.attributes('aria-disabled')).toBeUndefined();
       await item.trigger('click');
@@ -924,7 +924,7 @@ describe('the Actions menu', () => {
 
   it('does not offer to replay on a VM that replays a recording', async () => {
     const wrapper = await mountToolbar({ vmRow: vm({ replaying: true }) });
-    const item = menuItem(wrapper, 'Replay a recording…');
+    const item = menuItem(wrapper, 'Replay a recording');
     expect(item.attributes('aria-disabled')).toBe('true');
     expect(tipOf(item)).toBe(
       'Cannot replay a recording: the VM is already replaying a recording',
