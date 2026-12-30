@@ -149,6 +149,37 @@ export function saveVncSettings(
   );
 }
 
+// The volume of the VNC consoles, for each user of this browser.
+const vncVolumeKey = (username) => `phenix.vnc.volume.${username ?? ''}`;
+
+/** The volume when the browser keeps none, in percent. */
+export const DEFAULT_VNC_VOLUME = 100;
+
+/**
+ * The volume that this browser keeps for the user. A value that is not a whole
+ * number from 0 to 100 gives DEFAULT_VNC_VOLUME.
+ *
+ * @param {string} username
+ * @returns {number}
+ */
+export function loadVncVolume(username) {
+  const stored = readPref(vncVolumeKey(username));
+  const volume = stored ? Number(stored) : NaN;
+  return Number.isInteger(volume) && volume >= 0 && volume <= 100
+    ? volume
+    : DEFAULT_VNC_VOLUME;
+}
+
+/**
+ * Keeps the volume of the user.
+ *
+ * @param {string} username
+ * @param {number} volume 0 to 100
+ */
+export function saveVncVolume(username, volume) {
+  writePref(vncVolumeKey(username), volume);
+}
+
 // The console page hides its top bar, for each browser.
 const VNC_TOOLBAR_HIDDEN_KEY = 'phenix.vnc.toolbarHidden';
 

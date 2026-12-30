@@ -1,11 +1,11 @@
 <!-- The narrow top bar of the console page (M2a). It acts on the pane that
      has keyboard input: links to its experiment and to the details of its
      VM, the VM action buttons, the Clipboard panel, the Actions menu, the
-     Keys and View panels (M6a), the layout picker, Add VM, full screen, and the
-     connection indicator and Hide toolbar at the right end. An action that
-     the role or the VM state rules out is greyed out with the reason. The
-     page fills the panels through the keys, clipboard, view, forwards and
-     add slots. -->
+     Keys, Sound and View panels (M6a), the layout picker, Add VM, full screen,
+     and the connection indicator and Hide toolbar at the right end. An action
+     that the role or the VM state rules out is greyed out with the reason. The
+     page fills the panels through the keys, clipboard, sound, view, forwards
+     and add slots. -->
 <script setup>
   import { ToastProgrammatic as Toast } from 'buefy';
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -62,6 +62,11 @@
     pending: { type: String, default: null },
     // the page is full screen: the full screen button exits it
     fullscreen: { type: Boolean, default: false },
+    // the sound of the pane: whether it is on, and why the VM has none, or null
+    sound: {
+      type: Object,
+      default: () => ({ on: false, reason: 'No VM to listen to.', text: '' }),
+    },
   });
 
   const emit = defineEmits([
@@ -85,6 +90,7 @@
     { name: 'clipboard', label: 'Clipboard', icon: 'clipboard', wide: true },
     { name: 'actions' },
     { name: 'keys', label: 'Keys', icon: 'keyboard', wide: true },
+    { name: 'sound' },
     { name: 'view', label: 'View', icon: 'gear' },
   ];
 
@@ -196,6 +202,11 @@
   );
 
   const addDisabled = computed(() => props.paneCount >= MAX_PANES);
+  // the button still turns off a sound that is on, and closes an open panel
+  const soundDisabled = computed(
+    () =>
+      Boolean(props.sound.reason) && !props.sound.on && open.value !== 'sound',
+  );
 
   const label = computed(() => connectionLabel(props.status));
   const tone = computed(() => connectionTone(props.status.state));
@@ -298,7 +309,7 @@
   /**
    * Opens one panel, as its button does.
    *
-   * @param {'keys'|'clipboard'|'view'|'forwards'|'add'|'status'} name
+   * @param {'keys'|'clipboard'|'sound'|'view'|'forwards'|'add'|'status'} name
    */
   function openPanel(name) {
     if (open.value !== name) toggle(name);
@@ -446,6 +457,39 @@
           @open="open = null"
           @action="(name) => pending || emit('action', name)" />
       </template>
+      <div
+        v-else-if="panel.name === 'sound'"
+        class="vnc-panel-wrap"
+        @keydown.esc="escape">
+        <b-tooltip
+          :label="soundDisabled ? sound.reason : 'Sound'"
+          type="is-dark"
+          position="is-bottom"
+          :multilined="soundDisabled"
+          :active="open !== 'sound'">
+          <b-button
+            size="is-small"
+            class="vnc-panel-button vnc-sound-button"
+            :icon-left="sound.on ? 'volume-high' : 'volume-xmark'"
+            aria-label="Sound"
+            :aria-disabled="soundDisabled ? 'true' : undefined"
+            :aria-describedby="soundDisabled ? 'vnc-sound-reason' : undefined"
+            :aria-expanded="String(open === 'sound')"
+            aria-controls="vnc-panel-sound"
+            @click="soundDisabled || toggle('sound')" />
+        </b-tooltip>
+        <span v-if="soundDisabled" id="vnc-sound-reason" class="is-sr-only">{{
+          sound.reason
+        }}</span>
+        <div
+          v-show="open === 'sound'"
+          id="vnc-panel-sound"
+          class="vnc-panel"
+          role="dialog"
+          aria-label="Sound">
+          <slot name="sound"></slot>
+        </div>
+      </div>
       <div v-else class="vnc-panel-wrap" @keydown.esc="escape">
         <b-tooltip
           :label="panel.label"

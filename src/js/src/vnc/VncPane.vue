@@ -2,8 +2,9 @@
      name, state, a link to its details, pane number and menu; the top and
      bottom banners of the VM (the View panel can hide each of the two);
      the console; and the connection state over the screen when it is not
-     connected, or that the VM restarts, or that Kill removed it. The page
-     owns the VNC session and gives its values here. -->
+     connected, or that the VM restarts, or that Kill removed it. The corner
+     of the screen has the sound button and says that the VM is paused. The
+     page owns the VNC session and gives its values here. -->
 <script setup>
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -46,6 +47,8 @@
     restarting: { type: String, default: '' },
     // Kill on this page removed the VM
     killed: { type: Boolean, default: false },
+    // whether the sound of the VM is on, and why it has none, or null
+    sound: { type: Object, default: null },
   });
 
   const emit = defineEmits([
@@ -57,6 +60,7 @@
     'clipboard',
     'reconnect',
     'resume',
+    'sound',
     'swap',
     'close',
     'open-alone',
@@ -104,6 +108,15 @@
     Array.from({ length: props.paneCount }, (_, i) => i).filter(
       (i) => i !== props.index,
     ),
+  );
+  const soundName = computed(() =>
+    props.sound?.on
+      ? `Turn off the sound of VM ${props.vm}`
+      : `Turn on the sound of VM ${props.vm}`,
+  );
+  // a sound that is on can always be turned off
+  const soundDisabled = computed(
+    () => Boolean(props.sound?.reason) && !props.sound.on,
   );
   const nameTitle = computed(() =>
     desktopName.value
@@ -274,6 +287,43 @@
     </div>
     <VncBanner v-if="banners" :banner="info?.banners?.top" position="top" />
     <div class="vnc-pane-screen">
+      <!-- before the console, which keeps the Tab key once it has focus -->
+      <div class="vnc-pane-corner">
+        <div v-if="!killed && connected && paused" class="vnc-paused">
+          <span>Paused</span>
+          <b-button
+            v-if="canResume"
+            size="is-small"
+            type="is-success"
+            icon-left="play"
+            @click="emit('resume')">
+            Resume
+          </b-button>
+        </div>
+        <b-tooltip
+          v-if="sound"
+          :label="soundDisabled ? sound.reason : soundName"
+          type="is-dark"
+          position="is-left"
+          :multilined="soundDisabled">
+          <b-button
+            size="is-small"
+            class="vnc-pane-sound"
+            :icon-left="sound.on ? 'volume-high' : 'volume-xmark'"
+            :aria-label="soundName"
+            :aria-disabled="soundDisabled ? 'true' : undefined"
+            :aria-describedby="
+              soundDisabled ? `vnc-pane-sound-reason-${number}` : undefined
+            "
+            @click="soundDisabled || emit('sound')" />
+        </b-tooltip>
+        <span
+          v-if="soundDisabled"
+          :id="`vnc-pane-sound-reason-${number}`"
+          class="is-sr-only"
+          >{{ sound.reason }}</span
+        >
+      </div>
       <VncConsole
         ref="screenConsole"
         :connection="connection"
@@ -317,17 +367,6 @@
           icon-left="sync-alt"
           @click="emit('reconnect')">
           Reconnect
-        </b-button>
-      </div>
-      <div v-else-if="paused" class="vnc-paused">
-        <span>Paused</span>
-        <b-button
-          v-if="canResume"
-          size="is-small"
-          type="is-success"
-          icon-left="play"
-          @click="emit('resume')">
-          Resume
         </b-button>
       </div>
     </div>

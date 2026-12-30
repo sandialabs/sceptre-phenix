@@ -145,6 +145,15 @@ export default [
     },
   },
   {
+    // An AudioWorklet script runs in the audio thread, not in the page.
+    files: ['src/vnc/soundWorklet.js'],
+    languageOptions: {
+      globals: {
+        ...globals.audioWorklet,
+      },
+    },
+  },
+  {
     files: ['vite.config.js'],
     languageOptions: {
       globals: {
