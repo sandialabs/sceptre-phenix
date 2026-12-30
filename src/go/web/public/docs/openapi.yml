@@ -2165,7 +2165,21 @@ paths:
       summary: Get captures for existing experiment
       description: >-
         Lists the running VM interface captures of the experiment that the
-        role may list. It also gives the experiment captures, whether
+        role may list (`experiments/captures` `list` on `<exp>/<vm>`), and
+        the completed ones that this server recorded
+        (`completedCaptures`, with the same filter). The server records each
+        VM interface, VLAN and subnet capture that it starts, and completes
+        it when it stops the capture or when minimega no longer lists it. It
+        keeps a completed capture while the experiment runs and the head
+        node has its file, or while the VM is on another host. It keeps at
+        most 500 for each experiment, and drops the oldest. The record is
+        in memory: a server restart loses it. It does not hold a capture
+        that another phenix process, such as the CLI, starts, until this
+        server stops that capture. The server does not check the file of
+        such a capture. A completed capture also leaves the list when another
+        capture writes to its file. When minimega cannot list the captures,
+        the recorded running ones stay in `captures`.
+        It also gives the experiment captures, whether
         minimega supports them (`support`), and the Open vSwitch mirror
         budget of each host and bridge that the experiment uses (`budget`).
         Experiment captures and the budget are given only while the
@@ -16669,13 +16683,22 @@ components:
       description: >-
         The running packet captures of an experiment or of one VM, or the captures that POST
         /experiments/{name}/captureSubnet started. GET /experiments/{name}/captures also fills
-        `experimentCaptures`, `support`, `budget`, `budgetError` and `experimentCapturesError`;
-        other routes leave them empty and `support` null.
+        `completedCaptures`, `experimentCaptures`, `support`, `budget`, `budgetError` and
+        `experimentCapturesError`; other routes leave them empty and `support` null.
       type: object
       properties:
         captures:
           title: "Captures"
           description: "Packet captures associated with the VM or experiment."
+          type: array
+          items:
+            $ref: "#/components/schemas/Capture"
+        completedCaptures:
+          title: Completed Captures
+          description: >-
+            the VM interface captures that this server recorded and that have
+            completed, sorted by VM, interface and start, with the counters
+            that minimega last listed for them; lost when the server restarts
           type: array
           items:
             $ref: "#/components/schemas/Capture"
@@ -16770,6 +16793,45 @@ components:
           title: Error
           description: why the capture failed, or empty
           example: ""
+          type: string
+        kind:
+          title: Kind
+          description: >-
+            how the server started the capture: on one VM interface (`vm`), on
+            each interface on a VLAN (`vlan`) or in a subnet (`subnet`). Empty
+            when the server did not record the start, and outside GET
+            /experiments/{name}/captures
+          example: vlan
+          type: string
+          enum: [vm, vlan, subnet, ""]
+        vlan:
+          title: VLAN
+          description: >-
+            the alias of the VLAN of the interface when the capture started, or
+            empty when the server did not record the start
+          example: EXP_1
+          type: string
+        start:
+          title: Start
+          description: >-
+            when the capture started, an RFC 3339 time in UTC, or empty when
+            the server did not record the start
+          example: "2026-11-30T14:05:00Z"
+          type: string
+        stop:
+          title: Stop
+          description: >-
+            when the capture completed, an RFC 3339 time in UTC, or empty while
+            it runs. A capture that minimega stopped by itself completes when
+            the server first lists it as gone
+          example: ""
+          type: string
+        file:
+          title: File
+          description: >-
+            the capture file, relative to the experiment's files directory, or
+            empty outside GET /experiments/{name}/captures
+          example: vm-a_0_20261130140500.pcapng
           type: string
     CaptureSupport:
       title: Capture Support

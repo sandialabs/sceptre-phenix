@@ -293,6 +293,20 @@ describe('the pickers', () => {
     );
   });
 
+  it('list a full or failed capture as its saved file, not as a live one', async () => {
+    const captures = ['', 'running', 'full', 'failed'].map((state, i) => ({
+      vm: `vm${i}`,
+      interface: 0,
+      state,
+    }));
+    const page = await openedWith(captures, ['vm2.pcapng']);
+    expect(values(capturePicker(page), LIVE)).toEqual([
+      'live:0:vm0',
+      'live:0:vm1',
+    ]);
+    expect(values(capturePicker(page), FILES)).toEqual(['file:vm2.pcapng']);
+  });
+
   it('put any picked capture in the URL, and open it', async () => {
     await fc.assert(
       fc.asyncProperty(

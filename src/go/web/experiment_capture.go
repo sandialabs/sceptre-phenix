@@ -29,10 +29,12 @@ import (
 //nolint:gochecknoinits // experiment hooks are registered once, before any runs
 func init() {
 	experiment.RegisterHook("stop", experimentCapturesStopped)
+	experiment.RegisterHook("delete", func(_, exp string) { expcapture.Forget(exp) })
 }
 
 // experimentCapturesStopped tells the clients that every experiment capture of the stopped experiment exp has stopped,
-// in one event named <exp>/*: minimega stops them as it clears the namespace, so none is left to list by ID.
+// in one event named <exp>/*: minimega stops them as it clears the namespace, so none is left to list by ID. It drops
+// the captures that the server kept or recorded of exp (see expcapture.Forget).
 func experimentCapturesStopped(_, exp string) {
 	expcapture.Forget(exp)
 
@@ -139,6 +141,7 @@ func experimentCaptureList(r *http.Request, exp string, running bool) (*proto.Ca
 		Budget:                  []*proto.MirrorBudget{},
 		BudgetError:             "",
 		ExperimentCapturesError: "",
+		CompletedCaptures:       []*proto.Capture{},
 	}
 
 	if !running || !support.Available {

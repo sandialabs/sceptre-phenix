@@ -454,6 +454,43 @@ describe('the events of its own bulk requests', () => {
     expect(quietOf(captures, 'start', [['web', 0]])).toEqual([]);
   });
 
+  it('hushes the stops of a Stop all, and a moment after those of the requests that succeeded', async () => {
+    const { captures } = await useCaptures();
+    const settled = Promise.withResolvers();
+    // web's request stops all its captures, so its event has no interface
+    const requests = [
+      { vm: 'web', count: 2 },
+      { vm: 'db', iface: 0, count: 1 },
+      { vm: 'db', iface: 1, count: 1 },
+    ];
+    const events = [
+      ['web', undefined],
+      ['web', 0],
+      ['db', 0],
+      ['db', 1],
+      ['app', undefined],
+    ];
+    const done = captures.hushVmStops(requests, settled.promise);
+    expect(quietOf(captures, 'stop', events)).toEqual([
+      ['web', undefined],
+      ['db', 0],
+      ['db', 1],
+    ]);
+
+    settled.resolve([
+      { status: 'fulfilled' },
+      { status: 'rejected', reason: new Error('no') },
+      { status: 'fulfilled' },
+    ]);
+    await done;
+    expect(quietOf(captures, 'stop', events)).toEqual([
+      ['web', undefined],
+      ['db', 1],
+    ]);
+    vi.setSystemTime(Date.now() + QUIET_MS);
+    expect(quietOf(captures, 'stop', events)).toEqual([]);
+  });
+
   it('hushes the starts of the interfaces it captures on a VM, and a moment after', async () => {
     const { captures, fanOut } = await useCaptures();
     listCaptures([{ interface: 2 }])();

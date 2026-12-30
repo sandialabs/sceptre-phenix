@@ -94,7 +94,9 @@ message VMItemError {
 }
 
 // a VM interface capture; minimega 3.4.0 or later also gives its id, state,
-// format and counters
+// format and counters. GET /experiments/{name}/captures also gives what the
+// server recorded of its start (kind, vlan, start) and its stop, and the file
+// relative to the experiment's files directory.
 message Capture {
   string vm = 1;
   uint32 interface = 2;
@@ -106,6 +108,11 @@ message Capture {
   uint64 kdrops = 8;
   int64 size = 9;
   string error = 10;
+  string kind = 11;
+  string vlan = 12;
+  string start = 13;
+  string stop = 14;
+  string file = 15;
 }
 
 message CaptureList {
@@ -115,6 +122,7 @@ message CaptureList {
   repeated MirrorBudget budget = 4;
   string budget_error = 5;
   string experiment_captures_error = 6;
+  repeated Capture completed_captures = 7;
 }
 
 // whether minimega supports experiment captures, and why not

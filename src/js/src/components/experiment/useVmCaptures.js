@@ -259,12 +259,26 @@ export function useVmCaptures({ fanOut, experimentOf }) {
     }
   }
 
+  // Hushes the stop events of the Captures tab's Stop all while `settled`,
+  // the results of its requests, waits, and those of the requests that
+  // succeeded a moment after. The server sends one event for each request,
+  // with no interface for one that stops every capture of a VM.
+  async function hushVmStops(requests, settled) {
+    const stops = (sent) => (name, iface) =>
+      sent.some((r) => r.vm === name && r.iface === iface);
+    const release = hush('stop', stops(requests));
+    const results = await settled;
+    const sent = requests.filter((_, i) => results[i].status === 'fulfilled');
+    release(stops(sent));
+  }
+
   return {
     capturePending,
     captureAllPending,
     isAllPending,
     vlanCapturePending,
     captureVlan,
+    hushVmStops,
     quietCaptureEvent,
     pendingCaptureIfaces,
     handlePcap,

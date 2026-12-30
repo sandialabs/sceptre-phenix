@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/gorilla/mux"
 
+	expcapture "phenix/api/capture"
 	"phenix/api/experiment"
 	"phenix/api/vm"
 	"phenix/util/mm"
@@ -22,14 +24,16 @@ import (
 	bt "phenix/web/broker/brokertypes"
 	"phenix/web/middleware"
 	"phenix/web/proto"
+	"phenix/web/rbac"
 	"phenix/web/util"
 	"phenix/web/weberror"
 )
 
 // GetExperimentCaptures - GET /experiments/{name}/captures.
 //
-// Lists the VM interface captures of the experiment's VMs that the role may list, and its experiment captures, whether
-// minimega supports them, and the Open vSwitch mirror budget of each host and bridge that the experiment uses.
+// Lists the running and the completed VM interface captures of the experiment's VMs that the role may list, and its
+// experiment captures, whether minimega supports them, and the Open vSwitch mirror budget of each host and bridge
+// that the experiment uses.
 func GetExperimentCaptures(w http.ResponseWriter, r *http.Request) error {
 	var (
 		ctx  = r.Context()
@@ -53,27 +57,28 @@ func GetExperimentCaptures(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	var (
-		captures = vm.ExperimentCaptures(ctx, name)
-		allowed  []mm.Capture
-		running  = experiment.Running(name)
+		listedAt      = time.Now()
+		captures, err = vm.ExperimentCapturesChecked(ctx, name)
+		running       = experiment.Running(name)
 	)
 
 	if requestGone(r) {
 		return nil
 	}
 
-	for _, capture := range captures {
-		if role.Allowed("experiments/captures", "list", name+"/"+capture.VM) {
-			allowed = append(allowed, capture)
-		}
+	if err != nil {
+		plog.Warn(plog.TypeSystem, "listing VM captures", "exp", name, "err", err)
 	}
+
+	live, completed := expcapture.VMCaptures(name, captures, listedAt, err)
 
 	list, err := experimentCaptureList(r, name, running)
 	if err != nil {
 		return answerExperimentCaptureError(r, name, "", err)
 	}
 
-	list.Captures = util.CapturesToProtobuf(allowed)
+	list.Captures = util.VMCapturesToProtobuf(allowedVMCaptures(role, name, live))
+	list.CompletedCaptures = util.VMCapturesToProtobuf(allowedVMCaptures(role, name, completed))
 
 	body, err := marshaler.Marshal(list)
 	if err != nil {
@@ -88,6 +93,20 @@ func GetExperimentCaptures(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// allowedVMCaptures is the VM interface captures of exp, of the VMs whose captures the role may list
+// (experiments/captures list on <exp>/<vm>).
+func allowedVMCaptures(role rbac.Role, exp string, captures []expcapture.VMCapture) []expcapture.VMCapture {
+	allowed := make([]expcapture.VMCapture, 0, len(captures))
+
+	for _, c := range captures {
+		if role.Allowed("experiments/captures", "list", exp+"/"+c.VM) {
+			allowed = append(allowed, c)
+		}
+	}
+
+	return allowed
+}
+
 // vmCaptureList is a capture list of VM interface captures alone.
 func vmCaptureList(captures []mm.Capture) *proto.CaptureList {
 	return &proto.CaptureList{
@@ -97,6 +116,7 @@ func vmCaptureList(captures []mm.Capture) *proto.CaptureList {
 		Budget:                  []*proto.MirrorBudget{},
 		BudgetError:             "",
 		ExperimentCapturesError: "",
+		CompletedCaptures:       []*proto.Capture{},
 	}
 }
 

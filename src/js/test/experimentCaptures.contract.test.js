@@ -14,13 +14,20 @@ import {
   defaultCaptureName,
   filterProblem,
   hostFilters,
+  kindText,
   msText,
   runningCount,
+  runningVmCount,
+  settleLimited,
   shortReason,
   snaplenProblem,
   statusText,
   statusType,
   unsupportedNotice,
+  vmCaptureRows,
+  vmCaptureStateText,
+  vmCaptureStateType,
+  vmStopRequests,
 } from '@/components/experiment/experimentCaptures.js';
 
 const OLD = 'requires minimega 3.4.0 or later; the head node runs 3.3.0';
@@ -715,5 +722,199 @@ describe('hostFilters', () => {
     expect(
       hostFilters({ format: 'pcapng', streams: [stream('c"1', 'a')] }),
     ).toEqual([]);
+  });
+});
+
+describe('the VM and VLAN capture rows', () => {
+  const cap = (vm, iface, fields = {}) => ({
+    vm,
+    interface: iface,
+    filepath: `/phenix/images/exp1/files/${vm}_${iface}.pcap`,
+    file: `${vm}_${iface}.pcap`,
+    ...fields,
+  });
+
+  it('keys each row by VM, interface and file, as minimega 3.3 gives no ID', () => {
+    const rows = vmCaptureRows(
+      [cap('a', 0, { id: '' }), cap('a', 1, { id: '' })],
+      [cap('a', 0, { file: 'old.pcap' })],
+    );
+    expect(rows.map((r) => [r.key, r.running])).toEqual([
+      ['a:0:a_0.pcap', true],
+      ['a:1:a_1.pcap', true],
+      ['a:0:old.pcap', false],
+    ]);
+  });
+
+  it('takes the VLAN the server recorded, else the alias of the VM network', () => {
+    const vms = [{ name: 'a', networks: ['EXP_1 (101)', 'disconnected'] }];
+    const rows = vmCaptureRows(
+      [
+        cap('a', 0),
+        cap('a', 1),
+        cap('b', 0),
+        cap('a', 0, { vlan: 'EXP_9', file: 'x' }),
+      ],
+      [],
+      vms,
+    );
+    expect(rows.map((r) => r.vlan)).toEqual(['EXP_1', '', '', 'EXP_9']);
+  });
+
+  it('lists each key once, running rows first, whatever the lists hold', () => {
+    const capArb = fc.record({
+      vm: fc.constantFrom('a', 'b'),
+      interface: fc.integer({ min: 0, max: 2 }),
+      file: fc.constantFrom('', 'x.pcap', 'y.pcapng'),
+      filepath: fc.constantFrom('', '/p/x.pcap'),
+    });
+    fc.assert(
+      fc.property(
+        fc.array(capArb, { maxLength: 8 }),
+        fc.array(capArb, { maxLength: 8 }),
+        (running, completed) => {
+          const rows = vmCaptureRows(running, completed);
+          const keys = rows.map((r) => r.key);
+          expect(new Set(keys).size).toBe(keys.length);
+          const firstDone = rows.findIndex((r) => !r.running);
+          if (firstDone >= 0) {
+            expect(rows.slice(firstDone).every((r) => !r.running)).toBe(true);
+          }
+          expect(rows.filter((r) => r.running)).toHaveLength(
+            new Set(vmCaptureRows(running, []).map((r) => r.key)).size,
+          );
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it.each([
+    ['vm', 'VM'],
+    ['vlan', 'VLAN'],
+    ['subnet', 'Subnet'],
+    ['', 'Unknown'],
+    [undefined, 'Unknown'],
+  ])('names the kind %j as %s', (kind, text) => {
+    expect(kindText(kind)).toBe(text);
+  });
+
+  it.each([
+    [{ running: true, state: 'running' }, 'Running', 'is-success'],
+    [{ running: true, state: '' }, 'Running', 'is-success'],
+    [{ running: true, state: 'full' }, 'Full', 'is-warning'],
+    [{ running: true, state: 'failed' }, 'Failed', 'is-danger'],
+    [{ running: false, state: 'stopped' }, 'Completed', null],
+  ])('gives %j the state %s', (row, text, type) => {
+    expect(vmCaptureStateText(row)).toBe(text);
+    expect(vmCaptureStateType(row)).toBe(type);
+  });
+
+  it('counts the running captures that still write: no state, or running', () => {
+    expect(
+      runningVmCount([
+        cap('a', 0, { state: '' }),
+        cap('a', 1, { state: 'running' }),
+        cap('b', 0, { state: 'full' }),
+        cap('b', 1, { state: 'failed' }),
+      ]),
+    ).toBe(2);
+    expect(runningVmCount(undefined)).toBe(0);
+  });
+});
+
+describe('the requests of a Stop all of the VM and VLAN captures', () => {
+  const r = (vm, iface) => ({ vm, iface });
+
+  it.each([
+    [
+      'one interface of a VM',
+      [r('web', 1)],
+      [],
+      [{ vm: 'web', iface: 1, count: 1 }],
+    ],
+    [
+      'every listed interface of a VM, in one request',
+      [r('web', 0), r('web', 1)],
+      [],
+      [{ vm: 'web', count: 2 }],
+    ],
+    [
+      'each interface of a VM that has a listed capture left out',
+      [r('web', 0), r('web', 1)],
+      [r('web', 2)],
+      [
+        { vm: 'web', iface: 0, count: 1 },
+        { vm: 'web', iface: 1, count: 1 },
+      ],
+    ],
+    [
+      'one request for two rows on the same interface',
+      [r('db', 0), r('db', 0)],
+      [],
+      [{ vm: 'db', iface: 0, count: 2 }],
+    ],
+  ])('stops %s', (_, targets, others, want) => {
+    expect(vmStopRequests(targets, [...targets, ...others])).toEqual(want);
+  });
+
+  it('sends one request for each VM at most, and each target in one of them', () => {
+    const rowArb = fc.record({
+      vm: fc.constantFrom('a', 'b', 'c'),
+      iface: fc.integer({ min: 0, max: 3 }),
+    });
+    fc.assert(
+      fc.property(
+        fc.array(rowArb, { maxLength: 10 }),
+        fc.array(rowArb, { maxLength: 6 }),
+        (targets, others) => {
+          const running = [...targets, ...others];
+          const requests = vmStopRequests(targets, running);
+          expect(requests.reduce((n, q) => n + q.count, 0)).toBe(
+            targets.length,
+          );
+          for (const q of requests) {
+            if (q.iface !== undefined) continue;
+            // a whole-VM stop: no other request for that VM, and no listed
+            // capture of the VM outside the targets
+            expect(requests.filter((o) => o.vm === q.vm)).toHaveLength(1);
+            const listed = running.filter((x) => x.vm === q.vm);
+            const aimed = new Set(
+              targets.filter((x) => x.vm === q.vm).map((x) => x.iface),
+            );
+            expect(listed.every((x) => aimed.has(x.iface))).toBe(true);
+          }
+          const keys = requests.map((q) => `${q.vm}:${q.iface}`);
+          expect(new Set(keys).size).toBe(keys.length);
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+});
+
+describe('settleLimited', () => {
+  it('runs at most the limit at a time and keeps the order of the results', async () => {
+    let running = 0;
+    let most = 0;
+    const send = async (n) => {
+      running++;
+      most = Math.max(most, running);
+      await new Promise((done) => setTimeout(done, n % 3));
+      running--;
+      if (n % 4 === 0) throw new Error(`no ${n}`);
+      return n * 2;
+    };
+    const items = Array.from({ length: 10 }, (_, i) => i);
+    const results = await settleLimited(items, 4, send);
+    expect(most).toBe(4);
+    expect(results).toEqual(
+      items.map((n) =>
+        n % 4 === 0
+          ? { status: 'rejected', reason: new Error(`no ${n}`) }
+          : { status: 'fulfilled', value: n * 2 },
+      ),
+    );
+    expect(await settleLimited([], 4, send)).toEqual([]);
   });
 });

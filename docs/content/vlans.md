@@ -80,7 +80,9 @@ which experiment ranges hold it, the VMs on it (with their interface and
 host), and its issues. From there you can jump to the experiment's card, its
 VMs, its [State of Health](state-of-health.md) group, or its
 [Netflow](netflow.md) tab, or start a packet capture (`Capture…`) on every
-interface on that VLAN of a running experiment.
+interface on that VLAN of a running experiment. The experiment's `Captures`
+tab lists these captures, running and completed, with the VLAN of each (see
+[Captures Tab](packet-captures.md#captures-tab)).
 
 ### Filters, Search and Links
 

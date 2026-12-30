@@ -779,6 +779,10 @@ command. `phenix exp captures <experiment-name>` gives the same list.
 phenix vm capture list <experiment-name> [vm name]
 ```
 
+The command lists only the running captures. The `Captures` tab of the
+experiment page also lists the captures that completed while `phenix ui`
+runs (see [Captures Tab](packet-captures.md#captures-tab)).
+
 A capture continues while its VM is paused.
 
 !!! note

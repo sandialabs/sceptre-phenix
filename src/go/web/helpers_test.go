@@ -86,6 +86,7 @@ type testMM struct {
 	captures []mm.Capture // of the experiment, and of each VM
 	states   map[string]string
 	err      error      // from reading VM states and stopping captures
+	listErr  error      // from the checked listing of the experiment's VM interface captures
 	vnc      mm.VNCInfo // every VM's VNC info
 	vncErr   error      // from reading VNC info
 
@@ -165,7 +166,7 @@ func (m *testMM) GetExperimentCaptures(...mm.Option) []mm.Capture {
 func (m *testMM) GetExperimentCapturesChecked(...mm.Option) ([]mm.Capture, error) {
 	m.captureListings.Add(1)
 
-	return m.captures, nil
+	return m.captures, m.listErr
 }
 
 func (m *testMM) GetVMCaptures(...mm.Option) []mm.Capture {

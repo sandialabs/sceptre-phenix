@@ -224,6 +224,18 @@ describe('VmPickFilter', () => {
   });
 });
 
+describe('the Captures tab of the running experiment page', () => {
+  // main drew "Captures2"
+  it('leaves room between the label and the count', () => {
+    expect(
+      componentDeclarations(
+        'src/views/experiment/RunningExperiment.vue',
+        '.captures-count',
+      ),
+    ).toEqual({ 'margin-left': '0.5em' });
+  });
+});
+
 describe('Experiments page', () => {
   // The table fits a 1,024 px screen: the cells pad less below 1,280 px, and
   // a start time wraps between its date, time and age (see timeWithAge.test).

@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/go-multierror"
 	"golang.org/x/sync/errgroup"
 
+	expcapture "phenix/api/capture"
 	"phenix/api/disk"
 	"phenix/api/experiment"
 	"phenix/types"
@@ -2055,7 +2056,7 @@ func CaptureSubnet(ctx context.Context, expName, subnet string, vmList []string,
 		return address != nil && refNet.Contains(address)
 	}
 
-	matchedVMs, _, err := startMatchingCaptures(ctx, expName, "subnet "+subnet, vms, inSubnet, opts)
+	matchedVMs, _, err := startMatchingCaptures(ctx, expName, "subnet "+subnet, expcapture.KindSubnet, vms, inSubnet, opts)
 	if err != nil {
 		return nil, err
 	}

@@ -252,6 +252,7 @@
     captureScope,
     hostFilters,
     isRunning,
+    vmCaptureWrites,
   } from '@/components/experiment/experimentCaptures.js';
   import {
     capabilityURL,
@@ -655,8 +656,9 @@
       },
 
       // The experiment's captures the role may open: { live, experiment }.
-      // The running VM interface captures are named after their interface's
-      // network when the experiment page has listed the VM; the experiment
+      // The VM interface captures that still write are named after their
+      // interface's network when the experiment page has listed the VM (a full
+      // or failed one is a saved file); the experiment
       // captures, newest first, by ID and scope, those that failed left out.
       // An experiment capture opens only with experiments/files get too.
       async fetchLiveCaptures(exp) {
@@ -682,7 +684,11 @@
             : [];
         const vms = cachedPage(experimentKey(exp))?.data?.vms ?? [];
         const live = (resp.data?.captures ?? [])
-          .filter((c) => roleAllowed('vms/captures', 'list', `${exp}/${c.vm}`))
+          .filter(
+            (c) =>
+              vmCaptureWrites(c) &&
+              roleAllowed('vms/captures', 'list', `${exp}/${c.vm}`),
+          )
           .map((c) => {
             const vm = vms.find((v) => v.name === c.vm);
             const network = vm ? vmInterfaces(vm)[c.interface]?.network : null;

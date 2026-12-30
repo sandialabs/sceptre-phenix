@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	expcapture "phenix/api/capture"
 	"phenix/api/experiment"
 	"phenix/util/file"
 	"phenix/util/mm"
@@ -170,6 +171,14 @@ func StartCapture(ctx context.Context, expName, vmName string, iface int, out st
 func StartCaptureForVM(
 	ctx context.Context, v *mm.VM, expName, vmName string, iface int, out string, opts CaptureOptions,
 ) error {
+	return startCaptureForVM(ctx, v, expName, vmName, iface, out, opts, expcapture.KindVM)
+}
+
+// startCaptureForVM is StartCaptureForVM for a start of the kind kind (see expcapture.KindVM), which a started capture
+// is recorded with (see expcapture.RecordVMCaptureStart).
+func startCaptureForVM(
+	ctx context.Context, v *mm.VM, expName, vmName string, iface int, out string, opts CaptureOptions, kind string,
+) error {
 	if v == nil {
 		return errors.New("no VM details provided")
 	}
@@ -203,11 +212,16 @@ func StartCaptureForVM(
 		return ErrDisconnectedInterface
 	}
 
+	var (
+		path    = captureFile(expName, out, format)
+		started = time.Now()
+	)
+
 	if err := mm.StartVMCapture(
 		mm.NS(expName),
 		mm.VMName(vmName),
 		mm.CaptureInterface(iface),
-		mm.CaptureFile(captureFile(expName, out, format)),
+		mm.CaptureFile(path),
 		mm.CaptureFormat(format),
 		mm.CaptureMaxSize(opts.MaxSizeMiB),
 		mm.Context(ctx),
@@ -220,6 +234,16 @@ func StartCaptureForVM(
 			err,
 		)
 	}
+
+	expcapture.RecordVMCaptureStart(expName, expcapture.VMCapture{
+		Capture: mm.Capture{VM: vmName, Interface: iface, Filepath: path, Format: format}, //nolint:exhaustruct // minimega lists the rest
+		Kind:    kind,
+		VLAN:    vlanAlias(v.Networks[iface]),
+		File:    "",
+		Host:    v.Host,
+		Start:   started,
+		Stop:    time.Time{},
+	})
 
 	return nil
 }
@@ -353,6 +377,8 @@ func stopListedCaptures(ctx context.Context, expName, vmName string, iface *int,
 		)
 	}
 
+	expcapture.RecordVMCaptureStop(expName, vmName, iface, captures, time.Now())
+
 	return nil
 }
 
@@ -458,9 +484,10 @@ func runningCaptureVMs(ctx context.Context, expName, verb string, vmList []strin
 
 // startMatchingCaptures starts a capture on each interface of the VMs that match accepts. It returns the VMs with a
 // capture that started, in order, and the interfaces it started them on. A capture that minimega fails to start is
-// left out. ctx is checked only until the first capture starts; scope names the interfaces in the error.
+// left out. ctx is checked only until the first capture starts; scope names the interfaces in the error, and kind
+// is the kind of start that the captures are recorded with.
 func startMatchingCaptures(
-	ctx context.Context, expName, scope string, vms []mm.VM, match ifaceMatcher, opts CaptureOptions,
+	ctx context.Context, expName, scope, kind string, vms []mm.VM, match ifaceMatcher, opts CaptureOptions,
 ) ([]string, map[string]struct{}, error) {
 	if err := opts.validate(); err != nil {
 		return nil, nil, err
@@ -494,7 +521,7 @@ func startMatchingCaptures(
 				run = committed
 			}
 
-			err = StartCaptureForVM(run, &v, expName, v.Name, iface, filename, opts)
+			err = startCaptureForVM(run, &v, expName, v.Name, iface, filename, opts, kind)
 			if err == nil {
 				started[captureKey(v.Name, iface)] = struct{}{}
 				vmStarted = true
@@ -594,7 +621,7 @@ func CaptureVLAN(ctx context.Context, expName, vlan string, vmList []string, opt
 		return nil, err
 	}
 
-	matchedVMs, started, err := startMatchingCaptures(ctx, expName, "VLAN "+vlan, vms, onVLAN(vlan), opts)
+	matchedVMs, started, err := startMatchingCaptures(ctx, expName, "VLAN "+vlan, expcapture.KindVLAN, vms, onVLAN(vlan), opts)
 	if err != nil {
 		return nil, err
 	}
