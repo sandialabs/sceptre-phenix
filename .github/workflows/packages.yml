@@ -4,9 +4,10 @@ name: Packages
 # runner, and the JIT UI image and Debian package for amd64. A push to any
 # branch publishes the multi-architecture ghcr.io/<owner>/<repo>/phenix:<branch>;
 # pull requests only build and test. release.yml calls this workflow with a
-# release tag to publish the release and `latest` images and attach the .deb
-# and SBOMs to the GitHub release; a manual run given a tag rebuilds and
-# re-attaches packages without moving `latest`.
+# release tag to publish the release and `latest` images and attach the .deb,
+# the tunneler builds and SBOMs to the GitHub release; a manual run given a tag
+# rebuilds and re-attaches packages without moving `latest`. Start that run from
+# the same tag, because the checks here are for the files of their own commit.
 on:
   push:
     branches: ['**', '!dependabot/**', '!dependabot-*']
@@ -57,7 +58,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to rebuild and attach packages to (blank for the selected branch)
+        description: Release tag to rebuild and attach packages to; select it as the workflow ref too (blank for the selected branch)
         type: string
         required: false
       publish-latest:
@@ -143,11 +144,12 @@ jobs:
       # Pull requests scan and list the contents of the amd64 image only.
       SCAN: ${{ github.event_name != 'pull_request' || matrix.arch == 'amd64' }}
       ARCH: ${{ matrix.arch }}
-      # The tunneler builds that phenix serves to clients of every platform
+      # The tunneler builds that phenix serves to clients of every platform, and their install scripts
       TUNNELERS: >-
         phenix-tunneler-linux-amd64 phenix-tunneler-linux-arm64
         phenix-tunneler-darwin-amd64 phenix-tunneler-darwin-arm64
         phenix-tunneler-windows-amd64.exe phenix-tunneler-windows-arm64.exe
+        install-tunneler.sh install-tunneler.ps1
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2.24.0
@@ -287,8 +289,29 @@ jobs:
             'glow --version && filebeat version && test -x /usr/bin/vmdb2 && test -f /opt/phenix/webshark/index.html && ls /usr/local/bin/phenix-app-*'
           # shellcheck disable=SC2086 # TUNNELERS is a list of names
           docker run --rm -w /opt/phenix/downloads/tunneler "$IMAGE" ls -l $TUNNELERS
+          docker run --rm "$IMAGE" "/opt/phenix/downloads/tunneler/phenix-tunneler-linux-${ARCH}" --version | grep -F "$SHA"
           docker run --rm "$IMAGE" python3 -c 'import minimega, phenix_apps'
           docker images "$IMAGE"
+
+      # From the image, so a release attaches the same files that a phenix server offers.
+      - name: Take the tunneler builds out of the image
+        if: matrix.arch == 'amd64'
+        env:
+          IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          mkdir -p build
+          container=$(docker create "$IMAGE")
+          docker cp "${container}:/opt/phenix/downloads/tunneler" build/tunneler
+          docker rm "$container"
+      - name: Upload the tunneler builds
+        if: matrix.arch == 'amd64'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phenix-tunneler
+          path: build/tunneler/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
 
       - name: Save the image digest
         if: env.PUSH == 'true'
@@ -305,7 +328,7 @@ jobs:
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           overwrite: true
-          retention-days: 1
+          retention-days: 3
 
       # Only the default builder sees the local phenix image above; this build is not cached.
       # A test only: the jit job publishes the JIT UI image after the merge job.
@@ -428,11 +451,29 @@ jobs:
           overwrite: true
           retention-days: 14
 
-  merge:
-    name: Publish the multi-architecture image
+  # Tests the tunneler builds of a release image. For other changes, tunneler.yml
+  # runs by itself, so that no other image waits for a macOS runner.
+  tunneler:
+    name: Test the tunneler
     needs: build
     # plan is often skipped, which makes the implicit success() false.
-    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && inputs.tag != '' }}
+    # actionlint v1.7.12 rejects the `$/` form that zizmor asks for here.
+    uses: ./.github/workflows/tunneler.yml # zizmor: ignore[self-repository]
+    with:
+      tag: ${{ inputs.tag }}
+    permissions:
+      contents: read
+
+  merge:
+    name: Publish the multi-architecture image
+    # A failed tunneler test stops a release here, because the image serves the same builds.
+    needs: [build, tunneler]
+    # plan is often skipped, which makes the implicit success() false.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.tunneler.result == 'success' || needs.tunneler.result == 'skipped') &&
+      github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -582,7 +623,7 @@ jobs:
           retention-days: 14
 
   release:
-    name: Attach the Debian package and SBOMs to the release
+    name: Attach the packages and SBOMs to the release
     needs: [build, merge, jit]
     if: >-
       !cancelled() && needs.build.result == 'success' && needs.merge.result == 'success' &&
@@ -601,10 +642,37 @@ jobs:
           name: phenix-deb-package
       - uses: actions/download-artifact@v8.0.2
         with:
+          name: phenix-tunneler
+      - uses: actions/download-artifact@v8.0.2
+        with:
           pattern: phenix-sbom-*
           merge-multiple: true
       - name: Upload packages to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$RELEASE_TAG" ./*.deb ./*.spdx.json --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$RELEASE_TAG" ./*.deb ./phenix-tunneler-* ./install-tunneler.* ./*.spdx.json \
+            --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Its own job, so that the downloaded build runs without a write token.
+  install:
+    name: Install the tunneler from the release
+    needs: release
+    # plan is often skipped, which makes the implicit success() false.
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      github.repository == 'sandialabs/sceptre-phenix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+      # As a user does, but from this release. The script knows the releases of this repository only.
+      - name: Install the tunneler
+        shell: bash # with pipefail: a failed download fails the step
+        run: |
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/install-tunneler.sh" \
+            | bash -s -- --release "$RELEASE_TAG"

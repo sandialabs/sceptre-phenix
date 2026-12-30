@@ -109,8 +109,8 @@ versions by hand, in all of these places at the same time:
 - Go minor release:
   - The `golang` image tags in `docker/Dockerfile` and
     `.devcontainer/Dockerfile`.
-  - `GO_VERSION` in the `ci`, `e2e`, `fuzz`, `lint`, `security`, and `stress`
-    workflows.
+  - `GO_VERSION` in the `ci`, `e2e`, `fuzz`, `lint`, `security`, `stress`, and
+    `tunneler` workflows.
   - For a new minimum Go version, also `default_language_version.golang` in
     `prek.toml`, `src/go/prek.toml`, and `examples/go/prek.toml`.
   - For a new minimum Go version, also the `go` line in `src/go/go.mod` and

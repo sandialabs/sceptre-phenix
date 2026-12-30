@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -402,11 +403,16 @@ func occupiedTCPPort(t *testing.T) int {
 }
 
 // shortTempDir makes a directory in /tmp, because a unix socket path in
-// t.TempDir can be too long on macOS.
+// t.TempDir can be too long on macOS. Windows has no /tmp.
 func shortTempDir(t *testing.T) string {
 	t.Helper()
 
-	dir, err := os.MkdirTemp("/tmp", "tun") //nolint:usetesting // t.TempDir paths are too long for unix sockets on macOS
+	parent := "/tmp"
+	if runtime.GOOS == "windows" {
+		parent = ""
+	}
+
+	dir, err := os.MkdirTemp(parent, "tun") //nolint:usetesting // t.TempDir paths are too long for unix sockets on macOS
 	if err != nil {
 		t.Fatalf("creating temporary directory: %v", err)
 	}

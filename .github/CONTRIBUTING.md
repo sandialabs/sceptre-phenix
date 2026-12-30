@@ -166,7 +166,7 @@ We welcome suggestions for improvements! Please open an issue to discuss your id
 
 7. **Open a Pull Request**: Go to the original repository and open a [pull request](https://github.com/sandialabs/sceptre-phenix/pulls). Provide a clear description of your changes and reference any related issues.
 
-   A draft pull request from a fork runs the fast checks and the image builds of the Packages workflow. The browser tests and the Podman image build start when you mark the pull request ready for review. A push that only rebases your branch does not repeat the browser tests or the image builds when they passed for the previous commit. A maintainer can add the `ci-full` label to run them on each push.
+   A draft pull request from a fork runs the fast checks and the image builds of the Packages workflow. The browser tests and the Podman image build start when you mark the pull request ready for review. The tunneler tests also wait for that, but they run for a draft that changes the tunneler or its install scripts. A push that only rebases your branch does not repeat the browser tests, the tunneler tests, or the image builds when they passed for the previous commit. A maintainer can add the `ci-full` label to run them on each push.
 
 ## Documentation
 

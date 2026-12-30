@@ -1,0 +1,226 @@
+name: Tunneler
+
+# Installs each phenix-tunneler build with its install script, and runs it on
+# its own platform. It runs when a file that can affect the tunneler changes, on
+# a push to main or a pull request into main. A draft must change the tunneler
+# or its install scripts, or have the ci-full label. packages.yml calls it to
+# test the builds of a release.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'src/go/tunneler/**'
+      # The packages that the tunneler imports.
+      - 'src/go/version/**'
+      - 'src/go/web/broker/brokertypes/**'
+      - 'src/go/web/forward/forwardtypes/**'
+      - 'src/go/web/util/jwt/**'
+      - 'src/go/go.mod'
+      - 'src/go/go.sum'
+      - 'src/go/Makefile'
+      - 'scripts/install-tunneler.*'
+      - 'scripts/ci-rebase-only.sh'
+      - '.github/workflows/tunneler.yml'
+  pull_request:
+    # closed: only to cancel this PR's runs (see concurrency); jobs skip it
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+    # main only: the plan job takes a pass for a head commit as a pass against this base
+    branches: [main]
+    paths: *paths
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag of the builds in the phenix-tunneler artifact of the calling run
+        type: string
+        required: true
+  workflow_dispatch:
+
+env:
+  GO_VERSION: '1.24'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tunneler-${{ inputs.tag || (github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number)) || github.ref }}
+  # Never cancel the tests of a release.
+  cancel-in-progress: ${{ !inputs.tag }}
+
+jobs:
+  # Looks for a draft that does not change the tunneler, and for a push that only
+  # rebased the pull request after this workflow passed. In all other cases, and
+  # in any doubt, the jobs below run.
+  plan:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action != 'closed' &&
+      !contains(github.event.pull_request.labels.*.name, 'ci-full')
+    name: Tunneler plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # No actions: read, which packages.yml does not grant to the jobs that it
+      # calls. A public repository's runs are readable without it.
+      contents: read
+    outputs:
+      run: ${{ steps.draft.outputs.run || steps.rebase.outputs.run }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+      - name: Check out the repo
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # HEAD^1 of a pull request's merge commit is its base branch
+          fetch-depth: 2
+      - name: Look for tunneler files in a draft
+        id: draft
+        if: github.event.pull_request.draft
+        run: |
+          if git rev-parse --quiet --verify HEAD^2 && changed=$(git diff --name-only HEAD^1 HEAD -- \
+            src/go/tunneler ':(glob)scripts/install-tunneler.*' .github/workflows/tunneler.yml); then
+            echo "Tunneler files changed: ${changed:-none}"
+            if [ -z "$changed" ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Look for a push that only rebased
+        id: rebase
+        if: github.event.action == 'synchronize' && steps.draft.outputs.run != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: tunneler.yml
+          BASE: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: ./scripts/ci-rebase-only.sh
+
+  build:
+    needs: plan
+    # Not for a release: packages.yml uploads the builds of its image.
+    if: >-
+      !cancelled() && needs.plan.outputs.run != 'false' &&
+      github.event.action != 'closed' && !inputs.tag
+    name: Build the tunneler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          # the cache of the Go jobs would hold only the modules of the tunneler
+          cache: false
+      - name: Build for each platform
+        run: |
+          make -C src/go phenix-tunneler
+          mkdir -p build/tunneler
+          cp src/go/bin/phenix-tunneler-* scripts/install-tunneler.* build/tunneler/
+      - name: Upload the tunneler builds
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phenix-tunneler
+          path: build/tunneler/*
+          if-no-files-found: error
+          retention-days: 3
+
+  test:
+    name: Tunneler ${{ matrix.build }}
+    needs: build
+    # The build job is skipped for a release, which makes the implicit success() false.
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.tag) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: linux-amd64
+            runner: ubuntu-24.04
+          - build: linux-arm64
+            runner: ubuntu-24.04-arm
+          - build: darwin-amd64
+            runner: macos-26-intel
+          - build: darwin-arm64
+            runner: macos-26
+          - build: windows-amd64
+            runner: windows-2025
+          - build: windows-arm64
+            runner: windows-11-arm
+    env:
+      PHENIX_URL: http://127.0.0.1:8099
+      BUILD: phenix/downloads/tunneler/phenix-tunneler-${{ matrix.build }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Harden Runner
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@v2.24.0
+        with:
+          egress-policy: audit
+      - name: Check out the repo
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          # a release takes no cache that another workflow wrote
+          cache: false
+      - name: Download the tunneler builds
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: phenix-tunneler
+          path: phenix/downloads/tunneler
+
+      - name: Serve the builds at the paths of a phenix server
+        run: |
+          python=$(command -v python || command -v python3)
+          "$python" -m http.server 8099 --bind 127.0.0.1 --directory phenix > phenix/server.log 2>&1 &
+          curl -fsS --retry 10 --retry-connrefused -o /dev/null "$PHENIX_URL/downloads/tunneler/"
+
+      # Each install must be the build of this platform: an arm64 computer can also run the amd64 build.
+      # A short PATH, so that the script has to add its directory. Then a new shell finds the program:
+      # a login shell on macOS and an interactive shell on Linux, as their terminals start.
+      - name: Install on Linux or macOS
+        if: runner.os != 'Windows'
+        env:
+          SHELL: /bin/bash
+        run: |
+          curl -fsSL "$PHENIX_URL/downloads/tunneler/install-tunneler.sh" \
+            | PATH=/usr/bin:/bin bash -s -- --url "$PHENIX_URL"
+          cmp "$HOME/.local/bin/phenix-tunneler" "$BUILD"
+          env -i HOME="$HOME" PATH=/usr/bin:/bin bash ${{ runner.os == 'macOS' && '-l' || '' }} -ic 'phenix-tunneler --version'
+          echo "PHENIX_TUNNELER=$HOME/.local/bin/phenix-tunneler" >> "$GITHUB_ENV"
+
+      # In Windows PowerShell 5.1, then over that install in PowerShell 7.
+      - name: Install with Windows PowerShell
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: &install-windows |
+          & ([scriptblock]::Create((irm "$env:PHENIX_URL/downloads/tunneler/install-tunneler.ps1"))) -Url $env:PHENIX_URL
+          $dir = "$env:LOCALAPPDATA\Programs\phenix-tunneler"
+          $hashes = Get-FileHash "$dir\phenix-tunneler.exe", "$env:BUILD.exe"
+          if ($hashes[0].Hash -ne $hashes[1].Hash) { throw "the script did not install $env:BUILD.exe" }
+          $path = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          if (@($path -eq $dir).Count -ne 1) { throw "the PATH of the user must have $dir one time: $path" }
+          phenix-tunneler --version
+          "PHENIX_TUNNELER=$dir\phenix-tunneler.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Install with PowerShell 7
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: *install-windows
+
+      - name: Run the installed build
+        working-directory: src/go
+        run: go test ./tunneler -run '^TestProgram' -count=1 -v
