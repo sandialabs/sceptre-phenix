@@ -6,6 +6,7 @@ export const TAB = Object.freeze({
   VNC: 'vnc',
   NETFLOW: 'netflow',
   CAPTURES: 'captures',
+  RECORDINGS: 'recordings',
 });
 
 // The tab a URL's query names, when the page offers it, or the VMs tab.

@@ -94,6 +94,7 @@ describe('the URL', () => {
       TAB.VMS,
       TAB.NETFLOW,
       TAB.CAPTURES,
+      TAB.RECORDINGS,
     ]);
   });
 });
@@ -193,6 +194,7 @@ describe.each([
     ['/experiment/exp1?tab=files&q=log', 1],
     ['/experiment/exp1', 0],
     ['/experiment/exp1?tab=vnc', 0],
+    ['/experiment/exp1?tab=recordings', 0],
   ])('opening %s lists the files %i times', async (route, times) => {
     await open(route);
 

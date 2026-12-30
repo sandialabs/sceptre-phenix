@@ -206,6 +206,21 @@
             </b-button>
           </b-tooltip>
           <b-tooltip
+            v-else-if="canDownloadFiles && isScreenFile(props.row.path)"
+            label="play"
+            type="is-dark">
+            <!-- `opener` copies the session token to the new window -->
+            <b-button
+              tag="a"
+              :href="playerHref($route.params.id, props.row.path)"
+              target="_blank"
+              rel="opener"
+              class="button is-light is-small action"
+              icon-left="film"
+              :aria-label="`Play ${props.row.name}`">
+            </b-button>
+          </b-tooltip>
+          <b-tooltip
             v-else-if="props.row.plainText && canDownloadFiles"
             label="view file"
             type="is-dark">
@@ -257,6 +272,7 @@
   import FileSelectionActions from '@/components/experiment/FileSelectionActions.vue';
   import TimeWithAge from '@/components/TimeWithAge.vue';
   import { CAPTURE_ICON } from '@/components/experiment/vmActions.js';
+  import { isScreenFile, playerHref } from '@/recordings/recordings.js';
   import { usePhenixStore } from '@/store.js';
   import { useErrorNotification } from '@/utils/errorNotif';
   import { escapeHTML } from '@/utils/escapeHTML.js';
@@ -304,7 +320,7 @@
         defaultSortDirection: 'desc',
         fields: { total: 0, sortColumn: 'date' },
       });
-      return { filesTable: table };
+      return { filesTable: table, isScreenFile, playerHref };
     },
 
     beforeUnmount() {

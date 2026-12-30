@@ -152,9 +152,9 @@ describe('StoppedExperiment', () => {
   });
 
   it.each([
-    ['shows', allowAll, ['VMs', 'Files']],
+    ['shows', allowAll, ['VMs', 'Files', 'Recordings']],
     ['hides', denyAll, ['VMs']],
-  ])('%s the Files tab by file listing permission', async (_, role, want) => {
+  ])('%s the file tabs by file listing permission', async (_, role, want) => {
     rbac.allowed = vi.fn(role);
     const page = await stopped();
     const tabs = page

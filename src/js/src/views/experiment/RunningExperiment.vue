@@ -190,7 +190,7 @@
           </b-tooltip>
         </b-field>
         <b-field
-          v-if="activeTab != TAB.CAPTURES"
+          v-if="activeTab != TAB.CAPTURES && activeTab != TAB.RECORDINGS"
           :addons="false"
           class="has-addons">
           <b-autocomplete
@@ -437,6 +437,29 @@
             @reload="loadCaptures"
             @stopping="(id) => hushCaptureEvent('stop', id, STOP_QUIET_MS)" />
         </b-tab-item>
+        <b-tab-item
+          :value="TAB.RECORDINGS"
+          label="Recordings"
+          v-if="roleAllowed('experiments/files', 'list', $route.params.id)">
+          <template #header>
+            <b-icon icon="video" />
+            <span>Recordings</span>
+            <b-tag
+              v-if="recordingList.activeCount"
+              class="recordings-count"
+              type="is-success"
+              rounded>
+              <span aria-hidden="true">{{ recordingList.activeCount }}</span>
+              <span class="is-sr-only"
+                >, {{ recordingList.activeCount }} recording or paused</span
+              >
+            </b-tag>
+          </template>
+          <ExperimentRecordingsTab
+            :experiment="$route.params.id"
+            running
+            :list="recordingList" />
+        </b-tab-item>
       </b-tabs>
     </div>
   </div>
@@ -449,6 +472,7 @@
   import ExperimentCapturesTab from '@/components/experiment/ExperimentCapturesTab.vue';
   import ExperimentFilesTab from '@/components/experiment/ExperimentFilesTab.vue';
   import ExperimentHeader from '@/components/experiment/ExperimentHeader.vue';
+  import ExperimentRecordingsTab from '@/components/experiment/ExperimentRecordingsTab.vue';
   import { EXPERIMENT_PROGRESS } from '@/components/experiment/headerProgress.js';
   import VMLabelsModal from '@/components/VMLabelsModal.vue';
   import NetflowPanel from '@/components/experiment/NetflowPanel.vue';
@@ -524,6 +548,7 @@
     saveScreenshot,
     validFilenames,
   } from '@/components/experiment/vmTools.js';
+  import { useExperimentRecordings } from '@/recordings/useExperimentRecordings.js';
   import { addSearch } from '@/utils/searchHistory.js';
   import {
     addWsHandler,
@@ -623,6 +648,7 @@
       ExperimentCapturesTab,
       ExperimentFilesTab,
       ExperimentHeader,
+      ExperimentRecordingsTab,
       NetflowPanel,
       OpticalDiscModal,
       PortForwardModal,
@@ -655,6 +681,8 @@
         ...useVmCaptures({
           fanOut: (...args) => proxy.fanOut(...args),
         }),
+        // the VNC recordings and replays, for their tab and its count
+        recordingList: useExperimentRecordings(proxy.$route.params.id),
         roleAllowed,
         vmScreenshot,
         TAB,
@@ -692,6 +720,7 @@
     async created() {
       // the URL the page opened on, which already names its tab and search
       this.syncedQuery = this.$route.query;
+      this.recordingList.setShown(this.activeTab == TAB.RECORDINGS);
       this.searchVMs = debounce((term) => {
         this.search.filter = term ?? '';
         this.syncQuery();
@@ -2350,6 +2379,9 @@
           ...(roleAllowed('experiments/captures', 'list', id)
             ? [TAB.CAPTURES]
             : []),
+          ...(roleAllowed('experiments/files', 'list', id)
+            ? [TAB.RECORDINGS]
+            : []),
         ];
       },
 
@@ -2500,6 +2532,7 @@
           this.searchHistory = kept?.history ?? [];
         }
         this.syncQuery();
+        this.recordingList.setShown(newVal == TAB.RECORDINGS);
 
         if (newVal == TAB.VMS || newVal == TAB.VNC) {
           if (this.experiment.name) this.updateTable();
@@ -2724,10 +2757,10 @@
 </script>
 
 <style scoped>
-  /* Room for the five tabs drawn beside the toolbar's last row: the selection
+  /* Room for the six tabs drawn beside the toolbar's last row: the selection
      actions and VM filters wrap onto rows above the search box when it runs out. */
   .exp-toolbar {
-    padding-left: 35rem;
+    padding-left: 45rem;
   }
 
   .exp-toolbar :deep(.field.is-grouped.is-grouped-right) {
