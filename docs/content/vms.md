@@ -336,7 +336,7 @@ and these controls:
 * `Actions`: a menu with `Snapshot`, `Memory snapshot` and `Backing image`,
   then `Capture interface…`, `Capture all interfaces` (or
   `Stop all packet captures`) and `Link quality…`, then `Record screen`,
-  `Record keyboard and mouse`, `Pause recording`, `Replay a recording…` and
+  `Record keyboard and mouse`, `Pause recording`, `Replay a recording` and
   `Recordings`, then `Insert CD-ROM` (or
   `Change CD-ROM`), then `Edit labels` and `Edit annotations`, then
   `Redeploy`, `Reset disk` and `Kill` in red. Most open the same dialogs as
@@ -372,7 +372,7 @@ and these controls:
   again. Ctrl+] then T also hides or shows the bar (see
   [The Keyboard Chord](#the-keyboard-chord)). The browser keeps the choice.
 
-![The console top bar with the Actions menu open: Snapshot, Memory snapshot and Backing image, then Capture interface…, Capture all interfaces and Link quality…, then Record screen, Record keyboard and mouse, Pause recording, Replay a recording… and Recordings, then Insert CD-ROM, then Edit labels and Edit annotations, then Redeploy, Reset disk and Kill in red.](images/vnc_actions_menu.png){: width=500 .center}
+![The console top bar with the Actions menu open: Snapshot, Memory snapshot and Backing image, then Capture interface…, Capture all interfaces and Link quality…, then Record screen, Record keyboard and mouse, Pause recording, Replay a recording and Recordings, then Insert CD-ROM, then Edit labels and Edit annotations, then Redeploy, Reset disk and Kill in red.](images/vnc_actions_menu.png){: width=500 .center}
 
 An action that the VM state does not allow is grayed out, and its tooltip
 gives the reason. An action that the role cannot do is also grayed out. Its
@@ -569,8 +569,6 @@ size limit of a screen recording, need minimega 3.6.0 or later.
 
 ### Web UI
 
-#### Record a VM
-
 Click `Record` in the top bar of the [console page](#the-console-page) to
 record the screen and the keyboard. `Pause recording` (or `Resume recording`)
 and `Stop recording` then take its place. Everyone with the console of the VM
@@ -579,13 +577,11 @@ record only the screen, or only the keyboard and mouse, use the `Actions` menu.
 
 ![The console top bar of web in the demo experiment while it is recorded: the red tag REC 02:13 beside the VM name, and the buttons that pause and stop the recording between the screenshot and packet capture buttons.](images/vnc_recording.png){: width=800 .center}
 
-The VMs table has the same buttons for each VM and for the
-[selected VMs](vm-multi-action.md), and a camera icon marks each VM that is
+The VMs table has the same buttons for each VM, a `Recording` menu for the
+[selected VMs](vm-multi-action.md), and a camera icon on each VM that is
 recorded. A screen recording that reaches
 [`ui.recordings.max-size`](settings.md#settings-reference) (10 GiB by default)
 stops growing and has the status `Full`.
-
-#### The Recordings Tab
 
 The `Recordings` tab of an experiment lists its recordings, also when the
 experiment is stopped.
@@ -602,9 +598,7 @@ same name.
 
 ![The player on a screen recording of site-1-hmi, paused at 00:33: the recorded HMI screen with three tanks, the Keys panel with a time beside each typed line, and the play, restart, position, speed, Skip idle and full screen controls.](images/recording_player.png){: width=800 .center}
 
-#### Replay a Recording
-
-Click `Replay…` on a keyboard recording, or `Replay a recording…` in the
+Click `Replay` on a keyboard recording, or `Replay a recording` in the
 `Actions` menu of the console page, and check the VMs to replay it on.
 
 ![The Replay a keyboard recording dialog with login-setup.kb, 28 seconds of input, the VMs kali and power-provider checked, the paused VM ot-sim-2 grayed out, and a note that each VM needs a US keyboard layout and the screen layout of the recording.](images/recording_replay_dialog.png){: width=500 .center}
@@ -622,18 +616,8 @@ windows in the same places. phēnix treats every guest system the same. Click th
 
 ### Command Line
 
-```shell
-# Record the screen and the keyboard of a VM, then stop
-phenix vm record start my-exp my-vm
-phenix vm record stop my-exp my-vm
-
-# List the recordings, then replay one on two VMs
-phenix vm record list my-exp
-phenix vm replay start my-exp recordings/my-vm-20260929-153012.kb my-vm other-vm
-```
-
 See [phenix vm record](cli/vm.md#phenix-vm-record) and
-[phenix vm replay](cli/vm.md#phenix-vm-replay) for the other commands.
+[phenix vm replay](cli/vm.md#phenix-vm-replay).
 
 ## Mount a VM
 

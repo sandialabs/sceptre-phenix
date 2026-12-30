@@ -25,7 +25,7 @@ rules in both of its themes.
 [Builder](#builder), the [VM consoles](#vm-consoles), the
 [config editor](#the-config-editor) and the
 [minimega console](minimega.md#web-ui) have keys of their own. In the
-[recording player](vms.md#the-recordings-tab), <kbd>Space</kbd> plays and
+[recording player](vms.md#record-and-replay-the-console), <kbd>Space</kbd> plays and
 pauses, <kbd>←</kbd> and <kbd>→</kbd> move 5 seconds, <kbd>Home</kbd> goes to
 the start, and <kbd>F</kbd> is full screen.
 

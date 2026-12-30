@@ -1863,11 +1863,16 @@ const EXPERIMENT_RECORDINGS = {
     recording('login-setup.kb', 'stopped', { size: 41 * 1024 }),
     recording('ot-sim-1-20260929-153012.fb', 'paused', {
       size: 3.2 * 1024 ** 2,
+      durationSeconds: 611,
     }),
     recording('router-20260929-141007.fb', 'stopped', {
       size: 88.6 * 1024 ** 2,
+      durationSeconds: 1528,
     }),
-    recording('router-20260929-141007.kb', 'stopped', { size: 212 * 1024 }),
+    recording('router-20260929-141007.kb', 'stopped', {
+      size: 212 * 1024,
+      durationSeconds: 1497,
+    }),
     recording('site-1-hmi-20260929-154453.fb', 'recording', {
       size: 1.4 * 1024 ** 2,
     }),
@@ -1933,7 +1938,7 @@ test('recording_replay_dialog', async ({ page }) => {
         ]).join('\n'),
       }),
   );
-  await page.getByRole('button', { name: 'Replay… login-setup.kb' }).click();
+  await page.getByRole('button', { name: 'Replay login-setup.kb' }).click();
   const dialog = page.locator('.replay-card');
   await expect(dialog.getByRole('status')).toHaveText(/^28 s of input/);
   for (const vm of ['kali', 'power-provider']) {

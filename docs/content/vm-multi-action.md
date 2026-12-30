@@ -13,7 +13,7 @@ VM. Once one or more VMs are selected, a toolbar will appear to the
 left of the `Hosts` and `Labels` filters or above them, before the search text
 box.
 
-![Running experiment page with two VMs checked and the bulk start, pause, memory snapshot, backing image, VM snapshot and modify state buttons beside the Hosts, Labels and Paginate controls above the VM table.](images/vms_multi_select.png)
+![Running experiment page with two VMs checked and the bulk start, pause, memory snapshot, backing image, VM snapshot and modify state buttons and the Recording menu beside the Hosts, Labels and Paginate controls above the VM table.](images/vms_multi_select.png)
 
 Every button on the toolbar acts on all of the selected VMs at once. A button
 is grayed out if your role does not allow its action on every one of them.
@@ -29,9 +29,10 @@ their tooltips, are:
 * `create VM snapshot` - saves each VM's disk and memory as a snapshot
 * `modify state` - replaces these buttons with the modify state toolbar
   described below
-* `record` - records the screen and the keyboard of each VM (see
-  [Record and Replay the Console](vms.md#record-and-replay-the-console))
-* `pause recording`, `resume recording` and `stop recording` - change the
+* `Recording` - a menu, with its name on the button: `Record` records the
+  screen and the keyboard of each VM (see
+  [Record and Replay the Console](vms.md#record-and-replay-the-console)), and
+  `Pause recording`, `Resume recording` and `Stop recording` change the
   recordings of the selected VMs
 
 A button skips the selected VMs its action cannot be applied to, by the same
@@ -39,11 +40,11 @@ rules that disable the action for one VM (see [VMs](vms.md)). For
 example, `start` skips VMs that are already running, and every button skips a
 VM that is busy with another action. One dialog asks before anything happens.
 It lists the VMs the action will act on, and names the skipped VMs with the
-reason, such as `The VMs web and db are not running.` The recording buttons do
-not ask.
+reason, such as `The VMs web and db are not running.` The items of the
+`Recording` menu do not ask.
 
 `start`, `pause`, `restart`, `shutdown`, `kill`, `reset disk state` and the
-recording buttons run as one [background job](jobs.md) for all the VMs, which the
+items of the `Recording` menu run as one [background job](jobs.md) for all the VMs, which the
 [jobs menu](web-ui.md#background-jobs-menu) shows and can cancel. The page
 stays usable while the job runs. When it ends, one message sums up the
 outcome, names the VMs that failed or were skipped, and offers `Retry failed`
