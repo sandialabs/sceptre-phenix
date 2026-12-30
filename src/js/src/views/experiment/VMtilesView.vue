@@ -95,6 +95,7 @@ to access the VM VNC by clicking on the tile. Each tile is live
 </template>
 
 <script>
+  import { getCurrentInstance, toRefs } from 'vue';
   import { sortBy } from 'lodash-es';
   import loadingScreenshotImg from '@/assets/imgs/loading-screenshot.svg';
   import { vmStateInfo } from '@/components/experiment/vmActions.js';
@@ -106,6 +107,8 @@ to access the VM VNC by clicking on the tile. Each tile is live
   import { RESOURCES, startPoll } from '@/utils/freshness.js';
   import { roleAllowed } from '@/utils/rbac.js';
   import { trackVisibility } from '@/utils/visibility.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
+  import { usePhenixStore } from '@/store';
   import VncTile from '@/vnc/VncTile.vue';
   import VncTileToolbar from '@/vnc/VncTileToolbar.vue';
   import { vmPaused } from '@/vnc/vmScreen.js';
@@ -121,7 +124,14 @@ to access the VM VNC by clicking on the tile. Each tile is live
   export default {
     components: { VncTile, VncTileToolbar },
     setup() {
-      return { vmStateInfo, tileKey };
+      // opened from an experiment's page, start with no search
+      const { prefs } = useViewPrefs(
+        'vmtiles',
+        usePhenixStore().username,
+        { searchName: '' },
+        { ignoreSaved: !!getCurrentInstance().proxy.$route?.params.id },
+      );
+      return { ...toRefs(prefs), vmStateInfo, tileKey };
     },
 
     beforeUnmount() {
@@ -326,7 +336,6 @@ to access the VM VNC by clicking on the tile. Each tile is live
         vms: [],
         // the screenshot on each running VM's tile, by experiment/VM
         shots: {},
-        searchName: '',
       };
     },
   };

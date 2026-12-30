@@ -1,6 +1,7 @@
 <template>
   <ConfigsList
     v-if="!editorActive"
+    v-model:show-all="showAll"
     :focus-config="returnTo"
     @edit="handleEdit"
     @create="handleCreate" />
@@ -29,6 +30,9 @@
         editorComponent: null,
         // The config whose edit button takes focus when the editor closes.
         returnTo: '',
+        // A link to a config's viewer shows the list unfiltered, also after
+        // the editor closes, until the user filters it.
+        showAll: 'view' in (this.$route?.query ?? {}),
       };
     },
     async beforeRouteLeave() {

@@ -110,6 +110,9 @@ ui:
 The login page is self-descriptive. Using the `Remember me` checkbox will set a
 token to local storage so that you can remove the requirement to enter a
 `Username` and `Password` each time the page or site is reloaded.
+The browser also keeps the last lists of some pages in local storage (see
+[Page Freshness and Refresh](web-ui.md#page-freshness-and-refresh)), and
+logout removes them.
 
 If an administrator starts the UI server with the following command,
 authentication is enabled:

@@ -243,6 +243,8 @@ describe('the disk list', () => {
       fc.asyncProperty(
         fc.array(size, { minLength: 1, maxLength: 6 }),
         async (sizes) => {
+          // each run starts with no sort kept from the run before
+          localStorage.clear();
           const wrapper = await page(
             sizes.map(({ text }, i) =>
               disk(`/phenix/images/${i}.qc2`, `${i}.qc2`, { size: text }),
@@ -1520,5 +1522,64 @@ describe('the disk totals', () => {
         expect(got.sizeBytes).toBeCloseTo(sum(knownOnDisk), 0);
       }),
     );
+  });
+});
+
+describe('the view state kept for each user', () => {
+  const disks = () => [
+    disk('/phenix/images/a.qc2', 'a.qc2', { inUse: true, size: '1.0 GiB' }),
+    disk('/phenix/images/b.qc2', 'b.qc2', { size: '3.0 GiB' }),
+    disk('/phenix/images/ab.qc2', 'ab.qc2', { inUse: true, size: '2.0 GiB' }),
+  ];
+  const tile = (wrapper) => wrapper.find('[aria-label="Disk totals"] button');
+  const search = (wrapper) => wrapper.find('input[placeholder="Find a Disk"]');
+  const clear = (wrapper) =>
+    byLabel(wrapper, 'Clear the disk search and the in-use filter');
+
+  // searches, presses In use and sorts by size, largest first, then leaves
+  async function leaveFiltered() {
+    const first = await page(disks());
+    await search(first).setValue('a');
+    await tile(first).trigger('click');
+    await tableHeader(first, 'Size on Disk').trigger('click');
+    await tableHeader(first, 'Size on Disk').trigger('click');
+    expect(names(first)).toEqual(['ab.qc2', 'a.qc2']);
+    first.unmount();
+  }
+
+  it('opens with the search, the In use filter and the sort the user left', async () => {
+    await leaveFiltered();
+    const again = await page(disks());
+    expect(search(again).element.value).toBe('a');
+    expect(tile(again).attributes('aria-pressed')).toBe('true');
+    expect(clear(again).exists()).toBe(true);
+    expect(names(again)).toEqual(['ab.qc2', 'a.qc2']);
+
+    // cleared, the next visit shows every disk, still largest first
+    await clear(again).trigger('click');
+    again.unmount();
+    const cleared = await page(disks());
+    expect(search(cleared).element.value).toBe('');
+    expect(tile(cleared).attributes('aria-pressed')).toBe('false');
+    expect(names(cleared)).toEqual(['b.qc2', 'ab.qc2', 'a.qc2']);
+  });
+
+  it('shows another user the defaults', async () => {
+    await leaveFiltered();
+    resetMocks({ store: { token: 't', features: [], username: 'bob' } });
+    const other = await page(disks());
+    expect(search(other).element.value).toBe('');
+    expect(names(other)).toEqual(['a.qc2', 'ab.qc2', 'b.qc2']);
+  });
+
+  it('lists every disk behind the card that a link opens', async () => {
+    await leaveFiltered();
+    const linked = await mountPage(Disks, {
+      route: '/disks/?disk=/phenix/images/b.qc2',
+      data: { disks: disks(), loaded: true },
+    });
+    expect(search(linked).element.value).toBe('');
+    expect(tile(linked).attributes('aria-pressed')).toBe('false');
+    expect(names(linked)).toContain('b.qc2');
   });
 });

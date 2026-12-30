@@ -210,6 +210,8 @@
   import YAML from 'js-yaml';
   import AceEditor from './AceEditor.vue';
   import { debounce } from 'lodash-es';
+  import { usePhenixStore } from '@/store';
+  import { readPref, writePref } from '@/utils/prefs.js';
 
   import * as configsApi from '@/api/configs.js';
   import { configKey, forgetConfig, fullConfig } from '@/utils/configCache.js';
@@ -222,6 +224,22 @@
     builderAnnotation,
     builderLink,
   } from '@/builder/configs.js';
+
+  // the editor's Vim mode, for each user of this browser
+  const vimModeKey = (user) => `phenix.configs.vimMode.${user ?? ''}`;
+  // the key that older versions kept one Vim mode in for every user
+  const OLD_VIM_MODE_KEY = 'null.vimMode';
+
+  // The user's Vim mode; a user with none takes the old setting, once.
+  function loadVimMode(user) {
+    const kept = readPref(vimModeKey(user)) ?? readPref(OLD_VIM_MODE_KEY);
+    if (kept !== null) writePref(vimModeKey(user), kept === 'true');
+    return kept === 'true';
+  }
+
+  function saveVimMode(user, on) {
+    writePref(vimModeKey(user), Boolean(on));
+  }
 
   export default {
     expose: ['confirmResetEditor'],
@@ -236,11 +254,7 @@
     mounted() {
       this.$refs.heading?.focus();
 
-      //set vim mode
-      let user = localStorage.getItem('user');
-      if (localStorage.getItem(user + '.vimMode')) {
-        this.editor.vim = localStorage.getItem(user + '.vimMode') == 'true';
-      }
+      this.editor.vim = loadVimMode(usePhenixStore().username);
 
       if (this.mode == 'create') {
         //default config
@@ -386,8 +400,7 @@
         this.error.msg = null;
       },
       changeKeybinding() {
-        let user = localStorage.getItem('user');
-        localStorage.setItem(user + '.vimMode', this.editor.vim);
+        saveVimMode(usePhenixStore().username, this.editor.vim);
       },
       async updateConfigTemplate(config) {
         this.editor.isLoading = true;

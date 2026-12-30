@@ -15,9 +15,12 @@ const { router, session, caches } = vi.hoisted(() => ({
 vi.unmock('@/store.js');
 vi.mock('@/router', () => ({ default: router }));
 vi.mock('@/builder/session.js', () => session);
-vi.mock('@/utils/pageCache.js', () => ({
-  clearPageCache: caches.clearPageCache,
-}));
+// the real page cache, whose clear removes the lists saved in the browser
+vi.mock('@/utils/pageCache.js', async (importOriginal) => {
+  const real = await importOriginal();
+  caches.clearPageCache.mockImplementation(real.clearPageCache);
+  return { ...real, clearPageCache: caches.clearPageCache };
+});
 vi.mock('@/utils/configCache.js', () => ({
   clearConfigCache: caches.clearConfigCache,
 }));
@@ -101,6 +104,39 @@ describe('login', () => {
     store.next = { name: 'vms' };
     store.login(answer('VM Viewer'), false);
     expect(store.next).toEqual({ name: 'vms' });
+  });
+});
+
+describe('the lists saved in the browser', () => {
+  const saved = (user, key) => `phenix.cache.v1.${user}.${key}`;
+  const SAVED = [
+    saved('alice', 'experiments'),
+    saved('alice', 'hosts'),
+    saved('bob', 'experiments'),
+  ];
+  const savedKeys = () => SAVED.filter((key) => localStorage.getItem(key));
+  const save = () => {
+    for (const key of SAVED) localStorage.setItem(key, '{}');
+  };
+
+  it("of other users go at login, and the user's own stay", () => {
+    save();
+    usePhenixStore().login(answer('Global Admin'), false, false);
+    expect(savedKeys()).toEqual([
+      saved('alice', 'experiments'),
+      saved('alice', 'hosts'),
+    ]);
+  });
+
+  it('of every user go at logout, and the preferences stay', () => {
+    const store = usePhenixStore();
+    store.login(answer('Global Admin'), true, false);
+    // another tab can save lists for another user meanwhile
+    save();
+    localStorage.setItem('phenix.paginate.hosts', 'true');
+    store.logout();
+    expect(savedKeys()).toEqual([]);
+    expect(localStorage.getItem('phenix.paginate.hosts')).toBe('true');
   });
 });
 

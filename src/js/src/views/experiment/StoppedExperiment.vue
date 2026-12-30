@@ -220,6 +220,7 @@
   } from '@/components/experiment/experimentHeader.js';
   import {
     TAB,
+    isTabLink,
     sameQuery,
     searchFromQuery,
     tabFromQuery,
@@ -263,6 +264,7 @@
     stoppedExperimentKey,
   } from '@/utils/pageData.js';
   import { useTable } from '@/utils/useTable.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
 
   // the columns the user can hide, each remembered under its own key
   const COLUMN_TOGGLES = [
@@ -327,8 +329,16 @@
         name: 'stopped-vms',
         fields: { total: 0, sortColumn: 'name' },
       });
+      // the tab the user last opened on an experiment page
+      const { prefs } = useViewPrefs(
+        'experiment',
+        usePhenixStore().username,
+        { tab: TAB.VMS },
+        { rules: { tab: Object.values(TAB) } },
+      );
       return {
         table,
+        tabPrefs: prefs,
         ...useColumnVisibility(COLUMN_TOGGLES, () => usePhenixStore().username),
         roleAllowed,
         TAB,
@@ -352,6 +362,11 @@
     async created() {
       // the URL the page opened on, which already names its tab and search
       this.syncedQuery = this.$route.query;
+      // the tab a link opened opens again once its URL is the plain one
+      const { tab = TAB.VMS } = this.$route.query;
+      if (isTabLink(this.$route.query) && tab === this.activeTab) {
+        this.tabPrefs.tab = tab;
+      }
       this.searchVMs = debounce((term) => {
         this.searchName = term ?? '';
         this.syncQuery();
@@ -1130,6 +1145,7 @@
         this.searchName = this.tabSearches[newVal]?.filter ?? '';
         this.searchHistory = this.tabSearches[newVal]?.history ?? [];
         this.syncQuery();
+        this.tabPrefs.tab = newVal;
 
         if (newVal == TAB.VMS) {
           this.updateExperiment();
@@ -1219,7 +1235,11 @@
         bulkPending: null,
         searchHistory: [],
         selectedRows: [],
-        activeTab: tabFromQuery(this.$route.query, this.offeredTabs()),
+        // a link's tab, search or VM wins over the tab the user left
+        activeTab: tabFromQuery(
+          isTabLink(this.$route.query) ? this.$route.query : this.tabPrefs,
+          this.offeredTabs(),
+        ),
       };
     },
   };

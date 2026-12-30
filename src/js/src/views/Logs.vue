@@ -229,7 +229,7 @@
 </template>
 
 <script>
-  import { markRaw } from 'vue';
+  import { markRaw, toRefs } from 'vue';
   import { BDatetimepicker } from 'buefy';
   import { debounce } from 'lodash-es';
   import { RecycleScroller } from 'vue-virtual-scroller';
@@ -248,6 +248,7 @@
     sendWsMsg,
   } from '@/utils/websocket';
   import { createPageLoader, loadingText } from '@/utils/pageLoader.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
   import {
     DEFAULT_LOG_WINDOW,
     pageFetchers,
@@ -302,6 +303,31 @@
   }
 
   export default {
+    setup() {
+      // a custom date range is not kept: the page opens on a recent window
+      const { prefs } = useViewPrefs(
+        'logs',
+        usePhenixStore().username,
+        {
+          dateFilter: DEFAULT_DATE_FILTER, // dropdown selection. A key of `dateModes`
+          levelFilter: 'INFO',
+          typeFilter: [],
+          searchInput: '', // bound to the search box; applied to searchFilter debounced
+        },
+        {
+          rules: {
+            dateFilter: Object.keys(DATE_MODES).filter(
+              (mode) => DATE_MODES[mode] !== null,
+            ),
+            levelFilter: KNOWN_LEVELS,
+            typeFilter: (types) =>
+              Array.isArray(types) &&
+              types.every((type) => KNOWN_TYPES.includes(type)),
+          },
+        },
+      );
+      return toRefs(prefs);
+    },
     components: {
       BDatetimepicker,
       LogDetailsModal,
@@ -630,11 +656,7 @@
         startDate: new Date(),
         endDate: new Date(),
         endNow: true, // if true, ignore `endDate` and also append streaming logs
-        dateFilter: DEFAULT_DATE_FILTER, // dropdown selection. A key of `dateModes`
-        levelFilter: 'INFO',
-        typeFilter: [],
-        searchInput: '', // bound to the search box; applied to searchFilter debounced
-        searchFilter: '',
+        searchFilter: this.searchInput,
         loaded: false, // false until the first logs arrive
         logFiles: [], // GET /logs/files: the log files to download
         logFilesLoading: true,

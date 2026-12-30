@@ -1,6 +1,7 @@
 // Every page's search box, drawn with real Buefy: the same look (icon left,
 // Buefy's width), and a clear button only while there is a search.
 import fc from 'fast-check';
+import { nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { axios, modules, resetMocks } = await vi.hoisted(
@@ -105,7 +106,10 @@ describe.each(pages)('%s', (_, page, route, searches) => {
   it('offers to clear the search only while there is one', async () => {
     expect(clearButton(await mountPage(page, { route })).exists()).toBe(false);
     for (const data of searches) {
-      const wrapper = await mountPage(page, { route, data });
+      const wrapper = await mountPage(page, { route });
+      // a page keeps some of these in its view state, not in its data
+      Object.assign(wrapper.vm, data);
+      await nextTick();
       expect(clearButton(wrapper).exists(), JSON.stringify(data)).toBe(true);
     }
   });

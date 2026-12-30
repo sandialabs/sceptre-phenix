@@ -151,6 +151,32 @@ describe('StoppedExperiment', () => {
     expect(toasts()).toEqual([]);
   });
 
+  it('opens a plain visit on the tab the user left, and a link on its own', async () => {
+    const activeTab = (page) => textOf(page.find('.tabs li.is-active'));
+    const at = (route) => mountPage(StoppedExperiment, { route });
+    const first = await stopped();
+    await first
+      .findAll('.tabs li a')
+      .find((a) => textOf(a) === 'Files')
+      .trigger('click');
+    await flushPromises();
+    first.unmount();
+
+    const visit = async (route) => {
+      const page = await at(route);
+      const tab = activeTab(page);
+      page.unmount();
+      return tab;
+    };
+    expect(await visit('/experiment/exp1')).toBe('Files');
+    // a tab the stopped page does not have opens its VMs tab, and is not kept
+    expect(await visit('/experiment/exp1?tab=vnc')).toBe('VMs');
+    expect(await visit('/experiment/exp1')).toBe('Files');
+    expect(await visit('/experiment/exp1?q=web')).toBe('VMs');
+    // the plain URL, as after the search is cleared and a reload
+    expect(await visit('/experiment/exp1')).toBe('VMs');
+  });
+
   it.each([
     ['shows', allowAll, ['VMs', 'Files']],
     ['hides', denyAll, ['VMs']],
@@ -1770,10 +1796,8 @@ describe('VMtilesView', () => {
   // the page's heading and its tiles: the name on each, the text of its
   // picture (the console link names it), and the console it opens, if any
   async function tiles(route, searchName = '') {
-    const page = await mountComponent(VMtilesView, {
-      route,
-      data: { vms, searchName },
-    });
+    const page = await mountComponent(VMtilesView, { route, data: { vms } });
+    await page.find('.autocomplete input').setValue(searchName);
     return {
       heading: textOf(page.find('h3')),
       tiles: page.findAll('.tile.is-child').map((tile) => ({
@@ -1841,6 +1865,36 @@ describe('VMtilesView', () => {
         page.unmount();
       }),
       { numRuns: 8 },
+    );
+  });
+
+  it('opens with the search the user left, unless an experiment page opens it', async () => {
+    const box = (page) => page.find('.autocomplete input');
+    const first = await mountComponent(VMtilesView, {
+      route: '/vmtiles',
+      data: { vms },
+    });
+    await box(first).setValue('vm[');
+    first.unmount();
+
+    const again = await mountComponent(VMtilesView, {
+      route: '/vmtiles',
+      data: { vms },
+    });
+    expect(box(again).element.value).toBe('vm[');
+    expect(byLabel(again, 'Clear VM search').exists()).toBe(true);
+    expect(again.findAll('.tile.is-child .title').map(textOf)).toEqual([
+      'exp1/vm[1]',
+      'exp2/vm[3]',
+    ]);
+
+    const fromExperiment = await mountComponent(VMtilesView, {
+      route: '/experiment/exp1',
+      data: { vms },
+    });
+    expect(box(fromExperiment).element.value).toBe('');
+    expect(fromExperiment.findAll('.tile.is-child .title').map(textOf)).toEqual(
+      ['vm2', 'vm[1]'],
     );
   });
 

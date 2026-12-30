@@ -16,7 +16,7 @@ vi.mock('@/utils/websocket', modules.websocket);
 vi.mock('@/utils/pageLoader.js', modules.pageLoader);
 vi.mock('@/utils/notify.js', modules.notify);
 
-import { nextTick } from 'vue';
+import { effectScope, nextTick } from 'vue';
 
 import ConfigsList from '@/components/configs/ConfigsList.vue';
 import ExperimentFilesTab from '@/components/experiment/ExperimentFilesTab.vue';
@@ -112,6 +112,120 @@ describe('paginate preference', () => {
 
     expect(loadPaginate('disks')).toBe(false);
     expect(() => savePaginate('disks', true)).not.toThrow();
+  });
+});
+
+describe('a table kept for each user', () => {
+  // the disks table of `user`, in a scope the test ends to write it
+  function diskTable(user, sortFields = ['name', 'size']) {
+    const scope = effectScope();
+    const { table, saveSort } = scope.run(() =>
+      useTable({ name: 'disks', user, sort: 'name', sortFields }),
+    );
+    return { table, saveSort, close: () => scope.stop() };
+  }
+  const shape = ({ table }) => ({
+    isPaginated: table.isPaginated,
+    sortColumn: table.sortColumn,
+    sortOrder: table.sortOrder,
+  });
+
+  it('opens with the sort and the Paginate setting the user left', async () => {
+    const first = diskTable('alice');
+    expect(shape(first)).toEqual({
+      isPaginated: false,
+      sortColumn: 'name',
+      sortOrder: 'asc',
+    });
+    first.saveSort('size', 'desc');
+    first.table.isPaginated = true;
+    await nextTick();
+    first.close();
+
+    const again = diskTable('alice');
+    expect(shape(again)).toEqual({
+      isPaginated: true,
+      sortColumn: 'size',
+      sortOrder: 'desc',
+    });
+    expect(again.table.currentPage).toBe(1);
+  });
+
+  it('gives another user the default sort', () => {
+    const first = diskTable('alice');
+    first.saveSort('size', 'desc');
+    first.close();
+    expect(shape(diskTable('bob'))).toMatchObject({
+      sortColumn: 'name',
+      sortOrder: 'asc',
+    });
+  });
+
+  it('sorts on the default column when the kept one is no longer sortable', () => {
+    const first = diskTable('alice');
+    first.saveSort('size', 'desc');
+    first.close();
+    expect(shape(diskTable('alice', ['name']))).toMatchObject({
+      sortColumn: 'name',
+    });
+  });
+
+  it("takes this browser's Paginate setting until the user has one", async () => {
+    localStorage.setItem('phenix.paginate.disks', 'true');
+    const bob = diskTable('bob');
+    expect(bob.table.isPaginated).toBe(true);
+    bob.table.isPaginated = false;
+    await nextTick();
+    bob.close();
+    // the browser's setting stays for the users with none of their own
+    expect(loadPaginate('disks')).toBe(false);
+
+    localStorage.setItem('phenix.paginate.disks', 'true');
+    expect(diskTable('bob').table.isPaginated).toBe(false);
+    expect(diskTable('carol').table.isPaginated).toBe(true);
+  });
+
+  it("keeps a user's Paginate choice that matches the browser's", async () => {
+    const bob = diskTable('bob');
+    bob.table.isPaginated = true;
+    await nextTick();
+    bob.close();
+
+    // on the next visit the browser's setting is also on; Bob then sorts
+    const again = diskTable('bob');
+    again.saveSort('size', 'desc');
+    again.close();
+
+    const carol = diskTable('carol');
+    carol.table.isPaginated = false;
+    await nextTick();
+    carol.close();
+
+    expect(diskTable('bob').table.isPaginated).toBe(true);
+  });
+
+  it("keeps a user's choice to turn Paginate off when the browser's is off", async () => {
+    const alice = diskTable('alice');
+    alice.table.isPaginated = true;
+    await nextTick();
+    alice.close();
+    const bob = diskTable('bob');
+    bob.table.isPaginated = false;
+    await nextTick();
+    bob.close();
+
+    const again = diskTable('alice');
+    expect(again.table.isPaginated).toBe(true);
+    again.table.isPaginated = false;
+    await nextTick();
+    again.close();
+
+    const carol = diskTable('carol');
+    carol.table.isPaginated = true;
+    await nextTick();
+    carol.close();
+
+    expect(diskTable('alice').table.isPaginated).toBe(false);
   });
 });
 

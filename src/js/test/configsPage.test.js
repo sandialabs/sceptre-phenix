@@ -46,6 +46,7 @@ import {
   dialogs,
   mountComponent,
   mountPage,
+  tableHeader,
   tableRows,
   textOf,
   toasts,
@@ -1366,5 +1367,123 @@ describe('the config editor', () => {
         expect(closed(wrapper)).toEqual([]);
       },
     );
+  });
+});
+
+describe('the config list view state, kept for each user', () => {
+  const config = (kind, name) => ({
+    kind,
+    metadata: { name, updated: '2025-01-02T03:04:05Z' },
+  });
+  const configs = () => [
+    config('Topology', 'web'),
+    config('Topology', 'base'),
+    config('Topology', 'wan'),
+    config('Scenario', 'web'),
+  ];
+  const list = (route = '/configs/') =>
+    mountPage(ConfigsList, {
+      route,
+      data: { configs: configs(), loaded: true },
+    });
+  const kindSelect = (wrapper) =>
+    wrapper.find('select[aria-label="Filter configs by kind"]');
+  const search = (wrapper) =>
+    wrapper.find('input[placeholder="Find a Config"]');
+  const rows = (wrapper) =>
+    tableRows(wrapper).map(
+      (r) => `${textOf(r.Kind)}/${textOf(r.Name.find('button.config-name'))}`,
+    );
+  const reset = (wrapper) =>
+    byLabel(wrapper, 'Reset the search and the kind filter');
+
+  // picks Topology, searches and sorts by name, last first, then leaves
+  async function leaveFiltered() {
+    const first = await list();
+    await kindSelect(first).setValue('Topology');
+    await search(first).setValue('w');
+    await tableHeader(first, 'Name').trigger('click');
+    await tableHeader(first, 'Name').trigger('click');
+    expect(rows(first)).toEqual(['Topology/web', 'Topology/wan']);
+    first.unmount();
+  }
+
+  it('opens with the kind, the search and the sort the user left', async () => {
+    await leaveFiltered();
+    const again = await list();
+    expect(kindSelect(again).element.value).toBe('Topology');
+    expect(search(again).element.value).toBe('w');
+    expect(reset(again).exists()).toBe(true);
+    expect(rows(again)).toEqual(['Topology/web', 'Topology/wan']);
+
+    await reset(again).trigger('click');
+    again.unmount();
+    const cleared = await list();
+    expect(search(cleared).element.value).toBe('');
+    expect(rows(cleared)).toEqual([
+      'Topology/web',
+      'Scenario/web',
+      'Topology/wan',
+      'Topology/base',
+    ]);
+  });
+
+  it('shows another user the defaults', async () => {
+    await leaveFiltered();
+    resetMocks({ store: { username: 'bob' } });
+    const other = await list();
+    expect(search(other).element.value).toBe('');
+    expect(rows(other)).toHaveLength(4);
+  });
+
+  // the Configs page on a link to a config's viewer, over a saved filter that
+  // hides the config
+  async function openLink() {
+    await leaveFiltered();
+    axios.get.mockResolvedValue({ data: full(scenario) });
+    const linked = await mountPage(Configs, {
+      route: '/configs/?view=Scenario/web',
+      stubs: { AceEditor: true },
+      attachTo: document.body,
+    });
+    loaderSpy.options.apply(configs());
+    await flushPromises();
+    return linked;
+  }
+
+  // opens the editor on a config of the list, then closes it
+  async function editAndExit(page, label) {
+    await byLabel(page, label).trigger('click');
+    await vi.waitFor(() =>
+      expect(page.findComponent(ConfigsEditor).exists()).toBe(true),
+    );
+    await flushPromises();
+    await click(page.findComponent(ConfigsEditor), 'Exit');
+    loaderSpy.options.apply(configs());
+    await flushPromises();
+  }
+
+  it('lists every config behind the viewer that a link opens, also after its editor closes', async () => {
+    const linked = await openLink();
+    expect(search(linked).element.value).toBe('');
+    expect(rows(linked)).toContain('Scenario/web');
+
+    await editAndExit(linked, 'Edit Scenario web');
+    expect(search(linked).element.value).toBe('');
+    expect(rows(linked)).toContain('Scenario/web');
+    expect(document.activeElement.getAttribute('aria-label')).toBe(
+      'Edit Scenario web',
+    );
+    linked.unmount();
+    expect(search(await list()).element.value).toBe('w');
+  });
+
+  it('keeps the filter picked behind a link after the editor closes', async () => {
+    const linked = await openLink();
+    await kindSelect(linked).setValue('Topology');
+    await editAndExit(linked, 'Edit Topology base');
+    expect(kindSelect(linked).element.value).toBe('Topology');
+    expect(rows(linked)).toHaveLength(3);
+    linked.unmount();
   });
 });

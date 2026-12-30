@@ -15,6 +15,7 @@ import {
   cachedPage,
   cachePage,
   clearPageCache,
+  dropPage,
   fetchIntoCache,
   invalidatePages,
   isInvalidated,
@@ -44,6 +45,12 @@ import {
   withoutScreenshots,
 } from '@/utils/pageData.js';
 import { roleAllowed } from '@/utils/rbac.js';
+import { createLiveRows } from '@/utils/liveRows.js';
+import {
+  flushSavedPages,
+  restoreSavedPage,
+  writeSavedPage,
+} from '@/utils/savedPages.js';
 import { flush } from './helpers/async.js';
 
 // answers each GET with the body given for its URL
@@ -791,5 +798,179 @@ describe('preloading', () => {
     vi.stubGlobal('navigator', { connection: { saveData: true } });
     schedulePagePreload();
     expect(requestIdleCallback).not.toHaveBeenCalled();
+  });
+});
+
+describe('lists saved in the browser', () => {
+  const loadedAt = (seq) =>
+    Object.assign(new FreshnessMeta(), { seq, observedAt: Date.now() });
+  const users = (...names) => ({
+    users: names.map((name) => ({ name })),
+    roleNames: [],
+  });
+  const vlans = { vlans: [], experiments: [], issues: [], minimega: {} };
+  // the page keys with a saved copy
+  const savedKeys = () =>
+    [...localStorage.entries.keys()].map((name) =>
+      name.replace('phenix.cache.v1.alice.', ''),
+    );
+
+  // the page cache that the test reloaded, if any
+  let reloaded = null;
+
+  beforeEach(() => {
+    store.username = 'alice';
+  });
+  afterEach(() => {
+    reloaded?.clearPageCache();
+    reloaded = null;
+    delete store.username;
+  });
+
+  // the page cache as a reload of the page finds it: the saved lists, and
+  // nothing in memory
+  async function reload() {
+    window.dispatchEvent(new Event('pagehide'));
+    vi.resetModules();
+    reloaded = await import('@/utils/pageCache.js');
+    return reloaded;
+  }
+
+  it('are the lists of six pages, and no other page', () => {
+    const keys = [
+      ...Object.keys(pageFetchers),
+      ...Object.keys(RESOURCES),
+      experimentKey('a'),
+      stoppedExperimentKey('a'),
+      scorchRunsKey('a'),
+      'diskdetails//phenix/images/a.qc2',
+    ];
+    for (const key of new Set(keys)) {
+      const data = { users: users('u'), vlans }[key] ?? [
+        { name: key, vms: [] },
+      ];
+      cachePage(key, data, loadedAt(1));
+    }
+    flushSavedPages();
+
+    expect(savedKeys().sort()).toEqual([
+      'configs',
+      'disks',
+      'experiments',
+      'hosts',
+      'users',
+      'vlans',
+    ]);
+  });
+
+  it('show after a reload as changed since they loaded, and load again', async () => {
+    cachePage('experiments', [{ name: 'a' }], loadedAt(100));
+    const page = await reload();
+
+    const saved = page.cachedPage('experiments');
+    expect(saved.data).toEqual([{ name: 'a' }]);
+    expect(page.isInvalidated(saved)).toBe(true);
+
+    const fetch = vi.fn(async () => [{ name: 'b' }]);
+    expect(await page.recentPage('experiments', fetch)).toEqual([
+      { name: 'b' },
+    ]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(page.isInvalidated(page.cachedPage('experiments'))).toBe(false);
+  });
+
+  it('carry no seq, so the first live message after a reload wins, whatever its seq', async () => {
+    cachePage('experiments', [{ name: 'a', status: 'stopped' }], loadedAt(100));
+    const page = await reload();
+    const saved = page.cachedPage('experiments');
+
+    // a restarted server numbers its messages from 1 again
+    const msg = {
+      resource: { type: 'experiment', name: 'a', action: 'start' },
+      seq: 1,
+    };
+    const rows = createLiveRows();
+    rows.touch('a', msg.seq);
+    const shown = [{ name: 'a', status: 'started' }];
+    expect(rows.merge(saved.data, shown, saved.meta.seq)).toEqual(shown);
+
+    page.invalidatePages(msg);
+    expect(saved.invalidatedSeq).toBe(msg.seq);
+    // the next load replaces it
+    page.cachePage('experiments', shown, loadedAt(2));
+    expect(page.isInvalidated(page.cachedPage('experiments'))).toBe(false);
+  });
+
+  it('are removed by a delete that changes them, and never saved out of date', () => {
+    cachePage('experiments', [{ name: 'a' }], loadedAt(10));
+    cachePage('users', users('u'), loadedAt(10));
+    flushSavedPages();
+
+    invalidatePages({
+      resource: { type: 'experiment', name: 'a', action: 'delete' },
+      seq: 11,
+    });
+    expect(savedKeys()).toEqual(['users']);
+
+    cachePage('users', users('v'), loadedAt(12));
+    invalidatePages({
+      resource: { type: 'user', name: 'v', action: 'update' },
+      seq: 13,
+    });
+    flushSavedPages();
+    expect(restoreSavedPage('alice', 'users').data).toEqual(users('u'));
+  });
+
+  // the server announces the delete of a disk or a VLAN allocation so
+  it.each(['disks', 'vlans'])(
+    'are removed for the %s by an update message',
+    (key) => {
+      cachePage('disks', [{ name: 'd' }], loadedAt(10));
+      cachePage('vlans', vlans, loadedAt(10));
+      flushSavedPages();
+
+      invalidatePages({
+        resource: { type: key, name: '', action: 'update' },
+        seq: 11,
+      });
+      expect(savedKeys()).toEqual(key === 'disks' ? ['vlans'] : ['disks']);
+    },
+  );
+
+  it.each([
+    [401, []],
+    [403, []],
+    [500, ['hosts']],
+  ])('after a %i for the list, keep %o', async (status, kept) => {
+    cachePage('hosts', [{ name: 'h1' }], loadedAt(1));
+    flushSavedPages();
+    expect(savedKeys()).toEqual(['hosts']);
+
+    const request = fetchIntoCache('hosts', async () => {
+      throw Object.assign(new Error('refused'), { response: { status } });
+    });
+    await expect(request.promise).rejects.toThrow('refused');
+    request.release();
+    expect(savedKeys()).toEqual(kept);
+  });
+
+  it('are forgotten with the page', () => {
+    cachePage('disks', [{ name: 'd' }], loadedAt(1));
+    flushSavedPages();
+    expect(savedKeys()).toEqual(['disks']);
+    dropPage('disks');
+    expect(savedKeys()).toEqual([]);
+  });
+
+  it('are loaded again by the preload once a page has shown one', async () => {
+    for (const key of Object.keys(pageFetchers)) {
+      vi.spyOn(pageFetchers, key).mockResolvedValue([{ name: key }]);
+    }
+    writeSavedPage('alice', 'configs', [{ name: 'saved' }], Date.now());
+    expect(cachedPage('configs').data).toEqual([{ name: 'saved' }]);
+
+    await preloadPages();
+    expect(pageFetchers.configs).toHaveBeenCalledOnce();
+    expect(cachedPage('configs').data).toEqual([{ name: 'configs' }]);
   });
 });

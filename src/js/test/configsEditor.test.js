@@ -404,3 +404,52 @@ describe('ConfigsEditor config templates', () => {
     expect(vm.editor.isLoading).toBe(false);
   });
 });
+
+describe('ConfigsEditor Vim mode', () => {
+  afterEach(() => {
+    phenixStore.username = 'alice';
+  });
+
+  const vimSwitch = (wrapper) =>
+    wrapper
+      .findAll('.field')
+      .find((field) => field.find('label').text() === 'Vim Mode')
+      .find('input[type="checkbox"]');
+
+  // opens the editor, turns Vim mode on, and closes it again
+  async function turnVimOn() {
+    const wrapper = mountEditor({ mode: 'create' });
+    await flushPromises();
+    await vimSwitch(wrapper).setValue(true);
+    expect(vimSwitch(wrapper).element.checked).toBe(true);
+    wrapper.unmount();
+  }
+
+  test('stays on for the user who turned it on', async () => {
+    await turnVimOn();
+    const again = mountEditor({ mode: 'create' });
+    await flushPromises();
+    expect(vimSwitch(again).element.checked).toBe(true);
+  });
+
+  test('stays off for another user of the browser', async () => {
+    await turnVimOn();
+    phenixStore.username = 'bob';
+    const other = mountEditor({ mode: 'create' });
+    await flushPromises();
+    expect(vimSwitch(other).element.checked).toBe(false);
+  });
+
+  test('takes the setting that older versions kept for every user once', async () => {
+    localStorage.setItem('null.vimMode', 'true');
+    const first = mountEditor({ mode: 'create' });
+    await flushPromises();
+    expect(vimSwitch(first).element.checked).toBe(true);
+    await vimSwitch(first).setValue(false);
+    first.unmount();
+
+    const again = mountEditor({ mode: 'create' });
+    await flushPromises();
+    expect(vimSwitch(again).element.checked).toBe(false);
+  });
+});

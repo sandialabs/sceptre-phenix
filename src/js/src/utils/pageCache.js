@@ -1,7 +1,20 @@
 // The last data each page loaded, so returning to a page shows it straight
 // away while a fresh copy loads, rather than a blank table under a spinner.
 // Cleared on logout so one user never sees another's data.
-import { FreshnessMeta, removesPages, resourceFor } from '@/utils/freshness.js';
+import {
+  FreshnessMeta,
+  RESOURCES,
+  mayDeleteRows,
+  removesPages,
+  resourceFor,
+} from '@/utils/freshness.js';
+import {
+  clearSavedPages,
+  forgetSavedPage,
+  restoreSavedPage,
+  savePageSoon,
+} from '@/utils/savedPages.js';
+import { usePhenixStore } from '@/store.js';
 
 const cache = new Map();
 
@@ -20,12 +33,44 @@ let removals = [];
 // so a stuck server call does not linger in the background.
 export const BACKGROUND_TIMEOUT_MS = 2 * 60 * 1000;
 
-// Returns { data, at, meta, invalidatedSeq, superseded } or undefined: when it
-// loaded (ms), how fresh (a FreshnessMeta), the seq of a websocket message that
-// changed it since, and whether a reload was forced while it loaded.
-export function cachedPage(key) {
+// the signed-in user, whose lists the browser saves; none before Pinia starts
+function user() {
+  try {
+    return usePhenixStore().username;
+  } catch {
+    return null;
+  }
+}
+
+// Returns { data, at, meta, invalidatedSeq, superseded, restored } or
+// undefined: when it loaded (ms), how fresh (a FreshnessMeta), the seq of a
+// websocket message that changed it since, whether a reload was forced while
+// it loaded, and whether it is a saved list (see restore). saved: false reads
+// memory only.
+export function cachedPage(key, { saved = true } = {}) {
+  if (saved && !cache.has(key)) restore(key);
   return cache.get(key);
 }
+
+// Puts the list saved for the user in memory as out of date, so the page
+// shows it and loads it again. It has no seq: every live message is newer.
+function restore(key) {
+  const list = restoreSavedPage(user(), key);
+  if (!list) return;
+  cache.set(key, {
+    data: list.data,
+    at: list.observedAt,
+    meta: Object.assign(new FreshnessMeta(), { observedAt: list.observedAt }),
+    restored: true,
+  });
+}
+
+// what savePageSoon saves of key: its data while it is up to date
+const saveable = (key) => () => {
+  const entry = cache.get(key);
+  if (!entry || isInvalidated(entry)) return undefined;
+  return { data: entry.data, observedAt: entry.meta.observedAt ?? entry.at };
+};
 
 // Caches data for key, with the freshness meta of the load that got it; data
 // without one is taken as read now. A change announced after the load's seq
@@ -50,16 +95,23 @@ export function cachePage(key, data, meta, { superseded = false } = {}) {
     invalidatedSeq,
     superseded,
   });
+  savePageSoon(user(), key, saveable(key));
 }
 
 // Forgets the data cached for key, so the page's next visit shows none of it.
 export function dropPage(key) {
   cache.delete(key);
+  forgetSavedPage(user(), key);
 }
 
-// Whether a websocket message has changed the cached data since it loaded.
+// Whether a websocket message has changed the cached data since it loaded, or
+// it is a saved list from an earlier visit.
 export function isInvalidated(entry) {
-  return entry?.invalidatedSeq !== undefined || !!entry?.superseded;
+  return (
+    entry?.invalidatedSeq !== undefined ||
+    !!entry?.superseded ||
+    !!entry?.restored
+  );
 }
 
 export function isLoadingPage(key) {
@@ -106,6 +158,7 @@ export function fetchIntoCache(key, fetch, { force = false } = {}) {
 }
 
 let requestSeq = 0;
+const FORBIDDEN = new Set([401, 403]);
 
 // Runs fetch for key now, or once the request after settles, as the request
 // the inflight map shares.
@@ -139,11 +192,18 @@ function startRequest(key, fetch, after) {
   entry.promise = (
     after ? after.then(run, run) : new Promise((resolve) => resolve(run()))
   )
-    .then((data) => {
-      if (!controller.signal.aborted)
-        cachePage(key, data, meta, { superseded: entry.superseded });
-      return data;
-    })
+    .then(
+      (data) => {
+        if (!controller.signal.aborted)
+          cachePage(key, data, meta, { superseded: entry.superseded });
+        return data;
+      },
+      (err) => {
+        // a list the user may no longer see is not kept
+        if (FORBIDDEN.has(err?.response?.status)) forgetSavedPage(user(), key);
+        throw err;
+      },
+    )
     .finally(() => {
       clearTimeout(entry.timer);
       running.delete(entry);
@@ -221,12 +281,22 @@ export function invalidatePages(msg) {
 
     entry.invalidatedSeq = Math.max(entry.invalidatedSeq ?? -Infinity, seq);
   }
+
+  // a deleted row must not show again from a saved list after a reload
+  if (!mayDeleteRows(msg)) return;
+  for (const [key, rules] of Object.entries(RESOURCES)) {
+    if (rules.persist && rules.invalidatedBy?.some((m) => m(msg, key))) {
+      forgetSavedPage(user(), key);
+    }
+  }
 }
 
+// Forgets every cached page, and the lists saved for every user.
 export function clearPageCache() {
   for (const entry of running) entry.controller.abort();
   running.clear();
   inflight.clear();
   cache.clear();
   removals = [];
+  clearSavedPages();
 }

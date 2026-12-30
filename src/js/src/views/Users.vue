@@ -399,7 +399,8 @@
         :pagination-simple="table.isPaginationSimple"
         :pagination-size="table.paginationSize"
         :default-sort-direction="table.defaultSortDirection"
-        default-sort="username">
+        :default-sort="[table.sortColumn, table.sortOrder]"
+        @sort="saveSort">
         <template #empty>
           <section class="section">
             <div class="content has-text-white has-text-centered">
@@ -513,12 +514,14 @@
 </template>
 
 <script>
+  import { toRefs } from 'vue';
   import * as settingsApi from '@/api/settings.js';
   import * as usersApi from '@/api/users.js';
   import { uniq } from 'lodash-es';
   import { addWsHandler, removeWsHandler } from '@/utils/websocket';
   import { usePhenixStore } from '@/store';
   import { useTable } from '@/utils/useTable.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
   import { roleAllowed, userTokenAllowed } from '@/utils/rbac.js';
   import { showError, useErrorNotification } from '@/utils/errorNotif';
   import {
@@ -538,7 +541,19 @@
   export default {
     components: { StatStrip },
     setup() {
-      return { ...useTable({ name: 'users' }), roleAllowed, userTokenAllowed };
+      const user = usePhenixStore().username;
+      const { prefs } = useViewPrefs('users', user, { searchText: '' });
+      return {
+        ...useTable({
+          name: 'users',
+          user,
+          sort: 'username',
+          sortFields: ['username', 'first_name', 'last_name', 'role_name'],
+        }),
+        ...toRefs(prefs),
+        roleAllowed,
+        userTokenAllowed,
+      };
     },
     beforeUnmount() {
       removeWsHandler(this.handleWs);
@@ -1009,7 +1024,6 @@
         tokenLifetimeHelp: 'number of days this token should be valid',
         roleNames: [],
         users: [],
-        searchText: '',
         loaded: false,
         user: {},
         userExists: false,

@@ -29,6 +29,8 @@ The status of the background load is in the refresh button on the top right. It 
 
 ![Refresh button with an orange icon, and its tooltip that reads Updated 3 min ago · may be out of date: older than 90 s.](images/header_refresh_stale.png){: width=400 .center}
 
+Your browser also keeps the last list of the Experiments, Hosts, Disks, Configs, Users and VLANs pages. After a reload or in a new tab, these pages show the saved list at once. They load a fresh copy at the same time. A page does not show a saved list that is older than 24 hours. The list stays in the browser until you log out or another user logs in. Logout removes the saved lists of every user. To remove them without a logout, clear the site data of phēnix in your browser settings.
+
 ## Background Jobs Menu
 
 This menu shows the [background jobs](jobs.md) you started, such as bulk VM actions, file archives, or cloning a disk image (see [Background Jobs](jobs.md#what-runs-as-a-job) for the full list). The menu lists every running or queued job and the ten most recent finished ones. Jobs keep running when you leave the
@@ -52,9 +54,42 @@ Most tables will also have a search box located at the top right above the table
 
 ### Pagination
 
-By default, all items in a table are shown, but you can show a limited number at a time with the `Paginate` toggle on the top right of a table. This preference is remembered in your browser.
+By default, all items in a table are shown, but you can show a limited number at a time with the `Paginate` toggle on the top right of a table. This preference is remembered in your browser (see [What the UI Remembers](#what-the-ui-remembers)).
 
 ![Paginate button example](images/paginate.png)
+
+## What the UI Remembers
+
+The main pages remember how you left them, for each user, in your browser. When you come back to a page or reload it, it opens with the same:
+
+* Sort column and direction, and the `Paginate` toggle
+* Search text
+* Filters, such as `In use` on the Disks page, `Problems` on the Hosts page, or the level on the Logs page
+* View on the VLANs page, and the last tab and VNC zoom of an experiment page
+
+A page always opens on its first page of rows, with no rows selected and no dialogs open. A remembered search or filter shows in its search box or as a pressed filter, so you can see why rows are hidden. The clear button next to the search box clears the search, and also the filter on the Configs, Disks and Hosts pages. Change the level and types on the Logs page and the filter on the VLANs page with their own controls.
+
+A link with its own query wins. For example, a link to an experiment's `Files` tab opens that tab. A link to a disk opens the Disks page with no search or filter. The UI does not remember a custom date range on the Logs page.
+
+The UI keeps this state only in your browser, not on the server, so it is not shared between browsers or computers. It stays after you log out. To remove all of it, clear the site data for phēnix in your browser.
+
+| Key in the browser's local storage | Content |
+| :--- | :--- |
+| `phenix.view.experiments.<user>` | Experiments search |
+| `phenix.view.disks.<user>` | Disks search and `In use` filter |
+| `phenix.view.hosts.<user>` | Hosts search and `Problems` filter |
+| `phenix.view.configs.<user>` | Configs kind filter and search |
+| `phenix.view.users.<user>` | Users search |
+| `phenix.view.logs.<user>` | Logs time window, level, types and search |
+| `phenix.view.vlans.<user>` | VLANs view, filter and search |
+| `phenix.view.scorch.<user>` | SCORCH search |
+| `phenix.view.vmtiles.<user>` | VM tiles search |
+| `phenix.view.experiment.<user>` | The last tab of an experiment page |
+| `phenix.view.vnc-tiles.<user>` | The zoom of an experiment's VNC tab |
+| `phenix.view.table-<table>.<user>` | The `Paginate` toggle and the sort of the `experiments`, `disks`, `hosts`, `configs`, `users` and `scorch` tables |
+| `phenix.configs.vimMode.<user>` | The `Vim Mode` switch of the config editor |
+
+`<user>` is your user name. When authentication is off, it is `global-admin`. Each `phenix.view.*` value holds only what differs from the page's defaults. A table without a remembered `Paginate` setting uses the last setting of any user in this browser (`phenix.paginate.<table>`).
 
 ## Errors
 

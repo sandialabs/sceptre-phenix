@@ -425,3 +425,47 @@ describe('the SCORCH totals', () => {
     );
   });
 });
+
+describe('the view state kept for each user', () => {
+  const rows = () => [
+    row({}, { name: 'alpha' }),
+    row({}, { name: 'beta' }),
+    row({}, { name: 'gamma' }),
+  ];
+  const search = (wrapper) =>
+    wrapper.find('input[placeholder="Find an Experiment"]');
+  const names = (wrapper) => shown(wrapper).map(({ name }) => name);
+  const nameHeader = (wrapper) =>
+    wrapper.findAll('thead th').find((th) => textOf(th) === 'Experiment');
+
+  // searches and sorts by name, last first, then leaves
+  async function leaveFiltered() {
+    const first = await page(rows());
+    await search(first).setValue('a');
+    await nameHeader(first).trigger('click');
+    expect(names(first)).toEqual(['gamma', 'beta', 'alpha']);
+    await search(first).setValue('mm');
+    first.unmount();
+  }
+
+  it('opens with the search and the sort the user left', async () => {
+    await leaveFiltered();
+    const again = await page(rows());
+    expect(search(again).element.value).toBe('mm');
+    expect(names(again)).toEqual(['gamma']);
+
+    await byLabel(again, 'Clear experiment search').trigger('click');
+    again.unmount();
+    const cleared = await page(rows());
+    expect(search(cleared).element.value).toBe('');
+    expect(names(cleared)).toEqual(['gamma', 'beta', 'alpha']);
+  });
+
+  it('shows another user the defaults', async () => {
+    await leaveFiltered();
+    resetMocks({ store: { username: 'bob' } });
+    const other = await page(rows());
+    expect(search(other).element.value).toBe('');
+    expect(names(other)).toEqual(['alpha', 'beta', 'gamma']);
+  });
+});
