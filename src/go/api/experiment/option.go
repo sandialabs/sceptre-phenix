@@ -29,6 +29,7 @@ type createOptions struct {
 	deployMode      common.DeploymentMode
 	useGREMesh      bool
 	defaultBridge   string
+	sound           string
 	baseDirRoot     string
 	includes        types.IncludeReader
 }
@@ -140,6 +141,14 @@ func CreateWithGREMesh(g bool) CreateOption {
 func CreateWithDefaultBridge(b string) CreateOption {
 	return func(o *createOptions) {
 		o.defaultBridge = b
+	}
+}
+
+// CreateWithSound sets the choice of the experiment over the sound value of its topology: on or off. Create refuses
+// another value, but for the empty one, which sets no choice.
+func CreateWithSound(s string) CreateOption {
+	return func(o *createOptions) {
+		o.sound = s
 	}
 }
 

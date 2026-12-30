@@ -281,6 +281,11 @@ func VLANBlacklistRemovable(opts ...Option) (bool, error) {
 	return DefaultMM.VLANBlacklistRemovable(opts...)
 }
 
+// VMSoundSupported reports whether minimega can give a VM a sound device.
+func VMSoundSupported(opts ...Option) (bool, error) {
+	return DefaultMM.VMSoundSupported(opts...)
+}
+
 // ClearVLANs clears every VLAN alias of the namespace that NS names.
 func ClearVLANs(opts ...Option) error {
 	return DefaultMM.ClearVLANs(opts...)

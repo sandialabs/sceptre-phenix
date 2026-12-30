@@ -146,6 +146,25 @@ func TestNodeValidate(t *testing.T) {
 				},
 			),
 		},
+		{
+			name:    "internal node, hardware and advanced sound differ",
+			node:    *soundNode("kvm", SoundHDA, SoundAC97),
+			wantErr: true,
+			substr:  ErrSoundConflict.Error(),
+		},
+		{
+			name: "internal node, hardware and advanced sound are equal",
+			node: *soundNode("kvm", SoundHDA, SoundHDA),
+		},
+		{
+			name: "external node, hardware and advanced sound differ",
+			node: Node{
+				GeneralF:  &General{HostnameF: "test-node"},
+				HardwareF: &Hardware{SoundF: SoundHDA},
+				AdvancedF: map[string]string{"sound": SoundAC97},
+				ExternalF: new(true),
+			},
+		},
 	}
 
 	for _, tt := range tests {

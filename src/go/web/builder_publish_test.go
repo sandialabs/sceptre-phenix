@@ -960,6 +960,7 @@ func TestBuilderPublishUpdatesSourceExperiment(t *testing.T) {
 	experiment.Spec = map[string]any{
 		"topology": map[string]any{"nodes": []any{}},
 		"vlans":    map[string]any{"aliases": map[string]any{}},
+		"sound":    "off",
 	}
 	experiment.Metadata.Annotations = store.Annotations{"topology": "source-topology", "keep": "yes"}
 
@@ -999,6 +1000,10 @@ func TestBuilderPublishUpdatesSourceExperiment(t *testing.T) {
 		if got := updated.Metadata.Annotations[key]; got != want {
 			t.Errorf("updating source-exp: annotation %s = %q, want %q", key, got, want)
 		}
+	}
+
+	if got := updated.Spec["sound"]; got != "off" {
+		t.Errorf("updating source-exp: sound = %v, want off", got)
 	}
 
 	exp, err := types.DecodeExperimentFromConfig(*updated)

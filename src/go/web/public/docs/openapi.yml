@@ -1022,6 +1022,16 @@ paths:
                   description: "Whether to connect cluster hosts with a GRE mesh."
                   example: false
                   type: boolean
+                sound:
+                  title: "Sound"
+                  description: >-
+                    whether the KVM VMs get a sound device: on (the sound value
+                    of the topology, or hda when it sets none), off (no VM), or
+                    empty (as the topology says). A hardware.sound of a node
+                    has priority over on.
+                  type: string
+                  enum: ["", "on", "off"]
+                  default: ""
                 node_annotations:
                   title: Node Annotations
                   description: >-

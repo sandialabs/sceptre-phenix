@@ -150,6 +150,7 @@ type NodeHardware interface {
 	OSType() string
 	Machine() string
 	VGA() string
+	Sound() string
 	Drives() []NodeDrive
 
 	SetVCPU(int)

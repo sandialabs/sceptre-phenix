@@ -735,9 +735,11 @@ const (
 	vncPortColumn   = "vnc_port"
 	vgaColumn       = "vga"
 	copyPasteColumn = "bidirectional-copy-paste"
+	soundColumn     = "sound"
 )
 
-// VNCInfo is how to reach the VNC server of a KVM VM and how its console works, as `vm info` gives them.
+// VNCInfo is how to reach the VNC server of a KVM VM and how its console works, as `vm info` gives them, and whether
+// minimega can give a VM a sound device. Sound is empty when SoundSupport is not SoundSupportYes.
 type VNCInfo struct {
 	// Host is the minimega node that runs the VM.
 	Host string
@@ -747,6 +749,10 @@ type VNCInfo struct {
 	VGA string
 	// BidirectionalCopyPaste is true when the VM shares its clipboard with VNC clients through qemu-vdagent.
 	BidirectionalCopyPaste bool
+	// Sound is the sound device of the VM, hda or ac97, or "" for none.
+	Sound string
+	// SoundSupport says whether minimega has `vm config sound`.
+	SoundSupport SoundSupport
 }
 
 // Endpoint is the VM's VNC server as host:port.
@@ -754,10 +760,12 @@ func (i VNCInfo) Endpoint() string {
 	return net.JoinHostPort(i.Host, strconv.Itoa(i.Port))
 }
 
-// GetVNCInfo reads the VNC endpoint, the video card and the copy and paste mode of the KVM VM in one `vm info`. An
-// error wraps ErrVMNotFound when minimega has no such running KVM VM, and ErrOldMinimega when minimega has no vga
-// column.
-func (Minimega) GetVNCInfo(opts ...Option) (VNCInfo, error) {
+// GetVNCInfo reads the VNC endpoint, the video card, the copy and paste mode and the sound device of the KVM VM in one
+// `vm info`. It asks for the sound device only when VMSoundSupported says that minimega has the option. When that is
+// not known, the call still answers, with SoundSupportUnknown. When a node has an older minimega than the headnode and
+// refuses the sound column, a second `vm info` leaves it out, and the call answers with SoundSupportNo. An error wraps
+// ErrVMNotFound when minimega has no such running KVM VM, and ErrOldMinimega when minimega has no vga column.
+func (m Minimega) GetVNCInfo(opts ...Option) (VNCInfo, error) {
 	o := NewOptions(opts...)
 
 	cmd := mmcli.NewNamespacedCommand(o.ns)
@@ -765,10 +773,30 @@ func (Minimega) GetVNCInfo(opts ...Option) (VNCInfo, error) {
 	cmd.Columns = []string{hostColumn, vncPortColumn, vgaColumn, copyPasteColumn}
 	cmd.Filters = []string{"type=kvm", "name=" + o.vm}
 
+	support := SoundSupportNo
+
+	switch supported, err := m.VMSoundSupported(opts...); {
+	case err != nil:
+		support = SoundSupportUnknown
+
+		plog.Debug(plog.TypeSystem, "asking minimega for the sound option", "vm", o.vm, "exp", o.ns, "err", err)
+	case supported:
+		support = SoundSupportYes
+		cmd.Columns = append(cmd.Columns, soundColumn)
+	}
+
 	rows, err := mmcli.RunTabularReadOnlyChecked(o.ctx, nsLine(o.ns), cmd, nil)
 
+	// only the headnode answers the probe, and another node can have an older minimega
+	if support == SoundSupportYes && noSuchColumn(err) {
+		support = SoundSupportNo
+		cmd.Columns = cmd.Columns[:len(cmd.Columns)-1]
+
+		rows, err = mmcli.RunTabularReadOnlyChecked(o.ctx, nsLine(o.ns), cmd, nil)
+	}
+
 	switch {
-	case err != nil && strings.Contains(err.Error(), "no such column"):
+	case noSuchColumn(err):
 		return VNCInfo{}, fmt.Errorf("getting VNC info of VM %s: %w: %w", o.vm, ErrOldMinimega, err)
 	case len(rows) == 0 && err != nil:
 		return VNCInfo{}, fmt.Errorf("getting VNC info of VM %s in namespace %s: %w", o.vm, o.ns, err)
@@ -794,7 +822,15 @@ func (Minimega) GetVNCInfo(opts ...Option) (VNCInfo, error) {
 		)
 	}
 
-	return VNCInfo{Host: row[hostColumn], Port: port, VGA: row[vgaColumn], BidirectionalCopyPaste: copyPaste}, nil
+	return VNCInfo{
+		Host: row[hostColumn], Port: port, VGA: row[vgaColumn], BidirectionalCopyPaste: copyPaste,
+		Sound: row[soundColumn], SoundSupport: support,
+	}, nil
+}
+
+// noSuchColumn reports whether err is minimega's answer to a column that it does not have.
+func noSuchColumn(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "no such column")
 }
 
 func (Minimega) StartVM(opts ...Option) error {

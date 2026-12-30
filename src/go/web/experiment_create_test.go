@@ -177,6 +177,101 @@ func TestCreateExperimentAnnotations(t *testing.T) {
 	}
 }
 
+// Creating an experiment stores the sound choice of the request. A request without one stores no sound, and phenix
+// refuses a value that is not on or off.
+func TestCreateExperimentSound(t *testing.T) {
+	tests := map[string]struct {
+		sound  string // the member of the request
+		status int
+		want   any // the stored value, nil for none
+	}{
+		"no sound": {sound: "", status: http.StatusNoContent, want: nil},
+		"empty":    {sound: `, "sound": ""`, status: http.StatusNoContent, want: nil},
+		"on":       {sound: `, "sound": "on"`, status: http.StatusNoContent, want: "on"},
+		"off":      {sound: `, "sound": "off"`, status: http.StatusNoContent, want: "off"},
+		"Off":      {sound: `, "sound": "Off"`, status: http.StatusBadRequest, want: nil},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			useTestStore(t, testTopology())
+			useExperimentFilesDir(t, nil)
+
+			server := serveAs(t, "alice", testRole("experiments", "create")).URL
+
+			resp := do(t, http.MethodPost, server+"/api/v1/experiments",
+				`{"name": "test-experiment", "topology": "test-topology"`+tc.sound+`}`)
+			if body := readBody(t, resp); resp.StatusCode != tc.status {
+				t.Fatalf("POST /api/v1/experiments = %d, want %d: %s", resp.StatusCode, tc.status, body)
+			}
+
+			c, _ := store.NewConfig("experiment/test-experiment")
+
+			err := store.Get(c)
+			if tc.status != http.StatusNoContent {
+				if !errors.Is(err, store.ErrNotExist) {
+					t.Errorf("store.Get(experiment/test-experiment) after a refused create error = %v, want %v",
+						err, store.ErrNotExist)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("store.Get(experiment/test-experiment) error = %v", err)
+			}
+
+			if got, ok := c.Spec["sound"]; got != tc.want || ok != (tc.want != nil) {
+				t.Errorf("stored spec sound = %v (present %t), want %v", got, ok, tc.want)
+			}
+		})
+	}
+}
+
+// Creating an experiment stores the sound devices that its topology sets, for the topology and for a node.
+func TestCreateExperimentSoundOfTopology(t *testing.T) {
+	topology := testTopology()
+	topology.Spec["sound"] = "ac97"
+
+	nodes, _ := topology.Spec["nodes"].([]any)
+	node, _ := nodes[0].(map[string]any)
+	hardware, _ := node["hardware"].(map[string]any)
+	hardware["sound"] = "hda"
+
+	useTestStore(t, topology)
+	useExperimentFilesDir(t, nil)
+
+	server := serveAs(t, "alice", testRole("experiments", "create")).URL
+
+	resp := do(t, http.MethodPost, server+"/api/v1/experiments",
+		`{"name": "test-experiment", "topology": "test-topology"}`)
+	if body := readBody(t, resp); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("POST /api/v1/experiments = %d, want %d: %s", resp.StatusCode, http.StatusNoContent, body)
+	}
+
+	c, _ := store.NewConfig("experiment/test-experiment")
+	if err := store.Get(c); err != nil {
+		t.Fatalf("store.Get(experiment/test-experiment) error = %v", err)
+	}
+
+	stored, _ := c.Spec["topology"].(map[string]any)
+	if got := stored["sound"]; got != "ac97" {
+		t.Errorf("stored spec topology sound = %v, want ac97", got)
+	}
+
+	nodes, _ = stored["nodes"].([]any)
+	if len(nodes) != 1 {
+		t.Fatalf("stored spec topology has %d nodes, want 1", len(nodes))
+	}
+
+	node, _ = nodes[0].(map[string]any)
+	hardware, _ = node["hardware"].(map[string]any)
+
+	if got := hardware["sound"]; got != "hda" {
+		t.Errorf("stored spec topology node hardware sound = %v, want hda", got)
+	}
+}
+
 // Request-supplied autotunnel annotations create port forwards when the
 // experiment starts, so they require permission to create forwards to its VMs.
 func TestCreateExperimentAutotunnelRequiresForwards(t *testing.T) {

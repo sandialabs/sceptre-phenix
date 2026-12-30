@@ -642,13 +642,7 @@ func Create(ctx context.Context, opts ...CreateOption) error {
 		},
 	}
 
-	specMap := map[string]any{
-		"experimentName": o.name,
-		"baseDir":        o.baseDir,
-		"deployMode":     o.deployMode,
-		"defaultBridge":  o.defaultBridge,
-		"topology":       topo,
-	}
+	specMap := createSpecMap(o, topo)
 
 	if len(o.disabledApps) > 0 {
 		plog.Info(plog.TypePhenixApp, fmt.Sprintf("Got disabled applications: %v", o.disabledApps))
@@ -702,6 +696,23 @@ func Create(ctx context.Context, opts ...CreateOption) error {
 	}
 
 	return nil
+}
+
+// createSpecMap returns the spec of the new experiment without its scenario. It has a sound only when o gives one.
+func createSpecMap(o createOptions, topo ifaces.TopologySpec) map[string]any {
+	spec := map[string]any{
+		"experimentName": o.name,
+		"baseDir":        o.baseDir,
+		"deployMode":     o.deployMode,
+		"defaultBridge":  o.defaultBridge,
+		"topology":       topo,
+	}
+
+	if o.sound != "" {
+		spec["sound"] = o.sound
+	}
+
+	return spec
 }
 
 func processCreateScenario(
@@ -909,7 +920,17 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		)
 	)
 
-	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", exp.Spec, mmScript)
+	script := exp.Spec
+
+	if !o.dryrun {
+		if warning := soundWarning(ctx, exp.Spec); warning != nil {
+			reportWarnings(ctx, exp.Metadata.Name, []error{warning})
+
+			script = soundlessSpec{exp.Spec}
+		}
+	}
+
+	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", script, mmScript)
 	if err != nil {
 		return fmt.Errorf("generating minimega script: %w", err)
 	}

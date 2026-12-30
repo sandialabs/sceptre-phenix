@@ -80,12 +80,14 @@ type hardwareNode struct {
 	Hardware struct {
 		Machine string `mapstructure:"machine"`
 		VGA     string `mapstructure:"vga"`
+		Sound   string `mapstructure:"sound"`
 	} `mapstructure:"hardware"`
 	Advanced map[string]string `mapstructure:"advanced"`
 }
 
-// validateTopologyHardware runs [v1.ValidateHardware] on each node of a topology config but the external ones. The
-// schema cannot express this check. Without it, phenix stores a topology that experiment creation refuses.
+// validateTopologyHardware runs [v1.ValidateHardware] and [v1.ValidateSound] on each node of a topology config but the
+// external ones. The schema cannot express these checks. Without them, phenix stores a topology that experiment
+// creation refuses.
 func validateTopologyHardware(c store.Config) error {
 	if c.Kind != "Topology" {
 		return nil
@@ -109,7 +111,12 @@ func validateTopologyHardware(c store.Config) error {
 			continue
 		}
 
-		if err := v1.ValidateHardware(node.Hardware.Machine, node.Hardware.VGA, node.Advanced); err != nil {
+		err := v1.ValidateHardware(node.Hardware.Machine, node.Hardware.VGA, node.Advanced)
+		if err == nil {
+			err = v1.ValidateSound(node.Hardware.Sound, node.Advanced["sound"])
+		}
+
+		if err != nil {
 			errs = multierror.Append(errs, fmt.Errorf("validating node %s: %w", node.General.Hostname, err))
 		}
 	}

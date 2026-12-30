@@ -1511,8 +1511,9 @@ func TestApplyWorkflowLockedExperiment(t *testing.T) {
 // app from the stored scenario base through fromScenario. Preparing reads,
 // decodes and merges it once; the mock allows each config read exactly once,
 // and the experiment is written from the prepared values without another
-// topology or scenario read. The store write fails, so nothing is
-// reconfigured or started.
+// topology or scenario read. The experiment keeps its sound choice, which a
+// workflow does not set. The store write fails, so nothing is reconfigured or
+// started.
 func TestApplyWorkflowUpdateWritesExperiment(t *testing.T) {
 	type storedVLANs struct {
 		Aliases map[string]int `json:"aliases"`
@@ -1533,13 +1534,14 @@ func TestApplyWorkflowUpdateWritesExperiment(t *testing.T) {
 		DefaultBridge string            `json:"defaultBridge"`
 		DeployMode    string            `json:"deployMode"`
 		UseGREMesh    bool              `json:"useGREMesh"`
+		Sound         string            `json:"sound"`
 		Schedules     map[string]string `json:"schedules"`
 		VLANs         storedVLANs       `json:"vlans"`
 		Scenario      storedScenario    `json:"scenario"`
 	}
 
 	stored := workflowTestExperiment("foo", "main", false)
-	stored.Spec = map[string]any{"vlans": map[string]any{"aliases": map[string]any{"OLD": 5}}}
+	stored.Spec = map[string]any{"sound": "off", "vlans": map[string]any{"aliases": map[string]any{"OLD": 5}}}
 
 	base := workflowTestScenario(map[string]any{"name": "app1", "metadata": map[string]any{"from": "base"}})
 	base.Metadata.Name = "base"
@@ -1595,6 +1597,7 @@ func TestApplyWorkflowUpdateWritesExperiment(t *testing.T) {
 		DefaultBridge: "br0",
 		DeployMode:    "all",
 		UseGREMesh:    true,
+		Sound:         "off",
 		Schedules:     map[string]string{"vm1": "host1"},
 		VLANs:         storedVLANs{Aliases: map[string]int{"EXP_1": 101, "EXP_2": 0}, Min: 0, Max: 200},
 		Scenario:      storedScenario{Apps: []storedApp{{Name: "app1", Metadata: map[string]any{"from": "base"}}}},

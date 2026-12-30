@@ -146,7 +146,7 @@ rev = "v2.4.3"
 id = "codespell"
 args = [
   "--ignore-words-list",
-  "ue,ot,ues,fo,nd,ist,te,parm,parms,ser,iif,iam,nin,filetest",
+  "ue,ot,ues,fo,nd,ist,te,parm,parms,ser,iif,iam,nin,filetest,hda",
   # UI build output and generated/binary content are noisy for codespell
   "--skip",
   "*.svg,*.lock,*.sum,*package-lock.json,docs/content/images/*,docs/content/stylesheets/*,docs/theme/*,src/js/dist/*,src/go/web/public/*,src/go/web/proto/*.pb.go,src/go/store/mock.go,src/go/web/rbac/known_policy.go,**/*.min.js,**/*.min.css,CHANGELOG.md"

@@ -124,6 +124,20 @@ open, showing `pending` and then any `error`, until it succeeds. -->
               </option>
             </b-select>
           </div>
+          <div class="field">
+            <field-label
+              id="create-exp-sound"
+              label="Sound"
+              help="The sound device of the VMs, which the VNC console plays. Topology value: as the topology says. On: the device of the topology, or hda when it sets none. Off: no VM has a sound device. A hardware.sound of a node has priority over On." />
+            <b-select
+              v-model="sound"
+              aria-labelledby="create-exp-sound"
+              expanded>
+              <option value="">Topology value</option>
+              <option value="on">On</option>
+              <option value="off">Off</option>
+            </b-select>
+          </div>
           <div v-if="bridgeMode != 'auto'" class="field">
             <field-label
               id="create-exp-bridge"
@@ -295,6 +309,7 @@ open, showing `pending` and then any `error`, until it succeeds. -->
         scenariosLoading: false,
         scenario: null,
         deployMode: '',
+        sound: '',
         bridge: '',
         vlanMin: null,
         vlanMax: null,
@@ -468,6 +483,7 @@ open, showing `pending` and then any `error`, until it succeeds. -->
           vlan_max: +this.vlanMax,
           workflow_branch: this.branch.trim(),
           deploy_mode: this.deployMode,
+          sound: this.sound,
           disabled_apps: this.scenarioApps
             .filter((app) => app.disabled)
             .map((app) => app.name),
