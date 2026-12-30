@@ -26,6 +26,7 @@ where one of them differs from it.
 | Requirements, install, macOS, settings | [`README.md`](README.md) |
 | The Linux development container | [`.devcontainer/README.md`](.devcontainer/README.md) |
 | The contribution workflow for people | [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) |
+| Which findings of a review are security defects | [`docs/content/threat-model.md`](docs/content/threat-model.md) |
 | minimega commands and behavior | [API reference](https://sandia-minimega.github.io/minimega/reference/minimega/), [source](https://github.com/sandia-minimega/minimega). Read them before you change code that builds a minimega command |
 | Apps, images, and topologies | [`sceptre-phenix-apps`](https://github.com/sandialabs/sceptre-phenix-apps), [`sceptre-phenix-images`](https://github.com/sandialabs/sceptre-phenix-images), [`sceptre-phenix-topologies`](https://github.com/sandialabs/sceptre-phenix-topologies) |
 
