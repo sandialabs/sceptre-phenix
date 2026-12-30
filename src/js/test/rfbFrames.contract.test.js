@@ -2,7 +2,7 @@
 // test/fixtures/recordings; its README.md says what each one holds.
 import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
 import { FbReader } from '@/recordings/fbStream.js';
@@ -25,10 +25,18 @@ const fixture = (name) =>
   );
 const zipped = (...parts) => new Uint8Array(gzipSync(joined(...parts)));
 
+// A screen with a size and no pixels: one of the largest size needs 256 MiB.
+class Sizes extends Screen {
+  resize(width, height) {
+    if (width === this.width && height === this.height) return false;
+    Object.assign(this, { width, height });
+    return true;
+  }
+}
+
 // The updates of a file, each with a copy of the screen after it.
-async function decode(file) {
+async function decode(file, screen = new Screen()) {
   const reader = new FbReader(blocks(file));
-  const screen = new Screen();
   const updates = [];
   for (;;) {
     const time = await nextUpdate(reader);
@@ -39,6 +47,40 @@ async function decode(file) {
     updates.push({ time, width, height, bytes, ...change });
   }
   return { updates, end: reader.elapsed, cut: reader.cut };
+}
+
+// Each read of the decoder in a file: its offset in the RFB stream, its length,
+// and its bytes, or null for a read that the end of the file cuts.
+async function readsOf(file) {
+  const reads = [];
+  let at = 0;
+  class Reads extends FbReader {
+    async read(n) {
+      const bytes = await super.read(n);
+      reads.push({ at, n, bytes: bytes && [...bytes] });
+      at += n;
+      return bytes;
+    }
+  }
+  const reader = new Reads(blocks(file));
+  const screen = new Screen();
+  while ((await nextUpdate(reader)) !== null)
+    if (!(await readUpdate(reader, screen))) break;
+  return reads;
+}
+
+// the offsets in the RFB stream where the chunks of a file end
+function chunkEnds(file) {
+  const bytes = gunzipSync(file);
+  const ends = [];
+  for (let at = 0, end = 0; at < bytes.length;) {
+    const start = bytes.indexOf('\n', at) + 1;
+    const length = Number(bytes.toString('latin1', at, start).split(' ')[1]);
+    end += length;
+    ends.push(end);
+    at = start + length + 2;
+  }
+  return ends;
 }
 
 // #rrggbb, or #rrggbbaa for a pixel that is not opaque
@@ -140,6 +182,31 @@ describe('the recordings of minimega', () => {
     expect(cut).toBe(false);
   });
 
+  it('has a Bell, a ServerCutText, a split header, and a cut message in 3.4.0.fb', async () => {
+    const file = fixture('3.4.0.fb');
+    const reads = await readsOf(file);
+    const types = reads
+      .filter(({ n }) => n === 1)
+      .map(({ bytes }) => bytes?.[0]);
+    expect(types).toContain(2);
+    expect(types).toContain(3);
+    const ends = chunkEnds(file);
+    const split = reads.filter(
+      ({ at, n }) => n === 12 && ends.some((end) => end > at && end < at + n),
+    );
+    expect(split).not.toEqual([]);
+    expect(reads.at(-1)).toMatchObject({ n: 72 * 40 * 4, bytes: null });
+  });
+
+  it('has partial rectangles in 3.6.0.fb', async () => {
+    const reads = await readsOf(fixture('3.6.0.fb'));
+    const rects = reads
+      .filter(({ n }) => n === 12)
+      .map(({ bytes }) => [1, 3, 5, 7].map((i) => bytes[i]));
+    expect(rects).toContainEqual([8, 8, 16, 8]);
+    expect(rects).toContainEqual([40, 30, 10, 6]);
+  });
+
   it('plays 3.6.0-full.fb, which has no stop marker', async () => {
     const { updates, end, cut } = await decode(fixture('3.6.0-full.fb'));
     expect(updates).toHaveLength(5);
@@ -184,6 +251,17 @@ describe('files made by hand', () => {
     expect(end).toBe(1500);
   });
 
+  it('skips a Bell and a ServerCutText of 65537 bytes', async () => {
+    const { updates } = await decode(
+      zipped(
+        chunk(0, [2]),
+        chunk(0, [3, 0, 0, 0, 0, 1, 0, 1, ...Array(65537).fill(97)]),
+        chunk(0, update(rawRect(0, 0, 1, 1, RED))),
+      ),
+    );
+    expect(updates).toHaveLength(1);
+  });
+
   it('makes the screen as large as the rectangles of the first update', async () => {
     const { updates } = await decode(
       zipped(
@@ -208,8 +286,38 @@ describe('files made by hand', () => {
   ];
 
   it('takes an update that draws one full screen of the largest size', async () => {
-    const { updates } = await decode(zipped(chunk(0, update(...FULL))));
+    const file = zipped(chunk(0, update(...FULL)));
+    const { updates } = await decode(file, new Sizes());
     expect(updates).toEqual([]);
+  });
+
+  it.each([
+    [
+      'five screens of the largest size in one update',
+      update(
+        sizeRect(8192, 8192),
+        sizeRect(8192, 8191),
+        sizeRect(8192, 8192),
+        sizeRect(8192, 8191),
+        sizeRect(8192, 8192),
+      ),
+      'an update changes the screen size too often',
+    ],
+    [
+      '600 screens of 1 pixel wide in one update',
+      update(
+        ...Array.from({ length: 600 }, (_, i) => sizeRect(1, 8192 - (i % 2))),
+      ),
+      'an update changes the screen size too often',
+    ],
+    [
+      'an update with one pixel more than the largest screen',
+      update(rawRect(0, 0, 1, 1, RED), ...FULL),
+      'an update draws too many pixels',
+    ],
+  ])('refuses %s', async (_, message, reason) => {
+    const file = zipped(chunk(0, message));
+    await expect(decode(file, new Sizes())).rejects.toThrow(reason);
   });
 
   const withEncoding = (encoding) => {
@@ -231,34 +339,24 @@ describe('files made by hand', () => {
     ],
     ['another message', [[5, 0, 0, 0]], 'message type 5 is not known'],
     [
-      'a side of 8193 pixels',
+      'a width of 8193 pixels',
       [update(sizeRect(8193, 10))],
       'the screen size 8193×10 is not supported',
     ],
     [
-      'a side without a pixel',
+      'a width without a pixel',
       [update(sizeRect(0, 10))],
       'the screen size 0×10 is not supported',
     ],
     [
-      'five screens of the largest size in one update',
-      [
-        update(
-          sizeRect(8192, 8192),
-          sizeRect(8192, 8191),
-          sizeRect(8192, 8192),
-          sizeRect(8192, 8191),
-          sizeRect(8192, 8192),
-          // small, so that a failure of this test does not print a large one
-          sizeRect(1, 1),
-        ),
-      ],
-      'an update changes the screen size too often',
+      'a height of 8193 pixels',
+      [update(sizeRect(10, 8193))],
+      'the screen size 10×8193 is not supported',
     ],
     [
-      'an update with one pixel more than the largest screen',
-      [update(rawRect(0, 0, 1, 1, RED), ...FULL)],
-      'an update draws too many pixels',
+      'a height without a pixel',
+      [update(sizeRect(10, 0))],
+      'the screen size 10×0 is not supported',
     ],
   ])('refuses %s', async (_, messages, reason) => {
     const file = zipped(...messages.map((message) => chunk(0, message)));

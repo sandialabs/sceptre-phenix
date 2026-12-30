@@ -14,6 +14,10 @@ const MAX_UPDATE_PIXELS = MAX_SIDE * MAX_SIDE;
 // update of a recorder changes the size one or two times.
 const MAX_RESIZE_PIXELS = 4 * MAX_UPDATE_PIXELS;
 
+// Pixels that each row of a new screen counts more. The copy has a cost for
+// each row, so a narrow screen takes far more time than its pixels tell.
+const ROW_PIXELS = 64;
+
 // The message types and the encodings of the RFB protocol.
 const FRAMEBUFFER_UPDATE = 0;
 const BELL = 2;
@@ -114,7 +118,7 @@ export async function readUpdate(reader, screen) {
   const resize = (width, height) => {
     if (!screen.resize(width, height)) return;
     change.resized = true;
-    resizedPixels += width * height;
+    resizedPixels += (width + ROW_PIXELS) * height;
     if (resizedPixels > MAX_RESIZE_PIXELS)
       throw new RecordingError('an update changes the screen size too often');
   };

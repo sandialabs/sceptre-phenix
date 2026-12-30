@@ -604,6 +604,15 @@ describe('the keys panel', () => {
     expect(note(page)).toBe('No keys were typed.');
   });
 
+  it('keeps the keys when the player fails after them', async () => {
+    const page = await openPage();
+    await keysButton(page).trigger('click');
+    await say('keys', { lines: LINES });
+    workers[0].dispatchEvent(new Event('error'));
+    await nextTick();
+    expect(page.findAll('.recording-key')).toHaveLength(3);
+  });
+
   it('marks the line of the moment, scrolls to it, and seeks to a line', async () => {
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     const page = await openPage();

@@ -313,7 +313,10 @@ export class Player {
       this.#ended = true;
       this.#cut = reader.cut;
       this.#position = this.#length;
+      const later = this.#target?.fraction === undefined ? 0 : this.#later;
       this.#stop(reader.elapsed);
+      // a step forward from the end has no effect
+      if (later < 0) this.step(later);
     } catch (err) {
       if (!newest()) return;
       this.#error = { kind: this.#errorKind(err), reason: err.message };

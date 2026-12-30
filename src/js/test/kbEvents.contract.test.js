@@ -42,6 +42,14 @@ describe('the recordings of minimega', () => {
     expect(lines.at(-1).time).toBeGreaterThan(3500);
     expect(lines.at(-1).time).toBeLessThan(4300);
   });
+
+  it('has a pause with Shift down in 3.6.0.kb', () => {
+    const file = readFileSync(
+      new URL('./fixtures/recordings/3.6.0.kb', import.meta.url),
+      'utf8',
+    );
+    expect(file).toContain('KeyEvent,false,Shift_L\n0:KeyEvent,true,Shift_L\n');
+  });
 });
 
 describe('keys', () => {

@@ -17,8 +17,11 @@ const send = (type, fields = {}) =>
   );
 const ofType = (type) => messages.filter((message) => message.type === type);
 
+// two events, the last one without a line end
+const SPLIT = '0:KeyEvent,true,a\n0:KeyEvent,true,b';
+
 // answers with the recording that the URL names, or a 404
-async function serve(url) {
+async function serve(url, { headers }) {
   if (url === '/large.kb')
     return new Response('5:KeyEvent,true,a\n', {
       status: 206,
@@ -28,6 +31,17 @@ async function serve(url) {
     return new Response(
       '0:KeyEvent,true,Control_L\n' + '0:KeyEvent,true,a\n'.repeat(20_002),
     );
+  if (url === '/split.kb') {
+    const from = Number(/\d+/.exec(headers.Range)[0]);
+    // the first answer ends in the first event
+    const part = from ? SPLIT.slice(from) : SPLIT.slice(0, 10);
+    return new Response(part, {
+      status: 206,
+      headers: {
+        'Content-Range': `bytes ${from}-${from + part.length - 1}/${SPLIT.length}`,
+      },
+    });
+  }
   try {
     const file = new URL(`./fixtures/recordings${url}`, import.meta.url);
     return new Response(readFileSync(file));
@@ -98,6 +112,15 @@ it('gives the typed keys', async () => {
   expect(lines.at(-1).text).toBe('ls ⏎');
   const [[, { headers }]] = fetch.mock.calls;
   expect(headers['X-phenix-auth-token']).toBe('bearer abc');
+});
+
+it('gives the keys of a file in two blocks without a last line end', async () => {
+  send('keys', { url: '/split.kb' });
+  await until(() =>
+    expect(messages).toEqual([
+      { type: 'keys', lines: [{ time: 0, text: 'ab' }] },
+    ]),
+  );
 });
 
 it.each([

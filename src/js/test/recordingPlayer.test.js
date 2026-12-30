@@ -63,9 +63,11 @@ function pageOf(file, { draws = true } = {}) {
   const started = performance.now();
   const page = { frames: [], statuses: [], transfers: [], opened: 0 };
   page.player = new Player({
-    open() {
+    open(signal) {
       page.opened++;
-      return typeof file === 'function' ? file(page.opened) : blocks(file);
+      return typeof file === 'function'
+        ? file(page.opened, signal)
+        : blocks(file);
     },
     post({ type, ...message }, transfer) {
       const at = Math.round(performance.now() - started);
@@ -284,6 +286,18 @@ describe('skip idle', () => {
     expect(done.at).toBeLessThan(shown + TASKS);
   });
 
+  it('jumps over a cursor of a text console that blinks', async () => {
+    const cursor = (i) => box(0, 0, 9, 16, i % 2 ? BLACK : RED);
+    const page = await started(
+      fileOf([0, box(0, 0, 16, 16, BLACK)], ...each(500, cursor), [
+        10000,
+        box(15, 15, 1, 1, GREEN),
+      ]),
+    );
+    await advance(3000 + TASKS);
+    expect(page.status()).toMatchObject({ state: 'ended', time: 10000 });
+  });
+
   it('takes a large box that blinks as activity', async () => {
     const large = (i) => box(0, 0, 33, 32, i % 2 ? BLACK : RED);
     const page = await started(
@@ -299,6 +313,17 @@ describe('skip idle', () => {
 
 describe('a seek', () => {
   const file = fileOf([0, FIRST], ...dots(100, 100), [12000, MARKER]);
+
+  // opens a file whose second half comes 1000 ms after the first
+  const inHalves = (bytes) => {
+    const { length } = bytes;
+    const half = Math.ceil(length / 2);
+    return async function* () {
+      yield { bytes: bytes.slice(0, half), length };
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      yield { bytes: bytes.slice(half), length };
+    };
+  };
 
   it('goes forward with one frame, to the exact time', async () => {
     const page = await started(file);
@@ -330,6 +355,19 @@ describe('a seek', () => {
     expect(time).toBeLessThan(5500);
   });
 
+  it('goes back to a part of the file', async () => {
+    const page = await started(file);
+    await advance(8050);
+    page.player.pause();
+    page.player.seek({ fraction: 0.2 });
+    await advance(0);
+    expect(page.opened).toBe(2);
+    const { position, state } = page.status();
+    expect(state).toBe('paused');
+    expect(position).toBeGreaterThanOrEqual(0.2);
+    expect(position).toBeLessThan(0.22);
+  });
+
   it('goes back from the start of the file, one time for two steps', async () => {
     const page = await started(file);
     await advance(8050);
@@ -352,19 +390,34 @@ describe('a seek', () => {
     [[1000], 10000],
     [[1000, -2000], 8000],
   ])('by fraction takes the steps %j from its target', async (steps, time) => {
-    const { length } = file;
-    const half = Math.ceil(length / 2);
-    const page = await started(async function* () {
-      yield { bytes: file.slice(0, half), length };
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      yield { bytes: file.slice(half), length };
-    });
+    const page = await started(inHalves(file));
     page.player.pause();
     page.player.seek({ fraction: 0.9 });
     await advance(0);
     for (const ms of steps) page.player.step(ms);
     await advance(2000 + TASKS);
     expect(page.status()).toMatchObject({ state: 'paused', time });
+  });
+
+  it('to the end of the file takes a step back from there', async () => {
+    const page = await started(inHalves(fileOf([0, FIRST], ...dots(100, 200))));
+    page.player.pause();
+    page.player.seek({ fraction: 1 });
+    await advance(0);
+    page.player.step(-5000);
+    await advance(2000 + TASKS);
+    expect(page.status()).toMatchObject({ state: 'playing', time: 15000 });
+  });
+
+  it('by fraction shows how far it is', async () => {
+    const page = await started(inHalves(file));
+    page.player.pause();
+    page.player.seek({ fraction: 0.9 });
+    await advance(250);
+    const { progress, state } = page.status();
+    expect(state).toBe('seeking');
+    expect(progress).toBeGreaterThan(0.4);
+    expect(progress).toBeLessThan(0.7);
   });
 
   it('ends when the target is after the end', async () => {
@@ -419,13 +472,7 @@ describe('a seek', () => {
   });
 
   it('shows as seeking only when it takes longer than 250 ms', async () => {
-    const { length } = file;
-    const half = Math.ceil(length / 2);
-    const page = await started(async function* () {
-      yield { bytes: file.slice(0, half), length };
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      yield { bytes: file.slice(half), length };
-    });
+    const page = await started(inHalves(file));
     page.player.pause();
     page.statuses.length = 0;
     page.player.seek({ time: 2000 });
@@ -570,31 +617,41 @@ describe('an error', () => {
     });
   });
 
-  it('of the server is a load error, and play starts again', async () => {
-    const file = fileOf([0, FIRST], [100, MARKER]);
-    const page = await started((opened) => {
-      if (opened === 1) throw new Error('the server answered 502');
-      return blocks(file);
-    });
-    expect(page.status()).toMatchObject({
-      state: 'error',
-      error: { kind: 'load', reason: 'the server answered 502' },
-    });
-    page.player.play();
-    await advance(100 + TASKS);
-    expect(page.status()).toMatchObject({ state: 'ended', error: null });
-  });
+  it.each([
+    ['play', (player) => player.play()],
+    ['restart', (player) => player.restart()],
+  ])(
+    'of the server is a load error, and %s opens the file again',
+    async (_, control) => {
+      const file = fileOf([0, FIRST], [100, MARKER]);
+      const page = await started((opened) => {
+        if (opened === 1) throw new Error('the server answered 502');
+        return blocks(file);
+      });
+      expect(page.status()).toMatchObject({
+        state: 'error',
+        error: { kind: 'load', reason: 'the server answered 502' },
+      });
+      control(page.player);
+      await advance(100 + TASKS);
+      expect(page.opened).toBe(2);
+      expect(page.status()).toMatchObject({ state: 'ended', error: null });
+    },
+  );
 });
 
-it('posts nothing for a file that opens after a newer start', async () => {
+it('aborts the request before a newer start, and posts nothing for its file', async () => {
   const opens = [];
-  const page = pageOf(() => {
+  const signals = [];
+  const page = pageOf((_, signal) => {
     const open = Promise.withResolvers();
     opens.push(open);
+    signals.push(signal);
     return open.promise;
   });
   page.player.start();
   page.player.start();
+  expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
   opens[1].resolve(blocks(fileOf([0, FIRST], [100, MARKER])));
   await advance(100 + TASKS);
   expect(page.status()).toMatchObject({ state: 'ended', time: 100 });

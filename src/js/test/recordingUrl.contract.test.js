@@ -22,6 +22,7 @@ describe('the recording that a query names', () => {
   it.each([
     ['web-2-20260929-153012.fb', 'web-2', '2026-09-29 15:30:12Z'],
     ['web-20260929-153012_2.fb', 'web', '2026-09-29 15:30:12Z'],
+    ['web-20260929-153012_12.fb', 'web', '2026-09-29 15:30:12Z'],
     ['old/web-20260929-153012.fb', 'web', '2026-09-29 15:30:12Z'],
     // names that phenix does not give
     ['training.fb', '', ''],
