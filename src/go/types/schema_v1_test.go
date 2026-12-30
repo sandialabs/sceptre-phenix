@@ -159,6 +159,12 @@ scenario:
 topology: {nodes: []}
 scenario: {apps: [{name: app, hosts: [{metadata: {}}]}]}`, false},
 	{"experiment with an invalid topology", "Experiment", `{topology: {}}`, false},
+	{"experiment with scriptPrepend commands", "Experiment", `
+topology: {nodes: []}
+scriptPrepend: [cc auto-update true, "# comment"]`, true},
+	{"experiment with null scriptPrepend", "Experiment", `{topology: {nodes: []}, scriptPrepend: null}`, true},
+	{"experiment with a non-string scriptPrepend command", "Experiment", `{topology: {nodes: []}, scriptPrepend: [1]}`, false},
+	{"experiment with a string scriptPrepend", "Experiment", `{topology: {nodes: []}, scriptPrepend: cc auto-update true}`, false},
 
 	{"image with required fields", "Image", `
 {format: qcow2, mirror: http://us.archive.ubuntu.com/ubuntu/, release: focal, size: 10G, variant: minbase}`, true},

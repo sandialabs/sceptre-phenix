@@ -207,6 +207,30 @@ A start fails when minimega has given one of the experiment's pinned VLAN IDs
 to another alias. In the Web-UI, the error has a `Show the conflict` link that
 opens the [VLANs](vlans.md) page with the details of that ID.
 
+### The minimega Script
+
+At each start, phēnix writes the minimega script of the experiment to
+`<baseDir>/mm_files/<name>.mm`. minimega then reads the script in the
+namespace of the experiment. A dry run writes the script, but does not send it
+to minimega. The script holds these commands, in this order:
+
+1. `ns queueing true`.
+2. The `scriptPrepend` commands of the experiment, in list order. See
+   [Experiment](configuration.md#experiment).
+3. The VLAN range and the VLAN aliases.
+4. The `ns` host commands of the `all` and `only-headnode` deploy modes.
+5. For each VM, the `vm config` commands and `vm launch`.
+
+phēnix checks each `scriptPrepend` entry at the create or update of an
+Experiment configuration, and again at the start. It refuses an empty entry,
+an entry with more than one line, and an entry with a `$`.
+
+!!! warning
+    minimega runs the `scriptPrepend` commands as written, as the user that
+    runs minimega. For example, the minimega `shell` command runs a program as
+    that user. Give the permission to change Experiment configurations, and
+    `workflow` `create`, only to users that you trust.
+
 ## The Running Experiment Page
 
 Click a running experiment's name to open its page, then click `Details` to

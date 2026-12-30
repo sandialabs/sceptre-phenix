@@ -1075,6 +1075,9 @@ as `SCORCH`, sets the log type of the record. phēnix does not accept the
 `AUDIT` or `SECURITY` type from an app. A field with the same name as a phēnix
 field, such as `time` or `app`, gets the `proc_` prefix.
 
+phēnix keeps the `scriptPrepend` commands of the experiment when the returned
+`spec` has no such field. Return an empty list to remove them.
+
 !!! note
     `phenix` will only process updates to the `spec` value for the `configure`,
     `pre-start`, and `cleanup` stages, and will only process updates to the `status` value

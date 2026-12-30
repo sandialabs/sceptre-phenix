@@ -1350,7 +1350,7 @@ func dropAppInjections(topology map[string]any, baseDir string) {
 // document does not model, so publishing never silently drops them.
 func (g *generator) warnUnrepresentedExperimentFields(spec map[string]any) {
 	fields := []string{
-		"baseDir", "defaultBridge", "deployMode", "schedules", "useGREMesh",
+		"baseDir", "defaultBridge", "deployMode", "schedules", "useGREMesh", "scriptPrepend",
 	}
 
 	var present []string
@@ -1367,6 +1367,14 @@ func (g *generator) warnUnrepresentedExperimentFields(spec map[string]any) {
 				present = append(present, field)
 			}
 		case map[string]any:
+			if len(value) > 0 {
+				present = append(present, field)
+			}
+		case []any:
+			if len(value) > 0 {
+				present = append(present, field)
+			}
+		case []string:
 			if len(value) > 0 {
 				present = append(present, field)
 			}

@@ -233,6 +233,52 @@ func TestCreateAndUpdateHooksCheckTheBridge(t *testing.T) { //nolint:paralleltes
 	}
 }
 
+// The create and update hooks keep the scriptPrepend commands of a config, in order, and refuse a command that is not
+// one line minimega runs as written, naming its index.
+func TestCreateAndUpdateHooksCheckScriptPrepend(t *testing.T) { //nolint:paralleltest // replaces package globals
+	for _, stage := range []string{"create", "update"} {
+		for name, tc := range map[string]struct {
+			commands []any
+			wantErr  string // the start of the error, "" for none
+		}{
+			"commands":  {commands: []any{"cc auto-update true", "# note"}},
+			"variable":  {commands: []any{"cc auto-update true", "shell echo $HOME"}, wantErr: "scriptPrepend[1]: "},
+			"two lines": {commands: []any{"cc auto-update true\nshell id"}, wantErr: "scriptPrepend[0]: "},
+		} {
+			t.Run(stage+"/"+name, func(t *testing.T) {
+				storetest.Use(t)
+				useBridgeSettings(t, common.BridgeModeManual, false)
+
+				spec := map[string]any{"experimentName": "exp", "baseDir": t.TempDir(), "scriptPrepend": tc.commands}
+				c := hookConfig("exp", spec, map[string]any{})
+
+				err := experimentConfigHook(t.Context(), stage, c)
+
+				if tc.wantErr != "" {
+					if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), tc.wantErr) {
+						t.Errorf("experimentConfigHook(%s) error = %v, want %v holding %q", stage, err, mm.ErrUnsafeArg, tc.wantErr)
+					}
+
+					return
+				}
+
+				if err != nil {
+					t.Fatalf("experimentConfigHook(%s) error = %v, want nil", stage, err)
+				}
+
+				exp, err := types.DecodeExperimentFromConfig(*c)
+				if err != nil {
+					t.Fatalf("DecodeExperimentFromConfig() error = %v", err)
+				}
+
+				if diff := cmp.Diff([]string{"cc auto-update true", "# note"}, exp.Spec.ScriptPrepend()); diff != "" {
+					t.Errorf("ScriptPrepend() after the %s hook mismatch (-want +got):\n%s", stage, diff)
+				}
+			})
+		}
+	}
+}
+
 // A stored experiment config that does not decode does not stop the create and update hooks from checking the default
 // bridge of the other stored experiments, and does not refuse the experiment alone.
 func TestBridgeCheckSkipsAConfigThatDoesNotDecode(t *testing.T) { //nolint:paralleltest // replaces package globals

@@ -157,6 +157,39 @@ func TestUpdatedExperimentConfigPrunesHostPins(t *testing.T) {
 	}
 }
 
+// TestUpdatedExperimentConfigKeepsScriptPrepend keeps the scriptPrepend
+// commands of an experiment that a publish updates, in order: the builder
+// document does not hold them.
+func TestUpdatedExperimentConfigKeepsScriptPrepend(t *testing.T) {
+	want := []string{"cc auto-update true", "# note"}
+
+	existing := pinsExperiment(t, nil, "plc-1")
+	existing.Spec["scriptPrepend"] = []any{want[0], want[1]}
+
+	projection := &bdoc.Topology{
+		Spec: map[string]any{"nodes": pinsNodes([]string{"plc-2"})}, VLANAliases: map[string]int{}, Warnings: nil,
+	}
+
+	spec, err := projection.SpecV1()
+	if err != nil {
+		t.Fatalf("SpecV1 returned error: %v", err)
+	}
+
+	updated, _, err := updatedExperimentConfig(&existing, spec, projection, "lab", "", nil)
+	if err != nil {
+		t.Fatalf("updatedExperimentConfig returned error: %v", err)
+	}
+
+	exp, err := types.DecodeExperimentFromConfig(*updated)
+	if err != nil {
+		t.Fatalf("DecodeExperimentFromConfig returned error: %v", err)
+	}
+
+	if diff := cmp.Diff(want, exp.Spec.ScriptPrepend()); diff != "" {
+		t.Errorf("updatedExperimentConfig scriptPrepend mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // TestHostPinsWarning names each removed pin, its host and a new hostname
 // only when the caller may see the schedule, and else counts them.
 func TestHostPinsWarning(t *testing.T) {

@@ -22263,6 +22263,22 @@ components:
                 limit), and unless it is phenix no other experiment may use it.
               nullable: true
               maxLength: 15
+            scriptPrepend:
+              type: array
+              title: Script Prepend
+              description: >-
+                The spec.scriptPrepend of the experiment: minimega commands that
+                phenix writes, in this order, at the top of the minimega script.
+                Each entry is one command on one line, with no $ and no control
+                characters. An update sets the list, so unset or empty clears it.
+              nullable: true
+              items:
+                type: string
+                title: Command
+                description: One minimega command.
+                example: cc auto-update true
+              example:
+                - cc auto-update true
     WorkflowResult:
       title: "Workflow Result"
       description: >-

@@ -341,6 +341,18 @@ components:
           type: boolean
           nullable: true
           example: false
+        scriptPrepend:
+          title: "Script Prepend"
+          description: >-
+            minimega commands that phenix writes, in this order, after ns queueing true at the top of the
+            minimega script of the experiment. Each entry is one command on one line, with no $ and no
+            control characters.
+          type: array
+          nullable: true
+          items:
+            type: string
+          example:
+          - cc auto-update true
     # --8<-- [end:experiment]
     # experiment_scenario is the scenario an Experiment embeds. It is a copy of
     # the Scenario component in v2.yaml, the only version a Scenario config is

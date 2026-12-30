@@ -1920,6 +1920,20 @@
             "null"
           ]
         },
+        "scriptPrepend": {
+          "description": "minimega commands that phenix writes, in this order, after ns queueing true at the top of the minimega script of the experiment. Each entry is one command on one line, with no $ and no control characters.",
+          "example": [
+            "cc auto-update true"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Script Prepend",
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "topology": {
           "allOf": [
             {

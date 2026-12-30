@@ -31,6 +31,7 @@ type createOptions struct {
 	defaultBridge   string
 	baseDirRoot     string
 	includes        types.IncludeReader
+	scriptPrepend   []string
 }
 
 func newCreateOptions(opts ...CreateOption) createOptions {
@@ -127,6 +128,15 @@ func CreateWithBaseDirectory(b string) CreateOption {
 func CreateWithDeployMode(m common.DeploymentMode) CreateOption {
 	return func(o *createOptions) {
 		o.deployMode = m
+	}
+}
+
+// CreateWithScriptPrepend sets the spec.scriptPrepend commands of the
+// experiment. The create refuses a command that minimega would not run as
+// written.
+func CreateWithScriptPrepend(cmds []string) CreateOption {
+	return func(o *createOptions) {
+		o.scriptPrepend = cmds
 	}
 }
 

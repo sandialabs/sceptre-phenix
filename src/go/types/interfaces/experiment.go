@@ -26,6 +26,8 @@ type ExperimentSpec interface { //nolint:interfacebloat // legacy interface
 	Schedules() map[string]string
 	DeployMode() string
 	UseGREMesh() bool
+	// ScriptPrepend returns the minimega commands written after "ns queueing true" in the minimega script.
+	ScriptPrepend() []string
 
 	SetExperimentName(string)
 	SetBaseDir(string)
@@ -37,6 +39,7 @@ type ExperimentSpec interface { //nolint:interfacebloat // legacy interface
 	SetScenario(ScenarioSpec)
 	SetDeployMode(string)
 	SetUseGREMesh(bool)
+	SetScriptPrepend([]string)
 
 	VerifyScenario(context.Context) error
 	ScheduleNode(string, string) error
