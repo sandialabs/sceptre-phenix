@@ -413,6 +413,73 @@ phenix config list topology -o json
   -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
+## phenix config validate
+
+Check configuration files and store nothing
+
+### Synopsis
+
+```text
+Check configuration files and store nothing
+
+  This subcommand checks each configuration in the given JSON or YAML files
+  as "phenix config create" does, with one more check of topology nodes, and
+  stores nothing. Give the files as
+  arguments, with -f, or both. Each one is the path of a file with the
+  extension .json, .yaml or .yml. A directory is an error. To check the files
+  of a directory, let the shell give them: "phenix config validate DIR/*".
+
+  The command runs the checks that phenix runs before it stores a
+  configuration: the schema of the kind, the name, and the checks of the
+  kind. For an experiment, these include the reserved names and the default
+  bridge, and a warning for each host of a scenario app that is not in the
+  topology. For a topology, they include the builder-doc annotation. The
+  command also checks the nodes of a topology as "phenix workflow apply"
+  does. Config create does not run this check, so the command can refuse a
+  topology that config create stores. The command does not run the
+  configure stage of the apps of an experiment. It refuses a Builder file,
+  as config create does.
+
+  A configuration that is stored already is not an error. The command then
+  shows the note "would update <kind>/<name>": config apply updates it, and
+  config create refuses it. It prints one line for each configuration, and
+  one indented line for each note and warning. A note or a warning does not
+  make a configuration fail. The command checks all configurations, and then
+  exits with an error if one or more failed.
+
+  The command fills in the ${NAME} and ${NAME:default} placeholders of each
+  file before it reads the file. A value comes from -e, else from an env
+  file of --env-file, else from the shell. The shell gives no PHENIX_
+  variable unless -e NAME names it. A placeholder with no value and no
+  default is an error, and so is a -e variable that no file uses: the
+  command then changes nothing. Write ${NAME:} for an optional variable and
+  $${NAME} for the literal text ${NAME}.
+```
+
+```text
+phenix config validate <file>... [-f <file>]... [flags]
+```
+
+### Examples
+
+```text
+phenix config validate topology.yml scenario.yml
+phenix config validate -f topology.yml -f experiment.yml
+phenix config validate ./configs/*
+phenix config validate topology.yml -e NODES=3 --env-file site.env
+phenix config validate topology.yml --set 'spec.nodes[0].hardware.memory=4096'
+```
+
+### Options
+
+```text
+  -e, --env stringArray        set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
+      --env-file stringArray   read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
+  -f, --filename stringArray   Configuration file to check (repeatable); the same as an argument
+  -h, --help                   help for validate
+  -s, --set stringArray        change one field of a config for this run: [Kind/name:]spec.path=value, with a YAML value (repeatable)
+```
+
 ## See Also
 
 * [Configuration Files](../configuration.md): the kinds of config and how to write them.

@@ -309,7 +309,7 @@ func TestHooksCheckTheBaseDirOfAPIConfigs(t *testing.T) { //nolint:paralleltest 
 		{name: "CLI, relative", baseDir: func(baseDirWorld) string { return "exp" }},
 	}
 
-	for _, stage := range []string{"create", "update"} {
+	for _, stage := range []string{"create", config.StageValidate, "update"} {
 		for _, tc := range tests {
 			t.Run(stage+", "+tc.name, func(t *testing.T) {
 				storetest.Use(t)

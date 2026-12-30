@@ -536,6 +536,11 @@ func contractRoutes() []contractRoute {
 			need: configs("update"), want: done,
 		},
 		{method: "DELETE", path: config, header: current, need: configs("delete"), want: done},
+		// a dry run of a create needs what the create needs, and stores nothing
+		{
+			method: "POST", path: "/api/v1/configs?dryRun=true", body: revisionTestTopology,
+			header: []string{"Content-Type", mimeJSON}, need: configs("create"), want: ok,
+		},
 
 		// the VM names phenix launches for a topology
 		{
@@ -1230,6 +1235,13 @@ func configAndRouteErrorCases() map[string]contractErrorCase {
 
 	return map[string]contractErrorCase{
 		"configs delete without a kind": {method: "POST", path: "/api/v1/configs/delete", body: `{}`, want: http.StatusBadRequest},
+		"config dry run with a bare dryRun": {
+			method: "POST", path: "/api/v1/configs?dryRun", body: revisionTestTopology, want: http.StatusBadRequest,
+		},
+		"config dry run of a config that fails its schema": {
+			method: "POST", path: "/api/v1/configs?dryRun=true", want: http.StatusBadRequest,
+			body: strings.Replace(revisionTestTopology, `"os_type":"linux"`, `"os_type":"dos"`, 1),
+		},
 		"configs delete of an unknown kind": {
 			method: "POST", path: "/api/v1/configs/delete", body: `{"kind":"vm"}`, want: http.StatusBadRequest,
 		},

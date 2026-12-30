@@ -115,6 +115,12 @@ const requests = [
     ['configs', '{"kind":"Topology"}', { headers: JSON_TYPE }],
   ],
   [
+    'validateConfig',
+    () => configsApi.validateConfig({ kind: 'Topology' }),
+    'post',
+    ['configs?dryRun=true', '{"kind":"Topology"}', { headers: JSON_TYPE }],
+  ],
+  [
     'updateConfig without a revision',
     () => configsApi.updateConfig('Topology/a', { kind: 'Topology' }),
     'put',

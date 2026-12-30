@@ -62,12 +62,13 @@ func storeFailed(err error) error {
 }
 
 // ConfigHook is called at the "startup", "create", "replace", "update", "delete"
-// and "rename" stages of a config. It may change the config, or return an error
-// to halt the stage. "replace" gets the stored config that an update is about to
-// replace or rename, before "update" gets the new config, so an error refuses the
-// update. "rename" gets the config under its old name after the store
-// holds only the new name. No "delete" runs for the old name. At "create", ctx
-// is the context of [CreateWithContext], and at "delete" the context of
+// and "rename" stages of a config, and at the [StageValidate] stage of [Check].
+// It may change the config, or return an error to halt the stage. "replace"
+// gets the stored config that an update is about to replace or rename, before
+// "update" gets the new config, so an error refuses the update. "rename" gets
+// the config under its old name after the store holds only the new name. No
+// "delete" runs for the old name. At "create" and [StageValidate], ctx is the
+// context of [CreateWithContext], and at "delete" the context of
 // [DeleteWithContext]. The other stages get [context.Background].
 type ConfigHook func(ctx context.Context, stage string, c *store.Config) error
 
@@ -81,7 +82,7 @@ func RegisterConfigHook(kind string, hook ConfigHook) {
 func init() { //nolint:gochecknoinits // config hook
 	for _, kind := range AllKinds {
 		RegisterConfigHook(kind, func(_ context.Context, stage string, c *store.Config) error {
-			if stage == "create" || stage == "update" {
+			if stage == "create" || stage == "update" || stage == StageValidate {
 				if !NameRegex.MatchString(c.Metadata.Name) {
 					return errors.New("config name is not a valid format")
 				}

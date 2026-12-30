@@ -35,6 +35,7 @@ func completionFreeText() map[string]string {
 		"phenix config apply":             "paths of config files",
 		"phenix config create":            "paths of config files",
 		"phenix config diff":              "paths of config files",
+		"phenix config validate":          "paths of config files",
 		"phenix experiment create":        "a new experiment name",
 		"phenix image create":             "a new image name",
 		"phenix image inject-miniexe":     "paths of files",

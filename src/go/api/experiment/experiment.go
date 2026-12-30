@@ -81,6 +81,8 @@ func experimentConfigHook(ctx context.Context, stage string, c *store.Config) er
 		return hookStartup(exp, c)
 	case "create":
 		return hookCreate(ctx, exp, c)
+	case config.StageValidate:
+		return hookValidate(ctx, exp, c)
 	case "update":
 		return hookUpdate(exp, c)
 	case "delete":
@@ -134,12 +136,79 @@ func bridgeCheckExperiments() ([]*types.Experiment, error) {
 // hookCreate checks and initializes a new experiment, and runs the configure
 // stage of its apps, which stops when ctx is done.
 func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) error {
+	if err := checkCreate(ctx, exp, c); err != nil {
+		return err
+	}
+
+	if err := checkNameFree(c); err != nil {
+		return err
+	}
+
+	err := app.ApplyApps(ctx, exp, app.Stage(app.ActionConfigure))
+	if err != nil {
+		return fmt.Errorf("applying apps to experiment: %w", err)
+	}
+
+	recordVMDefaults(c, exp.Spec)
+
+	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
+	return nil
+}
+
+// hookValidate runs the checks of hookCreate without the apps, and gives c
+// the initialized spec, as config.Check needs. For an update of a stored
+// experiment, or a rename of the one that the spec still names, it accepts the
+// base directory and the default bridge that hookUpdate accepts.
+func hookValidate(ctx context.Context, exp *types.Experiment, c *store.Config) error {
+	oldName := exp.Spec.ExperimentName()
+
+	stored, err := storedExperiment(c.Metadata.Name, oldName)
+	if err != nil {
+		return err
+	}
+
+	c.Stored = stored
+
+	if err := checkCreate(ctx, exp, c); err != nil {
+		return err
+	}
+
+	if stored != nil {
+		exp.Spec.SetBaseDir(renamedBaseDir(exp.Spec.BaseDir(), oldName, c.Metadata.Name))
+
+		if err := checkSpecBaseDir(exp.Spec.BaseDir(), c.FilesRoot, storedBaseDir(c)); err != nil {
+			return err
+		}
+	}
+
+	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
+	return nil
+}
+
+// checkCreate checks and initializes exp, a new experiment of config c. It
+// reads the stored experiments, and adds the scenario warnings to the notes of
+// ctx. It changes nothing outside exp. When c.Stored is set, exp can keep the
+// base directory and the default bridge of that experiment. If exp has another
+// name, only a rename can do so, which is a warning.
+func checkCreate(ctx context.Context, exp *types.Experiment, c *store.Config) error {
 	if err := CheckReservedName(c.Metadata.Name); err != nil {
 		return err
 	}
 
-	if err := checkSpecBaseDir(exp.Spec.BaseDir(), c.FilesRoot, ""); err != nil {
+	var (
+		stored     = storedBaseDir(c)
+		renames    = c.Stored != nil && c.Stored.Metadata.Name != c.Metadata.Name
+		renameOnly = func(err error) {
+			notes.AddWarnings(ctx, false, fmt.Errorf("%w: only a rename of experiment %s can keep it", err, c.Stored.Metadata.Name))
+		}
+	)
+
+	if err := checkSpecBaseDir(exp.Spec.BaseDir(), c.FilesRoot, stored); err != nil {
 		return err
+	}
+
+	if err := checkSpecBaseDir(exp.Spec.BaseDir(), c.FilesRoot, ""); renames && err != nil {
+		renameOnly(err)
 	}
 
 	exp.Spec.SetExperimentName(c.Metadata.Name)
@@ -149,7 +218,7 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 		return fmt.Errorf("initializing experiment: %w", err)
 	}
 
-	if err := checkSpecBaseDir(exp.Spec.BaseDir(), c.FilesRoot, ""); err != nil {
+	if err := checkSpecBaseDir(exp.Spec.BaseDir(), c.FilesRoot, stored); err != nil {
 		return err
 	}
 
@@ -185,31 +254,24 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 		}
 
 		if other.Spec.DefaultBridge() == exp.Spec.DefaultBridge() {
-			return fmt.Errorf(
+			err := fmt.Errorf(
 				"experiment %s already using default bridge %s",
 				other.Metadata.Name,
 				other.Spec.DefaultBridge(),
 			)
+
+			if !renames || other.Metadata.Name != c.Stored.Metadata.Name {
+				return err
+			}
+
+			renameOnly(err)
 		}
 	}
 
-	err = exp.Spec.VerifyScenario(ctx)
-	if err != nil {
+	if err := exp.Spec.VerifyScenario(ctx); err != nil {
 		return fmt.Errorf("verifying experiment scenario: %w", err)
 	}
 
-	if err := checkNameFree(c); err != nil {
-		return err
-	}
-
-	err = app.ApplyApps(ctx, exp, app.Stage(app.ActionConfigure))
-	if err != nil {
-		return fmt.Errorf("applying apps to experiment: %w", err)
-	}
-
-	recordVMDefaults(c, exp.Spec)
-
-	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 	return nil
 }
 
@@ -217,19 +279,39 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 // store.ErrExist, when a stored experiment has its name. The store refuses it
 // too, but only after the configure stage changed the status of the stored one.
 func checkNameFree(c *store.Config) error {
-	name := c.Metadata.Name
-	taken := &store.Config{Kind: c.Kind, Metadata: store.ConfigMetadata{Name: name}} //nolint:exhaustruct // a key
-
-	err := store.Get(taken)
-
-	switch {
-	case err == nil:
-		return fmt.Errorf("creating experiment %s: %w", name, store.ErrExist)
-	case errors.Is(err, store.ErrNotExist):
-		return nil
-	default:
-		return fmt.Errorf("getting experiment %s from store: %w: %w", name, config.ErrStoreFailed, err)
+	taken, err := storedExperiment(c.Metadata.Name)
+	if err != nil {
+		return err
 	}
+
+	if taken != nil {
+		return fmt.Errorf("creating experiment %s: %w", c.Metadata.Name, store.ErrExist)
+	}
+
+	return nil
+}
+
+// storedExperiment returns the config of the first of names that the store has
+// an experiment of, or nil when it has none. It skips an empty name.
+func storedExperiment(names ...string) (*store.Config, error) {
+	for _, name := range names {
+		if name == "" {
+			continue
+		}
+
+		c := &store.Config{Kind: "Experiment", Metadata: store.ConfigMetadata{Name: name}} //nolint:exhaustruct // a key
+
+		err := store.Get(c)
+		if err == nil {
+			return c, nil
+		}
+
+		if !errors.Is(err, store.ErrNotExist) {
+			return nil, fmt.Errorf("getting experiment %s from store: %w: %w", name, config.ErrStoreFailed, err)
+		}
+	}
+
+	return nil, nil //nolint:nilnil // no stored experiment is not an error
 }
 
 // hookReplace refuses an update that replaces the stored experiment c while it
@@ -367,7 +449,8 @@ func checkSpecBaseDir(dir, root, stored string) error {
 }
 
 // storedBaseDir is the base directory of c.Stored, the experiment as the
-// store holds it while the update hooks run, or "" when there is none.
+// store holds it while the update hooks or hookValidate run, or "" when there
+// is none.
 func storedBaseDir(c *store.Config) string {
 	if c.Stored == nil {
 		return ""

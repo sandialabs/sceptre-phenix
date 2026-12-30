@@ -408,6 +408,27 @@ func TestCreatingTopologyDropsAnotherTopologysDocument(t *testing.T) {
 	}
 }
 
+// checkRefusesLikeCreate checks that config.Check refuses topology topo with annotation value when a create refuses
+// it, and that it changes neither the config it gets nor the store. name names the value.
+func (h *hookTest) checkRefusesLikeCreate(t *testing.T, name, value string, refused bool) {
+	t.Helper()
+
+	c := h.topology("topo", value)
+
+	_, err := config.Check(config.CreateFromConfig(c))
+	if refused != errors.Is(err, types.ErrValidationFailed) || !refused && err != nil {
+		t.Errorf("config.Check(topology/topo with %s) error = %v, want refused %t", name, err, refused)
+	}
+
+	if diff := cmp.Diff(h.topology("topo", value), c); diff != "" {
+		t.Errorf("config.Check(topology/topo with %s) changed the config (-want +got):\n%s", name, diff)
+	}
+
+	if _, err := config.Get("topology/topo"); !errors.Is(err, store.ErrNotExist) {
+		t.Errorf("config.Get(topology/topo) after config.Check error = %v, want store.ErrNotExist", err)
+	}
+}
+
 // TestStoringTopologyChecksItsReference stores each kind of document reference:
 // another topology's ID is dropped, and a reference that does not decode is refused
 // (TestDecodeReferenceIsStrict has every kind of refusal).
@@ -474,6 +495,7 @@ func TestStoringTopologyChecksItsReference(t *testing.T) {
 			want:  encode(DocumentReference{Digest: own.Digest, ID: own.ID, Path: file}),
 		},
 		{name: "not json", value: "{", refused: true},
+		{name: "a digest that the schema accepts", value: `{"digest":"abc"}`, refused: true},
 		{name: "an unknown sub-key", value: `{"id":"` + own.ID + `","draftId":"draft-1"}`, refused: true},
 	} {
 		// check returns how the topology a write stored, or the write's error,
@@ -542,6 +564,8 @@ func TestStoringTopologyChecksItsReference(t *testing.T) {
 				_ = store.Delete(h.topology("topo", ""))
 			})
 		}
+
+		t.Run(test.name+"/check", func(t *testing.T) { h.checkRefusesLikeCreate(t, test.name, test.value, test.refused) })
 
 		t.Run(test.name+"/update", func(t *testing.T) {
 			if err := h.writeReference("topo", own.Reference()); err != nil {

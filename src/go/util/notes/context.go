@@ -59,6 +59,28 @@ func fields(ctx context.Context) []any {
 	return f
 }
 
+// Release forgets the errors, warnings and info notes of ctx. Call it when
+// the notes of a context made with [Context] are no longer needed, so that
+// they do not stay in memory for the life of the process.
+func Release(ctx context.Context) {
+	uuid, ok := ctx.Value(noteUUID{}).(string)
+	if !ok {
+		return
+	}
+
+	errsMutex.Lock()
+	delete(errs, uuid)
+	errsMutex.Unlock()
+
+	warningsMutex.Lock()
+	delete(warnings, uuid)
+	warningsMutex.Unlock()
+
+	infosMutex.Lock()
+	delete(infos, uuid)
+	infosMutex.Unlock()
+}
+
 // Flushes reports whether ctx logs a note added with flush set at once, as the CLI's context does; the web's keeps
 // its notes for the caller to read.
 func Flushes(ctx context.Context) bool {

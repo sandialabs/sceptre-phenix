@@ -268,3 +268,40 @@ func TestWithFields(t *testing.T) {
 		t.Errorf("the exp field of each logged note mismatch (-want +got):\n%s", diff)
 	}
 }
+
+// Release forgets the notes of a context and leaves those of another context.
+func TestRelease(t *testing.T) {
+	logs := plogtest.Capture(t)
+
+	released := notes.Context(context.Background(), false)
+	kept := notes.Context(context.Background(), false)
+
+	for _, ctx := range []context.Context{released, kept} {
+		notes.AddErrors(ctx, false, errors.New("e"))
+		notes.AddWarnings(ctx, false, errors.New("w"))
+		notes.AddInfo(ctx, false, "i")
+	}
+
+	notes.Release(released)
+	notes.Release(context.Background())
+
+	if got := notes.Warnings(released, true); len(got) != 0 {
+		t.Errorf("Warnings(released) = %v, want none", got)
+	}
+
+	if got := notes.Info(released, true); len(got) != 0 {
+		t.Errorf("Info(released) = %v, want none", got)
+	}
+
+	notes.PrettyPrint(released, true)
+
+	if got := taken(t, logs); len(got) != 0 {
+		t.Errorf("PrettyPrint(released) logged %v, want nothing", got)
+	}
+
+	notes.PrettyPrint(kept, true)
+
+	if diff := cmp.Diff([]string{"ERROR e", "WARN w", "INFO i"}, taken(t, logs)); diff != "" {
+		t.Errorf("PrettyPrint(kept) mismatch (-want +got):\n%s", diff)
+	}
+}

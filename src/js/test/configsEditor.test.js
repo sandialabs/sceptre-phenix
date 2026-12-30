@@ -8,6 +8,7 @@ import YAML from 'js-yaml';
 import ConfigsEditor from '@/components/configs/ConfigsEditor.vue';
 import axiosInstance from '@/utils/axios.js';
 import { useErrorNotification } from '@/utils/errorNotif';
+import { openNotification } from '@/utils/notify.js';
 
 const role = {
   apiVersion: 'phenix.sandia.gov/v1',
@@ -20,9 +21,21 @@ vi.mock('@/utils/axios.js', () => ({
   default: {
     get: vi.fn(() => Promise.resolve({ data: structuredClone(role) })),
     put: vi.fn(() => Promise.resolve({ data: {} })),
+    post: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }));
 vi.mock('@/utils/errorNotif', () => ({ useErrorNotification: vi.fn() }));
+vi.mock('@/utils/notify.js', () => ({ openNotification: vi.fn() }));
+
+const phenixStore = vi.hoisted(() => ({ username: 'alice', role: null }));
+vi.mock('@/store.js', () => ({ usePhenixStore: () => phenixStore }));
+
+// A role with one policy: the verbs on the configs of the names.
+function configsRole(verbs, names = ['*/*']) {
+  return {
+    policies: [{ resources: ['configs'], resourceNames: names, verbs }],
+  };
+}
 
 // Mounts the editor with the real Buefy and without the Ace editor.
 function mountEditor(props) {
@@ -93,6 +106,186 @@ describe('ConfigsEditor save', () => {
       'config Role/viewer has been edited',
       'Role/auditor',
     ]);
+  });
+});
+
+// The text of the notification that openNotification opened last.
+function notificationText() {
+  const { message } = openNotification.mock.calls.at(-1)[0];
+  return mount({ render: () => message }).text();
+}
+
+// The editor's Validate button.
+function validateButton(wrapper) {
+  return wrapper.findAll('button').find((b) => b.text() === 'Validate');
+}
+
+describe('ConfigsEditor validate', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    phenixStore.role = configsRole(['create', 'get', 'update']);
+  });
+  afterEach(() => {
+    phenixStore.role = null;
+  });
+
+  test.each(['create', 'edit'])(
+    'the %s mode has a Validate button that does not submit a form',
+    async (mode) => {
+      const wrapper = mountEditor({
+        mode,
+        editorConfig: mode === 'edit' ? structuredClone(role) : undefined,
+      });
+      await flushPromises();
+
+      const button = validateButton(wrapper);
+      expect(button?.element.tagName).toBe('BUTTON');
+      expect(button.attributes('type')).toBe('button');
+      expect(button.attributes('disabled')).toBeUndefined();
+    },
+  );
+
+  // The validation is a dry run of a create, which the server refuses
+  // without configs create on the config.
+  test.each([
+    ['create', ['get', 'update'], ['*/*'], false],
+    ['create', ['create'], ['Topology/*'], true],
+    ['edit', ['get', 'update'], ['*/*'], false],
+    ['edit', ['get', 'create'], ['Topology/*'], false],
+    ['edit', ['get', 'create'], ['Role/viewer'], true],
+  ])(
+    'in %s mode, a role with configs %j on %j has a Validate button: %s',
+    async (mode, verbs, names, shown) => {
+      phenixStore.role = configsRole(verbs, names);
+      const wrapper = mountEditor({
+        mode,
+        editorConfig: mode === 'edit' ? structuredClone(role) : undefined,
+      });
+      await flushPromises();
+
+      expect(validateButton(wrapper) !== undefined).toBe(shown);
+    },
+  );
+
+  test('a valid config shows its notes and warnings, and saves nothing', async () => {
+    axiosInstance.post.mockResolvedValueOnce({
+      data: {
+        kind: 'Role',
+        name: 'viewer',
+        action: 'update',
+        notes: ['would update role/viewer'],
+        warnings: ['host missing in app ntp not in topology'],
+      },
+    });
+    const wrapper = mountEditor({
+      mode: 'edit',
+      editorConfig: structuredClone(role),
+    });
+    await flushPromises();
+
+    await validateButton(wrapper).trigger('click');
+    await flushPromises();
+
+    expect(axiosInstance.post).toHaveBeenCalledWith(
+      'configs?dryRun=true',
+      expect.any(String),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+    expect(JSON.parse(axiosInstance.post.mock.calls[0][1])).toEqual(role);
+    expect(axiosInstance.put).not.toHaveBeenCalled();
+    expect(wrapper.emitted('is-done')).toBeUndefined();
+
+    expect(openNotification).toHaveBeenCalledTimes(1);
+    expect(openNotification.mock.calls[0][0]).toMatchObject({
+      type: 'is-warning',
+      indefinite: true,
+      ariaCloseLabel: 'Dismiss',
+    });
+    const text = notificationText();
+    expect(text).toContain('config Role/viewer is valid');
+    expect(text).toContain('would update role/viewer');
+    expect(text).toContain('1 warning:');
+    expect(text).toContain('host missing in app ntp not in topology');
+  });
+
+  test('a valid config with nothing to note shows a success notice that closes itself', async () => {
+    axiosInstance.post.mockResolvedValueOnce({
+      data: {
+        kind: 'Role',
+        name: 'viewer',
+        action: 'create',
+        notes: [],
+        warnings: [],
+      },
+    });
+    const wrapper = mountEditor({ mode: 'create' });
+    await flushPromises();
+
+    await validateButton(wrapper).trigger('click');
+    await flushPromises();
+
+    expect(openNotification.mock.calls[0][0]).toMatchObject({
+      type: 'is-success',
+      indefinite: false,
+    });
+    expect(notificationText()).toBe('config TODO/TODO is valid');
+  });
+
+  test.each([
+    [
+      'fails validation',
+      {
+        cause: 'the raw error',
+        metadata: { validation: 'metadata (line 4): bad name' },
+      },
+      'metadata (line 4): bad name',
+    ],
+    [
+      'is refused for another reason',
+      {
+        message: 'unable to create new config',
+        cause: 'topology "plant" cannot be used in an experiment',
+        code: 'invalid_request',
+      },
+      'topology "plant" cannot be used in an experiment',
+    ],
+  ])('a config that %s opens the error dialog', async (_, data, shown) => {
+    axiosInstance.post.mockRejectedValueOnce({
+      response: { status: 400, data },
+    });
+    const wrapper = mountEditor({
+      mode: 'edit',
+      editorConfig: structuredClone(role),
+    });
+    await flushPromises();
+
+    await validateButton(wrapper).trigger('click');
+    await flushPromises();
+
+    const errors = document.querySelector(
+      'textarea[aria-label="Validation errors"]',
+    );
+    expect(errors?.value).toBe(shown);
+    expect(document.querySelector('.modal-card-title')?.textContent).toBe(
+      'Validation Error',
+    );
+    expect(openNotification).not.toHaveBeenCalled();
+    expect(useErrorNotification).not.toHaveBeenCalled();
+  });
+
+  test('a check that the role may not make uses the error notification', async () => {
+    const refusal = {
+      response: { status: 403, data: { message: 'no', cause: 'forbidden' } },
+    };
+    axiosInstance.post.mockRejectedValueOnce(refusal);
+    const wrapper = mountEditor({ mode: 'create' });
+    await flushPromises();
+
+    await validateButton(wrapper).trigger('click');
+    await flushPromises();
+
+    expect(useErrorNotification).toHaveBeenCalledWith(refusal);
+    expect(openNotification).not.toHaveBeenCalled();
   });
 });
 

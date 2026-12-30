@@ -278,7 +278,30 @@ paths:
         stores every other `${NAME}` placeholder as written. An Experiment
         whose `spec.baseDir` is not a folder inside
         `<base-dir.phenix>/experiments` gets 400 (code `invalid_request`).
+        With `dryRun=true`, the server checks the config as a create does,
+        with the node checks of a Topology in addition, and stores nothing.
       operationId: postConfigs
+      parameters:
+        - name: dryRun
+          in: query
+          description: >
+            `true` runs the checks of a create (the permissions, the schema,
+            the name, and the checks that phenix runs before it stores the
+            config, such as the reserved names and the default bridge of an
+            Experiment) and answers 200 with the result. It also runs the node
+            checks of a Topology that `phenix workflow apply` runs, which a
+            create does not run, so a dry run can refuse a Topology that a
+            create stores. For a stored Experiment, it accepts the base
+            directory and the default bridge that an update accepts. It stores
+            nothing, does not run the configure stage of the apps of an
+            Experiment, and broadcasts nothing. A config that is stored
+            already is not an error: the action is then `update`.
+            The server refuses a value that is not a boolean, also an empty
+            one.
+          required: false
+          schema:
+            type: boolean
+            default: false
       requestBody:
         description: phenix config creation parameters
         required: true
@@ -308,6 +331,14 @@ paths:
                   type: string
                   format: binary
       responses:
+        "200":
+          description: >-
+            with `dryRun=true`, the config passed every check. No Location
+            and no ETag.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigCheckResult"
         "201":
           description: successful config creation
           headers:
@@ -326,8 +357,8 @@ paths:
             file, unparsable body (the parser error in metadata.validation),
             unknown kind, a schema validation failure (explained
             lines in metadata.validation, original validator text in
-            metadata.validation-raw), or a config hook or the store rejects the
-            config
+            metadata.validation-raw), a config hook or the store rejects the
+            config, or a `dryRun` value that is not a boolean
           content:
             application/json:
               schema:
@@ -15620,6 +15651,57 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Config"
+    ConfigCheckResult:
+      title: "Config Check Result"
+      description: what POST /configs?dryRun=true found for a config that passed every check
+      type: object
+      properties:
+        kind:
+          title: "Kind"
+          description: the config's kind, as the body gives it
+          example: Topology
+          type: string
+        name:
+          title: "Name"
+          description: the config's name
+          example: water-plant
+          type: string
+        action:
+          title: "Action"
+          description: >-
+            `update` when the store holds a config of the same kind and name,
+            else `create`. A create of a stored config gets 409: update it
+            with PUT.
+          example: create
+          type: string
+          enum:
+            - create
+            - update
+        notes:
+          title: "Notes"
+          description: >-
+            what storing the config would do, such as "would update
+            topology/lab" for a config that is stored already. A note is not
+            an error. Empty when there are none.
+          type: array
+          items:
+            type: string
+            example: would update topology/water-plant
+        warnings:
+          title: "Warnings"
+          description: >-
+            problems that do not stop a create, such as a host of a scenario
+            app that the topology does not have. Empty when there are none.
+          type: array
+          items:
+            type: string
+            example: host plc-1 in app scorch not in topology
+      required:
+        - kind
+        - name
+        - action
+        - notes
+        - warnings
     Config:
       title: "Config"
       description: >-

@@ -17,7 +17,12 @@ import (
 	"phenix/types"
 	"phenix/util/common"
 	"phenix/util/mm"
+	"phenix/util/notes"
+	"phenix/util/pubsub"
 )
+
+// appNTP is the name of a default app.
+const appNTP = "ntp"
 
 // hookConfig is a config of experiment name, as a config hook gets it.
 func hookConfig(name string, spec, status map[string]any) *store.Config {
@@ -190,7 +195,7 @@ func TestCreateAndUpdateHooksCheckTheBridge(t *testing.T) { //nolint:paralleltes
 		{name: "the phenix bridge another experiment uses", expName: "exp", other: defaultBridgeName, want: defaultBridgeName},
 	}
 
-	for _, stage := range []string{"create", "update"} {
+	for _, stage := range []string{"create", config.StageValidate, "update"} {
 		for _, tc := range tests {
 			t.Run(stage+"/"+tc.name, func(t *testing.T) {
 				storetest.Use(t)
@@ -291,7 +296,7 @@ func TestBridgeCheckSkipsAConfigThatDoesNotDecode(t *testing.T) { //nolint:paral
 		{name: "no other experiment"},
 	}
 
-	for _, stage := range []string{"create", "update"} {
+	for _, stage := range []string{"create", config.StageValidate, "update"} {
 		for _, tc := range tests {
 			t.Run(stage+"/"+tc.name, func(t *testing.T) {
 				storetest.Use(t)
@@ -329,12 +334,13 @@ func TestBridgeCheckSkipsAConfigThatDoesNotDecode(t *testing.T) { //nolint:paral
 func TestBridgeCheckRefusesWhenTheStoreCannotList(t *testing.T) { //nolint:paralleltest // replaces package globals
 	errList := errors.New("list failed")
 
-	for _, stage := range []string{"create", "update"} {
+	for _, stage := range []string{"create", config.StageValidate, "update"} {
 		t.Run(stage, func(t *testing.T) {
 			st := store.NewMockStore(gomock.NewController(t))
 			storetest.Use(t, st)
 			useBridgeSettings(t, common.BridgeModeManual, false)
 
+			st.EXPECT().Get(gomock.Any()).Return(store.ErrNotExist).AnyTimes()
 			st.EXPECT().List("Experiment").Return(nil, errList)
 
 			c := hookConfig("exp", map[string]any{
@@ -497,22 +503,116 @@ func TestDeleteHookDeletesTheExperimentFiles(t *testing.T) { //nolint:parallelte
 	}
 }
 
-// The create hook refuses the reserved experiment names in any letter case, as
-// Create does: start and trigger take all for every experiment, minimega and
-// __phenix__ are minimega namespaces, and . and .. name folders.
+// The create and validate hooks refuse the reserved experiment names in any
+// letter case, as Create does: start and trigger take all for every
+// experiment, minimega and __phenix__ are minimega namespaces, and . and ..
+// name folders.
 func TestCreateHookRefusesTheReservedName(t *testing.T) { //nolint:paralleltest // replaces the package store
 	storetest.Use(t)
 
-	for _, name := range []string{"all", "ALL", "All", "minimega", "MiniMega", "__phenix__", "__PHENIX__", ".", ".."} {
-		c := hookConfig(name, map[string]any{"experimentName": name, "baseDir": t.TempDir()}, nil)
+	for _, stage := range []string{"create", config.StageValidate} {
+		for _, name := range []string{"all", "ALL", "All", "minimega", "MiniMega", "__phenix__", "__PHENIX__", ".", ".."} {
+			c := hookConfig(name, map[string]any{"experimentName": name, "baseDir": t.TempDir()}, nil)
 
-		if err := experimentConfigHook(t.Context(), "create", c); !errors.Is(err, ErrReservedName) {
-			t.Errorf("experimentConfigHook(create, %s) error = %v, want %v", name, err, ErrReservedName)
+			if err := experimentConfigHook(t.Context(), stage, c); !errors.Is(err, ErrReservedName) {
+				t.Errorf("experimentConfigHook(%s, %s) error = %v, want %v", stage, name, err, ErrReservedName)
+			}
+		}
+
+		c := hookConfig("allowed", map[string]any{"experimentName": "allowed", "baseDir": t.TempDir()}, nil)
+		if err := experimentConfigHook(t.Context(), stage, c); err != nil {
+			t.Errorf("experimentConfigHook(%s, allowed) error = %v, want nil", stage, err)
+		}
+	}
+}
+
+// The validate hook checks and initializes an experiment as the create hook
+// does, and keeps the scenario warnings in the notes of its context. Unlike
+// the create hook, it runs no app and records no VM defaults.
+func TestValidateHookRunsNoApp(t *testing.T) { //nolint:paralleltest // replaces the package store
+	// A scenario that names a default app, which the create hook runs only
+	// once, as a default app.
+	spec := func(t *testing.T) map[string]any {
+		t.Helper()
+
+		return map[string]any{
+			"baseDir":  t.TempDir(),
+			"topology": map[string]any{"nodes": []any{launchNode("vm1", "a.qc2", nil)}},
+			"scenario": map[string]any{"apps": []any{
+				map[string]any{"name": appNTP, "hosts": []any{map[string]any{"hostname": "missing"}}},
+			}},
 		}
 	}
 
-	c := hookConfig("allowed", map[string]any{"experimentName": "allowed", "baseDir": t.TempDir()}, nil)
-	if err := experimentConfigHook(t.Context(), "create", c); err != nil {
-		t.Errorf("experimentConfigHook(create, allowed) error = %v, want nil", err)
+	tests := []struct {
+		stage                 string
+		wantApps, wantDefault bool
+	}{
+		{stage: config.StageValidate},
+		{stage: "create", wantApps: true, wantDefault: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.stage, func(t *testing.T) {
+			storetest.Use(t)
+			useBridgeSettings(t, common.BridgeModeManual, false)
+
+			ch := pubsub.Subscribe("trigger-app")
+
+			var (
+				apps       int
+				stop, done = make(chan struct{}), make(chan struct{})
+			)
+
+			go func() {
+				defer close(done)
+
+				for {
+					select {
+					case <-stop:
+						return
+					case <-ch:
+						apps++
+					}
+				}
+			}()
+
+			c := hookConfig("exp", spec(t), map[string]any{})
+			ctx := notes.Context(t.Context(), false)
+
+			err := experimentConfigHook(ctx, tc.stage, c)
+
+			pubsub.Unsubscribe("trigger-app", ch)
+			close(stop)
+			<-done
+
+			if err != nil {
+				t.Fatalf("experimentConfigHook(%s) error = %v", tc.stage, err)
+			}
+
+			if ran := apps > 0; ran != tc.wantApps {
+				t.Errorf("experimentConfigHook(%s) ran apps = %t (%d app events), want %t", tc.stage, ran, apps, tc.wantApps)
+			}
+
+			if _, ok := c.Metadata.Annotations[VMDefaultsAnnotation]; ok != tc.wantDefault {
+				t.Errorf("experimentConfigHook(%s) recorded VM defaults = %t, want %t", tc.stage, ok, tc.wantDefault)
+			}
+
+			if got := decodeHooked(t, c); got.Name != "exp" || got.Bridge != defaultBridgeName {
+				t.Errorf("experimentConfigHook(%s) spec = %+v, want the name exp and the bridge %s", tc.stage, got, defaultBridgeName)
+			}
+
+			got := notes.Warnings(ctx, true)
+
+			warnings := make([]string, 0, len(got))
+			for _, w := range got {
+				warnings = append(warnings, w.Error())
+			}
+
+			want := []string{"host missing in app " + appNTP + " not in topology"}
+			if diff := cmp.Diff(want, warnings); diff != "" {
+				t.Errorf("experimentConfigHook(%s) warnings mismatch (-want +got):\n%s", tc.stage, diff)
+			}
+		})
 	}
 }
