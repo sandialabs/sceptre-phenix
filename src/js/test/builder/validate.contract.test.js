@@ -2712,6 +2712,24 @@ describe('the warning corpus shared with the server', () => {
       );
     });
   });
+
+  // The vrouter app does not read VLAN mgmt, so the label needs no warning.
+  test('an ntp-server device off VLAN mgmt gets no warning about its label', () => {
+    const doc = read(corpus.document);
+    const deviceSpec = (hostname) =>
+      doc.nodes.find((node) => node.device?.hostname === hostname).device.spec;
+
+    deviceSpec('router').type = 'Router';
+    deviceSpec('router').hardware.os_type = 'vyatta';
+    deviceSpec('host-a').labels = { 'ntp-server': 'eth0' };
+
+    expect(() => parseDocument(doc)).not.toThrow();
+    expect(
+      validateDocument(doc).filter(
+        (issue) => issue.field === 'spec.labels.ntp-server',
+      ),
+    ).toEqual([]);
+  });
 });
 
 // Each quoted dotted name in validate.js and decode.js is a registry code

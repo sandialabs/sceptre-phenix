@@ -230,7 +230,6 @@ function truncated(text) {
   return `${kept}...`;
 }
 
-// A value as a message quotes it, cut when long.
 function quoted(value) {
   return goQuoted(truncated(String(value)));
 }
@@ -369,7 +368,7 @@ export function validateIcons(icons, path = 'icons') {
     return issues;
   }
 
-  // The server refuses any other value when it decodes the document.
+  // The server's decoder rejects any other value.
   if (!isPlainObject(icons)) {
     issue(
       issues,
@@ -649,7 +648,7 @@ function validateTemplates(doc, issues) {
     return;
   }
 
-  // The server refuses any other value when it decodes the document.
+  // The server's decoder rejects any other value.
   if (!Array.isArray(doc.templates)) {
     issue(
       issues,
@@ -795,7 +794,7 @@ function validateNotes(notes, issues) {
     return;
   }
 
-  // The server refuses any other value when it decodes the document.
+  // The server's decoder rejects any other value.
   if (!Array.isArray(notes)) {
     issue(
       issues,
@@ -2152,7 +2151,6 @@ function layerSetNameIssues(name, path, issues, required) {
   }
 }
 
-// Joins the path of a part to the path of what holds it, '' for the root.
 function joinPath(path, key) {
   return path ? `${path}.${key}` : key;
 }
@@ -2271,8 +2269,8 @@ export function layerSetIssues(set, path = '') {
   return issues;
 }
 
-// The layers the document defines and the options of the layer set they
-// came from (validateLayers in validate.go).
+// The document's layers and its layer set options (validateLayers in
+// validate.go).
 function validateLayers(doc, issues) {
   layerListIssues(doc.layers, 'layers', issues);
   validateLayerSetOptions(doc, issues);
@@ -2321,7 +2319,7 @@ function validateSource(doc, issues) {
 // The names of included topologies the source lists at path
 // (validateIncludes in validate.go): none blank, none with whitespace.
 function validateIncludes(includes, path, issues) {
-  // The server refuses any other value when it decodes the document.
+  // The server's decoder rejects any other value.
   if (includes != null && !Array.isArray(includes)) {
     issue(
       issues,
@@ -2385,7 +2383,7 @@ function validateAnnotations(annotations, issues) {
     return;
   }
 
-  // The server refuses any other value when it decodes the document.
+  // The server's decoder rejects any other value.
   if (typeof annotations !== 'object' || Array.isArray(annotations)) {
     issue(
       issues,
@@ -2587,8 +2585,6 @@ function hostnameFinding(hostname, spec) {
   return null;
 }
 
-// The keys of a spec interface that name a firewall ruleset, with the
-// traffic each applies to.
 const RULESET_KEYS = [
   { key: 'ruleset_in', direction: 'inbound' },
   { key: 'ruleset_out', direction: 'outbound' },
@@ -2858,9 +2854,9 @@ function ntpFieldWarning(doc, spec, self) {
     : null;
 }
 
-// Whether a spec interface names a VLAN, as the server decides it (hasVLAN
-// in types/builder/topology.go). The schema checks a VLAN that is not a
-// string.
+// Whether a spec interface names a VLAN, as the server decides it
+// (specInterfaceVLAN in types/builder/topology.go). A VLAN that is not a
+// string counts as named: the schema reports it.
 function hasVLAN(iface) {
   const vlan = iface?.vlan;
 
@@ -3217,7 +3213,6 @@ function publishedVLANs(node, interfaces, connected) {
   return vlans;
 }
 
-// An interface's VLAN as typed, without the white space around it.
 function typedVLAN(iface) {
   return typeof iface?.vlan === 'string' ? trimSpace(iface.vlan) : '';
 }
@@ -3435,7 +3430,6 @@ function textOf(value) {
   return typeof value === 'string' ? value : '';
 }
 
-// The object at a key of a spec object, or an empty one.
 function objectAt(value, key) {
   return isPlainObject(value) && isPlainObject(value[key]) ? value[key] : {};
 }
@@ -3681,7 +3675,6 @@ function ospfFindings(spec, hostname, at) {
   return minirouterOSPF(network, interfaces, labels, hostname, at);
 }
 
-// The OSPF warnings of a minirouter (see ospfFindings).
 function minirouterOSPF(network, interfaces, labels, hostname, at) {
   const indexes = interfaces.flatMap((iface, index) =>
     isPlainObject(iface) && goEqualFold(textOf(iface.proto), 'ospf')
@@ -3991,7 +3984,7 @@ function drivesFindings(spec, hostname, at) {
 }
 
 /** The ntp-server label checks (ntpIssues). An invalid label blocks publishing. */
-function ntpFindings(doc, connections) {
+function ntpFindings(doc) {
   const nodes = doc.nodes || [];
   const servers = nodes.flatMap((node, index) => {
     const labels = objectAt(node?.device?.spec, 'labels');
@@ -4035,28 +4028,6 @@ function ntpFindings(doc, connections) {
       finding(first, 'device.ntp-server.invalid', problem.issue, {
         blocksPublish: true,
       }),
-    );
-  }
-
-  const vyattaRouter = nodes.some(
-    (node) =>
-      node?.kind === 'device' &&
-      !node.device?.includedFrom &&
-      node.device?.spec?.external == null &&
-      VYATTA_OS_TYPES.includes(routerOS(node.device?.spec)),
-  );
-  const interfaces = specInterfaces(first.node);
-  const onMgmt = publishedVLANs(first.node, interfaces, connections).some(
-    (vlan) => goEqualFold(textOf(vlan), 'mgmt'),
-  );
-
-  if (vyattaRouter && !onMgmt) {
-    findings.push(
-      finding(
-        first,
-        'device.ntp-server.no-mgmt',
-        `routers take their NTP server address from an interface of ${goQuoted(hostname)} on VLAN mgmt, but the device has none, so the routers get no NTP server unless an ntp app of the scenario names one. Connect an interface of ${goQuoted(hostname)} to a network named mgmt`,
-      ),
     );
   }
 
@@ -4175,7 +4146,7 @@ function collectWarnings(doc, issues, context) {
   // warning too (see deviceFieldWarnings).
   const connections = connectionNetworks(doc);
 
-  ntpFindings(doc, connections).forEach((finding) => {
+  ntpFindings(doc).forEach((finding) => {
     issue(issues, finding.code, finding.path, finding.issue, 'warning', {
       field: finding.field,
       ...(finding.blocksPublish ? { blocksPublish: true } : {}),

@@ -157,8 +157,7 @@ func TestDesignWarningsOverlappingSubnets(t *testing.T) {
 	tests := []struct {
 		name    string
 		subnets []string
-		// want is, for each network that overlaps another, by name, the name
-		// of the network its warning names.
+		// want maps each overlapping network to the network that its warning names.
 		want map[string]string
 	}{
 		{
@@ -262,7 +261,6 @@ func TestDesignWarningsLeaveIncludedDevices(t *testing.T) {
 	}
 }
 
-// Publishing lists the design warnings with its own.
 func TestPublishTopologyListsDesignWarnings(t *testing.T) {
 	doc := loadDocumentFixture(t, "document.json")
 	doc.Networks[0].Subnet = "10.0.0.0/24"
@@ -477,8 +475,6 @@ func TestDesignWarningsOfBrokenNodes(t *testing.T) {
 	doc := loadDocumentFixture(t, "document.json")
 	router := nodeByHostname(t, doc, "router")
 	router.Device.Spec["type"] = "Router"
-	router.Device.Spec["hardware"].(map[string]any)["os_type"] = "vyatta"
-	router.Device.Spec["labels"] = map[string]any{"ntp-server": "eth0"}
 
 	want := doc.DesignWarnings()
 	if len(want) == 0 {
@@ -599,77 +595,17 @@ func TestDesignWarningsOSPFSkipInterfacesWithoutAddress(t *testing.T) {
 	}
 }
 
-// The ntp-server device publishes an interface on the VLAN of its connection to a switch. A
-// connection that does not join it to a switch is ignored, and the interface keeps its spec VLAN.
-func TestDesignWarningsNTPServerReadsPublishedVLANs(t *testing.T) {
-	connection := func(target, handle string) builder.Edge {
-		return builder.Edge{
-			ID: "c5e3f1a2-6b4d-5c8e-9f0a-1b2c3d4e5f60", SourceNodeID: idDevRouter, SourceHandleID: idHRouterEth1,
-			TargetNodeID: target, TargetHandleID: handle, NetworkID: idNetExp,
+// The vrouter app does not read VLAN mgmt, so an ntp-server device off it gets no warning.
+func TestDesignWarningsNTPServerOffMgmt(t *testing.T) {
+	doc := loadDocumentFixture(t, "document.json")
+	router := nodeByHostname(t, doc, "router")
+	router.Device.Spec["type"] = "Router"
+	router.Device.Spec["hardware"].(map[string]any)["os_type"] = "vyatta"
+	nodeByHostname(t, doc, "host-a").Device.Spec["labels"] = map[string]any{"ntp-server": "eth0"}
+
+	for _, warning := range doc.DesignWarnings() {
+		if warning.Field == "spec.labels.ntp-server" {
+			t.Errorf("DesignWarnings() has %+v, want no warning about the ntp-server label", warning)
 		}
-	}
-
-	for name, test := range map[string]struct {
-		edit func(doc *builder.Document, ifaces []any) []any
-		want []string
-	}{
-		"an unconnected interface": {
-			edit: func(_ *builder.Document, ifaces []any) []any { return ifaces },
-			want: []string{},
-		},
-		"a connection to a node that is not there": {
-			edit: func(doc *builder.Document, ifaces []any) []any {
-				doc.Edges = append(doc.Edges, connection("missing", ""))
-
-				return ifaces
-			},
-			want: []string{},
-		},
-		"a connection to another device": {
-			edit: func(doc *builder.Document, ifaces []any) []any {
-				doc.Edges = append(doc.Edges, connection(idDevHost, idHHostEth0))
-
-				return ifaces
-			},
-			want: []string{},
-		},
-		"a connection to a switch": {
-			edit: func(doc *builder.Document, ifaces []any) []any {
-				doc.Edges = append(doc.Edges, connection(idSwExp, ""))
-
-				return ifaces
-			},
-			want: []string{"spec.labels.ntp-server"},
-		},
-		"a connection of an interface that the spec lacks": {
-			edit: func(doc *builder.Document, ifaces []any) []any {
-				doc.Edges = append(doc.Edges, connection(idSwExp, ""))
-
-				return ifaces[:1]
-			},
-			want: []string{"spec.labels.ntp-server"},
-		},
-		"an interface that is not an object": {
-			edit: func(_ *builder.Document, ifaces []any) []any { return []any{"mgmt", ifaces[0]} },
-			want: []string{"spec.labels.ntp-server"},
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			doc := loadDocumentFixture(t, "document.json")
-			router := nodeByHostname(t, doc, "router")
-			router.Device.Spec["type"] = "Router"
-			router.Device.Spec["hardware"].(map[string]any)["os_type"] = "vyatta"
-			router.Device.Spec["labels"] = map[string]any{"ntp-server": "eth0"}
-
-			network, _ := router.Device.Spec["network"].(map[string]any)
-			ifaces, _ := network["interfaces"].([]any)
-			ifaces[1].(map[string]any)["vlan"] = "mgmt"
-			network["interfaces"] = test.edit(doc, ifaces)
-
-			got := warningFields(doc, builder.CodeDeviceNTPServerNoMgmt)
-			if diff := cmp.Diff(test.want, got); diff != "" {
-				t.Errorf("DesignWarnings() %s fields mismatch (-want +got):\n%s", builder.CodeDeviceNTPServerNoMgmt, diff)
-			}
-		})
 	}
 }

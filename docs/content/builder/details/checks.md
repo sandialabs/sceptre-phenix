@@ -49,7 +49,6 @@ or the experiment from starting also
 | `device.ospf.unused` | The minirouter has `network.ospf`, but no `ospf` interface. |
 | `device.ntp-server.invalid` | The experiment doesn't start. |
 | `device.ntp-server.ignored` | phēnix uses only the first device with the `ntp-server` label, in the order of the diagram. |
-| `device.ntp-server.no-mgmt` | The Vyatta and VyOS routers get no NTP server, unless an `ntp` app of the scenario names one. VLAN `mgmt` matches in any case. |
 | `device.enable-ssh.invalid` | phēnix doesn't enable SSH. Only Vyatta and VyOS routers read this annotation. |
 | `device.autotunnel.invalid` | phēnix skips each bad entry, and opens no tunnel for a value that isn't a list of texts. Ports are 1 to 65535, and a `dport` of `VNC`, in any case, permits an empty host. |
 | `device.default-apps.invalid` | phēnix runs its default apps. The text `"false"` isn't `false`. |
