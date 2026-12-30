@@ -291,15 +291,14 @@ There are two ways to configure the NTP app:
 * By setting `defaultSource` in the `ntp` app metadata in [Scenario](configuration.md#scenario). This method requires all VMs to be configured as NTP clients be listed in the `hosts` attribute.
 
 If any node has the `ntp-server` label, phēnix uses the label method and ignores
-the `ntp` app metadata, except for a labeled router (see below).
+the `ntp` app metadata, except for a labeled router.
 
 For a Vyatta or VyOS router, the [`vrouter` app](#vrouter-app) also writes the
 NTP server into the router configuration. With the label method, it uses the
-address of the interface that the label names. If that interface does not exist
-or has no IP address, the experiment does not start. When the labeled node is
-itself a router, and `hosts` lists it with `client: ntp`, it uses its source from
-the app metadata. With app metadata, a router listed in `hosts` must set
-`client: ntp`; another value causes an error.
+address of the interface that the label names. The experiment cannot start
+without that address. A labeled router with `client: ntp` in `hosts` uses its
+source from the app metadata. With app metadata, a router in `hosts` needs
+`client: ntp`.
 
 #### NTP Scenario Options
 

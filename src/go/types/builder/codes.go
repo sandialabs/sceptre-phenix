@@ -9,7 +9,6 @@ import (
 // (saving a document, publishing it, a request), a warning does not.
 type Severity string
 
-// The severities an [Issue] has.
 const (
 	SeverityError   Severity = "error"
 	SeverityWarning Severity = "warning"
@@ -22,8 +21,8 @@ const (
 // table are made from it.
 type Code string
 
-// CodeInfo describes a [Code]: the severity an issue with it has by
-// default, and the rule it names, in one sentence.
+// CodeInfo describes a [Code]: its default severity, and its rule in one
+// sentence.
 type CodeInfo struct {
 	Code        Code     `json:"code"`
 	Severity    Severity `json:"severity"`

@@ -2713,7 +2713,7 @@ describe('the warning corpus shared with the server', () => {
     });
   });
 
-  // Guards against the false warning that routers get no NTP server from a device off VLAN mgmt.
+  // The vrouter app does not read VLAN mgmt, so the label needs no warning.
   test('an ntp-server device off VLAN mgmt gets no warning about its label', () => {
     const doc = read(corpus.document);
     const deviceSpec = (hostname) =>

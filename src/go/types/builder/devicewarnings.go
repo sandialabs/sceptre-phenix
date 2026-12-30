@@ -81,7 +81,6 @@ func defaultAppsOn(spec map[string]any) bool {
 	return !ok || enabled
 }
 
-// doNotBoot reports whether a node's general.do_not_boot is true.
 func doNotBoot(spec map[string]any) bool {
 	return specMap(spec, specGeneral)["do_not_boot"] == true
 }
@@ -282,7 +281,6 @@ func injectionsWarning(node *Node, index int) (Issue, bool) {
 	)), true
 }
 
-// isZero reports whether a spec value is the number 0.
 func isZero(value any) bool {
 	switch number := value.(type) {
 	case int:

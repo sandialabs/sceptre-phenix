@@ -157,8 +157,7 @@ func TestDesignWarningsOverlappingSubnets(t *testing.T) {
 	tests := []struct {
 		name    string
 		subnets []string
-		// want is, for each network that overlaps another, by name, the name
-		// of the network its warning names.
+		// want maps each overlapping network to the network that its warning names.
 		want map[string]string
 	}{
 		{
@@ -262,7 +261,6 @@ func TestDesignWarningsLeaveIncludedDevices(t *testing.T) {
 	}
 }
 
-// Publishing lists the design warnings with its own.
 func TestPublishTopologyListsDesignWarnings(t *testing.T) {
 	doc := loadDocumentFixture(t, "document.json")
 	doc.Networks[0].Subnet = "10.0.0.0/24"
@@ -597,7 +595,7 @@ func TestDesignWarningsOSPFSkipInterfacesWithoutAddress(t *testing.T) {
 	}
 }
 
-// Guards against the false warning that routers get no NTP server from a device off VLAN mgmt.
+// The vrouter app does not read VLAN mgmt, so an ntp-server device off it gets no warning.
 func TestDesignWarningsNTPServerOffMgmt(t *testing.T) {
 	doc := loadDocumentFixture(t, "document.json")
 	router := nodeByHostname(t, doc, "router")

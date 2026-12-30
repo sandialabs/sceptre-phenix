@@ -234,8 +234,7 @@ func (c *DHCPConfig) resolveAddrs(topo ifaces.TopologySpec) error {
 	return nil
 }
 
-// resolveAddrs replaces the hostname|iface values of the listen address, the
-// clients and the trap targets (see topologyAddress).
+// resolveAddrs resolves the hostname|iface values in c (see topologyAddress).
 func (c *SNMPConfig) resolveAddrs(topo ifaces.TopologySpec) error {
 	addrs := []*string{&c.ListenAddr}
 
@@ -254,8 +253,7 @@ func (c *SNMPConfig) resolveAddrs(topo ifaces.TopologySpec) error {
 	return resolveAddrs(topo, addrs...)
 }
 
-// resolveAddrs replaces the hostname|iface values of the source address, the
-// destination address and the translation address (see topologyAddress).
+// resolveAddrs resolves the hostname|iface values in r (see topologyAddress).
 func (r *NATRule) resolveAddrs(topo ifaces.TopologySpec) error {
 	addr, port := r.splitTranslation()
 	translation := addr
@@ -489,8 +487,8 @@ func (v *Vrouter) PreStart(ctx context.Context, exp *types.Experiment) error {
 
 		routerNTPAddr := ntpAddr
 
-		// With a labeled server, only the server itself reads the ntp app metadata,
-		// and it keeps ntpAddr when the metadata has no valid source for it.
+		// With a label, only the labeled router reads the ntp app metadata. It keeps
+		// ntpAddr, its own address, when the metadata gives it no source.
 		if len(ntpServers) == 0 || node == ntpServers[0] {
 			source, err := configureNTP(exp, node.General().Hostname())
 

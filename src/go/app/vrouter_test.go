@@ -19,9 +19,8 @@ import (
 	v2 "phenix/types/version/v2"
 )
 
-// TestVyattaTemplateHostnameVerbatim verifies that vyatta.tmpl sets the router's
-// system host-name to the topology hostname exactly as written, so the guest
-// hostname matches the minimega VM name used by cc filters and tag matching.
+// vyatta.tmpl must write the topology hostname as it is: cc filters and tag
+// matching compare the guest hostname with the minimega VM name.
 func TestVyattaTemplateHostnameVerbatim(t *testing.T) {
 	const hostname = "Branch-Router-01"
 
@@ -57,8 +56,7 @@ func TestVyattaTemplateHostnameVerbatim(t *testing.T) {
 	}
 }
 
-// TestVrouterPreStartNTPServerLabel verifies that routers use the address of
-// the interface that the ntp-server label names, as the ntp app does.
+// Routers use the interface that the ntp-server label names, as the ntp app does.
 func TestVrouterPreStartNTPServerLabel(t *testing.T) {
 	ntpApp := &v2.ScenarioApp{
 		NameF:     "ntp",
