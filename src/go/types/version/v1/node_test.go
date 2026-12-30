@@ -780,7 +780,7 @@ func TestNodeFirecrackerCorpus(t *testing.T) {
 				t.Fatalf("validate() = %v, want an error wrapping ErrFirecrackerNode", err)
 			}
 
-			_, reason, _ := strings.Cut(tt.Issues[0].Message, "minimega refuses ")
+			_, reason, _ := strings.Cut(tt.Issues[0].Message, " is a firecracker VM")
 			_, reason, _ = strings.Cut(reason, ": ")
 
 			if !strings.HasSuffix(err.Error(), ": "+reason) {
