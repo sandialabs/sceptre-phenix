@@ -28,13 +28,17 @@ async function openDiagram(doc, prepare) {
 describe('the Inspector’s topology Sound Device', () => {
   test('chosen with the pointer applies at once, and Not set deletes the key', async () => {
     const { doc } = sampleDocument();
-    const { store, select } = await openDiagram(doc);
+    const { wrapper, store, select } = await openDiagram(doc);
     const steps = store.history.entries.length;
 
     // A document without the key shows Not set, the choice of no device.
     const { options, selectedIndex } = select().element;
     expect(options[selectedIndex].text).toBe('Not set');
+    const help = select().attributes('aria-describedby');
+    expect(wrapper.find(`#${help}`).exists()).toBe(true);
 
+    // A key that changes nothing does not hold the choice of the pointer.
+    await select().trigger('keydown', { key: 'ArrowUp' });
     await select().trigger('pointerdown');
     await select().setValue('ac97');
     expect(store.doc.sound).toBe('ac97');

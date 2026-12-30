@@ -45,10 +45,11 @@ part of the suite:
 | Read-only, auth, and multi-user (Builder)      | `disabled` | authentication on             | `builder-multi-user.spec.js`, in Chromium                      |
 
 The workflow runs only for a change that can affect the browser: `src/js/`
-outside its unit tests in `src/js/test/`, `src/go/web/`, `src/go/api/`,
-`src/go/store/`, `src/go/cmd/`, `src/go/types/builder/`,
-`src/go/types/version/`, the Go module files (`src/go/go.mod`, `go.sum`),
-the `Makefile`, `docker/`, `scripts/api-docs.sh`,
+outside its unit tests in `src/js/test/` (but with
+`src/js/test/helpers/vncSoundFixture.json`, which the VNC specs load),
+`src/go/web/`, `src/go/api/`, `src/go/store/`, `src/go/cmd/`,
+`src/go/types/builder/`, `src/go/types/version/`, the Go module files
+(`src/go/go.mod`, `go.sum`), the `Makefile`, `docker/`, `scripts/api-docs.sh`,
 `scripts/ci-start-phenix-ui.sh`, `scripts/ci-rebase-only.sh` or the workflow
 itself (its path filters).
 

@@ -380,6 +380,15 @@ func TestMinimegaScriptSound(t *testing.T) {
 			vmType: "kvm", experiment: v1.SoundOff, advanced: map[string]string{"sound": "ac97", "vga": "virtio"},
 			want: []string{"vm config vga virtio"},
 		},
+		"advanced none": {
+			vmType: "kvm", topology: v1.SoundHDA, advanced: map[string]string{"sound": "none", "vga": "virtio", "machine": "q35"},
+			want: []string{"vm config machine q35", "vm config vga virtio"},
+		},
+		"advanced and hardware none, experiment on": {
+			vmType: "kvm", experiment: v1.SoundOn, hardware: v1.SoundNone,
+			advanced: map[string]string{"sound": "none", "vga": "virtio"},
+			want:     []string{"vm config vga virtio"},
+		},
 	}
 
 	for name, tc := range tests {

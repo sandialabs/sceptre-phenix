@@ -1270,6 +1270,7 @@ describe('the sound of a VM', () => {
 
     const slider = panel(wrapper).find('label');
     expect(textOf(slider)).toBe('Volume · 60%');
+    expect(slider.find('input').element.value).toBe('60');
     await slider.find('input').setValue('25');
     expect(textOf(slider)).toBe('Volume · 25%');
     expect(levels()).toEqual([0.25, 0.25]);

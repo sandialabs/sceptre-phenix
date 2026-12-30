@@ -545,11 +545,11 @@ the VM. Click `Take control` to send keys and pointer events to the VM, and
 !!! note
 
     QEMU allows 32 shared clients for each VM. Every console, live tile,
-    details window, minimega recording and paste playback counts, and the
-    [sound](#sound) of a VM counts one time for all its listeners. Thus a
-    browser tab never opens two connections to one VM. While the details window
-    or a console pane of a VM is open, the tile of that VM in the same tab
-    disconnects and shows its last screen.
+    details window, minimega recording and paste playback counts. Thus a
+    browser tab never opens two screen connections to one VM. While the details
+    window or a console pane of a VM is open, the tile of that VM in the same
+    tab disconnects and shows its last screen. The [sound](#sound) of a VM
+    counts as one more shared client, for all its listeners together.
 
 #### VM Settings for VNC
 

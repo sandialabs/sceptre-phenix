@@ -403,7 +403,7 @@ describe('strict decoding', () => {
     }
   });
 
-  test('reads null templates, icons and sound as none, and keeps empty ones', () => {
+  test('reads null templates, icons and sound as none, and keeps empty templates and icons', () => {
     const { doc } = sampleDocument();
     const none = parseDocument({
       ...doc,

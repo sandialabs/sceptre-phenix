@@ -36,7 +36,7 @@ func ValidateSound(hardware, advanced string) error {
 // VMSound returns the value that `vm config sound` gets for the node, or "" for no line. The first rule that applies
 // decides:
 //  1. No line for a VM that is not a KVM VM, nor for any VM when the experiment sets off.
-//  2. The advanced sound of the node, as it is.
+//  2. The advanced sound of the node, as it is, and no line for none.
 //  3. The hardware sound of the node: hda or ac97, and no line for none.
 //  4. The sound of the topology: hda or ac97.
 //  5. hda when the experiment sets on.
@@ -46,6 +46,10 @@ func (e ExperimentSpec) VMSound(node ifaces.NodeSpec) string {
 	}
 
 	if advanced := node.Advanced()["sound"]; advanced != "" {
+		if advanced == SoundNone {
+			return ""
+		}
+
 		return advanced
 	}
 

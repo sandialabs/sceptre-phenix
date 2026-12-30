@@ -31,6 +31,8 @@ func TestStartSound(t *testing.T) { //nolint:paralleltest // replaces package gl
 		answer     []*minicli.Response // to the probe, nil for an empty success
 		topology   string
 		nodes      []string // the hardware.sound of each node, nil for one node that sets none
+		advanced   string   // the sound in the advanced settings of the last node
+		doNotBoot  bool     // the last node has do_not_boot
 		experiment string
 		dryrun     bool
 		script     []string // the sound lines of the script
@@ -48,6 +50,12 @@ func TestStartSound(t *testing.T) { //nolint:paralleltest // replaces package gl
 			answer: old, topology: "hda", experiment: "off",
 		},
 		"old minimega, no VM asks": {answer: old},
+		"old minimega, advanced none": {
+			answer: old, topology: "hda", advanced: "none",
+		},
+		"old minimega, only a node that does not boot asks": {
+			answer: old, nodes: []string{"none", "hda"}, doNotBoot: true,
+		},
 		"old minimega, dry run": {
 			answer: old, topology: "hda", dryrun: true, script: []string{"vm config sound hda"},
 		},
@@ -60,6 +68,16 @@ func TestStartSound(t *testing.T) { //nolint:paralleltest // replaces package gl
 			nodes := []any{launchNode("a", launchImage(t), nil)}
 			if tc.nodes != nil {
 				nodes = soundNodes(t, tc.nodes)
+			}
+
+			last := nodes[len(nodes)-1].(map[string]any) //nolint:forcetypeassert // launchNode's node
+
+			if tc.advanced != "" {
+				last["advanced"] = map[string]any{"sound": tc.advanced}
+			}
+
+			if tc.doNotBoot {
+				last["general"].(map[string]any)["do_not_boot"] = true //nolint:forcetypeassert // launchNode's general
 			}
 
 			topology := map[string]any{"nodes": nodes}

@@ -205,11 +205,20 @@ func TestManagerGrace(t *testing.T) {
 
 		vm := vncaudiotest.Start(t)
 		m := newTestManager(testGrace)
+		target := targetOf(vm.Endpoint())
 
-		first, second := listen(t, m, targetOf(vm.Endpoint())), listen(t, m, targetOf(vm.Endpoint()))
+		first, second := listen(t, m, target), listen(t, m, target)
 		client := vm.Next(t)
 
 		first.Close()
+
+		m.mu.Lock()
+
+		if c := m.captures[target]; c == nil || c.idle != nil {
+			t.Error("the grace started with a listener left, want it to start when the last one leaves")
+		}
+
+		m.mu.Unlock()
 
 		left := time.Now()
 
@@ -228,6 +237,60 @@ func TestManagerGrace(t *testing.T) {
 			t.Errorf("message of the new capture has the sample %d, want 3", got)
 		}
 	})
+}
+
+// A listener that comes after the grace, but before the old capture has ended, gets a new capture, and the end of the
+// old one does not remove the new one.
+func TestManagerListenBeforeOldCaptureEnds(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	vm := vncaudiotest.Start(t)
+	target := targetOf(vm.Endpoint())
+	m := NewManager(Options{
+		Grace:       time.Minute,
+		DialTimeout: testWait,
+		NewEncoder: func() (Encoder, error) {
+			// keeps the old capture from its end
+			<-release
+
+			return &plainEncoder{}, nil
+		},
+	})
+
+	listen(t, m, target).Close()
+
+	m.mu.Lock()
+	old := m.captures[target]
+	gen := old.idleGen
+	m.mu.Unlock()
+
+	// what the idle timer does after the grace
+	m.expire(old, gen)
+
+	l := listen(t, m, target)
+
+	m.end(old)
+
+	m.mu.Lock()
+	current := m.captures[target]
+	m.mu.Unlock()
+
+	close(release)
+
+	if l.capture == old {
+		t.Fatal("the listener after the grace joined the canceled capture, want a new one")
+	}
+
+	if current != l.capture {
+		t.Fatalf("capture of the VM after the end of the old one = %p, want the new one %p", current, l.capture)
+	}
+
+	vm.Next(t).Data(t, frameOf(6))
+
+	if got := valueOf(receive(t, l)); got != 6 {
+		t.Errorf("message of the new capture has the sample %d, want 6", got)
+	}
 }
 
 // A listener that does not read loses the messages that its queue has no room for, and the other listener gets each
@@ -281,6 +344,22 @@ func listenTCP(t *testing.T) *net.TCPListener {
 	return l
 }
 
+// accept is the next client of l, which it does not answer.
+func accept(t *testing.T, l *net.TCPListener) net.Conn {
+	t.Helper()
+
+	_ = l.SetDeadline(time.Now().Add(testWait))
+
+	conn, err := l.Accept()
+	if err != nil {
+		t.Fatalf("accepting the client: %v", err)
+	}
+
+	t.Cleanup(func() { _ = conn.Close() })
+
+	return conn
+}
+
 // The time for the dial and the handshake does not limit the silence after them.
 func TestManagerSilenceAfterHandshake(t *testing.T) {
 	t.Parallel()
@@ -319,7 +398,9 @@ func TestManagerEnds(t *testing.T) {
 		start func(t *testing.T) (string, func())
 		// encoder is the error of NewEncoder.
 		encoder error
-		level   string
+		// dialTimeout is testWait when zero.
+		dialTimeout time.Duration
+		level       string
 	}{
 		"a refused dial": {
 			start: func(t *testing.T) (string, func()) {
@@ -338,16 +419,18 @@ func TestManagerEnds(t *testing.T) {
 
 				l := listenTCP(t)
 
-				return l.Addr().String(), func() {
-					_ = l.SetDeadline(time.Now().Add(testWait))
+				return l.Addr().String(), func() { accept(t, l) }
+			},
+			dialTimeout: 200 * time.Millisecond,
+			level:       "WARN",
+		},
+		"a server that closes the connection before the handshake": {
+			start: func(t *testing.T) (string, func()) {
+				t.Helper()
 
-					conn, err := l.Accept()
-					if err != nil {
-						t.Fatalf("accepting the client: %v", err)
-					}
+				l := listenTCP(t)
 
-					t.Cleanup(func() { _ = conn.Close() })
-				}
+				return l.Addr().String(), func() { _ = accept(t, l).Close() }
 			},
 			level: "WARN",
 		},
@@ -380,10 +463,15 @@ func TestManagerEnds(t *testing.T) {
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
+			dialTimeout := tc.dialTimeout
+			if dialTimeout == 0 {
+				dialTimeout = testWait
+			}
+
 			endpoint, end := tc.start(t)
 			m := NewManager(Options{
 				Grace:       time.Minute,
-				DialTimeout: 200 * time.Millisecond,
+				DialTimeout: dialTimeout,
 				NewEncoder:  func() (Encoder, error) { return &plainEncoder{}, tc.encoder },
 			})
 

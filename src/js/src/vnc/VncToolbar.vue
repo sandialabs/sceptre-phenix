@@ -202,7 +202,8 @@
   );
 
   const addDisabled = computed(() => props.paneCount >= MAX_PANES);
-  // the button still turns off a sound that is on, and closes an open panel
+  // the button stays enabled while sound is on, so that its panel can turn it
+  // off, and while the panel is open, so that a click can close it
   const soundDisabled = computed(
     () =>
       Boolean(props.sound.reason) && !props.sound.on && open.value !== 'sound',

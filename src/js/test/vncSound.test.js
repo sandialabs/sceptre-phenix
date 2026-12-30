@@ -139,6 +139,7 @@ describe('turning the sound on', () => {
     expect(browser.sockets[0].closed).toBe(true);
     expect(notify.show).toHaveBeenCalledExactlyOnceWith(
       'The browser could not start its sound output',
+      'Reload the page, then turn the sound on again.',
     );
   });
 

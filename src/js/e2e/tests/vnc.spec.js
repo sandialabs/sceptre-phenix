@@ -267,12 +267,29 @@ test.describe('the live tiles of the VNC tab', () => {
   );
 });
 
+// Counts the packets that the page gives to its decoder, also in a browser
+// that does not play them. Returns a function that reads the count.
+async function countDecoded(page) {
+  await page.addInitScript(() => {
+    const decoder = window.AudioDecoder?.prototype;
+    if (!decoder) return;
+    const { decode } = decoder;
+    window.decodedPackets = 0;
+    decoder.decode = function (chunk) {
+      decode.call(this, chunk);
+      window.decodedPackets += 1;
+    };
+  });
+  return () => page.evaluate(() => window.decodedPackets);
+}
+
 test.describe('the sound of the VNC console', () => {
   test(
     'plays the sound of a VM after a click, and stops it',
     { tag: ['@vnc', '@cross-browser'] },
     async ({ page, browserName }) => {
       const { sounds } = await standInExperiment(page);
+      const decoded = await countDecoded(page);
       await page.goto(consoleUrl('web'));
       await expect(turnOnSound(page, 'web')).toBeEnabled();
       expect(sounds).toHaveLength(0);
@@ -282,8 +299,7 @@ test.describe('the sound of the VNC console', () => {
       await expectSoundOn(page, browserName);
       expect(sounds.map((conn) => conn.vm)).toEqual(['web']);
       const [conn] = sounds;
-      const { sent } = conn;
-      await expect.poll(() => conn.sent).toBeGreaterThan(sent);
+      await expect.poll(decoded).toBeGreaterThan(0);
 
       await soundPanel(page)
         .getByRole('button', { name: 'Turn sound off' })

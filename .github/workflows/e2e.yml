@@ -8,6 +8,7 @@ on:
     paths: &paths
       - 'src/js/**'
       - '!src/js/test/**'
+      - 'src/js/test/helpers/vncSoundFixture.json'
       - 'src/go/web/**'
       - 'src/go/api/**'
       - 'src/go/store/**'

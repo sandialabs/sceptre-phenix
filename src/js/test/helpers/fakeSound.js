@@ -4,8 +4,8 @@
 //   const browser = fakeBrowser();
 //   useVncSound({ session, volume, browser });
 //
-// Each class adds its instances to a list of the browser, oldest first, and
-// each instance records what the code under test gave it.
+// Each class but EncodedAudioChunk adds its instances to a list of the browser,
+// oldest first, and each instance records what the code under test gave it.
 import fixture from './vncSoundFixture.json';
 
 /** The first message of a sound websocket, and the binary ones after it. */

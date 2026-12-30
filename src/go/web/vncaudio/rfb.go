@@ -54,7 +54,7 @@ var (
 	// errProtocol is in each error for a message that the client does not know or refuses.
 	errProtocol = errors.New("unexpected VNC message")
 
-	// errConnect is in each error from before the VM's VNC server sends its sound.
+	// errConnect is in each error from the dial and the handshake with the VM's VNC server.
 	errConnect = errors.New("connecting to the VM's VNC server")
 )
 

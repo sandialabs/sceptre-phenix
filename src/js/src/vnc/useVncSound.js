@@ -162,7 +162,10 @@ export function useVncSound({ session, volume, browser = globalThis }) {
       if (context !== mine) return;
       console.warn('failed to start the sound output', err);
       turnOff();
-      showError('The browser could not start its sound output');
+      showError(
+        'The browser could not start its sound output',
+        'Reload the page, then turn the sound on again.',
+      );
     }
   }
 

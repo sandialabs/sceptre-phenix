@@ -17,7 +17,7 @@ type Encoder interface {
 
 // newOpusEncoder is an Opus encoder of the format in Settings.
 func newOpusEncoder() (*opus.Encoder, error) {
-	//nolint:exhaustruct // the zero values are the defaults of Opus
+	//nolint:exhaustruct // zero values are go-opus's defaults, not all libopus's: VBR is unconstrained and complexity is 10
 	encoder, err := opus.NewEncoder(opus.EncoderConfig{SampleRate: sampleRate, Channels: channels, Bitrate: bitrate})
 	if err != nil {
 		return nil, fmt.Errorf("making the Opus encoder: %w", err)

@@ -244,8 +244,8 @@ func (c *capture) removeLocked(l *Listener) {
 	close(l.messages)
 }
 
-// logEnd logs why the capture of t ended: as an error when it panicked, as a warning when the capture could not start or
-// did not understand the VNC server, and else for debugging, because a VM that stops closes its connection.
+// logEnd logs why the capture of t ended: as an error when it panicked, for debugging when it was canceled or the
+// connection closed after the handshake, because a VM that stops closes its connection, and else as a warning.
 func logEnd(ctx context.Context, t Target, err error) {
 	log := plog.Warn
 
