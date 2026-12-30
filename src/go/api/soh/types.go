@@ -164,8 +164,8 @@ type sohMetadata struct {
 
 	// The `hostsToUseUUIDForC2Active` setting can be either a string or a slice
 	// of strings. Decoding `hostsToUseUUIDForC2Active` into `UseUUIDForC2Active`
-	// as a generic interface{} causes mapstructure.Decode to panic. We are using
-	// the `mapstructure:",remain"` option below as a workaround.
+	// as a generic interface{} could cause mapstructure.Decode v1.2.2 to panic. We
+	// are using the `mapstructure:",remain"` option below as a workaround.
 	// UseUUIDForC2Active interface{} `mapstructure:"hostsToUseUUIDForC2Active"`
 
 	Other map[string]any `mapstructure:",remain"`

@@ -9,13 +9,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mitchellh/mapstructure"
-
 	"phenix/store"
 	ifaces "phenix/types/interfaces"
 	"phenix/types/version"
 	v1 "phenix/types/version/v1"
 	"phenix/util/envsubst"
+	"phenix/util/mapdecode"
 )
 
 // IncludeReader returns the text of the topology file at path, which a
@@ -111,7 +110,7 @@ func decodeTopologySpec(c store.Config) (ifaces.TopologySpec, error) {
 		return nil, fmt.Errorf("getting versioned spec for config: %w", err)
 	}
 
-	if err := mapstructure.WeakDecode(c.Spec, &iface); err != nil {
+	if err := mapdecode.Weak(c.Spec, &iface); err != nil {
 		return nil, fmt.Errorf("decoding versioned spec: %w", err)
 	}
 

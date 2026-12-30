@@ -4,11 +4,10 @@ import (
 	"cmp"
 	"fmt"
 
-	"github.com/mitchellh/mapstructure"
-
 	"phenix/store"
 	"phenix/types"
 	v1 "phenix/types/version/v1"
+	"phenix/util/mapdecode"
 )
 
 // ReadIncludes reads with read, once each, the topology files that the topology
@@ -100,7 +99,7 @@ func (w *includeReads) includesOf(name string) []string {
 // not decode.
 func topologyIncludes(cfg store.Config) []string {
 	var spec v1.TopologySpec
-	if err := mapstructure.WeakDecode(cfg.Spec, &spec); err != nil {
+	if err := mapdecode.Weak(cfg.Spec, &spec); err != nil {
 		return nil
 	}
 

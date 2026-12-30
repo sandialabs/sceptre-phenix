@@ -8,9 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mitchellh/mapstructure"
-
 	"phenix/store"
+	"phenix/util/mapdecode"
 )
 
 // ChangeAction is what a publication does to a config it names. It creates
@@ -286,7 +285,7 @@ type topologyParts struct {
 func decodeSpecParts(spec map[string]any) (specParts, error) {
 	var parts topologyParts
 
-	if err := mapstructure.WeakDecode(spec, &parts); err != nil {
+	if err := mapdecode.Weak(spec, &parts); err != nil {
 		return specParts{includes: nil, images: nil}, err
 	}
 
@@ -413,7 +412,7 @@ func experimentAliases(experiment *store.Config) (map[string]int, error) {
 		} `mapstructure:"vlans"`
 	}
 
-	if err := mapstructure.WeakDecode(experiment.Spec, &spec); err != nil {
+	if err := mapdecode.Weak(experiment.Spec, &spec); err != nil {
 		return nil, err
 	}
 

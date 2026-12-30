@@ -244,6 +244,15 @@ linters:
       # Default: false
       allow-empty-returns: true
 
+    forbidigo:
+      # Forbid the following identifiers (list of regexp).
+      # Default: ["^(fmt\\.Print(|f|ln)|print|println)$"]
+      forbid:
+        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
+        # mapstructure turns empty text into 0 in a weak decode.
+        - pattern: ^mapstructure\.WeakDecode$
+          msg: use mapdecode.Weak, which refuses empty text for a number
+
     funcorder:
       # Checks if the exported methods of a structure are placed before the non-exported ones.
       # Default: true

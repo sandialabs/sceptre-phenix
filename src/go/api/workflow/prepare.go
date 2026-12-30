@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-multierror"
-	"github.com/mitchellh/mapstructure"
 
 	"phenix/api/experiment"
 	"phenix/store"
@@ -17,6 +16,7 @@ import (
 	ifaces "phenix/types/interfaces"
 	v1 "phenix/types/version/v1"
 	"phenix/util/common"
+	"phenix/util/mapdecode"
 	"phenix/util/mm"
 )
 
@@ -179,7 +179,7 @@ func PendingRef(cfg store.Config) string {
 		return ref + "?" + facts.Encode()
 	case topologyKind:
 		var spec v1.TopologySpec
-		if err := mapstructure.WeakDecode(cfg.Spec, &spec); err == nil {
+		if err := mapdecode.Weak(cfg.Spec, &spec); err == nil {
 			for _, include := range spec.IncludedTopologies() {
 				facts.Add(pendingInclude, include)
 			}
@@ -493,7 +493,7 @@ func CheckConfig(cfg store.Config) error {
 	}
 
 	var spec v1.TopologySpec
-	if err := mapstructure.WeakDecode(cfg.Spec, &spec); err != nil {
+	if err := mapdecode.Weak(cfg.Spec, &spec); err != nil {
 		return fmt.Errorf("decoding topology %q: %w", cfg.Metadata.Name, err)
 	}
 
