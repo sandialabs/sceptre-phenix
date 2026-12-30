@@ -4,7 +4,10 @@
 // the app websocket, and it is a small RFB 3.8 server behind each VNC
 // websocket: security None, a 640x480 screen and one Raw rectangle. Each
 // connection keeps the messages that its console sends, so a test sees the
-// keys and the pointer events that reach the VM.
+// keys and the pointer events that reach the VM. Behind each sound websocket,
+// it sends the Opus packets of the committed fixture.
+
+const sound = require('../../test/helpers/vncSoundFixture.json');
 
 const EXP = 'e2e-vnc';
 const WIDTH = 640;
@@ -53,6 +56,9 @@ const VMS = [
   vmRow('historian', 'QUIT'),
 ];
 
+// the VMs with a sound device; the others have none
+const SOUND_VMS = ['web', 'db'];
+
 const banner = (experiment, vm) => ({
   lines: [`EXP: ${experiment} - VM: ${vm}`],
   backgroundColor: 'white',
@@ -66,6 +72,11 @@ const session = (experiment, vm) => ({
   banners: { top: banner(experiment, vm), bottom: banner(experiment, vm) },
   display: { vga: 'std', remoteResize: false },
   clipboard: { mode: 'pasteAsKeys' },
+  sound: {
+    device: SOUND_VMS.includes(vm) ? 'hda' : '',
+    reason: SOUND_VMS.includes(vm) ? '' : 'noDevice',
+    websocket: `experiments/${experiment}/vms/${vm}/audio/ws`,
+  },
 });
 
 // the screen of each VM: one color, so a test can check what a canvas drew
@@ -115,9 +126,37 @@ function messageLength(buf) {
   return -1;
 }
 
+const packets = sound.messages.map((text) => Buffer.from(text, 'base64'));
+
+// Sends the settings and then the packets of the fixture in a loop, one each
+// 10 ms, until the page closes the sound websocket. Returns the connection,
+// which counts the packets.
+function sendSound(page, ws, vm) {
+  const conn = { vm, sent: 0, closed: false };
+  ws.send(sound.settings);
+  const timer = setInterval(() => {
+    const message = Buffer.from(packets[conn.sent % packets.length]);
+    // the time of the packet in microseconds: a decoder expects no earlier one
+    message.writeBigUInt64BE(BigInt(Date.now()) * 1000n);
+    ws.send(message);
+    conn.sent += 1;
+  }, 10);
+  const stop = () => {
+    clearInterval(timer);
+    conn.closed = true;
+  };
+  page.once('close', stop);
+  ws.onClose((code, reason) => {
+    stop();
+    ws.close({ code, reason });
+  });
+  return conn;
+}
+
 // The fake RFB servers of one test. Each connection keeps the types of the
 // messages it got, in order, and the keysyms of its key presses.
 // screen(vm, x, y) gives the RGB of each pixel of the screen of a VM.
+// `sounds` has the sound connections (see sendSound).
 function rfbServers(screen) {
   const connections = [];
 
@@ -175,6 +214,7 @@ function rfbServers(screen) {
 
   return {
     connections,
+    sounds: [],
     accept,
     of: (vm) => connections.filter((conn) => conn.vm === vm),
     keysymsOf: (vm) =>
@@ -252,11 +292,18 @@ async function standInExperiment(
   return servers;
 }
 
-// Sends each VNC websocket to the RFB servers. The other websockets of an
-// experiment, such as its netflow stream, stay open and quiet.
+// Sends each VNC websocket to the RFB servers, and answers each sound
+// websocket. The other websockets of an experiment, such as its netflow
+// stream, stay open and quiet.
 async function routeVncSockets(page, servers) {
+  const soundSocket = /\/vms\/([^/?]+)\/audio\/ws(\?|$)/;
   const vncSocket = /\/vms\/([^/?]+)\/vnc\/ws(\?|$)/;
   await page.routeWebSocket(/\/api\/v1\/experiments\//, (ws) => {
+    const listened = soundSocket.exec(ws.url());
+    if (listened) {
+      servers.sounds.push(sendSound(page, ws, decodeURIComponent(listened[1])));
+      return;
+    }
     const vm = vncSocket.exec(ws.url());
     if (vm) servers.accept(ws, decodeURIComponent(vm[1]));
   });

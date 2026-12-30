@@ -169,6 +169,10 @@ topology. A hostname that is in both is an error, and so is a topology that
 includes itself through other topologies. A topology needs `nodes`,
 `includeTopologies`, or both.
 
+A topology can also have `sound`, beside `nodes`: the sound device of each KVM
+VM, `hda`, `ac97` or `none`. A node can set its own, and an experiment can turn
+sound on or off (see [Sound](vms.md#sound)).
+
 ### Default Settings
 
 If left unmodified or unset, the following are the default settings for each
@@ -217,6 +221,7 @@ Optional values for a node in the topology configuration can include:
   in which either value differs from the same setting in `advanced`
   (`machine`, `vga`, or `-machine` or `-vga` in `qemu-append`)
 - additional disk storage
+- a sound device, `hardware.sound` (see [Sound](vms.md#sound))
 - file injections (and main disk inject partition)
 - labels, which are typically used by phēnix apps (for example the
   `ntp-server` label of the [ntp app](apps.md#ntp-app))
@@ -711,6 +716,8 @@ The `spec` of an experiment holds these fields:
 - `useGREMesh`: when `true`, GRE tunnels connect the cluster hosts for this
   experiment. Creation turns it on when the `use-gre-mesh` setting is on. See
   [GRE Mesh](gre-mesh.md).
+- `sound`: `on` or `off`, the `Sound` choice of the Create Experiment dialog.
+  When it isn't set, the topology decides. See [Sound](vms.md#sound).
 - `experimentName`: the name of the experiment, which phēnix sets.
 
 From the Web-UI or the API, `spec.baseDir` must be a folder in

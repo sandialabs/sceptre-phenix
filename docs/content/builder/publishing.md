@@ -105,6 +105,8 @@ these warnings, which the Publish dialog lists as errors:
 - a device that isn't external, with no drive
 - a `Machine Type` or `VGA` that differs from the `Advanced Settings` of the
   device
+- a device whose `Sound Device` differs from `sound` in its
+  `Advanced Settings`
 
 Under `Checks`, click `Go to` beside an issue to fix it. Here, a
 [copy of `historian-01`](details/publishing.md#what-blocks-publishing)

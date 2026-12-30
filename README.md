@@ -152,6 +152,19 @@ phenix topology network-segments water-plant -o json
 
 See [phenix topology](https://phenix.sceptre.dev/latest/cli/topology/) for the output and the REST API.
 
+### Hear a VM in the Console
+
+With a minimega build that has `vm config sound`, set `sound` in a topology to give its VMs a sound device:
+
+```yaml
+spec:
+  sound: hda
+  nodes:
+  # ...
+```
+
+Then click `Sound` in the console page of a VM, over HTTPS. See [Sound](https://phenix.sceptre.dev/latest/vms/#sound) for the settings, the browsers and the limits.
+
 ## 🤖 AI Agents
 
 The [`skills/`](skills/) directory has two [agent skills](https://agentskills.io), `phenix` and `phenix-image`, that teach an AI coding agent to use phēnix. Install them with the GitHub CLI (2.90 or later), for Claude Code or another agent:

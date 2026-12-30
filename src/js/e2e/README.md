@@ -114,7 +114,9 @@ RFB 3.8 server behind each VNC websocket. noVNC accepts a WebSocket only when
 its methods are on the object or its direct prototype, so an init script
 gives the routed WebSocket a subclass that has them. Each server keeps the
 messages that its console sends, thus a test can show that a live tile sends
-no keys and no pointer events.
+no keys and no pointer events. Behind each sound websocket, the stand-in sends
+the Opus packets of `src/js/test/helpers/vncSoundFixture.json` in a loop, thus
+`Playing` in Chromium shows a real decode.
 
 ## Projects
 

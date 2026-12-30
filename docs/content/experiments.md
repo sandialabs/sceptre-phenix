@@ -218,12 +218,13 @@ or draw and publish one, with its experiment, in the
 Click `Create Experiment`, or `Create and Start` to start it right away.
 
 `Advanced Options` sets the `Deployment Mode` (`no-headnode`, `only-headnode`
-or `all` cluster hosts), the `VLAN Range`, a
+or `all` cluster hosts), the [`Sound`](vms.md#sound) of the VMs (as the
+topology says, on, or off), the `VLAN Range`, a
 [workflow](workflow.md#branch-name) branch, and
 [annotations](#adding-annotations). `Default Bridge Name` only shows when the
 [bridge mode](bridge-mode.md) isn't `auto`.
 
-![Expanded Advanced Options with Deployment Mode, Default Bridge Name, VLAN Range, Git Workflow Branch Name, and annotations for every VM and for the experiment.](images/create_exp_options.png){: width=500 .center}
+![Expanded Advanced Options with Deployment Mode, Sound, Default Bridge Name, VLAN Range, Git Workflow Branch Name, and annotations for every VM and for the experiment.](images/create_exp_options.png){: width=500 .center}
 
 #### Purely via the Web-UI (Uploading Topo/Scenario Files)
 

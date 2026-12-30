@@ -40,6 +40,7 @@ or the experiment from starting also
 | --- | --- |
 | `device.drives.none` | phēnix can't start the device. |
 | `device.hardware.conflict` | phēnix refuses the topology. `Machine Type` or `VGA` differs from the same setting in `Advanced Settings` (`machine`, `vga`, or `-machine` or `-vga` in `qemu-append`). Or the device has a `Machine Type` or `VGA`, and minimega can't split the `qemu-append` into arguments, for example when a quote has no end. |
+| `device.sound.conflict` | phēnix refuses the topology. `Sound Device` differs from `sound` in `Advanced Settings`. |
 | `device.router-os.unsupported` | phēnix doesn't configure the routing or the firewall. It still configures `linux` as Vyatta, but this is deprecated. |
 | `device.interfaces.unconfigured` | phēnix doesn't configure the static interfaces. It does so only on a Router or Firewall, or for OS type `linux`, `rhel`, `centos` or `windows`. |
 | `device.serial.unconfigured` | phēnix doesn't set up the serial interfaces. |

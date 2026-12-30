@@ -6,9 +6,18 @@ const { defineConfig, devices } = require('@playwright/test');
 const authMode = process.env.E2E_AUTH_MODE;
 const viewport = { width: 1600, height: 900 };
 const CI = Boolean(process.env.CI);
-const chromium = { ...devices['Desktop Chrome'], viewport };
+// The browsers are mute, because a headless one can play through the speakers.
+const chromium = {
+  ...devices['Desktop Chrome'],
+  viewport,
+  launchOptions: { args: ['--mute-audio'] },
+};
 // Firefox runs only the @cross-browser tests, a browser-sensitive subset.
-const firefox = { ...devices['Desktop Firefox'], viewport };
+const firefox = {
+  ...devices['Desktop Firefox'],
+  viewport,
+  launchOptions: { firefoxUserPrefs: { 'media.volume_scale': '0.0' } },
+};
 const crossBrowser = /@cross-browser/;
 
 // E2E_WORKERS takes what Playwright's workers takes: a count or a percentage.
