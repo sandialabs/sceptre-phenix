@@ -27,7 +27,7 @@ phenix admin [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for admin
+  -h, --help   help for admin
 ```
 
 ## phenix admin role
@@ -54,7 +54,7 @@ phenix admin role [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for role
+  -h, --help   help for role
 ```
 
 ## phenix admin role create
@@ -86,7 +86,7 @@ phenix admin role create "Lab Viewer" --policy 'resources=experiments,vms;verbs=
 
 ```text
       --config-name string   Config name of the role (default from the role name)
-  -h, --help[=true|false]    help for create
+  -h, --help                 help for create
       --policy stringArray   Policy of the role, as resources=<list>;verbs=<list>[;names=<list>] (repeatable)
 ```
 
@@ -111,8 +111,8 @@ phenix admin role delete <role name> [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -h, --help[=true|false]      help for delete
+      --dry-run   Show what the command would change, and change nothing
+  -h, --help      help for delete
 ```
 
 ## phenix admin role get
@@ -136,8 +136,8 @@ phenix admin role get <role name> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for get
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for get
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix admin role list
@@ -160,8 +160,8 @@ phenix admin role list [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for list
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for list
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix admin role update
@@ -191,7 +191,7 @@ phenix admin role update lab-viewer --policy 'resources=experiments;verbs=list,g
 ### Options
 
 ```text
-  -h, --help[=true|false]    help for update
+  -h, --help                 help for update
       --policy stringArray   Policy of the role, as resources=<list>;verbs=<list>[;names=<list>] (repeatable)
 ```
 
@@ -206,7 +206,7 @@ phenix admin token [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for token
+  -h, --help   help for token
 ```
 
 ## phenix admin token create
@@ -241,7 +241,7 @@ TOKEN=$(phenix admin token create ci-bot --lifetime 30 --description "CI runner"
 
 ```text
       --description string   Description of the token (default "manually generated" and the time)
-  -h, --help[=true|false]    help for create
+  -h, --help                 help for create
       --lifetime string      How long the token is valid: a duration or a whole number of days (default "24h")
 ```
 
@@ -256,7 +256,7 @@ phenix admin user [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for user
+  -h, --help   help for user
 ```
 
 ## phenix admin user create
@@ -289,12 +289,12 @@ printf '%s\n' "$PASSWORD" | phenix admin user create bob --role global-viewer --
 ### Options
 
 ```text
-      --first-name string             First name of the user
-  -h, --help[=true|false]             help for create
-      --last-name string              Last name of the user
-      --password-stdin[=true|false]   Read the password from the first line of stdin
-      --resource-names strings        Resource names that the role applies to (comma list)
-      --role string                   Role of the user, by its name or its config name
+      --first-name string        First name of the user
+  -h, --help                     help for create
+      --last-name string         Last name of the user
+      --password-stdin           Read the password from the first line of stdin
+      --resource-names strings   Resource names that the role applies to (comma list)
+      --role string              Role of the user, by its name or its config name
 ```
 
 ## phenix admin user delete
@@ -319,8 +319,8 @@ phenix admin user delete <username> [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -h, --help[=true|false]      help for delete
+      --dry-run   Show what the command would change, and change nothing
+  -h, --help      help for delete
 ```
 
 ## phenix admin user get
@@ -342,8 +342,8 @@ phenix admin user get <username> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for get
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for get
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix admin user list
@@ -366,8 +366,8 @@ phenix admin user list [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for list
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for list
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix admin user update
@@ -401,13 +401,13 @@ phenix admin user update alice --password
 ### Options
 
 ```text
-      --first-name string             New first name of the user
-  -h, --help[=true|false]             help for update
-      --last-name string              New last name of the user
-      --password[=true|false]         Change the password
-      --password-stdin[=true|false]   Change the password, and read the current and the new password from stdin
-      --resource-names strings        Resource names that the role applies to (comma list)
-      --role string                   New role of the user, by its name or its config name
+      --first-name string        New first name of the user
+  -h, --help                     help for update
+      --last-name string         New last name of the user
+      --password                 Change the password
+      --password-stdin           Change the password, and read the current and the new password from stdin
+      --resource-names strings   Resource names that the role applies to (comma list)
+      --role string              New role of the user, by its name or its config name
 ```
 
 ## See Also

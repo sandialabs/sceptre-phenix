@@ -60,7 +60,7 @@ phenix completion [bash|zsh|fish|powershell]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for completion
+  -h, --help   help for completion
 ```
 
 ## See Also

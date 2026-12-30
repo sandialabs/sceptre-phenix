@@ -25,7 +25,7 @@ phenix host [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for host
+  -h, --help   help for host
 ```
 
 ## phenix host list
@@ -51,8 +51,8 @@ phenix host list [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for list
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for list
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## See Also

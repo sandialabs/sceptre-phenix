@@ -15,7 +15,7 @@ phenix experiment [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for experiment
+  -h, --help   help for experiment
 ```
 
 ## phenix experiment apps
@@ -38,8 +38,8 @@ phenix experiment apps [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for apps
-  -o, --output string       Output format (text, json, yaml) (default "text")
+  -h, --help            help for apps
+  -o, --output string   Output format (text, json, yaml) (default "text")
 ```
 
 ## phenix experiment capture
@@ -64,7 +64,7 @@ phenix experiment capture [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for capture
+  -h, --help   help for capture
 ```
 
 ## phenix experiment capture list
@@ -88,7 +88,7 @@ phenix experiment capture list <experiment name> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for list
+  -h, --help   help for list
 ```
 
 ## phenix experiment capture start
@@ -120,12 +120,12 @@ phenix experiment capture start exp1 --vlan EXP_1 --vlan EXP_2 --filter "tcp por
 ### Options
 
 ```text
-      --filter string       BPF filter of the frames to capture
-      --format string       capture file format, pcapng or pcap (default "pcapng")
-  -h, --help[=true|false]   help for start
-      --name string         file name in the experiment's files directory (default <exp>[-<vlan>]-<time>)
-      --snaplen int         most bytes of each frame to keep, from 14 to 65535 (0 keeps 1600)
-      --vlan stringArray    VLAN alias to capture (repeat for more; all VLANs when not given)
+      --filter string      BPF filter of the frames to capture
+      --format string      capture file format, pcapng or pcap (default "pcapng")
+  -h, --help               help for start
+      --name string        file name in the experiment's files directory (default <exp>[-<vlan>]-<time>)
+      --snaplen int        most bytes of each frame to keep, from 14 to 65535 (0 keeps 1600)
+      --vlan stringArray   VLAN alias to capture (repeat for more; all VLANs when not given)
 ```
 
 ## phenix experiment capture stop
@@ -148,7 +148,7 @@ phenix experiment capture stop <experiment name> <capture ID> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for stop
+  -h, --help   help for stop
 ```
 
 ## phenix experiment captures
@@ -179,8 +179,8 @@ phenix experiment captures my-exp -o json
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for captures
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for captures
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix experiment create
@@ -230,7 +230,7 @@ phenix experiment create <experiment name> -t </path/to/filename> -e NODES=3 --e
       --disabled-apps strings         Comma separated list of apps to disable
   -e, --env stringArray               set a variable for the ${NAME} placeholders: NAME=value, or NAME to copy the value from the shell (repeatable)
       --env-file stringArray          read variables from an env file of NAME=value lines; a relative path starts at the working directory (repeatable)
-  -h, --help[=true|false]             help for create
+  -h, --help                          help for create
       --node-annotation stringArray   Annotation for every VM as key=value; true, false and JSON lists or objects keep their type; may be repeated
   -s, --scenario string               Name of an existing scenario to use (optional)
   -t, --topology string               Name of an existing topology to use
@@ -266,9 +266,9 @@ phenix experiment delete <experiment name> [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -f, --force[=true|false]     Stop a running experiment before deleting it
-  -h, --help[=true|false]      help for delete
+      --dry-run   Show what the command would change, and change nothing
+  -f, --force     Stop a running experiment before deleting it
+  -h, --help      help for delete
 ```
 
 ## phenix experiment edit
@@ -290,8 +290,8 @@ phenix experiment edit <experiment name> [flags]
 ### Options
 
 ```text
-      --force[=true|false]   override checks
-  -h, --help[=true|false]    help for edit
+      --force   override checks
+  -h, --help    help for edit
 ```
 
 ## phenix experiment files
@@ -317,7 +317,7 @@ phenix experiment files [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for files
+  -h, --help   help for files
 ```
 
 ## phenix experiment files archive
@@ -348,7 +348,7 @@ phenix experiment files archive exp1 web_eth0.pcap db_eth0.pcap -O captures.zip
 ### Options
 
 ```text
-  -h, --help[=true|false]    help for archive
+  -h, --help                 help for archive
   -O, --output-file string   write the zip archive to this path (required)
 ```
 
@@ -373,8 +373,8 @@ phenix experiment files checksum <experiment name> <file> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for checksum
-  -o, --output string       Output format (text, json, yaml) (default "text")
+  -h, --help            help for checksum
+  -o, --output string   Output format (text, json, yaml) (default "text")
 ```
 
 ## phenix experiment files delete
@@ -402,8 +402,8 @@ phenix experiment files delete <experiment name> <file>... [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -h, --help[=true|false]      help for delete
+      --dry-run   Show what the command would change, and change nothing
+  -h, --help      help for delete
 ```
 
 ## phenix experiment files get
@@ -436,7 +436,7 @@ phenix experiment files get exp1 captures/web_eth0.pcap -O web_eth0.pcap
 ### Options
 
 ```text
-  -h, --help[=true|false]    help for get
+  -h, --help                 help for get
   -O, --output-file string   write the file to this path instead of stdout
 ```
 
@@ -469,9 +469,9 @@ phenix experiment files list exp1 --filter "packet and size > 1mb"
 ### Options
 
 ```text
-      --filter string       only the files that this search filter selects
-  -h, --help[=true|false]   help for list
-  -o, --output string       Output format (table, json, yaml) (default "table")
+      --filter string   only the files that this search filter selects
+  -h, --help            help for list
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix experiment list
@@ -485,8 +485,8 @@ phenix experiment list [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for list
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for list
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix experiment netflow
@@ -513,7 +513,7 @@ phenix experiment netflow [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for netflow
+  -h, --help   help for netflow
 ```
 
 ## phenix experiment netflow captures
@@ -536,8 +536,8 @@ phenix experiment netflow captures <experiment name> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for captures
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for captures
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix experiment netflow download
@@ -568,7 +568,7 @@ phenix experiment netflow download exp1 20261028T153012.345Z --format csv -O flo
 
 ```text
       --format string        format to write (text, csv, jsonl) (default "text")
-  -h, --help[=true|false]    help for download
+  -h, --help                 help for download
   -O, --output-file string   write the capture to this path instead of stdout
 ```
 
@@ -583,7 +583,7 @@ phenix experiment netflow start <experiment name> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for start
+  -h, --help   help for start
 ```
 
 ## phenix experiment netflow status
@@ -597,8 +597,8 @@ phenix experiment netflow status <experiment name> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for status
-  -o, --output string       Output format (text, json, yaml) (default "text")
+  -h, --help            help for status
+  -o, --output string   Output format (text, json, yaml) (default "text")
 ```
 
 ## phenix experiment netflow stop
@@ -612,7 +612,7 @@ phenix experiment netflow stop <experiment name> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for stop
+  -h, --help   help for stop
 ```
 
 ## phenix experiment reconfigure
@@ -645,7 +645,7 @@ phenix experiment reconfigure <experiment name> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for reconfigure
+  -h, --help   help for reconfigure
 ```
 
 ## phenix experiment restart
@@ -690,14 +690,14 @@ phenix experiment restart <experiment name> [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]                       Do everything but actually call out to minimega
-  -f, --force[=true|false]                         Mark the experiment stopped even if minimega cannot kill its VMs
-  -h, --help[=true|false]                          help for restart
-      --honor-run-periodically[=true|false]        Periodically trigger running stage in apps if configured in scenario
-  -K, --keep-injection-snapshots[=true|false]      Keep VM injection snapshots after stopping
-      --treat-mm-errors-as-warnings[=true|false]   Treat errors from minimega as warnings instead of failing
-      --vlan-max int                               VLAN pool maximum for this start (1-4094; 0 keeps the maximum of the experiment)
-      --vlan-min int                               VLAN pool minimum for this start (1-4094; 0 keeps the minimum of the experiment)
+      --dry-run                       Do everything but actually call out to minimega
+  -f, --force                         Mark the experiment stopped even if minimega cannot kill its VMs
+  -h, --help                          help for restart
+      --honor-run-periodically        Periodically trigger running stage in apps if configured in scenario
+  -K, --keep-injection-snapshots      Keep VM injection snapshots after stopping
+      --treat-mm-errors-as-warnings   Treat errors from minimega as warnings instead of failing
+      --vlan-max int                  VLAN pool maximum for this start (1-4094; 0 keeps the maximum of the experiment)
+      --vlan-min int                  VLAN pool minimum for this start (1-4094; 0 keeps the minimum of the experiment)
 ```
 
 ## phenix experiment schedule
@@ -720,7 +720,7 @@ phenix experiment schedule <experiment name> <algorithm> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for schedule
+  -h, --help   help for schedule
 ```
 
 ## phenix experiment schedulers
@@ -734,8 +734,8 @@ phenix experiment schedulers [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for schedulers
-  -o, --output string       Output format (text, json, yaml) (default "text")
+  -h, --help            help for schedulers
+  -o, --output string   Output format (text, json, yaml) (default "text")
 ```
 
 ## phenix experiment scorch
@@ -792,14 +792,14 @@ phenix experiment scorch exp1 --run 1 --status -o json
 ### Options
 
 ```text
-      --cancel[=true|false]    Cancel the run on the server (needs phenix ui)
-      --cleanup[=true|false]   Run only the cleanup stage of the run (needs phenix ui)
-      --clear[=true|false]     Clear the status of the run (needs phenix ui)
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -h, --help[=true|false]      help for scorch
-  -o, --output string          Output format (text, json, yaml) (default "text")
-  -r, --run int                ID of the Scorch run to act on (defaults to 0)
-      --status[=true|false]    Show the status of the run (needs phenix ui)
+      --cancel          Cancel the run on the server (needs phenix ui)
+      --cleanup         Run only the cleanup stage of the run (needs phenix ui)
+      --clear           Clear the status of the run (needs phenix ui)
+      --dry-run         Show what the command would change, and change nothing
+  -h, --help            help for scorch
+  -o, --output string   Output format (text, json, yaml) (default "text")
+  -r, --run int         ID of the Scorch run to act on (defaults to 0)
+      --status          Show the status of the run (needs phenix ui)
 ```
 
 ## phenix experiment soh
@@ -835,9 +835,9 @@ phenix experiment soh -o json
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for soh
-  -o, --output string       Output format (table, json, yaml) (default "table")
-      --status string       only the VMs with this status (running, notrunning, notboot, notdeploy, external)
+  -h, --help            help for soh
+  -o, --output string   Output format (table, json, yaml) (default "table")
+      --status string   only the VMs with this status (running, notrunning, notboot, notdeploy, external)
 ```
 
 ## phenix experiment start
@@ -879,12 +879,12 @@ phenix experiment start <experiment name> [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]                       Do everything but actually call out to minimega
-  -h, --help[=true|false]                          help for start
-      --honor-run-periodically[=true|false]        Periodically trigger running stage in apps if configured in scenario
-      --treat-mm-errors-as-warnings[=true|false]   Treat errors from minimega as warnings instead of failing
-      --vlan-max int                               VLAN pool maximum for this start (1-4094; 0 keeps the maximum of the experiment)
-      --vlan-min int                               VLAN pool minimum for this start (1-4094; 0 keeps the minimum of the experiment)
+      --dry-run                       Do everything but actually call out to minimega
+  -h, --help                          help for start
+      --honor-run-periodically        Periodically trigger running stage in apps if configured in scenario
+      --treat-mm-errors-as-warnings   Treat errors from minimega as warnings instead of failing
+      --vlan-max int                  VLAN pool maximum for this start (1-4094; 0 keeps the maximum of the experiment)
+      --vlan-min int                  VLAN pool minimum for this start (1-4094; 0 keeps the minimum of the experiment)
 ```
 
 ## phenix experiment stop
@@ -912,9 +912,9 @@ phenix experiment stop <experiment name> [flags]
 ### Options
 
 ```text
-  -f, --force[=true|false]                      Mark the experiment stopped even if minimega cannot kill its VMs
-  -h, --help[=true|false]                       help for stop
-  -K, --keep-injection-snapshots[=true|false]   Keep VM injection snapshots after stopping
+  -f, --force                      Mark the experiment stopped even if minimega cannot kill its VMs
+  -h, --help                       help for stop
+  -K, --keep-injection-snapshots   Keep VM injection snapshots after stopping
 ```
 
 ## phenix experiment trigger
@@ -975,9 +975,9 @@ phenix experiment trigger exp1 --cancel soh
 ### Options
 
 ```text
-      --cancel[=true|false]    Stop the triggers that phenix ui runs for the experiment (needs phenix ui)
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -h, --help[=true|false]      help for trigger
+      --cancel    Stop the triggers that phenix ui runs for the experiment (needs phenix ui)
+      --dry-run   Show what the command would change, and change nothing
+  -h, --help      help for trigger
 ```
 
 ## See Also

@@ -31,9 +31,9 @@ Examples:
   phenix minimega -a -n <experiment name>
 
 Flags:
-  -a, --attach[=true|false]   Attach to minimega console instead of sending commands
-  -h, --help[=true|false]     help for mm
-  -n, --namespace string      Default minimega namespace to use
+  -a, --attach             Attach to minimega console instead of sending commands
+  -h, --help               help for mm
+  -n, --namespace string   Default minimega namespace to use
 ```
 
 !!! note

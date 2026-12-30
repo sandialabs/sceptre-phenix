@@ -38,11 +38,11 @@ phenix logs --start 2026-11-06T08:00:00Z --end 2026-11-06T09:00:00Z
 ### Options
 
 ```text
-      --end string          last time to show, in RFC 3339 format (default: 30 seconds after now)
-  -h, --help[=true|false]   help for logs
-  -o, --output string       Output format (table, json, yaml) (default "table")
-      --since duration      show the entries of this time before now (default 1h0m0s)
-      --start string        first time to show, in RFC 3339 format (default: --since before now)
+      --end string       last time to show, in RFC 3339 format (default: 30 seconds after now)
+  -h, --help             help for logs
+  -o, --output string    Output format (table, json, yaml) (default "table")
+      --since duration   show the entries of this time before now (default 1h0m0s)
+      --start string     first time to show, in RFC 3339 format (default: --since before now)
 ```
 
 ## phenix logs download
@@ -62,7 +62,7 @@ phenix logs download minimega -O minimega.log
 ### Options
 
 ```text
-  -h, --help[=true|false]    help for download
+  -h, --help                 help for download
   -O, --output-file string   write the log file to this path instead of stdout
 ```
 
@@ -88,8 +88,8 @@ phenix logs files [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for files
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for files
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## See Also

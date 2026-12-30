@@ -25,7 +25,7 @@ phenix topology [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for topology
+  -h, --help   help for topology
 ```
 
 ## phenix topology launchable-vm-names
@@ -58,8 +58,8 @@ phenix topology launchable-vm-names water-plant -o json
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for launchable-vm-names
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for launchable-vm-names
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix topology network-segments
@@ -93,8 +93,8 @@ phenix topology network-segments water-plant -o json
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for network-segments
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for network-segments
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## See Also

@@ -88,11 +88,11 @@ func TestRenderCommandPage(t *testing.T) {
 		"Every command on this page also accepts the [global flags](index.md#options).\n\n" +
 		"## app alpha\n\nAlpha things\n\n" +
 		"### Synopsis\n\n```text\nAlpha does\n  <many> things.\n```\n\n" +
-		"### Options\n\n```text\n  -h, --help[=true|false]   help for alpha\n```\n\n" +
+		"### Options\n\n```text\n  -h, --help   help for alpha\n```\n\n" +
 		"## app alpha beta\n\nRun beta\n\n" +
 		"```text\napp alpha beta NAME [flags]\n```\n\n" +
 		"### Examples\n\n```text\napp alpha beta one\n```\n\n" +
-		"### Options\n\n```text\n      --count int           how many (default 1)\n  -h, --help[=true|false]   help for beta\n```\n"
+		"### Options\n\n```text\n      --count int   how many (default 1)\n  -h, --help        help for beta\n```\n"
 
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("render() alpha.md mismatch (-want +got):\n%s", diff)
@@ -105,8 +105,8 @@ func TestRenderIndexHoldsGlobalFlags(t *testing.T) {
 	pages := renderPages(t, newRenderTestTree())
 
 	for _, want := range []string{
-		"--level string        log level (default \"info\")",
-		"--store string        store path (default: /etc/store.db as root)",
+		"--level string   log level (default \"info\")",
+		"--store string   store path (default: /etc/store.db as root)",
 		"### Commands\n\n* [app alpha](alpha.md) - Alpha things\n* [app zeta](zeta.md) - Zeta\n",
 	} {
 		if !strings.Contains(pages[indexFile].Body, want) {

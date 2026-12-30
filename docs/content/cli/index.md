@@ -24,7 +24,7 @@ phenix [flags]
       --color string                        when to color the output: 'auto' colors only a terminal, and not when NO_COLOR is set or TERM is dumb. JSON and YAML output never have color (options: auto | on | off) (default "auto")
       --deploy-mode string                  deploy mode for minimega VMs (options: all | no-headnode | only-headnode)
       --experiment.disk-check string        what a start does when a VM disk image or CD-ROM image is missing or its backing chain is broken ('error' refuses the start, 'warn' starts with a warning, 'off' does not check) (options: error | warn | off) (default "error")
-  -h, --help[=true|false]                   help for phenix
+  -h, --help                                help for phenix
       --hostname-suffixes string            hostname suffixes to strip (default "-minimega,-phenix")
       --log.console string                  output for console logs (text format) (stderr, stdout, or file path) (default "stderr")
       --log.level string                    level to log messages at (default "info")
@@ -36,7 +36,7 @@ phenix [flags]
       --mount-dir string                    base directory for VM filesystem mounts (default: <base-dir.phenix>/mounts)
       --store.endpoint string               BoltDB store endpoint (bolt://<path>) (default: bolt:///etc/phenix/store.bdb as root, bolt://$HOME/.phenix.bdb otherwise)
       --unix-socket string                  phēnix unix socket to listen on (ui subcommand) or connect to (default "/tmp/phenix.sock")
-      --use-gre-mesh[=true|false]           use GRE tunnels between mesh nodes for VLAN trunking
+      --use-gre-mesh                        use GRE tunnels between mesh nodes for VLAN trunking
 ```
 
 ### Commands

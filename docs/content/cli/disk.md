@@ -26,7 +26,7 @@ phenix disk [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for disk
+  -h, --help   help for disk
 ```
 
 ## phenix disk checksum
@@ -50,8 +50,8 @@ phenix disk checksum <disk> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for checksum
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for checksum
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix disk clone
@@ -76,7 +76,7 @@ phenix disk clone <disk> <new> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for clone
+  -h, --help   help for clone
 ```
 
 ## phenix disk commit
@@ -99,8 +99,8 @@ phenix disk commit <disk> [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -h, --help[=true|false]      help for commit
+      --dry-run   Show what the command would change, and change nothing
+  -h, --help      help for commit
 ```
 
 ## phenix disk delete
@@ -124,9 +124,9 @@ phenix disk delete <disk> [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-      --force[=true|false]     delete the image even when other images or experiments use it
-  -h, --help[=true|false]      help for delete
+      --dry-run   Show what the command would change, and change nothing
+      --force     delete the image even when other images or experiments use it
+  -h, --help      help for delete
 ```
 
 ## phenix disk details
@@ -151,8 +151,8 @@ phenix disk details <disk> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for details
-  -o, --output string       Output format (table, json, yaml) (default "table")
+  -h, --help            help for details
+  -o, --output string   Output format (table, json, yaml) (default "table")
 ```
 
 ## phenix disk list
@@ -188,11 +188,11 @@ phenix disk list --experiment exp1 --refresh
 ### Options
 
 ```text
-  -e, --experiment string      only the topology images of this experiment
-  -h, --help[=true|false]      help for list
-  -o, --output string          Output format (table, json, yaml) (default "table")
-      --refresh[=true|false]   inspect every image again, not from the cache
-      --type string            only images of these kinds, separated by commas (vm, container, iso, unknown)
+  -e, --experiment string   only the topology images of this experiment
+  -h, --help                help for list
+  -o, --output string       Output format (table, json, yaml) (default "table")
+      --refresh             inspect every image again, not from the cache
+      --type string         only images of these kinds, separated by commas (vm, container, iso, unknown)
 ```
 
 ## phenix disk rebase
@@ -229,10 +229,10 @@ phenix disk rebase win10-snap.qcow2 --independent
 ### Options
 
 ```text
-      --dry-run[=true|false]       Show what the command would change, and change nothing
-  -h, --help[=true|false]          help for rebase
-      --independent[=true|false]   remove the backing image, and copy its data into the image
-      --unsafe[=true|false]        change only the backing image name, and copy no data
+      --dry-run       Show what the command would change, and change nothing
+  -h, --help          help for rebase
+      --independent   remove the backing image, and copy its data into the image
+      --unsafe        change only the backing image name, and copy no data
 ```
 
 ## phenix disk rename
@@ -256,8 +256,8 @@ phenix disk rename <disk> <new> [flags]
 ### Options
 
 ```text
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -h, --help[=true|false]      help for rename
+      --dry-run   Show what the command would change, and change nothing
+  -h, --help      help for rename
 ```
 
 ## phenix disk resize
@@ -288,8 +288,8 @@ phenix disk resize win10.qcow2 +10G
 ### Options
 
 ```text
-      --dry-run[=true|false]   Show what the command would change, and change nothing
-  -h, --help[=true|false]      help for resize
+      --dry-run   Show what the command would change, and change nothing
+  -h, --help      help for resize
 ```
 
 ## phenix disk snapshot
@@ -313,7 +313,7 @@ phenix disk snapshot <disk> <new> [flags]
 ### Options
 
 ```text
-  -h, --help[=true|false]   help for snapshot
+  -h, --help   help for snapshot
 ```
 
 ## See Also
