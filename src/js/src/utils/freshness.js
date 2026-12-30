@@ -18,11 +18,18 @@ const isExperimentConfig = (msg) =>
 // one client's queries
 const NO_CHANGE_ACTIONS = new Set(['progress', 'list', 'search']);
 
-// whether msg is about one of an experiment's VMs and changes its state (a
-// recurring screenshot changes none)
+// experiment/* types that change nothing on an experiment's page: a recurring
+// screenshot, and the VNC recordings and replays, which the page reads apart
+const NO_CHANGE_TYPES = new Set([
+  'experiment/vm/screenshot',
+  'experiment/vm/recording',
+  'experiment/vm/playback',
+]);
+
+// whether msg is about one of an experiment's VMs and changes its state
 const isVmChange = (msg) =>
   !!type(msg)?.startsWith('experiment/') &&
-  !type(msg).endsWith('/screenshot') &&
+  !NO_CHANGE_TYPES.has(type(msg)) &&
   !NO_CHANGE_ACTIONS.has(msg.resource.action);
 
 // whether msg tells of a change to the experiment `name` or one of its VMs
@@ -103,6 +110,18 @@ export const RESOURCES = {
   // the count of running captures on the Captures tab, read again while
   // another tab shows: a capture that turns full or failed sends no event
   captureCount: { pollMs: 30 * SECOND },
+  // an experiment's VNC recordings and replays, while its Recordings tab
+  // shows; recording and playback events reload them at once
+  recordings: { pollMs: 5 * SECOND },
+  // the same list while another tab shows and something records or replays:
+  // one that ends by itself sends no event
+  recordingCount: { pollMs: 30 * SECOND },
+  // the recordings and the replay of a console's VM, while the console shows
+  // a REC or REPLAY tag
+  vmRecordings: { pollMs: 10 * SECOND },
+  // the same while it shows no tag: a start from the command line sends no
+  // event
+  vmRecordingCheck: { pollMs: 30 * SECOND },
 };
 
 // Rules for the keys that name one experiment (its page, running or stopped,
