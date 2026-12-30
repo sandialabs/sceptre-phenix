@@ -1586,8 +1586,8 @@ func sourceDigestInput(config store.Config) (map[string]any, error) {
 
 // digestValue copies value with each map of text keys as a map[string]any.
 // YAML decoders make map[any]any. A key that is not text is an error that wraps
-// [store.ErrMapKey], because encoding/json writes such a key as text, and two
-// keys can then be equal.
+// [store.ErrMapKey], because encoding/json writes some of these keys as text,
+// and two keys can then be equal.
 func digestValue(value any) (any, error) {
 	switch typed := value.(type) {
 	case map[string]any:

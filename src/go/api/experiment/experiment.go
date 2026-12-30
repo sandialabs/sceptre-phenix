@@ -219,8 +219,8 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 
 // checkMapKeys refuses exp, the experiment of the config c, when it has a map
 // key that is not text, with an error that wraps [store.ErrMapKey]. A user app
-// gets the experiment as JSON, in which encoding/json writes such a key as
-// other text, and the store refuses the key only after the apps ran. The
+// gets the experiment as JSON, in which encoding/json writes some of these keys
+// as other text, and the store refuses the key only after the apps ran. The
 // status of c is read as it is, because the store keeps it as it is. Such a
 // key in the spec of exp comes from the spec of c, so the experiment is read
 // only when that spec has one: c can have the key in a place that the
