@@ -15,6 +15,7 @@
   import { connectionLabel, showsReconnect } from './connectionStatus.js';
   import VncBanner from './VncBanner.vue';
   import VncConsole from './VncConsole.vue';
+  import VncRecTag from './VncRecTag.vue';
 
   const props = defineProps({
     experiment: { type: String, required: true },
@@ -104,13 +105,6 @@
   const paused = computed(
     () => (props.vmRow?.state ?? '').toUpperCase() === 'PAUSED',
   );
-  // the REC tag of the header or over the screen, or null
-  const recTag = computed(() => {
-    if (!props.recording?.types.length) return null;
-    return props.recording.paused
-      ? { type: 'is-info', icon: 'circle-pause', text: 'REC paused' }
-      : { type: 'is-danger', icon: 'video', text: 'REC' };
-  });
   const connected = computed(() => props.status.state === 'connected');
   const statusLabel = computed(() => connectionLabel(props.status));
   const reconnect = computed(() => showsReconnect(props.status.state));
@@ -226,10 +220,7 @@
       <span v-if="keyboard" class="tag is-info is-small vnc-keyboard-tag"
         >Keyboard</span
       >
-      <span v-if="recTag" :class="['tag is-small vnc-rec-tag', recTag.type]">
-        <b-icon :icon="recTag.icon" size="is-small" aria-hidden="true" />
-        {{ recTag.text }}
-      </span>
+      <VncRecTag :recording="recording" />
       <span v-if="replaying" class="tag is-info is-small vnc-replay-tag">
         <b-icon icon="forward" size="is-small" aria-hidden="true" />
         REPLAY
@@ -296,12 +287,7 @@
     </div>
     <VncBanner v-if="banners" :banner="info?.banners?.top" position="top" />
     <div class="vnc-pane-screen">
-      <span
-        v-if="recOverlay && recTag"
-        :class="['tag is-small vnc-rec-tag vnc-rec-overlay', recTag.type]">
-        <b-icon :icon="recTag.icon" size="is-small" aria-hidden="true" />
-        {{ recTag.text }}
-      </span>
+      <VncRecTag v-if="recOverlay" :recording="recording" overlay />
       <VncConsole
         ref="screenConsole"
         :connection="connection"

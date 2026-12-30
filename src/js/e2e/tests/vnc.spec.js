@@ -383,6 +383,44 @@ test.describe('recordings and replays on the VNC console page', () => {
   );
 });
 
+// Opens the details window of web, which records, on the experiment page.
+async function openRecordedDetails(page) {
+  const servers = await standInExperiment(page);
+  await standInRecordings(page, servers, {
+    recordings: [recording('web-20260929-153012.kb', 'recording')],
+  });
+  await page.goto(`/experiment/${EXP}?vm=web`);
+  await expectDrawn(consoleOf(page, 'web').locator('canvas'), 'web');
+  const card = page.locator('.vm-card');
+  return { servers, card, tag: card.locator('.vnc-rec-overlay') };
+}
+
+test(
+  'the VM details window shows the REC tag over the screen, before and after Take control',
+  { tag: '@vnc' },
+  async ({ page }) => {
+    const { servers, card, tag } = await openRecordedDetails(page);
+    await expect(tag).toHaveText(/^\s*REC\s*$/);
+    const [at, screen] = [
+      await tag.boundingBox(),
+      await card.locator('.vnc-preview-screen').boundingBox(),
+    ];
+    expect(at.x - screen.x).toBeCloseTo(8, 0);
+    expect(at.y - screen.y).toBeCloseTo(8, 0);
+    // a click on the tag goes to the link under it, which opens the console
+    const under = await tag.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return document.elementFromPoint(x + width / 2, y + height / 2).className;
+    });
+    expect(under).toBe('vnc-preview-link');
+
+    await card.getByRole('button', { name: 'Take control' }).click();
+    await page.keyboard.press('a');
+    await expect.poll(() => servers.keysymsOf('web')).toContain(0x61);
+    await expect(tag).toHaveText(/^\s*REC\s*$/);
+  },
+);
+
 test.describe('the live tiles of the VNC tab', () => {
   test(
     'show the running and paused VMs live and send no input to them',
@@ -528,6 +566,16 @@ test.describe('axe scans of the VNC console', () => {
       await hidePaneHeaders(page);
       await expect(page.locator('.vnc-rec-overlay')).toHaveCount(2);
       await expectNoAxeViolations(page, 'vnc-recording-overlay');
+    },
+  );
+
+  test(
+    'the VM details window of a VM that records',
+    { tag: ['@axe', '@vnc'] },
+    async ({ page }) => {
+      const { tag } = await openRecordedDetails(page);
+      await expect(tag).toBeVisible();
+      await expectNoAxeViolations(page, 'vnc-recording-details');
     },
   );
 });

@@ -3,7 +3,8 @@
      pointer input; the chord Ctrl+] then Tab leaves it. A click on the screen
      in view-only mode opens the console page. While the console is open, the
      tile of the VM in this tab is not live. Without a console, it shows the
-     screenshot. -->
+     screenshot. While the VM is recorded, the screen has the REC tag. The
+     parent keys it by VM. -->
 <script setup>
   import {
     computed,
@@ -20,10 +21,12 @@
   import { consoleHref } from './consoleUrl.js';
   import { sharedLiveTilePool } from './liveTilePool.js';
   import { handleConsoleLinkClick } from './openConsole.js';
+  import { showRecordingToast, useVmRecordings } from './useVmRecordings.js';
   import { useVncSession } from './useVncSession.js';
   import { consoleAvailable, vmPaused } from './vmScreen.js';
   import VncBanner from './VncBanner.vue';
   import VncConsole from './VncConsole.vue';
+  import VncRecTag from './VncRecTag.vue';
 
   const props = defineProps({
     experiment: { type: String, required: true },
@@ -45,6 +48,12 @@
   });
   watch(paused, (value) => (session.paused.value = value), {
     immediate: true,
+  });
+
+  // what is typed after Take control goes into a keyboard recording
+  const { recording } = useVmRecordings(props.experiment, props.vm.name, {
+    session,
+    notify: showRecordingToast,
   });
 
   // one connection for each VM in the tab: the tile of the VM lets go
@@ -125,6 +134,7 @@
         class="vnc-preview-shot"
         :src="screenshot"
         alt="VM screenshot" />
+      <VncRecTag :recording="recording" overlay />
       <VncConsole
         v-if="enabled"
         v-show="drawn"

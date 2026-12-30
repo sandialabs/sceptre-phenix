@@ -90,7 +90,10 @@
     detachOpener,
     openConsole,
   } from '@/vnc/openConsole.js';
-  import { useVmRecordings } from '@/vnc/useVmRecordings.js';
+  import {
+    showRecordingToast,
+    useVmRecordings,
+  } from '@/vnc/useVmRecordings.js';
   import { useVmRow } from '@/vnc/useVmRow.js';
   import { useVncSession } from '@/vnc/useVncSession.js';
   import VncAddVm from '@/vnc/VncAddVm.vue';
@@ -460,10 +463,6 @@
     } else if (keyboardKey.value === key) {
       keyboardKey.value = null;
     }
-  }
-
-  function showRecordingToast(text) {
-    new Toast().open({ message: escapeHTML(text), type: 'is-success' });
   }
 
   function focusPane(n) {
@@ -1125,29 +1124,9 @@
       text-transform: uppercase;
     }
 
-    // digits of one width: the bar does not move as the time counts
-    .vnc-rec-tag,
-    .vnc-replay-tag {
-      gap: 6px;
-      font-variant-numeric: tabular-nums;
-
-      // Bulma pulls the text over the only icon of a tag
-      .icon:first-child:last-child {
-        margin-right: 0;
-      }
-
-      &:focus-visible {
-        outline: 2px solid $vnc-ring;
-      }
-    }
-
-    // over the screen, which keeps the pointer
-    .vnc-rec-overlay {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      z-index: 1;
-      pointer-events: none;
+    // VncRecTag.vue has the rest of the look of the REC and REPLAY tags
+    .vnc-replay-tag:focus-visible {
+      outline: 2px solid $vnc-ring;
     }
 
     .vnc-replay-file {

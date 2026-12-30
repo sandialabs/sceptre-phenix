@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { nextTick } from 'vue';
 
-const { axios, modules, rbac, resetMocks } = await vi.hoisted(
+const { axios, modules, rbac, resetMocks, ws } = await vi.hoisted(
   () => import('./helpers/mocks.js'),
 );
 const { FakeRfb, rfbs, resetRfbs } = await vi.hoisted(
@@ -21,12 +21,13 @@ import VmRowActions from '@/components/experiment/VmRowActions.vue';
 import { CHORD_HINT } from '@/vnc/chord.js';
 import { sharedLiveTilePool } from '@/vnc/liveTilePool.js';
 import { never } from './helpers/async.js';
-import { disk, vm as makeVm } from './helpers/fixtures.js';
+import { disk, httpError, vm as makeVm, wsMsg } from './helpers/fixtures.js';
 import { allowAll, denyOnly } from './helpers/permissions.js';
 import {
   byLabel,
   mountComponent,
   textOf,
+  toasts,
   tooltipButtons,
 } from './helpers/mount.js';
 
@@ -1114,6 +1115,7 @@ describe('VmDetailsCard live console', () => {
     },
     display: { vga: 'std', remoteResize: false },
     clipboard: { mode: 'pasteAsKeys' },
+    recording: [],
   };
   const SHOT = 'data:image/png;base64,c2hvdA==';
   let open;
@@ -1267,5 +1269,194 @@ describe('VmDetailsCard live console', () => {
     expect(rfbs).toEqual([]);
     expect(has(wrapper, '.vm-open-console')).toBe(false);
     expect(shot(wrapper)).toBe(SHOT);
+  });
+
+  describe('of a VM that phēnix records', () => {
+    const vmUrl = (name) => `experiments/demo/vms/${encodeURIComponent(name)}`;
+    const row = (type, state = 'recording') => ({
+      type,
+      state,
+      started: '2026-09-29T15:30:12Z',
+    });
+    const BOTH = [row('screen'), row('keyboard')];
+    const FOUND = {
+      text: 'web is being recorded: screen and keyboard.',
+      type: 'is-success',
+    };
+
+    // what the server answers, by request path; an unknown path is a 404
+    let answers;
+    const records = (name, recordings) =>
+      (answers[`${vmUrl(name)}/recordings`] = {
+        recordings,
+        playbacks: [],
+        support: { available: true, pause: true, version: '3.6.0' },
+      });
+
+    let wrapper;
+    async function openCard(props) {
+      wrapper = await liveCard(props);
+      rfbs.at(-1).connect();
+      await flushPromises();
+    }
+    async function recordingEvent(name, action) {
+      const types = ['screen', 'keyboard'];
+      ws.handlers.forEach((handle) =>
+        handle(
+          wsMsg('experiment/vm/recording', `demo/${name}`, action, { types }),
+        ),
+      );
+      await flushPromises();
+    }
+
+    // the text, icon, and color of each REC tag over the screen
+    const recTags = () =>
+      wrapper
+        .findAll('.vnc-preview-screen .vnc-rec-overlay')
+        .map((tag) => [
+          textOf(tag),
+          tag.get('[data-icon]').attributes('data-icon'),
+          tag.classes().find((name) => /^is-(info|danger)$/.test(name)),
+        ]);
+    const REC = ['REC', 'video', 'is-danger'];
+    // the text of each toast, the oldest first
+    const told = () =>
+      toasts()
+        .map(({ text }) => text)
+        .reverse();
+
+    beforeEach(() => {
+      // the toasts of the tests before
+      document.body.innerHTML = '';
+      answers = Object.fromEntries(
+        ['web', 'db', '<b>web'].map((name) => [`${vmUrl(name)}/vnc`, session]),
+      );
+      axios.get.mockImplementation(async (url) => {
+        if (!answers[url]) throw httpError(404, { message: 'not found' });
+        return { data: answers[url] };
+      });
+      vi.useFakeTimers({
+        toFake: [
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'Date',
+        ],
+      });
+    });
+
+    afterEach(() => {
+      wrapper.unmount();
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ['REC', BOTH, [REC]],
+      [
+        'REC paused',
+        [row('screen', 'paused'), row('keyboard', 'paused')],
+        [['REC paused', 'circle-pause', 'is-info']],
+      ],
+      [
+        'REC while one of two is paused',
+        [row('screen'), row('keyboard', 'paused')],
+        [REC],
+      ],
+      ['no tag when nothing records', [row('screen', 'stopped')], []],
+    ])(
+      'shows %s before the screen draws, view only, and in control',
+      async (_, recordings, tags) => {
+        records('web', recordings);
+        wrapper = await liveCard();
+        expect(shot(wrapper)).toBe(SHOT);
+        expect(recTags()).toEqual(tags);
+        rfbs[0].connect();
+        await flushPromises();
+        expect(recTags()).toEqual(tags);
+        await wrapper.get('.vnc-preview-control').trigger('click');
+        await flushPromises();
+        expect(rfbs[0].viewOnly).toBe(false);
+        expect(recTags()).toEqual(tags);
+      },
+    );
+
+    it.each([
+      ['the tag', [{ type: 'keyboard', paused: false }], [REC]],
+      ['no tag when the server could not read them', null, []],
+    ])(
+      'shows a role that may not list the recordings %s, from the session',
+      async (_, recording, tags) => {
+        rbac.allowed = denyOnly(['vms/recordings', 'list']);
+        records('web', BOTH);
+        answers[`${vmUrl('web')}/vnc`] = { ...session, recording };
+        await openCard();
+        expect(recTags()).toEqual(tags);
+        expect(toasts()).toHaveLength(tags.length);
+      },
+    );
+
+    it('tells one time of a recording that runs when the window opens', async () => {
+      records('web', BOTH);
+      await openCard();
+      await recordingEvent('web', 'start');
+      expect(toasts()).toEqual([FOUND]);
+    });
+
+    it('follows the events of the VM, with one toast for each and its name as text', async () => {
+      const name = '<b>web';
+      records(name, []);
+      await openCard({ vm: makeVm({ name }), fullName: `demo/${name}` });
+      expect(recTags()).toEqual([]);
+      expect(toasts()).toEqual([]);
+
+      records(name, BOTH);
+      await recordingEvent(name, 'start');
+      expect(recTags()).toEqual([REC]);
+      records(name, []);
+      await recordingEvent(name, 'stop');
+      expect(recTags()).toEqual([]);
+      expect(told()).toEqual([
+        'Recording the screen and the keyboard of <b>web.',
+        'Stopped the recording of <b>web.',
+      ]);
+    });
+
+    it('shows the state of the next VM, and tells no more of the one before', async () => {
+      records('web', BOTH);
+      records('db', []);
+      await openCard();
+      expect(recTags()).toEqual([REC]);
+
+      await wrapper.setProps({
+        vm: makeVm({ name: 'db' }),
+        fullName: 'demo/db',
+      });
+      await flushPromises();
+      expect(recTags()).toEqual([]);
+      await recordingEvent('web', 'stop');
+      expect(toasts()).toEqual([FOUND]);
+
+      records('db', BOTH);
+      await recordingEvent('db', 'start');
+      expect(recTags()).toEqual([REC]);
+      expect(told()).toEqual([
+        FOUND.text,
+        'Recording the screen and the keyboard of db.',
+      ]);
+    });
+
+    it('leaves no handler and no timer when the window closes', async () => {
+      records('web', BOTH);
+      await openCard();
+      wrapper.unmount();
+      expect(ws.handlers).toEqual([]);
+      expect(ws.reconnect).toEqual([]);
+      axios.get.mockClear();
+      // the toast of the recording goes, and nothing else is left
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(axios.get).not.toHaveBeenCalled();
+    });
   });
 });

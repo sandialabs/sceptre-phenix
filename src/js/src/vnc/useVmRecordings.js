@@ -1,7 +1,8 @@
-// What phēnix records of the VM of one console pane, and the replay that runs
-// on it, for the tags, the buttons, and the toasts of the console. A role that
-// may not list the recordings of the VM gets them from the VNC session, which
-// has no replay and no RecordingSupport.
+// What phēnix records of the VM of one console pane or of the VM details
+// window, and the replay that runs on it, for the tags, the buttons, and the
+// toasts of the console. A role that may not list the recordings of the VM gets
+// them from the VNC session, which has no replay and no RecordingSupport.
+import { ToastProgrammatic as Toast } from 'buefy';
 import {
   computed,
   getCurrentInstance,
@@ -21,6 +22,7 @@ import {
   recordingToast,
   sessionRecordings,
 } from '@/recordings/recordings.js';
+import { escapeHTML } from '@/utils/escapeHTML.js';
 import { inForeground } from '@/utils/foreground.js';
 import { RESOURCES, startPoll } from '@/utils/freshness.js';
 import { roleAllowed } from '@/utils/rbac.js';
@@ -29,6 +31,15 @@ import {
   onWsReconnect,
   removeWsHandler,
 } from '@/utils/websocket';
+
+/**
+ * The `notify` of useVmRecordings on a page.
+ *
+ * @param {string} text plain text
+ */
+export function showRecordingToast(text) {
+  new Toast().open({ message: escapeHTML(text), type: 'is-success' });
+}
 
 /**
  * The recordings and the replay of `experiment`/`vm`. It reads them each time
