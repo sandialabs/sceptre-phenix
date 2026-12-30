@@ -1,52 +1,50 @@
 <template>
   <div class="content soh-overview">
-    <div class="toolbar">
-      <div class="buttons has-addons filters mb-0" role="group">
-        <button
-          v-for="f in filters"
-          :key="f.key"
-          type="button"
-          class="button is-light"
-          :class="{ 'is-selected': filter === f.key }"
-          :aria-pressed="filter === f.key"
-          @click="filter = f.key">
-          {{ f.label }}
-          <span
-            class="count"
-            :class="{ attn: f.key === 'attention' && counts.attention > 0 }"
-            >{{ counts[f.key] }}</span
-          >
-        </button>
+    <div class="level soh-toolbar">
+      <div class="level-left">
+        <stat-strip label="State of Health totals" :stats="totalsShown" />
       </div>
-      <div v-if="loaded" class="summary">
-        SOH active on
-        <b>{{ totals.active }} of {{ totals.total }}</b>
-        experiments ·
-        <b :class="{ 't-warn': totals.hostsFailing > 0 }">{{
-          totals.hostsFailing
-        }}</b>
-        {{ pluralWord(totals.hostsFailing, 'host') }} failing checks ·
-        <b :class="{ 't-bad': totals.vmsDown > 0 }">{{ totals.vmsDown }}</b>
-        {{ pluralWord(totals.vmsDown, 'VM') }} down
+      <div class="level-right">
+        <div class="level-item">
+          <b-field grouped position="is-right">
+            <p class="control">
+              <button
+                type="button"
+                class="button is-light soh-expand-all"
+                :disabled="expandableShown.length === 0"
+                :title="expandAllTitle"
+                :aria-label="
+                  allExpanded
+                    ? 'Collapse all experiment details'
+                    : 'Expand all experiment details'
+                "
+                :aria-expanded="allExpanded ? 'true' : 'false'"
+                @click="toggleAll">
+                <b-icon :icon="allExpanded ? 'chevron-up' : 'chevron-down'" />
+                <span>{{ allExpanded ? 'Collapse all' : 'Expand all' }}</span>
+              </button>
+            </p>
+            <b-field :addons="false" class="has-addons">
+              <b-autocomplete
+                placeholder="Find an Experiment"
+                v-model="searchName"
+                icon="search"
+                :data="searchSuggestions"
+                @select="(option) => (searchName = option ?? searchName)">
+                <template #empty> No results found </template>
+              </b-autocomplete>
+              <p v-if="searchName" class="control">
+                <button
+                  class="button input-button"
+                  aria-label="Clear search"
+                  @click="searchName = ''">
+                  <b-icon icon="window-close"></b-icon>
+                </button>
+              </p>
+            </b-field>
+          </b-field>
+        </div>
       </div>
-      <b-field :addons="false" class="has-addons mb-0">
-        <b-autocomplete
-          placeholder="Find an Experiment"
-          v-model="searchName"
-          icon="search"
-          :data="searchSuggestions"
-          @select="(option) => (searchName = option ?? searchName)">
-          <template #empty> No results found </template>
-        </b-autocomplete>
-        <p v-if="searchName" class="control">
-          <button
-            class="button input-button"
-            aria-label="Clear search"
-            @click="searchName = ''">
-            <b-icon icon="window-close"></b-icon>
-          </button>
-        </p>
-      </b-field>
     </div>
 
     <b-table
@@ -61,8 +59,9 @@
       v-model:current-page="table.currentPage"
       :pagination-simple="table.isPaginationSimple"
       :pagination-size="table.paginationSize"
-      default-sort="verdict"
-      scrollable>
+      :default-sort="[table.sortColumn, table.sortOrder]"
+      scrollable
+      @sort="saveSort">
       <template #empty>
         <section class="section">
           <div class="content has-text-white has-text-centered">
@@ -79,11 +78,12 @@
         v-slot="props">
         <div class="exp-cell">
           <button
-            v-if="problemCount(props.row) > 0"
+            v-if="expandable(props.row)"
             type="button"
             class="plain-button problems-toggle"
+            :data-soh-toggle="props.row.name"
             :aria-expanded="opened.includes(props.row.name) ? 'true' : 'false'"
-            :aria-label="`Problems of ${props.row.name}`"
+            :aria-label="`${detailName(props.row, true)} of ${props.row.name}`"
             @click="toggleProblems(props.row.name)">
             <b-icon
               icon="angle-right"
@@ -91,8 +91,7 @@
           </button>
           <span v-else class="problems-toggle" aria-hidden="true"></span>
           <div class="exp-name">
-            <router-link
-              :to="{ name: 'experiment', params: { id: props.row.name } }">
+            <router-link :to="{ name: 'soh', params: { id: props.row.name } }">
               {{ props.row.name }}
             </router-link>
             <div class="sub">
@@ -138,7 +137,20 @@
         centered
         :custom-sort="sortByVerdict"
         v-slot="props">
+        <button
+          v-if="expandable(props.row)"
+          type="button"
+          class="tag is-medium verdict"
+          :class="verdictInfo(props.row).type"
+          :title="verdictTitle(props.row)"
+          :aria-expanded="opened.includes(props.row.name) ? 'true' : 'false'"
+          :aria-label="`${verdictLabel(props.row)}: ${detailName(props.row)} of ${props.row.name}`"
+          @click="toggleProblems(props.row.name)">
+          <b-icon :icon="verdictInfo(props.row).icon" size="is-small" />
+          <span>{{ verdictLabel(props.row) }}</span>
+        </button>
         <span
+          v-else
           class="tag is-medium verdict"
           :class="verdictInfo(props.row).type"
           :title="verdictTitle(props.row)">
@@ -276,13 +288,23 @@
           <div class="num" :title="props.row.last_run">
             {{ clockTime(props.row.last_run) }}
           </div>
-          <div class="sub">
+          <experiment-progress
+            v-if="sohBarShown(props.row)"
+            class="soh-progress"
+            :name="props.row.name"
+            :progress="props.row.soh_progress" />
+          <div v-else class="sub">
             <span v-if="props.row.soh_running" class="t-warn"
               >running now…</span
             >
             <template v-else>{{ ago(props.row.last_run) }}</template>
           </div>
         </template>
+        <experiment-progress
+          v-else-if="sohBarShown(props.row)"
+          class="soh-progress"
+          :name="props.row.name"
+          :progress="props.row.soh_progress" />
         <div v-else class="sub note">{{ lastCheckNote(props.row) }}</div>
       </b-table-column>
 
@@ -312,13 +334,25 @@
               <b-icon icon="heartbeat" />
             </router-link>
           </b-tooltip>
+          <b-tooltip
+            v-if="roleAllowed('experiments', 'get', props.row.name)"
+            label="Go to experiment"
+            type="is-dark"
+            position="is-left">
+            <router-link
+              class="button is-light is-small"
+              :aria-label="`Go to experiment ${props.row.name}`"
+              :to="{ name: 'experiment', params: { id: props.row.name } }">
+              <b-icon icon="flask" />
+            </router-link>
+          </b-tooltip>
         </div>
       </b-table-column>
 
       <template #detail="props">
         <div class="detail-head">
           <h4>
-            {{ problemCount(props.row) }}
+            {{ problemCount(props.row) || 'No' }}
             {{ pluralWord(problemCount(props.row), 'problem') }} in
             {{ props.row.name }}
           </h4>
@@ -339,51 +373,101 @@
             </button>
           </div>
         </div>
-        <table class="problems">
-          <thead>
-            <tr>
-              <th>Host</th>
-              <th>Check</th>
-              <th>Target</th>
-              <th>Result</th>
-              <th class="has-text-right">Checked</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="p in shownProblems(props.row)" :key="p.id">
-              <td>
-                <b>{{ p.host }}</b>
-              </td>
-              <td>
-                <span class="kind">{{ p.check }}</span>
-              </td>
-              <td class="mono">{{ p.target || '—' }}</td>
-              <td class="result">{{ p.error }}</td>
-              <td class="has-text-right num">
-                {{ p.time ? clockTime(p.time) : 'live' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="hint mt-2">
-          <template v-if="hiddenProblems(props.row) > 0">
-            <button
-              type="button"
-              class="plain-button link-button"
-              @click="showAll[props.row.name] = true">
-              Show all {{ problems(props.row).length }} problems
-            </button>
-            ·
-          </template>
-          failing checks first, newest first, then VMs that are down
-          <template v-if="truncated(props.row)">
-            · this list stops at the newest
-            {{ props.row.failing_checks.length }} failing checks; the topology
-            graph has them all
-          </template>
-        </div>
+        <b-tabs
+          class="detail-tabs"
+          :animated="false"
+          :model-value="openTab(props.row)"
+          @update:model-value="(tab) => pickTab(props.row, tab)">
+          <b-tab-item
+            v-if="problemCount(props.row) > 0"
+            value="problems"
+            :label="`Problems (${problemCount(props.row)})`">
+            <table class="problems">
+              <thead>
+                <tr>
+                  <th>Node</th>
+                  <th>Check</th>
+                  <th>Target</th>
+                  <th>Result</th>
+                  <th class="has-text-right">Checked</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in shownProblems(props.row)" :key="p.id">
+                  <td>
+                    <button
+                      type="button"
+                      class="plain-button link-button problem-node"
+                      :aria-label="`Open State of Health of ${p.host}`"
+                      @click="
+                        (event) =>
+                          openCard(props.row.name, p.host, event.currentTarget)
+                      ">
+                      <b>{{ p.host }}</b>
+                    </button>
+                  </td>
+                  <td>
+                    <span class="kind">{{ p.check }}</span>
+                  </td>
+                  <td class="mono">{{ p.target || '—' }}</td>
+                  <td class="result">{{ p.error }}</td>
+                  <td class="has-text-right num">
+                    {{ p.time ? clockTime(p.time) : 'live' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="hint mt-2">
+              <template v-if="hiddenProblems(props.row) > 0">
+                <button
+                  type="button"
+                  class="plain-button link-button"
+                  @click="showAll[props.row.name] = true">
+                  Show all {{ problems(props.row).length }} problems
+                </button>
+                ·
+              </template>
+              failing checks first, newest first, then VMs that are down
+              <template v-if="truncated(props.row)">
+                · this list stops at the newest
+                {{ props.row.failing_checks.length }} failing checks; the
+                topology graph has them all
+              </template>
+            </div>
+          </b-tab-item>
+          <b-tab-item
+            v-if="props.row.running"
+            value="vms"
+            :label="`All VMs (${props.row.vms?.total ?? 0})`">
+            <p v-if="vmsNote(props.row.name)" class="hint vms-stale mb-2">
+              {{ vmsNote(props.row.name) }}
+            </p>
+            <soh-vm-table
+              :experiment="props.row.name"
+              :rows="vmList(props.row.name).rows"
+              :loading="vmList(props.row.name).loading"
+              :error="vmList(props.row.name).error"
+              :failing-only="vmList(props.row.name).failingOnly"
+              @update:failing-only="(on) => setFailingOnly(props.row.name, on)"
+              @open="(vm, opener) => openCard(props.row.name, vm, opener)" />
+          </b-tab-item>
+        </b-tabs>
       </template>
     </b-table>
+
+    <b-modal
+      :model-value="card.active"
+      has-modal-card
+      trap-focus
+      width="96rem"
+      :aria-label="`State of Health of VM ${card.vm}`"
+      @close="closeCard">
+      <soh-vm-card
+        v-if="card.active"
+        :experiment="card.experiment"
+        :vm="card.vm"
+        @close="closeCard" />
+    </b-modal>
 
     <div v-if="rows.length" class="legend" aria-label="VM health colors">
       <span v-for="item in legend" :key="item.label">
@@ -394,20 +478,29 @@
 </template>
 
 <script>
+  import { defineAsyncComponent, toRefs } from 'vue';
+
   import * as experimentsApi from '@/api/experiments.js';
   import ExperimentProgress from '@/components/ExperimentProgress.vue';
+  import StatStrip from '@/components/StatStrip.vue';
+  import SohVmTable from '@/components/soh/SohVmTable.vue';
   import { debug } from '@/utils/debug.js';
   import {
+    SOH_POLL_MS,
     afterMessage,
     failureLabel,
+    isSending,
     listedProgress,
     mergeProgress,
     progressActive,
+    sendingProgress,
+    sohAfterMessage,
   } from '@/utils/experimentProgress.js';
   import { showError, useErrorNotification } from '@/utils/errorNotif.js';
   import { inForeground } from '@/utils/foreground.js';
   import { startPoll } from '@/utils/freshness.js';
   import { createLiveRows } from '@/utils/liveRows.js';
+  import { errorLine } from '@/utils/operations.js';
   import { pageFetchers } from '@/utils/pageData.js';
   import { plural, pluralWord } from '@/utils/plural.js';
   import {
@@ -418,12 +511,11 @@
   import { roleAllowed } from '@/utils/rbac.js';
   import { relativeTime } from '@/utils/relativeTime.js';
   import {
-    FILTERS,
     HEALTHY_REACHABILITY,
     VERDICTS,
     VM_COLORS,
     clockTime,
-    filterCounts,
+    expandable,
     overview,
     problemCount,
     problems,
@@ -435,7 +527,9 @@
     verdictLabel,
     vmSegments,
   } from '@/utils/sohOverview.js';
+  import { usePhenixStore } from '@/store.js';
   import { useTable } from '@/utils/useTable.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
   import {
     addWsHandler,
     onWsReconnect,
@@ -445,12 +539,20 @@
   // Several websocket messages often arrive together (a VM restarting, an
   // experiment starting); one summary request covers them.
   export const RELOAD_DELAY_MS = 750;
-  // how often the summary reloads while an soh run is writing results
-  const RUNNING_POLL_MS = 15000;
   // how long a Run SOH button spins waiting for the run to be reported
   const PENDING_TIMEOUT_MS = 15000;
   // problems listed in an expanded row before "Show all"
   export const PROBLEMS_SHOWN = 6;
+  // VM lists read at the same time; the lists of other open rows wait their turn
+  export const VM_LOADS_AT_ONCE = 4;
+  // the apps/soh actions of a run
+  const SOH_ACTIONS = new Set([
+    'start',
+    'progress',
+    'success',
+    'canceled',
+    'error',
+  ]);
   // VM actions that change a VM's state
   const VM_STATE_ACTIONS = new Set([
     'start',
@@ -470,24 +572,58 @@
     healthy: '#5fd3a0',
   };
 
+  // a list of VMs not loaded yet
+  const noVmList = () => ({
+    rows: [],
+    loading: false,
+    error: '',
+    // the vms_error, vms_stale and vms_observed_at of the last answer
+    states: {},
+    failingOnly: false,
+  });
+
   export default {
-    components: { ExperimentProgress },
+    components: {
+      ExperimentProgress,
+      SohVmTable,
+      StatStrip,
+      // its own chunk, so the first visit to /soh stays small
+      SohVmCard: defineAsyncComponent(
+        () => import('@/components/soh/SohVmCard.vue'),
+      ),
+    },
 
     setup() {
-      return { ...useTable(), listedProgress, pluralWord };
+      const user = usePhenixStore().username;
+      const { prefs } = useViewPrefs('soh', user, { searchName: '' });
+      return {
+        ...useTable({
+          name: 'soh',
+          user,
+          sort: 'verdict',
+          sortFields: ['name', 'status', 'verdict', 'checks', 'last_run'],
+        }),
+        ...toRefs(prefs),
+        listedProgress,
+        pluralWord,
+        roleAllowed,
+      };
     },
 
     data() {
       return {
         experiments: [],
         loaded: false,
-        filter: 'all',
-        searchName: '',
         opened: [],
         showAll: {},
+        // the VM list of each open row of a running experiment, by name
+        vmLists: {},
+        // the detail tab picked in each open row, by name
+        detailTab: {},
+        // the State of Health card of one VM, and the control that opened it
+        card: { active: false, experiment: '', vm: '', opener: null },
         // the last failed start or stop, by experiment name
         failures: {},
-        filters: FILTERS,
         healthyReachability: HEALTHY_REACHABILITY,
         trendRuns: 12,
         spark: { width: 110, height: 26 },
@@ -504,6 +640,9 @@
 
     created() {
       addWsHandler(this.handleWs);
+      this.vmRequests = new Map();
+      // the open rows whose VM list waits for a free request, first come first
+      this.vmQueue = [];
       this.liveRows = createLiveRows();
       // a restarted server numbers its messages afresh
       this.offWsReconnect = onWsReconnect(() => this.liveRows.reset());
@@ -515,51 +654,134 @@
             this.experiments.map((exp) => [exp.name, exp]),
           );
           const listed = new Set(experiments);
-          // within one start or stop, the bar never goes back
+          // within one start, stop or soh run, the bar never goes back
           this.experiments = this.liveRows
             .merge(experiments, this.experiments, seq)
             .map((exp) => {
               const prev = before.get(exp.name);
-              if (!listed.has(exp) || !prev?.progress) return exp;
-              const progress = mergeProgress(
-                prev.progress,
-                listedProgress(exp),
-              );
-              return { ...exp, progress };
+              if (!listed.has(exp) || !prev) return exp;
+              let next = exp;
+              if (prev.progress) {
+                const progress = mergeProgress(
+                  prev.progress,
+                  listedProgress(exp),
+                );
+                next = { ...next, progress };
+              }
+              if (prev.soh_progress) {
+                const soh_progress = mergeProgress(
+                  prev.soh_progress,
+                  exp.soh_progress,
+                );
+                next = { ...next, soh_progress };
+              }
+              return next;
             });
           this.loaded = true;
+          // a row that has nothing left to list closes
+          const open = this.opened.filter((name) => {
+            const row = this.find(name);
+            return !!row && expandable(row);
+          });
+          if (open.length !== this.opened.length) this.opened = open;
         },
+        // the header's refresh button lists the VMs again too
+        refresh: () => this.reload(),
       });
       this.loader.start();
-      this.stopPoll = startPoll(() => this.pollRunning(), RUNNING_POLL_MS);
+      this.stopPoll = startPoll(() => this.pollRunning(), SOH_POLL_MS);
+      this.opened.forEach((name) => this.loadVms(name));
     },
 
     beforeUnmount() {
+      this.leaving = true;
       removeWsHandler(this.handleWs);
       this.offWsReconnect?.();
       clearTimeout(this.reloadTimer);
       this.stopPoll?.();
       this.experiments.forEach((exp) => this.settle(exp));
+      this.vmQueue = [];
+      this.vmRequests.forEach((controller) => controller.abort());
+      this.vmRequests.clear();
       this.loader.stop();
     },
 
+    watch: {
+      // each row that opens loads its VMs once; each row that closes drops them
+      opened(now, before) {
+        for (const name of before) {
+          if (now.includes(name)) continue;
+          this.vmRequests.get(name)?.abort();
+          this.vmRequests.delete(name);
+          delete this.vmLists[name];
+          delete this.detailTab[name];
+        }
+        this.vmQueue = this.vmQueue.filter((name) => now.includes(name));
+        this.nextVms();
+        for (const name of now) {
+          if (!before.includes(name)) this.loadVms(name);
+        }
+      },
+    },
+
     computed: {
-      counts() {
-        return filterCounts(this.experiments);
+      // the counts above the table, of every experiment, not only those shown
+      totalsShown() {
+        const totals = overview(this.experiments);
+        const loading = stillLoading(this.loaded, this.experiments);
+        const value = (n) => (loading ? '…' : n);
+        // a count of problems reads as good news only when it is zero
+        const clear = (n) => (!loading && n === 0 ? 'success' : undefined);
+        return [
+          {
+            key: 'experiments',
+            label: 'Experiments',
+            value: value(totals.total),
+          },
+          {
+            key: 'active',
+            label: 'SOH active',
+            value: value(totals.active),
+            tone: 'success',
+          },
+          {
+            key: 'failing',
+            label: 'Nodes failing',
+            value: value(totals.hostsFailing),
+            tone: clear(totals.hostsFailing),
+          },
+          {
+            key: 'down',
+            label: 'VMs down',
+            value: value(totals.vmsDown),
+            tone: clear(totals.vmsDown),
+          },
+        ];
       },
 
-      totals() {
-        return overview(this.experiments);
+      // the rows the search shows that can open, on every page of the table
+      expandableShown() {
+        return this.rows.filter(expandable).map((exp) => exp.name);
       },
 
-      // rows matching the filter and the search (a plain substring match)
+      allExpanded() {
+        return (
+          this.expandableShown.length > 0 &&
+          this.expandableShown.every((name) => this.opened.includes(name))
+        );
+      },
+
+      expandAllTitle() {
+        return this.expandableShown.length
+          ? null
+          : 'Nothing to expand: no experiment shown has problems or running VMs';
+      },
+
+      // rows matching the search (a plain substring match)
       rows() {
         const search = this.searchName.toLowerCase();
-        const shown = FILTERS.find((f) => f.key === this.filter)?.verdicts;
-        return this.experiments.filter(
-          (exp) =>
-            exp.name.toLowerCase().includes(search) &&
-            (!shown || shown.includes(verdict(exp))),
+        return this.experiments.filter((exp) =>
+          exp.name.toLowerCase().includes(search),
         );
       },
 
@@ -572,11 +794,7 @@
           return loadingText('state of health');
         }
         if (this.experiments.length === 0) return 'No experiments found';
-        if (this.searchName) {
-          return 'No experiments match your search';
-        }
-        const label = FILTERS.find((f) => f.key === this.filter)?.label;
-        return `No experiments in ${label}`;
+        return 'No experiments match your search';
       },
     },
 
@@ -587,7 +805,142 @@
           : [...this.opened, name];
       },
 
+      // opens every row shown that can open, or closes every open row once
+      // they all are
+      toggleAll() {
+        if (this.allExpanded) {
+          this.opened = [];
+          return;
+        }
+        const closed = this.expandableShown.filter(
+          (name) => !this.opened.includes(name),
+        );
+        this.opened = [...this.opened, ...closed];
+      },
+
+      // what an open row lists first: its problems, else its VMs
+      detailName(row, capital = false) {
+        if (problemCount(row) === 0) return 'VMs';
+        return capital ? 'Problems' : 'problems';
+      },
+
+      vmList(name) {
+        return this.vmLists[name] ?? noVmList();
+      },
+
+      setFailingOnly(name, on) {
+        this.vmLists[name] ??= noVmList();
+        this.vmLists[name].failingOnly = on;
+      },
+
+      // the tabs an open row shows, in order
+      detailTabs(row) {
+        const tabs = [];
+        if (problemCount(row) > 0) tabs.push('problems');
+        if (row.running) tabs.push('vms');
+        return tabs;
+      },
+
+      // The tab picked in an open row while that tab shows. Without one,
+      // b-tabs shows the first tab.
+      openTab(row) {
+        const picked = this.detailTab[row.name];
+        return this.detailTabs(row).includes(picked) ? picked : undefined;
+      },
+
+      pickTab(row, tab) {
+        if (this.detailTabs(row).includes(tab)) this.detailTab[row.name] = tab;
+        else delete this.detailTab[row.name];
+      },
+
+      // Loads the VMs of an open row of a running experiment, keeping the
+      // rows it shows until the new ones come. With VM_LOADS_AT_ONCE reads
+      // under way, the row waits in the queue and shows that it is loading.
+      loadVms(name) {
+        if (this.leaving || !this.find(name)?.running) return;
+        this.vmLists[name] ??= noVmList();
+        if (
+          this.vmRequests.has(name) ||
+          this.vmRequests.size < VM_LOADS_AT_ONCE
+        ) {
+          this.fetchVms(name);
+          return;
+        }
+        this.vmLists[name].loading = true;
+        if (!this.vmQueue.includes(name)) this.vmQueue.push(name);
+      },
+
+      // starts the queued reads that the free requests allow
+      nextVms() {
+        while (
+          this.vmQueue.length &&
+          this.vmRequests.size < VM_LOADS_AT_ONCE &&
+          !this.leaving
+        ) {
+          const name = this.vmQueue.shift();
+          if (!this.opened.includes(name)) continue;
+          if (this.find(name)?.running) this.fetchVms(name);
+          else if (this.vmLists[name]) this.vmLists[name].loading = false;
+        }
+      },
+
+      async fetchVms(name) {
+        this.vmRequests.get(name)?.abort();
+        const controller = new AbortController();
+        this.vmRequests.set(name, controller);
+        this.vmLists[name] ??= noVmList();
+        const list = this.vmLists[name];
+        list.loading = true;
+        try {
+          const res = await experimentsApi.listSohVms(name, controller.signal);
+          if (controller.signal.aborted) return;
+          const { vms, ...states } = res?.data ?? {};
+          list.rows = vms ?? [];
+          list.states = states;
+          list.error = '';
+        } catch (err) {
+          if (controller.signal.aborted || err?.code === 'ERR_CANCELED') {
+            return;
+          }
+          list.error = `Could not load the VMs: ${errorLine(err)}`;
+        } finally {
+          if (this.vmRequests.get(name) === controller) {
+            this.vmRequests.delete(name);
+            list.loading = false;
+            this.nextVms();
+          }
+        }
+      },
+
+      openCard(experiment, vm, opener) {
+        this.card = { active: true, experiment, vm, opener };
+      },
+
+      // closes the card and gives focus back to what opened it, or to the
+      // toggle of its row when that control is gone
+      closeCard() {
+        const { experiment, opener } = this.card;
+        this.card = { active: false, experiment: '', vm: '', opener: null };
+        this.$nextTick(() => {
+          const target = opener?.isConnected
+            ? opener
+            : this.$el.querySelector(
+                `[data-soh-toggle="${CSS.escape(experiment)}"]`,
+              );
+          target?.focus();
+        });
+      },
+
+      // whether the Last Check column shows the bar of a soh run
+      sohBarShown(row) {
+        return (
+          (!!row.soh_running || !!row.pending) &&
+          progressActive(row.soh_progress)
+        );
+      },
+
       clockTime,
+      expandable,
       problemCount,
       problems,
       reachabilityShare,
@@ -668,6 +1021,15 @@
           ? ` read at ${new Date(at).toLocaleTimeString()}`
           : '';
         return `minimega was busy. Showing the VM states${when}`;
+      },
+
+      // why the VM states that an open row lists are missing or old, or ''
+      vmsNote(name) {
+        const { states } = this.vmList(name);
+        if (states.vms_error) {
+          return `VM states are not available: ${states.vms_error}`;
+        }
+        return states.vms_stale ? this.staleTitle(states) : '';
       },
 
       healthCaption(row) {
@@ -761,9 +1123,10 @@
         if (this.runBlocked(row)) return;
 
         row.pending = true;
+        row.soh_progress = sendingProgress('soh');
         clearTimeout(row.pendingTimer);
         row.pendingTimer = setTimeout(
-          () => (row.pending = false),
+          () => this.settle(row),
           PENDING_TIMEOUT_MS,
         );
         this.liveRows.touch(row.name);
@@ -774,9 +1137,11 @@
         });
       },
 
+      // ends the wait for a run asked for, and its "Sending" bar
       settle(row) {
         clearTimeout(row.pendingTimer);
         row.pending = false;
+        if (isSending(row.soh_progress)) row.soh_progress = undefined;
       },
 
       shownProblems(row) {
@@ -798,10 +1163,20 @@
         return this.experiments.find((exp) => exp.name === name);
       },
 
+      // Loads the summary, then the VMs of the open rows that it says run. A
+      // poll lets a VM list that is still loading finish.
+      async reload(options = {}) {
+        await this.loader.load(options);
+        for (const name of this.opened) {
+          if (options.poll && this.vmRequests.has(name)) continue;
+          this.loadVms(name);
+        }
+      },
+
       reloadSoon() {
         clearTimeout(this.reloadTimer);
         this.reloadTimer = setTimeout(
-          () => this.loader.load({ force: true }),
+          () => this.reload({ force: true }),
           RELOAD_DELAY_MS,
         );
       },
@@ -810,7 +1185,7 @@
       pollRunning() {
         if (this.loader.loading || !inForeground()) return;
         if (this.experiments.some((exp) => exp.soh_running || exp.pending)) {
-          this.loader.load({ poll: true });
+          this.reload({ poll: true });
         }
       },
 
@@ -897,97 +1272,62 @@
       handleSoh(name, action, result, seq) {
         const exp = this.find(name);
         if (!exp) return;
+        if (!SOH_ACTIONS.has(action)) {
+          debug('unhandled soh app message', action);
+          return;
+        }
+
+        this.settle(exp);
+        exp.soh_progress = sohAfterMessage(
+          { progress: exp.soh_progress },
+          action,
+          result,
+        ).progress;
 
         switch (action) {
           case 'start':
             this.liveRows.touch(name, seq);
-            this.settle(exp);
+            exp.soh_running = true;
+            break;
+          case 'progress':
             exp.soh_running = true;
             break;
           case 'success':
           case 'canceled':
-            this.settle(exp);
             this.reloadSoon();
             break;
           case 'error':
-            this.settle(exp);
             this.reloadSoon();
             showError(
               `State of Health run failed for ${name}`,
               result?.error ?? '',
             );
             break;
-          default:
-            debug('unhandled soh app message', action);
         }
-      },
-    },
-
-    watch: {
-      filter() {
-        this.table.currentPage = 1;
       },
     },
   };
 </script>
 
 <style scoped>
-  .toolbar {
-    display: flex;
+  /* as on the Disks and Hosts pages: the controls drop below the counts
+     together when both do not fit on one row */
+  .level.soh-toolbar {
     flex-wrap: wrap;
-    gap: 0.75rem 1rem;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.9rem;
+    gap: 0.75rem;
+    margin: 12px 0;
   }
 
-  .filters .button {
-    font-size: 0.9rem;
-  }
-
-  .filters .button.is-selected {
-    background: whitesmoke;
-    color: #333;
-    border-color: whitesmoke;
-  }
-
-  .filters .count {
-    display: inline-block;
-    min-width: 1.4em;
-    margin-left: 0.45em;
-    padding: 0 0.35em;
-    border-radius: 9px;
-    background: rgba(0, 0, 0, 0.25);
-    font-size: 0.78rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .filters .button.is-selected .count {
-    background: #d0d0d0;
-  }
-
-  .filters .count.attn {
-    background: #ff9900;
-    color: #1d1d1d;
-  }
-
-  .summary {
-    color: #dcdcdc;
-    font-size: 0.9rem;
-  }
-
-  .summary b {
-    color: #fff;
+  .soh-toolbar .level-right {
+    margin-left: auto;
   }
 
   /* the text-on-dark red and yellow: 7:1 or more on the page and the rows */
-  .t-bad,
-  .summary b.t-bad {
+  .t-bad {
     color: #fde0e5;
   }
 
-  .t-warn,
-  .summary b.t-warn {
+  .t-warn {
     color: #ffe59c;
   }
 
@@ -1076,6 +1416,11 @@
     margin-top: 0.25rem;
   }
 
+  .soh-progress {
+    width: 7.5rem;
+    margin-top: 0.25rem;
+  }
+
   .verdict {
     gap: 0.35em;
   }
@@ -1155,6 +1500,14 @@
     padding: 0.75rem 1rem 1rem 2.2rem;
   }
 
+  .detail-tabs :deep(.tabs) {
+    margin-bottom: 0.5rem;
+  }
+
+  .detail-tabs :deep(.tab-content) {
+    padding: 0;
+  }
+
   table.problems {
     width: 100%;
     font-size: 0.86rem;
@@ -1212,14 +1565,14 @@
     justify-content: center;
     gap: 0.4rem 1.4rem;
     margin-top: 1rem;
-    font-size: 0.85rem;
+    font-size: 1rem;
     color: whitesmoke;
   }
 
   .legend i {
     display: inline-block;
-    width: 0.8em;
-    height: 0.8em;
+    width: 0.9em;
+    height: 0.9em;
     margin-right: 0.45em;
     border-radius: 50%;
     border: 1px solid #777;

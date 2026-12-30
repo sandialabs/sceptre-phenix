@@ -371,6 +371,28 @@ const requests = [
     'get',
     ['experiments/exp/soh?statusFilter=Error', { signal }],
   ],
+  [
+    'listSohVms',
+    () => experimentsApi.listSohVms('exp', signal),
+    'get',
+    ['experiments/exp/soh/vms', { signal }],
+  ],
+  [
+    'getSohVm',
+    () => experimentsApi.getSohVm('exp', 'web', signal),
+    'get',
+    ['experiments/exp/soh/vms/web', { signal }],
+  ],
+  [
+    'triggerSohVm',
+    () => experimentsApi.triggerSohVm('exp', 'web'),
+    'post',
+    [
+      'experiments/exp/trigger',
+      null,
+      { params: { apps: 'soh', hosts: 'web' } },
+    ],
+  ],
   ['getNetflowCapture', () => experimentsApi.getNetflowCapture('exp')],
   ['startNetflowCapture', () => experimentsApi.startNetflowCapture('exp')],
   ['stopNetflowCapture', () => experimentsApi.stopNetflowCapture('exp')],
@@ -836,6 +858,16 @@ const encodedPaths = [
     'archiveExperimentFiles',
     (name) => experimentFilesApi.archiveExperimentFiles(name, []),
     (name) => ['experiments', name, 'files', 'archive'],
+  ],
+  [
+    'listSohVms',
+    (name) => experimentsApi.listSohVms(name),
+    (name) => ['experiments', name, 'soh', 'vms'],
+  ],
+  [
+    'getSohVm',
+    (name) => experimentsApi.getSohVm(name, name),
+    (name) => ['experiments', name, 'soh', 'vms', name],
   ],
   [
     'listNetflowCaptures',

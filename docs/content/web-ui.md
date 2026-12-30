@@ -86,7 +86,11 @@ The UI keeps this state only in your browser, not on the server, so it is not sh
 | `phenix.view.vmtiles.<user>` | VM tiles search |
 | `phenix.view.experiment.<user>` | The last tab of an experiment page |
 | `phenix.view.vnc-tiles.<user>` | The zoom of an experiment's VNC tab |
+| `phenix.view.soh.<user>` | State of Health search |
+| `phenix.view.soh-graph.<user>` | The status filter and the `Nodes` display of the State of Health graph, for all experiments |
+| `phenix.soh.graphLayout` | The layout of the State of Health graph, for all users of this browser |
 | `phenix.view.table-<table>.<user>` | The `Paginate` toggle and the sort of the `experiments`, `disks`, `hosts`, `configs`, `users` and `scorch` tables |
+| `phenix.view.table-soh.<user>` | The sort of the State of Health experiments table (this table has no `Paginate` toggle) |
 | `phenix.configs.vimMode.<user>` | The `Vim Mode` switch of the config editor |
 
 `<user>` is your user name. When authentication is off, it is `global-admin`. Each `phenix.view.*` value holds only what differs from the page's defaults. A table without a remembered `Paginate` setting uses the last setting of any user in this browser (`phenix.paginate.<table>`).

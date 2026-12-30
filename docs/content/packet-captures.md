@@ -130,7 +130,7 @@ button or the menu item.
 
 ### Captures Tab
 
-![Captures tab of bennu with one running capture expanded to its two hosts, one of them with a skew warning, a stopped capture of the SCADA VLAN, a failed capture with its error, and the Open in WebShark, Stop, Download and Delete buttons, above the VM and VLAN captures table with a running VLAN capture of site-1-hmi and a completed capture of fep. Each table has a Stop all button at the top right, and each file name is a download link.](images/captures_tab.png){: width=800 .center}
+![Captures tab of bennu with one running capture expanded to its two hosts, one of them with a skew warning, a stopped capture of the SCADA VLAN, a failed capture with its error, and the Open in WebShark, Stop, Download and Delete buttons, above the VM and VLAN captures table with a running VLAN capture of site-1-hmi and a completed capture of fep. Each table has a Stop all button at the top right, and the file names that you can download are links.](images/captures_tab.png){: width=800 .center}
 
 The `Captures` tab lists the experiment captures, then the VM and VLAN
 captures. The tab label shows the number of running captures of both kinds.
@@ -260,7 +260,7 @@ For a pcapng capture, the page shows a display filter for each host, for
 example `frame.interface_name == "compute1/mega_bridge_exp1"`. Click the copy
 button of a filter. Then paste the filter into the WebShark display filter box.
 
-![WebShark page on the live capture 3 of bennu before it has a packet, with the Experiment and Capture pickers, the Live tag, and a display filter with a Copy button for each of the hosts compute1 and compute2.](images/webshark_experiment_capture.png){: width=800 .center}
+![WebShark page on the live capture 3 of bennu before it has a packet, with the Experiment and Capture pickers, the Live tag, the status row of the live capture, and a display filter with a Copy button for each of the hosts compute1 and compute2.](images/webshark_experiment_capture.png){: width=800 .center}
 
 ## Command Line
 

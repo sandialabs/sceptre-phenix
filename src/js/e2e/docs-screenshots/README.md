@@ -111,9 +111,12 @@ The VNC images
 `tests/vnc-support.js`. The live console on a VM details card uses its RFB
 servers through `standInConsoles`.
 `vm_role_denied` and `role_denied_action` sign in with the Experiment User
-role. Other images of
-WebShark and the State of Health graph itself need live data, so they are
-still taken by hand. `name_kind` shows the open list of a native drop-down,
+role. The State of Health images read the sample results of bennu from
+`"GET /experiments/bennu/soh"`, `"GET /experiments/bennu/soh/vms"` and
+`"GET /experiments/bennu/soh/vms/site-1-hmi"`. The graph images emulate
+reduced motion, so that the graph is fitted at once, and wait until no
+layout is computing. Other images of WebShark, and the Network Volume chord
+of the State of Health page, need live data, so they are still taken by hand. `name_kind` shows the open list of a native drop-down,
 which a headless browser does not draw, so it is also taken by hand.
 `search_box`, `paginate`, `config_conflict`, `exp_files_archive` and
 `vm_cdrom_picker` have no test yet, so they are also taken by hand.

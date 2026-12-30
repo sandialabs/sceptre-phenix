@@ -6,6 +6,11 @@
 export const isVlan = (n) => String(n?.image).toLowerCase() === 'switch';
 export const isInfra = (n) => /^(router|firewall)$/i.test(String(n?.image));
 
+// cola.js slows down steeply with size (about 4 s at 500 nodes and 45 s at
+// 2,000), so the VLAN groups layout is turned off above this many nodes. The
+// graph also renders only the nodes in view above it.
+export const GROUPS_MAX_NODES = 300;
+
 // What the UI draws for each node status; colors match the legend.
 export const STATUS_COLORS = {
   running: '#4F8F00',
@@ -118,14 +123,100 @@ export function orientedEdges(graph, adj) {
     );
 }
 
-// Grid cell of a host packed under its VLAN: wide enough for a label.
-const CELL_W = 42;
-const CELL_H = 18;
-const BLOCK_HEAD = 14; // room for the VLAN node above its hosts
+// The box of each node on the graph, in graph units: a VM card or a VLAN pill.
+export const NODE_BOX = Object.freeze({
+  vm: Object.freeze({ width: 208, height: 100 }),
+  vlan: Object.freeze({ width: 160, height: 44 }),
+});
 
-// The hosts attached only to one VLAN, packed as a grid block under it.
-// Returns Map(vlanId -> {leaves, cols, w, h}).
+// How the graph draws its nodes: 'detailed' cards and pills, or 'simple'
+// round nodes with the name under them.
+export const NODE_MODES = Object.freeze(['simple', 'detailed']);
+export const DEFAULT_NODE_MODE = 'detailed';
+
+// A Simple node in graph units: the diameter of its circle, the gap under the
+// circle, and the font size and line height of the name under the gap. The
+// name is large next to the layout spacing, so it is readable at the zoom
+// that fits a graph of a few tens of nodes.
+export const SIMPLE_CIRCLE = 32;
+export const SIMPLE_GAP = 2;
+export const SIMPLE_FONT = 18;
+export const SIMPLE_LINE = 22;
+
+// The box of a Simple node: as wide as the longest name it shows, with its
+// circle in the middle, the name under it and the same room above, so the
+// center of the box is the center of the circle.
+const SIMPLE_BOX = Object.freeze({
+  width: 128,
+  height: SIMPLE_CIRCLE + 2 * (SIMPLE_GAP + SIMPLE_LINE),
+});
+
+// The box of each node in each mode.
+export const NODE_BOXES = Object.freeze({
+  detailed: NODE_BOX,
+  simple: Object.freeze({ vm: SIMPLE_BOX, vlan: SIMPLE_BOX }),
+});
+
+// The boxes of a mode; an unknown mode gets the cards.
+const boxesOf = (mode) =>
+  Object.hasOwn(NODE_BOXES, mode) ? NODE_BOXES[mode] : NODE_BOX;
+
+export const nodeBox = (node, mode = DEFAULT_NODE_MODE) =>
+  isVlan(node) ? boxesOf(mode).vlan : boxesOf(mode).vm;
+
+// How large a layout input's VM boxes are next to the cards: 1 for cards,
+// less for Simple nodes. The layouts scale their spacing by it.
+export const boxScale = (graph) =>
+  (graph?.boxes ?? NODE_BOX).vm.width / NODE_BOX.vm.width;
+
+// The VLAN pill's center sits PILL_Y under the block's top, and the first row
+// of cards starts BLOCK_GAP under the pill (placeBlock adds CARD_DROP).
+const PILL_Y = 4;
+const BLOCK_GAP = 16;
+const CARD_DROP = 6;
+
+// The grid of a host block for these boxes: a cell is a VM box and the gap
+// around it, and head is the room above the first row's centers.
+function blockCell(boxes) {
+  return {
+    w: boxes.vm.width + 24,
+    h: boxes.vm.height + 20,
+    head:
+      PILL_Y +
+      boxes.vlan.height / 2 +
+      BLOCK_GAP +
+      boxes.vm.height / 2 -
+      CARD_DROP,
+  };
+}
+
+// How many graph units of each mode are one unit of the old dot graph, so
+// the GEXF and draw.io exports keep the x spacing of a host block in both modes.
+const OLD_CELL = 42;
+export const DOT_SCALES = Object.freeze(
+  Object.fromEntries(
+    Object.entries(NODE_BOXES).map(([mode, boxes]) => [
+      mode,
+      blockCell(boxes).w / OLD_CELL,
+    ]),
+  ),
+);
+export const DOT_SCALE = DOT_SCALES.detailed;
+
+// The centers in the old dot units: each center divided by the dot scale of
+// the mode the graph is drawn in.
+export function dotCenters(centers, mode = DEFAULT_NODE_MODE) {
+  const scale = Object.hasOwn(DOT_SCALES, mode) ? DOT_SCALES[mode] : DOT_SCALE;
+  return new Map(
+    [...centers].map(([id, p]) => [id, { x: p.x / scale, y: p.y / scale }]),
+  );
+}
+
+// The hosts attached only to one VLAN, packed as a grid block under it, for
+// the boxes of the layout input. Returns Map(vlanId -> {leaves, cols, w, h,
+// cell}).
 export function leafBlocks(graph, adj) {
+  const cell = blockCell(graph.boxes ?? NODE_BOX);
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const blocks = new Map();
   for (const n of graph.nodes) {
@@ -142,8 +233,9 @@ export function leafBlocks(graph, adj) {
     blocks.set(n.id, {
       leaves,
       cols,
-      w: Math.max(40, cols * CELL_W),
-      h: BLOCK_HEAD + rows * CELL_H,
+      w: cols * cell.w,
+      h: cell.head + rows * cell.h,
+      cell,
     });
   }
   return blocks;
@@ -152,12 +244,13 @@ export function leafBlocks(graph, adj) {
 // Positions of a block's VLAN node and hosts, given the block's center x
 // and top y. The VLAN node sits centered above the grid.
 export function placeBlock(positions, vlanId, block, cx, top) {
-  positions.set(vlanId, { x: cx, y: top + 4 });
-  const x0 = cx - ((block.cols - 1) * CELL_W) / 2 - 8;
+  const cell = block.cell ?? blockCell(NODE_BOX);
+  positions.set(vlanId, { x: cx, y: top + PILL_Y });
+  const x0 = cx - ((block.cols - 1) * cell.w) / 2;
   block.leaves.forEach((v, i) =>
     positions.set(v, {
-      x: x0 + (i % block.cols) * CELL_W,
-      y: top + BLOCK_HEAD + 6 + Math.floor(i / block.cols) * CELL_H,
+      x: x0 + (i % block.cols) * cell.w,
+      y: top + cell.head + CARD_DROP + Math.floor(i / block.cols) * cell.h,
     }),
   );
 }
@@ -199,18 +292,22 @@ export function boundsOf(points, pad = 0) {
   return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
 }
 
-// Plain {nodes, edges} copy of the graph that the layouts work on.
-export function layoutInput(nodes, edges) {
+// Plain {nodes, edges, boxes} copy of the graph that the layouts work on,
+// with the size of each node's box in the mode drawn, and the boxes of that
+// mode.
+export function layoutInput(nodes, edges, mode = DEFAULT_NODE_MODE) {
   const ids = new Set(nodes.map((n) => n.id));
   return {
     nodes: nodes.map((n) => ({
       id: n.id,
       label: n.label,
       image: n.image,
+      ...nodeBox(n, mode),
     })),
     edges: edges
       .filter((e) => ids.has(e.source) && ids.has(e.target))
       .map((e) => ({ id: e.id, source: e.source, target: e.target })),
+    boxes: boxesOf(mode),
   };
 }
 
@@ -222,18 +319,24 @@ export function nodeFill(node, running) {
   if (status === 'external') return STATUS_COLORS.external;
   if (status === 'ignore') return 'url(#switch)';
   if (!running) return undefined;
-  return STATUS_COLORS[status];
+  return CARD_ACCENTS[status];
 }
 
 export const SOH_STYLE_LABEL_KEY = '__sohStyle';
 
+// The value of one property of a style tag's CSS text, if set.
+function styleValue(style, property) {
+  if (typeof style !== 'string') return undefined;
+  const m = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'i').exec(
+    style,
+  );
+  return m ? m[1].trim() : undefined;
+}
+
 // The fill a VM's custom style tag sets, if any.
 function customFill(node) {
   if (isVlan(node)) return undefined;
-  const style = node?.tags?.[SOH_STYLE_LABEL_KEY];
-  if (typeof style !== 'string') return undefined;
-  const m = /(?:^|;)\s*fill\s*:\s*([^;]+)/i.exec(style);
-  return m ? m[1].trim() : undefined;
+  return styleValue(node?.tags?.[SOH_STYLE_LABEL_KEY], 'fill');
 }
 
 const NAMED = { black: '#000000', white: '#ffffff' };
@@ -272,4 +375,49 @@ export function displayColor(node, running) {
   if (custom) return custom;
   if (isVlan(node)) return VLAN_COLOR;
   return toHex(nodeFill(node, running)) ?? '#000000';
+}
+
+// The line style a stroke-dasharray value draws: "0" is solid, a dash of
+// length 0 is dotted, and any other dash is dashed.
+function dashOf(value) {
+  if (value === undefined) return null;
+  const parts = value
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map(Number);
+  if (!parts.length || parts.every((n) => n === 0)) return 'solid';
+  return parts[0] === 0 ? 'dotted' : 'dashed';
+}
+
+// What a custom style tag (the style modal's CSS text) sets: { fill, stroke }
+// as #rrggbb or null, and dash 'solid', 'dashed', 'dotted' or null.
+export function parseNodeStyle(style) {
+  return {
+    fill: toHex(styleValue(style, 'fill')),
+    stroke: toHex(styleValue(style, 'stroke')),
+    dash: dashOf(styleValue(style, 'stroke-dasharray')),
+  };
+}
+
+// The background of a node card, under its text.
+export const CARD_BACKGROUND = '#262626';
+
+// The light edge of every card, with 3:1 contrast on the card and on the
+// graph (WCAG 1.4.11).
+export const CARD_BORDER = '#b5b5b5';
+
+// The accent band of a card for each status. Not booted is a light gray, not
+// black, so every accent has 3:1 contrast on the card and on the graph.
+export const CARD_ACCENTS = Object.freeze({
+  ...STATUS_COLORS,
+  notboot: '#c8c8c8',
+});
+
+// The accent of a card: none while the experiment is stopped, as nodeFill,
+// except for external VMs.
+export function cardAccent(status, running) {
+  const key = String(status ?? '').toLowerCase();
+  if (key === 'external') return CARD_ACCENTS.external;
+  if (!running || !Object.hasOwn(CARD_ACCENTS, key)) return null;
+  return CARD_ACCENTS[key];
 }

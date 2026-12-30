@@ -1,8 +1,9 @@
-// SVG and PNG exports of the State of Health graph as it is drawn: the
-// current zoom level, the whole graph in view, plus a title and a legend.
+// SVG, PNG and JPEG exports of the State of Health graph: the whole graph at
+// 1:1 (see cardSvg.js), plus a title and a legend.
 import {
+  CARD_ACCENTS,
+  CARD_BORDER,
   SOH_ERROR_COLOR,
-  STATUS_COLORS,
   STATUS_LABELS,
   VLAN_COLOR,
 } from './graph.js';
@@ -26,23 +27,33 @@ function safeFilePart(text) {
   return s || 'experiment';
 }
 
-export function exportFileName(experiment, layout, ext, date) {
-  return `${safeFilePart(experiment)}-soh-${safeFilePart(layout)}-${exportTimestamp(date)}.${ext}`;
+// The file extension of each download format.
+const EXTENSIONS = {
+  png: 'png',
+  jpeg: 'jpg',
+  svg: 'svg',
+  gexf: 'gexf',
+  drawio: 'drawio',
+  mermaid: 'mmd',
+};
+
+export function exportFileName(experiment, layout, format, date) {
+  if (!Object.hasOwn(EXTENSIONS, format)) {
+    throw new Error(`unknown download format ${format}`);
+  }
+  return `${safeFilePart(experiment)}-soh-${safeFilePart(layout)}-${exportTimestamp(date)}.${EXTENSIONS[format]}`;
 }
 
-// The legend drawn under an exported graph.
+// The legend drawn under an exported graph: the accent of each status, the
+// orange edge of a card whose checks fail, and the VLAN pill.
 export const LEGEND = [
   { label: 'VLAN segment', fill: VLAN_COLOR, vlan: true },
   ...Object.entries(STATUS_LABELS).map(([k, label]) => ({
     label,
-    fill: STATUS_COLORS[k],
+    fill: CARD_ACCENTS[k],
   })),
-  { label: 'SOH errors', fill: 'none', stroke: SOH_ERROR_COLOR },
+  { label: 'Checks failing', fill: 'none', stroke: SOH_ERROR_COLOR },
 ];
-
-// A black "not booted" dot gets the page legend's thicker light ring on #333.
-const ringWidth = (item) =>
-  item.stroke ? 2 : item.fill === 'black' ? 1.5 : 0.8;
 
 const HEAD = 56; // title and subtitle
 const FOOT = 40; // legend
@@ -92,17 +103,17 @@ export function composeSvg({
 
   const ly = height - FOOT / 2;
   const lx0 = (width - legendWidth) / 2;
-  const vlanIcon = /id="switch"/.test(defs);
+  const vlanIcon = /id="soh-icon-vlan"/.test(defs);
   let lx = lx0;
   const legendMarkup = LEGEND.map((item) => {
     const x = lx + 8;
     lx += itemWidth(item);
-    // the VLAN icon pattern when the graph's defs carry it
+    // the VLAN icon when the graph's defs carry it, at half its size
     const mark = item.vlan
       ? vlanIcon
-        ? `<circle cx="${x}" cy="${ly}" r="5" fill="url(#switch)"/>`
+        ? `<use href="#soh-icon-vlan" transform="translate(${x - 6},${ly - 6}) scale(0.5)"/>`
         : `<rect x="${x - 6}" y="${ly - 6}" width="12" height="12" rx="2" fill="${item.fill}"/>`
-      : `<circle cx="${x}" cy="${ly}" r="6" fill="${item.fill}" stroke="${item.stroke ?? 'whitesmoke'}" stroke-width="${ringWidth(item)}"/>`;
+      : `<circle cx="${x}" cy="${ly}" r="6" fill="${item.fill}" stroke="${item.stroke ?? CARD_BORDER}" stroke-width="${item.stroke ? 2 : 1}"/>`;
     return `${mark}<text x="${x + 12}" y="${ly + 4}" font-size="12" fill="whitesmoke">${escapeXml(item.label)}</text>`;
   }).join('');
 
@@ -121,52 +132,11 @@ export function composeSvg({
   return { svg, width, height };
 }
 
-// Style properties that decide how the graph looks; copied from the
-// computed style so the export does not depend on the page's CSS.
-const STYLE_PROPS = [
-  'display',
-  'visibility',
-  'opacity',
-  'fill',
-  'fill-opacity',
-  'stroke',
-  'stroke-width',
-  'stroke-opacity',
-  'stroke-dasharray',
-  'stroke-linecap',
-  'font-family',
-  'font-size',
-  'font-style',
-  'font-weight',
-  'text-anchor',
-];
-
-// url("https://host/page#id") -> url(#id): a computed paint server points at
-// the page, which a standalone file does not have.
-export function localUrls(value) {
-  return String(value).replace(
-    /url\(\s*["']?[^"')]*?(#[^"')]+)["']?\s*\)/g,
-    'url($1)',
-  );
-}
-
-function inlineStyles(live, copy) {
-  const cs = getComputedStyle(live);
-  const style = STYLE_PROPS.map((p) => {
-    const v = cs.getPropertyValue(p);
-    return v ? `${p}:${localUrls(v)}` : '';
-  })
-    .filter(Boolean)
-    .join(';');
-  copy.setAttribute('style', style);
-  copy.removeAttribute('class');
-  for (let i = 0; i < live.children.length; i++) {
-    inlineStyles(live.children[i], copy.children[i]);
-  }
-}
-
+// Reads a URL as a data URL.
 async function dataUrl(url) {
-  const blob = await (await fetch(url)).blob();
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const blob = await response.blob();
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result);
@@ -175,64 +145,23 @@ async function dataUrl(url) {
   });
 }
 
-// Pattern images (the OS icons, the VLAN icon) are embedded, since a
-// standalone SVG or a canvas cannot load them from the page.
-async function inlineImages(root) {
-  const XLINK = 'http://www.w3.org/1999/xlink';
-  const cache = new Map();
-  for (const img of root.querySelectorAll('image')) {
-    const href = img.getAttribute('href') ?? img.getAttributeNS(XLINK, 'href');
-    if (!href || href.startsWith('data:')) continue;
-    if (!cache.has(href))
-      cache.set(
-        href,
-        dataUrl(href).catch(() => null),
-      );
-    const data = await cache.get(href);
-    if (data) {
-      img.removeAttributeNS(XLINK, 'href');
-      img.setAttribute('href', data);
-    }
-  }
+// The images of urls (key -> URL) as data URLs, by the same keys, since a
+// standalone SVG or a canvas cannot load them from the page. An image that
+// cannot be read is left out.
+export async function imageDataUrls(urls) {
+  const entries = await Promise.all(
+    Object.entries(urls ?? {}).map(async ([key, url]) => {
+      try {
+        return [key, await dataUrl(url)];
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return Object.fromEntries(entries.filter(Boolean));
 }
 
-// Serializes the graph in svgEl (drawn by the SOH view: a <defs> and one
-// zoom group) as a standalone SVG. Returns { svg, width, height }.
-export async function exportSvg(svgEl, { transform, title, subtitle }) {
-  const layer = svgEl.querySelector(':scope > g');
-  const bbox = layer.getBBox();
-  const copy = layer.cloneNode(true);
-  inlineStyles(layer, copy);
-  const defsEl = svgEl.querySelector(':scope > defs');
-  const defs = defsEl ? defsEl.cloneNode(true) : null;
-  if (defs) await inlineImages(defs);
-
-  const ser = new XMLSerializer();
-  // children repeat the SVG namespace the outer element already declares
-  const inner = (el) =>
-    [...el.childNodes]
-      .map((c) => ser.serializeToString(c))
-      .join('')
-      .replaceAll(' xmlns="http://www.w3.org/2000/svg"', '');
-  const viewBox = svgEl.viewBox.baseVal;
-  const scale = viewBox?.width ? svgEl.clientWidth / viewBox.width : 1;
-  return composeSvg({
-    graph: inner(copy),
-    defs: defs ? inner(defs) : '',
-    bbox: {
-      x: bbox.x - 12,
-      y: bbox.y - 12,
-      width: bbox.width + 24,
-      height: bbox.height + 24,
-    },
-    transform,
-    scale,
-    title,
-    subtitle,
-  });
-}
-
-// Browsers cap canvas size; keep the PNG within it.
+// Browsers cap canvas size; keep the PNG or JPEG within it.
 const MAX_SIDE = 16384;
 const MAX_AREA = 16384 * 16384 * 0.25;
 
@@ -243,8 +172,9 @@ export function pngScale(width, height, wanted) {
   return Math.max(0.1, s);
 }
 
-// Renders an SVG string to a PNG blob at `scale` times its size.
-export async function svgToPng(svg, width, height, scale) {
+// Renders an SVG string at `scale` times its size on an opaque background,
+// since a JPEG has no transparency, and encodes it as type.
+async function svgToBlob(svg, width, height, scale, type, quality) {
   const s = pngScale(width, height, scale);
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -253,11 +183,27 @@ export async function svgToPng(svg, width, height, scale) {
   canvas.width = Math.round(width * s);
   canvas.height = Math.round(height * s);
   const ctx = canvas.getContext('2d');
+  ctx.fillStyle = BACKGROUND;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) =>
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('could not encode the PNG'))),
-      'image/png',
+      (b) =>
+        b
+          ? resolve(b)
+          : reject(
+              new Error(`could not encode the ${type.slice(6).toUpperCase()}`),
+            ),
+      type,
+      quality,
     ),
   );
+}
+
+export function svgToPng(svg, width, height, scale) {
+  return svgToBlob(svg, width, height, scale, 'image/png');
+}
+
+export function svgToJpeg(svg, width, height, scale) {
+  return svgToBlob(svg, width, height, scale, 'image/jpeg', 0.92);
 }

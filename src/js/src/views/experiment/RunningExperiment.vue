@@ -21,6 +21,7 @@
         :forwards="expModal.forwards"
         :features="features"
         :delayed-due="delayedDue[expModalVm.name] ?? ''"
+        :soh-app="(experiment.apps ?? []).includes('soh')"
         @action="(name) => onVmAction(name, expModalVm)"
         @capture="(index) => handlePcap(expModalVm, index)"
         @change-vlan="(iface) => showVlanModal(expModalVm, iface.index)"

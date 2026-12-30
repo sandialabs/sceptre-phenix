@@ -43,11 +43,12 @@ export default defineConfig(({ mode }) => {
     plugins: [
       vue(),
       vueDevTools(),
-      // Compresses the files only Builder loads, and the ELK files it shares
-      // with State of Health, for the server (src/go/web/builder_assets.go).
+      // Compresses the files only Builder loads, and the ELK and Vue Flow
+      // files it shares with State of Health, for the server
+      // (src/go/web/builder_assets.go).
       builderAssets({
         view: BUILDER_VIEW,
-        shared: /[\\/]node_modules[\\/]elkjs[\\/]/,
+        shared: /[\\/]node_modules[\\/](elkjs|@vue-flow[\\/]core)[\\/]/,
       }),
       // The list in index.html of the files that the UI prefetches for
       // Builder: its chunks and styles, and the files of the modules below.

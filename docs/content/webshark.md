@@ -43,7 +43,7 @@ its running captures (by VM and interface) or saved capture files (`.pcap`,
 tag, and WebShark reloads it as it grows. Until it has packets, you'll see
 `No packets yet.` in place of WebShark.
 
-![WebShark page with the bennu experiment, the flask button that opens its page, and the live site-1-hmi IF0 capture picked, which shows the No packets yet message in place of WebShark.](images/webshark_empty.png){: width=800 .center}
+![WebShark page with the bennu experiment, the flask button that opens its page, and the live site-1-hmi IF0 capture picked, with the status row of the live capture and the No packets yet message in place of WebShark.](images/webshark_empty.png){: width=800 .center}
 
 The URL names the experiment and capture, so you can bookmark it or share it
 with other phēnix users. You can also open WebShark from a capture file on the

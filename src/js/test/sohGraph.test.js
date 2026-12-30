@@ -4,10 +4,16 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
+  CARD_ACCENTS,
+  NODE_BOX,
+  adjacency,
   countVlans,
   countVms,
   displayColor,
+  layoutInput,
+  leafBlocks,
   nodeFill,
+  placeBlock,
 } from '@/utils/soh/graph.js';
 import { sohFixture } from './helpers/sohFixture.js';
 
@@ -72,7 +78,18 @@ describe('node colors', () => {
 
   it.each([
     ['the status color', linux('notrunning'), true, '#ff6b5b'],
-    ['a named status color', linux('notboot'), true, '#000000'],
+    [
+      'the card accent of a VM not booted',
+      linux('notboot'),
+      true,
+      CARD_ACCENTS.notboot,
+    ],
+    [
+      'black for a VM not booted of a stopped experiment',
+      linux('notboot'),
+      false,
+      '#000000',
+    ],
     ['black for a VM with no status color', linux('running'), false, '#000000'],
     ['the VLAN color', { status: 'ignore', image: 'switch' }, true, '#9aa7b5'],
     [
@@ -81,6 +98,7 @@ describe('node colors', () => {
       true,
       '#010203',
     ],
+    ['a custom fill by name', linux('running', 'fill: black'), true, '#000000'],
     [
       'a custom rgba() fill',
       linux('running', 'fill: rgba(255, 0, 16, 0.5)'),
@@ -167,5 +185,41 @@ describe('node colors', () => {
       // a style that cannot convert to text
       { examples: [[{ tags: { __sohStyle: [{ toString: '' }] } }, false]] },
     );
+  });
+});
+
+describe('VLAN blocks', () => {
+  const { nodes, edges } = sohFixture();
+  const graph = layoutInput(nodes, edges);
+
+  it('sizes each node of the layout input by its card or pill', () => {
+    for (const n of graph.nodes) {
+      const box = n.image === 'switch' ? NODE_BOX.vlan : NODE_BOX.vm;
+      expect([n.width, n.height]).toEqual([box.width, box.height]);
+    }
+  });
+
+  it('packs the hosts of a VLAN as cards that do not touch, under its pill', () => {
+    const blocks = leafBlocks(graph, adjacency(graph));
+    const corp = nodes.find((n) => n.label === 'corp').id;
+    const block = blocks.get(corp);
+    const positions = new Map();
+    placeBlock(positions, corp, block, 0, 0);
+    const pill = positions.get(corp);
+    const cards = block.leaves.map((id) => positions.get(id));
+    const top = Math.min(...cards.map((c) => c.y));
+    // 16 units from the bottom of the pill to the top of the first row
+    expect(
+      top - NODE_BOX.vm.height / 2 - (pill.y + NODE_BOX.vlan.height / 2),
+    ).toBe(16);
+    // neighbors in a row and in a column are a gap apart
+    const xs = [...new Set(cards.map((c) => c.x))].sort((a, b) => a - b);
+    const ys = [...new Set(cards.map((c) => c.y))].sort((a, b) => a - b);
+    expect(xs[1] - xs[0]).toBeGreaterThan(NODE_BOX.vm.width);
+    expect(ys[1] - ys[0]).toBeGreaterThan(NODE_BOX.vm.height);
+    // the grid is centered under the pill, and the block holds it
+    expect((xs[0] + xs.at(-1)) / 2).toBe(pill.x);
+    expect(xs.at(-1) - xs[0] + NODE_BOX.vm.width).toBeLessThanOrEqual(block.w);
+    expect(ys.at(-1) + NODE_BOX.vm.height / 2).toBeLessThanOrEqual(block.h);
   });
 });

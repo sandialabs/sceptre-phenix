@@ -1,5 +1,6 @@
-// The bar of an experiment start or stop (components/ExperimentProgress.vue):
-// what it shows, what screen readers get, and a failure in its place.
+// The bar of an experiment start or stop, or of a State of Health run
+// (components/ExperimentProgress.vue): what it shows, what screen readers
+// get, and a failure in its place.
 import { describe, expect, it } from 'vitest';
 
 import ExperimentProgress from '@/components/ExperimentProgress.vue';
@@ -56,6 +57,27 @@ describe('the bar', () => {
       valuetext: null,
     });
     expect(live(wrapper)).toBe('');
+  });
+
+  it('names a State of Health run and its phase', async () => {
+    const wrapper = await render({
+      progress: {
+        operation: 'soh',
+        percent: 0.25,
+        phase: 'files',
+        done: 1,
+        total: 4,
+        step: '',
+      },
+    });
+
+    expect(read(wrapper)).toEqual({
+      value: 25,
+      shown: '25%',
+      label: 'Files 1/4',
+      name: 'Progress of the State of Health checks of experiment demo',
+      valuetext: 'Files 1/4',
+    });
   });
 
   it('shows 0 with no progress yet', async () => {

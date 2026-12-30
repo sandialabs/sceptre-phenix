@@ -1450,3 +1450,24 @@ describe('the view state kept for each user', () => {
     expect(screenshotSizes()).toEqual(['800']);
   });
 });
+
+describe('the VM card', () => {
+  it.each([
+    ['runs the soh app', ['ntp', 'soh'], true],
+    ['does not', ['ntp'], false],
+    ['lists no apps', undefined, false],
+  ])(
+    'gets the State of Health section when the experiment %s',
+    async (_, apps, sohApp) => {
+      const page = await openPage();
+      await apply({ ...running([vm({ name: 'vm1' })]), apps });
+      await page.setData({
+        expModal: { active: true, vm: vm({ name: 'vm1' }) },
+      });
+      await flushPromises();
+      expect(
+        page.findComponent({ name: 'VmDetailsCard' }).props('sohApp'),
+      ).toBe(sohApp);
+    },
+  );
+});

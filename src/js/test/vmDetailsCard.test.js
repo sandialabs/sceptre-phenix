@@ -879,6 +879,37 @@ describe('VmRowActions', () => {
   });
 });
 
+describe('VmDetailsCard State of Health', () => {
+  it.each([
+    ['shows for a running experiment with the soh app', { sohApp: true }, true],
+    ['is left out without the soh app', { sohApp: false }, false],
+    [
+      'is left out for a stopped experiment',
+      { sohApp: true, stopped: true },
+      false,
+    ],
+  ])('%s', async (_, props, shown) => {
+    const wrapper = await card(props);
+    // the section loads as its own chunk
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(has(wrapper, '.vm-soh')).toBe(shown);
+    expect(
+      axios.get.mock.calls.some(
+        ([url]) => url === 'experiments/demo/soh/vms/web',
+      ),
+    ).toBe(shown);
+  });
+
+  // the console card is one window high, and only its columns scroll
+  it('sits in the details column, which scrolls', async () => {
+    const wrapper = await card({ sohApp: true });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(has(wrapper, '.vm-columns > .column .vm-soh')).toBe(true);
+  });
+});
+
 describe('VmDetailsCard OS tag', () => {
   it.each([
     ['linux', 'Linux', 'is-os-linux', 'linux'],

@@ -1,9 +1,7 @@
 // Accessibility scans of the views, modals and editors that only render with
 // data. Each test seeds its own topology, scenario, stopped experiment and
-// user through the REST API (no minimega needed), scans with the same axe
-// policy as routes.spec.js, and deletes what it created.
-const crypto = require('node:crypto');
-const { test: base, expect } = require('@playwright/test');
+// user through the REST API (no minimega needed, see seed.js), scans with the
+// same axe policy as routes.spec.js, and deletes what it created.
 const {
   attachCapture,
   fatalOf,
@@ -12,110 +10,7 @@ const {
   animationsDone,
   motionOffenders,
 } = require('./helpers');
-
-// Based on the Topology and Scenario examples in docs/content/configuration.md.
-function topologyConfig(name) {
-  const node = (hostname, address) => ({
-    type: 'VirtualMachine',
-    general: { hostname, snapshot: true },
-    hardware: { os_type: 'linux', drives: [{ image: 'ubuntu.qc2' }] },
-    network: {
-      interfaces: [
-        {
-          name: 'IF0',
-          vlan: 'EXP-1',
-          address,
-          mask: 24,
-          gateway: '192.168.10.254',
-          proto: 'static',
-          type: 'ethernet',
-        },
-      ],
-    },
-  });
-  return {
-    apiVersion: 'phenix.sandia.gov/v1',
-    kind: 'Topology',
-    metadata: { name },
-    spec: {
-      nodes: [node('host-00', '192.168.10.1'), node('host-01', '192.168.10.2')],
-    },
-  };
-}
-
-function scenarioConfig(name, topology) {
-  return {
-    apiVersion: 'phenix.sandia.gov/v2',
-    kind: 'Scenario',
-    metadata: { name, annotations: { topology } },
-    spec: {
-      apps: [
-        {
-          name: 'protonuke',
-          hosts: [{ hostname: 'host-01', metadata: { args: '-http' } }],
-        },
-      ],
-    },
-  };
-}
-
-async function post(request, url, data) {
-  const response = await request.post(url, { data });
-  expect(response.ok(), `POST ${url}: ${await response.text()}`).toBeTruthy();
-}
-
-// Random names keep retries and parallel workers and shards apart. The UI
-// limits experiment names to 15 characters.
-const test = base.extend({
-  seed: async ({ request }, use) => {
-    const id = crypto.randomBytes(4).toString('hex');
-    const seed = {
-      topology: `a11y-topo-${id}`,
-      scenario: `a11y-scn-${id}`,
-      experiment: `a11y-${id}`,
-      user: `a11y-user-${id}`,
-    };
-    try {
-      await post(request, '/api/v1/configs', topologyConfig(seed.topology));
-      await post(
-        request,
-        '/api/v1/configs',
-        scenarioConfig(seed.scenario, seed.topology),
-      );
-      await post(request, '/api/v1/experiments', {
-        name: seed.experiment,
-        topology: seed.topology,
-        scenario: seed.scenario,
-      });
-      await post(request, '/api/v1/users', {
-        username: seed.user,
-        password: 'Testpass1!',
-        first_name: 'Ada',
-        last_name: 'Lovelace',
-        role_name: 'Global Viewer',
-      });
-      await use(seed);
-    } finally {
-      // Deleting a stopped experiment without minimega can answer an error
-      // after it removed the config, so a GET checks that each one is gone.
-      const paths = [
-        `/api/v1/experiments/${seed.experiment}`,
-        `/api/v1/configs/scenario/${seed.scenario}`,
-        `/api/v1/configs/topology/${seed.topology}`,
-        `/api/v1/users/${seed.user}`,
-      ];
-      const leftovers = [];
-      for (const path of paths) {
-        await request.delete(path).catch(() => {});
-        const response = await request.get(path).catch(() => null);
-        if (!response || response.ok()) {
-          leftovers.push(path);
-        }
-      }
-      expect.soft(leftovers, 'seeded data that cleanup left').toEqual([]);
-    }
-  },
-});
+const { test, expect } = require('./seed');
 
 // Opens `path`, waits for `ready`, and returns the console and page errors.
 async function open(page, path, ready) {
@@ -175,7 +70,10 @@ const pages = [
     path: (s) => `/experiment/${s.experiment}`,
     ready: (p) => p.getByText('host-00', { exact: true }).first(),
   },
-  { path: (s) => `/soh/${s.experiment}` },
+  {
+    path: (s) => `/soh/${s.experiment}`,
+    ready: (p) => p.locator('.soh-flow-node').first(),
+  },
   { path: (s) => `/scorch/${s.experiment}` },
   { path: () => '/configs/', ready: (p) => p.locator('tbody tr').first() },
   { path: () => '/users', ready: (p) => p.locator('tbody tr').first() },
@@ -189,6 +87,20 @@ for (const { path, ready } of pages) {
     await scan(page, issues, label);
   });
 }
+
+test('seeded SOH VM card', { tag: '@axe' }, async ({ page, seed }) => {
+  const issues = await open(page, `/soh/${seed.experiment}`, (p) =>
+    p.locator('.soh-flow-node').first(),
+  );
+  await page
+    .getByRole('button', { name: /^host-00, .*Open State of Health details$/ })
+    .click();
+  const card = page.locator('.soh-vm-card');
+  await expect(card.getByRole('heading', { name: 'host-00' })).toBeVisible();
+  // the configured file shows once the VM's detail has loaded
+  await expect(card.getByText('/etc/hosts').first()).toBeVisible();
+  await scan(page, issues, 'SOH VM card');
+});
 
 test('seeded config viewer', { tag: '@axe' }, async ({ page, seed }) => {
   const issues = await open(page, '/configs/', (p) =>

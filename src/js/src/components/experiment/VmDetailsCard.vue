@@ -700,6 +700,11 @@
               </div>
             </div>
           </div>
+
+          <vm-soh-section
+            v-if="sohApp && !stopped && vm.name"
+            :experiment="experiment"
+            :vm-name="vm.name" />
         </div>
       </div>
     </section>
@@ -707,6 +712,8 @@
 </template>
 
 <script>
+  import { defineAsyncComponent } from 'vue';
+
   import AnnotationList from '@/components/AnnotationList.vue';
   import DiskWarning from '@/components/DiskWarning.vue';
   import {
@@ -780,7 +787,15 @@
   // shows its settings to edit instead of its screen and live actions.
   export default {
     name: 'VmDetailsCard',
-    components: { AnnotationList, DiskWarning, VmSettingControl, VncPreview },
+    components: {
+      AnnotationList,
+      DiskWarning,
+      VmSettingControl,
+      VmSohSection: defineAsyncComponent(
+        () => import('@/components/soh/VmSohSection.vue'),
+      ),
+      VncPreview,
+    },
     mixins: [formattingMixin],
     setup(props) {
       return {
@@ -845,6 +860,8 @@
       resetting: { type: Boolean, default: false },
       // when the VM starts (RFC 3339), while it waits for a timer
       delayedDue: { type: String, default: '' },
+      // whether the experiment runs the soh app, for the SOH section
+      sohApp: { type: Boolean, default: false },
     },
     emits: [
       'action',

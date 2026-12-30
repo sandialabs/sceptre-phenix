@@ -975,7 +975,7 @@ There are two ways to view a specific config:
    It is possible to edit the config in this window and save the update to the
    phēnix store. The config will be validated against the schema, and if
    invalid, an error will be presented.
-  ![Config editor with the name mirror, the kind Scenario and the YAML format selected, beside the scenario's YAML and Save and Exit buttons.](images/view_edit.png){: width=800 .center}
+  ![Config editor with the name mirror, the kind Scenario and the YAML format selected, beside the scenario's YAML and Save, Validate and Exit buttons.](images/view_edit.png){: width=800 .center}
 
 ### Topologies with a Builder diagram
 
@@ -1009,7 +1009,7 @@ There are two ways to create a new config:
    completed, clicking the `Create` button will post it server-side where it
    will be validated, similar to file upload. If invalid, an error will be
    presented.
-  ![New config editor with the placeholder name TODO, no kind selected, the YAML format, and a template config beside Create and Exit buttons.](images/new_edit.png){: width=800 .center}
+  ![New config editor with the placeholder name TODO, no kind selected, the YAML format, and a template config beside Create, Validate and Exit buttons.](images/new_edit.png){: width=800 .center}
 
 ### Editor Window
 

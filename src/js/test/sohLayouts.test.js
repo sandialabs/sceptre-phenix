@@ -17,7 +17,14 @@ import {
   runLayout,
   saveLayoutPref,
 } from '@/utils/soh/layouts.js';
-import { layoutInput } from '@/utils/soh/graph.js';
+import {
+  NODE_BOX,
+  NODE_BOXES,
+  SIMPLE_FONT,
+  layoutInput,
+} from '@/utils/soh/graph.js';
+import { modelBounds } from '@/utils/soh/flowModel.js';
+import docsSamples from '../e2e/docs-screenshots/fixtures.json';
 import { blockedStorage, memoryStorage } from './helpers/storage.js';
 import { sohFixture } from './helpers/sohFixture.js';
 
@@ -28,6 +35,31 @@ afterEach(() => {
 
 const soh = sohFixture();
 const input = layoutInput(soh.nodes, soh.edges);
+
+// The pairs of nodes of the graph whose boxes, centered on their positions,
+// overlap: [] when every card and VLAN pill, or every Simple node, is clear
+// of the others. Each node of a layout input has the box of its mode.
+function noOverlaps(graph, positions) {
+  const boxes = graph.nodes.map((n) => ({
+    n,
+    p: positions.get(n.id),
+  }));
+  const found = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, b] = [boxes[i], boxes[j]];
+      const dx = Math.abs(a.p.x - b.p.x);
+      const dy = Math.abs(a.p.y - b.p.y);
+      if (
+        dx < (a.n.width + b.n.width) / 2 - 0.5 &&
+        dy < (a.n.height + b.n.height) / 2 - 0.5
+      ) {
+        found.push(`${a.n.label} and ${b.n.label}`);
+      }
+    }
+  }
+  return found;
+}
 
 // A registry none of whose layouts has loaded yet (the registry remembers
 // what it loaded), with each layout's load() spied on.
@@ -73,7 +105,7 @@ describe('layout registry', () => {
     const onError = vi.fn();
     const failed = await runLayout('layered', input, { onError });
     expect(failed.id).toBe('force');
-    expect(failed.result).toBeNull();
+    expect(failed.result.positions.size).toBe(input.nodes.length);
     expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'chunk failed' }),
       'layered',
@@ -395,18 +427,303 @@ describe('layouts', () => {
     ]);
   });
 
-  it('runs the force layout as a live simulation', async () => {
+  it('computes the force layout once, as the other layouts do', async () => {
     const { mod, result } = await runLayout('force', input);
-    expect(mod.kind).toBe('simulation');
-    expect(result).toBeNull();
-    const nodes = input.nodes.map((n) => ({ ...n }));
-    const links = input.edges.map((e) => ({ ...e }));
-    const sim = mod
-      .createSimulation(nodes, links, { width: 600, height: 400 })
-      .stop();
-    sim.tick(5);
-    expect(nodes.every((n) => Number.isFinite(n.x))).toBe(true);
+    expect(mod.kind).toBe('static');
+    expect(result.positions.size).toBe(input.nodes.length);
+    expect(noOverlaps(input, result.positions)).toEqual([]);
+    // the same graph gets the same picture
+    expect((await layout('force')).positions).toEqual(result.positions);
   });
+
+  it('gives the page the event loop between batches of force ticks', async () => {
+    const { compute } = await import('@/utils/soh/layouts/force.js');
+    // a clock that moves 5 ms with each read: a batch is a few ticks
+    let ms = 0;
+    const now = () => (ms += 5);
+    const ran = [];
+    const timer = new Promise((resolve) =>
+      setTimeout(() => {
+        ran.push('timer');
+        resolve();
+      }, 0),
+    );
+    const done = compute(input, { now, batchMs: 12, budgetMs: 1e9 }).then(() =>
+      ran.push('layout'),
+    );
+    await Promise.all([timer, done]);
+    expect(ran).toEqual(['timer', 'layout']);
+  });
+
+  it('stops the force ticks at the time budget', async () => {
+    const { compute } = await import('@/utils/soh/layouts/force.js');
+    // how often a layout with this budget reads a clock that moves 10 ms
+    // with each read: about once per tick
+    const reads = async (budgetMs) => {
+      let ms = 0;
+      let count = 0;
+      const now = () => {
+        count += 1;
+        return (ms += 10);
+      };
+      const { positions } = await compute(input, {
+        now,
+        batchMs: 12,
+        budgetMs,
+      });
+      expect(positions.size).toBe(input.nodes.length);
+      expect(noOverlaps(input, positions)).toEqual([]);
+      return count;
+    };
+    // 300 ticks, then the ticks that part what still overlaps
+    expect(await reads(1e9)).toBeGreaterThan(300);
+    // about 10 ticks in 100 ms, or none, then the same ticks that part boxes
+    expect(await reads(100)).toBeLessThan(150);
+    expect(await reads(0)).toBeLessThan(150);
+  });
+
+  it.each(['layered', 'elk', 'groups', 'force'])(
+    '%s keeps the cards and VLAN pills of the fixture apart',
+    async (id) => {
+      const { positions } = await layout(id);
+      expect(noOverlaps(input, positions)).toEqual([]);
+    },
+  );
+
+  // a graph of up to about 60 nodes, as GET /soh gives it
+  const biggerGraph = fc
+    .integer({ min: 1, max: 6 })
+    .map((vlans) => Array.from({ length: vlans }, (_, i) => 100 + i))
+    .chain((vlanIds) =>
+      fc.tuple(
+        fc.constant(vlanIds),
+        fc.array(
+          fc.record({
+            image: fc.constantFrom('linux', 'windows', 'router', 'firewall'),
+            on: fc.subarray(vlanIds, { minLength: 1 }),
+          }),
+          { maxLength: 54 },
+        ),
+      ),
+    )
+    .map(([vlanIds, vms]) =>
+      layoutInput(
+        [
+          ...vlanIds.map((id) => ({ id, label: `vlan${id}`, image: 'switch' })),
+          ...vms.map(({ image }, id) => ({ id, label: `vm${id}`, image })),
+        ],
+        vms.flatMap((vm, i) =>
+          vm.on.map((v) => ({ id: `${i}-${v}`, source: i, target: v })),
+        ),
+      ),
+    );
+
+  it.each(['layered', 'elk', 'groups', 'force'])(
+    '%s keeps the boxes of any graph apart, the same each time',
+    async (id) => {
+      await fc.assert(
+        fc.asyncProperty(biggerGraph, async (graph) => {
+          const { positions } = await layout(id, graph);
+          expect(noOverlaps(graph, positions)).toEqual([]);
+          expect((await layout(id, graph)).positions).toEqual(positions);
+        }),
+        { numRuns: 8 },
+      );
+    },
+  );
+
+  // VMs, each wired to the VLANs it lists by index, and then the VLANs
+  const wired = (vlans, vms) =>
+    layoutInput(
+      [
+        ...vms.map((_, id) => ({ id, label: `vm${id}`, image: 'linux' })),
+        ...Array.from({ length: vlans }, (_, i) => ({
+          id: 100 + i,
+          label: `vlan${i}`,
+          image: 'switch',
+        })),
+      ],
+      vms.flatMap((on, id) =>
+        on.map((v) => ({ id: `${id}-${v}`, source: id, target: 100 + v })),
+      ),
+    );
+
+  // cola alone draws vm4 and vm5 of this graph over each other, by 67 by 94
+  it('groups parts the boxes that cola leaves overlapping', async () => {
+    const graph = wired(3, [[1], [2], [1], [0], [2], [0], [0], [2]]);
+    const { positions } = await layout('groups', graph);
+    expect(noOverlaps(graph, positions)).toEqual([]);
+  });
+
+  // cola alone draws this graph as one column, 75 wide and 379 high
+  it('groups spreads the cards in both directions', async () => {
+    const graph = wired(3, [[1], [1]]);
+    const { positions } = await layout('groups', graph);
+    const span = (axis) => {
+      const values = [...positions.values()].map((p) => p[axis]);
+      return Math.max(...values) - Math.min(...values);
+    };
+    expect(span('x')).toBeGreaterThan(span('y') / 2);
+    expect(noOverlaps(graph, positions)).toEqual([]);
+  });
+
+  it('spaces the outer ring of the radial tree for the cards', async () => {
+    // a router with a ring of VLANs and a ring of many hosts outside it
+    const nodes = [{ id: 0, label: 'core', image: 'router' }];
+    const edges = [];
+    for (let v = 0; v < 3; v++) {
+      nodes.push({ id: 100 + v, label: `vlan${v}`, image: 'switch' });
+      edges.push({ id: `c${v}`, source: 0, target: 100 + v });
+      for (let i = 0; i < 12; i++) {
+        const id = 1 + v * 12 + i;
+        nodes.push({ id, label: `h${id}`, image: 'linux' });
+        edges.push({ id: `h${id}`, source: id, target: 100 + v });
+      }
+    }
+    const graph = layoutInput(nodes, edges);
+    const { positions } = await layout('radial', graph);
+    const outer = nodes
+      .filter((n) => n.image === 'linux')
+      .map((n) => positions.get(n.id))
+      .sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x));
+    for (let i = 0; i < outer.length; i++) {
+      const [a, b] = [outer[i], outer[(i + 1) % outer.length]];
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(
+        NODE_BOX.vm.width,
+      );
+    }
+  });
+});
+
+describe('layouts of Simple nodes', () => {
+  async function layout(id, graph) {
+    const run = await runLayout(id, graph, {
+      onError: (err) => {
+        throw err;
+      },
+    });
+    return run.result;
+  }
+
+  const simple = layoutInput(soh.nodes, soh.edges, 'simple');
+
+  // the width and height of the box that holds every node box
+  function extent(graph, positions) {
+    const xs = graph.nodes.flatMap((n) => {
+      const p = positions.get(n.id);
+      return [p.x - n.width / 2, p.x + n.width / 2];
+    });
+    const ys = graph.nodes.flatMap((n) => {
+      const p = positions.get(n.id);
+      return [p.y - n.height / 2, p.y + n.height / 2];
+    });
+    return {
+      width: Math.max(...xs) - Math.min(...xs),
+      height: Math.max(...ys) - Math.min(...ys),
+    };
+  }
+
+  it('gives each layout the Simple boxes', () => {
+    expect(simple.boxes).toBe(NODE_BOXES.simple);
+    expect(new Set(simple.nodes.map((n) => n.width))).toEqual(
+      new Set([NODE_BOXES.simple.vm.width]),
+    );
+  });
+
+  it.each(['force', 'radial', 'layered', 'groups', 'elk'])(
+    '%s keeps the Simple nodes apart and spaces them closer than cards',
+    async (id) => {
+      const small = await layout(id, simple);
+      expect(small.positions.size).toBe(simple.nodes.length);
+      expect(noOverlaps(simple, small.positions)).toEqual([]);
+      const cards = await layout(id, input);
+      const a = extent(simple, small.positions);
+      const b = extent(input, cards.positions);
+      // a graph of round nodes takes less room than one of cards
+      expect(a.width * a.height).toBeLessThan(0.6 * b.width * b.height);
+    },
+  );
+
+  it('packs a VLAN block on the grid of the Simple boxes', async () => {
+    for (const id of ['layered', 'elk']) {
+      const out = await layout(id, simple);
+      const corp = out.groups.find((g) => g.members[0] === 102).members;
+      const xs = [
+        ...new Set(corp.slice(1).map((m) => out.positions.get(m).x)),
+      ].sort((a, b) => a - b);
+      expect(xs).toHaveLength(3);
+      // a Simple box and the gap beside it
+      expect(xs[1] - xs[0]).toBeCloseTo(NODE_BOXES.simple.vm.width + 24, 6);
+    }
+  });
+
+  it('spaces the outer ring of the radial tree for the Simple nodes', async () => {
+    const nodes = [{ id: 0, label: 'core', image: 'router' }];
+    const edges = [];
+    for (let i = 1; i <= 30; i++) {
+      nodes.push({ id: i, label: `h${i}`, image: 'linux' });
+      edges.push({ id: `h${i}`, source: i, target: 0 });
+    }
+    const ring = async (mode) => {
+      const { positions } = await layout(
+        'radial',
+        layoutInput(nodes, edges, mode),
+      );
+      return Math.hypot(positions.get(1).x, positions.get(1).y);
+    };
+    const [small, cards] = [await ring('simple'), await ring('detailed')];
+    // 30 neighbors, each a box and a gap for its size apart, on one ring
+    const apart = (w) =>
+      (w + (24 * w) / NODE_BOX.vm.width) / (2 * Math.sin(Math.PI / 30));
+    expect(small).toBeGreaterThanOrEqual(
+      apart(NODE_BOXES.simple.vm.width) * 0.95,
+    );
+    expect(small).toBeLessThan(cards);
+  });
+
+  it('puts the nodes with no links in a row under the rest in the force layout', async () => {
+    const lone = [0, 1, 2].map((i) => ({
+      id: 990 + i,
+      label: `lone-${i}`,
+      image: 'linux',
+    }));
+    for (const mode of ['simple', 'detailed']) {
+      const graph = layoutInput([...soh.nodes, ...lone], soh.edges, mode);
+      const { positions } = await layout('force', graph);
+      const rest = soh.nodes.map((n) => positions.get(n.id));
+      const xs = rest.map((p) => p.x);
+      const bottom = Math.max(...rest.map((p) => p.y));
+      const { height } = NODE_BOXES[mode].vm;
+      const row = lone.map((n) => positions.get(n.id));
+      for (const p of row) {
+        // under the lowest box, one box and a small gap down
+        expect(p.y - bottom).toBeGreaterThanOrEqual(height);
+        expect(p.y - bottom).toBeLessThanOrEqual(height + 40);
+        expect(p.x).toBeGreaterThanOrEqual(Math.min(...xs));
+        expect(p.x).toBeLessThanOrEqual(Math.max(...xs));
+      }
+      expect(new Set(row.map((p) => p.y)).size).toBe(1);
+      expect(noOverlaps(graph, positions)).toEqual([]);
+    }
+  });
+
+  // The docs sample of 11 VMs and 4 VLANs, fit as the page fits it (8%
+  // padding) in the graph view of a 1600 by 1000 window.
+  it.each(['force', 'radial', 'layered', 'groups', 'elk'])(
+    '%s fits the docs sample with Simple names at least 11 px high',
+    async (id) => {
+      const sample = docsSamples['GET /experiments/bennu/soh'];
+      const graph = layoutInput(sample.nodes, sample.edges, 'simple');
+      const out = await layout(id, graph);
+      const b = modelBounds(out.positions, sample.nodes, out.groups, 'simple');
+      const [width, height, padding] = [1379, 648, 0.08];
+      const zoom = Math.min(
+        width / (b.width * (1 + padding)),
+        height / (b.height * (1 + padding)),
+      );
+      expect(SIMPLE_FONT * zoom).toBeGreaterThanOrEqual(11);
+    },
+  );
 });
 
 describe('the ELK layout in a browser', () => {

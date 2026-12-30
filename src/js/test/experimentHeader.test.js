@@ -152,6 +152,8 @@ describe('the app grid', () => {
     ['error', 'failed'],
     ['canceled', 'canceled'],
     ['delete', null],
+    // the run progress of apps/soh, which the experiment header ignores
+    ['progress', null],
   ])('reads an app %s message as %s', (action, state) => {
     expect(appStateAfter(action)).toBe(state);
   });

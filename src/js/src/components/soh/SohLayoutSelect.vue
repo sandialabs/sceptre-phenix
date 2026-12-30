@@ -47,9 +47,11 @@
         </b-radio-button>
       </b-tooltip>
     </div>
-    <span class="soh-layout-hint">
+    <!-- cut with an ellipsis when the bar is short; the title and the
+         layout buttons' tooltips have the whole text -->
+    <span class="soh-layout-hint" :title="hintText">
       <span v-if="busy" class="soh-layout-spinner" aria-hidden="true" />
-      {{ busy ? 'Computing layout…' : hint }}
+      <span class="soh-layout-hint-text">{{ hintText }}</span>
     </span>
   </div>
 </template>
@@ -136,7 +138,8 @@
     emits: ['update:modelValue'],
     computed: {
       glyphs: () => GLYPHS,
-      hint() {
+      hintText() {
+        if (this.busy) return 'Computing layout…';
         return this.options.find((o) => o.id === this.modelValue)?.hint ?? '';
       },
     },
@@ -147,8 +150,13 @@
   .soh-layout-select {
     display: flex;
     align-items: center;
-    gap: 0.5rem 0.75rem;
-    flex-wrap: wrap;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .soh-layout-caption,
+  .soh-layout-seg {
+    flex: none;
   }
 
   .soh-layout-caption {
@@ -182,7 +190,7 @@
     border-radius: 0;
     margin: 0;
     height: 2.1em;
-    padding: 0 0.8em;
+    padding: 0 0.6em;
     gap: 0.45em;
     font-size: 0.92rem;
     /* whitesmoke is 8.1:1 here and white 7.2:1 on the hovered #575757 */
@@ -223,11 +231,19 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+    min-width: 0;
     font-size: 0.82rem;
     color: #e6e6e6;
   }
 
+  .soh-layout-hint-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .soh-layout-spinner {
+    flex: none;
     width: 0.9em;
     height: 0.9em;
     border: 2px solid #cfcfcf;

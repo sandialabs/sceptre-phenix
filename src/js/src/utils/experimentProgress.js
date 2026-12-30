@@ -1,5 +1,6 @@
-// A start or stop progress: { operation, percent: 0..1, phase, done, total,
-// step }, from the websocket and list items. An old server sends { percent }.
+// A start, stop or State of Health (soh) progress: { operation, percent:
+// 0..1, phase, done, total, step }, from the websocket and list items; a soh
+// run of some VMs also names them in hosts. An old server sends { percent }.
 
 // The name each phase shows, by the server's phase id.
 export const PHASE_NAMES = Object.freeze({
@@ -12,12 +13,29 @@ export const PHASE_NAMES = Object.freeze({
   'cleanup-apps': 'Cleanup apps',
   'stop-vms': 'Stopping VMs',
   cleanup: 'Cleaning up',
+  'network-config': 'Network config',
+  reachability: 'Reachability',
+  files: 'Files',
+  'files-absent': 'Files absent',
+  services: 'Services',
+  processes: 'Processes',
+  ports: 'Listening ports',
+  docker: 'Containers',
+  custom: 'Custom tests',
+  'cpu-load': 'CPU load',
+  flows: 'Flows',
+  done: 'Done',
 });
 
 // The phase that ends the bar.
 const DONE = 'done';
 // The phase this page shows while its own request waits on the server.
 const SENDING = 'request';
+// The operation of a State of Health run, on apps/soh messages.
+const SOH = 'soh';
+// How often a page loads a State of Health run in progress again, for a run
+// or a role that gets no apps/soh messages.
+export const SOH_POLL_MS = 15000;
 
 const isObject = (value) => typeof value === 'object' && value !== null;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -26,19 +44,22 @@ const count = (value) =>
     ? Math.floor(value)
     : 0;
 
-// The operation a progress or failure is of: 'start', 'stop' or ''.
+// The operation a progress or failure is of: 'start', 'stop', 'soh' or ''.
 const operationOf = (value) =>
-  value?.operation === 'start' || value?.operation === 'stop'
-    ? value.operation
-    : '';
+  ['start', 'stop', SOH].includes(value?.operation) ? value.operation : '';
+
+// What each operation's own request is called while it waits.
+const REQUESTS = {
+  start: 'start request',
+  stop: 'stop request',
+  soh: 'run request',
+};
 
 // The name a phase shows: its display name, its id when unknown, or ''.
 function phaseName(value) {
   const phase = text(value?.phase);
-  if (phase === DONE) return '';
   if (phase === SENDING) {
-    const operation = operationOf(value);
-    return operation ? `Sending ${operation} request` : 'Sending request';
+    return `Sending ${REQUESTS[operationOf(value)] ?? 'request'}`;
   }
   return Object.hasOwn(PHASE_NAMES, phase) ? PHASE_NAMES[phase] : phase;
 }
@@ -168,3 +189,57 @@ export function afterMessage({ progress, failure }, action, body) {
       return { progress, failure };
   }
 }
+
+// The { progress, failure } after an apps/soh message with this action and
+// body. A start during a soh bar keeps it: a second trigger that the server
+// skips still sends start. Success and canceled clear the bar for the caller
+// to reload, which restores the stored progress while the run goes on. A
+// triggered run that fails sends two errors: the first one names the cause.
+export function sohAfterMessage({ progress, failure }, action, body) {
+  switch (action) {
+    case 'start':
+      if (progressActive(progress) && operationOf(progress) === SOH) {
+        return { progress, failure };
+      }
+      return {
+        progress: {
+          operation: SOH,
+          percent: 0,
+          phase: '',
+          ...(Array.isArray(body?.hosts) && { hosts: body.hosts }),
+        },
+        failure: null,
+      };
+    case 'progress':
+      return isObject(body)
+        ? {
+            progress: mergeProgress(progress, { ...body, operation: SOH }),
+            failure,
+          }
+        : { progress, failure };
+    case 'success':
+    case 'canceled':
+      return { progress: undefined, failure };
+    case 'error':
+      if (failure && !progress) return { progress: undefined, failure };
+      return {
+        progress: undefined,
+        failure: isObject(body)
+          ? {
+              operation: SOH,
+              phase: progress?.phase ?? '',
+              error: body.error ?? '',
+            }
+          : failure,
+      };
+    default:
+      return { progress, failure };
+  }
+}
+
+// Whether a soh progress is of a run that checks the VM: a run of every VM,
+// or one whose hosts name it.
+export const progressCovers = (progress, vm) =>
+  !Array.isArray(progress?.hosts) ||
+  !progress.hosts.length ||
+  progress.hosts.includes(vm);
