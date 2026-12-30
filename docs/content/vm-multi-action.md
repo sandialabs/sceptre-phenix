@@ -35,7 +35,7 @@ their tooltips, are:
   recordings of the selected VMs
 
 A button skips the selected VMs its action cannot be applied to, by the same
-rules that disable the action in a VM's details card (see [VMs](vms.md)). For
+rules that disable the action for one VM (see [VMs](vms.md)). For
 example, `start` skips VMs that are already running, and every button skips a
 VM that is busy with another action. One dialog asks before anything happens.
 It lists the VMs the action will act on, and names the skipped VMs with the

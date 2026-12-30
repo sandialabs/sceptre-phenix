@@ -561,8 +561,8 @@ To save a PNG image of the screen of a running VM, see
 A screen recording (`.fb`) holds the screen of a VM, and the web UI plays it.
 A keyboard recording (`.kb`) holds the key presses and the pointer events, and
 phēnix can replay them on one or more VMs. The recordings are
-[experiment files](experiments.md#experiment-files) in the `recordings` folder,
-named `<vm>-<YYYYMMDD-HHMMSS>` with the UTC time.
+[experiment files](experiments.md#experiment-files) in the `recordings` folder.
+Those that phēnix starts are named `<vm>-<YYYYMMDD-HHMMSS>`, in UTC.
 
 Recording and replay need minimega 3.4.0 or later. Pausing a recording, and the
 size limit of a screen recording, need minimega 3.6.0 or later.
@@ -574,8 +574,8 @@ size limit of a screen recording, need minimega 3.6.0 or later.
 Click `Record` in the top bar of the [console page](#the-console-page) to
 record the screen and the keyboard. `Pause recording` (or `Resume recording`)
 and `Stop recording` then take its place. Everyone with the console of the VM
-open sees the `REC` tag. To record only the screen, or only the keyboard and
-mouse, use the `Actions` menu.
+open, on the console page or in its details window, sees the `REC` tag. To
+record only the screen, or only the keyboard and mouse, use the `Actions` menu.
 
 ![The console top bar of web in the demo experiment while it is recorded: the red tag REC 02:13 beside the VM name, and the buttons that pause and stop the recording between the screenshot and packet capture buttons.](images/vnc_recording.png){: width=800 .center}
 
@@ -597,8 +597,8 @@ in the dialog to name each file `<vm>-<upload time>`, or select none to keep the
 file names.
 
 `Play` opens a screen recording in the player. `Skip idle` skips the time in
-which nothing changes. `Keys` shows what was typed, when a keyboard recording
-started at the same time.
+which nothing changes. `Keys` shows what was typed, from the `.kb` file of the
+same name.
 
 ![The player on a screen recording of site-1-hmi, paused at 00:33: the recorded HMI screen with three tanks, the Keys panel with a time beside each typed line, and the play, restart, position, speed, Skip idle and full screen controls.](images/recording_player.png){: width=800 .center}
 
@@ -610,7 +610,7 @@ Click `Replay…` on a keyboard recording, or `Replay a recording…` in the
 ![The Replay a keyboard recording dialog with login-setup.kb, 28 seconds of input, the VMs kali and power-provider checked, the paused VM ot-sim-2 grayed out, and a note that each VM needs a US keyboard layout and the screen layout of the recording.](images/recording_replay_dialog.png){: width=500 .center}
 
 Each VM needs a US keyboard layout, the screen size of the recording, and its
-windows in the same places. Linux and Windows VMs work the same way. Click the
+windows in the same places. phēnix treats every guest system the same. Click the
 `REPLAY` tag in the console to pause or stop the replay.
 
 !!! warning

@@ -7320,11 +7320,11 @@ paths:
       description: >-
         Types the key presses and the pointer events of a recording in the
         experiment files into the console of the VM. A VM has one replay at a
-        time. Recording and replay work on Linux and Windows guests. A replay
-        needs a US keyboard layout and the screen layout of the recording on
-        the VM. phenix does not check what the file holds. Needs minimega
-        3.4.0 or later, the `vms/playback` `create` permission on the VM, and
-        the `experiments/files` `get` permission on the experiment.
+        time. phenix treats every guest system the same. A replay needs a US
+        keyboard layout and the screen layout of the recording on the VM.
+        phenix does not check what the file holds. Needs minimega 3.4.0 or
+        later, the `vms/playback` `create` permission on the VM, and the
+        `experiments/files` `get` permission on the experiment.
       operationId: postExperimentsNameVmsNamePlayback
       parameters:
         - $ref: "#/components/parameters/ExpName"
