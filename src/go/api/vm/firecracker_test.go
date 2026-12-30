@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -123,6 +124,43 @@ func TestResetDiskStateFirecracker(t *testing.T) {
 				t.Errorf("ResetDiskState(%q) in %s commands (-want +got):\n%s", fcVM, state, diff)
 			}
 		})
+	}
+}
+
+// ResetDiskState stops the captures of a VM before it kills it, as minimega forgets them with the VM.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestResetDiskStateFirecrackerStopsCaptures(t *testing.T) {
+	useTypedExperiment(t, fcVM, "firecracker", true)
+	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+	fake.capture = true
+
+	if err := vm.ResetDiskState(t.Context(), testExp, fcVM); err != nil {
+		t.Fatalf("ResetDiskState(%q) = %v, want nil", fcVM, err)
+	}
+
+	got := fake.changes()
+	stop := slices.Index(got, "capture pcap delete vm "+fcVM)
+
+	if kill := slices.Index(got, "vm kill "+fcVM); stop < 0 || stop > kill {
+		t.Errorf("ResetDiskState(%q) sent %q, want the capture stopped before the kill", fcVM, got)
+	}
+}
+
+// Restart reports why minimega refuses the kill, and does not wait for the VM to stop.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestRestartFirecrackerKillFails(t *testing.T) {
+	useTypedExperiment(t, fcVM, "firecracker", true)
+	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+	fake.fail = "vm kill"
+
+	if err := vm.Restart(t.Context(), testExp, fcVM); err == nil || !strings.Contains(err.Error(), "no answer from compute-1") {
+		t.Errorf("Restart(%q) error = %v, want minimega's error", fcVM, err)
+	}
+
+	if diff := cmp.Diff([]string{"vm kill fc-vm"}, fake.changes()); diff != "" {
+		t.Errorf("Restart(%q) commands (-want +got):\n%s", fcVM, diff)
 	}
 }
 
@@ -258,6 +296,23 @@ func TestCommitToDiskFirecracker(t *testing.T) {
 	}
 }
 
+// CommitToDisk of a firecracker VM that minimega does not have returns a VMNotFoundError.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestCommitToDiskFirecrackerNotFound(t *testing.T) {
+	useTypedExperiment(t, fcVM, "firecracker", true)
+	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+	fake.gone = true
+
+	if _, err := vm.CommitToDisk(t.Context(), testExp, fcVM, "out.qc2", nil); !errors.Is(err, mm.ErrVMNotFound) {
+		t.Errorf("CommitToDisk(%q) error = %v, want one matching %v", fcVM, err, mm.ErrVMNotFound)
+	}
+
+	if got := fake.changes(); len(got) != 0 {
+		t.Errorf("CommitToDisk(%q) sent %q, want nothing", fcVM, got)
+	}
+}
+
 // exportTemp matches the random end of the name of a temporary export.
 var exportTemp = regexp.MustCompile(`\.tmp-[A-Z2-7]+`)
 
@@ -318,7 +373,11 @@ func TestCommitToDiskFirecrackerReplacesAnImage(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			useTypedExperiment(t, fcVM, "firecracker", true)
 			fake := useFakeMinimega(t, fcVM, "firecracker", test.host)
-			fake.failExport, fake.fail = test.failExport, test.fail
+			fake.fail = test.fail
+
+			if test.failExport {
+				fake.failTask = "vm export-disk"
+			}
 
 			files := &fakeFiles{images: []string{"out.qc2"}, existsErr: test.existsErr}
 			useFakeFiles(t, files)
@@ -394,6 +453,43 @@ func TestMemorySnapshotFirecracker(t *testing.T) {
 	}
 
 	if diff := cmp.Diff([]string{"0.5", "completed"}, progress); diff != "" {
+		t.Errorf("MemorySnapshot(%q) progress (-want +got):\n%s", fcVM, diff)
+	}
+}
+
+// MemorySnapshot of a firecracker VM on a compute node copies the dump to the headnode.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestMemorySnapshotFirecrackerOnAComputeNode(t *testing.T) {
+	useTypedExperiment(t, fcVM, "firecracker", true)
+	fake := useFakeMinimega(t, fcVM, "firecracker", "compute-1")
+
+	if _, err := vm.MemorySnapshot(t.Context(), testExp, fcVM, "mem.elf", nil); err != nil {
+		t.Fatalf("MemorySnapshot(%q) = %v, want nil", fcVM, err)
+	}
+
+	got := fake.changes()
+	if want := "file get " + testExp + "/files/mem.elf"; len(got) == 0 || got[len(got)-1] != want {
+		t.Errorf("MemorySnapshot(%q) sent %q, want %q last", fcVM, got, want)
+	}
+}
+
+// MemorySnapshot reports a dump that minimega could not write as failed.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestMemorySnapshotFirecrackerFails(t *testing.T) {
+	useTypedExperiment(t, fcVM, "firecracker", true)
+	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+	fake.failTask = "vm memory-dump"
+
+	var progress []string
+
+	_, err := vm.MemorySnapshot(t.Context(), testExp, fcVM, "mem.elf", func(s string) { progress = append(progress, s) })
+	if err == nil {
+		t.Errorf("MemorySnapshot(%q) = nil, want an error", fcVM)
+	}
+
+	if diff := cmp.Diff([]string{"failed"}, progress); diff != "" {
 		t.Errorf("MemorySnapshot(%q) progress (-want +got):\n%s", fcVM, diff)
 	}
 }

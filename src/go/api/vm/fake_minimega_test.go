@@ -78,8 +78,10 @@ type fakeMinimega struct {
 	disks  string // the VM's disks column
 	noSnap bool   // the VM's snapshot flag is not set
 
-	failExport bool   // vm export-disk ends with an error
-	fail       string // a command that starts with this fails
+	failTask string // this task, such as vm export-disk, ends with an error
+	fail     string // a command that starts with this fails
+	capture  bool   // the VM's first interface has a capture
+	gone     bool   // minimega does not have the VM
 
 	polled   map[string]bool
 	received func() []mmtest.Command
@@ -113,11 +115,16 @@ func (f *fakeMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 		resp.Tabular = [][]string{{fakeHost}}
 	case base == "vm info" && unknownColumn(cmd.Raw) != "":
 		resp.Error = fmt.Sprintf("no such column `%s`", unknownColumn(cmd.Raw))
+	case strings.HasPrefix(base, "vm info") && f.gone:
+		resp.Header = []string{"id", "name"}
 	case base == "vm info" || base == "vm info summary":
 		resp.Host = f.vmHost
 		resp.Header = []string{"id", "name", "state", "type", "uuid", "snapshot", "disks"}
 		resp.Tabular = [][]string{{"0", f.vm, f.state, f.vmType, fakeUUID, strconv.FormatBool(!f.noSnap), f.disks}}
-	case base == "vm export-disk" && f.failExport:
+	case base == "capture" && f.capture:
+		resp.Header = []string{"interface", "path"}
+		resp.Tabular = [][]string{{f.vm + ":0", testExp + "/files/a.pcap"}}
+	case f.failTask != "" && base == f.failTask:
 		resp.Header = []string{"name", "status", "complete (%)"}
 		resp.Tabular = [][]string{{f.vm, "failed", "0"}}
 	case base == "vm save" || base == "vm export-disk" || base == "vm memory-dump":
