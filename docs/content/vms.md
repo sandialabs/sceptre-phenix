@@ -292,8 +292,8 @@ The experiment must be started, and the VM must be running or paused and not bus
     `vm info`. With an older minimega, the console shows `minimega is too old:
     vm info has no vga column, update minimega`. Port forwards to the VNC port
     of a VM also fail. Key recordings (`vnc record kb`) of an older minimega
-    do not include the key events that noVNC sends. The sound of a VM needs a
-    newer minimega (see [Sound](#sound)).
+    do not include the key events that noVNC sends. [Sound](#sound) needs a
+    newer minimega still.
 
 #### Open a Console
 
@@ -327,8 +327,8 @@ and these controls:
   `Add port forward` opens the same dialog as on the experiment page.
   `Tunneler` opens the [Tunneler](tunneler.md) page in a new tab.
   ![The Port forwards panel under the console top bar: a table with the host port, destination and owner of two port forwards, Remove for the forward of global-admin, Remove grayed out for the forward of analyst@example.com, and the Add port forward and Tunneler buttons.](images/vnc_forwards_panel.png){: width=500 .center}
-* `Clipboard`, `Keys`, `Sound` and `View` are icon buttons. Their tooltips
-  give their names.
+* `Clipboard`, `Keys`, `Sound` and `View` are icon buttons, named in their
+  tooltips.
 * `Clipboard`: send text to the VM (see [Copy and Paste](#copy-and-paste)).
   `Clear` empties the text box.
 * `Actions`: a menu with `Snapshot`, `Memory snapshot` and `Backing image`,
@@ -344,8 +344,7 @@ and these controls:
 * `Keys`: send Ctrl+Alt+Del, Esc, Tab, PrintScreen and Ctrl+Alt+F1 to F12. Hold
   Ctrl, Alt or Win, and release all held keys. It also shows the keyboard
   shortcuts (see [The Keyboard Chord](#the-keyboard-chord)).
-* `Sound`: turn the sound of the active pane on or off, and set the volume
-  (see [Sound](#sound)).
+* `Sound`: turn the [sound](#sound) of the pane on or off, and set the volume.
 * `View`: the scaling (`Fit`, `Actual` or `Resize VM`), the zoom of `Actual`
   (50% to 200%), the quality, the compression, `View only`, full screen for
   the pane, and `Open alone in a new tab`. `Pane headers` and `Banners` show
@@ -429,8 +428,8 @@ In full screen over HTTPS, Chrome and Edge send Esc, Alt+Tab and Ctrl+W to the
 VM (Keyboard Lock). To exit full screen, press Ctrl+] then F, or hold Esc.
 Over HTTP, full screen works without Keyboard Lock, and a message says
 `Keyboard capture needs HTTPS`. Firefox and Safari do not have Keyboard Lock.
-`Paste from clipboard` in the `Clipboard` panel also needs HTTPS. So does the
-[sound](#sound) of a VM.
+`Paste from clipboard` in the `Clipboard` panel and the [sound](#sound) of a
+VM also need HTTPS.
 
 #### Copy and Paste
 
@@ -448,21 +447,20 @@ The copy/paste mode of a VM comes from its minimega setting
 
 #### Sound
 
-The console page plays the sound of a VM that has a sound device. The sound is
-off each time that the page opens. To turn it on, use `Sound` in the top bar,
-or the speaker button at the top right of a pane. Up to four panes can play at
-one time, and each user of a VM can listen at the same time. The volume is for
-all panes, and the browser keeps it for each user. Live tiles and the details
-window play no sound.
+The console page plays the sound of a VM that has a sound device. Sound is off
+when the page opens, so turn it on with `Sound` in the top bar or the speaker
+button at the top right of a pane. Up to four panes can play at once, and
+several users can listen to one VM. The volume applies to every pane, and the
+browser keeps it for each user. Live tiles and the details window play no
+sound.
 
-The sound plays with a short delay: the console keeps 120 ms of sound ready,
-which plays while a slow network or a busy browser holds back the next sound.
-When sound comes later than that, the console keeps more, up to 500 ms. For a
-minute or two after a stall of about 1 s, the delay can be up to 1 s. When no
-sound came late for two minutes, the console makes the delay shorter again.
+Sound plays with a short delay, because the console buffers 120 ms of it
+against a slow network or a busy browser. Late sound grows the buffer up to
+500 ms, or 1 s for a minute or two after a stall of about a second, and two
+minutes without late sound shrink it again.
 
-To give each KVM VM a sound device, add `sound` to the topology. To set the
-device of one VM, add `hardware.sound` to its node:
+To give every KVM VM a sound device, set `sound` in the topology, or
+`hardware.sound` on a node for just that VM:
 
 ```yaml
 # ...
@@ -477,47 +475,42 @@ nodes:
 # ...
 ```
 
-The values are `hda`, `ac97` (for older guests, such as Windows XP) and `none`.
-phēnix uses the first of these settings that has a value:
+The values are `hda`, `ac97` (for older guests such as Windows XP) and `none`.
+phēnix uses the first of these that applies:
 
-1. `sound` in the `advanced` settings of the node.
-2. `hardware.sound` of the node.
-3. `Sound` in the Create Experiment dialog. `On` keeps the device of the
-   topology, and gives `hda` when the topology has no device.
-4. `sound` of the topology.
+1. `sound` in the `advanced` settings of the node
+2. `hardware.sound` of the node
+3. `sound` of the topology, when it is `hda` or `ac97`
+4. `hda`, when [`Sound`](experiments.md#create-a-new-experiment) in the
+   `Create a New Experiment` dialog is `On`
 
-`Off` in the dialog has priority over all of them. phēnix refuses a topology
-in which `hardware.sound` and the `advanced` settings of a node have different
-values. With `includeTopologies`, only the `sound` of the including topology
+`Off` in the dialog overrides them all. phēnix refuses a topology where a node
+sets different values in `hardware.sound` and in `sound` of its `advanced`
+settings. With `includeTopologies`, only the `sound` of the including topology
 counts.
 
-An experiment has its own copy of the topology: to add sound to an experiment
-that exists, create it again, or edit it. The dialog keeps its choice in
-`spec.sound` of the experiment, as `on` or `off`. `phenix experiment create`
-has no option for this choice. To edit an experiment, stop it, and use
-`phenix config edit experiment/<name>`. The change applies at the next start.
+An experiment keeps its own copy of the topology. To add sound to an existing
+one, create it again, or stop it and run
+`phenix config edit experiment/<name>`; the change applies at the next start.
+The dialog saves its choice in `spec.sound` of the experiment (`on` or `off`),
+which `phenix experiment create` has no option for.
 
 Sound needs:
 
-* HTTPS, or a page from `localhost`.
-* A browser that decodes Opus with WebCodecs: Chrome, Edge or Firefox on a
-  desktop, or Safari 26 or later.
-* A minimega build that has `vm config sound`. With an older minimega, the VMs
-  start without a sound device, and the output of the start has a warning.
+* HTTPS, or a page from `localhost`
+* a browser that decodes Opus with WebCodecs: Chrome, Edge or Firefox on a
+  desktop, or Safari 26 or later
+* a minimega with `vm config sound`. With an older one, the VMs start without
+  a sound device and the start reports a warning.
 
-When sound is not available, `Sound` is grayed out, and its tooltip gives the
-reason.
+When sound isn't available, `Sound` is grayed out and its tooltip says why.
 
 !!! note
 
     Windows Server does not start its `Windows Audio` service by default.
 
-    A sound device changes the virtual hardware of a VM, so the restore of a
-    VM snapshot from before the change may fail.
-
-    A [user app](apps.md#user-apps) that was built with the Go types of an
-    older phēnix returns the experiment without the sound settings. phēnix
-    keeps a sound setting that the app leaves out.
+    A sound device changes the virtual hardware of a VM, so restoring a VM
+    snapshot from before the change may fail.
 
 #### Live Tiles
 
@@ -551,11 +544,11 @@ the VM. Click `Take control` to send keys and pointer events to the VM, and
 !!! note
 
     QEMU allows 32 shared clients for each VM. Every console, live tile,
-    details window, minimega recording and paste playback counts. Thus a
-    browser tab never opens two screen connections to one VM. While the details
-    window or a console pane of a VM is open, the tile of that VM in the same
-    tab disconnects and shows its last screen. The [sound](#sound) of a VM
-    counts as one more shared client, for all its listeners together.
+    details window, minimega recording and paste playback counts, so a browser
+    tab never opens two screen connections to one VM: while the details window
+    or a console pane of a VM is open, its tile in the same tab disconnects and
+    shows its last screen. The [sound](#sound) of a VM counts as one more
+    client, shared by all its listeners.
 
 #### VM Settings for VNC
 
@@ -571,7 +564,7 @@ phēnix adds these settings to the minimega script of an experiment:
   settings of the VM set `vga`. minimega then shows the video card in the
   `vga` column of `vm info`.
 * For each KVM VM that gets a [sound device](#sound), `vm config sound` with
-  the device, for example `vm config sound hda`.
+  the device, such as `vm config sound hda`.
 
 !!! note
 

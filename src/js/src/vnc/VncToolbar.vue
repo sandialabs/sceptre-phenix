@@ -62,7 +62,7 @@
     pending: { type: String, default: null },
     // the page is full screen: the full screen button exits it
     fullscreen: { type: Boolean, default: false },
-    // the sound of the pane: whether it is on, and why the VM has none, or null
+    // { on, reason } of the pane's sound, reason null when it can play
     sound: {
       type: Object,
       default: () => ({ on: false, reason: 'No VM to listen to.', text: '' }),

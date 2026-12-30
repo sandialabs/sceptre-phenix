@@ -171,7 +171,7 @@
     { immediate: true },
   );
 
-  // the volume of every pane, kept for each user
+  // one volume for every pane, saved per user
   const soundVolume = ref(loadVncVolume(store.username));
   watch(soundVolume, (volume) => saveVncVolume(store.username, volume));
 
@@ -1388,8 +1388,8 @@
       align-items: center;
     }
 
-    // dim until the pointer or focus is on it, as Show toolbar; a disabled one
-    // keeps the look of a disabled button
+    // dim until hovered or focused, like Show toolbar; a disabled one keeps
+    // the look of a disabled button
     .vnc-pane-sound:not([aria-disabled='true']) {
       opacity: 0.6;
 

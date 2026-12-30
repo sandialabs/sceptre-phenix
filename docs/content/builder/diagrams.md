@@ -75,9 +75,8 @@ kind first. `Routes` and `Firewall Rulesets` are under `Network`, and the
 `vrouter` app applies them on a Router or Firewall at the start of the
 experiment. Labels and annotations are under `More Settings`.
 
-`Sound Device` in the `Diagram` section of the Inspector sets the
-[sound device](../vms.md#sound) of the topology, and a device can have its own
-under `Hardware`. Publishing writes both.
+[`Sound Device`](../vms.md#sound) is under `Diagram` in the Inspector for the
+topology, or `Hardware` for a device.
 
 To duplicate a device, select it and press <kbd>Ctrl</kbd>+<kbd>D</kbd>
 (<kbd>⌘</kbd>+<kbd>D</kbd> on macOS). The copy, such as `historian-01-2`,

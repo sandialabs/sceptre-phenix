@@ -1,6 +1,6 @@
 // @vitest-environment node
-// Whether the console page can play the sound of a VM, and the reason that its
-// controls give when it cannot.
+// Whether the console page can play a VM's sound, and the reason its controls
+// give when it can't.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -13,7 +13,7 @@ import { fakeBrowser } from './helpers/fakeSound.js';
 const HDA = { device: 'hda', reason: '', websocket: 'ws' };
 const none = (reason) => ({ device: '', reason, websocket: 'ws' });
 
-// what is right for a VM that has sound
+// everything in order for a VM that has sound
 const CAN = {
   secure: true,
   opus: true,

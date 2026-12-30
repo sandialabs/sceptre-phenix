@@ -738,8 +738,8 @@ const (
 	soundColumn     = "sound"
 )
 
-// VNCInfo is how to reach the VNC server of a KVM VM and how its console works, as `vm info` gives them, and whether
-// minimega can give a VM a sound device. Sound is empty when SoundSupport is not SoundSupportYes.
+// VNCInfo is how to reach the VNC server of a KVM VM and how its console works, as `vm info` gives them. Sound is
+// empty unless SoundSupport is SoundSupportYes.
 type VNCInfo struct {
 	// Host is the minimega node that runs the VM.
 	Host string
@@ -761,10 +761,10 @@ func (i VNCInfo) Endpoint() string {
 }
 
 // GetVNCInfo reads the VNC endpoint, the video card, the copy and paste mode and the sound device of the KVM VM in one
-// `vm info`. It asks for the sound device only when VMSoundSupported says that minimega has the option. When that is
-// not known, the call still answers, with SoundSupportUnknown. When a node has an older minimega than the headnode and
-// refuses the sound column, a second `vm info` leaves it out, and the call answers with SoundSupportNo. An error wraps
-// ErrVMNotFound when minimega has no such running KVM VM, and ErrOldMinimega when minimega has no vga column.
+// `vm info`. It asks for the sound column only when VMSoundSupported says minimega has the option, and still answers,
+// with SoundSupportUnknown, when that check fails. If a node with an older minimega than the headnode refuses the
+// column, a second `vm info` leaves it out and the answer has SoundSupportNo. The error wraps ErrVMNotFound when
+// minimega has no such KVM VM, and ErrOldMinimega when it has no vga column.
 func (m Minimega) GetVNCInfo(opts ...Option) (VNCInfo, error) {
 	o := NewOptions(opts...)
 
@@ -828,7 +828,7 @@ func (m Minimega) GetVNCInfo(opts ...Option) (VNCInfo, error) {
 	}, nil
 }
 
-// noSuchColumn reports whether err is minimega's answer to a column that it does not have.
+// noSuchColumn reports whether err is minimega's answer for a column it does not have.
 func noSuchColumn(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "no such column")
 }
@@ -2086,7 +2086,6 @@ func pickVM(vms VMs, name string) VM {
 		}
 	}
 
-	// If exact match not found, return the first match.
 	return vms[0]
 }
 
@@ -2117,7 +2116,6 @@ func (Minimega) c2Client(o c2Options) (c2Target, error) {
 		return c2Target{}, fmt.Errorf("vm %s does not exist", o.vm)
 	}
 
-	// Try to find exact name match
 	vm := pickVM(vms, o.vm)
 
 	// Look the client up by UUID: `cc clients` gives the hostname the miniccc
@@ -2146,8 +2144,6 @@ func (Minimega) c2Client(o c2Options) (c2Target, error) {
 			}
 		}
 
-		// Wait to check again, but give up as soon as the timeout passes or the
-		// context is done.
 		select {
 		case <-o.ctx.Done():
 			return c2Target{}, o.ctx.Err()
@@ -2256,7 +2252,6 @@ func (m Minimega) ExecC2Command(opts ...C2Option) (string, error) { //nolint:fun
 		return postedID(id, cmd, vmName)
 	}
 
-	// wait waits for a posted command's response.
 	wait := func(id string) error {
 		err := waitForResponse(o.ctx, ccCommand{
 			ns: o.ns, id: id, host: target.host, uuid: vmUUID, appearGrace: o.appearGrace, clientGrace: o.clientGrace,

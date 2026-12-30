@@ -31,7 +31,6 @@ import (
 	"phenix/web/weberror"
 )
 
-// workflowErrorBody is the JSON body of an error response.
 type workflowErrorBody struct {
 	Cause    string            `json:"cause"`
 	Message  string            `json:"message"`
@@ -167,7 +166,6 @@ func workflowTestKey(name string) *store.Config {
 	return key
 }
 
-// useBridgeMode sets the server's bridge mode to mode until the test ends.
 func useBridgeMode(t *testing.T, mode common.BridgingMode) {
 	t.Helper()
 

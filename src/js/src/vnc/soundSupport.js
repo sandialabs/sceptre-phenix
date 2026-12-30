@@ -1,9 +1,9 @@
-// Whether the console page can play the sound of a VM, and the words of its
-// sound controls.
+// Whether the console can play the sound of a VM, and the text of its sound
+// controls.
 
 /**
  * Whether the browser can decode Opus with WebCodecs and play it from an
- * AudioWorklet. A browser has these classes only in a secure context.
+ * AudioWorklet. Browsers only have these classes in a secure context.
  *
  * @param {typeof globalThis} [browser] where the classes come from
  * @returns {Promise<boolean>}
@@ -27,7 +27,7 @@ export async function canDecodeOpus(browser = globalThis) {
  *
  * @param {object} options
  * @param {boolean} options.secure the page is in a secure context
- * @param {boolean|null} options.opus what canDecodeOpus gave, null before it
+ * @param {boolean|null} options.opus the canDecodeOpus result, null before it
  * @param {string} options.sessionState the state of useVncSession
  * @param {{ reason: string }} [options.sound] `sound` of the session JSON
  * @returns {string|null}

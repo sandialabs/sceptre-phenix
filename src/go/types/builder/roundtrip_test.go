@@ -311,7 +311,7 @@ func TestFixtureEncodingsArePinned(t *testing.T) {
 	}
 }
 
-// TestTopologySoundRoundTrip checks that an import keeps the sound device of the topology itself, and that the projection
+// TestTopologySoundRoundTrip checks that an import keeps only the topology's own sound device, and that the projection
 // writes it back.
 func TestTopologySoundRoundTrip(t *testing.T) {
 	topology := func(sound any) store.Config {

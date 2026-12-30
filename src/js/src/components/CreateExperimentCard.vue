@@ -128,7 +128,7 @@ open, showing `pending` and then any `error`, until it succeeds. -->
             <field-label
               id="create-exp-sound"
               label="Sound"
-              help="The sound device of the VMs, which the VNC console plays. Topology value: as the topology says. On: the device of the topology, or hda when it sets none. Off: no VM has a sound device. A hardware.sound of a node has priority over On." />
+              help="Whether the VMs get a sound device, which the VNC console plays. Topology value: what the topology sets. On: the topology's device, or hda when it sets none. Off: no VM gets one. A node's own hardware.sound wins over On." />
             <b-select
               v-model="sound"
               aria-labelledby="create-exp-sound"

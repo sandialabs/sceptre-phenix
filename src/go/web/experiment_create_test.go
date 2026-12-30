@@ -177,11 +177,11 @@ func TestCreateExperimentAnnotations(t *testing.T) {
 	}
 }
 
-// Creating an experiment stores the sound choice of the request. A request without one stores no sound, and phenix
-// refuses a value that is not on or off.
+// Creating an experiment stores the request's sound choice. A request with no sound or an empty one stores none, and
+// any other value but on or off is refused.
 func TestCreateExperimentSound(t *testing.T) {
 	tests := map[string]struct {
-		sound  string // the member of the request
+		sound  string // the request's sound member
 		status int
 		want   any // the stored value, nil for none
 	}{
@@ -228,7 +228,7 @@ func TestCreateExperimentSound(t *testing.T) {
 	}
 }
 
-// Creating an experiment stores the sound devices that its topology sets, for the topology and for a node.
+// Creating an experiment keeps the sound devices its topology sets, both topology-wide and on a node.
 func TestCreateExperimentSoundOfTopology(t *testing.T) {
 	topology := testTopology()
 	topology.Spec["sound"] = "ac97"

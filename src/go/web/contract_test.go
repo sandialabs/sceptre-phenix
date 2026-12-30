@@ -72,7 +72,6 @@ type contractFixture struct {
 	consoles *consoleRegistry
 }
 
-// useContractFixture sets up the contract fixture until the test ends.
 func useContractFixture(t *testing.T) contractFixture {
 	t.Helper()
 

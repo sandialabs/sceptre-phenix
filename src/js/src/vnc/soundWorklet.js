@@ -1,43 +1,41 @@
-// The AudioWorklet processor that plays the sound of a VM. The browser runs
-// this file as it is, so it imports nothing. useVncSound.js posts the decoded
-// samples as { left, right }. What waits in the queue is delay, and it is also
-// what plays while the next sound is late. So the player keeps FLOOR of sound
-// in the queue, and more after sound that came late in the last two minutes.
+// The AudioWorklet processor that plays the sound of a VM. The browser loads
+// this file as is, so it can't import anything. useVncSound.js posts the
+// decoded samples as { left, right }. Queued sound is delay, but it's also
+// what plays while the next chunk is late, so the player keeps FLOOR of it,
+// and more when sound came late in the last two minutes.
 
 const samplesIn = (ms) => Math.round((ms * sampleRate) / 1000);
 
-// the queue that the player keeps while the sound comes evenly
+// the queue to keep while sound arrives evenly
 const FLOOR = samplesIn(120);
-// the longest queue that it keeps for sound that comes late
+// the longest queue to keep when sound arrives late
 const CEILING = samplesIn(500);
-// the longest queue that the player holds: a full one drops to the queue to
-// keep
+// the longest queue of all: a full one is cut back to the queue to keep
 const MOST = 2 * CEILING;
-// how often the player looks at how late the sound came
+// how often the player measures how late the sound came
 const WINDOW = samplesIn(1000);
 // how many windows it remembers
 const MEMORY = 120;
-// after this long with no sound, as in a longer stall, the next sound is a
-// new one
+// after a gap this long (silence or a stall), the next sound is a new one
 const QUIET = samplesIn(1000);
-// How long a new sound says nothing about how late the sound comes: the page
-// or the connection can start with it, and then give its start in one burst.
+// A new sound isn't measured for this long: the page or the connection can
+// start with it, and then deliver its start in one burst.
 const SETTLE = samplesIn(1000);
 // the queue to keep, as a multiple of how late the sound came
 const ROOM = 1.5;
-// how far the queue can be from the queue to keep
+// how far the queue can drift from the queue to keep
 const SLACK = samplesIn(15);
-// how much faster or slower the player goes to change the queue: a change
-// of pitch that is hard to hear
+// how much the player speeds up or slows down to correct the queue: a pitch
+// change that is hard to hear
 const NUDGE = 0.005;
-// the samples that the player holds, more than MOST
+// the size of the ring buffer in samples, which must be more than MOST
 const SIZE = 2 ** 17;
 
 const queueFor = (late) =>
   Math.min(CEILING, Math.max(FLOOR, Math.round(late * ROOM)));
 
-// The value between samples `at` and `at + 1` of `side`, `part` of the way,
-// on a curve through the four samples around it.
+// The value `part` of the way from sample `at` to `at + 1` of `side`, on the
+// Catmull-Rom curve between the two, shaped by the sample on each side.
 function between(side, at, part) {
   const a = side[(at - 1 + SIZE) % SIZE];
   const b = side[at % SIZE];
@@ -52,18 +50,18 @@ class VncSoundPlayer extends AudioWorkletProcessor {
     super();
     this.left = new Float32Array(SIZE);
     this.right = new Float32Array(SIZE);
-    // how many samples came, and which one plays next
+    // how many samples have arrived, and which one plays next
     this.came = 0;
     this.at = 0;
-    // how far `at` moves for each sample of output, and what that is to be
+    // how far `at` moves per output sample, and the speed the window asks for
     this.step = 1;
     this.goal = 1;
     this.playing = false;
-    // samples that went by since the last chunk, while the player is stopped
+    // output samples since the last chunk, while the player is stopped
     this.waited = 0;
     // the clock: samples of output since the start
     this.now = 0;
-    // when the last chunk came, and when the sound that it is part of began
+    // when the last chunk arrived, and when its sound began
     this.last = -Infinity;
     this.began = 0;
     this.keep = FLOOR;
@@ -74,12 +72,12 @@ class VncSoundPlayer extends AudioWorkletProcessor {
   }
 
   startWindow() {
-    // the least and the most that the sound was ahead of the clock
+    // the least and the most the sound was ahead of the clock
     this.low = Infinity;
     this.high = -Infinity;
-    // the most that it caught up
+    // the most it caught up
     this.rise = 0;
-    // the longest queue, and whether the player played all the time
+    // the longest queue, and whether the player played the whole window
     this.top = 0;
     this.steady = this.playing;
   }
@@ -87,8 +85,8 @@ class VncSoundPlayer extends AudioWorkletProcessor {
   add({ left, right }) {
     if (this.now - this.last > QUIET) this.began = this.now;
     this.last = this.now;
-    // Sound that is late falls behind the clock, and catches up when it
-    // comes. A silent VM falls behind too, and never catches up.
+    // Late sound falls behind the clock, then catches up when it arrives. A
+    // silent VM falls behind too, but never catches up.
     const ahead = this.came - this.now;
     if (this.now - this.began >= SETTLE) {
       this.low = Math.min(this.low, ahead);
@@ -115,7 +113,7 @@ class VncSoundPlayer extends AudioWorkletProcessor {
     this.windows.push({ low: this.low, high: this.high, rise: this.rise });
     if (this.windows.length > MEMORY) this.windows.shift();
 
-    // how much the sound caught up, in one window or from one to a later one
+    // the most the sound caught up, in one window or from one to a later one
     let late = 0;
     let low = Infinity;
     for (const window of this.windows) {
@@ -131,8 +129,8 @@ class VncSoundPlayer extends AudioWorkletProcessor {
     this.startWindow();
   }
 
-  // Plays into the output, which the browser gives full of zeros, and returns
-  // false when the queue ran dry.
+  // Fills the output, which the browser hands over zeroed, and returns false
+  // when the queue runs dry.
   play([left, right]) {
     for (let i = 0; i < left.length; i++) {
       const at = Math.floor(this.at);
@@ -142,7 +140,7 @@ class VncSoundPlayer extends AudioWorkletProcessor {
       left[i] = part ? between(this.left, at, part) : this.left[at % SIZE];
       right[i] = part ? between(this.right, at, part) : this.right[at % SIZE];
       this.at += this.step;
-      // back to the speed of the sound, at a whole sample
+      // back to normal speed, snapped to a whole sample
       if (this.step !== this.goal && this.at - Math.floor(this.at) < NUDGE) {
         this.at = Math.floor(this.at);
         this.step = 1;
@@ -151,7 +149,7 @@ class VncSoundPlayer extends AudioWorkletProcessor {
     return true;
   }
 
-  // Drops all but the newest samples of the queue to keep.
+  // Drops everything but the newest `keep` samples.
   skip() {
     this.at = this.came - this.keep;
     this.step = this.goal = 1;
@@ -160,8 +158,8 @@ class VncSoundPlayer extends AudioWorkletProcessor {
   process(_, [output]) {
     this.now += output[0].length;
     if (this.now >= this.windowEnd) this.endWindow();
-    // a sound that starts with much more than the queue to keep waited
-    // through a stall of seconds, and only its end is new
+    // a sound that starts with far more than the queue to keep sat through a
+    // stall of seconds, so only its end is new
     const starts = this.now - this.began < SETTLE;
     const held = this.came - this.at;
     const much = Math.max(CEILING, this.keep + FLOOR);
@@ -170,7 +168,7 @@ class VncSoundPlayer extends AudioWorkletProcessor {
       const queued = this.came - this.at;
       if (!queued) return true;
       this.waited += output[0].length;
-      // the end of a short sound never fills the queue, so it plays after a wait
+      // a short sound's end never fills the queue, so it plays after a wait
       if (queued < this.keep && this.waited < this.keep) return true;
       this.playing = true;
     }

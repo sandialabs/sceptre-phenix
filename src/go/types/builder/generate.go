@@ -299,7 +299,6 @@ func CheckIncludes(name string, spec map[string]any, load TopologyLoader) (Inclu
 	return report, nil
 }
 
-// includedTopology is one resolved included topology.
 type includedTopology struct {
 	name string
 	spec map[string]any
@@ -378,8 +377,8 @@ func (g *generator) recordIncludes(spec map[string]any) []string {
 	return g.doc.Source.IncludeTopologies
 }
 
-// recordSound keeps the topology's sound device on the document. That of an
-// included topology does not count, as in phenix.
+// recordSound keeps the topology's sound device on the document. As in phenix,
+// an included topology's sound device doesn't count.
 func (g *generator) recordSound(spec map[string]any) {
 	value := spec[keySound]
 	if value == nil || value == "" {

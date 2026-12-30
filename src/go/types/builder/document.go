@@ -140,8 +140,8 @@ type Document struct {
 	// config.
 	IconSize string `json:"iconSize,omitempty"`
 	// Sound is the sound device of the topology: hda, ac97 or none. Empty is
-	// not set. Publishing writes it to the sound field of the topology, which
-	// applies to each KVM device that sets no hardware.sound or advanced sound.
+	// not set. Publishing writes it to the topology's sound field, which applies
+	// to each KVM device that sets no hardware.sound or advanced sound.
 	Sound string `json:"sound,omitempty"`
 	// Templates are the device templates saved with this diagram, which the
 	// editor offers beside its own. They are presentation only and never

@@ -895,7 +895,6 @@ func namedScenario(t *testing.T, name, topologies string) store.Config {
 	return *scenario
 }
 
-// builderStageNamed returns the stage of a publish response named name.
 func builderStageNamed(t *testing.T, response builderPublishResponse, name string) builderPublishStage {
 	t.Helper()
 
@@ -1234,8 +1233,6 @@ func phenixStoredExperiment(t *testing.T, name, topology string, spec map[string
 	return config
 }
 
-// experimentAppNames returns the names of the scenario apps an experiment
-// config holds.
 func experimentAppNames(t *testing.T, config *store.Config) []string {
 	t.Helper()
 
@@ -1858,7 +1855,6 @@ func includedTopologyFixture(t *testing.T, includes ...any) []store.Config {
 	return []store.Config{shared, root, experiment}
 }
 
-// generateBuilderDocument generates a document from a stored config.
 func generateBuilderDocument(t *testing.T, harness *builderHarness, source string) *bdoc.Document {
 	t.Helper()
 
@@ -2229,7 +2225,6 @@ func openPublishedBuilderDocument(t *testing.T, harness *builderHarness, topolog
 	return openedBuilderDocument{id: ref.ID, etag: response.ETag, document: document}
 }
 
-// topologyHostnames returns the hostnames of a stored topology's nodes.
 func topologyHostnames(t *testing.T, harness *builderHarness, name string) []string {
 	t.Helper()
 

@@ -59,7 +59,6 @@ func getVNCSession(t *testing.T, banner any, info mm.VNCInfo) (*http.Response, s
 	return resp, readBody(t, resp)
 }
 
-// decodeVNCSession decodes a VNC session body.
 func decodeVNCSession(t *testing.T, body string) vncSession {
 	t.Helper()
 
@@ -71,8 +70,7 @@ func decodeVNCSession(t *testing.T, body string) vncSession {
 	return session
 }
 
-// The VNC session is JSON with the experiment, the VM, the websocket path, the banners, the display, the clipboard
-// mode and the sound, and it is not cached.
+// The VNC session is JSON in the shape the UI reads, and the response is not cached.
 func TestGetVNCSessionShape(t *testing.T) {
 	resp, body := getVNCSession(t, nil, mm.VNCInfo{
 		Host: "compute-04", Port: 43691, VGA: "std", Sound: "hda", SoundSupport: mm.SoundSupportYes,
@@ -412,7 +410,6 @@ func listenVNC(t *testing.T) (mm.VNCInfo, net.Listener) {
 	return mm.VNCInfo{Host: "127.0.0.1", Port: addr.Port, VGA: "std"}, l
 }
 
-// probeErrorBody is the Error body of a failed probe.
 type probeErrorBody struct {
 	Message string         `json:"message"`
 	Code    weberror.Code  `json:"code"`
@@ -517,7 +514,6 @@ func TestGetVNCProbeReachable(t *testing.T) {
 	}
 }
 
-// A probe value that is not a boolean is refused.
 func TestGetVNCProbeNotBoolean(t *testing.T) {
 	useTestStore(t, testExperiment(t, "", vncNode("test-vm")))
 	useTestMM(t, &testMM{vnc: testVNCInfo})
@@ -555,7 +551,6 @@ func TestVNCWebSocketDenialIsAudited(t *testing.T) {
 //nolint:gochecknoglobals // each run in a process needs a new user
 var vncAttachRuns atomic.Uint64
 
-// Opening a VM's VNC websocket is audited once it is attached.
 func TestVNCWebSocketAttachIsAudited(t *testing.T) {
 	info, l := listenVNC(t)
 	echoVNC(l)
@@ -612,7 +607,7 @@ func echoVNC(l net.Listener) {
 	}()
 }
 
-// testVNCAttaches is a limit of the vnc-attach records by the clock, the time since 2026-01-01 that the test moves.
+// testVNCAttaches is a limit of the attach records by the clock, the time since 2026-01-01 that the test moves.
 func testVNCAttaches(clock *atomic.Int64) *audit.Repeats {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -1013,8 +1008,7 @@ func TestNewVNCSession(t *testing.T) {
 	}
 }
 
-// The session has the sound device of the VM, or the reason that it has none, and the path of the sound websocket
-// with each name escaped.
+// The session gives the VM's sound device or the reason it has none, and escapes both names in the websocket path.
 func TestNewVNCSound(t *testing.T) {
 	t.Parallel()
 

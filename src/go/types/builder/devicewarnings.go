@@ -791,9 +791,8 @@ func hardwareErrors(node *Node, index int) []Issue {
 	return issues
 }
 
-// soundError is the error about a device whose hardware.sound differs from the
-// sound of its advanced settings, which the phenix config validation refuses
-// (see [v1.ValidateSound]), and whether there is one.
+// soundError is the error about a device whose hardware.sound differs from its
+// advanced sound, which [v1.ValidateSound] refuses, and whether there is one.
 func soundError(node *Node, index int) (Issue, bool) {
 	hardware := specString(node.Device.Spec, "hardware", "sound")
 	advanced := specString(node.Device.Spec, "advanced", "sound")

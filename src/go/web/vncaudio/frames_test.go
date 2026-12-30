@@ -12,7 +12,7 @@ import (
 	"pgregory.net/rapid"
 )
 
-// plainEncoder is an encoder whose packet is the first sample of the frame, in 2 bytes, and which keeps the frames.
+// plainEncoder records each frame, and its packet is just the frame's first sample in 2 bytes.
 type plainEncoder struct {
 	frames [][]int16
 	err    error
@@ -28,7 +28,7 @@ func (e *plainEncoder) Encode(pcm []int16, packet []byte) (int, error) {
 	return copy(packet, binary.BigEndian.AppendUint16(nil, uint16(pcm[0]))), nil
 }
 
-// pcmOf is samples as QEMU sends them.
+// pcmOf encodes samples the way QEMU sends them.
 func pcmOf(samples []int16) []byte {
 	pcm := make([]byte, 0, len(samples)*sampleSize)
 	for _, sample := range samples {
@@ -41,18 +41,18 @@ func pcmOf(samples []int16) []byte {
 // testStart is when the first chunk of a test arrives.
 var testStart = time.UnixMicro(1_800_000_000_000_000) //nolint:gochecknoglobals // test value
 
-// timeOf is the time in a binary message.
+// timeOf reads the time from a binary message.
 func timeOf(message []byte) time.Time {
 	return time.UnixMicro(int64(binary.BigEndian.Uint64(message)))
 }
 
-// Any split of a PCM stream into chunks gives the same frames: full ones, and at the end the rest with silence behind
-// it. The time of a frame is the time of the chunk that its first byte came in.
+// However a PCM stream is split into chunks, the frames are the same: full ones, then the rest padded with silence.
+// A frame's time is that of the chunk its first byte came in.
 func TestFrames(t *testing.T) {
 	t.Parallel()
 
 	rapid.Check(t, func(rt *rapid.T) {
-		// few frames, with a bias to a length near a full frame
+		// a few frames, biased toward lengths near a frame boundary
 		size := rapid.OneOf(
 			rapid.IntRange(0, 3*frameSize),
 			rapid.Custom(func(rt *rapid.T) int {
@@ -136,7 +136,7 @@ func TestMessage(t *testing.T) {
 	}
 }
 
-// An error of the encoder is the error of the call that gave the frame.
+// An encoder error comes back from the call that completed the frame.
 func TestFramesEncoderError(t *testing.T) {
 	t.Parallel()
 

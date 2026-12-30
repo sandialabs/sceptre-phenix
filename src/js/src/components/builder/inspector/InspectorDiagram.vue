@@ -442,8 +442,8 @@
 
   // --- icon size and sound device ----------------------------------------
 
-  // The parts of a select of the document's value `current`, whose choice
-  // `apply` gives to the store.
+  // The parts of a select for the document's value `current`. `apply` gives
+  // its choice to the store.
   function heldSelect(current, apply) {
     const select = ref(null);
 

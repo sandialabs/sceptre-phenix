@@ -1074,14 +1074,13 @@ field, such as `time` or `app`, gets the `proc_` prefix.
     When `machine` or `vga` of a KVM node that the app returns differs from the
     same setting in `advanced`, the stage fails.
 
-    If an app returns the experiment without a sound setting, phēnix keeps
-    that setting from the input: `sound` of the experiment, `sound` of the
-    topology, and `hardware.sound` of a KVM node with the same hostname. To
-    clear one of these settings, write its key with an empty string or `null`.
-    The phēnix Go types leave an empty field out: with them, set `none` in
-    `hardware.sound`, or `off` in the `sound` of the experiment, to turn sound
-    off. When `hardware.sound` of a KVM node that the app returns differs from
-    `sound` in its `advanced` settings, the stage fails.
+    phēnix keeps a sound setting that an app leaves out of its output: the
+    experiment or topology `sound`, and the `hardware.sound` of a KVM node (by
+    hostname). To clear one, return it as `""` or `null`. The phēnix Go types
+    omit an empty field, so to turn sound off with them, set `none` in
+    `hardware.sound` or `off` in the experiment `sound`. The stage fails if a
+    returned KVM node has a `hardware.sound` that differs from its `advanced`
+    `sound`.
 
 !!! note
     It is possible for the execution of app stages to be

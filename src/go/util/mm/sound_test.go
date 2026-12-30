@@ -13,7 +13,7 @@ import (
 // noSoundOption is the answer of a minimega that has no `vm config sound`.
 const noSoundOption = "invalid command: `vm config sound`"
 
-// VMSoundSupported keeps its answer until phenix dials minimega again, and keeps no failure.
+// VMSoundSupported caches its answer until phenix dials minimega again, but not a failure.
 func TestVMSoundSupportedCache(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	var (
 		mu     sync.Mutex

@@ -17,8 +17,8 @@ func serverInit(size uint32, name string) string {
 	return strings.Repeat("\x00", nameLengthOffset) + string(binary.BigEndian.AppendUint32(nil, size)) + name
 }
 
-// The client sends the messages of the handshake byte for byte, asks for no screen, and refuses a server that it
-// cannot get the sound from.
+// The client sends exactly the handshake bytes, never asks for the screen, and refuses a server that it can't get
+// sound from.
 func TestHandshake(t *testing.T) {
 	t.Parallel()
 
@@ -93,7 +93,7 @@ func TestHandshake(t *testing.T) {
 	}
 }
 
-// sound is the sink of the tests: the PCM that arrived, and the number of ends.
+// sound is the tests' sink: the PCM that arrived and the number of ends.
 type sound struct {
 	PCM  string
 	Ends int
@@ -111,7 +111,7 @@ func (s *sound) end() error {
 	return nil
 }
 
-// dataMessage is a QEMU audio data message that says it has size bytes of PCM.
+// dataMessage is a QEMU audio data message that claims size bytes of PCM.
 func dataMessage(size uint32, pcm string) string {
 	return "\xff\x01\x00\x02" + string(binary.BigEndian.AppendUint32(nil, size)) + pcm
 }
@@ -124,7 +124,7 @@ const (
 	acknowledgment = "\x00\x00\x00\x01" + "\x00\x00\x00\x00\x00\x00\x00\x00" + "\xff\xff\xfe\xfd"
 )
 
-// readMessagesCases are the seeds of FuzzReadMessages also. The case ends with [io.EOF] when err is nil.
+// readMessagesCases also seed FuzzReadMessages. A case with a nil err ends with [io.EOF].
 //
 //nolint:gochecknoglobals // test table
 var readMessagesCases = map[string]struct {
@@ -170,8 +170,8 @@ var readMessagesCases = map[string]struct {
 	"a server that stops in a text":            {server: "\x03\x00\x00\x00\x00\x00\x00\x03ab", err: io.EOF},
 }
 
-// The sound reaches the sink with or without a begin before it, the messages that are not sound are skipped, and a
-// message whose length the client cannot tell or that is too large is a protocol error.
+// Sound reaches the sink with or without a begin before it, other messages are skipped, and a message that is too
+// large or whose length the client can't tell is a protocol error.
 func TestReadMessages(t *testing.T) {
 	t.Parallel()
 
@@ -205,7 +205,6 @@ func (s failingSink) data([]byte, time.Time) error { return s.err }
 
 func (s failingSink) end() error { return s.err }
 
-// An error of the encoder ends the read loop.
 func TestReadMessagesStopsOnSinkError(t *testing.T) {
 	t.Parallel()
 

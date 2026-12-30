@@ -7,7 +7,7 @@ import (
 	ifaces "phenix/types/interfaces"
 )
 
-// The sound devices of a topology and of a node, and the sound choices of an experiment.
+// Sound values of a topology or a node (the device) and of an experiment (on or off).
 const (
 	SoundHDA  = "hda"
 	SoundAC97 = "ac97"
@@ -17,29 +17,25 @@ const (
 	SoundOff = "off"
 )
 
-// ErrSoundConflict is the validation error of a node whose hardware sound differs from the sound of its advanced
-// settings.
-var ErrSoundConflict = errors.New("sound setting conflicts with the advanced settings")
+// ErrSoundConflict means that a node's hardware sound and the sound of its advanced settings differ.
+var ErrSoundConflict = errors.New("hardware sound conflicts with the advanced settings")
 
-// ValidateSound returns an error that wraps ErrSoundConflict when both settings have a value and the values differ.
+// ValidateSound returns an error that wraps ErrSoundConflict when both settings are set and differ.
 func ValidateSound(hardware, advanced string) error {
 	if hardware == "" || advanced == "" || hardware == advanced {
 		return nil
 	}
 
 	return fmt.Errorf(
-		"%w: hardware sound is %q, but the advanced settings set sound %q; remove one of them",
+		"%w: hardware sound is %q, advanced sound is %q; remove one of them",
 		ErrSoundConflict, hardware, advanced,
 	)
 }
 
-// VMSound returns the value that `vm config sound` gets for the node, or "" for no line. The first rule that applies
-// decides:
-//  1. No line for a VM that is not a KVM VM, nor for any VM when the experiment sets off.
-//  2. The advanced sound of the node, as it is, and no line for none.
-//  3. The hardware sound of the node: hda or ac97, and no line for none.
-//  4. The sound of the topology: hda or ac97.
-//  5. hda when the experiment sets on.
+// VMSound returns the value for `vm config sound` of the node, or "" for no line. Only a KVM VM gets sound, and none
+// does when the experiment sets off. Otherwise the first of these that is set wins: the node's advanced sound (as
+// written), its hardware sound, the topology's sound, then hda when the experiment sets on. none on the node means no
+// line, but none on the topology does not stop an experiment's on.
 func (e ExperimentSpec) VMSound(node ifaces.NodeSpec) string {
 	if node.General().VMType() != "kvm" || e.SoundF == SoundOff {
 		return ""

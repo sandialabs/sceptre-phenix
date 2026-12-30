@@ -47,7 +47,7 @@
     restarting: { type: String, default: '' },
     // Kill on this page removed the VM
     killed: { type: Boolean, default: false },
-    // whether the sound of the VM is on, and why it has none, or null
+    // { on, reason } of the VM's sound, reason null when it can play
     sound: { type: Object, default: null },
   });
 

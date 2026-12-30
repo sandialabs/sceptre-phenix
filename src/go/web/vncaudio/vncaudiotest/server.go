@@ -1,5 +1,5 @@
-// Package vncaudiotest is a fake VNC server with the audio extension of QEMU, for tests of code that listens to the
-// sound of a VM. It is imported only by tests, as net/http/httptest is.
+// Package vncaudiotest is a fake VNC server with QEMU's audio extension, for testing code that listens to a VM's
+// sound. Like net/http/httptest, only tests import it.
 package vncaudiotest
 
 import (
@@ -15,10 +15,10 @@ import (
 )
 
 const (
-	// wait bounds each wait of a test for the client.
+	// wait is the longest that a test waits for the client.
 	wait = 5 * time.Second
 
-	// maxClients is more connections than a test makes.
+	// maxClients is more connections than any test makes.
 	maxClients = 64
 
 	qemuMessage = 255
@@ -28,7 +28,7 @@ const (
 	audioData   = 2
 )
 
-// What a client that wants only the sound sends, after each answer of the server.
+// What a client that wants only the sound sends during the handshake.
 const (
 	version = "RFB 003.008\n"
 
@@ -37,7 +37,7 @@ const (
 		"\xff\x01\x00\x00" // enable
 )
 
-// Server is a VM's VNC server on a local port. It serves each client on its own.
+// Server is a VM's fake VNC server on a local port.
 type Server struct {
 	listener *net.TCPListener
 	clients  chan *Client
@@ -48,7 +48,7 @@ type Server struct {
 	stopped  bool
 }
 
-// Client is a connection that asked for the sound of the VM.
+// Client is a connection that asked for the VM's sound.
 type Client struct {
 	conn   net.Conn
 	closed chan struct{}
@@ -74,19 +74,19 @@ func Start(tb testing.TB) *Server {
 	return s
 }
 
-// Endpoint is the address of the server as host:port.
+// Endpoint returns the server's address as host:port.
 func (s *Server) Endpoint() string {
 	return s.listener.Addr().String()
 }
 
-// Port is the port of the server on 127.0.0.1.
+// Port returns the server's port on 127.0.0.1.
 func (s *Server) Port() int {
 	addr, _ := s.listener.Addr().(*net.TCPAddr)
 
 	return addr.Port
 }
 
-// Accepted is the number of connections made to the server.
+// Accepted returns how many connections the server has accepted.
 func (s *Server) Accepted() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -116,19 +116,19 @@ func (c *Client) Data(tb testing.TB, pcm []byte) {
 	c.Send(tb, append(chunk, pcm...))
 }
 
-// Begin says that the guest started its sound.
+// Begin says that the guest started playing sound.
 func (c *Client) Begin(tb testing.TB) {
 	tb.Helper()
 	c.Send(tb, []byte{qemuMessage, audio, 0, audioBegin})
 }
 
-// End says that the guest stopped its sound.
+// End says that the guest stopped playing sound.
 func (c *Client) End(tb testing.TB) {
 	tb.Helper()
 	c.Send(tb, []byte{qemuMessage, audio, 0, audioEnd})
 }
 
-// Send sends bytes as they are.
+// Send writes raw as is.
 func (c *Client) Send(tb testing.TB, raw []byte) {
 	tb.Helper()
 
@@ -142,7 +142,7 @@ func (c *Client) Close() {
 	_ = c.conn.Close()
 }
 
-// WaitClosed waits until the connection is closed.
+// WaitClosed waits for the connection to close.
 func (c *Client) WaitClosed(tb testing.TB) {
 	tb.Helper()
 
@@ -180,7 +180,7 @@ func (s *Server) serveClient(tb testing.TB, conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 
 	if err := handshake(conn); err != nil {
-		// a client that leaves is not an error of the client
+		// a client that hangs up mid-handshake is not a failure
 		if errors.Is(err, errClient) {
 			tb.Errorf("the client of the fake VNC server: %v", err)
 		}
@@ -196,7 +196,7 @@ func (s *Server) serveClient(tb testing.TB, conn net.Conn) {
 	_, _ = io.Copy(io.Discard, conn)
 }
 
-// stop closes each connection, and waits until nothing is served.
+// stop closes every connection and waits for the goroutines to exit.
 func (s *Server) stop() {
 	_ = s.listener.Close()
 
@@ -211,10 +211,10 @@ func (s *Server) stop() {
 	s.serving.Wait()
 }
 
-// errClient is in the error for a client that sends something else than it should.
+// errClient marks a handshake error where the client sent the wrong bytes.
 var errClient = errors.New("unexpected bytes")
 
-// handshake serves a client up to where it gets the sound, and acknowledges the audio extension as QEMU does.
+// handshake takes a client up to the point where it gets the sound, and acks the audio extension as QEMU does.
 func handshake(conn net.Conn) error {
 	for _, step := range []struct{ send, want string }{
 		{send: "RFB 003.008\n", want: version},
@@ -240,7 +240,7 @@ func handshake(conn net.Conn) error {
 	return nil
 }
 
-// serverInit is the ServerInit message of a 640x480 screen.
+// serverInit builds the ServerInit message of a 640x480 screen.
 func serverInit(name string) []byte {
 	init := []byte{2, 128, 1, 224, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0}
 	init = binary.BigEndian.AppendUint32(init, uint32(len(name))) //nolint:gosec // short

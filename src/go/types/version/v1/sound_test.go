@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// soundNode returns a VM of the type with the hardware and advanced sound settings.
 func soundNode(vmType, hardware, advanced string) *Node {
 	return &Node{
 		GeneralF:  &General{HostnameF: "test-node", VMTypeF: vmType},

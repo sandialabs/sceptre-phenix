@@ -4,7 +4,7 @@
 //   const browser = fakeBrowser();
 //   useVncSound({ session, volume, browser });
 //
-// Each class but EncodedAudioChunk adds its instances to a list of the browser,
+// Each class but EncodedAudioChunk adds its instances to a list on the browser,
 // oldest first, and each instance records what the code under test gave it.
 import fixture from './vncSoundFixture.json';
 
@@ -17,7 +17,7 @@ export const packets = () =>
   });
 
 /**
- * A browser that can play sound, but for what the options take away.
+ * A browser that can play sound, minus what the options take away.
  *
  * @param {object} [options]
  * @param {boolean} [options.isSecureContext]
@@ -43,7 +43,7 @@ export function fakeBrowser({
       sockets.push(this);
     }
 
-    // the events of a real one come later, so the test sends them
+    // a real socket fires its events later, so the test sends them
     close() {
       this.closed = true;
     }
@@ -93,7 +93,7 @@ export function fakeBrowser({
     /**
      * Gives one frame of output. Each sample of plane n is n + 1.
      *
-     * @returns {object} the frame, whose `closed` tells if it was let go
+     * @returns {object} the frame, whose `closed` says if it was closed
      */
     give({ numberOfChannels = 2 } = {}) {
       const audio = {

@@ -16,9 +16,8 @@ import (
 	"phenix/util/notes"
 )
 
-// Start writes the sound device of each VM to the minimega script when minimega has the option. When minimega does not
-// have it, or gives no answer, the VMs start without sound and the start has one warning. Start asks minimega only when
-// a VM asks for a device, and not in a dry run.
+// With a minimega that has no `vm config sound`, or that fails the probe for it, the VMs start without sound and Start
+// warns once. Start probes only when a VM asks for a device, and never in a dry run.
 func TestStartSound(t *testing.T) { //nolint:paralleltest // replaces package globals
 	const probe = "vm config sound"
 
@@ -142,7 +141,7 @@ func TestStartSound(t *testing.T) { //nolint:paralleltest // replaces package gl
 	}
 }
 
-// soundNodes returns VM nodes a, b and so on, one for each of sounds, which is its hardware.sound, "" for none.
+// soundNodes returns the VM nodes a, b, ..., one for each hardware.sound in sounds. A "" sets none.
 func soundNodes(t *testing.T, sounds []string) []any {
 	t.Helper()
 

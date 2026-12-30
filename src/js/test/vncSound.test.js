@@ -1,5 +1,5 @@
-// The sound of one console pane: the click that starts it, the messages of its
-// websocket, the retries, and how it follows the console.
+// The sound of one console pane: the click that starts it, its websocket's
+// messages, the retries, and how it follows the console.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { effectScope, nextTick, ref, shallowRef } from 'vue';
@@ -35,7 +35,7 @@ async function startSound(browser = fakeBrowser()) {
   return { browser, sound };
 }
 
-// the sound after a click, with the settings of the server
+// the sound after a click, once the server's settings arrive
 async function readySound(browser) {
   const started = await startSound(browser);
   started.sound.toggle();
@@ -81,7 +81,7 @@ describe('turning the sound on', () => {
       fakeBrowser({ resume: never, addModule: never }),
     );
     sound.toggle();
-    // no await: a browser starts a sound output only in the click
+    // no await: a browser only starts sound output during the click
     expect(browser.contexts).toHaveLength(1);
     expect(browser.contexts[0].options.sampleRate).toBe(48000);
     expect(browser.contexts[0].resumed).toBe(1);

@@ -27,7 +27,7 @@ type ExperimentSpec interface { //nolint:interfacebloat // legacy interface
 	DeployMode() string
 	UseGREMesh() bool
 
-	// VMSound returns the value that `vm config sound` gets for the node, or "" for no line.
+	// VMSound returns the node's value for `vm config sound`, or "" for no sound line.
 	VMSound(NodeSpec) string
 	SnapshotName(string) string
 	DriveSnapshotName(string, int) string

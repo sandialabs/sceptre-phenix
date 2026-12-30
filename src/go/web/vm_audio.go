@@ -19,18 +19,18 @@ import (
 )
 
 const (
-	// vmAudioKeepalive is how long a sound websocket is silent before it sends an empty message.
+	// vmAudioKeepalive is how long a sound websocket stays silent before it sends an empty message.
 	vmAudioKeepalive = 15 * time.Second
 
-	// vmAudioWriteTimeout is how long each message of a sound websocket has to be written.
+	// vmAudioWriteTimeout is the write deadline of each message on a sound websocket.
 	vmAudioWriteTimeout = 5 * time.Second
 )
 
 var (
-	// errNoSoundDevice is the audited error of a listener to a VM with no sound device.
+	// errNoSoundDevice refuses a listener when the VM has no sound device.
 	errNoSoundDevice = errors.New("the VM has no sound device")
 
-	// errSoundUnknown is the audited error of a listener when minimega did not say whether it has `vm config sound`.
+	// errSoundUnknown refuses a listener when phenix could not ask minimega whether it has `vm config sound`.
 	errSoundUnknown = errors.New("phenix does not know if the VM has a sound device")
 )
 
@@ -41,13 +41,13 @@ var vmAudio = vncaudio.NewManager(vncaudio.Options{Grace: 0, DialTimeout: 0, New
 
 // GetVMAudioWebSocket - GET /experiments/{exp}/vms/{name}/audio/ws.
 //
-// It sends the sound of the VM as Opus packets, in the messages that vncaudio.Settings describes.
+// It streams the VM's sound as Opus packets. vncaudio.Settings describes the messages.
 func GetVMAudioWebSocket(w http.ResponseWriter, r *http.Request) error {
 	return serveVMAudio(w, r, vncAttaches, vmAudio, vmAudioKeepalive)
 }
 
-// serveVMAudio serves GetVMAudioWebSocket with the captures of sound, auditing attaches and attach failures through
-// attaches.
+// serveVMAudio is GetVMAudioWebSocket with its audit limiter, capture manager, and keepalive as parameters, so that
+// tests can set them.
 func serveVMAudio(
 	w http.ResponseWriter, r *http.Request, attaches *audit.Repeats, sound *vncaudio.Manager, keepalive time.Duration,
 ) error {
@@ -116,12 +116,12 @@ func serveVMAudio(
 	return nil
 }
 
-// sendVMAudio sends the settings and then the messages to ws, and an empty message each time that nothing was sent for
+// sendVMAudio sends the settings and then each message to ws, plus an empty message whenever nothing went out for
 // keepalive. It closes ws and returns when messages closes, a write fails, or the browser closes ws.
 func sendVMAudio(ws *websocket.Conn, messages <-chan []byte, keepalive time.Duration) {
 	done := make(chan struct{})
 
-	// a browser that closes ws shows only as the end of a read while the VM is silent
+	// while the VM is silent, a read that ends is the only sign that the browser closed ws
 	go func() {
 		defer close(done)
 
@@ -129,7 +129,7 @@ func sendVMAudio(ws *websocket.Conn, messages <-chan []byte, keepalive time.Dura
 	}()
 
 	defer func() {
-		// the deadline of the last message can have passed
+		// the write deadline of the last message may have passed
 		_ = ws.SetWriteDeadline(time.Now().Add(vmAudioWriteTimeout))
 		_ = ws.Close()
 
@@ -143,7 +143,7 @@ func sendVMAudio(ws *websocket.Conn, messages <-chan []byte, keepalive time.Dura
 			return err
 		}
 
-		// the reader goroutine answers a ping with a write of its own
+		// clear it: the reader goroutine answers a ping with a write of its own
 		_ = ws.SetWriteDeadline(time.Time{})
 
 		return nil
@@ -180,7 +180,7 @@ func sendVMAudio(ws *websocket.Conn, messages <-chan []byte, keepalive time.Dura
 	}
 }
 
-// soundDevice is the VM's sound device, or "" for none.
+// soundDevice returns the VM's sound device, or "" for none.
 func soundDevice(info mm.VNCInfo) string {
 	if info.Sound == "none" {
 		return ""

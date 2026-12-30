@@ -648,8 +648,8 @@ func (h *Hardware) VGA() string {
 	return h.VGAF
 }
 
-// Sound is the sound device that the topology sets for the VM: hda, ac97 or none. When it is empty, the experiment or
-// the topology decides: see [ExperimentSpec.VMSound].
+// Sound returns the node's sound device: hda, ac97 or none. When it and the advanced sound are empty,
+// [ExperimentSpec.VMSound] falls back to the topology and experiment.
 func (h *Hardware) Sound() string {
 	if h == nil {
 		return ""

@@ -11,8 +11,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-// frontendFixture is a sound websocket's messages that the web UI's unit and browser tests use. It must match what the
-// encoder gives for fixtureFrame.
+// frontendFixture holds a sound websocket's messages for the web UI's unit and browser tests. It must match what the
+// encoder produces for fixtureFrame.
 var frontendFixture = filepath.Join( //nolint:gochecknoglobals // test fixture path
 	"..", "..", "..", "js", "test", "helpers", "vncSoundFixture.json",
 )
@@ -23,14 +23,14 @@ var updateFrontendFixture = flag.Bool( //nolint:gochecknoglobals // test flag
 	"rewrite the web UI's VM sound test fixture from the Opus encoder",
 )
 
-// soundFixture is the file: the settings message, and the binary messages in base64.
+// soundFixture is the fixture file: the settings message, then the binary messages in base64.
 type soundFixture struct {
 	Settings string   `json:"settings"`
 	Messages [][]byte `json:"messages"`
 }
 
-// fixtureFrame is the PCM of frame n of a triangle wave of 480 Hz on both channels, made with integers only, so that it
-// is the same on each architecture.
+// fixtureFrame is the PCM of frame n of a 480 Hz triangle wave on both channels. Integer-only math keeps it the same
+// on every architecture.
 func fixtureFrame(n int) []byte {
 	const (
 		period = 100
@@ -51,8 +51,8 @@ func fixtureFrame(n int) []byte {
 	return pcmOf(samples)
 }
 
-// The web UI's sound fixture is what the server sends for half a second of a tone, so the UI tests cannot drift from
-// the server. To write it again, run go test ./web/vncaudio -run TestFrontendFixture -update-frontend-fixture.
+// The web UI's sound fixture is what the server sends for half a second of a tone, so the UI tests can't drift from
+// the server. To regenerate it, run `go test ./web/vncaudio -run TestFrontendFixture -update-frontend-fixture`.
 func TestFrontendFixture(t *testing.T) {
 	t.Parallel()
 

@@ -4,8 +4,8 @@
 // the app websocket, and it is a small RFB 3.8 server behind each VNC
 // websocket: security None, a 640x480 screen and one Raw rectangle. Each
 // connection keeps the messages that its console sends, so a test sees the
-// keys and the pointer events that reach the VM. Behind each sound websocket,
-// it sends the Opus packets of the committed fixture.
+// keys and the pointer events that reach the VM. Each sound websocket gets the
+// Opus packets of the committed fixture.
 
 const sound = require('../../test/helpers/vncSoundFixture.json');
 
@@ -56,7 +56,7 @@ const VMS = [
   vmRow('historian', 'QUIT'),
 ];
 
-// the VMs with a sound device; the others have none
+// the VMs with a sound device
 const SOUND_VMS = ['web', 'db'];
 
 const banner = (experiment, vm) => ({
@@ -128,15 +128,14 @@ function messageLength(buf) {
 
 const packets = sound.messages.map((text) => Buffer.from(text, 'base64'));
 
-// Sends the settings and then the packets of the fixture in a loop, one each
-// 10 ms, until the page closes the sound websocket. Returns the connection,
-// which counts the packets.
+// Plays the fixture in a loop until the page closes the sound websocket.
+// Returns the connection, which counts the packets.
 function sendSound(page, ws, vm) {
   const conn = { vm, sent: 0, closed: false };
   ws.send(sound.settings);
   const timer = setInterval(() => {
     const message = Buffer.from(packets[conn.sent % packets.length]);
-    // the time of the packet in microseconds: a decoder expects no earlier one
+    // the packet's time in microseconds: a decoder expects it to never go back
     message.writeBigUInt64BE(BigInt(Date.now()) * 1000n);
     ws.send(message);
     conn.sent += 1;

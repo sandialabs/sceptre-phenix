@@ -12,15 +12,15 @@ import (
 type SoundSupport string
 
 const (
-	// SoundSupportUnknown means that minimega gave no answer.
+	// SoundSupportUnknown means minimega gave no answer.
 	SoundSupportUnknown SoundSupport = ""
 	SoundSupportYes     SoundSupport = "yes"
-	// SoundSupportNo means that minimega has no `vm config sound`.
+	// SoundSupportNo means minimega has no `vm config sound`.
 	SoundSupportNo SoundSupport = "no"
 )
 
-// vmSound keeps the answer of VMSoundSupported until phenix dials minimega
-// again (see mmcli.Redials), as minimega may then be another build.
+// vmSound caches the answer of VMSoundSupported until phenix dials minimega
+// again (see mmcli.Redials), because minimega may then be another build.
 var vmSound struct { //nolint:gochecknoglobals // process-wide cache
 	mu        sync.Mutex
 	known     bool
@@ -28,9 +28,9 @@ var vmSound struct { //nolint:gochecknoglobals // process-wide cache
 	redials   uint64 // mmcli.Redials before the answer was asked for
 }
 
-// VMSoundSupported reports whether minimega has the command `vm config sound`,
-// from its answer to the read form of it. It keeps an answer until phenix dials
-// minimega again, and keeps no failure.
+// VMSoundSupported reports whether minimega has `vm config sound`, by sending
+// it with no value. It caches the answer until phenix dials minimega again,
+// but not a failure.
 func (Minimega) VMSoundSupported(opts ...Option) (bool, error) {
 	o := NewOptions(opts...)
 	redials := mmcli.Redials()
@@ -68,7 +68,7 @@ func (Minimega) VMSoundSupported(opts ...Option) (bool, error) {
 	return supported, nil
 }
 
-// forgetVMSound drops the answer VMSoundSupported keeps.
+// forgetVMSound drops the cached answer of VMSoundSupported.
 func forgetVMSound() {
 	vmSound.mu.Lock()
 	vmSound.known = false

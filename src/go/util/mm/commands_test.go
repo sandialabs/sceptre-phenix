@@ -16,10 +16,9 @@ import (
 	"phenix/util/mm/mmtest"
 )
 
-// answering returns a handler that answers each command whose text as sent, or
-// else whose base, is a key of answers with its value, and `host` in the
-// default namespace with the headnode "head". It answers other commands with an
-// empty success.
+// answering returns a handler that looks each command up in answers by its
+// text as sent, then by its base. `host` in the default namespace gets the
+// headnode "head", and any other command an empty success.
 func answering(answers map[string][]*minicli.Response) mmtest.Handler {
 	return func(cmd mmtest.Command) []*minicli.Response {
 		if resps, ok := answers[cmd.Raw]; ok {

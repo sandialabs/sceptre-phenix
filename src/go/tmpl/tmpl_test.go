@@ -351,8 +351,8 @@ func TestMinimegaScriptVNCSettings(t *testing.T) {
 	}
 }
 
-// The minimega script sets the sound device of a KVM VM one time, before the launch, and only when the node, the
-// experiment or the topology asks for one. The sound of the advanced settings does not give a second line.
+// The minimega script sets the sound device of a KVM VM once, before the launch, and only when the node, the
+// experiment or the topology asks for one. A sound in the advanced settings does not add a second line.
 func TestMinimegaScriptSound(t *testing.T) {
 	t.Parallel()
 
@@ -364,7 +364,7 @@ func TestMinimegaScriptSound(t *testing.T) {
 		vmType     string
 		hardware   string
 		advanced   map[string]string
-		want       []string // the vm config lines from the lossy override to the launch
+		want       []string // the vm config lines between the lossy override and the launch
 	}{
 		"nothing asks":   {vmType: "kvm"},
 		"topology":       {vmType: "kvm", topology: v1.SoundAC97, want: []string{sound + "ac97"}},

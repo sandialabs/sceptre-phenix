@@ -13,14 +13,14 @@ import (
 	"time"
 )
 
-// The parts of RFB 3.8 (RFC 6143) and of its QEMU audio extension that a client of only the sound needs. All integers
-// are big endian.
+// The parts of RFB 3.8 (RFC 6143) and of QEMU's audio extension that a sound-only client needs. All integers are big
+// endian.
 const (
 	versionSize = 12
 
 	securityNone = 1
 
-	// serverInitSize is the ServerInit message up to the name, whose length is its last 4 bytes.
+	// serverInitSize is ServerInit up to the name. Its last 4 bytes are the name's length.
 	serverInitSize   = 24
 	nameLengthOffset = 20
 
@@ -43,7 +43,7 @@ const (
 	encodingQEMUAudio = -259
 )
 
-// The largest lengths that the client takes from a server.
+// The largest lengths that the client accepts from a server.
 const (
 	maxNameSize  = 64 << 10
 	maxTextSize  = 16 << 20
@@ -51,14 +51,14 @@ const (
 )
 
 var (
-	// errProtocol is in each error for a message that the client does not know or refuses.
+	// errProtocol marks a message that the client doesn't know or refuses.
 	errProtocol = errors.New("unexpected VNC message")
 
-	// errConnect is in each error from the dial and the handshake with the VM's VNC server.
+	// errConnect marks a failed dial or handshake with the VM's VNC server.
 	errConnect = errors.New("connecting to the VM's VNC server")
 )
 
-// clientVersion and clientSetup are what the client sends that does not depend on the server.
+// clientVersion and clientSetup are the client messages that don't depend on the server.
 //
 //nolint:gochecknoglobals // constant messages
 var (
@@ -74,15 +74,15 @@ var (
 	}
 )
 
-// sink takes the sound that readMessages reads.
+// sink receives the sound that readMessages reads.
 type sink interface {
-	// data takes a chunk of PCM that arrived at the given time. The chunk is valid only during the call.
+	// data takes a chunk of PCM that arrived at the given time. The chunk is only valid during the call.
 	data(chunk []byte, at time.Time) error
-	// end says that the guest stopped its sound.
+	// end is called when the guest stops its sound.
 	end() error
 }
 
-// readSound connects to the VNC server at endpoint and gives its sound to out until the server closes the connection
+// readSound connects to the VNC server at endpoint and feeds its sound to out until the server closes the connection
 // or ctx ends. The timeout covers the dial and the handshake together. The error is never nil.
 func readSound(ctx context.Context, endpoint string, timeout time.Duration, out sink) error {
 	deadline := time.Now().Add(timeout)
@@ -95,7 +95,7 @@ func readSound(ctx context.Context, endpoint string, timeout time.Duration, out 
 
 	defer func() { _ = conn.Close() }()
 
-	// a closed connection ends a blocked read
+	// closing the connection unblocks a read when ctx ends
 	defer context.AfterFunc(ctx, func() { _ = conn.Close() })()
 
 	_ = conn.SetDeadline(deadline)
@@ -106,13 +106,13 @@ func readSound(ctx context.Context, endpoint string, timeout time.Duration, out 
 		return fmt.Errorf("%w: %w", errConnect, err)
 	}
 
-	// no read deadline from here on: a guest in silence sends nothing
+	// no read deadline from here on: a silent guest sends nothing
 	_ = conn.SetDeadline(time.Time{})
 
 	return readMessages(r, out)
 }
 
-// handshake asks the VNC server for its sound, and shares the VM with its other VNC clients.
+// handshake asks the VNC server for its sound over a shared connection, so the VM's other VNC clients stay connected.
 func handshake(r io.Reader, w io.Writer) error {
 	version, err := read(r, versionSize)
 	if err != nil {
@@ -157,7 +157,7 @@ func handshake(r io.Reader, w io.Writer) error {
 	return nil
 }
 
-// authenticate chooses the security type None, the one that QEMU offers when the VM's VNC server has no password.
+// authenticate picks the security type None, which QEMU offers when the VM's VNC server has no password.
 func authenticate(r io.Reader, w io.Writer) error {
 	count, err := read(r, 1)
 	if err != nil {
@@ -190,8 +190,8 @@ func authenticate(r io.Reader, w io.Writer) error {
 	return nil
 }
 
-// readMessages gives the sound of the server messages to out until a read or out fails, or a message of a type that
-// the client does not know arrives, whose length it cannot tell. The error is never nil. r should be buffered.
+// readMessages feeds the sound in the server's messages to out until a read or out fails, or a message arrives of a
+// type the client doesn't know, so it can't tell the length. The error is never nil. r should be buffered.
 func readMessages(r io.Reader, out sink) error {
 	var chunk []byte
 
@@ -219,8 +219,8 @@ func readMessages(r io.Reader, out sink) error {
 	}
 }
 
-// skipUpdate reads a FramebufferUpdate, which holds only the acknowledgment of the audio extension, a rectangle with
-// no data: the client never asks for the framebuffer.
+// skipUpdate reads a FramebufferUpdate. The client never asks for the framebuffer, so the only one it gets is the
+// acknowledgment of the audio extension, a rectangle with no data.
 func skipUpdate(r io.Reader) error {
 	header, err := read(r, 3) //nolint:mnd // 1 byte of padding and the number of rectangles
 	if err != nil {
@@ -265,8 +265,8 @@ func skipCutText(r io.Reader) error {
 	return nil
 }
 
-// readAudio reads a QEMU audio message after its type, and gives its sound to out. It reads the sound into chunk, and
-// returns chunk for the next call. Sound can come with no begin before it: a second client of a VM gets none.
+// readAudio reads the rest of a QEMU audio message and feeds its sound to out. It reads the sound into chunk and
+// returns chunk for the next call. Sound can arrive with no begin first: a VM's second client doesn't get one.
 func readAudio(r io.Reader, out sink, chunk []byte) ([]byte, error) {
 	header, err := read(r, 3) //nolint:mnd // the subtype and the operation
 	if err != nil {

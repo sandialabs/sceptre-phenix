@@ -146,8 +146,7 @@ const NODE_COLOR_KEYS = ['outlineColor', 'fillColor'];
 
 // The sizes at which a node's icon is drawn (IconSizes in validate.go),
 // smallest first, and the side of each in pixels. Small is the size that
-// icons always had. Medium is one and a half times it, and Large is twice
-// it. A document that names no size draws Small.
+// icons always had, and what a document that names no size draws.
 export const ICON_SIZES = ['small', 'medium', 'large'];
 export const ICON_SIZE_PIXELS = { small: 16, medium: 24, large: 32 };
 export const DEFAULT_ICON_SIZE = 'small';
@@ -1143,9 +1142,8 @@ const GROUP_OPTIONAL_KEYS = [
 ];
 const SWITCH_OPTIONAL_KEYS = [...NODE_COLOR_KEYS, 'iconSize', 'layer'];
 
-// Removes the keys of optional fields that hold no value. Thus a field that
-// is set and then emptied leaves the payload, and the document's bytes,
-// unchanged.
+// Removes the optional keys that hold no value, so a field set and then
+// emptied leaves the document's bytes unchanged.
 function dropEmpty(payload, keys) {
   for (const key of keys) {
     if ([undefined, null, ''].includes(payload[key])) {
@@ -1336,7 +1334,6 @@ export function networkByName(doc, name) {
   );
 }
 
-/** Network of a switch node. */
 export function networkOfSwitch(doc, node) {
   return findNetwork(doc, node.switch?.networkId);
 }
@@ -1346,7 +1343,6 @@ export function deviceHandles(node) {
   return node?.kind === 'device' ? node.device?.interfaces || [] : [];
 }
 
-/** Spec interface entries of a device node. */
 export function specInterfaces(node) {
   const interfaces = node?.device?.spec?.network?.interfaces;
 
@@ -1481,7 +1477,6 @@ function nextNetworkColor(doc) {
   return DEFAULT_NETWORK_COLORS[uses.indexOf(Math.min(...uses))];
 }
 
-/** Whether a network in the document already uses the color. */
 export function networkColorInUse(doc, color) {
   return doc.networks.some((network) => network.color === color);
 }
@@ -2014,10 +2009,9 @@ export function updateNode(doc, id, patch, options = {}) {
     updated.label = patch.label !== undefined ? patch.label : device.hostname;
   }
 
-  // A patch that names no network keeps the switch on its own network. A
-  // patch that names no color or icon size keeps the current values. An
-  // emptied color is no color, and an emptied icon size is the document's
-  // size. Thus the document's bytes are those of a switch that never had them.
+  // A patch that names no network, color or icon size keeps the switch's own.
+  // An emptied color is no color and an emptied icon size is the document's
+  // size, so the bytes are those of a switch that never had them.
   if (patch.switch && node.kind === 'switch') {
     updated.switch = dropEmpty(
       {
@@ -2322,7 +2316,6 @@ function descendantsOf(nodes, groupId) {
   return found;
 }
 
-/** The document with a node at a new size. */
 export function resizeNode(doc, id, size) {
   return updateNode(doc, id, { size });
 }

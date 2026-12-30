@@ -289,8 +289,8 @@ function validateIconSize(size, path, issues, code) {
   }
 }
 
-// Why a sound device is not one that the document may name (validateSound in
-// validate.go), or ''. A valid device is not set, or one of SOUND_DEVICES.
+// Why the document's sound device is not valid (validateSound in validate.go),
+// or ''. A valid device is not set, or one of SOUND_DEVICES.
 function soundProblem(sound) {
   return unset(sound) || SOUND_DEVICES.includes(sound)
     ? ''
@@ -4008,7 +4008,7 @@ function drivesFindings(spec, hostname, at) {
   ];
 }
 
-/** The conflict of a device's hardware and advanced sound (soundError). It blocks publishing. */
+/** A hardware sound that differs from the advanced sound (soundError). It blocks publishing. */
 function soundFindings(spec, hostname, at) {
   const hardware = textOf(objectAt(spec, 'hardware').sound);
   const advanced = textOf(objectAt(spec, 'advanced').sound);

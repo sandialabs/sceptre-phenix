@@ -64,8 +64,8 @@ const (
 	maxVNCAuditKeys = 4096
 )
 
-// vncAttaches audits the vnc-attach and audio-attach successes and failures of a user and VM at most once a window,
-// because live tiles connect again each time they come back on screen, and a sound that ended connects again.
+// vncAttaches audits a user's vnc-attach and audio-attach successes, and failures by error, for one VM at most once a
+// window, because a live tile reconnects each time it comes back on screen, and the UI reconnects sound that ended.
 //
 //nolint:gochecknoglobals // one limit for every server and router
 var vncAttaches = audit.NewRepeats(vncAttachWindow, vncFailureWindow, maxVNCAuditKeys, time.Now)
@@ -278,19 +278,19 @@ type vncClipboard struct {
 	Mode string `json:"mode"`
 }
 
-// The reasons that a VM has no sound.
+// Why a VM has no sound, for vncSound.Reason.
 const (
-	// soundNoDevice is for a VM with no sound device.
+	// soundNoDevice means the VM has no sound device.
 	soundNoDevice = "noDevice"
-	// soundOldMinimega is for a minimega that cannot give a VM a sound device.
+	// soundOldMinimega means minimega is too old to give a VM a sound device.
 	soundOldMinimega = "oldMinimega"
-	// soundUnknown is for a minimega that did not say whether it can.
+	// soundUnknown means phenix could not find out whether minimega can.
 	soundUnknown = "unknown"
 )
 
 // vncSound is the sound of the VM.
 type vncSound struct {
-	// Device is the sound device of the VM, or "" when Reason says why there is none.
+	// Device is the VM's sound device, or "" when Reason says why there is none.
 	Device string `json:"device"`
 	Reason string `json:"reason"`
 	// WebSocket is the path of the VM's sound websocket, relative to the API root.
@@ -309,8 +309,8 @@ type vncSession struct {
 	Sound     vncSound     `json:"sound"`
 }
 
-// newVNCSession is the VNC session of VM vm of experiment exp, with the display, clipboard mode and sound of info and
-// no banner lines.
+// newVNCSession returns the session of VM vm in experiment exp, with the display, clipboard mode, and sound from info
+// and no banner lines.
 func newVNCSession(exp, vm string, info mm.VNCInfo) *vncSession {
 	defaults := bannerConfig{Lines: []string{}, BackgroundColor: defaultBannerBackground, TextColor: defaultBannerText}
 
@@ -331,7 +331,7 @@ func newVNCSession(exp, vm string, info mm.VNCInfo) *vncSession {
 	}
 }
 
-// newVNCSound is the sound of VM vm of experiment exp, from what minimega gives in info.
+// newVNCSound returns the sound of VM vm in experiment exp, from info.
 func newVNCSound(exp, vm string, info mm.VNCInfo) vncSound {
 	sound := vncSound{
 		Device:    soundDevice(info),

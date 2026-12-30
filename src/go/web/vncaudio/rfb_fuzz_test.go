@@ -9,8 +9,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-// FuzzReadMessages checks that what the client reads does not depend on how the bytes of the server arrive: one at a
-// time, they give the same sound, the same number of ends, and an error of the same kind.
+// FuzzReadMessages checks that what the client reads doesn't depend on how the server's bytes arrive: fed one at a
+// time, they give the same sound, the same number of ends, and the same kind of error.
 func FuzzReadMessages(f *testing.F) {
 	for _, tc := range readMessagesCases {
 		// the largest chunk makes each mutation slow

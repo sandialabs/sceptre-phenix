@@ -16,7 +16,7 @@ vi.mock('@/utils/rbac.js', modules.rbac);
 vi.mock('@/utils/websocket', modules.websocket);
 vi.mock('@/utils/errorNotif', modules.errorNotif);
 vi.mock('@/vnc/loadRfb.js', () => ({ loadRfb: async () => FakeRfb }));
-// the real sound module, with the browser classes of the test
+// the real sound module, given the test's fake browser classes
 const sound = vi.hoisted(() => ({ browser: null }));
 vi.mock('@/vnc/useVncSound.js', async (importOriginal) => {
   const { useVncSound } = await importOriginal();

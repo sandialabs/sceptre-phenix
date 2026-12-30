@@ -2626,7 +2626,6 @@ describe('the validation corpus shared with the server', () => {
       expect(issueLines(refusal?.issues)).toEqual(issueLines(entry.issues));
     }
 
-    // The code of the issue at the path, when the case pins it.
     if (entry.code) {
       expect(
         refusal?.issues
@@ -2636,7 +2635,6 @@ describe('the validation corpus shared with the server', () => {
       ).toContain(entry.code);
     }
 
-    // The words the server refuses it in, when the case pins them.
     if (entry.message) {
       expect(
         refusal?.issues

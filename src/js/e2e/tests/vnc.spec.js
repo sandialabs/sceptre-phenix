@@ -41,7 +41,7 @@ async function expectDrawn(canvas, vm) {
 const consoleUrl = (...vms) =>
   `/vnc?${vms.map((vm) => `vm=${EXP}/${vm}`).join('&')}`;
 
-// The sound button of the pane of a VM, and of the top bar with its panel.
+// The sound buttons of a VM's pane, then the top bar's button and panel.
 const turnOnSound = (page, vm) =>
   page.getByRole('button', { name: `Turn on the sound of VM ${vm}` });
 const turnOffSound = (page, vm) =>
@@ -267,8 +267,8 @@ test.describe('the live tiles of the VNC tab', () => {
   );
 });
 
-// Counts the packets that the page gives to its decoder, also in a browser
-// that does not play them. Returns a function that reads the count.
+// Counts the packets that the page gives its decoder, even in a browser that
+// does not play them. Returns a function that reads the count.
 async function countDecoded(page) {
   await page.addInitScript(() => {
     const decoder = window.AudioDecoder?.prototype;

@@ -20,11 +20,11 @@ const (
 	// testWait bounds each wait for an event.
 	testWait = 5 * time.Second
 
-	// testGrace is a grace that a test waits for.
+	// testGrace is a grace period short enough for a test to wait out.
 	testGrace = 50 * time.Millisecond
 )
 
-// newTestManager is a manager whose packets are the first sample of each frame.
+// newTestManager returns a manager whose packets are the first sample of each frame.
 func newTestManager(grace time.Duration) *Manager {
 	return NewManager(Options{
 		Grace:       grace,
@@ -53,7 +53,7 @@ func frameOf(value int16) []byte {
 	return pcmOf(slices.Repeat([]int16{value}, frameSamples))
 }
 
-// receive is the next message of the listener.
+// receive returns the listener's next message.
 func receive(t *testing.T, l *Listener) []byte {
 	t.Helper()
 
@@ -71,7 +71,7 @@ func receive(t *testing.T, l *Listener) []byte {
 	}
 }
 
-// valueOf is the sample in a message of a plainEncoder.
+// valueOf is the sample in a plainEncoder message.
 func valueOf(message []byte) int16 {
 	return int16(binary.BigEndian.Uint16(message[timestampSize:]))
 }
@@ -94,8 +94,8 @@ func waitEnded(t *testing.T, l *Listener) {
 	}
 }
 
-// Two listeners of a VM share one connection and get the same messages. The time of a message is between the send of
-// its sound and its arrival. Another VNC endpoint, such as that of a recovered VM, gets a connection of its own.
+// Two listeners of a VM share one connection and get the same messages, each stamped between when its sound was sent
+// and when it arrived. A different VNC endpoint, such as a recovered VM's, gets its own connection.
 func TestManagerSharesOneCapture(t *testing.T) {
 	t.Parallel()
 
@@ -140,7 +140,7 @@ func TestManagerSharesOneCapture(t *testing.T) {
 	}
 }
 
-// The end of a sound sends its partial frame at once.
+// When a sound ends, its partial frame goes out right away.
 func TestManagerSendsTailAtEnd(t *testing.T) {
 	t.Parallel()
 
@@ -157,8 +157,8 @@ func TestManagerSendsTailAtEnd(t *testing.T) {
 	}
 }
 
-// A listener that comes within the grace uses the connection of the last one, and an idle timer that fires too late
-// does not end the capture under it. The connection closes when nobody listened for the grace.
+// A listener that arrives within the grace period reuses the last one's connection, and an idle timer that fires too
+// late doesn't end the capture under it. The connection closes once nobody has listened for the whole grace period.
 func TestManagerGrace(t *testing.T) {
 	t.Parallel()
 
@@ -182,7 +182,7 @@ func TestManagerGrace(t *testing.T) {
 
 		second := listen(t, m, target)
 
-		// what a timer does that was stopped after it fired
+		// what a timer stopped after it fired would do
 		m.expire(c, stale)
 
 		client.Data(t, frameOf(5))
@@ -229,7 +229,7 @@ func TestManagerGrace(t *testing.T) {
 			t.Errorf("the connection closed %v after the last listener left, want at least %v", got, testGrace)
 		}
 
-		// the VM has a new capture
+		// the VM gets a new capture
 		third := listen(t, m, targetOf(vm.Endpoint()))
 		vm.Next(t).Data(t, frameOf(3))
 
@@ -239,8 +239,8 @@ func TestManagerGrace(t *testing.T) {
 	})
 }
 
-// A listener that comes after the grace, but before the old capture has ended, gets a new capture, and the end of the
-// old one does not remove the new one.
+// A listener that arrives after the grace period, but before the old capture has ended, gets a new capture, and the
+// old one's end doesn't remove it.
 func TestManagerListenBeforeOldCaptureEnds(t *testing.T) {
 	t.Parallel()
 
@@ -251,7 +251,7 @@ func TestManagerListenBeforeOldCaptureEnds(t *testing.T) {
 		Grace:       time.Minute,
 		DialTimeout: testWait,
 		NewEncoder: func() (Encoder, error) {
-			// keeps the old capture from its end
+			// holds the old capture open
 			<-release
 
 			return &plainEncoder{}, nil
@@ -265,7 +265,7 @@ func TestManagerListenBeforeOldCaptureEnds(t *testing.T) {
 	gen := old.idleGen
 	m.mu.Unlock()
 
-	// what the idle timer does after the grace
+	// what the idle timer does after the grace period
 	m.expire(old, gen)
 
 	l := listen(t, m, target)
@@ -293,8 +293,8 @@ func TestManagerListenBeforeOldCaptureEnds(t *testing.T) {
 	}
 }
 
-// A listener that does not read loses the messages that its queue has no room for, and the other listener gets each
-// message.
+// A listener that doesn't read loses the messages that don't fit in its queue, while the other listener gets every
+// one.
 func TestManagerSlowListener(t *testing.T) {
 	t.Parallel()
 
@@ -344,7 +344,7 @@ func listenTCP(t *testing.T) *net.TCPListener {
 	return l
 }
 
-// accept is the next client of l, which it does not answer.
+// accept returns the next client of l and never answers it.
 func accept(t *testing.T, l *net.TCPListener) net.Conn {
 	t.Helper()
 
@@ -360,7 +360,7 @@ func accept(t *testing.T, l *net.TCPListener) net.Conn {
 	return conn
 }
 
-// The time for the dial and the handshake does not limit the silence after them.
+// The dial timeout doesn't limit how long a VM can stay silent after the handshake.
 func TestManagerSilenceAfterHandshake(t *testing.T) {
 	t.Parallel()
 
@@ -388,13 +388,13 @@ func TestManagerSilenceAfterHandshake(t *testing.T) {
 	}
 }
 
-// Whatever ends the capture of a VM closes the channel of its listener, and the next listener connects again. The end
-// is logged one time, as a warning when the VNC server is not one that phenix can use.
+// Whatever ends a VM's capture closes its listener's channel, and the next listener reconnects. The end is logged
+// once: at debug when the server closes the connection after the handshake, and as a warning in the other cases here.
 func TestManagerEnds(t *testing.T) {
 	logs := plogtest.Capture(t)
 
 	tests := map[string]struct {
-		// start gives the endpoint of the VM, and what ends a capture after it connected.
+		// start returns the VM's endpoint, and what ends a capture once it has connected.
 		start func(t *testing.T) (string, func())
 		// encoder is the error of NewEncoder.
 		encoder error
@@ -498,14 +498,13 @@ func TestManagerEnds(t *testing.T) {
 	}
 }
 
-// panicEncoder is an encoder that panics.
 type panicEncoder struct{}
 
 func (panicEncoder) Encode([]int16, []byte) (int, error) {
 	panic("no packet")
 }
 
-// A panic in the capture of a VM ends only that capture, is logged as an error, and the next listener connects again.
+// A panic in a VM's capture ends only that capture and is logged as an error, and the next listener reconnects.
 func TestManagerEncoderPanic(t *testing.T) {
 	logs := plogtest.Capture(t)
 	vm := vncaudiotest.Start(t)
@@ -541,7 +540,7 @@ func TestManagerEncoderPanic(t *testing.T) {
 	}
 }
 
-// The stop of the server ends each capture, and the lifecycle waits for it.
+// Stopping the server ends every capture, and the lifecycle waits for them.
 func TestManagerStopsAtShutdown(t *testing.T) {
 	lifecycle.Start()
 	t.Cleanup(lifecycle.Start)
@@ -562,7 +561,7 @@ func TestManagerStopsAtShutdown(t *testing.T) {
 	}
 }
 
-// The zero value of the options has the defaults of the design.
+// The zero Options gives the documented defaults.
 func TestNewManagerDefaults(t *testing.T) {
 	t.Parallel()
 

@@ -177,11 +177,10 @@ func (d *Document) Validate() error {
 	return &ValidationError{Issues: val.issues}
 }
 
-// LocateIssues gives the ID of an element to each issue whose path starts at
-// a node, an edge or a network of the document, as the editor locates the
-// issues it finds. Thus an issue still names its element after an edit moves
-// the indexes in its path. It does not give a blank ID. An issue that already
-// names an element keeps it.
+// LocateIssues sets the element ID of each issue whose path starts at a node,
+// an edge or a network, as the editor does, so the issue still names its
+// element after an edit moves the indexes in its path. It never sets a blank
+// ID or replaces one.
 func (d *Document) LocateIssues(issues []Issue) {
 	for i := range issues {
 		d.locateIssue(&issues[i])

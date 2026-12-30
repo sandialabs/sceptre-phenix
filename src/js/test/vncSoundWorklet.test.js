@@ -1,7 +1,7 @@
 // @vitest-environment node
-// The player of the VM sound: how long its queue is, which is the delay that it
-// adds, and what it plays when the sound comes late. The file runs as in the
-// browser: a plain script in a scope that has the names of an AudioWorklet.
+// The VM sound player: how long its queue is (that's the delay it adds) and
+// what it plays when sound comes late. The file runs the way the browser runs
+// it: as a plain script in a scope that has the AudioWorklet globals.
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
@@ -31,7 +31,7 @@ function newPlayer() {
   const player = new registered['phenix-vnc-sound']();
 
   return {
-    // the page posts `count` samples, all of one value for each side
+    // the page posts `count` samples, one value per side
     post(count, left = 1, right = left) {
       player.port.onmessage({
         data: {
@@ -40,21 +40,21 @@ function newPlayer() {
         },
       });
     },
-    // the page posts one chunk in which each sample is its own number, with a
-    // minus sign on the right side
+    // the page posts one chunk whose samples are their own numbers, negated on
+    // the right side
     postNumbered(first) {
       const left = Float32Array.from({ length: CHUNK }, (_, i) => first + i);
       player.port.onmessage({ data: { left, right: left.map((n) => -n) } });
     },
-    // the page posts one chunk with `tone` of the number of each sample on the
-    // left side, and that number on the right side
+    // the page posts one chunk with each sample's number on the right side and
+    // `tone` of that number on the left
     postTone(first, tone) {
       const right = Float32Array.from({ length: CHUNK }, (_, i) => first + i);
       player.port.onmessage({ data: { left: right.map(tone), right } });
     },
-    // One block of output for each side, as the browser asks for it. It has
-    // more bits than the output of a browser, so that a value between two
-    // samples shows as it is.
+    // One block of output per side, as the browser asks for it. It's Float64,
+    // wider than a browser's output, so a value between two samples shows
+    // exactly.
     block() {
       const output = [new Float64Array(BLOCK), new Float64Array(BLOCK)];
       expect(player.process([], [output])).toBe(true);
@@ -68,9 +68,9 @@ const blocks = (player, count) =>
   Array.from({ length: count }, () => player.block().left).flat();
 const silent = (samples) => samples.every((sample) => sample === 0);
 
-// The page posts a chunk of 10 ms for each value, each chunk 10 ms after the
-// one before it, as when the sound comes evenly. Returns what plays in that
-// time. The right side has the value with a minus sign.
+// The page posts a 10 ms chunk for each value, 10 ms apart, the way sound
+// arrives when it comes evenly. Returns what plays in that time. The right
+// side gets the negated value.
 function evenly(player, values) {
   const played = { left: [], right: [] };
   values.forEach((value, i) => {
@@ -84,8 +84,8 @@ function evenly(player, values) {
   return played;
 }
 
-// How late a chunk comes when nothing comes from `start` for `length` ms, as
-// when the network or the page stalls. `each` repeats the stall.
+// How late a chunk arrives when nothing arrives for `length` ms from `start`,
+// as when the network or the page stalls. `each` repeats the stall.
 const stall =
   (start, length, each = Infinity) =>
   (at) => {
@@ -94,18 +94,17 @@ const stall =
   };
 
 /**
- * Plays `seconds` of the sound of a VM, which makes a chunk of 10 ms each
- * 10 ms. Each sample is its own number, from 1, so the output shows which
- * sample plays when.
+ * Plays `seconds` of sound from a VM that makes a 10 ms chunk every 10 ms.
+ * Each sample is its own number, from 1, so the output shows which sample
+ * plays when.
  *
  * @param {ReturnType<typeof newPlayer>} player
  * @param {number} seconds
  * @param {object} [how]
- * @param {(at: number) => number} [how.late] how many ms after its time the
- *   chunk of `at` ms comes. Chunks come in order, so a late chunk holds back
- *   the chunks after it.
- * @param {number} [how.speed] the clock of the VM against the clock of the
- *   output
+ * @param {(at: number) => number} [how.late] how many ms late the chunk of
+ *   `at` ms arrives. Chunks arrive in order, so a late chunk holds back the
+ *   ones after it.
+ * @param {number} [how.speed] the VM's clock relative to the output's clock
  * @param {(at: number) => boolean} [how.sound] false while the VM is silent
  * @returns the gaps and the cuts inside a sound, in ms, the range of the
  *   speed, the delay in each second that had sound, and the last samples
@@ -211,7 +210,7 @@ describe('the start of a sound', () => {
   });
 
   it('starts each sound of a VM that is silent between its sounds with 120 ms', () => {
-    // a silent VM sends nothing, which is not sound that comes late
+    // a silent VM sends nothing, and that doesn't count as late sound
     const heard = listen(newPlayer(), 60, {
       sound: (at) => at % 2000 <= 300,
     });
@@ -274,13 +273,13 @@ describe('sound that comes late', () => {
     expect(heard.delay.at(-1)).toBeLessThan(145);
     expect(heard.fastest).toBeGreaterThan(1.004);
     expect(heard.fastest).toBeLessThanOrEqual(1.005 + 1e-6);
-    // at the speed of the sound again, the samples play as they are
+    // back at the sound's own speed, the samples play unchanged
     expect(heard.end.every(Number.isInteger)).toBe(true);
   });
 
   it('never holds more than 1 s, and then plays the newest 500 ms', () => {
     const player = newPlayer();
-    // 2 s into a sound, 1 s comes in one burst, as when the output stood still
+    // 2 s into a sound, 1 s arrives in one burst, as when the output stalled
     evenly(player, Array(200).fill(1));
     for (let i = 1; i <= 100; i++) player.post(ms(10), 1000 + i);
     const played = blocks(player, Math.ceil(ms(1200) / BLOCK)).filter(Boolean);
@@ -292,8 +291,8 @@ describe('sound that comes late', () => {
 });
 
 describe('a sound that starts in one burst', () => {
-  // the page or the connection can start with the sound, which says nothing
-  // about how late the sound comes after that
+  // a burst at the start can just be the page or the connection starting up,
+  // so it says nothing about how late the sound will be after that
   it.each([
     ['first sound', 0],
     ['next sound, after 3 s of silence,', 8000],
@@ -369,7 +368,7 @@ it('plays a curve between two samples at a changed speed, not a straight line', 
   const player = newPlayer();
   // a tone of 3 kHz
   const tone = (number) => Math.sin((2 * Math.PI * number) / 16);
-  // the sound starts with 300 ms in one burst, so the player goes faster
+  // the sound starts with a 300 ms burst, so the player speeds up
   let made = 0;
   for (; made < 30; made++) player.postTone(made * CHUNK + 1, tone);
   let betweenSamples = 0;

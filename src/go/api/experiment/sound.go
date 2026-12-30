@@ -18,8 +18,8 @@ type soundlessSpec struct{ ifaces.ExperimentSpec }
 
 func (soundlessSpec) VMSound(ifaces.NodeSpec) string { return "" }
 
-// soundWarning says why the VMs of spec start without the sound device that they ask for, or returns nil when none
-// asks or minimega has the option.
+// soundWarning returns why the VMs of spec start without the sound device they ask for, or nil when none asks for one
+// or minimega has `vm config sound`.
 func soundWarning(ctx context.Context, spec ifaces.ExperimentSpec) error {
 	asks := false
 
@@ -38,7 +38,7 @@ func soundWarning(ctx context.Context, spec ifaces.ExperimentSpec) error {
 	switch supported, err := mm.VMSoundSupported(mm.Context(ctx)); {
 	case err != nil:
 		return fmt.Errorf(
-			"the VMs start without a sound device, because phenix cannot tell if minimega has the vm config sound option: %w",
+			"the VMs start without a sound device: %w",
 			err,
 		)
 	case !supported:

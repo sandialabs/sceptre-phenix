@@ -443,8 +443,7 @@ func v1Config(t *testing.T, kind, yml string) store.Config {
 	}
 }
 
-// The Topology schema accepts only the sound devices of minimega, none and an empty value, for the topology and for a
-// node.
+// The Topology schema accepts only minimega's sound devices, none, and an empty value, for the topology and for a node.
 func TestV1TopologySound(t *testing.T) {
 	tests := map[string]struct {
 		sound string
@@ -506,8 +505,8 @@ func TestV1ExperimentSound(t *testing.T) {
 }
 
 // Topology validation rejects a node whose hardware sound differs from its advanced sound, as TopologySpec.Init does,
-// so phenix does not store or publish such a topology. It names each such node on one line, and skips external nodes,
-// which phenix does not start.
+// so phenix doesn't store or publish such a topology. The error names every such node on one line and skips external
+// nodes, which phenix doesn't start.
 func TestV1TopologySoundConflict(t *testing.T) {
 	const conflict = "hardware: {os_type: linux, drives: [{image: u.qc2}], sound: hda}, advanced: {sound: ac97}"
 

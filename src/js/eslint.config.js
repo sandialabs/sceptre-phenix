@@ -56,10 +56,9 @@ export default [
     ],
   },
   js.configs.recommended,
-  // `essential` (rather than `recommended`/`strongly-recommended`) catches
-  // real Vue bugs (missing v-for keys, side effects in computed properties,
-  // etc.) without imposing style/ordering rules (attribute order, v-slot
-  // style, etc.) across an existing codebase that predates this lint setup.
+  // `essential` catches real Vue bugs (missing v-for keys, side effects in
+  // computed properties) without the style and ordering rules of the stricter
+  // sets; the codebase predates this lint setup.
   ...pluginVue.configs['flat/essential'],
   {
     languageOptions: {
@@ -68,9 +67,8 @@ export default [
       },
     },
     rules: {
-      // `_` is used throughout this codebase as the conventional name for
-      // an intentionally-unused callback parameter (e.g. `.then((_) => ...)`
-      // when only the side effect matters, not the resolved value).
+      // `_` names a callback parameter that is unused on purpose, as in
+      // `.then((_) => ...)`.
       'no-unused-vars': [
         'error',
         {
@@ -80,9 +78,8 @@ export default [
           caughtErrorsIgnorePattern: '^_$',
         },
       ],
-      // Empty catch blocks are used a few places to intentionally swallow
-      // errors from optional/best-effort requests (e.g. probing whether an
-      // endpoint/feature is available). Empty blocks elsewhere still error.
+      // An empty catch swallows the error of a best-effort step, such as a
+      // probe for an optional endpoint. Other empty blocks still error.
       'no-empty': ['error', { allowEmptyCatch: true }],
       // The browser console is for problems; diagnostics that only help
       // while developing go through debug() in src/utils/debug.js, which
@@ -136,9 +133,9 @@ export default [
     },
   },
   {
-    // Router views are conventionally named after their route (single word,
-    // e.g. Settings.vue, Console.vue), which vue/multi-word-component-names
-    // otherwise flags; App.vue is exempted by the rule by default.
+    // Many router views have the one-word name of their route, such as
+    // Settings.vue, which this rule would flag. The rule exempts App.vue by
+    // default.
     files: ['src/views/**/*.vue'],
     rules: {
       'vue/multi-word-component-names': 'off',

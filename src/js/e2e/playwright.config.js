@@ -6,7 +6,7 @@ const { defineConfig, devices } = require('@playwright/test');
 const authMode = process.env.E2E_AUTH_MODE;
 const viewport = { width: 1600, height: 900 };
 const CI = Boolean(process.env.CI);
-// The browsers are mute, because a headless one can play through the speakers.
+// Mute both browsers: even a headless one can play through the speakers.
 const chromium = {
   ...devices['Desktop Chrome'],
   viewport,

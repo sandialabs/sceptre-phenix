@@ -206,9 +206,9 @@ export const LAYER_SET_SOURCE_KEYS = new Set(['id', 'version']);
 // name, its connection points, and where it was included from.
 const OWN_DEVICE_KEYS = ['hostname', 'interfaces', 'includedFrom'];
 
-// A template fills in a device, so its device has every other key that a
-// device has. Thus a key added to devices gets to templates without a second
-// edit. TemplateDevice in template.go follows Device in the same way.
+// A template's device has every other key of a device, so a key added to
+// devices reaches templates without a second edit (as TemplateDevice follows
+// Device in template.go).
 export const TEMPLATE_DEVICE_KEYS = new Set(
   [...DEVICE_KEYS].filter((key) => !OWN_DEVICE_KEYS.includes(key)),
 );
@@ -696,11 +696,10 @@ export function withArticle(kind) {
  */
 export class AliasError extends Error {}
 
-// Stops a YAML parse at its first alias (*name). js-yaml itself resolves an
-// alias to the value of its anchor. Every copy of the document then expands
-// that value once per alias. Thus a few nested aliases in a file of a few
-// hundred bytes expand to gigabytes. js-yaml reports each node as it closes,
-// and only an alias closes with a value but no kind and no tag.
+// Stops a YAML parse at its first alias (*name). js-yaml resolves an alias to
+// its anchor's value, which every copy of the document expands once per alias,
+// so a few hundred bytes of nested aliases become gigabytes. Only an alias
+// closes with a value but no kind and no tag.
 function refuseAliases(event, state) {
   if (
     event === 'close' &&

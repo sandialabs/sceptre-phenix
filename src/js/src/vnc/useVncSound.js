@@ -1,7 +1,6 @@
-// The sound of one console pane: it opens the sound websocket of the VM,
-// decodes the Opus packets with WebCodecs, gives the samples to the player in
-// soundWorklet.js, and connects again after a lost connection. The sound is
-// off until the user turns it on.
+// Sound for one console pane: opens the VM's sound websocket, decodes the Opus
+// packets with WebCodecs, hands the samples to the player in soundWorklet.js,
+// and reconnects when the connection drops. Off until the user turns it on.
 import { computed, markRaw, onScopeDispose, ref, watch } from 'vue';
 
 import { showError } from '@/utils/errorNotif';
@@ -9,27 +8,27 @@ import { canDecodeOpus, soundReason } from './soundSupport.js';
 import workletUrl from './soundWorklet.js?url&no-inline';
 import { STABLE_MS, retryDelayMs, vncWsUrl } from './useVncSession.js';
 
-// the bytes of a binary message before its Opus packet: the time of the packet
+// a non-empty binary message starts with the timestamp of its Opus packet
 const TIMESTAMP_BYTES = 8;
 
 /**
  * @typedef {'off'|'waiting'|'connecting'|'ready'|'playing'} SoundState
  *
- * - off: the user did not turn the sound on.
- * - waiting: on, but `reason` stops it, or a retry waits.
- * - connecting: the websocket opens.
- * - ready: the settings arrived, and the decoder gave no output yet.
+ * - off: the user hasn't turned the sound on.
+ * - waiting: on, but `reason` blocks it or a retry is pending.
+ * - connecting: the websocket is opening.
+ * - ready: the settings arrived, but the decoder has no output yet.
  * - playing: the decoder gave output on this connection.
  */
 
 /**
- * The sound of the VM of one console. Call it in an effect scope: it cleans up
- * when the scope stops.
+ * Plays the sound of one console's VM. Call it in an effect scope: it cleans
+ * up when the scope stops.
  *
  * @param {object} options
  * @param {ReturnType<import('./useVncSession.js').useVncSession>} options.session
  * @param {import('vue').Ref<number>} options.volume 0 to 100
- * @param {typeof globalThis} [options.browser] where the websocket, WebCodecs
+ * @param {typeof globalThis} [options.browser] where the WebSocket, WebCodecs
  *   and Web Audio classes come from
  */
 export function useVncSound({ session, volume, browser = globalThis }) {
@@ -67,7 +66,7 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     clearTimeout(stableTimer);
     socket?.close();
     socket = null;
-    // a decoder that failed is closed, and close() then throws
+    // a failed decoder is already closed, and close() would throw
     if (decoder && decoder.state !== 'closed') decoder.close();
     decoder = null;
   }
@@ -105,7 +104,7 @@ export function useVncSound({ session, volume, browser = globalThis }) {
 
   function receive(data) {
     if (typeof data === 'string') return startDecoder(JSON.parse(data));
-    // the server sends an empty message to keep a silent connection open
+    // an empty message is the server's keepalive for a silent connection
     if (!data.byteLength) return;
     decoder.decode(
       new browser.EncodedAudioChunk({
@@ -136,8 +135,8 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     socket.onclose = () => mine === generation && lost();
   }
 
-  // The part before the await runs in the click, as browsers require. Without
-  // a sound output, resume() and addModule() can stay pending.
+  // The part before the await runs in the click, or the browser blocks the
+  // audio. With no sound output, resume() and addModule() can stay pending.
   async function openOutput() {
     let mine = null;
     try {
@@ -189,7 +188,7 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     openOutput();
   }
 
-  // The sound follows the console: it stops with it, and comes back with it.
+  // The sound follows the console: it stops and comes back with it.
   watch(reason, (why) => {
     if (!on.value) return;
     if (why) {

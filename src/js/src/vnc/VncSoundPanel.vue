@@ -1,5 +1,5 @@
-<!-- The Sound panel of the console top bar: what the sound of the active pane
-     does, or why it has none; the button that turns it on or off; and the
+<!-- The Sound panel of the console top bar: the state of the active pane's
+     sound or why it has none, the button that turns it on or off, and the
      volume, which all panes share. -->
 <script setup>
   import { computed } from 'vue';

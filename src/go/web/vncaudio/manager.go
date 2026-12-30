@@ -18,29 +18,29 @@ const (
 	defaultGrace       = 5 * time.Second
 	defaultDialTimeout = 5 * time.Second
 
-	// queueSize is the number of messages that wait for a listener, 200 ms of sound. A listener that is further behind
+	// queueSize is how many messages can wait for a listener: 200 ms of sound. A listener further behind than that
 	// loses messages.
 	queueSize = 20
 )
 
-// errPanic is in the error of a capture that panicked.
+// errPanic marks the error of a capture that panicked.
 var errPanic = errors.New("the capture panicked")
 
-// Target is a VM whose sound a listener wants. The VNC port of a VM changes when the VM is recovered, so a listener
-// that reads the endpoint again then gets a new capture.
+// Target is a VM whose sound a listener wants. A VM's VNC port changes when the VM is recovered, so a listener that
+// looks the endpoint up again gets a new capture.
 type Target struct {
 	Experiment, VM string
 	// Endpoint is the VM's VNC server as host:port.
 	Endpoint string
 }
 
-// Options are the settings of a [Manager]. The zero value has the defaults.
+// Options configures a [Manager]. The zero value gives the defaults.
 type Options struct {
-	// Grace is how long a capture runs on after its last listener leaves, 5 seconds when zero.
+	// Grace is how long a capture keeps running after its last listener leaves, 5 seconds when zero.
 	Grace time.Duration
 	// DialTimeout bounds the dial and the VNC handshake together, 5 seconds when zero.
 	DialTimeout time.Duration
-	// NewEncoder makes the encoder of a capture, and gives Opus in 48 kHz stereo at 96 kbit/s when nil.
+	// NewEncoder makes the encoder for a capture. When nil, that's Opus in 48 kHz stereo at 96 kbit/s.
 	NewEncoder func() (Encoder, error)
 }
 
@@ -50,24 +50,24 @@ type Manager struct {
 	dialTimeout time.Duration
 	newEncoder  func() (Encoder, error)
 
-	// mu guards captures and the fields of each capture and listener. It is held for each send, add, remove and close of
-	// a listener's channel, so nothing sends on a closed one.
+	// mu guards captures and the fields of each capture and listener. It's held whenever a listener's channel is sent
+	// on, added, removed or closed, so nothing sends on a closed one.
 	mu       sync.Mutex
 	captures map[Target]*capture
 }
 
-// capture is the one VNC connection and encoder of a VM.
+// capture is a VM's one VNC connection and encoder.
 type capture struct {
 	target Target
 	// cancel ends the capture.
 	cancel    context.CancelFunc
 	listeners map[*Listener]struct{}
 	idle      *time.Timer
-	// idleGen tells a stale idle timer, one stopped too late, to do nothing.
+	// idleGen tells a stale idle timer (one stopped after it fired) to do nothing.
 	idleGen int
 }
 
-// Listener gets the sound of one VM.
+// Listener receives the sound of one VM.
 type Listener struct {
 	manager  *Manager
 	capture  *capture
@@ -97,8 +97,8 @@ func NewManager(o Options) *Manager {
 	}
 }
 
-// Listen adds a listener to the sound of t, and starts the capture when it is the first one. It does not wait for the
-// connection: a capture that cannot connect closes the listener's channel. Close the listener when it is not needed.
+// Listen adds a listener for the sound of t, starting the capture if it's the first one. It doesn't wait for the
+// connection: a capture that can't connect closes the listener's channel. Close the listener when you're done with it.
 func (m *Manager) Listen(t Target) *Listener {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -121,14 +121,14 @@ func (m *Manager) Listen(t Target) *Listener {
 	return l
 }
 
-// Messages gives the binary messages of the VM's sound (see [Settings]). The listeners of a VM share the bytes of a
-// message, so do not change them. The channel is closed when the capture or the listener ends.
+// Messages returns the binary messages of the VM's sound (see [Settings]). A VM's listeners share the bytes of each
+// message, so don't modify them. The channel is closed when the capture or the listener ends.
 func (l *Listener) Messages() <-chan []byte {
 	return l.messages
 }
 
-// Close removes the listener. The last listener of a VM to leave starts the grace period of the capture. It is safe
-// to call Close again, and after the capture ended.
+// Close removes the listener. When a VM's last listener leaves, the capture's grace period starts. Calling Close
+// again, or after the capture ended, is safe.
 func (l *Listener) Close() {
 	l.manager.mu.Lock()
 	defer l.manager.mu.Unlock()
@@ -153,14 +153,14 @@ func (m *Manager) run(ctx context.Context, c *capture) {
 
 	err := m.capture(ctx, c)
 
-	// first, so that the end is logged by the time a listener sees it
+	// log first, so the end is in the log by the time a listener sees it
 	logEnd(ctx, c.target, err)
 
 	m.end(c)
 }
 
-// capture sends the sound of c's VM to its listeners. The error is never nil. A panic is an error, so that it ends only
-// this capture and not the server.
+// capture sends the sound of c's VM to its listeners. The error is never nil. A panic comes back as an error, so it
+// ends only this capture and not the server.
 func (m *Manager) capture(ctx context.Context, c *capture) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -176,7 +176,7 @@ func (m *Manager) capture(ctx context.Context, c *capture) (err error) {
 	return readSound(ctx, c.target.Endpoint, m.dialTimeout, newFramer(encoder, func(message []byte) { m.send(c, message) }))
 }
 
-// send queues message for each listener. A listener whose queue is full loses it, and delays no other listener.
+// send queues message for each listener. A listener whose queue is full misses it, without holding up the others.
 func (m *Manager) send(c *capture, message []byte) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -189,7 +189,7 @@ func (m *Manager) send(c *capture, message []byte) {
 	}
 }
 
-// end forgets c, so that the next Listen starts a new capture, and closes the channels of its listeners.
+// end forgets c, so the next Listen starts a new capture, and closes its listeners' channels.
 func (m *Manager) end(c *capture) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -202,7 +202,7 @@ func (m *Manager) end(c *capture) {
 	}
 }
 
-// forgetLocked removes c, unless a newer capture of the VM has its place.
+// forgetLocked removes c, unless a newer capture of the VM has taken its place.
 func (m *Manager) forgetLocked(c *capture) {
 	if m.captures[c.target] == c {
 		delete(m.captures, c.target)
@@ -216,7 +216,7 @@ func (m *Manager) armIdleLocked(c *capture) {
 	c.idle = time.AfterFunc(m.grace, func() { m.expire(c, gen) })
 }
 
-// expire cancels c if still nothing listens to it. It forgets c at once, so that a listener that comes before c has
+// expire cancels c if it still has no listener. It forgets c right away, so a listener that shows up before c has
 // ended gets a new capture.
 func (m *Manager) expire(c *capture, gen int) {
 	m.mu.Lock()
@@ -244,8 +244,8 @@ func (c *capture) removeLocked(l *Listener) {
 	close(l.messages)
 }
 
-// logEnd logs why the capture of t ended: as an error when it panicked, for debugging when it was canceled or the
-// connection closed after the handshake, because a VM that stops closes its connection, and else as a warning.
+// logEnd logs why the capture of t ended. A panic is an error. A cancel, or a connection that closed after the
+// handshake, is only debug, because a VM that stops closes its connection. Anything else is a warning.
 func logEnd(ctx context.Context, t Target, err error) {
 	log := plog.Warn
 
@@ -259,7 +259,7 @@ func logEnd(ctx context.Context, t Target, err error) {
 	log(plog.TypeSystem, "VM sound capture ended", "exp", t.Experiment, "vm", t.VM, "endpoint", t.Endpoint, "err", err)
 }
 
-// connectionClosed reports whether err, from a read, says that one side closed the connection.
+// connectionClosed reports whether err, from a read, means that one side closed the connection.
 func connectionClosed(err error) bool {
 	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
 		errors.Is(err, net.ErrClosed) || errors.Is(err, syscall.ECONNRESET)

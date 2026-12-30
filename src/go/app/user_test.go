@@ -246,9 +246,8 @@ func stubAppRuntime(t *testing.T) context.Context {
 	return context.WithValue(t.Context(), stageRuntimeKey{}, &stageRuntime{read: true})
 }
 
-// A user app that does not know the sound settings returns the experiment without them. phenix keeps a setting that
-// the output leaves out, takes a value that the output gives, and clears a setting that the output gives as null or as
-// an empty string.
+// An app that doesn't know the sound settings returns the experiment without them. phenix keeps a setting that the
+// output leaves out, takes one that it gives, and clears one that it gives as null or "".
 func TestUserAppKeepsSound(t *testing.T) { //nolint:paralleltest // changes PATH
 	const kvm = `"vm_type":"kvm"`
 
@@ -313,7 +312,7 @@ func TestUserAppKeepsSound(t *testing.T) { //nolint:paralleltest // changes PATH
 	}
 }
 
-// An app can set the sound of the experiment and of the topology, and can clear them with an empty string or null.
+// An app can set the experiment sound and the topology sound, and clear them with "" or null.
 func TestUserAppSetsAndClearsSound(t *testing.T) { //nolint:paralleltest // changes PATH
 	tests := map[string]struct {
 		output             string
@@ -357,8 +356,8 @@ func TestUserAppSetsAndClearsSound(t *testing.T) { //nolint:paralleltest // chan
 	}
 }
 
-// The sound check runs on each KVM node that the app returns: with a value that phenix keeps from the input, with a
-// value that the app returns, and for a node that the app adds.
+// The sound check runs on every KVM node the app returns, whether its sound was kept from the input or came from the
+// app, and also on a node the app adds.
 func TestUserAppRejectsSoundConflict(t *testing.T) { //nolint:paralleltest // changes PATH
 	const general = `"general":{"hostname":"guest","vm_type":"kvm"}`
 
@@ -427,7 +426,7 @@ func TestUserAppCleanupKeepsSoundAndUpdatesStatus(t *testing.T) { //nolint:paral
 	}
 }
 
-// The experiment sound and the topology sound are each kept when it is the only setting of the input.
+// The experiment sound and the topology sound are each kept when the input sets only that one.
 func TestUserAppKeepsSoundOfOneLevel(t *testing.T) { //nolint:paralleltest // changes PATH
 	tests := map[string]struct {
 		experiment, topology string
@@ -469,7 +468,7 @@ func TestUserAppKeepsSoundOfOneLevel(t *testing.T) { //nolint:paralleltest // ch
 	}
 }
 
-// A node that the app returns without a vm_type is a KVM node: it keeps its sound and gets the sound check.
+// A node the app returns without a vm_type counts as KVM: it keeps its sound and gets the sound check.
 func TestUserAppTreatsNodeWithoutVMTypeAsKVM(t *testing.T) { //nolint:paralleltest // changes PATH
 	tests := map[string]struct {
 		output, sound string
@@ -501,7 +500,7 @@ func TestUserAppTreatsNodeWithoutVMTypeAsKVM(t *testing.T) { //nolint:parallelte
 	}
 }
 
-// A node can lack hardware in the output of the app, or in its input.
+// A node may have no hardware in the app's output or in its input.
 func TestUserAppAcceptsNodeWithoutHardware(t *testing.T) { //nolint:paralleltest // changes PATH
 	exp := types.NewExperiment(store.ConfigMetadata{Name: "app-sound-no-hardware"})
 	exp.Spec.SetTopology(&v1.TopologySpec{NodesF: []*v1.Node{

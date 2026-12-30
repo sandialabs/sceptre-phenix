@@ -154,16 +154,14 @@ See [phenix topology](https://phenix.sceptre.dev/latest/cli/topology/) for the o
 
 ### Hear a VM in the Console
 
-With a minimega build that has `vm config sound`, set `sound` in a topology to give its VMs a sound device:
+Give a topology's VMs a sound device (minimega needs `vm config sound`):
 
 ```yaml
 spec:
   sound: hda
-  nodes:
-  # ...
 ```
 
-Then click `Sound` in the console page of a VM, over HTTPS. See [Sound](https://phenix.sceptre.dev/latest/vms/#sound) for the settings, the browsers and the limits.
+Then click `Sound` in a VM's console, over HTTPS. See [Sound](https://phenix.sceptre.dev/latest/vms/#sound) for the details.
 
 ## 🤖 AI Agents
 

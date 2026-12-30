@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The Sound Device select of the topology, in the Diagram section, mounted and
-// chosen from. Its markup and its held choice are those of Icon Size
+// The topology's Sound Device select in the Diagram section, mounted and
+// chosen from. It shares its markup and held choice with Icon Size
 // (icon-size-select.test.js).
 
 import { describe, expect, test } from 'vitest';
@@ -31,13 +31,13 @@ describe('the Inspector’s topology Sound Device', () => {
     const { wrapper, store, select } = await openDiagram(doc);
     const steps = store.history.entries.length;
 
-    // A document without the key shows Not set, the choice of no device.
+    // Without the key, the select shows Not set.
     const { options, selectedIndex } = select().element;
     expect(options[selectedIndex].text).toBe('Not set');
     const help = select().attributes('aria-describedby');
     expect(wrapper.find(`#${help}`).exists()).toBe(true);
 
-    // A key that changes nothing does not hold the choice of the pointer.
+    // A key that changed nothing must not hold the pointer's choice.
     await select().trigger('keydown', { key: 'ArrowUp' });
     await select().trigger('pointerdown');
     await select().setValue('ac97');

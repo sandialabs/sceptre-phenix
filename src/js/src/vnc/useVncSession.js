@@ -66,7 +66,7 @@ export function retryDelayMs(schedule, failures) {
 }
 
 /**
- * The URL of a websocket of the session JSON, with the token of the user.
+ * The URL of a websocket in the session JSON, with the user's token.
  *
  * @param {string} websocket the path, relative to the API root
  * @returns {string}

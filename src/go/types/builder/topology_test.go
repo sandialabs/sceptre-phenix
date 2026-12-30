@@ -1663,7 +1663,7 @@ func TestToTopologyOmitsVisualNodes(t *testing.T) {
 // diagram alone, leave the published topology unchanged.
 func TestToTopologyOmitsPresentationFields(t *testing.T) {
 	decorated := decoratedDocument(t)
-	// The sound device is no presentation: publishing writes it.
+	// The sound device is not presentation: publishing writes it.
 	decorated.Sound = ""
 
 	plain := loadDocumentFixture(t, "document.json")
@@ -1990,7 +1990,7 @@ func TestPublishTopologyKeepsTemplateText(t *testing.T) {
 	}
 }
 
-// A hardware.sound that differs from the advanced sound is refused one time: publishing and exporting give the device
+// A hardware.sound that differs from the advanced sound is refused once: publishing and exporting give the device
 // setup error, not the config validation error for the same defect.
 func TestPublishTopologyRefusesSoundConflict(t *testing.T) {
 	doc := loadDocumentFixture(t, "strict-document.json")

@@ -335,8 +335,8 @@ func visualNodes() []builder.Node {
 	}
 }
 
-// decorationKeys are the JSON keys of the optional decorations of a document and of its sound device, which a
-// document that uses none of them encodes without.
+// decorationKeys are the JSON keys of a document's optional decorations and its sound device, which a document
+// that sets none of them encodes without.
 var decorationKeys = []string{ //nolint:gochecknoglobals // test fixture
 	`"templates"`, `"icons"`, `"icon"`, `"iconSize"`, `"outlineColor"`, `"fillColor"`, `"borderStyle"`,
 	`"lineStyle"`, `"notes"`, `"unresolvedIncludes"`, `"layers"`, `"layer"`, `"hideDescription"`,

@@ -144,8 +144,8 @@ func CreateWithDefaultBridge(b string) CreateOption {
 	}
 }
 
-// CreateWithSound sets the choice of the experiment over the sound value of its topology: on or off. Create refuses
-// another value, but for the empty one, which sets no choice.
+// CreateWithSound sets the sound choice of the experiment, on or off. An empty s leaves the choice to the topology,
+// and Create rejects any other value.
 func CreateWithSound(s string) CreateOption {
 	return func(o *createOptions) {
 		o.sound = s

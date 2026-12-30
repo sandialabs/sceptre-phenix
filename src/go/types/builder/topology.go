@@ -376,8 +376,8 @@ type topologyProjection struct {
 	// and nil otherwise.
 	shortHostnames error
 	// refusedSetup is the blocker of the device settings when phenix's config
-	// validation refuses one of them too: a device with no drive, a hardware
-	// conflict, or a sound conflict. It is nil otherwise.
+	// validation also refuses one (no drive, or a hardware or sound conflict),
+	// else nil.
 	refusedSetup error
 	// schema is why phenix's config validation refuses config, or nil.
 	schema error

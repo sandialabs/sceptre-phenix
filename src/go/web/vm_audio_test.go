@@ -36,7 +36,7 @@ const (
 	vmAudioTestWait = 5 * time.Second
 )
 
-// useSoundVM makes minimega give a VM with a sound device for every VM, and returns its VNC server.
+// useSoundVM stubs minimega so that every VM has a sound device, and returns the VNC server they share.
 func useSoundVM(t *testing.T) *vncaudiotest.Server {
 	t.Helper()
 
@@ -48,13 +48,12 @@ func useSoundVM(t *testing.T) *vncaudiotest.Server {
 	return vm
 }
 
-// testVMSound is a manager of captures that end soon after the last listener leaves.
+// testVMSound returns a manager whose captures end soon after the last listener leaves.
 func testVMSound() *vncaudio.Manager {
 	return vncaudio.NewManager(vncaudio.Options{Grace: 10 * time.Millisecond})
 }
 
-// dialVMAudio opens the sound websocket of vm in test-experiment as user, through a server of serveVMAudio. The
-// websocket closes when the test ends.
+// dialVMAudio opens the sound websocket of vm in test-experiment as user, on a server that runs serveVMAudio.
 func dialVMAudio(t *testing.T, attaches *audit.Repeats, keepalive time.Duration, user, vm string) *websocket.Conn {
 	t.Helper()
 
@@ -75,7 +74,7 @@ func dialVMAudio(t *testing.T, attaches *audit.Repeats, keepalive time.Duration,
 	return dialWebSocket(t, srv.URL, srv.URL)
 }
 
-// dialWebSocket opens the websocket at the http URL url until the test ends.
+// dialWebSocket opens the websocket at the http URL url for the rest of the test.
 func dialWebSocket(t *testing.T, url, origin string) *websocket.Conn {
 	t.Helper()
 
@@ -95,7 +94,7 @@ type wsMessage struct {
 	Data   string
 }
 
-// receiveWS is the next message of ws.
+// receiveWS returns the next message of ws.
 func receiveWS(t *testing.T, ws *websocket.Conn) wsMessage {
 	t.Helper()
 
@@ -120,7 +119,7 @@ func receiveWS(t *testing.T, ws *websocket.Conn) wsMessage {
 	return m
 }
 
-// wantSettings fails the test unless the next message of ws is the settings of the sound, as text.
+// wantSettings fails the test unless the next message of ws is the sound settings, as text.
 func wantSettings(t *testing.T, ws *websocket.Conn) {
 	t.Helper()
 
@@ -130,8 +129,8 @@ func wantSettings(t *testing.T, ws *websocket.Conn) {
 	}
 }
 
-// The sound websocket sends the settings at once as text. Each frame of the VM's sound is then a binary message of the
-// time that it arrived and an Opus packet of 10 ms.
+// The sound websocket sends the settings first, as text. Each frame of the VM's sound then comes as a binary message:
+// the time it arrived, then a 10 ms Opus packet.
 func TestVMAudioWebSocket(t *testing.T) {
 	vm := useSoundVM(t)
 	server := serveAs(t, "alice", testRole("vms/vnc", "get", "test-experiment/test-vm")).URL
@@ -205,7 +204,7 @@ func dialSendVMAudio(
 	return dialWebSocket(t, srv.URL, srv.URL), returned
 }
 
-// A browser that stops reading ends the websocket after the write timeout.
+// When the browser stops reading, sendVMAudio gives up after the write timeout.
 func TestSendVMAudioWriteTimeout(t *testing.T) {
 	t.Parallel()
 
@@ -226,7 +225,7 @@ func TestSendVMAudioWriteTimeout(t *testing.T) {
 	}
 }
 
-// Each message starts the keepalive again, so no empty message comes while sound flows.
+// Each message restarts the keepalive, so no empty message goes out while sound flows.
 func TestSendVMAudioKeepaliveRestarts(t *testing.T) {
 	const keepalive = 500 * time.Millisecond
 
@@ -250,7 +249,7 @@ func TestSendVMAudioKeepaliveRestarts(t *testing.T) {
 	}
 }
 
-// A ping gets its pong also when the write deadline of the last message has passed, and the websocket stays open.
+// A ping still gets its pong after the write deadline of the last message has passed, and the websocket stays open.
 func TestVMAudioWebSocketPingWhileSilent(t *testing.T) {
 	vm := useSoundVM(t)
 	server := serveAs(t, "alice", testRole("vms/vnc", "get", "test-experiment/test-vm")).URL
@@ -275,7 +274,7 @@ func TestVMAudioWebSocketPingWhileSilent(t *testing.T) {
 
 	time.Sleep(vmAudioWriteTimeout + 100*time.Millisecond)
 
-	// sound comes only after the pong, so no message renews the deadline before it
+	// send sound only after the pong, so that no message renews the deadline first
 	ws.SetPongHandler(func(string) error {
 		client.Data(t, make([]byte, 1920))
 
@@ -291,7 +290,7 @@ func TestVMAudioWebSocketPingWhileSilent(t *testing.T) {
 	}
 }
 
-// The server counts an open sound websocket, to close it and wait for it at shutdown.
+// lifecycle tracks an open sound websocket, so shutdown can close it and wait for it.
 func TestVMAudioWebSocketIsTracked(t *testing.T) {
 	lifecycle.Start()
 	t.Cleanup(lifecycle.Start)
@@ -320,7 +319,7 @@ func TestVMAudioWebSocketIsTracked(t *testing.T) {
 	polltest.Until(t, "the closed sound websocket is not tracked", func() bool { return open() == 0 })
 }
 
-// The end of the VM's VNC server closes the websocket.
+// The websocket closes when the VM's VNC server goes away.
 func TestVMAudioWebSocketVMEnds(t *testing.T) {
 	vm := useSoundVM(t)
 	ws := dialVMAudio(t, testVNCAttaches(new(atomic.Int64)), time.Hour, "alice", "vm1")
@@ -335,7 +334,7 @@ func TestVMAudioWebSocketVMEnds(t *testing.T) {
 	}
 }
 
-// A browser that closes the websocket of a silent VM ends the capture after the grace.
+// When the browser closes the websocket of a silent VM, the capture ends after the grace.
 func TestVMAudioWebSocketClosedByBrowser(t *testing.T) {
 	vm := useSoundVM(t)
 	ws := dialVMAudio(t, testVNCAttaches(new(atomic.Int64)), time.Hour, "alice", "vm1")
@@ -351,9 +350,9 @@ func TestVMAudioWebSocketClosedByBrowser(t *testing.T) {
 	client.WaitClosed(t)
 }
 
-// The sound websocket is refused, before it opens, for a VM with no sound device, a VM that may have one because
-// minimega did not say, a VM whose endpoint minimega cannot give, and while the server stops. It answers nothing to a
-// client that has left.
+// The request is refused before the websocket opens when the VM has no sound device, when minimega did not say
+// whether it has one, when minimega has no VNC endpoint for it, and while the server shuts down. A client that
+// already left gets no response.
 func TestVMAudioWebSocketRefusals(t *testing.T) {
 	var (
 		role  = testRole("vms/vnc", "get", "test-experiment/test-vm")
@@ -453,8 +452,8 @@ func TestVMAudioWebSocketRefusals(t *testing.T) {
 	})
 }
 
-// A user's failed sound attaches to one VM with one error are audited once a minute, and a VNC endpoint that minimega
-// cannot give is then logged as an error; the rest are logged at debug level. Another error has its own record.
+// One user's failed sound attaches to one VM with the same error are audited once a minute. A failed endpoint lookup
+// is logged as an error only when it is audited, and at debug level otherwise. A different error gets its own record.
 func TestVMAudioWebSocketFailureRateLimited(t *testing.T) {
 	const (
 		noVM     = "vm not found"
@@ -477,11 +476,11 @@ func TestVMAudioWebSocketFailureRateLimited(t *testing.T) {
 
 	steps := []struct {
 		advance time.Duration
-		vncErr  error // of minimega, or nil for a VM with no sound device
+		vncErr  error // from minimega, or nil for a VM with no sound device
 		err     string
 		status  int
 		want    int      // the failure records with err so far
-		levels  []string // of the log records of the endpoint
+		levels  []string // of the endpoint lookup's log records
 	}{
 		{vncErr: errors.New(noVM), err: noVM, status: http.StatusBadRequest, want: 1, levels: []string{"ERROR"}},
 		{vncErr: errors.New(noVM), err: noVM, status: http.StatusBadRequest, want: 1, levels: []string{"DEBUG"}},
@@ -518,7 +517,7 @@ func TestVMAudioWebSocketFailureRateLimited(t *testing.T) {
 	}
 }
 
-// A sound websocket refused for want of vms/vnc is audited, and does not connect to the VM.
+// A request without vms/vnc for the VM is audited as denied, and never connects to it.
 func TestVMAudioWebSocketDenialIsAudited(t *testing.T) {
 	vm := useSoundVM(t)
 	server := serveAs(t, "alice", testRole("vms/vnc", "get", "test-experiment/other-vm")).URL
@@ -537,8 +536,8 @@ func TestVMAudioWebSocketDenialIsAudited(t *testing.T) {
 	}
 }
 
-// A user's sound attaches to one VM are audited once each 5 minutes, because the UI connects again after a failure;
-// another user or VM has its own record, and the first attach after the window counts those skipped.
+// One user's sound attaches to one VM are audited once every 5 minutes, because the UI reconnects after a failure.
+// Another user or VM gets its own record, and the first attach after the window reports how many were skipped.
 func TestVMAudioWebSocketAttachAuditedOnceAWindow(t *testing.T) {
 	useSoundVM(t)
 
@@ -573,7 +572,7 @@ func TestVMAudioWebSocketAttachAuditedOnceAWindow(t *testing.T) {
 		}
 	}
 
-	// the attach after the window counts the 2 skipped
+	// the attach after the window reports the 2 skipped
 	wantAudit(t, events(), "audio-attach", "success", map[string]any{
 		"user.name": "alice", "phenix.vm.name": "vm1", "phenix.suppressed": 2,
 	})

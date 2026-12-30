@@ -414,8 +414,7 @@ const (
 )
 
 // Codes of the preflight checks a draft can be put through before an
-// experiment is started from it: host capacity, networks, disk images and
-// scenario apps.
+// experiment is started from it.
 const (
 	CodePreflightCapacityCPU       Code = "preflight.capacity.cpu"
 	CodePreflightCapacityMemory    Code = "preflight.capacity.memory"
@@ -431,10 +430,7 @@ const (
 	CodePreflightUnavailable       Code = "preflight.unavailable"
 )
 
-// Codes of the answers about a draft that a client tells apart: a version
-// of it that is no longer current, a change made while the request was
-// handled, a version that cannot be deleted, and a new draft past the most
-// the server holds.
+// Codes of the answers about a draft that a client tells apart.
 const (
 	CodeDraftStale           Code = "draft.stale"
 	CodeDraftConflict        Code = "draft.conflict"
