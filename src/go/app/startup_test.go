@@ -169,6 +169,7 @@ func TestStartupInjects(t *testing.T) {
 		"default apps off": {modify: func(n *v1.Node) { n.AnnotationsF = map[string]any{defaultAppsAnnotation: false} }},
 		"startup via cc":   {modify: func(n *v1.Node) { n.AnnotationsF = map[string]any{startupViaCCAnnotation: true} }},
 		"other os":         {modify: func(n *v1.Node) { n.HardwareF.OSTypeF = "plan9" }},
+		"read-only drive":  {modify: func(n *v1.Node) { n.HardwareF.DrivesF[0].ReadOnlyF = true }},
 	}
 
 	for name, tc := range tests {
@@ -182,6 +183,46 @@ func TestStartupInjects(t *testing.T) {
 				t.Errorf("StartupInjects() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// A firecracker node whose first drive is read only takes no injections, so PreStart sends its startup scripts through
+// C2, and removes the injections that an earlier start added.
+func TestStartupPreStartReadOnlyFirstDrive(t *testing.T) {
+	node := newStartupTestNode(t, "fc1", osLinux, true, 1)
+	node.GeneralF.VMTypeF = "firecracker"
+	node.HardwareF.KernelF = node.HardwareF.DrivesF[0].ImageF
+	node.HardwareF.DrivesF[0].InjectPartitionF = nil
+	node.HardwareF.DrivesF[0].ReadOnlyF = true
+
+	if !StartupUsesC2(node) {
+		t.Error("StartupUsesC2() = false, want true for a read-only first drive")
+	}
+
+	if StartupInjects(node) {
+		t.Error("StartupInjects() = true, want false for a read-only first drive")
+	}
+
+	exp, mmDir := newStartupTestExperiment(t, node, nil)
+	node.InjectionsF = []*v1.Injection{{SrcF: "old-hostname", DstF: linuxHostnameInjectDst}}
+
+	runStartupPreStart(t, exp, mmDir)
+
+	if diff := cmp.Diff([]*v1.Injection{}, node.InjectionsF, cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("injections after PreStart mismatch (-want +got):\n%s", diff)
+	}
+
+	want := []string{
+		"send exp1/fc1-hostname.sh", "exec bash /tmp/miniccc/files/exp1/fc1-hostname.sh",
+		"send exp1/fc1-timezone.sh", "exec bash /tmp/miniccc/files/exp1/fc1-timezone.sh",
+		"send exp1/fc1-interfaces.sh", "exec bash /tmp/miniccc/files/exp1/fc1-interfaces.sh",
+	}
+	if diff := cmp.Diff(want, node.CommandsF); diff != "" {
+		t.Errorf("commands after PreStart mismatch (-want +got):\n%s", diff)
+	}
+
+	if err := exp.Spec.Init(); err != nil {
+		t.Errorf("Init() of the spec after PreStart error = %v, want none", err)
 	}
 }
 

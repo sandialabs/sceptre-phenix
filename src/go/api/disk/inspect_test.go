@@ -20,6 +20,7 @@ import (
 	"phenix/api/disk/disktest"
 	"phenix/store"
 	"phenix/store/storetest"
+	v1 "phenix/types/version/v1"
 	"phenix/util/diskchain"
 	dct "phenix/util/diskchain/diskchaintest"
 	"phenix/util/partition"
@@ -340,7 +341,12 @@ func TestVMUses(t *testing.T) {
 	// a drive with no image, and a node without hardware, name no image
 	third := testExperiment(t, "exp3", "", "", "kali.qc2.bak")
 	third.Spec.Topology().AddNode("VirtualMachine", "bare")
-	storeExperiments(t, first, second, third)
+	// phenix injects nothing into a read-only drive
+	fourth := testExperiment(t, "exp4", "", "kali.qc2")
+	shared, _ := fourth.Spec.Topology().Nodes()[0].(*v1.Node)
+	shared.GeneralF.VMTypeF, shared.HardwareF.KernelF, shared.HardwareF.DrivesF[0].ReadOnlyF = "firecracker", "vmlinux", true
+
+	storeExperiments(t, first, second, third, fourth)
 
 	got, err := VMUses(dir + "/kali.qc2")
 	if err != nil {
@@ -350,6 +356,7 @@ func TestVMUses(t *testing.T) {
 	want := []VMUse{
 		{Experiment: "exp1", Running: true, VM: "host", Drive: 0, InjectPartition: 1},
 		{Experiment: "exp2", Running: false, VM: "host", Drive: 1, InjectPartition: 0},
+		{Experiment: "exp4", Running: false, VM: "host", Drive: 0, InjectPartition: 0},
 	}
 
 	if diff := cmp.Diff(want, got, cmpopts.SortSlices(func(a, b VMUse) bool { return a.Experiment < b.Experiment })); diff != "" {

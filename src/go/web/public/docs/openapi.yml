@@ -1587,7 +1587,8 @@ paths:
             to 4094, the VLAN range is not lowest first, or `dryRun` comes
             with `honorRunPeriodically: true`. Or the start failed. For a
             missing disk image or CD-ROM image, a
-            broken backing chain, or an image that qemu cannot open, the code
+            broken backing chain, an image that qemu cannot open, or a missing
+            kernel or initrd of a Firecracker VM, the code
             is `broken_disks`. Then
             `details.disks`
             lists each one, and the experiment stays stopped. For a pinned
@@ -6089,7 +6090,9 @@ paths:
             Also a tag key or value with a double quote, a backslash, `$`, or a
             control character other than a newline or tab. Also a tag key or
             value with the `file:`, `http:`, `https:` or `tar:` scheme. Also a
-            VLAN with any of those, white space, `'` or `#`.
+            VLAN with any of those, white space, `'` or `#`. Also a setting that
+            topology validation refuses for a Firecracker VM, such as
+            `snapshot: false` with a qcow2 disk.
           content:
             application/json:
               schema:
@@ -6347,9 +6350,10 @@ paths:
                   type: string
                   description: >-
                     the minimega disk spec of the new first disk,
-                    `<path>[,<interface>][,<cache mode>]`. The path is the
+                    `<path>[,<interface>][,<cache mode>][,ro]`. The path is the
                     image to boot from, relative to the minimega files
-                    directory or absolute. A field that is not set keeps the
+                    directory or absolute. `ro` makes the disk of a Firecracker
+                    VM read-only. A field that is not set keeps the
                     value of the current first disk. Empty keeps the VM's disk.
                 injects:
                   title: Injects
@@ -6370,9 +6374,10 @@ paths:
                 $ref: "#/components/schemas/VM"
         "400":
           description: >-
-            an invalid request body, a disk spec minimega does not parse, or
-            a disk path minimega cannot use (white space, quotes, a backslash,
-            `#`, `$`, `,`, glob characters or a control character)
+            an invalid request body, a disk spec minimega does not parse, a
+            disk path minimega cannot use (white space, quotes, a backslash,
+            `#`, `$`, `,`, glob characters or a control character), or a disk
+            spec with `ro` for a VM that is not a Firecracker VM
           content:
             application/json:
               schema:
@@ -7209,9 +7214,10 @@ paths:
           description: the disc was changed
         "400":
           description: >-
-            no image path, or an image path minimega cannot use (white space,
+            no image path, an image path minimega cannot use (white space,
             quotes, a backslash, `#`, `$`, `,`, glob characters or a control
-            character)
+            character), or the VM is a Firecracker VM, which has no CD-ROM
+            drive
           content:
             application/json:
               schema:
@@ -7257,6 +7263,12 @@ paths:
       responses:
         "204":
           description: the disc was ejected
+        "400":
+          description: the VM is a Firecracker VM, which has no CD-ROM drive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: forbidden
           content:
@@ -7291,8 +7303,8 @@ paths:
       description: >-
         Writes the running VM's disk as it is now, its snapshot's changes
         included, to a new image backed by nothing else. Only the VM's first
-        disk is written. It pauses the VM while it writes, and answers once
-        the image is written.
+        disk is written. It pauses the VM while it writes, unless the VM is a
+        Firecracker VM, and answers once the image is written.
         Progress is published on the `/ws` websocket as
         `experiment/vm/commit` messages (`committing`, `progress` with a
         `percent`, then `commit` with this response, or
@@ -8344,6 +8356,8 @@ paths:
       description: >-
         Deletes the memory state (`.state`) and the disk (`.hdd`) of the
         snapshot from the experiment's files directory on every cluster node.
+        For a Firecracker VM, it also deletes the guest memory (`.mem`), the
+        sidecar (`.json`), and the scratch drive (`.scratch`).
         The experiment does not have to run. Refuses a snapshot whose disk a
         running VM uses, as it does after a restore. Needs the
         `vms/snapshots` `delete` permission.
@@ -8753,11 +8767,13 @@ paths:
       description: >-
         Lists the disk images in the minimega files directory and its folders,
         at most 16 levels deep: the files with a known extension (`.qcow2`,
-        `.qc2`, `.qcow`, `_rootfs.tgz`, `.hdd` or `.iso`). It also lists the
+        `.qc2`, `.qcow`, `_rootfs.tgz`, `.hdd`, `.iso`, `.raw`, `.img`, `.ext4`
+        or `.squashfs`). It also lists the
         images that experiment topologies use, wherever they are, and the
         images that back them. Each image is listed once, by its full path.
         The search skips hidden names (starting with `.`), `lost+found`, the
-        experiment folders `<experiment>/files`, `<experiment>/tmp` and
+        experiment folders `<experiment>/files`, `<experiment>/tmp`,
+        `<experiment>/inject` and
         `<experiment>/miniccc_responses`, the top-level `saved` and
         `transfer_*` folders, and symlinked folders. An image that qemu-img
         cannot open because qemu refuses its qcow2 version or feature bits is
@@ -9262,7 +9278,9 @@ paths:
             format of `disk`, so the extension of `disk` decides the name. For
             `.qcow2` or `.qc2`, the name can end in `.qcow2` or `.qc2`. For
             `.qcow`, it can also end in `.qcow`. For `.iso`, `.hdd` or
-            `_rootfs.tgz`, it must end in that extension. The server adds
+            `_rootfs.tgz`, it must end in that extension. For `.raw`, `.img`,
+            `.ext4` or `.squashfs`, it can end in any of these four, and for
+            `.img` also in `.qcow2` or `.qc2`. The server adds
             `.qcow2`, `.qcow` or the extension of `disk` to a name that has no
             known image extension. A name with a different known image
             extension, such as `bar.qcow2` for `foo.iso`, gets `400`. When
@@ -23194,7 +23212,8 @@ components:
             again later) and `internal` (any other server error). `broken_disks`
             (400) refuses a start because a VM's disk image or CD-ROM image is
             missing, has a broken backing chain, or qemu cannot open an image of
-            the chain (see `details.disks`). `disk_in_use` (409) refuses to
+            the chain, or because a Firecracker VM's kernel or initrd is missing
+            (see `details.disks`). `disk_in_use` (409) refuses to
             delete a disk image that other images or experiments use (see
             `details.images` and `details.experiments`). `vlan_in_use` (400)
             is a start that failed because minimega gives a VLAN ID that the
@@ -23294,7 +23313,8 @@ components:
               title: "Disks"
               description: >-
                 for the code `broken_disks`, each disk image or CD-ROM image of
-                a VM that qemu cannot open, sorted by VM and drive
+                a VM that qemu cannot open, and each missing kernel or initrd of
+                a Firecracker VM, sorted by VM and drive
               type: array
               items:
                 $ref: "#/components/schemas/BrokenDisk"
@@ -23398,7 +23418,8 @@ components:
       title: "Broken Disk"
       description: >-
         A disk image or CD-ROM image of a VM that is missing, whose backing
-        chain is broken, or that qemu cannot open.
+        chain is broken, or that qemu cannot open, or a missing kernel or
+        initrd of a Firecracker VM.
       type: object
       properties:
         vm:
@@ -23408,11 +23429,16 @@ components:
           example: host-01
         drive:
           title: "Drive"
-          description: "`disk` for an entry of hardware.drives, `cdrom` for the VM's CD-ROM (advanced.cdrom)"
+          description: >-
+            `disk` for an entry of hardware.drives, `cdrom` for the VM's CD-ROM
+            (advanced.cdrom), and `kernel` or `initrd` for the file of
+            hardware.kernel or hardware.initrd
           type: string
           enum:
             - disk
             - cdrom
+            - kernel
+            - initrd
           example: disk
         image:
           title: "Image"

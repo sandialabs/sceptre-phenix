@@ -703,7 +703,8 @@ func TestDoctorLeftoversHint(t *testing.T) {
 }
 
 // The stored experiments keep the VMs phenix launches, with their drive images, snapshot setting and why phenix needs
-// miniccc in them, and the partition that gets injects, deletions or startup scripts. They leave out external and
+// miniccc in them, and the partition that gets injects, deletions or startup scripts, which is none on a read-only
+// first drive. They leave out external and
 // do-not-boot nodes, and keep the VLAN range, the pinned VLANs, the VLAN count and the schedules. An experiment that
 // does not decode keeps its name.
 func TestDoctorDecodeExperiment(t *testing.T) {
@@ -746,6 +747,13 @@ func TestDoctorDecodeExperiment(t *testing.T) {
 			DeletionsF: []*v1.Deletion{{PathF: "/old.txt"}},
 		},
 		{GeneralF: &v1.General{HostnameF: "i", SnapshotF: &yes}, HardwareF: &v1.Hardware{DrivesF: []*v1.Drive{{ImageF: "i.qc2"}}}},
+		{
+			GeneralF: &v1.General{HostnameF: "j", VMTypeF: "firecracker", SnapshotF: &yes},
+			HardwareF: &v1.Hardware{
+				OSTypeF: "linux", DrivesF: []*v1.Drive{{ImageF: "root.squashfs", ReadOnlyF: true}, {ImageF: "data.raw"}},
+			},
+			InjectionsF: []*v1.Injection{{SrcF: "/injects/j.txt", DstF: "/j.txt"}},
+		},
 	}})
 	exp.Spec.SetScenario(&v2.ScenarioSpec{AppsF: []*v2.ScenarioApp{
 		{NameF: "soh", MetadataF: map[string]any{"skipHosts": []any{"a", "skip.qc2"}}},
@@ -790,10 +798,14 @@ func TestDoctorDecodeExperiment(t *testing.T) {
 				injectPartition: 1, injectImage: "h.qc2",
 			},
 			{name: "i", snapshot: true, images: []string{"i.qc2"}, cc: "the soh app checks it through miniccc"},
+			{
+				name: "j", snapshot: true, images: []string{"data.raw"}, readOnly: []string{"root.squashfs"},
+				cc: "the startup app sends its scripts through miniccc",
+			},
 		},
 		vlans:      doctorVLANs{min: 200, max: 300, pinned: map[string]int{"MGMT": 250}, count: 3},
 		schedules:  map[string]string{"a": "node1"},
-		nodes:      []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"},
+		nodes:      []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"},
 		apps:       []string{"soh", "ntp", "scorch"},
 		components: []string{"pause", "custom"},
 		appHosts:   [][2]string{{"ntp", "a"}, {"ntp", "gone"}},

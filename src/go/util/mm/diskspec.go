@@ -12,6 +12,11 @@ import (
 // parse.
 var ErrMalformedDiskSpec = errors.New("malformed diskspec")
 
+// ErrReadOnlyDiskSpec is the error of RedeployVM for a new disk spec that ends
+// with ro, for a VM that is not a firecracker VM. It wraps
+// ErrMalformedDiskSpec.
+var ErrReadOnlyDiskSpec = fmt.Errorf("%w: only firecracker VMs support ro", ErrMalformedDiskSpec)
+
 // diskSpec is one minimega disk spec: <path>[,<interface>][,<cache>][,ro]. The
 // interface and the cache mode are empty when the spec does not set them, and
 // ro is set when the spec ends with minimega's read-only option.

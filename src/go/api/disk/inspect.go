@@ -451,7 +451,7 @@ func VMUses(path string) ([]VMUse, error) {
 					Drive:           i,
 					InjectPartition: 0,
 				}
-				if i == 0 && drive.InjectPartition() != nil {
+				if i == 0 && drive.InjectPartition() != nil && !drive.ReadOnly() {
 					use.InjectPartition = *drive.InjectPartition()
 				}
 

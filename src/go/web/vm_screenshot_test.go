@@ -3,16 +3,21 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 
+	"phenix/api/vm"
 	"phenix/util/common"
 	"phenix/util/mm"
+	"phenix/util/plog"
 )
 
 // savedScreenshotPath is the path that POST .../screenshots saves test-vm's screenshot at.
@@ -41,6 +46,34 @@ func saveScreenshot(t *testing.T, role string) (handlerAnswer, string) {
 	}
 
 	return got, body.Path
+}
+
+// A failed screenshot is logged, unless the VM type has no screen.
+//
+//nolint:paralleltest // adds a log handler
+func TestLogScreenshotError(t *testing.T) {
+	var logged []string
+
+	plog.AddHandler(t.Name(), slog.NewTextHandler(writerFunc(func(p []byte) (int, error) {
+		if strings.Contains(string(p), "getting screenshot") {
+			logged = append(logged, string(p))
+		}
+
+		return len(p), nil
+	}), &slog.HandlerOptions{Level: slog.LevelError}))
+	t.Cleanup(func() { plog.RemoveHandler(t.Name()) })
+
+	logScreenshotError(fmt.Errorf("getting screenshot for VM: %w", vm.NotSupportedError("taking a screenshot")))
+
+	if len(logged) != 0 {
+		t.Errorf("logScreenshotError(not supported) logged %q, want nothing", logged)
+	}
+
+	logScreenshotError(errors.New("no answer"))
+
+	if len(logged) != 1 {
+		t.Errorf("logScreenshotError(no answer) logged %d errors, want 1", len(logged))
+	}
 }
 
 // POST /experiments/{exp}/vms/{name}/screenshots saves a full-size PNG of the running VM in the experiment's files,

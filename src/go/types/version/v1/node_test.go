@@ -1,8 +1,10 @@
 package v1
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -722,6 +724,72 @@ func TestNodeValidateFirecracker(t *testing.T) {
 	}
 }
 
+// TestNodeFirecrackerCorpus checks that validation refuses the nodes of the
+// corpus that the capacity preflight check has an issue about, with the reason
+// that the message of the issue ends with.
+func TestNodeFirecrackerCorpus(t *testing.T) {
+	data, err := os.ReadFile("../../builder/testdata/firecracker-corpus.json")
+	if err != nil {
+		t.Fatalf("reading corpus: %v", err)
+	}
+
+	var corpus struct {
+		Spec  json.RawMessage `json:"spec"`
+		Cases []struct {
+			Name     string            `json:"name"`
+			Hardware map[string]any    `json:"hardware"`
+			Advanced map[string]string `json:"advanced"`
+			Pad      int               `json:"pad"`
+			Issues   []struct {
+				Message string `json:"message"`
+			} `json:"issues"`
+		} `json:"cases"`
+	}
+
+	if err := json.Unmarshal(data, &corpus); err != nil {
+		t.Fatalf("decoding corpus: %v", err)
+	}
+
+	for _, tt := range corpus.Cases {
+		t.Run(tt.Name, func(t *testing.T) {
+			hardware, err := json.Marshal(tt.Hardware)
+			if err != nil {
+				t.Fatalf("encoding hardware: %v", err)
+			}
+
+			var node Node
+
+			if err := errors.Join(json.Unmarshal(corpus.Spec, &node), json.Unmarshal(hardware, node.HardwareF)); err != nil {
+				t.Fatalf("decoding node: %v", err)
+			}
+
+			node.AdvancedF = tt.Advanced
+			node.HardwareF.KernelArgsF += strings.Repeat("a", tt.Pad)
+
+			err = node.validate()
+
+			if len(tt.Issues) == 0 {
+				if err != nil {
+					t.Errorf("validate() = %v, want nil", err)
+				}
+
+				return
+			}
+
+			if !errors.Is(err, ErrFirecrackerNode) {
+				t.Fatalf("validate() = %v, want an error wrapping ErrFirecrackerNode", err)
+			}
+
+			_, reason, _ := strings.Cut(tt.Issues[0].Message, "minimega refuses ")
+			_, reason, _ = strings.Cut(reason, ": ")
+
+			if !strings.HasSuffix(err.Error(), ": "+reason) {
+				t.Errorf("validate() = %q, want it to end with %q", err, reason)
+			}
+		})
+	}
+}
+
 func TestNodeSetDefaultsFirecrackerCPU(t *testing.T) {
 	for vmType, want := range map[string]string{"kvm": "Broadwell", "firecracker": ""} {
 		t.Run(vmType, func(t *testing.T) {
@@ -742,6 +810,7 @@ func TestHardwareFirecrackerAppend(t *testing.T) {
 		" root=/dev/vda ro quiet ": "root=/dev/vda ro quiet",
 		"quiet root=LABEL=rootfs":  "quiet root=LABEL=rootfs",
 		"rootdelay=5":              "rootdelay=5 root=/dev/vda1 rw",
+		"quiet -- single":          "quiet root=/dev/vda1 rw -- single",
 	} {
 		t.Run(args, func(t *testing.T) {
 			if got := (&Hardware{KernelArgsF: args}).FirecrackerAppend(); got != want {

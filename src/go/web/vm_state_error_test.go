@@ -54,6 +54,11 @@ func TestVMStateError(t *testing.T) {
 			name: "an operation the VM's type does not support", err: vm.NotSupportedError("taking a screenshot"),
 			wantStatus: http.StatusBadRequest, wantMessage: "taking a screenshot is not supported for firecracker VMs",
 		},
+		{
+			name: "a read-only disk of a kvm VM", err: fmt.Errorf("redeploying VM: %w", mm.ErrReadOnlyDiskSpec),
+			wantStatus: http.StatusBadRequest, wantMessage: "redeploying VM: malformed diskspec: only firecracker VMs support ro",
+		},
+		{name: "a malformed current disk", err: fmt.Errorf("redeploying VM: %w", mm.ErrMalformedDiskSpec)},
 		{name: "another error", err: errors.New("minimega unreachable")},
 	}
 

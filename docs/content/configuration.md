@@ -322,9 +322,9 @@ boots a kernel file directly, so set these `hardware` fields:
 - `kernel` (required): the path of the guest kernel on the minimega host. A
   relative path is in the phēnix image directory.
 - `initrd` (optional): the path of the guest initrd.
-- `kernel_args` (optional): the kernel command line. When it has no `root=`,
-  phēnix adds `root=/dev/vda1 rw`, or `root=/dev/vda ro` when the first drive
-  is read only.
+- `kernel_args` (optional): the kernel command line. When it has no `root=`
+  before any `--`, phēnix adds `root=/dev/vda1 rw`, or `root=/dev/vda ro` when
+  the first drive is read only.
 - `scratch` (optional): the size of a writable scratch drive, such as `64M`.
   Use a number of bytes with an optional `K`, `M`, `G`, or `T` suffix (powers
   of 1024). The size must be a multiple of 512 bytes. minimega adds the drive
@@ -349,12 +349,21 @@ Topology validation refuses a Firecracker node that:
 
 - has an OS type other than `linux`
 - has no `kernel`
+- has a `kernel` or `initrd` path with white space, a quote, `#`, `$`, or a
+  backslash, or that starts with `file:`, `http:`, `https:`, or `tar:`
+- has a `reboot=` value other than `k` before any `--` in `kernel_args`
+- has a kernel command line of 2048 bytes or more, with the arguments that
+  phēnix, minimega, and Firecracker add
 - has fewer than 1 or more than 32 vCPUs
 - has a qcow2 drive image on a drive that is not read only, and
   `general.snapshot: false`
 - has a `scratch` size that minimega refuses
 - has file injections or deletions and a read-only first drive
 - has a `serial` interface or a `qinq` interface
+- sets `cdrom`, `serial-ports`, `virtio-ports`, or `firecracker-scratch` in
+  `advanced`
+- sets `firecracker-pci` or `firecracker-entropy` in `advanced` to a value
+  other than `true` or `false`
 - needs more than 17 devices
 
 Topology validation also refuses `read_only` and `scratch` on a node that is
@@ -363,14 +372,20 @@ not a Firecracker node.
 Each drive, the scratch drive, each interface, the vsock device, and the
 entropy device is one device. Set `firecracker-entropy: "false"` in `advanced`
 to remove the entropy device. Set `firecracker-pci: "true"` in `advanced` to
-increase the limit to 31.
-The guest kernel must then support PCI.
+increase the limit to 31. The guest kernel must then support PCI.
 
 Firecracker ignores the `cpu` field, the drive `interface` field, and
 `overrides`. phēnix logs a warning for `overrides` and for a drive interface
 other than `virtio`. When `general.snapshot` is `true`, minimega injects the
-node's files into the VM's copy of the disk at launch. When the kernel or initrd
-file is missing, the `startup` app sets `do_not_boot` on the node.
+node's files into the VM's copy of the disk at launch. phēnix first copies the
+files to the `<experiment>/inject` folder of the minimega files directory, where
+each cluster host can get them. minimega does not copy links to another host, so
+phēnix refuses a folder that holds links, unless the VM runs on the head node.
+
+A missing kernel or initrd file refuses the start, as a missing disk image does
+(see [Disk Check Before a Start](experiments.md#disk-check-before-a-start)).
+
+A Firecracker VM has no VNC console, screenshots, or CD-ROM drive.
 
 ##### Shared Root Drive
 
@@ -380,10 +395,9 @@ VMs that use it. minimega does not copy a read-only drive, so
 time. A shared root image is usually a file system without partitions, such as
 a squashfs or ext4 image.
 
-phēnix injects no files into a read-only first drive. Set
-`inject_partition: 0` on that drive, and phēnix sends its startup scripts
-through minimega command and control instead. Set `scratch` to give each VM a
-writable drive of its own.
+phēnix injects no files into a read-only first drive. It sends its startup
+scripts through minimega command and control instead. Set `scratch` to give each
+VM a writable drive of its own.
 
 ```yaml
 general:
@@ -398,7 +412,6 @@ hardware:
   drives:
     - image: busybox-root.squashfs
       read_only: true
-      inject_partition: 0
 ```
 
 phēnix boots this node with `root=/dev/vda ro`, and minimega attaches the

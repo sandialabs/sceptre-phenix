@@ -490,6 +490,15 @@ describe('outcomes', () => {
     ]);
   });
 
+  it('counts files when a missing kernel is among them', () => {
+    const error =
+      'broken VM disk images: VM web: kernel vmlinux: kernel /images/vmlinux is missing';
+    const [item] = outcomeFromJob({
+      items: [{ name: 'web', status: 'failed', error }],
+    });
+    expect(item.error).toBe('minimega cannot open 1 file');
+  });
+
   it("passes a job's items through", () => {
     expect(
       outcomeFromJob({

@@ -56,6 +56,7 @@ type NodeSpec interface { //nolint:interfacebloat // legacy interface
 	Hardware() NodeHardware
 	Network() NodeNetwork
 	Injections() []NodeInjection
+	StagedInjects(expName string) string
 	Deletions() []NodeDeletion
 	Delay() NodeDelay
 	Advanced() map[string]string

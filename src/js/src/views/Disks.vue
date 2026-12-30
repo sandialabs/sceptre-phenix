@@ -431,6 +431,10 @@
     '_rootfs.tgz',
     '.hdd',
     '.iso',
+    '.raw',
+    '.img',
+    '.ext4',
+    '.squashfs',
   ];
 
   // a header refresh asked the server to inspect every image again; the next

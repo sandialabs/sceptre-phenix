@@ -19,6 +19,7 @@ import VmTable from '@/components/experiment/VmTable.vue';
 import VncTiles from '@/components/experiment/VncTiles.vue';
 import { vmActionState } from '@/components/experiment/vmActions.js';
 import { applyVmEvent } from '@/components/experiment/vmRows.js';
+import { consoleAvailable } from '@/vnc/vmScreen.js';
 import { useTable } from '@/utils/useTable.js';
 import VMtilesView from '@/views/experiment/VMtilesView.vue';
 import StateOfHealth from '@/views/StateOfHealth.vue';
@@ -96,6 +97,29 @@ describe('the running experiment', () => {
     expect(row('web').Screenshot.find('a[href]').exists()).toBe(true);
   });
 
+  test('no console opens for a Firecracker VM', () => {
+    expect(consoleAvailable('exp', kvm)).toBe(true);
+    expect(consoleAvailable('exp', firecracker)).toBe(false);
+  });
+
+  test('the Type column shows the VM type', async () => {
+    const wrapper = await mountComponent(VmTable, {
+      route: '/experiment/exp',
+      props: {
+        vms: [kvm, firecracker, vm({ name: 'plc', external: true })],
+        experiment: 'exp',
+        table: useTable().table,
+        columns: { vmType: true },
+      },
+    });
+
+    expect(tableRows(wrapper).map((cells) => textOf(cells.Type))).toEqual([
+      'kvm',
+      'firecracker',
+      'EXTERNAL',
+    ]);
+  });
+
   test('the details card says a Firecracker VM has no console, and its type', async () => {
     const wrapper = await mountComponent(VmDetailsCard, {
       props: {
@@ -125,6 +149,47 @@ describe('StateOfHealth', () => {
 
     expect(axios.get).toHaveBeenCalledWith('experiments/exp/vms/micro');
     expect(page.detailsModal.vmType).toBe('firecracker');
+  });
+
+  // the details dialog of the page after a click on each of these VMs
+  async function openDialog(...names) {
+    const page = await mountComponent(StateOfHealth, { route: '/soh/exp' });
+    for (const label of names) {
+      page.vm.clicked(null, { label, image: 'linux', status: 'running' });
+    }
+    await flushPromises();
+    return page;
+  }
+
+  test('the details dialog says a Firecracker VM has no console', async () => {
+    axios.get.mockImplementation(async (url) => ({
+      data: { vm_type: url.endsWith('/micro') ? 'firecracker' : 'kvm' },
+    }));
+
+    const micro = await openDialog('micro');
+    expect(micro.text()).toContain(NO_CONSOLE);
+    expect(micro.find('a[aria-label^="Open VNC"]').exists()).toBe(false);
+
+    const web = await openDialog('web');
+    expect(web.text()).not.toContain(NO_CONSOLE);
+    expect(web.find('a[aria-label^="Open VNC"]').exists()).toBe(true);
+  });
+
+  test('a late answer about another VM does not change the dialog', async () => {
+    let answerMicro;
+    axios.get.mockImplementation((url) =>
+      url.endsWith('/micro')
+        ? new Promise((resolve) => {
+            answerMicro = () => resolve({ data: { vm_type: 'firecracker' } });
+          })
+        : Promise.resolve({ data: { vm_type: 'kvm' } }),
+    );
+
+    const page = await openDialog('micro', 'web');
+    answerMicro();
+    await flushPromises();
+
+    expect(page.vm.detailsModal.vmType).toBe('kvm');
   });
 
   test('a failed read leaves the VM type unknown', async () => {

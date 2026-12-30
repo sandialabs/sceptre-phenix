@@ -39,6 +39,8 @@ func TestResolve(t *testing.T) {
 		"exp/files/s.hdd":             "",
 		"exp/tmp/snapshot-1.qc2":      "",
 		"exp/miniccc_responses/x.qc2": "",
+		"exp/inject/web1/0/x.img":     "",
+		"inject/a.img":                dir + "/inject/a.img",
 		".hidden/a.qc2":               "",
 		"win/.a.qc2":                  "",
 		"..a.qc2":                     "",
@@ -136,7 +138,7 @@ func TestValidPathsReachMinimegaWhole(t *testing.T) {
 // genPathsRel draws a relative path of segments the disk listing treats specially.
 func genPathsRel() *rapid.Generator[string] {
 	segment := rapid.SampledFrom([]string{
-		"a", "win", "x.qc2", "files", "tmp", "miniccc_responses", "saved", "transfer_1", "lost+found",
+		"a", "win", "x.qc2", "files", "tmp", "inject", "miniccc_responses", "saved", "transfer_1", "lost+found",
 		".hidden", "..a", "..", ".", "",
 	})
 
@@ -221,7 +223,7 @@ func TestValidPathsReachMinimegaWholeProperties(t *testing.T) {
 }
 
 // skipped leaves out hidden names and lost+found at any depth, minimega's saved and transfer folders at the top, and
-// an experiment's files, tmp and miniccc_responses folders one level down.
+// an experiment's files, tmp, inject and miniccc_responses folders one level down.
 func TestSkipped(t *testing.T) {
 	t.Parallel()
 
@@ -239,6 +241,8 @@ func TestSkipped(t *testing.T) {
 		"exp/files":               true,
 		"exp/tmp/a.qc2":           true,
 		"exp/miniccc_responses":   true,
+		"exp/inject/web1/0/a.img": true,
+		"inject/a.img":            false,
 		"files/a.qc2":             false,
 		"a/b/files":               false,
 		"exp/filesystem/a.qc2":    false,

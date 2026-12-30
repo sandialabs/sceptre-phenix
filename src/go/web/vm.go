@@ -217,11 +217,11 @@ func vmTarget(expName, name string, running bool) (*types.Experiment, error) {
 
 // vmStateError is the error that a handler answers for err, from an action on the VM name of the experiment expName,
 // when err is about the state or type of the VM: 404 for a VM or snapshot that does not exist, 409 for a VM that does
-// not run, whose snapshot flag is not set, or whose disks a snapshot cannot hold, and 400 for an operation that the
-// VM's type does not support. It returns nil for other errors.
+// not run, whose snapshot flag is not set, or whose disks a snapshot cannot hold, and 400 for an operation or a disk
+// spec that the VM's type does not support. It returns nil for other errors.
 func vmStateError(expName, name string, err error) *weberror.WebError {
 	switch {
-	case errors.Is(err, vm.ErrNotSupported):
+	case errors.Is(err, vm.ErrNotSupported), errors.Is(err, mm.ErrReadOnlyDiskSpec):
 		return weberror.New(http.StatusBadRequest, err.Error())
 	case errors.Is(err, vm.ErrSnapshotNotFound):
 		return weberror.New(http.StatusNotFound, fmt.Sprintf("snapshot not found for VM %s in experiment %s", name, expName))
@@ -355,7 +355,8 @@ func UpdateVM(w http.ResponseWriter, r *http.Request) error {
 		audit.Failure(r, audit.VMUpdate, "updating vm failed", updated, err)
 
 		switch {
-		case errors.Is(err, vm.ErrInvalidAnnotations), errors.Is(err, vm.ErrInvalidDisk), errors.Is(err, mm.ErrUnsafeArg):
+		case errors.Is(err, vm.ErrInvalidAnnotations), errors.Is(err, vm.ErrInvalidDisk),
+			errors.Is(err, vm.ErrInvalidSettings), errors.Is(err, mm.ErrUnsafeArg):
 			return weberror.New(http.StatusBadRequest, err.Error())
 		case errors.Is(err, vm.ErrRunningUpdate):
 			return weberror.New(http.StatusConflict, vm.ErrRunningUpdate.Error())

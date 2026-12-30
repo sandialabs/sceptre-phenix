@@ -3,6 +3,7 @@ package vm
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -11,20 +12,36 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/go-multierror"
+
 	"phenix/api/experiment"
+	"phenix/types"
 	ifaces "phenix/types/interfaces"
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/file"
 	"phenix/util/firecracker"
 	"phenix/util/mm"
 	"phenix/util/mm/mmcli"
+	"phenix/util/plog"
 )
 
-// ErrNotSupported is wrapped by the error of a VM operation that does not apply
-// to the VM's type.
-var ErrNotSupported = errors.New("not supported")
+var (
+	// ErrNotSupported is wrapped by the error of a VM operation that does not
+	// apply to the VM's type.
+	ErrNotSupported = errors.New("not supported")
+
+	// ErrInvalidSettings wraps why Update rejected the new settings of a
+	// firecracker VM.
+	ErrInvalidSettings = errors.New("invalid VM settings")
+)
 
 const (
+	// snapshotMemoryExt and snapshotScratchExt are the extensions of the guest
+	// memory and the scratch drive in the snapshot of a firecracker VM.
+	snapshotMemoryExt  = "mem"
+	snapshotScratchExt = "scratch"
+
 	// snapshotSidecarExt is the extension of the file that vm save writes next
 	// to the snapshot of a firecracker VM. A snapshot without it is a KVM
 	// snapshot.
@@ -74,6 +91,42 @@ func refuseFirecracker(expName, vmName, op string) error {
 	}
 
 	return nil
+}
+
+// validateFirecrackerNode returns an error wrapping ErrInvalidSettings when
+// topology validation refuses node, a firecracker VM of an experiment with the
+// default bridge. It checks no node of another type.
+func validateFirecrackerNode(node ifaces.NodeSpec, bridge string) error {
+	spec, ok := node.(*v1.Node)
+	if !ok || NodeVMType(node) != firecracker.VMType {
+		return nil
+	}
+
+	topology := v1.TopologySpec{NodesF: []*v1.Node{spec}} //nolint:exhaustruct // partial initialization
+
+	err := topology.Init(bridge)
+	if err == nil {
+		return nil
+	}
+
+	// the text of a list of one error has line breaks
+	var list *multierror.Error
+	if errors.As(err, &list) && len(list.Errors) == 1 {
+		err = list.Errors[0]
+	}
+
+	return fmt.Errorf("%w: %w", ErrInvalidSettings, err)
+}
+
+// hasScratchDrive reports whether the topology of exp gives the VM vmName a
+// scratch drive. minimega's vm info does not show one.
+func hasScratchDrive(exp *types.Experiment, vmName string) (bool, error) {
+	size, err := firecracker.ParseSize(exp.Spec.Topology().FindNodeByName(vmName).Hardware().Scratch())
+	if err != nil {
+		return false, fmt.Errorf("getting scratch drive of VM %s: %w", vmName, err)
+	}
+
+	return size > 0, nil
 }
 
 // waitForState polls the state of a VM once a second until it is state, and
@@ -152,15 +205,12 @@ func restartFirecracker(ctx context.Context, expName, vmName string) error {
 }
 
 // resetFirecrackerDisk makes the disk of a firecracker VM again from its image
-// with minimega's vm reset-disk, which needs the VM in QUIT. status is the VM's
-// vm info row.
+// with minimega's vm reset-disk, which needs the VM in QUIT or ERROR. minimega
+// refuses to kill a VM in ERROR. status is the VM's vm info row, after the
+// checks of CheckResetDiskState.
 func resetFirecrackerDisk(expName, vmName string, status map[string]string) error {
-	if err := checkSnapshotFlag(vmName, status); err != nil {
-		return err
-	}
-
-	if status["state"] != vmStateQuit {
-		if status["state"] == vmStateRunning {
+	if state := status["state"]; state != vmStateQuit && state != vmStateError {
+		if state == vmStateRunning || state == vmStatePaused {
 			err := StopCaptures(context.Background(), expName, vmName)
 			if err != nil && !errors.Is(err, ErrNoCaptures) {
 				return fmt.Errorf("stopping captures for VM %s in experiment %s: %w", vmName, expName, err)
@@ -195,9 +245,10 @@ func resetFirecrackerDisk(expName, vmName string, status map[string]string) erro
 
 // exportFirecrackerDisk writes the disk of a firecracker VM to out as a qcow2
 // image with minimega's vm export-disk, then makes the image available on
-// every cluster node. The VM keeps its state. It returns out relative to the
-// phenix images directory. Unsent minimega commands give up once ctx is done,
-// until the export starts; after that it ignores ctx.
+// every cluster node. It replaces an image out that exists, as a commit of a KVM
+// VM does. The VM keeps its state. It returns out relative to the phenix images
+// directory. Unsent minimega commands give up once ctx is done, until the export
+// starts; after that it ignores ctx.
 func exportFirecrackerDisk(ctx context.Context, expName, vmName, out string, cb func(float64)) (string, error) {
 	cmd := mmcli.NewNamespacedCommand(expName)
 	cmd.Command = vmInfoCmd
@@ -213,30 +264,23 @@ func exportFirecrackerDisk(ctx context.Context, expName, vmName, out string, cb 
 		return "", &mm.VMNotFoundError{Err: errors.New("vm not found")}
 	}
 
-	cmd = mmcli.NewNamespacedCommand(expName)
-	cmd.Command = fmt.Sprintf("vm export-disk %s %s qcow2", vmName, out)
-
-	if err := mmcli.ErrorResponse(mmcli.RunContext(ctx, cmd)); err != nil {
-		return "", fmt.Errorf("starting disk export for VM %s: %w", vmName, err)
-	}
-
-	err := waitForTask(expName, vmName, "vm export-disk", func(done float64) {
-		if cb != nil {
-			cb(done / percent)
-		}
-	})
-	if err != nil {
-		return "", fmt.Errorf("exporting disk for VM %s: %w", vmName, err)
-	}
-
 	rel, _ := filepath.Rel(common.PhenixBase+"/images/", out)
 
-	if !mm.IsHeadnode(status[0]["host"]) {
-		headnode, _ := os.Hostname()
+	exists, err := file.AnyFileExists([]string{rel})
+	if err != nil {
+		return "", fmt.Errorf("checking for image %s: %w", rel, err)
+	}
 
-		if err := file.CopyFile(rel, headnode, nil); err != nil {
-			return "", fmt.Errorf("pulling exported disk to headnode: %w", err)
-		}
+	export := diskExport{exp: expName, vm: vmName, host: status[0]["host"], cb: cb}
+
+	if exists {
+		err = export.replace(ctx, rel)
+	} else {
+		err = export.toHeadnode(ctx, rel)
+	}
+
+	if err != nil {
+		return "", err
 	}
 
 	if err := file.SyncFile(rel); err != nil {
@@ -244,6 +288,97 @@ func exportFirecrackerDisk(ctx context.Context, expName, vmName, out string, cb 
 	}
 
 	return rel, nil
+}
+
+// diskExport is an export of the disk of the firecracker VM vm, which runs on
+// host. It reports its progress to cb, if set.
+type diskExport struct {
+	exp, vm, host string
+	cb            func(float64)
+}
+
+// toHeadnode exports the disk to the new image rel, a path relative to the
+// phenix images directory, on the VM's node and on the headnode. ctx is checked
+// until the export starts.
+func (e diskExport) toHeadnode(ctx context.Context, rel string) error {
+	cmd := mmcli.NewNamespacedCommand(e.exp)
+	cmd.Command = fmt.Sprintf("vm export-disk %s %s/images/%s qcow2", e.vm, common.PhenixBase, rel)
+
+	if err := mmcli.ErrorResponse(mmcli.RunContext(ctx, cmd)); err != nil {
+		return fmt.Errorf("starting disk export for VM %s: %w", e.vm, err)
+	}
+
+	err := waitForTask(e.exp, e.vm, "vm export-disk", func(done float64) {
+		if e.cb != nil {
+			e.cb(done / percent)
+		}
+	})
+	if err != nil {
+		return fmt.Errorf("exporting disk for VM %s: %w", e.vm, err)
+	}
+
+	if mm.IsHeadnode(e.host) {
+		return nil
+	}
+
+	headnode, _ := os.Hostname()
+
+	if err := file.CopyFile(rel, headnode, nil); err != nil {
+		return fmt.Errorf("pulling exported disk to headnode: %w", err)
+	}
+
+	return nil
+}
+
+// replace is toHeadnode for an image rel that a cluster node has already.
+// minimega does not export to a file that exists, and its file get keeps one,
+// so replace exports to a temporary file, removes the old image from the other
+// nodes, and moves the temporary file to rel on the headnode. A failed export
+// keeps the old image. A later failure keeps the temporary file, as the old
+// image can be gone, and names it in the error.
+func (e diskExport) replace(ctx context.Context, rel string) error {
+	var (
+		tmp    = rel + ".tmp-" + rand.Text()
+		images = common.PhenixBase + "/images/"
+	)
+
+	if err := e.toHeadnode(ctx, tmp); err != nil {
+		e.remove(images + tmp)
+
+		return err
+	}
+
+	// before the move, as the nodes can share the images directory
+	cmd := mmcli.NewCommand()
+	cmd.Command = "mesh send all shell rm -f " + images + rel
+
+	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
+		return fmt.Errorf("removing the old image %s from cluster nodes (the new image is %s): %w", rel, images+tmp, err)
+	}
+
+	// -T fails when rel is a folder, in place of moving the image into it
+	if err := mm.MeshShell("", fmt.Sprintf("mv -T %s %s", images+tmp, images+rel)); err != nil {
+		return fmt.Errorf("replacing image %s (the new image is %s): %w", rel, images+tmp, err)
+	}
+
+	e.remove(images + tmp)
+
+	return nil
+}
+
+// remove removes the temporary file path from the headnode and the VM's node.
+// It logs a file it cannot remove.
+func (e diskExport) remove(path string) {
+	hosts := []string{""}
+	if !mm.IsHeadnode(e.host) {
+		hosts = append(hosts, e.host)
+	}
+
+	for _, host := range hosts {
+		if err := mm.MeshShell(host, "rm -f "+path); err != nil {
+			plog.Warn(plog.TypeSystem, "removing exported disk", "exp", e.exp, "vm", e.vm, "path", path, "err", err)
+		}
+	}
 }
 
 // dumpFirecrackerMemory writes an ELF dump of the memory of a firecracker VM

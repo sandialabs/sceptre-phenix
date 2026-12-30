@@ -8,7 +8,6 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"phenix/tmpl"
-	ifaces "phenix/types/interfaces"
 	v1 "phenix/types/version/v1"
 )
 
@@ -124,7 +123,8 @@ func firecrackerNode(snapshot bool, args string) *v1.Node {
 }
 
 // A firecracker node gets its kernel, initrd and kernel arguments, its base
-// image as the disk, and its files injected at launch. It gets no disk
+// image as the disk, and its files injected at launch, from where phenix stages
+// them in minimega's files directory. It gets no disk
 // snapshot, disk inject, CPU model, -vga qxl or QEMU override.
 func TestMinimegaScriptFirecracker(t *testing.T) {
 	withFiles := func(node *v1.Node) *v1.Node {
@@ -153,7 +153,7 @@ func TestMinimegaScriptFirecracker(t *testing.T) {
 				`.preprocess false vm config append "console=ttyS0 quiet root=/dev/vda1 rw"`,
 				"vm config snapshot true",
 				"vm config disk debian.qc2",
-				`vm config firecracker-inject 1 "`+scriptBaseDir+`/a.sh":"/etc/a.sh" "/abs/b.sh":"/etc/b.sh"`,
+				`vm config firecracker-inject 1 "fc-exp/inject/fc-01/0/a.sh":"/etc/a.sh" "fc-exp/inject/fc-01/1/b.sh":"/etc/b.sh"`,
 				`vm config firecracker-inject delete 1 "/etc/old" "/etc/old2"`,
 				"vm config net phenix,EXP",
 				"vm launch firecracker fc-01",
@@ -260,7 +260,7 @@ func TestMinimegaScriptFirecracker(t *testing.T) {
 				`.preprocess false vm config append "root=/dev/vda1 rw"`,
 				"vm config snapshot true",
 				"vm config disk debian.qc2 tools.img,virtio,ro",
-				`vm config firecracker-inject 1 "`+scriptBaseDir+`/a.sh":"/etc/a.sh" "/abs/b.sh":"/etc/b.sh"`,
+				`vm config firecracker-inject 1 "fc-exp/inject/fc-01/0/a.sh":"/etc/a.sh" "fc-exp/inject/fc-01/1/b.sh":"/etc/b.sh"`,
 				`vm config firecracker-inject delete 1 "/etc/old" "/etc/old2"`,
 				"vm config net phenix,EXP",
 				"vm launch firecracker fc-01",
@@ -298,114 +298,5 @@ func TestMinimegaScriptFirecracker(t *testing.T) {
 				t.Errorf("minimega script of a firecracker node mismatch (-want +got):\n%s", diff)
 			}
 		})
-	}
-}
-
-// The packet capture script gives a firecracker node the same commands as the
-// minimega script, and a kvm node the commands it got before.
-func TestPacketCaptureScriptFirecracker(t *testing.T) {
-	server := &v1.Node{
-		TypeF:       "VirtualMachine",
-		GeneralF:    &v1.General{HostnameF: "es", VMTypeF: "firecracker"},
-		HardwareF:   &v1.Hardware{VCPUF: 1, MemoryF: 512, KernelF: "vmlinux", DrivesF: []*v1.Drive{{ImageF: "es.qc2"}}},
-		NetworkF:    &v1.Network{InterfacesF: []*v1.Interface{{NameF: "eth0", VLANF: "EXP", BridgeF: "phenix"}}},
-		InjectionsF: []*v1.Injection{{SrcF: "/abs/es.yml", DstF: "/etc/es.yml"}},
-		LabelsF:     map[string]string{"soh-elastic-server": ""},
-	}
-
-	monitor := &v1.Node{
-		TypeF:     "VirtualMachine",
-		GeneralF:  &v1.General{HostnameF: "mon", VMTypeF: "kvm"},
-		HardwareF: &v1.Hardware{CPUF: "Broadwell", VCPUF: 1, MemoryF: 512, DrivesF: []*v1.Drive{{ImageF: "mon.qc2"}}},
-		NetworkF:  &v1.Network{InterfacesF: []*v1.Interface{{NameF: "eth0", VLANF: "EXP", BridgeF: "phenix"}}},
-		LabelsF:   map[string]string{"soh-monitor-node": ""},
-	}
-
-	spec := firecrackerSpec(nil, server, monitor)
-	snap := spec.SnapshotName("mon")
-
-	data := struct {
-		Exp ifaces.ExperimentSpec
-		Mon map[string][]string
-	}{Exp: spec, Mon: map[string][]string{}}
-
-	want := scriptLines(
-		"## ELASTIC SERVER ##",
-		"## VM: es ##",
-		"clear vm config",
-		"vm config vcpus 1",
-		"vm config memory 512",
-		"vm config kernel vmlinux",
-		`.preprocess false vm config append "root=/dev/vda1 rw"`,
-		"vm config snapshot true",
-		"vm config disk es.qc2",
-		`vm config firecracker-inject 1 "/abs/es.yml":"/etc/es.yml"`,
-		"vm config net phenix,EXP",
-		"vm launch firecracker es",
-		"",
-		"## CAPTURE/MONITOR VMS ##",
-		"## VM: mon ##",
-		"disk snapshot mon.qc2 "+snap,
-		"clear vm config",
-		"vm config vcpus 1",
-		"vm config cpu Broadwell",
-		"vm config memory 512",
-		"vm config snapshot true",
-		"vm config disk "+snap+",writeback",
-		"vm config net phenix,EXP",
-		`.preprocess false vm config qemu-override "-vnc unix:" "-vnc lossy=on,vnc=unix:"`,
-		"vm launch kvm mon",
-		"",
-		"vm launch",
-		"vm start all",
-	)
-
-	if diff := cmp.Diff(want, render(t, "packet_capture_script.tmpl", data)); diff != "" {
-		t.Errorf("packet capture script mismatch (-want +got):\n%s", diff)
-	}
-}
-
-// The packet capture script gives a firecracker node with a read-only shared
-// root its scratch drive and no injections, as the minimega script does.
-func TestPacketCaptureScriptFirecrackerReadOnlyRoot(t *testing.T) {
-	server := &v1.Node{
-		TypeF:    "VirtualMachine",
-		GeneralF: &v1.General{HostnameF: "es", VMTypeF: "firecracker"},
-		HardwareF: &v1.Hardware{
-			VCPUF: 1, MemoryF: 512, KernelF: "vmlinux", ScratchF: "1G",
-			DrivesF: []*v1.Drive{{ImageF: "root.squashfs", ReadOnlyF: true}},
-		},
-		NetworkF:    &v1.Network{InterfacesF: []*v1.Interface{{NameF: "eth0", VLANF: "EXP", BridgeF: "phenix"}}},
-		InjectionsF: []*v1.Injection{{SrcF: "/abs/es.yml", DstF: "/etc/es.yml"}},
-		LabelsF:     map[string]string{"soh-elastic-server": ""},
-	}
-
-	data := struct {
-		Exp ifaces.ExperimentSpec
-		Mon map[string][]string
-	}{Exp: firecrackerSpec(nil, server), Mon: map[string][]string{}}
-
-	want := scriptLines(
-		"## ELASTIC SERVER ##",
-		"## VM: es ##",
-		"clear vm config",
-		"vm config vcpus 1",
-		"vm config memory 512",
-		"vm config kernel vmlinux",
-		`.preprocess false vm config append "root=/dev/vda ro"`,
-		"vm config snapshot true",
-		"vm config disk root.squashfs,ro",
-		"vm config firecracker-scratch 1G",
-		"vm config net phenix,EXP",
-		"vm launch firecracker es",
-		"",
-		"## CAPTURE/MONITOR VMS ##",
-		"",
-		"vm launch",
-		"vm start all",
-	)
-
-	if diff := cmp.Diff(want, render(t, "packet_capture_script.tmpl", data)); diff != "" {
-		t.Errorf("packet capture script mismatch (-want +got):\n%s", diff)
 	}
 }

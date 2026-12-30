@@ -20,6 +20,7 @@ func vmOutputStoppedRow(name, host string, tags map[string]string, networks ...s
 		Disk: "/phenix/images/" + name + ".qc2", Uptime: 0, Networks: networks, Taps: []string{},
 		Captures: []mm.Capture{}, DoNotBoot: false, Running: false, Busy: false, Experiment: "exp", State: "",
 		CdRom: "", Tags: tags, CCActive: false, Snapshot: false, InjectPartition: 1, Description: "", OSType: "linux",
+		VMType: "kvm",
 	}
 }
 

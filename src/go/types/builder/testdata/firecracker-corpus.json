@@ -1,0 +1,610 @@
+{
+  "description": "Boot files, kernel arguments and advanced settings of a firecracker device, and why minimega refuses them. A case sets hardware and advanced in the spec, and adds pad letters to its kernel arguments. An issue is preflight.capacity.firecracker. Read by TestPreflightFirecrackerCorpus, TestNodeFirecrackerCorpus and firecracker-checks.contract.test.js.",
+  "spec": {
+    "type": "VirtualMachine",
+    "general": {
+      "hostname": "alpha",
+      "vm_type": "firecracker"
+    },
+    "hardware": {
+      "os_type": "linux",
+      "kernel": "/phenix/images/vmlinux",
+      "drives": [
+        {
+          "image": "root.raw"
+        }
+      ]
+    },
+    "network": {
+      "interfaces": [
+        {
+          "name": "eth0",
+          "vlan": "EXP"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "a device that sets none of them",
+      "issues": []
+    },
+    {
+      "name": "a kernel path with a space",
+      "hardware": {
+        "kernel": "/phenix/images/vmlinux 6.1"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"/phenix/images/vmlinux 6.1\" contains ' '"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a space before it",
+      "hardware": {
+        "kernel": " vmlinux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \" vmlinux\" contains ' '"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a newline",
+      "hardware": {
+        "kernel": "vmlinux\nvm kill all"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"vmlinux\\nvm kill all\" contains '\\n'"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a no-break space",
+      "hardware": {
+        "kernel": "vm\u00a0linux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"vm\\u00a0linux\" contains '\\u00a0'"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a single quote",
+      "hardware": {
+        "kernel": "vm'linux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"vm'linux\" contains '\\''"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a double quote",
+      "hardware": {
+        "kernel": "vm\"linux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"vm\\\"linux\" contains '\"'"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a backslash",
+      "hardware": {
+        "kernel": "vm\\linux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"vm\\\\linux\" contains '\\\\'"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a comment",
+      "hardware": {
+        "kernel": "vmlinux#6"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"vmlinux#6\" contains '#'"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a double quote before a comment",
+      "hardware": {
+        "kernel": "vm\"linux#6"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"vm\\\"linux#6\" contains '#'"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a variable",
+      "hardware": {
+        "kernel": "$HOME/vmlinux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"$HOME/vmlinux\" contains '$'"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a control character",
+      "hardware": {
+        "kernel": "vm\u007flinux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"vm\\x7flinux\" contains '\\x7f'"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path that minimega fetches",
+      "hardware": {
+        "kernel": "https://example.com/vmlinux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"https://example.com/vmlinux\" starts with the https: scheme minimega fetches"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a scheme in another case",
+      "hardware": {
+        "kernel": "TAR:vmlinux"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel path: minimega cannot take this value as one argument: \"TAR:vmlinux\" starts with the tar: scheme minimega fetches"
+        }
+      ]
+    },
+    {
+      "name": "a kernel path with a colon",
+      "hardware": {
+        "kernel": "/phenix/file:vmlinux"
+      },
+      "issues": []
+    },
+    {
+      "name": "a kernel path with a prefix that minimega does not fetch",
+      "hardware": {
+        "kernel": "tarball:vmlinux"
+      },
+      "issues": []
+    },
+    {
+      "name": "an initrd path",
+      "hardware": {
+        "initrd": "/phenix/images/initrd-6.1.img"
+      },
+      "issues": []
+    },
+    {
+      "name": "no initrd path",
+      "hardware": {
+        "initrd": ""
+      },
+      "issues": []
+    },
+    {
+      "name": "an initrd path of white space",
+      "hardware": {
+        "initrd": " "
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.initrd",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its initrd path: minimega cannot take this value as one argument: \" \" contains ' '"
+        }
+      ]
+    },
+    {
+      "name": "an initrd path that minimega fetches",
+      "hardware": {
+        "initrd": "file:initrd.img"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.initrd",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its initrd path: minimega cannot take this value as one argument: \"file:initrd.img\" starts with the file: scheme minimega fetches"
+        }
+      ]
+    },
+    {
+      "name": "kernel arguments",
+      "hardware": {
+        "kernel_args": "console=ttyS0 reboot=k panic=1 quiet"
+      },
+      "issues": []
+    },
+    {
+      "name": "reboot=t",
+      "hardware": {
+        "kernel_args": "console=ttyS0 reboot=t"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it has \"reboot=t\", but firecracker VMs need reboot=k"
+        }
+      ]
+    },
+    {
+      "name": "reboot without a value",
+      "hardware": {
+        "kernel_args": "reboot quiet"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it has \"reboot\", but firecracker VMs need reboot=k"
+        }
+      ]
+    },
+    {
+      "name": "reboot with more after k",
+      "hardware": {
+        "kernel_args": "reboot=k,t"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it has \"reboot=k,t\", but firecracker VMs need reboot=k"
+        }
+      ]
+    },
+    {
+      "name": "reboot=t after another reboot",
+      "hardware": {
+        "kernel_args": "reboot=k reboot=t -- x"
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it has \"reboot=t\", but firecracker VMs need reboot=k"
+        }
+      ]
+    },
+    {
+      "name": "reboot=t for init",
+      "hardware": {
+        "kernel_args": "quiet -- reboot=t"
+      },
+      "issues": []
+    },
+    {
+      "name": "reboot=t for init only",
+      "hardware": {
+        "kernel_args": "-- reboot=t"
+      },
+      "issues": []
+    },
+    {
+      "name": "an argument that starts with reboot",
+      "hardware": {
+        "kernel_args": "reboot_delay=5"
+      },
+      "issues": []
+    },
+    {
+      "name": "a command line of 2047 bytes",
+      "hardware": {
+        "kernel_args": "x="
+      },
+      "pad": 1868,
+      "issues": []
+    },
+    {
+      "name": "a command line of 2048 bytes",
+      "hardware": {
+        "kernel_args": "x="
+      },
+      "pad": 1869,
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it is 2048 bytes (about 128 added by firecracker), and the limit is 2047"
+        }
+      ]
+    },
+    {
+      "name": "a command line of 2047 bytes with a character of 2 bytes",
+      "hardware": {
+        "kernel_args": "x=\u00e9"
+      },
+      "pad": 1866,
+      "issues": []
+    },
+    {
+      "name": "a command line of 2048 bytes with a character of 2 bytes",
+      "hardware": {
+        "kernel_args": "x=\u00e9"
+      },
+      "pad": 1867,
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it is 2048 bytes (about 128 added by firecracker), and the limit is 2047"
+        }
+      ]
+    },
+    {
+      "name": "a command line of 2047 bytes with a read-only first drive",
+      "hardware": {
+        "kernel_args": "x=",
+        "drives": [
+          {
+            "image": "root.squashfs",
+            "read_only": true
+          }
+        ]
+      },
+      "pad": 1869,
+      "issues": []
+    },
+    {
+      "name": "a command line of 2048 bytes with a read-only first drive",
+      "hardware": {
+        "kernel_args": "x=",
+        "drives": [
+          {
+            "image": "root.squashfs",
+            "read_only": true
+          }
+        ]
+      },
+      "pad": 1870,
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it is 2048 bytes (about 128 added by firecracker), and the limit is 2047"
+        }
+      ]
+    },
+    {
+      "name": "a command line of 2047 bytes with root= and no mode",
+      "hardware": {
+        "kernel_args": "root=/dev/vdb x="
+      },
+      "pad": 1869,
+      "issues": []
+    },
+    {
+      "name": "a command line of 2048 bytes with root= and no mode",
+      "hardware": {
+        "kernel_args": "root=/dev/vdb x="
+      },
+      "pad": 1870,
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it is 2048 bytes (about 128 added by firecracker), and the limit is 2047"
+        }
+      ]
+    },
+    {
+      "name": "a command line of 2047 bytes with root= for init only",
+      "hardware": {
+        "kernel_args": "quiet  -- root=/dev/vdb  x="
+      },
+      "pad": 1845,
+      "issues": []
+    },
+    {
+      "name": "a command line of 2048 bytes with root= for init only",
+      "hardware": {
+        "kernel_args": "quiet  -- root=/dev/vdb  x="
+      },
+      "pad": 1846,
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it is 2048 bytes (about 128 added by firecracker), and the limit is 2047"
+        }
+      ]
+    },
+    {
+      "name": "a command line of 2047 bytes with firecracker-pci and no entropy device",
+      "hardware": {
+        "kernel_args": "x="
+      },
+      "advanced": {
+        "firecracker-pci": "true",
+        "firecracker-entropy": "false"
+      },
+      "pad": 1906,
+      "issues": []
+    },
+    {
+      "name": "a command line of 2048 bytes with firecracker-pci and no entropy device",
+      "hardware": {
+        "kernel_args": "x="
+      },
+      "advanced": {
+        "firecracker-pci": "true",
+        "firecracker-entropy": "false"
+      },
+      "pad": 1907,
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it is 2048 bytes (about 90 added by firecracker), and the limit is 2047"
+        }
+      ]
+    },
+    {
+      "name": "advanced cdrom",
+      "advanced": {
+        "cdrom": "/phenix/images/tools.iso"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.cdrom",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"cdrom\": firecracker VMs do not support it"
+        }
+      ]
+    },
+    {
+      "name": "advanced serial-ports",
+      "advanced": {
+        "serial-ports": "1"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.serial-ports",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"serial-ports\": firecracker VMs do not support it"
+        }
+      ]
+    },
+    {
+      "name": "advanced virtio-ports",
+      "advanced": {
+        "virtio-ports": "org.foo"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.virtio-ports",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"virtio-ports\": firecracker VMs do not support it"
+        }
+      ]
+    },
+    {
+      "name": "advanced firecracker-scratch",
+      "advanced": {
+        "firecracker-scratch": "1G"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.firecracker-scratch",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-scratch\": set hardware.scratch instead"
+        }
+      ]
+    },
+    {
+      "name": "advanced settings that minimega takes",
+      "advanced": {
+        "firecracker-pci": "false",
+        "firecracker-entropy": "true",
+        "qemu-append": "-s",
+        "uuid": ""
+      },
+      "issues": []
+    },
+    {
+      "name": "firecracker-pci \"1\"",
+      "advanced": {
+        "firecracker-pci": "1"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.firecracker-pci",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-pci\": the value is \"1\", not true or false"
+        }
+      ]
+    },
+    {
+      "name": "firecracker-pci \"True\"",
+      "advanced": {
+        "firecracker-pci": "True"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.firecracker-pci",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-pci\": the value is \"True\", not true or false"
+        }
+      ]
+    },
+    {
+      "name": "firecracker-pci \"t\"",
+      "advanced": {
+        "firecracker-pci": "t"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.firecracker-pci",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-pci\": the value is \"t\", not true or false"
+        }
+      ]
+    },
+    {
+      "name": "firecracker-pci \"\"",
+      "advanced": {
+        "firecracker-pci": ""
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.firecracker-pci",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-pci\": the value is \"\", not true or false"
+        }
+      ]
+    },
+    {
+      "name": "firecracker-pci \" true\"",
+      "advanced": {
+        "firecracker-pci": " true"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.firecracker-pci",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-pci\": the value is \" true\", not true or false"
+        }
+      ]
+    },
+    {
+      "name": "firecracker-entropy \"0\"",
+      "advanced": {
+        "firecracker-entropy": "0"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.firecracker-entropy",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-entropy\": the value is \"0\", not true or false"
+        }
+      ]
+    },
+    {
+      "name": "two settings that minimega refuses",
+      "advanced": {
+        "firecracker-entropy": "FALSE",
+        "cdrom": "tools.iso"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.cdrom",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"cdrom\": firecracker VMs do not support it"
+        },
+        {
+          "field": "spec.advanced.firecracker-entropy",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-entropy\": the value is \"FALSE\", not true or false"
+        }
+      ]
+    }
+  ]
+}

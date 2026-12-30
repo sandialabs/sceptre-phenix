@@ -25,6 +25,7 @@ import (
 	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/file"
+	"phenix/util/firecracker"
 	"phenix/util/freshness"
 	"phenix/util/mm"
 	"phenix/util/mm/mmcli"
@@ -922,6 +923,12 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		err = deleteC2AndSnapshots(exp)
 		if err != nil {
 			return fmt.Errorf("deleting experiment snapshots and CC responses: %w", err)
+		}
+
+		// a missing file fails the start as a failed disk inject of the minimega script does
+		err = StageInjects(ctx, exp.Spec, startInjectNodes(exp.Spec)...)
+		if err = mmStepFailed(ctx, o.mmErrAsWarn, "staging files to inject", err); err != nil {
+			return err
 		}
 
 		timer.begin("minimega-script")
@@ -1850,6 +1857,7 @@ func deleteC2AndSnapshots(exp *types.Experiment) error {
 	return deleteSnapshots(exp)
 }
 
+// deleteSnapshots deletes the disk snapshots of exp, and the files that StageInjects staged for its firecracker VMs.
 func deleteSnapshots(exp *types.Experiment) error {
 	// Snapshot naming convention is as follows:
 	//   {hostname}_{experiment_name}_{vm_name}_snapshot
@@ -1874,12 +1882,15 @@ func deleteSnapshots(exp *types.Experiment) error {
 		headnode  = mm.Headnode()
 		snapshots []string
 		prefixes  []string
+		staged    bool
 	)
 
 	for _, node := range exp.Spec.Topology().Nodes() {
 		if node.External() {
 			continue
 		}
+
+		staged = staged || node.General().VMType() == firecracker.VMType
 
 		hostname := node.General().Hostname()
 		snapshot := fmt.Sprintf("%s_%s_%s_snapshot", headnode, expName, hostname)
@@ -1894,6 +1905,15 @@ func deleteSnapshots(exp *types.Experiment) error {
 	err := file.DeleteNumberedFiles(snapshots, prefixes)
 	if err != nil {
 		return fmt.Errorf("deleting snapshot files for experiment %s: %w", expName, err)
+	}
+
+	if !staged {
+		return nil
+	}
+
+	err = file.DeleteFile(v1.StagedInjectDir(expName))
+	if err != nil {
+		return fmt.Errorf("deleting staged injections for experiment %s: %w", expName, err)
 	}
 
 	return nil

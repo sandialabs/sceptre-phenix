@@ -4,6 +4,7 @@ import {
   brokenDisks,
   brokenDisksSummary,
   diskProblemLine,
+  hasBootFile,
   jobDiskProblems,
 } from '@/utils/brokenDisks.js';
 import { escapeHTML } from '@/utils/escapeHTML.js';
@@ -218,7 +219,7 @@ export function outcomeFromSettled(names, results) {
       return {
         name,
         status: 'failed',
-        error: brokenDisksSummary(disks.length, vms),
+        error: brokenDisksSummary(disks.length, vms, hasBootFile(disks)),
         retryable: false,
         details: disks.map((disk) => `VM ${disk.vm}: ${diskProblemLine(disk)}`),
       };
@@ -244,7 +245,11 @@ export function outcomeFromJob(job) {
     };
     const problems = jobDiskProblems(item.error);
     if (problems?.length) {
-      outcome.error = brokenDisksSummary(problems.length);
+      outcome.error = brokenDisksSummary(
+        problems.length,
+        undefined,
+        problems.some((problem) => /^(kernel|initrd) /.test(problem)),
+      );
       outcome.details = problems;
     }
     return outcome;

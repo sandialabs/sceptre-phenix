@@ -214,7 +214,8 @@ type doctorVLANs struct {
 type doctorVM struct {
 	name     string
 	snapshot bool     // minimega runs the VM on snapshots of its drives, so it does not write to their images
-	images   []string // the drive images, as the topology names them
+	images   []string // the images of the drives that are not read-only, as the topology names them
+	readOnly []string // the images of the read-only drives, which the VM never writes to
 	cc       string   // why phenix needs a miniccc client in the VM, or ""
 	injects  []string // the sources of the files minimega injects into the snapshot, as the topology gives them
 
@@ -334,26 +335,11 @@ func decodeDoctorExperiment(c store.Config) doctorExperiment {
 
 		vm := doctorVM{
 			name: node.General().Hostname(), snapshot: derefDoctorBool(node.General().Snapshot()), images: nil,
-			cc: needCC(node), injects: nil, injectPartition: 0, injectImage: "",
+			readOnly: nil, cc: needCC(node), injects: nil, injectPartition: 0, injectImage: "",
 		}
 
 		if node.Hardware() != nil {
-			for _, drive := range node.Hardware().Drives() {
-				if drive.Image() != "" {
-					vm.images = append(vm.images, drive.Image())
-				}
-			}
-
-			// as the minimega script template does: injects go into the snapshot of the first drive, partition 1 by default
-			if drives := node.Hardware().Drives(); vm.snapshot && len(drives) > 0 && doctorInjectPartition(drives[0]) != 0 {
-				for _, inject := range node.Injections() {
-					vm.injects = append(vm.injects, inject.Src())
-				}
-
-				if len(node.Injections()) > 0 || len(node.Deletions()) > 0 || app.StartupInjects(node) {
-					vm.injectPartition, vm.injectImage = doctorInjectPartition(drives[0]), drives[0].Image()
-				}
-			}
+			vm.readDrives(node)
 		}
 
 		exp.vms = append(exp.vms, vm)
@@ -362,6 +348,35 @@ func decodeDoctorExperiment(c store.Config) doctorExperiment {
 	exp.vlans.count = len(aliases)
 
 	return exp
+}
+
+// readDrives sets the images of vm, and what minimega injects into them, from the drives of its topology node.
+func (vm *doctorVM) readDrives(node ifaces.NodeSpec) {
+	drives := node.Hardware().Drives()
+
+	for _, drive := range drives {
+		switch {
+		case drive.Image() == "":
+		case drive.ReadOnly():
+			vm.readOnly = append(vm.readOnly, drive.Image())
+		default:
+			vm.images = append(vm.images, drive.Image())
+		}
+	}
+
+	// as the minimega script template does: injects go into the snapshot of the first drive, partition 1 by default,
+	// and a read-only drive takes none
+	if !vm.snapshot || len(drives) == 0 || drives[0].ReadOnly() || doctorInjectPartition(drives[0]) == 0 {
+		return
+	}
+
+	for _, inject := range node.Injections() {
+		vm.injects = append(vm.injects, inject.Src())
+	}
+
+	if len(node.Injections()) > 0 || len(node.Deletions()) > 0 || app.StartupInjects(node) {
+		vm.injectPartition, vm.injectImage = doctorInjectPartition(drives[0]), drives[0].Image()
+	}
 }
 
 // doctorCCNeeds returns a function that says why phenix needs a miniccc client in a node of spec, or "": the startup

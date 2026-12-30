@@ -40,6 +40,7 @@ const (
 	vmStateQuit          = "QUIT"
 	vmStateRunning       = "RUNNING"
 	vmStatePaused        = "PAUSED"
+	vmStateError         = "ERROR"
 	vmInfoCmd            = "vm info"
 	statusCompleted      = "completed"
 	statusFailed         = "failed"
@@ -576,6 +577,10 @@ func Update(opts ...UpdateOption) error { //nolint:funlen,gocyclo,cyclop  // com
 		vm.General().SetSnapshot(*o.snapshot)
 	}
 
+	if err := validateFirecrackerNode(vm, exp.Spec.DefaultBridge()); err != nil {
+		return err
+	}
+
 	err = experiment.Save(experiment.SaveWithName(o.exp), experiment.SaveWithSpec(exp.Spec))
 	if err != nil {
 		return fmt.Errorf("unable to save experiment with updated VM: %w", err)
@@ -984,6 +989,8 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 	var (
 		injects, deletions []string
 		osType             string
+		node               ifaces.NodeSpec
+		spec               ifaces.ExperimentSpec
 	)
 
 	if o.inject {
@@ -1008,10 +1015,7 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 			}
 
 			osType = n.Hardware().OSType()
-
-			for _, i := range n.Injections() {
-				injects = append(injects, fmt.Sprintf(`"%s":"%s"`, i.Src(), i.Dst()))
-			}
+			node, spec = n, exp.Spec
 
 			for _, d := range n.Deletions() {
 				deletions = append(deletions, d.Path())
@@ -1023,6 +1027,15 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 
 	if err := ValidateDiskSpec(o.disk); err != nil {
 		return err
+	}
+
+	if node != nil {
+		pairs, err := redeployInjects(ctx, spec, node, o)
+		if err != nil {
+			return fmt.Errorf("redeploying VM %s with injections: %w", vmName, err)
+		}
+
+		injects = pairs
 	}
 
 	mmOpts := []mm.Option{
@@ -1046,6 +1059,40 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 	return nil
 }
 
+// redeployInjects returns the injections of node, as minimega takes them, for a redeploy with the options o. The files
+// of a firecracker VM are staged again first (see experiment.StageInjects), or left out when the VM takes none: with
+// inject partition 0, a read-only first disk, or no snapshot.
+func redeployInjects(
+	ctx context.Context, spec ifaces.ExperimentSpec, node ifaces.NodeSpec, o redeployOptions,
+) ([]string, error) {
+	injections := node.Injections()
+
+	if NodeVMType(node) != firecracker.VMType {
+		pairs := make([]string, len(injections))
+		for i, inject := range injections {
+			pairs[i] = fmt.Sprintf(`"%s":"%s"`, inject.Src(), inject.Dst())
+		}
+
+		return pairs, nil
+	}
+
+	var (
+		drives   = node.Hardware().Drives()
+		readOnly = strings.HasSuffix(o.disk, ",ro") || len(drives) > 0 && drives[0].ReadOnly()
+		snapshot = node.General().Snapshot()
+	)
+
+	if len(injections) == 0 || o.part == 0 || readOnly || snapshot == nil || !*snapshot {
+		return nil, nil
+	}
+
+	if err := experiment.StageInjects(ctx, spec, node); err != nil {
+		return nil, err //nolint:wrapcheck // the caller wraps it
+	}
+
+	return []string{node.StagedInjects(spec.ExperimentName())}, nil
+}
+
 // injectPartitionOf returns the partition of drive that phenix injects files
 // into: partition 1 when the drive does not set one, as at experiment start.
 func injectPartitionOf(drive ifaces.NodeDrive) int {
@@ -1057,8 +1104,9 @@ func injectPartitionOf(drive ifaces.NodeDrive) int {
 }
 
 // ValidateDiskSpec returns an error wrapping ErrInvalidDisk when minimega
-// could not boot a VM from the disk spec <path>[,<interface>][,<cache>]. An
-// empty spec leaves the VM's disk unchanged and is valid.
+// could not boot a VM from the disk spec <path>[,<interface>][,<cache>][,ro]. An
+// empty spec leaves the VM's disk unchanged and is valid. It does not know the
+// VM's type: mm.RedeployVM refuses ro for a VM that is not a firecracker VM.
 func ValidateDiskSpec(spec string) error {
 	if spec == "" {
 		return nil
@@ -1157,7 +1205,12 @@ func Snapshot( //nolint:funlen // complex logic
 		opt(&timing)
 	}
 
-	vm, err := Get(ctx, expName, vmName)
+	exp, err := experiment.Get(expName)
+	if err != nil {
+		return fmt.Errorf("getting VM details: getting experiment %s: %w", expName, err)
+	}
+
+	vm, err := GetFor(ctx, exp, vmName)
 	if err != nil {
 		return fmt.Errorf("getting VM details: %w", err)
 	}
@@ -1181,10 +1234,6 @@ func Snapshot( //nolint:funlen // complex logic
 	cmd.Command = vmInfoCmd
 	cmd.Columns = []string{"host", "id", "disks", "snapshot"}
 	cmd.Filters = []string{"name=" + vmName}
-
-	if vm.IsFirecracker() {
-		cmd.Columns = append(cmd.Columns, "firecracker-scratch")
-	}
 
 	status := mmcli.RunTabularContext(ctx, cmd)
 
@@ -1211,12 +1260,9 @@ func Snapshot( //nolint:funlen // complex logic
 			return err
 		}
 
-		size, err := firecracker.ParseSize(status[0]["firecracker-scratch"])
-		if err != nil {
-			return fmt.Errorf("getting scratch drive of VM %s: %w", vmName, err)
+		if scratch, err = hasScratchDrive(exp, vmName); err != nil {
+			return err
 		}
-
-		scratch = size > 0
 	}
 
 	cmd.Columns = nil
@@ -1255,11 +1301,12 @@ func Snapshot( //nolint:funlen // complex logic
 	files := []snapshotFile{{"state", "memory snapshot"}, {"hdd", "disk snapshot"}}
 
 	if vm.IsFirecracker() {
-		files = append(files, snapshotFile{"mem", "guest memory"}, snapshotFile{snapshotSidecarExt, "snapshot sidecar"})
+		files = append(files,
+			snapshotFile{snapshotMemoryExt, "guest memory"}, snapshotFile{snapshotSidecarExt, "snapshot sidecar"})
 	}
 
 	if scratch {
-		files = append(files, snapshotFile{"scratch", "scratch drive"})
+		files = append(files, snapshotFile{snapshotScratchExt, "scratch drive"})
 	}
 
 	for _, f := range files {
@@ -1472,6 +1519,9 @@ func WithCommitShutdownPoll(poll time.Duration) CommitOption {
 // it removes out if it made out, and starts a VM that it stopped or tried to stop. It returns only after its last
 // progress report to cb. It commits only the VM's first disk, and refuses a VM whose snapshot flag is not set
 // (ErrSnapshotDisabled) before it changes anything.
+//
+// It exports the disk of a firecracker VM to out with minimega's vm export-disk instead. The VM keeps its state and
+// does not need its snapshot flag. ctx is checked until the export starts.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func CommitToDisk(

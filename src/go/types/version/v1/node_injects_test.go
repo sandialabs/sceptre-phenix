@@ -194,3 +194,61 @@ func TestNodeInjectsRelativeSourcePermissions(t *testing.T) {
 		})
 	}
 }
+
+// TestStagedInjects checks that StagedInjects names each source by its index and
+// file name in the inject folder of the VM, below minimega's files directory,
+// whatever the source, and changes no file.
+func TestStagedInjects(t *testing.T) {
+	t.Parallel()
+
+	src := filepath.Join(t.TempDir(), "run.sh")
+	if err := os.WriteFile(src, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name    string
+		injects []*Injection
+		want    string
+	}{
+		{name: "none", injects: nil, want: ""},
+		{
+			name: "several, in order",
+			injects: []*Injection{
+				{SrcF: "files/a.txt", DstF: "/etc/a.txt"},
+				{SrcF: src, DstF: "/b dir/run.sh", PermissionsF: "0755"},
+				{SrcF: "/other/a.txt", DstF: "/etc/"},
+			},
+			want: `"exp/inject/web1/0/a.txt":"/etc/a.txt" "exp/inject/web1/1/run.sh":"/b dir/run.sh" ` +
+				`"exp/inject/web1/2/a.txt":"/etc/"`,
+		},
+		{
+			name:    "folders",
+			injects: []*Injection{{SrcF: "/conf/", DstF: "/etc/conf"}, {SrcF: "conf/.", DstF: "/etc/conf"}},
+			want:    `"exp/inject/web1/0/conf":"/etc/conf" "exp/inject/web1/1/conf":"/etc/conf"`,
+		},
+		{
+			name:    "sources without a name",
+			injects: []*Injection{{SrcF: "..", DstF: "/a"}, {SrcF: "x/..", DstF: "/b"}},
+			want:    `"exp/inject/web1/0":"/a" "exp/inject/web1/1":"/b"`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			node := Node{GeneralF: &General{HostnameF: "web1"}, InjectionsF: tt.injects}
+			if got := node.StagedInjects("exp"); got != tt.want {
+				t.Errorf("StagedInjects(exp) = %s, want %s", got, tt.want)
+			}
+		})
+	}
+
+	t.Cleanup(func() {
+		info, err := os.Stat(src)
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("os.Stat(%s) after StagedInjects(exp) = %v, %v, want mode 0600", src, info, err)
+		}
+	})
+}

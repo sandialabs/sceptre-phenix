@@ -35,7 +35,7 @@ func pathsFuzzResolve(dir, p string) (string, bool) {
 		switch {
 		case strings.HasPrefix(seg, "."), seg == "lost+found",
 			i == 0 && (seg == "saved" || strings.HasPrefix(seg, "transfer_")),
-			i == 1 && (seg == "files" || seg == "tmp" || seg == "miniccc_responses"):
+			i == 1 && (seg == "files" || seg == "tmp" || seg == "inject" || seg == "miniccc_responses"):
 			return "", false
 		}
 	}
@@ -58,7 +58,7 @@ func FuzzResolve(f *testing.F) {
 	for _, seed := range []string{
 		"a.qc2", "win/10/a b.qc2", dir + "/win/./x/../a.qc2", "files/a.qc2", "a/b/files/a.qc2", "a/transfer_1/a.qc2",
 		"win/../a.qc2", "", ".", dir, "../a.qc2", "win/../../a.qc2", "/etc/a.qc2", dir + "-other/a.qc2",
-		"exp/files/s.hdd", "exp/tmp/snapshot-1.qc2", "exp/miniccc_responses/x.qc2", ".hidden/a.qc2", "win/.a.qc2",
+		"exp/files/s.hdd", "exp/tmp/snapshot-1.qc2", "exp/miniccc_responses/x.qc2", "exp/inject/a/0/x.img", ".hidden/a.qc2", "win/.a.qc2",
 		"..a.qc2", "win/lost+found/a.qc2", "saved/vm/a.hdd", "transfer_1/a.qc2", "a//b/", "/", "a\x00b",
 	} {
 		f.Add(seed)

@@ -172,7 +172,7 @@ describe('the disk list', () => {
 
     expect(notify.show).toHaveBeenCalledWith(
       'Cannot upload notes.tgz',
-      'Valid disk file types are .qcow2, .qc2, .qcow, *_rootfs.tgz, .hdd, and .iso.',
+      'Valid disk file types are .qcow2, .qc2, .qcow, *_rootfs.tgz, .hdd, .iso, .raw, .img, .ext4, and .squashfs.',
     );
     expect(axios.post).not.toHaveBeenCalled();
   });
@@ -185,7 +185,9 @@ describe('the disk list', () => {
     ['snap.hdd', true],
     ['tools.iso', true],
     ['old.qcow.bak', false],
-    ['kali.img', false],
+    ['kali.img', true],
+    ['root.squashfs', true],
+    ['kali.vmdk', false],
   ])('uploads %s only when it is a disk image (%s)', async (name, sent) => {
     axios.post.mockResolvedValue({ data: {} });
     await upload(name);
@@ -200,7 +202,7 @@ describe('the disk list', () => {
 
     expect(
       wrapper.find('.modal.is-active input[type="file"]').attributes('accept'),
-    ).toBe('.qcow2,.qc2,.qcow,.tgz,.hdd,.iso');
+    ).toBe('.qcow2,.qc2,.qcow,.tgz,.hdd,.iso,.raw,.img,.ext4,.squashfs');
   });
 
   it('sorts sizes by their bytes, unknown sizes first', async () => {

@@ -1,6 +1,7 @@
 package broker
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +18,9 @@ import (
 
 	"phenix/store"
 	"phenix/store/storetest"
+	"phenix/types"
 	v1 "phenix/types/version/v1"
+	"phenix/util/freshness"
 	"phenix/util/mm"
 	"phenix/util/polltest"
 	bt "phenix/web/broker/brokertypes"
@@ -381,6 +384,38 @@ func TestListVMs(t *testing.T) {
 	}
 
 	want := []vmScope{{exp: "exp", name: "c", running: false}, {exp: "exp", name: "b", running: false}}
+	if diff := cmp.Diff(want, vmsInView(c), cmp.AllowUnexported(vmScope{})); diff != "" {
+		t.Errorf("VMs in view after the VM list mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A VM list puts a running Firecracker VM in view as one that no screenshot is
+// taken of.
+//
+//nolint:paralleltest // replaces the store and the client's dependencies
+func TestListVMsFirecrackerHasNoScreenshots(t *testing.T) {
+	useExperiment(t,
+		map[string]any{"general": map[string]any{"hostname": "fc", "vm_type": "firecracker"}},
+		map[string]any{"general": map[string]any{"hostname": "vm1"}},
+	)
+	withDeps(t)
+
+	deps.vms = func(context.Context, *types.Experiment) ([]mm.VM, freshness.Observation) {
+		return []mm.VM{{Name: "fc", Running: true, VMType: "firecracker"}, {Name: "vm1", Running: true, VMType: "kvm"}},
+			freshness.Observation{}
+	}
+
+	c := newFakeClient(nil)
+	c.role = roleAllowingNames("vms", "list", "exp/*")
+
+	// held to the end, so the list's own push never runs
+	c.shotMu.Lock()
+
+	c.listVMs(listJob{req: bt.Request{
+		Resource: bt.NewResource("experiment/vms", "exp", "list"), Payload: []byte(`{"sort_column": "name", "sort_asc": true}`),
+	}, view: c.view})
+
+	want := []vmScope{{exp: "exp", name: "fc", running: false}, {exp: "exp", name: "vm1", running: true}}
 	if diff := cmp.Diff(want, vmsInView(c), cmp.AllowUnexported(vmScope{})); diff != "" {
 		t.Errorf("VMs in view after the VM list mismatch (-want +got):\n%s", diff)
 	}

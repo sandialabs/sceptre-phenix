@@ -4,8 +4,8 @@ The `Disks` page (in the `Resources` menu) lists the disk images phēnix
 knows about:
 
 * the images with a known extension (`.qcow2`, `.qc2`, `.qcow`, `_rootfs.tgz`,
-  `.hdd`, `.iso`) in the minimega files directory and the folders under it
-  (see [Images in Folders](#images-in-folders))
+  `.hdd`, `.iso`, `.raw`, `.img`, `.ext4`, `.squashfs`) in the minimega files
+  directory and the folders under it (see [Images in Folders](#images-in-folders))
 * every image an experiment's topology names, wherever it is
 * the images those are backed by
 
@@ -58,6 +58,8 @@ out:
 * hidden files and folders, and `lost+found`
 * the `files`, `tmp` and `miniccc_responses` folders of an experiment, which
   the experiment's [Files](experiments.md#experiment-files) tab manages
+* the `inject` folder of an experiment, which holds the files that phēnix
+  injects into its Firecracker VMs
 * minimega's own `saved` folder and `transfer_*` files
 
 Symlinked folders aren't followed. An image the list leaves out is still
@@ -114,7 +116,8 @@ own folder. The folder must already exist, and no action replaces an existing
 file. A snapshot is always a qcow2 image, while a clone or a renamed image
 keeps its format: phēnix adds the image's extension to a name that has none
 (`.qcow2` for a `.qc2` image), and refuses a name with the extension of
-another format (a `.qcow` image can also take `.qcow2` or `.qc2`). Since
+another format (a `.qcow` or `.img` image can also take `.qcow2` or `.qc2`, and
+a `.raw`, `.img`, `.ext4` or `.squashfs` image can take any of these four). Since
 minimega uses the name, it can't have white space, control characters, or any
 of `"`, `'`, `` ` ``, `\`, `#`, `*`, `?`, `[`, `]`, `{`, `}`, `$`, or `,`.
 
@@ -138,7 +141,7 @@ Click the upload button to open `Upload a Disk`. Closing the dialog doesn't
 stop the upload, and uploaded images land at the top of the minimega files
 directory.
 
-![Upload a Disk dialog with a drop zone that accepts .qcow2, .qc2, .qcow, root filesystem .tgz, .hdd and .iso files.](images/disks_upload.png){: width=500 .center}
+![Upload a Disk dialog with a drop zone that accepts .qcow2, .qc2, .qcow, root filesystem .tgz, .hdd, .iso, .raw, .img, .ext4 and .squashfs files.](images/disks_upload.png){: width=500 .center}
 
 ## Broken Backing Chains
 

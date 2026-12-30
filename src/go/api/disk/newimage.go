@@ -51,7 +51,8 @@ func newImageName(src, dst string, sameFormat bool) (string, error) {
 
 // newImageExtensions returns the extensions that the name of an image made from the image at src may end in, the first
 // being the one to add, and whether a known extension of src decided them. A snapshot (not sameFormat) is a qcow2
-// image. A copy or a rename keeps the format of src: .qcow also takes the qcow2 ones, as phenix always did.
+// image. A copy or a rename keeps the format of src: .qcow also takes the qcow2 ones, as phenix always did, a raw image
+// takes each of rawImageExtensions, and .img, which can be a qcow2 image, takes both.
 func newImageExtensions(src string, sameFormat bool) ([]string, bool) {
 	qcow2 := []string{".qcow2", ".qc2"}
 
@@ -59,14 +60,30 @@ func newImageExtensions(src string, sameFormat bool) ([]string, bool) {
 		return qcow2, false
 	}
 
-	switch ext := ImageExtension(src); ext {
-	case "":
+	ext := ImageExtension(src)
+
+	switch {
+	case ext == "":
 		return qcow2, false
-	case ".qcow2", ".qc2":
+	case slices.Contains(qcow2, ext):
 		return qcow2, true
-	case ".qcow":
+	case ext == ".qcow":
 		return append([]string{ext}, qcow2...), true
-	default:
+	case !slices.Contains(rawImageExtensions, ext):
 		return []string{ext}, true
 	}
+
+	exts := []string{ext}
+
+	for _, raw := range rawImageExtensions {
+		if raw != ext {
+			exts = append(exts, raw)
+		}
+	}
+
+	if ext == ".img" {
+		exts = append(exts, qcow2...)
+	}
+
+	return exts, true
 }

@@ -3266,7 +3266,7 @@
               "type": "string"
             },
             "kernel_args": {
-              "description": "Kernel command line for Firecracker nodes. phenix adds root=/dev/vda1 rw when it sets no root=, or root=/dev/vda ro when the first drive is read only.",
+              "description": "Kernel command line for Firecracker nodes. When it has no root= before any --, phenix adds root=/dev/vda1 rw, or root=/dev/vda ro when the first drive is read only.",
               "example": "console=ttyS0 quiet",
               "title": "Kernel Arguments",
               "type": "string"

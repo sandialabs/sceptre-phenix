@@ -3,7 +3,9 @@ package v1
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -400,8 +402,23 @@ func (n *Node) AddNetworkOSPF(routerID string, dead, hello, retrans int, areas m
 	}
 }
 
+// AddInject adds a file injection, or replaces the one with the same
+// destination. It adds nothing to a node with the disable-injects label, or to
+// a firecracker node whose first drive is read only, which minimega cannot
+// inject into.
 func (n *Node) AddInject(src, dst, perms, desc string) {
 	if _, ok := n.LabelsF["disable-injects"]; ok {
+		return
+	}
+
+	if n.GeneralF != nil && n.GeneralF.VMTypeF == firecracker.VMType && n.HardwareF.rootReadOnly() {
+		plog.Warn(
+			plog.TypeSystem,
+			"first drive of firecracker node is read only; file not injected",
+			"node", n.GeneralF.HostnameF,
+			"destination", dst,
+		)
+
 		return
 	}
 
@@ -712,7 +729,7 @@ func (h *Hardware) Scratch() string {
 
 // FirecrackerAppend returns the kernel command line the minimega script sets
 // for a firecracker node: kernel_args, plus root=/dev/vda1 rw when it sets no
-// root=, or root=/dev/vda ro when the first drive is read only.
+// root= for the kernel, or root=/dev/vda ro when the first drive is read only.
 func (h *Hardware) FirecrackerAppend() string {
 	return firecracker.KernelArgs(h.KernelArgs(), h.rootReadOnly())
 }
@@ -959,6 +976,12 @@ func (n Node) validateFirecracker() error {
 		return fmt.Errorf("%w: hardware.kernel is not set, and firecracker nodes boot a kernel file", ErrFirecrackerNode)
 	}
 
+	for _, key := range slices.Sorted(maps.Keys(n.AdvancedF)) {
+		if err := firecracker.CheckSetting(key, n.AdvancedF[key]); err != nil {
+			return fmt.Errorf("%w: advanced: %w", ErrFirecrackerNode, err)
+		}
+	}
+
 	if err := mm.ValidateArg(hardware.KernelF); err != nil {
 		return fmt.Errorf("%w: hardware.kernel: %w", ErrFirecrackerNode, err)
 	}
@@ -1008,6 +1031,10 @@ func (n Node) validateFirecracker() error {
 
 	if !devices.Fits() {
 		return fmt.Errorf("%w: node %s needs %s", ErrFirecrackerNode, hostname, devices)
+	}
+
+	if err := firecracker.CheckKernelArgs(hardware.KernelArgsF, hardware.rootReadOnly(), devices); err != nil {
+		return fmt.Errorf("%w: hardware.kernel_args: %w", ErrFirecrackerNode, err)
 	}
 
 	if len(n.OverridesF) > 0 {
@@ -1256,6 +1283,31 @@ func (n Node) fileInjects(baseDir string) []string {
 	}
 
 	return injects
+}
+
+// StagedInjects returns the node's injections as FileInjects does, with each
+// source at its StagedInject path of the experiment expName.
+func (n Node) StagedInjects(expName string) string {
+	injects := make([]string, len(n.InjectionsF))
+
+	for i, inject := range n.InjectionsF {
+		injects[i] = fmt.Sprintf(`"%s":"%s"`, StagedInject(expName, n.GeneralF.Hostname(), i, inject.SrcF), inject.DstF)
+	}
+
+	return strings.Join(injects, " ")
+}
+
+// StagedInjectDir returns the folder, relative to minimega's files directory,
+// that holds the staged injections of the experiment expName.
+func StagedInjectDir(expName string) string {
+	return path.Join(expName, "inject")
+}
+
+// StagedInject returns the path, relative to minimega's files directory, where
+// phenix stages src, the source of injection i of VM hostname. It keeps the
+// name of src, which minimega gives the copy in a folder of the guest.
+func StagedInject(expName, hostname string, i int, src string) string {
+	return path.Join(StagedInjectDir(expName), hostname, strconv.Itoa(i), path.Base(path.Join("/", src)))
 }
 
 func (n Node) FileDeletions() string {

@@ -33,13 +33,14 @@ func TestNewImageName(t *testing.T) {
 		"copy of qcow":                {src: "/files/old.qcow", dst: "new", sameFormat: true, want: "/files/new.qcow"},
 		"copy of qcow to .qcow":       {src: "/files/old.qcow", dst: "/abs/new.qcow", sameFormat: true, want: "/abs/new.qcow"},
 		"copy of qcow to .qc2":        {src: "/files/old.qcow", dst: "new.qc2", sameFormat: true, want: "/files/new.qc2"},
-		"copy of qcow to other":       {src: "/files/old.qcow", dst: "new.img", sameFormat: true, want: "/files/new.img.qcow"},
+		"copy of qcow to other":       {src: "/files/old.qcow", dst: "new.bak", sameFormat: true, want: "/files/new.bak.qcow"},
+		"copy of qcow to .img":        {src: "/files/old.qcow", dst: "new.img", sameFormat: true},
 		"copy of qcow to .hdd":        {src: "/files/old.qcow", dst: "new.hdd", sameFormat: true},
 		"copy of a .qcow2.qcow image": {src: "/files/a.qcow2.qcow", dst: "../b", sameFormat: true, want: "/b.qcow"},
 		"copy of an ISO":              {src: "/files/boot.iso", dst: "bar", sameFormat: true, want: "/files/bar.iso"},
 		"copy of an ISO to .iso":      {src: "/files/boot.iso", dst: "sub/bar.iso", sameFormat: true, want: "/files/sub/bar.iso"},
 		"copy of an ISO to a folder":  {src: "/files/iso/boot.iso", dst: "../bar", sameFormat: true, want: "/files/bar.iso"},
-		"copy of an ISO to other":     {src: "/files/boot.iso", dst: "/abs/bar.img", sameFormat: true, want: "/abs/bar.img.iso"},
+		"copy of an ISO to other":     {src: "/files/boot.iso", dst: "/abs/bar.bak", sameFormat: true, want: "/abs/bar.bak.iso"},
 		"copy of an ISO to .qcow2":    {src: "/files/boot.iso", dst: "bar.qcow2", sameFormat: true},
 		"copy of an ISO to .qcow":     {src: "/files/boot.iso", dst: "/abs/bar.qcow", sameFormat: true},
 		"copy of an HDD":              {src: "/files/d.hdd", dst: "/abs/e", sameFormat: true, want: "/abs/e.hdd"},
@@ -49,8 +50,15 @@ func TestNewImageName(t *testing.T) {
 		"copy of a rootfs to rootfs":  {src: "/files/c_rootfs.tgz", dst: "d_rootfs.tgz", sameFormat: true, want: "/files/d_rootfs.tgz"},
 		"copy of a rootfs to .tgz":    {src: "/files/c_rootfs.tgz", dst: "d.tgz", sameFormat: true, want: "/files/d.tgz_rootfs.tgz"},
 		"copy of a rootfs to .qc2":    {src: "/files/c_rootfs.tgz", dst: "d.qc2", sameFormat: true},
-		"copy of an unknown image":    {src: "/files/x.img", dst: "y", sameFormat: true, want: "/files/y.qcow2"},
-		"copy of unknown to .iso":     {src: "/files/x.img", dst: "y.iso", sameFormat: true, want: "/files/y.iso.qcow2"},
+		"copy of a raw image":         {src: "/files/r.raw", dst: "s", sameFormat: true, want: "/files/s.raw"},
+		"copy of .squashfs to .img":   {src: "/files/r.squashfs", dst: "s.img", sameFormat: true, want: "/files/s.img"},
+		"copy of .ext4 to .qcow2":     {src: "/files/r.ext4", dst: "s.qcow2", sameFormat: true},
+		"copy of .img":                {src: "/files/x.img", dst: "y", sameFormat: true, want: "/files/y.img"},
+		"copy of .img to .qcow2":      {src: "/files/x.img", dst: "y.qcow2", sameFormat: true, want: "/files/y.qcow2"},
+		"copy of .img to .iso":        {src: "/files/x.img", dst: "y.iso", sameFormat: true},
+		"snapshot of a raw image":     {src: "/files/r.raw", dst: "s", want: "/files/s.qcow2"},
+		"copy of an unknown image":    {src: "/files/x.vmdk", dst: "y", sameFormat: true, want: "/files/y.qcow2"},
+		"copy of unknown to .iso":     {src: "/files/x.vmdk", dst: "y.iso", sameFormat: true, want: "/files/y.iso.qcow2"},
 	}
 
 	for name, tt := range tests {
@@ -79,6 +87,10 @@ var newImageNameGroups = map[string][]string{ //nolint:gochecknoglobals // test 
 	".iso":        {".iso"},
 	".hdd":        {".hdd"},
 	"_rootfs.tgz": {"_rootfs.tgz"},
+	".raw":        {".raw", ".img", ".ext4", ".squashfs"},
+	".img":        {".raw", ".img", ".ext4", ".squashfs", ".qcow2", ".qc2"},
+	".ext4":       {".raw", ".img", ".ext4", ".squashfs"},
+	".squashfs":   {".raw", ".img", ".ext4", ".squashfs"},
 }
 
 // A new image's name becomes an absolute path that ends in an extension of its source's group, kept as given once it
@@ -99,11 +111,11 @@ func TestNewImageNameProperties(t *testing.T) {
 
 	rapid.Check(t, func(t *rapid.T) {
 		src := rapid.SampledFrom([]string{
-			"/files/a.qc2", "/files/win/b.qcow2", "/outside/c.img", "/files/old.qcow",
-			"/files/boot.iso", "/files/d.hdd", "/files/e_rootfs.tgz",
+			"/files/a.qc2", "/files/win/b.qcow2", "/outside/c.img", "/outside/c.vmdk", "/files/old.qcow",
+			"/files/boot.iso", "/files/d.hdd", "/files/e_rootfs.tgz", "/files/f.raw", "/files/g.squashfs",
 		}).Draw(t, "src")
 		dst := rapid.SampledFrom([]string{"", "/abs/", "sub/", "../", "./"}).Draw(t, "folder") + "new" +
-			rapid.SampledFrom([]string{"", ".qc2", ".qcow2", ".qcow", ".img", ".qcow2.bak", ".iso", ".hdd", "_rootfs.tgz", ".tgz"}).
+			rapid.SampledFrom([]string{"", ".qc2", ".qcow2", ".qcow", ".img", ".qcow2.bak", ".iso", ".hdd", "_rootfs.tgz", ".tgz", ".ext4"}).
 				Draw(t, "extension")
 		sameFormat := rapid.Bool().Draw(t, "sameFormat")
 

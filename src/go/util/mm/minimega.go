@@ -862,20 +862,10 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 
 	firecrackerVM := vmType == firecracker.VMType
 
-	var disks redeployDisks
-
-	if o.disk != "" {
-		// Injects and deletions each need a new snapshot of the disk. minimega
-		// makes these changes to a firecracker VM's own disk copy at launch.
-		rebuild := !firecrackerVM && (len(o.injects) > 0 || len(o.deletions) > 0)
-
-		// Should only be one row of data since we filtered by VM name.
-		plan, err := planRedeployDisks(info[0]["disks"], o.disk, rebuild)
-		if err != nil {
-			return fmt.Errorf("disks of VM %s in namespace %s: %w", o.vm, o.ns, err)
-		}
-
-		disks = plan
+	// Should only be one row of data since we filtered by VM name.
+	disks, err := planVMDisks(o, info[0]["disks"], firecrackerVM)
+	if err != nil {
+		return fmt.Errorf("disks of VM %s in namespace %s: %w", o.vm, o.ns, err)
 	}
 
 	cmd.Filters = nil
@@ -887,7 +877,7 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 	cmd.Command = "vm config clone " + o.vm
 
 	// the first change: the commands after it run whatever o's context says
-	err := mmcli.ErrorResponse(o.run(cmd))
+	err = mmcli.ErrorResponse(o.run(cmd))
 	if err != nil {
 		return fmt.Errorf("cloning VM %s in namespace %s: %w", o.vm, o.ns, err)
 	}
@@ -948,7 +938,10 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 		}
 
 		if firecrackerVM {
-			if err := redeployFirecrackerInjects(cmd, o, disks.specs[0].ro); err != nil {
+			// minimega injects only into the VM's own copy of a disk that it can write to
+			ownDisk := info[0]["snapshot"] != "false" && !disks.specs[0].ro
+
+			if err := redeployFirecrackerInjects(cmd, o, ownDisk); err != nil {
 				return err
 			}
 		}
@@ -976,6 +969,33 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 	}
 
 	return nil
+}
+
+// planVMDisks returns how RedeployVM changes the disks of a VM, whose disks
+// column is disks: not at all without a new disk. minimega refuses ro for a VM
+// that is not a firecracker VM only at launch, so the error for it is
+// ErrReadOnlyDiskSpec here.
+func planVMDisks(o options, disks string, firecrackerVM bool) (redeployDisks, error) {
+	var plan redeployDisks
+
+	if o.disk == "" {
+		return plan, nil
+	}
+
+	// Injects and deletions each need a new snapshot of the disk. minimega
+	// makes these changes to a firecracker VM's own disk copy at launch.
+	rebuild := !firecrackerVM && (len(o.injects) > 0 || len(o.deletions) > 0)
+
+	plan, err := planRedeployDisks(disks, o.disk, rebuild)
+	if err != nil {
+		return plan, err
+	}
+
+	if !firecrackerVM && plan.specs[0].ro {
+		return plan, fmt.Errorf("new disk %q: %w", o.disk, ErrReadOnlyDiskSpec)
+	}
+
+	return plan, nil
 }
 
 // redeploySnapshot makes the disk snapshot of a VM that RedeployVM relaunches
@@ -1014,17 +1034,19 @@ func redeploySnapshot(cmd *mmcli.Command, o options, disks redeployDisks) error 
 
 // redeployFirecrackerInjects sets the file injections and deletions of a
 // firecracker VM that RedeployVM relaunches with a new disk. minimega changes
-// the VM's own disk copy at launch, so no disk snapshot is made. Without a new
-// disk, the cloned config keeps the disk and injections of the original launch.
-func redeployFirecrackerInjects(cmd *mmcli.Command, o options, readOnly bool) error {
+// the VM's own disk copy at launch, so no disk snapshot is made, and a VM
+// without ownDisk (snapshot false, or a read-only disk) takes none. Without a
+// new disk, the cloned config keeps the disk and injections of the original
+// launch.
+func redeployFirecrackerInjects(cmd *mmcli.Command, o options, ownDisk bool) error {
 	cmd.Command = "clear vm config firecracker-inject"
 
 	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
 		return fmt.Errorf("clearing injections for VM %s in namespace %s: %w", o.vm, o.ns, err)
 	}
 
-	// As in the deploy script, partition 0 disables injection, and a read-only disk takes none.
-	if o.injectPart == 0 || readOnly {
+	// As in the deploy script, partition 0 disables injection.
+	if o.injectPart == 0 || !ownDisk {
 		return nil
 	}
 

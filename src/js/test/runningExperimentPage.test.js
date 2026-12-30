@@ -1027,6 +1027,20 @@ describe('filtering by label or host', () => {
     expect(page.find('.vm-table-filters').exists()).toBe(false);
   });
 
+  it('hides the Type column until the user checks it', async () => {
+    const page = await openPage();
+    await apply(running([]));
+    await handle(vmList('exp1', [vm({ vm_type: 'firecracker' })]));
+    const columns = () => Object.keys(tableRows(page)[0]);
+    expect(columns()).not.toContain('Type');
+
+    const type = page
+      .findAll('.dropdown-item .checkbox')
+      .find((c) => textOf(c) === 'Type');
+    await type.find('input').setValue(true);
+    expect(textOf(tableRows(page)[0].Type)).toBe('firecracker');
+  });
+
   it('sorts the VMs by label count through the server', async () => {
     const page = await openPage();
     await apply(running([]));

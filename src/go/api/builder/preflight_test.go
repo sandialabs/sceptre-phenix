@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -1140,6 +1142,16 @@ func TestPreflightCapacityFirecrackerDrives(t *testing.T) {
 			},
 		},
 		{
+			name: "file deletions from a read-only first drive", nics: 1,
+			edit: func(spec, hardware map[string]any) {
+				hardware["drives"] = []any{map[string]any{"image": "root.squashfs", "read_only": true}}
+				spec["deletions"] = []any{map[string]any{"path": "/etc/old"}}
+			},
+			want: []builder.Issue{
+				issue(builder.CodePreflightCapacityFirecracker, "hardware.drives[0].read_only", "hardware.drives.0.read_only"),
+			},
+		},
+		{
 			name: "file deletions with inject partition 0", nics: 1,
 			edit: func(spec, hardware map[string]any) {
 				hardware["drives"] = []any{
@@ -1185,6 +1197,72 @@ func TestPreflightCapacityFirecrackerDrives(t *testing.T) {
 
 			if tt.message != "" && result.Issues[0].Message != tt.message {
 				t.Errorf("RunPreflight(capacity) issue message = %q, want %q", result.Issues[0].Message, tt.message)
+			}
+		})
+	}
+}
+
+// TestPreflightFirecrackerCorpus checks the boot files, kernel arguments, and
+// advanced settings of the firecracker devices of the corpus, which the editor
+// (firecracker-checks.contract.test.js) and topology validation
+// (TestNodeFirecrackerCorpus) also check.
+func TestPreflightFirecrackerCorpus(t *testing.T) {
+	data, err := os.ReadFile("../../types/builder/testdata/firecracker-corpus.json")
+	if err != nil {
+		t.Fatalf("reading corpus: %v", err)
+	}
+
+	type corpusIssue struct {
+		Field   string `json:"field"`
+		Message string `json:"message"`
+	}
+
+	var corpus struct {
+		Spec  json.RawMessage `json:"spec"`
+		Cases []struct {
+			Name     string         `json:"name"`
+			Hardware map[string]any `json:"hardware"`
+			Advanced map[string]any `json:"advanced"`
+			Pad      int            `json:"pad"`
+			Issues   []corpusIssue  `json:"issues"`
+		} `json:"cases"`
+	}
+
+	if err := json.Unmarshal(data, &corpus); err != nil {
+		t.Fatalf("decoding corpus: %v", err)
+	}
+
+	env := &fakePreflight{hosts: []PreflightHost{{Name: "h1", CPUs: 64, CPUCommit: 0, MemTotal: 65536, MemCommit: 0}}}
+
+	for _, tt := range corpus.Cases {
+		t.Run(tt.Name, func(t *testing.T) {
+			var spec map[string]any
+			if err := json.Unmarshal(corpus.Spec, &spec); err != nil {
+				t.Fatalf("decoding spec: %v", err)
+			}
+
+			hardware := specMap(spec["hardware"])
+			maps.Copy(hardware, tt.Hardware)
+			hardware["kernel_args"] = specText(hardware["kernel_args"]) + strings.Repeat("a", tt.Pad)
+			spec["advanced"] = tt.Advanced
+
+			doc := builder.NewDocument("firecracker")
+			doc.Nodes = []builder.Node{preflightNode("n-fc", "alpha", spec)}
+
+			got := make([]corpusIssue, 0, len(tt.Issues))
+
+			for _, issue := range runOne(t, doc, PreflightCapacity, "", env).Issues {
+				if want := "nodes[0].device." + issue.Field; issue.Path != want ||
+					issue.Code != builder.CodePreflightCapacityFirecracker {
+					t.Errorf("RunPreflight(capacity) issue = %+v, want code %s and path %s",
+						issue, builder.CodePreflightCapacityFirecracker, want)
+				}
+
+				got = append(got, corpusIssue{Field: issue.Field, Message: issue.Message})
+			}
+
+			if diff := cmp.Diff(tt.Issues, got); diff != "" {
+				t.Errorf("RunPreflight(capacity) issues mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}

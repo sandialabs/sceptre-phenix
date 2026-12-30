@@ -76,6 +76,7 @@ import {
 import {
   hasControlCharacters,
   hasControlCharactersInLines,
+  isBlank,
   utf8Length,
 } from './text.js';
 import { isPlainObject } from './values.js';
@@ -3986,16 +3987,113 @@ const SCRATCH_SHIFTS = { K: 10, M: 20, G: 30, T: 40 };
 const SCRATCH_DIGITS = /^[+-]?[0-9]+$/;
 const MAX_INT64 = BigInt('9223372036854775807');
 
-// strconv.ParseBool, which minimega's vm config settings use: true, false,
-// or null for any other text.
-function goBool(text) {
-  if (['1', 't', 'T', 'TRUE', 'true', 'True'].includes(text)) {
-    return true;
+// The bytes of a kernel command line that minimega refuses, those that
+// Firecracker adds without firecracker-pci, and those that minimega counts for
+// each device.
+const FIRECRACKER_MAX_CMDLINE = 2048;
+const FIRECRACKER_CMDLINE_PCI_OFF = 8;
+const FIRECRACKER_CMDLINE_PER_DEVICE = 30;
+
+// The advanced settings that minimega refuses for a firecracker VM, the one
+// that hardware.scratch replaces, and those that take only true or false
+// (CheckSetting in phenix/util/firecracker).
+const FIRECRACKER_UNSUPPORTED = ['cdrom', 'serial-ports', 'virtio-ports'];
+const FIRECRACKER_SCRATCH = 'firecracker-scratch';
+const FIRECRACKER_ENTROPY = 'firecracker-entropy';
+const FIRECRACKER_PCI = 'firecracker-pci';
+
+// Why a firecracker VM cannot use an advanced setting, or ''.
+function settingProblem(key, value) {
+  if (FIRECRACKER_UNSUPPORTED.includes(key)) {
+    return `invalid setting ${goQuoted(key)}: firecracker VMs do not support it`;
+  }
+  if (key === FIRECRACKER_SCRATCH) {
+    return `invalid setting ${goQuoted(key)}: set hardware.scratch instead`;
   }
 
-  return ['0', 'f', 'F', 'FALSE', 'false', 'False'].includes(text)
-    ? false
-    : null;
+  return [FIRECRACKER_ENTROPY, FIRECRACKER_PCI].includes(key) &&
+    !['true', 'false'].includes(value)
+    ? `invalid setting ${goQuoted(key)}: the value is ${goQuoted(value)}, not true or false`
+    : '';
+}
+
+const UNSAFE_ARGUMENT = 'minimega cannot take this value as one argument';
+
+// Why minimega does not take text as one bare argument, or '' (ValidateArg
+// in util/mm/args.go). Only Go takes a URL that url.Parse refuses, such as
+// http://a:b.
+function argumentProblem(text) {
+  const characters = [...text];
+  const unsafe =
+    characters.find((ch) => isBlank(ch) || ch === "'" || ch === '#') ??
+    characters.find((ch) => /["\\$\p{Cc}]/u.test(ch));
+
+  if (unsafe !== undefined) {
+    // Go's %q escapes the other quote for a character than for a text.
+    const shown =
+      { "'": "\\'", '"': '"' }[unsafe] ?? goQuoted(unsafe).slice(1, -1);
+
+    return `${UNSAFE_ARGUMENT}: ${goQuoted(text)} contains '${shown}'`;
+  }
+
+  const scheme = /^(file|https?|tar):/i.exec(text)?.[1].toLowerCase();
+
+  return scheme
+    ? `${UNSAFE_ARGUMENT}: ${goQuoted(text)} starts with the ${scheme}: scheme minimega fetches`
+    : '';
+}
+
+// The words of a text, as Go's strings.Fields splits it.
+function goFields(text) {
+  return [...text]
+    .map((ch) => (isBlank(ch) ? ' ' : ch))
+    .join('')
+    .split(' ')
+    .filter(Boolean);
+}
+
+// Why minimega refuses the kernel_args of a firecracker VM with this many
+// devices, or '' (CheckKernelArgs in phenix/util/firecracker). The kernel
+// passes what follows the first -- to init. phenix adds root= to the
+// arguments of the kernel, and minimega adds the others that are not set.
+function kernelArgsProblem(args, readOnlyRoot, devices, pci) {
+  const words = goFields(args);
+  const separator = words.indexOf('--');
+  const fields = separator < 0 ? words : words.slice(0, separator);
+  const init = separator < 0 ? [] : words.slice(separator);
+  const reboot = fields.find((field) => /^reboot(?!=k$)(=|$)/.test(field));
+
+  if (reboot) {
+    return `invalid kernel command line: it has ${goQuoted(reboot)}, but firecracker VMs need reboot=k`;
+  }
+
+  if (!fields.some((field) => field.startsWith('root='))) {
+    fields.push(
+      ...(readOnlyRoot ? ['root=/dev/vda', 'ro'] : ['root=/dev/vda1', 'rw']),
+    );
+  }
+
+  ['console=ttyS0', 'reboot=k', 'panic=1'].forEach((added) => {
+    const key = added.split('=')[0];
+
+    if (!fields.some((field) => field.split('=')[0] === key)) {
+      fields.push(added);
+    }
+  });
+
+  if (!fields.includes('ro') && !fields.includes('rw')) {
+    fields.push('rw');
+  }
+
+  const line = [...fields, ...(init.length > 1 ? init : [])].join(' ');
+  const added =
+    FIRECRACKER_CMDLINE_PER_DEVICE * devices +
+    (pci ? 0 : FIRECRACKER_CMDLINE_PCI_OFF);
+  const total = utf8Length(line) + added;
+
+  return total >= FIRECRACKER_MAX_CMDLINE
+    ? `invalid kernel command line: it is ${total} bytes (about ${added} added by firecracker), and the limit is ${FIRECRACKER_MAX_CMDLINE - 1}`
+    : '';
 }
 
 // Why minimega refuses a firecracker-scratch size, or '' (ParseSize in
@@ -4118,6 +4216,23 @@ function firecrackerDeviceFindings(spec, hostname, at) {
     );
   }
 
+  ['kernel', 'initrd'].forEach((key) => {
+    const path = hardware[key];
+    const refused =
+      typeof path === 'string' && (key === 'initrd' ? path : trimmed(path))
+        ? argumentProblem(path)
+        : '';
+
+    if (refused) {
+      add(
+        `spec.hardware.${key}`,
+        'preflight.capacity.firecracker',
+        `minimega refuses this path: ${refused}.`,
+        `device ${device} is a firecracker VM, but minimega refuses its ${key} path: ${refused}`,
+      );
+    }
+  });
+
   if (vcpus !== null && vcpus > FIRECRACKER_MAX_VCPUS) {
     add(
       `spec.hardware.vcpus`,
@@ -4141,8 +4256,8 @@ function firecrackerDeviceFindings(spec, hostname, at) {
   const disks = firecrackerDriveFindings(spec, device, add);
   const nics = firecrackerInterfaceFindings(spec, device, add);
   const advanced = objectAt(spec, 'advanced');
-  const entropy = goBool(trimmed(advanced['firecracker-entropy'])) !== false;
-  const pci = goBool(trimmed(advanced['firecracker-pci'])) === true;
+  const entropy = advanced[FIRECRACKER_ENTROPY] !== 'false';
+  const pci = advanced[FIRECRACKER_PCI] === 'true';
   const needed =
     disks + nics + 1 + (addsScratch(scratch) ? 1 : 0) + (entropy ? 1 : 0);
   const limit = pci ? FIRECRACKER_MAX_DEVICES_PCI : FIRECRACKER_MAX_DEVICES;
@@ -4163,6 +4278,33 @@ function firecrackerDeviceFindings(spec, hostname, at) {
       `device ${device} needs ${needed} Firecracker devices (${parts.join(', ')}); the limit is ${limit} ${pci ? 'with' : 'without'} firecracker-pci`,
     );
   }
+
+  const args =
+    typeof hardware.kernel_args === 'string' ? hardware.kernel_args : '';
+  const readOnlyRoot = arrayOf(hardware.drives)[0]?.read_only === true;
+  const refusedArgs = kernelArgsProblem(args, readOnlyRoot, needed, pci);
+
+  if (refusedArgs) {
+    add(
+      `spec.hardware.kernel_args`,
+      'preflight.capacity.firecracker',
+      `minimega refuses these arguments: ${refusedArgs}.`,
+      `device ${device} is a firecracker VM, but minimega refuses its kernel arguments: ${refusedArgs}`,
+    );
+  }
+
+  Object.entries(advanced).forEach(([key, value]) => {
+    const refused = typeof value === 'string' ? settingProblem(key, value) : '';
+
+    if (refused) {
+      add(
+        `spec.advanced.${key}`,
+        'preflight.capacity.firecracker',
+        `A firecracker VM cannot use this setting: ${refused}.`,
+        `device ${device} is a firecracker VM with an advanced setting that it cannot use: ${refused}`,
+      );
+    }
+  });
 
   if (Object.keys(objectAt(spec, 'overrides')).length) {
     add(

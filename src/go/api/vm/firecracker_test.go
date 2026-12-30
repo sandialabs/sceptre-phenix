@@ -3,10 +3,13 @@ package vm_test
 import (
 	"errors"
 	"os"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"phenix/api/vm"
 	"phenix/util/common"
@@ -95,19 +98,48 @@ func TestShutdownByVMType(t *testing.T) {
 	}
 }
 
+// ResetDiskState kills a firecracker VM that minimega can kill, which is not one in QUIT or ERROR.
+//
 //nolint:paralleltest // replaces minimega and the store
 func TestResetDiskStateFirecracker(t *testing.T) {
+	reset := []string{"vm reset-disk fc-vm", "vm start fc-vm"}
+
+	for state, want := range map[string][]string{
+		"RUNNING": append([]string{"vm kill fc-vm"}, reset...),
+		"PAUSED":  append([]string{"vm kill fc-vm"}, reset...),
+		"QUIT":    reset,
+		"ERROR":   reset,
+	} {
+		t.Run(state, func(t *testing.T) {
+			useTypedExperiment(t, fcVM, "firecracker", true)
+			fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+			fake.state = state
+
+			if err := vm.ResetDiskState(t.Context(), testExp, fcVM); err != nil {
+				t.Fatalf("ResetDiskState(%q) in %s = %v, want nil", fcVM, state, err)
+			}
+
+			if diff := cmp.Diff(want, fake.changes()); diff != "" {
+				t.Errorf("ResetDiskState(%q) in %s commands (-want +got):\n%s", fcVM, state, diff)
+			}
+		})
+	}
+}
+
+// A Firecracker VM without its snapshot flag set keeps its disk, as minimega has no image to make it again from.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestResetDiskStateFirecrackerWithoutSnapshot(t *testing.T) {
 	useTypedExperiment(t, fcVM, "firecracker", true)
 	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+	fake.noSnap = true
 
-	if err := vm.ResetDiskState(t.Context(), testExp, fcVM); err != nil {
-		t.Fatalf("ResetDiskState(%q) = %v, want nil", fcVM, err)
+	if err := vm.ResetDiskState(t.Context(), testExp, fcVM); err == nil {
+		t.Errorf("ResetDiskState(%q) without the snapshot flag set = nil, want an error", fcVM)
 	}
 
-	want := []string{"vm kill fc-vm", "vm reset-disk fc-vm", "vm start fc-vm"}
-
-	if diff := cmp.Diff(want, fake.changes()); diff != "" {
-		t.Errorf("ResetDiskState(%q) commands (-want +got):\n%s", fcVM, diff)
+	if got := fake.changes(); len(got) != 0 {
+		t.Errorf("ResetDiskState(%q) sent %q, want nothing", fcVM, got)
 	}
 }
 
@@ -117,22 +149,17 @@ func TestRedeployByVMType(t *testing.T) {
 		name   string
 		vm     string
 		vmType string
-		opts   []vm.RedeployOption
 		want   []string
 	}{
 		{
-			name:   "firecracker injects at launch",
+			name:   "firecracker launches as firecracker",
 			vm:     fcVM,
 			vmType: "firecracker",
-			opts:   []vm.RedeployOption{vm.Inject(true)},
 			want: []string{
 				"vm config clone fc-vm",
 				"clear vm config firecracker-restore",
 				"vm kill fc-vm",
 				"vm flush fc-vm",
-				"vm config disk test.raw",
-				"clear vm config firecracker-inject",
-				`vm config firecracker-inject 1 "/tmp/motd":"/etc/motd"`,
 				"vm launch firecracker fc-vm",
 				"vm launch",
 				"vm start fc-vm",
@@ -159,7 +186,7 @@ func TestRedeployByVMType(t *testing.T) {
 			useTypedExperiment(t, test.vm, test.vmType, true)
 			fake := useFakeMinimega(t, test.vm, test.vmType, fakeHost)
 
-			if err := vm.Redeploy(t.Context(), testExp, test.vm, test.opts...); err != nil {
+			if err := vm.Redeploy(t.Context(), testExp, test.vm); err != nil {
 				t.Fatalf("Redeploy(%q) = %v, want nil", test.vm, err)
 			}
 
@@ -231,6 +258,112 @@ func TestCommitToDiskFirecracker(t *testing.T) {
 	}
 }
 
+// exportTemp matches the random end of the name of a temporary export.
+var exportTemp = regexp.MustCompile(`\.tmp-[A-Z2-7]+`)
+
+// A commit of a firecracker VM to an image that exists replaces the image on every node, as minimega neither exports
+// to a file that exists nor copies one to a node that has it. A failed export keeps the old image, and a later
+// failure keeps the new one.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestCommitToDiskFirecrackerReplacesAnImage(t *testing.T) {
+	const (
+		out = "/phenix/images/out.qc2"
+		tmp = out + ".tmp"
+	)
+
+	headnode, _ := os.Hostname()
+	export := []string{"vm export-disk fc-vm " + tmp + " qcow2", "vm export-disk"}
+
+	tests := []struct {
+		name       string
+		host       string
+		failExport bool
+		fail       string // the command that fails
+		existsErr  error
+		want       []string
+		wantCopied []string
+		wantSynced []string
+	}{
+		{
+			name: "on the headnode", host: fakeHost,
+			want: append(export[:2:2], "vm export-disk",
+				"mesh send all shell rm -f "+out, "shell mv -T "+tmp+" "+out, "shell rm -f "+tmp),
+			wantSynced: []string{"out.qc2"},
+		},
+		{
+			name: "on a compute node", host: "compute-1",
+			want: append(export[:2:2], "vm export-disk",
+				"mesh send all shell rm -f "+out, "shell mv -T "+tmp+" "+out, "shell rm -f "+tmp,
+				"mesh send compute-1 shell rm -f "+tmp),
+			wantCopied: []string{"out.qc2.tmp to " + headnode},
+			wantSynced: []string{"out.qc2"},
+		},
+		{
+			name: "a failed export", host: fakeHost, failExport: true,
+			want: append(export[:2:2], "shell rm -f "+tmp),
+		},
+		{
+			name: "a failed removal of the old image", host: fakeHost, fail: "mesh send all shell rm",
+			want: append(export[:2:2], "vm export-disk", "mesh send all shell rm -f "+out),
+		},
+		{
+			name: "a failed move of the new image", host: fakeHost, fail: "shell mv",
+			want: append(export[:2:2], "vm export-disk", "mesh send all shell rm -f "+out, "shell mv -T "+tmp+" "+out),
+		},
+		{name: "a check for the image that fails", host: fakeHost, existsErr: errors.New("no answer from compute-1")},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			useTypedExperiment(t, fcVM, "firecracker", true)
+			fake := useFakeMinimega(t, fcVM, "firecracker", test.host)
+			fake.failExport, fake.fail = test.failExport, test.fail
+
+			files := &fakeFiles{images: []string{"out.qc2"}, existsErr: test.existsErr}
+			useFakeFiles(t, files)
+
+			wantErr := test.failExport || test.fail != "" || test.existsErr != nil
+
+			got, err := vm.CommitToDisk(t.Context(), testExp, fcVM, "out.qc2", nil)
+			if (err != nil) != wantErr {
+				t.Fatalf("CommitToDisk(%q) error = %v, want an error: %t", fcVM, err, wantErr)
+			}
+
+			if test.fail != "" && !strings.Contains(err.Error(), "the new image is "+out+".tmp-") {
+				t.Errorf("CommitToDisk(%q) error = %v, want one that names the new image", fcVM, err)
+			}
+
+			if !wantErr && got != "out.qc2" {
+				t.Errorf("CommitToDisk(%q) = %q, want %q", fcVM, got, "out.qc2")
+			}
+
+			if diff := cmp.Diff(test.want, untemp(fake.changes()), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("CommitToDisk(%q) commands (-want +got):\n%s", fcVM, diff)
+			}
+
+			if diff := cmp.Diff(test.wantCopied, untemp(files.copied), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("CommitToDisk(%q) copies to headnode (-want +got):\n%s", fcVM, diff)
+			}
+
+			if diff := cmp.Diff(test.wantSynced, files.synced); diff != "" {
+				t.Errorf("CommitToDisk(%q) syncs (-want +got):\n%s", fcVM, diff)
+			}
+		})
+	}
+}
+
+// untemp returns the commands with .tmp for the random end of a temporary export.
+func untemp(commands []string) []string {
+	out := make([]string, 0, len(commands))
+
+	for _, c := range commands {
+		out = append(out, exportTemp.ReplaceAllString(c, ".tmp"))
+	}
+
+	return out
+}
+
 //nolint:paralleltest // replaces minimega and the store
 func TestMemorySnapshotFirecracker(t *testing.T) {
 	useTypedExperiment(t, fcVM, "firecracker", true)
@@ -293,9 +426,11 @@ func TestSnapshotMovesFiles(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			useTypedExperiment(t, test.vm, test.vmType, true)
+			node := typedNode(test.vm, test.vmType)
+			node["hardware"].(map[string]any)["scratch"] = test.scratch //nolint:forcetypeassert // typedNode's hardware
+
+			stored := useExperiment(t, startTime, node)
 			fake := useFakeMinimega(t, test.vm, test.vmType, fakeHost)
-			fake.scratch = test.scratch
 
 			if err := vm.Snapshot(
 				t.Context(),
@@ -324,6 +459,10 @@ func TestSnapshotMovesFiles(t *testing.T) {
 			if diff := cmp.Diff(want, fake.changes()); diff != "" {
 				t.Errorf("Snapshot(%q) commands (-want +got):\n%s", test.vm, diff)
 			}
+
+			if stored.gets != 1 {
+				t.Errorf("Snapshot(%q) read the experiment %d times, want 1", test.vm, stored.gets)
+			}
 		})
 	}
 }
@@ -335,7 +474,6 @@ func TestSnapshotRefusesReadOnlyRoot(t *testing.T) {
 	useTypedExperiment(t, fcVM, "firecracker", true)
 	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
 	fake.disks = "/phenix/images/root.squashfs,ro"
-	fake.scratch = "64M"
 
 	err := vm.Snapshot(t.Context(), testExp, fcVM, "snap1", nil, vm.WithSaveTiming(time.Millisecond, time.Minute))
 	if !errors.Is(err, vm.ErrReadOnlyRoot) {
@@ -344,6 +482,109 @@ func TestSnapshotRefusesReadOnlyRoot(t *testing.T) {
 
 	if changes := fake.changes(); len(changes) != 0 {
 		t.Errorf("Snapshot(%q) sent %q, want no changes", fcVM, changes)
+	}
+}
+
+// DeleteSnapshot deletes each file that the snapshot of a firecracker VM has. It deletes the two files of a KVM
+// snapshot and does not report the others as missing.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestDeleteSnapshotFiles(t *testing.T) {
+	tests := []struct {
+		name string
+		exts []string // the files of the snapshot
+	}{
+		{name: "kvm", exts: []string{".state", ".hdd"}},
+		{name: "firecracker", exts: []string{".state", ".hdd", ".mem", ".json"}},
+		{name: "firecracker with a scratch drive", exts: []string{".state", ".hdd", ".mem", ".json", ".scratch"}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			const snap = fcVM + "__snap1"
+
+			useTypedExperiment(t, fcVM, "firecracker", false)
+			useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+
+			// another snapshot, whose name starts as snap does
+			files := &fakeFiles{snapshots: []string{snap, snap + "0"}, files: file.Files{{Path: snap + "0.mem"}}}
+
+			var want, wantDeleted []string
+
+			for _, ext := range test.exts {
+				files.files = append(files.files, file.File{Path: snap + ext})
+				want = append(want, snap+ext)
+				wantDeleted = append(wantDeleted, testExp+"/files/"+snap+ext)
+			}
+
+			useFakeFiles(t, files)
+
+			got, err := vm.DeleteSnapshot(t.Context(), testExp, fcVM, snap)
+			if err != nil {
+				t.Fatalf("DeleteSnapshot(%q) error = %v, want nil", snap, err)
+			}
+
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("DeleteSnapshot(%q) (-want +got):\n%s", snap, diff)
+			}
+
+			if diff := cmp.Diff(wantDeleted, files.deleted); diff != "" {
+				t.Errorf("DeleteSnapshot(%q) deleted files (-want +got):\n%s", snap, diff)
+			}
+		})
+	}
+}
+
+// Update stores no settings that topology validation refuses for a firecracker node. It does not validate a KVM node.
+//
+//nolint:paralleltest // replaces the store
+func TestUpdateFirecrackerNode(t *testing.T) {
+	tests := []struct {
+		name    string
+		vmType  string
+		image   string
+		opt     vm.UpdateOption
+		wantErr error
+	}{
+		{
+			name: "qcow2 without a snapshot", vmType: "firecracker", image: "debian.qc2",
+			opt: vm.UpdateWithSnapshot(false), wantErr: vm.ErrInvalidSettings,
+		},
+		{name: "raw without a snapshot", vmType: "firecracker", image: "debian.raw", opt: vm.UpdateWithSnapshot(false)},
+		{
+			name: "too many CPUs", vmType: "firecracker", image: "debian.raw",
+			opt: vm.UpdateWithCPU(33), wantErr: vm.ErrInvalidSettings,
+		},
+		{name: "a new image", vmType: "firecracker", image: "debian.qc2", opt: vm.UpdateWithDisk("new.qc2")},
+		{name: "kvm without a snapshot", vmType: "kvm", image: "debian.qc2", opt: vm.UpdateWithSnapshot(false)},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			node := typedNode(fcVM, test.vmType)
+			hardware := node["hardware"].(map[string]any) //nolint:forcetypeassert // typedNode's hardware
+			hardware["kernel"] = "vmlinux"
+			hardware["drives"] = []map[string]any{{"image": test.image}}
+
+			// a node that validation refuses does not hold up the change of another
+			invalid := typedNode("other", "firecracker")
+
+			stored := useExperiment(t, "", node, invalid)
+
+			err := vm.Update(vm.UpdateExperiment(testExp), vm.UpdateVM(fcVM), test.opt)
+			if !errMatches(err, test.wantErr) {
+				t.Errorf("Update(%q) error = %v, want %v", fcVM, err, test.wantErr)
+			}
+
+			wantSaved := 1
+			if test.wantErr != nil {
+				wantSaved = 0
+			}
+
+			if got := len(stored.saved); got != wantSaved {
+				t.Errorf("Update(%q) experiment saves = %d, want %d", fcVM, got, wantSaved)
+			}
+		})
 	}
 }
 

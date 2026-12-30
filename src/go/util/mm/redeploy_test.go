@@ -232,8 +232,9 @@ func TestRedeployVMFirecracker(t *testing.T) { //nolint:paralleltest // shares t
 	const disk = "/phenix/images/new.img"
 
 	for name, tc := range map[string]struct {
-		opts []Option
-		want []string
+		snapshot string // the VM's snapshot column, if not true
+		opts     []Option
+		want     []string
 	}{
 		"injects and deletes files": {
 			opts: []Option{Disk(disk), Injects(`"/x":"/y"`), Deletions("/etc/motd", "/a b"), InjectPartition(2)},
@@ -252,6 +253,11 @@ func TestRedeployVMFirecracker(t *testing.T) { //nolint:paralleltest // shares t
 			opts: []Option{Disk(disk + ",ro"), Injects(`"/x":"/y"`), Deletions("/etc/motd")},
 			want: []string{"vm config disk " + disk + ",ro", "clear vm config firecracker-inject"},
 		},
+		"injects nothing without a snapshot": {
+			snapshot: "false",
+			opts:     []Option{Disk(disk), Injects(`"/x":"/y"`), Deletions("/etc/motd")},
+			want:     []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
+		},
 		"drops the injects of the old disk": {
 			opts: []Option{Disk(disk)},
 			want: []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
@@ -259,10 +265,15 @@ func TestRedeployVMFirecracker(t *testing.T) { //nolint:paralleltest // shares t
 		"keeps the disk and its injects": {},
 	} {
 		t.Run(name, func(t *testing.T) {
+			snapshot := tc.snapshot
+			if snapshot == "" {
+				snapshot = "true"
+			}
+
 			received := useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
 				if cmd.Base == vmInfoCmd {
-					return []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks"},
-						[]string{"a", "firecracker", "/phenix/images/old.img"})}
+					return []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks", "snapshot"},
+						[]string{"a", "firecracker", "/phenix/images/old.img", snapshot})}
 				}
 
 				return nil
@@ -313,7 +324,8 @@ func TestRedeployVMStopsAtTheFirstError(t *testing.T) { //nolint:paralleltest //
 }
 
 // A redeploy changes nothing for a VM minimega does not know, whose type
-// minimega would not read back as one argument, or with a malformed disk.
+// minimega would not read back as one argument, or with a disk that is
+// malformed or that minimega would refuse for the VM's type.
 func TestRedeployVMChangesNothing(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	for name, tc := range map[string]struct {
 		answer []*minicli.Response
@@ -328,6 +340,16 @@ func TestRedeployVMChangesNothing(t *testing.T) { //nolint:paralleltest // share
 		"a malformed new disk": {
 			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks"}, []string{"a", "kvm", "a.qcow2"})},
 			disk:   "new.qcow2,bogus",
+			wantIs: ErrMalformedDiskSpec,
+		},
+		"a read-only new disk of a kvm VM": {
+			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks"}, []string{"a", "kvm", "a.qcow2"})},
+			disk:   "new.qcow2,ro",
+			wantIs: ErrReadOnlyDiskSpec,
+		},
+		"a read-only new disk of a VM of no known type": {
+			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks"}, []string{"a", "", "a.qcow2"})},
+			disk:   "new.qcow2,virtio,none,ro",
 			wantIs: ErrMalformedDiskSpec,
 		},
 		"a malformed current disk": {

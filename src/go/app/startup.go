@@ -14,7 +14,6 @@ import (
 	"phenix/types"
 	"phenix/util"
 	"phenix/util/common"
-	"phenix/util/firecracker"
 	"phenix/util/mm"
 	"phenix/util/notes"
 	"phenix/util/plog"
@@ -179,10 +178,11 @@ func StartupUsesC2(node ifaces.NodeSpec) bool {
 }
 
 // StartupInjects reports whether PreStart adds the startup scripts of node as injects: a Linux or Windows VM that is
-// not a router, with the default apps on and without the startup-via-cc annotation.
+// not a router, with the default apps on, without the startup-via-cc annotation, and with a first drive that is not
+// read only.
 func StartupInjects(node ifaces.NodeSpec) bool {
 	if node == nil || node.External() || node.Hardware() == nil || strings.EqualFold(node.Type(), "Router") ||
-		!defaultAppsEnabled(node) || startupViaCCEnabled(node) {
+		!defaultAppsEnabled(node) || startupInjectsSuppressed(node) {
 		return false
 	}
 
@@ -194,7 +194,25 @@ func StartupInjects(node ifaces.NodeSpec) bool {
 	return false
 }
 
-// firstDriveInjectPartition returns the first disk inject partition, defaulting to one.
+// startupInjectsSuppressed reports whether the startup app adds no injections to node: C2 delivery replaces them, or
+// the first drive is read only.
+func startupInjectsSuppressed(node ifaces.NodeSpec) bool {
+	return startupViaCCEnabled(node) || firstDriveReadOnly(node)
+}
+
+// firstDriveReadOnly reports whether the first drive is read only, so minimega cannot inject files into it.
+func firstDriveReadOnly(node ifaces.NodeSpec) bool {
+	if node.Hardware() == nil {
+		return false
+	}
+
+	drives := node.Hardware().Drives()
+
+	return len(drives) > 0 && drives[0].ReadOnly()
+}
+
+// firstDriveInjectPartition returns the first disk inject partition, defaulting to one, or zero (no injection) when the
+// disk is read only.
 func firstDriveInjectPartition(node ifaces.NodeSpec) int {
 	if node.Hardware() == nil {
 		return 1
@@ -203,6 +221,10 @@ func firstDriveInjectPartition(node ifaces.NodeSpec) int {
 	drives := node.Hardware().Drives()
 	if len(drives) == 0 {
 		return 1
+	}
+
+	if firstDriveReadOnly(node) {
+		return 0
 	}
 
 	part := drives[0].InjectPartition()
@@ -409,38 +431,6 @@ func removeInjectionDestinations(node ifaces.NodeSpec, dsts map[string]struct{})
 	node.SetInjections(filtered)
 }
 
-// checkFirecrackerBootFiles marks a firecracker node do-not-boot and warns
-// when its kernel or initrd file is missing, as PreStart does for a missing
-// disk image. A relative path is in imageDir.
-func checkFirecrackerBootFiles(ctx context.Context, node ifaces.NodeSpec, imageDir string) {
-	for _, file := range []string{node.Hardware().Kernel(), node.Hardware().Initrd()} {
-		if file == "" {
-			continue
-		}
-
-		if !filepath.IsAbs(file) {
-			file = imageDir + file
-		}
-
-		if _, err := os.Stat(file); !os.IsNotExist(err) {
-			continue
-		}
-
-		node.General().SetDoNotBoot(true)
-		plog.Warn(
-			plog.TypeSystem,
-			"firecracker boot file not found; node will not boot",
-			"node", node.General().Hostname(),
-			"file", file,
-		)
-
-		notes.AddWarnings(ctx, false, fmt.Errorf(
-			"node %q will not boot: firecracker boot file %q not found",
-			node.General().Hostname(), file,
-		))
-	}
-}
-
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func (s Startup) PreStart(ctx context.Context, exp *types.Experiment) error {
 	var (
@@ -552,12 +542,8 @@ func (s Startup) PreStart(ctx context.Context, exp *types.Experiment) error {
 			))
 		}
 
-		if node.General().VMType() == firecracker.VMType {
-			checkFirecrackerBootFiles(ctx, node, imageDir)
-		}
-
 		useC2 := startupC2DeliveryEnabled(node)
-		suppressStartupInjects := startupViaCCEnabled(node)
+		suppressStartupInjects := startupInjectsSuppressed(node)
 
 		removeStartupC2Commands(exp, node)
 

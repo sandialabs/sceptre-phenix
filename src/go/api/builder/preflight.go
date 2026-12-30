@@ -18,6 +18,7 @@ import (
 	"phenix/types/builder"
 	v1 "phenix/types/version/v1"
 	"phenix/util/firecracker"
+	"phenix/util/mm"
 )
 
 // PreflightCheck names one of the preflight checks that can run on the
@@ -444,6 +445,13 @@ func specString(value any) string {
 	return strings.TrimSpace(text)
 }
 
+// specText reads text of a node spec as it is, or "" for anything else.
+func specText(value any) string {
+	text, _ := value.(string)
+
+	return text
+}
+
 // specWhole reads a positive whole number of a node spec: a number, or text
 // that holds one. The phenix schema allows both for vcpus and memory. It
 // reports none for zero, which phenix replaces with its default, and for any
@@ -610,9 +618,11 @@ func deviceFit(device preflightDevice, vcpus, memory int, hosts []PreflightHost)
 // validation also finds, so that minimega could not launch it: an OS type
 // other than linux, no kernel, too many vCPUs or devices, a qcow2 drive
 // without a snapshot (unless it is read only), an invalid scratch size, file
-// injections into a read-only first drive, and a serial or QinQ interface. It
-// also warns about QEMU overrides and drive interfaces, which Firecracker
-// ignores. Any other device has the issues of [firecrackerOnlyIssues].
+// injections into a read-only first drive, a serial or QinQ interface, and a
+// boot file path, kernel arguments, or an advanced setting that minimega
+// refuses. It also warns about QEMU overrides and drive interfaces, which
+// Firecracker ignores. Any other device has the issues of
+// [firecrackerOnlyIssues].
 func firecrackerIssues(device preflightDevice) []builder.Issue {
 	if device.vmType() != firecracker.VMType {
 		return firecrackerOnlyIssues(device)
@@ -623,7 +633,10 @@ func firecrackerIssues(device preflightDevice) []builder.Issue {
 		hardware = specMap(device.spec["hardware"])
 		advanced = specMap(device.spec["advanced"])
 		drives   = specItems(hardware["drives"])
-		issues   = firecrackerHardwareIssues(device, hardware)
+		readOnly = len(drives) > 0 && specReadOnly(drives[0])
+		issues   = slices.Concat(
+			firecrackerHardwareIssues(device, hardware), firecrackerSettingIssues(device, advanced),
+		)
 	)
 
 	snapshot, set := general["snapshot"].(bool)
@@ -635,7 +648,7 @@ func firecrackerIssues(device preflightDevice) []builder.Issue {
 
 	add := firecrackerAdder(device, &issues)
 
-	if len(drives) > 0 && specReadOnly(drives[0]) && injectsIntoFirstDrive(device.spec, specMap(drives[0])) {
+	if readOnly && injectsIntoFirstDrive(device.spec, specMap(drives[0])) {
 		add(builder.CodePreflightCapacityFirecracker, "hardware.drives[0].read_only", "hardware.drives.0.read_only",
 			fmt.Sprintf(
 				"device %q is a firecracker VM with file injections or deletions, but its first drive is read only, "+
@@ -644,16 +657,21 @@ func firecrackerIssues(device preflightDevice) []builder.Issue {
 			))
 	}
 
-	scratchSize, _ := hardware["scratch"].(string)
-	scratch, _ := firecracker.ParseSize(scratchSize)
+	scratch, _ := firecracker.ParseSize(specText(hardware["scratch"]))
 
 	devices := firecracker.NewDevices(
-		disks, nics, scratch > 0, specString(advanced[firecracker.EntropyKey]), specString(advanced[firecracker.PCIKey]),
+		disks, nics, scratch > 0, specText(advanced[firecracker.EntropyKey]), specText(advanced[firecracker.PCIKey]),
 	)
 
 	if !devices.Fits() {
 		add(builder.CodePreflightCapacityFirecrackerDevices, "network.interfaces", "network.interfaces",
 			fmt.Sprintf("device %q needs %s", device.hostname, devices))
+	}
+
+	if err := firecracker.CheckKernelArgs(specText(hardware["kernel_args"]), readOnly, devices); err != nil {
+		add(builder.CodePreflightCapacityFirecracker, "hardware.kernel_args", "hardware.kernel_args", fmt.Sprintf(
+			"device %q is a firecracker VM, but minimega refuses its kernel arguments: %v", device.hostname, err,
+		))
 	}
 
 	if len(specMap(device.spec["overrides"])) > 0 {
@@ -673,9 +691,33 @@ func firecrackerAdder(device preflightDevice, issues *[]builder.Issue) func(buil
 	}
 }
 
-// firecrackerHardwareIssues returns the OS type, kernel, and vCPU issues of a
-// firecracker device.
-func firecrackerHardwareIssues(device preflightDevice, hardware map[string]any) []builder.Issue {
+// firecrackerSettingIssues returns the issues of the advanced settings of a
+// firecracker device that minimega refuses.
+func firecrackerSettingIssues(device preflightDevice, advanced map[string]any) []builder.Issue {
+	var issues []builder.Issue
+
+	add := firecrackerAdder(device, &issues)
+
+	for _, key := range slices.Sorted(maps.Keys(advanced)) {
+		value, ok := advanced[key].(string)
+		if !ok {
+			continue // the phenix schema refuses it
+		}
+
+		if err := firecracker.CheckSetting(key, value); err != nil {
+			add(builder.CodePreflightCapacityFirecracker, "advanced."+key, "advanced."+key, fmt.Sprintf(
+				"device %q is a firecracker VM with an advanced setting that it cannot use: %v", device.hostname, err,
+			))
+		}
+	}
+
+	return issues
+}
+
+// firecrackerBootIssues returns the OS type, kernel, and initrd issues of a
+// firecracker device: an OS type other than linux, no kernel, or a path that
+// minimega does not take as one argument.
+func firecrackerBootIssues(device preflightDevice, hardware map[string]any) []builder.Issue {
 	var issues []builder.Issue
 
 	add := firecrackerAdder(device, &issues)
@@ -690,7 +732,28 @@ func firecrackerHardwareIssues(device preflightDevice, hardware map[string]any) 
 		add(builder.CodePreflightCapacityFirecracker, "hardware.kernel", "hardware.kernel", fmt.Sprintf(
 			"device %q is a firecracker VM, which boots a kernel file, but it names no kernel", device.hostname,
 		))
+	} else if err := mm.ValidateArg(specText(hardware["kernel"])); err != nil {
+		add(builder.CodePreflightCapacityFirecracker, "hardware.kernel", "hardware.kernel", fmt.Sprintf(
+			"device %q is a firecracker VM, but minimega refuses its kernel path: %v", device.hostname, err,
+		))
 	}
+
+	if initrd := specText(hardware["initrd"]); initrd != "" {
+		if err := mm.ValidateArg(initrd); err != nil {
+			add(builder.CodePreflightCapacityFirecracker, "hardware.initrd", "hardware.initrd", fmt.Sprintf(
+				"device %q is a firecracker VM, but minimega refuses its initrd path: %v", device.hostname, err,
+			))
+		}
+	}
+
+	return issues
+}
+
+// firecrackerHardwareIssues returns the OS type, boot file, vCPU, and scratch
+// drive issues of a firecracker device.
+func firecrackerHardwareIssues(device preflightDevice, hardware map[string]any) []builder.Issue {
+	issues := firecrackerBootIssues(device, hardware)
+	add := firecrackerAdder(device, &issues)
 
 	if vcpus, ok := specWhole(hardware["vcpus"]); ok && !firecracker.VCPUsFit(vcpus) {
 		add(builder.CodePreflightCapacityFirecracker, "hardware.vcpus", "hardware.vcpus", fmt.Sprintf(
@@ -699,7 +762,7 @@ func firecrackerHardwareIssues(device preflightDevice, hardware map[string]any) 
 		))
 	}
 
-	if size, _ := hardware["scratch"].(string); size != "" {
+	if size := specText(hardware["scratch"]); size != "" {
 		if _, err := firecracker.ParseSize(size); err != nil {
 			add(builder.CodePreflightCapacityFirecracker, "hardware.scratch", "hardware.scratch", fmt.Sprintf(
 				"device %q is a firecracker VM, but minimega refuses its scratch drive size: %v", device.hostname, err,
@@ -732,7 +795,7 @@ func firecrackerOnlyIssues(device preflightDevice) []builder.Issue {
 			))
 	}
 
-	if size, _ := hardware["scratch"].(string); size != "" {
+	if specText(hardware["scratch"]) != "" {
 		add(builder.CodePreflightCapacityFirecracker, "hardware.scratch", "hardware.scratch", fmt.Sprintf(
 			"device %q is %s, but it sets a scratch drive, which only firecracker VMs have",
 			device.hostname, deviceKind(device.vmType()),

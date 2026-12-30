@@ -1,12 +1,16 @@
 package v1
 
 import (
+	"bytes"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 
 	ifaces "phenix/types/interfaces"
+	"phenix/util/plog"
 )
 
 // testOSType is the os_type of the test nodes.
@@ -163,6 +167,47 @@ func TestNodeAddInject(t *testing.T) {
 
 	if diff := cmp.Diff([]*Injection{{DstF: "/only"}}, n.InjectionsF); diff != "" {
 		t.Errorf("injections after SetInjections (-want +got):\n%s", diff)
+	}
+}
+
+// minimega cannot inject into a read-only first drive, so the injections of an
+// app would make the stored node invalid.
+func TestNodeAddInjectFirecrackerReadOnly(t *testing.T) {
+	image, shared := &Drive{ImageF: "debian.qc2"}, &Drive{ImageF: "root.squashfs", ReadOnlyF: true}
+
+	for _, tt := range []struct {
+		name   string
+		vmType string
+		drives []*Drive
+		added  bool
+	}{
+		{name: "read-only first drive", vmType: "firecracker", drives: []*Drive{shared, image}},
+		{name: "read-only second drive", vmType: "firecracker", drives: []*Drive{image, shared}, added: true},
+		{name: "no drive", vmType: "firecracker", added: true},
+		{name: "kvm node", vmType: kvmVMType, drives: []*Drive{shared}, added: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var logs bytes.Buffer
+
+			plog.AddHandler(t.Name(), slog.NewTextHandler(&logs, nil))
+			t.Cleanup(func() { plog.RemoveHandler(t.Name()) })
+
+			n := &Node{
+				GeneralF:  &General{HostnameF: "web1", VMTypeF: tt.vmType},
+				HardwareF: &Hardware{DrivesF: tt.drives},
+			}
+			n.AddInject("a.sh", "/etc/a.sh", "0644", "")
+
+			if got := len(n.InjectionsF) == 1; got != tt.added {
+				t.Errorf("AddInject() added the injection = %t, want %t", got, tt.added)
+			}
+
+			warned := strings.Contains(logs.String(), "level=WARN") &&
+				strings.Contains(logs.String(), "node=web1 destination=/etc/a.sh")
+			if warned == tt.added {
+				t.Errorf("AddInject() logged %q, want a warning with the node and the destination: %t", logs.String(), !tt.added)
+			}
+		})
 	}
 }
 

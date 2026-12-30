@@ -1,6 +1,10 @@
 package vm_test
 
 import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -29,6 +33,40 @@ var queries = map[string]bool{ //nolint:gochecknoglobals // test fixture
 	"vm info summary": true,
 }
 
+// vmInfoColumns are the columns of minimega's vm info (vmInfo in
+// cmd/minimega/vm.go). minimega answers any other with an error.
+var vmInfoColumns = []string{ //nolint:gochecknoglobals // a constant list
+	"id", "name", "state", "uptime", "type", "uuid", "cc_active", "pid",
+	"vlan", "bridge", "tap", "mac", "ip", "ip6", "qos", "qinq", "bond",
+	"memory",
+	"vcpus", "disks", "snapshot", "initrd", "kernel", "cdrom", "save",
+	"append", "serial-ports", "virtio-ports", "vnc_port", "usb-use-xhci",
+	"tpm-socket", "bidirectional-copy-paste", "vga",
+	"android_avd", "android_console_port", "android_adb_port", "android_serial", "android_grpc_port",
+	"filesystem", "hostname", "init", "preinit", "fifo", "volume", "console_port",
+	"tags",
+}
+
+// columnsPrefix matches the column list that mmcli puts before a command.
+var columnsPrefix = regexp.MustCompile(`\.columns ((?:"[^"]*",)*"[^"]*") `)
+
+// unknownColumn returns the first column of a vm info command that minimega does
+// not have, or "".
+func unknownColumn(raw string) string {
+	match := columnsPrefix.FindStringSubmatch(raw)
+	if match == nil {
+		return ""
+	}
+
+	for column := range strings.SplitSeq(match[1], ",") {
+		if column = strings.Trim(column, `"`); !slices.Contains(vmInfoColumns, column) {
+			return column
+		}
+	}
+
+	return ""
+}
+
 // fakeMinimega answers minimega commands for one VM and records them.
 type fakeMinimega struct {
 	mu sync.Mutex
@@ -37,9 +75,11 @@ type fakeMinimega struct {
 	vmType string
 	vmHost string
 	state  string
-	// disks and scratch are the VM's disks and firecracker-scratch columns.
-	disks   string
-	scratch string
+	disks  string // the VM's disks column
+	noSnap bool   // the VM's snapshot flag is not set
+
+	failExport bool   // vm export-disk ends with an error
+	fail       string // a command that starts with this fails
 
 	polled   map[string]bool
 	received func() []mmtest.Command
@@ -66,13 +106,20 @@ func (f *fakeMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 	resp := &minicli.Response{Host: fakeHost}
 
 	switch {
+	case f.fail != "" && strings.HasPrefix(base, f.fail):
+		resp.Error = "no answer from compute-1"
 	case base == "host":
 		resp.Header = []string{"name"}
 		resp.Tabular = [][]string{{fakeHost}}
+	case base == "vm info" && unknownColumn(cmd.Raw) != "":
+		resp.Error = fmt.Sprintf("no such column `%s`", unknownColumn(cmd.Raw))
 	case base == "vm info" || base == "vm info summary":
 		resp.Host = f.vmHost
-		resp.Header = []string{"id", "name", "state", "type", "uuid", "snapshot", "disks", "firecracker-scratch"}
-		resp.Tabular = [][]string{{"0", f.vm, f.state, f.vmType, fakeUUID, "true", f.disks, f.scratch}}
+		resp.Header = []string{"id", "name", "state", "type", "uuid", "snapshot", "disks"}
+		resp.Tabular = [][]string{{"0", f.vm, f.state, f.vmType, fakeUUID, strconv.FormatBool(!f.noSnap), f.disks}}
+	case base == "vm export-disk" && f.failExport:
+		resp.Header = []string{"name", "status", "complete (%)"}
+		resp.Tabular = [][]string{{f.vm, "failed", "0"}}
 	case base == "vm save" || base == "vm export-disk" || base == "vm memory-dump":
 		// The first poll finds the task half done, and the next one finds it completed.
 		resp.Header = []string{"name", "status", "complete (%)"}
@@ -86,6 +133,8 @@ func (f *fakeMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 			f.polled[base] = true
 			resp.Tabular = [][]string{{f.vm, "running", "50"}}
 		}
+	case strings.HasPrefix(base, "vm kill ") && f.state == "ERROR":
+		resp.Error = "VM state error: " + f.vm
 	case strings.HasPrefix(base, "vm kill "), strings.HasPrefix(base, "vm shutdown "),
 		strings.Contains(base, "system_powerdown"):
 		f.state = "QUIT"
@@ -115,8 +164,11 @@ type fakeFiles struct {
 
 	files     file.Files
 	snapshots []string
+	images    []string // the names in minimega's files directory of a cluster node
+	existsErr error    // the error of a check for one of them
 	copied    []string
 	synced    []string
+	deleted   []string
 }
 
 func (f *fakeFiles) GetExperimentFiles(string, string) (file.Files, error) {
@@ -129,6 +181,22 @@ func (f *fakeFiles) GetExperimentSnapshots(string) ([]string, error) {
 
 func (f *fakeFiles) CopyFile(path, dest string, _ file.CopyStatus) error {
 	f.copied = append(f.copied, path+" to "+dest)
+
+	return nil
+}
+
+func (f *fakeFiles) AnyFileExists(names []string) (bool, error) {
+	return slices.ContainsFunc(names, func(name string) bool { return slices.Contains(f.images, name) }), f.existsErr
+}
+
+func (f *fakeFiles) DeleteExistingFiles(names []string) error {
+	for _, name := range names {
+		if !strings.HasPrefix(name, testExp+"/files/") {
+			return fmt.Errorf("deleting %s, which is not a file of %s", name, testExp)
+		}
+
+		f.deleted = append(f.deleted, name)
+	}
 
 	return nil
 }
@@ -158,7 +226,12 @@ func useTypedExperiment(t *testing.T, vmName, vmType string, running bool) {
 		started = startTime
 	}
 
-	useExperiment(t, started, map[string]any{
+	useExperiment(t, started, typedNode(vmName, vmType))
+}
+
+// typedNode is the topology node of the VM vmName of type vmType.
+func typedNode(vmName, vmType string) map[string]any {
+	return map[string]any{
 		"type": "VirtualMachine",
 		"general": map[string]any{
 			"hostname":    vmName,
@@ -177,5 +250,5 @@ func useTypedExperiment(t *testing.T, vmName, vmType string, running bool) {
 		"injections": []map[string]any{
 			{"src": "/tmp/motd", "dst": "/etc/motd"},
 		},
-	})
+	}
 }

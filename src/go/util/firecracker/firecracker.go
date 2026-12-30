@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -31,6 +32,10 @@ const (
 	EntropyKey = "firecracker-entropy"
 	PCIKey     = "firecracker-pci"
 
+	// scratchKey is the minimega vm config setting that phenix sets from
+	// hardware.scratch.
+	scratchKey = "firecracker-scratch"
+
 	// DefaultRoot is what phenix adds to the kernel arguments of a node that
 	// does not set root=, to boot the first partition of the first drive.
 	DefaultRoot = "root=/dev/vda1 rw"
@@ -38,6 +43,21 @@ const (
 	// ReadOnlyRoot is what phenix adds instead when the first drive is read
 	// only. A shared root image is usually a file system without partitions.
 	ReadOnlyRoot = "root=/dev/vda ro"
+
+	// on and off are the values of the settings EntropyKey and PCIKey.
+	on  = "true"
+	off = "false"
+
+	// initSeparator is the kernel argument that ends the kernel's own
+	// arguments. The kernel passes what follows it to init.
+	initSeparator = "--"
+
+	// maxCmdline is the size of the x86_64 kernel command line, NUL included.
+	// Firecracker adds " pci=off" without the PCI transport, and minimega
+	// counts cmdlinePerDevice bytes for what it adds for each device.
+	maxCmdline       = 2048
+	cmdlinePCIOff    = 8
+	cmdlinePerDevice = 30
 
 	// sectorSize is the unit of a scratch drive size.
 	sectorSize = 512
@@ -49,9 +69,19 @@ const (
 	tebibyte = 1 << 40
 )
 
-// ErrInvalidSize is the error that [ParseSize] wraps for a size that minimega
-// refuses.
-var ErrInvalidSize = errors.New("invalid size")
+var (
+	// ErrInvalidSize is the error that [ParseSize] wraps for a size that
+	// minimega refuses.
+	ErrInvalidSize = errors.New("invalid size")
+
+	// ErrInvalidSetting is the error that [CheckSetting] wraps for a setting
+	// that minimega refuses.
+	ErrInvalidSetting = errors.New("invalid setting")
+
+	// ErrInvalidKernelArgs is the error that [CheckKernelArgs] wraps for a
+	// kernel command line that minimega refuses.
+	ErrInvalidKernelArgs = errors.New("invalid kernel command line")
+)
 
 // Devices is what a Firecracker VM attaches as virtio devices: its disks, the
 // scratch drive minimega adds when firecracker-scratch is set, its NICs, the
@@ -71,17 +101,7 @@ type Devices struct {
 // set. The entropy device is on unless entropy is false, and the PCI transport
 // is off unless pci is true.
 func NewDevices(disks, nics int, scratch bool, entropy, pci string) Devices {
-	devices := Devices{Disks: disks, Scratch: scratch, NICs: nics, Entropy: true, PCI: false}
-
-	if on, err := strconv.ParseBool(strings.TrimSpace(entropy)); err == nil {
-		devices.Entropy = on
-	}
-
-	if on, err := strconv.ParseBool(strings.TrimSpace(pci)); err == nil {
-		devices.PCI = on
-	}
-
-	return devices
+	return Devices{Disks: disks, Scratch: scratch, NICs: nics, Entropy: entropy != off, PCI: pci == on}
 }
 
 // Count returns how many virtio devices the VM needs.
@@ -156,15 +176,36 @@ func IsQCOW2(image string) bool {
 	return false
 }
 
-// KernelArgs returns the kernel command line for a node with the given
-// kernel_args. When args sets no root=, it adds [DefaultRoot], or
-// [ReadOnlyRoot] when the first drive of the node is read only.
-func KernelArgs(args string, readOnlyRoot bool) string {
-	args = strings.TrimSpace(args)
+// CheckSetting returns an error that wraps [ErrInvalidSetting] when minimega
+// refuses a setting of a node's advanced section for a Firecracker VM: a
+// CD-ROM, serial ports, virtio ports, or a value of [EntropyKey] or [PCIKey]
+// other than true or false. It also refuses a scratch drive, which phenix
+// counts and saves only when hardware.scratch sets it.
+func CheckSetting(key, value string) error {
+	switch key {
+	case "cdrom", "serial-ports", "virtio-ports":
+		return fmt.Errorf("%w %q: firecracker VMs do not support it", ErrInvalidSetting, key)
+	case scratchKey:
+		return fmt.Errorf("%w %q: set hardware.scratch instead", ErrInvalidSetting, key)
+	case EntropyKey, PCIKey:
+		if value != on && value != off {
+			return fmt.Errorf("%w %q: the value is %q, not true or false", ErrInvalidSetting, key, value)
+		}
+	}
 
-	for field := range strings.FieldsSeq(args) {
+	return nil
+}
+
+// KernelArgs returns the kernel command line for a node with the given
+// kernel_args. When args sets no root= for the kernel, it adds [DefaultRoot],
+// or [ReadOnlyRoot] when the first drive of the node is read only, before the
+// arguments for init.
+func KernelArgs(args string, readOnlyRoot bool) string {
+	kernel, initArgs := splitInitArgs(strings.TrimSpace(args))
+
+	for field := range strings.FieldsSeq(kernel) {
 		if strings.HasPrefix(field, "root=") {
-			return args
+			return kernel + initArgs
 		}
 	}
 
@@ -173,11 +214,77 @@ func KernelArgs(args string, readOnlyRoot bool) string {
 		root = ReadOnlyRoot
 	}
 
-	if args == "" {
-		return root
+	parts := slices.DeleteFunc([]string{strings.TrimSpace(kernel), root, initArgs}, func(part string) bool {
+		return part == ""
+	})
+
+	return strings.Join(parts, " ")
+}
+
+// splitInitArgs splits a kernel command line before its first "--" argument,
+// into the arguments of the kernel and those for init, "" when there is none.
+func splitInitArgs(args string) (string, string) {
+	end := 0
+
+	for field := range strings.FieldsSeq(args) {
+		start := end + strings.Index(args[end:], field)
+		if field == initSeparator {
+			return args[:start], args[start:]
+		}
+
+		end = start + len(field)
 	}
 
-	return args + " " + root
+	return args, ""
+}
+
+// CheckKernelArgs returns an error that wraps [ErrInvalidKernelArgs] when
+// minimega refuses the command line that [KernelArgs] returns for args: it has
+// a reboot= other than k for the kernel, or it is too long with what minimega
+// and Firecracker add for a VM with devices.
+func CheckKernelArgs(args string, readOnlyRoot bool, devices Devices) error {
+	kernel, initArgs := splitInitArgs(KernelArgs(args, readOnlyRoot))
+	fields := strings.Fields(kernel)
+	keys := make([]string, len(fields))
+
+	for i, field := range fields {
+		key, value, _ := strings.Cut(field, "=")
+		if key == "reboot" && value != "k" {
+			return fmt.Errorf("%w: it has %q, but firecracker VMs need reboot=k", ErrInvalidKernelArgs, field)
+		}
+
+		keys[i] = key
+	}
+
+	// minimega adds the arguments that are not set.
+	for _, field := range []string{"console=ttyS0", "reboot=k", "panic=1"} {
+		if key, _, _ := strings.Cut(field, "="); !slices.Contains(keys, key) {
+			fields = append(fields, field)
+		}
+	}
+
+	if !slices.Contains(fields, "ro") && !slices.Contains(fields, "rw") {
+		fields = append(fields, "rw")
+	}
+
+	// minimega drops a separator that no argument follows.
+	if after := strings.Fields(initArgs); len(after) > 1 {
+		fields = append(fields, after...)
+	}
+
+	added := cmdlinePerDevice * devices.Count()
+	if !devices.PCI {
+		added += cmdlinePCIOff
+	}
+
+	if total := len(strings.Join(fields, " ")) + added; total >= maxCmdline {
+		return fmt.Errorf(
+			"%w: it is %d bytes (about %d added by firecracker), and the limit is %d",
+			ErrInvalidKernelArgs, total, added, maxCmdline-1,
+		)
+	}
+
+	return nil
 }
 
 // ParseSize returns the bytes of a firecracker-scratch size, as minimega reads

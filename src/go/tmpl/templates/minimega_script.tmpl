@@ -80,7 +80,7 @@ vm config firecracker-scratch {{ .Hardware.Scratch }}
             {{- /* a read-only first drive is shared by every VM, so minimega cannot inject into it */}}
             {{- if and (derefBool .General.Snapshot) (not $firstDrive.ReadOnly) (ne $firstDrive.GetInjectPartition 0) }}
                 {{- if gt (len .Injections) 0 }}
-vm config firecracker-inject {{ $firstDrive.GetInjectPartition }} {{ .FileInjects $basedir }}
+vm config firecracker-inject {{ $firstDrive.GetInjectPartition }} {{ .StagedInjects $.ExperimentName }}
                 {{- end }}
                 {{- if gt (len .Deletions) 0 }}
 vm config firecracker-inject delete {{ $firstDrive.GetInjectPartition }} {{ .FileDeletionArgs }}

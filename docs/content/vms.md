@@ -129,7 +129,8 @@ VM table's [Actions column](#vm-actions-column). The VM must be running and
 have snapshots enabled.
 
 phēnix shuts down the VM while it makes the image, and then starts the VM
-again. It also starts the VM again if the operation fails.
+again. It also starts the VM again if the operation fails. A Firecracker VM
+keeps running.
 
 ![Create a Disk Image dialog for site-1-hmi with a suggested file name, and Cancel and Create buttons.](images/vm_backing_image.png){: width=500 .center}
 
@@ -143,7 +144,7 @@ phenix vm commit <experiment-name> <vm-name> [image name]
 ```
 
 The image name must be a bare file name, with no folder and must not start
-with a scheme that minimega fetches, such as `file:` or `http:`. By default, the image is the base image name plus the current time. The image is written to `<base-dir.phenix>/images`. The VM must have its `snapshot` flag set.
+with a scheme that minimega fetches, such as `file:` or `http:`. By default, the image is the base image name plus the current time. The image is written to `<base-dir.phenix>/images`. The VM must have its `snapshot` flag set, unless it is a Firecracker VM.
 
 !!! warning
     For a VM with more than one disk, the backing image is created only for the first disk. This is a known issue that will be addressed someday. If this affects you, please [open an issue on GitHub](https://github.com/sandialabs/sceptre-phenix/issues).

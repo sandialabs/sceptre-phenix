@@ -9,7 +9,9 @@ import {
   brokenDisks,
   brokenDisksBody,
   brokenDisksSummary,
+  diskProblemLine,
   disksByVM,
+  hasBootFile,
   jobDiskProblems,
 } from '@/utils/brokenDisks.js';
 
@@ -80,6 +82,22 @@ describe('brokenDisksSummary', () => {
     [2, undefined, 'qemu cannot open 2 disks'],
   ])('counts %s disks on %s VMs as the server does', (n, vms, want) => {
     expect(brokenDisksSummary(n, vms)).toBe(want);
+  });
+
+  it('counts files when a kernel or initrd is among them', () => {
+    const disks = [
+      { vm: 'web1', drive: 'disk', image: 'a.raw', problem: 'gone' },
+      { vm: 'web1', drive: 'kernel', image: 'vmlinux', problem: 'gone' },
+    ];
+
+    expect(brokenDisksSummary(2, 1, hasBootFile(disks))).toBe(
+      'minimega cannot open 2 files on 1 VM',
+    );
+    expect(hasBootFile(disks.slice(0, 1))).toBe(false);
+    expect(disks.map(diskProblemLine)).toEqual([
+      'disk a.raw: gone',
+      'kernel vmlinux: gone',
+    ]);
   });
 });
 

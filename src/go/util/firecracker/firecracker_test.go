@@ -98,7 +98,7 @@ func TestDevicesScratch(t *testing.T) {
 	}
 }
 
-func TestKernelArgsReadOnlyRoot(t *testing.T) {
+func TestKernelArgs(t *testing.T) {
 	tests := []struct {
 		args     string
 		readOnly bool
@@ -108,11 +108,54 @@ func TestKernelArgsReadOnlyRoot(t *testing.T) {
 		{args: "", readOnly: true, want: "root=/dev/vda ro"},
 		{args: "console=ttyS0", readOnly: true, want: "console=ttyS0 root=/dev/vda ro"},
 		{args: "root=/dev/vdb ro", readOnly: true, want: "root=/dev/vdb ro"},
+		// The kernel passes what follows the first -- to init.
+		{args: "console=ttyS0 -- single", want: "console=ttyS0 root=/dev/vda1 rw -- single"},
+		{args: " console=ttyS0  --  a  b -- c ", want: "console=ttyS0 root=/dev/vda1 rw --  a  b -- c"},
+		{args: "-- root=/dev/vdb", readOnly: true, want: "root=/dev/vda ro -- root=/dev/vdb"},
+		{args: "root=/dev/vdb  -- root=x", want: "root=/dev/vdb  -- root=x"},
+		{args: "quiet --", want: "quiet root=/dev/vda1 rw --"},
+		{args: "--debug x--", want: "--debug x-- root=/dev/vda1 rw"},
 	}
 
 	for _, tt := range tests {
 		if got := firecracker.KernelArgs(tt.args, tt.readOnly); got != tt.want {
 			t.Errorf("KernelArgs(%q, %t) = %q, want %q", tt.args, tt.readOnly, got, tt.want)
 		}
+	}
+}
+
+func TestNewDevicesSettings(t *testing.T) {
+	tests := []struct {
+		entropy, pci         string
+		wantEntropy, wantPCI bool
+	}{
+		{entropy: "", pci: "", wantEntropy: true},
+		{entropy: "false", pci: "true", wantPCI: true},
+		{entropy: "true", pci: "false", wantEntropy: true},
+		// minimega does not take these values.
+		{entropy: "0", pci: "1", wantEntropy: true},
+		{entropy: "False", pci: "TRUE", wantEntropy: true},
+	}
+
+	for _, tt := range tests {
+		got := firecracker.NewDevices(1, 1, false, tt.entropy, tt.pci)
+
+		if got.Entropy != tt.wantEntropy || got.PCI != tt.wantPCI {
+			t.Errorf("NewDevices(entropy %q, pci %q) = %+v, want Entropy %t and PCI %t",
+				tt.entropy, tt.pci, got, tt.wantEntropy, tt.wantPCI)
+		}
+	}
+}
+
+// The other values are in types/builder/testdata/firecracker-corpus.json.
+func TestCheckErrors(t *testing.T) {
+	devices := firecracker.NewDevices(1, 1, false, "", "")
+
+	if err := firecracker.CheckKernelArgs("reboot=t", false, devices); !errors.Is(err, firecracker.ErrInvalidKernelArgs) {
+		t.Errorf("CheckKernelArgs(reboot=t) = %v, want an error wrapping ErrInvalidKernelArgs", err)
+	}
+
+	if err := firecracker.CheckSetting("cdrom", ""); !errors.Is(err, firecracker.ErrInvalidSetting) {
+		t.Errorf("CheckSetting(cdrom) = %v, want an error wrapping ErrInvalidSetting", err)
 	}
 }

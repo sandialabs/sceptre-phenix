@@ -2,6 +2,8 @@
 // preflight check makes them on the server (firecrackerIssues in
 // api/builder/preflight.go): the issues of the document and the warnings of
 // the Inspector's fields.
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, test } from 'vitest';
 
 import { deviceFieldWarnings, validateDocument } from '@/builder/validate.js';
@@ -13,6 +15,17 @@ const DEVICES = 'preflight.capacity.firecracker-devices';
 const IGNORED = 'preflight.capacity.firecracker-ignored';
 const SUFFIX = 'use a number of bytes with an optional K, M, G or T suffix';
 const SECTORS = 'the size must be a multiple of 512 bytes';
+
+// Boot files, kernel arguments and advanced settings, with the issues of the
+// server.
+const corpus = JSON.parse(
+  readFileSync(
+    new URL(
+      '../../../go/types/builder/testdata/firecracker-corpus.json',
+      import.meta.url,
+    ),
+  ),
+);
 
 // A firecracker spec of device alpha that minimega can launch, with one drive
 // and `nics` interfaces on network EXP.
@@ -167,9 +180,11 @@ describe('the Firecracker checks', () => {
       fields(firecrackerSpec({ general, hardware: { drives: [entry] } }));
     const qcow2 = { drives: [{ image: 'base.qc2' }] };
 
-    expect(drive({ image: 'base.QCOW2' })).toEqual([
-      [FIRECRACKER, 'spec.hardware.drives.0.image'],
-    ]);
+    for (const image of ['base.QCOW2', 'base.qc2']) {
+      expect(drive({ image })).toEqual([
+        [FIRECRACKER, 'spec.hardware.drives.0.image'],
+      ]);
+    }
     expect(drive({ image: 'base.qc2', read_only: true })).toEqual([]);
     expect(drive({ image: 'base.raw' })).toEqual([]);
     expect(fields(firecrackerSpec({ hardware: qcow2 }))).toEqual([]);
@@ -198,6 +213,24 @@ describe('the Firecracker checks', () => {
     expect(fields(spec([shared], {}))).toEqual([]);
     expect(fields(spec(second, { injections }))).toEqual([]);
   });
+
+  // TestPreflightFirecrackerCorpus and TestNodeFirecrackerCorpus hold Go to
+  // the same cases.
+  test.each(corpus.cases.map((entry) => [entry.name, entry]))(
+    'agree with the server about %s',
+    (_, { hardware = {}, advanced = {}, pad = 0, issues }) => {
+      const spec = structuredClone(corpus.spec);
+
+      Object.assign(spec.hardware, hardware);
+      spec.hardware.kernel_args =
+        (hardware.kernel_args ?? '') + 'a'.repeat(pad);
+      spec.advanced = advanced;
+
+      expect(details(spec)).toEqual(
+        issues.map(({ field, message }) => [FIRECRACKER, field, message]),
+      );
+    },
+  );
 
   test('refuse serial and QinQ interfaces', () => {
     const spec = firecrackerSpec({ nics: 2 });
@@ -256,13 +289,22 @@ describe('the Firecracker checks', () => {
       hardware: {
         drives: [{ image: 'root.squashfs', read_only: true }],
         scratch: '1000',
+        kernel_args: 'reboot=t',
       },
       injections: [{ src: 'a.sh', dst: '/etc/a.sh' }],
+      advanced: { cdrom: 'tools.iso' },
     });
     const warnings = deviceFieldWarnings(doc, spec, { hostname: 'alpha' });
 
     expect(warnings['spec.hardware.scratch']).toEqual([
       `minimega refuses this size: invalid size "1000": ${SECTORS}.`,
+    ]);
+    expect(warnings['spec.hardware.kernel_args']).toEqual([
+      'minimega refuses these arguments: invalid kernel command line: it has "reboot=t", but firecracker VMs need reboot=k.',
+    ]);
+    // The Inspector shows the warning of a setting under the advanced map.
+    expect(warnings['spec.advanced']).toEqual([
+      'A firecracker VM cannot use this setting: invalid setting "cdrom": firecracker VMs do not support it.',
     ]);
     expect(warnings['spec.hardware.drives.0.read_only']).toEqual([
       'phenix cannot inject files into a read-only first drive. Remove the injections and deletions, or set inject partition 0.',

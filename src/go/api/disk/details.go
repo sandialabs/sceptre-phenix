@@ -18,7 +18,13 @@ const (
 	ISOImage
 )
 
-var knownImageExtensions = []string{".qcow2", ".qc2", ".qcow", "_rootfs.tgz", ".hdd", ".iso"} //nolint:gochecknoglobals // global constant
+//nolint:gochecknoglobals // global constants
+var (
+	knownImageExtensions = append([]string{".qcow2", ".qc2", ".qcow", "_rootfs.tgz", ".hdd", ".iso"}, rawImageExtensions...)
+
+	// rawImageExtensions are those of the raw images that firecracker VMs use. An .img file can also be a qcow2 image.
+	rawImageExtensions = []string{".raw", ".img", ".ext4", ".squashfs"}
+)
 
 func (k Kind) MarshalJSON() ([]byte, error) {
 	return json.Marshal(k.String())

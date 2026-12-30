@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"phenix/api/experiment"
+	"phenix/util/file"
 	"phenix/util/mm"
 )
 
@@ -17,17 +18,23 @@ import (
 var ErrSnapshotInUse = errors.New("a running VM uses the disk of the snapshot")
 
 // DeleteSnapshot deletes the snapshot snap of the VM vmName of the experiment expName: its memory state (.state) and
-// its disk (.hdd) in the experiment's files directory, on every cluster node that has them. snap is a name that
-// Snapshots returns; an extension is removed. It returns the names of the deleted files. The error wraps
-// ErrSnapshotNotFound for a snapshot that the VM does not have, ErrSnapshotInUse, and the errors of
-// experiment.DeleteFiles. Once ctx is done, the listing of the snapshots gives up.
+// its disk (.hdd) in the experiment's files directory, on every cluster node that has them, and the other files of a
+// firecracker snapshot (.mem, .json and .scratch) that exist. snap is a name that Snapshots returns; an extension is
+// removed. It returns the names of the deleted files. The error wraps ErrSnapshotNotFound for a snapshot that the VM
+// does not have, ErrSnapshotInUse, and the errors of experiment.DeleteFiles. Once ctx is done, the listing of the
+// snapshots gives up.
 func DeleteSnapshot(ctx context.Context, expName, vmName, snap string) ([]string, error) {
 	snap, err := CheckDeleteSnapshot(ctx, expName, vmName, snap)
 	if err != nil {
 		return nil, err
 	}
 
-	files := []string{snap + ".state", snap + ".hdd"}
+	extra, err := firecrackerSnapshotFiles(ctx, expName, snap)
+	if err != nil {
+		return nil, fmt.Errorf("deleting snapshot %s: %w", snap, err)
+	}
+
+	files := append([]string{snap + ".state", snap + ".hdd"}, extra...)
 
 	deleted, refused, err := experiment.DeleteFiles(ctx, expName, files)
 	if err != nil {
@@ -47,6 +54,27 @@ func DeleteSnapshot(ctx context.Context, expName, vmName, snap string) ([]string
 	}
 
 	return deleted, nil
+}
+
+// firecrackerSnapshotFiles returns the files that only the snapshot of a firecracker VM has, of those that the files
+// directory of the experiment expName lists for the snapshot snap. A KVM snapshot has none.
+func firecrackerSnapshotFiles(ctx context.Context, expName, snap string) ([]string, error) {
+	listed, _, err := file.GetExperimentFilesObserved(ctx, expName, "")
+	if err != nil {
+		return nil, fmt.Errorf("getting list of experiment files: %w", err)
+	}
+
+	var files []string
+
+	for _, ext := range []string{snapshotMemoryExt, snapshotSidecarExt, snapshotScratchExt} {
+		name := snap + "." + ext
+
+		if slices.ContainsFunc(listed, func(f file.File) bool { return f.Path == name }) {
+			files = append(files, name)
+		}
+	}
+
+	return files, nil
 }
 
 // CheckDeleteSnapshot checks that DeleteSnapshot can delete the snapshot snap of the VM vmName of the experiment

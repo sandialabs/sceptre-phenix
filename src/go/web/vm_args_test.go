@@ -36,6 +36,33 @@ func TestUpdateVMRejectsUnsafeTags(t *testing.T) {
 	}
 }
 
+// Settings that topology validation refuses for a Firecracker VM answer 400
+// with the reason, and change nothing.
+func TestUpdateVMRejectsInvalidFirecrackerSettings(t *testing.T) {
+	node := diskVM("test-vm", "debian.qc2")
+	node["general"] = map[string]any{"hostname": "test-vm", "vm_type": "firecracker", "snapshot": true}
+	node["hardware"].(map[string]any)["kernel"] = "vmlinux" //nolint:forcetypeassert // diskVM's hardware
+
+	useTestStore(t, testExperiment(t, "", node))
+
+	resp := patchVM(t, vmRole("get", "patch"), `{"snapshot": false}`)
+
+	body := readBody(t, resp)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "qcow2") {
+		t.Errorf("PATCH vms/test-vm with snapshot false = %d %s, want %d and an error about qcow2",
+			resp.StatusCode, body, http.StatusBadRequest)
+	}
+
+	exp, err := experiment.Get("test-experiment")
+	if err != nil {
+		t.Fatalf("experiment.Get(test-experiment) error = %v", err)
+	}
+
+	if got := exp.Spec.Topology().FindNodeByName("test-vm").General().Snapshot(); got == nil || !*got {
+		t.Errorf("after the refused PATCH vms/test-vm, snapshot = %v, want true", got)
+	}
+}
+
 // A request updating several VMs, one of them onto a VLAN minimega would
 // split, is refused whole: no VM changes, even those listed before it.
 func TestUpdateVMsRefusesAnUnsafeVLANWhole(t *testing.T) {
