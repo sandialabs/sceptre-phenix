@@ -335,11 +335,13 @@ func openTargetTap(ctx context.Context, t capability.Target) (*livecapture.Tap, 
 
 // sharkSource opens what the grant's capture's bytes are read from: its
 // running capture, or its file once that has stopped, asking minimega in ctx.
-// The returned Tap, if any, must be released.
+// The grant of a live capture that stopped stays live and gets the file, so
+// that each watch on it tells the end. The returned Tap, if any, must be
+// released.
 func sharkSource(ctx context.Context, g capability.Grant) (*livecapture.Tap, *os.File, error) {
 	t := g.Target
 
-	if t.Live {
+	if t.Live && t.Local == "" {
 		tap, err := openTargetTap(ctx, t)
 		if err == nil {
 			return tap, nil, nil
@@ -356,9 +358,7 @@ func sharkSource(ctx context.Context, g capability.Grant) (*livecapture.Tap, *os
 			return nil, nil, err //nolint:wrapcheck // reported as is
 		}
 
-		captureGrants.Update(g.ID, func(g *capability.Grant) {
-			g.Target.Live, g.Target.Local = false, local
-		})
+		captureGrants.Update(g.ID, func(g *capability.Grant) { g.Target.Local = local })
 
 		t.Local = local
 	}
@@ -505,7 +505,8 @@ func (c grantChecker) GetWebSharkCaptureFile(w http.ResponseWriter, r *http.Requ
 // GetWebSharkWatch - GET /webshark/watch?capture=...
 //
 // Server-sent events telling WebShark when a capture grows: "init" with its size now, "append" whenever it grows, and
-// heartbeats, until the capture's grant ends.
+// heartbeats, until the capture's grant ends. A running capture's events also give how long WebShark waits before the
+// next one, and "capture-ended" tells when it stops growing for good.
 func (c grantChecker) GetWebSharkWatch(w http.ResponseWriter, r *http.Request) {
 	g, status := c.use(r, r.URL.Query().Get("capture"), capability.OpWatch)
 	if status != 0 {
@@ -532,17 +533,27 @@ func (c grantChecker) GetWebSharkWatch(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := c.untilRevoked(stopCtx, g)
 	defer cancel()
 
-	watch := &sharkWatch{w: w, rc: http.NewResponseController(w), heartbeat: time.NewTicker(sharkHeartbeat)}
+	watch := &sharkWatch{
+		w: w, rc: http.NewResponseController(w), heartbeat: time.NewTicker(sharkHeartbeat), beat: sharkHeartbeat,
+	}
 	defer watch.heartbeat.Stop()
 
 	if tap == nil {
 		defer f.Close()
 
-		// a saved capture does not change
+		// a saved capture does not change; a live one that stopped since is told of as ended
 		info, err := f.Stat()
-		if err == nil && watch.changed(info.Size(), info.ModTime(), "init") {
-			watch.wait(ctx, nil, nil)
+		if err != nil || !watch.changed(info.Size(), info.ModTime(), "init", 0) {
+			return
 		}
+
+		if g.Target.Live && !watch.send("capture-ended", map[string]any{
+			"size": info.Size(), "mtime": sharkMillis(info.ModTime()), "failed": false,
+		}) {
+			return
+		}
+
+		watch.wait(ctx, nil, nil)
 
 		return
 	}
@@ -553,10 +564,12 @@ func (c grantChecker) GetWebSharkWatch(w http.ResponseWriter, r *http.Request) {
 }
 
 // watchSharkTap tells WebShark when a running capture grows, as often as
-// sharkUpdateInterval allows.
+// sharkUpdateInterval allows. Once the capture stops, it tells its last size
+// at once, then "capture-ended", and sends only heartbeats until the watcher
+// leaves, so an EventSource does not reconnect to it.
 func watchSharkTap(ctx context.Context, watch *sharkWatch, tap *livecapture.Tap) {
 	st := tap.State()
-	if !watch.changed(st.Size, st.Modified, "init") {
+	if !watch.changed(st.Size, st.Modified, "init", sharkUpdateInterval(st.Size)) {
 		return
 	}
 
@@ -566,13 +579,21 @@ func watchSharkTap(ctx context.Context, watch *sharkWatch, tap *livecapture.Tap)
 	)
 
 	for {
-		if st.Size > told && !time.Now().Before(next) {
-			if !watch.changed(st.Size, st.Modified, "append") {
+		if st.Size > told && (st.Done || !time.Now().Before(next)) {
+			if !watch.changed(st.Size, st.Modified, "append", sharkUpdateInterval(st.Size)) {
 				return
 			}
 
 			told = st.Size
 			next = time.Now().Add(sharkUpdateInterval(st.Size))
+		}
+
+		if st.Done {
+			if watch.ended(st) {
+				watch.wait(ctx, nil, nil)
+			}
+
+			return
 		}
 
 		var due <-chan time.Time
@@ -593,6 +614,8 @@ type sharkWatch struct {
 	w         http.ResponseWriter
 	rc        *http.ResponseController
 	heartbeat *time.Ticker
+	// beat is the heartbeat's period, which the capture-changed events give
+	beat time.Duration
 }
 
 // sharkWriteTimeout bounds one event's write, so a watcher that stopped
@@ -612,10 +635,32 @@ func (e *sharkWatch) send(event string, data any) bool {
 	return e.rc.Flush() == nil
 }
 
-func (e *sharkWatch) changed(size int64, mtime time.Time, kind string) bool {
-	return e.send("capture-changed", map[string]any{
-		"size": size, "mtime": float64(mtime.UnixNano()) / float64(time.Millisecond), "kind": kind,
+// changed sends a capture-changed event. interval, how long WebShark waits
+// before it is told of more growth, is left out when 0, as for a saved capture.
+func (e *sharkWatch) changed(size int64, mtime time.Time, kind string, interval time.Duration) bool {
+	data := map[string]any{"size": size, "mtime": sharkMillis(mtime), "kind": kind}
+	if interval > 0 {
+		data["interval"] = interval.Milliseconds()
+	}
+
+	if e.beat > 0 {
+		data["heartbeat"] = e.beat.Milliseconds()
+	}
+
+	return e.send("capture-changed", data)
+}
+
+// ended sends the capture-ended event of a running capture that stopped:
+// its last size, and whether following it failed.
+func (e *sharkWatch) ended(st livecapture.State) bool {
+	return e.send("capture-ended", map[string]any{
+		"size": st.Size, "mtime": sharkMillis(st.Modified), "failed": st.Err != nil,
 	})
+}
+
+// sharkMillis is t in milliseconds since the epoch.
+func sharkMillis(t time.Time) float64 {
+	return float64(t.UnixNano()) / float64(time.Millisecond)
 }
 
 // wait sends heartbeats until either channel fires (true) or the watch ends

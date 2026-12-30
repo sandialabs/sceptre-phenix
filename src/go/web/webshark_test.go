@@ -379,7 +379,8 @@ func TestCreateWebSharkCaptureOfRunningCapture(t *testing.T) {
 
 	select {
 	case ev := <-events:
-		if diff := cmp.Diff(map[string]any{"kind": "init", "size": float64(whole)}, ev, noMtime); diff != "" {
+		want := map[string]any{"kind": "init", "size": float64(whole), "interval": float64(1000), "heartbeat": float64(15000)}
+		if diff := cmp.Diff(want, ev, noMtime); diff != "" {
 			t.Errorf("first /webshark/watch event mismatch (-want +got):\n%s", diff)
 		}
 	case <-time.After(5 * time.Second):
@@ -390,7 +391,10 @@ func TestCreateWebSharkCaptureOfRunningCapture(t *testing.T) {
 
 	select {
 	case ev := <-events:
-		if diff := cmp.Diff(map[string]any{"kind": "append", "size": float64(whole + len(two))}, ev, noMtime); diff != "" {
+		want := map[string]any{
+			"kind": "append", "size": float64(whole + len(two)), "interval": float64(1000), "heartbeat": float64(15000),
+		}
+		if diff := cmp.Diff(want, ev, noMtime); diff != "" {
 			t.Errorf("/webshark/watch event after the capture grew mismatch (-want +got):\n%s", diff)
 		}
 	case <-time.After(5 * time.Second):
@@ -398,7 +402,7 @@ func TestCreateWebSharkCaptureOfRunningCapture(t *testing.T) {
 	}
 }
 
-// sharkEvents reads the capture-changed events of a watch.
+// sharkEvents reads the capture-changed and capture-ended events of a watch.
 func sharkEvents(ctx context.Context, t *testing.T, url string) <-chan map[string]any {
 	t.Helper()
 
@@ -430,7 +434,7 @@ func sharkEvents(ctx context.Context, t *testing.T, url string) <-chan map[strin
 			switch {
 			case strings.HasPrefix(line, "event: "):
 				event = strings.TrimPrefix(line, "event: ")
-			case strings.HasPrefix(line, "data: ") && event == "capture-changed":
+			case strings.HasPrefix(line, "data: ") && (event == "capture-changed" || event == "capture-ended"):
 				var data map[string]any
 				if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &data) == nil {
 					events <- data
@@ -1124,7 +1128,7 @@ func TestSharkSourceFallsBackToTheFile(t *testing.T) {
 		t.Fatalf("captureGrants.Use(%s) error = %v", name, err)
 	}
 
-	if g.Target.Live || g.Target.Local == "" {
+	if g.Target.Local == "" {
 		t.Errorf("grant target after its capture stopped = %+v, want the saved file", g.Target)
 	}
 
@@ -1162,7 +1166,9 @@ func TestGetWebSharkWatchOfSavedFile(t *testing.T) {
 
 	select {
 	case ev := <-events:
-		if diff := cmp.Diff(map[string]any{"kind": "init", "size": float64(len(testPcapHeader()))}, ev, noMtime); diff != "" {
+		// a saved capture is not refreshed, so its event gives no interval
+		want := map[string]any{"kind": "init", "size": float64(len(testPcapHeader())), "heartbeat": float64(15000)}
+		if diff := cmp.Diff(want, ev, noMtime); diff != "" {
 			t.Errorf("first /webshark/watch event of a saved file mismatch (-want +got):\n%s", diff)
 		}
 	case <-time.After(5 * time.Second):
@@ -1173,6 +1179,72 @@ func TestGetWebSharkWatchOfSavedFile(t *testing.T) {
 	case ev := <-events:
 		t.Errorf("/webshark/watch of a saved file sent %v after init, want nothing more", ev)
 	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+// A live capture's watch that opens after the capture stopped reads its file,
+// and tells that the capture ended, so the watcher stops waiting for growth. It
+// does so also when the grant was used since the stop: the page and WebShark
+// watch the same grant.
+func TestGetWebSharkWatchOfStoppedLiveCapture(t *testing.T) {
+	useWebShark(t)
+	useExperimentFilesDir(t, map[string]string{"live.pcap": "finished capture"})
+
+	// watched is the events of a watch until capture-ended
+	watched := func(t *testing.T, name string) []websharkEvent {
+		t.Helper()
+
+		ctx, cancel := context.WithCancel(t.Context())
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/webshark/watch?capture="+name, nil)
+		w := &websharkWriter{header: http.Header{}, ok: 1 << 20}
+		done := make(chan struct{})
+
+		go func() {
+			defer close(done)
+
+			grantChecker{}.GetWebSharkWatch(w, req)
+		}()
+
+		defer func() {
+			cancel()
+			<-done
+		}()
+
+		polltest.Until(t, "capture-ended", func() bool { return strings.Contains(w.written(), "event: capture-ended") })
+
+		select {
+		case <-done:
+			t.Error("GetWebSharkWatch returned after capture-ended, want it to wait for the watcher to leave")
+		default:
+		}
+
+		return websharkEventsOf(t, w.written())
+	}
+
+	size := float64(len("finished capture"))
+	want := []websharkEvent{
+		{"capture-changed", map[string]any{"kind": "init", "size": size, "heartbeat": float64(15000)}},
+		{"capture-ended", map[string]any{"size": size, "failed": false}},
+	}
+
+	for name, before := range map[string]func(t *testing.T, name string){
+		"the first use":       func(*testing.T, string) {},
+		"after another watch": func(t *testing.T, name string) { t.Helper(); watched(t, name) },
+		"after a read of the file": func(_ *testing.T, name string) {
+			websharkServe(grantChecker{}.GetWebSharkCaptureFile, http.MethodGet, "/webshark/captures/"+name, name)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			target := capability.Target{Exp: "test-experiment", File: "live.pcap", VM: "test-vm", Interface: 0, Live: true}
+			grant := websharkGrant(t, target, viewOps...)
+
+			before(t, grant)
+
+			noMtime := cmpopts.IgnoreMapEntries(func(k string, _ any) bool { return k == "mtime" })
+			if diff := cmp.Diff(want, watched(t, grant), noMtime); diff != "" {
+				t.Errorf("events of a watch opened after its live capture stopped mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 
@@ -1227,7 +1299,7 @@ type websharkNoFlush struct {
 func websharkNewWatch(t *testing.T, w http.ResponseWriter, beat time.Duration) *sharkWatch {
 	t.Helper()
 
-	watch := &sharkWatch{w: w, rc: http.NewResponseController(w), heartbeat: time.NewTicker(beat)}
+	watch := &sharkWatch{w: w, rc: http.NewResponseController(w), heartbeat: time.NewTicker(beat), beat: beat}
 	t.Cleanup(watch.heartbeat.Stop)
 
 	return watch
@@ -1242,13 +1314,24 @@ func TestSharkWatchSend(t *testing.T) {
 	watch := websharkNewWatch(t, rec, time.Hour)
 
 	mtime := time.UnixMilli(1_700_000_000_123)
-	if !watch.changed(42, mtime, "append") {
+	if !watch.changed(42, mtime, "append", 2*time.Second) {
 		t.Fatal("changed() to a recorder = false, want true")
 	}
 
-	want := `event: capture-changed` + "\n" + `data: {"kind":"append","mtime":1700000000123,"size":42}` + "\n\n"
+	want := `event: capture-changed` + "\n" +
+		`data: {"heartbeat":3600000,"interval":2000,"kind":"append","mtime":1700000000123,"size":42}` + "\n\n"
 	if got := rec.Body.String(); got != want {
-		t.Errorf("changed(42, %v, append) wrote %q, want %q", mtime, got, want)
+		t.Errorf("changed(42, %v, append, 2s) wrote %q, want %q", mtime, got, want)
+	}
+
+	rec = httptest.NewRecorder()
+	if !websharkNewWatch(t, rec, time.Hour).ended(livecapture.State{Size: 42, Modified: mtime, Err: errors.New("x")}) {
+		t.Fatal("ended() to a recorder = false, want true")
+	}
+
+	want = `event: capture-ended` + "\n" + `data: {"failed":true,"mtime":1700000000123,"size":42}` + "\n\n"
+	if got := rec.Body.String(); got != want {
+		t.Errorf("ended(42, %v, failed) wrote %q, want %q", mtime, got, want)
 	}
 
 	if !rec.Flushed {
@@ -1425,6 +1508,215 @@ func TestWatchSharkTapWaitsBetweenUpdates(t *testing.T) {
 	if waited := time.Since(told); waited < sharkMinUpdate-100*time.Millisecond {
 		t.Errorf("second append told %s after the first, want about %s", waited, sharkMinUpdate)
 	}
+}
+
+// websharkEvent is one server-sent event of a watch, its data decoded.
+type websharkEvent struct {
+	Name string
+	Data map[string]any
+}
+
+// websharkEventsOf reads the events in body, leaving out heartbeats.
+func websharkEventsOf(t *testing.T, body string) []websharkEvent {
+	t.Helper()
+
+	var events []websharkEvent
+
+	for block := range strings.SplitSeq(body, "\n\n") {
+		name, rest, ok := strings.Cut(block, "\n")
+		if !ok || name == "event: heartbeat" {
+			continue
+		}
+
+		var data map[string]any
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(rest, "data: ")), &data); err != nil {
+			t.Fatalf("event %q data %q: %v", name, rest, err)
+		}
+
+		events = append(events, websharkEvent{Name: strings.TrimPrefix(name, "event: "), Data: data})
+	}
+
+	return events
+}
+
+// A running capture that stops is told of with its last size, then
+// capture-ended, which says whether reading it failed. The watch then sends
+// only heartbeats until the watcher leaves.
+func TestWatchSharkTapTellsWhenTheCaptureEnds(t *testing.T) {
+	header, record := testPcapHeader(), testPcapRecord(60)
+
+	// a record that says it holds more bytes than the packet had
+	corrupt := testPcapRecord(60)
+	binary.LittleEndian.PutUint32(corrupt[12:], 10)
+
+	tests := map[string]struct {
+		// end ends the capture once the tap has read it all
+		end    func(t *testing.T, live *liveCapture)
+		grown  int
+		failed bool
+	}{
+		"stopped": {
+			end: func(t *testing.T, live *liveCapture) {
+				t.Helper()
+				live.write(t, record)
+				waitTapSize(t, len(header)+3*len(record))
+				livecapture.CloseAll()
+			},
+			grown: 3 * len(record),
+		},
+		"failed": {
+			end: func(t *testing.T, live *liveCapture) {
+				t.Helper()
+				live.write(t, corrupt)
+			},
+			grown:  2 * len(record),
+			failed: true,
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			fake := useWebShark(t)
+			live := useLiveCapture(t, fake)
+			live.write(t, header, record)
+
+			followLiveCapture(t)
+
+			tap, err := livecapture.Open("test-experiment", "test-vm", 0)
+			if err != nil {
+				t.Fatalf("livecapture.Open(test-experiment, test-vm, 0) = %v", err)
+			}
+
+			defer tap.Release()
+
+			w := &websharkWriter{header: http.Header{}, ok: 1 << 20}
+			ctx, cancel := context.WithCancel(t.Context())
+			done := make(chan struct{})
+
+			go func() {
+				defer close(done)
+
+				watchSharkTap(ctx, websharkNewWatch(t, w, 10*time.Millisecond), tap)
+			}()
+
+			defer func() {
+				cancel()
+				<-done
+			}()
+
+			polltest.Until(t, "the init event", func() bool { return w.events() == 1 })
+			live.write(t, record)
+			polltest.Until(t, "the first append", func() bool { return w.events() == 2 })
+
+			tc.end(t, live)
+			polltest.Until(t, "capture-ended", func() bool { return strings.Contains(w.written(), "event: capture-ended") })
+
+			size := float64(len(header) + tc.grown)
+			got := websharkEventsOf(t, w.written())
+			last := got[len(got)-2:]
+			want := []websharkEvent{
+				{"capture-changed", map[string]any{"kind": "append", "size": size, "interval": float64(1000), "heartbeat": float64(10)}},
+				{"capture-ended", map[string]any{"size": size, "failed": tc.failed}},
+			}
+
+			if tc.failed {
+				// no growth to tell of: the corrupt record is not served
+				last, want = got[len(got)-1:], want[1:]
+			}
+
+			noMtime := cmpopts.IgnoreMapEntries(func(k string, _ any) bool { return k == "mtime" })
+			if diff := cmp.Diff(want, last, noMtime); diff != "" {
+				t.Errorf("last events of a watch whose capture ended mismatch (-want +got):\n%s", diff)
+			}
+
+			// heartbeats keep an EventSource from reconnecting to a capture that ended
+			ended := len(w.written())
+			polltest.Until(t, "a heartbeat after capture-ended", func() bool {
+				return strings.Contains(w.written()[ended:], "event: heartbeat")
+			})
+
+			select {
+			case <-done:
+				t.Error("watchSharkTap returned after capture-ended, want it to wait for the watcher to leave")
+			default:
+			}
+		})
+	}
+}
+
+// A watch opened on a capture that has already stopped tells its size, then
+// capture-ended at once, and then sends only heartbeats.
+func TestWatchSharkTapOfStoppedCapture(t *testing.T) {
+	fake := useWebShark(t)
+	live := useLiveCapture(t, fake)
+	header, record := testPcapHeader(), testPcapRecord(60)
+	live.write(t, header, record)
+
+	followLiveCapture(t)
+	waitTapSize(t, len(header)+len(record))
+
+	tap, err := livecapture.Open("test-experiment", "test-vm", 0)
+	if err != nil {
+		t.Fatalf("livecapture.Open(test-experiment, test-vm, 0) = %v", err)
+	}
+
+	defer tap.Release()
+
+	livecapture.CloseAll()
+	polltest.Until(t, "the capture stopping", func() bool { return tap.State().Done })
+
+	w := &websharkWriter{header: http.Header{}, ok: 1 << 20}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		watchSharkTap(ctx, websharkNewWatch(t, w, 10*time.Millisecond), tap)
+	}()
+
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	polltest.Until(t, "capture-ended", func() bool { return strings.Contains(w.written(), "event: capture-ended") })
+
+	ended := len(w.written())
+	polltest.Until(t, "a heartbeat after capture-ended", func() bool {
+		return strings.Contains(w.written()[ended:], "event: heartbeat")
+	})
+
+	size := float64(len(header) + len(record))
+	want := []websharkEvent{
+		{"capture-changed", map[string]any{"kind": "init", "size": size, "heartbeat": float64(10)}},
+		{"capture-ended", map[string]any{"size": size, "failed": false}},
+	}
+
+	ignored := cmpopts.IgnoreMapEntries(func(k string, _ any) bool { return k == "mtime" || k == "interval" })
+	if diff := cmp.Diff(want, websharkEventsOf(t, w.written()), ignored); diff != "" {
+		t.Errorf("events of a watch of a stopped capture mismatch (-want +got):\n%s", diff)
+	}
+
+	select {
+	case <-done:
+		t.Error("watchSharkTap of a stopped capture returned before the watcher left")
+	default:
+	}
+}
+
+// waitTapSize waits until the test capture's tap has read size bytes.
+func waitTapSize(t *testing.T, size int) {
+	t.Helper()
+
+	tap, err := livecapture.Open("test-experiment", "test-vm", 0)
+	if err != nil {
+		t.Fatalf("livecapture.Open(test-experiment, test-vm, 0) = %v", err)
+	}
+
+	defer tap.Release()
+
+	polltest.Until(t, "the tap reading the capture", func() bool { return tap.State().Size == int64(size) })
 }
 
 func TestSharkUpdateInterval(t *testing.T) {

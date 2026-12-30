@@ -46,9 +46,9 @@ type Target struct {
 	Interface int
 	// an experiment capture, running or stopped: its ID
 	Capture string
-	// whether the capture is still running
+	// whether the capture was running when the grant was given
 	Live bool
-	// a saved capture: where the headnode has its file
+	// a saved capture, or a live one that stopped: where the headnode has its file
 	Local string
 }
 

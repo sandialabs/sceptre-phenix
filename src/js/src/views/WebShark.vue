@@ -91,9 +91,7 @@
             :disabled="!exp || listsLoading"
             @click="reload" />
         </b-tooltip>
-        <b-tag v-if="capture && capture.live" type="is-danger" rounded>
-          Live
-        </b-tag>
+        <b-tag v-if="stillLive" type="is-danger" rounded> Live </b-tag>
         <div class="webshark-bar-end">
           <a
             v-if="capture"
@@ -135,6 +133,53 @@
           </b-tooltip>
         </div>
       </div>
+      <div
+        v-if="liveStatus"
+        class="webshark-status"
+        role="group"
+        aria-label="Live capture status">
+        <!-- its text changes only with the state, so only that is announced -->
+        <span
+          class="webshark-state"
+          :class="`is-${liveStatus.state}`"
+          :title="liveStatus.hint"
+          role="status">
+          <span class="webshark-state-dot" aria-hidden="true"></span>
+          <strong>{{ liveStatus.label }}</strong>
+          <span class="is-sr-only">. {{ liveStatus.hint }}</span>
+        </span>
+        <span class="webshark-stat">
+          Size <strong>{{ liveStatus.size ?? 'unknown' }}</strong>
+        </span>
+        <template v-if="liveStatus.state !== 'ended'">
+          <span class="webshark-stat">
+            Growth <strong>{{ liveStatus.rate ?? 'measuring' }}</strong>
+          </span>
+          <span class="webshark-stat">
+            Last new data
+            <strong>{{ liveStatus.age ?? 'none since opening' }}</strong>
+          </span>
+          <span v-if="liveStatus.interval" class="webshark-stat">
+            Refreshes at most every <strong>{{ liveStatus.interval }}</strong>
+          </span>
+          <span v-if="liveStatus.large" class="webshark-stat webshark-large">
+            <b-icon icon="exclamation-triangle" size="is-small" />
+            Large capture: each refresh downloads all of it again, so it is
+            slow.
+          </span>
+        </template>
+        <button
+          v-if="packets"
+          type="button"
+          class="button is-small webshark-follow"
+          :class="{ 'is-unavailable': followFound === false }"
+          :aria-pressed="String(followPressed)"
+          :aria-disabled="followFound === false ? 'true' : undefined"
+          :title="followTitle"
+          @click="toggleFollow">
+          Follow
+        </button>
+      </div>
       <!-- WebShark takes no display filter from the page, so these copy one -->
       <div
         v-if="capture && displayFilters.length"
@@ -168,7 +213,7 @@
           :key="capture.capture"
           :src="frameURL"
           :title="capture.title || 'WebShark'"
-          @load="frameLoading = false"></iframe>
+          @load="frameLoaded"></iframe>
         <div v-else class="webshark-empty" role="status">
           <span v-if="busy" class="webshark-spinner" aria-hidden="true"></span>
           <p class="webshark-empty-text">{{ emptyText }}</p>
@@ -192,6 +237,13 @@
   import { escapeHTML } from '@/utils/escapeHTML.js';
   import { formattingMixin } from '@/utils/formattingMixin.js';
   import { cachedPage } from '@/utils/pageCache.js';
+  import {
+    clearWebSharkLast,
+    loadWebSharkFollow,
+    loadWebSharkLast,
+    saveWebSharkFollow,
+    saveWebSharkLast,
+  } from '@/utils/prefs.js';
   import { experimentKey, experimentList } from '@/utils/pageData.js';
   import { roleAllowed } from '@/utils/rbac.js';
   import { roomInWindow } from '@/utils/viewportFit.js';
@@ -218,6 +270,25 @@
     webSharkWatchURL,
     wiresharkCommand,
   } from '@/utils/webshark.js';
+  import { followPacketList } from '@/utils/webSharkFollow.js';
+  import {
+    LARGE_CAPTURE_BYTES,
+    STALL_MS,
+    WATCH_STATES,
+    growthRate,
+    initialWatch,
+    reduceWatch,
+    spanText,
+    watchSilent,
+    watchState,
+  } from '@/utils/webSharkStatus.js';
+
+  // what a capture that the user left and that the page opened again on their
+  // return answers when it is gone, or no longer theirs to open
+  const GONE = [400, 403, 404];
+
+  // EventSource.CLOSED: the browser does not connect again
+  const SOURCE_CLOSED = 2;
 
   // the targets a picker group lists, plus the one the URL names when the
   // lists do not have it (not loaded yet, or a capture that has stopped), so
@@ -277,6 +348,7 @@
     beforeUnmount() {
       window.removeEventListener('resize', this.fitFrame);
       this.stopWatch();
+      this.stopFollow();
       // answers still on their way are for a page no longer shown
       this.listsRequest = (this.listsRequest ?? 0) + 1;
       this.openRequest = (this.openRequest ?? 0) + 1;
@@ -293,6 +365,10 @@
       '$route.query'() {
         if (this.started) this.applyQuery();
       },
+      // the status row's warning can take a line of its own
+      'liveStatus.large'() {
+        this.$nextTick(this.fitFrame);
+      },
     },
 
     computed: {
@@ -301,6 +377,9 @@
       },
       featuresLoaded() {
         return !!usePhenixStore().featuresLoaded;
+      },
+      username() {
+        return usePhenixStore().username;
       },
       // the experiment the URL names stays pickable when the list lacks it
       experimentOptions() {
@@ -341,11 +420,17 @@
           ? webSharkURL(this.capture.capture, { embed: false })
           : null;
       },
+      // whether the open capture was live and the server has not said that it
+      // stopped; it can still run after the server's watch failed
+      stillLive() {
+        const { phase, failed } = this.watchStatus ?? {};
+        return !!this.capture?.live && (phase !== 'ended' || failed);
+      },
       // the running capture the Wireshark command streams: the picked one, or
       // the one still writing the picked file
       streamTarget() {
         const selected = this.selected;
-        if (!this.capture?.live || !selected) return null;
+        if (!this.stillLive || !selected) return null;
         // an experiment capture has no stream token of its own yet
         if (selected.key.startsWith('capture:')) return null;
         if (selected.live) return selected;
@@ -373,6 +458,47 @@
           label: `Open the ${exp} experiment page`,
         };
       },
+      // what the status row says about a live capture at the time now
+      liveStatus() {
+        const status = this.watchStatus;
+        if (!status || !this.capture?.live) return null;
+        const now = this.now;
+        const state = watchState(status, now);
+        const rate = growthRate(status.samples, now);
+        return {
+          state,
+          label: WATCH_STATES[state],
+          hint: this.stateHint(state, status),
+          size: status.size === null ? null : this.formatFileSize(status.size),
+          rate:
+            rate === null ? null : `${this.formatFileSize(Math.round(rate))}/s`,
+          age:
+            status.lastGrowthAt === null
+              ? null
+              : `${spanText(now - status.lastGrowthAt)} ago`,
+          interval: status.interval === null ? null : spanText(status.interval),
+          large: (status.size ?? 0) >= LARGE_CAPTURE_BYTES,
+        };
+      },
+      // Follow is on, and the user has not stopped it by scrolling up or
+      // clicking a packet
+      followPressed() {
+        return (
+          this.followOn && !this.followPaused && this.followFound !== false
+        );
+      },
+      followTitle() {
+        if (this.followFound === false) {
+          return 'Follow is not available: phēnix did not find the WebShark packet list. A WebShark update can cause this.';
+        }
+        if (this.followPressed) {
+          return 'Scrolls the packet list down as packets arrive. Scroll up or click a packet to stop.';
+        }
+        if (this.followOn) {
+          return 'Stopped when you scrolled up or clicked a packet. Turn it on, or scroll to the bottom, to follow again.';
+        }
+        return 'Turn on to scroll the packet list down as packets arrive.';
+      },
       // the page waits for the server, and shows a spinner above its text
       busy() {
         return this.opening || (!!this.capture && this.packets === null);
@@ -387,12 +513,22 @@
         if (this.failure) return this.failure;
         if (this.busy) return `Opening ${this.selected?.label}…`;
         if (this.capture && this.packets === false) {
+          if (this.watchStatus?.phase === 'ended') {
+            return 'The capture stopped before it recorded any packets.';
+          }
+          if (this.watchStatus?.phase === 'lost') {
+            return 'The server ended the watch before the capture recorded any packets. Reload the captures to open it again.';
+          }
           return this.capture.live
             ? 'No packets yet. The capture has not recorded any packets. They show here when they arrive.'
             : `${this.selected?.label} has no packets.`;
         }
         if (!this.exp) {
-          return 'Pick an experiment, then one of its live captures or saved capture files to view its packets.';
+          const pick =
+            'Pick an experiment, then one of its live captures or saved capture files to view its packets.';
+          return this.restoreGone
+            ? `The last capture is no longer available. ${pick}`
+            : pick;
         }
         if (this.listsLoading) return 'Loading captures…';
         if (!this.captureOptions.length) {
@@ -407,7 +543,20 @@
         if (this.started) return;
         this.started = true;
         this.loadExperiments();
-        this.applyQuery();
+        if (!this.restorePick()) this.applyQuery();
+      },
+
+      // Opens the capture the user last opened when the URL names nothing,
+      // through the URL, so it stays the one place that names the pick.
+      restorePick() {
+        if (this.$route.name !== 'webshark') return false;
+        if (Object.keys(this.$route.query).length) return false;
+        const pick = loadWebSharkLast(this.username);
+        if (!pick) return false;
+        this.restoredKey = queryTarget(pick).target?.key ?? null;
+        this.restoredExp = pick.exp;
+        this.$router.replace({ query: pick });
+        return true;
       },
 
       async loadExperiments() {
@@ -444,20 +593,28 @@
         }
       },
 
+      // another experiment leaves no capture picked to open on return
       pickExperiment(name) {
+        this.restoreGone = false;
+        this.restoredExp = null;
+        clearWebSharkLast(this.username);
         this.$router.replace({ query: name ? { exp: name } : {} });
       },
 
       pickCapture(key) {
         const target = this.captureOptions.find((t) => t.key === key);
         if (!target) return;
+        this.restoreGone = false;
         this.$router.replace({ query: { exp: this.exp, ...target.query } });
       },
 
-      // lists the captures again, and retries a capture that failed to open
+      // lists the captures again, and opens again a capture that failed to
+      // open or whose watch the server ended
       reload() {
         this.loadLists();
-        if (this.failure) this.openSelected();
+        if (this.failure || this.watchStatus?.phase === 'lost') {
+          this.openSelected();
+        }
       },
 
       async loadLists() {
@@ -467,6 +624,13 @@
           this.listsLoading = false;
           return;
         }
+        // the restored pick's experiment may be gone: forgetPick says so
+        const quiet = exp === this.restoredExp;
+        const report = (reason) => {
+          if (!(quiet && GONE.includes(reason?.response?.status))) {
+            useErrorNotification(reason);
+          }
+        };
 
         this.listsLoading = true;
         const [live, files] = await Promise.allSettled([
@@ -480,12 +644,12 @@
           this.liveCaptures = live.value.live;
           this.experimentCaptures = live.value.experiment;
         } else {
-          useErrorNotification(live.reason);
+          report(live.reason);
         }
         if (files.status === 'fulfilled') {
           this.savedFiles = files.value;
         } else {
-          useErrorNotification(files.reason);
+          report(files.reason);
         }
         this.$nextTick(this.fitFrame);
       },
@@ -554,7 +718,11 @@
         const target = this.selected;
         const exp = this.exp;
         const request = (this.openRequest = (this.openRequest ?? 0) + 1);
+        const restored = !!target && target.key === this.restoredKey;
+        this.restoredKey = null;
         this.stopWatch();
+        this.stopFollow();
+        this.watchStatus = null;
         this.capture = null;
         this.packets = null;
         this.failure = null;
@@ -573,9 +741,17 @@
           }
           if (request !== this.openRequest) return;
           this.capture = capture;
+          this.restoreGone = false;
+          this.restoredExp = null;
+          saveWebSharkLast(this.username, { exp, ...target.query });
           this.watchPackets(capture);
         } catch (err) {
           if (request !== this.openRequest) return;
+          if (restored && GONE.includes(err?.response?.status)) {
+            this.forgetPick();
+            return;
+          }
+          this.restoredExp = null;
           this.failure = `Could not open ${target.label}. ${openFailure(err)}`;
           useErrorNotification(err);
         } finally {
@@ -585,36 +761,90 @@
         this.$nextTick(this.fitFrame);
       },
 
+      // The capture the page opened on the user's return is gone: forgets
+      // it, and says so in place of WebShark.
+      forgetPick() {
+        clearWebSharkLast(this.username);
+        this.restoredExp = null;
+        this.restoreGone = true;
+        this.$router.replace({ query: {} });
+      },
+
       // Follows the capture's size through /webshark/watch until it has
       // packets, then frames it. WebShark shows a file drop area for a
       // capture with no packets, so the page says that it is empty instead.
+      // A live capture's watch stays open for the status row until the
+      // capture ends.
       watchPackets(capture) {
         if (typeof EventSource === 'undefined') {
           this.showFrame();
           return;
         }
 
+        if (capture.live) {
+          this.now = Date.now();
+          this.watchStatus = initialWatch(this.now);
+          this.ticker = setInterval(this.tick, 1000);
+        }
+        this.openWatch(capture);
+      },
+
+      openWatch(capture) {
         const source = new EventSource(webSharkWatchURL(capture.capture));
         this.watcher = source;
+        const current = () => this.watcher === source;
         source.addEventListener('capture-changed', (event) => {
-          if (this.watcher !== source) return;
+          if (!current()) return;
+          this.noteWatch({ type: 'changed', data: event.data });
           if (watchedPackets(event.data)) {
-            this.showFrame();
+            if (!this.packets) this.showFrame();
             return;
           }
+          if (this.packets) return;
           this.packets = false;
           // a saved file does not grow
           if (!capture.live) this.stopWatch();
         });
-        // WebShark says what is wrong with a capture the page cannot watch
+        source.addEventListener('heartbeat', () => {
+          if (current()) this.noteWatch({ type: 'heartbeat' });
+        });
+        source.addEventListener('capture-ended', (event) => {
+          if (!current()) return;
+          this.noteWatch({ type: 'ended', data: event.data });
+          this.stopWatch();
+        });
         source.addEventListener('error', () => {
-          if (this.watcher !== source || this.packets !== null) return;
-          this.showFrame();
+          if (!current()) return;
+          const closed = source.readyState === SOURCE_CLOSED;
+          this.noteWatch({ type: 'error', closed });
+          if (closed) this.stopWatch();
+          // WebShark says what is wrong with a capture the page cannot watch
+          if (this.packets === null) this.showFrame();
         });
       },
 
+      // feeds an event of the watch to the status row
+      noteWatch(event) {
+        if (!this.watchStatus) return;
+        this.now = Date.now();
+        this.watchStatus = reduceWatch(this.watchStatus, {
+          ...event,
+          now: this.now,
+        });
+      },
+
+      // moves the status row's clock, and opens a watch that went silent again
+      tick() {
+        this.now = Date.now();
+        const status = this.watchStatus;
+        if (!status || !this.watcher || !watchSilent(status, this.now)) return;
+        this.watcher.close();
+        this.noteWatch({ type: 'reopen' });
+        this.openWatch(this.capture);
+      },
+
       showFrame() {
-        this.stopWatch();
+        if (!this.capture?.live) this.stopWatch();
         this.packets = true;
         this.frameLoading = true;
         this.$nextTick(this.fitFrame);
@@ -623,6 +853,69 @@
       stopWatch() {
         this.watcher?.close();
         this.watcher = null;
+        clearInterval(this.ticker);
+        this.ticker = null;
+      },
+
+      frameLoaded(event) {
+        this.frameLoading = false;
+        this.startFollow(event.target);
+      },
+
+      // follows a live capture's packet list in WebShark's frame
+      startFollow(frame) {
+        this.stopFollow();
+        this.followFound = null;
+        this.followPaused = false;
+        if (!this.capture?.live || !frame) return;
+        this.follower = followPacketList(frame, {
+          enabled: this.followOn,
+          onChange: ({ found, paused }) => {
+            this.followFound = found;
+            this.followPaused = paused;
+          },
+        });
+      },
+
+      stopFollow() {
+        this.follower?.stop();
+        this.follower = null;
+      },
+
+      toggleFollow() {
+        if (this.followFound === false) return;
+        const on = !this.followPressed;
+        this.followOn = on;
+        saveWebSharkFollow(on);
+        if (on) {
+          this.followPaused = false;
+          this.follower?.resume();
+        } else {
+          this.follower?.setEnabled(false);
+        }
+      },
+
+      // what a state of the status row means, for its title and for screen
+      // readers
+      stateHint(state, status) {
+        switch (state) {
+          case 'connecting':
+            return 'phēnix is connecting to the server to follow the capture.';
+          case 'following':
+            return 'phēnix is following the capture as it grows.';
+          case 'stalled':
+            return `The capture has not grown for ${spanText(STALL_MS)}. The server still answers.`;
+          case 'reconnecting':
+            return 'The server has not answered. phēnix is connecting again.';
+          default:
+            if (status.failed) {
+              return 'phēnix stopped following the capture after an error.';
+            }
+            if (status.phase === 'lost') {
+              return 'The server ended the watch. Reload the captures to follow it again.';
+            }
+            return 'The capture stopped. WebShark shows all of it.';
+        }
       },
 
       // Copies a command that streams the running capture into a local
@@ -749,6 +1042,17 @@
         frameHeight: null,
         // whether the page has started following its URL
         started: false,
+        // the live capture's watch (see utils/webSharkStatus.js), and the
+        // time its status row was last drawn for
+        watchStatus: null,
+        now: 0,
+        // the Follow toggle as saved, whether the user stopped following,
+        // and whether the packet list was found (null while it may show)
+        followOn: loadWebSharkFollow(),
+        followPaused: false,
+        followFound: null,
+        // the capture the user last opened is gone (see restorePick)
+        restoreGone: false,
       };
     },
   };
@@ -809,6 +1113,77 @@
     padding: 0.35rem 0.6rem;
     background: #484848;
     border-bottom: 1px solid #6e6e6e;
+  }
+
+  /* a live capture's state; 7.3:1 text on the bar */
+  .webshark-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 1rem;
+    padding: 0.3rem 0.6rem;
+    background: #484848;
+    border-bottom: 1px solid #6e6e6e;
+    color: #e6e6e6;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .webshark-status strong {
+    color: inherit;
+  }
+
+  .webshark-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  /* the text names the state; the dot only repeats it */
+  .webshark-state-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: #9e9e9e;
+  }
+
+  .webshark-state.is-following .webshark-state-dot {
+    background: #48c78e;
+  }
+
+  .webshark-state.is-stalled .webshark-state-dot,
+  .webshark-state.is-reconnecting .webshark-state-dot {
+    background: #ffd75e;
+  }
+
+  .webshark-large {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .webshark-large .icon {
+    color: #ffd75e;
+  }
+
+  /* pressed: dark on light; not pressed: light on the bar */
+  .webshark-follow {
+    margin-left: auto;
+    background: transparent;
+    border-color: #bdbdbd;
+    color: #e6e6e6;
+  }
+
+  .webshark-follow[aria-pressed='true'] {
+    background: #e6e6e6;
+    border-color: #e6e6e6;
+    color: #1a1a1a;
+    font-weight: 600;
+  }
+
+  .webshark-follow.is-unavailable {
+    border-style: dashed;
+    cursor: not-allowed;
   }
 
   .webshark-filter {

@@ -14155,7 +14155,10 @@ paths:
         one of kind `append` comes each time the capture has grown, at most as
         often as its size allows. `heartbeat` events come between them. A saved
         capture gets
-        only its `init`. The stream ends when the capture name does. Needs a
+        only its `init`. When a running capture stops, its last size comes at
+        once, then a `capture-ended` event, then only heartbeats. A watch
+        that opens after its running capture stopped gets its `init`, then
+        `capture-ended`. The stream ends when the capture name does. Needs a
         capture name that allows `watch`. Served from the server root, only
         when WebShark is installed.
       operationId: getWebsharkWatch
@@ -14172,15 +14175,20 @@ paths:
           description: >-
             the events, each `event: <name>` and `data: <JSON>`:
             `capture-changed` data is `{"size": <bytes>, "mtime":
-            <milliseconds since the epoch>, "kind": "init" | "append"}`, and
-            `heartbeat` data is `{"t": <milliseconds since the epoch>}`
+            <milliseconds since the epoch>, "kind": "init" | "append",
+            "interval": <milliseconds>, "heartbeat": <milliseconds>}`, where
+            `interval`, only for a running capture, is the least time before
+            the next `append`, and `heartbeat` is the time between heartbeats;
+            `capture-ended` data is `{"size": <bytes>, "mtime": <milliseconds
+            since the epoch>, "failed": <whether following the capture failed>}`;
+            and `heartbeat` data is `{"t": <milliseconds since the epoch>}`
           content:
             text/event-stream:
               schema:
                 type: string
               example: |
                 event: capture-changed
-                data: {"kind":"init","mtime":1767261600000,"size":4096}
+                data: {"heartbeat":15000,"interval":1000,"kind":"init","mtime":1767261600000,"size":4096}
         "403":
           description: >-
             the capture name does not allow watching, or a proxy that names its

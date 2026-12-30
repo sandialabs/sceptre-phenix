@@ -1826,6 +1826,40 @@ test('captures_tab', async ({ page }) => {
   );
 });
 
+// Has /webshark/watch tell of a 24-byte live capture and stay open: a
+// fulfilled route ends the stream, which the page shows as Reconnecting.
+async function standInWebSharkWatch(page) {
+  await page.addInitScript(() => {
+    const Real = window.EventSource;
+    window.EventSource = class extends EventTarget {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSED = 2;
+
+      constructor(url, init) {
+        if (!new URL(url, location.href).pathname.endsWith('/webshark/watch')) {
+          return new Real(url, init);
+        }
+        super();
+        this.url = url;
+        this.readyState = 1;
+        setTimeout(() => {
+          if (this.readyState === 2) return;
+          const data = { size: 24, heartbeat: 15000, interval: 2000 };
+          const event = new MessageEvent('capture-changed', {
+            data: JSON.stringify(data),
+          });
+          this.dispatchEvent(event);
+        });
+      }
+
+      close() {
+        this.readyState = 2;
+      }
+    };
+  });
+}
+
 // The WebShark page on the running experiment capture before the view has a
 // packet, with the display filter of each of its hosts.
 test('webshark_experiment_capture', async ({ page }) => {
@@ -1834,15 +1868,7 @@ test('webshark_experiment_capture', async ({ page }) => {
     (url) => url.pathname.endsWith('/features'),
     (route) => route.fulfill({ json: { features: ['webshark'] } }),
   );
-  await page.route(
-    (url) => url.pathname.endsWith('/webshark/watch'),
-    (route) =>
-      route.fulfill({
-        status: 200,
-        headers: { 'content-type': 'text/event-stream' },
-        body: 'event: capture-changed\ndata: {"size":24}\n\n',
-      }),
-  );
+  await standInWebSharkWatch(page);
   await standIn(page, {
     'GET /experiments/bennu/captures': EXPERIMENT_CAPTURES,
     'POST /experiments/bennu/webshark': {
@@ -1876,15 +1902,7 @@ test('webshark_empty', async ({ page }) => {
     (url) => url.pathname.endsWith('/features'),
     (route) => route.fulfill({ json: { features: ['webshark'] } }),
   );
-  await page.route(
-    (url) => url.pathname.endsWith('/webshark/watch'),
-    (route) =>
-      route.fulfill({
-        status: 200,
-        headers: { 'content-type': 'text/event-stream' },
-        body: 'event: capture-changed\ndata: {"size":24}\n\n',
-      }),
-  );
+  await standInWebSharkWatch(page);
   // the page has no page data to wait for
   await standIn(page);
   await page.goto('/packets?exp=bennu&vm=site-1-hmi&iface=0');
