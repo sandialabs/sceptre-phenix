@@ -364,6 +364,31 @@ describe('the dialog', () => {
     expect(footer(wrapper)).toEqual(['1 of 5 files uploaded.', 'Close']);
     expect(toasts()).toEqual([]);
     expect(notices.open).not.toHaveBeenCalled();
+
+    await press(buttonOf(wrapper, 'Close'));
+    await openDialog(wrapper);
+    expect(footer(wrapper)).toEqual(['', 'Cancel', 'Upload (disabled)']);
+  });
+
+  it('shows names with the time of the last choice of a file or a VM', async () => {
+    const wrapper = await chosen();
+    vi.setSystemTime(new Date('2026-09-29T16:20:00Z'));
+    await pickVm(wrapper, 'hmi');
+    vi.setSystemTime(new Date('2026-09-29T16:25:00Z'));
+    await choose(wrapper, fileOf('a.kb'));
+    expect(rows(wrapper)[0][4]).toBe('Saves as hmi-20260929-162500.kb');
+    vi.setSystemTime(new Date('2026-09-29T16:30:00Z'));
+    await pickVm(wrapper, 'web');
+    expect(rows(wrapper)[0][4]).toBe('Saves as web-20260929-163000.kb');
+  });
+
+  it('takes a file that is dropped on it', async () => {
+    const wrapper = await chosen();
+    await dialog(wrapper)
+      .find('.upload-draggable')
+      .trigger('drop', { dataTransfer: { files: [fileOf('a.kb')] } });
+    await flushPromises();
+    expect(states(wrapper)).toEqual(['Ready']);
   });
 
   it.each([0, null])('names no size limit for %s', async (maxSizeMiB) => {
@@ -527,6 +552,13 @@ describe('an upload', () => {
     expect(shown()).toBe('Uploading 63%');
     await uploads[1].resolve();
     expect(shown()).toBe('Upload');
+  });
+
+  it('shows 0% for an empty file', async () => {
+    deferredUploads();
+    const wrapper = await chosen([fileOf('empty.kb', { size: 0 })]);
+    await press(buttonOf(wrapper, 'Upload 1 file'));
+    expect(textOf(uploadButton(wrapper))).toBe('Uploading 0%');
   });
 
   it('goes on while the dialog is closed, and then tells its result', async () => {
@@ -695,6 +727,9 @@ describe('an upload', () => {
     expect(footer(wrapper)).toEqual(['', 'Cancel', 'Upload 1 file']);
     await press(buttonOf(wrapper, 'Upload 1 file'));
     expect(uploads.map(({ name }) => name)).toEqual(['a.kb', 'c.kb']);
+    // the first a.kb was in the batch before
+    await uploads[1].resolve();
+    expect(footer(wrapper)).toEqual(['1 of 3 files uploaded.', 'Close']);
   });
 
   it('offers the second of two files with one name when the first fails', async () => {
@@ -711,6 +746,8 @@ describe('an upload', () => {
       'Cancel',
       'Upload 1 file',
     ]);
+    await pickVm(wrapper, 'web');
+    expect(footer(wrapper)[0]).toBe('');
   });
 });
 

@@ -415,7 +415,10 @@ describe('useExperimentRecordings', () => {
       ['a read that failed', null, SUPPORT],
       [
         'an answer from before minimega gave its version',
-        { available: false, reason: 'minimega did not answer' },
+        {
+          available: false,
+          reason: 'requires minimega 3.4.0 or later; minimega did not answer',
+        },
         oldMinimega,
       ],
     ])(
@@ -437,6 +440,16 @@ describe('useExperimentRecordings', () => {
         expect(requests()).toEqual([]);
       },
     );
+
+    it('does not run for a version that the server cannot read', async () => {
+      const reason =
+        'requires minimega 3.4.0 or later; cannot read the minimega version "minimega devel"';
+      answerWith({ ...list(), support: { available: false, reason } });
+      await open();
+      requests();
+      await pass(120_000);
+      expect(requests()).toEqual([]);
+    });
 
     it('takes no turn in a hidden browser tab or while a request runs', async () => {
       answerWith(list());
@@ -612,6 +625,8 @@ describe('useExperimentRecordings', () => {
     await flushPromises();
 
     const gets = deferredGets(axios.get);
+    recordingList.reload();
+    // asks for one more read after the first
     recordingList.reload();
     send('experiment/vm/recording', 'demo/web', 'stop');
     wrapper.unmount();

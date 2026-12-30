@@ -206,6 +206,16 @@ describe('the length of the recording', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
+  it('goes when the next recording has none', async () => {
+    answer({
+      files: { [WEB.name]: SECONDS_5, [LOGIN.name]: '5:LoadFile,b.kb\n' },
+    });
+    const wrapper = await open();
+    expect(lengthLine(wrapper)).toBe('5 s of input · 1 event');
+    await pick(wrapper, LOGIN.name);
+    expect(lengthLine(wrapper)).toBe('');
+  });
+
   it('is not that of a recording that is no longer selected', async () => {
     const slow = Promise.withResolvers();
     const next = Promise.withResolvers();

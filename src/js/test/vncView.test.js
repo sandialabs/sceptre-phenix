@@ -1659,6 +1659,32 @@ describe('the recordings and the replay of a VM', () => {
     expect(replayTag().exists()).toBe(false);
   });
 
+  it('counts a replay with no recording, holds a second one, and spins for its pause', async () => {
+    answers[LIST] = list([], [REPLAY]);
+    await open();
+    expect(
+      control(page, 'Replay a recording…').attributes('aria-disabled'),
+    ).toBe('true');
+    expect(textOf(replayTag())).toBe('REPLAY 03:10 left');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(textOf(replayTag())).toBe('REPLAY 03:07 left');
+
+    axios.patch.mockReturnValue(Promise.withResolvers().promise);
+    await replayTag().trigger('click');
+    await replayButton('Pause').trigger('click');
+    expect(replayButton('Pause').attributes('aria-busy')).toBe('true');
+  });
+
+  it('records nothing when minimega is too old', async () => {
+    const reason = 'requires minimega 3.4.0 or later; the head node runs 3.3.0';
+    answers[LIST] = { ...list(), support: { available: false, reason } };
+    await open();
+    expect(control(page, 'Record').attributes('aria-disabled')).toBe('true');
+    await control(page, 'Record').trigger('click');
+    await flushPromises();
+    expect(changes()).toEqual([]);
+  });
+
   it.each([
     [
       'Record screen',

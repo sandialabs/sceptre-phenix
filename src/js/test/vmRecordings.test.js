@@ -96,7 +96,9 @@ async function open(data = list()) {
   return recordings;
 }
 
-const denyList = () => (rbac.allowed = denyOnly(['vms/recordings', 'list']));
+// a role that may list the recordings of other VMs only
+const denyList = () =>
+  (rbac.allowed = denyOnly(['vms/recordings', 'list', 'demo/web']));
 
 beforeEach(() => {
   resetMocks();
@@ -231,6 +233,25 @@ describe('reading the state', () => {
     },
   );
 
+  it('reads the session again when a new one comes during a read of it', async () => {
+    denyList();
+    const { recording, reload } = start();
+    await connect();
+    const gets = deferredGets(axios.get);
+    reload();
+    await connect({ recording: [{ type: 'keyboard', paused: false }] });
+    gets[0].resolve({
+      data: { recording: [{ type: 'screen', paused: false }] },
+    });
+    await flushPromises();
+    expect(gets).toHaveLength(2);
+    gets[1].resolve({
+      data: { recording: [{ type: 'keyboard', paused: false }] },
+    });
+    await flushPromises();
+    expect(recording.value.types).toEqual(['keyboard']);
+  });
+
   const before = {
     recording: summary(['screen', 'keyboard']),
     replay: REPLAY,
@@ -288,6 +309,8 @@ describe('reading the state', () => {
   it('leaves no timer, no handler, and no late answer behind', async () => {
     const { recording, reload, dispose } = await open(list(BOTH));
     const gets = deferredGets(axios.get);
+    reload();
+    // asks for one more read after the first
     reload();
     dispose();
     expect(ws.handlers).toEqual([]);
@@ -377,6 +400,12 @@ describe('the events', () => {
     send(type, 'stop', undefined, name);
     await flushPromises();
     expect(requests()).toEqual(reads ? [[LIST]] : []);
+  });
+
+  it('of the experiment read nothing for its progress', async () => {
+    await open(list(BOTH));
+    send('experiment', 'progress', undefined, 'demo');
+    expect(requests()).toEqual([]);
   });
 
   it('of the VM reads again while a replay runs', async () => {
@@ -513,6 +542,14 @@ describe('the toasts', () => {
       expect(toasts()).toEqual(want);
     },
   );
+
+  it('tell of a start that follows a stop before the next answer', async () => {
+    await open(list(BOTH));
+    deferredGets(axios.get);
+    recordingEvent('stop', ['screen', 'keyboard']);
+    recordingEvent('start', ['screen', 'keyboard']);
+    expect(toasts()).toEqual(['Stopped the recording of web.', BOTH_STARTED]);
+  });
 
   it('do not call a recording found when its stop came during the read', async () => {
     const { recording } = await open(list(BOTH));

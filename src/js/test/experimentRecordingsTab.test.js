@@ -654,6 +654,20 @@ describe('the file of a recording', () => {
     expect(toasts()).toEqual([{ text: `Deleted ${NAME}`, type: 'is-success' }]);
     expect(list.reload).toHaveBeenCalledTimes(1);
   });
+
+  it('shows its name and path in the question as text', async () => {
+    const name = '<i>x</i>.fb';
+    const path = `recordings/${name}`;
+    const wrapper = await mountTab(
+      listOf({
+        recordings: [recording('db', 'screen', 'stopped', { name, path })],
+      }),
+    );
+    await click(wrapper, `Delete ${name}`);
+    expect(textOf(dialogs()[0])).toContain(
+      `Delete ${name} (${path}) from experiment demo?`,
+    );
+  });
 });
 
 // replayModal.test.js covers the dialog
@@ -921,6 +935,13 @@ describe('Pause all, Resume all, and Stop all', () => {
       'This stops 1 recording of the plc VM.',
       ['plc'],
     ],
+    [
+      'a VM name with markup',
+      [recording('<i>a</i>', 'screen', 'recording')],
+      'Stop 1 recording',
+      'This stops 1 recording of the <i>a</i> VM.',
+      ['<i>a</i>'],
+    ],
   ])('Stop all asks, for %s', async (_, recordings, title, message, vms) => {
     const list = listOf({ recordings });
     const wrapper = await mountTab(list);
@@ -958,12 +979,15 @@ describe.each([
   const reads = (url) =>
     axios.get.mock.calls.filter(([called]) => called === url).length;
 
-  async function open(tab) {
+  async function open(
+    tab,
+    recordings = state === 'running' ? BOARD : BOARD.slice(4),
+  ) {
     axios.get.mockImplementation((url) =>
       url === LIST_URL
         ? Promise.resolve({
             data: {
-              recordings: state === 'running' ? BOARD : BOARD.slice(4),
+              recordings,
               playbacks: [],
               support: SUPPORTED,
               maxSizeMiB: 10240,
@@ -1003,6 +1027,11 @@ describe.each([
     expect(reads(LIST_URL)).toBe(readsAtOnce);
   });
 
+  it('has no count in the tab entry while nothing is recorded', async () => {
+    const page = await open(undefined, BOARD.slice(4));
+    expect(tabNames(page).at(-1)).toBe('Recordings');
+  });
+
   it('has no tab without experiments/files list', async () => {
     rbac.allowed = denyOnly(['experiments/files', 'list']);
     const page = await open('recordings');
@@ -1028,6 +1057,19 @@ describe.each([
     page.unmount();
     await wait(20_000);
     expect(reads(LIST_URL)).toBe(3);
+  });
+
+  it('stops the reads of each 5 s when another tab opens', async () => {
+    const page = await open('recordings');
+    await page
+      .findAll('.tabs li')
+      .find((li) => textOf(li) === 'VMs')
+      .find('a')
+      .trigger('click');
+    await flushPromises();
+    await wait(5000);
+    expect(textOf(page.find('.tabs li.is-active'))).toBe('VMs');
+    expect(reads(LIST_URL)).toBe(1);
   });
 
   it('reads the recordings, and not the files, when the tab opens', async () => {

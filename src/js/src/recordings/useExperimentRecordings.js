@@ -27,6 +27,10 @@ import { isActiveRecording, recordingSummary } from './recordings.js';
 const EVENT_WAIT_MS = 250;
 const EVENT_MAX_WAIT_MS = 2000;
 
+// how the reason of the support ends until minimega gives the server its
+// version (requireVersion in src/go/util/mm/version.go)
+const NO_VERSION_YET = 'minimega did not answer';
+
 const RECORDING_EVENTS = new Set([
   'experiment/vm/recording',
   'experiment/vm/playback',
@@ -74,7 +78,8 @@ export function useExperimentRecordings(experiment, { lazy = false } = {}) {
   const unsure = computed(
     () =>
       error.value !== '' ||
-      (support.value?.available === false && !support.value.version),
+      (support.value?.available === false &&
+        support.value.reason?.endsWith(NO_VERSION_YET)),
   );
 
   async function read() {
