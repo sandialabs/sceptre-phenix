@@ -20,6 +20,7 @@
   import { experimentFileURL, saveURL } from '@/utils/experimentFiles.js';
   import { pageTitle } from '@/utils/pageTitle.js';
   import { roleAllowed } from '@/utils/rbac.js';
+  import { keepNoticesInFullscreen } from '@/vnc/fullscreen.js';
   import { detachOpener } from '@/vnc/openConsole.js';
 
   const SPEEDS = [0.5, 1, 2, 4, 8];
@@ -70,8 +71,13 @@
   let worker = null;
   let keysAsked = false;
   let dragging = false;
+  let stopNotices = () => {};
 
-  const send = (type, fields = {}) => worker?.postMessage({ type, ...fields });
+  // without a worker, which an error ended, Play and Restart start a new one
+  const send = (type, fields = {}) => {
+    if (worker) worker.postMessage({ type, ...fields });
+    else if (type === 'play' || type === 'restart') open();
+  };
 
   const clock = computed(() => clockText(Math.floor(status.value.time / 1000)));
   const position = computed(
@@ -172,12 +178,19 @@
     const { name, path } = recording.value;
     worker = new PlayerWorker();
     worker.addEventListener('message', onMessage);
-    worker.addEventListener('error', () => {
+    worker.addEventListener('error', ({ target }) => {
+      // of a file that the page closed
+      if (target !== worker) return;
       status.value = {
         ...status.value,
         state: 'error',
         error: { kind: 'load', reason: 'the player did not start' },
       };
+      close();
+      if (!keyLines.value) {
+        keysAsked = true;
+        keysError.value = 'Could not load the keys: the player did not start';
+      }
     });
     send('speed', { speed: speed.value });
     send('skipIdle', { on: skipIdle.value });
@@ -265,12 +278,14 @@
 
   onMounted(() => {
     detachOpener();
+    stopNotices = keepNoticesInFullscreen();
     document.addEventListener('fullscreenchange', followFullscreen);
     page.value.focus({ preventScroll: true });
     open();
   });
 
   onBeforeUnmount(() => {
+    stopNotices();
     document.removeEventListener('fullscreenchange', followFullscreen);
     close();
   });

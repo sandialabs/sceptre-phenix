@@ -8,6 +8,10 @@ import { Player } from './player.js';
 // the memory of the page with lines.
 const KEYS_MAX_BYTES = 64 * 1024 * 1024;
 
+// Lines of the keys panel. Each one is a button, and far more of them would
+// stop the page.
+const KEYS_MAX_LINES = 20_000;
+
 let file = null;
 
 const post = (message, transfer = []) => self.postMessage(message, transfer);
@@ -27,6 +31,8 @@ async function readKeys({ url, token }) {
     const lines = (rest + decoder.decode(bytes, { stream: true })).split('\n');
     rest = lines.pop();
     for (const line of lines) keys.add(line);
+    if (keys.lines.length > KEYS_MAX_LINES)
+      throw new Error('the file has more than 20000 lines of keys');
   }
   keys.add(rest);
   return keys.lines;

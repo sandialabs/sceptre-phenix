@@ -30,8 +30,9 @@ class Gunzip {
   #blocks;
   #writer;
   #reader;
-  #feeding = null;
+  #feeding = false;
   #fed = false;
+  #wake = () => {};
   #closing = false;
   #rest = null; // the output after the last write
   #failure = null;
@@ -65,17 +66,27 @@ class Gunzip {
       this.#failure ??= err;
     }
     this.#fed = true;
+    this.#wake();
   }
 
   // the next decompressed bytes, or null at the end of the file
   async read() {
     if (!this.#rest) {
-      this.#feeding ??= this.#feed();
+      if (!this.#feeding) {
+        this.#feeding = true;
+        this.#feed();
+      }
       const next = this.#reader.read().then(
         ({ done, value }) => (done ? null : value),
         () => this.#broken(),
       );
-      await Promise.race([next, this.#feeding]);
+      // Promise.race with one promise of #feed would keep each read in memory
+      // until the end of the file.
+      if (!this.#fed)
+        await new Promise((resolve) => {
+          this.#wake = resolve;
+          next.then(resolve);
+        });
       if (this.#fed) this.#rest = await this.#drain();
       const bytes = await next;
       if (bytes) return bytes;

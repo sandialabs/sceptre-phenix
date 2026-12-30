@@ -24,6 +24,10 @@ async function serve(url) {
       status: 206,
       headers: { 'Content-Range': `bytes 0-17/${64 * MIB + 1}` },
     });
+  if (url === '/long.kb')
+    return new Response(
+      '0:KeyEvent,true,Control_L\n' + '0:KeyEvent,true,a\n'.repeat(20_002),
+    );
   try {
     const file = new URL(`./fixtures/recordings${url}`, import.meta.url);
     return new Response(readFileSync(file));
@@ -101,6 +105,13 @@ it.each([
   [
     '/large.kb',
     { status: undefined, message: 'the file is larger than 64 MiB' },
+  ],
+  [
+    '/long.kb',
+    {
+      status: undefined,
+      message: 'the file has more than 20000 lines of keys',
+    },
   ],
 ])('says why it has no keys: %s', async (url, error) => {
   send('keys', { url });

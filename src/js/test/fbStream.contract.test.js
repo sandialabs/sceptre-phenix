@@ -1,5 +1,7 @@
 // The gzip stream and the chunks of a .fb file. The screens of the recordings
 // that minimega made are in rfbFrames.contract.test.js.
+import { randomBytes } from 'node:crypto';
+import { queryObjects } from 'node:v8';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
@@ -85,6 +87,18 @@ describe('a file that is not valid', () => {
       'the compressed data is not valid',
     );
   });
+});
+
+it('keeps nothing in memory for the reads that are done', async () => {
+  // random, so that the gunzip gives one part for each write
+  const file = new Uint8Array(gzipSync(chunk(1, randomBytes(1 << 20))));
+  const reader = new FbReader(blocks(file));
+  const livePromises = () => queryObjects(Promise, { format: 'count' });
+  await reader.read(1);
+  const before = livePromises();
+  for (let part = 0; part < 200; part++) await reader.read(4096);
+  expect(livePromises() - before).toBeLessThan(50);
+  reader.cancel();
 });
 
 it('gives the bytes before an error of the source, and then the error', async () => {

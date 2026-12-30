@@ -78,14 +78,15 @@ export class Player {
   #skipIdle = true;
   #target = null; // { time } or { fraction } during a seek
   #from = 0; // where the seek started, in the unit of the target
+  #later = 0; // ms to step when a seek by fraction arrives
   #ended = false;
   #cut = false;
   #error = null;
   #base = 0; // the playhead at #since
   #since = null; // real time from which the clock runs, or null
-  #decoded = 0; // the time of the last update that went on the screen
+  #decoded = 0; // the time of the newest update that the decoder started
   #active = 0; // the time of the last activity
-  #position = 0; // bytes of the file up to that update
+  #position = 0; // bytes of the file up to the last complete update
   #length = 0;
   #dirty = null; // the box that changed since the last frame
   #drawing = false;
@@ -128,7 +129,10 @@ export class Player {
     this.#changed();
   }
 
-  /** Goes to the start, and keeps playing or paused. */
+  /**
+   * Goes to the start. It keeps playing or paused, but plays after the end or
+   * an error.
+   */
   restart() {
     this.seek({ time: 0 });
   }
@@ -147,14 +151,17 @@ export class Player {
   }
 
   /**
-   * Seeks from the playhead, or from the target of a seek that runs.
+   * Seeks from the playhead, or from the target of a seek that runs. During a
+   * seek by fraction, the step waits until that seek arrives.
    *
    * @param {number} ms less than 0 to go back
    */
   step(ms) {
-    const from = this.#target
-      ? (this.#target.time ?? this.#decoded)
-      : this.#now();
+    if (this.#target && this.#target.time === undefined) {
+      this.#later += ms;
+      return;
+    }
+    const from = this.#target?.time ?? this.#now();
     this.seek({ time: Math.max(0, from + ms) });
   }
 
@@ -165,6 +172,7 @@ export class Player {
    * @param {{ time: number }|{ fraction: number }} target ms, or 0 to 1
    */
   seek(target) {
+    this.#later = 0;
     const back =
       target.time === undefined
         ? target.fraction * this.#length < this.#position
@@ -350,6 +358,10 @@ export class Player {
         this.#target = null;
         this.#draw();
         this.#status();
+        if (this.#later) {
+          this.step(this.#later);
+          continue;
+        }
       }
       if (this.#target) return;
       if (!this.#shown) {

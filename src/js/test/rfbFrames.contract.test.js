@@ -198,6 +198,20 @@ describe('files made by hand', () => {
     expect(pixel(shot, 2, 2)).toBe('#205080');
   });
 
+  // the largest screen, and the rectangles that draw each of its pixels one
+  // time; the file ends before the pixels of the last one
+  const rawHeader = (w, h) => sizeRect(w, h).fill(0, 8);
+  const FULL = [
+    sizeRect(8192, 8192),
+    rawRect(0, 0, 8192, 1, RED),
+    rawHeader(8192, 8191),
+  ];
+
+  it('takes an update that draws one full screen of the largest size', async () => {
+    const { updates } = await decode(zipped(chunk(0, update(...FULL))));
+    expect(updates).toEqual([]);
+  });
+
   const withEncoding = (encoding) => {
     const rect = rawRect(0, 0, 1, 1, RED);
     rect[11] = encoding;
@@ -225,6 +239,26 @@ describe('files made by hand', () => {
       'a side without a pixel',
       [update(sizeRect(0, 10))],
       'the screen size 0×10 is not supported',
+    ],
+    [
+      'five screens of the largest size in one update',
+      [
+        update(
+          sizeRect(8192, 8192),
+          sizeRect(8192, 8191),
+          sizeRect(8192, 8192),
+          sizeRect(8192, 8191),
+          sizeRect(8192, 8192),
+          // small, so that a failure of this test does not print a large one
+          sizeRect(1, 1),
+        ),
+      ],
+      'an update changes the screen size too often',
+    ],
+    [
+      'an update with one pixel more than the largest screen',
+      [update(rawRect(0, 0, 1, 1, RED), ...FULL)],
+      'an update draws too many pixels',
     ],
   ])('refuses %s', async (_, messages, reason) => {
     const file = zipped(...messages.map((message) => chunk(0, message)));

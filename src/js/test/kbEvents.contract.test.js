@@ -94,6 +94,10 @@ describe('keys', () => {
   });
 });
 
+it.each(['1', 't', 'T', 'TRUE', 'True'])('takes %s as a press', (value) => {
+  expect(texts([`0:KeyEvent,${value},a`])).toEqual(['a']);
+});
+
 describe('combinations', () => {
   const nested = (modifiers, events) =>
     modifiers.reduceRight((inner, m) => held(m, inner), events);
@@ -190,6 +194,12 @@ describe('the time', () => {
       '1s:KeyEvent,true,a',
     ];
     expect(linesOf(events)).toEqual([{ time: 5000, text: 'a' }]);
+  });
+
+  it('takes no long time for a delay of many digits', () => {
+    const started = performance.now();
+    expect(linesOf([`${'1'.repeat(100_000)}x:KeyEvent,true,a`])).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it('is the time of the first key of the line', () => {

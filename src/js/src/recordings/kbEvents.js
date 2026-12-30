@@ -17,7 +17,7 @@ const CLICK_BUTTONS = 7;
 const UNICODE_KEYSYM = 0x1000000;
 
 // The characters of the keysym names that are not the character itself. Names
-// such as adiaeresis are not here: a recording needs a US keyboard layout.
+// such as udiaeresis are not here: the keys panel shows them as [udiaeresis].
 const CHARACTERS = new Map([
   ['space', ' '],
   ['exclam', '!'],
@@ -117,7 +117,7 @@ const UNIT_MS = new Map([
 // ms, or null when the text is not whole nanoseconds or a Go duration
 function delayMs(text) {
   if (/^\d+$/.test(text)) return Number(text) / 1e6;
-  if (!/^((\d+\.?\d*|\.\d+)(ns|us|µs|μs|ms|s|m|h))+$/.test(text)) return null;
+  if (!/^((\d+(\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h))+$/.test(text)) return null;
   let ms = 0;
   for (const [, count, unit] of text.matchAll(/([\d.]+)([^\d.]+)/g))
     ms += Number(count) * UNIT_MS.get(unit);
@@ -158,7 +158,7 @@ export class KeyLines {
   #win = null; // the Win key that is down, until another key goes down
   #buttons = 0;
   #line = null; // the line that takes the next key
-  #repeat = null; // the last key in brackets: { line, text, at, end, count }
+  #repeat = null; // the last key in brackets: { line, name, at, count, end }
 
   /** @param {string} text one line of the file, with or without its `\r` */
   add(text) {
@@ -169,7 +169,9 @@ export class KeyLines {
     const event = text.slice(colon + 1).replace(/\r$/, '');
     const [kind, value, keysym] = event.split(',');
     if (kind === 'KeyEvent' && keysym) {
-      if (value === 'true') this.#press(keysym);
+      // a press in each form that Go reads as true, as the replay does
+      if (['1', 't', 'T', 'true', 'TRUE', 'True'].includes(value))
+        this.#press(keysym);
       else this.#release(keysym);
     } else if (kind === 'PointerEvent') {
       const buttons = Number(value) & CLICK_BUTTONS;

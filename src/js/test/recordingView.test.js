@@ -1,6 +1,8 @@
 // The page of the recording player, /recording: what it sends to its worker,
 // how it draws the frames and the state, and the keys panel. A stand-in is the
 // worker, as happy-dom has none.
+import { flushPromises } from '@vue/test-utils';
+import { ToastProgrammatic as Toast } from 'buefy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
@@ -334,6 +336,39 @@ describe('the screen', () => {
     );
     expect(textOf(page.find('[role="status"]'))).toBe('');
   });
+
+  it.each(['Play', 'Restart'])(
+    'starts a new player with %s after the player did not start',
+    async (label) => {
+      const page = await openPage();
+      workers[0].dispatchEvent(new Event('error'));
+      await nextTick();
+      expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+      await keysButton(page).trigger('click');
+      const note = () => textOf(page.find('.recording-keys-note'));
+      expect(note()).toBe('Could not load the keys: the player did not start');
+
+      await byLabel(page, label).trigger('click');
+      expect(workers).toHaveLength(2);
+      expect(workers[1].sent).toEqual([
+        { type: 'speed', speed: 1 },
+        { type: 'skipIdle', on: true },
+        { type: 'open', ...SCREEN },
+        { type: 'keys', ...KEYS },
+      ]);
+      expect(page.find('[role="alert"]').exists()).toBe(false);
+      expect(note()).toBe('Loading…');
+    },
+  );
+
+  it('keeps the player when the one of the file before it fails late', async () => {
+    const page = await openPage();
+    await page.router.push('/recording?exp=demo&path=recordings/x.fb');
+    workers[0].dispatchEvent(new Event('error'));
+    await nextTick();
+    expect(workers[1].terminate).not.toHaveBeenCalled();
+    expect(page.find('[role="alert"]').exists()).toBe(false);
+  });
 });
 
 describe('the controls', () => {
@@ -435,6 +470,30 @@ describe('the controls', () => {
       delete document.exitFullscreen;
     }
   });
+});
+
+it('shows the notices of the app in its full screen, until it closes', async () => {
+  const showToastOver = async (element) => {
+    Object.defineProperty(document, 'fullscreenElement', {
+      value: element,
+      configurable: true,
+    });
+    document.dispatchEvent(new Event('fullscreenchange'));
+    new Toast().open({ message: 'You will be signed out' });
+    await flushPromises();
+    return textOf(element);
+  };
+  const page = await openPage();
+  const root = page.find('.recording-page').element;
+  try {
+    expect(await showToastOver(root)).toContain('You will be signed out');
+    page.unmount();
+    const other = document.createElement('div');
+    document.body.append(other);
+    expect(await showToastOver(other)).toBe('');
+  } finally {
+    delete document.fullscreenElement;
+  }
 });
 
 describe('the seek bar', () => {

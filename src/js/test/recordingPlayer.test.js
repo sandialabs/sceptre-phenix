@@ -348,6 +348,25 @@ describe('a seek', () => {
     expect(page.status()).toMatchObject({ state: 'paused', time: 1050 });
   });
 
+  it.each([
+    [[1000], 10000],
+    [[1000, -2000], 8000],
+  ])('by fraction takes the steps %j from its target', async (steps, time) => {
+    const { length } = file;
+    const half = Math.ceil(length / 2);
+    const page = await started(async function* () {
+      yield { bytes: file.slice(0, half), length };
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      yield { bytes: file.slice(half), length };
+    });
+    page.player.pause();
+    page.player.seek({ fraction: 0.9 });
+    await advance(0);
+    for (const ms of steps) page.player.step(ms);
+    await advance(2000 + TASKS);
+    expect(page.status()).toMatchObject({ state: 'paused', time });
+  });
+
   it('ends when the target is after the end', async () => {
     const page = await started(file);
     page.player.pause();

@@ -6,6 +6,14 @@ import { RecordingError } from './fbStream.js';
 // needs 16 GiB of memory.
 const MAX_SIDE = 8192;
 
+// Pixels that the rectangles of one update can draw: one full screen of the
+// largest size, the limit of rfbplay too.
+const MAX_UPDATE_PIXELS = MAX_SIDE * MAX_SIDE;
+
+// Pixels of the screens that one update can make. Each one is a copy, and an
+// update of a recorder changes the size one or two times.
+const MAX_RESIZE_PIXELS = 4 * MAX_UPDATE_PIXELS;
+
 // The message types and the encodings of the RFB protocol.
 const FRAMEBUFFER_UPDATE = 0;
 const BELL = 2;
@@ -101,25 +109,33 @@ export async function readUpdate(reader, screen) {
   if (!head) return null;
   const change = { box: null, resized: false };
   const first = screen.width === 0;
+  let drawnPixels = 0;
+  let resizedPixels = 0;
+  const resize = (width, height) => {
+    if (!screen.resize(width, height)) return;
+    change.resized = true;
+    resizedPixels += width * height;
+    if (resizedPixels > MAX_RESIZE_PIXELS)
+      throw new RecordingError('an update changes the screen size too often');
+  };
   for (let n = u16(head, 1); n > 0; n--) {
     const rect = await reader.read(12);
     if (!rect) return null;
     const [x, y, w, h] = [0, 2, 4, 6].map((at) => u16(rect, at));
     const encoding = (u16(rect, 8) << 16) | u16(rect, 10);
     if (encoding === DESKTOP_SIZE) {
-      if (screen.resize(w, h)) change.resized = true;
+      resize(w, h);
       continue;
     }
     if (encoding !== RAW)
       throw new RecordingError(`encoding ${encoding} is not known`);
     if (x + w > screen.width || y + h > screen.height) {
       if (!first) throw new RecordingError('a rectangle is outside the screen');
-      screen.resize(
-        Math.max(screen.width, x + w),
-        Math.max(screen.height, y + h),
-      );
-      change.resized = true;
+      resize(Math.max(screen.width, x + w), Math.max(screen.height, y + h));
     }
+    drawnPixels += w * h;
+    if (drawnPixels > MAX_UPDATE_PIXELS)
+      throw new RecordingError('an update draws too many pixels');
     if (!(await readRaw(reader, screen, { x, y, w, h }, change))) return null;
   }
   return change;
