@@ -43,7 +43,7 @@ func vmRecordUse(t *testing.T, fake *mmtest.VNC) func() []mmtest.Command {
 	forget()
 	t.Cleanup(forget)
 
-	fake.Version = mmtest.VersionWithRecordingPause
+	fake.Version, fake.Namespace = mmtest.VersionWithRecordingPause, "exp"
 	fake.VMs = []mmtest.VNCVM{
 		{Name: "web", Host: "compute1", State: "RUNNING"}, {Name: "db", Host: "head", State: "RUNNING"},
 	}

@@ -40,8 +40,8 @@ const (
 	vmActionCanceled = "canceled"
 )
 
-// vmAction is one of the power actions on a VM, as its single-VM handler and
-// the bulk action job both take it.
+// vmAction is one of the actions on a VM, as its single-VM handler and, for
+// those in vmActions, the bulk action job take it.
 type vmAction struct {
 	// whether the role may take the action on the VM <exp>/<vm>
 	allowed func(role rbac.Role, fullName string) bool

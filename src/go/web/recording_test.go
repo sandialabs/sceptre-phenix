@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
 	"phenix/api/experiment"
 	"phenix/api/vm"
@@ -49,7 +50,8 @@ func guestNode(name, osType string) map[string]any {
 // recordingFake is a minimega that can pause recordings, runs test-vm on compute1, and lists rows.
 func recordingFake(rows ...mmtest.VNCRow) *mmtest.VNC {
 	fake := &mmtest.VNC{
-		Version: mmtest.VersionWithRecordingPause, VMs: []mmtest.VNCVM{{Name: "test-vm", Host: "compute1", State: "RUNNING"}},
+		Version: mmtest.VersionWithRecordingPause, Namespace: "test-experiment",
+		VMs: []mmtest.VNCVM{{Name: "test-vm", Host: "compute1", State: "RUNNING"}},
 	}
 	fake.SetRows(rows...)
 
@@ -404,6 +406,7 @@ type recordingRefusal struct {
 	method, path, body string
 	stopped            bool              // the experiment does not run
 	change             func(*mmtest.VNC) // changes the fake, which runs test-vm and lists a.kb
+	late               map[string]string // the error after a command that starts with the key and that minimega does
 	want               int
 	message            string // a part of the error message
 	// event is an event that the failed action still sends
@@ -431,6 +434,7 @@ func recordingRefusals() map[string]recordingRefusal {
 				f.Fail = map[string]string{command: msg}
 			}
 		}
+		stopped = consoleEvent("experiment/vm/recording", "stop", `{"types":["screen"]}`)
 	)
 
 	return map[string]recordingRefusal{
@@ -525,6 +529,19 @@ func recordingRefusals() map[string]recordingRefusal {
 		"stop that minimega fails": {
 			method: del, change: fail("vnc stop", "boom"), want: http.StatusInternalServerError, message: "boom",
 			changes: []string{"vnc stop fb"},
+		},
+		"stop that minimega fails for the keyboard": {
+			method: del, want: http.StatusInternalServerError, message: "boom",
+			change: func(f *mmtest.VNC) {
+				f.SetRows(recordingRow("record fb", "5s", "b.fb"), recordingRow("record kb", "5s", "b.kb"))
+				f.Fail = map[string]string{"vnc stop kb": "boom"}
+			},
+			event: &stopped, changes: []string{"vnc stop fb", "vnc stop kb"},
+		},
+		"stop that minimega fails after it ends the recording": {
+			method: del, change: runs, late: map[string]string{"vnc stop fb": "no space left on device"},
+			want: http.StatusInternalServerError, message: "no space left on device",
+			event: &stopped, changes: []string{"vnc stop fb"},
 		},
 	}
 }
@@ -644,7 +661,7 @@ func playbackRefusals() map[string]recordingRefusal {
 }
 
 // Each refused request gets the status that openapi.yml documents for the reason, changes nothing in minimega, and
-// sends no event. A change that minimega fails answers 500.
+// sends no event. A change that minimega fails answers 500, with an event for the recordings that did change.
 //
 //nolint:paralleltest // replaces the store and minimega
 func TestRecordingRoutesRefuse(t *testing.T) {
@@ -681,7 +698,19 @@ func checkRecordingRefusal(t *testing.T, tt recordingRefusal) {
 		tt.change(fake)
 	}
 
-	received := useVNC(t, fake)
+	useVNC(t, fake)
+
+	received := mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
+		answer := fake.Handle(cmd)
+
+		for prefix, msg := range tt.late {
+			if strings.HasPrefix(cmd.Base, prefix) {
+				return []*minicli.Response{mmtest.Error("compute1", msg)}
+			}
+		}
+
+		return answer
+	})
 	events := recordVMEvents(t)
 	server := serveAs(t, "alice", adminRole()).URL
 

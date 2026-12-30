@@ -3083,8 +3083,9 @@ paths:
         "400":
           description: >-
             a body that is not valid JSON or is larger than 1 MiB, no paths, a
-            path that is not clean and relative to the files directory, a pcap
-            that a running capture writes, or an invalid `Idempotency-Key`
+            path that is not clean and relative to the files directory, a file
+            that a running capture or VNC recording is still writing, or an
+            invalid `Idempotency-Key`
           content:
             application/json:
               schema:
@@ -3577,7 +3578,7 @@ paths:
         "502":
           description: >-
             minimega could not list the files of every cluster node, or its
-            recordings
+            recordings, or the server could not read the experiment
           content:
             application/json:
               schema:
@@ -5850,7 +5851,8 @@ paths:
         Starts a `vms.action` background job that takes the action on each VM,
         four at a time, exactly as the VM's own route does (the same
         permission, lock, websocket messages and logs). A VM the role may not
-        act on is skipped with `you do not have permission`, and a VM another
+        act on is skipped with `you do not have permission`. A `start`,
+        `pause`, `restart`, `shutdown` or `resetDisk` of a VM that another
         action holds fails with `retryable` set. Each succeeded item's `result`
         is what the single-VM route returns: the VM for a power action (none
         for `kill`), `{"paths": [...]}` for `record`, and none for the other
@@ -5961,9 +5963,8 @@ paths:
           description: >-
             an unknown action, a malformed body, no VMs or more than 1000, an
             unknown field for a recording action or `replay`, an unknown type
-            for a recording action, no `path` for `replay` or one that is not a
-            clean path of a `.kb` file under `recordings/` or that has a
-            reserved name, or an invalid `Idempotency-Key`
+            for a recording action, no `path` for `replay` or one in a form that
+            the playback route refuses, or an invalid `Idempotency-Key`
           content:
             application/json:
               schema:
@@ -7353,8 +7354,10 @@ paths:
         "400":
           description: >-
             a malformed body, an unknown field, no `path`, a `path` that is not
-            a clean path of a `.kb` file under `recordings/` or that has a
-            reserved name, or a recording that minimega still writes
+            a clean path of a `.kb` file under `recordings/`, that has a
+            reserved name, or that has white space, a control character, a
+            quote, a backtick or one of `*?[]{}\#$`, or a recording that
+            minimega still writes
           content:
             application/json:
               schema:
@@ -16155,14 +16158,15 @@ paths:
         `apps/<app>` messages of an app run name its lifecycle stage in
         `stage`.
 
-        A change to the VNC recordings of a VM sends an
-        `experiment/vm/recording` message, and a change to its replay an
-        `experiment/vm/playback` message, both named `<exp>/<vm>`, with the
-        action `start`, `pause`, `resume` or `stop`. The result of the first
-        is `{"types": ["screen", "keyboard"]}`, the types that changed, and the
-        second has none. Each client whose role may `get` the VM's `vms/vnc`
-        gets them. A recording or a replay that ends by itself sends no
-        message.
+        A recording, playback, or bulk action request that changes the VNC
+        recordings of a VM sends an `experiment/vm/recording` message, and one
+        that changes its replay an `experiment/vm/playback` message, both named
+        `<exp>/<vm>`, with the action `start`, `pause`, `resume` or `stop`. The
+        result of the first is `{"types": ["screen", "keyboard"]}`, the types
+        that changed, and the second has none. Each client whose role may `get`
+        the VM's `vms/vnc` gets them. A recording or a replay that ends by
+        itself sends no message, and neither does a change from the `phenix`
+        CLI.
 
         A client sends JSON `WebSocketRequest`s, of at most 2 KiB:
 

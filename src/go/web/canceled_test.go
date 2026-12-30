@@ -148,6 +148,14 @@ func TestReadsGiveUpWhenTheClientLeaves(t *testing.T) {
 			handler: GetExperimentTopology, path: "/experiments/exp/topology",
 			vars: map[string]string{"name": "exp"}, role: testRole("experiments/topology", "get", "exp"),
 		},
+		"experiment recordings": {
+			handler: GetExperimentRecordings, path: "/experiments/exp/recordings",
+			vars: map[string]string{"exp": "exp"}, role: testRole("experiments/files", "list", "exp"),
+		},
+		"vm recordings": {
+			handler: GetVMRecordings, path: "/experiments/exp/vms/a/recordings",
+			vars: map[string]string{"exp": "exp", "name": "a"}, role: testRole("vms/recordings", "list", "exp/a"),
+		},
 		"cluster hosts": {
 			handler: GetClusterHosts, path: "/hosts", role: testRole("hosts", "list", "*"),
 		},

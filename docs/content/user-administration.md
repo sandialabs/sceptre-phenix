@@ -1190,8 +1190,11 @@ spec:
 
 !!! note
     At startup, `phenix ui` adds the `vms/recordings` and `vms/playback`
-    policy to each stored role that may start packet captures and open the
-    console, for the same names.
+    policy to each stored role and each user's role that grants
+    `vms/captures` `create` and `vms/vnc` `get` on the same list of
+    `resourceNames`, in the same order. The policy has that list. A role that
+    already grants `vms/recordings` `create` on that list gets no new policy
+    for it.
 
 #### Experiment Viewer (`experiment-viewer`)
 

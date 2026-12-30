@@ -52,7 +52,8 @@ func guestNode(osType string) map[string]any {
 // vncFake is a minimega that can pause recordings and runs the VM web on compute1.
 func vncFake() *mmtest.VNC {
 	return &mmtest.VNC{
-		Version: mmtest.VersionWithRecordingPause, VMs: []mmtest.VNCVM{{Name: "web", Host: "compute1", State: "RUNNING"}},
+		Version: mmtest.VersionWithRecordingPause, Namespace: testExp,
+		VMs: []mmtest.VNCVM{{Name: "web", Host: "compute1", State: "RUNNING"}},
 	}
 }
 
@@ -313,7 +314,8 @@ func TestStartRecordingRefuses(t *testing.T) {
 	}
 }
 
-// A start removes the full and the ended recordings of its types from minimega's list first, and no other one.
+// A start removes the full and the ended recordings of its VM and its types from minimega's list first, and no other
+// one.
 //
 //nolint:paralleltest // replaces the store and minimega
 func TestStartRecordingClearsOldEntries(t *testing.T) {
@@ -330,7 +332,10 @@ func TestStartRecordingClearsOldEntries(t *testing.T) {
 			useExperiment(t, startTime, vmNode("web"))
 
 			fake := vncFake()
-			fake.SetRows(vncRow("record fb", "FULL", "a.fb"), vncRow("record kb", "ENDED", "a.kb"))
+			fake.SetRows(
+				vncRow("record fb", "FULL", "a.fb"), vncRow("record kb", "ENDED", "a.kb"),
+				mmtest.VNCRow{Host: "head", Name: "db", Type: "record fb", Time: "5s", File: "/db.fb"},
+			)
 
 			received := useVNC(t, fake)
 
@@ -642,13 +647,15 @@ func TestStartRecordingIsAllOrNothing(t *testing.T) {
 	}
 }
 
-// A start whose context ends before its first change sends none, and one whose context ends after that change goes on.
+// A start whose context ends before its first change sends none, and one whose context ends after that change goes on,
+// also to undo a start that fails.
 //
 //nolint:paralleltest // replaces the store and minimega
 func TestStartRecordingFinishesOnceStarted(t *testing.T) {
 	for name, tt := range map[string]struct {
 		cancelAt string // the start of the command at which the context ends
 		rows     []mmtest.VNCRow
+		fail     map[string]string
 		want     []string
 		wantErr  error
 	}{
@@ -658,11 +665,22 @@ func TestStartRecordingFinishesOnceStarted(t *testing.T) {
 			cancelAt: "vnc stop fb", rows: []mmtest.VNCRow{vncRow("record fb", "FULL", "a.fb")},
 			want: []string{"vnc stop fb web", recordMkdir, recordScreen, recordKeyboard},
 		},
+		"between two stops": {
+			cancelAt: "vnc stop fb", rows: []mmtest.VNCRow{vncRow("record fb", "FULL", "a.fb"), vncRow("record kb", "FULL", "a.kb")},
+			want: []string{"vnc stop fb web", "vnc stop kb web", recordMkdir, recordScreen, recordKeyboard},
+		},
+		"after a failed second record": {
+			cancelAt: recordKeyboard, fail: map[string]string{"vnc record kb": "disk full"}, wantErr: errAny,
+			want: []string{
+				recordMkdir, recordScreen, recordKeyboard, "vnc stop fb web", "file delete " + recordingDir + recordingBase + ".fb",
+			},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			useExperiment(t, startTime, vmNode("web"))
 
 			fake := vncFake()
+			fake.Fail = tt.fail
 			fake.SetRows(tt.rows...)
 
 			ctx, cancel := context.WithCancel(t.Context())
@@ -705,6 +723,21 @@ func TestRecordingNames(t *testing.T) {
 		got, err := vm.StartRecording(t.Context(), testExp, "web", []string{"screen"}, recordingNow(), vm.RecordingOptions{})
 		if err != nil || !slices.Equal(got.Paths, want) {
 			t.Errorf("StartRecording(screen) = %q, %v, want %q", got.Paths, err, want)
+		}
+	})
+
+	t.Run("only the screen file exists", func(t *testing.T) {
+		useExperiment(t, startTime, vmNode("web"))
+
+		fake := vncFake()
+		fake.Files = []string{recordingDir + recordingBase + ".fb"}
+		useVNC(t, fake)
+
+		want := []string{"recordings/" + recordingBase + "_1.kb"}
+
+		got, err := vm.StartRecording(t.Context(), testExp, "web", []string{"keyboard"}, recordingNow(), vm.RecordingOptions{})
+		if err != nil || !slices.Equal(got.Paths, want) {
+			t.Errorf("StartRecording(keyboard) = %q, %v, want %q", got.Paths, err, want)
 		}
 	})
 
@@ -1253,6 +1286,14 @@ func TestExperimentRecordings(t *testing.T) {
 
 			if n := mmtest.Count(received(), "vnc"); (n > 0) != (tt.started != "") {
 				t.Errorf("ExperimentRecordings() asked for the VNC recordings %d times with the start time %q", n, tt.started)
+			}
+
+			// a recording that starts between the two reads must not show as stopped
+			bases := mmtest.Bases(received())
+			listing := slices.IndexFunc(bases, func(base string) bool { return strings.HasPrefix(base, "file list ") })
+
+			if tt.started != "" && slices.Index(bases, "vnc") < listing {
+				t.Errorf("ExperimentRecordings() sent %q, want the files listed before vnc", bases)
 			}
 		})
 	}

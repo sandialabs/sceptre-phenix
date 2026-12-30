@@ -624,3 +624,15 @@ func TestUploadRecordingsRouteClientLeaves(t *testing.T) {
 		t.Errorf("POST %s of a client that left logged %v, want no error", expRecordingsPath, records)
 	}
 }
+
+// An upload whose client left has no error to answer.
+func TestUploadFailedClientLeft(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, expRecordingsPath, nil)
+
+	if err := uploadFailed(httptest.NewRecorder(), req, "test-experiment", errUploadBody); err != nil {
+		t.Errorf("uploadFailed() of a client that left = %v, want nil", err)
+	}
+}

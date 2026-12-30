@@ -294,8 +294,8 @@ token (see [Refused Tokens](#refused-tokens)).
 | `disk-download` | `file` | `access` | `GET /disks/download`; refusals of `GET /disks/checksum` |
 | `vm-snapshot`, `vm-commit`, `vm-memory-snapshot` | `file` | `creation` | `POST .../vms/{name}/snapshots`, `/commit`, `/memorySnapshot` |
 | `vm-screenshot` | `file` | `creation` | `POST .../vms/{name}/screenshots`, naming the saved PNG file in `phenix.file.target_path` |
-| `recording-start`, `recording-pause`, `recording-resume`, `recording-stop` | `host` | `start`, `change`, `change`, `end` | `POST`, `PATCH` and `DELETE .../vms/{name}/recordings`, `POST .../vms/actions` with `record`, `pauseRecording`, `resumeRecording` and `stopRecording`, naming the types in `phenix.recording.types` |
-| `replay-start`, `replay-pause`, `replay-resume`, `replay-stop` | `host` | `start`, `change`, `change`, `end` | `POST`, `PATCH` and `DELETE .../vms/{name}/playback`, `POST .../vms/actions` with `replay`; a start names the recording in `file.path` |
+| `recording-start`, `recording-pause`, `recording-resume`, `recording-stop` | `host` | `start`, `change`, `change`, `end` | `POST`, `PATCH` and `DELETE .../vms/{name}/recordings`, `POST .../vms/actions` with `record`, `pauseRecording`, `resumeRecording` and `stopRecording`, naming the types in `phenix.recording.types`, except in the refusal of a single-VM request |
+| `replay-start`, `replay-pause`, `replay-resume`, `replay-stop` | `host` | `start`, `change`, `change`, `end` | `POST`, `PATCH` and `DELETE .../vms/{name}/playback`, `POST .../vms/actions` with `replay`; a start names the recording in `file.path`, except in the refusal of a single-VM request |
 | `vm-restore` | `file` | `change` | `POST .../vms/{name}/snapshots/{snapshot}` |
 | `vm-mount`, `vm-unmount` | `session` | `start`, `end` | `POST .../vms/{name}/mount`, `DELETE .../vms/{name}/unmount` |
 | `vm-file-upload`, `vm-file-copy` | `file` | `creation` | `PUT .../vms/{name}/files/upload`, `POST .../vms/{name}/files/copy` |

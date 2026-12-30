@@ -117,8 +117,9 @@ curl -X POST -H "X-Phenix-Auth-Token: Bearer $TOKEN" \
 `replay` takes the recording in `path`, and the recording actions take an
 optional `types` list.
 
-The job records each VM's outcome. A VM your role may not act on is skipped,
-and a VM busy with another action fails and is marked retryable.
+The job records each VM's outcome. A VM your role may not act on is skipped.
+A power action other than `kill` on a VM that is busy with another action
+fails and is marked retryable.
 `PATCH /api/v1/experiments/<name>/vms` changes the settings of several VMs at
 once in the same way. See the [API](api.md) documentation for both.
 

@@ -16,6 +16,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
+	"phenix/api/experiment"
 	"phenix/api/vm"
 	"phenix/util/common"
 	"phenix/util/file"
@@ -421,5 +422,41 @@ func TestUploadRecordingsReportsWhatStays(t *testing.T) {
 
 	if err != nil && strings.Contains(err.Error(), common.PhenixBase) {
 		t.Errorf("UploadRecordings() error = %v, want none with the path %s", err, common.PhenixBase)
+	}
+}
+
+// The files listing that phenix made during a failed upload does not keep a file that the upload removed.
+//
+//nolint:paralleltest // replaces the store, minimega and the files directory
+func TestUploadRecordingsRollbackDropsTheListing(t *testing.T) {
+	useExperiment(t, "", vmNode("web"))
+
+	fake := vncFake()
+	useVNC(t, fake)
+	useRecordingsDir(t, nil)
+
+	errSource := errors.New("the source ended")
+	calls := 0
+
+	_, err := vm.UploadRecordings(testExp, vm.RecordingOptions{}, func() (vm.RecordingFile, error) {
+		calls++
+		if calls == 1 {
+			return upload("a.kb", "first"), nil
+		}
+
+		// a listing made while the second file arrives has the first
+		fake.Files = []string{recordingDir + "a.kb"}
+		listRecordingFiles(t)
+		fake.Files = nil
+
+		return vm.RecordingFile{}, errSource
+	})
+	if !errors.Is(err, errSource) {
+		t.Fatalf("UploadRecordings() error = %v, want %v", err, errSource)
+	}
+
+	files, _, err := experiment.FilesObserved(t.Context(), testExp, "")
+	if err != nil || len(files) != 0 {
+		t.Errorf("files listed after a failed upload = %v, %v, want none", files, err)
 	}
 }

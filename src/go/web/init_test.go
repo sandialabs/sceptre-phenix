@@ -118,3 +118,21 @@ func TestInitWithoutGlobalAdmin(t *testing.T) {
 		t.Errorf("Init() on an empty store error = %v, want %v", err, rbac.ErrRoleNotFound)
 	}
 }
+
+// Experiment User records and replays consoles as its default config has it, before any migration.
+//
+//nolint:paralleltest // replaces the store
+func TestBuiltinExperimentUserRecords(t *testing.T) {
+	role := builtinRole(t, "experiment-user")
+	if err := role.SetResourceNames("exp", "exp/*"); err != nil {
+		t.Fatalf("SetResourceNames(exp, exp/*) error = %v", err)
+	}
+
+	for _, resource := range []string{"vms/recordings", "vms/playback"} {
+		for _, verb := range []string{"create", "update", "delete"} {
+			if !role.Allowed(resource, verb, "exp/vm") {
+				t.Errorf("built-in Experiment User allows %s %s = false, want true", resource, verb)
+			}
+		}
+	}
+}

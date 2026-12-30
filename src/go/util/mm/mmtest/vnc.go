@@ -26,10 +26,11 @@ var vmNameFilter = regexp.MustCompile(`\.filter name=(\S+) `)
 
 // VNC is a Handler for the commands of VNC recordings and playbacks. It keeps the entries that the commands start.
 type VNC struct {
-	Version string            // the answer to version
-	VMs     []VNCVM           // the KVM VMs of minimega
-	Files   []string          // the files that exist, relative to minimega's files directory, on the head node
-	Fail    map[string]string // the error that answers a command that starts with the key
+	Version   string            // the answer to version
+	Namespace string            // the namespace of the VMs; a vnc command in another one fails
+	VMs       []VNCVM           // the KVM VMs of minimega
+	Files     []string          // the files that exist, relative to minimega's files directory, on the head node
+	Fail      map[string]string // the error that answers a command that starts with the key
 
 	mu   sync.Mutex // guards rows, and Files once commands arrive
 	rows []VNCRow
@@ -70,6 +71,12 @@ func (v *VNC) Handle(cmd Command) []*minicli.Response {
 
 	if pattern, ok := strings.CutPrefix(cmd.Base, "file list "); ok {
 		return v.list(pattern)
+	}
+
+	if (cmd.Base == "vnc" || strings.HasPrefix(cmd.Base, "vnc ")) && cmd.Namespace != v.Namespace {
+		msg := fmt.Sprintf("%s in namespace %q, want %q", cmd.Base, cmd.Namespace, v.Namespace)
+
+		return []*minicli.Response{Error(vncHead, msg)}
 	}
 
 	if change, ok := strings.CutPrefix(cmd.Base, "vnc "); ok {

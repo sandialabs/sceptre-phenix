@@ -203,7 +203,7 @@ func newUICmd() *cobra.Command {
 	uiCmd.Flags().Int64(
 		"recordings.max-size",
 		web.DefaultRecordingMaxSize,
-		"maximum size in megabytes of each VNC screen recording that minimega writes (0 sets no limit)",
+		"maximum size in megabytes of each VNC screen recording and uploaded recording (0 sets no limit)",
 	)
 
 	for _, name := range uiSettings {

@@ -226,6 +226,27 @@ func TestGetVNCSessionRecording(t *testing.T) {
 	}
 }
 
+// The session lists the recordings of its own VM only.
+func TestGetVNCSessionRecordingOfItsVM(t *testing.T) {
+	useTestStore(t, testExperiment(t, recordingStart, vncNode("test-vm"), vncNode("db")))
+	useVNC(t, recordingFake(
+		recordingRow("record fb", "5s", "a.fb"),
+		mmtest.VNCRow{Host: "head", Name: "db", Type: "record kb", Time: "5s", File: "/tmp/db.kb"},
+	))
+
+	rec := vncServe(t.Context(), GetVNC, testRole("vms/vnc", "get", "test-experiment/test-vm"), "")
+
+	var session vncSession
+	if err := json.Unmarshal(rec.Body.Bytes(), &session); err != nil {
+		t.Fatalf("decoding GET vms/test-vm/vnc %d %s: %v", rec.Code, rec.Body, err)
+	}
+
+	elapsed := int64(5)
+	if diff := cmp.Diff([]vncRecording{{Type: "screen", ElapsedSeconds: &elapsed}}, session.Recording); diff != "" {
+		t.Errorf("GET vms/test-vm/vnc recording mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // A minimega that does not list the recordings in time leaves the session without them, and the console opens.
 func TestGetVNCSessionRecordingTimeout(t *testing.T) {
 	useTestStore(t, testExperiment(t, "2024-01-01T00:00:00Z", vncNode("test-vm")))
@@ -627,6 +648,14 @@ func TestVNCProbeTimeout(t *testing.T) {
 
 	if vncProbeTimeout != 3*time.Second {
 		t.Errorf("vncProbeTimeout = %v, want 3s", vncProbeTimeout)
+	}
+}
+
+func TestVNCRecordingTimeout(t *testing.T) {
+	t.Parallel()
+
+	if vncRecordingTimeout != 3*time.Second {
+		t.Errorf("vncRecordingTimeout = %v, want 3s", vncRecordingTimeout)
 	}
 }
 

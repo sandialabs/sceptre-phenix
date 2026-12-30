@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
 	"testing"
+	"testing/iotest"
 
 	"github.com/golang/mock/gomock"
 	"github.com/google/go-cmp/cmp"
@@ -1685,5 +1687,13 @@ func TestCopyNewFileErrors(t *testing.T) { //nolint:paralleltest // replaces pac
 			strings.Contains(err.Error(), common.PhenixBase) {
 			t.Errorf("%s(shots/a.kb) error = %v, want %v with only the path in the files", call, err, syscall.ENOTDIR)
 		}
+	}
+
+	local := filepath.Join(common.PhenixBase, "images", "exp", "files", "a.kb")
+	full := &fs.PathError{Op: "write", Path: local, Err: syscall.ENOSPC}
+
+	_, err := experiment.CopyNewFile("exp", "a.kb", iotest.ErrReader(full), 0)
+	if !errors.Is(err, syscall.ENOSPC) || strings.Contains(err.Error(), common.PhenixBase) {
+		t.Errorf("CopyNewFile(a.kb) on a full disk error = %v, want %v without %s", err, syscall.ENOSPC, common.PhenixBase)
 	}
 }

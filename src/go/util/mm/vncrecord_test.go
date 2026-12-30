@@ -88,13 +88,14 @@ func TestStartVNCRecording(t *testing.T) { //nolint:paralleltest // shares the f
 			answer: pauses, opts: []Option{RecordingFile("exp/files/a b.fb")}, wantErr: ErrUnsafeArg, wantMsg: "recording file: ",
 		},
 		"a file minimega expands": {
-			answer: pauses, opts: []Option{RecordingFile("$HOME.kb")}, wantErr: ErrUnsafeArg, wantMsg: "recording file: ",
+			answer: pauses, opts: []Option{RecordingFile("exp/files/$HOME/a.fb"), RecordingHost("head")}, wantErr: ErrUnsafeArg,
+			wantMsg: "recording file: ",
 		},
 		"a file minimega fetches": {
 			answer: pauses, opts: []Option{RecordingFile("http://a/b.kb")}, wantErr: ErrUnsafeArg, wantMsg: "recording file: ",
 		},
 		"a VM name with a space": {
-			answer: pauses, opts: []Option{VMName("web 1")}, wantErr: ErrUnsafeArg, wantMsg: "VM name: ",
+			answer: pauses, opts: []Option{VMName("web 1"), RecordingHost("head")}, wantErr: ErrUnsafeArg, wantMsg: "VM name: ",
 		},
 		"a host that is not a node name": {
 			answer: pauses, opts: []Option{RecordingHost("a;b")}, wantErr: ErrInvalidRecordingOption,
