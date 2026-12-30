@@ -11,7 +11,7 @@
 
     <div class="recordings-bar">
       <p class="recordings-intro">
-        Each recording is a file of the experiment, on the host of its VM.
+        phēnix saves each recording as a file of the experiment.
       </p>
       <div class="recordings-buttons">
         <b-tooltip
@@ -306,6 +306,9 @@
 
       emptyText() {
         if (!this.list.loaded) return 'Loading recordings…';
+        if (this.list.readAt === null) {
+          return 'The list of recordings is not available';
+        }
         return 'This experiment has no recordings';
       },
 
@@ -323,6 +326,9 @@
         }
         if (!roleAllowed('experiments/files', 'get', this.experiment)) {
           return notPermittedReason('experiments/files', 'get');
+        }
+        if (!roleAllowed('vms', 'list')) {
+          return notPermittedReason('vms', 'list');
         }
         return support?.available === false
           ? `Cannot replay a recording: ${support.reason}`
@@ -364,7 +370,7 @@
               this.changeReason(
                 'update',
                 ['recording'],
-                'Cannot pause all: no VM is being recorded',
+                'Cannot pause all: no recording is running',
               ) ?? pauseBlocked('pause all', support),
             run: () =>
               this.runJob(
@@ -463,7 +469,7 @@
       },
 
       // Asks, then records each running VM that the role may record and that
-      // records nothing. The list has no row for such a VM, so it reads the VMs.
+      // records nothing. The list can miss such a VM, so it reads the VMs.
       async recordAll() {
         let listed;
         try {

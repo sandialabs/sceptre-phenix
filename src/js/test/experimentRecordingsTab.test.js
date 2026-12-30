@@ -310,6 +310,10 @@ describe('the recordings', () => {
   it.each([
     [{ loaded: false }, 'Loading recordings…'],
     [{}, 'This experiment has no recordings'],
+    [
+      { error: 'compute4 did not answer', readAt: null },
+      'The list of recordings is not available',
+    ],
   ])('with no rows and %j says %s', async (fields, text) => {
     const wrapper = await mountTab(listOf({ recordings: [], ...fields }));
     expect(textOf(wrapper.find('tbody'))).toBe(text);
@@ -380,6 +384,7 @@ describe('a control that cannot be used', () => {
     ['Stop the replay on plc', ['vms/playback', 'delete', 'demo/plc']],
     ['Replay… login-setup.kb', ['vms/playback', 'create']],
     ['Replay… login-setup.kb', ['experiments/files', 'get', 'demo']],
+    ['Replay… login-setup.kb', ['vms', 'list']],
   ])('%s names the permission %j', async (name, permission) => {
     const list = () => listOf({ playbacks: REPLAYS });
     expect(reasonOf(await mountTab(list()), name)).toBe(null);
@@ -401,8 +406,14 @@ describe('a control that cannot be used', () => {
     // nothing to pause comes before no support for it
     [
       'Pause all',
-      'Cannot pause all: no VM is being recorded',
-      { recordings: BOARD.slice(2), support: WITHOUT_PAUSE },
+      'Cannot pause all: no recording is running',
+      { recordings: BOARD.slice(3), support: WITHOUT_PAUSE },
+    ],
+    // each recording is paused
+    [
+      'Pause all',
+      'Cannot pause all: no recording is running',
+      { recordings: [BOARD[2]] },
     ],
     ['Pause all', `Cannot pause all: ${NO_PAUSE}`, { support: WITHOUT_PAUSE }],
     [

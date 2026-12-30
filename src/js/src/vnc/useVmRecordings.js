@@ -156,8 +156,8 @@ export function useVmRecordings(experiment, vm, { session, notify }) {
     return running;
   }
 
-  // a new session tells what records, so only a role that gets more from the
-  // list sends a request
+  // a new session tells what records: with no read or change pending, only a
+  // role that may list sends a request
   function onSession(info) {
     if (!info) return;
     const outdated = sessionOutdated;

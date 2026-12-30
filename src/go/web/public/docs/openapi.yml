@@ -17273,8 +17273,9 @@ components:
         maxSizeMiB:
           title: Max Size MiB
           description: >-
-            the most MiB of an uploaded recording and of a screen recording
-            (ui.recordings.max-size), 0 for no limit
+            the most MiB of an uploaded recording and, when support.pause is
+            true, of a screen recording (ui.recordings.max-size), 0 for no
+            limit
           example: 10240
           type: integer
           format: int64

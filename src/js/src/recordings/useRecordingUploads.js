@@ -12,6 +12,7 @@ import {
 
 import { uploadRecording } from '@/api/recordings.js';
 import { notPermittedReason } from '@/components/experiment/vmActions.js';
+import { usePhenixStore } from '@/store.js';
 import { errorLine, notifyOutcome } from '@/utils/operations.js';
 import { FILE_EXISTS, tooLargeText, uploadPlan } from './uploadNames.js';
 
@@ -46,7 +47,8 @@ function refusedText(err, maxSizeMiB) {
  * The files that a user chose to upload, and the batch that sends them one
  * after the other. Call it in the setup of the tab: the state lives as long
  * as the tab, so a batch goes on while the dialog is closed. A batch also goes
- * on after the tab is gone, and then tells its result in a notification.
+ * on after the tab is gone, and then tells its result in a notification. Once
+ * another user or nobody is signed in, it sends no more files and tells nothing.
  *
  * @param {string} experiment
  * @param {object} options
@@ -78,7 +80,7 @@ export function useRecordingUploads(experiment, { list, buefy }) {
     () =>
       new Set([
         ...list.recordings
-          .filter((row) => row.path.startsWith('recordings/'))
+          .filter((row) => row.path === `recordings/${row.name}`)
           .map((row) => row.name),
         // the list may not have these yet
         ...entries.value.map((entry) => entry.savedAs).filter(Boolean),
@@ -217,7 +219,13 @@ export function useRecordingUploads(experiment, { list, buefy }) {
 
     result.value = null;
     batch.value = plans;
-    for (const [id, { saveAs }] of toSend) await send(id, saveAs);
+    const store = usePhenixStore();
+    const user = store.username;
+    for (const [id, { saveAs }] of toSend) {
+      await send(id, saveAs);
+      // the files that wait must not go out as another user or as nobody
+      if (store.username !== user) return;
+    }
     finish();
   }
 

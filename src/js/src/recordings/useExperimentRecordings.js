@@ -70,6 +70,12 @@ export function useExperimentRecordings(experiment, { lazy = false } = {}) {
   const somethingRuns = computed(
     () => activeCount.value > 0 || playbacks.value.length > 0,
   );
+  // the last read failed, or minimega had not told the server its version yet
+  const unsure = computed(
+    () =>
+      error.value !== '' ||
+      (support.value?.available === false && !support.value.version),
+  );
 
   async function read() {
     try {
@@ -124,14 +130,17 @@ export function useExperimentRecordings(experiment, { lazy = false } = {}) {
   function handleWsMessage(msg) {
     const { type, name } = msg?.resource ?? {};
     if (!started || !name?.startsWith(`${experiment}/`)) return;
-    // minimega ends the recordings of a VM that stops, with no event of its own
-    const mayEnd = type === 'experiment/vm' && somethingRuns.value;
+    // minimega ends the recordings of a VM that stops, with no event of its
+    // own; a read that runs can answer with the state before
+    const mayEnd = type === 'experiment/vm' && (running || somethingRuns.value);
     if (RECORDING_EVENTS.has(type) || mayEnd) reloadSoon();
   }
 
   const pollMs = computed(() => {
     if (shown.value) return RESOURCES.recordings.pollMs;
-    return somethingRuns.value ? RESOURCES.recordingCount.pollMs : null;
+    return somethingRuns.value || unsure.value
+      ? RESOURCES.recordingCount.pollMs
+      : null;
   });
   let stopPoll = null;
   watch(pollMs, (ms) => {

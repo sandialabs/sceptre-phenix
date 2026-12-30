@@ -170,6 +170,8 @@
   const toolbarHidden = ref(loadVncToolbarHidden());
   // an element of the page is full screen
   const inFullscreen = ref(false);
+  // that element is one pane, which hides the top bar
+  const paneFullscreen = ref(false);
   const paneRefs = new Map();
 
   const parsed = computed(() => parseConsoleQuery(route.query));
@@ -365,6 +367,14 @@
   // the settings of the View panel, kept for each user
   const settings = reactive(loadVncSettings(store.username));
   watch(settings, (value) => saveVncSettings(store.username, value));
+
+  // no pane header (split view) or top bar (single view) shows a REC tag, so
+  // each pane shows its own over the screen
+  const recOverlay = computed(() =>
+    split.value
+      ? !settings.paneHeaders
+      : toolbarHidden.value || paneFullscreen.value,
+  );
 
   // Resize VM needs vga virtio; other panes fit their screens
   const scalingOf = (controller) =>
@@ -867,7 +877,9 @@
   }
 
   function followFullscreen() {
-    inFullscreen.value = Boolean(document.fullscreenElement);
+    const element = document.fullscreenElement;
+    inFullscreen.value = Boolean(element);
+    paneFullscreen.value = Boolean(element) && element !== page.value;
   }
 
   let stopAnswering = () => {};
@@ -914,7 +926,7 @@
       :vm-row="activeRow"
       :split="split"
       :keyboard="!split && keyboardKey !== null"
-      :recording-tag="recordingTag"
+      :recording-tag="recOverlay ? null : recordingTag"
       :replay="replayTag"
       :status="active ? statusOf(active) : undefined"
       :details="details"
@@ -997,6 +1009,7 @@
         :info="controller.session.info"
         :vm-row="controller.row"
         :recording="controller.recording"
+        :rec-overlay="recOverlay"
         :replaying="Boolean(controller.replay)"
         :view-only="controller.viewOnly"
         :scaling="scalingOf(controller)"
@@ -1113,6 +1126,15 @@
       &:focus-visible {
         outline: 2px solid $vnc-ring;
       }
+    }
+
+    // over the screen, which keeps the pointer
+    .vnc-rec-overlay {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 1;
+      pointer-events: none;
     }
 
     .vnc-replay-file {

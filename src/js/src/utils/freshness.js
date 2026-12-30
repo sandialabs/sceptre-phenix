@@ -111,10 +111,10 @@ export const RESOURCES = {
   // another tab shows: a capture that turns full or failed sends no event
   captureCount: { pollMs: 30 * SECOND },
   // an experiment's VNC recordings and replays, while its Recordings tab
-  // shows; recording and playback events reload them at once
+  // shows; recording and playback events reload them, after a short wait
   recordings: { pollMs: 5 * SECOND },
-  // the same list while another tab shows and something records or replays:
-  // one that ends by itself sends no event
+  // the same list while another tab shows and something records or replays (one
+  // that ends by itself sends no event), or the last read gave no sure answer
   recordingCount: { pollMs: 30 * SECOND },
   // the recordings and the replay of a console's VM, while the console shows
   // a REC or REPLAY tag

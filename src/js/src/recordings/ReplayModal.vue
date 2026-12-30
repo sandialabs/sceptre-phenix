@@ -24,8 +24,8 @@
   });
   const emit = defineEmits(['close']);
 
-  // the largest file that is read for its length
-  const MAX_SUMMARY_BYTES = 16 * 1024 ** 2;
+  // the largest file that is read for its length; the server shows no larger one
+  const MAX_SUMMARY_BYTES = 10 * 1024 ** 2;
 
   const { $buefy } = getCurrentInstance().proxy;
   const loading = ref(true);

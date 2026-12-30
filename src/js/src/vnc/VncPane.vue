@@ -1,9 +1,10 @@
 <!-- One pane of the console page: in split view a thin header with the VM
      name, state, a link to its details, the REC and REPLAY tags, pane number
      and menu; the top and bottom banners of the VM (the View panel can hide
-     each of the two); the console; and the connection state over the screen
-     when it is not connected, or that the VM restarts, or that Kill removed
-     it. The page owns the VNC session and gives its values here. -->
+     each of the two); the console, with the REC tag over it when no other one
+     shows; and the connection state over the screen when it is not connected,
+     or that the VM restarts, or that Kill removed it. The page owns the VNC
+     session and gives its values here. -->
 <script setup>
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -34,6 +35,8 @@
     vmRow: { type: Object, default: null },
     // what records of the VM (a recordingSummary), or null when not known
     recording: { type: Object, default: null },
+    // the REC tag shows over the screen: no header or top bar shows one
+    recOverlay: { type: Boolean, default: false },
     // a replay runs on the VM or is paused
     replaying: { type: Boolean, default: false },
     viewOnly: { type: Boolean, default: false },
@@ -101,6 +104,13 @@
   const paused = computed(
     () => (props.vmRow?.state ?? '').toUpperCase() === 'PAUSED',
   );
+  // the REC tag of the header or over the screen, or null
+  const recTag = computed(() => {
+    if (!props.recording?.types.length) return null;
+    return props.recording.paused
+      ? { type: 'is-info', icon: 'circle-pause', text: 'REC paused' }
+      : { type: 'is-danger', icon: 'video', text: 'REC' };
+  });
   const connected = computed(() => props.status.state === 'connected');
   const statusLabel = computed(() => connectionLabel(props.status));
   const reconnect = computed(() => showsReconnect(props.status.state));
@@ -216,17 +226,9 @@
       <span v-if="keyboard" class="tag is-info is-small vnc-keyboard-tag"
         >Keyboard</span
       >
-      <span
-        v-if="recording?.types.length"
-        :class="[
-          'tag is-small vnc-rec-tag',
-          recording.paused ? 'is-info' : 'is-danger',
-        ]">
-        <b-icon
-          :icon="recording.paused ? 'circle-pause' : 'video'"
-          size="is-small"
-          aria-hidden="true" />
-        {{ recording.paused ? 'REC paused' : 'REC' }}
+      <span v-if="recTag" :class="['tag is-small vnc-rec-tag', recTag.type]">
+        <b-icon :icon="recTag.icon" size="is-small" aria-hidden="true" />
+        {{ recTag.text }}
       </span>
       <span v-if="replaying" class="tag is-info is-small vnc-replay-tag">
         <b-icon icon="forward" size="is-small" aria-hidden="true" />
@@ -294,6 +296,12 @@
     </div>
     <VncBanner v-if="banners" :banner="info?.banners?.top" position="top" />
     <div class="vnc-pane-screen">
+      <span
+        v-if="recOverlay && recTag"
+        :class="['tag is-small vnc-rec-tag vnc-rec-overlay', recTag.type]">
+        <b-icon :icon="recTag.icon" size="is-small" aria-hidden="true" />
+        {{ recTag.text }}
+      </span>
       <VncConsole
         ref="screenConsole"
         :connection="connection"

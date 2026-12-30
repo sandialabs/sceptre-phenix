@@ -1795,6 +1795,85 @@ describe('the recordings and the replay of a VM', () => {
     expect(changes()).toEqual([['delete', LIST, {}]]);
   });
 
+  describe('with no other REC tag in view', () => {
+    const BAR = [['REC 02:13', 'video', 'the bar']];
+    // each REC tag that shows: its text, its icon, and where it is
+    const recTags = () =>
+      page
+        .findAll('.vnc-rec-tag')
+        .filter((tag) => tag.isVisible())
+        .map((tag) => [
+          textOf(tag),
+          tag.find('[data-icon]').attributes('data-icon'),
+          tag.element.closest('.vnc-pane-screen')
+            ? 'a screen'
+            : tag.element.closest('.vnc-pane')
+              ? 'a header'
+              : 'the bar',
+        ]);
+
+    const setFullscreen = async (element) => {
+      Object.defineProperty(document, 'fullscreenElement', {
+        value: element,
+        configurable: true,
+      });
+      document.dispatchEvent(new Event('fullscreenchange'));
+      await nextTick();
+    };
+    afterEach(() => {
+      delete document.fullscreenElement;
+    });
+
+    it.each([
+      ['REC', 'video', 'recording'],
+      ['REC paused', 'circle-pause', 'paused'],
+    ])(
+      'tags the screen with %s while the top bar is hidden',
+      async (text, icon, state) => {
+        answers[LIST] = list(both(state));
+        await open();
+        const inBar = recTags();
+        expect(inBar.map(([, , place]) => place)).toEqual(['the bar']);
+        await control(page, 'Hide toolbar').trigger('click');
+        expect(recTags()).toEqual([[text, icon, 'a screen']]);
+        await control(page, 'Show toolbar').trigger('click');
+        expect(recTags()).toEqual(inBar);
+      },
+    );
+
+    it('tags the screen of a pane in full screen, and not that of the whole page', async () => {
+      answers[LIST] = list(both());
+      await open();
+      await setFullscreen(page.find('.vnc-pane').element);
+      expect(recTags()).toEqual([['REC', 'video', 'a screen']]);
+      await setFullscreen(page.element);
+      expect(recTags()).toEqual(BAR);
+      await setFullscreen(null);
+      expect(recTags()).toEqual(BAR);
+    });
+
+    it('tags each screen of split view while the pane headers are off', async () => {
+      answers['experiments/demo/vms/kali/recordings'] = list(both('paused'));
+      answers[LIST] = list(both());
+      await open('/vnc?vm=demo/kali&vm=demo/web&vm=demo/db');
+      const tagsIn = (place) => [
+        ['REC paused', 'circle-pause', place],
+        ['REC', 'video', place],
+      ];
+      const headers = page
+        .findAll('label')
+        .find((label) => textOf(label) === 'Pane headers')
+        .find('input');
+      expect(recTags()).toEqual(tagsIn('a header'));
+      await headers.setValue(false);
+      expect(recTags()).toEqual(tagsIn('a screen'));
+      await control(page, 'Hide toolbar').trigger('click');
+      expect(recTags()).toEqual(tagsIn('a screen'));
+      await headers.setValue(true);
+      expect(recTags()).toEqual(tagsIn('a header'));
+    });
+  });
+
   it('leaves no handler and no timer of a pane that closes', async () => {
     answers[LIST] = list(both(), [REPLAY]);
     await open();

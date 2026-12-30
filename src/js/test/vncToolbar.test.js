@@ -880,6 +880,7 @@ describe('the Actions menu', () => {
       ['experiments', 'get', 'demo'],
       ['experiments/files', '*', 'demo'],
       ['vms/playback', 'create', 'demo/web'],
+      ['vms', 'list', 'demo/web'],
     );
     const wrapper = await mountToolbar();
     for (const text of ['Replay a recording…', 'Recordings']) {

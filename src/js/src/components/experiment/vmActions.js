@@ -409,6 +409,7 @@ export const VM_ACTIONS = {
       ['vms/playback', 'create'],
       ['experiments/files', 'get'],
       ['experiments/files', 'list'],
+      ['vms', 'list'],
     ],
     blocked: (vm) => {
       if (!vm.running) return NOT_RUNNING;

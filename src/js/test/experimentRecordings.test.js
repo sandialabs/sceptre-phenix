@@ -406,6 +406,38 @@ describe('useExperimentRecordings', () => {
       expect(requests()).toEqual([]);
     });
 
+    const oldMinimega = {
+      available: false,
+      reason: 'requires minimega 3.4.0 or later; the head node runs 3.3.0',
+      version: '3.3.0',
+    };
+    it.each([
+      ['a read that failed', null, SUPPORT],
+      [
+        'an answer from before minimega gave its version',
+        { available: false, reason: 'minimega did not answer' },
+        oldMinimega,
+      ],
+    ])(
+      'reads each 30 s after %s, until it knows more',
+      async (_, support, known) => {
+        if (support) answerWith({ ...list(), support });
+        else axios.get.mockRejectedValue(httpError(502, { message: 'no' }));
+        await open();
+        requests();
+        await pass(29_999);
+        expect(requests()).toEqual([]);
+        await pass(1);
+        expect(requests()).toEqual([LIST]);
+
+        answerWith({ ...list(), support: known });
+        await pass(30_000);
+        expect(requests()).toEqual([LIST]);
+        await pass(120_000);
+        expect(requests()).toEqual([]);
+      },
+    );
+
     it('takes no turn in a hidden browser tab or while a request runs', async () => {
       answerWith(list());
       const recordingList = await open();
@@ -461,6 +493,25 @@ describe('useExperimentRecordings', () => {
       send(type, name, 'stop');
       await pass(2000);
       expect(requests()).toEqual(reads ? [LIST] : []);
+    });
+
+    it('of a VM during a read, which can answer with the state before', async () => {
+      const gets = deferredGets(axios.get);
+      const recordingList = await open();
+      gets[0].resolve({ data: list() });
+      await flushPromises();
+      send('experiment/vm/recording', 'demo/web', 'start');
+      await pass(250);
+      expect(gets).toHaveLength(2);
+
+      send('experiment/vm', 'demo/web', 'shutdown');
+      await pass(2000);
+      gets[1].resolve({ data: list(recording) });
+      await flushPromises();
+      expect(gets).toHaveLength(3);
+      gets[2].resolve({ data: list() });
+      await flushPromises();
+      expect(recordingList.activeCount).toBe(0);
     });
 
     it('share a request when a bulk job sends one for each VM', async () => {

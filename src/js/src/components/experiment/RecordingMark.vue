@@ -35,9 +35,10 @@
   onBeforeUnmount(watchNow());
 
   const text = computed(() => {
-    const { types, paused, started } = props.recording;
+    const { types, paused, anyPaused, started } = props.recording;
     if (paused) return 'Recording paused';
-    const what = `Recording ${typesText(types)}`;
+    const note = anyPaused ? ' (one of the two is paused)' : '';
+    const what = `Recording ${typesText(types)}${note}`;
     const since = rfc3339Ms(started);
     if (since === null) return what;
     // the clock of the server can be ahead of the browser's

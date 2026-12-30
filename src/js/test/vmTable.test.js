@@ -342,7 +342,7 @@ describe('the recordings of the VMs', () => {
     [
       'two types, one of them paused',
       [row('screen', 'paused'), row('keyboard', 'recording')],
-      'Recording the screen and the keyboard, started 2 minutes ago',
+      'Recording the screen and the keyboard (one of the two is paused), started 2 minutes ago',
     ],
     ['a paused recording', [row('screen', 'paused')], 'Recording paused'],
     [

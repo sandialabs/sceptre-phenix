@@ -886,6 +886,7 @@ describe('the recording actions', () => {
       ['vms/playback', 'create'],
       ['experiments/files', 'get'],
       ['experiments/files', 'list'],
+      ['vms', 'list'],
     ],
     ['recordings', ['experiments', 'get'], ['experiments/files', 'list']],
   ])('%s needs %j', (action, ...permissions) => {

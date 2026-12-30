@@ -185,8 +185,8 @@ describe('the length of the recording', () => {
   it.each([
     ['a file with LoadFile', '5:LoadFile,b.kb\n', {}, 1, ''],
     ['a file that cannot be read', httpError(404, {}), {}, 1, ''],
-    ['16 MiB', SECONDS_5, { size: 16 * MIB }, 1, '5 s of input · 1 event'],
-    ['more than 16 MiB', SECONDS_5, { size: 16 * MIB + 1 }, 0, ''],
+    ['10 MiB', SECONDS_5, { size: 10 * MIB }, 1, '5 s of input · 1 event'],
+    ['more than 10 MiB', SECONDS_5, { size: 10 * MIB + 1 }, 0, ''],
     [
       'a size that is not known',
       SECONDS_5,

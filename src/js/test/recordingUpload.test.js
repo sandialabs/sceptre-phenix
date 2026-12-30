@@ -5,8 +5,16 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 
-const { axios, lastNotice, modules, notices, noticeText, rbac, resetMocks } =
-  await vi.hoisted(() => import('./helpers/mocks.js'));
+const {
+  axios,
+  lastNotice,
+  modules,
+  notices,
+  noticeText,
+  rbac,
+  resetMocks,
+  store,
+} = await vi.hoisted(() => import('./helpers/mocks.js'));
 vi.mock('@/utils/notify.js', modules.notify);
 vi.mock('@/utils/rbac.js', modules.rbac);
 vi.mock('@/utils/axios.js', modules.axios);
@@ -14,6 +22,7 @@ vi.mock('@/utils/errorNotif.js', modules.errorNotif);
 vi.mock('@/store.js', modules.store);
 
 import ExperimentRecordingsTab from '@/components/experiment/ExperimentRecordingsTab.vue';
+import { plural } from '@/utils/plural.js';
 import { httpError, vm } from './helpers/fixtures.js';
 import { byLabel, mountComponent, textOf, toasts } from './helpers/mount.js';
 import { denyOnly } from './helpers/permissions.js';
@@ -378,6 +387,12 @@ describe('the dialog', () => {
     list.recordings = [{ ...inRecordings('b.kb'), path: '' }];
     await nextTick();
     expect(states(wrapper)).toEqual(['Refused', 'Ready']);
+    // nor does one in a folder of recordings/
+    list.recordings = [
+      { ...inRecordings('b.kb'), path: 'recordings/old/b.kb' },
+    ];
+    await nextTick();
+    expect(states(wrapper)).toEqual(['Refused', 'Ready']);
     expect(axios.post).not.toHaveBeenCalled();
   });
 
@@ -558,6 +573,34 @@ describe('an upload', () => {
       expect(noticeText()).toContain(part);
     }
     expect(noticeText()).not.toContain('Retry');
+  });
+
+  describe.each([
+    ['nobody is signed in', null],
+    ['another user is signed in', 'bob'],
+  ])('after a sign-out, when %s', (_, username) => {
+    // starts the upload, then signs out, which leaves the page
+    async function signOutDuring(...files) {
+      const uploads = deferredUploads();
+      const wrapper = await chosen(files);
+      await press(buttonOf(wrapper, `Upload ${plural(files.length, 'file')}`));
+      wrapper.unmount();
+      store.username = username;
+      return uploads;
+    }
+
+    it('sends no file that waits', async () => {
+      const uploads = await signOutDuring(fileOf('a.kb'), fileOf('b.kb'));
+      await uploads[0].resolve();
+      expect(uploads).toHaveLength(1);
+      expect(toasts()).toEqual([]);
+    });
+
+    it('does not tell the result', async () => {
+      const uploads = await signOutDuring(fileOf('a.kb'));
+      await uploads[0].reject(httpError(500, { message: 'disk full' }));
+      expect(notices.open).not.toHaveBeenCalled();
+    });
   });
 
   it.each([
