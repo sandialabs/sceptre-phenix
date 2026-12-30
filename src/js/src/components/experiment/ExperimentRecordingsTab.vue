@@ -23,12 +23,15 @@
           <b-button
             type="is-light"
             icon-left="upload"
+            :loading="!!pending.upload"
             :aria-describedby="
               uploadReason ? 'recordings-upload-reason' : undefined
             "
             :aria-disabled="uploadReason ? 'true' : undefined"
-            @click="uploadReason || (uploads.open = true)">
-            {{ uploads.uploading ? `Uploading ${uploads.percent}%` : 'Upload' }}
+            @click="uploadReason || openUpload()">
+            {{
+              uploadPercent === null ? 'Upload' : `Uploading ${uploadPercent}%`
+            }}
           </b-button>
           <span
             v-if="uploadReason"
@@ -68,7 +71,13 @@
       </div>
     </div>
 
-    <UploadModal :uploads="uploads" :experiment="experiment" />
+    <component
+      :is="uploadModal"
+      v-if="uploadModal"
+      ref="uploadDialog"
+      :experiment="experiment"
+      :list="list"
+      @progress="(percent) => (uploadPercent = percent)" />
 
     <p v-if="list.error" class="help is-danger recordings-error" role="alert">
       Could not read the recordings: {{ list.error }}
@@ -202,12 +211,13 @@
 <script>
   import FileSaver from 'file-saver';
   import { groupBy } from 'lodash-es';
-  import { getCurrentInstance } from 'vue';
+  import { markRaw } from 'vue';
 
   import TimeWithAge from '@/components/TimeWithAge.vue';
   import * as experimentFilesApi from '@/api/experimentFiles.js';
   import * as recordingsApi from '@/api/recordings.js';
   import { listVms } from '@/api/vms.js';
+  import { loadReplayModal, loadUploadModal } from '@/recordings/dialogs.js';
   import { runRecordingJob } from '@/recordings/recordingJobs.js';
   import {
     clockText,
@@ -222,9 +232,6 @@
     statusType,
     typeText,
   } from '@/recordings/recordings.js';
-  import ReplayModal from '@/recordings/ReplayModal.vue';
-  import UploadModal from '@/recordings/UploadModal.vue';
-  import { useRecordingUploads } from '@/recordings/useRecordingUploads.js';
   import { usePhenixStore } from '@/store.js';
   import { bytesText } from '@/utils/bytes.js';
   import { useErrorNotification } from '@/utils/errorNotif.js';
@@ -261,7 +268,7 @@
   // after each change.
   export default {
     name: 'ExperimentRecordingsTab',
-    components: { TimeWithAge, UploadModal },
+    components: { TimeWithAge },
     props: {
       experiment: { type: String, required: true },
       // whether the experiment runs
@@ -276,10 +283,6 @@
             (p) => !p.paused && p.remainingSeconds != null,
           ),
         ),
-        uploads: useRecordingUploads(props.experiment, {
-          list: props.list,
-          buefy: getCurrentInstance().proxy.$buefy,
-        }),
         bytesText,
         playbackName,
         statusText,
@@ -293,6 +296,13 @@
         bulk: null,
         // the ids of the other actions that wait for the server
         pending: {},
+        // whether a dialog opens, which first loads its code
+        opening: false,
+        // the component of the upload dialog, null until the user opens it; it
+        // then stays, with the upload that runs
+        uploadModal: null,
+        // how much of the upload is sent, null when none runs
+        uploadPercent: null,
       };
     },
     beforeUnmount() {
@@ -558,6 +568,28 @@
         }
       },
 
+      // Loads the code of a dialog, the button of the action spinning, then
+      // opens it. One dialog opens at a time.
+      async openDialog(id, load, open) {
+        if (this.opening) return;
+        this.opening = true;
+        await this.work(id, async () => {
+          const component = await load();
+          // no dialog over the page or the tab that shows now
+          if (!this.left && this.list.shown) await open(component);
+        });
+        this.opening = false;
+      },
+
+      openUpload() {
+        return this.openDialog('upload', loadUploadModal, async (component) => {
+          this.uploadModal = markRaw(component);
+          // the dialog takes the focus only when it opens after it is mounted
+          await this.$nextTick();
+          this.$refs.uploadDialog.open();
+        });
+      },
+
       // Sends one change, tells that it is `done`, and reads the list again,
       // also after an error.
       change(id, send, done) {
@@ -705,6 +737,7 @@
         };
         const replay = {
           name: 'replay',
+          id: `replay ${row.key}`,
           text: 'Replay…',
           icon: 'forward',
           type: 'is-light',
@@ -736,13 +769,19 @@
       },
 
       // opens the dialog that picks the VMs to replay the file of a row on
-      openReplay({ path }) {
-        this.$buefy.modal.open({
-          component: ReplayModal,
-          trapFocus: true,
-          hasModalCard: true,
-          props: { experiment: this.experiment, path },
-        });
+      openReplay({ key, path }) {
+        return this.openDialog(
+          `replay ${key}`,
+          loadReplayModal,
+          (component) => {
+            this.$buefy.modal.open({
+              component,
+              trapFocus: true,
+              hasModalCard: true,
+              props: { experiment: this.experiment, path },
+            });
+          },
+        );
       },
 
       // Saves the file of a row as the Files tab does: through a request up to

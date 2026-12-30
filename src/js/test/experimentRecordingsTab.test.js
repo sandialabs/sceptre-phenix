@@ -6,9 +6,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 
-const { axios, modules, notify, rbac, resetMocks, saver } = await vi.hoisted(
-  () => import('./helpers/mocks.js'),
-);
+const { axios, modules, notices, notify, rbac, resetMocks, saver } =
+  await vi.hoisted(() => import('./helpers/mocks.js'));
 vi.mock('@/utils/notify.js', modules.notify);
 vi.mock('@/utils/rbac.js', modules.rbac);
 vi.mock('@/utils/axios.js', modules.axios);
@@ -33,6 +32,7 @@ import {
   textOf,
   toasts,
 } from './helpers/mount.js';
+import { failModule, holdModule, importsDone } from './helpers/onDemand.js';
 import { denyOnly } from './helpers/permissions.js';
 
 const MIB = 1024 ** 2;
@@ -99,12 +99,16 @@ const listOf = (fields = {}) =>
     readAt: Date.now(),
     loaded: true,
     error: '',
+    shown: true,
     reload: vi.fn(),
     ...fields,
   });
 
-const mountTab = (list = listOf(), props = {}) =>
-  mountComponent(ExperimentRecordingsTab, {
+const mountTab = (
+  list = listOf(),
+  { tab = ExperimentRecordingsTab, ...props } = {},
+) =>
+  mountComponent(tab, {
     props: { experiment: 'demo', running: true, list, ...props },
     attachTo: document.body,
   });
@@ -685,6 +689,7 @@ describe('Replay…', () => {
       await mountTab(listOf({ recordings })),
       'Replay… login-setup.kb',
     );
+    await importsDone();
     const dialog = document.querySelector('.modal');
     expect(
       textOf(document.getElementById(dialog.getAttribute('aria-labelledby'))),
@@ -710,12 +715,96 @@ describe('Upload', () => {
       expect(textOf(first)).toBe('Upload');
       expect(wrapper.find('.modal').exists()).toBe(false);
       await click(wrapper, 'Upload');
+      await importsDone();
       expect(wrapper.find('.modal').attributes('aria-label')).toBe(
         'Upload a Recording',
       );
       expect(sent()).toEqual([]);
     },
   );
+});
+
+describe.each([
+  ['Upload', '@/recordings/UploadModal.vue'],
+  ['Replay… login-setup.kb', '@/recordings/ReplayModal.vue'],
+])('the code of the dialog of %s', (name, path) => {
+  const modals = () => document.querySelectorAll('.modal');
+  const spins = (wrapper, button) =>
+    control(wrapper, button).classes('is-loading');
+
+  // the tab before any dialog of it was opened
+  async function freshTab(list) {
+    vi.resetModules();
+    const { default: tab } =
+      await import('@/components/experiment/ExperimentRecordingsTab.vue');
+    return mountTab(list, { tab });
+  }
+
+  beforeEach(() => axios.get.mockResolvedValue({ data: {} }));
+  afterEach(() => vi.doUnmock(path));
+
+  it('loads again on the next click when it did not load', async () => {
+    failModule(path);
+    const wrapper = await freshTab();
+    await click(wrapper, name);
+    await importsDone();
+    expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message:
+          'Could not load the dialog. Try again, or reload the page if phēnix was updated on the server.',
+      }),
+    );
+    // the one notice, not also that of the app for a file that is gone
+    expect(notices.open).not.toHaveBeenCalled();
+    expect(modals()).toHaveLength(0);
+    expect(spins(wrapper, name)).toBe(false);
+
+    vi.doUnmock(path);
+    await click(wrapper, name);
+    await importsDone();
+    expect(modals()).toHaveLength(1);
+    expect(notify.error).toHaveBeenCalledOnce();
+  });
+
+  it('loads while the button spins, and opens one dialog that takes the focus', async () => {
+    const release = holdModule(path);
+    const wrapper = await freshTab();
+    const button = control(wrapper, name);
+    button.element.focus();
+    await click(wrapper, name);
+    expect(spins(wrapper, name)).toBe(true);
+    // a second click, and one for the other dialog
+    await click(wrapper, name);
+    await click(wrapper, 'Upload');
+    await click(wrapper, 'Replay… login-setup.kb');
+    expect(modals()).toHaveLength(0);
+
+    release();
+    await importsDone();
+    expect(modals()).toHaveLength(1);
+    // the stub of the transition around a modal takes the focus for it
+    const dialog = modals()[0].closest('transition-stub') ?? modals()[0];
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(spins(wrapper, name)).toBe(false);
+
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(button.element));
+  });
+
+  it.each([
+    ['page', (wrapper) => wrapper.unmount()],
+    ['tab', (_, list) => (list.shown = false)],
+  ])('opens no dialog when the user left the %s', async (_, leave) => {
+    const release = holdModule(path);
+    const list = listOf();
+    const wrapper = await freshTab(list);
+    await click(wrapper, name);
+    leave(wrapper, list);
+    release();
+    await importsDone();
+    expect(modals()).toHaveLength(0);
+    expect(notify.error).not.toHaveBeenCalled();
+  });
 });
 
 describe('the replays', () => {
@@ -1086,4 +1175,26 @@ describe.each([
     await wait(250);
     expect(reads('experiments/demo/files')).toBe(0);
   });
+});
+
+it('loads none of the code of the two dialogs with an experiment page', async () => {
+  const paths = [
+    '@/recordings/UploadModal.vue',
+    '@/recordings/ReplayModal.vue',
+    '@/recordings/useRecordingUploads.js',
+    '@/recordings/uploadNames.js',
+    '@/recordings/keyboardSummary.js',
+  ];
+  const loaded = [];
+  for (const path of paths) {
+    vi.doMock(path, (original) => {
+      loaded.push(path);
+      return original();
+    });
+  }
+  vi.resetModules();
+  await import('@/views/experiment/RunningExperiment.vue');
+  await import('@/views/experiment/StoppedExperiment.vue');
+  expect(loaded).toEqual([]);
+  paths.forEach((path) => vi.doUnmock(path));
 });

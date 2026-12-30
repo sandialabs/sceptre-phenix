@@ -25,6 +25,7 @@ import ExperimentRecordingsTab from '@/components/experiment/ExperimentRecording
 import { plural } from '@/utils/plural.js';
 import { httpError, vm } from './helpers/fixtures.js';
 import { byLabel, mountComponent, textOf, toasts } from './helpers/mount.js';
+import { importsDone } from './helpers/onDemand.js';
 import { denyOnly } from './helpers/permissions.js';
 
 const KIB = 1024;
@@ -51,6 +52,7 @@ const listOf = (fields = {}) =>
     readAt: Date.now(),
     loaded: true,
     error: '',
+    shown: true,
     reload: vi.fn(),
     ...fields,
   });
@@ -74,7 +76,10 @@ const press = async (button) => {
   await button.trigger('click');
   await flushPromises();
 };
-const openDialog = (wrapper) => press(uploadButton(wrapper));
+const openDialog = async (wrapper) => {
+  await press(uploadButton(wrapper));
+  await importsDone();
+};
 
 async function choose(wrapper, ...files) {
   const input = dropInput(wrapper);

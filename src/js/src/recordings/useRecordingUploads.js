@@ -1,6 +1,5 @@
 // The uploads of recordings to one experiment, for the dialog and the Upload
 // button of its Recordings tab.
-import { sumBy } from 'lodash-es';
 import {
   computed,
   markRaw,
@@ -15,6 +14,9 @@ import { notPermittedReason } from '@/components/experiment/vmActions.js';
 import { usePhenixStore } from '@/store.js';
 import { errorLine, notifyOutcome } from '@/utils/operations.js';
 import { FILE_EXISTS, tooLargeText, uploadPlan } from './uploadNames.js';
+
+// the bytes of the files together: their size, or what is sent of them
+const sum = (files, key) => files.reduce((total, file) => total + file[key], 0);
 
 // Whether a file starts as a gzip file does. A file that the browser cannot
 // read, such as a folder, does not.
@@ -45,9 +47,9 @@ function refusedText(err, maxSizeMiB) {
 
 /**
  * The files that a user chose to upload, and the batch that sends them one
- * after the other. Call it in the setup of the tab: the state lives as long
- * as the tab, so a batch goes on while the dialog is closed. A batch also goes
- * on after the tab is gone, and then tells its result in a notification. Once
+ * after the other. Call it in the setup of the dialog, which lives as long as
+ * the tab, so a batch goes on while the dialog is closed. A batch also goes on
+ * after the tab is gone, and then tells its result in a notification. Once
  * another user or nobody is signed in, it sends no more files and tells nothing.
  *
  * @param {string} experiment
@@ -120,8 +122,8 @@ export function useRecordingUploads(experiment, { list, buefy }) {
     const files = entries.value.filter(
       ({ id }) => batch.value?.get(id)?.problem === '',
     );
-    const total = sumBy(files, 'size');
-    return total ? Math.round((sumBy(files, 'sent') / total) * 100) : 0;
+    const total = sum(files, 'size');
+    return total ? Math.round((sum(files, 'sent') / total) * 100) : 0;
   });
 
   function reset() {

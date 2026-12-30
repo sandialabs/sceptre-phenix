@@ -361,7 +361,9 @@ describe('useExperimentRecordings', () => {
       expect(gets).toHaveLength(1);
 
       recordingList.setShown(false);
+      expect(recordingList.shown).toBe(false);
       recordingList.setShown(true);
+      expect(recordingList.shown).toBe(true);
       expect(gets).toHaveLength(2);
     });
   });

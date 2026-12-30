@@ -1,9 +1,16 @@
 <!-- The dialog of the Recordings tab that uploads recordings: a drop area, the
      files with the state of each, and an optional VM to file them under. The
-     state is that of the tab (useRecordingUploads), so a batch goes on while
-     the dialog is closed. -->
+     tab keeps it mounted, so a batch goes on while the dialog is closed. -->
 <script setup>
-  import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue';
+  import {
+    computed,
+    getCurrentInstance,
+    nextTick,
+    ref,
+    shallowRef,
+    useId,
+    watch,
+  } from 'vue';
 
   import { listVms } from '@/api/vms.js';
   import { notPermittedReason } from '@/components/experiment/vmActions.js';
@@ -11,12 +18,15 @@
   import { plural } from '@/utils/plural.js';
   import { roleAllowed } from '@/utils/rbac.js';
   import { sizeLimitText } from './recordings.js';
+  import { useRecordingUploads } from './useRecordingUploads.js';
 
   const props = defineProps({
-    // the result of useRecordingUploads
-    uploads: { type: Object, required: true },
     experiment: { type: String, required: true },
+    // the result of useExperimentRecordings
+    list: { type: Object, required: true },
   });
+  // progress: how much of the batch is sent, in percent, null when none runs
+  const emit = defineEmits(['progress']);
 
   const STATUS = {
     ready: { text: 'Ready', type: null },
@@ -25,6 +35,10 @@
     refused: { text: 'Refused', type: 'is-danger' },
   };
 
+  const uploads = useRecordingUploads(props.experiment, {
+    list: props.list,
+    buefy: getCurrentInstance().proxy.$buefy,
+  });
   const uid = useId();
   const card = ref(null);
   // the files that the drop area gives
@@ -35,21 +49,19 @@
 
   const mayListVms = computed(() => roleAllowed('vms', 'list'));
   const readyCount = computed(
-    () => props.uploads.rows.filter((row) => row.status === 'ready').length,
+    () => uploads.rows.filter((row) => row.status === 'ready').length,
   );
   // whether the footer has the buttons of the form, and not only Close
   const isForm = computed(
-    () =>
-      !props.uploads.uploading &&
-      (readyCount.value > 0 || !props.uploads.result),
+    () => !uploads.uploading && (readyCount.value > 0 || !uploads.result),
   );
   const typesText = computed(() => {
-    const { maxSizeMiB } = props.uploads;
+    const { maxSizeMiB } = uploads;
     const limit = maxSizeMiB ? `, up to ${sizeLimitText(maxSizeMiB)} each` : '';
     return `(Valid file types are .kb and .fb${limit})`;
   });
   const footerText = computed(() => {
-    const { uploading, result } = props.uploads;
+    const { uploading, result } = uploads;
     if (uploading) {
       return 'Closing this window does not stop the upload. The Upload button shows its progress.';
     }
@@ -63,29 +75,34 @@
     if (status === 'uploading') {
       return {
         label: `Cancel the upload of ${name}`,
-        run: () => props.uploads.cancel(id),
+        run: () => uploads.cancel(id),
       };
     }
     if (status === 'uploaded') return null;
     if (status === 'refused' && !isForm.value) return null;
     return {
       label: `Remove ${name} from the upload`,
-      run: () => props.uploads.remove(id),
+      run: () => uploads.remove(id),
     };
   }
 
   const rows = computed(() =>
-    props.uploads.rows.map((row) => ({ ...row, button: rowButton(row) })),
+    uploads.rows.map((row) => ({ ...row, button: rowButton(row) })),
   );
 
   // Buefy clears its input when the value is null again, so that the same file
   // can be chosen a second time.
   watch(picked, async (files) => {
     if (!files) return;
-    props.uploads.add(files);
+    uploads.add(files);
     await nextTick();
     picked.value = null;
   });
+
+  watch(
+    () => (uploads.uploading ? uploads.percent : null),
+    (percent) => emit('progress', percent),
+  );
 
   async function loadVms() {
     if (!mayListVms.value) return;
@@ -101,7 +118,7 @@
     }
   }
   watch(
-    () => props.uploads.open,
+    () => uploads.open,
     (open) => open && loadVms(),
   );
 
@@ -114,7 +131,7 @@
     const drawn = () => [...card.value.querySelectorAll('.upload-file')];
     const index = drawn().findIndex((row) => row.contains(from));
     await nextTick();
-    if (from.isConnected || !props.uploads.open) return;
+    if (from.isConnected || !uploads.open) return;
 
     const inRows = () =>
       drawn()
@@ -126,6 +143,8 @@
       card.value.querySelector('footer button:last-child');
     next.focus();
   });
+
+  defineExpose({ open: () => (uploads.open = true) });
 </script>
 
 <template>

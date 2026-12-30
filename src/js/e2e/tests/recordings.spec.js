@@ -244,6 +244,50 @@ test('the replay dialog starts a recording on the VMs that the user checks', asy
   ]);
 });
 
+// Chromium keeps the error of a script that did not load, and sends no second
+// request for its URL.
+for (const [name, code, card] of [
+  // neither the script nor the styles
+  ['Upload', /\/assets\/UploadModal-/, '.upload-card'],
+  ['Replay… login-setup.kb', /\/assets\/ReplayModal-[^/]*\.js/, '.replay-card'],
+]) {
+  test(
+    `${name} opens its dialog on the next click when the code did not load`,
+    { tag: '@cross-browser' },
+    async ({ page, issues }) => {
+      await openExperiment(page, 'recordings', {
+        recordings: [recording('login-setup.kb')],
+      });
+      const opener = button(recordingsTab(page), name);
+      await expect(opener).toBeVisible();
+      await page.route(code, (route) => route.abort());
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      const notices = page.locator('.notices [role="alert"]');
+      await expect(notices).toHaveText(/Could not load the dialog\. Try again/);
+      await expect(opener).toBeFocused();
+      const dialog = page.locator(card);
+      await expect(dialog).toHaveCount(0);
+
+      await page.unroute(code);
+      await page.keyboard.press('Enter');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('.modal-card-body')).toHaveCSS(
+        'display',
+        'flex',
+      );
+      await expect(notices).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
+
+      // the requests that the test aborted
+      const other = issues.filter(({ loc }) => !code.test(loc));
+      issues.splice(0, issues.length, ...other);
+    },
+  );
+}
+
 test('the VM table records one VM from its row and the selected VMs from the toolbar', async ({
   page,
 }) => {

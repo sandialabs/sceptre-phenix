@@ -39,6 +39,7 @@ import {
   textOf,
   toasts,
 } from './helpers/mount.js';
+import { failModule, holdModule, importsDone } from './helpers/onDemand.js';
 import { allowOnly, denyOnly } from './helpers/permissions.js';
 import { blockedStorage } from './helpers/storage.js';
 
@@ -79,8 +80,8 @@ function answer(url) {
   });
 }
 
-async function openPage(route) {
-  const wrapper = await mountPage(VncView, { route, attachTo: document.body });
+async function openPage(route, view = VncView) {
+  const wrapper = await mountPage(view, { route, attachTo: document.body });
   await flushPromises();
   return wrapper;
 }
@@ -1503,8 +1504,8 @@ describe('the recordings and the replay of a VM', () => {
 
   let page;
 
-  async function open(route = '/vnc?vm=demo/web') {
-    page = await openPage(route);
+  async function open(route = '/vnc?vm=demo/web', view = VncView) {
+    page = await openPage(route, view);
     rfbs.forEach((rfb) => rfb.connect());
     await flushPromises();
     return page;
@@ -1925,7 +1926,7 @@ describe('the recordings and the replay of a VM', () => {
     await open('/vnc?vm=demo/kali&vm=demo/web');
     await page.findAll('.vnc-pane')[1].trigger('pointerdown');
     await control(page, 'Replay a recording…').trigger('click');
-    await flushPromises();
+    await importsDone();
     const boxes = [...document.querySelectorAll('.replay-vm')].map((box) => [
       textOf(box.querySelector('b')),
       box.querySelector('input').checked,
@@ -1934,6 +1935,91 @@ describe('the recordings and the replay of a VM', () => {
       ['db', false],
       ['web', true],
     ]);
+  });
+
+  describe('the code of the replay dialog', () => {
+    const PATH = '@/recordings/ReplayModal.vue';
+    const cards = () => document.querySelectorAll('.replay-card');
+    const spins = () =>
+      page.find('.vnc-actions-trigger').attributes('aria-busy') === 'true';
+    const pickReplay = async () => {
+      await control(page, 'Replay a recording…').trigger('click');
+      await flushPromises();
+    };
+
+    // the page before a dialog of it was opened
+    async function openFresh(route) {
+      vi.resetModules();
+      const { default: view } = await import('@/views/VncView.vue');
+      return open(route, view);
+    }
+
+    beforeEach(() => {
+      answers['experiments/demo/recordings'] = list();
+      answers['experiments/demo/vms'] = { vms: [] };
+    });
+    afterEach(() => vi.doUnmock(PATH));
+
+    it('loads again on the next click when it did not load', async () => {
+      failModule(PATH);
+      await openFresh();
+      await pickReplay();
+      await importsDone();
+      expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          message: expect.stringMatching(/^Could not load the dialog\./),
+        }),
+      );
+      expect(cards()).toHaveLength(0);
+      expect(spins()).toBe(false);
+
+      vi.doUnmock(PATH);
+      await pickReplay();
+      await importsDone();
+      expect(cards()).toHaveLength(1);
+      expect(notify.error).toHaveBeenCalledOnce();
+    });
+
+    it('loads while the Actions button spins, and opens one dialog for two panes', async () => {
+      const release = holdModule(PATH);
+      await openFresh('/vnc?vm=demo/kali&vm=demo/web');
+      await pickReplay();
+      expect(spins()).toBe(true);
+      await pickReplay();
+      await page.findAll('.vnc-pane')[1].trigger('pointerdown');
+      await pickReplay();
+      expect(cards()).toHaveLength(0);
+
+      release();
+      await importsDone();
+      expect(cards()).toHaveLength(1);
+      await page.findAll('.vnc-pane')[0].trigger('pointerdown');
+      expect(spins()).toBe(false);
+    });
+
+    it('opens no dialog for a pane that closed', async () => {
+      const release = holdModule(PATH);
+      await openFresh();
+      await pickReplay();
+      await page.router.replace('/vnc');
+      release();
+      await importsDone();
+      expect(cards()).toHaveLength(0);
+      expect(notify.error).not.toHaveBeenCalled();
+    });
+
+    it('has the file that the dialog shares before the dialog is opened', async () => {
+      const JOBS = '@/recordings/recordingJobs.js';
+      let loaded = false;
+      vi.doMock(JOBS, (original) => {
+        loaded = true;
+        return original();
+      });
+      vi.resetModules();
+      await import('@/views/VncView.vue');
+      expect(loaded).toBe(true);
+      vi.doUnmock(JOBS);
+    });
   });
 
   it('opens the Recordings tab of the experiment in a new browser tab', async () => {

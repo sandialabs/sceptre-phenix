@@ -213,6 +213,8 @@ export function useExperimentRecordings(experiment, { lazy = false } = {}) {
     loaded,
     loading,
     error,
+    // whether the Recordings tab shows
+    shown,
     activeCount,
     withRecording,
     reload,

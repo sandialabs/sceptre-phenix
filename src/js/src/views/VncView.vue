@@ -42,6 +42,7 @@
   import { saveScreenshot } from '@/components/experiment/vmTools.js';
   import VMLabelsModal from '@/components/VMLabelsModal.vue';
   import VMMountBrowserModal from '@/components/VMMountBrowserModal.vue';
+  import { loadReplayModal } from '@/recordings/dialogs.js';
   import {
     RECORDING_TYPES,
     clockText,
@@ -49,7 +50,6 @@
     playbackName,
     remainingAt,
   } from '@/recordings/recordings.js';
-  import ReplayModal from '@/recordings/ReplayModal.vue';
   import { usePhenixStore } from '@/store.js';
   import { useErrorNotification } from '@/utils/errorNotif';
   import { escapeHTML } from '@/utils/escapeHTML.js';
@@ -672,11 +672,24 @@
     }
   }
 
-  function openReplay(controller) {
-    return openModal(ReplayModal, {
-      experiment: controller.experiment,
-      vms: [controller.vm],
-    });
+  // Loads the code of the replay dialog, the Actions button spinning, then
+  // opens it. One dialog opens at a time, also for two panes.
+  async function openReplay(controller) {
+    if (panes.value.some((pane) => pane.pending === 'replay')) return;
+    controller.pending = 'replay';
+    try {
+      const component = await loadReplayModal();
+      // the pane can close meanwhile
+      if (controller.stopped) return;
+      await openModal(component, {
+        experiment: controller.experiment,
+        vms: [controller.vm],
+      });
+    } catch (err) {
+      useErrorNotification(err);
+    } finally {
+      controller.pending = null;
+    }
   }
 
   // no noopener: the new tab gets the session token from this one
