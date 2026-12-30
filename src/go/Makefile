@@ -225,10 +225,11 @@ install-dev: bin/mockgen bin/protoc-gen-go
 	# so editor and manual runs match prek/CI results.
 	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b $(GOBIN) v2.15.0
 
-bin/mockgen:
+# go.mod pins the version of both generators, so a change to it builds them again.
+bin/mockgen: go.mod
 	$(HOSTENV) go install github.com/golang/mock/mockgen
 
-bin/protoc-gen-go:
+bin/protoc-gen-go: go.mod
 	$(HOSTENV) go install google.golang.org/protobuf/cmd/protoc-gen-go
 
 api-docs: web/public/docs/index.html
