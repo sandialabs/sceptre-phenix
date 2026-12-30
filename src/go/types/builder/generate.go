@@ -1571,6 +1571,10 @@ func SourceDigest(config store.Config) (string, error) {
 }
 
 func sourceDigestInput(config store.Config) (map[string]any, error) {
+	if err := store.CheckMapKeys("spec", config.Spec); err != nil {
+		return nil, fmt.Errorf("checking the spec for its digest: %w", err)
+	}
+
 	spec, err := digestValue(config.Spec)
 	if err != nil {
 		return nil, fmt.Errorf("copying the spec for its digest: %w", err)
@@ -1587,7 +1591,9 @@ func sourceDigestInput(config store.Config) (map[string]any, error) {
 // digestValue copies value with each map of text keys as a map[string]any.
 // YAML decoders make map[any]any. A key that is not text is an error that wraps
 // [store.ErrMapKey], because encoding/json writes some of these keys as text,
-// and two keys can then be equal.
+// and two keys can then be equal. A value of another type, such as a
+// []map[string]any that Go code made, is not copied: [store.CheckMapKeys]
+// reads its keys.
 func digestValue(value any) (any, error) {
 	switch typed := value.(type) {
 	case map[string]any:

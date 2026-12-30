@@ -253,6 +253,25 @@ func checkMapKeyError(err error, path string) error {
 	return nil
 }
 
+// TestValidateSchemaRefusesMapKeysInTypedValues checks that a value that Go code
+// made, with a list of maps that a decode does not give, is invalid for a map
+// key that is not text.
+func TestValidateSchemaRefusesMapKeysInTypedValues(t *testing.T) {
+	t.Parallel()
+
+	spec := func(key any) map[string]any {
+		return map[string]any{"apps": []map[string]any{{"name": "ntp", "metadata": map[any]any{key: "x"}}}}
+	}
+
+	if err := types.ValidateSchema("Scenario", "v2", spec("1")); err != nil {
+		t.Errorf(`ValidateSchema(Scenario with the key "1") error = %v, want nil`, err)
+	}
+
+	if err := checkMapKeyError(types.ValidateSchema("Scenario", "v2", spec(1)), "apps[0].metadata"); err != nil {
+		t.Errorf("ValidateSchema(Scenario with the key 1): %v", err)
+	}
+}
+
 // TestValidateSchemaRefusesMapKeys checks that a document with a map key that
 // is not text is invalid, also when encoding/json writes the key as text.
 func TestValidateSchemaRefusesMapKeys(t *testing.T) {

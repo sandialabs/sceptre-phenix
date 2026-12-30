@@ -796,6 +796,35 @@ func TestStoredJSONKeepsAnnotationsAsStrings(t *testing.T) {
 	}
 }
 
+// StoredJSON refuses a map key that is not text also in a list of maps that Go
+// code made, which a decode does not give.
+func TestStoredJSONRefusesMapKeysInTypedValues(t *testing.T) {
+	t.Parallel()
+
+	for _, field := range []string{"spec", "status"} {
+		t.Run(field, func(t *testing.T) {
+			t.Parallel()
+
+			config, err := NewConfig("topology/t")
+			if err != nil {
+				t.Fatalf("NewConfig(topology/t) error = %v", err)
+			}
+
+			value := map[string]any{"nodes": []map[string]any{{"annotations": map[any]any{1: "x"}}}}
+			if field == "spec" {
+				config.Spec = value
+			} else {
+				config.Status = value
+			}
+
+			stored, err := config.StoredJSON()
+			if !errors.Is(err, ErrMapKey) || !strings.HasSuffix(err.Error(), " in "+field+".nodes[0].annotations") {
+				t.Errorf("StoredJSON() with the key 1 in the %s = %s, %v, want %v", field, stored, err, ErrMapKey)
+			}
+		})
+	}
+}
+
 // StoredJSON refuses a spec and a status with a map key that is not text, also
 // a key that encoding/json writes as text.
 func TestStoredJSONRefusesMapKeys(t *testing.T) {

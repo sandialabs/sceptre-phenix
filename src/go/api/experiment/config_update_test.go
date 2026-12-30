@@ -638,6 +638,14 @@ func TestCreateRefusesMapKeysBeforeTheApps(t *testing.T) { //nolint:paralleltest
 		},
 		{name: "key in the metadata of an app", node: nil, rooms: map[any]any{420: "x"}, want: store.ErrMapKey, wantRan: false},
 		{
+			name: "key in a list of maps that Go code made", node: nil,
+			rooms: []map[string]any{{"a": map[any]any{420: "x"}}}, want: store.ErrMapKey, wantRan: false,
+		},
+		{
+			name: "text keys in a list of maps that Go code made", node: nil,
+			rooms: []map[string]any{{"a": map[any]any{"420": "x"}}}, want: nil, wantRan: true,
+		},
+		{
 			name: "key in an annotation of a node", node: map[string]any{"annotations": map[string]any{"site": map[any]any{true: "x"}}},
 			rooms: "x", want: store.ErrMapKey, wantRan: false,
 		},
