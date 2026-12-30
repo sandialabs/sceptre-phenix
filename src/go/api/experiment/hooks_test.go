@@ -284,6 +284,201 @@ func TestCreateAndUpdateHooksCheckScriptPrepend(t *testing.T) { //nolint:paralle
 	}
 }
 
+// advancedSpec is the spec of experiment exp with one VM, host-01, that has the advanced settings advanced.
+func advancedSpec(baseDir string, advanced map[string]any) map[string]any {
+	return map[string]any{
+		"experimentName": "exp",
+		"baseDir":        baseDir,
+		"topology": map[string]any{"nodes": []any{map[string]any{
+			"type":     "VirtualMachine",
+			"general":  map[string]any{"hostname": "host-01"},
+			"hardware": map[string]any{"os_type": "linux", "drives": []any{map[string]any{"image": "a.qc2"}}},
+			"advanced": advanced,
+		}}},
+	}
+}
+
+// The create and update hooks keep the advanced settings of a node, and refuse a setting that phenix cannot write as
+// one "vm config" line minimega runs as written, naming the node and the key.
+func TestCreateAndUpdateHooksCheckAdvanced(t *testing.T) { //nolint:paralleltest // replaces package globals
+	for _, stage := range []string{"create", "update"} {
+		for name, tc := range map[string]struct {
+			advanced map[string]any
+			wantErr  string // the error holds it, "" for none
+		}{
+			"settings":   {advanced: map[string]any{"qemu-append": "-vga std -nographic", "cpu": "host"}},
+			"line break": {advanced: map[string]any{"memory": "1024\nshell touch /tmp/x"}, wantErr: `node host-01: advanced setting "memory": `},
+			"variable":   {advanced: map[string]any{"cdrom": "$HOME/a.iso"}, wantErr: `node host-01: advanced setting "cdrom": `},
+			"two words":  {advanced: map[string]any{"vga std": "x"}, wantErr: `node host-01: advanced setting "vga std": `},
+		} {
+			t.Run(stage+"/"+name, func(t *testing.T) {
+				storetest.Use(t)
+				useBridgeSettings(t, common.BridgeModeManual, false)
+
+				c := hookConfig("exp", advancedSpec(t.TempDir(), tc.advanced), map[string]any{})
+
+				err := experimentConfigHook(t.Context(), stage, c)
+
+				if tc.wantErr != "" {
+					if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), tc.wantErr) {
+						t.Errorf("experimentConfigHook(%s) error = %v, want %v holding %q", stage, err, mm.ErrUnsafeArg, tc.wantErr)
+					}
+
+					return
+				}
+
+				if err != nil {
+					t.Fatalf("experimentConfigHook(%s) error = %v, want nil", stage, err)
+				}
+
+				exp, err := types.DecodeExperimentFromConfig(*c)
+				if err != nil {
+					t.Fatalf("DecodeExperimentFromConfig() error = %v", err)
+				}
+
+				want := map[string]string{"qemu-append": "-vga std -nographic", "cpu": "host"}
+				if diff := cmp.Diff(want, exp.Spec.Topology().Nodes()[0].Advanced()); diff != "" {
+					t.Errorf("Advanced() after the %s hook mismatch (-want +got):\n%s", stage, diff)
+				}
+			})
+		}
+	}
+}
+
+// The startup hook loads a stored experiment with an advanced setting that create and update refuse, and keeps the
+// setting, so that an older store does not stop phenix from starting.
+func TestStartupHookKeepsAStoredUnsafeAdvancedSetting(t *testing.T) { //nolint:paralleltest // replaces package globals
+	storetest.Use(t)
+	useBridgeSettings(t, common.BridgeModeManual, false)
+
+	c := hookConfig("exp", advancedSpec(t.TempDir(), map[string]any{"memory": "1024\nshell id"}), map[string]any{})
+
+	if err := experimentConfigHook(t.Context(), "startup", c); err != nil {
+		t.Fatalf("experimentConfigHook(startup) error = %v, want nil", err)
+	}
+
+	exp, err := types.DecodeExperimentFromConfig(*c)
+	if err != nil {
+		t.Fatalf("DecodeExperimentFromConfig() error = %v", err)
+	}
+
+	if got := exp.Spec.DefaultBridge(); got != defaultBridgeName {
+		t.Errorf("DefaultBridge() after the startup hook = %q, want %q", got, defaultBridgeName)
+	}
+
+	if diff := cmp.Diff(map[string]string{"memory": "1024\nshell id"}, exp.Spec.Topology().Nodes()[0].Advanced()); diff != "" {
+		t.Errorf("Advanced() after the startup hook mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A config create, check and update of an experiment with no deploy mode stores the deploy mode of the server, as
+// Create does, keeps a mode the config gives, and refuses a mode the schema does not know.
+func TestConfigCreateSetsAMissingDeployMode(t *testing.T) { //nolint:paralleltest // replaces package globals
+	type modeCase struct {
+		mode    any // the deployMode of the config; absent when it is the string "absent"
+		want    string
+		wantErr bool
+	}
+
+	cases := map[string]modeCase{
+		"absent":    {mode: "absent", want: string(common.DeployModeAll)},
+		"null":      {mode: nil, want: string(common.DeployModeAll)},
+		"empty":     {mode: "", want: string(common.DeployModeAll)},
+		"a mode":    {mode: "only-headnode", want: "only-headnode"},
+		"not known": {mode: "some", wantErr: true},
+	}
+
+	spec := func(t *testing.T, tc modeCase) map[string]any {
+		t.Helper()
+
+		s := map[string]any{
+			"experimentName": "exp", "baseDir": t.TempDir(),
+			"topology": map[string]any{"nodes": []any{launchNode("vm1", "a.qc2", nil)}},
+		}
+
+		if tc.mode != "absent" {
+			s["deployMode"] = tc.mode
+		}
+
+		return s
+	}
+
+	// Check stores nothing, so only its error shows that it accepts the config.
+	actions := map[string]struct {
+		run    func(t *testing.T, c *store.Config) error
+		stores bool
+	}{
+		"create": {stores: true, run: func(_ *testing.T, c *store.Config) error {
+			_, err := config.Create(config.CreateFromConfig(c), config.CreateWithValidation())
+
+			return err
+		}},
+		"check": {run: func(t *testing.T, c *store.Config) error {
+			t.Helper()
+
+			_, err := config.Check(config.CreateFromConfig(c), config.CreateWithContext(t.Context()))
+
+			return err
+		}},
+		"update": {stores: true, run: func(t *testing.T, c *store.Config) error {
+			t.Helper()
+
+			stored := hookConfig("exp", spec(t, modeCase{mode: "no-headnode"}), map[string]any{})
+			if err := store.Create(stored); err != nil {
+				t.Fatalf("store.Create(experiment exp) error = %v", err)
+			}
+
+			return config.Update("experiment/exp", c)
+		}},
+	}
+
+	for action, a := range actions {
+		for name, tc := range cases {
+			t.Run(action+"/"+name, func(t *testing.T) {
+				storetest.Use(t)
+				useBridgeSettings(t, common.BridgeModeManual, false)
+
+				mode := common.DeployMode
+				common.DeployMode = common.DeployModeAll //nolint:reassign // a server mode that is not the default
+
+				t.Cleanup(func() { common.DeployMode = mode }) //nolint:reassign // restore
+
+				err := a.run(t, hookConfig("exp", spec(t, tc), map[string]any{}))
+
+				if tc.wantErr {
+					if !errors.Is(err, types.ErrValidationFailed) {
+						t.Errorf("%s(deployMode %v) error = %v, want %v", action, tc.mode, err, types.ErrValidationFailed)
+					}
+
+					return
+				}
+
+				if err != nil {
+					t.Fatalf("%s(deployMode %v) error = %v, want nil", action, tc.mode, err)
+				}
+
+				if !a.stores {
+					return
+				}
+
+				got, err := config.Get("experiment/exp")
+				if err != nil {
+					t.Fatalf("config.Get(experiment/exp) error = %v", err)
+				}
+
+				exp, err := types.DecodeExperimentFromConfig(*got)
+				if err != nil {
+					t.Fatalf("DecodeExperimentFromConfig() error = %v", err)
+				}
+
+				if mode := exp.Spec.DeployMode(); mode != tc.want {
+					t.Errorf("%s(deployMode %v) stored deploy mode = %q, want %q", action, tc.mode, mode, tc.want)
+				}
+			})
+		}
+	}
+}
+
 // A stored experiment config that does not decode does not stop the create and update hooks from checking the default
 // bridge of the other stored experiments, and does not refuse the experiment alone.
 func TestBridgeCheckSkipsAConfigThatDoesNotDecode(t *testing.T) { //nolint:paralleltest // replaces package globals

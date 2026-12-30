@@ -597,6 +597,9 @@ describe('VmDetailsCard header', () => {
       'https://phenix.sceptre.dev/vms/',
     );
     expect(wrapper.find('.vm-card-disks').attributes('href')).toBe('/disks/');
+    expect(has(wrapper, '.vm-card-disks [data-icon="compact-disc"]')).toBe(
+      true,
+    );
   });
 
   it('puts the miniccc agent first among the stats', async () => {

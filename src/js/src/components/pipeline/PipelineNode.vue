@@ -18,8 +18,8 @@
 
     <g v-if="status !== 'start' && status !== 'end'">
       <g>
-        <text :x="getText().x" :y="getText().y" class="pipeline-node-label">{{
-          getText().text
+        <text x="0" y="-20" text-anchor="middle" class="pipeline-node-label">{{
+          shortLabel
         }}</text>
         <title>{{ label }}</title>
       </g>
@@ -78,7 +78,6 @@
   </g>
 </template>
 <script>
-  import stringWidth from 'string-width';
   import PipelineNodeStart from '@/components/pipeline/PipelineNodeStart.vue';
   import PipelineNodeEnd from '@/components/pipeline/PipelineNodeEnd.vue';
   export default {
@@ -122,21 +121,14 @@
       isStep() {
         return this.status !== 'start' && this.status !== 'end';
       },
+      shortLabel() {
+        const maxLength = 14;
+        return this.label.length > maxLength
+          ? this.label.substring(0, maxLength) + '...'
+          : this.label;
+      },
     },
     methods: {
-      getText() {
-        let maxLength = 14;
-        let text =
-          this.label.length > maxLength
-            ? this.label.substring(0, maxLength) + '...'
-            : this.label;
-        let width = stringWidth(text);
-        return {
-          x: -width * 2.7,
-          y: -20,
-          text,
-        };
-      },
       handleClick() {
         this.nodeClass = 'pipeline-node-selected';
         if (this.status != 'start' && this.status != 'end') {
@@ -192,18 +184,8 @@
   }
 
   .pipeline-node-label {
-    /* font: 14px sans-serif; */
     font-size: 14px;
     fill: whitesmoke;
-    width: 100px;
-    overflow: hidden;
-    overflow-wrap: break-word;
-    /* top: 140px; */
-    /* left: 339px; */
-    position: absolute;
-    width: 89px;
-    /* max-height: 39px; */
-    text-align: center;
   }
 
   .running {

@@ -246,7 +246,7 @@ describe('the menu', () => {
       'Resources',
       [
         ['Configs', 'file-code', '/configs/'],
-        ['Disks', 'hard-drive', '/disks/'],
+        ['Disks', 'compact-disc', '/disks/'],
         ['Hosts', 'server', '/hosts'],
         ['VLANs', 'network-wired', '/vlans'],
       ],
@@ -453,7 +453,7 @@ describe('a header menu', () => {
           {
             route: 'disks',
             label: 'Disks',
-            icon: 'hdd',
+            icon: 'compact-disc',
             tip: 'VLAN IDs in use',
           },
         ],

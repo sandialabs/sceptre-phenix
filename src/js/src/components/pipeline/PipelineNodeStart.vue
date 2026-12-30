@@ -8,9 +8,15 @@
       y="-13"
       x="-20"
       stroke-width="1.5" />
-    <text id="svg_2" x="-13" y="3" class="pipeline-node-start__text">{{
-      label
-    }}</text>
+    <text
+      id="svg_2"
+      x="0"
+      y="0"
+      text-anchor="middle"
+      dominant-baseline="central"
+      class="pipeline-node-start__text"
+      >{{ label }}</text
+    >
   </g>
 </template>
 <script>

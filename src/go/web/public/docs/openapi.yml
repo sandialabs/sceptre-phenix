@@ -1796,7 +1796,8 @@ paths:
       description: >-
         Stops the running experiment and starts it again, as `phenix
         experiment restart` does. First phenix checks the disk images and
-        CD-ROM images of the VMs as a start does; a refusal leaves the
+        CD-ROM images of the VMs, the `scriptPrepend` commands and the
+        `advanced` settings of the nodes as a start does; a refusal leaves the
         experiment running. Then the stop runs with the stop options, and the
         start with the start options. The websocket messages are those of a
         stop followed by those of a start. Needs both the `experiments/stop`
@@ -1890,9 +1891,10 @@ paths:
             the body is not restart options (an unknown
             field, a value of the wrong type, or more than one JSON value), a
             VLAN ID is not from 1 to 4094, the VLAN range is not lowest first,
-            or `dryRun` is `true`. Or the disk check refused the restart, and
-            the experiment is still running: the code is `broken_disks` and
-            `details.disks` lists each disk, as for a start. Or the start
+            or `dryRun` is `true`. Or the check before the stop refused the
+            restart, and the experiment is still running: for a disk, the code
+            is `broken_disks` and `details.disks` lists each disk, as for a
+            start. Or the start
             failed after the stop, and the experiment is stopped: the message
             says so and adds the warnings of the stop, which
             `details.warnings` also lists. The code and other details are
@@ -11109,7 +11111,8 @@ paths:
         image that qemu cannot open, refuses the restart with 400 and the code
         `broken_disks`, unless the
         scenario has a user app, which can change the disks. In that case, the
-        start checks again. With dryRun=true, the server returns the plan after
+        start checks again. A `scriptPrepend` command or an `advanced` node
+        setting that a start refuses also refuses the restart. With dryRun=true, the server returns the plan after
         the same checks and changes nothing. A dry run of a plan that starts the
         experiment lists in `warnings` what that disk check finds. A dry run
         before a first deploy names the configs the caller will store with
@@ -12022,8 +12025,9 @@ paths:
             refuses: an interface with no VLAN on a device that is not
             external, interfaces that share an IP or MAC address, a hostname
             that phēnix refuses (one character long, `all`, all digits, or
-            `phenix` on a Windows node), or a device setting that stops the
-            experiment from starting (`device.drives.none`,
+            `phenix` on a Windows node), an `advanced` setting that phēnix
+            refuses (`publish.topology.invalid`), or a device setting that
+            stops the experiment from starting (`device.drives.none`,
             `device.hardware.conflict`, `device.ospf.missing` and
             `device.ntp-server.invalid`). The message names them. Or a scenario
             that the document lists does not exist or the caller may not read
@@ -17549,6 +17553,13 @@ components:
           example: baseline
           type: string
           description: the run's name, when the run's metadata names it
+        description:
+          title: Description
+          example: Starts the attack after the baseline capture.
+          type: string
+          description: >-
+            the run's description as plain text, when the run's metadata
+            describes it
         hasCleanup:
           title: Has Cleanup
           example: true

@@ -457,13 +457,15 @@ keyboard focus. A disabled button tells why in its tooltip. `Pause`,
 ![The VNC tab with the Live and Snapshots switch, the Live tile limit, the selection and zoom tools, and tiles with check boxes for two running VMs, one paused VM and one VM that is not running](images/vnc_tiles.png)
 
 * `Live tile limit` sets how many tiles can be live at one time: 4, 8, 16 (the
-  default), 24 or 32. The browser keeps the choice. A tile over the limit
+  default), 24, 32, 48 or 64. The browser keeps the choice. A tile over the limit
   shows a screenshot with the `Snapshot` tag.
 * `Snapshots` turns off all live tiles, and `Live` turns them on again.
 * A tile is live only while at least 25% of it is on the screen. A tile that
   leaves the screen, or a browser tab that is hidden, disconnects after 30
   seconds.
-* The server does not send screenshots of live tiles.
+* The server does not send screenshots of live tiles. With 48 or more live
+  tiles and long experiment or VM names, it still sends screenshots for the last
+  tiles in the list.
 
 #### The Details Window
 

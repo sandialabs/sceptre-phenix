@@ -80,6 +80,7 @@
         :exp="expName"
         :run="id"
         :name="run.name"
+        :description="run.description"
         :loop="run.loop"
         :running="run.running"
         :pending="run.pending || run.queued"
@@ -297,6 +298,7 @@
           }
           this.runs = (pipelines.pipelines ?? []).map((p, i) => ({
             name: p.name,
+            description: p.description ?? '',
             running: i == pipelines.running,
             pending: false,
             queued: false,

@@ -167,6 +167,8 @@ func AddInfo(ctx context.Context, flush bool, i ...string) {
 	}
 }
 
+// Warnings gives the warnings of ctx that are not yet logged or read, or all of them when all is set, and marks
+// them as read. It changes the notes, so it holds the write lock.
 func Warnings(ctx context.Context, all bool) []error {
 	uuid, ok := ctx.Value(noteUUID{}).(string)
 
@@ -174,8 +176,8 @@ func Warnings(ctx context.Context, all bool) []error {
 		return nil
 	}
 
-	warningsMutex.RLock()
-	defer warningsMutex.RUnlock()
+	warningsMutex.Lock()
+	defer warningsMutex.Unlock()
 
 	if all {
 		w := make([]error, len(warnings[uuid]))
@@ -206,6 +208,8 @@ func Warnings(ctx context.Context, all bool) []error {
 	return w
 }
 
+// Info gives the info notes of ctx that are not yet logged or read, or all of them when all is set, and marks them
+// as read. It changes the notes, so it holds the write lock.
 func Info(ctx context.Context, all bool) []string {
 	uuid, ok := ctx.Value(noteUUID{}).(string)
 
@@ -213,8 +217,8 @@ func Info(ctx context.Context, all bool) []string {
 		return nil
 	}
 
-	infosMutex.RLock()
-	defer infosMutex.RUnlock()
+	infosMutex.Lock()
+	defer infosMutex.Unlock()
 
 	if all {
 		i := make([]string, len(infos[uuid]))

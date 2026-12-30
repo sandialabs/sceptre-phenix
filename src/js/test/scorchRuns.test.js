@@ -874,6 +874,42 @@ describe("the page's links", () => {
   });
 });
 
+describe("a run's description", () => {
+  it('shows under the title as plain text, and not for a run without one', async () => {
+    const wrapper = await open([
+      { name: 'baseline', description: 'Starts <b>a</b>.' },
+      {},
+    ]);
+    const [described, plain] = runs(wrapper);
+    const text = described.get('.run-description');
+    expect(text.text()).toBe('Starts <b>a</b>.');
+    expect(text.find('b').exists()).toBe(false);
+    expect(plain.find('.run-description').exists()).toBe(false);
+  });
+
+  it('stays while the run shows a loop', async () => {
+    const wrapper = await open([
+      {
+        description: 'Loops b.',
+        pipeline: [
+          ...nodes('success'),
+          { name: 'loop', exp: 'exp1', run: 0, loop: 0, status: 'success' },
+        ],
+      },
+    ]);
+    axios.get.mockResolvedValue({ data: { pipeline: nodes('success') } });
+    await runs(wrapper)[0]
+      .findAll('.pipeline-node-label')
+      .find((label) => label.text() === 'loop')
+      .trigger('click');
+    await flushPromises();
+    expect(textOf(runs(wrapper)[0].get('.run-title'))).toBe(
+      'Run: run0 (loop 1)',
+    );
+    expect(textOf(runs(wrapper)[0].get('.run-description'))).toBe('Loops b.');
+  });
+});
+
 describe("a run's header", () => {
   const file = 'src/components/scorch/ScorchRun.vue';
   const style = (selector, media) =>

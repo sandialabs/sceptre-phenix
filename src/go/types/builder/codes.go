@@ -788,7 +788,8 @@ var codeRegistry = []CodeInfo{
 
 	{CodePublishBlocked, SeverityError, "The document is valid, but its topology cannot be published. The issues field " +
 		"lists each interface, address or hostname to fix."},
-	{CodePublishTopologyInvalid, SeverityError, "The phēnix topology schema refuses the topology that the document publishes as."},
+	{CodePublishTopologyInvalid, SeverityError, "phēnix refuses the topology that the document publishes as, for its schema " +
+		"or an `advanced` setting."},
 	{CodePublishTopologyExists, SeverityError, "The topology a publish creates already exists."},
 	{CodePublishTopologyMissing, SeverityError, "The topology a publish updates does not exist."},
 	{CodePublishTopologyNotSource, SeverityError, "The topology is not the source of this draft, so the draft cannot update it."},

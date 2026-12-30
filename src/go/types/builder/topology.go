@@ -140,8 +140,9 @@ func (e *NodeHostnameError) Issues() []Issue {
 	return problemIssues(CodeNodeHostnameShort, e.Problems, e.issues)
 }
 
-// DeviceSetupError is the publish blocker of device settings that make the
-// experiment fail to start (see [Document.setupErrors]).
+// DeviceSetupError is the publish blocker of device settings that phenix
+// refuses to store or that make the experiment fail to start (see
+// [Document.setupErrors]).
 type DeviceSetupError struct {
 	// Problems names each device, the setting and what to do about it.
 	Problems []string

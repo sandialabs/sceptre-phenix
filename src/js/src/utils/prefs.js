@@ -32,7 +32,7 @@ export function removePref(key) {
 const LIVE_TILE_LIMIT_KEY = 'phenix.vnc.liveTileLimit';
 
 /** The choices of the "Live tile limit" option. */
-export const LIVE_TILE_LIMITS = [4, 8, 16, 24, 32];
+export const LIVE_TILE_LIMITS = [4, 8, 16, 24, 32, 48, 64];
 
 /** The live tile limit when the browser keeps no valid choice. */
 export const DEFAULT_LIVE_TILE_LIMIT = 16;

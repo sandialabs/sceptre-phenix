@@ -47,13 +47,14 @@ The Scorch app is configured in the `metadata` of the `scorch` app in a [Scenari
 Each item of `runs` has these keys:
 
 - `name`: the name of the run in the web UI.
+- `description`: plain text that the web UI shows under the name of the run.
 - `count`: the number of times to execute the run (default `1`). Each pass executes all the stages. If a pass fails, the run stops.
 - `configure`, `start`, `stop` and `cleanup`: the names of the components to execute in that stage, in order.
 - `loop`: a loop to execute after the `start` stage and before the `stop` stage (see [Stages](#stages)).
 - `replace`: see [Replace](#replace).
 - `filebeat`: see [Automated Component Data Collection](#automated-component-data-collection).
 
-A `loop` has the same keys as a run, except `name` and `filebeat`. Its `count` is the number of times to execute the loop (default `1`).
+A `loop` has the same keys as a run, except `name`, `description` and `filebeat`. Its `count` is the number of times to execute the loop (default `1`).
 
 ### Automated Component Data Collection
 
@@ -415,6 +416,8 @@ every run that is not running. Each run also has its own buttons:
 - `Download`: the archives of the run's artifacts. Each time a run finishes, Scorch archives what it wrote to `scorch-run-<run>_<start>.tgz` in the experiment's files. The archive also holds a `<experiment>-scorch-run-<run>-<start>.json` file with the run's name, start and end times, and the phēnix and minimega versions. From the command line, use [phenix experiment files get](cli/experiment.md#phenix-experiment-files-get).
 - the start or stop button: starts the run, or stops it while it executes
 
+If a run has a `description` (see [Component and Run Settings](#component-and-run-settings)), the page shows it under the name of the run.
+
 ### Stages
 
 For a given Scorch pipeline, there are four stages of execution:
@@ -626,6 +629,7 @@ spec:
           waitDuration: 5
       runs:
       - name: baseline
+        description: Collects statistics and Snort alerts while trafficgen sends traffic.
         configure:
         - trafficgen
         - snort

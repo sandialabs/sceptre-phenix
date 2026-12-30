@@ -548,28 +548,38 @@ describe('disks in folders and outside the files directory', () => {
     ]);
   });
 
-  // the button of the warning in this element, its explanation, and whether
-  // the explanation shows
+  // the button of the warning in this element, its explanation, whether the
+  // explanation shows, and a press of Escape on the button
   const warningIn = (node) => {
     const tooltip = node
       .findComponent(DiskWarning)
       .findComponent({ name: 'BTooltip' });
     const explanation = tooltip.vm.$refs.content;
+    const button = tooltip.find('button');
     return {
-      button: tooltip.find('button'),
+      button,
       explanation,
       shows: () => explanation.style.display !== 'none',
+      escape: async () => {
+        await button.trigger('keydown', { key: 'Escape' });
+        await button.trigger('keyup', { key: 'Escape' });
+      },
     };
   };
 
   it('explains a warning on focus, on the page body, until Escape, and opens no details on a click', async () => {
-    const wrapper = await page(disks);
+    // attached, so that Escape reaches the listener on the window
+    const wrapper = await mountPage(Disks, {
+      route: '/disks/',
+      data: { disks, loaded: true },
+      attachTo: document.body,
+    });
     const warning = warningIn(tableRows(wrapper)[0].Name);
 
     await warning.button.trigger('focus');
     expect(warning.shows()).toBe(true);
     expect(warning.explanation.closest('table')).toBeNull();
-    await warning.button.trigger('keyup', { key: 'Escape' });
+    await warning.escape();
     expect(warning.shows()).toBe(false);
 
     await warning.button.trigger('click');
@@ -590,11 +600,11 @@ describe('disks in folders and outside the files directory', () => {
 
     await warning.button.trigger('focus');
     expect(warning.shows()).toBe(true);
-    await warning.button.trigger('keyup', { key: 'Escape' });
+    await warning.escape();
     expect(warning.shows()).toBe(false);
     expect(wrapper.vm.detailsModal.active).toBe(true);
 
-    await warning.button.trigger('keyup', { key: 'Escape' });
+    await warning.escape();
     await flushPromises();
     expect(wrapper.vm.detailsModal.active).toBe(false);
     wrapper.unmount();

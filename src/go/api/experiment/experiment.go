@@ -212,6 +212,7 @@ func checkCreate(ctx context.Context, exp *types.Experiment, c *store.Config) er
 	}
 
 	exp.Spec.SetExperimentName(c.Metadata.Name)
+	setDefaultDeployMode(exp.Spec)
 
 	err := exp.Spec.Init()
 	if err != nil {
@@ -373,6 +374,8 @@ func hookUpdate(exp *types.Experiment, c *store.Config) error {
 		return err
 	}
 
+	setDefaultDeployMode(exp.Spec)
+
 	err := exp.Spec.Init()
 	if err != nil {
 		return fmt.Errorf("re-initializing experiment (after update): %w", err)
@@ -434,6 +437,14 @@ func hookUpdate(exp *types.Experiment, c *store.Config) error {
 
 	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 	return nil
+}
+
+// setDefaultDeployMode gives spec the deploy mode of the server when it has
+// none, as [Create] does, so that every stored experiment names its mode.
+func setDefaultDeployMode(spec ifaces.ExperimentSpec) {
+	if spec.DeployMode() == "" {
+		spec.SetDeployMode(string(common.DeployMode))
+	}
 }
 
 // checkSpecBaseDir checks the base directory dir of an experiment spec when
@@ -981,7 +992,7 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	)
 
 	// apps can change the spec after the config was validated
-	if err = v1.ValidateScriptPrepend(exp.Spec.ScriptPrepend()); err != nil {
+	if err = checkScriptLines(exp.Spec); err != nil {
 		return fmt.Errorf("generating minimega script: %w", err)
 	}
 

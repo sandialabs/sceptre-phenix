@@ -269,6 +269,12 @@ Optional values for a node in the topology configuration can include:
 - `deletions`, `advanced`, `overrides`, and `commands` (see the
   [node schemas](schema.md#node-schemas))
 
+phēnix writes each `advanced` setting as one `vm config <key> <value>` line of
+the [minimega script](experiments.md#the-minimega-script). The key is one word
+of ASCII letters, digits, `.`, `_`, and `-` that starts with a letter. The value
+can have spaces, but no `$`, no control characters, and no word that starts with
+`file:`, `http:`, `https:`, or `tar:`.
+
 !!! warning
     If not specified, the default disk partition to inject files into is `1`.
     This will fail for a disk that is using LVM. In order to use a disk image

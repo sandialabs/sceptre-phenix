@@ -331,6 +331,7 @@ components:
           type: string
           nullable: true
           enum:
+          - ""
           - all
           - no-headnode
           - only-headnode

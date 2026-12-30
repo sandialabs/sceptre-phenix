@@ -26,6 +26,7 @@
         "deployMode": {
           "description": "Cluster hosts eligible to run experiment VMs.",
           "enum": [
+            "",
             "all",
             "no-headnode",
             "only-headnode"

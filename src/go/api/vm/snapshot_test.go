@@ -132,7 +132,9 @@ func TestSnapshotAlwaysResumesTheVM(t *testing.T) {
 		// the answers to successive `vm save` status queries; the last repeats
 		statuses [][]*minicli.Response
 		// the answer to `vm start`
-		start        []*minicli.Response
+		start []*minicli.Response
+		// how long Snapshot waits; short only where the save never completes
+		timeout      time.Duration
 		wantErr      string // a substring of the error, "" for none
 		wantProgress []string
 	}{
@@ -141,29 +143,34 @@ func TestSnapshotAlwaysResumesTheVM(t *testing.T) {
 			statuses: [][]*minicli.Response{
 				nil, {mmtest.Error("compute1", "qmp busy")}, saveStatus("active", "50.00"), saveStatus("completed", "100.00"),
 			},
+			timeout:      time.Minute,
 			wantProgress: []string{"50.000000", "completed"},
 		},
 		{
 			name:         "fails a failed save",
 			statuses:     [][]*minicli.Response{saveStatus("failed", "0.00")},
+			timeout:      time.Minute,
 			wantErr:      "memory snapshot for VM vm1 failed",
 			wantProgress: []string{},
 		},
 		{
 			name:         "gives up on a save that never completes",
 			statuses:     [][]*minicli.Response{saveStatus("active", "10.00")},
+			timeout:      50 * time.Millisecond,
 			wantErr:      "did not complete within",
 			wantProgress: nil, // as many as polls fit before the deadline
 		},
 		{
 			name:     "gives up on a status that never comes, naming the last error",
 			statuses: [][]*minicli.Response{{mmtest.Error("compute1", "qmp busy")}},
+			timeout:  50 * time.Millisecond,
 			wantErr:  "qmp busy",
 		},
 		{
 			name:         "reports a failed resume",
 			statuses:     [][]*minicli.Response{saveStatus("completed", "100.00")},
 			start:        []*minicli.Response{mmtest.Error("compute1", "vm gone")},
+			timeout:      time.Minute,
 			wantErr:      "resuming VM vm1 after snapshot",
 			wantProgress: []string{"completed"},
 		},
@@ -200,7 +207,7 @@ func TestSnapshotAlwaysResumesTheVM(t *testing.T) {
 			var progress []string
 
 			err := vm.Snapshot(t.Context(), testExp, "vm1", "snap", func(p string) { progress = append(progress, p) },
-				vm.WithSaveTiming(time.Millisecond, 50*time.Millisecond))
+				vm.WithSaveTiming(time.Millisecond, test.timeout))
 
 			switch {
 			case test.wantErr == "" && err != nil:

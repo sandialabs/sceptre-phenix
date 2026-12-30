@@ -267,7 +267,7 @@
                   class="button is-light is-small vm-card-disks"
                   aria-label="Go to the Disks page"
                   :to="{ name: 'disks' }">
-                  <b-icon icon="hdd" size="is-small" />
+                  <b-icon icon="compact-disc" size="is-small" />
                 </router-link>
               </b-tooltip>
             </h3>

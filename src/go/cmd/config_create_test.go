@@ -11,7 +11,10 @@ import (
 	"github.com/golang/mock/gomock"
 	"github.com/spf13/cobra"
 
+	"phenix/api/config"
 	"phenix/store"
+	"phenix/store/storetest"
+	"phenix/util/common"
 )
 
 // configCreateTestTopology is a topology whose second node's drive has no
@@ -165,6 +168,34 @@ func TestConfigCreateExplainsValidationErrors(t *testing.T) {
 				t.Errorf("explained lines:\n got %q\nwant %q", lines[1:], tt.want)
 			}
 		})
+	}
+}
+
+// config create accepts an experiment with no deployMode, and stores the deploy mode of the server.
+func TestConfigCreateSetsTheDeployModeOfTheServer(t *testing.T) { //nolint:paralleltest // replaces the store and the deploy mode
+	storetest.UseBolt(t)
+
+	mode := common.DeployMode
+	common.DeployMode = common.DeployModeOnlyHeadnode //nolint:reassign // a server mode that is not the default
+
+	t.Cleanup(func() { common.DeployMode = mode }) //nolint:reassign // restore
+
+	body := strings.Replace(validateCmdExperiment, "  deployMode: all\n", "", 1)
+	body += "  baseDir: " + t.TempDir() + "\n"
+
+	dir := writeConfigFiles(t, map[string]string{"exp.yml": body})
+
+	if _, stderr, err := runConfigSubcommand(t, newConfigCreateCmd(), "create", filepath.Join(dir, "exp.yml")); err != nil {
+		t.Fatalf("config create (no deployMode) error = %v, stderr %q, want nil", err, stderr)
+	}
+
+	c, err := config.Get("experiment/lab")
+	if err != nil {
+		t.Fatalf("config.Get(experiment/lab) error = %v", err)
+	}
+
+	if got, want := c.Spec["deployMode"], string(common.DeployModeOnlyHeadnode); got != want {
+		t.Errorf("stored deployMode = %v, want %q", got, want)
 	}
 }
 

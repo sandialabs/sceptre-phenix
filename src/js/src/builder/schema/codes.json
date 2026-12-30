@@ -1029,7 +1029,7 @@
   },
   "publish.topology.invalid": {
     "severity": "error",
-    "description": "The phēnix topology schema refuses the topology that the document publishes as."
+    "description": "phēnix refuses the topology that the document publishes as, for its schema or an `advanced` setting."
   },
   "publish.topology.missing": {
     "severity": "error",

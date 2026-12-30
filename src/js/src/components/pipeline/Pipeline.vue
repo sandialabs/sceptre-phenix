@@ -106,6 +106,12 @@
 </script>
 
 <style>
+  /* centered in a wider box; a wider graph scrolls from its left edge */
+  .pipeline {
+    display: block;
+    margin-inline: auto;
+  }
+
   .pipeline .weight0 {
     stroke: #f5f5f5;
   }

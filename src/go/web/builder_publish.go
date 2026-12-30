@@ -1817,11 +1817,6 @@ func updatedExperimentConfig(
 	updated := cloneBuilderConfig(existing)
 	updated.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 
-	// An experiment that names no deploy mode keeps none, since the schema has no "" mode.
-	if updated.Spec["deployMode"] == "" {
-		delete(updated.Spec, "deployMode")
-	}
-
 	if updated.Metadata.Annotations == nil {
 		updated.Metadata.Annotations = store.Annotations{}
 	}

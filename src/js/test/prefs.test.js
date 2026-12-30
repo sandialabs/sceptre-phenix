@@ -79,8 +79,8 @@ it.each([
 describe('the live tile limit', () => {
   const KEY = 'phenix.vnc.liveTileLimit';
 
-  it('offers 4, 8, 16, 24 and 32, and starts at 16', () => {
-    expect(LIVE_TILE_LIMITS).toEqual([4, 8, 16, 24, 32]);
+  it('offers 4, 8, 16, 24, 32, 48 and 64, and starts at 16', () => {
+    expect(LIVE_TILE_LIMITS).toEqual([4, 8, 16, 24, 32, 48, 64]);
     expect(DEFAULT_LIVE_TILE_LIMIT).toBe(16);
     expect(loadLiveTileLimit()).toBe(16);
   });
