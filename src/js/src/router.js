@@ -200,6 +200,23 @@ const router = createRouter({
       component: () => import('@/views/VncView.vue'),
     },
     {
+      // The player of a screen recording, in its own window as the console.
+      // Without an experiment the page says that there is nothing to play.
+      path: '/recording',
+      name: 'recording',
+      meta: {
+        title: 'Recording',
+        fullBleed: true,
+        header: false,
+        tokenFromOtherTab: true,
+        prefetch: false,
+        allowed: (to) =>
+          !to.query.exp ||
+          roleAllowed('experiments/files', 'get', String(to.query.exp)),
+      },
+      component: () => import('@/views/RecordingView.vue'),
+    },
+    {
       // username must be a path param: Vue Router 4 drops params that are
       // not part of the route path (passing them worked in Vue Router 3)
       path: '/proxysignup/:username?',

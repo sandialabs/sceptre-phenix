@@ -43,6 +43,15 @@ describe('lazyRouteLoaders', () => {
     expect(lazyRouteLoaders([builder])).toEqual([]);
   });
 
+  test('the router does not prefetch the recording player', async () => {
+    const { default: router } = await import('@/router.js');
+    const player = router
+      .getRoutes()
+      .find((route) => route.name === 'recording');
+    expect(player.components.default).toBeTypeOf('function');
+    expect(lazyRouteLoaders([player])).toEqual([]);
+  });
+
   test('the router prefetches the VNC console page', async () => {
     const { default: router } = await import('@/router.js');
     const consolePage = router

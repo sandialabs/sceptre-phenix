@@ -25,7 +25,7 @@ import {
     faFlask, faDiagramProject, faCubes, faScrewdriverWrench, faUsers, faGear, faUserShield, faRightFromBracket,
     faTableCells, faWandMagicSparkles, faArchway, faArrowsLeftRight, faThumbtack, faSpinner, faCircleDot,
     faKeyboard, faEllipsis, faClone, faCompress,
-    faVideo, faVideoSlash, faCirclePause, faFilm, faForward, faCircleStop
+    faVideo, faVideoSlash, faCirclePause, faFilm, faForward, faCircleStop, faBackwardStep
 } from '@fortawesome/free-solid-svg-icons'
 
 // prettier-ignore
@@ -43,7 +43,7 @@ library.add(
     faFlask, faDiagramProject, faCubes, faScrewdriverWrench, faUsers, faGear, faUserShield, faRightFromBracket,
     faTableCells, faWandMagicSparkles, faArchway, faArrowsLeftRight, faThumbtack, faSpinner, faCircleDot,
     faKeyboard, faEllipsis, faClone, faCompress,
-    faVideo, faVideoSlash, faCirclePause, faFilm, faForward, faCircleStop
+    faVideo, faVideoSlash, faCirclePause, faFilm, faForward, faCircleStop, faBackwardStep
 )
 
 // icons of our own (see utils/icons.js)

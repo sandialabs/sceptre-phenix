@@ -26,4 +26,5 @@ export const ROUTES = [
   ['/version', 'version'],
   ['/features', 'features'],
   ['/vnc', 'vnc'],
+  ['/recording', 'recording'],
 ].map(([path, name]) => ({ path, name, component: {} }));
