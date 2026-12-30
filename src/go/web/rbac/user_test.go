@@ -504,6 +504,24 @@ func TestGetUsersErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("a token stays out of the error", func(t *testing.T) {
+		storetest.UseBolt(t)
+
+		// A user keeps each token as a key of its tokens map.
+		const token = "dG9rZW4tczNjcjN0LW1hcmtlcg=="
+
+		userStoreRaw(t, "user/heidi", map[string]any{"username": "heidi", "tokens": map[string]any{token: 5}})
+
+		_, listErr := GetUsers()
+		_, getErr := GetUser("heidi")
+
+		for name, err := range map[string]error{"GetUsers()": listErr, "GetUser(heidi)": getErr} {
+			if err == nil || strings.Contains(err.Error(), token) || !strings.Contains(err.Error(), "'tokens[...]'") {
+				t.Errorf("%s error = %v, want an error that names tokens[...] and not the token", name, err)
+			}
+		}
+	})
+
 	t.Run("a missing user", func(t *testing.T) {
 		storetest.UseBolt(t)
 

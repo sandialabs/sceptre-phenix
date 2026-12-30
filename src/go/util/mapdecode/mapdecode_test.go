@@ -1,6 +1,7 @@
 package mapdecode_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -273,6 +274,295 @@ func TestWithoutValues(t *testing.T) {
 		err, want := mapdecode.WithoutValues("text", new(credentials)), mapstructure.Decode("text", new(credentials))
 		if err == nil || want == nil || err.Error() != want.Error() {
 			t.Errorf("WithoutValues() error = %v, want the error of mapstructure.Decode: %v", err, want)
+		}
+	})
+}
+
+// tokenHolder has maps whose keys are secrets, as the tokens of a user are.
+type tokenHolder struct {
+	Name   string            `mapstructure:"name"`
+	Tokens map[string]string `mapstructure:"tokens"`
+	Groups []struct {
+		Tokens map[string]string `mapstructure:"tokens"`
+	} `mapstructure:"groups"`
+	Nested   map[string]map[string]string `mapstructure:"nested"`
+	Untagged map[string]string
+}
+
+// The error for an entry of a map leaves the key of the entry out, because the
+// key can be a secret. An index of a list stays.
+func TestWithoutValuesHidesMapKeys(t *testing.T) {
+	t.Parallel()
+
+	const marker = "s3cr3t-marker"
+
+	tokens := func(key string) map[string]any {
+		return map[string]any{"name": "g", "tokens": map[string]any{"good": "note", key: 5}}
+	}
+
+	tests := []struct {
+		name  string
+		input any
+		want  string // the name of the field in the error
+	}{
+		{name: "token of a user", input: tokens("c2VjcmV0LW1hcmtlcg=="), want: "'tokens[...]'"},
+		{name: "key of digits", input: tokens("20261229"), want: "'tokens[...]'"},
+		{name: "empty key", input: tokens(""), want: "'tokens[...]'"},
+		{name: "key with a closing bracket", input: tokens("12]" + marker), want: "'tokens[...]'"},
+		{name: "key that looks like a path", input: tokens("0].name" + marker + "[1"), want: "'tokens[...]'"},
+		{name: "key with a quote", input: tokens(marker + "' expected type '" + marker), want: "'tokens[...]'"},
+		{name: "key with the text that starts a value", input: tokens(marker + ", value: '" + marker), want: "'tokens[...]'"},
+		{
+			name: "map in a list",
+			input: map[string]any{"groups": []any{
+				map[string]any{"tokens": map[string]any{}}, map[string]any{"tokens": map[string]any{marker: 5}},
+			}},
+			want: "'groups[1].tokens[...]'",
+		},
+		{
+			name:  "map in a map",
+			input: map[string]any{"nested": map[string]any{marker + "-outer": map[string]any{marker + "-inner": 5}}},
+			want:  "'nested[...]'",
+		},
+		{name: "field with no tag", input: map[string]any{"Untagged": map[string]any{marker: 5}}, want: "'Untagged[...]'"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := mapdecode.WithoutValues(tt.input, new(tokenHolder))
+			if err == nil {
+				t.Fatal("WithoutValues() error = nil, want an error")
+			}
+
+			for _, leak := range []string{marker, "c2VjcmV0", "20261229"} {
+				if strings.Contains(err.Error(), leak) {
+					t.Errorf("WithoutValues() error = %q, want no %q in it", err, leak)
+				}
+			}
+
+			if !strings.Contains(err.Error(), tt.want+": a map entry does not decode") {
+				t.Errorf("WithoutValues() error = %q, want the name %s in it", err, tt.want)
+			}
+		})
+	}
+
+	t.Run("map that is the whole value", func(t *testing.T) {
+		t.Parallel()
+
+		err := mapdecode.WithoutValues(map[string]any{marker: 5}, &map[string]string{})
+		if err == nil || strings.Contains(err.Error(), marker) || !strings.Contains(err.Error(), "'[...]'") {
+			t.Errorf("WithoutValues() error = %v, want the name '[...]' and not %q", err, marker)
+		}
+	})
+}
+
+// squashBase is a struct that squashHolder holds with the squash option, so
+// mapstructure names its fields as fields of squashHolder.
+type squashBase struct {
+	Items []struct {
+		Name string `mapstructure:"name"`
+	} `mapstructure:"items"`
+	Tokens map[string]string `mapstructure:"tokens"`
+}
+
+type squashHolder struct {
+	Base squashBase `mapstructure:",squash"`
+}
+
+// hiddenBase is squashBase as a type that is not exported.
+type hiddenBase squashBase
+
+// selfSquash squashes its own type.
+type selfSquash struct {
+	*selfSquash `mapstructure:",squash"` //nolint:unused // only its type matters: mapdecode reads it through reflection
+
+	Name string `mapstructure:"name"`
+}
+
+// Where the type of the target does not tell a map key from a list index, the
+// error hides from the first bracket. An index that the type does tell stays.
+func TestWithoutValuesHidesKeysOfOtherTargets(t *testing.T) {
+	t.Parallel()
+
+	const marker = "s3cr3t-marker"
+
+	entry := map[string]any{marker: 5}
+
+	var behindInterface any = new(tokenHolder)
+
+	tests := []struct {
+		name   string
+		input  any
+		target any
+		want   string
+	}{
+		{
+			name: "target behind an interface", input: map[string]any{"tokens": entry}, target: &behindInterface,
+			want: "'tokens[...]': a map entry does not decode",
+		},
+		{
+			name: "field of any type that holds a map", input: map[string]any{"any": entry},
+			target: &struct {
+				Any any `mapstructure:"any"`
+			}{Any: map[string]string{}},
+			want: "'any[...]': a map entry does not decode",
+		},
+		{
+			name: "map of the keys that no field takes", input: map[string]any{"name": "g", marker: 5},
+			target: &struct {
+				Name  string            `mapstructure:"name"`
+				Other map[string]string `mapstructure:",remain"`
+			}{},
+			want: "'[...]': a map entry does not decode",
+		},
+		{
+			name: "map in an array", input: map[string]any{"groups": []any{map[string]any{}, map[string]any{"tokens": entry}}},
+			// mapstructure cannot fill an array of structs that hold a map.
+			target: &struct {
+				Groups [2]*struct {
+					Tokens map[string]string `mapstructure:"tokens"`
+				} `mapstructure:"groups"`
+			}{},
+			want: "'groups[1].tokens[...]': a map entry does not decode",
+		},
+		{
+			name: "map of a squashed struct", input: map[string]any{"tokens": entry}, target: new(squashHolder),
+			want: "'tokens[...]': a map entry does not decode",
+		},
+		{
+			name:   "list of a squashed struct",
+			input:  map[string]any{"items": []any{map[string]any{"name": "a"}, map[string]any{"name": []any{marker}}}},
+			target: new(squashHolder),
+			want:   "'items[1].name' expected type 'string', got unconvertible type '[]interface {}'",
+		},
+		{
+			name:  "list of a squashed pointer",
+			input: map[string]any{"items": []any{map[string]any{"name": "a"}, map[string]any{"name": []any{marker}}}},
+			target: &struct {
+				Base *squashBase `mapstructure:",squash"`
+			}{Base: new(squashBase)},
+			want: "'items[1].name' expected type 'string', got unconvertible type '[]interface {}'",
+		},
+		{
+			name:  "list of a squashed struct that is not exported",
+			input: map[string]any{"items": []any{map[string]any{"name": "a"}, map[string]any{"name": []any{marker}}}},
+			target: &struct {
+				hiddenBase `mapstructure:",squash"`
+			}{},
+			want: "'items[1].name' expected type 'string', got unconvertible type '[]interface {}'",
+		},
+		{
+			name:  "list in a struct field",
+			input: map[string]any{"role": map[string]any{"policies": []any{map[string]any{}, map[string]any{"name": []any{marker}}}}},
+			target: &struct {
+				Role struct {
+					Policies []struct {
+						Name string `mapstructure:"name"`
+					} `mapstructure:"policies"`
+				} `mapstructure:"role"`
+			}{},
+			want: "'role.policies[1].name' expected type 'string', got unconvertible type '[]interface {}'",
+		},
+		{
+			name: "number of the json.Number type", input: map[string]any{"port": json.Number("12345.678")},
+			target: &struct {
+				Port int `mapstructure:"port"`
+			}{},
+			want: "a value does not decode",
+		},
+		{
+			name: "number that an unsigned field cannot hold", input: map[string]any{"counts": map[string]any{marker: -7}},
+			target: &struct {
+				Counts map[string]uint `mapstructure:"counts"`
+			}{},
+			want: "cannot parse 'counts[...]': a map entry does not decode",
+		},
+		{
+			name: "error with a name that has no quotes", input: map[string]any{"numbers": map[string]any{marker: json.Number("1.5")}},
+			target: &struct {
+				Numbers map[string]int `mapstructure:"numbers"`
+			}{},
+			want: "a value does not decode",
+		},
+		{
+			name: "error with a type in the first quotes", input: struct{ A []string }{A: []string{marker}}, target: &map[string]string{},
+			want: "a value does not decode",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := mapdecode.WithoutValues(tt.input, tt.target)
+			if err == nil {
+				t.Fatal("WithoutValues() error = nil, want an error")
+			}
+
+			for _, leak := range []string{marker, "1.5", "12345"} {
+				if strings.Contains(err.Error(), leak) {
+					t.Errorf("WithoutValues() error = %q, want no %q in it", err, leak)
+				}
+			}
+
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("WithoutValues() error = %q, want %q in it", err, tt.want)
+			}
+		})
+	}
+}
+
+// A struct that squashes its own type does not stop the search for a field.
+func TestWithoutValuesWithASelfSquash(t *testing.T) {
+	t.Parallel()
+
+	err := mapdecode.WithoutValues(map[string]any{"name": []any{"s3cr3t-marker"}}, new(selfSquash))
+	if err == nil || strings.Contains(err.Error(), "s3cr3t-marker") || !strings.Contains(err.Error(), "'name' expected type 'string'") {
+		t.Errorf("WithoutValues() error = %v, want the type error of name with no value", err)
+	}
+}
+
+// A target that mapstructure refuses gives the error of mapstructure.
+func TestWithoutValuesWithNoTarget(t *testing.T) {
+	t.Parallel()
+
+	input := map[string]any{"tokens": map[string]any{"key": 5}}
+
+	for name, target := range map[string]any{"nil": nil, "not a pointer": tokenHolder{}} {
+		err, want := mapdecode.WithoutValues(input, target), mapstructure.Decode(input, target)
+		if err == nil || want == nil || err.Error() != want.Error() {
+			t.Errorf("WithoutValues(target %s) error = %v, want the error of mapstructure.Decode: %v", name, err, want)
+		}
+	}
+}
+
+// No key of a map entry that does not decode is in the error of WithoutValues,
+// for a key of any text.
+func TestWithoutValuesMapKeyProperties(t *testing.T) {
+	t.Parallel()
+
+	rapid.Check(t, func(t *rapid.T) {
+		marker := "mark-" + strconv.Itoa(rapid.IntRange(10_000_000, 99_999_999).Draw(t, "number"))
+		around := rapid.StringOfN(rapid.RuneFrom([]rune("a1[].',: =")), 0, 8, -1)
+
+		entries := map[string]any{"good": "note"}
+		for range rapid.IntRange(1, 3).Draw(t, "entries") {
+			entries[around.Draw(t, "before")+marker+around.Draw(t, "after")] = 5
+		}
+
+		err := mapdecode.WithoutValues(map[string]any{"tokens": entries}, new(tokenHolder))
+		if err == nil {
+			t.Fatalf("WithoutValues(%v) error = nil, want an error", entries)
+		}
+
+		if strings.Contains(err.Error(), marker) {
+			t.Fatalf("WithoutValues(%v) error = %q, want no %q in it", entries, err, marker)
+		}
+
+		if !strings.Contains(err.Error(), "'tokens[...]': a map entry does not decode") {
+			t.Fatalf("WithoutValues(%v) error = %q, want the name 'tokens[...]' in it", entries, err)
 		}
 	})
 }
