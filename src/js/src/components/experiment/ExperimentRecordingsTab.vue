@@ -212,6 +212,7 @@
   import {
     clockText,
     isActiveRecording,
+    isKeyboardFile,
     isScreenFile,
     playbackName,
     playerHref,
@@ -221,6 +222,7 @@
     statusType,
     typeText,
   } from '@/recordings/recordings.js';
+  import ReplayModal from '@/recordings/ReplayModal.vue';
   import UploadModal from '@/recordings/UploadModal.vue';
   import { useRecordingUploads } from '@/recordings/useRecordingUploads.js';
   import { usePhenixStore } from '@/store.js';
@@ -311,6 +313,20 @@
         return roleAllowed('experiments/files', 'create', this.experiment)
           ? null
           : notPermittedReason('experiments/files', 'create');
+      },
+
+      // why no recording can be replayed, or null
+      replayReason() {
+        const { support } = this.list;
+        if (!roleAllowed('vms/playback', 'create')) {
+          return notPermittedReason('vms/playback', 'create');
+        }
+        if (!roleAllowed('experiments/files', 'get', this.experiment)) {
+          return notPermittedReason('experiments/files', 'get');
+        }
+        return support?.available === false
+          ? `Cannot replay a recording: ${support.reason}`
+          : null;
       },
 
       // the rows, each with a key of its own, so that a new first row does not
@@ -681,6 +697,14 @@
             rel: 'opener',
           },
         };
+        const replay = {
+          name: 'replay',
+          text: 'Replay…',
+          icon: 'forward',
+          type: 'is-light',
+          reason: this.replayReason,
+          run: () => this.openReplay(row),
+        };
         const download = {
           name: 'download',
           id: `download ${row.key}`,
@@ -699,9 +723,20 @@
         };
         return [
           ...(allowed('get') && isScreenFile(row.path) ? [play] : []),
+          ...(this.running && isKeyboardFile(row.path) ? [replay] : []),
           ...(allowed('get') ? [download] : []),
           ...(allowed('delete') && row.state === 'stopped' ? [remove] : []),
         ];
+      },
+
+      // opens the dialog that picks the VMs to replay the file of a row on
+      openReplay({ path }) {
+        this.$buefy.modal.open({
+          component: ReplayModal,
+          trapFocus: true,
+          hasModalCard: true,
+          props: { experiment: this.experiment, path },
+        });
       },
 
       // Saves the file of a row as the Files tab does: through a request up to

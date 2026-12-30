@@ -222,7 +222,11 @@ describe('the recordings', () => {
         'Download db-20260929-153012.fb',
         'Delete db-20260929-153012.fb',
       ],
-      ['Download login-setup.kb', 'Delete login-setup.kb'],
+      [
+        'Replay… login-setup.kb',
+        'Download login-setup.kb',
+        'Delete login-setup.kb',
+      ],
     ]);
   });
 
@@ -352,7 +356,7 @@ describe('a control that cannot be used', () => {
     expect(axios.get).not.toHaveBeenCalled();
     expect(sent()).toEqual([]);
     expect(dialogs()).toEqual([]);
-    expect(wrapper.find('.modal').exists()).toBe(false);
+    expect(document.querySelector('.modal')).toBe(null);
   }
 
   it.each([
@@ -374,6 +378,8 @@ describe('a control that cannot be used', () => {
       ['vms/playback', 'update', 'demo/historian'],
     ],
     ['Stop the replay on plc', ['vms/playback', 'delete', 'demo/plc']],
+    ['Replay… login-setup.kb', ['vms/playback', 'create']],
+    ['Replay… login-setup.kb', ['experiments/files', 'get', 'demo']],
   ])('%s names the permission %j', async (name, permission) => {
     const list = () => listOf({ playbacks: REPLAYS });
     expect(reasonOf(await mountTab(list()), name)).toBe(null);
@@ -424,10 +430,28 @@ describe('a control that cannot be used', () => {
       `Cannot resume: ${NO_PAUSE}`,
       { support: WITHOUT_PAUSE },
     ],
+    [
+      'Replay… login-setup.kb',
+      `Cannot replay a recording: ${OLD}`,
+      { support: { available: false, reason: OLD, pause: false } },
+    ],
   ])('%s says "%s"', async (name, reason, fields) => {
     const wrapper = await mountTab(listOf(fields));
     expect(reasonOf(wrapper, name)).toBe(reason);
     await clickForNothing(wrapper, name);
+  });
+
+  it.each([
+    ['vms/playback', 'create'],
+    ['experiments/files', 'get'],
+  ])('Replay… names %s %s before the old minimega', async (...first) => {
+    const files = ['experiments/files', 'get', 'demo'];
+    rbac.allowed = denyOnly(first, files);
+    const support = { available: false, reason: OLD, pause: false };
+    const wrapper = await mountTab(listOf({ support }));
+    expect(reasonOf(wrapper, 'Replay… login-setup.kb')).toBe(
+      `Your role does not permit this action (${first.join(' ')})`,
+    );
   });
 
   it('is none while the support is not known', async () => {
@@ -438,6 +462,7 @@ describe('a control that cannot be used', () => {
       'Resume all',
       'Stop all',
       'Pause web-20260929-153012.fb',
+      'Replay… login-setup.kb',
     ]) {
       expect(reasonOf(wrapper, name)).toBe(null);
     }
@@ -617,6 +642,35 @@ describe('the file of a recording', () => {
     expect(axios.delete.mock.calls).toEqual([[URL, { params }]]);
     expect(toasts()).toEqual([{ text: `Deleted ${NAME}`, type: 'is-success' }]);
     expect(list.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+// replayModal.test.js covers the dialog
+describe('Replay…', () => {
+  it('opens its dialog with the recording of the row and no VM', async () => {
+    const web = recording('web', 'keyboard', 'stopped');
+    const recordings = [web, BOARD.at(-1)];
+    axios.get.mockImplementation(async (url) => ({
+      data: {
+        'experiments/demo/recordings': { recordings, playbacks: [] },
+        'experiments/demo/vms': { vms: [vm({ name: 'web' })] },
+      }[url],
+    }));
+    await click(
+      await mountTab(listOf({ recordings })),
+      'Replay… login-setup.kb',
+    );
+    const dialog = document.querySelector('.modal');
+    expect(
+      textOf(document.getElementById(dialog.getAttribute('aria-labelledby'))),
+    ).toBe('Replay a keyboard recording');
+    // not the newest one, which the dialog selects by itself
+    expect(dialog.querySelector('select').value).toBe(
+      'recordings/login-setup.kb',
+    );
+    expect(
+      [...dialog.querySelectorAll('[type="checkbox"]')].map((b) => b.checked),
+    ).toEqual([false]);
   });
 });
 
