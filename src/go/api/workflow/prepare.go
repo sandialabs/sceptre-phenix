@@ -239,7 +239,8 @@ func prepareCreate(spec Spec, read types.IncludeReader, pending map[string]pendi
 }
 
 // prepareUpdate resolves the topology and scenario an update applies to exp,
-// and builds the VLAN aliases and schedules it sets.
+// disables the apps that the user disabled when they created exp, and builds
+// the VLAN aliases and schedules it sets.
 func prepareUpdate(
 	spec Spec, exp *types.Experiment, read types.IncludeReader, pending map[string]pendingConfig,
 ) (Prepared, error) {
@@ -262,6 +263,10 @@ func prepareUpdate(
 	if prep.Topology != nil {
 		prep.Aliases = vlanAliases(prep.Topology, spec.VLANMappings())
 		prep.Schedules = nodeSchedules(prep.Topology, spec.ScheduleMappings())
+	}
+
+	if prep.Scenario != nil {
+		types.DisableApps(prep.Scenario, experiment.UserDisabledApps(exp))
 	}
 
 	return prep, nil

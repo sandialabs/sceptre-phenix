@@ -260,6 +260,10 @@ phenix experiment create <experiment-name> -t /path/to/topology.yaml -s /path/to
 phenix experiment create <experiment-name> -t /path/to/topology.yaml -s /path/to/scenario.yaml -d </path/to/dir/> --disabled-apps "app1,app2"
 ```
 
+The disabled apps stay disabled when a [workflow](workflow.md#actions) or
+[Builder](builder/publishing.md) updates the experiment. To enable one again,
+set its `disabled` to `false` in the Experiment config.
+
 An experiment can't be named `all`, `minimega` or `__phenix__` (in any letter
 case), or `.` or `..`. From the Web-UI and the API, the base directory
 (`spec.baseDir`) must be a folder in `<base-dir.phenix>/experiments`. The

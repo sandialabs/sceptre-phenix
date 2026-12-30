@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	bapi "phenix/api/builder"
 	"phenix/store"
 	"phenix/types"
 	bdoc "phenix/types/builder"
+	v2 "phenix/types/version/v2"
 	"phenix/web/rbac"
 )
 
@@ -154,6 +156,66 @@ func TestUpdatedExperimentConfigPrunesHostPins(t *testing.T) {
 					test.schedules, test.after, existing.Spec["schedules"])
 			}
 		})
+	}
+}
+
+// TestUpdatedExperimentConfigMergesSourceScenarios gives an updated experiment
+// the current settings of each scenario that its apps come from, and refuses a
+// source scenario that does not serve the topology.
+func TestUpdatedExperimentConfigMergesSourceScenarios(t *testing.T) {
+	source := namedScenario(t, "monitoring", "lab,other")
+	source.Spec = map[string]any{"apps": []any{
+		map[string]any{"name": "packetbeat", "runPeriodically": "10m", "metadata": map[string]any{"interval": "10s"}},
+		map[string]any{"name": "exfil", "disabled": true},
+	}}
+	useTestStore(t, source, namedScenario(t, "elsewhere", "other"))
+
+	existing := pinsExperiment(t, nil, "plc-1")
+	existing.Spec["scenario"] = map[string]any{"apps": []any{
+		map[string]any{"name": "packetbeat", "fromScenario": "monitoring", "runPeriodically": "1h"},
+	}}
+
+	projection := &bdoc.Topology{
+		Spec: map[string]any{"nodes": pinsNodes([]string{"plc-1", "hmi"})}, VLANAliases: map[string]int{}, Warnings: nil,
+	}
+
+	spec, err := projection.SpecV1()
+	if err != nil {
+		t.Fatalf("SpecV1 returned error: %v", err)
+	}
+
+	scenario := namedScenario(t, "site", "lab")
+	scenario.Spec = map[string]any{"apps": []any{
+		map[string]any{"name": "packetbeat", "fromScenario": "monitoring"},
+		map[string]any{"name": "exfil", "fromScenario": "monitoring"},
+		map[string]any{"name": "tap"},
+	}}
+
+	updated, _, err := updatedExperimentConfig(&existing, spec, projection, "lab", "site", &scenario)
+	if err != nil {
+		t.Fatalf("updatedExperimentConfig(site) returned error: %v", err)
+	}
+
+	exp, err := types.DecodeExperimentFromConfig(*updated)
+	if err != nil {
+		t.Fatalf("DecodeExperimentFromConfig returned error: %v", err)
+	}
+
+	want := &v2.ScenarioSpec{AppsF: []*v2.ScenarioApp{
+		{
+			NameF: "packetbeat", FromScenarioF: "monitoring", RunPeriodicallyF: "10m",
+			MetadataF: map[string]any{"interval": "10s"},
+		},
+		{NameF: "exfil", FromScenarioF: "monitoring", DisabledF: true},
+		{NameF: "tap"},
+	}}
+	if diff := cmp.Diff(want, exp.Spec.Scenario(), cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("updatedExperimentConfig(site) scenario mismatch (-want +got):\n%s", diff)
+	}
+
+	scenario.Spec = map[string]any{"apps": []any{map[string]any{"name": "elsewhere-app", "fromScenario": "elsewhere"}}}
+	if _, _, err := updatedExperimentConfig(&existing, spec, projection, "lab", "site", &scenario); err == nil {
+		t.Error("updatedExperimentConfig() with a source scenario of another topology returned no error")
 	}
 }
 

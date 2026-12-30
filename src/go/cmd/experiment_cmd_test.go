@@ -767,10 +767,25 @@ func TestExpCmdCreate(t *testing.T) { //nolint:paralleltest // replaces the phen
 	scenario := "apiVersion: phenix.sandia.gov/v2\nkind: Scenario\nmetadata:\n  name: scn\n  annotations:\n" +
 		"    topology: file-topo\nspec:\n  apps:\n  - name: tap\n  - name: soh\n"
 
+	// site takes two apps from the stored scenario shared, which serves more than one topology
+	layered := "apiVersion: phenix.sandia.gov/v2\nkind: Scenario\nmetadata:\n  name: site\n  annotations:\n" +
+		"    topology: file-topo\nspec:\n  apps:\n  - name: caldera\n    fromScenario: shared\n" +
+		"  - name: packetbeat\n    fromScenario: shared\n  - name: tap\n"
+	shared := store.Config{
+		Version:  "phenix.sandia.gov/v2",
+		Kind:     "Scenario",
+		Metadata: store.ConfigMetadata{Name: "shared", Annotations: store.Annotations{"topology": "stored-topo, file-topo"}},
+		Spec: map[string]any{"apps": []any{
+			map[string]any{"name": "caldera", "metadata": map[string]any{"adversary": "discovery"}},
+			map[string]any{"name": "packetbeat", "runPeriodically": "10m"},
+		}},
+	}
+
 	var (
 		notConfig    = writeFile(t, "not: a config\n")
 		topologyFile = writeFile(t, topology("file-topo"))
 		scenarioFile = writeFile(t, scenario)
+		layeredFile  = writeFile(t, layered)
 		varTopology  = writeFile(t, topology("${SITE}-topo"))
 		envFile      = writeFile(t, "SITE=file\n")
 	)
@@ -797,6 +812,22 @@ func TestExpCmdCreate(t *testing.T) { //nolint:paralleltest // replaces the phen
 			name: "topology and scenario files",
 			args: []string{"-t", topologyFile, "-s", scenarioFile, "--disabled-apps", " soh "},
 			want: created{Topology: "file-topo", Scenario: "scn", Bridge: "phenix", Apps: map[string]bool{"tap": false, "soh": true}},
+		},
+		{
+			name: "scenario file with apps of a stored scenario",
+			args: []string{"-t", topologyFile, "-s", layeredFile, "--disabled-apps", "caldera, tap"},
+			want: created{
+				Topology: "file-topo", Scenario: "site", Bridge: "phenix",
+				Apps: map[string]bool{"caldera": true, "packetbeat": false, "tap": true},
+			},
+		},
+		{
+			name: "scenario file with apps of a stored scenario and a flag for each disabled app",
+			args: []string{"-t", topologyFile, "-s", layeredFile, "--disabled-apps", "caldera", "--disabled-apps", "packetbeat"},
+			want: created{
+				Topology: "file-topo", Scenario: "site", Bridge: "phenix",
+				Apps: map[string]bool{"caldera": true, "packetbeat": true, "tap": false},
+			},
 		},
 		{
 			name: "topology file with a variable from -e",
@@ -847,7 +878,7 @@ func TestExpCmdCreate(t *testing.T) { //nolint:paralleltest // replaces the phen
 				t.Fatalf("yaml.Unmarshal(topology) error = %v", err)
 			}
 
-			expCmdUseStore(t, stored)
+			expCmdUseStore(t, stored, shared)
 
 			args := tt.args
 			err := expCmdRun(append([]string{"create", "new"}, args...)...)

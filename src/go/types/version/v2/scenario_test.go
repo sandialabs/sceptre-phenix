@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-
-	ifaces "phenix/types/interfaces"
 )
 
 func TestScenarioSpecNilReceiver(t *testing.T) {
@@ -53,9 +51,8 @@ func TestScenarioAppAccessors(t *testing.T) {
 
 	app := &ScenarioApp{NameF: "app", FromScenarioF: "other"}
 
-	app.SetAssetDir("/assets")
+	app.ReplaceWith(&ScenarioApp{NameF: "app", FromScenarioF: "third", AssetDirF: "/assets", RunPeriodicallyF: "5m"})
 	app.SetMetadata(map[string]any{"k": "v"})
-	app.SetRunPeriodically("5m")
 	app.SetDisabled(true)
 
 	host := app.AddHost("h1")
@@ -84,12 +81,6 @@ func TestScenarioAppAccessors(t *testing.T) {
 	hosts := app.Hosts()
 	if len(hosts) != 2 || hosts[0].Hostname() != "h1" || hosts[0].Metadata()["role"] != "web" {
 		t.Errorf("Hosts() = %+v, want h1 with role web and h2", hosts)
-	}
-
-	app.SetHosts([]ifaces.ScenarioAppHost{hosts[1]})
-
-	if diff := cmp.Diff([]*ScenarioAppHost{{HostnameF: "h2"}}, app.HostsF); diff != "" {
-		t.Errorf("hosts after SetHosts (-want +got):\n%s", diff)
 	}
 }
 
