@@ -895,10 +895,11 @@ func TestRecordingEvents(t *testing.T) {
 }
 
 // recordingRows are the VM, the path and the state of each recording, and the VM of each replay, that the body of a
-// list route holds, with what phenix can do.
+// list route holds, with what phenix can do and the size limit.
 type recordingRows struct {
 	Recordings, Playbacks []string
 	Available, Pause      bool
+	MaxSizeMiB            int64
 }
 
 // decodeRecordingRows reads the answer of a list route, which must send [] and not null for an empty list.
@@ -909,7 +910,8 @@ func decodeRecordingRows(t *testing.T, resp *http.Response) recordingRows {
 		list struct {
 			vm.RecordingList
 
-			Support mm.RecordingSupport `json:"support"`
+			Support    mm.RecordingSupport `json:"support"`
+			MaxSizeMiB int64               `json:"maxSizeMiB"`
 		}
 		raw  = readBody(t, resp)
 		rows = recordingRows{Recordings: []string{}, Playbacks: []string{}}
@@ -932,6 +934,7 @@ func decodeRecordingRows(t *testing.T, resp *http.Response) recordingRows {
 	}
 
 	rows.Available, rows.Pause = list.Support.Available, list.Support.Pause
+	rows.MaxSizeMiB = list.MaxSizeMiB
 
 	return rows
 }
@@ -939,7 +942,7 @@ func decodeRecordingRows(t *testing.T, resp *http.Response) recordingRows {
 // The recordings of an experiment leave out the VMs whose recordings the role may not list, and keep a file that names
 // no VM. A stopped experiment lists its files, and phenix does not ask minimega for its recordings.
 //
-//nolint:paralleltest // replaces the store and minimega
+//nolint:paralleltest // replaces the store, minimega and the server options
 func TestGetExperimentRecordings(t *testing.T) {
 	const webFB, dbKB = "test-vm-20260929-153012.fb", "db-20260929-160000.kb"
 
@@ -971,19 +974,19 @@ func TestGetExperimentRecordings(t *testing.T) {
 					" recordings/demo.kb stopped", "db recordings/" + dbKB + " stopped",
 					"test-vm recordings/" + webFB + " recording",
 				},
-				Playbacks: []string{"db", "test-vm"}, Available: true, Pause: true,
+				Playbacks: []string{"db", "test-vm"}, Available: true, Pause: true, MaxSizeMiB: 512,
 			},
 		},
 		"one VM": {
 			role: one, files: listed, want: http.StatusOK,
 			rows: recordingRows{
 				Recordings: []string{" recordings/demo.kb stopped", "test-vm recordings/" + webFB + " recording"},
-				Playbacks:  []string{"test-vm"}, Available: true, Pause: true,
+				Playbacks:  []string{"test-vm"}, Available: true, Pause: true, MaxSizeMiB: 512,
 			},
 		},
 		"no VM": {
 			role: files, files: listed[:2], want: http.StatusOK,
-			rows: recordingRows{Recordings: []string{}, Playbacks: []string{}, Available: true, Pause: true},
+			rows: recordingRows{Recordings: []string{}, Playbacks: []string{}, Available: true, Pause: true, MaxSizeMiB: 512},
 		},
 		"a stopped experiment": {
 			role: every, stopped: true, files: listed, want: http.StatusOK,
@@ -991,7 +994,7 @@ func TestGetExperimentRecordings(t *testing.T) {
 				Recordings: []string{
 					" recordings/demo.kb stopped", "db recordings/" + dbKB + " stopped", "test-vm recordings/" + webFB + " stopped",
 				},
-				Playbacks: []string{}, Available: true, Pause: true,
+				Playbacks: []string{}, Available: true, Pause: true, MaxSizeMiB: 512,
 			},
 		},
 		"without experiments/files list": {
@@ -1012,6 +1015,7 @@ func TestGetExperimentRecordings(t *testing.T) {
 			}
 
 			useTestStore(t, testExperiment(t, started, vncNode("test-vm"), vncNode("db")))
+			useRecordingLimit(t, 512)
 
 			fake := recordingFake(rows...)
 			fake.Files, fake.Fail = tt.files, tt.fail
@@ -1046,7 +1050,7 @@ func TestGetExperimentRecordings(t *testing.T) {
 
 // The recordings of a VM are only what minimega lists for it, and nothing is asked for a stopped experiment.
 //
-//nolint:paralleltest // replaces the store and minimega
+//nolint:paralleltest // replaces the store, minimega and the server options
 func TestGetVMRecordings(t *testing.T) {
 	const (
 		other   = "/api/v1/experiments/other-experiment/vms/test-vm/recordings"
@@ -1067,18 +1071,20 @@ func TestGetVMRecordings(t *testing.T) {
 		"a running experiment": {
 			role: allowed, want: http.StatusOK,
 			rows: recordingRows{
-				Recordings: []string{"test-vm recordings/b.fb full"}, Playbacks: []string{"test-vm"}, Available: true, Pause: true,
+				Recordings: []string{"test-vm recordings/b.fb full"}, Playbacks: []string{"test-vm"},
+				Available: true, Pause: true, MaxSizeMiB: 512,
 			},
 		},
 		"minimega 3.4.0": {
 			role: allowed, version: mmtest.VersionWithCaptures, want: http.StatusOK,
 			rows: recordingRows{
-				Recordings: []string{"test-vm recordings/b.fb full"}, Playbacks: []string{"test-vm"}, Available: true,
+				Recordings: []string{"test-vm recordings/b.fb full"}, Playbacks: []string{"test-vm"},
+				Available: true, MaxSizeMiB: 512,
 			},
 		},
 		"a stopped experiment": {
 			role: allowed, stopped: true, want: http.StatusOK,
-			rows: recordingRows{Recordings: []string{}, Playbacks: []string{}, Available: true, Pause: true},
+			rows: recordingRows{Recordings: []string{}, Playbacks: []string{}, Available: true, Pause: true, MaxSizeMiB: 512},
 		},
 		"without list": {
 			role: combinedRole(
@@ -1102,6 +1108,7 @@ func TestGetVMRecordings(t *testing.T) {
 			}
 
 			useTestStore(t, testExperiment(t, started, vncNode("test-vm"), vncNode("db")))
+			useRecordingLimit(t, 512)
 
 			fake := recordingFake(
 				recordingRow("record fb", "FULL", "b.fb"), recordingRow("playback kb", "PAUSED", "a.kb"),
@@ -1131,6 +1138,35 @@ func TestGetVMRecordings(t *testing.T) {
 
 			if tt.stopped && len(received()) != 0 {
 				t.Errorf("GET %s of a stopped experiment sent %q, want nothing", path, mmtest.Bases(received()))
+			}
+		})
+	}
+}
+
+// Without a limit, each list route sends maxSizeMiB as 0 and does not leave it out.
+//
+//nolint:paralleltest // replaces the store, minimega and the server options
+func TestGetRecordingsWithoutLimit(t *testing.T) {
+	for name, path := range map[string]string{"an experiment": expRecordingsPath, "a VM": vmRecordingsPath} {
+		t.Run(name, func(t *testing.T) {
+			useTestStore(t, testExperiment(t, recordingStart, vncNode("test-vm")))
+			useRecordingLimit(t, 0)
+			useVNC(t, recordingFake())
+
+			resp := do(t, http.MethodGet, serveAs(t, "alice", adminRole()).URL+path, "")
+			raw := readBody(t, resp)
+
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("GET %s = %d, want %d: %s", path, resp.StatusCode, http.StatusOK, raw)
+			}
+
+			var body map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(raw), &body); err != nil {
+				t.Fatalf("recordings body %q does not decode: %v", raw, err)
+			}
+
+			if got, ok := body["maxSizeMiB"]; !ok || string(got) != "0" {
+				t.Errorf("GET %s maxSizeMiB = %q (sent: %t), want 0: %s", path, got, ok, raw)
 			}
 		})
 	}

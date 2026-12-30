@@ -17251,6 +17251,7 @@ components:
         - recordings
         - playbacks
         - support
+        - maxSizeMiB
       properties:
         recordings:
           title: Recordings
@@ -17269,6 +17270,14 @@ components:
           description: what phenix can do with the recordings
           allOf:
             - $ref: "#/components/schemas/RecordingSupport"
+        maxSizeMiB:
+          title: Max Size MiB
+          description: >-
+            the most MiB of an uploaded recording and of a screen recording
+            (ui.recordings.max-size), 0 for no limit
+          example: 10240
+          type: integer
+          format: int64
     RecordingPaths:
       title: Recording Paths
       description: The files of recordings.

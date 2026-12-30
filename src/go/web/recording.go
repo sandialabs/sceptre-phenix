@@ -238,6 +238,14 @@ type recordingListBody struct {
 	vm.RecordingList
 
 	Support mm.RecordingSupport `json:"support"`
+
+	// MaxSizeMiB is ui.recordings.max-size, and 0 when there is no limit.
+	MaxSizeMiB int64 `json:"maxSizeMiB"`
+}
+
+// newRecordingListBody is the answer for list, with what phenix can do and the size limit.
+func newRecordingListBody(list vm.RecordingList) recordingListBody {
+	return recordingListBody{RecordingList: list, Support: mm.RecordingSupportStatus(), MaxSizeMiB: o.recordingMaxSize}
 }
 
 // allowedRecordings is list without the recordings and the replays of the VMs of the experiment exp whose recordings
@@ -285,9 +293,7 @@ func GetExperimentRecordings(w http.ResponseWriter, r *http.Request) error {
 
 	freshness.SetObserved(w, observed)
 
-	return writeJSON(w, recordingListBody{
-		RecordingList: allowedRecordings(role, exp, list), Support: mm.RecordingSupportStatus(),
-	})
+	return writeJSON(w, newRecordingListBody(allowedRecordings(role, exp, list)))
 }
 
 // uploadReader reads a part of a recording upload, and marks an error of the body with errUploadBody.
@@ -452,7 +458,7 @@ func GetVMRecordings(w http.ResponseWriter, r *http.Request) error {
 		return weberror.New(http.StatusBadGateway, "could not list recordings: "+err.Error())
 	}
 
-	return writeJSON(w, recordingListBody{RecordingList: list, Support: mm.RecordingSupportStatus()})
+	return writeJSON(w, newRecordingListBody(list))
 }
 
 // StartVMRecording - POST /experiments/{exp}/vms/{name}/recordings.
