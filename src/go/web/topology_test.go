@@ -10,7 +10,6 @@ import (
 
 	"github.com/golang/mock/gomock"
 	"github.com/google/go-cmp/cmp"
-	"github.com/gorilla/mux"
 
 	"phenix/store"
 	v1 "phenix/types/version/v1"
@@ -76,7 +75,7 @@ func TestGetTopologyLaunchableVMNames(t *testing.T) {
 				{Resources: []string{"topologies"}, ResourceNames: []string{"lab"}, Verbs: []string{"get"}},
 			}}}
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/topologies/lab/launchable-vm-names", nil)
-			req = mux.SetURLVars(req, map[string]string{"topo": "lab"})
+			req = withPathValues(req, map[string]string{"topo": "lab"})
 			ctx := context.WithValue(req.Context(), middleware.ContextKeyRole, role)
 			ctx = context.WithValue(ctx, middleware.ContextKeyUser, "test-user")
 
@@ -149,7 +148,7 @@ func TestGetTopologyLaunchableVMNamesRefusals(t *testing.T) {
 			t.Cleanup(func() { store.DefaultStore = previous }) //nolint:reassign // monkey patching for test
 
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/topologies/"+tt.topo+"/launchable-vm-names", nil)
-			req = mux.SetURLVars(req, map[string]string{"topo": tt.topo})
+			req = withPathValues(req, map[string]string{"topo": tt.topo})
 			ctx := context.WithValue(req.Context(), middleware.ContextKeyRole, tt.role)
 			ctx = context.WithValue(ctx, middleware.ContextKeyUser, "test-user")
 
@@ -252,7 +251,7 @@ func TestGetTopologyNetworkSegments(t *testing.T) {
 				{Resources: []string{"topologies"}, ResourceNames: []string{"lab"}, Verbs: []string{"get"}},
 			}}}
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/topologies/lab/network-segments", nil)
-			req = mux.SetURLVars(req, map[string]string{"topo": "lab"})
+			req = withPathValues(req, map[string]string{"topo": "lab"})
 			ctx := context.WithValue(req.Context(), middleware.ContextKeyRole, role)
 			ctx = context.WithValue(ctx, middleware.ContextKeyUser, "test-user")
 
@@ -325,7 +324,7 @@ func TestGetTopologyNetworkSegmentsRefusals(t *testing.T) {
 			t.Cleanup(func() { store.DefaultStore = previous }) //nolint:reassign // monkey patching for test
 
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/topologies/"+tt.topo+"/network-segments", nil)
-			req = mux.SetURLVars(req, map[string]string{"topo": tt.topo})
+			req = withPathValues(req, map[string]string{"topo": tt.topo})
 			ctx := context.WithValue(req.Context(), middleware.ContextKeyRole, tt.role)
 			ctx = context.WithValue(ctx, middleware.ContextKeyUser, "test-user")
 

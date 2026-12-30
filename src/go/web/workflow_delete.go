@@ -11,8 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/gorilla/mux"
-
 	"phenix/api/experiment"
 	"phenix/api/workflow"
 	"phenix/store"
@@ -60,7 +58,7 @@ func DeleteWorkflow(w http.ResponseWriter, r *http.Request) error {
 	var (
 		ctx     = r.Context()
 		role    = middleware.RoleFromContext(ctx)
-		branch  = mux.Vars(r)["branch"]
+		branch  = r.PathValue("branch")
 		deleted = audit.Fields{Extra: []any{"phenix.workflow.branch", audit.Bounded(branch)}}
 	)
 
