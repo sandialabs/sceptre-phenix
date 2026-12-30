@@ -622,7 +622,8 @@ describe('useExperimentRecordings', () => {
     answerWith(list([row('web', 'screen', 'recording')]));
     const recordingList = await open();
     recordingList.setShown(true);
-    await flushPromises();
+    // past the devtools timer that Vue sets at its first mount
+    await pass(3000);
 
     const gets = deferredGets(axios.get);
     recordingList.reload();

@@ -68,6 +68,12 @@ const routes = [
         .getByText('WebShark is not installed on this phēnix server.')
         .or(page.getByLabel('Experiment', { exact: true })),
   },
+  // with no recording in its query
+  {
+    path: '/recording',
+    ready: (page) =>
+      page.getByRole('heading', { name: 'No recording to play' }),
+  },
   // '/disabled' bounces users whose role is not Disabled back to home
   { path: '/disabled', lands: '/experiments', ready: dataLoaded },
 ];

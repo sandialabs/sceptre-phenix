@@ -432,6 +432,22 @@ describe('the recording buttons', () => {
     await record.control.trigger('click');
     expect(wrapper.emitted('action')).toBeUndefined();
   });
+
+  // a button that Vue replaces loses the keyboard focus
+  it('keep their elements when Record gives way to Stop, and Pause to Resume', async () => {
+    const wrapper = await mountToolbar({ vmRow: vm() });
+    const element = (label) => actionButton(wrapper, label).element;
+    const record = element('Record');
+    const both = (fields) =>
+      wrapper.setProps({
+        vmRow: vm({ recording: recordingOf(['screen'], fields) }),
+      });
+    await both();
+    expect(element('Stop recording')).toBe(record);
+    const pause = element('Pause recording');
+    await both({ paused: true, anyPaused: true });
+    expect(element('Resume recording')).toBe(pause);
+  });
 });
 
 describe('the REC tag', () => {
@@ -742,6 +758,21 @@ describe('the Actions menu', () => {
 
   const tipOf = (row) =>
     textOf(row.findComponent({ name: 'BTooltip' }).vm.$refs.content);
+
+  // the page closes the menu before it opens a dialog, which the item that was
+  // picked has done already
+  it('stays closed when the page closes it after an item was picked', async () => {
+    const wrapper = await mountToolbar();
+    const dropdown = wrapper
+      .findComponent('.vnc-actions-menu')
+      .findComponent({ name: 'BDropdown' });
+    await wrapper.find('.vnc-actions-trigger').trigger('click');
+    await vi.waitFor(() => expect(dropdown.vm.isActive).toBe(true));
+    menuItem(wrapper, 'Replay a recording…').element.click();
+    wrapper.vm.closePanels();
+    await new Promise((done) => setTimeout(done, 10));
+    expect(dropdown.vm.isActive).toBe(false);
+  });
 
   it('has an icon and the Actions label, with no arrow', async () => {
     const wrapper = await mountToolbar();

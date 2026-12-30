@@ -21,6 +21,7 @@
   import { copyText } from '@/components/console/consoleTools.js';
   import { vmDetailsRoute } from '@/components/experiment/experimentTabs.js';
   import {
+    buttonKey,
     notPermittedReason,
     recordingActionNames,
     vmButtonStates,
@@ -533,7 +534,7 @@
       class="vnc-vm-actions"
       role="group"
       aria-label="VM actions">
-      <template v-for="action in actions" :key="action.name">
+      <template v-for="action in actions" :key="buttonKey(action.name)">
         <div v-if="action.panel" class="vnc-panel-wrap" @keydown.esc="escape">
           <b-tooltip
             :label="action.reason || action.description"

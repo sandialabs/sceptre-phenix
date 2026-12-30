@@ -32,6 +32,8 @@ const readOnly = [
   'performance.spec.js',
   'health.spec.js',
   'vlans.spec.js',
+  'recordings.spec.js',
+  'recording-player.spec.js',
 ];
 // Playwright matches a pattern with the full path, so each one is only for the file name.
 const authSpecs = /[\\/]auth-[^\\/]*\.spec\.js$/;

@@ -193,7 +193,7 @@
             <!-- not b-progress, which gives its label to a wrapper -->
             <div v-if="row.status === 'uploading'" class="upload-line">
               <progress
-                class="progress is-info is-small"
+                class="progress is-small"
                 max="100"
                 :value="row.percent"
                 :aria-label="`Upload of ${row.name}`"></progress>
@@ -337,9 +337,17 @@
     flex: none;
   }
 
+  /* Bulma's track is almost white, so an empty bar looks full. Firefox draws
+     the track with the background of the element itself. */
   .upload-line .progress {
     flex: 1 1 auto;
     margin: 0;
+    border: 1px solid #b1b1b1;
+    background-color: #333;
+  }
+
+  .upload-line .progress::-webkit-progress-bar {
+    background-color: #333;
   }
 
   /* the bar keeps its width while the number grows */

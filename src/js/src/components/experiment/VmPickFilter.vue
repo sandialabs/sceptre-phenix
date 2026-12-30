@@ -115,7 +115,7 @@
         return this.options.some((option) => !this.canPick(option));
       },
       triggerLabel() {
-        const label = `Filter VMs by ${this.kind}`;
+        const label = `Filter VMs by ${this.title.toLowerCase()}`;
         return this.picked.length
           ? `${label}, ${this.picked.length} checked`
           : label;

@@ -1,6 +1,6 @@
 // The VNC console page and the live tiles without minimega (T39, T40), with
 // the stand-in experiment and RFB servers of vnc-support.js.
-const { test, expect, expectNoAxeViolations } = require('./helpers');
+const { test, expect, expectNoAxeViolations, tabTo } = require('./helpers');
 const {
   EXP,
   WIDTH,
@@ -12,6 +12,11 @@ const {
   UPDATE_REQUEST,
   standInExperiment,
 } = require('./vnc-support');
+const {
+  fixture,
+  recording,
+  standInRecordings,
+} = require('./recordings-support');
 
 const consoleOf = (page, vm) =>
   page.getByRole('application', {
@@ -40,6 +45,17 @@ async function expectDrawn(canvas, vm) {
 
 const consoleUrl = (...vms) =>
   `/vnc?${vms.map((vm) => `vm=${EXP}/${vm}`).join('&')}`;
+
+// turns the pane headers of split view off, in the View panel
+async function hidePaneHeaders(page) {
+  await page
+    .getByRole('group', { name: 'Console controls' })
+    .getByRole('button', { name: 'View', exact: true })
+    .click();
+  await page.locator('label.b-checkbox', { hasText: 'Pane headers' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.vnc-pane-header')).toHaveCount(0);
+}
 
 test.describe('the VNC console page', () => {
   test(
@@ -163,6 +179,210 @@ test.describe('the VNC console page', () => {
   );
 });
 
+test.describe('recordings and replays on the VNC console page', () => {
+  const LOGIN = 'recordings/login-setup.kb';
+  const WEB = [
+    recording('web-20260929-153012.fb', 'recording'),
+    recording('web-20260929-153012.kb', 'recording'),
+  ];
+  const REPLAY = { vm: 'web', path: LOGIN, paused: false, host: 'compute-1' };
+
+  async function openConsole(page, vms, options = {}) {
+    const servers = await standInExperiment(page);
+    const state = await standInRecordings(page, servers, {
+      files: { [LOGIN]: fixture('3.6.0.kb') },
+      ...options,
+    });
+    await page.goto(consoleUrl(...vms));
+    for (const vm of vms) {
+      await expectDrawn(consoleOf(page, vm).locator('canvas'), vm);
+    }
+    return { servers, state };
+  }
+  const bar = (page) => page.getByRole('group', { name: 'Console controls' });
+  const barButton = (page, name) =>
+    bar(page)
+      .getByRole('group', { name: 'VM actions' })
+      .getByRole('button', { name, exact: true });
+
+  test(
+    'record, pause, and stop from the keyboard alone',
+    { tag: ['@vnc', '@cross-browser'] },
+    async ({ page }) => {
+      const { state } = await openConsole(page, ['web']);
+      const tag = page.locator('.vnc-rec-tag');
+      // presses the focused button, which then takes the name `next`
+      const press = async (name, next) => {
+        await expect(barButton(page, name)).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(barButton(page, next)).toBeFocused();
+      };
+      await consoleOf(page, 'web').locator('canvas').click();
+      await page.keyboard.press('Control+BracketRight');
+      await page.keyboard.press('Tab');
+      await tabTo(page, barButton(page, 'Record'));
+
+      await press('Record', 'Stop recording');
+      await expect(tag).toHaveText(/REC\s*\d\d:\d\d/);
+      await page.keyboard.press('Shift+Tab');
+      await press('Pause recording', 'Resume recording');
+      await expect(tag).toHaveText(/REC\s*paused/);
+      await press('Resume recording', 'Pause recording');
+      await expect(tag).toHaveText(/REC\s*\d\d:\d\d/);
+      await page.keyboard.press('Tab');
+      await press('Stop recording', 'Record');
+      await expect(tag).toHaveCount(0);
+      expect(state.changes).toEqual(
+        ['start', 'pause', 'resume', 'stop'].map(
+          (action) => `${action} screen+keyboard web`,
+        ),
+      );
+    },
+  );
+
+  test(
+    'the Actions menu records one type, and opens the replay dialog',
+    { tag: '@vnc' },
+    async ({ page }) => {
+      const { state } = await openConsole(page, ['web'], {
+        recordings: [recording('login-setup.kb')],
+      });
+      const menu = page.getByRole('menu', { name: 'VM actions' });
+      const item = async (name) => {
+        await page.locator('.vnc-actions-trigger').click();
+        await menu.getByRole('menuitem', { name, exact: true }).click();
+      };
+      await item('Record screen');
+      await expect(page.locator('.vnc-rec-tag')).toBeVisible();
+      await item('Stop screen recording');
+      await expect(page.locator('.vnc-rec-tag')).toHaveCount(0);
+
+      await item('Replay a recording…');
+      const dialog = page.locator('.replay-card');
+      await expect(menu).toBeHidden();
+      await dialog.getByRole('button', { name: 'Replay on 1 VM' }).click();
+      const tag = page.locator('.vnc-replay-tag');
+      await expect(tag).toHaveText(/REPLAY\s*01:(10|0\d) left/);
+      await tag.click();
+      const panel = page.getByRole('dialog', { name: 'Replay' });
+      await panel.getByRole('button', { name: 'Pause' }).click();
+      await expect(tag).toHaveText(/REPLAY\s*paused/);
+      await panel.getByRole('button', { name: 'Stop' }).click();
+      await expect(tag).toHaveCount(0);
+      expect(state.changes).toEqual([
+        'start screen web',
+        'stop screen web',
+        `start replay web ${LOGIN}`,
+        'pause replay web',
+        'stop replay web',
+      ]);
+    },
+  );
+
+  test(
+    'the tags have a gap after their icon, and the panel opens under its tag',
+    { tag: '@vnc' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await openConsole(page, ['web'], {
+        recordings: WEB,
+        playbacks: [{ ...REPLAY, remainingSeconds: 70 }],
+      });
+      for (const name of ['.vnc-rec-tag', '.vnc-replay-tag']) {
+        const gap = await page.locator(name).evaluate((el) => {
+          const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          while (text.nextNode() && !text.currentNode.data.trim());
+          const range = document.createRange();
+          range.selectNodeContents(text.currentNode);
+          const icon = el.querySelector('svg, i').getBoundingClientRect();
+          return range.getBoundingClientRect().left - icon.right;
+        });
+        expect(gap, `gap after the icon of ${name}`).toBeGreaterThanOrEqual(3);
+      }
+      const tag = page.locator('.vnc-replay-tag');
+      await tag.click();
+      const panel = page.locator('#vnc-panel-replay');
+      await expect(panel).toBeInViewport({ ratio: 1 });
+      const [above, below] = [
+        await tag.boundingBox(),
+        await panel.boundingBox(),
+      ];
+      expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
+      expect(below.x).toBeLessThan(above.x + above.width);
+      expect(below.x + below.width).toBeGreaterThan(above.x);
+    },
+  );
+
+  test(
+    'the REC tag shows over the screen while the toolbar is hidden, and takes no click',
+    { tag: '@vnc' },
+    async ({ page }) => {
+      const { servers } = await openConsole(page, ['web'], { recordings: WEB });
+      const overlay = paneOf(page, 1, 'web').locator('.vnc-rec-overlay');
+      const tags = page.locator('.vnc-rec-tag').filter({ visible: true });
+      const hide = page.getByRole('button', { name: 'Hide toolbar' });
+      const show = page.getByRole('button', { name: 'Show toolbar' });
+      await expect(tags).toHaveCount(1);
+      await expect(overlay).toHaveCount(0);
+      await hide.click();
+      await expect(overlay).toHaveText(/^\s*REC\s*$/);
+      await expect(tags).toHaveCount(1);
+
+      // a pane in the shape of the screen has no empty space under the tag
+      const { width, height } = page.viewportSize();
+      const area = await page.locator('.vnc-pane-screen').boundingBox();
+      await page.setViewportSize({
+        width: Math.ceil(800 + width - area.width),
+        height: Math.ceil(600 + height - area.height),
+      });
+      const canvas = consoleOf(page, 'web').locator('canvas');
+      await expect
+        .poll(async () => Math.round((await canvas.boundingBox()).width))
+        .toBe(800);
+      const [tag, screen] = [
+        await overlay.boundingBox(),
+        await canvas.boundingBox(),
+      ];
+      expect(tag.x).toBeGreaterThan(screen.x);
+      expect(tag.y).toBeGreaterThan(screen.y);
+      const [web] = servers.of('web');
+      expect(web.presses).toBe(0);
+      await page.mouse.click(tag.x + tag.width / 2, tag.y + tag.height / 2);
+      await expect.poll(() => web.presses).toBe(1);
+
+      await show.click();
+      await expect(overlay).toHaveCount(0);
+      // not a click: the tooltip under the mouse covers the button
+      await barButton(page, 'Pause recording').press('Enter');
+      await hide.click();
+      await expect(overlay).toHaveText(/^\s*REC paused\s*$/);
+      await expect(tags).toHaveCount(1);
+    },
+  );
+
+  test(
+    'each pane shows its REC tag over its screen while the pane headers are off',
+    { tag: '@vnc' },
+    async ({ page }) => {
+      await openConsole(page, ['web', 'db'], {
+        recordings: [
+          recording('web-20260929-153012.fb', 'recording'),
+          recording('db-20260929-153012.fb', 'paused'),
+        ],
+      });
+      const tags = page.locator('.vnc-rec-tag').filter({ visible: true });
+      const overlay = (n, vm) =>
+        paneOf(page, n, vm).locator('.vnc-pane-screen .vnc-rec-overlay');
+      await expect(tags).toHaveCount(2);
+      await expect(page.locator('.vnc-rec-overlay')).toHaveCount(0);
+      await hidePaneHeaders(page);
+      await expect(overlay(1, 'web')).toHaveText(/^\s*REC\s*$/);
+      await expect(overlay(2, 'db')).toHaveText(/^\s*REC paused\s*$/);
+      await expect(tags).toHaveCount(2);
+    },
+  );
+});
+
 test.describe('the live tiles of the VNC tab', () => {
   test(
     'show the running and paused VMs live and send no input to them',
@@ -269,6 +489,45 @@ test.describe('axe scans of the VNC console', () => {
       await page.goto(`/experiment/${EXP}?tab=vnc`);
       await expect(page.locator('.vnc-tile.is-live')).toHaveCount(3);
       await expectNoAxeViolations(page, 'vnc-tab');
+    },
+  );
+
+  test(
+    'the console page with recordings and a replay',
+    { tag: ['@axe', '@vnc'] },
+    async ({ page }) => {
+      const servers = await standInExperiment(page);
+      await standInRecordings(page, servers, {
+        recordings: [
+          recording('web-20260929-153012.fb', 'recording'),
+          recording('db-20260929-153012.fb', 'paused'),
+        ],
+        playbacks: [
+          {
+            vm: 'web',
+            path: 'recordings/login-setup.kb',
+            paused: false,
+            remainingSeconds: 70,
+            host: 'compute-1',
+          },
+        ],
+      });
+      await page.goto(consoleUrl('web'));
+      await expect(page.locator('.vnc-rec-tag')).toBeVisible();
+      await page.locator('.vnc-replay-tag').click();
+      await expect(page.locator('#vnc-panel-replay')).toBeVisible();
+      await expectNoAxeViolations(page, 'vnc-recording-replay');
+
+      await page.goto(consoleUrl('web', 'db'));
+      await expect(page.locator('.vnc-rec-tag')).toHaveText([
+        /^\s*REC\s*$/,
+        /REC\s*paused/,
+      ]);
+      await expectNoAxeViolations(page, 'vnc-recording-split');
+
+      await hidePaneHeaders(page);
+      await expect(page.locator('.vnc-rec-overlay')).toHaveCount(2);
+      await expectNoAxeViolations(page, 'vnc-recording-overlay');
     },
   );
 });

@@ -285,6 +285,18 @@ describe('files made by hand', () => {
     rawHeader(8192, 8191),
   ];
 
+  it('makes a screen of 8192 pixels on a side', () => {
+    const screen = new Screen();
+    for (const [width, height] of [
+      [8192, 1],
+      [1, 8192],
+    ]) {
+      screen.resize(width, height);
+      expect(screen).toMatchObject({ width, height });
+      expect(screen.pixels).toHaveLength(8192);
+    }
+  });
+
   it('takes an update that draws one full screen of the largest size', async () => {
     const file = zipped(chunk(0, update(...FULL)));
     const { updates } = await decode(file, new Sizes());

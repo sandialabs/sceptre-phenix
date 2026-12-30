@@ -163,6 +163,15 @@ async function visit(page, path) {
   }
 }
 
+// Presses Tab until the element has focus, as a keyboard user reaches it.
+async function tabTo(page, locator, presses = 60) {
+  for (let i = 0; i < presses; i++) {
+    await page.keyboard.press('Tab');
+    if (await locator.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error(`${presses} presses of Tab did not reach ${locator}`);
+}
+
 // Unsigned JWT good enough for proxy mode (the server intentionally parses
 // proxy-supplied tokens without verifying the signature).
 function unsignedJwt(username) {
@@ -300,4 +309,5 @@ module.exports = {
   animationsDone,
   motionOffenders,
   visit,
+  tabTo,
 };

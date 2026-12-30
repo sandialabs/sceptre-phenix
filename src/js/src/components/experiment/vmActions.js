@@ -573,6 +573,15 @@ const RECORDING_SWAPS = {
   pauseRecording: 'resumeRecording',
 };
 
+// The Vue key of an action's button. Two recording actions that swap share it,
+// so the button keeps the keyboard focus when one takes the other's place.
+export function buttonKey(name) {
+  const swapped = Object.keys(RECORDING_SWAPS).find(
+    (first) => RECORDING_SWAPS[first] === name,
+  );
+  return swapped ?? name;
+}
+
 // The action a row swaps with this one, so a pending action's spinner survives
 // the swap its job causes, as Shut down turning into Start.
 export function rowSwapOf(name) {
