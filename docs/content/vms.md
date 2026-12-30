@@ -11,7 +11,7 @@ How to use and interact with VMs, from either the command line or Web UI.
 ![VM table of the bennu experiment with the Labels list open and role=plc checked: the Labels button shows (1), and the table lists only ot-sim-1 and ot-sim-2.](images/vm_filter_labels.png){: width=800 .center}
 
 On the running experiment's `VMs` tab, the `Hosts`, `Labels` and `Paginate`
-controls sit to the left of the `Find a VM` search box.
+controls sit to the left of the `Find a VM` search box or above it.
 
 * `Hosts` lists every cluster host running one of the experiment's VMs. Check
   hosts to list only the VMs running on any of them.
@@ -25,7 +25,7 @@ with the search box: a VM must match all of them.
 ### VM Actions Column
 
 The running experiment's VM table has an `Actions` column of icon buttons
-that act on that row's VM without opening its details card. The buttons work as they do on the [VM details card](#vm-details-card).
+that act on that row's VM without opening its details card. The buttons work as they do on the [VM details card](#vm-details-card). The record buttons work as they do on the [console page](#record-and-replay-the-console).
 
 ![VM table with an external node that has no buttons, a shut-down historian whose Actions column shows Start with Restart grayed out and whose Uptime is a dash, and a tooltip explaining that a VM without snapshots enabled cannot be snapshotted.](images/vm_row_actions.png){: width=800 .center}
 
@@ -312,9 +312,12 @@ and these controls:
 * In single view, the information button at the right of the VM name opens
   the details card of the VM on the experiment page.
 * The VM action buttons: `Pause` or `Resume`, `Restart`, `Shut down`,
-  `Screenshot`, the packet capture button, `Port forwards` and `Mount disk`.
+  `Screenshot`, `Record`, the packet capture button, `Port forwards` and
+  `Mount disk`.
   `Screenshot` saves a PNG image of the VM screen in the experiment files
-  (see [Save a VM Screenshot](#save-a-vm-screenshot)). `Mount disk` opens
+  (see [Save a VM Screenshot](#save-a-vm-screenshot)). `Record` records the
+  console (see [Record and Replay the Console](#record-and-replay-the-console)).
+  `Mount disk` opens
   the same file browser as on the experiment page. It needs the `vm-mount`
   feature, a running VM and an active miniccc agent.
 * The packet capture button starts a capture on interface 0 when no capture
@@ -332,7 +335,9 @@ and these controls:
   `Clear` empties the text box.
 * `Actions`: a menu with `Snapshot`, `Memory snapshot` and `Backing image`,
   then `Capture interface…`, `Capture all interfaces` (or
-  `Stop all packet captures`) and `Link quality…`, then `Insert CD-ROM` (or
+  `Stop all packet captures`) and `Link quality…`, then `Record screen`,
+  `Record keyboard and mouse`, `Pause recording`, `Replay a recording…` and
+  `Recordings`, then `Insert CD-ROM` (or
   `Change CD-ROM`), then `Edit labels` and `Edit annotations`, then
   `Redeploy`, `Reset disk` and `Kill` in red. Most open the same dialogs as
   on the experiment page.
@@ -367,7 +372,7 @@ and these controls:
   again. Ctrl+] then T also hides or shows the bar (see
   [The Keyboard Chord](#the-keyboard-chord)). The browser keeps the choice.
 
-![The console top bar with the Actions menu open: Snapshot, Memory snapshot and Backing image, then Capture interface…, Capture all interfaces and Link quality…, then Insert CD-ROM, then Edit labels and Edit annotations, then Redeploy, Reset disk and Kill in red.](images/vnc_actions_menu.png){: width=500 .center}
+![The console top bar with the Actions menu open: Snapshot, Memory snapshot and Backing image, then Capture interface…, Capture all interfaces and Link quality…, then Record screen, Record keyboard and mouse, Pause recording, Replay a recording… and Recordings, then Insert CD-ROM, then Edit labels and Edit annotations, then Redeploy, Reset disk and Kill in red.](images/vnc_actions_menu.png){: width=500 .center}
 
 An action that the VM state does not allow is grayed out, and its tooltip
 gives the reason. An action that the role cannot do is also grayed out. Its
@@ -475,7 +480,7 @@ the VM. Click `Take control` to send keys and pointer events to the VM, and
 !!! note
 
     QEMU allows 32 shared clients for each VM. Every console, live tile,
-    details window, minimega recording and paste playback counts. Thus a
+    details window, recording, replay and paste playback counts. Thus a
     browser tab never opens two connections to one VM. While the details window
     or a console pane of a VM is open, the tile of that VM in the same tab
     disconnects and shows its last screen.
@@ -550,6 +555,85 @@ forwards. A forward from the command line has the owner `global-admin`.
 
 To save a PNG image of the screen of a running VM, see
 [Save a VM Screenshot](#save-a-vm-screenshot).
+
+## Record and Replay the Console
+
+A screen recording (`.fb`) holds the screen of a VM, and the web UI plays it.
+A keyboard recording (`.kb`) holds the key presses and the pointer events, and
+phēnix can replay them on one or more VMs. The recordings are
+[experiment files](experiments.md#experiment-files) in the `recordings` folder,
+named `<vm>-<YYYYMMDD-HHMMSS>` with the UTC time.
+
+Recording and replay need minimega 3.4.0 or later. Pausing a recording, and the
+size limit of a screen recording, need minimega 3.6.0 or later.
+
+### Web UI
+
+#### Record a VM
+
+Click `Record` in the top bar of the [console page](#the-console-page) to
+record the screen and the keyboard. `Pause recording` (or `Resume recording`)
+and `Stop recording` then take its place. Everyone with the console of the VM
+open sees the `REC` tag. To record only the screen, or only the keyboard and
+mouse, use the `Actions` menu.
+
+![The console top bar of web in the demo experiment while it is recorded: the red tag REC 02:13 beside the VM name, and the buttons that pause and stop the recording between the screenshot and packet capture buttons.](images/vnc_recording.png){: width=800 .center}
+
+The VMs table has the same buttons for each VM and for the
+[selected VMs](vm-multi-action.md), and a camera icon marks each VM that is
+recorded. A screen recording that reaches
+[`ui.recordings.max-size`](settings.md#settings-reference) (10 GiB by default)
+stops growing and has the status `Full`.
+
+#### The Recordings Tab
+
+The `Recordings` tab of an experiment lists its recordings, also when the
+experiment is stopped.
+
+![Recordings tab of bennu with two recordings of site-1-hmi that run, a paused one of ot-sim-1, two stopped ones of router, and the uploaded login-setup.kb with no VM, below the Upload, Record all VMs, Pause all, Resume all and Stop all buttons and a replay on web with 42 seconds left.](images/recordings_tab.png){: width=800 .center}
+
+`Upload` adds `.kb` and `.fb` files, each up to the same size limit. Select a VM
+in the dialog to name each file `<vm>-<upload time>`, or select none to keep the
+file names.
+
+`Play` opens a screen recording in the player. `Skip idle` skips the time in
+which nothing changes. `Keys` shows what was typed, when a keyboard recording
+started at the same time.
+
+![The player on a screen recording of site-1-hmi, paused at 00:33: the recorded HMI screen with three tanks, the Keys panel with a time beside each typed line, and the play, restart, position, speed, Skip idle and full screen controls.](images/recording_player.png){: width=800 .center}
+
+#### Replay a Recording
+
+Click `Replay…` on a keyboard recording, or `Replay a recording…` in the
+`Actions` menu of the console page, and check the VMs to replay it on.
+
+![The Replay a keyboard recording dialog with login-setup.kb, 28 seconds of input, the VMs kali and power-provider checked, the paused VM ot-sim-2 grayed out, and a note that each VM needs a US keyboard layout and the screen layout of the recording.](images/recording_replay_dialog.png){: width=500 .center}
+
+Each VM needs a US keyboard layout, the screen size of the recording, and its
+windows in the same places. Linux and Windows VMs work the same way. Click the
+`REPLAY` tag in the console to pause or stop the replay.
+
+!!! warning
+    A keyboard recording holds everything that was typed, passwords included.
+    phēnix does not check what a recording holds before it replays it, so a
+    role that can upload and replay recordings can make minimega read files on
+    the compute node of a VM. See
+    [Resource: `vms/playback`](user-administration.md#resource-vmsplayback).
+
+### Command Line
+
+```shell
+# Record the screen and the keyboard of a VM, then stop
+phenix vm record start my-exp my-vm
+phenix vm record stop my-exp my-vm
+
+# List the recordings, then replay one on two VMs
+phenix vm record list my-exp
+phenix vm replay start my-exp recordings/my-vm-20260929-153012.kb my-vm other-vm
+```
+
+See [phenix vm record](cli/vm.md#phenix-vm-record) and
+[phenix vm replay](cli/vm.md#phenix-vm-replay) for the other commands.
 
 ## Mount a VM
 
@@ -1157,4 +1241,5 @@ phenix vm set my-exp my-vm -L val1=true -L val2=roger
 ## See Also
 
 * [phenix vm](cli/vm.md): every VM command and flag.
+* [Experiment Files](experiments.md#experiment-files): the screenshots, captures and recordings of the VMs.
 * [Troubleshooting](troubleshooting.md): what to do when a VM does not start.

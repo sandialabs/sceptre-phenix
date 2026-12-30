@@ -156,6 +156,8 @@ phenix vm record upload exp1 login.kb
 phenix vm replay start exp1 recordings/web-20260929-153012.kb web db
 ```
 
+See [Record and Replay the Console](https://phenix.sceptre.dev/latest/vms/#record-and-replay-the-console) for the web UI.
+
 ### Inspect a Topology
 
 Show what phēnix derives from a stored topology, without starting an experiment:

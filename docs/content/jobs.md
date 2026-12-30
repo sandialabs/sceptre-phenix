@@ -17,7 +17,7 @@ they produced, and dismiss them.
 
 | Kind | Started by |
 |---|---|
-| `vms.action` | bulk actions in the VM table (see [VM Multi Action](vm-multi-action.md#api)) |
+| `vms.action` | bulk actions in the VM table and the `Recordings` tab, and replays (see [VM Multi Action](vm-multi-action.md#api)) |
 | `files.archive` | downloading several experiment files (see [Experiment Files](experiments.md#acting-on-several-files)) |
 | `disk.clone` | cloning a disk image (see [Disks](disks.md#cloning-in-the-background)) |
 | `experiments.start`, `experiments.stop`, `experiments.restart`, `experiments.trigger` | starting, stopping, restarting or triggering `all` experiments through the API |

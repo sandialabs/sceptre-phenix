@@ -34,7 +34,7 @@ Running experiments will have a green network icon to the right of the VM search
 box that, when clicked, will start netflow capture for the non-default bridge
 the experiment is configured to use for all VM network interfaces.
 
-![Running experiment toolbar with the VMs, Files, VNC, Netflow and Captures tabs, the Hosts, Labels and Paginate controls, a Find a VM box, and the stop, restart, netflow, capture and column picker buttons.](images/exp_netflow_button.png){: width=800 .center}
+![Running experiment toolbar with the VMs, Files, VNC, Netflow, Captures and Recordings tabs, the Hosts, Labels and Paginate controls, a Find a VM box, and the stop, restart, netflow, capture and column picker buttons.](images/exp_netflow_button.png){: width=800 .center}
 
 Once enabled, the icon will turn red (to signify it can be stopped), and the
 `Netflow` tab of the running experiment will be updated with a

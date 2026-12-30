@@ -526,6 +526,9 @@ development key in `ui.jwt-signing-key` names.
 | Exp. Scoped | yes |
 | Res. Scoped | yes |
 
+In the web UI, the replay dialog also needs `vms` `list`, and
+`Replay a recording…` in the console also needs `experiments/files` `list`.
+
 !!! warning
     phēnix does not check what a keyboard recording holds. A role with
     `experiments/files` `create` and `vms/playback` `create`, as the default
