@@ -24,6 +24,7 @@ import (
 	"phenix/api/livecapture"
 	"phenix/api/vm"
 	"phenix/util"
+	"phenix/util/common"
 	"phenix/util/mm"
 	"phenix/util/plog"
 	"phenix/util/printer"
@@ -78,7 +79,7 @@ func addVMHostFlag(cmd *cobra.Command) {
 	cmd.Flags().StringArray(
 		"host",
 		nil,
-		"Cluster host to filter VMs by, named exactly as minimega reports it; may be repeated",
+		"Cluster host to filter VMs by, named as phenix vm info shows it; may be repeated",
 	)
 	_ = cmd.RegisterFlagCompletionFunc("host", vmHostCompletion)
 }
@@ -358,6 +359,10 @@ func vmInfoFilterMatches(vmInfo mm.VM, filter vmInfoFilter) bool {
 	value := vmInfoColumnValue(vmInfo, filter.column)
 	if strings.EqualFold(value, filter.value) {
 		return true
+	}
+
+	if filter.column == vmInfoColumnHost {
+		return value != "" && strings.EqualFold(value, common.TrimHostnameSuffixes(filter.value))
 	}
 
 	if filter.column != vmInfoColumnDisk || value == "" {
@@ -655,9 +660,8 @@ func newVMInfoCmd() *cobra.Command {
     phenix vm info my-experiment --filter DISK=jammy
 
   Repeat --host to list only the VMs running on any of the named cluster
-  hosts, named exactly as minimega reports them. --host combines with the VM
-  name or --label, and with --filter: a VM must match each of them. For
-  example:
+  hosts, named as this command shows them. --host combines with the VM name
+  or --label, and with --filter: a VM must match each of them. For example:
 
     phenix vm info my-experiment --host compute1 --host compute2
     phenix vm info my-experiment --host compute1 --label role-web

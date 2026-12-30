@@ -89,9 +89,20 @@ async function shootCells(table, locators, name) {
 
 const firstTable = (page) => page.locator('.b-table').first();
 
+// The totals and the table, with compute1 open on its VMs: the running VMs of
+// the sample experiment, as GET /vms lists them.
 test('hosts_table', async ({ page }) => {
-  await open(page, '/hosts');
-  await shoot(firstTable(page), 'hosts_table');
+  const vms = fixtures['GET /experiments/bennu/vms'].vms.filter(
+    (vm) => vm.running,
+  );
+  await open(page, '/hosts', { 'GET /vms': { vms, total: vms.length } });
+  await page.getByRole('button', { name: 'VMs on compute1' }).click();
+  await expect(page.locator('.host-vm-table')).toBeVisible();
+  await shootRegion(
+    page,
+    [page.locator('.hosts-toolbar'), firstTable(page)],
+    'hosts_table',
+  );
 });
 
 // Shoots the refresh button with its tooltip, once the tooltip reads text.

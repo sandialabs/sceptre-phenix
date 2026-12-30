@@ -119,7 +119,13 @@ export const RESOURCES = {
   // vnc/vmListCache.js): shown at once from the copy kept for the user, and
   // read again each time the panel opens; logout clears them
   vncvms: { live: false },
-  vmtiles: { pollMs: MINUTE, staleAfterMs: 3 * MINUTE },
+  // every running VM, without screenshots; the Hosts page's VM lists reuse it
+  vmtiles: {
+    pollMs: MINUTE,
+    reuseMs: MINUTE,
+    staleAfterMs: 3 * MINUTE,
+    invalidatedBy: [isExperiment, isVmChange],
+  },
   // a running experiment's captures, which its Captures tab lists while it
   // shows; capture start and stop events reload them at once
   captures: { pollMs: 5 * SECOND },

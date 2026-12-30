@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"phenix/util/common"
 )
 
 var ErrHostNotFound = errors.New("host not found")
@@ -276,10 +278,12 @@ func VLANID(network string) (int, bool) {
 	return id, err == nil
 }
 
-// OnAnyHost reports whether the VM runs on one of hosts, named exactly as
-// minimega reports them; a VM with no host matches none.
+// OnAnyHost reports whether the VM runs on one of hosts, each named with or
+// without its hostname suffix; a VM with no host matches none.
 func (v VM) OnAnyHost(hosts []string) bool {
-	return v.Host != "" && slices.Contains(hosts, v.Host)
+	host := common.TrimHostnameSuffixes(v.Host)
+
+	return host != "" && slices.ContainsFunc(hosts, func(h string) bool { return common.TrimHostnameSuffixes(h) == host })
 }
 
 // Copy returns a deep copy of the VM. No slice or map field of the copy

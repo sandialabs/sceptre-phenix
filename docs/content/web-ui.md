@@ -116,6 +116,7 @@ Some pages ask the server for fresh data on their own:
 | What | How often |
 | :--- | :--- |
 | The Hosts page | every 30 seconds |
+| The VMs of an open row on the Hosts page | every 60 seconds |
 | The VM tiles | every 60 seconds, with screenshots of only the tiles on screen |
 | Screenshots of the VMs on a running experiment's page | every 15 seconds, running VMs only |
 | The State of Health overview, while a run is in progress | every 15 seconds |

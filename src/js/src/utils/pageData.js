@@ -97,6 +97,19 @@ export async function schedulableHostNames() {
     .sort();
 }
 
+// Every running VM, without screenshots, for the Hosts page's VM lists: the
+// VM tiles page's recent list (see the reuse window in freshness.js) or its
+// request in flight. fresh skips the recent list, as for a poll.
+export async function runningVms({ fresh = false } = {}) {
+  if (!fresh) return recentPage('vmtiles', pageFetchers.vmtiles);
+  const request = fetchIntoCache('vmtiles', pageFetchers.vmtiles);
+  try {
+    return await request.promise;
+  } finally {
+    request.release();
+  }
+}
+
 // Whether an experiment (as the experiment list or a websocket experiment
 // message carries it) has the SCORCH app configured.
 const hasScorch = (exp) => (exp?.apps ?? []).includes('scorch');

@@ -9,6 +9,7 @@ import (
 
 	"phenix/api/experiment"
 	"phenix/api/vm"
+	"phenix/util/common"
 	"phenix/util/mm"
 )
 
@@ -30,6 +31,11 @@ func webNode(drives ...map[string]any) map[string]any {
 }
 
 func TestGetAndList(t *testing.T) {
+	suffixes := common.HostnameSuffixes
+	common.HostnameSuffixes = "-minimega,-phenix" //nolint:reassign // the default setting
+
+	t.Cleanup(func() { common.HostnameSuffixes = suffixes }) //nolint:reassign // restore
+
 	var (
 		drive  = map[string]any{"image": "/images/web.qc2", "inject_partition": 2}
 		labels = map[string]string{"role": "web"}
@@ -58,7 +64,7 @@ func TestGetAndList(t *testing.T) {
 		// the reverse of the topology's order
 		reported = mm.VM{
 			Name:     "web",
-			Host:     "compute1",
+			Host:     "compute1-minimega",
 			State:    "RUNNING",
 			Running:  true,
 			Networks: []string{"EXP_2 (102)", "EXP_1 (101)"},
@@ -71,7 +77,7 @@ func TestGetAndList(t *testing.T) {
 	)
 
 	running := configured
-	running.Host, running.State, running.Running = reported.Host, reported.State, true
+	running.Host, running.State, running.Running = "compute1", reported.State, true
 	running.Networks, running.Taps, running.Tags = reported.Networks, reported.Taps, nil
 	running.CPUs, running.RAM, running.Disk, running.Uptime = 4, 1024, reported.Disk, 60
 	running.IPv4 = []string{"", "10.0.0.1"}

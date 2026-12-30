@@ -208,7 +208,7 @@ func nodeVM(exp types.Experiment, idx int, node ifaces.NodeSpec) (mm.VM, map[str
 // mergeRunning overlays minimega's details of a running VM on the VM its
 // topology configures; ifaceNameByVLAN names its interface on each VLAN.
 func mergeRunning(vm *mm.VM, details mm.VM, ifaceNameByVLAN map[string]string) {
-	vm.Host = details.Host
+	vm.Host = common.TrimHostnameSuffixes(details.Host) // as mm.GetClusterHosts and the schedules name it
 	vm.State = details.State
 	vm.Running = details.Running
 	vm.Networks = details.Networks
