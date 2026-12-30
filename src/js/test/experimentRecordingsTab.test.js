@@ -1,5 +1,6 @@
 // The Recordings tab of the experiment pages: the recordings and the replays
-// with their controls, the actions on all VMs, and the tab in both pages.
+// with their controls, the Upload button, the actions on all VMs, and the tab
+// in both pages.
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -351,9 +352,11 @@ describe('a control that cannot be used', () => {
     expect(axios.get).not.toHaveBeenCalled();
     expect(sent()).toEqual([]);
     expect(dialogs()).toEqual([]);
+    expect(wrapper.find('.modal').exists()).toBe(false);
   }
 
   it.each([
+    ['Upload', ['experiments/files', 'create', 'demo']],
     ['Record all VMs', ['vms', 'list']],
     ['Record all VMs', ['vms/recordings', 'create']],
     ['Pause all', ['vms/recordings', 'update']],
@@ -615,6 +618,25 @@ describe('the file of a recording', () => {
     expect(toasts()).toEqual([{ text: `Deleted ${NAME}`, type: 'is-success' }]);
     expect(list.reload).toHaveBeenCalledTimes(1);
   });
+});
+
+// recordingUpload.test.js covers the dialog
+describe('Upload', () => {
+  it.each([true, false])(
+    'opens its dialog when running is %s',
+    async (running) => {
+      answerJobs();
+      const wrapper = await mountTab(listOf(), { running });
+      const [first] = wrapper.findAll('.recordings-bar button');
+      expect(textOf(first)).toBe('Upload');
+      expect(wrapper.find('.modal').exists()).toBe(false);
+      await click(wrapper, 'Upload');
+      expect(wrapper.find('.modal').attributes('aria-label')).toBe(
+        'Upload a Recording',
+      );
+      expect(sent()).toEqual([]);
+    },
+  );
 });
 
 describe('the replays', () => {

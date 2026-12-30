@@ -13,35 +13,62 @@
       <p class="recordings-intro">
         Each recording is a file of the experiment, on the host of its VM.
       </p>
-      <div v-if="running" class="recordings-bulk">
+      <div class="recordings-buttons">
         <b-tooltip
-          v-for="action in bulkActions"
-          :key="action.name"
-          :label="action.reason ?? ''"
-          :active="!!action.reason"
+          :label="uploadReason ?? ''"
+          :active="!!uploadReason"
           type="is-dark"
           position="is-left"
           multilined>
           <b-button
-            :type="action.type"
-            :icon-left="action.icon"
-            :loading="bulk === action.name"
+            type="is-light"
+            icon-left="upload"
             :aria-describedby="
-              action.reason ? `recordings-${action.name}-reason` : undefined
+              uploadReason ? 'recordings-upload-reason' : undefined
             "
-            :aria-disabled="action.reason ? 'true' : undefined"
-            @click="runBulk(action)">
-            {{ action.text }}
+            :aria-disabled="uploadReason ? 'true' : undefined"
+            @click="uploadReason || (uploads.open = true)">
+            {{ uploads.uploading ? `Uploading ${uploads.percent}%` : 'Upload' }}
           </b-button>
           <span
-            v-if="action.reason"
-            :id="`recordings-${action.name}-reason`"
+            v-if="uploadReason"
+            id="recordings-upload-reason"
             class="is-sr-only">
-            {{ action.reason }}
+            {{ uploadReason }}
           </span>
         </b-tooltip>
+        <div v-if="running" class="recordings-bulk">
+          <b-tooltip
+            v-for="action in bulkActions"
+            :key="action.name"
+            :label="action.reason ?? ''"
+            :active="!!action.reason"
+            type="is-dark"
+            position="is-left"
+            multilined>
+            <b-button
+              :type="action.type"
+              :icon-left="action.icon"
+              :loading="bulk === action.name"
+              :aria-describedby="
+                action.reason ? `recordings-${action.name}-reason` : undefined
+              "
+              :aria-disabled="action.reason ? 'true' : undefined"
+              @click="runBulk(action)">
+              {{ action.text }}
+            </b-button>
+            <span
+              v-if="action.reason"
+              :id="`recordings-${action.name}-reason`"
+              class="is-sr-only">
+              {{ action.reason }}
+            </span>
+          </b-tooltip>
+        </div>
       </div>
     </div>
+
+    <UploadModal :uploads="uploads" :experiment="experiment" />
 
     <p v-if="list.error" class="help is-danger recordings-error" role="alert">
       Could not read the recordings: {{ list.error }}
@@ -175,6 +202,7 @@
 <script>
   import FileSaver from 'file-saver';
   import { groupBy } from 'lodash-es';
+  import { getCurrentInstance } from 'vue';
 
   import TimeWithAge from '@/components/TimeWithAge.vue';
   import * as experimentFilesApi from '@/api/experimentFiles.js';
@@ -193,6 +221,8 @@
     statusType,
     typeText,
   } from '@/recordings/recordings.js';
+  import UploadModal from '@/recordings/UploadModal.vue';
+  import { useRecordingUploads } from '@/recordings/useRecordingUploads.js';
   import { usePhenixStore } from '@/store.js';
   import { bytesText } from '@/utils/bytes.js';
   import { useErrorNotification } from '@/utils/errorNotif.js';
@@ -223,12 +253,13 @@
     support?.pause === false ? `Cannot ${what}: ${support.pauseReason}` : null;
 
   // The Recordings tab of the running and the stopped experiment page: the VNC
-  // recordings of the experiment with the actions on them, and, while it runs,
-  // the replays and the buttons that act on all VMs. The page owns the list
-  // (see useExperimentRecordings); this tab reads it again after each change.
+  // recordings of the experiment with the actions on them, the upload of more,
+  // and, while it runs, the replays and the buttons that act on all VMs. The
+  // page owns the list (see useExperimentRecordings); this tab reads it again
+  // after each change.
   export default {
     name: 'ExperimentRecordingsTab',
-    components: { TimeWithAge },
+    components: { TimeWithAge, UploadModal },
     props: {
       experiment: { type: String, required: true },
       // whether the experiment runs
@@ -243,6 +274,10 @@
             (p) => !p.paused && p.remainingSeconds != null,
           ),
         ),
+        uploads: useRecordingUploads(props.experiment, {
+          list: props.list,
+          buefy: getCurrentInstance().proxy.$buefy,
+        }),
         bytesText,
         playbackName,
         statusText,
@@ -270,6 +305,12 @@
       emptyText() {
         if (!this.list.loaded) return 'Loading recordings…';
         return 'This experiment has no recordings';
+      },
+
+      uploadReason() {
+        return roleAllowed('experiments/files', 'create', this.experiment)
+          ? null
+          : notPermittedReason('experiments/files', 'create');
       },
 
       // the rows, each with a key of its own, so that a new first row does not
@@ -721,6 +762,13 @@
 
   .recordings-intro {
     margin: 0 !important;
+  }
+
+  /* a wider gap parts Upload from the actions on all VMs */
+  .recordings-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.5rem;
   }
 
   .recordings-bulk {
