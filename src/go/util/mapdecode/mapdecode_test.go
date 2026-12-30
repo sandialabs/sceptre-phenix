@@ -374,6 +374,9 @@ type squashHolder struct {
 // hiddenBase is squashBase as a type that is not exported.
 type hiddenBase squashBase
 
+// selfPointer is a pointer type that points to itself.
+type selfPointer *selfPointer
+
 // selfSquash squashes its own type.
 type selfSquash struct {
 	*selfSquash `mapstructure:",squash"` //nolint:unused // only its type matters: mapdecode reads it through reflection
@@ -452,6 +455,32 @@ func TestWithoutValuesHidesKeysOfOtherTargets(t *testing.T) {
 				hiddenBase `mapstructure:",squash"`
 			}{},
 			want: "'items[1].name' expected type 'string', got unconvertible type '[]interface {}'",
+		},
+		{
+			name:  "list of a squashed struct with another option",
+			input: map[string]any{"items": []any{map[string]any{"name": "a"}, map[string]any{"name": []any{marker}}}},
+			target: &struct {
+				Base squashBase `mapstructure:",omitempty,squash"`
+			}{},
+			want: "'items[1].name' expected type 'string', got unconvertible type '[]interface {}'",
+		},
+		{
+			name: "name that a list and a squashed map have", input: map[string]any{"x": entry},
+			target: &struct {
+				X    []string `mapstructure:"x"`
+				Base struct {
+					X map[string]string `mapstructure:"x"`
+				} `mapstructure:",squash"`
+			}{},
+			want: "'x[...]': a map entry does not decode",
+		},
+		{
+			name: "squashed pointer type that points to itself", input: map[string]any{"name": []any{marker}},
+			target: &struct {
+				Loop selfPointer `mapstructure:",squash"`
+				Name string      `mapstructure:"name"`
+			}{},
+			want: "'name' expected type 'string', got unconvertible type '[]interface {}'",
 		},
 		{
 			name:  "list in a struct field",

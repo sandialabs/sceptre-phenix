@@ -46,8 +46,9 @@ func refuseEmptyNumber(from, to reflect.Value) (any, error) {
 // the key of the entry out, because a map can hold secrets as its keys. An
 // error that has its name in no known place becomes "a value does not decode"
 // when it has a bracket, which can hold a key, or when it is for a json.Number,
-// which it shows. The error for a negative number in an unsigned field still
-// has the number.
+// which it shows. One value stays: the error for a negative number in an
+// unsigned field has the number, unless the field is an entry of a map or the
+// number is a json.Number.
 func WithoutValues(input, output any) error {
 	err := mapstructure.Decode(input, output)
 	if err == nil {
@@ -73,13 +74,21 @@ func WithoutValues(input, output any) error {
 	return err
 }
 
+// maxPointers is the most pointers that the code follows from one value or
+// type. A pointer type can point to itself.
+const maxPointers = 16
+
 // targetType returns the type that a decode into output fills, which is the
 // type behind the pointers and the interfaces of output. It is nil when output
 // has no value.
 func targetType(output any) reflect.Type {
 	value := reflect.ValueOf(output)
 
-	for value.IsValid() && (value.Kind() == reflect.Pointer || value.Kind() == reflect.Interface) && !value.IsNil() {
+	for range maxPointers {
+		if !value.IsValid() || (value.Kind() != reflect.Pointer && value.Kind() != reflect.Interface) || value.IsNil() {
+			break
+		}
+
 		value = value.Elem()
 	}
 
@@ -88,6 +97,20 @@ func targetType(output any) reflect.Type {
 	}
 
 	return value.Type()
+}
+
+// behindPointers returns the type that typ points to, through each pointer.
+// It is nil for a nil type and for a pointer type that leads back to itself.
+func behindPointers(typ reflect.Type) reflect.Type {
+	for range maxPointers {
+		if typ == nil || typ.Kind() != reflect.Pointer {
+			return typ
+		}
+
+		typ = typ.Elem()
+	}
+
+	return nil
 }
 
 // clean returns text, one error of a decode into a value of the type target,
@@ -137,10 +160,7 @@ func mapKeyStart(name string, typ reflect.Type) int {
 	at := 0
 
 	for {
-		for typ != nil && typ.Kind() == reflect.Pointer {
-			typ = typ.Elem()
-		}
-
+		typ = behindPointers(typ)
 		if typ == nil {
 			return firstBracket(name, at)
 		}
@@ -168,7 +188,7 @@ func mapKeyStart(name string, typ reflect.Type) int {
 			rest := strings.TrimPrefix(name[at:], ".")
 
 			field, length := fieldAt(rest, typ)
-			if length == 0 {
+			if field == nil {
 				return firstBracket(name, at)
 			}
 
@@ -183,8 +203,10 @@ func mapKeyStart(name string, typ reflect.Type) int {
 }
 
 // fieldAt returns the type of the field of the struct typ whose name starts
-// name, and the length of that name. The length is 0 when no field does. seen
-// holds the types that the search is in, for a struct that squashes itself.
+// name, and the length of that name. The type is nil when no field has the
+// name, and when fields of different types have it, which a squashed struct
+// allows. seen holds the types that the search is in, for a struct that
+// squashes itself.
 func fieldAt(name string, typ reflect.Type, seen ...reflect.Type) (reflect.Type, int) {
 	if slices.Contains(seen, typ) {
 		return nil, 0
@@ -195,21 +217,25 @@ func fieldAt(name string, typ reflect.Type, seen ...reflect.Type) (reflect.Type,
 		length int
 	)
 
+	// keep takes a field that has the first n bytes of name as its name.
+	keep := func(field reflect.Type, n int) {
+		switch {
+		case n > length:
+			found, length = field, n
+		case n == length && n > 0 && field != found:
+			found = nil
+		}
+	}
+
 	for i := range typ.NumField() {
 		field := typ.Field(i)
 
 		tag, options, _ := strings.Cut(field.Tag.Get("mapstructure"), ",")
 
 		// mapstructure names the fields of a squashed struct as fields of typ.
-		if inner := field.Type; slices.Contains(strings.Split(options, ","), "squash") {
-			for inner.Kind() == reflect.Pointer {
-				inner = inner.Elem()
-			}
-
-			if inner.Kind() == reflect.Struct {
-				if in, n := fieldAt(name, inner, append(seen, typ)...); n > length {
-					found, length = in, n
-				}
+		if slices.Contains(strings.Split(options, ","), "squash") {
+			if inner := behindPointers(field.Type); inner != nil && inner.Kind() == reflect.Struct {
+				keep(fieldAt(name, inner, append(seen, typ)...))
 			}
 
 			continue
@@ -223,14 +249,9 @@ func fieldAt(name string, typ reflect.Type, seen ...reflect.Type) (reflect.Type,
 			tag = field.Name
 		}
 
-		rest, ok := strings.CutPrefix(name, tag)
-		if !ok || len(tag) <= length {
-			continue
-		}
-
 		// The name of a field ends at a dot, at a bracket, or at the closing quote.
-		if rest == "" || strings.ContainsAny(rest[:1], ".['") {
-			found, length = field.Type, len(tag)
+		if rest, ok := strings.CutPrefix(name, tag); ok && (rest == "" || strings.ContainsAny(rest[:1], ".['")) {
+			keep(field.Type, len(tag))
 		}
 	}
 
