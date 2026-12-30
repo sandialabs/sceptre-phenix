@@ -190,6 +190,8 @@ func settingValueCheck(env doctorEnv, key, value string) (doctorCheck, bool) {
 		return env.baseDirCheck("", value, true), true
 	case "base-dir.minimega", "base-dir.topologies", "base-dir.builder-templates":
 		return env.baseDirCheck("", value, false), true
+	case appsKey:
+		return env.appsDirCheck(value), true
 	case "store.endpoint":
 		return env.storeCheck(value), true
 	case "log.system.path":

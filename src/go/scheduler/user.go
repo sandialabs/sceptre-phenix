@@ -75,10 +75,12 @@ func UserInput(ctx context.Context, spec ifaces.ExperimentSpec) ([]byte, error) 
 func (us userScheduler) shellOut(ctx context.Context, spec ifaces.ExperimentSpec) ([]string, error) {
 	cmdName := "phenix-scheduler-" + us.options.Name
 
-	if !shell.CommandExists(cmdName) {
+	cmdPath, ok := shell.FindCommand(cmdName, common.UserProgramDir())
+	if !ok {
 		return nil, fmt.Errorf(
-			"external user scheduler %s does not exist in your path: %w",
+			"external user scheduler %s does not exist in %s or in your path: %w",
 			cmdName,
+			common.UserProgramDir(),
 			ErrUserSchedulerNotFound,
 		)
 	}
@@ -99,7 +101,7 @@ func (us userScheduler) shellOut(ctx context.Context, spec ifaces.ExperimentSpec
 	)
 
 	opts := []shell.Option{
-		shell.Command(cmdName),
+		shell.Command(cmdPath),
 		shell.Stdin(data),
 		shell.Env(
 			"PHENIX_LOG_LEVEL=DEBUG",

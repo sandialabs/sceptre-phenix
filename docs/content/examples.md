@@ -1,8 +1,8 @@
 # Example Applications
 
-The `sceptre-phenix` repository contains complete, runnable reference implementations for Go and Python applications.
+The `sceptre-phenix` repository contains a complete, runnable Go application, and the official Python apps, which are the reference for a Python application.
 
-These examples demonstrate best practices for:
+They demonstrate best practices for:
 
 * **Lifecycle Management**: Handling `configure`, `pre-start`, `post-launch`, `post-start`, etc.
 * **Configuration**: Parsing the experiment JSON from `STDIN`.
@@ -11,27 +11,34 @@ These examples demonstrate best practices for:
 
 ## Setup
 
-To run the examples, you first need to clone the main repository and install the development dependencies:
+To run them, you first need to clone the main repository and install the development dependencies:
 
 ```bash
 # 1. Clone the main repository and navigate into it
 git clone https://github.com/sandialabs/sceptre-phenix.git
 cd sceptre-phenix
 
-# 2. Install dependencies for Go and Python examples
+# 2. Install the development dependencies
 make install-dev
 ```
 
-## 🐍 Python Example
+## 🐍 Python App
 
-The Python example demonstrates how to use the `phenix_apps` library to build robust applications with structured logging and error handling.
+The [protonuke](apps/protonuke/README.md) app is a small official app. It demonstrates how to use the `AppBase` class of the `phenix_apps` library to build an app with structured logging and error handling.
 
 ### Usage
 
 ```bash
-# Run the app (simulating the 'running' stage)
-make -C examples run-python
+# Install the Python apps in a virtual environment
+python3.12 -m venv .venv
+. .venv/bin/activate
+make -C src/python install
+
+# List the lifecycle stages that the app accepts
+phenix-app-protonuke --help
 ```
+
+The [Tutorial](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/TUTORIAL.md) runs the app with an example experiment.
 
 ## 🐹 Go Example
 
@@ -53,7 +60,7 @@ topology by including a scenario in an experiment that includes an experiment
 app named `image-changer`.
 This example demonstrates best practices, including using the `phenix_apps` logger to produce structured JSON logs on `stderr`.
 
-Unlike the runnable Python example, this app does not use the `AppBase` class of the `phenix_apps` library. It reads the lifecycle stage and the experiment JSON itself, as [User Apps](apps.md#user-apps) describes, and it calls `configure_logging()` itself. phēnix sets `PHENIX_LOG_FILE=stderr` when it runs a user app (see [phēnix Apps Environment Variables](settings.md#phenix-apps-environment-variables)), and `configure_logging()` then writes the logs to `stderr` as JSON.
+Unlike the `protonuke` app, this app does not use the `AppBase` class of the `phenix_apps` library. It reads the lifecycle stage and the experiment JSON itself, as [User Apps](apps.md#user-apps) describes, and it calls `configure_logging()` itself. phēnix sets `PHENIX_LOG_FILE=stderr` when it runs a user app (see [phēnix Apps Environment Variables](settings.md#phenix-apps-environment-variables)), and `configure_logging()` then writes the logs to `stderr` as JSON.
 
 ```python
 import json
@@ -118,13 +125,13 @@ if __name__ == "__main__":
 
 ## Source Code
 
-You can find the full source code, including unit tests and the `Makefile`, in the `examples/` directory of the main repository.
+You can find the full source code of the Go example, including unit tests and the `Makefile`, in the `examples/` directory of the main repository. The Python apps are in `src/python/`.
 
 ## See Also
 
 * [Go example](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/go/main.go): the app (`main.go`), with its tests in [main_test.go](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/go/main_test.go).
-* [Python example](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/python/app.py): the app (`app.py`), with its tests in [test_app.py](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/python/test_app.py).
-* [Makefile](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/Makefile): the `run-go` and `run-python` targets.
-* [Tutorial](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/TUTORIAL.md): run, change and test the examples step by step.
+* [protonuke](apps/protonuke/README.md): the Python app, with its code in [app.py](https://github.com/sandialabs/sceptre-phenix/blob/main/src/python/phenix_apps/apps/protonuke/app.py) and its tests in [test_app.py](https://github.com/sandialabs/sceptre-phenix/blob/main/src/python/phenix_apps/apps/protonuke/tests/test_app.py).
+* [Makefile](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/Makefile): the `run-go` target.
+* [Tutorial](https://github.com/sandialabs/sceptre-phenix/blob/main/examples/TUTORIAL.md): run, change and test the apps step by step.
 * [Apps](apps.md#user-apps): how phēnix finds and calls a user app.
 * [phenix util app-json](cli/util.md#phenix-util-app-json): print the JSON that a user app reads.

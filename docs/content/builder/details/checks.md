@@ -87,7 +87,7 @@ router a free address.
 | `Host capacity` | Each device that isn't external, against the free CPUs and memory of the schedulable cluster hosts. Unset values count as 1 vCPU and 512 MB. |
 | `Networks` | The VLANs and the VLAN aliases, against the VLAN range of the experiment that you name and the VLANs of the running experiments. The bridges, against those of the schedulable hosts: the default bridge is `phenix` without an experiment. |
 | `Disk images` | Each drive image, by file name and kind, against the disk images of the server. A new image can take up to 10 seconds to show up. |
-| `Scenario apps` | Each app that the scenarios of the diagram run, against the default apps, the built-in apps and the user apps on the `PATH` of the server. Disabled apps don't count. |
+| `Scenario apps` | Each app that the scenarios of the diagram run, against the default apps, the built-in apps and the user apps in `<base-dir.apps>/bin` or on the `PATH` of the server. Disabled apps don't count. |
 
 Too few free CPUs and a missing bridge are only warnings: VMs can share
 CPUs, and minimega creates the bridge at the start of the experiment.

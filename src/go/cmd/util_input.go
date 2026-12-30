@@ -52,7 +52,10 @@ func newUtilSchedulerJSONCmd() *cobra.Command {
   The command uses the code of a user scheduler run. It reads the hosts
   from minimega within the time limit of a user scheduler, and it stores
   nothing. With -o json (the default), the output is the exact bytes that
-  the scheduler gets, with a newline at the end.`,
+  the scheduler gets, with a newline at the end.
+
+  phenix runs the program in <base-dir.apps>/bin first, then on PATH; to
+  test a program that is only in <base-dir.apps>/bin, give its full path.`,
 		Example: `
   phenix util scheduler-json my-exp
   phenix util scheduler-json my-exp | phenix-scheduler-custom`,
@@ -105,6 +108,9 @@ func newUtilScorchJSONCmd() *cobra.Command {
   from the web UI, the REST API or phenix experiment scorch, and it stores
   nothing. With -o json (the default), the output is the exact bytes that
   the component gets, with a newline at the end.
+
+  phenix runs the program in <base-dir.apps>/bin first, then on PATH; to
+  test a program that is only in <base-dir.apps>/bin, give its full path.
 
   --run, --loop and --stage select where the run starts the component. Loop
   0 is the run, loop 1 is the loop of the run, and so on. When you do not

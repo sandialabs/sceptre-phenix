@@ -42,8 +42,9 @@ finish within UserTimeout, or phenix stops it. In addition to the JSON blob,
 the custom user scheduler should exit with a value of 0. If the custom user scheduler is returning
 log(s) or any error messages, those should be written to STDERR (and in the
 case of an error, the exit value should be non-0). Custom user schedulers
-must 1) be in the user's PATH, 2) be executable, and 3) follow the naming
-convention `phenix-scheduler-<name>`.
+must 1) be in `<base-dir.apps>/bin` or in the user's PATH, 2) be executable,
+and 3) follow the naming convention `phenix-scheduler-<name>`. phenix looks
+in `<base-dir.apps>/bin` first.
 
 Example Custom User Scheduler
 

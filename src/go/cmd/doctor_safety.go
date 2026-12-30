@@ -91,17 +91,24 @@ func linuxFilesystemName(magic uint32) string {
 	return fmt.Sprintf("type %#x", magic)
 }
 
-// appRuntimesCheck warns about each user app and SCORCH component on PATH that this user cannot run: phenix finds
-// only executable files, and the kernel needs the interpreter that a #! line names, which env looks up on PATH.
+// appRuntimesCheck warns about each user app, SCORCH component and user scheduler in <base-dir.apps>/bin or on PATH
+// that this user cannot run: phenix finds only executable files, and the kernel needs the interpreter that a #! line
+// names, which env looks up on PATH.
 func appRuntimesCheck(in *doctorInput) doctorCheck {
 	path, _ := in.env.lookup("PATH")
+	bin := doctorAppsBin(in)
 
 	var (
 		names []string
 		first = make(map[string]string)
 	)
 
-	for _, dir := range filepath.SplitList(path) {
+	dirs := filepath.SplitList(path)
+	if filepath.IsAbs(bin) {
+		dirs = append([]string{bin}, dirs...)
+	}
+
+	for _, dir := range dirs {
 		entries, err := in.env.readDir(dir)
 		if err != nil {
 			continue
@@ -109,8 +116,7 @@ func appRuntimesCheck(in *doctorInput) doctorCheck {
 
 		for _, entry := range entries {
 			name := entry.Name()
-			if entry.IsDir() || first[name] != "" ||
-				!strings.HasPrefix(name, userAppPrefix) && !strings.HasPrefix(name, scorchComponentPrefix) {
+			if entry.IsDir() || first[name] != "" || !isUserProgram(name) {
 				continue
 			}
 
@@ -120,7 +126,8 @@ func appRuntimesCheck(in *doctorInput) doctorCheck {
 	}
 
 	if len(names) == 0 {
-		return passCheck(fmt.Sprintf("no %s* or %s* programs on PATH", userAppPrefix, scorchComponentPrefix))
+		return passCheck(fmt.Sprintf("no %s*, %s* or %s* programs in %s or on PATH",
+			userAppPrefix, scorchComponentPrefix, userSchedulerPrefix, bin))
 	}
 
 	slices.Sort(names)
@@ -128,11 +135,16 @@ func appRuntimesCheck(in *doctorInput) doctorCheck {
 	var problems []string
 
 	for _, name := range names {
-		resolved, err := in.env.lookPath(name)
-		if err != nil {
+		resolved, ok := in.env.findUserProgram(bin, name)
+		if !ok {
 			problems = append(problems, fmt.Sprintf("%s %s, so phenix does not find %s", first[name], notRunnablePhrase, name))
 
 			continue
+		}
+
+		if first[name] != resolved && filepath.Dir(first[name]) == bin {
+			problems = append(problems, fmt.Sprintf("%s %s, so phenix runs %s in its place", first[name],
+				notRunnablePhrase, resolved))
 		}
 
 		if problem := in.env.shebangProblem(resolved); problem != "" {

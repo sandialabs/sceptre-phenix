@@ -88,9 +88,9 @@ content and locks them, so clones can share them safely. Each devcontainer
 gets its own `node_modules` volume, because `npm ci` in one clone replaces the
 packages of all clones that share the volume.
 
-`src/go/bin`, `examples/.venv`, and `docs/.venv` also live in named volumes, one
-for each devcontainer. They hold tools and Python environments that `make`
-builds for one OS. On the bind mount, the host and the container run each
+`src/go/bin` and `docs/.venv` also live in named volumes, one for each
+devcontainer. They hold tools and a Python environment that `make` builds for
+one OS. On the bind mount, the host and the container run each
 other's binaries.
 
 `initializeCommand` makes the mount folders in the checkout before the container

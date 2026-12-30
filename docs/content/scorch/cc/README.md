@@ -1,0 +1,1 @@
+--8<-- "src/python/phenix_apps/apps/scorch/cc/README.md"

@@ -1,11 +1,9 @@
 # phēnix Example Applications
 
-[![Python Example Check](https://github.com/sandialabs/sceptre-phenix/actions/workflows/examples.yml/badge.svg)](https://github.com/sandialabs/sceptre-phenix/actions/workflows/examples.yml)
-
 > [!TIP]
-> **New to phēnix apps?** Check out the step-by-step [Tutorial](TUTORIAL.md) to learn how to run and modify these examples.
+> **New to phēnix apps?** Check out the step-by-step [Tutorial](TUTORIAL.md) to learn how to run and modify an app.
 
-This directory contains reference applications demonstrating how to build apps compatible with the phēnix platform.
+This directory contains a Go reference application demonstrating how to build apps compatible with the phēnix platform.
 
 ## 📖 Overview
 
@@ -59,27 +57,21 @@ graph LR
     * **Timestamps**: The app's `time` field is preserved as `proc_time`.
 5. **Ingestion**: The processed log entry is ingested into the centralized logging system (`plog`), making it available in the UI and system logs.
 
-## 🐍 Python Example
+## 🐍 Python Apps
 
-Located in `python/`, this example demonstrates how to use the `phenix_apps` library to build robust applications.
+The official apps in [`src/python`](../src/python) are the Python examples. To start, read the [`protonuke`](../src/python/phenix_apps/apps/protonuke) app. It is a small app with a [test](../src/python/phenix_apps/apps/protonuke/tests/test_app.py) that uses the `phenix_apps` library, and the [Tutorial](TUTORIAL.md#2-running-a-python-app) runs it.
+
+An app outside this repository can depend on the library with this requirement:
+
+```text
+phenix-apps @ git+https://github.com/sandialabs/sceptre-phenix.git#subdirectory=src/python
+```
 
 ### Key Features
 
 * **`AppBase` Class**: Handles argument parsing, JSON I/O, and stage dispatching automatically.
 * **Structured Logging**: Uses `phenix_apps.common.logger` to emit JSON logs compatible with the phēnix UI.
 * **Error Handling**: Automatically captures exceptions and formats tracebacks as structured log fields.
-
-### Usage for Developers
-
-To run the Python example locally:
-
-```bash
-# 1. Install dependencies
-make install-dev
-
-# 2. Run the app (simulating the 'running' stage)
-make -C examples run-python
-```
 
 ### Logging Best Practices
 
@@ -139,7 +131,7 @@ Printing raw stack traces to `STDERR` can break the JSON log parser in the Core.
 
 ## ⚙️ Configuration
 
-Both examples support configuration via environment variables:
+The Go example and the Python apps support configuration via environment variables:
 
 | Variable | Description | Default |
 | :--- | :--- | :--- |
@@ -147,11 +139,11 @@ Both examples support configuration via environment variables:
 
 ## ✅ Testing
 
-These examples are verified in CI to ensure they remain compatible with the core platform. We strongly recommend creating unit tests for your own applications to ensure reliability and adherence to the App Contract.
+The Go example and the Python apps are verified in CI to ensure they remain compatible with the core platform. We strongly recommend creating unit tests for your own applications to ensure reliability and adherence to the App Contract.
 
 ### Test Patterns
 
-* **Python**: Tests use `unittest.mock` to inject JSON into `sys.stdin` and capture `sys.stderr` logs. This allows testing app logic in-process.
+* **Python**: Tests use the `mock_app` fixture of the [pytest plugin](../src/python/phenix_apps/testing/README.md) to run one stage of an app. This allows testing app logic in-process.
 * **Go**: Tests use the "subprocess pattern" (re-executing the test binary) to verify end-to-end behavior, including argument parsing and exit codes.
 
 ### Running Unit Tests
@@ -165,12 +157,15 @@ go test -v ./examples/go/...
 **Python:**
 
 ```bash
-PYTHONPATH=examples/python pytest examples/python/test_app.py
+python3.12 -m venv .venv
+. .venv/bin/activate
+make -C src/python install-dev
+cd src/python && pytest phenix_apps/apps/protonuke
 ```
 
 ### Automated Checks
 
-You can run all builds and tests locally from the top-level Makefile:
+You can build, test, and run the Go example locally from the top-level Makefile:
 
 ```bash
 make examples

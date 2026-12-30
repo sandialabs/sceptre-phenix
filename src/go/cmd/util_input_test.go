@@ -21,6 +21,7 @@ import (
 	"phenix/api/scorch/scorchmd"
 	"phenix/app"
 	"phenix/store"
+	"phenix/util/common"
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
 	"phenix/util/testenv"
@@ -284,6 +285,56 @@ func utilInputScorchArgs(stderr string) []string {
 	}
 
 	return nil
+}
+
+// utilInputScorchProgram returns the program that the stderr of phenix util
+// scorch-json names.
+func utilInputScorchProgram(stderr string) string {
+	for line := range strings.SplitSeq(stderr, "\n") {
+		if program, ok := strings.CutPrefix(line, "Program: "); ok {
+			return program
+		}
+	}
+
+	return ""
+}
+
+// phenix util scorch-json names on stderr the program that a SCORCH run
+// runs: its path in <base-dir.apps>/bin, or its name when phenix does not
+// find it.
+func TestUtilCmdScorchJSONProgram(t *testing.T) { //nolint:paralleltest // sets common.AppsBase and PATH, replaces the phenix store
+	expCmdUseStore(t, utilInputScorchExperiment(t))
+
+	saved := common.AppsBase
+	common.AppsBase = t.TempDir() //nolint:reassign // configuration of the test
+
+	t.Cleanup(func() { common.AppsBase = saved }) //nolint:reassign // restore
+
+	t.Setenv("PATH", t.TempDir())
+
+	bin, name := common.UserProgramDir(), "phenix-scorch-component-fake"
+
+	program := func() string {
+		t.Helper()
+
+		_, stderr, err := utilCmdOutputs(context.Background(), "scorch-json", "exp", "probe")
+		if err != nil {
+			t.Fatalf("phenix util scorch-json exp probe error = %v", err)
+		}
+
+		return utilInputScorchProgram(stderr)
+	}
+
+	if got := program(); got != name {
+		t.Errorf("phenix util scorch-json exp probe with no program names %q, want %q", got, name)
+	}
+
+	mkdirMode(t, bin, 0o755)
+	writeProgram(t, bin, name, "#!/bin/sh\n", 0o755)
+
+	if got, want := program(), filepath.Join(bin, name); got != want {
+		t.Errorf("phenix util scorch-json exp probe names %q, want %q", got, want)
+	}
 }
 
 // phenix util scorch-json prints the bytes that the program of a SCORCH
