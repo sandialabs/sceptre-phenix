@@ -22,6 +22,7 @@ import * as experimentsApi from '@/api/experiments.js';
 import * as hostsApi from '@/api/hosts.js';
 import * as jobsApi from '@/api/jobs.js';
 import * as logsApi from '@/api/logs.js';
+import * as recordingsApi from '@/api/recordings.js';
 import * as rolesApi from '@/api/roles.js';
 import * as scorchApi from '@/api/scorch.js';
 import * as settingsApi from '@/api/settings.js';
@@ -41,6 +42,7 @@ const fetchConfig = { signal, meta: {} };
 
 const JSON_TYPE = { 'Content-Type': 'application/json' };
 const UPLOAD = { 'Content-Type': 'multipart/form-data' };
+const recordingFile = new File(['x'], 'my demo.kb');
 
 // [function, call], or [function, call, axios method, call arguments] for
 // a request with details that the OpenAPI check cannot see
@@ -446,6 +448,18 @@ const requests = [
   [
     'startVmActionsJob',
     () => vmsApi.startVmActionsJob('exp', 'restart', ['a', 'b']),
+    'post',
+    ['experiments/exp/vms/actions', { action: 'restart', vms: ['a', 'b'] }],
+  ],
+  [
+    'startVmActionsJob with parameters',
+    () =>
+      vmsApi.startVmActionsJob('exp', 'record', ['a'], { types: ['screen'] }),
+    'post',
+    [
+      'experiments/exp/vms/actions',
+      { action: 'record', vms: ['a'], types: ['screen'] },
+    ],
   ],
   ['getVm', () => vmsApi.getVm('exp', 'a')],
   ['updateVm', () => vmsApi.updateVm('exp', 'a', { cpus: 2 })],
@@ -556,6 +570,86 @@ const requests = [
   ['getVmQos', () => vmsApi.getVmQos('exp', 'a')],
   ['setVmQos', () => vmsApi.setVmQos('exp', 'a', 1, { loss: '5' })],
   ['clearVmQos', () => vmsApi.clearVmQos('exp', 'a', 1)],
+
+  // VNC recordings and replays
+  [
+    'listExperimentRecordings',
+    () => recordingsApi.listExperimentRecordings('e x'),
+    'get',
+    ['experiments/e%20x/recordings'],
+  ],
+  [
+    'listVmRecordings',
+    () => recordingsApi.listVmRecordings('e x', 'a/b'),
+    'get',
+    ['experiments/e%20x/vms/a%2Fb/recordings'],
+  ],
+  [
+    'startVmRecording',
+    () => recordingsApi.startVmRecording('exp', 'a', ['screen', 'keyboard']),
+    'post',
+    ['experiments/exp/vms/a/recordings', { types: ['screen', 'keyboard'] }],
+  ],
+  [
+    'setVmRecordingPaused for each type',
+    () => recordingsApi.setVmRecordingPaused('exp', 'a', true),
+    'patch',
+    ['experiments/exp/vms/a/recordings', { paused: true }, {}],
+  ],
+  [
+    'setVmRecordingPaused for one type',
+    () => recordingsApi.setVmRecordingPaused('exp', 'a', false, 'screen'),
+    'patch',
+    [
+      'experiments/exp/vms/a/recordings',
+      { paused: false },
+      { params: { type: 'screen' } },
+    ],
+  ],
+  [
+    'stopVmRecording for each type',
+    () => recordingsApi.stopVmRecording('exp', 'a'),
+    'delete',
+    ['experiments/exp/vms/a/recordings', {}],
+  ],
+  [
+    'stopVmRecording for one type',
+    () => recordingsApi.stopVmRecording('exp', 'a', 'keyboard'),
+    'delete',
+    ['experiments/exp/vms/a/recordings', { params: { type: 'keyboard' } }],
+  ],
+  [
+    'startVmReplay',
+    () => recordingsApi.startVmReplay('exp', 'a', 'recordings/web.kb'),
+    'post',
+    ['experiments/exp/vms/a/playback', { path: 'recordings/web.kb' }],
+  ],
+  [
+    'setVmReplayPaused',
+    () => recordingsApi.setVmReplayPaused('exp', 'a', true),
+    'patch',
+    ['experiments/exp/vms/a/playback', { paused: true }],
+  ],
+  [
+    'stopVmReplay',
+    () => recordingsApi.stopVmReplay('exp', 'a'),
+    'delete',
+    ['experiments/exp/vms/a/playback'],
+  ],
+  [
+    'uploadRecording',
+    () =>
+      recordingsApi.uploadRecording('e x', recordingFile, 'web.kb', {
+        onUploadProgress: onProgress,
+        signal,
+      }),
+    'post',
+    [
+      'experiments/e%20x/recordings',
+      expect.any(FormData),
+      { headers: UPLOAD, onUploadProgress: onProgress, signal },
+    ],
+  ],
 
   // SCORCH
   [
@@ -726,6 +820,15 @@ describe('the API modules', () => {
     ).resolves.toEqual({ deleted: [], failed: [] });
   });
 
+  it('uploads a recording as one file under its new name', async () => {
+    await recordingsApi.uploadRecording('exp', recordingFile, 'web.kb');
+    const [, [, body]] = onlyCall();
+    expect([...body.keys()]).toEqual(['files']);
+    const files = body.getAll('files');
+    expect(files.map((file) => file.name)).toEqual(['web.kb']);
+    await expect(files[0].text()).resolves.toBe('x');
+  });
+
   it('every exported function has a request case', () => {
     const tested = new Set(requests.map(([name]) => name.split(' ')[0]));
     const apiModules = import.meta.glob('../src/api/*.js', { eager: true });
@@ -803,6 +906,51 @@ const encodedPaths = [
     'getVncSession',
     (name) => vncApi.getVncSession(name, name),
     (name) => ['experiments', name, 'vms', name, 'vnc'],
+  ],
+  [
+    'listExperimentRecordings',
+    (name) => recordingsApi.listExperimentRecordings(name),
+    (name) => ['experiments', name, 'recordings'],
+  ],
+  [
+    'uploadRecording',
+    (name) => recordingsApi.uploadRecording(name, recordingFile, 'web.kb'),
+    (name) => ['experiments', name, 'recordings'],
+  ],
+  [
+    'listVmRecordings',
+    (name) => recordingsApi.listVmRecordings(name, name),
+    (name) => ['experiments', name, 'vms', name, 'recordings'],
+  ],
+  [
+    'startVmRecording',
+    (name) => recordingsApi.startVmRecording(name, name, ['screen']),
+    (name) => ['experiments', name, 'vms', name, 'recordings'],
+  ],
+  [
+    'setVmRecordingPaused',
+    (name) => recordingsApi.setVmRecordingPaused(name, name, true),
+    (name) => ['experiments', name, 'vms', name, 'recordings'],
+  ],
+  [
+    'stopVmRecording',
+    (name) => recordingsApi.stopVmRecording(name, name),
+    (name) => ['experiments', name, 'vms', name, 'recordings'],
+  ],
+  [
+    'startVmReplay',
+    (name) => recordingsApi.startVmReplay(name, name, 'recordings/web.kb'),
+    (name) => ['experiments', name, 'vms', name, 'playback'],
+  ],
+  [
+    'setVmReplayPaused',
+    (name) => recordingsApi.setVmReplayPaused(name, name, true),
+    (name) => ['experiments', name, 'vms', name, 'playback'],
+  ],
+  [
+    'stopVmReplay',
+    (name) => recordingsApi.stopVmReplay(name, name),
+    (name) => ['experiments', name, 'vms', name, 'playback'],
   ],
   [
     'getExperimentFile',

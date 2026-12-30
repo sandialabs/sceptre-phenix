@@ -31,11 +31,16 @@ export function resetVmSettings(exp, names) {
   });
 }
 
-// POST /experiments/{exp}/vms/actions: the server takes a power action on
-// the VMs in a background job (see utils/jobs.js), which this returns
-export function startVmActionsJob(exp, action, vms) {
+// POST /experiments/{exp}/vms/actions: the server takes an action on the VMs
+// in a background job (see utils/jobs.js), which this returns. params is
+// { types } for the recording actions and { path } for replay
+export function startVmActionsJob(exp, action, vms, params = {}) {
   return useJobStore().start(
-    axiosInstance.post(`experiments/${exp}/vms/actions`, { action, vms }),
+    axiosInstance.post(`experiments/${exp}/vms/actions`, {
+      action,
+      vms,
+      ...params,
+    }),
   );
 }
 

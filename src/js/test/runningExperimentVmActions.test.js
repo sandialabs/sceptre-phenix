@@ -162,6 +162,22 @@ const CONSOLE_ONLY = [
 // offers them for each interface in its network menu instead
 const PER_INTERFACE = ['captureInterface', 'linkQuality'];
 
+// only the Actions menu of the console page offers these
+const CONSOLE_MENU = [
+  'recordScreen',
+  'recordKeyboard',
+  'stopScreenRecording',
+  'stopKeyboardRecording',
+  'replay',
+  'recordings',
+];
+const RECORDINGS = [
+  'record',
+  'pauseRecording',
+  'resumeRecording',
+  'stopRecording',
+];
+
 // the page's handler for each other VM action, and whether it takes the VM
 // itself rather than its name
 const handlers = [
@@ -184,7 +200,14 @@ const handlers = [
 
 it('runs every VM action', () => {
   expect(
-    [...UNASKED, ...handlers, ...CONSOLE_ONLY, ...PER_INTERFACE]
+    [
+      ...UNASKED,
+      ...handlers,
+      ...CONSOLE_ONLY,
+      ...PER_INTERFACE,
+      ...CONSOLE_MENU,
+      ...RECORDINGS,
+    ]
       .map((entry) => [entry].flat()[0])
       .sort(),
   ).toEqual(Object.keys(VM_ACTIONS).sort());
