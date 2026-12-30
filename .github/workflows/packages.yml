@@ -32,6 +32,7 @@ on:
       - '.github/workflows/packages.yml'
       - 'Makefile'
       - 'docker/**'
+      - 'packaging/**'
       - 'scripts/**'
       - 'src/go/Makefile'
       - 'src/go/go.mod'
@@ -362,6 +363,16 @@ jobs:
           path: build/deb/*.deb
           overwrite: true
           retention-days: 3
+      # A manual run can rebuild a tag from before scripts/test-deb.sh. Only a pull
+      # request stops for a lintian finding: a newer Python package can add one, and
+      # must not keep the image of a branch or of a release from its users.
+      - name: Lint the Debian package
+        if: matrix.arch == 'amd64' && hashFiles('scripts/test-deb.sh') != ''
+        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        run: ./scripts/test-deb.sh lint build/deb/*.deb
+      - name: Install, run, and purge the Debian package
+        if: matrix.arch == 'amd64' && hashFiles('scripts/test-deb.sh') != ''
+        run: ./scripts/test-deb.sh install build/deb/*.deb
 
       # Report-only, as in security.yml: a finding never fails the build.
       - name: Scan container image

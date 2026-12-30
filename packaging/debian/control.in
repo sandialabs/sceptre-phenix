@@ -1,0 +1,18 @@
+Package: phenix
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Sandia National Laboratories <emulytics@sandia.gov>
+Installed-Size: @INSTALLED_SIZE@
+Depends: cpio, debootstrap, git, guestfish, iproute2, iputils-ping, kpartx, libc6 (>= 2.34), parted, psmisc, python3, python3-jinja2, python3-pip, python3-yaml, qemu-utils, tshark, wget, wireshark-common, xz-utils, zerofree
+Suggests: bash-completion, minimega
+Conflicts: filebeat, vmdb2
+Section: utils
+Priority: optional
+Homepage: https://phenix.sceptre.dev/
+Description: orchestration platform for cyber experiments on minimega
+ phenix defines, deploys, and manages cyber experiments. It builds the networks
+ and virtual machines of an experiment with minimega, and has a command line, a
+ REST API, and a web UI.
+ .
+ This package includes the phenix user apps and SCORCH components, the WebShark
+ packet viewer, and the versions of Filebeat, Glow, and vmdb2 that phenix uses.

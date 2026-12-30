@@ -1,0 +1,12 @@
+#!/bin/sh
+
+set -e
+
+# The Python packages in /opt/phenix/python include modules that are compiled for one Python version.
+# The programs run the python3 in /usr/bin, and another one can come first on PATH.
+if [ "$1" = configure ]; then
+    version=$(PATH=/usr/bin:$PATH python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+    if [ "$version" != "@PYTHON_VERSION@" ]; then
+        echo "phenix: warning: most of the Python apps, schedulers, and SCORCH components of this package need Python @PYTHON_VERSION@, but python3 is ${version}. They do not run on this host." >&2
+    fi
+fi

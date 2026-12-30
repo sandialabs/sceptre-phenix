@@ -1,0 +1,8 @@
+#!/bin/sh
+
+set -e
+
+# dpkg also removes /usr/local/bin when only the programs of this package were in it.
+if [ "$1" = remove ]; then
+    mkdir -p /usr/local/bin
+fi

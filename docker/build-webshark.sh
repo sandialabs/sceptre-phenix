@@ -22,7 +22,7 @@ sh "$SRC/scripts/vendor-offline-fonts.sh" "$OUT"
 find "$OUT" -name '*.map' -delete
 find "$OUT" -type f -size +16k \
   \( -name '*.wasm' -o -name '*.data' -o -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' \) \
-  -exec gzip -9 -f {} \;
+  -exec gzip -9 -n -f {} \;
 
 # WebShark is AGPL-3.0: ship its license and where its source is.
 cp "$SRC/LICENSE" "$OUT/LICENSE"

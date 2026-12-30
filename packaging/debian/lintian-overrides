@@ -1,0 +1,35 @@
+# phenix is add-on software that is not part of Debian, so it installs in /opt as the FHS describes.
+phenix: dir-or-file-in-opt [opt/*]
+# The programs stay where the container image and earlier packages have them: phenix runs /usr/local/bin/glow, and scripts of users name /usr/local/bin/phenix.
+phenix: dir-in-usr-local [usr/local/bin/]
+phenix: file-in-usr-local [usr/local/bin/*]
+phenix: file-in-unusual-dir [usr/local/bin/*]
+# Go builds these programs without cgo, so they are static.
+phenix: statically-linked-binary [opt/phenix/downloads/tunneler/*]
+phenix: statically-linked-binary [usr/local/bin/*]
+# phenix serves these programs to clients of other platforms.
+phenix: binary-from-other-architecture [opt/phenix/downloads/tunneler/*]
+phenix: executable-not-elf-or-script [opt/phenix/downloads/tunneler/*]
+# The apps repository builds this program with its symbols.
+phenix: unstripped-binary-or-object [usr/local/bin/phenix-app-mirror]
+# These files are as Elastic supplies them. filebeat.yml can hold credentials, so only root reads it.
+phenix: arch-dependent-file-in-usr-share [usr/share/filebeat/bin/*]
+# filebeat-god is a static C program with its symbols.
+phenix: statically-linked-binary [usr/share/filebeat/bin/filebeat-god]
+phenix: unstripped-binary-or-object [usr/share/filebeat/bin/filebeat-god]
+phenix: non-standard-file-perm 0600 != 0644 [etc/filebeat/filebeat.yml]
+# Elastic supplies no manual page for Filebeat.
+phenix: no-manual-page [usr/bin/filebeat]
+# These files are as the wheels of the Python packages supply them.
+phenix: embedded-library * [opt/phenix/python/*]
+phenix: unstripped-binary-or-object [opt/phenix/python/*]
+phenix: executable-not-elf-or-script [opt/phenix/python/*]
+phenix: script-not-executable [opt/phenix/python/*]
+phenix: unusual-interpreter * [opt/phenix/python/*]
+# This Mako template is a shell script only after phenix fills it in.
+phenix: shell-script-fails-syntax-check [opt/phenix/python/phenix_apps/apps/harden/templates/linux.sh.mako]
+# The sceptre app copies these fonts to Windows VMs.
+phenix: duplicate-font-file also in * [opt/phenix/python/phenix_apps/apps/sceptre/*]
+phenix: truetype-font-prohibits-installable-embedding * [opt/phenix/python/phenix_apps/apps/sceptre/*]
+# The tag is about hard links to files of other users. preinst gives root only directories, which have no hard links, and paths that the user who built an old package still owns.
+phenix: recursive-privilege-change * [preinst:*]

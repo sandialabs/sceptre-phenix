@@ -1,0 +1,49 @@
+#!/bin/sh
+
+set -e
+
+# Packages up to v2026.12.21 gave their files to the user who built the package,
+# and had no conffiles. A later package keeps each owner that an admin sets.
+packages=/usr/lib/python3/dist-packages
+
+# Gives root the NUL-separated paths of standard input that user $1 owns
+give_to_root() {
+    xargs -0 -r chown -f -h --from="$1" root:root || true
+}
+
+# Deletes byte code that the user who built an old package can change, or link to
+# another directory. Call it after the change of owner. A missing path is no error.
+delete_byte_code() {
+    find /opt/vmdb2 "$packages/phenix_apps" -name __pycache__ -prune -exec rm -rf {} + 2> /dev/null || true
+    rm -f "$packages"/__pycache__/minimega.*.pyc
+}
+
+# An upgrade keeps the owner of each directory and of each file in /etc. Three paths show who
+# built the package: an admin can replace phenix, and a downgrade keeps the directories of root.
+if [ "$1" = upgrade ] && [ -z "$(dpkg-query -W -f '${Conffiles}' phenix)" ]; then
+    for owner in $(stat -c %u /opt/vmdb2 /usr/share/filebeat /usr/local/bin/phenix 2> /dev/null | sort -u); do
+        if [ "$owner" != 0 ]; then
+            dpkg-query -L phenix | tr '\n' '\0' | give_to_root "$owner"
+            # dpkg does not list a Filebeat module that a user enabled.
+            find /etc/filebeat -print0 2> /dev/null | give_to_root "$owner"
+        fi
+    done
+    delete_byte_code
+fi
+
+# A removal of such a package keeps the directories in which Python wrote byte code,
+# and /etc/filebeat with an enabled module. It leaves no old version in $2.
+if [ "$1" = install ] && [ -z "$2" ]; then
+    for dir in /opt/vmdb2 "$packages/phenix_apps"; do
+        if [ -d "$dir" ]; then
+            find "$dir" -type d ! -user root -exec chown root:root {} +
+        fi
+    done
+    owner=$(stat -c %u /etc/filebeat 2> /dev/null || echo 0)
+    if [ "$owner" != 0 ]; then
+        find /etc/filebeat -print0 | give_to_root "$owner"
+    fi
+    delete_byte_code
+    # The new package does not have this directory, so a purge does not remove it.
+    find "$packages/phenix_apps" -type d -empty -delete 2> /dev/null || true
+fi

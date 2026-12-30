@@ -1,0 +1,8 @@
+#!/bin/sh
+
+set -e
+
+# Remove the byte code that Python wrote next to the modules of the package.
+if command -v py3clean > /dev/null; then
+    py3clean -p phenix
+fi

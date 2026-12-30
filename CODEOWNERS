@@ -25,11 +25,13 @@
 # Documentation, examples, and agent skills
 /docs/                        @GhostofGoes @cmulk @nblair2 @glattercj @activeshadow
 /examples/                    @glattercj @nblair2 @GhostofGoes
+/packaging/                   @glattercj @GhostofGoes
 /scripts/                     @glattercj
 /scripts/go-fuzz.sh           @GhostofGoes
 /scripts/ci-image-go-cache.sh @GhostofGoes
 /scripts/ci-rebase-only.sh    @GhostofGoes
 /scripts/go-test-split.sh     @GhostofGoes
+/scripts/test-deb.sh          @GhostofGoes
 /scripts/vuln-report.sh       @GhostofGoes
 /scripts/check-changelog.sh   @cmulk @nblair2 @GhostofGoes
 /scripts/check-agent-docs.py  @GhostofGoes
