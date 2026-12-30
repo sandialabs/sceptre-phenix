@@ -12,7 +12,9 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"pgregory.net/rapid"
 
+	"phenix/api/soh"
 	"phenix/app"
+	"phenix/store"
 )
 
 // triggerTestIsExperiment reports whether name is a stored experiment of the
@@ -302,5 +304,117 @@ func TestExpCmdTriggerCancelWithoutServer(t *testing.T) { //nolint:paralleltest 
 	err := expCmdRun("trigger", "stopped", "--cancel")
 	if !errors.Is(err, errServerUnreachable) || !strings.Contains(err.Error(), "phenix ui is not running") {
 		t.Errorf("experiment trigger stopped --cancel error = %v, want one that says phenix ui is not running", err)
+	}
+}
+
+// sohCmdExperiment is vmCmdExperiment with the soh app, which has run for every VM when initialized is set and runs
+// now when sohRunning is set.
+func sohCmdExperiment(t *testing.T, name string, running, initialized, sohRunning bool) store.Config {
+	t.Helper()
+
+	c := vmCmdExperiment(t, name, running)
+	c.Spec["scenario"] = map[string]any{"apps": []any{map[string]any{"name": "soh", "metadata": map[string]any{}}}}
+	c.Status["apps"] = map[string]any{"soh": map[string]any{"initialized": initialized}}
+	c.Status["appRunningStageStatus"] = map[string]any{"soh": sohRunning}
+
+	return c
+}
+
+// experiment trigger --vm runs the checks of the soh app of only some VMs of one running experiment, with the
+// validation of the REST trigger, and refuses everything else before it runs anything.
+func TestExpCmdTriggerVM(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	tests := []struct {
+		name    string
+		args    []string
+		wantErr error
+		wantMsg string
+	}{
+		{name: "with --cancel", args: []string{"exp", "--cancel", "--vm", "web"}, wantMsg: "--vm does not work with --cancel"},
+		{name: "every experiment", args: []string{"all", "running", "soh", "--vm", "web"}, wantMsg: "--vm works only with one experiment"},
+		{name: "another app", args: []string{"exp", "running", "scorch", "--vm", "web"}, wantMsg: "--vm works only with the soh app"},
+		{name: "no app", args: []string{"exp", "running", "--vm", "web"}, wantMsg: "--vm works only with the soh app"},
+		{
+			name:    "another stage",
+			args:    []string{"exp", "configure", "soh", "--vm", "web"},
+			wantMsg: "--vm works only with the running stage",
+		},
+		{
+			name: "a stopped experiment", args: []string{"stopped", "running", "soh", "--vm", "web"},
+			wantMsg: "the running stage needs a running experiment",
+		},
+		{name: "an unknown VM", args: []string{"exp", "running", "soh", "--vm", "web,nope"}, wantErr: soh.ErrUnknownVM},
+		{name: "a name with $", args: []string{"exp", "running", "soh", "--vm", "$web"}, wantErr: soh.ErrBadVMName},
+		{name: "no run of every VM yet", args: []string{"fresh", "running", "soh", "--vm", "web"}, wantErr: soh.ErrFirstRunPending},
+		{
+			name: "a run in progress", args: []string{"busy", "running", "soh", "--vm", "web"},
+			wantMsg: "a State of Health run is already in progress",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			expCmdUseStore(t,
+				sohCmdExperiment(t, "exp", true, true, false), sohCmdExperiment(t, "stopped", false, true, false),
+				sohCmdExperiment(t, "fresh", true, false, false), sohCmdExperiment(t, "busy", true, true, true),
+			)
+
+			_, err := expCmdOutput(append([]string{"trigger"}, tc.args...)...)
+
+			switch {
+			case err == nil:
+				t.Fatalf("experiment trigger %q error = nil, want an error", tc.args)
+			case tc.wantErr != nil && !errors.Is(err, tc.wantErr):
+				t.Errorf("experiment trigger %q error = %v, want %v", tc.args, err, tc.wantErr)
+			case tc.wantMsg != "" && err.Error() != tc.wantMsg:
+				t.Errorf("experiment trigger %q error = %q, want %q", tc.args, err, tc.wantMsg)
+			}
+		})
+	}
+}
+
+// scopedTriggerContext gives the soh app the VMs of --vm, sorted and each once, as its hosts metadata, and gives no
+// hosts without --vm.
+func TestScopedTriggerContext(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	expCmdUseStore(t, sohCmdExperiment(t, "exp", true, true, false))
+
+	req := triggerRequest{experiment: "exp", stage: app.ActionRunning, apps: []string{"soh"}}
+
+	tests := []struct {
+		name string
+		args []string
+		want map[string]any
+	}{
+		{name: "with --vm", args: []string{"--vm", "web,db", "--vm", "web"}, want: map[string]any{"hosts": []string{"db", "web"}}},
+		{name: "without --vm", want: map[string]any{}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd := newExperimentTriggerCmd()
+			if err := cmd.ParseFlags(tc.args); err != nil {
+				t.Fatalf("parsing flags %q: %v", tc.args, err)
+			}
+
+			ctx, err := scopedTriggerContext(t.Context(), cmd, req)
+			if err != nil {
+				t.Fatalf("scopedTriggerContext(%q) error = %v", tc.args, err)
+			}
+
+			if diff := cmp.Diff(tc.want, app.GetContextMetadata(ctx)); diff != "" {
+				t.Errorf("scopedTriggerContext(%q) metadata mismatch (-want +got):\n%s", tc.args, diff)
+			}
+		})
+	}
+}
+
+// checkScopedTrigger accepts the checks of VMs that the soh app checks in a running experiment whose checks have run
+// for every VM.
+func TestCheckScopedTrigger(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	expCmdUseStore(t, sohCmdExperiment(t, "exp", true, true, false))
+
+	req := triggerRequest{experiment: "exp", stage: app.ActionRunning, apps: []string{"soh"}}
+
+	if err := checkScopedTrigger(req, []string{"db", "web"}); err != nil {
+		t.Errorf("checkScopedTrigger(exp running soh, db and web) error = %v, want nil", err)
 	}
 }

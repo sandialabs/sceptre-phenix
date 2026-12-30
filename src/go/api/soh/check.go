@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"iter"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -35,39 +37,27 @@ type hostCheck[T any] struct {
 	record func(*HostState, State)
 }
 
-// runHostCheck probes each target of c on each host, from the settings and the
-// apps' SoH profiles, records the results, and reports whether a probe failed.
+// runHostCheck probes each target of c on each host in the scope of the run,
+// from the settings and the apps' SoH profiles, records the results, and
+// reports whether a probe failed.
 func runHostCheck[T any](ctx context.Context, s *SOH, ns string, c hostCheck[T]) bool {
 	var (
 		logger = sohLogger(ctx, ns)
 		wg     = new(mm.StateGroup)
-		label  = c.label
 	)
 
-	if label == nil {
-		label = func(t T) string { return fmt.Sprint(t) }
-	}
-
-	probe := func(host string, target T) {
-		if s.c2Unavailable(logger, wg, host, map[string]any{hostKey: host, c.kind: label(target)}) {
-			return
+	for _, host := range checkHosts(s, c) {
+		if !s.inScope(host) {
+			continue
 		}
 
-		logger.Debug("running check on host", hostKey, host, c.kind, label(target))
-		c.test(ctx, wg, ns, s.nodes[host], target)
-	}
-
-	for host, targets := range c.targets {
-		for _, target := range targets {
-			probe(host, target)
-		}
-	}
-
-	if c.profile != nil {
-		for host, profile := range s.appProfiles(logger) {
-			for _, target := range c.profile(profile) {
-				probe(host, target)
+		for _, target := range hostTargets(logger, s, c, host) {
+			if s.c2Unavailable(logger, wg, host, map[string]any{hostKey: host, c.kind: c.labelOf(target)}) {
+				continue
 			}
+
+			logger.Debug("running check on host", hostKey, host, c.kind, c.labelOf(target))
+			c.test(ctx, wg, ns, s.nodes[host], target)
 		}
 	}
 
@@ -90,11 +80,67 @@ func runHostCheck[T any](ctx context.Context, s *SOH, ns string, c hostCheck[T])
 	return wg.ErrCount > 0
 }
 
-// appProfiles gives the SoH profile of each host of each app that has one.
-func (s *SOH) appProfiles(logger *slog.Logger) iter.Seq2[string, sohProfile] {
+// labelOf names target t in the metadata of its result.
+func (c hostCheck[T]) labelOf(t T) string {
+	if c.label == nil {
+		return fmt.Sprint(t)
+	}
+
+	return c.label(t)
+}
+
+// checkHosts returns, sorted, the hosts that c has targets on: in the settings
+// or in an app's SoH profile.
+func checkHosts[T any](s *SOH, c hostCheck[T]) []string {
+	hosts := slices.Collect(maps.Keys(c.targets))
+
+	if c.profile != nil {
+		for _, app := range s.apps {
+			for _, host := range app.Hosts() {
+				if _, ok := host.Metadata()[s.md.AppProfileKey]; ok {
+					hosts = append(hosts, host.Hostname())
+				}
+			}
+		}
+	}
+
+	slices.Sort(hosts)
+
+	return slices.Compact(hosts)
+}
+
+// hostTargets returns the targets of c on host: those of the settings, then
+// those of each app's SoH profile of host, in app order.
+func hostTargets[T any](logger *slog.Logger, s *SOH, c hostCheck[T], host string) []T {
+	targets := slices.Clone(c.targets[host])
+
+	if c.profile == nil {
+		return targets
+	}
+
+	for _, profile := range s.appProfiles(logger, host) {
+		targets = append(targets, c.profile(profile)...)
+	}
+
+	return targets
+}
+
+// targetText is the text that describes the result of target t of c, as
+// checkTarget gives it.
+func targetText[T any](c hostCheck[T], t T) string {
+	return checkTarget(c.kind, map[string]any{c.kind: c.labelOf(t)})
+}
+
+// appProfiles gives the SoH profile of each host of each app that has one,
+// or only of the host named only when only is not "".
+func (s *SOH) appProfiles(logger *slog.Logger, only string) iter.Seq2[string, sohProfile] {
 	return func(yield func(string, sohProfile) bool) {
 		for _, app := range s.apps {
 			for _, host := range app.Hosts() {
+				if only != "" && host.Hostname() != only {
+					continue
+				}
+
 				raw, ok := host.Metadata()[s.md.AppProfileKey]
 				if !ok {
 					continue

@@ -408,7 +408,7 @@ func TestAppProfilesStops(t *testing.T) { //nolint:paralleltest // replaces pack
 
 	var hosts []string
 
-	for host := range s.appProfiles(sohLogger(t.Context(), "exp")) {
+	for host := range s.appProfiles(sohLogger(t.Context(), "exp"), "") {
 		hosts = append(hosts, host)
 
 		break

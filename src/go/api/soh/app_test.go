@@ -23,6 +23,7 @@ import (
 	ifaces "phenix/types/interfaces"
 	v1 "phenix/types/version/v1"
 	v2 "phenix/types/version/v2"
+	"phenix/util/freshness"
 	"phenix/util/mm"
 )
 
@@ -83,12 +84,15 @@ type sohMM struct {
 	waitErr   error // returned by WaitForC2Response when set
 	clearErr  error // returned by ClearC2Responses when set
 	scriptErr error // returned by ReadScriptFromFile when set
+	vms       mm.VMs
+	listErr   error // of the listing of vms when set
 
 	execs     []c2Call
 	waits     []c2Wait
 	responses []string // by command ID, from 1
 	cleared   []string // namespaces whose C2 responses were cleared
 	scripts   []string // "namespace file" of each script read
+	lists     int      // the listings of vms
 }
 
 func (m *sohMM) ExecC2Command(opts ...mm.C2Option) (string, error) {
@@ -161,6 +165,19 @@ func (m *sohMM) ReadScriptFromFile(ns, filename string) error {
 	m.scripts = append(m.scripts, ns+" "+filename)
 
 	return m.scriptErr
+}
+
+func (m *sohMM) GetVMInfoObserved(...mm.Option) (mm.VMs, freshness.Observation) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.lists++
+
+	if m.listErr != nil {
+		return nil, freshness.Observation{At: time.Now(), Err: m.listErr}
+	}
+
+	return m.vms, freshness.Observed(time.Now())
 }
 
 // Headnode names the head node in snapshot names.
@@ -518,8 +535,8 @@ func TestRunChecksRecordsFailures(t *testing.T) { //nolint:paralleltest // repla
 		t.Fatalf("decodeMetadata(exp) error = %v", err)
 	}
 
-	if err := s.runChecks(t.Context(), exp); err == nil {
-		t.Error("runChecks(exp with failing checks) error = nil, want an error")
+	if err := s.runChecks(t.Context(), exp); !errors.Is(err, app.ErrChecksFailed) {
+		t.Errorf("runChecks(exp with failing checks) error = %v, want %v", err, app.ErrChecksFailed)
 	}
 
 	// Failed checks that can pass later are retried until c2Timeout.

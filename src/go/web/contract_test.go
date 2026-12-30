@@ -472,6 +472,19 @@ func contractRoutes() []contractRoute {
 
 		// state of health
 		{method: "GET", path: "/api/v1/soh", need: []rbac.Role{testRole("experiments", "list"), testRole("vms", "list")}},
+		{
+			method: "GET", path: exp + "/soh/vms", want: ok,
+			need: []rbac.Role{testRole("experiments", "get", contractExp), testRole("vms", "list")},
+		},
+		{
+			method: "GET", path: exp + "/soh/vms/" + contractVM, want: ok,
+			need: []rbac.Role{testRole("experiments", "get", contractExp), testRole("vms", "list")},
+		},
+		// a run of the checks of some VMs is refused for every experiment, past RBAC
+		{
+			method: "POST", path: "/api/v1/experiments/all/trigger?apps=soh&hosts=" + contractVM,
+			need: one(trigger), want: []int{http.StatusBadRequest},
+		},
 
 		// the server's log files
 		{method: "GET", path: "/api/v1/logs/files", need: one(testRole("logs", "get")), want: ok},
@@ -1013,6 +1026,18 @@ const (
 	contractRolePolicies = `{"policies":[{"resources":["users"],"verbs":["get"]}]}`
 )
 
+// sohTriggerOf stores the running experiment exp of sohExperiment, initialized when initialized is set and with a run
+// of its soh app in progress when running is set, and returns the path of its trigger with query.
+func sohTriggerOf(initialized, running bool, query string) func(t *testing.T, _ contractFixture) string {
+	return func(t *testing.T, _ contractFixture) string {
+		t.Helper()
+
+		useTestStore(t, sohExperiment(t, "2024-01-01T00:00:00Z", map[string]any{"initialized": initialized}, running))
+
+		return "/api/v1/experiments/exp/trigger" + query
+	}
+}
+
 // jobAndCaptureErrorCases are TestContractErrors' job, capture and WebShark cases.
 func jobAndCaptureErrorCases() map[string]contractErrorCase {
 	const exp = contractExpPath
@@ -1221,6 +1246,44 @@ func fileAndVMErrorCases() map[string]contractErrorCase {
 	}
 }
 
+// sohTriggerErrorCases are TestContractErrors' cases of app triggers and of the State of Health of some VMs.
+func sohTriggerErrorCases() map[string]contractErrorCase {
+	const exp = contractExpPath
+
+	return map[string]contractErrorCase{
+		"trigger of every experiment without apps": {
+			method: "POST", path: "/api/v1/experiments/all/trigger", want: http.StatusBadRequest,
+		},
+		"trigger of the checks of some VMs of every experiment": {
+			method: "POST", path: "/api/v1/experiments/all/trigger?apps=soh&hosts=" + contractVM, want: http.StatusBadRequest,
+		},
+		"trigger of some VMs with another app": {
+			method: "POST", path: exp + "/trigger?apps=scorch&hosts=" + contractVM, want: http.StatusBadRequest,
+		},
+		"trigger of some VMs with another stage": {
+			method: "POST", path: exp + "/trigger?apps=soh&stage=configure&hosts=" + contractVM, want: http.StatusBadRequest,
+		},
+		"trigger of some VMs without the soh app": {
+			method: "POST", path: exp + "/trigger?apps=soh&hosts=" + contractVM, want: http.StatusBadRequest,
+		},
+		"trigger of an unknown VM": {
+			method: "POST", want: http.StatusBadRequest,
+			prepare: sohTriggerOf(false, false, "?apps=soh&hosts=nosuch"),
+		},
+		"trigger of some VMs before a run of every VM": {
+			method: "POST", want: http.StatusConflict, prepare: sohTriggerOf(false, false, "?apps=soh&hosts=web"),
+		},
+		"trigger of some VMs while a run is in progress": {
+			method: "POST", want: http.StatusConflict, prepare: sohTriggerOf(true, true, "?apps=soh&hosts=web"),
+		},
+		"SoH VMs of an unknown experiment": {method: "GET", path: "/api/v1/experiments/none/soh/vms", want: http.StatusNotFound},
+		"SoH VM of an unknown experiment": {
+			method: "GET", path: "/api/v1/experiments/none/soh/vms/" + contractVM, want: http.StatusNotFound,
+		},
+		"SoH of an unknown VM": {method: "GET", path: exp + "/soh/vms/none", want: http.StatusNotFound},
+	}
+}
+
 // configAndRouteErrorCases are TestContractErrors' config, SCORCH, user and routing cases.
 func configAndRouteErrorCases() map[string]contractErrorCase {
 	const (
@@ -1244,9 +1307,6 @@ func configAndRouteErrorCases() map[string]contractErrorCase {
 		},
 		"configs delete of an unknown kind": {
 			method: "POST", path: "/api/v1/configs/delete", body: `{"kind":"vm"}`, want: http.StatusBadRequest,
-		},
-		"trigger of every experiment without apps": {
-			method: "POST", path: "/api/v1/experiments/all/trigger", want: http.StatusBadRequest,
 		},
 		"minimega command without a command": {
 			method: "POST", path: "/api/v1/minimega/commands", body: `{}`, want: http.StatusBadRequest,
@@ -1564,7 +1624,7 @@ func TestContractErrors(t *testing.T) {
 	spec := loadOpenAPI(t)
 
 	for _, cases := range []map[string]contractErrorCase{
-		jobAndCaptureErrorCases(), experimentCaptureErrorCases(), fileAndVMErrorCases(), configAndRouteErrorCases(),
+		jobAndCaptureErrorCases(), experimentCaptureErrorCases(), fileAndVMErrorCases(), configAndRouteErrorCases(), sohTriggerErrorCases(),
 		vlanErrorCases(), strictQueryErrorCases(), workflowDeleteErrorCases(),
 	} {
 		for name, tc := range cases {

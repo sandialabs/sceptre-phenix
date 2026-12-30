@@ -467,6 +467,24 @@ func TestRunPublishesAppTriggers(t *testing.T) {
 			wantResource: bt.NewResource("apps/soh", "exp", "error"),
 			wantResult:   `{"error":"boom","stage":"cleanup"}`,
 		},
+		"the progress of a run": {
+			trigger: app.TriggerPublication{
+				Experiment: "exp", App: "soh", Stage: "running", State: "progress",
+				Progress: &app.RunProgress{Operation: "soh", Percent: 0.42, Phase: "files", Done: 3, Total: 12},
+			},
+			wantPolicy:   bt.NewRequestPolicy("experiments/trigger", "create", "exp"),
+			wantResource: bt.NewResource("apps/soh", "exp", "progress"),
+			wantResult:   `{"done":3,"operation":"soh","percent":0.42,"phase":"files","stage":"running","step":"","total":12}`,
+		},
+		"the start of a run of some VMs": {
+			trigger: app.TriggerPublication{
+				Experiment: "exp", App: "soh", Stage: "running", State: "start",
+				Progress: &app.RunProgress{Operation: "soh", Hosts: []string{"web"}},
+			},
+			wantPolicy:   bt.NewRequestPolicy("experiments/trigger", "create", "exp"),
+			wantResource: bt.NewResource("apps/soh", "exp", "start"),
+			wantResult:   `{"done":0,"hosts":["web"],"operation":"soh","percent":0,"phase":"","stage":"running","step":"","total":0}`,
+		},
 	}
 
 	for name, tc := range tests {

@@ -9,7 +9,26 @@ type (
 	metadata   struct{}
 	triggerUI  struct{}
 	triggerCLI struct{}
+	progress   struct{}
 )
+
+// ProgressFunc receives the progress reports of an app run.
+type ProgressFunc func(RunProgress)
+
+// SetContextProgress returns a child of ctx whose progress reports go to fn.
+func SetContextProgress(ctx context.Context, fn ProgressFunc) context.Context {
+	return context.WithValue(ctx, progress{}, fn)
+}
+
+// ContextProgress returns the progress hook of ctx. It never returns nil:
+// without a hook, it returns a function that does nothing.
+func ContextProgress(ctx context.Context) ProgressFunc {
+	if fn, ok := ctx.Value(progress{}).(ProgressFunc); ok && fn != nil {
+		return fn
+	}
+
+	return func(RunProgress) {}
+}
 
 // AddContextMetadata returns a child of ctx with key set to val in a copy of
 // the metadata of ctx. The metadata of ctx does not change.

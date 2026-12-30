@@ -506,6 +506,8 @@ func newRouter(assets http.FileSystem, builderOpts ...builderOption) (*mux.Route
 		Methods("DELETE", "OPTIONS")
 	scorch.RegisterRoutes(api)
 	api.Handle("/experiments/{name}/soh", weberror.ErrorHandler(GetExperimentSoH)).Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{name}/soh/vms", weberror.ErrorHandler(GetExperimentSoHVMs)).Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{name}/soh/vms/{vm}", weberror.ErrorHandler(GetExperimentSoHVM)).Methods("GET", "OPTIONS")
 	api.Handle("/soh", weberror.ErrorHandler(GetSoHSummary)).Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms", weberror.ErrorHandler(GetVMs)).Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms", weberror.ErrorHandler(UpdateVMs)).Methods("PATCH", "OPTIONS")

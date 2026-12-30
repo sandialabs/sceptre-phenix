@@ -175,6 +175,105 @@ func printSoHNetwork(w io.Writer, summary soh.Summary, network *soh.Network) {
 	checks.Render()
 }
 
+// sohVMKind is one kind of check of a VM: its results and the targets
+// configured for it, nil for a kind that configures no target list.
+type sohVMKind struct {
+	kind       string
+	results    []soh.State
+	configured []string
+}
+
+// sohVMKinds are the kinds of check of detail, in the order of the summary.
+func sohVMKinds(detail *soh.VMDetail) []sohVMKind {
+	var (
+		results soh.HostState
+		c       = detail.Configured
+		tests   = make([]string, 0, len(c.CustomTests))
+	)
+
+	if detail.Results != nil {
+		results = *detail.Results
+	}
+
+	for _, test := range c.CustomTests {
+		tests = append(tests, test.Name)
+	}
+
+	return []sohVMKind{
+		{"network", results.Networking, nil},
+		{"reachability", results.Reachability, nil},
+		{"file", results.Files, c.Files},
+		{"file absent", results.FilesAbsent, c.FilesAbsent},
+		{"service", results.Services, c.Services},
+		{"process", results.Processes, c.Processes},
+		{"listener", results.Listeners, c.Ports},
+		{"container", results.Containers, c.Containers},
+		{"custom test", results.CustomTests, tests},
+	}
+}
+
+// printSoHVM writes a VM of the experiment exp: its state, why the soh app does not check it or its custom reachability
+// checks, then a row for each result and for each configured target without a result.
+func printSoHVM(w io.Writer, exp string, detail *soh.VMDetail) {
+	fmt.Fprintf(w, "VM %s of experiment %s: state %s, host %s, IPs %s\n",
+		detail.Name, exp, detail.State, cmpOrNone(detail.Host), cmpOrNone(strings.Join(detail.IPs, ", ")))
+
+	c := detail.Configured
+
+	switch {
+	case c.Error != "":
+		fmt.Fprintf(w, "phenix cannot read the soh app settings: %s\n", c.Error)
+	case !c.Checked:
+		fmt.Fprintf(w, "The soh app does not check this VM: %s\n", c.SkipReason)
+	default:
+		var load string
+		if detail.Results != nil {
+			load = detail.Results.CPULoad
+		}
+
+		fmt.Fprintf(w, "Reachability %s, CPU load %s\n", c.Reachability, cmpOrNone(load))
+
+		for _, reach := range c.CustomReachability {
+			fmt.Fprintf(w, "Custom reachability check to %s %s/%d\n", reach.Dst, reach.Proto, reach.Port)
+		}
+	}
+
+	table := tablewriter.NewWriter(w)
+	table.SetAutoWrapText(false)
+	table.SetHeader([]string{"Check", "Target", "Configured", "Result", "Time"})
+
+	for _, k := range sohVMKinds(detail) {
+		matched := make(map[string]bool)
+
+		for _, st := range k.results {
+			target, configured := st.Target(k.kind), ""
+
+			if k.configured != nil {
+				configured = "no"
+
+				if slices.Contains(k.configured, target) {
+					configured, matched[target] = "yes", true
+				}
+			}
+
+			result := "passed"
+			if st.Error != "" {
+				result = "failed: " + st.Error
+			}
+
+			table.Append([]string{k.kind, target, configured, result, st.Timestamp})
+		}
+
+		for _, target := range k.configured {
+			if !matched[target] {
+				table.Append([]string{k.kind, target, "yes", "not checked", ""})
+			}
+		}
+	}
+
+	table.Render()
+}
+
 // cmpOrNone is s, or "none" when s is "".
 func cmpOrNone(s string) string {
 	if s == "" {
@@ -204,10 +303,15 @@ func newExperimentSoHCmd() *cobra.Command {
   the State of Health page does: the state of the soh app, the running VMs,
   and the checks that passed in its latest run. With an experiment, shows
   each of its VMs with its status and failing checks, then the failing
-  checks of the latest run. --status shows only the VMs with that status.`,
+  checks of the latest run. --status shows only the VMs with that status.
+  --vm shows one VM of the experiment: its state, the checks that the soh
+  app configures for it, and its latest results.`,
 		Example: `
   # The VMs of exp1 that do not run
   phenix experiment soh exp1 --status notrunning
+
+  # The checks and the results of the VM web of exp1
+  phenix experiment soh exp1 --vm web
 
   # The summary of each experiment as JSON
   phenix experiment soh -o json`,
@@ -217,15 +321,24 @@ func newExperimentSoHCmd() *cobra.Command {
 			var (
 				ctx    = commandContext(cmd)
 				status = mustGet(cmd.Flags().GetString, "status")
+				vm     = mustGet(cmd.Flags().GetString, "vm")
 			)
 
 			if err := soh.ValidateStatusFilter(status); err != nil {
 				return fmt.Errorf("--status: %w", err)
 			}
 
+			if vm != "" && status != "" {
+				return errors.New("--vm and --status cannot be used together")
+			}
+
 			if len(args) == 0 {
 				if status != "" {
 					return errors.New("--status needs an experiment name")
+				}
+
+				if vm != "" {
+					return errors.New("--vm needs an experiment name")
 				}
 
 				return printAllSoH(ctx, cmd, out)
@@ -234,6 +347,21 @@ func newExperimentSoHCmd() *cobra.Command {
 			exp, err := experiment.Get(args[0])
 			if err != nil {
 				return fmt.Errorf("unable to get experiment %s: %w", args[0], err)
+			}
+
+			if vm != "" {
+				detail, err := soh.VMDetailFor(ctx, exp, vm)
+				if err != nil {
+					return fmt.Errorf("getting state of health of VM %s: %w", vm, err)
+				}
+
+				return out.printAPI(cmd, detail, outputViews{
+					formatTable: func(w io.Writer) error {
+						printSoHVM(w, args[0], detail)
+
+						return nil
+					},
+				})
 			}
 
 			network, err := soh.GetFor(ctx, exp, status)
@@ -254,6 +382,7 @@ func newExperimentSoHCmd() *cobra.Command {
 	}
 
 	cmd.Flags().String("status", "", "only the VMs with this status ("+strings.Join(soh.StatusFilters(), ", ")+")")
+	cmd.Flags().String("vm", "", "show only this VM, with its configured checks and its results")
 	out = addOutputFlag(cmd, formatTable, []string{formatTable, FormatJSON, FormatYAML})
 
 	_ = cmd.RegisterFlagCompletionFunc("status", completeValues(soh.StatusFilters()...))

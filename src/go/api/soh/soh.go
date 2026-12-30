@@ -12,9 +12,15 @@ import (
 
 	"phenix/api/vm"
 	"phenix/types"
+	"phenix/util/mm"
 )
 
-const defaultEdgeLength = 150
+const (
+	defaultEdgeLength = 150
+
+	// vmTypeRouter is the VM type of a router.
+	vmTypeRouter = "Router"
+)
 
 var vlanAliasRegex = regexp.MustCompile(`(.*) \(\d*\)`)
 
@@ -45,6 +51,10 @@ func GetFor(ctx context.Context, exp *types.Experiment, statusFilter string) (*N
 		network.SOHInitialized = Initialized(exp)
 		network.SOHRunning = Running(exp)
 
+		if network.SOHRunning {
+			network.SOHProgress = storedProgress(exp)
+		}
+
 		if app, ok := exp.Status.AppStatus()["soh"]; ok {
 			data, ok2 := app.(map[string]any)
 			if !ok2 {
@@ -73,10 +83,11 @@ func GetFor(ctx context.Context, exp *types.Experiment, statusFilter string) (*N
 	}
 
 	// Internally use to track connections, VM's state, and whether or not the
-	// VM is in minimega
+	// VM is in minimega. VM ids are topology indexes, so VLAN ids start after
+	// the last node, also when the listing leaves a VM out.
 	var (
 		interfaces = make(map[string]int)
-		ifaceCount = len(vms) + 1
+		ifaceCount = len(exp.Spec.Topology().Nodes()) + 1
 		edgeCount  int
 	)
 
@@ -116,9 +127,10 @@ func GetFor(ctx context.Context, exp *types.Experiment, statusFilter string) (*N
 			Image:  vm.OSType,
 			Tags:   vm.Tags,
 			Status: vmState,
+			IPs:    vmIPs(vm),
 		}
 
-		if vm.Type == "Router" || vm.Type == "Firewall" {
+		if vm.Type == vmTypeRouter || vm.Type == "Firewall" {
 			node.Image = vm.Type
 		}
 
@@ -136,9 +148,7 @@ func GetFor(ctx context.Context, exp *types.Experiment, statusFilter string) (*N
 		}
 
 		for _, vmIface := range vm.Networks {
-			if match := vlanAliasRegex.FindStringSubmatch(vmIface); match != nil {
-				vmIface = match[1]
-			}
+			vmIface = vlanAlias(vmIface)
 
 			if slices.Contains(vlanIgnoreList, strings.ToUpper(vmIface)) {
 				continue
@@ -154,6 +164,7 @@ func GetFor(ctx context.Context, exp *types.Experiment, statusFilter string) (*N
 					Image:  "switch",
 					Tags:   vm.Tags,
 					Status: "ignore",
+					IPs:    []string{},
 				}
 
 				network.Nodes = append(network.Nodes, ifaceNode)
@@ -177,6 +188,30 @@ func GetFor(ctx context.Context, exp *types.Experiment, statusFilter string) (*N
 	}
 
 	return network, err
+}
+
+// vmIPs are the addresses of vm that minimega or the topology gives: not
+// empty and not the "n/a" of an interface that has none.
+func vmIPs(vm mm.VM) []string {
+	ips := make([]string, 0, len(vm.IPv4))
+
+	for _, ip := range vm.IPv4 {
+		if ip != "" && ip != "n/a" {
+			ips = append(ips, ip)
+		}
+	}
+
+	return ips
+}
+
+// vlanAlias is the VLAN alias of a minimega network name, without the
+// " (id)" that minimega adds.
+func vlanAlias(network string) string {
+	if match := vlanAliasRegex.FindStringSubmatch(network); match != nil {
+		return match[1]
+	}
+
+	return network
 }
 
 // GetFlowsFor returns the experiment's SoH flow names and matrix from an

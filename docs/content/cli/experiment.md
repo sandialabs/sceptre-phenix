@@ -818,6 +818,8 @@ Show the state of health of experiments
   and the checks that passed in its latest run. With an experiment, shows
   each of its VMs with its status and failing checks, then the failing
   checks of the latest run. --status shows only the VMs with that status.
+  --vm shows one VM of the experiment: its state, the checks that the soh
+  app configures for it, and its latest results.
 ```
 
 ```text
@@ -830,6 +832,9 @@ phenix experiment soh [<experiment name>] [flags]
 # The VMs of exp1 that do not run
 phenix experiment soh exp1 --status notrunning
 
+# The checks and the results of the VM web of exp1
+phenix experiment soh exp1 --vm web
+
 # The summary of each experiment as JSON
 phenix experiment soh -o json
 ```
@@ -840,6 +845,7 @@ phenix experiment soh -o json
   -h, --help            help for soh
   -o, --output string   Output format (table, json, yaml) (default "table")
       --status string   only the VMs with this status (running, notrunning, notboot, notdeploy, external)
+      --vm string       show only this VM, with its configured checks and its results
 ```
 
 ## phenix experiment start
@@ -954,6 +960,13 @@ Trigger an app lifecycle stage in an experiment
   is deprecated. It still works, with a warning, when no experiment has the
   lifecycle as its name.
 
+  --vm runs the soh checks of only the VMs that it names, with the running
+  stage of the soh app in one running experiment. The experiment must have
+  had one run of the checks of every VM. The results of those VMs replace
+  their stored results, and the results of the other VMs stay. The web UI
+  does not get the progress of a run that this command starts, until it
+  reloads.
+
   Valid lifecycles and shorthands: configure (config), pre-start (pre), post-launch (launch), post-start (post), running (run), cleanup (clean).
 ```
 
@@ -970,6 +983,9 @@ phenix experiment trigger exp1 configure
 # Run the running stage of the soh app in every experiment
 phenix experiment trigger all running soh
 
+# Run the soh checks of the VMs web and db of exp1
+phenix experiment trigger exp1 running soh --vm web --vm db
+
 # Stop the soh trigger that phenix ui runs for exp1
 phenix experiment trigger exp1 --cancel soh
 ```
@@ -977,9 +993,10 @@ phenix experiment trigger exp1 --cancel soh
 ### Options
 
 ```text
-      --cancel    Stop the triggers that phenix ui runs for the experiment (needs phenix ui)
-      --dry-run   Show what the command would change, and change nothing
-  -h, --help      help for trigger
+      --cancel       Stop the triggers that phenix ui runs for the experiment (needs phenix ui)
+      --dry-run      Show what the command would change, and change nothing
+  -h, --help         help for trigger
+      --vm strings   Run the soh checks of only these VMs (repeat it, or separate the names with commas)
 ```
 
 ## See Also

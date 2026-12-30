@@ -704,6 +704,52 @@ func TestPeriodicallyRunAppsWithoutTheStore(t *testing.T) { //nolint:paralleltes
 	}
 }
 
+// A progress report of a periodic run goes out as a publication with the state progress and the stage running.
+func TestPeriodicallyRunAppsPublishesProgress(t *testing.T) { //nolint:paralleltest // replaces the phenix store
+	storetest.UseBolt(t)
+
+	var (
+		once     sync.Once
+		reported = make(chan struct{})
+		report   = app.RunProgress{Operation: "soh", Percent: 0.25, Phase: "reachability", Total: 4}
+	)
+
+	registerFuncApp(t, "test-periodic-progress", func(ctx context.Context, _ *types.Experiment) error {
+		app.ContextProgress(ctx)(report)
+		once.Do(func() { close(reported) })
+
+		return nil
+	})
+
+	exp := runningStoredExperiment(t, map[string]any{"name": "test-periodic-progress", "runPeriodically": "1ms"})
+
+	got := collectTriggers(t, "running-test", func() {
+		stop := startPeriodic(t, exp)
+
+		waitFor(t, reported, "a periodic progress report")
+		stop()
+	})
+
+	var progress []app.TriggerPublication
+
+	for _, p := range got {
+		if p.State == "progress" {
+			progress = append(progress, p)
+		}
+	}
+
+	if len(progress) == 0 {
+		t.Fatalf("PeriodicallyRunApps() publications = %+v, want one with the state progress", got)
+	}
+
+	want := app.TriggerPublication{
+		Experiment: "running-test", App: "test-periodic-progress", Stage: "running", State: "progress", Progress: &report,
+	}
+	if diff := cmp.Diff(want, progress[0]); diff != "" {
+		t.Errorf("PeriodicallyRunApps() progress publication mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // ScheduledApps names the apps that PeriodicallyRunApps runs: not a default
 // app, and not one without a schedule or with one that is not a duration.
 func TestScheduledApps(t *testing.T) {

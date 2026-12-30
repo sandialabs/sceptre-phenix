@@ -244,8 +244,12 @@ func run(ctx context.Context, triggerSub, delayedSub <-chan any) {
 			}
 
 			var result json.RawMessage
-			if trigger.State == triggerStateError {
+
+			switch {
+			case trigger.State == triggerStateError:
 				result = errorResult(trigger.Error)
+			case trigger.Progress != nil:
+				result, _ = json.Marshal(trigger.Progress)
 			}
 
 			if trigger.Stage != "" {

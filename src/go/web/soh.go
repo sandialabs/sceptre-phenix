@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -87,6 +88,110 @@ func GetExperimentSoH(w http.ResponseWriter, r *http.Request) error {
 	_, _ = w.Write(marshalled)
 
 	return nil
+}
+
+// sohVMsAllowed tells if role may read the State of Health of the VMs of the
+// experiment exp, as GetExperimentSoH requires, and logs a refusal.
+func sohVMsAllowed(r *http.Request, exp string) bool {
+	role := middleware.RoleFromContext(r.Context())
+
+	if role.Allowed("experiments", "get", exp) && role.Allowed("vms", "list") {
+		return true
+	}
+
+	plog.Warn(
+		plog.TypeSecurity,
+		"getting experiment soh VMs not allowed",
+		"user",
+		middleware.UserFromContext(r.Context()),
+		"exp",
+		exp,
+	)
+
+	return false
+}
+
+// GetExperimentSoHVMs - GET /experiments/{name}/soh/vms.
+//
+// Lists the State of Health of each VM of the experiment: its state, whether
+// the soh app checks it, and the tally of its latest results. It reads the VM
+// states as GetSoHSummary does.
+func GetExperimentSoHVMs(w http.ResponseWriter, r *http.Request) error {
+	plog.Debug(plog.TypeSystem, "HTTP handler called", "handler", "GetExperimentSoHVMs")
+
+	name := mux.Vars(r)["name"]
+
+	if !sohVMsAllowed(r, name) {
+		return weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	exp, err := experiment.Get(name)
+	if err != nil {
+		return weberror.New(storeStatus(err), "unable to get experiment "+name)
+	}
+
+	read := readSoHVMStates(r.Context(), []types.Experiment{*exp})[0]
+	if requestCanceled(r, read.err) {
+		return nil
+	}
+
+	rows, err := soh.VMRows(exp, read.states)
+	if err != nil {
+		return weberror.New(http.StatusInternalServerError, err.Error())
+	}
+
+	list := soh.VMList{Vms: rows} //nolint:exhaustruct // set below
+
+	if read.err != nil {
+		plog.Error(plog.TypeSoh, "getting VM states for state of health", "exp", name, "err", read.err)
+		list.VMsError = read.err.Error()
+	}
+
+	if !read.obs.At.IsZero() {
+		list.VMsObservedAt = freshness.FormatTime(read.obs.At)
+		list.VMsStale = read.obs.Stale
+	}
+
+	freshness.SetObserved(w, read.obs)
+
+	return writeJSON(w, list)
+}
+
+// GetExperimentSoHVM - GET /experiments/{name}/soh/vms/{vm}.
+//
+// Gives one VM of the experiment, the checks that the soh app configures for
+// it, and its latest results.
+func GetExperimentSoHVM(w http.ResponseWriter, r *http.Request) error {
+	plog.Debug(plog.TypeSystem, "HTTP handler called", "handler", "GetExperimentSoHVM")
+
+	var (
+		vars = mux.Vars(r)
+		name = vars["name"]
+	)
+
+	if !sohVMsAllowed(r, name) {
+		return weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	exp, err := experiment.Get(name)
+	if err != nil {
+		return weberror.New(storeStatus(err), "unable to get experiment "+name)
+	}
+
+	detail, err := soh.VMDetailFor(r.Context(), exp, vars["vm"])
+	if requestCanceled(r, err) {
+		return nil
+	}
+
+	if notFound := (*mm.VMNotFoundError)(nil); errors.As(err, &notFound) {
+		return weberror.New(http.StatusNotFound, fmt.Sprintf("VM %s is not in experiment %s", vars["vm"], name))
+	}
+
+	if err != nil {
+		return weberror.New(http.StatusInternalServerError, err.Error())
+	}
+
+	return writeJSON(w, detail)
 }
 
 // maxSummaryProblems caps the failing checks and down VMs GetSoHSummary lists

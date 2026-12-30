@@ -717,7 +717,7 @@
         "configured": true,
         "started": true,
         "soh_initialized": true,
-        "soh_running": false,
+        "soh_running": true,
         "vms": {
           "known": true,
           "total": 18,
@@ -857,7 +857,15 @@
             "error": "no listener on tcp:389",
             "time": "2026-09-29T10:58:12Z"
           }
-        ]
+        ],
+        "soh_progress": {
+          "operation": "soh",
+          "percent": 0.42,
+          "phase": "files",
+          "done": 3,
+          "total": 12,
+          "step": ""
+        }
       },
       {
         "name": "bennu-baseline",
@@ -2854,9 +2862,101 @@
         "id": 0,
         "label": "site-1-hmi",
         "image": "windows",
-        "tags": {},
+        "tags": {
+          "__notes_0": "Operator HMI for site 1. Restart example-hmi.exe after a failover."
+        },
         "status": "running",
-        "soh": null
+        "soh": {
+          "hostname": "site-1-hmi",
+          "cpuLoad": "0.26",
+          "networking": [
+            {
+              "metadata": {
+                "host": "site-1-hmi"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.1.21 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "target": "10.1.1.1"
+              },
+              "timestamp": "2026-09-29T10:58:01Z",
+              "success": "pinging 10.1.1.1 succeeded",
+              "error": ""
+            }
+          ],
+          "reachability": [
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "target": "fep",
+                "ip": "10.1.1.10"
+              },
+              "timestamp": "2026-09-29T10:58:03Z",
+              "success": "pinging 10.1.1.10 succeeded",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "target": "fep",
+                "ip": "10.1.1.10",
+                "port": 20000,
+                "proto": "tcp"
+              },
+              "timestamp": "2026-09-29T10:58:06Z",
+              "success": "connection to tcp://10.1.1.10:20000 succeeded",
+              "error": ""
+            }
+          ],
+          "services": [
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "service": "Spooler"
+              },
+              "timestamp": "2026-09-29T10:58:09Z",
+              "success": "service running",
+              "error": ""
+            }
+          ],
+          "processes": [
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "proc": "example-hmi.exe"
+              },
+              "timestamp": "2026-09-29T10:58:12Z",
+              "success": "",
+              "error": "process example-hmi.exe is not running"
+            },
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "proc": "miniccc"
+              },
+              "timestamp": "2026-09-29T10:58:10Z",
+              "success": "process running",
+              "error": ""
+            }
+          ],
+          "customTests": [
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "test": "hmi-screen"
+              },
+              "timestamp": "2026-09-29T10:58:11Z",
+              "success": "STDOUT contained ready",
+              "error": ""
+            }
+          ],
+          "errors": true
+        },
+        "ips": ["10.1.1.21", "172.16.10.21"]
       },
       {
         "id": 12,
@@ -2864,7 +2964,8 @@
         "image": "switch",
         "tags": {},
         "status": "ignore",
-        "soh": null
+        "soh": null,
+        "ips": []
       },
       {
         "id": 1,
@@ -2872,7 +2973,43 @@
         "image": "linux",
         "tags": {},
         "status": "running",
-        "soh": null
+        "soh": {
+          "hostname": "elasticsearch",
+          "cpuLoad": "0.52",
+          "services": [
+            {
+              "metadata": {
+                "host": "elasticsearch",
+                "service": "elasticsearch"
+              },
+              "timestamp": "2026-09-29T10:58:09Z",
+              "success": "service running",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "elasticsearch",
+                "service": "kibana"
+              },
+              "timestamp": "2026-09-29T10:58:09Z",
+              "success": "service running",
+              "error": ""
+            }
+          ],
+          "listeners": [
+            {
+              "metadata": {
+                "host": "elasticsearch",
+                "port": ":9200"
+              },
+              "timestamp": "2026-09-29T10:58:10Z",
+              "success": "listening on port",
+              "error": ""
+            }
+          ],
+          "errors": false
+        },
+        "ips": ["172.16.10.5"]
       },
       {
         "id": 2,
@@ -2880,7 +3017,84 @@
         "image": "linux",
         "tags": {},
         "status": "running",
-        "soh": null
+        "soh": {
+          "hostname": "fep",
+          "cpuLoad": "0.12",
+          "networking": [
+            {
+              "metadata": {
+                "host": "fep"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.1.10 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "fep"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.2.10 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "fep",
+                "target": "10.1.1.1"
+              },
+              "timestamp": "2026-09-29T10:58:01Z",
+              "success": "pinging 10.1.1.1 succeeded",
+              "error": ""
+            }
+          ],
+          "reachability": [
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "target": "fep",
+                "ip": "10.1.1.10"
+              },
+              "timestamp": "2026-09-29T10:58:03Z",
+              "success": "pinging 10.1.1.10 succeeded",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "site-1-hmi",
+                "target": "fep",
+                "ip": "10.1.1.10",
+                "port": 20000,
+                "proto": "tcp"
+              },
+              "timestamp": "2026-09-29T10:58:06Z",
+              "success": "connection to tcp://10.1.1.10:20000 succeeded",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "fep",
+                "target": "ot-sim-1",
+                "ip": "10.1.2.21"
+              },
+              "timestamp": "2026-09-29T10:58:04Z",
+              "success": "pinging 10.1.2.21 succeeded",
+              "error": ""
+            }
+          ],
+          "listeners": [
+            {
+              "metadata": {
+                "host": "fep",
+                "port": ":20000"
+              },
+              "timestamp": "2026-09-29T10:58:10Z",
+              "success": "listening on port",
+              "error": ""
+            }
+          ],
+          "errors": false
+        },
+        "ips": ["10.1.1.10", "10.1.2.10"]
       },
       {
         "id": 13,
@@ -2888,7 +3102,8 @@
         "image": "switch",
         "tags": {},
         "status": "ignore",
-        "soh": null
+        "soh": null,
+        "ips": []
       },
       {
         "id": 3,
@@ -2896,7 +3111,8 @@
         "image": "linux",
         "tags": {},
         "status": "notrunning",
-        "soh": null
+        "soh": null,
+        "ips": ["10.1.1.30"]
       },
       {
         "id": 4,
@@ -2904,7 +3120,31 @@
         "image": "linux",
         "tags": {},
         "status": "running",
-        "soh": null
+        "soh": {
+          "hostname": "kali",
+          "cpuLoad": "0.05",
+          "networking": [
+            {
+              "metadata": {
+                "host": "kali"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.3.66 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "kali",
+                "target": "10.1.3.1"
+              },
+              "timestamp": "2026-09-29T10:58:01Z",
+              "success": "pinging 10.1.3.1 succeeded",
+              "error": ""
+            }
+          ],
+          "errors": false
+        },
+        "ips": ["10.1.3.66"]
       },
       {
         "id": 14,
@@ -2912,7 +3152,8 @@
         "image": "switch",
         "tags": {},
         "status": "ignore",
-        "soh": null
+        "soh": null,
+        "ips": []
       },
       {
         "id": 5,
@@ -2920,7 +3161,74 @@
         "image": "linux",
         "tags": {},
         "status": "running",
-        "soh": null
+        "soh": {
+          "hostname": "ot-sim-1",
+          "cpuLoad": "0.41",
+          "networking": [
+            {
+              "metadata": {
+                "host": "ot-sim-1"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.2.21 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "ot-sim-1",
+                "target": "10.1.2.1"
+              },
+              "timestamp": "2026-09-29T10:58:01Z",
+              "success": "pinging 10.1.2.1 succeeded",
+              "error": ""
+            }
+          ],
+          "reachability": [
+            {
+              "metadata": {
+                "host": "fep",
+                "target": "ot-sim-1",
+                "ip": "10.1.2.21"
+              },
+              "timestamp": "2026-09-29T10:58:04Z",
+              "success": "pinging 10.1.2.21 succeeded",
+              "error": ""
+            }
+          ],
+          "processes": [
+            {
+              "metadata": {
+                "host": "ot-sim-1",
+                "proc": "ot-sim"
+              },
+              "timestamp": "2026-09-29T10:58:09Z",
+              "success": "process running",
+              "error": ""
+            }
+          ],
+          "listeners": [
+            {
+              "metadata": {
+                "host": "ot-sim-1",
+                "port": "tcp:20000"
+              },
+              "timestamp": "2026-09-29T10:58:10Z",
+              "success": "",
+              "error": "no listener on tcp:20000"
+            },
+            {
+              "metadata": {
+                "host": "ot-sim-1",
+                "port": ":502"
+              },
+              "timestamp": "2026-09-29T10:58:10Z",
+              "success": "listening on port",
+              "error": ""
+            }
+          ],
+          "errors": true
+        },
+        "ips": ["10.1.2.21"]
       },
       {
         "id": 6,
@@ -2928,7 +3236,8 @@
         "image": "linux",
         "tags": {},
         "status": "notrunning",
-        "soh": null
+        "soh": null,
+        "ips": ["10.1.2.22"]
       },
       {
         "id": 7,
@@ -2936,7 +3245,42 @@
         "image": "linux",
         "tags": {},
         "status": "running",
-        "soh": null
+        "soh": {
+          "hostname": "power-provider",
+          "cpuLoad": "0.33",
+          "networking": [
+            {
+              "metadata": {
+                "host": "power-provider"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.2.5 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "power-provider",
+                "target": "10.1.2.1"
+              },
+              "timestamp": "2026-09-29T10:58:01Z",
+              "success": "pinging 10.1.2.1 succeeded",
+              "error": ""
+            }
+          ],
+          "processes": [
+            {
+              "metadata": {
+                "host": "power-provider",
+                "proc": "power-sim"
+              },
+              "timestamp": "2026-09-29T10:58:09Z",
+              "success": "process running",
+              "error": ""
+            }
+          ],
+          "errors": false
+        },
+        "ips": ["10.1.2.5"]
       },
       {
         "id": 8,
@@ -2944,7 +3288,8 @@
         "image": "linux",
         "tags": {},
         "status": "external",
-        "soh": null
+        "soh": null,
+        "ips": ["10.1.2.50"]
       },
       {
         "id": 9,
@@ -2952,7 +3297,68 @@
         "image": "Router",
         "tags": {},
         "status": "running",
-        "soh": null
+        "soh": {
+          "hostname": "router",
+          "cpuLoad": "0.08",
+          "networking": [
+            {
+              "metadata": {
+                "host": "router"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.1.1 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "router"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.2.1 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "router"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.3.1 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "router"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.4.1 configured",
+              "error": ""
+            }
+          ],
+          "reachability": [
+            {
+              "metadata": {
+                "host": "router",
+                "target": "web",
+                "ip": "10.1.4.80"
+              },
+              "timestamp": "2026-09-29T10:58:05Z",
+              "success": "pinging 10.1.4.80 succeeded",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "router",
+                "target": "192.168.21.21",
+                "ip": "192.168.21.21"
+              },
+              "timestamp": "2026-09-29T10:58:07Z",
+              "success": "",
+              "error": "icmp: no reply from 192.168.21.21 after 5s"
+            }
+          ],
+          "errors": true
+        },
+        "ips": ["10.1.1.1", "10.1.2.1", "10.1.3.1", "10.1.4.1"]
       },
       {
         "id": 15,
@@ -2960,7 +3366,8 @@
         "image": "switch",
         "tags": {},
         "status": "ignore",
-        "soh": null
+        "soh": null,
+        "ips": []
       },
       {
         "id": 10,
@@ -2968,7 +3375,74 @@
         "image": "linux",
         "tags": {},
         "status": "running",
-        "soh": null
+        "soh": {
+          "hostname": "web",
+          "cpuLoad": "0.10",
+          "networking": [
+            {
+              "metadata": {
+                "host": "web"
+              },
+              "timestamp": "2026-09-29T10:58:00Z",
+              "success": "IP 10.1.4.80 configured",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "web",
+                "target": "10.1.4.1"
+              },
+              "timestamp": "2026-09-29T10:58:01Z",
+              "success": "pinging 10.1.4.1 succeeded",
+              "error": ""
+            }
+          ],
+          "reachability": [
+            {
+              "metadata": {
+                "host": "router",
+                "target": "web",
+                "ip": "10.1.4.80"
+              },
+              "timestamp": "2026-09-29T10:58:05Z",
+              "success": "pinging 10.1.4.80 succeeded",
+              "error": ""
+            }
+          ],
+          "services": [
+            {
+              "metadata": {
+                "host": "web",
+                "service": "nginx"
+              },
+              "timestamp": "2026-09-29T10:58:09Z",
+              "success": "service running",
+              "error": ""
+            }
+          ],
+          "listeners": [
+            {
+              "metadata": {
+                "host": "web",
+                "port": ":80"
+              },
+              "timestamp": "2026-09-29T10:58:10Z",
+              "success": "listening on port",
+              "error": ""
+            },
+            {
+              "metadata": {
+                "host": "web",
+                "port": ":443"
+              },
+              "timestamp": "2026-09-29T10:58:10Z",
+              "success": "listening on port",
+              "error": ""
+            }
+          ],
+          "errors": false
+        },
+        "ips": ["10.1.4.80"]
       }
     ],
     "edges": [
@@ -3088,5 +3562,323 @@
         }
       ]
     }
+  },
+  "GET /experiments/bennu/soh/vms": {
+    "vms": [
+      {
+        "name": "site-1-hmi",
+        "state": "running",
+        "checked": true,
+        "checks": {
+          "total": 8,
+          "passing": 7,
+          "failing": 1
+        },
+        "failing_kinds": ["process"],
+        "last_checked": "2026-09-29T10:58:12Z"
+      },
+      {
+        "name": "elasticsearch",
+        "state": "running",
+        "checked": true,
+        "checks": {
+          "total": 3,
+          "passing": 3,
+          "failing": 0
+        },
+        "failing_kinds": [],
+        "last_checked": "2026-09-29T10:58:10Z"
+      },
+      {
+        "name": "fep",
+        "state": "running",
+        "checked": true,
+        "checks": {
+          "total": 7,
+          "passing": 7,
+          "failing": 0
+        },
+        "failing_kinds": [],
+        "last_checked": "2026-09-29T10:58:10Z"
+      },
+      {
+        "name": "historian",
+        "state": "notrunning",
+        "checked": true,
+        "checks": {
+          "total": 0,
+          "passing": 0,
+          "failing": 0
+        },
+        "failing_kinds": []
+      },
+      {
+        "name": "kali",
+        "state": "running",
+        "checked": true,
+        "checks": {
+          "total": 2,
+          "passing": 2,
+          "failing": 0
+        },
+        "failing_kinds": [],
+        "last_checked": "2026-09-29T10:58:01Z"
+      },
+      {
+        "name": "ot-sim-1",
+        "state": "running",
+        "checked": true,
+        "checks": {
+          "total": 6,
+          "passing": 5,
+          "failing": 1
+        },
+        "failing_kinds": ["listener"],
+        "last_checked": "2026-09-29T10:58:10Z"
+      },
+      {
+        "name": "ot-sim-2",
+        "state": "notrunning",
+        "checked": true,
+        "checks": {
+          "total": 0,
+          "passing": 0,
+          "failing": 0
+        },
+        "failing_kinds": []
+      },
+      {
+        "name": "power-provider",
+        "state": "running",
+        "checked": true,
+        "checks": {
+          "total": 3,
+          "passing": 3,
+          "failing": 0
+        },
+        "failing_kinds": [],
+        "last_checked": "2026-09-29T10:58:09Z"
+      },
+      {
+        "name": "relay-1",
+        "state": "external",
+        "checked": false,
+        "checks": {
+          "total": 0,
+          "passing": 0,
+          "failing": 0
+        },
+        "failing_kinds": []
+      },
+      {
+        "name": "router",
+        "state": "running",
+        "checked": true,
+        "checks": {
+          "total": 6,
+          "passing": 5,
+          "failing": 1
+        },
+        "failing_kinds": ["reachability"],
+        "last_checked": "2026-09-29T10:58:07Z"
+      },
+      {
+        "name": "web",
+        "state": "running",
+        "checked": true,
+        "checks": {
+          "total": 6,
+          "passing": 6,
+          "failing": 0
+        },
+        "failing_kinds": [],
+        "last_checked": "2026-09-29T10:58:10Z"
+      }
+    ],
+    "vms_observed_at": "2026-09-29T10:59:10Z"
+  },
+  "GET /experiments/bennu/soh/vms/site-1-hmi": {
+    "name": "site-1-hmi",
+    "state": "running",
+    "kind": "vm",
+    "os_type": "windows",
+    "host": "compute2",
+    "ips": ["10.1.1.21", "172.16.10.21"],
+    "networks": ["SCADA", "MGMT"],
+    "tags": {
+      "role": "hmi",
+      "site": "1",
+      "__notes_0": "Operator HMI for site 1. Restart example-hmi.exe after a failover."
+    },
+    "started": true,
+    "soh_disabled": false,
+    "soh_initialized": true,
+    "soh_running": false,
+    "last_run": "2026-09-29T10:58:12Z",
+    "configured": {
+      "checked": true,
+      "skip_reason": "",
+      "interfaces": [
+        {
+          "name": "IF0",
+          "vlan": "SCADA",
+          "address": "10.1.1.21",
+          "proto": "static"
+        }
+      ],
+      "network_config": true,
+      "reachability": "sample",
+      "custom_reachability": [
+        {
+          "dst": "fep|IF0",
+          "proto": "tcp",
+          "port": 20000
+        }
+      ],
+      "files": [],
+      "files_absent": [],
+      "services": ["Spooler"],
+      "processes": ["example-hmi.exe", "miniccc"],
+      "ports": [],
+      "containers": [],
+      "custom_tests": [
+        {
+          "name": "hmi-screen",
+          "executor": "powershell -NoProfile -ExecutionPolicy bypass -File"
+        }
+      ],
+      "cpu_load": true
+    },
+    "results": {
+      "hostname": "site-1-hmi",
+      "cpuLoad": "0.26",
+      "networking": [
+        {
+          "metadata": {
+            "host": "site-1-hmi"
+          },
+          "timestamp": "2026-09-29T10:58:00Z",
+          "success": "IP 10.1.1.21 configured",
+          "error": ""
+        },
+        {
+          "metadata": {
+            "host": "site-1-hmi",
+            "target": "10.1.1.1"
+          },
+          "timestamp": "2026-09-29T10:58:01Z",
+          "success": "pinging 10.1.1.1 succeeded",
+          "error": ""
+        }
+      ],
+      "reachability": [
+        {
+          "metadata": {
+            "host": "site-1-hmi",
+            "target": "fep",
+            "ip": "10.1.1.10"
+          },
+          "timestamp": "2026-09-29T10:58:03Z",
+          "success": "pinging 10.1.1.10 succeeded",
+          "error": ""
+        },
+        {
+          "metadata": {
+            "host": "site-1-hmi",
+            "target": "fep",
+            "ip": "10.1.1.10",
+            "port": 20000,
+            "proto": "tcp"
+          },
+          "timestamp": "2026-09-29T10:58:06Z",
+          "success": "connection to tcp://10.1.1.10:20000 succeeded",
+          "error": ""
+        }
+      ],
+      "services": [
+        {
+          "metadata": {
+            "host": "site-1-hmi",
+            "service": "Spooler"
+          },
+          "timestamp": "2026-09-29T10:58:09Z",
+          "success": "service running",
+          "error": ""
+        }
+      ],
+      "processes": [
+        {
+          "metadata": {
+            "host": "site-1-hmi",
+            "proc": "example-hmi.exe"
+          },
+          "timestamp": "2026-09-29T10:58:12Z",
+          "success": "",
+          "error": "process example-hmi.exe is not running"
+        },
+        {
+          "metadata": {
+            "host": "site-1-hmi",
+            "proc": "miniccc"
+          },
+          "timestamp": "2026-09-29T10:58:10Z",
+          "success": "process running",
+          "error": ""
+        }
+      ],
+      "customTests": [
+        {
+          "metadata": {
+            "host": "site-1-hmi",
+            "test": "hmi-screen"
+          },
+          "timestamp": "2026-09-29T10:58:11Z",
+          "success": "STDOUT contained ready",
+          "error": ""
+        }
+      ],
+      "errors": true
+    }
+  },
+  "GET /experiments/bennu/soh/vms/historian": {
+    "name": "historian",
+    "state": "notrunning",
+    "kind": "vm",
+    "os_type": "linux",
+    "host": "compute2",
+    "ips": ["10.1.1.30"],
+    "networks": ["SCADA"],
+    "tags": {
+      "role": "historian"
+    },
+    "started": true,
+    "soh_disabled": false,
+    "soh_initialized": true,
+    "soh_running": false,
+    "last_run": "2026-09-29T10:58:12Z",
+    "configured": {
+      "checked": true,
+      "skip_reason": "",
+      "interfaces": [
+        {
+          "name": "IF0",
+          "vlan": "SCADA",
+          "address": "10.1.1.30",
+          "proto": "static"
+        }
+      ],
+      "network_config": true,
+      "reachability": "sample",
+      "custom_reachability": [],
+      "files": [],
+      "files_absent": [],
+      "services": ["postgresql"],
+      "processes": [],
+      "ports": [":5432"],
+      "containers": [],
+      "custom_tests": [],
+      "cpu_load": true
+    },
+    "results": null
   }
 }

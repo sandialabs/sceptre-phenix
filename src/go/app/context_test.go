@@ -98,3 +98,20 @@ func TestContextTriggers(t *testing.T) {
 		})
 	}
 }
+
+// ContextProgress of a context without a hook returns a function that does nothing, and with a hook returns it.
+func TestContextProgress(t *testing.T) {
+	t.Parallel()
+
+	ContextProgress(context.Background())(RunProgress{Operation: "soh"})
+
+	var got []RunProgress
+
+	ctx := SetContextProgress(context.Background(), func(p RunProgress) { got = append(got, p) })
+	ContextProgress(ctx)(RunProgress{Operation: "soh", Percent: 1, Phase: "done"})
+
+	want := []RunProgress{{Operation: "soh", Percent: 1, Phase: "done"}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("reports through ContextProgress (-want +got):\n%s", diff)
+	}
+}

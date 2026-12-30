@@ -4996,7 +4996,9 @@ paths:
         is published on the `/ws` websocket as an `apps/<app>` resource named
         after the experiment. Its action is `start`, then `success` or `error`
         (with the error as its result), or `canceled` when `DELETE` cancels
-        it. The result also names the stage in `stage`. When the request
+        it. The result also names the stage in `stage`. An app that reports
+        how far its run is, such as soh, also sends `progress` messages (see
+        `/ws`). When the request
         names a stage, the server first checks that the stage can run: the
         running stage needs a running experiment, and it does not apply to
         the default apps. Without `stage`, these errors come only on the
@@ -5052,6 +5054,27 @@ paths:
             type: string
             default: running
           example: configure
+        - name: hosts
+          in: query
+          description: >-
+            the VMs whose soh checks to run, comma-separated; the parameter
+            can repeat. It works only with `apps=soh`, the running stage and
+            one experiment. The run does every check of those VMs except the
+            flows, with ICMP reachability from them to the addresses of the
+            experiment's VLANs, static or from DHCP, and custom reachability
+            only from them. A DHCP address that minimega does not report is
+            not checked, and its earlier results stay. The results of the run
+            replace the stored results of those VMs and, on every VM, the
+            reachability results from them; every other result stays.
+            The time of the last run and `initialized` do not change, and the
+            history gets an entry of those VMs that GET /soh does not list.
+            The VMs must be VMs of the topology that the soh app checks, and
+            the experiment must have had one run of the checks of every VM.
+            The `start` message of the run names the VMs.
+          required: false
+          schema:
+            type: string
+          example: web,db
       responses:
         "204":
           description: the apps are being triggered
@@ -5071,8 +5094,13 @@ paths:
         "400":
           description: >-
             `apps` is missing or names an empty app, `stage` is not a lifecycle
-            stage, or, with `stage`, an app is not part of the experiment or
-            the stage does not apply to it
+            stage, or, with `stage` or `hosts`, an app is not part of the
+            experiment or the stage does not apply to it. With `hosts`: the
+            name is `all`, `apps` is not only `soh`, the stage is not
+            `running`, no VM is named, a VM name has a `$`, a VM is not in the
+            experiment, or the soh app does not check a VM (an external node,
+            a node that does not boot, a VM in `skipHosts`, or no soh app in
+            the scenario)
           content:
             application/json:
               schema:
@@ -5090,7 +5118,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "`stage` is `running` and the experiment is not running"
+          description: >-
+            `stage` is `running`, or `hosts` is set, and the experiment is not
+            running. With `hosts`: the checks of every VM have not run yet
+            (`run the State of Health checks of the whole experiment first`),
+            or a run of the soh checks is in progress
           content:
             application/json:
               schema:
@@ -5192,6 +5224,100 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: the experiment does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the experiment, or its soh results, could not be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/experiments/{name}/soh/vms":
+    get:
+      tags:
+        - State of Health
+      summary: List the state of health of an experiment's VMs
+      description: >-
+        One row for each node of the experiment's topology, in topology
+        order, with its state, whether the soh app checks it, and the tally of
+        its latest results. The VM states come from minimega as for `GET
+        /soh`, with `X-Phenix-Observed-At` and `X-Phenix-Stale`. Needs the
+        `experiments` `get` permission and the `vms` `list` permission.
+      operationId: getExperimentsNameSohVms
+      parameters:
+        - name: name
+          in: path
+          description: name of phenix experiment
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoHVMList"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: the experiment, or its soh results, could not be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/experiments/{name}/soh/vms/{vm}":
+    get:
+      tags:
+        - State of Health
+      summary: Get the state of health of one VM
+      description: >-
+        The VM, the checks that the soh app configures for it, and its latest
+        results. While the experiment runs, it asks minimega for the VM.
+        Each configured target has the text that the result of its check
+        gives. It never gives a test script or a validator. Needs the
+        `experiments` `get` permission and the `vms` `list` permission.
+      operationId: getExperimentsNameSohVmsVm
+      parameters:
+        - name: name
+          in: path
+          description: name of phenix experiment
+          required: true
+          schema:
+            type: string
+        - name: vm
+          in: path
+          description: name of the VM
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoHVMDetail"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment does not exist, or the VM is not in its topology
           content:
             application/json:
               schema:
@@ -15595,6 +15721,24 @@ paths:
         an `update` comes each time its status changes. A `delete` carries the
         forward's `key`. Each needs the `vms/forwards` `list` permission.
 
+        A run of the soh checks also sends `apps/soh` `progress` messages,
+        named after the experiment, under the `experiments/trigger` `create`
+        permission of the experiment, as `start`, `success` and `error` do.
+        The result is a `SoHRunProgress` with `stage`, such as
+        `{"operation":"soh","percent":0.42,"phase":"files","done":3,"total":12,"step":"","hosts":["web"],"stage":"running"}`.
+        `hosts` names the VMs of a run of some VMs, and is absent for a run
+        of every VM. A phase is sent only when it is enabled, in the order of
+        the `checks` names: `network-config`, `reachability`, `files`,
+        `files-absent`, `services`, `processes`, `ports`, `docker`, `custom`,
+        `cpu-load`, `flows`. In a phase, messages come at most every 250 ms.
+        A completed run ends with the phase `done` and percent 1, and then
+        `success`, also when some checks failed. A run that stops before its
+        checks complete sends no `done`: its `error` or `canceled` message
+        ends it. The `start` message of a trigger that names `hosts` has the same
+        result, with percent 0 and the VMs. A run that `phenix experiment
+        trigger` starts runs in its own process: its `progress` messages do
+        not reach this websocket.
+
         A client sends JSON `WebSocketRequest`s, of at most 2 KiB:
 
         - `{"resource": {"type": "log", "action": "subscribe"}}` (or
@@ -23759,9 +23903,19 @@ components:
         history:
           title: History
           type: array
-          description: the last 20 runs, oldest first
+          description: >-
+            the last 20 runs of the checks of every VM, oldest first. A run of
+            the checks of some VMs is not listed
           items:
             $ref: "#/components/schemas/SoHRun"
+        soh_progress:
+          title: SoH Progress
+          type: object
+          description: >-
+            how far the run of the soh checks is, as stored at its last phase
+            change. Present only while `soh_running` is true
+          allOf:
+            - $ref: "#/components/schemas/SoHRunProgress"
         failing_checks:
           title: Failing Checks
           type: array
@@ -23826,6 +23980,443 @@ components:
           description: VMs whose start is delayed
           example: 0
           type: integer
+    SoHRunProgress:
+      title: SoH Run Progress
+      type: object
+      description: >-
+        How far a run of the soh checks is. `percent` never decreases in one
+        run. `done` and `total` count the C2 commands of the phase: `total`
+        grows when a command is first sent, and `done` when a command ends
+        for good, not on a retry. The network-config phase also counts one
+        for each wait for a DHCP address. The cpu-load phase counts one for each VM,
+        and the flows phase counts one step.
+      required: [operation, percent, phase, done, total, step]
+      properties:
+        operation:
+          title: Operation
+          type: string
+          description: what runs
+          enum: [soh]
+        percent:
+          title: Percent
+          type: number
+          description: the part of the run that is done, from 0 to 1
+          example: 0.42
+        phase:
+          title: Phase
+          type: string
+          description: >-
+            the check that runs, named as in the `checks` run metadata, `done`
+            once the run completed, or empty before the first phase
+          enum:
+            - ""
+            - network-config
+            - reachability
+            - files
+            - files-absent
+            - services
+            - processes
+            - ports
+            - docker
+            - custom
+            - cpu-load
+            - flows
+            - done
+        done:
+          title: Done
+          type: integer
+          description: the units of work of the phase that ended, at most `total`
+          example: 3
+        total:
+          title: Total
+          type: integer
+          description: the units of work of the phase so far; 0 before the first one starts
+          example: 12
+        step:
+          title: Step
+          type: string
+          description: a step of the phase, empty when the phase has none
+          example: ""
+        hosts:
+          title: Hosts
+          type: array
+          description: the VMs of a run of some VMs; absent for a run of every VM
+          items:
+            type: string
+          example: [web]
+    SoHVMList:
+      title: SoH VM List
+      type: object
+      description: The state of health of each VM of an experiment.
+      required: [vms]
+      properties:
+        vms:
+          title: VMs
+          type: array
+          description: one row for each node of the topology, in topology order
+          items:
+            $ref: "#/components/schemas/SoHVMRow"
+        vms_error:
+          title: VMs Error
+          example: minimega is busy
+          type: string
+          description: why the server could not ask minimega for VM states
+        vms_observed_at:
+          title: VMs Observed At
+          example: "2026-01-01T10:00:00Z"
+          type: string
+          format: date-time
+          description: when the server read minimega for the VM states
+        vms_stale:
+          title: VMs Stale
+          example: false
+          type: boolean
+          description: >-
+            the VM states are the states last read, served when minimega does
+            not answer within 2 seconds
+    SoHVMRow:
+      title: SoH VM Row
+      type: object
+      description: The state of health of one VM in the list of the VMs of an experiment.
+      required: [name, state, checked, checks, failing_kinds]
+      properties:
+        name:
+          title: Name
+          type: string
+          description: the VM's hostname
+          example: web
+        state:
+          title: State
+          type: string
+          description: >-
+            the VM's state. `unknown` is a VM of a running experiment while
+            minimega has not answered, and `stopped` is a VM of an experiment
+            that does not run
+          enum: [running, notrunning, notboot, notdeploy, external, delayed, unknown, stopped]
+        checked:
+          title: Checked
+          type: boolean
+          description: >-
+            whether the soh app checks the VM: false for an external node, a
+            node that does not boot, a VM in `skipHosts`, and when the
+            scenario has no soh app or its metadata cannot be read
+          example: true
+        checks:
+          title: Checks
+          type: object
+          description: the VM's latest results; zero for an experiment that does not run
+          allOf:
+            - $ref: "#/components/schemas/SoHTally"
+        failing_kinds:
+          title: Failing Kinds
+          type: array
+          description: each kind of check of the VM that failed, in check order
+          items:
+            type: string
+            enum: [network, reachability, file, file absent, service, process, listener, container, custom test]
+        last_checked:
+          title: Last Checked
+          type: string
+          format: date-time
+          description: the time of the VM's newest result; absent when it has none
+          example: "2026-12-01T14:03:40Z"
+    SoHVMDetail:
+      title: SoH VM Detail
+      type: object
+      description: >-
+        The state of health of one VM: what it is, what the soh app checks on
+        it, and its latest results.
+      required:
+        - name
+        - state
+        - kind
+        - os_type
+        - host
+        - ips
+        - networks
+        - tags
+        - started
+        - soh_disabled
+        - soh_initialized
+        - soh_running
+        - configured
+        - results
+      properties:
+        name:
+          title: Name
+          type: string
+          description: the VM's hostname
+          example: web
+        state:
+          title: State
+          type: string
+          description: the VM's state, as in `SoHVMRow`
+          enum: [running, notrunning, notboot, notdeploy, external, delayed, unknown, stopped]
+        kind:
+          title: Kind
+          type: string
+          description: the kind of the node
+          enum: [vm, router, firewall]
+        os_type:
+          title: OS Type
+          type: string
+          description: the VM's OS type
+          example: linux
+        host:
+          title: Host
+          type: string
+          description: the cluster node that runs the VM, or that the schedule gives it
+          example: node1
+        ips:
+          title: IPs
+          type: array
+          description: the VM's addresses, without the empty ones
+          items:
+            type: string
+          example: [10.0.0.1]
+        networks:
+          title: Networks
+          type: array
+          description: the VLAN aliases of the VM's interfaces
+          items:
+            type: string
+          example: [EXP-1]
+        tags:
+          title: Tags
+          type: object
+          description: the VM's tags
+          additionalProperties:
+            type: string
+        started:
+          title: Started
+          type: boolean
+          description: whether the experiment runs
+          example: true
+        soh_disabled:
+          title: SoH Disabled
+          type: boolean
+          description: >-
+            whether the scenario sets `disabled: true` on the soh app
+          example: false
+        soh_initialized:
+          title: SoH Initialized
+          type: boolean
+          description: whether the checks of every VM have run once
+          example: true
+        soh_running:
+          title: SoH Running
+          type: boolean
+          description: whether a run of the soh checks is in progress
+          example: false
+        soh_progress:
+          title: SoH Progress
+          type: object
+          description: >-
+            how far the run of the soh checks is. Present only while
+            `soh_running` is true
+          allOf:
+            - $ref: "#/components/schemas/SoHRunProgress"
+        last_run:
+          title: Last Run
+          type: string
+          format: date-time
+          description: when the last run of the checks of every VM finished
+          example: "2026-12-01T14:03:40Z"
+        configured:
+          title: Configured
+          type: object
+          description: what the soh app checks on the VM
+          allOf:
+            - $ref: "#/components/schemas/SoHHostConfig"
+        results:
+          title: Results
+          description: >-
+            the VM's latest results, with `errors` set. Null when it has none
+            or the experiment does not run
+          type: object
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/SoHHostState"
+    SoHHostConfig:
+      title: SoH Host Config
+      type: object
+      description: >-
+        What the soh app checks on a VM. Each target is the text that the
+        result of its check gives. It never holds a test script or a
+        validator. When the VM is not checked, the lists are empty.
+      required:
+        - checked
+        - skip_reason
+        - interfaces
+        - network_config
+        - reachability
+        - custom_reachability
+        - files
+        - files_absent
+        - services
+        - processes
+        - ports
+        - containers
+        - custom_tests
+        - cpu_load
+      properties:
+        checked:
+          title: Checked
+          type: boolean
+          description: whether the soh app checks the VM
+          example: true
+        skip_reason:
+          title: Skip Reason
+          type: string
+          description: why the soh app does not check the VM, empty when it does
+          enum: ["", external node, do not boot, listed in skipHosts, soh app not in scenario]
+        error:
+          title: Error
+          type: string
+          description: why the soh metadata cannot be read
+          example: "initializing app metadata: parsing C2 timeout setting 'soon': time: invalid duration \"soon\""
+        interfaces:
+          title: Interfaces
+          type: array
+          description: the interfaces that the network-config check waits on (not MGMT, not serial)
+          items:
+            $ref: "#/components/schemas/SoHInterfaceConfig"
+        network_config:
+          title: Network Config
+          type: boolean
+          description: >-
+            whether the network-config check runs: false when
+            `skipInitialNetworkConfigTests` is set or the VM has no interfaces
+          example: true
+        reachability:
+          title: Reachability
+          type: string
+          description: >-
+            the ICMP reachability mode (`testReachability`); empty when the
+            metadata cannot be read
+          enum: ["", "off", sample, full]
+        custom_reachability:
+          title: Custom Reachability
+          type: array
+          description: the custom reachability checks from the VM, as configured
+          items:
+            $ref: "#/components/schemas/SoHReachabilityConfig"
+        files:
+          title: Files
+          type: array
+          description: the files that must exist
+          items:
+            type: string
+          example: [/etc/motd]
+        files_absent:
+          title: Files Absent
+          type: array
+          description: the files that must not exist
+          items:
+            type: string
+          example: [/tmp/flag]
+        services:
+          title: Services
+          type: array
+          description: the services that must run
+          items:
+            type: string
+          example: [sshd]
+        processes:
+          title: Processes
+          type: array
+          description: the processes that must run, from the metadata and the SoH profiles
+          items:
+            type: string
+          example: [nginx]
+        ports:
+          title: Ports
+          type: array
+          description: the ports that must listen, from the metadata and the SoH profiles
+          items:
+            type: string
+          example: ["22"]
+        containers:
+          title: Containers
+          type: array
+          description: the Docker containers that must run
+          items:
+            type: string
+          example: [web]
+        custom_tests:
+          title: Custom Tests
+          type: array
+          description: the custom tests, from the metadata and the SoH profiles
+          items:
+            $ref: "#/components/schemas/SoHCustomTestConfig"
+        cpu_load:
+          title: CPU Load
+          type: boolean
+          description: whether the soh app reads the VM's CPU load; equals `checked`
+          example: true
+    SoHInterfaceConfig:
+      title: SoH Interface Config
+      type: object
+      description: An interface that the network-config check waits on.
+      required: [name, vlan, address, proto]
+      properties:
+        name:
+          title: Name
+          type: string
+          description: the interface's name
+          example: eth0
+        vlan:
+          title: VLAN
+          type: string
+          description: the interface's VLAN alias
+          example: EXP-1
+        address:
+          title: Address
+          type: string
+          description: the static address, empty for DHCP
+          example: 10.0.0.1
+        proto:
+          title: Proto
+          type: string
+          description: how the interface gets its address
+          example: static
+    SoHReachabilityConfig:
+      title: SoH Reachability Config
+      type: object
+      description: A custom reachability check from a VM, as configured.
+      required: [dst, proto, port]
+      properties:
+        dst:
+          title: Destination
+          type: string
+          description: the target, an address or `<host>|<interface>`
+          example: db|eth0
+        proto:
+          title: Protocol
+          type: string
+          description: the protocol of the check
+          example: tcp
+        port:
+          title: Port
+          type: integer
+          description: the port of the check
+          example: 5432
+    SoHCustomTestConfig:
+      title: SoH Custom Test Config
+      type: object
+      description: A custom test of a VM. The test script and the validators are never given.
+      required: [name, executor]
+      properties:
+        name:
+          title: Name
+          type: string
+          description: the test's name, as its results name it
+          example: web-up
+        executor:
+          title: Executor
+          type: string
+          description: the command that runs the test script on the VM
+          example: bash
     SoHTally:
       title: SoH Tally
       description: A count of checks. `passing` plus `failing` is `total`.
@@ -24731,16 +25322,26 @@ components:
             items:
               type: integer
           example: [[0, 3], [2, 0]]
+        soh_progress:
+          title: SoH Progress
+          type: object
+          description: >-
+            how far the run of the soh checks is, as stored at its last phase
+            change. Present only while `soh_running` is true
+          allOf:
+            - $ref: "#/components/schemas/SoHRunProgress"
     SoHNode:
       title: SoH Node
       type: object
       description: A graph node with its state of health.
-      required: [id, label, image, tags, status, soh]
+      required: [id, label, image, tags, status, soh, ips]
       properties:
         id:
           title: ID
           type: integer
-          description: the node's ID in the graph
+          description: >-
+            the node's ID in the graph: the topology index of a VM, and after
+            the last topology node for a VLAN
           example: 0
         label:
           title: Label
@@ -24772,6 +25373,13 @@ components:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/SoHHostState"
+        ips:
+          title: IPs
+          type: array
+          description: the VM's addresses, without the empty ones; empty for a VLAN
+          items:
+            type: string
+          example: [10.0.0.1]
     SoHHostState:
       title: SoH Host State
       type: object

@@ -20,6 +20,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/api/experiment/startopts"
 	"phenix/api/scorch/scorchexe"
+	"phenix/api/soh"
 	"phenix/app"
 	"phenix/scheduler"
 	"phenix/store"
@@ -1606,6 +1607,7 @@ func (r triggerRequest) newOrderCommand() string {
 	return strings.Join(append([]string{"phenix experiment trigger", r.experiment, string(r.stage)}, r.apps...), " ")
 }
 
+//nolint:funlen // the help text, the flags and the checks of the arguments
 func newExperimentTriggerCmd() *cobra.Command {
 	desc := fmt.Sprintf(`Trigger an app lifecycle stage in an experiment
 
@@ -1635,6 +1637,13 @@ func newExperimentTriggerCmd() *cobra.Command {
   is deprecated. It still works, with a warning, when no experiment has the
   lifecycle as its name.
 
+  --vm runs the soh checks of only the VMs that it names, with the running
+  stage of the soh app in one running experiment. The experiment must have
+  had one run of the checks of every VM. The results of those VMs replace
+  their stored results, and the results of the other VMs stay. The web UI
+  does not get the progress of a run that this command starts, until it
+  reloads.
+
   Valid lifecycles and shorthands: %s.`, app.ActionChoices())
 
 	validateArgs := func(cmd *cobra.Command, args []string) error {
@@ -1657,6 +1666,9 @@ func newExperimentTriggerCmd() *cobra.Command {
   # Run the running stage of the soh app in every experiment
   phenix experiment trigger all running soh
 
+  # Run the soh checks of the VMs web and db of exp1
+  phenix experiment trigger exp1 running soh --vm web --vm db
+
   # Stop the soh trigger that phenix ui runs for exp1
   phenix experiment trigger exp1 --cancel soh`,
 		ValidArgsFunction: experimentTriggerCompletion(true),
@@ -1665,8 +1677,16 @@ func newExperimentTriggerCmd() *cobra.Command {
 			ctx := sigterm.CancelContext(commandContext(cmd))
 			cancel := mustGet(cmd.Flags().GetBool, "cancel")
 
+			if cancel && cmd.Flags().Changed("vm") {
+				return errors.New("--vm does not work with --cancel")
+			}
+
 			req, err := parseTriggerArgs(args, cancel, storedExperiment)
 			if err != nil {
+				return err
+			}
+
+			if ctx, err = scopedTriggerContext(ctx, cmd, req); err != nil {
 				return err
 			}
 
@@ -1687,6 +1707,7 @@ func newExperimentTriggerCmd() *cobra.Command {
 	}
 
 	cmd.Flags().Bool("cancel", false, "Stop the triggers that phenix ui runs for the experiment (needs phenix ui)")
+	cmd.Flags().StringSlice("vm", nil, "Run the soh checks of only these VMs (repeat it, or separate the names with commas)")
 	dry = addDryRunFlag(cmd)
 
 	oldOrder = deprecateArgs(
@@ -1694,6 +1715,56 @@ func newExperimentTriggerCmd() *cobra.Command {
 	)
 
 	return cmd
+}
+
+// scopedTriggerContext returns ctx with the VMs of the --vm flag of cmd as
+// the hosts metadata of the soh app, once checkScopedTrigger accepts them for
+// req. Without --vm, it returns ctx.
+func scopedTriggerContext(ctx context.Context, cmd *cobra.Command, req triggerRequest) (context.Context, error) {
+	if !cmd.Flags().Changed("vm") {
+		return ctx, nil
+	}
+
+	vms := soh.ScopeHosts(mustGet(cmd.Flags().GetStringSlice, "vm"))
+
+	if err := checkScopedTrigger(req, vms); err != nil {
+		return ctx, err
+	}
+
+	return app.AddContextMetadata(ctx, "hosts", vms), nil
+}
+
+// checkScopedTrigger checks that the trigger req can run the soh checks of
+// only the VMs vms, with the messages that POST /experiments/{name}/trigger
+// gives for its hosts parameter.
+func checkScopedTrigger(req triggerRequest, vms []string) error {
+	switch {
+	case req.experiment == allExperiments:
+		return errors.New("--vm works only with one experiment")
+	case !slices.Equal(req.apps, []string{"soh"}):
+		return errors.New("--vm works only with the soh app")
+	case req.stage != app.ActionRunning:
+		return errors.New("--vm works only with the running stage")
+	}
+
+	exp, err := experiment.Get(req.experiment)
+	if err != nil {
+		return fmt.Errorf("unable to get experiment %s: %w", req.experiment, err)
+	}
+
+	if !exp.Running() {
+		return errors.New("the running stage needs a running experiment")
+	}
+
+	if err := soh.ValidateScope(exp, vms); err != nil {
+		return fmt.Errorf("--vm: %w", err)
+	}
+
+	if soh.Running(exp) {
+		return errors.New("a State of Health run is already in progress")
+	}
+
+	return nil
 }
 
 // cancelExperimentTriggers asks the server to stop the triggers that it runs
