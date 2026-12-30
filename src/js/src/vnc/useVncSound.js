@@ -10,6 +10,8 @@ import { STABLE_MS, retryDelayMs, vncWsUrl } from './useVncSession.js';
 
 // a non-empty binary message starts with the timestamp of its Opus packet
 const TIMESTAMP_BYTES = 8;
+// how many 10 ms chunks wait for a player that still loads
+const HELD = 30;
 
 /**
  * @typedef {'off'|'waiting'|'connecting'|'ready'|'playing'} SoundState
@@ -59,9 +61,12 @@ export function useVncSound({ session, volume, browser = globalThis }) {
   let context = null;
   let gain = null;
   let player = null;
+  // the sound that the decoder gave before the player was ready
+  let held = [];
 
   function closeConnection() {
     generation += 1;
+    held = [];
     clearTimeout(retryTimer);
     clearTimeout(stableTimer);
     socket?.close();
@@ -88,7 +93,13 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     const right = plane(audio.numberOfChannels > 1 ? 1 : 0);
     audio.close();
     state.value = 'playing';
-    player?.port.postMessage({ left, right }, [left.buffer, right.buffer]);
+    if (player) return post({ left, right });
+    held.push({ left, right });
+    if (held.length > HELD) held.shift();
+  }
+
+  function post({ left, right }) {
+    player.port.postMessage({ left, right }, [left.buffer, right.buffer]);
   }
 
   function startDecoder({ codec, sampleRate, channels }) {
@@ -157,6 +168,7 @@ export function useVncSound({ session, volume, browser = globalThis }) {
         outputChannelCount: [2],
       });
       player.connect(gain);
+      held.splice(0).forEach(post);
     } catch (err) {
       if (context !== mine) return;
       console.warn('failed to start the sound output', err);

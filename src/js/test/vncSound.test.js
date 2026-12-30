@@ -187,6 +187,76 @@ describe('turning the sound on', () => {
   });
 });
 
+describe('sound that comes while the player loads', () => {
+  // the sides of what each player got, one pair for each chunk
+  const sides = (player) =>
+    player.posted.map(({ message }) => [message.left[0], message.right[0]]);
+
+  // the sound after a click, with settings, while the player file loads
+  async function loadingSound() {
+    const loads = [];
+    const { browser, sound } = await startSound(
+      fakeBrowser({
+        addModule: () => {
+          loads.push(Promise.withResolvers());
+          return loads.at(-1).promise;
+        },
+      }),
+    );
+    sound.toggle();
+    await flushPromises();
+    browser.sockets[0].receive(SETTINGS);
+    return { browser, sound, loads };
+  }
+
+  it('goes to the player when it is ready, in order, with its buffers', async () => {
+    const { browser, loads } = await loadingSound();
+    browser.decoders[0].give();
+    browser.decoders[0].give({ numberOfChannels: 1 });
+    expect(browser.players).toEqual([]);
+    loads[0].resolve();
+    await flushPromises();
+    expect(sides(browser.players[0])).toEqual([
+      [1, 2],
+      [1, 1],
+    ]);
+    const { message, transfer } = browser.players[0].posted[0];
+    expect(transfer).toEqual([message.left.buffer, message.right.buffer]);
+    // and the sound after it goes straight to the player
+    browser.decoders[0].give();
+    expect(sides(browser.players[0])).toHaveLength(3);
+  });
+
+  it('is cut to its newest 300 ms', async () => {
+    const { browser, loads } = await loadingSound();
+    for (let i = 0; i < 10; i++) {
+      browser.decoders[0].give({ numberOfChannels: 1 });
+    }
+    for (let i = 0; i < 30; i++) browser.decoders[0].give();
+    loads[0].resolve();
+    await flushPromises();
+    expect(sides(browser.players[0])).toEqual(Array(30).fill([1, 2]));
+  });
+
+  it.each([
+    ['a connection that was lost', ({ browser }) => browser.sockets[0].drop()],
+    [
+      'a sound that the user turned off and on again',
+      ({ sound }) => {
+        sound.toggle();
+        sound.toggle();
+      },
+    ],
+  ])('does not go to the player from %s', async (_, end) => {
+    const started = await loadingSound();
+    started.browser.decoders[0].give();
+    end(started);
+    started.loads.at(-1).resolve();
+    await flushPromises();
+    expect(sides(started.browser.players[0])).toEqual([]);
+  });
+});
+
 describe('the messages of the server', () => {
   it('decodes each packet of the fixture with the settings and the time that came with it', async () => {
     const { browser, sound } = await readySound();
