@@ -203,42 +203,61 @@ func (u UserApp) shellOut(ctx context.Context, action Action, exp *types.Experim
 	return nil
 }
 
-// Older apps omit hardware fields their model does not know. An explicit null or empty string clears the field.
-// Each KVM node that the app returns then gets the hardware check of a topology node.
+// Older apps omit the fields that their model does not know: the machine, vga and sound of the hardware of a KVM
+// node, and the sound of the experiment and of the topology. An explicit null or empty string clears the field. Each
+// KVM node that the app returns then gets the hardware and sound checks of a topology node.
 func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) error {
-	input, result := appTopology(before), appTopology(after)
-	if input == nil || result == nil {
-		return nil
-	}
+	var (
+		old, _        = before.(*v1.ExperimentSpec)
+		kept, _       = after.(*v1.ExperimentSpec)
+		input, result = appTopology(before), appTopology(after)
+		saved         = make(map[string]*v1.Hardware)
+	)
 
-	saved := make(map[string]*v1.Hardware)
-	for _, node := range input.NodesF {
-		if !appKVMNode(node) || node.HardwareF == nil {
-			continue
-		}
+	if input != nil {
+		for _, node := range input.NodesF {
+			if !appKVMNode(node) || node.HardwareF == nil {
+				continue
+			}
 
-		if h := node.HardwareF; h.MachineF != "" || h.VGAF != "" {
-			saved[node.GeneralF.HostnameF] = h
+			if h := node.HardwareF; h.MachineF != "" || h.VGAF != "" || h.SoundF != "" {
+				saved[node.GeneralF.HostnameF] = h
+			}
 		}
 	}
 
 	var fields struct {
 		Spec struct {
+			Sound    json.RawMessage `json:"sound"`
 			Topology struct {
+				Sound json.RawMessage `json:"sound"`
 				Nodes []struct {
 					Hardware struct {
 						Machine json.RawMessage `json:"machine"`
 						VGA     json.RawMessage `json:"vga"`
+						Sound   json.RawMessage `json:"sound"`
 					} `json:"hardware"`
 				} `json:"nodes"`
 			} `json:"topology"`
 		} `json:"spec"`
 	}
 
-	if len(saved) > 0 {
+	if len(saved) > 0 || (old != nil && old.SoundF != "") || (input != nil && input.SoundF != "") {
 		if err := json.Unmarshal(output, &fields); err != nil {
 			return fmt.Errorf("reading hardware field presence: %w", err)
 		}
+
+		if old != nil && kept != nil && fields.Spec.Sound == nil {
+			kept.SoundF = old.SoundF
+		}
+
+		if input != nil && result != nil && fields.Spec.Topology.Sound == nil {
+			result.SoundF = input.SoundF
+		}
+	}
+
+	if result == nil {
+		return nil
 	}
 
 	for i, node := range result.NodesF {
@@ -248,18 +267,26 @@ func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) err
 
 		hardware := node.HardwareF
 
-		if old, ok := saved[node.GeneralF.HostnameF]; ok && i < len(fields.Spec.Topology.Nodes) {
+		if was, ok := saved[node.GeneralF.HostnameF]; ok && i < len(fields.Spec.Topology.Nodes) {
 			present := fields.Spec.Topology.Nodes[i].Hardware
 			if present.Machine == nil {
-				hardware.MachineF = old.MachineF
+				hardware.MachineF = was.MachineF
 			}
 
 			if present.VGA == nil {
-				hardware.VGAF = old.VGAF
+				hardware.VGAF = was.VGAF
+			}
+
+			if present.Sound == nil {
+				hardware.SoundF = was.SoundF
 			}
 		}
 
 		if err := v1.ValidateHardware(hardware.MachineF, hardware.VGAF, node.AdvancedF); err != nil {
+			return fmt.Errorf("VM %s: %w", node.GeneralF.HostnameF, err)
+		}
+
+		if err := v1.ValidateSound(hardware.SoundF, node.AdvancedF["sound"]); err != nil {
 			return fmt.Errorf("VM %s: %w", node.GeneralF.HostnameF, err)
 		}
 	}

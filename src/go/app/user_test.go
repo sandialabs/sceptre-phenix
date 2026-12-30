@@ -245,3 +245,304 @@ func stubAppRuntime(t *testing.T) context.Context {
 	t.Helper()
 	return context.WithValue(t.Context(), stageRuntimeKey{}, &stageRuntime{read: true})
 }
+
+// A user app that does not know the sound settings returns the experiment without them. phenix keeps a setting that
+// the output leaves out, takes a value that the output gives, and clears a setting that the output gives as null or as
+// an empty string.
+func TestUserAppKeepsSound(t *testing.T) { //nolint:paralleltest // changes PATH
+	const kvm = `"vm_type":"kvm"`
+
+	exp := types.NewExperiment(store.ConfigMetadata{Name: "app-sound"})
+	exp.Spec.SetExperimentName("app-sound")
+	exp.Spec.SetTopology(&v1.TopologySpec{SoundF: v1.SoundHDA, NodesF: []*v1.Node{
+		appSoundNode("legacy", "kvm"), appSoundNode("explicit", "kvm"), appSoundNode("empty", "kvm"),
+		appSoundNode("null", "kvm"), appSoundNode("removed", "kvm"), appSoundNode("container", "container"),
+	}})
+
+	spec, ok := exp.Spec.(*v1.ExperimentSpec)
+	if !ok {
+		t.Fatalf("experiment spec is a %T, want *v1.ExperimentSpec", exp.Spec)
+	}
+
+	spec.SoundF = v1.SoundOn
+
+	app := stubUserAppOutput(t, `{"spec":{"topology":{"nodes":[
+		{"general":{"hostname":"new",`+kvm+`},"hardware":{"memory":1024}},
+		{"general":{"hostname":"legacy",`+kvm+`},"hardware":{"memory":1024}},
+		{"general":{"hostname":"explicit",`+kvm+`},"hardware":{"sound":"hda"}},
+		{"general":{"hostname":"empty",`+kvm+`},"hardware":{"sound":""}},
+		{"general":{"hostname":"null",`+kvm+`},"hardware":{"sound":null}},
+		{"general":{"hostname":"container","vm_type":"container"},"hardware":{}}
+	]}}}`)
+
+	if err := app.Configure(stubAppRuntime(t), exp); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+
+	after, ok := exp.Spec.(*v1.ExperimentSpec)
+	if !ok {
+		t.Fatalf("experiment spec after the app is a %T, want *v1.ExperimentSpec", exp.Spec)
+	}
+
+	if after.SoundF != v1.SoundOn {
+		t.Errorf("experiment sound = %q, want %q", after.SoundF, v1.SoundOn)
+	}
+
+	if got := appTopologySound(t, exp); got != v1.SoundHDA {
+		t.Errorf("topology sound = %q, want %q", got, v1.SoundHDA)
+	}
+
+	want := map[string]string{
+		"new": "", "legacy": v1.SoundAC97, "explicit": v1.SoundHDA, "empty": "", "null": "", "container": "",
+	}
+
+	nodes := exp.Spec.Topology().Nodes()
+	if len(nodes) != len(want) {
+		t.Fatalf("the experiment has %d nodes, want %d: the removed node must stay removed", len(nodes), len(want))
+	}
+
+	for _, node := range nodes {
+		name := node.General().Hostname()
+		if got := node.Hardware().Sound(); got != want[name] {
+			t.Errorf("node %s: hardware sound = %q, want %q", name, got, want[name])
+		}
+	}
+
+	if got := nodes[1].Hardware().Memory(); got != 1024 {
+		t.Errorf("node legacy: memory = %d, want 1024 from the app", got)
+	}
+}
+
+// An app can set the sound of the experiment and of the topology, and can clear them with an empty string or null.
+func TestUserAppSetsAndClearsSound(t *testing.T) { //nolint:paralleltest // changes PATH
+	tests := map[string]struct {
+		output             string
+		experiment, device string
+	}{
+		"left out": {`{"spec":{"topology":{"nodes":[]}}}`, v1.SoundOn, v1.SoundHDA},
+		"set":      {`{"spec":{"sound":"off","topology":{"sound":"ac97","nodes":[]}}}`, v1.SoundOff, v1.SoundAC97},
+		"empty":    {`{"spec":{"sound":"","topology":{"sound":"","nodes":[]}}}`, "", ""},
+		"null":     {`{"spec":{"sound":null,"topology":{"sound":null,"nodes":[]}}}`, "", ""},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			exp := types.NewExperiment(store.ConfigMetadata{Name: "app-sound-levels"})
+			exp.Spec.SetTopology(&v1.TopologySpec{SoundF: v1.SoundHDA})
+
+			spec, ok := exp.Spec.(*v1.ExperimentSpec)
+			if !ok {
+				t.Fatalf("experiment spec is a %T, want *v1.ExperimentSpec", exp.Spec)
+			}
+
+			spec.SoundF = v1.SoundOn
+
+			if err := stubUserAppOutput(t, tc.output).PreStart(stubAppRuntime(t), exp); err != nil {
+				t.Fatalf("PreStart() error = %v", err)
+			}
+
+			after, ok := exp.Spec.(*v1.ExperimentSpec)
+			if !ok {
+				t.Fatalf("experiment spec after the app is a %T, want *v1.ExperimentSpec", exp.Spec)
+			}
+
+			if after.SoundF != tc.experiment {
+				t.Errorf("experiment sound = %q, want %q", after.SoundF, tc.experiment)
+			}
+
+			if got := appTopologySound(t, exp); got != tc.device {
+				t.Errorf("topology sound = %q, want %q", got, tc.device)
+			}
+		})
+	}
+}
+
+// The sound check runs on each KVM node that the app returns: with a value that phenix keeps from the input, with a
+// value that the app returns, and for a node that the app adds.
+func TestUserAppRejectsSoundConflict(t *testing.T) { //nolint:paralleltest // changes PATH
+	const general = `"general":{"hostname":"guest","vm_type":"kvm"}`
+
+	plain := &v1.Node{
+		GeneralF:  &v1.General{HostnameF: "guest", VMTypeF: "kvm"},
+		HardwareF: &v1.Hardware{MemoryF: 512},
+	}
+
+	tests := map[string]struct {
+		input  *v1.Node
+		output string
+		want   error
+	}{
+		"kept sound":     {appSoundNode("guest", "kvm"), `"hardware":{},"advanced":{"sound":"hda"}`, v1.ErrSoundConflict},
+		"returned sound": {plain, `"hardware":{"sound":"ac97"},"advanced":{"sound":"hda"}`, v1.ErrSoundConflict},
+		"node that the app adds": {
+			appSoundNode("other", "kvm"), `"hardware":{"sound":"ac97"},"advanced":{"sound":"hda"}`, v1.ErrSoundConflict,
+		},
+		"kept sound and the same advanced sound": {
+			appSoundNode("guest", "kvm"), `"hardware":{},"advanced":{"sound":"ac97"}`, nil,
+		},
+		"advanced sound only": {plain, `"hardware":{"memory":1024},"advanced":{"sound":"hda"}`, nil},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			exp := types.NewExperiment(store.ConfigMetadata{Name: "app-sound-conflict"})
+			exp.Spec.SetTopology(&v1.TopologySpec{NodesF: []*v1.Node{tc.input}})
+			app := stubUserAppOutput(t, `{"spec":{"topology":{"nodes":[{`+general+`,`+tc.output+`}]}}}`)
+
+			before := exp.Spec
+
+			if err := app.PreStart(stubAppRuntime(t), exp); !errors.Is(err, tc.want) {
+				t.Errorf("PreStart() = %v, want %v", err, tc.want)
+			}
+
+			if tc.want != nil && exp.Spec != before {
+				t.Error("PreStart() replaced the spec of the experiment with a rejected output")
+			}
+		})
+	}
+}
+
+func TestUserAppCleanupKeepsSoundAndUpdatesStatus(t *testing.T) { //nolint:paralleltest // changes PATH
+	exp := types.NewExperiment(store.ConfigMetadata{Name: "app-cleanup"})
+	exp.Spec.SetTopology(&v1.TopologySpec{NodesF: []*v1.Node{appSoundNode("guest", "kvm")}})
+	app := stubUserAppOutput(t, `{"spec":{"topology":{"nodes":[
+		{"general":{"hostname":"guest","vm_type":"kvm"},"hardware":{"memory":1024}}
+	]}},"status":{"apps":{"hardware-test":"cleaned"}}}`)
+
+	if err := app.Cleanup(stubAppRuntime(t), exp); err != nil {
+		t.Fatalf("Cleanup() error = %v", err)
+	}
+
+	hardware := exp.Spec.Topology().Nodes()[0].Hardware()
+	if hardware.Sound() != v1.SoundAC97 {
+		t.Errorf("Cleanup() hardware sound = %q, want %q", hardware.Sound(), v1.SoundAC97)
+	}
+
+	if hardware.Memory() != 1024 {
+		t.Errorf("Cleanup() memory = %d, want 1024 from the returned spec", hardware.Memory())
+	}
+
+	if got := exp.Status.AppStatus()[app.Name()]; got != "cleaned" {
+		t.Errorf("Cleanup() app status = %v, want cleaned", got)
+	}
+}
+
+// The experiment sound and the topology sound are each kept when it is the only setting of the input.
+func TestUserAppKeepsSoundOfOneLevel(t *testing.T) { //nolint:paralleltest // changes PATH
+	tests := map[string]struct {
+		experiment, topology string
+	}{
+		"experiment only": {experiment: v1.SoundOn},
+		"topology only":   {topology: v1.SoundAC97},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			exp := types.NewExperiment(store.ConfigMetadata{Name: "app-sound-one-level"})
+			exp.Spec.SetTopology(&v1.TopologySpec{SoundF: tc.topology})
+
+			spec, ok := exp.Spec.(*v1.ExperimentSpec)
+			if !ok {
+				t.Fatalf("experiment spec is a %T, want *v1.ExperimentSpec", exp.Spec)
+			}
+
+			spec.SoundF = tc.experiment
+
+			app := stubUserAppOutput(t, `{"spec":{"topology":{"nodes":[]}}}`)
+			if err := app.PreStart(stubAppRuntime(t), exp); err != nil {
+				t.Fatalf("PreStart() error = %v", err)
+			}
+
+			after, ok := exp.Spec.(*v1.ExperimentSpec)
+			if !ok {
+				t.Fatalf("experiment spec after the app is a %T, want *v1.ExperimentSpec", exp.Spec)
+			}
+
+			if after.SoundF != tc.experiment {
+				t.Errorf("experiment sound = %q, want %q", after.SoundF, tc.experiment)
+			}
+
+			if got := appTopologySound(t, exp); got != tc.topology {
+				t.Errorf("topology sound = %q, want %q", got, tc.topology)
+			}
+		})
+	}
+}
+
+// A node that the app returns without a vm_type is a KVM node: it keeps its sound and gets the sound check.
+func TestUserAppTreatsNodeWithoutVMTypeAsKVM(t *testing.T) { //nolint:paralleltest // changes PATH
+	tests := map[string]struct {
+		output, sound string
+		want          error
+	}{
+		"kept sound": {`"hardware":{"memory":1024}`, v1.SoundAC97, nil},
+		"conflict":   {`"hardware":{},"advanced":{"sound":"hda"}`, "", v1.ErrSoundConflict},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			exp := types.NewExperiment(store.ConfigMetadata{Name: "app-sound-vm-type"})
+			exp.Spec.SetTopology(&v1.TopologySpec{NodesF: []*v1.Node{appSoundNode("guest", "kvm")}})
+			app := stubUserAppOutput(t, `{"spec":{"topology":{"nodes":[{"general":{"hostname":"guest"},`+tc.output+`}]}}}`)
+
+			err := app.PreStart(stubAppRuntime(t), exp)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("PreStart() = %v, want %v", err, tc.want)
+			}
+
+			if tc.want != nil {
+				return
+			}
+
+			if got := exp.Spec.Topology().Nodes()[0].Hardware().Sound(); got != tc.sound {
+				t.Errorf("hardware sound = %q, want %q", got, tc.sound)
+			}
+		})
+	}
+}
+
+// A node can lack hardware in the output of the app, or in its input.
+func TestUserAppAcceptsNodeWithoutHardware(t *testing.T) { //nolint:paralleltest // changes PATH
+	exp := types.NewExperiment(store.ConfigMetadata{Name: "app-sound-no-hardware"})
+	exp.Spec.SetTopology(&v1.TopologySpec{NodesF: []*v1.Node{
+		appSoundNode("output-bare", "kvm"),
+		{GeneralF: &v1.General{HostnameF: "input-bare", VMTypeF: "kvm"}},
+	}})
+	app := stubUserAppOutput(t, `{"spec":{"topology":{"nodes":[
+		{"general":{"hostname":"output-bare","vm_type":"kvm"},"hardware":null},
+		{"general":{"hostname":"input-bare","vm_type":"kvm"},"hardware":{"memory":1024}}
+	]}}}`)
+
+	if err := app.Configure(stubAppRuntime(t), exp); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+
+	nodes := exp.Spec.Topology().Nodes()
+	if len(nodes) != 2 {
+		t.Fatalf("the experiment has %d nodes, want 2", len(nodes))
+	}
+
+	for _, node := range nodes {
+		if got := node.Hardware().Sound(); got != "" {
+			t.Errorf("node %s: hardware sound = %q, want none", node.General().Hostname(), got)
+		}
+	}
+}
+
+func appTopologySound(t *testing.T, exp *types.Experiment) string {
+	t.Helper()
+
+	topo, ok := exp.Spec.Topology().(*v1.TopologySpec)
+	if !ok {
+		t.Fatalf("topology is a %T, want *v1.TopologySpec", exp.Spec.Topology())
+	}
+
+	return topo.SoundF
+}
+
+func appSoundNode(name, vmType string) *v1.Node {
+	return &v1.Node{
+		GeneralF:  &v1.General{HostnameF: name, VMTypeF: vmType},
+		HardwareF: &v1.Hardware{SoundF: v1.SoundAC97, MemoryF: 512},
+	}
+}

@@ -509,9 +509,9 @@ reason.
     A sound device changes the virtual hardware of a VM, so the restore of a
     VM snapshot from before the change may fail.
 
-    A user app that was built with the Go types of an older phēnix writes the
-    experiment back without the sound settings, so the VMs start without
-    sound.
+    A [user app](apps.md#user-apps) that was built with the Go types of an
+    older phēnix returns the experiment without the sound settings. phēnix
+    keeps a sound setting that the app leaves out.
 
 #### Live Tiles
 
