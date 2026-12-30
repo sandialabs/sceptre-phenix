@@ -203,7 +203,7 @@ output gives the fix, often with the exact command.
 | `app-runtimes` | `apps` | An app isn't executable, lacks its interpreter, or has Windows line ends. | `chmod +x`, install the interpreter, or `dos2unix`. |
 | `tunneler-download` | `features` | `downloads/tunneler` isn't a directory. | Make it a directory of `phenix-tunneler` builds, or remove it. |
 | `ui.features` | `features` | A feature is unknown, is missing what it needs, or is `minimega-captures`, which has no effect. | List only `vm-mount`. |
-| `minimega-captures` | `features` | doctor can't read the minimega version. | Use a minimega build that gives a version, such as `minimega 3.4.0`. |
+| `minimega-captures`, `minimega-recordings`, `minimega-recording-pause` | `features` | doctor can't read the minimega version. | Use a minimega build that gives a version, such as `minimega 3.4.0`. |
 | `ui.logs.minimega-path` | `features` | Missing or unreadable file, or unset while minimega logs to a file. | [Set it to minimega's log file](troubleshooting.md#no-minimega-logs-on-the-logs-page). |
 
 ### Other Checks
@@ -213,6 +213,8 @@ output gives the fix, often with the exact command.
 | `apps` | `apps` | The user apps and SCORCH components on `PATH`. |
 | `webshark` | `features` | Whether `phenix ui` serves WebShark (it does when it finds a build). |
 | `minimega-captures` | `features` | Whether minimega supports experiment captures (3.4.0 or later). |
+| `minimega-recordings` | `features` | Whether minimega supports VNC recording and replay (3.4.0 or later). |
+| `minimega-recording-pause` | `features` | Whether minimega can pause a VNC recording and limit the size of a screen recording (3.6.0 or later). |
 
 ## See Also
 

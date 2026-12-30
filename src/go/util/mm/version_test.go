@@ -145,13 +145,13 @@ func TestCaptureSupportOf(t *testing.T) {
 }
 
 // The recording support names what minimega lacks: every VNC recording before 3.4.0, and pause and the size limit
-// before 3.5.0. Err and PauseErr give the reasons.
+// before 3.6.0. Err and PauseErr give the reasons.
 func TestRecordingSupport(t *testing.T) { //nolint:paralleltest // replaces package state
 	const (
 		silent     = "; minimega did not answer"
 		unreadable = `; cannot read the minimega version "minimega devel"`
 		records    = "requires minimega 3.4.0 or later"
-		pauses     = "requires minimega 3.5.0 or later"
+		pauses     = "requires minimega 3.6.0 or later"
 	)
 
 	for name, tc := range map[string]struct {
@@ -171,13 +171,19 @@ func TestRecordingSupport(t *testing.T) { //nolint:paralleltest // replaces pack
 				Available: true, Reason: "", Pause: false, PauseReason: pauses + "; the head node runs 3.4.0", Version: "3.4.0",
 			},
 		},
-		"3.5.0-rc1": {
-			answer: answered("minimega 3.5.0-rc1 abc 2027-01-01"),
-			want:   RecordingSupport{Available: true, Reason: "", Pause: true, PauseReason: "", Version: "3.5.0-rc1"},
+		"3.5.0": {
+			answer: answered("minimega 3.5.0 abc 2027-01-01"),
+			want: RecordingSupport{
+				Available: true, Reason: "", Pause: false, PauseReason: pauses + "; the head node runs 3.5.0", Version: "3.5.0",
+			},
 		},
-		"3.5.0, the answer that other tests give": {
+		"3.6.0-rc1": {
+			answer: answered("minimega 3.6.0-rc1 abc 2027-01-01"),
+			want:   RecordingSupport{Available: true, Reason: "", Pause: true, PauseReason: "", Version: "3.6.0-rc1"},
+		},
+		"3.6.0, the answer that other tests give": {
 			answer: answered(mmtest.VersionWithRecordingPause),
-			want:   RecordingSupport{Available: true, Reason: "", Pause: true, PauseReason: "", Version: "3.5.0"},
+			want:   RecordingSupport{Available: true, Reason: "", Pause: true, PauseReason: "", Version: "3.6.0"},
 		},
 		"no answer": {
 			want: RecordingSupport{
@@ -230,7 +236,7 @@ func TestQueryRecordingSupportAsksOnce(t *testing.T) { //nolint:paralleltest // 
 
 	for range 2 {
 		if s := QueryRecordingSupport(t.Context()); !s.Available || !s.Pause {
-			t.Errorf("QueryRecordingSupport() after an answer of 3.5.0 = %+v, want it on", s)
+			t.Errorf("QueryRecordingSupport() after an answer of 3.6.0 = %+v, want it on", s)
 		}
 	}
 

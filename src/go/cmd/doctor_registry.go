@@ -868,6 +868,22 @@ func doctorChecks() []doctorCheckDef {
 			},
 		},
 		{
+			id: minimegaRecordingsName, group: doctorGroupFeatures, name: minimegaRecordingsName,
+			hint: hintText("upgrade minimega on the head node to " + strings.TrimPrefix(mm.MinRecordingVersion, "v") +
+				" or later to record and replay VNC consoles"),
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(minimegaRecordingsCheck(in.found))
+			},
+		},
+		{
+			id: minimegaRecordingPauseName, group: doctorGroupFeatures, name: minimegaRecordingPauseName,
+			hint: hintText("upgrade minimega on the head node to " + strings.TrimPrefix(mm.MinRecordingPauseVersion, "v") +
+				" or later to pause a VNC recording and to limit the size of a screen recording"),
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(minimegaRecordingPauseCheck(in.found))
+			},
+		},
+		{
 			id: "ui.logs.minimega-path", group: doctorGroupFeatures, name: "ui.logs.minimega-path",
 			hint: hintText("set ui.logs.minimega-path to the file minimega logs to, readable by this user"),
 			run: func(_ context.Context, in *doctorInput) []doctorCheck {

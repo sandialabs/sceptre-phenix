@@ -314,6 +314,8 @@ func TestDoctorChecksFromInput(t *testing.T) {
 		"webshark webshark pass",
 		"ui.features ui.features pass",
 		"minimega-captures minimega-captures pass",
+		"minimega-recordings minimega-recordings pass",
+		"minimega-recording-pause minimega-recording-pause pass",
 		"ui.logs.minimega-path ui.logs.minimega-path pass",
 	}
 
@@ -542,7 +544,8 @@ func TestDoctorChecksFromInput(t *testing.T) {
 			want: slices.Replace(replaceNamedRows(allPass, "minimega minimega fail",
 				"experiment-files experiment-files skip", "leftovers leftovers snapshots skip",
 				"leftovers leftovers taps skip", "leftovers leftovers mirrors skip",
-				"minimega-captures minimega-captures skip"),
+				"minimega-captures minimega-captures skip", "minimega-recordings minimega-recordings skip",
+				"minimega-recording-pause minimega-recording-pause skip"),
 				slices.Index(allPass, "minimega-env minimega files pass"),
 				slices.Index(allPass, "minimega-env minimega mesh pass")+1,
 				"minimega-env minimega-env skip"),
@@ -885,7 +888,7 @@ func TestDoctorTextOutput(t *testing.T) {
 				"directory:", "/home/alice", "config:", filepath.Join(dir, "config.yaml"), "container:", "no",
 				"time:", "2026-10-30T12:00:00Z",
 				"\nSETTING", "store.endpoint", "\nCHECK", "minimega", "FAIL",
-				"\nFAIL: 1 failed, 1 warned, 63 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key\n",
+				"\nFAIL: 1 failed, 1 warned, 63 passed, 27 skipped. Failed: minimega. Warned: ui.jwt-signing-key\n",
 				"  minimega: start minimega",
 			},
 			wantNot: []string{"hostname:", "doctor-test-host", "```", "  ui.jwt-signing-key: set"},
@@ -911,8 +914,8 @@ func TestDoctorTextOutput(t *testing.T) {
 			opts: doctorOptions{output: "text", problems: true},
 			want: []string{
 				"\nCHECK", "ui.jwt-signing-key", "WARN", "minimega", "FAIL",
-				"\nFAIL: 1 failed, 1 warned, 63 passed, 25 skipped. Failed: minimega. Warned: ui.jwt-signing-key. " +
-					"88 passing or skipped checks hidden\n",
+				"\nFAIL: 1 failed, 1 warned, 63 passed, 27 skipped. Failed: minimega. Warned: ui.jwt-signing-key. " +
+					"90 passing or skipped checks hidden\n",
 			},
 			wantNot: []string{" PASS ", " SKIP "},
 		},

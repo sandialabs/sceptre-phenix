@@ -1208,6 +1208,9 @@ func abortStart(exp *types.Experiment, dryrun, launched bool, err error) error {
 	}
 
 	if launched {
+		// minimega ends the captures and recordings of the VMs with them, so the files change
+		defer file.InvalidateExperimentFiles(exp.Metadata.Name)
+
 		if err := mm.ClearNamespace(exp.Spec.ExperimentName()); err != nil {
 			errs = append(errs, fmt.Errorf("killing experiment VMs: %w", err))
 		}
@@ -1378,6 +1381,9 @@ func stopVMsAndDeleteSnapshots(exp *types.Experiment, keepSnapshots bool, rep *p
 	rep.begin(PhaseStopVMs, 1, "clear-namespace")
 
 	err := mm.ClearNamespace(exp.Spec.ExperimentName())
+
+	// minimega ends the captures and recordings of the VMs with them, so the files change
+	file.InvalidateExperimentFiles(exp.Metadata.Name)
 
 	steps := stopCleanupSteps(false, keepSnapshots)
 
@@ -1776,6 +1782,9 @@ func clearDeletedNamespace(ctx context.Context, name string) error {
 		return nil
 	}
 
+	// minimega ends the captures and recordings of the VMs with them, so the files change
+	defer file.InvalidateExperimentFiles(name)
+
 	err := mm.ClearNamespaceContext(ctx, name)
 
 	switch {
@@ -1966,6 +1975,9 @@ func handleDelayedVMs(
 		if errors.Is(ctx.Err(), context.Canceled) || !owns() {
 			return errs //nolint:wrapcheck // returning multierror
 		}
+
+		// minimega ends the captures and recordings of the VMs with them, so the files change
+		defer file.InvalidateExperimentFiles(ns)
 
 		err2 := mm.ClearNamespace(ns)
 		if err2 != nil {

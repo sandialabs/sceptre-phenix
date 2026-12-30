@@ -781,6 +781,7 @@ func TestVMEndsRenewTheFiles(t *testing.T) {
 		"reset":    func(ctx context.Context) error { return vm.ResetDiskState(ctx, testExp, "vm1") },
 		"redeploy": func(ctx context.Context) error { return vm.Redeploy(ctx, testExp, "vm1") },
 		"kill":     func(ctx context.Context) error { return vm.Kill(ctx, testExp, "vm1") },
+		"restore":  func(ctx context.Context) error { return vm.Restore(ctx, testExp, "vm1", "vm1__snap") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			useExperiment(t, startTime, vmNode("vm1"))
@@ -802,6 +803,10 @@ func TestVMEndsRenewTheFiles(t *testing.T) {
 					return []*minicli.Response{mmtest.Tabular(
 						"compute1", []string{"host", "name", "type", "id", "state", "disks", "snapshot"},
 						[]string{"compute1", "vm1", "kvm", "5", "RUNNING", "/images/vm1.qc2", "true"},
+					)}
+				case listing:
+					return []*minicli.Response{mmtest.Tabular("head", []string{"dir", "name", "size"},
+						[]string{"", testExp + "/files/vm1__snap.hdd", "1"}, []string{"", testExp + "/files/vm1__snap.state", "1"},
 					)}
 				}
 

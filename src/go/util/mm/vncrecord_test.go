@@ -189,11 +189,11 @@ func TestVNCRecordingCommands(t *testing.T) { //nolint:paralleltest // shares th
 		},
 		"pause with minimega 3.4.0": {
 			call: PauseVNCRecording, answer: supportedAnswer, opts: []Option{kind}, wantErr: ErrRecordingPauseUnsupported,
-			wantMsg: "requires minimega 3.5.0 or later; the head node runs 3.4.0",
+			wantMsg: "requires minimega 3.6.0 or later; the head node runs 3.4.0",
 		},
 		"continue with minimega 3.4.0": {
 			call: ContinueVNCRecording, answer: supportedAnswer, opts: []Option{kind}, wantErr: ErrRecordingPauseUnsupported,
-			wantMsg: "requires minimega 3.5.0 or later; the head node runs 3.4.0",
+			wantMsg: "requires minimega 3.6.0 or later; the head node runs 3.4.0",
 		},
 		"start a playback": {
 			call: StartVNCPlayback, answer: supportedAnswer, opts: play("exp/files/recordings/a.kb"),

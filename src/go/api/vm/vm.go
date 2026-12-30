@@ -1315,6 +1315,9 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return err
 	}
 
+	// minimega ends the VM's captures and recordings with it, so the files change
+	defer file.InvalidateExperimentFiles(expName)
+
 	cmd := mmcli.NewNamespacedCommand(expName)
 
 	// From `vm config clone` to `vm launch`, the namespace's VM config and

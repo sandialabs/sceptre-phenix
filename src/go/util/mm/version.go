@@ -22,7 +22,7 @@ const MinRecordingVersion = MinCaptureVersion
 
 // MinRecordingPauseVersion is the first minimega release that can pause a VNC recording and limit its size.
 // It must match the minimega release that adds `vnc pause kb|fb` and `maxsize=`.
-const MinRecordingPauseVersion = "v3.5.0"
+const MinRecordingPauseVersion = "v3.6.0"
 
 // ErrCaptureUnsupported is wrapped by the error of a capture call that the head node's minimega cannot do.
 var ErrCaptureUnsupported = errors.New("experiment captures are not supported")
@@ -130,6 +130,11 @@ func requireVersion(answered bool, answer, minimum string) (string, string) {
 	}
 
 	return "", shown
+}
+
+// RecordingSupportOf is the recording support of a minimega that gave answer to the version command.
+func RecordingSupportOf(answer string) RecordingSupport {
+	return recordingSupportOf(true, answer)
 }
 
 func recordingSupportOf(answered bool, answer string) RecordingSupport {

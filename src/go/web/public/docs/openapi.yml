@@ -7110,7 +7110,7 @@ paths:
         `recordings/<vm>-<YYYYMMDD-HHMMSS>.fb` for the screen and the same
         name with `.kb` for the keyboard, with the UTC time. The server never
         replaces a file: when the name is taken, it adds `_1`, `_2` and so on
-        to it. Recording needs minimega 3.4.0 or later. With minimega 3.5.0 or
+        to it. Recording needs minimega 3.4.0 or later. With minimega 3.6.0 or
         later, `ui.recordings.max-size` limits the size of a screen recording.
         Needs the `vms/recordings` `create` permission.
       operationId: postExperimentsNameVmsNameRecordings
@@ -7188,7 +7188,7 @@ paths:
       description: >-
         Pauses the recordings of the VM, or resumes them in the same files. A
         recording that is already in that state stays as it is. Needs minimega
-        3.5.0 or later, and the `vms/recordings` `update` permission.
+        3.6.0 or later, and the `vms/recordings` `update` permission.
       operationId: patchExperimentsNameVmsNameRecordings
       parameters:
         - $ref: "#/components/parameters/ExpName"
@@ -17230,13 +17230,13 @@ components:
           title: Pause
           description: >-
             whether minimega can pause a recording and limit the size of a
-            screen recording, which needs minimega 3.5.0 or later
+            screen recording, which needs minimega 3.6.0 or later
           example: false
           type: boolean
         pauseReason:
           title: Pause Reason
           description: why it cannot, absent when it can
-          example: requires minimega 3.5.0 or later; the head node runs 3.4.0
+          example: requires minimega 3.6.0 or later; the head node runs 3.4.0
           type: string
         version:
           title: Version

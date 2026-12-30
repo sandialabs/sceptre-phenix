@@ -95,6 +95,12 @@ func Context(ctx context.Context) Option {
 	}
 }
 
+// ContextOf returns the context that opts give a call (see Context). Only tests use it, to check the context that phenix
+// gives an MM.
+func ContextOf(opts ...Option) context.Context {
+	return NewOptions(opts...).ctx
+}
+
 func NS(n string) Option {
 	return func(o *options) {
 		o.ns = n

@@ -839,7 +839,7 @@ func TestChangeRecordings(t *testing.T) {
 		"resume again": {change: "resume", rows: running, want: []string{}},
 		"pause with minimega 3.4.0": {
 			change: "pause", version: mmtest.VersionWithCaptures, rows: running, wantErr: mm.ErrRecordingPauseUnsupported,
-			message: "requires minimega 3.5.0 or later",
+			message: "requires minimega 3.6.0 or later",
 		},
 		"pause none with minimega 3.4.0": {
 			change: "pause", version: mmtest.VersionWithCaptures, wantErr: mm.ErrRecordingPauseUnsupported,
@@ -985,8 +985,8 @@ func TestChangeRecordingsReadsAgainAfterAnError(t *testing.T) {
 	}
 }
 
-// The second listing has a deadline of its own: phenix waits for its answer also with a DefaultCommandTimeout that ends
-// each command without a deadline at once.
+// The second listing has a deadline of its own, 10 seconds at most: phenix waits for its answer also with a
+// DefaultCommandTimeout that ends each command without a deadline at once.
 //
 //nolint:paralleltest // replaces the store, minimega and the timeout
 func TestChangeRecordingsLimitsTheSecondListing(t *testing.T) {
@@ -1010,6 +1010,9 @@ func TestChangeRecordingsLimitsTheSecondListing(t *testing.T) {
 		return handle(cmd)
 	})
 
+	deadlines := new(listingDeadlines)
+	mm.DefaultMM = deadlines //nolint:reassign // useVNCHandler restores minimega
+
 	original := mmcli.DefaultCommandTimeout
 	mmcli.DefaultCommandTimeout = time.Nanosecond //nolint:reassign // see above
 
@@ -1027,6 +1030,28 @@ func TestChangeRecordingsLimitsTheSecondListing(t *testing.T) {
 	if want := []string{"screen"}; !slices.Equal(got, want) {
 		t.Errorf("StopRecording() = %q, want %q from the second listing", got, want)
 	}
+
+	if left := deadlines.left; len(left) != 2 || left[1] <= 0 || left[1] > 10*time.Second {
+		t.Errorf("StopRecording() gave its listings %v to answer (0s for no limit), want 10s at most for the second of 2", left)
+	}
+}
+
+// listingDeadlines is minimega, and keeps how long each listing of the recordings can take, 0 for one with no deadline.
+type listingDeadlines struct {
+	mm.Minimega
+
+	left []time.Duration
+}
+
+func (d *listingDeadlines) GetVNCRecordings(opts ...mm.Option) (mm.VNCRecordings, error) {
+	var left time.Duration
+	if deadline, ok := mm.ContextOf(opts...).Deadline(); ok {
+		left = time.Until(deadline)
+	}
+
+	d.left = append(d.left, left)
+
+	return d.Minimega.GetVNCRecordings(opts...)
 }
 
 // A stop of a recording that another caller stopped after the first listing gives the error, and does not count as

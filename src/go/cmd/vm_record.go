@@ -37,7 +37,7 @@ func newVMRecordCmd() *cobra.Command {
   the key presses and the pointer events. minimega writes both to the
   recordings folder of the experiment's files. Recording needs minimega 3.4.0
   or later. Pause, and the size limit of ui.recordings.max-size on a screen
-  recording, need minimega 3.5.0 or later.`,
+  recording, need minimega 3.6.0 or later.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},

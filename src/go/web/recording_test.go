@@ -504,7 +504,7 @@ func recordingRefusals() map[string]recordingRefusal {
 		},
 		"pause with an old minimega": {
 			method: patch, body: pause, change: old, want: http.StatusNotImplemented,
-			message: "requires minimega 3.5.0 or later; the head node runs 3.4.0",
+			message: "requires minimega 3.6.0 or later; the head node runs 3.4.0",
 		},
 		"pause that minimega fails": {
 			method: patch, body: pause, change: fail("vnc pause", "boom"), want: http.StatusInternalServerError, message: "boom",

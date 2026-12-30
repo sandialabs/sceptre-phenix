@@ -1,9 +1,14 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"math/big"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strconv"
 	"strings"
@@ -13,10 +18,18 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/gorilla/mux"
 	"github.com/spf13/viper"
 	"pgregory.net/rapid"
 
+	"phenix/api/config"
+	"phenix/util/common"
+	"phenix/util/mm/mmtest"
+	"phenix/util/plog"
 	"phenix/web"
+	"phenix/web/middleware"
+	"phenix/web/rbac"
+	"phenix/web/weberror"
 )
 
 // ui.shutdown-grace-period is a whole number of seconds from the environment
@@ -212,6 +225,96 @@ func TestUIRunRefusesBadSettings(t *testing.T) {
 			err := uiCmd.RunE(uiCmd, nil)
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("phenix ui error = %v, want one containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// phenix ui gives ui.recordings.max-size to the server, which limits an upload and the screen recordings that it starts.
+// The bad file server endpoint makes web.Start return once it has its options, before it opens a listener.
+func TestUIRunLimitsRecordings(t *testing.T) { //nolint:paralleltest // replaces the store, minimega and the server options
+	flag := uiCmd.Flags().Lookup("recordings.max-size")
+
+	for name, tt := range map[string]struct {
+		env  string
+		args []string
+	}{
+		"setting": {env: "1"},
+		"flag":    {args: []string{"--recordings.max-size=1"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			received := vmRecordUse(t, new(mmtest.VNC))
+
+			if _, err := config.CreateDefault("role", "global-admin"); err != nil {
+				t.Fatalf("config.CreateDefault(role, global-admin) error = %v", err)
+			}
+
+			originalBase, originalContext := common.PhenixBase, uiCmd.Context()
+			common.PhenixBase = t.TempDir() //nolint:reassign // the files directory is a temporary one
+
+			t.Cleanup(func() {
+				common.PhenixBase = originalBase //nolint:reassign // restore
+				uiCmd.SetContext(originalContext)
+				uiStartSettings.record(nil)
+				plog.RemoveHandler("ui-default")
+
+				_ = flag.Value.Set(flag.DefValue)
+				flag.Changed = false
+			})
+
+			if err := uiCmd.Flags().Parse(tt.args); err != nil {
+				t.Fatalf("parsing %q: %v", tt.args, err)
+			}
+
+			t.Setenv("PHENIX_UI_RECORDINGS_MAX_SIZE", tt.env)
+			t.Setenv("PHENIX_UI_FILE_SERVER_ENDPOINT", "no-port")
+			uiCmd.SetContext(t.Context())
+
+			if err := uiCmd.RunE(uiCmd, nil); !vmCmdHumanized(err, "Unable to serve UI") {
+				t.Fatalf("phenix ui error = %v, want one of ui.file-server-endpoint", err)
+			}
+
+			role, err := rbac.RoleFromConfig("global-admin")
+			if err != nil {
+				t.Fatalf("rbac.RoleFromConfig(global-admin) error = %v", err)
+			}
+
+			serve := func(handler weberror.ErrorHandler, contentType string, body io.Reader) *httptest.ResponseRecorder {
+				ctx := context.WithValue(t.Context(), middleware.ContextKeyRole, *role)
+				r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/", body)
+				r.Header.Set("Content-Type", contentType)
+
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, mux.SetURLVars(r, map[string]string{"exp": "exp", "name": "web"}))
+
+				return w
+			}
+
+			w := serve(web.StartVMRecording, "application/json", strings.NewReader(`{"types": ["screen"]}`))
+			if w.Code != http.StatusCreated {
+				t.Errorf("starting a screen recording = %d %s, want %d", w.Code, w.Body, http.StatusCreated)
+			}
+
+			want := []string{"vnc record fb web " + vmRecordFiles + "web-TIME.fb maxsize=1M"}
+			if diff := cmp.Diff(want, vmRecordChanges(received())); diff != "" {
+				t.Errorf("minimega commands of a screen recording mismatch (-want +got):\n%s", diff)
+			}
+
+			var upload bytes.Buffer
+
+			form := multipart.NewWriter(&upload)
+
+			part, err := form.CreateFormFile("files", "large.kb")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, _ = part.Write(make([]byte, 1<<20+1))
+			_ = form.Close()
+
+			w = serve(web.UploadRecordings, form.FormDataContentType(), &upload)
+			if w.Code != http.StatusRequestEntityTooLarge {
+				t.Errorf("uploading 1 MiB and 1 byte = %d %s, want %d", w.Code, w.Body, http.StatusRequestEntityTooLarge)
 			}
 		})
 	}

@@ -175,7 +175,7 @@ const (
 
 // VersionWithRecordingPause is the answer to the version command of the first release that can pause a VNC recording.
 // The number follows mm.MinRecordingPauseVersion.
-const VersionWithRecordingPause = "minimega 3.5.0 abc123 2027-01-05"
+const VersionWithRecordingPause = "minimega 3.6.0 abc123 2027-01-05"
 
 // AnswerVersion is a Handler that answers the version command with answer, and every other command with an empty
 // success.

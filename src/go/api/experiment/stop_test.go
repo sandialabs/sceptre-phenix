@@ -17,6 +17,7 @@ import (
 	"phenix/store/storetest"
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
+	"phenix/util/mm/mmtest"
 )
 
 const stopTestStart = "2024-01-01T00:00:00Z"
@@ -104,6 +105,61 @@ func TestStopKeepsTheExperimentRunningWhenItsVMsSurvive(t *testing.T) { //nolint
 
 			if *hooksRun != test.wantHooks {
 				t.Errorf("Stop(force %t) ran %d stop hooks, want %d", test.force, *hooksRun, test.wantHooks)
+			}
+		})
+	}
+}
+
+// Each clear of an experiment's namespace, which ends its VMs with their captures and recordings, makes phenix list the
+// experiment's files again.
+func TestClearedNamespaceRenewsTheFiles(t *testing.T) { //nolint:paralleltest // replaces package globals
+	failed := errors.New("the start failed")
+
+	for name, tt := range map[string]struct {
+		end     func(ctx context.Context) error
+		wantErr bool
+	}{
+		"stop": {end: func(ctx context.Context) error {
+			return Stop(ctx, "exp", StopWithKeepInjectionSnapshots(true))
+		}},
+		"failed start": {wantErr: true, end: func(context.Context) error {
+			return abortStart(experimentNamed(t, "exp"), false, true, failed)
+		}},
+		"failed start of a delayed VM": {wantErr: true, end: func(ctx context.Context) error {
+			delays := map[string]time.Duration{"late": 0}
+
+			return handleDelayedVMs(ctx, "exp", delays, nil, testC2Check, nil, ownedWhileStarting)
+		}},
+		"delete": {end: func(ctx context.Context) error { return clearDeletedNamespace(ctx, "exp") }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			storeRunningExperiment(t)
+
+			InvalidateFiles("exp")
+			t.Cleanup(func() { InvalidateFiles("exp") })
+
+			received := useLaunchMM(t, launchReplies{"vm start late": {mmtest.Error("head", "boom")}})
+
+			list := func() {
+				if _, _, err := FilesObserved(t.Context(), "exp", ""); err != nil {
+					t.Fatalf("FilesObserved(exp) error = %v", err)
+				}
+			}
+
+			list()
+
+			if err := tt.end(t.Context()); (err != nil) != tt.wantErr {
+				t.Errorf("%s error = %v, want one: %t", name, err, tt.wantErr)
+			}
+
+			list()
+
+			if got := mmtest.Count(received(), "clear namespace exp"); got != 1 {
+				t.Errorf("a %s cleared namespace exp %d times, want once", name, got)
+			}
+
+			if got := mmtest.Count(received(), "file list exp/files/ recursive"); got != 2 {
+				t.Errorf("a listing of the files before and after a %s asked minimega %d times, want 2", name, got)
 			}
 		})
 	}
