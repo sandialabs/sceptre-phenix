@@ -1162,11 +1162,11 @@ Replay a keyboard recording on one or more VMs
 ```text
 Replay a keyboard recording on one or more VMs
 
-  The recording is a path that phenix vm record list prints, such as
-  recordings/web-20260929-153012.kb. The VMs must run. Recording and replay
-  work on Linux and Windows guests. A replay needs a US keyboard layout and the
-  screen layout of the recording on the VM. phenix does not check what the file
-  holds.
+  The recording is the path of a .kb file that phenix vm record list prints,
+  such as recordings/web-20260929-153012.kb. The VMs must run. Recording and
+  replay work on Linux and Windows guests. A replay needs a US keyboard layout
+  and the screen layout of the recording on the VM. phenix does not check what
+  the file holds.
 ```
 
 ```text

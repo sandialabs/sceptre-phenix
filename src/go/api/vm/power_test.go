@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
+	"phenix/api/experiment"
 	"phenix/api/vm"
 	ifaces "phenix/types/interfaces"
 	"phenix/util/common"
@@ -762,6 +763,61 @@ func TestRedeploy(t *testing.T) {
 
 			if diff := cmp.Diff(test.want, mmtest.Bases(sent), cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf("Redeploy(%q, %q) minimega commands mismatch (-want +got):\n%s", test.exp, test.vm, diff)
+			}
+		})
+	}
+}
+
+// Each end of a VM, which also ends its captures and recordings, makes phenix list the experiment's files again.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestVMEndsRenewTheFiles(t *testing.T) {
+	const listing = "file list " + testExp + "/files/ recursive"
+
+	for name, end := range map[string]func(ctx context.Context) error{
+		"shutdown": func(ctx context.Context) error {
+			return vm.ShutdownWithTiming(ctx, testExp, "vm1", time.Millisecond, time.Minute)
+		},
+		"reset":    func(ctx context.Context) error { return vm.ResetDiskState(ctx, testExp, "vm1") },
+		"redeploy": func(ctx context.Context) error { return vm.Redeploy(ctx, testExp, "vm1") },
+		"kill":     func(ctx context.Context) error { return vm.Kill(ctx, testExp, "vm1") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			useExperiment(t, startTime, vmNode("vm1"))
+
+			experiment.InvalidateFiles(testExp)
+			t.Cleanup(func() { experiment.InvalidateFiles(testExp) })
+
+			var states atomic.Int32
+
+			received := useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+				switch cmd.Base {
+				case "vm info summary":
+					if states.Add(1) > 1 {
+						return stateRow("QUIT")
+					}
+
+					return stateRow("RUNNING")
+				case "vm info":
+					return []*minicli.Response{mmtest.Tabular(
+						"compute1", []string{"host", "name", "type", "id", "state", "disks", "snapshot"},
+						[]string{"compute1", "vm1", "kvm", "5", "RUNNING", "/images/vm1.qc2", "true"},
+					)}
+				}
+
+				return nil
+			})
+
+			listRecordingFiles(t)
+
+			if err := end(t.Context()); err != nil {
+				t.Errorf("%s error = %v", name, err)
+			}
+
+			listRecordingFiles(t)
+
+			if got := mmtest.Count(received(), listing); got != 2 {
+				t.Errorf("a listing of the files before and after a %s asked minimega %d times, want 2", name, got)
 			}
 		})
 	}

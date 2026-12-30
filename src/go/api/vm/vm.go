@@ -694,6 +694,9 @@ func shutdown(ctx context.Context, expName, vmName string, poll, timeout time.Du
 		return fmt.Errorf("shutting down VM %s in experiment %s: %w", vmName, expName, err)
 	}
 
+	// minimega ends the VM's captures and recordings with it, so the files change
+	defer file.InvalidateExperimentFiles(expName)
+
 	// Stop all packet captures for a vm that will be powered down
 	err = StopCaptures(context.Background(), expName, vmName)
 	if err != nil && !errors.Is(err, ErrNoCaptures) {
@@ -809,6 +812,9 @@ func ResetDiskState(ctx context.Context, expName, vmName string) error {
 		cmdPrefix = ""
 		cmd       = resetDiskInfoCmd(expName, vmName)
 	)
+
+	// minimega ends the VM's captures and recordings with it, so the files change
+	defer file.InvalidateExperimentFiles(expName)
 
 	// Stop all packet captures for a vm that will be reset to
 	// its original state.  We are going to assume that a vm
@@ -1006,6 +1012,9 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 		mm.Context(ctx),
 	}
 
+	// minimega ends the VM's captures and recordings with it, so the files change
+	defer file.InvalidateExperimentFiles(expName)
+
 	err := mm.RedeployVM(mmOpts...)
 	if err != nil {
 		return fmt.Errorf("redeploying VM: %w", err)
@@ -1066,6 +1075,9 @@ func Kill(ctx context.Context, expName, vmName string) error {
 	if vmName == "" {
 		return errors.New("no VM name provided")
 	}
+
+	// minimega ends the VM's captures and recordings with it, so the files change
+	defer file.InvalidateExperimentFiles(expName)
 
 	err := mm.KillVM(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if err != nil {

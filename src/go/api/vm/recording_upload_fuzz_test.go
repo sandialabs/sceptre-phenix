@@ -9,8 +9,8 @@ import (
 	"phenix/util/mm"
 )
 
-// FuzzValidateRecordingName checks that a name that an upload takes is one file name, and that minimega and a replay
-// take it as written.
+// FuzzValidateRecordingName checks that a name that an upload takes is one file name, that minimega takes it as written,
+// and that a replay takes that of a keyboard recording.
 func FuzzValidateRecordingName(f *testing.F) {
 	for name := range uploadNames() {
 		f.Add(name)
@@ -33,8 +33,9 @@ func FuzzValidateRecordingName(f *testing.F) {
 			t.Errorf("validateRecordingName(%q) = nil, but file.CommandSafe = false", name)
 		}
 
-		if err := vm.ValidateReplayPath(file.RecordingsDir + "/" + name); err != nil {
-			t.Errorf("validateRecordingName(%q) = nil, but a replay refuses it: %v", name, err)
+		err := vm.ValidateReplayPath(file.RecordingsDir + "/" + name)
+		if (err == nil) != strings.HasSuffix(name, ".kb") {
+			t.Errorf("validateRecordingName(%q) = nil, but ValidateReplayPath() = %v, want nil for a .kb file only", name, err)
 		}
 	})
 }

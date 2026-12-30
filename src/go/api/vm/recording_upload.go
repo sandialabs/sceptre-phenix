@@ -143,6 +143,10 @@ func validateRecordingName(name string) error {
 		return fmt.Errorf("%w: %q is longer than %d bytes", ErrInvalidRecordingName, name, maxRecordingName)
 	}
 
+	if mm.IsPasteFile(name) {
+		return fmt.Errorf("%w: %q: the prefix %s is reserved for console pastes", ErrInvalidRecordingName, name, mm.PastePrefix)
+	}
+
 	return nil
 }
 

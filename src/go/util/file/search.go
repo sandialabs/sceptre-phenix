@@ -27,7 +27,7 @@ var (
 		`[<>=]{1,2}[ ]?\d+(?:[ ]?(?:b|kb|mb|gb))?\b`,
 	)
 	categoryRe = regexp.MustCompile(
-		`^(?:packet|elf|vm)`,
+		`^(?:packet|elf|vm|screen|keyboard|recording)`,
 	)
 	comparisonOps = regexp.MustCompile(
 		`[<>=]{1,2}`,

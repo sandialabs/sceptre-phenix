@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -345,10 +346,29 @@ func UploadRecordings(w http.ResponseWriter, r *http.Request) error {
 		return weberror.New(http.StatusForbidden, "forbidden")
 	}
 
+	var (
+		mu   sync.Mutex // guards done, and w in the stop function
+		done bool
+	)
+
 	// a stop of the server ends the read of the body, so that a part of a file does not stay
-	defer lifecycle.Track("recording upload", func() {
-		_ = http.NewResponseController(w).SetReadDeadline(time.Now())
-	})()
+	release := lifecycle.Track("recording upload", func() {
+		mu.Lock()
+		defer mu.Unlock()
+
+		// it can run after the handler returned, when net/http does not allow a use of w
+		if !done {
+			_ = http.NewResponseController(w).SetReadDeadline(time.Now())
+		}
+	})
+
+	defer func() {
+		mu.Lock()
+		done = true
+		mu.Unlock()
+
+		release()
+	}()
 
 	saved, err := saveUpload(r, exp)
 	if err != nil {

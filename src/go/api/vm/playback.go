@@ -11,11 +11,17 @@ import (
 	"phenix/util/mm"
 )
 
-// ValidateReplayPath returns an error wrapping experiment.ErrInvalidFilePath unless p is a clean path of a file in the
-// recordings folder, relative to the experiment's files directory, that minimega takes as written.
+// ValidateReplayPath returns an error wrapping experiment.ErrInvalidFilePath unless p is a clean path of a .kb file in the
+// recordings folder, relative to the experiment's files directory, that minimega takes as written and that does not have
+// the name of a paste (see mm.IsPasteFile).
 func ValidateReplayPath(p string) error {
-	if path.Clean(p) != p || !strings.HasPrefix(p, file.RecordingsDir+"/") || !file.CommandSafe(p) || mm.ValidateArg(p) != nil {
+	switch {
+	case path.Clean(p) != p || !strings.HasPrefix(p, file.RecordingsDir+"/") || !file.CommandSafe(p) || mm.ValidateArg(p) != nil:
 		return fmt.Errorf("%w: %q is not a file in %s/", experiment.ErrInvalidFilePath, p, file.RecordingsDir)
+	case path.Ext(p) != "."+mm.RecordingKeyboard:
+		return fmt.Errorf("%w: not a keyboard recording: %s does not end in .kb", experiment.ErrInvalidFilePath, p)
+	case mm.IsPasteFile(p):
+		return fmt.Errorf("%w: %s: the name prefix %s is reserved for console pastes", experiment.ErrInvalidFilePath, p, mm.PastePrefix)
 	}
 
 	return nil
@@ -95,7 +101,7 @@ func setPlaybackPaused(
 // runningPlayback returns the replay on the VM. minimega would also pause or stop a paste in the console, which the
 // list leaves out, so each change of a replay reads the list first.
 func runningPlayback(ctx context.Context, expName, vmName string) (mm.VNCPlayback, error) {
-	if _, err := CheckTarget(expName, vmName, true); err != nil {
+	if err := checkConsoleVM(expName, vmName); err != nil {
 		return mm.VNCPlayback{}, err
 	}
 

@@ -1,11 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -630,9 +632,11 @@ func RunVMActions(w http.ResponseWriter, r *http.Request) error {
 		user = middleware.UserFromContext(ctx)
 		exp  = mux.Vars(r)["exp"]
 		req  vmActionsRequest
+		body bytes.Buffer // what the decoder read
 	)
 
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxFilesRequestBytes)).Decode(&req); err != nil {
+	source := io.TeeReader(http.MaxBytesReader(w, r.Body, maxFilesRequestBytes), &body)
+	if err := json.NewDecoder(source).Decode(&req); err != nil {
 		return weberror.New(http.StatusBadRequest, "invalid request body: "+err.Error())
 	}
 
@@ -644,7 +648,15 @@ func RunVMActions(w http.ResponseWriter, r *http.Request) error {
 	var params vmActionParams
 
 	if action.params != nil {
-		var err error
+		// as decodeRecordingBody does; a power action ignores an unknown field
+		strict := json.NewDecoder(&body)
+		strict.DisallowUnknownFields()
+
+		err := strict.Decode(new(vmActionsRequest))
+		if err != nil {
+			return weberror.New(http.StatusBadRequest, "invalid request body: "+err.Error())
+		}
+
 		if params, err = action.params(req); err != nil {
 			return weberror.New(http.StatusBadRequest, err.Error())
 		}

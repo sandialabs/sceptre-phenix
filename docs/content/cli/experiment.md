@@ -451,8 +451,8 @@ Display a table of the files of an experiment
 
   --filter takes the search syntax of the Files tab: words match the file
   name, and "and", "or", "not" and parentheses join them. Comparisons such as
-  "size > 10mb" and "date >= 2026-01-01" and the categories packet, elf and
-  vm also select files.
+  "size > 10mb" and "date >= 2026-01-01" and the categories packet, elf, vm,
+  screen, keyboard and recording also select files.
 ```
 
 ```text

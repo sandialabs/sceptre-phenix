@@ -173,16 +173,19 @@ func TestUploadRecordings(t *testing.T) {
 func uploadNames() map[string]bool {
 	return map[string]bool{
 		"demo.kb": true, "demo.fb": true, "0.kb": true, "web-20260929-153012_2.fb": true, "a..kb": true, "A.b_c-d.kb": true,
+		"mm_vnc.kb": true, "a_mm_vnc_.kb": true,
 		strings.Repeat("a", 252) + ".kb": true,
 
 		"../x.kb": false, "a/b.kb": false, `..\x.kb`: false, "$HOME.kb": false, "a b.kb": false, "x.KB": false, "x.txt": false,
 		"x.kb.gz": false, ".kb": false, "-x.kb": false, "_x.kb": false, ".x.kb": false, "": false, "..": false, "kb": false,
 		"xkb": false, "x.kb\n": false, "x\n.kb": false, `x".kb`: false, "x'.kb": false, "x*.kb": false, "x?.kb": false,
 		"x#.kb": false, "file:x.kb": false, "é.kb": false, "x\x00.kb": false, strings.Repeat("a", 253) + ".kb": false,
+		"mm_vnc_a.kb": false, "mm_vnc_a.fb": false, "mm_vnc_.kb": false,
 	}
 }
 
-// An uploaded recording has only a name that is safe in a file path and in the minimega command of a replay.
+// An uploaded recording has only a name that is safe in a file path and in the minimega command of a replay, and that
+// phenix does not take for a paste.
 func TestValidateRecordingName(t *testing.T) {
 	t.Parallel()
 

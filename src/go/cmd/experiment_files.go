@@ -74,8 +74,8 @@ func newExperimentFilesListCmd() *cobra.Command {
 
   --filter takes the search syntax of the Files tab: words match the file
   name, and "and", "or", "not" and parentheses join them. Comparisons such as
-  "size > 10mb" and "date >= 2026-01-01" and the categories packet, elf and
-  vm also select files.`,
+  "size > 10mb" and "date >= 2026-01-01" and the categories packet, elf, vm,
+  screen, keyboard and recording also select files.`,
 		Example: `
   # The packet captures larger than 1 MB
   phenix experiment files list exp1 --filter "packet and size > 1mb"`,

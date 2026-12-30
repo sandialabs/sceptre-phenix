@@ -3591,7 +3591,8 @@ paths:
         experiment files, on the head node. The experiment can be stopped. A
         file is saved under the base name of its file name. That name has only
         letters, digits, `.`, `_` and `-`, starts with a letter or a digit,
-        ends in `.kb` or `.fb`, and has at most 255 bytes. A file is never
+        ends in `.kb` or `.fb`, and has at most 255 bytes. It does not start
+        with `mm_vnc_`, which is reserved for console pastes. A file is never
         replaced. The upload is all or nothing: when one file fails, the
         server removes the files that the request saved before it. To get a
         result for each file, send one request for each file. The
@@ -5931,9 +5932,9 @@ paths:
                 path:
                   title: Path
                   description: >-
-                    the recording that `replay` plays, a path under
-                    `recordings/`, relative to the experiment's files
-                    directory. `replay` needs it, and the other actions
+                    the recording that `replay` plays, the path of a `.kb`
+                    file under `recordings/`, relative to the experiment's
+                    files directory. `replay` needs it, and the other actions
                     ignore it
                   example: recordings/web-20260929-153012.kb
                   type: string
@@ -5959,9 +5960,10 @@ paths:
         "400":
           description: >-
             an unknown action, a malformed body, no VMs or more than 1000, an
-            unknown type for a recording action, no `path` or one that is not a
-            clean path under `recordings/` for `replay`, or an invalid
-            `Idempotency-Key`
+            unknown field for a recording action or `replay`, an unknown type
+            for a recording action, no `path` for `replay` or one that is not a
+            clean path of a `.kb` file under `recordings/` or that has a
+            reserved name, or an invalid `Idempotency-Key`
           content:
             application/json:
               schema:
@@ -7339,8 +7341,10 @@ paths:
                 path:
                   title: Path
                   description: >-
-                    the recording to replay, a path under `recordings/`,
-                    relative to the experiment's files directory
+                    the recording to replay, the path of a `.kb` file under
+                    `recordings/`, relative to the experiment's files
+                    directory. The name of the file does not start with
+                    `mm_vnc_`, which is reserved for console pastes
                   example: recordings/web-20260929-153012.kb
                   type: string
       responses:
@@ -7348,9 +7352,9 @@ paths:
           description: the replay started
         "400":
           description: >-
-            a malformed body, an unknown field, no `path`, a `path` that is not a
-            clean path under `recordings/`, or a recording that minimega still
-            writes
+            a malformed body, an unknown field, no `path`, a `path` that is not
+            a clean path of a `.kb` file under `recordings/` or that has a
+            reserved name, or a recording that minimega still writes
           content:
             application/json:
               schema:

@@ -9,12 +9,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"phenix/api/experiment"
 	"phenix/util/file"
 	"phenix/util/freshness"
 	"phenix/util/mm"
+	"phenix/util/mm/mmcli"
 	"phenix/util/plog"
 )
 
@@ -186,10 +188,22 @@ func recordingTaken(expName string) func(base string) (bool, error) {
 	}
 }
 
+// checkConsoleVM checks that the experiment expName runs and has the VM vmName, as CheckTarget does. It also refuses "",
+// for which CheckTarget checks no VM and mm.GetVNCRecordings lists every VM.
+func checkConsoleVM(expName, vmName string) error {
+	if vmName == "" {
+		return &mm.VMNotFoundError{Err: errors.New("no VM name provided")}
+	}
+
+	_, err := CheckTarget(expName, vmName, true)
+
+	return err
+}
+
 // screenHost returns the host of the VM when phenix can start a recording or a replay on it: the experiment and the VM
 // run, minimega can record, and the VM has a VNC screen.
 func screenHost(ctx context.Context, expName, vmName string) (string, error) {
-	if _, err := CheckTarget(expName, vmName, true); err != nil {
+	if err := checkConsoleVM(expName, vmName); err != nil {
 		return "", err
 	}
 
@@ -238,17 +252,87 @@ func endedRecordings(ctx context.Context, expName, vmName string, types []string
 	return ended, nil
 }
 
-// stopRecording stops the recording typ of the VM.
-func stopRecording(ctx context.Context, expName, vmName, typ string) error {
-	return mm.StopVNCRecording(
-		mm.NS(expName), mm.VMName(vmName), mm.RecordingKind(recordingKind(typ)), mm.Context(ctx),
-	)
+// changedAnyway reports whether the recording kind of the VM is in state, "" for one that minimega does not list, after a
+// change to that state failed with err: minimega can make the change and then answer an error, such as one of a write to
+// the file. It reads minimega's list, also when ctx is done, and is false when that fails.
+func changedAnyway(ctx context.Context, expName, vmName, kind, state string, err error) bool {
+	// minimega did not get the command
+	if errors.Is(err, mmcli.ErrNotSent) {
+		return false
+	}
+
+	listed, err := mm.GetVNCRecordings(mm.NS(expName), mm.VMName(vmName), mm.Context(context.WithoutCancel(ctx)))
+	if err != nil {
+		return false
+	}
+
+	i := slices.IndexFunc(listed.Recordings, func(r mm.VNCRecording) bool { return r.Kind == kind })
+	if i < 0 {
+		return state == ""
+	}
+
+	return listed.Recordings[i].State == state
+}
+
+// stopRecording stops the recording typ of the VM. It reports whether the recording stopped, which can be true beside an
+// error (see changedAnyway).
+func stopRecording(ctx context.Context, expName, vmName, typ string) (bool, error) {
+	kind := recordingKind(typ)
+
+	err := mm.StopVNCRecording(mm.NS(expName), mm.VMName(vmName), mm.RecordingKind(kind), mm.Context(ctx))
+	if err != nil {
+		return changedAnyway(ctx, expName, vmName, kind, "", err), err
+	}
+
+	return true, nil
+}
+
+// clearRecordings removes the full and ended recordings of the VM with the types ended from minimega's list. ctx is
+// checked only until the first stop.
+func clearRecordings(ctx context.Context, expName, vmName string, ended []string) error {
+	for i, typ := range ended {
+		run := ctx
+		if i > 0 {
+			run = context.WithoutCancel(ctx)
+		}
+
+		stopped, err := stopRecording(run, expName, vmName, typ)
+		if !stopped {
+			return fmt.Errorf("recording the %s of VM %s: %w", typ, vmName, err)
+		}
+
+		if err != nil {
+			plog.Warn(plog.TypeSystem, "removing an old recording from the list of minimega",
+				"exp", expName, "vm", vmName, "type", typ, "err", err)
+		}
+	}
+
+	return nil
+}
+
+// recordingStarts holds a lock, a channel with room for one start, for each VM that phenix recorded.
+var recordingStarts sync.Map //nolint:gochecknoglobals // per-VM locks
+
+// lockRecordingStart waits until no other start of recordings runs on the VM, and returns the function that lets the next
+// one run. A start stops the old recordings that it listed, and another start could have replaced them since. Its error
+// wraps that of ctx when ctx is done first.
+func lockRecordingStart(ctx context.Context, expName, vmName string) (func(), error) {
+	stored, _ := recordingStarts.LoadOrStore(expName+"/"+vmName, make(chan struct{}, 1))
+	lock, _ := stored.(chan struct{})
+
+	select {
+	case lock <- struct{}{}:
+		return func() { <-lock }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("waiting for another start of recordings on VM %s: %w", vmName, ctx.Err())
+	}
 }
 
 // StartRecording records the VNC console of the running VM into new files in the experiment's recordings folder, named
 // after the VM and now. types are the recordings to start, both for none (see RecordingTypes). It starts all of them or
-// none: when the second one fails, it stops the first one and deletes its file. When that stop fails too, it returns
-// the recording that can still run beside the error. ctx is checked only until the first change.
+// none: when one fails, it stops those that minimega started or can still start, and deletes their files. When a stop
+// fails too, it returns the recordings that can still run beside the error. ctx is checked only until the first change.
+// One start runs at a time on a VM.
 func StartRecording(
 	ctx context.Context, expName, vmName string, types []string, now time.Time, opts RecordingOptions,
 ) (StartedRecordings, error) {
@@ -261,6 +345,12 @@ func StartRecording(
 	if err != nil {
 		return StartedRecordings{}, err
 	}
+
+	unlock, err := lockRecordingStart(ctx, expName, vmName)
+	if err != nil {
+		return StartedRecordings{}, err
+	}
+	defer unlock()
 
 	ended, err := endedRecordings(ctx, expName, vmName, types)
 	if err != nil {
@@ -279,15 +369,8 @@ func StartRecording(
 		committed = context.WithoutCancel(ctx)
 	)
 
-	for i, typ := range ended {
-		run := ctx
-		if i > 0 {
-			run = committed
-		}
-
-		if err := stopRecording(run, expName, vmName, typ); err != nil {
-			return StartedRecordings{}, fmt.Errorf("recording the %s of VM %s: %w", typ, vmName, err)
-		}
+	if err := clearRecordings(ctx, expName, vmName, ended); err != nil {
+		return StartedRecordings{}, err
 	}
 
 	for _, typ := range types {
@@ -307,42 +390,56 @@ func StartRecording(
 			startOpts = append(startOpts, mm.RecordingHost(host))
 		}
 
-		if err := mm.StartVNCRecording(startOpts...); err != nil {
-			err = fmt.Errorf("recording the %s of VM %s: %w", typ, vmName, err)
+		err := mm.StartVNCRecording(startOpts...)
 
-			return undoStart(committed, expName, vmName, started, err)
+		// minimega still finishes a command that it got before the timeout
+		if err == nil || errors.Is(err, mmcli.ErrTimeout) && !errors.Is(err, mmcli.ErrNotSent) {
+			started.Types, started.Paths = append(started.Types, typ), append(started.Paths, saved)
 		}
 
-		started.Types, started.Paths = append(started.Types, typ), append(started.Paths, saved)
+		if err != nil {
+			return undoStart(
+				committed, expName, vmName, started, fmt.Errorf("recording the %s of VM %s: %w", typ, vmName, err),
+			)
+		}
 	}
 
 	return started, nil
 }
 
-// undoStart ends a start of recordings that failed with err: it stops the recording that started before, if any, and
-// deletes its file. It returns err, joined with the error of the stop and beside that recording when the stop fails. A
-// file that it cannot delete stays.
+// undoStart ends a start of recordings that failed with err: it stops the recordings of started, one that minimega can
+// still start included, and deletes their files. It returns err, joined with the error of each stop, and beside it the
+// recordings that can still run. A file that it cannot delete stays.
 func undoStart(
 	ctx context.Context, expName, vmName string, started StartedRecordings, err error,
 ) (StartedRecordings, error) {
-	if len(started.Types) == 0 {
-		return StartedRecordings{}, err
+	var running StartedRecordings
+
+	for i, typ := range started.Types {
+		saved := started.Paths[i]
+
+		stopped, stopErr := stopRecording(ctx, expName, vmName, typ)
+		if stopErr != nil && (!stopped || !errors.Is(stopErr, mm.ErrNoRecording)) {
+			err = errors.Join(err, fmt.Errorf("stopping the %s recording of VM %s: %w", typ, vmName, stopErr))
+		}
+
+		if !stopped {
+			running.Types, running.Paths = append(running.Types, typ), append(running.Paths, saved)
+
+			continue
+		}
+
+		experiment.InvalidateFiles(expName)
+
+		// a recording that minimega did not start has no file
+		deleteErr := experiment.DeleteFile(ctx, expName, saved)
+		if deleteErr != nil && !errors.Is(deleteErr, experiment.ErrFileNotFound) {
+			plog.Warn(plog.TypeSystem, "deleting the file of a recording that did not start in full",
+				"exp", expName, "vm", vmName, "path", saved, "err", deleteErr)
+		}
 	}
 
-	typ, saved := started.Types[0], started.Paths[0]
-
-	if stopErr := stopRecording(ctx, expName, vmName, typ); stopErr != nil {
-		return started, errors.Join(err, fmt.Errorf("stopping the %s recording of VM %s: %w", typ, vmName, stopErr))
-	}
-
-	experiment.InvalidateFiles(expName)
-
-	if deleteErr := experiment.DeleteFile(ctx, expName, saved); deleteErr != nil {
-		plog.Warn(plog.TypeSystem, "deleting the file of a recording that did not start in full",
-			"exp", expName, "vm", vmName, "path", saved, "err", deleteErr)
-	}
-
-	return StartedRecordings{}, err
+	return running, err
 }
 
 // recordingChange is what changeRecordings does to each recording of a VM.
@@ -353,8 +450,9 @@ type recordingChange struct {
 }
 
 // StopRecording stops the recordings of the VM with the types types, or all of them for none, and removes a full one
-// from minimega's list. The files stay. It returns the types that it stopped, also beside an error. An error wraps
-// mm.ErrNoRecording when the VM has no such recording. ctx is checked only until the first change.
+// from minimega's list. The files stay. It returns the types that it stopped, also beside an error, even one that minimega
+// gave for the stop of one of them (see changedAnyway). An error wraps mm.ErrNoRecording when the VM has no such
+// recording. ctx is checked only until the first change.
 func StopRecording(ctx context.Context, expName, vmName string, types []string) ([]string, error) {
 	return changeRecordings(ctx, expName, vmName, types, recordingChange{
 		doing: "stopping", send: mm.StopVNCRecording, done: "",
@@ -386,7 +484,7 @@ func changeRecordings(
 		return nil, err
 	}
 
-	if _, err := CheckTarget(expName, vmName, true); err != nil {
+	if err := checkConsoleVM(expName, vmName); err != nil {
 		return nil, err
 	}
 
@@ -433,7 +531,9 @@ func changeRecordings(
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s the %s recording of VM %s: %w", change.doing, typ, vmName, err))
 
-			continue
+			if !changedAnyway(ctx, expName, vmName, r.Kind, change.done, err) {
+				continue
+			}
 		}
 
 		changed = append(changed, typ)
@@ -459,8 +559,9 @@ func Recordings(ctx context.Context, expName, vmName string) (RecordingList, err
 }
 
 // ExperimentRecordings returns the recording files of the experiment expName, with the recordings and the replays that
-// minimega lists when the experiment runs, and when the files were listed. Its error wraps the store's error when the
-// experiment cannot be read. Once ctx is done, minimega commands not yet sent give up.
+// minimega lists when the experiment runs, and when the files were listed. It leaves out a full or an ended recording
+// whose file is gone. Its error wraps the store's error when the experiment cannot be read. Once ctx is done, minimega
+// commands not yet sent give up.
 func ExperimentRecordings(ctx context.Context, expName string) (RecordingList, freshness.Observation, error) {
 	exp, err := CheckTarget(expName, "", false)
 	if err != nil {
@@ -470,6 +571,11 @@ func ExperimentRecordings(ctx context.Context, expName string) (RecordingList, f
 	files, observed, err := experiment.FilesObserved(ctx, expName, "")
 	if err != nil {
 		return RecordingList{}, freshness.Observation{}, fmt.Errorf("listing the files of experiment %s: %w", expName, err)
+	}
+
+	exists := make(map[string]bool, len(files))
+	for _, f := range files {
+		exists[f.Path] = true
 	}
 
 	files = slices.DeleteFunc(files, func(f file.File) bool {
@@ -486,6 +592,12 @@ func ExperimentRecordings(ctx context.Context, expName string) (RecordingList, f
 			return RecordingList{}, freshness.Observation{}, err
 		}
 	}
+
+	listed.Recordings = slices.DeleteFunc(listed.Recordings, func(r mm.VNCRecording) bool {
+		saved, _ := experiment.CaptureFile(expName, r.Filepath)
+
+		return !r.Writing() && strings.HasPrefix(saved, file.RecordingsDir+"/") && !exists[saved]
+	})
 
 	return recordingList(expName, listed, files), observed, nil
 }

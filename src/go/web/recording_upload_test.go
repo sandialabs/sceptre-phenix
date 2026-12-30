@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -196,6 +197,10 @@ func TestUploadRecordingsRouteRefuses(t *testing.T) {
 		},
 		"a part with no file name": {
 			files: []formFile{good, {"files", "", "keys"}}, want: http.StatusBadRequest, message: `.kb or .fb: ""`,
+		},
+		"a file name of a paste": {
+			files: []formFile{good, {"files", "mm_vnc_a.kb", "keys"}}, want: http.StatusBadRequest,
+			message: `"mm_vnc_a.kb": the prefix mm_vnc_ is reserved for console pastes`,
 		},
 		"a screen recording that is text": {
 			files: []formFile{good, {"files", "a.fb", "text"}}, want: http.StatusBadRequest,
@@ -393,8 +398,8 @@ func TestUploadRecordingsRouteTraversal(t *testing.T) {
 	}
 }
 
-// startUpload sends the start of a file to the upload route until ctx is done, and returns the answer once the server
-// has saved a part of that file and called has returned.
+// startUpload sends the start of a file to the upload route until ctx is done, which must be before the cleanup of the
+// test, and returns the answer once the server has saved a part of that file and called has returned.
 func startUpload(ctx context.Context, t *testing.T, called func()) (*http.Response, error) {
 	t.Helper()
 
@@ -411,8 +416,14 @@ func startUpload(ctx context.Context, t *testing.T, called func()) (*http.Respon
 	context.AfterFunc(ctx, func() { _ = client.CloseWithError(context.Cause(ctx)) })
 
 	form := multipart.NewWriter(client)
+	sent := make(chan struct{})
+
+	// ctx is done by now, which ends the goroutine
+	t.Cleanup(func() { <-sent })
 
 	go func() {
+		defer close(sent)
+
 		if part, err := form.CreateFormFile("files", "a.kb"); err == nil {
 			_, _ = io.WriteString(part, strings.Repeat("x", 64<<10))
 		}
@@ -425,7 +436,9 @@ func startUpload(ctx context.Context, t *testing.T, called func()) (*http.Respon
 			time.Sleep(time.Millisecond)
 		}
 
-		called()
+		if ctx.Err() == nil {
+			called()
+		}
 	}()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server+expRecordingsPath, body)
@@ -469,6 +482,119 @@ func TestUploadRecordingsRouteAtShutdown(t *testing.T) {
 	}
 
 	wantAudit(t, audits(), "file-upload", "failure", map[string]any{"phenix.experiment.name": "test-experiment"})
+}
+
+// stoppedUpload calls the upload handler with w after a stop of the server, with a body of contentType.
+func stoppedUpload(t *testing.T, w http.ResponseWriter, contentType string, body io.Reader) error {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(
+		context.WithValue(t.Context(), middleware.ContextKeyRole, uploadRole()), http.MethodPost, expRecordingsPath, body,
+	)
+	req.Header.Set("Content-Type", contentType)
+
+	return UploadRecordings(w, mux.SetURLVars(req, map[string]string{"exp": "test-experiment"}))
+}
+
+// heldWriter is the writer of a request whose SetReadDeadline closes entered and then waits for release.
+type heldWriter struct {
+	*httptest.ResponseRecorder
+
+	entered, release chan struct{}
+}
+
+func (w heldWriter) SetReadDeadline(time.Time) error { //nolint:unparam // as net/http calls it
+	close(w.entered)
+	<-w.release
+
+	return nil
+}
+
+// failsAfter is a body that fails once the channel is closed.
+type failsAfter chan struct{}
+
+func (f failsAfter) Read([]byte) (int, error) {
+	<-f
+
+	return 0, os.ErrDeadlineExceeded
+}
+
+// countingWriter is the writer of a request that counts the calls of SetReadDeadline after its handler returned.
+type countingWriter struct {
+	*httptest.ResponseRecorder
+
+	returned atomic.Bool
+	late     *atomic.Int32
+}
+
+func (w *countingWriter) SetReadDeadline(time.Time) error { //nolint:unparam // as net/http calls it
+	if w.returned.Load() {
+		w.late.Add(1)
+	}
+
+	return nil
+}
+
+// A stop of the server uses the writer of an upload only until the handler returns: net/http can panic after that.
+//
+//nolint:paralleltest // replaces the store, minimega, the files directory and the lifecycle
+func TestUploadRecordingsStopUsesTheWriter(t *testing.T) {
+	useTestStore(t, testExperiment(t, "", vncNode("test-vm")))
+	useExperimentFilesDir(t, nil)
+	useVNC(t, recordingFake())
+
+	lifecycle.Start()
+	t.Cleanup(lifecycle.Start)
+	lifecycle.Stop()
+
+	t.Run("the handler waits for it", func(t *testing.T) {
+		w := heldWriter{
+			ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{}),
+		}
+		done := make(chan error, 1)
+
+		go func() { done <- stoppedUpload(t, w, "multipart/form-data; boundary=x", failsAfter(w.entered)) }()
+
+		select {
+		case <-w.entered:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the stop did not use the writer in 10 s")
+		}
+
+		select {
+		case <-done:
+			t.Error("the handler returned while the stop used its writer")
+			close(w.release)
+
+			return
+		case <-time.After(100 * time.Millisecond):
+		}
+
+		close(w.release)
+
+		if err := <-done; err != nil {
+			t.Errorf("UploadRecordings() at shutdown error = %v, want nil after its answer", err)
+		}
+	})
+
+	t.Run("not after the handler", func(t *testing.T) {
+		var late atomic.Int32
+
+		// each handler fails at once, so many of them return before the stop runs
+		for range 200 {
+			w := &countingWriter{ResponseRecorder: httptest.NewRecorder(), late: &late}
+
+			_ = stoppedUpload(t, w, "text/plain", http.NoBody)
+
+			w.returned.Store(true)
+		}
+
+		time.Sleep(20 * time.Millisecond)
+
+		if n := late.Load(); n > 0 {
+			t.Errorf("the stop used the writer of %d of 200 uploads after their handlers returned, want none", n)
+		}
+	})
 }
 
 // When the client leaves during an upload, no part of its file stays, and the audit log has the failure.

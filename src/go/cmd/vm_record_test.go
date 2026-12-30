@@ -1,14 +1,19 @@
 package cmd
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 	"github.com/spf13/cobra"
 
 	"phenix/api/experiment"
@@ -448,6 +453,77 @@ func TestVMRecordUpload(t *testing.T) { //nolint:paralleltest // replaces the ph
 
 			if diff := cmp.Diff(tt.files, got); diff != "" {
 				t.Errorf("files after phenix vm record upload %q mismatch (-want +got):\n%s", tt.args, diff)
+			}
+		})
+	}
+}
+
+// An upload whose context ends, as Ctrl+C does, fails and saves none of its files, also when it ends while phenix saves
+// the second one.
+//
+//nolint:paralleltest // replaces the phenix store, minimega and the files directory
+func TestVMRecordUploadCanceled(t *testing.T) {
+	// phenix asks for a file of the same name just before it saves each file
+	const check = "mesh send all file list /" + vmRecordFiles
+
+	local := t.TempDir()
+	first, second := filepath.Join(local, "a.kb"), filepath.Join(local, "b.kb")
+
+	for _, p := range []string{first, second} {
+		if err := os.WriteFile(p, []byte("keys"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// the values are the check at which the context ends, 0 for before the command
+	for name, cancelAt := range map[string]int32{
+		"before the first file": 0, "in the first file": 1, "in the second file": 2,
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := new(mmtest.VNC)
+			vmRecordUse(t, fake)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			if cancelAt == 0 {
+				cancel()
+			}
+
+			var checks atomic.Int32
+
+			mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
+				if strings.HasPrefix(cmd.Base, check) && checks.Add(1) == cancelAt {
+					cancel()
+				}
+
+				return fake.Handle(cmd)
+			})
+
+			original := common.PhenixBase
+			common.PhenixBase = t.TempDir() //nolint:reassign // the files directory is a temporary one
+
+			t.Cleanup(func() { common.PhenixBase = original }) //nolint:reassign // restore
+
+			var output bytes.Buffer
+
+			upload := newVMRecordUploadCmd()
+			upload.SetArgs([]string{"exp", first, second})
+			upload.SetOut(&output)
+			upload.SetErr(&output)
+			upload.SilenceUsage, upload.SilenceErrors = true, true
+
+			if err := upload.ExecuteContext(ctx); !errors.Is(err, context.Canceled) || output.Len() > 0 {
+				t.Errorf("phenix vm record upload that is canceled = %q, %v, want no output and %v", &output, err, context.Canceled)
+			}
+
+			if got := checks.Load(); got != cancelAt {
+				t.Errorf("phenix vm record upload that is canceled started to save %d files, want %d", got, cancelAt)
+			}
+
+			saved, err := filepath.Glob(filepath.Join(common.PhenixBase, "images", vmRecordFiles, "*"))
+			if err != nil || len(saved) > 0 {
+				t.Errorf("files after a canceled phenix vm record upload = %q, %v, want none", saved, err)
 			}
 		})
 	}

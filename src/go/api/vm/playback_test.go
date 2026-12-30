@@ -21,14 +21,15 @@ func unsafeReplayPaths() []string {
 	return []string{
 		"../a.kb", "/recordings/a.kb", "recordings/../a.kb", "recordings//a.kb", "./recordings/a.kb", "notes.kb",
 		"recordings", "recordings/", "", "recordings/a b.kb", "recordings/$HOME.kb", "recordings/a*.kb", "recordings/a?.kb",
-		"recordings/a\n.kb", `recordings/a".kb`, "recordings/a\xff.kb",
+		"recordings/a\n.kb", `recordings/a".kb`, "recordings/a\xff.kb", "recordings/a.fb", "recordings/a.txt", "recordings/a.KB",
+		"recordings/a.kb.gz", "recordings/kb", "recordings/mm_vnc_a.kb", "recordings/dir/mm_vnc_a.kb",
 	}
 }
 
 func TestValidateReplayPath(t *testing.T) {
 	t.Parallel()
 
-	for _, p := range []string{"recordings/a.kb", "recordings/web-20260929-153012_1.kb", "recordings/dir/a.txt"} {
+	for _, p := range []string{"recordings/a.kb", "recordings/web-20260929-153012_1.kb", "recordings/dir/a.kb", "recordings/mm_vnc.kb"} {
 		if err := vm.ValidateReplayPath(p); err != nil {
 			t.Errorf("ValidateReplayPath(%q) = %v, want nil", p, err)
 		}
@@ -51,7 +52,7 @@ func TestStartPlayback(t *testing.T) {
 		rows []mmtest.VNCRow
 	}{
 		"a recording":                {path: "recordings/a.kb"},
-		"a file with LoadFile in it": {path: "recordings/LoadFile.txt"},
+		"a file with LoadFile in it": {path: "recordings/LoadFile.kb"},
 		"while a recording runs": {
 			path: "recordings/a.kb",
 			rows: []mmtest.VNCRow{vncRow("record kb", "5s", "b.kb"), vncRow("record fb", "FULL", "b.fb")},
@@ -68,7 +69,7 @@ func TestStartPlayback(t *testing.T) {
 
 				fake := vncFake()
 				fake.Version = mmtest.VersionWithCaptures // a replay needs no newer minimega
-				fake.Files = []string{recordingDir + "a.kb", recordingDir + "LoadFile.txt"}
+				fake.Files = []string{recordingDir + "a.kb", recordingDir + "LoadFile.kb"}
 				fake.SetRows(tt.rows...)
 
 				received := useVNC(t, fake)
@@ -145,7 +146,9 @@ func TestStartPlaybackRefuses(t *testing.T) {
 			useExperiment(t, started, vmNode("web"))
 
 			fake := vncFake()
-			fake.Files = []string{recordingDir + "a.kb", testExp + "/files/notes.kb"}
+			fake.Files = []string{
+				recordingDir + "a.kb", testExp + "/files/notes.kb", recordingDir + "a.fb", recordingDir + "mm_vnc_a.kb",
+			}
 
 			if tt.change != nil {
 				tt.change(fake)

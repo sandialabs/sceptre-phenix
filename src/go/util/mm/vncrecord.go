@@ -33,9 +33,15 @@ const (
 	vncCmd = "vnc"
 	// vncPaused is the time that minimega lists for a paused recording or playback.
 	vncPaused = "PAUSED"
-	// vncPastePrefix starts the base name of the file that minimega plays for a paste in the console.
-	vncPastePrefix = "mm_vnc_"
 )
+
+// PastePrefix starts the base name of the file that minimega plays for a paste in the console.
+const PastePrefix = "mm_vnc_"
+
+// IsPasteFile reports whether the file at path has the name of a paste, whose playback GetVNCRecordings leaves out.
+func IsPasteFile(path string) bool {
+	return strings.HasPrefix(filepath.Base(path), PastePrefix)
+}
 
 // The errors of the VNC recording and playback calls.
 var (
@@ -376,7 +382,7 @@ func vncRow(row map[string]string, list *VNCRecordings) {
 	case "record " + RecordingKeyboard:
 		list.Recordings = append(list.Recordings, vncRecording(vm, RecordingKeyboard, file, row[hostColumn], listed))
 	case "playback " + RecordingKeyboard:
-		if strings.HasPrefix(filepath.Base(file), vncPastePrefix) {
+		if IsPasteFile(file) {
 			return
 		}
 

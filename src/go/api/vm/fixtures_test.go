@@ -3,6 +3,7 @@ package vm_test
 import (
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 
 	"phenix/store"
@@ -128,13 +129,13 @@ type fakeStore struct {
 
 	experiment store.Config
 
-	gets      int
+	gets      atomic.Int32
 	saved     []map[string]any // the spec of each update, oldest first
 	updateErr error            // the error of each update, when not nil
 }
 
 func (s *fakeStore) Get(cfg *store.Config) error {
-	s.gets++
+	s.gets.Add(1)
 
 	if cfg.Kind != s.experiment.Kind || cfg.Metadata.Name != s.experiment.Metadata.Name {
 		return fmt.Errorf("%s %s not found", cfg.Kind, cfg.Metadata.Name)

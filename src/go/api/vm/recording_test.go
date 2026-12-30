@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"phenix/api/vm"
 	"phenix/util/common"
 	"phenix/util/mm"
+	"phenix/util/mm/mmcli"
 	"phenix/util/mm/mmtest"
 	"phenix/util/plog/plogtest"
 )
@@ -87,6 +90,22 @@ func useVNCHandler(t *testing.T, handle mmtest.Handler) func() []mmtest.Command 
 	})
 
 	return mmtest.Use(t, handle)
+}
+
+// thenFail is the handler of fake for a minimega that does a command that starts with a key of late, and then answers it
+// with the error of that key.
+func thenFail(fake *mmtest.VNC, late map[string]string) mmtest.Handler {
+	return func(cmd mmtest.Command) []*minicli.Response {
+		answer := fake.Handle(cmd)
+
+		for prefix, msg := range late {
+			if strings.HasPrefix(cmd.Base, prefix) {
+				return []*minicli.Response{mmtest.Error("compute1", msg)}
+			}
+		}
+
+		return answer
+	}
 }
 
 // listRecordingFiles lists the files of testExp, from the listing that phenix keeps or from minimega.
@@ -345,18 +364,177 @@ func TestStartRecordingClearsOldEntries(t *testing.T) {
 			t.Errorf("StartRecording() sent commands mismatch (-want +got):\n%s", diff)
 		}
 	})
+
+	t.Run("a stop that fails but removes the entry", func(t *testing.T) {
+		useExperiment(t, startTime, vmNode("web"))
+
+		fake := vncFake()
+		fake.SetRows(vncRow("record fb", "ENDED", "a.fb"), vncRow("record kb", "FULL", "a.kb"))
+
+		logs := plogtest.Capture(t)
+		received := useVNCHandler(t, thenFail(fake, map[string]string{"vnc stop fb web": "no space left on device"}))
+
+		if _, err := vm.StartRecording(t.Context(), testExp, "web", nil, recordingNow(), vm.RecordingOptions{}); err != nil {
+			t.Errorf("StartRecording() error = %v, want nil", err)
+		}
+
+		want := []string{"vnc stop fb web", "vnc stop kb web", recordMkdir, recordScreen, recordKeyboard}
+		if diff := cmp.Diff(want, vncChanges(received())); diff != "" {
+			t.Errorf("StartRecording() sent commands mismatch (-want +got):\n%s", diff)
+		}
+
+		warnings := logs.Records(t, func(r map[string]any) bool {
+			msg, _ := r["err"].(string)
+
+			return r["level"] == "WARN" && r["type"] == "screen" && strings.Contains(msg, "no space left on device")
+		})
+		if len(warnings) != 1 {
+			t.Errorf("StartRecording() logged %v, want one warning with the error of the stop", logs)
+		}
+	})
+}
+
+// Two starts at the same moment on a VM with a full recording start one recording. The other start does not stop it.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestStartRecordingTwice(t *testing.T) {
+	useExperiment(t, startTime, vmNode("web"))
+
+	fake := vncFake()
+	fake.SetRows(vncRow("record fb", "FULL", "a.fb"))
+
+	var (
+		listings atomic.Int32
+		both     = make(chan struct{})
+	)
+
+	received := useVNCHandler(t, func(cmd mmtest.Command) []*minicli.Response {
+		answer := fake.Handle(cmd)
+
+		// give the other start the time to list the same recordings
+		if cmd.Base == "vnc" {
+			if listings.Add(1) == 2 {
+				close(both)
+			}
+
+			select {
+			case <-both:
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+
+		return answer
+	})
+
+	var (
+		wg   sync.WaitGroup
+		errs = make([]error, 2)
+	)
+
+	for i := range errs {
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+
+			_, errs[i] = vm.StartRecording(
+				t.Context(), testExp, "web", []string{"screen"}, recordingNow(), vm.RecordingOptions{},
+			)
+		}()
+	}
+
+	wg.Wait()
+
+	if errs[0] != nil {
+		errs[0], errs[1] = errs[1], errs[0]
+	}
+
+	if errs[0] != nil || !errors.Is(errs[1], mm.ErrRecordingExists) {
+		t.Errorf("two starts at the same moment = %v, want one nil and one %v", errs, mm.ErrRecordingExists)
+	}
+
+	want := []string{"vnc stop fb web", recordMkdir, recordScreen}
+	if diff := cmp.Diff(want, vncChanges(received())); diff != "" {
+		t.Errorf("two starts at the same moment sent commands mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A start that waits for another one on the VM gives up when its context ends.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestStartRecordingStopsWaitingWithItsContext(t *testing.T) {
+	useExperiment(t, startTime, vmNode("web"))
+
+	var (
+		fake    = vncFake()
+		infos   atomic.Int32
+		listing = make(chan struct{}) // the first start has the VM
+		waiting = make(chan struct{}) // the second start is about to wait
+		release = make(chan struct{})
+	)
+
+	useVNCHandler(t, func(cmd mmtest.Command) []*minicli.Response {
+		switch {
+		case cmd.Base == "vnc":
+			close(listing)
+			<-release
+		case cmd.Base == "vm info" && infos.Add(1) == 2:
+			defer close(waiting)
+		}
+
+		return fake.Handle(cmd)
+	})
+
+	start := func(ctx context.Context) chan error {
+		done := make(chan error, 1)
+
+		go func() {
+			_, err := vm.StartRecording(ctx, testExp, "web", nil, recordingNow(), vm.RecordingOptions{})
+			done <- err
+		}()
+
+		return done
+	}
+
+	first := start(t.Context())
+
+	<-listing
+
+	ctx, cancel := context.WithCancel(t.Context())
+	second := start(ctx)
+
+	<-waiting
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+
+	select {
+	case err := <-second:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("StartRecording() with a context that ends while it waits = %v, want %v", err, context.Canceled)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("StartRecording() still waits 10 s after its context ended")
+	}
+
+	close(release)
+
+	if err := <-first; err != nil {
+		t.Errorf("the first StartRecording() error = %v", err)
+	}
 }
 
 // When the second recording does not start, phenix stops the first one and deletes its file. The error is that of the
-// start, also when the delete fails. When the stop fails, both errors and the screen recording come back.
+// start, also when the delete fails. When the stop fails, both errors come back, and the screen recording if it still
+// runs. phenix also stops a recording whose start timed out, because minimega can still start it.
 //
 //nolint:paralleltest // replaces the store and minimega
 func TestStartRecordingIsAllOrNothing(t *testing.T) {
-	screenFile := recordingDir + recordingBase + ".fb"
+	screenFile, keyboardFile := recordingDir+recordingBase+".fb", recordingDir+recordingBase+".kb"
 	undo := []string{recordMkdir, recordScreen, recordKeyboard, "vnc stop fb web"}
 
 	for name, tt := range map[string]struct {
 		fail     map[string]string
+		late     map[string]string // the errors of thenFail
 		want     vm.StartedRecordings
 		messages []string // the parts of the error
 		without  string   // a text that the error must not hold
@@ -385,6 +563,36 @@ func TestStartRecordingIsAllOrNothing(t *testing.T) {
 			},
 			commands: undo, rows: 1,
 		},
+		"the stop fails but ends the recording": {
+			fail: map[string]string{"vnc record kb": "disk full"}, late: map[string]string{"vnc stop fb": "bad write"},
+			messages: []string{
+				"recording the keyboard of VM web: ", "disk full", "stopping the screen recording of VM web: ", "bad write",
+			},
+			commands: append(slices.Clone(undo), "file delete "+screenFile),
+		},
+		"the first one times out": {
+			fail:     map[string]string{"vnc record fb": mmcli.ErrTimeout.Error()},
+			messages: []string{"recording the screen of VM web: ", mmcli.ErrTimeout.Error()}, without: "not found",
+			commands: []string{recordMkdir, recordScreen, "vnc stop fb web"},
+		},
+		"the second one times out": {
+			fail:     map[string]string{"vnc record kb": mmcli.ErrTimeout.Error()},
+			messages: []string{"recording the keyboard of VM web: ", mmcli.ErrTimeout.Error()}, without: "not found",
+			commands: append(slices.Clone(undo), "file delete "+screenFile, "vnc stop kb web"),
+		},
+		"the second one times out but starts": {
+			late:     map[string]string{"vnc record kb": mmcli.ErrTimeout.Error()},
+			messages: []string{"recording the keyboard of VM web: ", mmcli.ErrTimeout.Error()}, without: "stopping",
+			commands: append(slices.Clone(undo), "file delete "+screenFile, "vnc stop kb web", "file delete "+keyboardFile),
+		},
+		"the second one times out and cannot be stopped": {
+			fail: map[string]string{"vnc stop kb": "boom"}, late: map[string]string{"vnc record kb": mmcli.ErrTimeout.Error()},
+			want: vm.StartedRecordings{Types: []string{"keyboard"}, Paths: []string{"recordings/" + recordingBase + ".kb"}},
+			messages: []string{
+				"recording the keyboard of VM web: ", mmcli.ErrTimeout.Error(), "stopping the keyboard recording of VM web: ", "boom",
+			},
+			commands: append(slices.Clone(undo), "file delete "+screenFile, "vnc stop kb web"), rows: 1,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			useExperiment(t, startTime, vmNode("web"))
@@ -392,7 +600,7 @@ func TestStartRecordingIsAllOrNothing(t *testing.T) {
 			fake := vncFake()
 			fake.Fail = tt.fail
 			logs := plogtest.Capture(t)
-			received := useVNC(t, fake)
+			received := useVNCHandler(t, thenFail(fake, tt.late))
 
 			// phenix keeps this listing, which does not have the file, for a few seconds
 			listRecordingFiles(t)
@@ -662,6 +870,183 @@ func TestChangeRecordings(t *testing.T) {
 	}
 }
 
+// A change that minimega makes although it answers an error counts as made, beside the error. phenix reads the list
+// again to know this, and does not guess when it cannot.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestChangeRecordingsReadsAgainAfterAnError(t *testing.T) {
+	const failed = "no space left on device"
+
+	var (
+		running = []mmtest.VNCRow{vncRow("record fb", "5s", "a.fb"), vncRow("record kb", "5s", "a.kb")}
+		paused  = []mmtest.VNCRow{vncRow("record fb", "PAUSED", "a.fb"), vncRow("record kb", "PAUSED", "a.kb")}
+		both    = []string{"screen", "keyboard"}
+	)
+
+	for name, tt := range map[string]struct {
+		change string // a key of recordingChanges
+		rows   []mmtest.VNCRow
+		fail   map[string]string // the errors of commands that change nothing
+		late   map[string]string // the errors of thenFail
+		blind  bool              // the second listing fails
+		gone   bool              // the recording ends before the second listing
+		want   []string
+	}{
+		"a stop that ends the recording": {change: "stop", rows: running, late: map[string]string{"vnc stop fb": failed}, want: both},
+		"a stop of one that ended by itself": {
+			change: "stop", rows: []mmtest.VNCRow{vncRow("record fb", "ENDED", "a.fb")},
+			late: map[string]string{"vnc stop fb": failed}, want: both[:1],
+		},
+		"a stop that changes nothing": {change: "stop", rows: running, fail: map[string]string{"vnc stop fb": failed}, want: both[1:]},
+		"a stop with no second listing": {
+			change: "stop", rows: running[:1], late: map[string]string{"vnc stop fb": failed}, blind: true, want: []string{},
+		},
+		"a pause that pauses":          {change: "pause", rows: running, late: map[string]string{"vnc pause kb": failed}, want: both},
+		"a pause that changes nothing": {change: "pause", rows: running, fail: map[string]string{"vnc pause kb": failed}, want: both[:1]},
+		"a pause of one that is gone": {
+			change: "pause", rows: running[:1], late: map[string]string{"vnc pause fb": failed}, gone: true, want: []string{},
+		},
+		"a resume that resumes":         {change: "resume", rows: paused, late: map[string]string{"vnc continue": failed}, want: both},
+		"a resume that changes nothing": {change: "resume", rows: paused, fail: map[string]string{"vnc continue": failed}, want: []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			useExperiment(t, startTime, vmNode("web"))
+
+			fake := vncFake()
+			fake.Fail = tt.fail
+			fake.SetRows(tt.rows...)
+
+			var (
+				listings atomic.Int32
+				handle   = thenFail(fake, tt.late)
+			)
+
+			useVNCHandler(t, func(cmd mmtest.Command) []*minicli.Response {
+				if cmd.Base == "vnc" && listings.Add(1) == 2 {
+					if tt.blind {
+						return []*minicli.Response{mmtest.Error("compute1", "mesh down")}
+					}
+
+					if tt.gone {
+						fake.SetRows()
+					}
+				}
+
+				return handle(cmd)
+			})
+
+			got, err := recordingChanges()[tt.change](t.Context(), testExp, "web", nil)
+			if err == nil || !strings.Contains(err.Error(), failed) {
+				t.Errorf("%s error = %v, want one with %q", name, err, failed)
+			}
+
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("%s changed types mismatch (-want +got):\n%s", name, diff)
+			}
+		})
+	}
+}
+
+// A change that phenix did not send, because its context ended, changed nothing, so phenix does not read the list again.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestChangeRecordingsNotSent(t *testing.T) {
+	useExperiment(t, startTime, vmNode("web"))
+
+	fake := vncFake()
+	fake.SetRows(vncRow("record fb", "5s", "a.fb"))
+
+	received := useVNC(t, fake)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	original := mm.DefaultMM
+	mm.DefaultMM = cancelsAfterListing{cancel: cancel} //nolint:reassign // the test's minimega
+
+	t.Cleanup(func() { mm.DefaultMM = original }) //nolint:reassign // restore minimega
+
+	got, err := vm.StopRecording(ctx, testExp, "web", nil)
+	if !errors.Is(err, context.Canceled) || len(got) != 0 {
+		t.Errorf("StopRecording() with a context that ends = %q, %v, want none and %v", got, err, context.Canceled)
+	}
+
+	if n := mmtest.Count(received(), "vnc"); n != 1 {
+		t.Errorf("StopRecording() with a context that ends sent %d vnc commands, want the first listing only", n)
+	}
+}
+
+// cancelsAfterListing is minimega for a request that ends once it has a listing of the recordings.
+type cancelsAfterListing struct {
+	mm.Minimega
+
+	cancel context.CancelFunc
+}
+
+func (c cancelsAfterListing) GetVNCRecordings(opts ...mm.Option) (mm.VNCRecordings, error) {
+	defer c.cancel()
+
+	return c.Minimega.GetVNCRecordings(opts...)
+}
+
+// Each change of a recording or a replay refuses an empty VM name, for which minimega would list every VM.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestRecordingsNeedAVMName(t *testing.T) {
+	calls := map[string]func(ctx context.Context) error{
+		"start a recording": func(ctx context.Context) error {
+			_, err := vm.StartRecording(ctx, testExp, "", nil, recordingNow(), vm.RecordingOptions{})
+
+			return err
+		},
+		"start a replay": func(ctx context.Context) error {
+			return vm.StartPlayback(ctx, testExp, "", "recordings/a.kb")
+		},
+		"pause a replay": func(ctx context.Context) error {
+			_, err := vm.PausePlayback(ctx, testExp, "")
+
+			return err
+		},
+		"resume a replay": func(ctx context.Context) error {
+			_, err := vm.ResumePlayback(ctx, testExp, "")
+
+			return err
+		},
+		"stop a replay": func(ctx context.Context) error { return vm.StopPlayback(ctx, testExp, "") },
+	}
+
+	for name, change := range recordingChanges() {
+		calls[name+" a recording"] = func(ctx context.Context) error {
+			_, err := change(ctx, testExp, "", nil)
+
+			return err
+		}
+	}
+
+	for name, call := range calls {
+		for _, state := range []string{"PAUSED", "5s remaining"} {
+			t.Run(name+", "+state, func(t *testing.T) {
+				useExperiment(t, startTime, vmNode("web"))
+
+				fake := vncFake()
+				fake.SetRows(
+					vncRow("record fb", state, "a.fb"), vncRow("record kb", state, "a.kb"), vncRow("playback kb", state, "a.kb"),
+				)
+
+				received := useVNC(t, fake)
+
+				if err := call(t.Context()); !errors.Is(err, mm.ErrVMNotFound) {
+					t.Errorf("%s with no VM name error = %v, want %v", name, err, mm.ErrVMNotFound)
+				}
+
+				if sent := mmtest.Bases(received()); len(sent) > 0 {
+					t.Errorf("%s with no VM name sent %q, want nothing", name, sent)
+				}
+			})
+		}
+	}
+}
+
 // A change whose context ends after its first command goes on.
 //
 //nolint:paralleltest // replaces the store and minimega
@@ -740,7 +1125,8 @@ func TestRecordingChangesRenewTheFiles(t *testing.T) {
 
 func seconds(n int64) *int64 { return &n }
 
-// The lists of an experiment hold each recording file, with what minimega says about it while the experiment runs.
+// The lists of an experiment hold each recording file, with what minimega says about it while the experiment runs. They
+// leave out a recording that minimega finished and whose file is gone.
 //
 //nolint:paralleltest // replaces the store and minimega
 func TestExperimentRecordings(t *testing.T) {
@@ -752,7 +1138,7 @@ func TestExperimentRecordings(t *testing.T) {
 			recordingDir + "web-20260929-153012.fb", recordingDir + "web-20260929-153012.kb",
 			recordingDir + "web-20260929-160000.fb", recordingDir + "db-20260929-153012_2.fb",
 			recordingDir + "db-20260928-100000.kb", recordingDir + "demo.kb",
-			testExp + "/files/out.pcap", testExp + "/files/other.kb",
+			testExp + "/files/out.pcap", testExp + "/files/other.kb", recordingDir + "typed",
 		}
 		stopped = func(name, vmName, typ, start string) vm.Recording {
 			return vm.Recording{
@@ -783,6 +1169,11 @@ func TestExperimentRecordings(t *testing.T) {
 		{Host: "head", Name: "db", Type: "playback kb", Time: "1m10s remaining", File: "/tmp/typed.kb"},
 		{Host: "head", Name: "app", Type: "record fb", Time: "FULL", File: "/tmp/app.fb"},
 		{Host: "head", Name: "ftp", Type: "record fb", Time: "FULL", File: "/phenix/images/" + recordingDir + "web-20260929-160000.fb"},
+		// a file with no recording extension
+		{Host: "head", Name: "ftp", Type: "record kb", Time: "FULL", File: "/phenix/images/" + recordingDir + "typed"},
+		// a user deleted the files of these
+		{Host: "head", Name: "mail", Type: "record fb", Time: "FULL", File: "/phenix/images/" + recordingDir + "mail-20260929-153012.fb"},
+		{Host: "head", Name: "mail", Type: "record kb", Time: "ENDED", File: "/phenix/images/" + recordingDir + "mail-20260929-153012.kb"},
 	}
 
 	for name, tt := range map[string]struct {
@@ -804,6 +1195,7 @@ func TestExperimentRecordings(t *testing.T) {
 						Path: "recordings/db-20260929-170000.kb", Name: "db-20260929-170000.kb", VM: "db", Type: "keyboard",
 						State: "recording", Started: "2026-09-29T17:00:00Z", ElapsedSeconds: seconds(2), Host: "head",
 					},
+					{Path: "recordings/typed", Name: "typed", VM: "ftp", Type: "keyboard", State: "full", Host: "head"},
 					func() vm.Recording {
 						// minimega says which VM it records, whatever the name says
 						r := running(full, "full", "head", nil)

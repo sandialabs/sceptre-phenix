@@ -566,6 +566,14 @@ func playbackRefusals() map[string]recordingRefusal {
 			method: post, body: `{"path":"recordings/../a.kb"}`, want: http.StatusBadRequest,
 			message: "is not a file in recordings/",
 		},
+		"replay of a screen recording": {
+			method: post, body: `{"path":"recordings/a.fb"}`, want: http.StatusBadRequest,
+			message: "not a keyboard recording: recordings/a.fb",
+		},
+		"replay of a file with the name of a paste": {
+			method: post, body: `{"path":"recordings/mm_vnc_a.kb"}`, want: http.StatusBadRequest,
+			message: "the name prefix mm_vnc_ is reserved for console pastes",
+		},
 		"replay of a recording that runs": {
 			method: post, body: play, change: rows(recordingRow("record kb", "5s", "a.kb")), want: http.StatusBadRequest,
 			message: "recordings/a.kb",
@@ -667,7 +675,7 @@ func checkRecordingRefusal(t *testing.T, tt recordingRefusal) {
 	useTestStore(t, testExperiment(t, started, vncNode("test-vm")))
 
 	fake := recordingFake()
-	fake.Files = []string{recordingsDir + "a.kb"}
+	fake.Files = []string{recordingsDir + "a.kb", recordingsDir + "a.fb", recordingsDir + "mm_vnc_a.kb"}
 
 	if tt.change != nil {
 		tt.change(fake)

@@ -1086,6 +1086,10 @@ func TestRunVMRecordingActionsRefuses(t *testing.T) {
 			req: vmActionsRequest{Action: "replay", Path: "recordings/../a.kb"}, role: adminRole(), want: http.StatusBadRequest,
 			message: "is not a file in recordings/",
 		},
+		"replay of a screen recording": {
+			req: vmActionsRequest{Action: "replay", Path: "recordings/a.fb"}, role: adminRole(), want: http.StatusBadRequest,
+			message: "not a keyboard recording: recordings/a.fb",
+		},
 		"stop of a replay": {
 			req: vmActionsRequest{Action: "stop"}, role: adminRole(), want: http.StatusBadRequest, message: `unknown action "stop"`,
 		},
@@ -1116,6 +1120,78 @@ func TestRunVMRecordingActionsRefuses(t *testing.T) {
 
 			if cmds := mmtest.Bases(received()); len(cmds) != 0 {
 				t.Errorf("POST %+v sent %q, want nothing", tt.req, cmds)
+			}
+		})
+	}
+}
+
+// A bulk action that takes parameters refuses a field that the request does not have, such as type for types, and starts
+// no job. A power action ignores such a field, and each action ignores a parameter of another one.
+//
+//nolint:paralleltest // replaces the store, minimega and the job registry
+func TestRunVMActionsUnknownFields(t *testing.T) {
+	const path = "/api/v1/experiments/test-experiment/vms/actions"
+
+	for name, tt := range map[string]struct {
+		body string
+		want int
+	}{
+		"record":          {`{"action":"record","vms":["test-vm"],"type":"screen"}`, http.StatusBadRequest},
+		"pauseRecording":  {`{"action":"pauseRecording","vms":["test-vm"],"type":"screen"}`, http.StatusBadRequest},
+		"resumeRecording": {`{"action":"resumeRecording","vms":["test-vm"],"type":"screen"}`, http.StatusBadRequest},
+		"stopRecording":   {`{"action":"stopRecording","vms":["test-vm"],"type":"screen"}`, http.StatusBadRequest},
+		"replay":          {`{"action":"replay","vms":["test-vm"],"path":"recordings/a.kb","type":"x"}`, http.StatusBadRequest},
+
+		"a power action": {`{"action":"pause","vms":["test-vm"],"type":"x"}`, http.StatusAccepted},
+		"a power action, with data after the body": {
+			`{"action":"pause","vms":["test-vm"]} x`, http.StatusAccepted,
+		},
+		"record with a path": {
+			`{"action":"record","vms":["test-vm"],"types":["screen"],"path":"x"}`, http.StatusAccepted,
+		},
+		"replay with types": {
+			`{"action":"replay","vms":["test-vm"],"path":"recordings/a.kb","types":["x"]}`, http.StatusAccepted,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			useTestStore(t, testExperiment(t, recordingStart, vncNode("test-vm")))
+
+			fake := recordingFake()
+			fake.Files = []string{recordingsDir + "a.kb"}
+
+			registry, received := useJobs(t), useVNC(t, fake)
+			fakeVMAction(t, "pause", nil, nil)
+
+			server := serveAs(t, "alice", adminRole()).URL
+
+			resp := do(t, http.MethodPost, server+path, tt.body)
+			body := readBody(t, resp)
+
+			if resp.StatusCode != tt.want {
+				t.Errorf("POST %s = %d, want %d: %s", tt.body, resp.StatusCode, tt.want, body)
+			}
+
+			if resp.StatusCode == http.StatusAccepted {
+				var started job.Job
+				if err := json.Unmarshal([]byte(body), &started); err != nil {
+					t.Fatalf("decoding the job: %v", err)
+				}
+
+				waitJob(t, registry, started.ID)
+
+				return
+			}
+
+			if got := errorMessage(t, resp.StatusCode, body); !strings.Contains(got, `unknown field "type"`) {
+				t.Errorf("POST %s message = %q, want one that names the unknown field", tt.body, got)
+			}
+
+			if jobs := registry.List(job.Filter{}); len(jobs) != 0 {
+				t.Errorf("POST %s started %d jobs, want none", tt.body, len(jobs))
+			}
+
+			if cmds := mmtest.Bases(received()); len(cmds) != 0 {
+				t.Errorf("POST %s sent %q, want nothing", tt.body, cmds)
 			}
 		})
 	}

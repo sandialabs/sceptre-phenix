@@ -16,6 +16,7 @@ import (
 
 	"phenix/api/vm"
 	"phenix/util/plog"
+	"phenix/util/sigterm"
 )
 
 const (
@@ -261,15 +262,22 @@ func newVMRecordListCmd() *cobra.Command {
 	return cmd
 }
 
-// localRecordings gives the local files at paths to vm.UploadRecordings, with one of them open at a time.
+// localRecordings gives the local files at paths to vm.UploadRecordings, with one of them open at a time, until ctx is
+// done.
 type localRecordings struct {
+	ctx   context.Context //nolint:containedctx // bounds one upload
 	paths []string
 	open  *os.File
 }
 
-// next closes the file before and opens the next one. It returns [io.EOF] after the last file.
+// next closes the file before and opens the next one. It returns [io.EOF] after the last file, and the error of ctx once
+// ctx is done.
 func (l *localRecordings) next() (vm.RecordingFile, error) {
 	l.close()
+
+	if err := l.ctx.Err(); err != nil {
+		return vm.RecordingFile{}, err //nolint:wrapcheck // the caller names the upload
+	}
 
 	if len(l.paths) == 0 {
 		return vm.RecordingFile{}, io.EOF
@@ -282,7 +290,16 @@ func (l *localRecordings) next() (vm.RecordingFile, error) {
 
 	l.paths, l.open = l.paths[1:], f
 
-	return vm.RecordingFile{Name: filepath.Base(f.Name()), Data: f}, nil
+	return vm.RecordingFile{Name: filepath.Base(f.Name()), Data: l}, nil
+}
+
+// Read reads the open file until ctx is done.
+func (l *localRecordings) Read(p []byte) (int, error) {
+	if err := l.ctx.Err(); err != nil {
+		return 0, err //nolint:wrapcheck // the caller names the file
+	}
+
+	return l.open.Read(p) //nolint:wrapcheck // the error names the file, and io.EOF is as is
 }
 
 func (l *localRecordings) close() {
@@ -317,7 +334,8 @@ func newVMRecordUploadCmd() *cobra.Command {
 				return err
 			}
 
-			local := &localRecordings{paths: args[1:], open: nil}
+			// phenix removes the files of an upload that a signal ends
+			local := &localRecordings{ctx: sigterm.CancelContext(commandContext(cmd)), paths: args[1:], open: nil}
 			defer local.close()
 
 			uploaded, err := vm.UploadRecordings(args[0], vm.RecordingOptions{MaxSizeMiB: maxSize}, local.next)
