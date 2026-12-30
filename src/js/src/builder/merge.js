@@ -81,6 +81,7 @@ const FIELD_LABELS = {
   source: 'library link',
   networkId: 'network',
   iconSize: 'icon size',
+  sound: 'sound device',
 };
 
 function unique(list) {

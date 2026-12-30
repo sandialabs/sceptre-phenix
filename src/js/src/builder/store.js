@@ -188,6 +188,7 @@ import {
   setParent,
   setDocumentInfo,
   setScenarios,
+  setSound,
   setViewport,
   sizeOf,
   ungroup,
@@ -5114,6 +5115,22 @@ export const useBuilderStore = defineStore('builder', {
       return this.commit(
         next,
         `Changed the diagram's icon size to ${ICON_SIZE_TITLES[documentIconSize(next)]}`,
+      );
+    },
+
+    /** Sets or clears the topology's sound device in one undo step (see setSound in model.js). */
+    setSound(device) {
+      const next = setSound(this.doc, device);
+
+      if (next === this.doc) {
+        return null;
+      }
+
+      return this.commit(
+        next,
+        next.sound
+          ? `Changed the topology's sound device to ${next.sound}`
+          : "Cleared the topology's sound device",
       );
     },
 

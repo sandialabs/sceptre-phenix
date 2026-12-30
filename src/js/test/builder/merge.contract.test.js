@@ -833,24 +833,27 @@ describe('mergeDocuments', () => {
     ).not.toHaveProperty('notes');
   });
 
-  test('grid, layout and source fields clash when both changed them differently', () => {
+  test('grid, layout, sound and source fields clash when both changed them differently', () => {
     const { doc } = sampleDocument();
     const base = {
       ...doc,
       grid: { enabled: true, size: 20 },
       layout: 'layered',
+      sound: 'none',
       source: { kind: 'topology', name: 'plant' },
     };
     const mine = {
       ...base,
       grid: { ...base.grid, size: 10, enabled: false },
       layout: 'tree',
+      sound: 'hda',
       source: { ...base.source, name: 'mill' },
     };
     const theirs = {
       ...base,
       grid: { ...base.grid, size: 40 },
       layout: 'force',
+      sound: 'ac97',
       source: { ...base.source, name: 'pump', topology: 'plant' },
     };
 
@@ -861,6 +864,7 @@ describe('mergeDocuments', () => {
     expect(Object.fromEntries(labels)).toEqual({
       'grid.size': 'Grid size',
       layout: 'Diagram layout',
+      sound: 'Diagram sound device',
       'source.name': 'Source name',
     });
     // What only one side changed merges.
@@ -872,6 +876,7 @@ describe('mergeDocuments', () => {
 
     expect(chosen.grid).toEqual({ enabled: false, size: 10 });
     expect(chosen.layout).toBe('tree');
+    expect(chosen.sound).toBe('hda');
     expect(chosen.source).toEqual({
       kind: 'topology',
       name: 'mill',

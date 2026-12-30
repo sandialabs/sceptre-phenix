@@ -24,6 +24,7 @@
   "blockers": [
     "device.drives.none",
     "device.hardware.conflict",
+    "device.sound.conflict",
     "device.ospf.missing",
     "device.ntp-server.invalid"
   ],
@@ -2440,6 +2441,231 @@
           "field": "spec.advanced.qemu-append"
         }
       ]
+    },
+    {
+      "name": "a sound device that differs from the advanced settings",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "sound"
+          ],
+          "value": "hda"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "sound": "ac97"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.sound.conflict",
+          "path": "nodes[2].device.spec.hardware.sound",
+          "message": "device \"host-a\" has hardware.sound \"hda\", but its advanced settings set sound \"ac97\", so phēnix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.sound"
+        }
+      ]
+    },
+    {
+      "name": "the sound device none with an advanced sound device",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "sound"
+          ],
+          "value": "none"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "sound": "hda"
+          }
+        }
+      ],
+      "warnings": [
+        {
+          "code": "device.sound.conflict",
+          "path": "nodes[2].device.spec.hardware.sound",
+          "message": "device \"host-a\" has hardware.sound \"none\", but its advanced settings set sound \"hda\", so phēnix refuses the topology. Remove one of the two settings",
+          "field": "spec.hardware.sound"
+        }
+      ]
+    },
+    {
+      "name": "a sound device that is the same in the advanced settings",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "sound"
+          ],
+          "value": "hda"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "sound": "hda"
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "an empty sound device with an advanced sound device",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "sound"
+          ],
+          "value": ""
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "sound": "hda"
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "a sound device with advanced settings that are null",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "sound"
+          ],
+          "value": "hda"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": null
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "an advanced sound device that is not text, which the phenix schema refuses",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "sound"
+          ],
+          "value": "hda"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "sound": 1
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "an external device with a sound device that differs from the advanced settings",
+      "set": [
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "hardware",
+            "sound"
+          ],
+          "value": "hda"
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "advanced"
+          ],
+          "value": {
+            "sound": "ac97"
+          }
+        },
+        {
+          "path": [
+            "nodes",
+            2,
+            "device",
+            "spec",
+            "external"
+          ],
+          "value": true
+        }
+      ],
+      "warnings": []
     },
     {
       "name": "an ospf interface of a vyatta router with no network.ospf",

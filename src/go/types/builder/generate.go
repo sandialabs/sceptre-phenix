@@ -346,6 +346,8 @@ func (g *generator) importTopology(spec map[string]any, name string) {
 
 	includes := g.recordIncludes(spec)
 
+	g.recordSound(spec)
+
 	if g.doc.Source.Kind == SourceKindExperiment {
 		owners, resolved := g.experimentIncludes(spec, includes, name)
 
@@ -374,6 +376,27 @@ func (g *generator) recordIncludes(spec map[string]any) []string {
 	}
 
 	return g.doc.Source.IncludeTopologies
+}
+
+// recordSound keeps the topology's sound device on the document. That of an
+// included topology does not count, as in phenix.
+func (g *generator) recordSound(spec map[string]any) {
+	value := spec[keySound]
+	if value == nil || value == "" {
+		return
+	}
+
+	sound, ok := value.(string)
+	if !ok || !slices.Contains(soundDevices, sound) {
+		g.warnf(
+			"the sound device %s of the topology is not hda, ac97 or none and was skipped",
+			truncate(fmt.Sprint(value)),
+		)
+
+		return
+	}
+
+	g.doc.Sound = sound
 }
 
 func validIncludeName(name string) bool {
@@ -1350,7 +1373,7 @@ func dropAppInjections(topology map[string]any, baseDir string) {
 // document does not model, so publishing never silently drops them.
 func (g *generator) warnUnrepresentedExperimentFields(spec map[string]any) {
 	fields := []string{
-		"baseDir", "defaultBridge", "deployMode", "schedules", "useGREMesh",
+		"baseDir", "defaultBridge", "deployMode", "schedules", "sound", "useGREMesh",
 	}
 
 	var present []string

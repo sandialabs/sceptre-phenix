@@ -142,12 +142,19 @@ describe('duplicateDocument', () => {
   });
 
   test('copies the diagram itself unchanged, and does not change the original', () => {
-    const doc = importedDiagram();
+    const doc = { ...importedDiagram(), sound: 'hda' };
     const before = structuredClone(doc);
     const copy = duplicateDocument(doc, 'Copy');
 
     expect(doc).toEqual(before);
-    for (const key of ['nodes', 'edges', 'networks', 'layers', 'grid']) {
+    for (const key of [
+      'nodes',
+      'edges',
+      'networks',
+      'layers',
+      'grid',
+      'sound',
+    ]) {
       expect(copy[key]).toEqual(doc[key]);
     }
     expect(

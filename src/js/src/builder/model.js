@@ -201,6 +201,28 @@ export function setIconSize(doc, size) {
   return next;
 }
 
+// The sound devices that a topology may set (soundDevices in validate.go).
+export const SOUND_DEVICES = ['hda', 'ac97', 'none'];
+
+/** The document with a sound device for its topology. Any other value clears it. */
+export function setSound(doc, device) {
+  const wanted = SOUND_DEVICES.includes(device) ? device : undefined;
+
+  if (doc.sound === wanted) {
+    return doc;
+  }
+
+  const next = { ...doc };
+
+  if (wanted === undefined) {
+    delete next.sound;
+  } else {
+    next.sound = wanted;
+  }
+
+  return next;
+}
+
 // The layers of a diagram (Layer and its bounds in document.go). They never
 // reach a config. `layers` is sorted by ID, the highest first, and left out
 // when it holds no layer or only the placeholders.

@@ -283,6 +283,7 @@ func TestFixtureEncodingsArePinned(t *testing.T) {
 	plain := loadDocumentFixture(t, "document.json")
 
 	doc.IconSize = ""
+	doc.Sound = ""
 	doc.Icons = map[string]builder.Icon{}
 	doc.Templates = []builder.Template{}
 	doc.Layers = []builder.Layer{}
@@ -307,6 +308,81 @@ func TestFixtureEncodingsArePinned(t *testing.T) {
 
 	if diff := cmp.Diff(string(want), string(got)); diff != "" {
 		t.Errorf("Encode(emptied) mismatch with Encode(plain) (-want +got):\n%s", diff)
+	}
+}
+
+// TestTopologySoundRoundTrip checks that an import keeps the sound device of the topology itself, and that the projection
+// writes it back.
+func TestTopologySoundRoundTrip(t *testing.T) {
+	topology := func(sound any) store.Config {
+		config := loadConfig(t, "topology.json")
+		config.Spec["sound"] = sound
+
+		return config
+	}
+
+	experiment := loadConfig(t, "experiment.json")
+	embedded, _ := experiment.Spec["topology"].(map[string]any)
+	embedded["sound"] = "ac97"
+
+	root := includeFixture("site", []string{"shared"}, map[string]string{"plc": "EXP"})
+	shared := includeFixture("shared", nil, map[string]string{"dns": "EXP"})
+	shared.Spec["sound"] = "hda"
+	load := builder.WithTopologyLoader(storeLoader(shared))
+
+	for _, test := range []struct {
+		name    string
+		config  store.Config
+		options []builder.GenerateOption
+		want    string
+		warning string
+	}{
+		{name: "hda", config: topology("hda"), want: "hda"},
+		{name: "none", config: topology("none"), want: "none"},
+		{name: "empty", config: topology("")},
+		{
+			name: "unknown", config: topology("sb16"),
+			warning: "the sound device sb16 of the topology is not hda, ac97 or none and was skipped",
+		},
+		{
+			name: "not text", config: topology(false),
+			warning: "the sound device false of the topology is not hda, ac97 or none and was skipped",
+		},
+		{name: "of an included topology", config: root, options: []builder.GenerateOption{load}},
+		{
+			name: "of a combined topology", config: root,
+			options: []builder.GenerateOption{load, builder.WithCombinedIncludes()},
+		},
+		{name: "of the topology of an experiment", config: experiment, want: "ac97"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			doc, warnings := documentFromConfigWith(t, test.config, test.options...)
+			if doc.Sound != test.want {
+				t.Errorf("FromConfig() sound = %q, want %q", doc.Sound, test.want)
+			}
+
+			var warning string
+
+			for _, text := range warnings {
+				if strings.HasPrefix(text, "the sound device") {
+					warning = text
+				}
+			}
+
+			if warning != test.warning {
+				t.Errorf("FromConfig() warning = %q, want %q", warning, test.warning)
+			}
+
+			projected, err := doc.ToTopology()
+			if err != nil {
+				t.Fatalf("ToTopology(): %v", err)
+			}
+
+			got, ok := projected.Spec["sound"]
+			if want := test.want != ""; ok != want || (want && got != test.want) {
+				t.Errorf("ToTopology() sound = %v (present: %t), want %q (present: %t)", got, ok, test.want, want)
+			}
+		})
 	}
 }
 

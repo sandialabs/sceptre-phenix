@@ -11,6 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"phenix/types/version"
+	v1 "phenix/types/version/v1"
 )
 
 const (
@@ -119,6 +120,11 @@ func rootProperties() map[string]any {
 			keyIconSize, "Icon Size",
 			"Icon size of the devices, switches and groups that do not set their own. Empty means small.",
 			[]any{IconSizeLarge},
+		),
+		keySound: documentedRef(
+			keySound, "Sound Device",
+			"Sound device of each KVM device that sets no sound device of its own. Publishing writes it to the topology.",
+			[]any{v1.SoundHDA},
 		),
 		keyLayers: layersDef(),
 		keyLayerSet: documentedRef(
@@ -306,6 +312,7 @@ const (
 	keyIconKey         = "iconKey"
 	keyIcon            = "icon"
 	keyIconSize        = "iconSize"
+	keySound           = "sound"
 	keyLayer           = "layer"
 	keyLayers          = "layers"
 	keyLayerSet        = "layerSet"
@@ -562,6 +569,11 @@ func builderDefs() map[string]any {
 			"Size of a node icon: small (16 pixels), medium (24) or large (32). Empty "+
 				"selects the default: the icon size of the document for a node, and small for the document.",
 			[]any{IconSizeMedium},
+		),
+		keySound: documented(
+			enumDef(styleEnum(soundDevices)), "Sound Device",
+			"Sound device that QEMU emulates: hda (Intel HD Audio), ac97 (for older guests) or none. Empty means not set.",
+			[]any{v1.SoundHDA},
 		),
 		defLayerID:        layerIDDef(),
 		keyLayer:          layerDef(),

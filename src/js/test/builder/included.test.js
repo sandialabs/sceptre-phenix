@@ -416,6 +416,7 @@ describe('combining included devices into a new diagram', () => {
       scenarios: ['plant-apps'],
       templates: [{ id: alpha.id, name: 'PLC', device: { spec: {} } }],
       icons: { abc: { data: 'AAAA' } },
+      sound: 'hda',
     };
     const before = structuredClone(marked);
     const combined = combineIncluded(marked, 'root-combined');

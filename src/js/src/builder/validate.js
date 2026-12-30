@@ -64,6 +64,7 @@ import {
   SCHEMA_REVISION,
   SCHEMA_URI,
   SHAPE_FIGURES,
+  SOUND_DEVICES,
   deviceHandles,
   edgeEndpoints,
   isGridSize,
@@ -286,6 +287,14 @@ function validateIconSize(size, path, issues, code) {
   if (problem) {
     issue(issues, code, path, problem);
   }
+}
+
+// Why a sound device is not one that the document may name (validateSound in
+// validate.go), or ''. A valid device is not set, or one of SOUND_DEVICES.
+function soundProblem(sound) {
+  return unset(sound) || SOUND_DEVICES.includes(sound)
+    ? ''
+    : `unknown sound device ${quoted(sound)} (expected one of ${SOUND_DEVICES.join(', ')})`;
 }
 
 // The messages of a layer ID out of range: of a device, a switch or a
@@ -957,6 +966,12 @@ function validateHeader(doc, issues) {
     issues,
     'document.icon-size.unknown',
   );
+
+  const sound = soundProblem(doc.sound);
+
+  if (sound) {
+    issue(issues, 'document.sound.unknown', 'sound', sound);
+  }
 }
 
 // The fewest points an edge route may hold: its two ends (minRoutePoints in
@@ -3967,6 +3982,7 @@ function deviceSetupFindings(spec, hostname, at = '') {
   return [
     ...drivesFindings(spec, hostname, at),
     ...hardwareFindings(spec, hostname, at),
+    ...soundFindings(spec, hostname, at),
     ...setupFindings(spec, hostname, at),
     ...ospfFindings(spec, hostname, at),
     ...annotationFindings(spec, hostname, at),
@@ -3987,6 +4003,27 @@ function drivesFindings(spec, hostname, at) {
       warning:
         'The device has no drive, which phēnix needs to start it. Add a drive.',
       issue: `device ${goQuoted(hostname)} has no drive, which phēnix needs to start it. Add a drive to hardware.drives`,
+      blocksPublish: true,
+    }),
+  ];
+}
+
+/** The conflict of a device's hardware and advanced sound (soundError). It blocks publishing. */
+function soundFindings(spec, hostname, at) {
+  const hardware = textOf(objectAt(spec, 'hardware').sound);
+  const advanced = textOf(objectAt(spec, 'advanced').sound);
+
+  if (!hardware || !advanced || hardware === advanced) {
+    return [];
+  }
+
+  const rest = `advanced settings set sound ${goQuoted(advanced)}, so phēnix refuses the topology. Remove one of the two settings`;
+
+  return [
+    fieldFinding(at, `spec.hardware.sound`, {
+      code: 'device.sound.conflict',
+      warning: `The ${rest}.`,
+      issue: `device ${goQuoted(hostname)} has hardware.sound ${goQuoted(hardware)}, but its ${rest}`,
       blocksPublish: true,
     }),
   ];

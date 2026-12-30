@@ -41,6 +41,7 @@ const (
 	CodeDocumentZoomNotPositive   Code = "document.zoom.not-positive"
 	CodeDocumentGridInvalid       Code = "document.grid.invalid"
 	CodeDocumentIconSizeUnknown   Code = "document.icon-size.unknown"
+	CodeDocumentSoundUnknown      Code = "document.sound.unknown"
 	CodeDocumentLayoutNotText     Code = "document.layout.not-text"
 	CodeDocumentFieldUnknown      Code = "document.field.unknown"
 )
@@ -124,6 +125,7 @@ const (
 	CodeDeviceInterfacesNone       Code = "device.interfaces.none"
 	CodeDeviceDrivesNone           Code = "device.drives.none"
 	CodeDeviceHardwareConflict     Code = "device.hardware.conflict"
+	CodeDeviceSoundConflict        Code = "device.sound.conflict"
 	CodeDeviceImageUnknown         Code = "device.image.unknown"
 	CodeDeviceRulesetsIgnored      Code = "device.rulesets.ignored"
 	CodeDeviceRouterOSUnsupported  Code = "device.router-os.unsupported"
@@ -475,6 +477,7 @@ var codeRegistry = []CodeInfo{
 	{CodeDocumentZoomNotPositive, SeverityError, "The viewport zoom is not a positive number."},
 	{CodeDocumentGridInvalid, SeverityError, "The grid size is not a whole number from 4 to 200."},
 	{CodeDocumentIconSizeUnknown, SeverityError, "The document's icon size is not small, medium or large."},
+	{CodeDocumentSoundUnknown, SeverityError, "The document's sound device is not hda, ac97 or none."},
 	{CodeDocumentLayoutNotText, SeverityError, "The document's layout is not text."},
 	{CodeDocumentFieldUnknown, SeverityError, "An object of the document has a key that is not one of its fields."},
 
@@ -554,6 +557,8 @@ var codeRegistry = []CodeInfo{
 	{CodeDeviceDrivesNone, SeverityError, "A device that phēnix starts has no drive, which blocks publishing."},
 	{CodeDeviceHardwareConflict, SeverityError, "The hardware.machine or hardware.vga of a device differs from its " +
 		"advanced settings, or phēnix cannot compare them because minimega cannot split qemu-append, which blocks publishing."},
+	{CodeDeviceSoundConflict, SeverityError, "The hardware.sound of a device differs from the sound setting in its " +
+		"advanced settings, which blocks publishing."},
 	{CodeDeviceImageUnknown, SeverityWarning, "A device's drive image is not one of the server's disk images."},
 	{CodeDeviceRulesetsIgnored, SeverityWarning, "A device that is not a Router or a Firewall has firewall rulesets, " +
 		"which phēnix does not apply."},

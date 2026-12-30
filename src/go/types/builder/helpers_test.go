@@ -335,11 +335,12 @@ func visualNodes() []builder.Node {
 	}
 }
 
-// decorationKeys are the JSON keys of the optional decorations of a document, which a document that
-// uses none of them encodes without.
+// decorationKeys are the JSON keys of the optional decorations of a document and of its sound device, which a
+// document that uses none of them encodes without.
 var decorationKeys = []string{ //nolint:gochecknoglobals // test fixture
 	`"templates"`, `"icons"`, `"icon"`, `"iconSize"`, `"outlineColor"`, `"fillColor"`, `"borderStyle"`,
 	`"lineStyle"`, `"notes"`, `"unresolvedIncludes"`, `"layers"`, `"layer"`, `"hideDescription"`,
+	`"sound"`,
 }
 
 // decoratedDocument returns the document.json fixture with every decoration of decorationKeys set.
@@ -349,6 +350,7 @@ func decoratedDocument(t *testing.T) *builder.Document {
 	doc := loadDocumentFixture(t, "document.json")
 
 	doc.IconSize = builder.IconSizeLarge
+	doc.Sound = "hda"
 	doc.Icons = map[string]builder.Icon{iconFixtureName: {Data: iconFixtureData}}
 	doc.Templates = []builder.Template{sampleTemplate()}
 	doc.Layers = []builder.Layer{{ID: new(3), Label: "Operations"}, {ID: new(0), Label: "Field devices"}}

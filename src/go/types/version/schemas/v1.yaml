@@ -260,9 +260,9 @@ components:
         sound:
           title: "Sound Device"
           description: >-
-            Sound device of each KVM VM that sets no hardware.sound: hda (Intel HD Audio), ac97 (for older guests, such
-            as Windows XP), or none. Empty is none. Only the value of the topology itself counts, not that of an
-            included one.
+            Sound device of each KVM VM that sets no hardware.sound or advanced.sound: hda (Intel HD Audio), ac97 (for
+            older guests, such as Windows XP), or none. Empty is none. Only the value of the topology itself counts,
+            not that of an included one.
           type: string
           enum:
           - hda
@@ -627,8 +627,8 @@ components:
               title: "Sound Device"
               description: >-
                 Sound device that QEMU emulates for a KVM VM, which the web console plays: hda (Intel HD Audio), ac97
-                (for older guests, such as Windows XP), or none. When it is empty, the VM gets the device that the
-                experiment or the topology sets.
+                (for older guests, such as Windows XP), or none. When it is empty and advanced sets no sound, the VM
+                gets the device that the experiment or the topology sets.
               type: string
               enum:
               - hda

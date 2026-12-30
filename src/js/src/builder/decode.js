@@ -61,6 +61,7 @@ export const DOCUMENT_KEYS = new Set([
   'source',
   'layout',
   'iconSize',
+  'sound',
   'templates',
   'icons',
 ]);
@@ -622,13 +623,19 @@ export function decodeDocument(value) {
   doc.metadata = doc.metadata || {};
 
   // Null is none, as Go decodes it.
-  ['layers', 'layerSet', 'layout', 'iconSize', 'templates', 'icons'].forEach(
-    (key) => {
-      if (doc[key] === null) {
-        delete doc[key];
-      }
-    },
-  );
+  [
+    'layers',
+    'layerSet',
+    'layout',
+    'iconSize',
+    'sound',
+    'templates',
+    'icons',
+  ].forEach((key) => {
+    if (doc[key] === null) {
+      delete doc[key];
+    }
+  });
 
   withoutNulls(doc.layerSet, LAYER_SET_KEYS);
   withoutNulls(doc.layerSet?.source, LAYER_SET_SOURCE_KEYS);

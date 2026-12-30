@@ -1390,6 +1390,22 @@ describe('interface VLANs and drive images', () => {
     expect(deviceFieldWarnings(doc, { ...spec, external: true })).toEqual({});
   });
 
+  // The hardware field is the Inspector field to change.
+  test('a sound conflict is at the hardware field, and an external device has none', () => {
+    const { doc } = sampleDocument();
+    const spec = {
+      hardware: { sound: 'hda', drives: [{ image: 'ubuntu.qc2' }] },
+      advanced: { sound: 'ac97' },
+    };
+
+    expect(deviceFieldWarnings(doc, spec)).toEqual({
+      'spec.hardware.sound': [
+        'The advanced settings set sound "ac97", so phēnix refuses the topology. Remove one of the two settings.',
+      ],
+    });
+    expect(deviceFieldWarnings(doc, { ...spec, external: true })).toEqual({});
+  });
+
   // phenix reads the ntp-server label only of the first device with it, so
   // the Inspector checks the value only there, as the Issues list does.
   test('the ntp-server label of a later device is ignored, not checked', () => {

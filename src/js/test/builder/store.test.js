@@ -345,6 +345,49 @@ describe('documents', () => {
     expect(store.history.entries).toHaveLength(steps);
   });
 
+  test('the topology’s sound device is set in one undo step, and no device leaves no key', () => {
+    const steps = store.history.entries.length;
+
+    expect(store.setSound('hda')).toBeTruthy();
+    expect(store.doc.sound).toBe('hda');
+    expect(store.history.entries).toHaveLength(steps + 1);
+    expect(store.history.undoLabel()).toBe(
+      "Changed the topology's sound device to hda",
+    );
+
+    // The device the document has takes no step.
+    expect(store.setSound('hda')).toBeNull();
+    expect(store.history.entries).toHaveLength(steps + 1);
+
+    store.undo();
+    expect(store.doc).not.toHaveProperty('sound');
+    store.redo();
+    expect(store.doc.sound).toBe('hda');
+
+    // None is a device choice of its own.
+    expect(store.setSound('none')).toBeTruthy();
+    expect(store.doc.sound).toBe('none');
+
+    expect(store.setSound('')).toBeTruthy();
+    expect(store.doc).not.toHaveProperty('sound');
+    expect(store.history.entries).toHaveLength(steps + 3);
+    expect(store.history.undoLabel()).toBe(
+      "Cleared the topology's sound device",
+    );
+
+    // A value that is no sound device sets nothing.
+    expect(store.setSound('sb16')).toBeNull();
+    expect(store.doc).not.toHaveProperty('sound');
+  });
+
+  test('a read-only draft keeps its sound device', () => {
+    store.readOnly = true;
+
+    expect(store.setSound('hda')).toBeNull();
+    expect(store.doc).not.toHaveProperty('sound');
+    expect(store.error).toBe('This diagram is read-only.');
+  });
+
   test('starting a new document detaches the previous draft queue', () => {
     const dispose = vi.fn();
 

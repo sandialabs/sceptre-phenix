@@ -936,9 +936,10 @@ func TestFromExperimentWarnsOfUnrepresentedFields(t *testing.T) {
 		{
 			name: "set values",
 			fields: map[string]any{
-				"deployMode": "only-headnode", "schedules": map[string]any{"router": "compute1"}, "useGREMesh": true,
+				"deployMode": "only-headnode", "schedules": map[string]any{"router": "compute1"}, "sound": "off",
+				"useGREMesh": true,
 			},
-			want: lead + ": deployMode, schedules, useGREMesh",
+			want: lead + ": deployMode, schedules, sound, useGREMesh",
 		},
 		{name: "a value of another type", fields: map[string]any{"deployMode": 3}, want: lead + ": deployMode"},
 	} {

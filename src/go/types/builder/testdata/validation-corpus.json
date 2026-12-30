@@ -9877,6 +9877,75 @@
       "message": "unknown icon size \"huge\" (expected one of small, medium, large)"
     },
     {
+      "name": "the sound device hda",
+      "set": [
+        {
+          "path": [
+            "sound"
+          ],
+          "value": "hda"
+        }
+      ]
+    },
+    {
+      "name": "the sound device ac97",
+      "set": [
+        {
+          "path": [
+            "sound"
+          ],
+          "value": "ac97"
+        }
+      ]
+    },
+    {
+      "name": "the sound device none",
+      "set": [
+        {
+          "path": [
+            "sound"
+          ],
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "an empty sound device, which is not set",
+      "set": [
+        {
+          "path": [
+            "sound"
+          ],
+          "value": ""
+        }
+      ]
+    },
+    {
+      "name": "a null sound device, which is not set",
+      "set": [
+        {
+          "path": [
+            "sound"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "name": "unknown sound device",
+      "set": [
+        {
+          "path": [
+            "sound"
+          ],
+          "value": "huge"
+        }
+      ],
+      "error": "sound",
+      "code": "document.sound.unknown",
+      "message": "unknown sound device \"huge\" (expected one of hda, ac97, none)"
+    },
+    {
       "name": "device icon size in pixels",
       "set": [
         {

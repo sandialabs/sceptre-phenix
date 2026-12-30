@@ -41,6 +41,35 @@
     </p>
   </div>
 
+  <div class="inspector-diagram" data-testid="inspector-sound">
+    <h3 id="inspector-sound-label">Sound Device</h3>
+    <p v-if="store.readOnly" data-testid="inspector-sound-value">
+      {{ SOUND_TITLES[sound] }}
+    </p>
+    <select
+      v-else
+      ref="soundSelect"
+      :value="sound"
+      aria-labelledby="inspector-sound-label"
+      aria-describedby="inspector-sound-help"
+      data-testid="inspector-sound-select"
+      @pointerdown="soundChoice.point()"
+      @keydown="onSoundKey"
+      @change="soundChoice.change($event.target.value)"
+      @blur="soundChoice.flush()">
+      <option
+        v-for="device in ['', ...SOUND_DEVICES]"
+        :key="device"
+        :value="device">
+        {{ SOUND_TITLES[device] }}
+      </option>
+    </select>
+    <p id="inspector-sound-help" class="inspector-diagram__none">
+      For KVM devices that have no Sound Device of their own. Publishing writes
+      it to the topology.
+    </p>
+  </div>
+
   <div class="inspector-diagram" data-testid="inspector-grid-size">
     <h3 id="inspector-grid-size-label">Grid Size</h3>
     <p v-if="store.readOnly" data-testid="inspector-grid-size-value">
@@ -349,6 +378,7 @@
     MAX_DIAGRAM_NOTES,
     MAX_GRID_SIZE,
     MIN_GRID_SIZE,
+    SOUND_DEVICES,
     documentScenarios,
     effectiveLayers,
     layerSetOptions,
@@ -360,7 +390,7 @@
     scenarioAppNote,
     scenarioCounts,
   } from '@/builder/scenarioSummary.js';
-  import { ICON_SIZE_TITLES } from '@/builder/schema.js';
+  import { ICON_SIZE_TITLES, SOUND_TITLES } from '@/builder/schema.js';
   import { iconSizeOverrideNote } from '@/builder/settings.js';
   import { useBuilderStore } from '@/builder/store.js';
   import { isBlank } from '@/builder/text.js';
@@ -410,41 +440,58 @@
     document.querySelector('[data-testid="inspector-layers-edit"]')?.focus();
   }
 
-  // --- icon size ---------------------------------------------------------
+  // --- icon size and sound device ----------------------------------------
+
+  // The parts of a select of the document's value `current`, whose choice
+  // `apply` gives to the store.
+  function heldSelect(current, apply) {
+    const select = ref(null);
+
+    // A value the store refuses (while a conflict is resolved, or in a draft
+    // that turned read only) leaves the document's value as it was, and so the
+    // select's binding too, which then would not put it back. So this gives
+    // the select the document's value again.
+    const choice = heldCommit((value) => {
+      const entry = apply(value);
+
+      if (!entry && select.value) {
+        select.value.value = current.value;
+      }
+
+      return Boolean(entry);
+    });
+
+    // A key that steps the select holds the value it steps to. Any other key,
+    // such as Enter or a shortcut, applies the value held.
+    function onKey(event) {
+      const effect = keyEffect(event);
+
+      if (effect === 'hold') {
+        choice.key();
+      } else if (effect === 'flush') {
+        choice.flush();
+      }
+    }
+
+    onBeforeUnmount(() => choice.flush());
+
+    return { select, choice, onKey };
+  }
 
   const iconSize = computed(() => documentIconSize(store.doc));
   const overrideNote = computed(() => iconSizeOverrideNote());
-  const iconSizeSelect = ref(null);
+  const {
+    select: iconSizeSelect,
+    choice: iconSizeChoice,
+    onKey: onIconSizeKey,
+  } = heldSelect(iconSize, (size) => store.setIconSize(size));
 
-  // A size the store refuses (while a conflict is resolved, or in a draft
-  // that turned read only) leaves the document's size as it was, and so the
-  // select's binding too, which then would not put it back. So this gives
-  // the select the document's size again.
-  function commitIconSize(size) {
-    const entry = store.setIconSize(size);
-
-    if (!entry && iconSizeSelect.value) {
-      iconSizeSelect.value.value = iconSize.value;
-    }
-
-    return Boolean(entry);
-  }
-
-  const iconSizeChoice = heldCommit(commitIconSize);
-
-  // A key that steps the select holds the size it steps to. Any other key,
-  // such as Enter or a shortcut, applies the size held.
-  function onIconSizeKey(event) {
-    const effect = keyEffect(event);
-
-    if (effect === 'hold') {
-      iconSizeChoice.key();
-    } else if (effect === 'flush') {
-      iconSizeChoice.flush();
-    }
-  }
-
-  onBeforeUnmount(() => iconSizeChoice.flush());
+  const sound = computed(() => store.doc?.sound || '');
+  const {
+    select: soundSelect,
+    choice: soundChoice,
+    onKey: onSoundKey,
+  } = heldSelect(sound, (device) => store.setSound(device));
 
   // --- grid size ---------------------------------------------------------
 

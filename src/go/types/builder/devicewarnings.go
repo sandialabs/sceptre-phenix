@@ -791,8 +791,26 @@ func hardwareErrors(node *Node, index int) []Issue {
 	return issues
 }
 
+// soundError is the error about a device whose hardware.sound differs from the
+// sound of its advanced settings, which the phenix config validation refuses
+// (see [v1.ValidateSound]), and whether there is one.
+func soundError(node *Node, index int) (Issue, bool) {
+	hardware := specString(node.Device.Spec, "hardware", "sound")
+	advanced := specString(node.Device.Spec, "advanced", "sound")
+
+	if v1.ValidateSound(hardware, advanced) == nil {
+		return Issue{}, false
+	}
+
+	return fieldIssue(CodeDeviceSoundConflict, node, index, "spec.hardware.sound", fmt.Sprintf(
+		"device %q has hardware.sound %q, but its advanced settings set sound %q, so phēnix refuses the topology. "+
+			"Remove one of the two settings",
+		node.Device.Hostname, hardware, advanced,
+	)), true
+}
+
 // setupErrors returns the device settings that make the experiment fail to
-// start (see [drivesError], [hardwareErrors], [ospfError] and
+// start (see [drivesError], [hardwareErrors], [soundError], [ospfError] and
 // [Document.ntpIssues]), or nil.
 func (d *Document) setupErrors() *DeviceSetupError {
 	var issues []Issue
@@ -808,6 +826,10 @@ func (d *Document) setupErrors() *DeviceSetupError {
 		}
 
 		issues = append(issues, hardwareErrors(node, i)...)
+
+		if issue, ok := soundError(node, i); ok {
+			issues = append(issues, issue)
+		}
 
 		if issue, ok := ospfError(node, i); ok {
 			issues = append(issues, issue)

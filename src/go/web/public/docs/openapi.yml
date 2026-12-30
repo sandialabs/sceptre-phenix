@@ -12003,7 +12003,8 @@ paths:
             that phēnix refuses (one character long, `all`, all digits, or
             `phenix` on a Windows node), or a device setting that stops the
             experiment from starting (`device.drives.none`,
-            `device.hardware.conflict`, `device.ospf.missing` and
+            `device.hardware.conflict`, `device.sound.conflict`,
+            `device.ospf.missing` and
             `device.ntp-server.invalid`). The message names them. Or a scenario
             that the document lists does not exist or the caller may not read
             it, or the document does not list the scenario of the experiment.
@@ -19051,6 +19052,20 @@ components:
             - medium
             - large
           example: large
+        sound:
+          title: Sound Device
+          description: >
+            the sound device of each KVM device that sets neither
+            `hardware.sound` nor `advanced.sound`: hda (Intel HD Audio), ac97
+            (for older guests) or none. Empty means not set. The server writes
+            it to the `sound` field of the topology
+          type: string
+          enum:
+            - ""
+            - hda
+            - ac97
+            - none
+          example: hda
         layers:
           title: Layers
           description: >-
