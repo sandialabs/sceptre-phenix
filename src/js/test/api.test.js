@@ -833,8 +833,9 @@ describe('the API modules', () => {
     const tested = new Set(requests.map(([name]) => name.split(' ')[0]));
     const apiModules = import.meta.glob('../src/api/*.js', { eager: true });
     const exported = Object.entries(apiModules)
-      // vlansApi.test.js has its own request-case guard for vlans.js
-      .filter(([file]) => !file.endsWith('/vlans.js'))
+      // vlansApi.test.js has its own request-case guard for vlans.js, and
+      // recordingFile.test.js tests the one export of recordingFile.js
+      .filter(([file]) => !/\/(vlans|recordingFile)\.js$/.test(file))
       .flatMap(([, mod]) => Object.keys(mod));
     // builds a link's URL rather than sending a request (tested below)
     const links = new Set(['netflowCaptureURL']);
