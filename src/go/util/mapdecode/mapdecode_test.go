@@ -250,7 +250,7 @@ func TestWithoutValues(t *testing.T) {
 	t.Run("value that has the text that starts a value", func(t *testing.T) {
 		t.Parallel()
 
-		err := mapdecode.WithoutValues(map[string]any{"secret": []any{"a, value: '" + marker}}, new(credentials))
+		err := mapdecode.WithoutValues(map[string]any{"secret": []any{marker + ", value: '" + marker}}, new(credentials))
 		if err == nil || strings.Contains(err.Error(), marker) || !strings.Contains(err.Error(), "'secret'") {
 			t.Errorf("WithoutValues() error = %v, want the key and not %q", err, marker)
 		}
