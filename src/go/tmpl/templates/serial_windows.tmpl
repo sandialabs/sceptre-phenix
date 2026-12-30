@@ -1,0 +1,49 @@
+# Started by the phenix startup task at each boot. The bridge runs in the
+# background, so the startup wrapper can go on to the next script.
+$ErrorActionPreference = 'Stop'
+Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" |
+  Where-Object { $_.CommandLine -like '*serial-bridge.ps1*{{ .BridgeCOM }}*' } |
+  ForEach-Object { $_.Terminate() | Out-Null }
+
+$policy = New-Object -ComObject HNetCfg.FwPolicy2
+$name = 'phenix-serial-{{ .Iface.UDPPort }}'
+if (@($policy.Rules | Where-Object { $_.Name -eq $name }).Count -gt 0) {
+  $policy.Rules.Remove($name)
+}
+
+$adapter = $null
+for ($attempt = 0; $attempt -lt 100 -and $adapter -eq $null; $attempt++) {
+  $config = Get-WmiObject Win32_NetworkAdapterConfiguration -Filter 'IPEnabled = True' |
+    Where-Object { $_.IPAddress -contains '{{ .Iface.Address }}' } | Select-Object -First 1
+  if ($config) {
+    $adapter = Get-WmiObject Win32_NetworkAdapter -Filter "Index = $($config.Index)" | Select-Object -First 1
+  }
+  if ($adapter -eq $null -or -not $adapter.NetConnectionID) {
+    $adapter = $null
+    Start-Sleep -Seconds 1
+  }
+}
+if ($adapter -eq $null) {
+  Write-Error 'Cannot locate the serial network interface; bridge not started'
+  exit 1
+}
+
+$rule = New-Object -ComObject HNetCfg.FWRule
+$rule.Name = $name
+$rule.Direction = 1
+$rule.Action = 1
+$rule.Protocol = 17
+$rule.LocalPorts = '{{ .Iface.UDPPort }}'
+$rule.LocalAddresses = '224.1.0.1'
+$rule.RemoteAddresses = '{{ .Iface.Address }}/{{ .Iface.NetworkMask }}'
+$rule.ApplicationName = Join-Path $PSHOME 'powershell.exe'
+$rule.Interfaces = @($adapter.NetConnectionID)
+$rule.Enabled = $true
+$policy.Rules.Add($rule)
+
+Start-Process (Join-Path $PSHOME 'powershell.exe') -WindowStyle Hidden -ArgumentList @(
+  '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\phenix\serial-bridge.ps1',
+  '-Com', '{{ .BridgeCOM }}', '-Baud', '{{ .Iface.BaudRate }}',
+  '-Addr', '{{ .Iface.Address }}', '-Mask', '{{ .Iface.NetworkMask }}',
+  '-Port', '{{ .Iface.UDPPort }}'
+)
