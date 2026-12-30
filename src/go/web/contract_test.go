@@ -405,6 +405,7 @@ func contractRoutes() []contractRoute {
 			want: []int{http.StatusConflict},
 		},
 		{method: "GET", path: vm + "/vnc/ws", need: one(testRole("vms/vnc", "get", contractExp+"/"+contractVM))},
+		{method: "GET", path: vm + "/audio/ws", need: one(testRole("vms/vnc", "get", contractExp+"/"+contractVM))},
 		{
 			method: "POST", path: vm + "/screenshots", need: one(testRole("vms/screenshot", "create", contractExp+"/"+contractVM)),
 			want: running,
@@ -1168,6 +1169,20 @@ func fileAndVMErrorCases() map[string]contractErrorCase {
 		},
 		"VNC session of a VM that is not running": {
 			method: "GET", path: exp + "/vms/" + contractVM + "/vnc", want: http.StatusConflict,
+		},
+		"sound websocket of a VM that is not running": {
+			method: "GET", path: exp + "/vms/" + contractVM + "/audio/ws", want: http.StatusBadRequest,
+		},
+		"sound websocket of a VM with no sound device": {
+			method: "GET",
+			prepare: func(t *testing.T, _ contractFixture) string {
+				t.Helper()
+
+				useTestMM(t, &testMM{vnc: mm.VNCInfo{Host: "127.0.0.1", Port: 5900, SoundSupport: mm.SoundSupportYes}})
+
+				return exp + "/vms/" + contractVM + "/audio/ws"
+			},
+			want: http.StatusConflict,
 		},
 		"netflow that is not running": {method: "GET", path: exp + "/netflow", want: http.StatusNotFound},
 		"netflow captures of unknown experiment": {

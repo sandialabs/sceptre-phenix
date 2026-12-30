@@ -127,13 +127,14 @@ const (
 	FileUpload   Action = "file-upload"
 	FileDelete   Action = "file-delete"
 
-	// The minimega console, VNC and port forwards.
+	// The minimega console, VNC, the sound of a VM and port forwards.
 
 	ConsoleCreate     Action = "console-create"
 	ConsoleAttach     Action = "console-attach"
 	ConsoleTerminate  Action = "console-terminate"
 	ConsoleEnd        Action = "console-end"
 	VNCAttach         Action = "vnc-attach"
+	AudioAttach       Action = "audio-attach"
 	PortForwardAttach Action = "port-forward-attach"
 
 	// Disk images.
@@ -277,6 +278,7 @@ var kinds = map[Action]kind{
 	ConsoleTerminate:  {categoryProcess, typeEnd},
 	ConsoleEnd:        {categoryProcess, typeEnd},
 	VNCAttach:         {categorySession, typeStart},
+	AudioAttach:       {categorySession, typeStart},
 	PortForwardAttach: {categoryNetwork, typeConnection},
 
 	DiskSnapshot: {categoryFile, typeCreation},

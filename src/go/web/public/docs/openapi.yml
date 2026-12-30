@@ -6767,13 +6767,14 @@ paths:
       description: >-
         The information that the UI needs to open the VM's VNC console: the
         path of `GET /experiments/{exp}/vms/{name}/vnc/ws`, the banners from
-        the VM's `vncBanner` annotation, the video card, and the copy and
-        paste mode. The banner lines are plain text. The answer is not
-        cached. A websocket handshake cannot give an HTTP error, so after a
-        websocket failure the UI sends `probe=true`. The server then also
-        connects to the VM's VNC port, with a 3-second timeout, and closes
-        the connection. phenix needs a minimega release whose `vm info` has
-        the `vga` column. Needs the `vms/vnc` `get` permission.
+        the VM's `vncBanner` annotation, the video card, the copy and paste
+        mode, and the sound device. The banner lines are plain text. The
+        answer is not cached. A websocket handshake cannot give an HTTP
+        error, so after a websocket failure the UI sends `probe=true`. The
+        server then also connects to the VM's VNC port, with a 3-second
+        timeout, and closes the connection. phenix needs a minimega release
+        whose `vm info` has the `vga` column. Needs the `vms/vnc` `get`
+        permission.
       operationId: getExperimentsNameVmsNameVnc
       parameters:
         - $ref: "#/components/parameters/ExpName"
@@ -6870,6 +6871,65 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: the role may not `get` the VM's `vms/vnc`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: >-
+            the server is shutting down (`Retry-After` says when to try again)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/experiments/{exp}/vms/{name}/audio/ws":
+    get:
+      tags:
+        - Virtual Machines
+      summary: Listen to a running VM using a WebSocket
+      description: >-
+        Sends the sound of the VM as Opus packets of 10 ms, 48 kHz stereo.
+        The first message is text: a JSON object with the `codec`,
+        `sampleRate`, `channels`, and `frameMs` of the packets. Each later
+        message is binary: the time that the sound of the packet arrived at
+        the server, as an unsigned 64-bit big-endian integer of Unix
+        microseconds, then one Opus packet. An empty binary message only
+        keeps the connection open. The server sends no packet while the VM is
+        silent, and drops what a client sends. It closes the websocket when
+        the VM or the server stops. Needs the `vms/vnc` `get` permission.
+      operationId: getExperimentsNameVmsNameAudioWs
+      parameters:
+        - name: exp
+          in: path
+          description: name of phenix experiment
+          required: true
+          schema:
+            type: string
+        - name: name
+          in: path
+          description: name of phenix virtual machine to listen to
+          required: true
+          schema:
+            type: string
+      responses:
+        "101":
+          description: switching protocols
+        "400":
+          description: the VM's VNC endpoint could not be found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: the role may not `get` the VM's `vms/vnc`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            the VM has no sound device, or minimega did not say whether it has
+            `vm config sound`
           content:
             application/json:
               schema:
@@ -16358,6 +16418,7 @@ components:
         - banners
         - display
         - clipboard
+        - sound
       properties:
         experiment:
           title: Experiment
@@ -16434,6 +16495,47 @@ components:
                 - pasteAsKeys
                 - bidirectional
               example: pasteAsKeys
+        sound:
+          title: Sound
+          description: the sound of the VM, or why it has none
+          type: object
+          required:
+            - device
+            - reason
+            - websocket
+          properties:
+            device:
+              title: Device
+              description: >-
+                the sound device that QEMU emulates for the VM, as `vm info`
+                gives it, or empty when `reason` says why there is none
+              type: string
+              enum:
+                - hda
+                - ac97
+                - ""
+              example: hda
+            reason:
+              title: Reason
+              description: >-
+                why the VM has no sound. `noDevice`: the VM has no sound
+                device. `oldMinimega`: minimega has no `vm config sound`.
+                `unknown`: minimega did not say whether it has
+                `vm config sound`. Empty: the VM has a sound device.
+              type: string
+              enum:
+                - ""
+                - noDevice
+                - oldMinimega
+                - unknown
+              example: ""
+            websocket:
+              title: WebSocket
+              description: >-
+                the path of the VM's sound websocket, relative to the API root
+                (`/api/v1/` after the server's base path)
+              example: experiments/demo/vms/web/audio/ws
+              type: string
     VNCBanner:
       title: VNC Banner
       description: >-
