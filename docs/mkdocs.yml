@@ -1,9 +1,7 @@
 site_name: 'phenix documentation'
 site_description: 'A place for phenix users to call home.'
 site_author: 'activeshadow and dnkcom'
-# The llmstxt plugin needs this. `mike deploy` adds its own plugin to this
-# config, and that plugin adds the version, such as latest, to this URL. A
-# plain `mkdocs build` leaves the version out.
+# The llmstxt plugin needs this. The site has one version, at the root.
 site_url: 'https://phenix.sceptre.dev/'
 strict: true
 
@@ -42,8 +40,6 @@ extra:
       link: 'https://github.com/sandialabs/sceptre-phenix'
     - icon: 'fontawesome/solid/gear'
       link: '/swagger.html'
-  version:
-    provider: mike
 
 extra_css:
   - stylesheets/style.css

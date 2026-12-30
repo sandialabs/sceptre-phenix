@@ -3,7 +3,7 @@
 `annotations` on a topology node (`spec.nodes[].annotations`) is a free map of
 hints for apps. This file lists the annotations that phenix itself reads, and
 how it reads each value. What each one does is in
-<https://phenix.sceptre.dev/latest/apps/>.
+<https://phenix.sceptre.dev/apps/>.
 
 ## Where to set one
 

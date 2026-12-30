@@ -1,7 +1,7 @@
 # phenix CLI conventions
 
 `phenix <command> --help` is the authority for commands and flags. The same
-text is at `https://phenix.sceptre.dev/latest/cli/<command>/`, where
+text is at `https://phenix.sceptre.dev/cli/<command>/`, where
 `<command>` is the first word after `phenix`, such as `vm`. This file holds
 only what the help does not give. Here, the server is a running `phenix ui`.
 For `phenix image`, read the `phenix-image` skill.
@@ -30,7 +30,7 @@ For `phenix image`, read the `phenix-image` skill.
 - phenix takes the value of a setting from the first of these that has one:
   the flag, the environment variable (unless it is empty), the config file
   (`config.yaml`, with `users.yaml` merged over it), the default.
-- `https://phenix.sceptre.dev/latest/settings/` lists the settings, the
+- `https://phenix.sceptre.dev/settings/` lists the settings, the
   directories of the config file, and what the server reads only at its start.
 
 ## Output and errors

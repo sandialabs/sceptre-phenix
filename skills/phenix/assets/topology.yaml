@@ -1,6 +1,6 @@
 # Minimal two-node topology: a Linux server and a Windows client on one VLAN.
 # Create it with:  phenix config create topology.yaml
-# Field reference:  https://phenix.sceptre.dev/latest/configuration/#topology
+# Field reference:  https://phenix.sceptre.dev/configuration/#topology
 apiVersion: phenix.sandia.gov/v1
 kind: Topology
 metadata:

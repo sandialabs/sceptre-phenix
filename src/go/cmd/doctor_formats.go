@@ -13,7 +13,7 @@ import (
 
 const (
 	// formatsDocs is the docs section about image format versions and their fixes.
-	formatsDocs = "https://phenix.sceptre.dev/latest/disks/#image-format-versions"
+	formatsDocs = "https://phenix.sceptre.dev/disks/#image-format-versions"
 
 	qcow2V2Label = "qcow2 version 2"
 	qcowV1Label  = "qcow version 1"

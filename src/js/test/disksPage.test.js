@@ -991,7 +991,7 @@ describe('the Type column', () => {
     const docs = details.find('a.format-docs');
     expect([textOf(docs), docs.attributes('href')]).toEqual([
       'The fix for each image format (phēnix docs)',
-      'https://phenix.sceptre.dev/latest/disks/#image-format-versions',
+      'https://phenix.sceptre.dev/disks/#image-format-versions',
     ]);
   });
 

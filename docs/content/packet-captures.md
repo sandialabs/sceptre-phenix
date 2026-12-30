@@ -21,6 +21,19 @@ timestamp order and writes them to one file in the experiment's files directory.
 The file shows in the `Files` tab of the experiment, and it stays there after
 the capture stops.
 
+```mermaid
+flowchart LR
+    subgraph host1 [Host 1]
+        taps1[VM, container and host taps] --> mirror1[OVS mirror on each bridge]
+    end
+    subgraph host2 [Host 2]
+        taps2[VM, container and host taps] --> mirror2[OVS mirror on each bridge]
+    end
+    mirror1 -->|frames| head[Head node merges in timestamp order]
+    mirror2 -->|frames| head
+    head --> file[(Capture file in the experiment files directory)]
+```
+
 An experiment capture also works on the default `phenix` bridge. Unlike
 [netflow](netflow.md), it does not need a bridge of its own.
 

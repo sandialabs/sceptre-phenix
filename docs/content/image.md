@@ -108,6 +108,17 @@ Flags:
   -x, --very-verbose    Enable very verbose output, additionally writes output log file to <image name>.log
 ```
 
+The build makes a `vmdb2` config file from the image config, then runs
+`vmdb2` with it. The default output folder is the current directory.
+
+```mermaid
+flowchart LR
+    create[phenix image create] --> config[(Image config in the store)]
+    config -->|phenix image build| vmdb["vmdb2 config file (.vmdb)"]
+    vmdb --> vmdb2[vmdb2]
+    vmdb2 --> disk["Disk image in the output folder (qcow2 by default)"]
+```
+
 ## Miscellaneous Commands
 
 ### append

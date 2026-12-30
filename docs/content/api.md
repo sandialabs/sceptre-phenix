@@ -12,7 +12,8 @@ available in two places:
 
 * **On this documentation site**: [swagger.html](/swagger.html) (linked from
   the gear icon in the footer) is a static snapshot of the API docs, rendered
-  from the `openapi.yml` spec at the time the docs were published.
+  from the `openapi.yml` spec at the time the docs were published. The `API`
+  button in the header also links to it.
 
 * **On a running phēnix server**: every phēnix instance also hosts its own
   copy of the same interactive API docs at the `/docs/` path:

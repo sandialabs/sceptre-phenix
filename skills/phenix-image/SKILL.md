@@ -14,7 +14,7 @@ RPM-based images elsewhere and copy them into the images directory. The web UI
 does not build images.
 
 Run `phenix image <subcommand> --help` for flags. This skill holds what the
-help does not say. The user guide is <https://phenix.sceptre.dev/latest/image/>.
+help does not say. The user guide is <https://phenix.sceptre.dev/image/>.
 
 ## Workflow
 
@@ -130,9 +130,9 @@ Most of these give no error message.
   variant (packages, components, mirror, built-in scripts), to follow the
   vmdb2 steps of a build, or to build from your own `.vmdb` (UEFI, another
   partition layout).
-- <https://phenix.sceptre.dev/latest/image/#kali-image>: host setup to build
+- <https://phenix.sceptre.dev/image/#kali-image>: host setup to build
   Kali on a host that is not Kali.
-- <https://phenix.sceptre.dev/latest/disks/>: where phenix looks for images and
+- <https://phenix.sceptre.dev/disks/>: where phenix looks for images and
   how a topology names them.
 - <https://github.com/sandialabs/sceptre-phenix-images>: the upstream scripts,
   overlays, and Makefile. Built images:

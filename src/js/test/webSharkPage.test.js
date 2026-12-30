@@ -595,7 +595,7 @@ describe('rendering', () => {
       'WebShark is not installed on this phēnix server.',
     );
     expect(page.find('.webshark-missing a').attributes('href')).toBe(
-      'https://phenix.sceptre.dev/latest/webshark/',
+      'https://phenix.sceptre.dev/webshark/',
     );
     expect(page.find('.webshark-bar').exists()).toBe(false);
     expect(axios.get).not.toHaveBeenCalled();

@@ -115,7 +115,7 @@ describe('CreateExperimentCard', () => {
     const link = (await card()).find('a.create-exp-docs');
 
     expect(link.attributes()).toMatchObject({
-      href: 'https://phenix.sceptre.dev/latest/experiments/#create-a-new-experiment',
+      href: 'https://phenix.sceptre.dev/experiments/#create-a-new-experiment',
       target: '_blank',
       rel: 'noopener',
       'aria-label': 'Documentation for creating experiments (opens in new tab)',

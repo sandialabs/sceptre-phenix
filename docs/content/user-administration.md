@@ -7,6 +7,22 @@ authorization (authz).
 * enabled
 * proxy
 
+This diagram shows how the UI server checks a request in each mode:
+
+```mermaid
+flowchart TD
+    request[Request] --> key{JWT signing key set?}
+    key -->|no, disabled mode| allowAll[Allow every action]
+    key -->|yes| token{Valid token of a known user?}
+    token -->|no| refuse[Refuse the request]
+    token -->|yes, enabled mode| role{Role of the user allows the action?}
+    token -->|yes, proxy mode| header{Proxy header user is the token user?}
+    header -->|no| refuse
+    header -->|yes| role
+    role -->|no| refuse
+    role -->|yes| run[Run the action]
+```
+
 ## `disabled` Mode
 
 When in `disabled` mode, no user authentication or authorization occurs. Users

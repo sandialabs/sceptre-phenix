@@ -594,7 +594,7 @@ describe('VmDetailsCard header', () => {
   it('links to the VM docs and the Disks page', async () => {
     const wrapper = await card();
     expect(wrapper.find('.vm-card-docs').attributes('href')).toBe(
-      'https://phenix.sceptre.dev/latest/vms/',
+      'https://phenix.sceptre.dev/vms/',
     );
     expect(wrapper.find('.vm-card-disks').attributes('href')).toBe('/disks/');
   });

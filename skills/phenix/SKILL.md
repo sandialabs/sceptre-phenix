@@ -13,7 +13,7 @@ of the web UI and the REST API.
 This skill holds the model and the traps. The detail is in three places:
 
 - `phenix <command> --help` is the authority for commands and flags.
-- The user documentation is at `https://phenix.sceptre.dev/latest/<page>/`. In
+- The user documentation is at `https://phenix.sceptre.dev/<page>/`. In
   a phenix checkout, the same page is `docs/content/<page>.md`.
 - A running server has the API reference at `/docs/` and the OpenAPI document
   at `/docs/openapi.yml`.
@@ -51,8 +51,8 @@ Commands name a config as `<kind>/<name>`, such as `topology/foo`.
 - A config with another `apiVersion` for its kind does not load.
 - [assets/topology.yaml](assets/topology.yaml) and
   [assets/scenario.yaml](assets/scenario.yaml) are complete configs to
-  copy. The fields are in `https://phenix.sceptre.dev/latest/configuration/`
-  and `https://phenix.sceptre.dev/latest/schema/`.
+  copy. The fields are in `https://phenix.sceptre.dev/configuration/`
+  and `https://phenix.sceptre.dev/schema/`.
 - An experiment holds its own copy of the topology and the scenario. A later
   change to the stored topology or scenario does not change the experiment.
 - The default apps `ntp`, `serial`, `startup`, and `vrouter` run for every
@@ -76,7 +76,7 @@ phenix experiment delete my-exp
 `--env-file` give values to the `${NAME}` placeholders, and `phenix workflow
 render` prints the result. `--restart=false` updates the configs and does not
 start or restart the experiment. Read
-`https://phenix.sceptre.dev/latest/workflow/` before the first use.
+`https://phenix.sceptre.dev/workflow/` before the first use.
 
 `phenix workflow delete <NAME>` removes the experiment and the injects
 directory of such a deployment. `<NAME>` is the branch name: `-b` of the
@@ -146,7 +146,7 @@ such as `spec.nodes[general.hostname=plc1].hardware.memory=4096`.
 | [references/troubleshooting.md](references/troubleshooting.md) | When a command returns an error message |
 | The `phenix-image` skill | To build or change a disk image with `phenix image` |
 
-Documentation pages by topic, each at `https://phenix.sceptre.dev/latest/<page>/`:
+Documentation pages by topic, each at `https://phenix.sceptre.dev/<page>/`:
 `configuration` (config fields), `experiments`, `vms`, `disks`, `vlans`,
 `packet-captures`, `workflow`, `apps`, `scorch`, `state-of-health`, `settings`,
 `user-administration`, `jobs`, `doctor`, `troubleshooting`, and `cli/<command>`.

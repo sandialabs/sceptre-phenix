@@ -32,6 +32,24 @@ Add `-o json` or `-o yaml` for JSON or YAML output.
 
 ## Starting / Stopping Experiments
 
+An experiment goes through these statuses and phases when it starts and stops:
+
+```mermaid
+flowchart LR
+    stopped([stopped]) -->|start| starting
+    subgraph starting
+        direction TB
+        preStart[Pre-start apps] --> prepare[Preparing] --> launch[Launching VMs] --> startVMs[Starting VMs] --> postLaunch[Post-launch apps] --> postStart[Post-start apps]
+    end
+    starting --> started([started])
+    started -->|stop| stopping
+    subgraph stopping
+        direction TB
+        cleanupApps[Cleanup apps] --> stopVMs[Stopping VMs] --> cleanup[Cleaning up]
+    end
+    stopping --> stopped
+```
+
 ### Web UI
 
 Click the `stopped` button (or the play button in the `Actions` column) to

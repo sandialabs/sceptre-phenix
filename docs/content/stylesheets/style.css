@@ -2,3 +2,24 @@
   display: block;
   margin: 0 auto;
 }
+
+.md-header__button.md-header__api {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.6rem;
+  padding: 0.2rem 0.4rem;
+  border: 0.05rem solid currentcolor;
+  border-radius: 0.1rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.md-header__api svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  fill: currentcolor;
+}

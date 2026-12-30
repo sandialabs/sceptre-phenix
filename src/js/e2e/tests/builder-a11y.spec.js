@@ -1593,10 +1593,7 @@ function structuralScans() {
         });
         await expect
           .soft(help)
-          .toHaveAttribute(
-            'href',
-            'https://phenix.sceptre.dev/latest/builder/',
-          );
+          .toHaveAttribute('href', 'https://phenix.sceptre.dev/builder/');
         await expect.soft(help).toHaveAttribute('target', '_blank');
         await expect.soft(help).toHaveAttribute('rel', /\bnoopener\b/);
         // Settings opens the Builder's settings here too, and gets focus
@@ -2123,10 +2120,7 @@ function keyboardChecks() {
         await page.mouse.move(0, 0);
         await expect
           .soft(help)
-          .toHaveAttribute(
-            'href',
-            'https://phenix.sceptre.dev/latest/builder/',
-          );
+          .toHaveAttribute('href', 'https://phenix.sceptre.dev/builder/');
         await expect.soft(help).toHaveAttribute('target', '_blank');
         await expect.soft(help).toHaveAttribute('rel', /\bnoopener\b/);
       });

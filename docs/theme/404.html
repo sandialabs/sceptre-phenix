@@ -1,0 +1,15 @@
+{% extends "main.html" %}
+{#- The site was versioned under /latest/ and /dev/; send old links to the same page at the root. -#}
+{% block extrahead %}
+  <script>
+    (function () {
+      var match = window.location.pathname.match(/^\/(?:latest|dev)(\/.*)?$/);
+      if (match) {
+        window.location.replace((match[1] || "/").replace(/^\/+/, "/") + window.location.search + window.location.hash);
+      }
+    })();
+  </script>
+{% endblock %}
+{% block content %}
+  <h1>404 - Not found</h1>
+{% endblock %}

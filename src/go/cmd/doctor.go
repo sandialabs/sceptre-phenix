@@ -136,7 +136,7 @@ const doctorDesc = `Check the phenix configuration without a running server
   and the apps. doctor changes nothing. Run it as the user, and with the flags
   and environment, of the phenix command you are checking. It exits 1 when a
   check fails, or with --strict when one warns. For each check and its fix,
-  see https://phenix.sceptre.dev/latest/doctor/.`
+  see https://phenix.sceptre.dev/doctor/.`
 
 func newDoctorCmd() *cobra.Command {
 	cmd := &cobra.Command{

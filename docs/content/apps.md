@@ -1006,6 +1006,21 @@ exists, `phenix` shells out to it, providing the current lifecycle stage as an
 argument and providing the experiment `metadata`, `spec`, and `status` as a JSON
 string over `STDIN`.
 
+This diagram shows the events that run each stage.
+[`phenix exp trigger`](experiments.md#triggering-app-lifecycle-stages) also
+runs a stage on demand.
+
+```mermaid
+flowchart LR
+    create([Create or reconfigure]) --> configure
+    start([Start]) --> preStart[pre-start]
+    preStart -->|VMs launch and start| postLaunch[post-launch]
+    postLaunch -->|delayed VMs start| postStart[post-start]
+    postStart --> running
+    schedule([runPeriodically schedule]) --> running
+    stop([Stop]) --> cleanup
+```
+
 !!! note
     There will always be three (3) top-level keys available in the JSON passed to a
     user app over `STDIN`: `metadata`, `spec`, and `status`. For the `configure`

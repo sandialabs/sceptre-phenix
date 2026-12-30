@@ -12,6 +12,15 @@ Traffic is proxied through the phēnix UI server over a WebSocket
 connection, so the local machine only needs network access to the phēnix
 UI.
 
+```mermaid
+flowchart LR
+    client[Local client, such as RDP] -->|source port| tunneler[phenix-tunneler]
+    tunneler -->|WebSocket| ui[phēnix UI server]
+    ui -->|TCP| host[minimega tunnel on the cluster host of the VM]
+    host -->|miniccc| vm[miniccc agent in the VM]
+    vm -->|destination port| dst[Destination host]
+```
+
 ## Downloading the Tunneler
 
 Click the `Tunneler` button near the right-hand end of the

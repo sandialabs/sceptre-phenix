@@ -44,7 +44,7 @@ grep -n '^  "/.*vlans' openapi.yml    # the paths that have "vlans"
   Find a schema with `grep -n '^    StartOptions:' openapi.yml`.
 - The `Error` schema lists the general error codes.
 
-<https://phenix.sceptre.dev/latest/api/> explains what the routes share:
+<https://phenix.sceptre.dev/api/> explains what the routes share:
 authentication, status codes, errors, paging, query parameters, downloads,
 revisions and conditional requests, freshness, streaming, background jobs,
 and health. Read that page before the first call. It also links to a copy of
@@ -96,7 +96,7 @@ One setting selects the authentication mode: `ui.jwt-signing-key`
   answers 403.
 
 The modes, users, roles, and permissions are in
-<https://phenix.sceptre.dev/latest/user-administration/>.
+<https://phenix.sceptre.dev/user-administration/>.
 
 ## Traps
 
@@ -113,5 +113,5 @@ The modes, users, roles, and permissions are in
 ## Background jobs
 
 A route that starts a job answers 202 with the job and a `Location` header.
-<https://phenix.sceptre.dev/latest/jobs/> has the job kinds, the statuses,
+<https://phenix.sceptre.dev/jobs/> has the job kinds, the statuses,
 the routes, and the `phenix job` commands.

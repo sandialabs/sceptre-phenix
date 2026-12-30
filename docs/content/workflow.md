@@ -165,6 +165,13 @@ step in the `step` field:
 4. `configs` - creates or updates each config.
 5. `apply` - applies the workflow config (see [Actions](#actions)).
 
+```mermaid
+flowchart LR
+    preflight --> plan
+    plan -->|"-n, or a restart without -f"| stop([Stop, nothing changed])
+    plan --> injects --> configs --> apply
+```
+
 The exit status is 0 when the run completed or the dry run passed. Each apply
 tags the experiment, in its `phenix.workflow/tags` annotation, with
 `method=workflow`, `dir`, `branch`, `workflow_date` and the git `commit`.
