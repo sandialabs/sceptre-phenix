@@ -21,11 +21,20 @@
   import { ToastProgrammatic as Toast } from 'buefy';
 
   import {
+    setVmRecordingPaused,
+    setVmReplayPaused,
+    startVmRecording,
+    stopVmRecording,
+    stopVmReplay,
+  } from '@/api/recordings.js';
+  import {
     createVmSnapshot,
     redeployVm,
     startVmActionsJob,
   } from '@/api/vms.js';
+  import { useCountdownClock } from '@/components/experiment/delayCountdown.js';
   import { captureSupport } from '@/components/experiment/experimentCaptures.js';
+  import { recordingsRoute } from '@/components/experiment/experimentTabs.js';
   import { minuteStamp } from '@/components/experiment/timestamp.js';
   import { useVmCaptures } from '@/components/experiment/useVmCaptures.js';
   import VmAnnotationsModal from '@/components/experiment/VmAnnotationsModal.vue';
@@ -33,6 +42,14 @@
   import { saveScreenshot } from '@/components/experiment/vmTools.js';
   import VMLabelsModal from '@/components/VMLabelsModal.vue';
   import VMMountBrowserModal from '@/components/VMMountBrowserModal.vue';
+  import {
+    RECORDING_TYPES,
+    clockText,
+    elapsedAt,
+    playbackName,
+    remainingAt,
+  } from '@/recordings/recordings.js';
+  import ReplayModal from '@/recordings/ReplayModal.vue';
   import { usePhenixStore } from '@/store.js';
   import { useErrorNotification } from '@/utils/errorNotif';
   import { escapeHTML } from '@/utils/escapeHTML.js';
@@ -73,6 +90,7 @@
     detachOpener,
     openConsole,
   } from '@/vnc/openConsole.js';
+  import { useVmRecordings } from '@/vnc/useVmRecordings.js';
   import { useVmRow } from '@/vnc/useVmRow.js';
   import { useVncSession } from '@/vnc/useVncSession.js';
   import VncAddVm from '@/vnc/VncAddVm.vue';
@@ -117,6 +135,26 @@
     shutdown: 'Shut down',
     kill: 'Killed',
     resetDisk: 'Reset the disk of',
+  };
+
+  // the request of each action that changes what records of a VM; one with no
+  // type is for each type
+  const RECORDING_REQUESTS = {
+    record: (exp, vm) => startVmRecording(exp, vm, RECORDING_TYPES),
+    recordScreen: (exp, vm) => startVmRecording(exp, vm, ['screen']),
+    recordKeyboard: (exp, vm) => startVmRecording(exp, vm, ['keyboard']),
+    pauseRecording: (exp, vm) => setVmRecordingPaused(exp, vm, true),
+    resumeRecording: (exp, vm) => setVmRecordingPaused(exp, vm, false),
+    stopRecording: (exp, vm) => stopVmRecording(exp, vm),
+    stopScreenRecording: (exp, vm) => stopVmRecording(exp, vm, 'screen'),
+    stopKeyboardRecording: (exp, vm) => stopVmRecording(exp, vm, 'keyboard'),
+  };
+
+  // the button of the REPLAY panel that spins, and the request, of each event
+  const REPLAY_REQUESTS = {
+    pause: ['pauseReplay', (exp, vm) => setVmReplayPaused(exp, vm, true)],
+    resume: ['pauseReplay', (exp, vm) => setVmReplayPaused(exp, vm, false)],
+    stop: ['stopReplay', stopVmReplay],
   };
 
   const route = useRoute();
@@ -176,6 +214,10 @@
     return scope.run(() => {
       const session = useVncSession({ experiment, vm });
       const row = useVmRow(experiment, vm);
+      const recordings = useVmRecordings(experiment, vm, {
+        session,
+        notify: showRecordingToast,
+      });
       // one connection for each VM in the tab: the tile of the VM lets go
       const release = sharedLiveTilePool().claim(key);
       watch(
@@ -207,12 +249,18 @@
         stopped: false,
         reload: row.reload,
         reloadCaptures: row.reloadCaptures,
+        recording: recordings.recording,
+        replay: recordings.replay,
+        recordingSupport: recordings.support,
+        recordingsReadAt: recordings.readAt,
+        reloadRecordings: recordings.reload,
         stop() {
           controller.stopped = true;
           clearTimeout(controller.restartTimer);
           release();
           session.dispose();
           row.dispose();
+          recordings.dispose();
           scope.stop();
         },
       });
@@ -261,6 +309,57 @@
     state: controller.session.state,
     message: controller.session.message,
     retrySeconds: controller.session.retrySeconds,
+  });
+
+  // the VM row of the active pane with the VmRecordingFields of vmActions.js
+  const activeRow = computed(() => {
+    const controller = active.value;
+    if (!controller?.row) return null;
+    return {
+      ...controller.row,
+      recording: controller.recording,
+      recordingSupport: controller.recordingSupport,
+      replaying: Boolean(controller.replay),
+    };
+  });
+
+  // ticks while a time in the top bar runs; a paused recording has no
+  // elapsedSeconds
+  const clock = useCountdownClock(() => {
+    const { recording, replay } = active.value ?? {};
+    return (
+      recording?.elapsedSeconds != null ||
+      (replay?.remainingSeconds != null && !replay.paused)
+    );
+  });
+
+  const recordingTag = computed(() => {
+    const { recording, recordingsReadAt } = active.value ?? {};
+    if (!recording?.types.length) return null;
+    const { paused, elapsedSeconds } = recording;
+    return {
+      paused,
+      time:
+        elapsedSeconds == null
+          ? ''
+          : clockText(elapsedAt(elapsedSeconds, recordingsReadAt, clock.value)),
+    };
+  });
+
+  const replayTag = computed(() => {
+    const { replay, recordingsReadAt } = active.value ?? {};
+    if (!replay) return null;
+    const { paused, remainingSeconds } = replay;
+    return {
+      name: playbackName(replay),
+      paused,
+      left:
+        remainingSeconds == null
+          ? ''
+          : clockText(
+              remainingAt(remainingSeconds, recordingsReadAt, clock.value),
+            ),
+    };
   });
 
   // the settings of the View panel, kept for each user
@@ -351,6 +450,10 @@
     } else if (keyboardKey.value === key) {
       keyboardKey.value = null;
     }
+  }
+
+  function showRecordingToast(text) {
+    new Toast().open({ message: escapeHTML(text), type: 'is-success' });
   }
 
   function focusPane(n) {
@@ -543,6 +646,35 @@
     await controller.reloadCaptures();
   }
 
+  // Sends a change of the recording or the replay, then reads both again. The
+  // toast of a recording comes from its event, which each console user gets.
+  async function changeRecording(controller, name, send) {
+    if (controller.pending) return;
+    controller.pending = name;
+    try {
+      await send(controller.experiment, controller.vm);
+      await controller.reloadRecordings({ quiet: true });
+    } catch (err) {
+      useErrorNotification(err);
+      await controller.reloadRecordings();
+    } finally {
+      controller.pending = null;
+    }
+  }
+
+  function openReplay(controller) {
+    return openModal(ReplayModal, {
+      experiment: controller.experiment,
+      vms: [controller.vm],
+    });
+  }
+
+  // no noopener: the new tab gets the session token from this one
+  function openRecordings(controller) {
+    const { href } = router.resolve(recordingsRoute(controller.experiment));
+    window.open(href, '_blank');
+  }
+
   // Redeploys the VM with the settings of the dialog. The pane says that the
   // VM restarts until its console connects again.
   async function redeploy(controller, body) {
@@ -598,10 +730,15 @@
     captureIface: startCapture,
     captureAll,
     stopCaptures,
+    replay: openReplay,
+    recordings: openRecordings,
   };
 
   async function runAction(name, controller = active.value) {
     if (!controller || pendingOf(controller)) return;
+    if (RECORDING_REQUESTS[name]) {
+      return changeRecording(controller, name, RECORDING_REQUESTS[name]);
+    }
     if (DIRECT_ACTIONS[name]) return DIRECT_ACTIONS[name](controller);
     if (DIALOG_ACTIONS.includes(name)) return openDialog(name, controller);
     if (!(await confirmAction(name, controller))) return;
@@ -774,9 +911,11 @@
       ref="toolbar"
       :experiment="active?.experiment ?? ''"
       :vm="active?.vm ?? ''"
-      :vm-row="active?.row ?? null"
+      :vm-row="activeRow"
       :split="split"
       :keyboard="!split && keyboardKey !== null"
+      :recording-tag="recordingTag"
+      :replay="replayTag"
       :status="active ? statusOf(active) : undefined"
       :details="details"
       :layout="layout"
@@ -784,6 +923,7 @@
       :pending="pendingOf(active)"
       :fullscreen="inFullscreen"
       @action="runAction"
+      @replay="(event) => changeRecording(active, ...REPLAY_REQUESTS[event])"
       @layout="(name) => show(vms, name)"
       @fullscreen="fullscreen(page)"
       @exit-fullscreen="exitFullscreen().catch(() => {})"
@@ -856,6 +996,8 @@
         :status="statusOf(controller)"
         :info="controller.session.info"
         :vm-row="controller.row"
+        :recording="controller.recording"
+        :replaying="Boolean(controller.replay)"
         :view-only="controller.viewOnly"
         :scaling="scalingOf(controller)"
         :zoom="settings.zoom"
@@ -955,6 +1097,29 @@
 
     .vnc-keyboard-tag {
       text-transform: uppercase;
+    }
+
+    // digits of one width: the bar does not move as the time counts
+    .vnc-rec-tag,
+    .vnc-replay-tag {
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+
+      // Bulma pulls the text over the only icon of a tag
+      .icon:first-child:last-child {
+        margin-right: 0;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $vnc-ring;
+      }
+    }
+
+    .vnc-replay-file {
+      margin-bottom: 0.5rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+      overflow-wrap: anywhere;
     }
 
     .vnc-fill {

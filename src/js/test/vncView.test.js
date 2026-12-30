@@ -39,7 +39,7 @@ import {
   textOf,
   toasts,
 } from './helpers/mount.js';
-import { allowOnly } from './helpers/permissions.js';
+import { allowOnly, denyOnly } from './helpers/permissions.js';
 import { blockedStorage } from './helpers/storage.js';
 
 const session = (exp, name, banners = {}) => ({
@@ -61,6 +61,7 @@ const session = (exp, name, banners = {}) => ({
   },
   display: { vga: 'std', remoteResize: false },
   clipboard: { mode: 'pasteAsKeys' },
+  recording: [],
 });
 
 // what the server answers, by request path
@@ -1467,6 +1468,378 @@ describe('the new VM actions of the top bar', () => {
       ['Esc', 'Cancel the shortcut'],
     ]);
     expect(textOf(view)).toContain('Press Ctrl+], then:');
+  });
+});
+
+describe('the recordings and the replay of a VM', () => {
+  const LIST = 'experiments/demo/vms/web/recordings';
+  const PLAYBACK = 'experiments/demo/vms/web/playback';
+  const SUPPORT = { available: true, pause: true, version: '3.6.0' };
+  const REPLAY = {
+    vm: 'web',
+    path: 'recordings/login.kb',
+    paused: false,
+    remainingSeconds: 190,
+    host: 'compute-01',
+  };
+  const FOUND = 'web is being recorded: screen and keyboard.';
+
+  const recordingRow = (type, state = 'recording') => ({
+    vm: 'web',
+    name: `web-20260929-153012.${type === 'screen' ? 'fb' : 'kb'}`,
+    path: `recordings/web-20260929-153012.${type === 'screen' ? 'fb' : 'kb'}`,
+    type,
+    state,
+    started: '2026-09-29T15:30:12Z',
+    ...(state === 'recording' && { elapsedSeconds: 133 }),
+  });
+  const both = (state) =>
+    ['screen', 'keyboard'].map((type) => recordingRow(type, state));
+  const list = (recordings = [], playbacks = []) => ({
+    recordings,
+    playbacks,
+    support: SUPPORT,
+  });
+
+  let page;
+
+  async function open(route = '/vnc?vm=demo/web') {
+    page = await openPage(route);
+    rfbs.forEach((rfb) => rfb.connect());
+    await flushPromises();
+    return page;
+  }
+
+  // a change of the recordings of a VM that the server tells each console of
+  async function recordingEvent(action, types, name = 'demo/web') {
+    ws.handlers.forEach((h) =>
+      h(wsMsg('experiment/vm/recording', name, action, { types })),
+    );
+    await flushPromises();
+  }
+
+  const bar = () => page.find('.vnc-toolbar');
+  const recTag = () => bar().find('.vnc-rec-tag');
+  const replayTag = () => bar().find('.vnc-replay-tag');
+  const replayButton = (text) =>
+    page
+      .findAll('#vnc-panel-replay button')
+      .find((button) => textOf(button) === text);
+  const toastTexts = () => toasts().map((toast) => toast.text);
+  // the requests that change a recording or a replay
+  const changes = () =>
+    ['post', 'patch', 'delete'].flatMap((method) =>
+      axios[method].mock.calls.map((args) => [method, ...args]),
+    );
+  const asked = (url) => axios.get.mock.calls.some(([got]) => got === url);
+
+  beforeEach(() => {
+    // the toasts of the tests before
+    document.body.innerHTML = '';
+    answers[LIST] = list();
+    for (const method of ['post', 'patch', 'delete']) {
+      axios[method].mockResolvedValue({ data: {} });
+    }
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'Date',
+      ],
+    });
+  });
+
+  afterEach(() => {
+    page.unmount();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('shows the REC tag and one toast in a console that opens on a recording', async () => {
+    answers[LIST] = list(both());
+    await open();
+    expect(textOf(recTag())).toBe('REC 02:13');
+    expect(toasts()).toEqual([{ text: FOUND, type: 'is-success' }]);
+  });
+
+  it.each([
+    ['comes after the answer', false],
+    ['comes before the answer', true],
+  ])(
+    'records the screen and the keyboard, and tells of it one time when the event %s',
+    async (_, early) => {
+      await open();
+      expect(recTag().exists()).toBe(false);
+      axios.post.mockImplementation(async () => {
+        answers[LIST] = list(both());
+        if (early) await recordingEvent('start', ['screen', 'keyboard']);
+        return { data: { paths: [] } };
+      });
+      await control(page, 'Record').trigger('click');
+      await flushPromises();
+      expect(changes()).toEqual([
+        ['post', LIST, { types: ['screen', 'keyboard'] }],
+      ]);
+      if (!early) await recordingEvent('start', ['screen', 'keyboard']);
+      expect(toasts()).toEqual([
+        {
+          text: 'Recording the screen and the keyboard of web.',
+          type: 'is-success',
+        },
+      ]);
+      expect(textOf(recTag())).toBe('REC 02:13');
+      expect(control(page, 'Record')).toBeUndefined();
+      expect(control(page, 'Stop recording').exists()).toBe(true);
+    },
+  );
+
+  it.each([
+    ['pause', []],
+    ['resume', ['Resuming the recording of <b>web.']],
+    ['stop', ['Stopped the recording of <b>web.']],
+  ])('tells of a %s with the name of the VM as text', async (action, texts) => {
+    await open(`/vnc?vm=${encodeURIComponent('demo/<b>web')}`);
+    await recordingEvent(action, ['screen', 'keyboard'], 'demo/<b>web');
+    expect(toastTexts()).toEqual(texts);
+  });
+
+  it('shows the recording of the session to a role that may only open the console', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    rbac.allowed = allowOnly(['vms', 'list'], ['vms/vnc', 'get']);
+    answers['experiments/demo/vms/web'] = httpError(403, {
+      message: 'forbidden',
+    });
+    answers['experiments/demo/vms/web/vnc'] = {
+      ...session('demo', 'web'),
+      recording: [
+        { type: 'screen', paused: false, elapsedSeconds: 65 },
+        { type: 'keyboard', paused: false, elapsedSeconds: 65 },
+      ],
+    };
+    await open();
+    expect(textOf(recTag())).toBe('REC 01:05');
+    expect(toastTexts()).toEqual([FOUND]);
+    expect(asked(LIST)).toBe(false);
+  });
+
+  it('shows no REC tag when the server could not read the recordings', async () => {
+    rbac.allowed = denyOnly(['vms/recordings', 'list']);
+    answers['experiments/demo/vms/web/vnc'] = {
+      ...session('demo', 'web'),
+      recording: null,
+    };
+    await open();
+    expect(recTag().exists()).toBe(false);
+    expect(toasts()).toEqual([]);
+  });
+
+  it('counts the time of the recording and of the replay, but not while they are paused', async () => {
+    answers[LIST] = list(both(), [REPLAY]);
+    await open();
+    expect(textOf(replayTag())).toBe('REPLAY 03:10 left');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(textOf(recTag())).toBe('REC 02:16');
+    expect(textOf(replayTag())).toBe('REPLAY 03:07 left');
+
+    answers[LIST] = list(both('paused'), [
+      { ...REPLAY, paused: true, remainingSeconds: undefined },
+    ]);
+    await recordingEvent('pause', ['screen', 'keyboard']);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(textOf(recTag())).toBe('REC paused');
+    expect(textOf(replayTag())).toBe('REPLAY paused');
+
+    answers[LIST] = list([{ ...recordingRow('screen'), elapsedSeconds: 136 }]);
+    await recordingEvent('resume', ['screen', 'keyboard']);
+    expect(textOf(recTag())).toBe('REC 02:16');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(textOf(recTag())).toBe('REC 02:17');
+    expect(replayTag().exists()).toBe(false);
+  });
+
+  it.each([
+    [
+      'Record screen',
+      [recordingRow('keyboard')],
+      ['post', LIST, { types: ['screen'] }],
+    ],
+    [
+      'Record keyboard and mouse',
+      [recordingRow('screen')],
+      ['post', LIST, { types: ['keyboard'] }],
+    ],
+    ['Pause recording', both(), ['patch', LIST, { paused: true }, {}]],
+    [
+      'Resume recording',
+      both('paused'),
+      ['patch', LIST, { paused: false }, {}],
+    ],
+    ['Stop recording', both(), ['delete', LIST, {}]],
+    [
+      'Stop screen recording',
+      both(),
+      ['delete', LIST, { params: { type: 'screen' } }],
+    ],
+    [
+      'Stop keyboard recording',
+      both(),
+      ['delete', LIST, { params: { type: 'keyboard' } }],
+    ],
+  ])('sends the request of %s', async (name, recordings, request) => {
+    answers[LIST] = list(recordings);
+    await open();
+    await control(page, name).trigger('click');
+    await flushPromises();
+    expect(changes()).toEqual([request]);
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Pause', false, ['patch', PLAYBACK, { paused: true }]],
+    ['Resume', true, ['patch', PLAYBACK, { paused: false }]],
+    ['Stop', false, ['delete', PLAYBACK]],
+  ])(
+    'sends the request of %s in the panel of the replay',
+    async (name, paused, request) => {
+      answers[LIST] = list([], [{ ...REPLAY, paused }]);
+      await open();
+      await replayTag().trigger('click');
+      expect(textOf(page.find('.vnc-replay-file'))).toBe('login.kb');
+      await replayButton(name).trigger('click');
+      await flushPromises();
+      expect(changes()).toEqual([request]);
+    },
+  );
+
+  it('gives the focus to the console when Stop ends the replay', async () => {
+    answers[LIST] = list([], [REPLAY]);
+    await open();
+    await replayTag().trigger('click');
+    axios.delete.mockImplementation(async () => {
+      answers[LIST] = list();
+      return { data: {} };
+    });
+    replayButton('Stop').element.focus();
+    await replayButton('Stop').trigger('click');
+    await flushPromises();
+    expect(replayTag().exists()).toBe(false);
+    expect(document.activeElement).toBe(rfbs[0].canvas);
+  });
+
+  it('spins until the change is done, and sends no second one', async () => {
+    answers[LIST] = list(both());
+    await open();
+    const sent = Promise.withResolvers();
+    axios.patch.mockReturnValue(sent.promise);
+    const pause = () => control(page, 'Pause recording');
+    await pause().trigger('click');
+    expect(pause().attributes('aria-busy')).toBe('true');
+    await control(page, 'Stop recording').trigger('click');
+    expect(axios.delete).not.toHaveBeenCalled();
+    sent.resolve({ data: {} });
+    await flushPromises();
+    expect(pause().attributes('aria-busy')).toBeUndefined();
+  });
+
+  it('shows the error of a change that the server refuses, then the state of now', async () => {
+    await open();
+    axios.post.mockImplementation(async () => {
+      answers[LIST] = list(both());
+      throw httpError(409, { message: 'the VM web is already recorded' });
+    });
+    await control(page, 'Record').trigger('click');
+    await flushPromises();
+    expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        response: expect.objectContaining({ status: 409 }),
+      }),
+    );
+    expect(textOf(recTag())).toBe('REC 02:13');
+    expect(toastTexts()).toEqual([FOUND]);
+    expect(control(page, 'Stop recording').attributes('aria-busy')).toBe(
+      undefined,
+    );
+  });
+
+  it('tags each pane header in split view, and acts on the active pane', async () => {
+    answers['experiments/demo/vms/kali/recordings'] = list(both('paused'));
+    answers[LIST] = list(both(), [REPLAY]);
+    await open('/vnc?vm=demo/kali&vm=demo/web&vm=demo/db');
+    const headerTags = page
+      .findAll('.vnc-pane-header')
+      .map((header) =>
+        header
+          .findAll('.vnc-rec-tag, .vnc-replay-tag')
+          .map((tag) => [
+            textOf(tag),
+            tag.find('[data-icon]').attributes('data-icon'),
+          ]),
+      );
+    expect(headerTags).toEqual([
+      [['REC paused', 'circle-pause']],
+      [
+        ['REC', 'video'],
+        ['REPLAY', 'forward'],
+      ],
+      [],
+    ]);
+    expect(recTag().exists()).toBe(false);
+    expect(replayTag().exists()).toBe(false);
+
+    await page.findAll('.vnc-pane')[1].trigger('pointerdown');
+    expect(textOf(replayTag())).toBe('REPLAY 03:10 left');
+    await control(page, 'Stop recording').trigger('click');
+    await flushPromises();
+    expect(changes()).toEqual([['delete', LIST, {}]]);
+  });
+
+  it('leaves no handler and no timer of a pane that closes', async () => {
+    answers[LIST] = list(both(), [REPLAY]);
+    await open();
+    await page.router.replace('/vnc');
+    await flushPromises();
+    expect(page.findAll('.vnc-pane')).toHaveLength(0);
+    expect(ws.handlers).toEqual([]);
+    expect(ws.reconnect).toEqual([]);
+    // the toast of the recording goes, and nothing else is left
+    axios.get.mockClear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(axios.get).not.toHaveBeenCalled();
+  });
+
+  it('opens the replay dialog with the VM of the pane checked', async () => {
+    answers['experiments/demo/recordings'] = list([
+      recordingRow('keyboard', 'stopped'),
+    ]);
+    answers['experiments/demo/vms'] = {
+      vms: [vm({ name: 'db' }), vm({ name: 'web' })],
+    };
+    await open('/vnc?vm=demo/kali&vm=demo/web');
+    await page.findAll('.vnc-pane')[1].trigger('pointerdown');
+    await control(page, 'Replay a recording…').trigger('click');
+    await flushPromises();
+    const boxes = [...document.querySelectorAll('.replay-vm')].map((box) => [
+      textOf(box.querySelector('b')),
+      box.querySelector('input').checked,
+    ]);
+    expect(boxes).toEqual([
+      ['db', false],
+      ['web', true],
+    ]);
+  });
+
+  it('opens the Recordings tab of the experiment in a new browser tab', async () => {
+    const openTab = vi.spyOn(window, 'open').mockReturnValue({});
+    await open();
+    await control(page, 'Recordings').trigger('click');
+    // no noopener, which would leave the new tab without the session token
+    expect(openTab).toHaveBeenCalledExactlyOnceWith(
+      '/experiment/demo?tab=recordings',
+      '_blank',
+    );
   });
 });
 

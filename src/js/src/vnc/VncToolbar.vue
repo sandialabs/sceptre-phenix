@@ -1,19 +1,28 @@
 <!-- The narrow top bar of the console page (M2a). It acts on the pane that
      has keyboard input: links to its experiment and to the details of its
-     VM, the VM action buttons, the Clipboard panel, the Actions menu, the
-     Keys and View panels (M6a), the layout picker, Add VM, full screen, and the
-     connection indicator and Hide toolbar at the right end. An action that
+     VM, the REC and REPLAY tags, the VM action buttons, the Clipboard panel,
+     the Actions menu, the Keys and View panels (M6a), the layout picker, Add
+     VM, full screen, and the connection indicator and Hide toolbar at the
+     right end. The REPLAY tag opens the controls of the replay. An action that
      the role or the VM state rules out is greyed out with the reason. The
      page fills the panels through the keys, clipboard, view, forwards and
      add slots. -->
 <script setup>
   import { ToastProgrammatic as Toast } from 'buefy';
-  import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+  import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+  } from 'vue';
 
   import { copyText } from '@/components/console/consoleTools.js';
   import { vmDetailsRoute } from '@/components/experiment/experimentTabs.js';
   import {
     notPermittedReason,
+    recordingActionNames,
     vmButtonStates,
     vmInterfaces,
   } from '@/components/experiment/vmActions.js';
@@ -43,12 +52,18 @@
   const props = defineProps({
     experiment: { type: String, default: '' },
     vm: { type: String, default: '' },
-    // the VM row of the pane (GET /experiments/{exp}/vms/{vm}), or null
+    // the VM row of the pane (GET /experiments/{exp}/vms/{vm}) with the
+    // VmRecordingFields of vmActions.js, or null
     vmRow: { type: Object, default: null },
     // split view: the bar says which pane it acts on
     split: { type: Boolean, default: false },
     // the pane has keyboard input: the KEYBOARD tag shows (single view)
     keyboard: { type: Boolean, default: false },
+    // the REC tag (single view): { paused, time }, or null. A role that may
+    // not get the VM row has it too.
+    recordingTag: { type: Object, default: null },
+    // the replay on the VM: { name, paused, left }, or null
+    replay: { type: Object, default: null },
     // { state, message, retrySeconds } of the VNC session of the pane
     status: {
       type: Object,
@@ -66,6 +81,7 @@
 
   const emit = defineEmits([
     'action',
+    'replay',
     'layout',
     'fullscreen',
     'exit-fullscreen',
@@ -76,6 +92,7 @@
   ]);
 
   const root = ref(null);
+  const replayWrap = ref(null);
   const open = ref(null);
   const actionsMenu = ref(null);
 
@@ -93,6 +110,13 @@
   const MENU_GROUPS = [
     ['snapshot', 'memorySnapshot', 'commit'],
     ['captureInterface', 'captureAll', 'linkQuality'],
+    [
+      'recordScreen',
+      'recordKeyboard',
+      'pauseRecording',
+      'replay',
+      'recordings',
+    ],
     ['cdrom'],
     ['labels', 'annotations'],
     ['redeploy', 'resetDisk', 'kill'],
@@ -115,8 +139,15 @@
       : null,
   );
 
+  // a policy names an experiment for its files, and exp/vm for a VM
   const can = (resource, verb) =>
-    roleAllowed(resource, verb, `${props.experiment}/${props.vm}`);
+    roleAllowed(
+      resource,
+      verb,
+      resource.startsWith('experiments')
+        ? props.experiment
+        : `${props.experiment}/${props.vm}`,
+    );
 
   const stateOpts = () => ({
     can,
@@ -125,9 +156,18 @@
 
   // a packet capture of the VM runs
   const capturing = computed(() => (props.vmRow?.captures ?? []).length > 0);
-  // the menu offers to stop the captures while one runs
-  const swapCapture = (name) =>
-    name === 'captureAll' && capturing.value ? 'stopCaptures' : name;
+  // the menu offers to stop the captures or a type of recording while one
+  // runs, and to resume a recording while it is paused
+  function swapAction(name) {
+    const { types = [], paused } = props.vmRow?.recording ?? {};
+    const swaps = {
+      captureAll: capturing.value && 'stopCaptures',
+      recordScreen: types.includes('screen') && 'stopScreenRecording',
+      recordKeyboard: types.includes('keyboard') && 'stopKeyboardRecording',
+      pauseRecording: paused && 'resumeRecording',
+    };
+    return swaps[name] || name;
+  }
 
   // Port forwards opens a panel: the list needs vms/forwards list
   function forwardsButton() {
@@ -144,8 +184,8 @@
     };
   }
 
-  // The icon buttons: power, screenshot, the capture button, which stops
-  // every capture of the VM while one runs, port forwards and mount.
+  // The icon buttons: power, screenshot, recording, the capture button, which
+  // stops every capture of the VM while one runs, port forwards and mount.
   const actions = computed(() => {
     const row = props.vmRow;
     if (!row || !hasVm.value) return [];
@@ -157,7 +197,11 @@
       stateOpts(),
     );
     return [
-      ...vmButtonStates([...power, 'screenshot'], row, stateOpts()),
+      ...vmButtonStates(
+        [...power, 'screenshot', ...recordingActionNames(row)],
+        row,
+        stateOpts(),
+      ),
       capturing.value
         ? { ...captureButton, label: 'Stop captures' }
         : captureButton,
@@ -170,7 +214,7 @@
     const row = props.vmRow;
     if (!row || !hasVm.value) return [];
     return MENU_GROUPS.map((names) =>
-      vmButtonStates(names.map(swapCapture), row, stateOpts()),
+      vmButtonStates(names.map(swapAction), row, stateOpts()),
     );
   });
 
@@ -178,6 +222,51 @@
     menuGroups.value.some((group) =>
       group.some((action) => action.name === props.pending),
     ),
+  );
+
+  // "REC 02:13", "REC paused", or "REC" when the time is not known
+  const tagText = (name, paused, time) =>
+    [name, paused ? 'paused' : time].filter(Boolean).join(' ');
+
+  // the buttons of the REPLAY panel; `event` is what each one asks for
+  const replayButtons = computed(() => {
+    const paused = props.replay?.paused;
+    return [
+      {
+        name: 'pauseReplay',
+        event: paused ? 'resume' : 'pause',
+        label: paused ? 'Resume' : 'Pause',
+        icon: paused ? 'forward' : 'circle-pause',
+        verb: 'update',
+      },
+      {
+        name: 'stopReplay',
+        event: 'stop',
+        label: 'Stop',
+        icon: 'circle-stop',
+        type: 'is-danger',
+        verb: 'delete',
+      },
+    ].map((button) => ({
+      ...button,
+      reason: can('vms/playback', button.verb)
+        ? null
+        : notPermittedReason('vms/playback', button.verb),
+    }));
+  });
+
+  // The tag and its panel go when the replay ends. Focus that was on them
+  // goes to the bar, and the page then moves it as for a panel that closes.
+  watch(
+    () => props.replay === null,
+    async (ended) => {
+      if (!ended) return;
+      if (open.value === 'replay') open.value = null;
+      if (!replayWrap.value?.contains(document.activeElement)) return;
+      await nextTick();
+      focusBar();
+      emit('panel-close');
+    },
   );
 
   const layouts = computed(() =>
@@ -379,6 +468,64 @@
       position="is-bottom">
       <span class="tag is-info vnc-keyboard-tag">Keyboard</span>
     </b-tooltip>
+    <span
+      v-if="recordingTag && !split"
+      :class="[
+        'tag vnc-rec-tag',
+        recordingTag.paused ? 'is-info' : 'is-danger',
+      ]">
+      <b-icon
+        :icon="recordingTag.paused ? 'circle-pause' : 'video'"
+        size="is-small"
+        aria-hidden="true" />
+      {{ tagText('REC', recordingTag.paused, recordingTag.time) }}
+    </span>
+    <div
+      v-if="replay"
+      ref="replayWrap"
+      class="vnc-panel-wrap"
+      @keydown.esc="escape">
+      <button
+        type="button"
+        class="tag is-info vnc-replay-tag vnc-panel-button"
+        :aria-expanded="String(open === 'replay')"
+        aria-controls="vnc-panel-replay"
+        @click="toggle('replay')">
+        <b-icon icon="forward" size="is-small" aria-hidden="true" />
+        {{
+          tagText('REPLAY', replay.paused, replay.left && `${replay.left} left`)
+        }}
+      </button>
+      <div
+        v-show="open === 'replay'"
+        id="vnc-panel-replay"
+        class="vnc-panel"
+        role="dialog"
+        aria-label="Replay">
+        <p class="vnc-replay-file">{{ replay.name }}</p>
+        <div class="vnc-panel-row">
+          <b-tooltip
+            v-for="button in replayButtons"
+            :key="button.name"
+            :label="button.reason ?? ''"
+            :active="Boolean(button.reason)"
+            type="is-dark"
+            position="is-bottom"
+            multilined>
+            <b-button
+              size="is-small"
+              :type="button.type"
+              :icon-left="button.icon"
+              :aria-disabled="button.reason ? 'true' : undefined"
+              :loading="pending === button.name"
+              :aria-busy="pending === button.name ? 'true' : undefined"
+              @click="button.reason || pending || emit('replay', button.event)">
+              {{ button.label }}
+            </b-button>
+          </b-tooltip>
+        </div>
+      </div>
+    </div>
     <span class="vnc-fill"></span>
 
     <div

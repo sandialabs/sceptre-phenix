@@ -52,6 +52,13 @@ export const vmDetailsRoute = (experiment, vm) => ({
   query: { vm },
 });
 
+// The experiment page with its Recordings tab open.
+export const recordingsRoute = (experiment) => ({
+  name: 'experiment',
+  params: { id: experiment },
+  query: { tab: TAB.RECORDINGS },
+});
+
 // A URL's query less the VM whose details it opens.
 export function withoutVm(query) {
   const rest = { ...query };
