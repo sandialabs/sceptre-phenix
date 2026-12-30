@@ -14,17 +14,31 @@ import (
 
 	"phenix/api/experiment"
 	"phenix/api/vm"
+	"phenix/util/file"
 	"phenix/util/freshness"
 	"phenix/util/mm"
 	"phenix/util/plog"
+	"phenix/web/audit"
 	bt "phenix/web/broker/brokertypes"
+	"phenix/web/lifecycle"
 	"phenix/web/middleware"
 	"phenix/web/rbac"
 	"phenix/web/weberror"
 )
 
-// maxRecordingBody is the most bytes of the body of a recording or replay request.
+// maxRecordingBody is the most bytes of the JSON body of a recording or replay request.
 const maxRecordingBody = 4 << 10
+
+// uploadPart is the form name of each file of a recording upload.
+const uploadPart = "files"
+
+var (
+	// errUploadBody marks an error of the request's body, not of the server, in a recording upload.
+	errUploadBody = errors.New("unable to read the upload")
+
+	// errUploadPart is the error for a part of a recording upload that is not a file to save.
+	errUploadPart = errors.New("unexpected part")
+)
 
 // recordingStartError is the error of a start of recordings. It can also wrap the error of a stop that the start sent,
 // such as mm.ErrNoRecording.
@@ -34,17 +48,22 @@ func (e recordingStartError) Error() string { return e.err.Error() }
 
 func (e recordingStartError) Unwrap() error { return e.err }
 
-// recordingStatus is the HTTP status for err from an action on the recordings or the replay of a VM.
+// recordingStatus is the HTTP status for err from an action on the recordings or the replay of a VM, or from an upload
+// of recordings.
 func recordingStatus(err error) int {
 	var start recordingStartError
 
 	switch {
 	case errors.Is(err, vm.ErrInvalidRecordingType), errors.Is(err, experiment.ErrInvalidFilePath),
-		errors.Is(err, experiment.ErrRecordingWriting):
+		errors.Is(err, experiment.ErrRecordingWriting), errors.Is(err, vm.ErrInvalidRecordingName),
+		errors.Is(err, vm.ErrNotScreenRecording), errors.Is(err, vm.ErrNoRecordingFiles), errors.Is(err, errUploadBody),
+		errors.Is(err, errUploadPart):
 		return http.StatusBadRequest
 	case errors.Is(err, mm.ErrRecordingExists), errors.Is(err, mm.ErrPlaybackExists), errors.Is(err, vm.ErrNoScreen),
-		errors.Is(err, vm.ErrVMNotRunning), errors.Is(err, vm.ErrExperimentNotRunning):
+		errors.Is(err, vm.ErrVMNotRunning), errors.Is(err, vm.ErrExperimentNotRunning), errors.Is(err, file.ErrExists):
 		return http.StatusConflict
+	case errors.Is(err, file.ErrTooLarge):
+		return http.StatusRequestEntityTooLarge
 	case errors.Is(err, mm.ErrRecordingUnsupported), errors.Is(err, mm.ErrRecordingPauseUnsupported):
 		return http.StatusNotImplemented
 	case errors.As(err, &start):
@@ -268,6 +287,115 @@ func GetExperimentRecordings(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, recordingListBody{
 		RecordingList: allowedRecordings(role, exp, list), Support: mm.RecordingSupportStatus(),
 	})
+}
+
+// uploadReader reads a part of a recording upload, and marks an error of the body with errUploadBody.
+type uploadReader struct{ part io.Reader }
+
+func (u uploadReader) Read(p []byte) (int, error) {
+	n, err := u.part.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = fmt.Errorf("%w: %w", errUploadBody, err)
+	}
+
+	return n, err
+}
+
+// saveUpload saves the files of the multipart body of r in the recordings folder of the experiment exp.
+func saveUpload(r *http.Request, exp string) ([]vm.UploadedRecording, error) {
+	reader, err := r.MultipartReader()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errUploadBody, err)
+	}
+
+	next := func() (vm.RecordingFile, error) {
+		part, err := reader.NextPart()
+		if err == io.EOF { // NextPart wraps io.EOF for a body without its last boundary
+			return vm.RecordingFile{}, io.EOF
+		}
+
+		if err != nil {
+			return vm.RecordingFile{}, fmt.Errorf("%w: %w", errUploadBody, err)
+		}
+
+		if name := part.FormName(); name != uploadPart {
+			return vm.RecordingFile{}, fmt.Errorf("%w %q: send each file in a part named %s", errUploadPart, name, uploadPart)
+		}
+
+		return vm.RecordingFile{Name: part.FileName(), Data: uploadReader{part: part}}, nil
+	}
+
+	return vm.UploadRecordings(exp, vm.RecordingOptions{MaxSizeMiB: o.recordingMaxSize}, next)
+}
+
+// UploadRecordings - POST /experiments/{exp}/recordings.
+//
+// Saves the recording files of a multipart body in the experiment's files, all of them or none, and never replaces a
+// file. The experiment can be stopped.
+func UploadRecordings(w http.ResponseWriter, r *http.Request) error {
+	var (
+		role   = middleware.RoleFromContext(r.Context())
+		exp    = mux.Vars(r)["exp"]
+		fields = audit.Fields{Experiment: exp}
+	)
+
+	if !role.Allowed("experiments/files", "create", exp) {
+		audit.Denied(r, audit.FileUpload, "uploading recordings not allowed", fields)
+
+		return weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	// a stop of the server ends the read of the body, so that a part of a file does not stay
+	defer lifecycle.Track("recording upload", func() {
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now())
+	})()
+
+	saved, err := saveUpload(r, exp)
+	if err != nil {
+		audit.Failure(r, audit.FileUpload, "uploading recordings failed", fields, err)
+
+		return uploadFailed(w, r, exp, err)
+	}
+
+	paths := make([]string, 0, len(saved))
+
+	for _, recording := range saved {
+		fields.Target, fields.Extra = recording.Path, []any{"file.size", recording.Size}
+		audit.Success(r, audit.FileUpload, "uploaded recording", fields)
+
+		paths = append(paths, recording.Path)
+	}
+
+	body, err := json.Marshal(map[string][]string{"paths": paths})
+	if err != nil {
+		return fmt.Errorf("encoding the paths of the recordings: %w", err)
+	}
+
+	w.Header().Set("Content-Type", mimeJSON)
+	w.WriteHeader(http.StatusCreated)
+	_, _ = w.Write(body)
+
+	return nil
+}
+
+// uploadFailed answers an upload to the experiment exp that failed with err, or returns the error to answer. It writes
+// nothing when the client left.
+func uploadFailed(w http.ResponseWriter, r *http.Request, exp string, err error) error {
+	status := recordingStatus(err)
+
+	switch {
+	case errors.Is(err, errUploadBody) && lifecycle.RefuseWhileStopping(w):
+		// before requestGone: net/http ends the request's context when the read of its body fails
+		return nil
+	case requestGone(r):
+		return nil
+	case storeStatus(err) == http.StatusNotFound:
+		return experimentError(exp, err)
+	case status == http.StatusInternalServerError:
+		plog.Error(plog.TypeSystem, "uploading recordings", "exp", exp, "err", err)
+	}
+
+	return weberror.New(status, err.Error())
 }
 
 // GetVMRecordings - GET /experiments/{exp}/vms/{name}/recordings.

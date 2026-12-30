@@ -76,9 +76,10 @@ type RecordingList struct {
 	Playbacks  []Playback  `json:"playbacks"`
 }
 
-// RecordingOptions are the limits of the recordings that a start makes.
+// RecordingOptions are the limits of the recordings that a start makes or that an upload saves.
 type RecordingOptions struct {
-	// MaxSizeMiB is the most MiB of a screen recording, with a minimega that can limit it; 0 sets no limit.
+	// MaxSizeMiB is the most MiB of a screen recording, with a minimega that can limit it, and of an uploaded file; 0 sets
+	// no limit.
 	MaxSizeMiB int64
 }
 

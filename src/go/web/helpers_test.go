@@ -586,6 +586,15 @@ func (f *testFiles) GetExperimentFiles(string, string) (file.Files, error) {
 	return f.files, nil
 }
 
+// AnyFileExists reports whether the listing has one of names, which are relative to minimega's files directory.
+//
+//nolint:unparam // file.AnyFileExists fixes the signature
+func (f *testFiles) AnyFileExists(names []string) (bool, error) {
+	return slices.ContainsFunc(f.files, func(listed file.File) bool {
+		return slices.Contains(names, "test-experiment/files/"+listed.Path)
+	}), nil
+}
+
 // GetExperimentSnapshots lists each name that has both a .hdd and a .state file.
 func (f *testFiles) GetExperimentSnapshots(string) ([]string, error) {
 	parts := map[string]int{}

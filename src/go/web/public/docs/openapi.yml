@@ -3582,6 +3582,99 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - Experiments
+      summary: Upload recording files to an experiment
+      description: >-
+        Saves `.kb` and `.fb` files in the `recordings` folder of the
+        experiment files, on the head node. The experiment can be stopped. A
+        file is saved under the base name of its file name. That name has only
+        letters, digits, `.`, `_` and `-`, starts with a letter or a digit,
+        ends in `.kb` or `.fb`, and has at most 255 bytes. A file is never
+        replaced. The upload is all or nothing: when one file fails, the
+        server removes the files that the request saved before it. To get a
+        result for each file, send one request for each file. The
+        `ui.recordings.max-size` setting limits the size of each file. A `.fb`
+        file must be gzip data. The server does not check what a keyboard
+        recording holds. Needs the `experiments/files` `create` permission.
+      operationId: postExperimentsNameRecordings
+      parameters:
+        - $ref: "#/components/parameters/ExpName"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - files
+              properties:
+                files:
+                  title: Files
+                  description: the files, each in its own part named `files`
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    format: binary
+                  example:
+                    - login.kb
+      responses:
+        "201":
+          description: every file was saved; the body has their paths, in the order of the request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordingPaths"
+        "400":
+          description: >-
+            the body is not `multipart/form-data`, ends too early or has no
+            file, a part has another name than `files`, a file name is not
+            allowed, or a `.fb` file is not gzip data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: the experiment does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: a cluster node has a file of that name; the message holds its path
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: a file is larger than `ui.recordings.max-size`; the message holds its path and the limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: >-
+            the server could not write a file, or could not ask every cluster
+            node for a file of that name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: >-
+            the server is shutting down (`Retry-After` says when to try again)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   "/experiments/{exp}/netflow":
     get:
       tags:
@@ -17177,7 +17270,10 @@ components:
       properties:
         paths:
           title: Paths
-          description: the files, relative to the experiment's files directory, the screen recording first
+          description: >-
+            the files, relative to the experiment's files directory. A start
+            gives the screen recording first, and an upload keeps the order of
+            the request
           type: array
           items:
             type: string

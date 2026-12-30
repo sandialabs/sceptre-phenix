@@ -1,6 +1,9 @@
 package cmd
 
 import (
+	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -11,6 +14,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/api/vm"
 	"phenix/util/common"
+	"phenix/util/file"
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
 	"phenix/util/plog/plogtest"
@@ -317,6 +321,138 @@ func TestVMCmdRecordList(t *testing.T) { //nolint:paralleltest // replaces the p
 	}
 }
 
+// phenix vm record upload copies local files to the recordings folder of an experiment that runs or is stopped, and
+// prints their paths. It saves none of them when one fails.
+func TestVMRecordUpload(t *testing.T) { //nolint:paralleltest // replaces the phenix store, minimega and the files directory
+	const screen = "\x1f\x8bscreen"
+
+	local := t.TempDir()
+
+	path := func(name string) string { return filepath.Join(local, name) }
+
+	for name, contents := range map[string]string{
+		"login.kb": "keys", "demo.fb": screen, "text.fb": "text", "large.kb": strings.Repeat("x", 1<<20+1), "notes.txt": "x",
+	} {
+		if err := os.WriteFile(path(name), []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for name, tt := range map[string]struct {
+		args    []string
+		maxSize string // ui.recordings.max-size, "" for the default
+		files   map[string]string
+		wantErr string // the start of the error
+		is      error  // the error that it wraps
+	}{
+		"two files": {
+			args:  []string{"exp", path("login.kb"), path("demo.fb")},
+			files: map[string]string{"recordings/login.kb": "keys", "recordings/demo.fb": screen},
+		},
+		"to a stopped experiment": {
+			args: []string{"stopped", path("login.kb")}, files: map[string]string{"recordings/login.kb": "keys"},
+		},
+		"a file under the default limit": {
+			args: []string{"exp", path("large.kb")}, files: map[string]string{"recordings/large.kb": strings.Repeat("x", 1<<20+1)},
+		},
+		"a file over the limit": {
+			args: []string{"exp", path("login.kb"), path("large.kb")}, maxSize: "1", is: file.ErrTooLarge,
+			wantErr: "unable to upload recordings to the exp experiment: ",
+		},
+		"a missing local file": {
+			args: []string{"exp", path("login.kb"), path("none.kb")}, is: fs.ErrNotExist,
+			wantErr: "unable to upload recordings to the exp experiment: open " + path("none.kb"),
+		},
+		"a local folder": {
+			args: []string{"exp", local}, is: vm.ErrInvalidRecordingName,
+			wantErr: "unable to upload recordings to the exp experiment: ",
+		},
+		"a taken name": {
+			args: []string{"exp", path("demo.fb"), path("login.kb"), path("login.kb")}, is: file.ErrExists,
+			wantErr: "unable to upload recordings to the exp experiment: file exists: recordings/login.kb",
+		},
+		"another kind of file": {
+			args: []string{"exp", path("notes.txt")}, is: vm.ErrInvalidRecordingName,
+			wantErr: "unable to upload recordings to the exp experiment: ",
+		},
+		"a screen recording that is text": {
+			args: []string{"exp", path("text.fb")}, is: vm.ErrNotScreenRecording,
+			wantErr: "unable to upload recordings to the exp experiment: ",
+		},
+		"to an unknown experiment": {
+			args: []string{"missing", path("login.kb")}, wantErr: "unable to upload recordings to the missing experiment: ",
+		},
+		"with a negative limit": {
+			args: []string{"exp", path("login.kb")}, maxSize: "-1",
+			wantErr: `invalid ui.recordings.max-size "-1": it must not be negative`,
+		},
+		"no file": {args: []string{"exp"}, wantErr: "requires at least 2 arg(s), only received 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if tt.maxSize != "" {
+				t.Setenv("PHENIX_UI_RECORDINGS_MAX_SIZE", tt.maxSize)
+			}
+
+			vmRecordUse(t, new(mmtest.VNC))
+
+			original := common.PhenixBase
+			common.PhenixBase = t.TempDir() //nolint:reassign // the files directory is a temporary one
+
+			t.Cleanup(func() { common.PhenixBase = original }) //nolint:reassign // restore
+
+			output, err := vmCmdOutput(append([]string{"record", "upload"}, tt.args...)...)
+
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Errorf("phenix vm record upload %q error = %v", tt.args, err)
+			case tt.wantErr != "" && (err == nil || !strings.HasPrefix(err.Error(), tt.wantErr)):
+				t.Errorf("phenix vm record upload %q error = %v, want one that starts with %q", tt.args, err, tt.wantErr)
+			case !errorIsOrNil(err, tt.is):
+				t.Errorf("phenix vm record upload %q error = %v, want %v", tt.args, err, tt.is)
+			}
+
+			var want strings.Builder
+
+			for _, arg := range tt.args[1:] {
+				if tt.wantErr == "" {
+					want.WriteString("recordings/" + filepath.Base(arg) + "\n")
+				}
+			}
+
+			if output != want.String() {
+				t.Errorf("phenix vm record upload %q = %q, want %q", tt.args, output, want.String())
+			}
+
+			dir := filepath.Join(common.PhenixBase, "images", tt.args[0], "files")
+
+			saved, err := filepath.Glob(filepath.Join(dir, "*", "*"))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var got map[string]string
+
+			for _, p := range saved {
+				data, err := os.ReadFile(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				if got == nil {
+					got = map[string]string{}
+				}
+
+				rel, _ := filepath.Rel(dir, p)
+				got[rel] = string(data)
+			}
+
+			if diff := cmp.Diff(tt.files, got); diff != "" {
+				t.Errorf("files after phenix vm record upload %q mismatch (-want +got):\n%s", tt.args, diff)
+			}
+		})
+	}
+}
+
 // vmRecordTable returns the cells of each row of the tables in output.
 func vmRecordTable(output string) [][]string {
 	var rows [][]string
@@ -339,7 +475,8 @@ func vmRecordTable(output string) [][]string {
 }
 
 // The record commands complete a running experiment, its VMs and the types, and record list each experiment. The replay
-// commands complete the keyboard recordings of the experiment, then any number of VMs.
+// commands complete the keyboard recordings of the experiment, then any number of VMs. An upload completes each
+// experiment, then any number of local recording files.
 func TestCompleteRecordings(t *testing.T) { //nolint:paralleltest // replaces the phenix store and minimega
 	const noFile = cobra.ShellCompDirectiveNoFileComp
 
@@ -349,7 +486,7 @@ func TestCompleteRecordings(t *testing.T) { //nolint:paralleltest // replaces th
 	}}
 	vmRecordUse(t, fake)
 
-	start := newVMReplayStartCmd().ValidArgsFunction
+	start, upload := newVMReplayStartCmd().ValidArgsFunction, newVMRecordUploadCmd().ValidArgsFunction
 	recordings := []string{"recordings/demo.kb", "recordings/web-20260929-153012.kb"}
 
 	runCompletionTests(t, []completionTestCase{
@@ -360,6 +497,15 @@ func TestCompleteRecordings(t *testing.T) { //nolint:paralleltest // replaces th
 			directive: noFile,
 		},
 		{name: "nothing after the type", fn: recordArgsCompletion, args: []string{"exp", "web", "screen"}, directive: noFile},
+		{name: "upload experiments", fn: upload, want: []string{"exp", "stopped"}, directive: noFile},
+		{
+			name: "upload files", fn: upload, args: []string{"exp"}, want: []string{"kb", "fb"},
+			directive: cobra.ShellCompDirectiveFilterFileExt,
+		},
+		{
+			name: "upload more files", fn: upload, args: []string{"exp", "a.kb"}, want: []string{"kb", "fb"},
+			directive: cobra.ShellCompDirectiveFilterFileExt,
+		},
 		{name: "replay start experiments", fn: start, want: []string{"exp"}, directive: noFile},
 		{name: "replay start recordings", fn: start, args: []string{"exp"}, want: recordings, directive: noFile},
 		{

@@ -85,7 +85,7 @@ type serverOptions struct {
 	// captureMaxSize is the most MiB of each packet capture file; 0 sets no limit
 	captureMaxSize int64
 
-	// recordingMaxSize is the most MiB of each VNC screen recording; 0 sets no limit
+	// recordingMaxSize is the most MiB of each VNC screen recording and of each uploaded recording; 0 sets no limit
 	recordingMaxSize int64
 }
 

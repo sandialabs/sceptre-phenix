@@ -17,6 +17,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/api/vm"
 	"phenix/util/common"
+	"phenix/util/file"
 	"phenix/util/freshness"
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
@@ -1115,6 +1116,13 @@ func TestRecordingStatus(t *testing.T) {
 		{vm.ErrExperimentNotRunning, http.StatusConflict},
 		{mm.ErrRecordingUnsupported, http.StatusNotImplemented},
 		{mm.ErrRecordingPauseUnsupported, http.StatusNotImplemented},
+		{vm.ErrInvalidRecordingName, http.StatusBadRequest},
+		{vm.ErrNotScreenRecording, http.StatusBadRequest},
+		{vm.ErrNoRecordingFiles, http.StatusBadRequest},
+		{errUploadBody, http.StatusBadRequest},
+		{errUploadPart, http.StatusBadRequest},
+		{file.ErrExists, http.StatusConflict},
+		{file.ErrTooLarge, http.StatusRequestEntityTooLarge},
 		{errors.New("boom"), http.StatusInternalServerError},
 
 		// a failed start is no 404 for the error of the stop that it sent

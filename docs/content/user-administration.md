@@ -526,6 +526,12 @@ development key in `ui.jwt-signing-key` names.
 | Exp. Scoped | yes |
 | Res. Scoped | yes |
 
+!!! warning
+    phēnix does not check what a keyboard recording holds. A role with
+    `experiments/files` `create` and `vms/playback` `create`, as the default
+    `Experiment User` has, can upload a keyboard script and replay it. Such a
+    script can make minimega read files on the host of the VM.
+
 #### Resource: `exp/captureSubnet`
 
 |      |      |

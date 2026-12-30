@@ -748,7 +748,7 @@ func DeleteFile(ctx context.Context, name, filePath string) error {
 	return refused[filePath]
 }
 
-// newFileDirMode is the mode of the folders that WriteNewFile makes.
+// newFileDirMode is the mode of the folders that WriteNewFile and CopyNewFile make.
 const newFileDirMode = 0o750
 
 // WriteNewFile writes data to a new file at filePath (a clean path relative to the experiment's files directory) on
@@ -772,4 +772,73 @@ func WriteNewFile(name, filePath string, data []byte) (string, error) {
 	file.InvalidateExperimentFiles(name)
 
 	return saved, nil
+}
+
+// CopyNewFile streams src to a new file at filePath (a clean path relative to the experiment's files directory) on the
+// headnode, makes the folders it needs, and returns the size. It fails with file.ErrExists when any node has a file of
+// that path, and with file.ErrTooLarge past limit bytes (0 sets no limit).
+func CopyNewFile(name, filePath string, src io.Reader, limit int64) (int64, error) {
+	defer file.InvalidateExperimentFiles(name)
+
+	clean, err := cleanFilePath(filePath)
+	if err != nil {
+		return 0, err
+	}
+
+	exists, err := file.AnyFileExists([]string{name + "/files/" + clean})
+	if err != nil {
+		return 0, fmt.Errorf("checking for %s: %w", clean, err)
+	}
+
+	if exists {
+		return 0, fmt.Errorf("%w: %s", file.ErrExists, clean)
+	}
+
+	local := localFilePath(name, clean)
+
+	if err := os.MkdirAll(path.Dir(local), newFileDirMode); err != nil {
+		return 0, fmt.Errorf("making the folder of %s: %w", clean, withoutLocalPath(err, local))
+	}
+
+	size, err := file.CopyNew(local, src, limit)
+
+	switch {
+	case errors.Is(err, fs.ErrExist):
+		return 0, fmt.Errorf("%w: %s", file.ErrExists, clean)
+	case errors.Is(err, file.ErrTooLarge):
+		return 0, fmt.Errorf("%w: %s", file.ErrTooLarge, clean)
+	case err != nil:
+		return 0, fmt.Errorf("writing %s: %w", clean, withoutLocalPath(err, local))
+	}
+
+	return size, nil
+}
+
+// RemoveNewFile removes the headnode's file at filePath, which CopyNewFile made.
+func RemoveNewFile(name, filePath string) error {
+	defer file.InvalidateExperimentFiles(name)
+
+	clean, err := cleanFilePath(filePath)
+	if err != nil {
+		return err
+	}
+
+	local := localFilePath(name, clean)
+
+	if err := os.Remove(local); err != nil {
+		return fmt.Errorf("removing %s: %w", clean, withoutLocalPath(err, local))
+	}
+
+	return nil
+}
+
+// withoutLocalPath is err, from a change of the headnode's file at local, without the path of that file or of one of its
+// folders, which a client must not see.
+func withoutLocalPath(err error, local string) error {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) && strings.HasPrefix(path.Clean(local), path.Clean(pathErr.Path)) {
+		return pathErr.Err
+	}
+
+	return err
 }

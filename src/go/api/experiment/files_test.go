@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/golang/mock/gomock"
@@ -1652,6 +1653,34 @@ func TestWriteNewFile(t *testing.T) { //nolint:paralleltest // replaces package 
 	for _, bad := range []string{"", "../x.png", "/x.png", "a//b.png", "a/"} {
 		if _, err := experiment.WriteNewFile("exp", bad, []byte("x")); !errors.Is(err, experiment.ErrInvalidFilePath) {
 			t.Errorf("WriteNewFile(%q) error = %v, want %v", bad, err, experiment.ErrInvalidFilePath)
+		}
+	}
+}
+
+// CopyNewFile and RemoveNewFile refuse a path that is not clean, and name the file in an error but not its folder on the
+// headnode.
+func TestCopyNewFileErrors(t *testing.T) { //nolint:paralleltest // replaces package state
+	useFilesDir(t, "exp", map[string]string{"shots": "a file, not a folder"})
+	mmtest.Use(t, nil)
+
+	for _, bad := range []string{"", "../x.kb", "/x.kb", "a//b.kb", "a/"} {
+		if _, err := experiment.CopyNewFile("exp", bad, strings.NewReader("x"), 0); !errors.Is(err, experiment.ErrInvalidFilePath) {
+			t.Errorf("CopyNewFile(%q) error = %v, want %v", bad, err, experiment.ErrInvalidFilePath)
+		}
+
+		if err := experiment.RemoveNewFile("exp", bad); !errors.Is(err, experiment.ErrInvalidFilePath) {
+			t.Errorf("RemoveNewFile(%q) error = %v, want %v", bad, err, experiment.ErrInvalidFilePath)
+		}
+	}
+
+	_, copyErr := experiment.CopyNewFile("exp", "shots/a.kb", strings.NewReader("x"), 0)
+
+	for call, err := range map[string]error{
+		"CopyNewFile": copyErr, "RemoveNewFile": experiment.RemoveNewFile("exp", "shots/a.kb"),
+	} {
+		if !errors.Is(err, syscall.ENOTDIR) || !strings.Contains(err.Error(), "shots/a.kb: ") ||
+			strings.Contains(err.Error(), common.PhenixBase) {
+			t.Errorf("%s(shots/a.kb) error = %v, want %v with only the path in the files", call, err, syscall.ENOTDIR)
 		}
 	}
 }

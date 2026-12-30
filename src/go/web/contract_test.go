@@ -290,6 +290,16 @@ func (c contractRoute) denied() int {
 	return http.StatusForbidden
 }
 
+// contractUploadHeader is the header of a request with the body of contractUpload.
+func contractUploadHeader() []string {
+	return []string{"Content-Type", "multipart/form-data; boundary=x"}
+}
+
+// contractUpload is a multipart body with one file of text, in the part named part.
+func contractUpload(part, name string) string {
+	return "--x\r\nContent-Disposition: form-data; name=\"" + part + "\"; filename=\"" + name + "\"\r\n\r\ntext\r\n--x--\r\n"
+}
+
 // contractRoutes are the API routes of the contract: the routes phenix ui
 // gained on this branch, and those whose contract it changed.
 //
@@ -414,6 +424,10 @@ func contractRoutes() []contractRoute {
 		{method: "GET", path: vm + "/vnc/ws", need: one(testRole("vms/vnc", "get", contractExp+"/"+contractVM))},
 		// recordings and replays: minimega 3.4.0 cannot pause a recording
 		{method: "GET", path: exp + "/recordings", need: one(testRole("experiments/files", "list", contractExp)), want: ok},
+		{
+			method: "POST", path: exp + "/recordings", header: contractUploadHeader(), body: contractUpload("files", "a.kb"),
+			need: one(testRole("experiments/files", "create", contractExp)), want: []int{http.StatusCreated, http.StatusConflict},
+		},
 		{method: "GET", path: vm + "/recordings", need: recordings("list"), want: ok},
 		{method: "POST", path: vm + "/recordings", body: `{"types":["screen"]}`, need: recordings("create"), want: running},
 		{method: "PATCH", path: vm + "/recordings", body: `{"paused":true}`, need: recordings("update"), want: unsupported},
@@ -1517,9 +1531,12 @@ func recordingErrorCases() map[string]contractErrorCase {
 		vm      = contractExpPath + "/vms/" + contractVM
 		missing = contractExpPath + "/vms/missing-vm"
 		other   = "/api/v1/experiments/" + contractOther
+		upload  = contractExpPath + "/recordings"
 		play    = `{"path":"recordings/a.kb"}`
 		pause   = `{"paused":true}`
 	)
+
+	form := contractUploadHeader()
 
 	return map[string]contractErrorCase{
 		"recording of an unknown type": {
@@ -1537,6 +1554,21 @@ func recordingErrorCases() map[string]contractErrorCase {
 		"recordings of unknown VM":         {method: "GET", path: missing + "/recordings", want: http.StatusNotFound},
 		"recordings of a VM of unknown experiment": {
 			method: "GET", path: other + "/vms/" + contractVM + "/recordings", want: http.StatusNotFound,
+		},
+		"upload that is not multipart": {method: "POST", path: upload, body: `{}`, want: http.StatusBadRequest},
+		"upload with no file":          {method: "POST", path: upload, header: form, body: "--x--\r\n", want: http.StatusBadRequest},
+		"upload in another part": {
+			method: "POST", path: upload, header: form, body: contractUpload("file", "a.kb"), want: http.StatusBadRequest,
+		},
+		"upload of a bad file name": {
+			method: "POST", path: upload, header: form, body: contractUpload("files", "a.txt"), want: http.StatusBadRequest,
+		},
+		"upload of a screen recording that is text": {
+			method: "POST", path: upload, header: form, body: contractUpload("files", "a.fb"), want: http.StatusBadRequest,
+		},
+		"upload to unknown experiment": {
+			method: "POST", path: other + "/recordings", header: form, body: contractUpload("files", "a.kb"),
+			want: http.StatusNotFound,
 		},
 		"recording pause without paused": {method: "PATCH", path: vm + "/recordings", body: `{}`, want: http.StatusBadRequest},
 		"recording pause of an unknown type": {

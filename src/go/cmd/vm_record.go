@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -16,8 +18,13 @@ import (
 	"phenix/util/plog"
 )
 
-// recordTypeArgs is the number of arguments of a record command that names a type.
-const recordTypeArgs = 3
+const (
+	// recordTypeArgs is the number of arguments of a record command that names a type.
+	recordTypeArgs = 3
+
+	// uploadArgs is the least number of arguments of an upload: the experiment and one file.
+	uploadArgs = 2
+)
 
 func newVMRecordCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -37,6 +44,7 @@ func newVMRecordCmd() *cobra.Command {
 
 	cmd.AddCommand(
 		newVMRecordStartCmd(), newVMRecordPauseCmd(), newVMRecordResumeCmd(), newVMRecordStopCmd(), newVMRecordListCmd(),
+		newVMRecordUploadCmd(),
 	)
 
 	return cmd
@@ -251,6 +259,79 @@ func newVMRecordListCmd() *cobra.Command {
 	out = addOutputFlag(cmd, formatTable, tableJSONYAML())
 
 	return cmd
+}
+
+// localRecordings gives the local files at paths to vm.UploadRecordings, with one of them open at a time.
+type localRecordings struct {
+	paths []string
+	open  *os.File
+}
+
+// next closes the file before and opens the next one. It returns [io.EOF] after the last file.
+func (l *localRecordings) next() (vm.RecordingFile, error) {
+	l.close()
+
+	if len(l.paths) == 0 {
+		return vm.RecordingFile{}, io.EOF
+	}
+
+	f, err := os.Open(l.paths[0])
+	if err != nil {
+		return vm.RecordingFile{}, err //nolint:wrapcheck // the error names the file
+	}
+
+	l.paths, l.open = l.paths[1:], f
+
+	return vm.RecordingFile{Name: filepath.Base(f.Name()), Data: f}, nil
+}
+
+func (l *localRecordings) close() {
+	if l.open != nil {
+		_ = l.open.Close()
+		l.open = nil
+	}
+}
+
+// completeRecordingFiles completes local recording files.
+func completeRecordingFiles(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+	return []string{"kb", "fb"}, cobra.ShellCompDirectiveFilterFileExt
+}
+
+func newVMRecordUploadCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "upload <experiment name> <file>...",
+		Short: "Upload recording files to an experiment",
+		Long: `Upload recording files to an experiment
+
+  Copies .kb and .fb files to the recordings folder of the experiment's files,
+  on the head node. The experiment can be stopped. It never replaces a file.
+  ui.recordings.max-size limits the size of each file. When one file fails,
+  none is saved. phenix does not check what a keyboard recording holds.`,
+		Example: `
+  phenix vm record upload my-exp login.kb demo.fb`,
+		Args:              argsWithUsage(cobra.MinimumNArgs(uploadArgs)),
+		ValidArgsFunction: completePositional(completeRecordingFiles, completeExperiments(expAny, false)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			maxSize, err := recordingMaxSize(viper.GetViper())
+			if err != nil {
+				return err
+			}
+
+			local := &localRecordings{paths: args[1:], open: nil}
+			defer local.close()
+
+			uploaded, err := vm.UploadRecordings(args[0], vm.RecordingOptions{MaxSizeMiB: maxSize}, local.next)
+			if err != nil {
+				return fmt.Errorf("unable to upload recordings to the %s experiment: %w", args[0], err)
+			}
+
+			for _, recording := range uploaded {
+				_, _ = fmt.Fprintln(cmd.OutOrStdout(), recording.Path)
+			}
+
+			return nil
+		},
+	}
 }
 
 func init() { //nolint:gochecknoinits // cobra command

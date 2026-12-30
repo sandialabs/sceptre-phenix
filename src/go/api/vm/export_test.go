@@ -39,3 +39,8 @@ func RecordingBaseOf(vmName string, now time.Time, taken func(base string) (bool
 
 // ErrRecordingNamesTaken is the error of a recording start when no name is free.
 var ErrRecordingNamesTaken = errRecordingNamesTaken
+
+// ValidateRecordingNameOf is validateRecordingName, the check of the name of an uploaded recording.
+func ValidateRecordingNameOf(name string) error {
+	return validateRecordingName(name)
+}

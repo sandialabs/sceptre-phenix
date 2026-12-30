@@ -1034,6 +1034,37 @@ phenix vm record stop my-exp web screen
   -h, --help   help for stop
 ```
 
+## phenix vm record upload
+
+Upload recording files to an experiment
+
+### Synopsis
+
+```text
+Upload recording files to an experiment
+
+  Copies .kb and .fb files to the recordings folder of the experiment's files,
+  on the head node. The experiment can be stopped. It never replaces a file.
+  ui.recordings.max-size limits the size of each file. When one file fails,
+  none is saved. phenix does not check what a keyboard recording holds.
+```
+
+```text
+phenix vm record upload <experiment name> <file>... [flags]
+```
+
+### Examples
+
+```text
+phenix vm record upload my-exp login.kb demo.fb
+```
+
+### Options
+
+```text
+  -h, --help   help for upload
+```
+
 ## phenix vm redeploy
 
 Redeploy running experiment VM(s)
