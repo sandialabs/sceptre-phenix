@@ -58,6 +58,7 @@ Errors block publishing, for example two devices with one hostname. So do these 
 - a hostname that phēnix refuses: one character, `all`, all digits, or `phenix` on a Windows device
 - an `ospf` interface on a `vyatta`, `vyos` or `linux` Router or Firewall with no `network.ospf`, or an `ntp-server` label that names no interface with an IP address
 - a device that isn't external, with no drive
+- a `Machine Type` or `VGA` that differs from the `Advanced Settings` of the device
 
 Under `Checks`, click `Go to` beside an issue to fix it. Here, a [copy of `historian-01`](https://phenix.sceptre.dev/latest/builder/details/publishing/#what-blocks-publishing) has an interface with no VLAN.
 

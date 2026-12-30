@@ -4976,6 +4976,11 @@ for the <code>post-launch</code>, <code>post-start</code>, <code>running</code>,
 will only process updates to <code>status.apps.&lt;app-name&gt;</code>, which can be anything
 the app wants it to be (e.g. a simple string, an array, or a
 map/dictionary).</p>
+<p>If an app returns the same KVM hostname and a <code>hardware</code> block that omits
+<code>machine</code> or <code>vga</code>, phēnix keeps the omitted settings from the input. To
+clear one of these settings, return an empty string or <code>null</code> for that field.
+When <code>machine</code> or <code>vga</code> of a KVM node that the app returns differs from the
+same setting in <code>advanced</code>, the stage fails.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>

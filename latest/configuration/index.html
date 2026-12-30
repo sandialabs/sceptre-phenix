@@ -4127,6 +4127,11 @@ both reject 1-character hostnames.</p>
 <li>static network configurations</li>
 <li>specific memory values (e.g., <code>1-16</code>GB)</li>
 <li>specific VCPUs values (e.g., <code>1-4</code>)</li>
+<li>a QEMU machine type (<code>machine</code>, e.g., <code>pc-q35-8.2</code>) and a display adapter
+  (<code>vga</code>, e.g., <code>virtio</code>) — a versioned machine type keeps the virtual
+  hardware of the VM the same after a QEMU upgrade. phēnix rejects a topology
+  in which either value differs from the same setting in <code>advanced</code>
+  (<code>machine</code>, <code>vga</code>, or <code>-machine</code> or <code>-vga</code> in <code>qemu-append</code>)</li>
 <li>additional disk storage</li>
 <li>file injections (and main disk inject partition)</li>
 <li>labels, which are typically used by phēnix apps (for example the

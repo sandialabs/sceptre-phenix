@@ -3263,7 +3263,7 @@ download list them too.</p>
 <h3 id="device-settings">Device Settings<a class="headerlink" href="#device-settings" title="Permanent link">¶</a></h3>
 <p>phēnix apps don't apply these device settings the way the diagram shows
 them. The Inspector shows these warnings at the field, and <code>Publish</code> and
-the Topology YAML download list them too. The three that stop the device
+the Topology YAML download list them too. The four that stop the device
 or the experiment from starting also
 <a href="../../publishing/#what-blocks-publishing">block publishing</a>.</p>
 <table>
@@ -3277,6 +3277,10 @@ or the experiment from starting also
 <tr>
 <td><code>device.drives.none</code></td>
 <td>phēnix can't start the device.</td>
+</tr>
+<tr>
+<td><code>device.hardware.conflict</code></td>
+<td>phēnix refuses the topology. <code>Machine Type</code> or <code>VGA</code> differs from the same setting in <code>Advanced Settings</code> (<code>machine</code>, <code>vga</code>, or <code>-machine</code> or <code>-vga</code> in <code>qemu-append</code>). Or the device has a <code>Machine Type</code> or <code>VGA</code>, and minimega can't split the <code>qemu-append</code> into arguments, for example when a quote has no end.</td>
 </tr>
 <tr>
 <td><code>device.router-os.unsupported</code></td>

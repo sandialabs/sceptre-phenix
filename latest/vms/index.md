@@ -234,7 +234,7 @@ The top bar acts on the pane that has keyboard input. It shows the VM name and t
 - `Actions`: a menu with `Snapshot`, `Memory snapshot` and `Backing image`, then `Capture interface…`, `Capture all interfaces` (or `Stop all packet captures`) and `Link quality…`, then `Insert CD-ROM` (or `Change CD-ROM`), then `Edit labels` and `Edit annotations`, then `Redeploy`, `Reset disk` and `Kill` in red. Most open the same dialogs as on the experiment page.
 - `Capture interface…` and `Link quality…` ask for the interface when the VM has more than one. A capture cannot use a disconnected interface or an interface that phēnix already captures. `Link quality…` then opens the same dialog as `Set link quality…` on the experiment page.
 - `Keys`: send Ctrl+Alt+Del, Esc, Tab, PrintScreen and Ctrl+Alt+F1 to F12. Hold Ctrl, Alt or Win, and release all held keys. It also shows the keyboard shortcuts (see [The Keyboard Chord](#the-keyboard-chord)).
-- `View`: the scaling (`Fit`, `Actual` or `Resize VM`), the zoom of `Actual` (50% to 200%), the quality, the compression, `View only`, full screen for the pane, and `Open alone in a new tab`. `Pane headers` and `Banners` show or hide the pane headers and the banners of the VMs. A zoom level also selects `Actual`. The browser keeps these settings for each user, except `View only`. With `View only`, the console shows the VM screen, but sends no keyboard or mouse input to the VM. `Resize VM` needs a VM with `vga` `virtio`. To set it, add `vga: virtio` to the `advanced` settings of the VM in the topology. VMs use the minimega default, `std`, unless the topology sets `vga`.
+- `View`: the scaling (`Fit`, `Actual` or `Resize VM`), the zoom of `Actual` (50% to 200%), the quality, the compression, `View only`, full screen for the pane, and `Open alone in a new tab`. `Pane headers` and `Banners` show or hide the pane headers and the banners of the VMs. A zoom level also selects `Actual`. The browser keeps these settings for each user, except `View only`. With `View only`, the console shows the VM screen, but sends no keyboard or mouse input to the VM. `Resize VM` needs a VM with `vga` `virtio`. To get it, set `hardware.vga` of the VM in the topology to `virtio`. VMs use the minimega default, `std`, unless the topology sets `vga`.
 - The layout buttons, `Add VM` and `Full screen` for the page. In full screen, the same button is `Exit full screen`. `Add VM` shows the list of running VMs that it read the last time, and reads the list again. The browser keeps the list for each user.
 - The connection state, for example `Connected`. Click it to see the screen size, the scaling, the encoding and the copy/paste mode. It also shows the host of the VM, its uptime, the state of its miniccc agent and its IP addresses, each with a copy button.
 - `Hide toolbar`, at the right end, hides the top bar. The panes then use all of the page. A `Show toolbar` button at the same place shows the bar again. Ctrl+\] then T also hides or shows the bar (see [The Keyboard Chord](#the-keyboard-chord)). The browser keeps the choice.
@@ -295,9 +295,10 @@ QEMU allows 32 shared clients for each VM. Every console, live tile, details win
 
 #### VM Settings for VNC
 
-phēnix adds one setting to the minimega script of an experiment:
+phēnix adds these settings to the minimega script of an experiment:
 
 - For each KVM VM, `vm config qemu-override "-vnc unix:" "-vnc lossy=on,vnc=unix:"`, before the `overrides` of the topology. With lossy updates, the quality level of a console or a tile selects JPEG for regions that look like photos. A topology override that matches `-vnc unix:` no longer matches, because this override changes that text first.
+- For each VM whose `hardware.vga` the topology sets, `vm config vga` with that value, for any OS type. phēnix does not add it when the `advanced` settings of the VM set `vga`. minimega then shows the video card in the `vga` column of `vm info`.
 
 Note
 

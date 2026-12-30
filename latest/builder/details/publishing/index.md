@@ -47,6 +47,7 @@ phēnix stores most topologies that have one of the [warnings that block publish
 - A hostname that phēnix refuses: external devices aren't checked. Other casings of `all`, and `phenix` on a device that isn't Windows, only give warnings that don't block publishing.
 - A device setting that stops the experiment: see [Device settings](https://phenix.sceptre.dev/latest/builder/details/checks/#device-settings).
 - A device with no drive: phēnix refuses the topology.
+- A `Machine Type` or `VGA` that differs from the `Advanced Settings`: phēnix refuses the topology. It also refuses a `qemu-append` that minimega can't split into arguments, when the device has a `Machine Type` or `VGA`.
 
 For example, a copy of `historian-01` keeps the address 10.10.30.20, and its eth0 isn't connected. The interface with no VLAN blocks publishing, but the address isn't an error yet, because the copy is on no network.
 

@@ -822,6 +822,8 @@ Note
 
 `phenix` will only process updates to the `spec` value for the `configure`, `pre-start`, and `cleanup` stages, and will only process updates to the `status` value for the `post-launch`, `post-start`, `running`, and `cleanup` stages. More specifically, it will only process updates to `status.apps.<app-name>`, which can be anything the app wants it to be (e.g. a simple string, an array, or a map/dictionary).
 
+If an app returns the same KVM hostname and a `hardware` block that omits `machine` or `vga`, phēnix keeps the omitted settings from the input. To clear one of these settings, return an empty string or `null` for that field. When `machine` or `vga` of a KVM node that the app returns differs from the same setting in `advanced`, the stage fails.
+
 Note
 
 It is possible for the execution of app stages to be [canceled](https://phenix.sceptre.dev/latest/cli/experiment/#phenix-experiment-trigger) by the caller. In the case of user apps, `phenix` will send a `SIGTERM` to the user app process and wait a maximum of 10 seconds for the process to exit gracefully before killing the process with a `SIGKILL`.

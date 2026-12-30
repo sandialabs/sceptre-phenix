@@ -5386,9 +5386,8 @@ and these controls:</p>
   <code>View only</code>. With <code>View only</code>, the console shows the VM
   screen, but sends no keyboard or mouse input to the VM.
   <code>Resize VM</code> needs a VM with <code>vga</code> <code>virtio</code>.
-  To set it, add <code>vga: virtio</code> to the <code>advanced</code> settings of the VM in the
-  topology. VMs use the minimega default, <code>std</code>, unless the topology sets
-  <code>vga</code>.</li>
+  To get it, set <code>hardware.vga</code> of the VM in the topology to <code>virtio</code>.
+  VMs use the minimega default, <code>std</code>, unless the topology sets <code>vga</code>.</li>
 <li>The layout buttons, <code>Add VM</code> and <code>Full screen</code> for the page. In full
   screen, the same button is <code>Exit full screen</code>. <code>Add VM</code> shows the list of
   running VMs that it read the last time, and reads the list again. The
@@ -5520,13 +5519,17 @@ or a console pane of a VM is open, the tile of that VM in the same tab
 disconnects and shows its last screen.</p>
 </div>
 <h4 id="vm-settings-for-vnc">VM Settings for VNC<a class="headerlink" href="#vm-settings-for-vnc" title="Permanent link">¶</a></h4>
-<p>phēnix adds one setting to the minimega script of an experiment:</p>
+<p>phēnix adds these settings to the minimega script of an experiment:</p>
 <ul>
 <li>For each KVM VM, <code>vm config qemu-override "-vnc unix:" "-vnc
   lossy=on,vnc=unix:"</code>, before the <code>overrides</code> of the topology. With lossy
   updates, the quality level of a console or a tile selects JPEG for regions
   that look like photos. A topology override that matches <code>-vnc unix:</code> no
   longer matches, because this override changes that text first.</li>
+<li>For each VM whose <code>hardware.vga</code> the topology sets, <code>vm config vga</code> with
+  that value, for any OS type. phēnix does not add it when the <code>advanced</code>
+  settings of the VM set <code>vga</code>. minimega then shows the video card in the
+  <code>vga</code> column of <code>vm info</code>.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>

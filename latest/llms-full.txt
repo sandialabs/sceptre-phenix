@@ -1304,6 +1304,8 @@ Note
 
 `phenix` will only process updates to the `spec` value for the `configure`, `pre-start`, and `cleanup` stages, and will only process updates to the `status` value for the `post-launch`, `post-start`, `running`, and `cleanup` stages. More specifically, it will only process updates to `status.apps.<app-name>`, which can be anything the app wants it to be (e.g. a simple string, an array, or a map/dictionary).
 
+If an app returns the same KVM hostname and a `hardware` block that omits `machine` or `vga`, phēnix keeps the omitted settings from the input. To clear one of these settings, return an empty string or `null` for that field. When `machine` or `vga` of a KVM node that the app returns differs from the same setting in `advanced`, the stage fails.
+
 Note
 
 It is possible for the execution of app stages to be [canceled](https://phenix.sceptre.dev/latest/cli/experiment/#phenix-experiment-trigger) by the caller. In the case of user apps, `phenix` will send a `SIGTERM` to the user app process and wait a maximum of 10 seconds for the process to exit gracefully before killing the process with a `SIGKILL`.
@@ -1643,6 +1645,7 @@ Optional values for a node in the topology configuration can include:
 - static network configurations
 - specific memory values (e.g., `1-16`GB)
 - specific VCPUs values (e.g., `1-4`)
+- a QEMU machine type (`machine`, e.g., `pc-q35-8.2`) and a display adapter (`vga`, e.g., `virtio`) — a versioned machine type keeps the virtual hardware of the VM the same after a QEMU upgrade. phēnix rejects a topology in which either value differs from the same setting in `advanced` (`machine`, `vga`, or `-machine` or `-vga` in `qemu-append`)
 - additional disk storage
 - file injections (and main disk inject partition)
 - labels, which are typically used by phēnix apps (for example the `ntp-server` label of the [ntp app](https://phenix.sceptre.dev/latest/apps/#ntp-app))
@@ -5317,6 +5320,30 @@ minimega_node:
           - other
           default: linux
           example: windows
+        machine:
+          title: "Machine Type"
+          description: >-
+            QEMU machine type for a KVM VM, such as q35 or pc-i440fx-8.2. Set a versioned type to keep the virtual
+            hardware the same after a QEMU upgrade. When it is empty and advanced sets no machine, the VM gets the
+            QEMU default.
+          type: string
+          pattern: '^$|^[A-Za-z0-9][A-Za-z0-9._-]*$'
+          example: pc-q35-8.2
+        vga:
+          title: "VGA"
+          description: >-
+            Display adapter that QEMU emulates for a KVM VM. Use virtio to let a VNC client change the screen size.
+            When it is empty and advanced sets no vga, the VM gets the minimega default (std).
+          type: string
+          enum:
+          - std
+          - cirrus
+          - vmware
+          - qxl
+          - virtio
+          - none
+          - ""
+          example: virtio
         drives:
           title: "Drives"
           description: >-
@@ -6856,6 +6883,30 @@ components:
               - other
               default: linux
               example: windows
+            machine:
+              title: "Machine Type"
+              description: >-
+                QEMU machine type for a KVM VM, such as q35 or pc-i440fx-8.2. Set a versioned type to keep the virtual
+                hardware the same after a QEMU upgrade. When it is empty and advanced sets no machine, the VM gets the
+                QEMU default.
+              type: string
+              pattern: '^$|^[A-Za-z0-9][A-Za-z0-9._-]*$'
+              example: pc-q35-8.2
+            vga:
+              title: "VGA"
+              description: >-
+                Display adapter that QEMU emulates for a KVM VM. Use virtio to let a VNC client change the screen size.
+                When it is empty and advanced sets no vga, the VM gets the minimega default (std).
+              type: string
+              enum:
+              - std
+              - cirrus
+              - vmware
+              - qxl
+              - virtio
+              - none
+              - ""
+              example: virtio
             drives:
               title: "Drives"
               description: >-
@@ -11432,7 +11483,7 @@ The top bar acts on the pane that has keyboard input. It shows the VM name and t
 - `Actions`: a menu with `Snapshot`, `Memory snapshot` and `Backing image`, then `Capture interface…`, `Capture all interfaces` (or `Stop all packet captures`) and `Link quality…`, then `Insert CD-ROM` (or `Change CD-ROM`), then `Edit labels` and `Edit annotations`, then `Redeploy`, `Reset disk` and `Kill` in red. Most open the same dialogs as on the experiment page.
 - `Capture interface…` and `Link quality…` ask for the interface when the VM has more than one. A capture cannot use a disconnected interface or an interface that phēnix already captures. `Link quality…` then opens the same dialog as `Set link quality…` on the experiment page.
 - `Keys`: send Ctrl+Alt+Del, Esc, Tab, PrintScreen and Ctrl+Alt+F1 to F12. Hold Ctrl, Alt or Win, and release all held keys. It also shows the keyboard shortcuts (see [The Keyboard Chord](#the-keyboard-chord)).
-- `View`: the scaling (`Fit`, `Actual` or `Resize VM`), the zoom of `Actual` (50% to 200%), the quality, the compression, `View only`, full screen for the pane, and `Open alone in a new tab`. `Pane headers` and `Banners` show or hide the pane headers and the banners of the VMs. A zoom level also selects `Actual`. The browser keeps these settings for each user, except `View only`. With `View only`, the console shows the VM screen, but sends no keyboard or mouse input to the VM. `Resize VM` needs a VM with `vga` `virtio`. To set it, add `vga: virtio` to the `advanced` settings of the VM in the topology. VMs use the minimega default, `std`, unless the topology sets `vga`.
+- `View`: the scaling (`Fit`, `Actual` or `Resize VM`), the zoom of `Actual` (50% to 200%), the quality, the compression, `View only`, full screen for the pane, and `Open alone in a new tab`. `Pane headers` and `Banners` show or hide the pane headers and the banners of the VMs. A zoom level also selects `Actual`. The browser keeps these settings for each user, except `View only`. With `View only`, the console shows the VM screen, but sends no keyboard or mouse input to the VM. `Resize VM` needs a VM with `vga` `virtio`. To get it, set `hardware.vga` of the VM in the topology to `virtio`. VMs use the minimega default, `std`, unless the topology sets `vga`.
 - The layout buttons, `Add VM` and `Full screen` for the page. In full screen, the same button is `Exit full screen`. `Add VM` shows the list of running VMs that it read the last time, and reads the list again. The browser keeps the list for each user.
 - The connection state, for example `Connected`. Click it to see the screen size, the scaling, the encoding and the copy/paste mode. It also shows the host of the VM, its uptime, the state of its miniccc agent and its IP addresses, each with a copy button.
 - `Hide toolbar`, at the right end, hides the top bar. The panes then use all of the page. A `Show toolbar` button at the same place shows the bar again. Ctrl+\] then T also hides or shows the bar (see [The Keyboard Chord](#the-keyboard-chord)). The browser keeps the choice.
@@ -11493,9 +11544,10 @@ QEMU allows 32 shared clients for each VM. Every console, live tile, details win
 
 #### VM Settings for VNC
 
-phēnix adds one setting to the minimega script of an experiment:
+phēnix adds these settings to the minimega script of an experiment:
 
 - For each KVM VM, `vm config qemu-override "-vnc unix:" "-vnc lossy=on,vnc=unix:"`, before the `overrides` of the topology. With lossy updates, the quality level of a console or a tile selects JPEG for regions that look like photos. A topology override that matches `-vnc unix:` no longer matches, because this override changes that text first.
+- For each VM whose `hardware.vga` the topology sets, `vm config vga` with that value, for any OS type. phēnix does not add it when the `advanced` settings of the VM set `vga`. minimega then shows the video card in the `vga` column of `vm info`.
 
 Note
 
@@ -13317,6 +13369,7 @@ Errors block publishing, for example two devices with one hostname. So do these 
 - a hostname that phēnix refuses: one character, `all`, all digits, or `phenix` on a Windows device
 - an `ospf` interface on a `vyatta`, `vyos` or `linux` Router or Firewall with no `network.ospf`, or an `ntp-server` label that names no interface with an IP address
 - a device that isn't external, with no drive
+- a `Machine Type` or `VGA` that differs from the `Advanced Settings` of the device
 
 Under `Checks`, click `Go to` beside an issue to fix it. Here, a [copy of `historian-01`](https://phenix.sceptre.dev/latest/builder/details/publishing/#what-blocks-publishing) has an interface with no VLAN.
 
@@ -13719,6 +13772,7 @@ The dependencies of `POST /builder/package/resolve` are data, not issues, and ha
 | `device.included-from.no-includes`         | error    | A device names an included topology, but the document includes no topology.                                                                                                                                 |
 | `device.interfaces.none`                   | warning  | A device has no interfaces.                                                                                                                                                                                 |
 | `device.drives.none`                       | error    | A device that phēnix starts has no drive, which blocks publishing.                                                                                                                                          |
+| `device.hardware.conflict`                 | error    | The hardware.machine or hardware.vga of a device differs from its advanced settings, or phēnix cannot compare them because minimega cannot split qemu-append, which blocks publishing.                      |
 | `device.image.unknown`                     | warning  | A device's drive image is not one of the server's disk images.                                                                                                                                              |
 | `device.rulesets.ignored`                  | warning  | A device that is not a Router or a Firewall has firewall rulesets, which phēnix does not apply.                                                                                                             |
 | `device.router-os.unsupported`             | warning  | A Router or Firewall has an os_type other than vyatta, vyos or minirouter, so phēnix does not configure it as a router.                                                                                     |
@@ -14402,26 +14456,27 @@ None of these warnings blocks publishing. `Publish` and the Topology YAML downlo
 
 ### Device Settings
 
-phēnix apps don't apply these device settings the way the diagram shows them. The Inspector shows these warnings at the field, and `Publish` and the Topology YAML download list them too. The three that stop the device or the experiment from starting also [block publishing](https://phenix.sceptre.dev/latest/builder/publishing/#what-blocks-publishing).
+phēnix apps don't apply these device settings the way the diagram shows them. The Inspector shows these warnings at the field, and `Publish` and the Topology YAML download list them too. The four that stop the device or the experiment from starting also [block publishing](https://phenix.sceptre.dev/latest/builder/publishing/#what-blocks-publishing).
 
-| Code                             | What happens                                                                                                                                                               |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `device.drives.none`             | phēnix can't start the device.                                                                                                                                             |
-| `device.router-os.unsupported`   | phēnix doesn't configure the routing or the firewall. It still configures `linux` as Vyatta, but this is deprecated.                                                       |
-| `device.interfaces.unconfigured` | phēnix doesn't configure the static interfaces. It does so only on a Router or Firewall, or for OS type `linux`, `rhel`, `centos` or `windows`.                            |
-| `device.serial.unconfigured`     | phēnix doesn't set up the serial interfaces.                                                                                                                               |
-| `device.injections.unapplied`    | phēnix doesn't apply the file injections or deletions.                                                                                                                     |
-| `device.ospf.missing`            | The experiment doesn't start. A Vyatta or VyOS router has OS type `vyatta`, `vyos` or `linux`.                                                                             |
-| `interface.ospf.outside-area`    | The interface of the minirouter is in no OSPF area.                                                                                                                        |
-| `device.ospf-network.unused`     | minirouter doesn't advertise the area network.                                                                                                                             |
-| `device.ospf.unused`             | The minirouter has `network.ospf`, but no `ospf` interface.                                                                                                                |
-| `device.ntp-server.invalid`      | The experiment doesn't start.                                                                                                                                              |
-| `device.ntp-server.ignored`      | phēnix uses only the first device with the `ntp-server` label, in the order of the diagram.                                                                                |
-| `device.ntp-server.no-mgmt`      | The Vyatta and VyOS routers get no NTP server, unless an `ntp` app of the scenario names one. VLAN `mgmt` matches in any case.                                             |
-| `device.enable-ssh.invalid`      | phēnix doesn't enable SSH. Only Vyatta and VyOS routers read this annotation.                                                                                              |
-| `device.autotunnel.invalid`      | phēnix skips each bad entry, and opens no tunnel for a value that isn't a list of texts. Ports are 1 to 65535, and a `dport` of `VNC`, in any case, permits an empty host. |
-| `device.default-apps.invalid`    | phēnix runs its default apps. The text `"false"` isn't `false`.                                                                                                            |
-| `device.set-hostname.invalid`    | phēnix sets the hostname.                                                                                                                                                  |
+| Code                             | What happens                                                                                                                                                                                                                                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device.drives.none`             | phēnix can't start the device.                                                                                                                                                                                                                                                                                       |
+| `device.hardware.conflict`       | phēnix refuses the topology. `Machine Type` or `VGA` differs from the same setting in `Advanced Settings` (`machine`, `vga`, or `-machine` or `-vga` in `qemu-append`). Or the device has a `Machine Type` or `VGA`, and minimega can't split the `qemu-append` into arguments, for example when a quote has no end. |
+| `device.router-os.unsupported`   | phēnix doesn't configure the routing or the firewall. It still configures `linux` as Vyatta, but this is deprecated.                                                                                                                                                                                                 |
+| `device.interfaces.unconfigured` | phēnix doesn't configure the static interfaces. It does so only on a Router or Firewall, or for OS type `linux`, `rhel`, `centos` or `windows`.                                                                                                                                                                      |
+| `device.serial.unconfigured`     | phēnix doesn't set up the serial interfaces.                                                                                                                                                                                                                                                                         |
+| `device.injections.unapplied`    | phēnix doesn't apply the file injections or deletions.                                                                                                                                                                                                                                                               |
+| `device.ospf.missing`            | The experiment doesn't start. A Vyatta or VyOS router has OS type `vyatta`, `vyos` or `linux`.                                                                                                                                                                                                                       |
+| `interface.ospf.outside-area`    | The interface of the minirouter is in no OSPF area.                                                                                                                                                                                                                                                                  |
+| `device.ospf-network.unused`     | minirouter doesn't advertise the area network.                                                                                                                                                                                                                                                                       |
+| `device.ospf.unused`             | The minirouter has `network.ospf`, but no `ospf` interface.                                                                                                                                                                                                                                                          |
+| `device.ntp-server.invalid`      | The experiment doesn't start.                                                                                                                                                                                                                                                                                        |
+| `device.ntp-server.ignored`      | phēnix uses only the first device with the `ntp-server` label, in the order of the diagram.                                                                                                                                                                                                                          |
+| `device.ntp-server.no-mgmt`      | The Vyatta and VyOS routers get no NTP server, unless an `ntp` app of the scenario names one. VLAN `mgmt` matches in any case.                                                                                                                                                                                       |
+| `device.enable-ssh.invalid`      | phēnix doesn't enable SSH. Only Vyatta and VyOS routers read this annotation.                                                                                                                                                                                                                                        |
+| `device.autotunnel.invalid`      | phēnix skips each bad entry, and opens no tunnel for a value that isn't a list of texts. Ports are 1 to 65535, and a `dport` of `VNC`, in any case, permits an empty host.                                                                                                                                           |
+| `device.default-apps.invalid`    | phēnix runs its default apps. The text `"false"` isn't `false`.                                                                                                                                                                                                                                                      |
+| `device.set-hostname.invalid`    | phēnix sets the hostname.                                                                                                                                                                                                                                                                                            |
 
 Devices from included topologies and external devices get none of these warnings, but phēnix still reads the `ntp-server` label of an external device. A device whose `phenix/default-apps` annotation is `false` isn't configured by the phēnix apps, so it gets no warning about its OS type, interfaces, OSPF or `vrouter/enable-ssh`. It still gets the others. phēnix matches interface names in any case, so `ETH0` names `eth0`.
 
@@ -15079,6 +15134,7 @@ phēnix stores most topologies that have one of the [warnings that block publish
 - A hostname that phēnix refuses: external devices aren't checked. Other casings of `all`, and `phenix` on a device that isn't Windows, only give warnings that don't block publishing.
 - A device setting that stops the experiment: see [Device settings](https://phenix.sceptre.dev/latest/builder/details/checks/#device-settings).
 - A device with no drive: phēnix refuses the topology.
+- A `Machine Type` or `VGA` that differs from the `Advanced Settings`: phēnix refuses the topology. It also refuses a `qemu-append` that minimega can't split into arguments, when the device has a `Machine Type` or `VGA`.
 
 For example, a copy of `historian-01` keeps the address 10.10.30.20, and its eth0 isn't connected. The interface with no VLAN blocks publishing, but the address isn't an error yet, because the copy is on no network.
 
