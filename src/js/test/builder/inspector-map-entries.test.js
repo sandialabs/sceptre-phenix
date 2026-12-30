@@ -16,7 +16,8 @@ import { fieldAt, mountInspector } from './inspector-mount.js';
 
 afterEach(closeSections);
 
-// The Inspector on the sample's alpha device, with labels and annotations.
+// The Inspector on the sample's alpha device, with labels, annotations and
+// advanced settings.
 async function openAlpha() {
   const sample = sampleDocument();
   const { spec } = sample.alpha.device;
@@ -32,6 +33,7 @@ async function openAlpha() {
         },
         labels: { 'disable-injects': 'true', 'ntp-server': 'eth9' },
         annotations: { 'vrouter/enable-ssh': 'eth0', note: 'x' },
+        advanced: { 'qemu-append': '-vga "std' },
       },
     },
   });
@@ -122,6 +124,23 @@ describe('label and annotation rows', () => {
         .findAll('[data-testid="inspector-map-row"]'),
     ).toHaveLength(1);
     expect(description().element.value).toBe('Edited');
+  });
+
+  test('Go to a check about qemu-append focuses its value', async () => {
+    const { wrapper, store, alpha } = await openAlpha();
+
+    store.goToIssue({
+      code: 'device.hardware.conflict',
+      path: 'nodes[1].device.spec.advanced.qemu-append',
+      field: 'spec.advanced.qemu-append',
+      message: 'minimega cannot split the qemu-append advanced setting',
+      nodeId: alpha.id,
+    });
+    await flushPromises();
+
+    expect(document.activeElement).toBe(
+      valueOf(wrapper, 'spec.advanced', 'qemu-append').element,
+    );
   });
 
   test('ntp-server and vrouter/enable-ssh suggest the interface names', async () => {

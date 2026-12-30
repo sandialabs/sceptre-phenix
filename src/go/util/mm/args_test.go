@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 	"pgregory.net/rapid"
 
@@ -108,6 +109,7 @@ var registerArgsPatterns = sync.OnceFunc(func() {
 	minicli.MustRegister(&minicli.Handler{Patterns: []string{
 		"vm tag <vm target> <key> <value>",
 		"vm net connect <vm target> <tap position> <vlan> [bridge]",
+		"vm config qemu-append [value]...",
 	}})
 })
 
@@ -197,4 +199,73 @@ func TestValidateUnexpanded(t *testing.T) {
 			t.Errorf("ValidateUnexpanded(%q) = %v, want %v", s, err, ErrUnsafeArg)
 		}
 	}
+}
+
+func TestSplitArgs(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		in   string
+		want []string
+		err  error
+	}{
+		"empty":              {in: "", want: nil},
+		"words":              {in: " -vga  std\t-nographic ", want: []string{"-vga", "std", "-nographic"}},
+		"double quotes":      {in: `-name "guest -vga std"`, want: []string{"-name", "guest -vga std"}},
+		"single quotes":      {in: `'-vga' std`, want: []string{"-vga", "std"}},
+		"quote in a word":    {in: `-v"g"a`, want: []string{"-vga"}},
+		"empty quotes":       {in: `a "" b`, want: []string{"a", "", "b"}},
+		"other quote inside": {in: `"it's"`, want: []string{"it's"}},
+		"comment":            {in: "-nographic # -vga std", want: []string{"-nographic"}},
+		"quoted #":           {in: `"#1"`, want: []string{"#1"}},
+		"escapes":            {in: `a\ b \"c\" \#d \t`, err: ErrArgSyntax},
+		"known escapes":      {in: `\"c\" \#d \\ "\t"`, want: []string{`"c"`, "#d", `\`, "\t"}},
+		"unterminated quote": {in: `-vga "std`, err: ErrArgSyntax},
+		"trailing backslash": {in: `-vga std\`, err: ErrArgSyntax},
+		"unknown escape":     {in: `-vga \std`, err: ErrArgSyntax},
+		"non-breaking space": {in: "a\u00a0b", want: []string{"a", "b"}},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := SplitArgs(tc.in)
+			if !errors.Is(err, tc.err) {
+				t.Fatalf("SplitArgs(%q) error = %v, want %v", tc.in, err, tc.err)
+			}
+
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("SplitArgs(%q) mismatch (-want +got):\n%s", tc.in, diff)
+			}
+		})
+	}
+}
+
+// SplitArgs splits a value into the arguments that minimega's own command parser gives a list argument.
+func TestSplitArgsMatchesMinicli(t *testing.T) { //nolint:paralleltest // minicli's registry is global
+	registerArgsPatterns()
+
+	rapid.Check(t, func(t *rapid.T) {
+		value := genArgsValue().Draw(t, "value")
+
+		got, err := SplitArgs(value)
+
+		cmd, mmErr := minicli.Compile("vm config qemu-append " + value)
+		if mmErr != nil {
+			if err == nil {
+				t.Fatalf("SplitArgs(%q) = %q, but minimega rejects it: %v", value, got, mmErr)
+			}
+
+			return
+		}
+
+		if err != nil {
+			t.Fatalf("SplitArgs(%q) error = %v, but minimega reads %q", value, err, cmd.ListArgs["value"])
+		}
+
+		if diff := cmp.Diff(cmd.ListArgs["value"], got, cmpopts.EquateEmpty()); diff != "" {
+			t.Fatalf("SplitArgs(%q) mismatch with minimega (-minimega +SplitArgs):\n%s", value, diff)
+		}
+	})
 }

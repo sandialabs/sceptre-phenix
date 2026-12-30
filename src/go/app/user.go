@@ -11,6 +11,8 @@ import (
 
 	"phenix/scheduler"
 	"phenix/types"
+	ifaces "phenix/types/interfaces"
+	v1 "phenix/types/version/v1"
 	"phenix/util"
 	"phenix/util/common"
 	"phenix/util/plog"
@@ -181,20 +183,101 @@ func (u UserApp) shellOut(ctx context.Context, action Action, exp *types.Experim
 		return fmt.Errorf("unmarshaling experiment from JSON: %w", err)
 	}
 
+	if action == ActionConfigure || action == ActionPreStart || action == ActionCleanup {
+		if err := preserveAppHardware(exp.Spec, result.Spec, stdOut); err != nil {
+			return fmt.Errorf("applying hardware settings from user app %s: %w", u.options.Name, err)
+		}
+
+		exp.SetSpec(result.Spec)
+	}
+
 	switch action {
 	case ActionConfigure, ActionPreStart:
-		exp.SetSpec(result.Spec)
-	case ActionPostLaunch, ActionPostStart, ActionRunning:
-		if metadata, ok := result.Status.AppStatus()[u.options.Name]; ok {
-			exp.Status.SetAppStatus(u.options.Name, metadata)
-		}
-	case ActionCleanup:
-		exp.SetSpec(result.Spec)
-
+		// These stages only return spec updates.
+	case ActionPostLaunch, ActionPostStart, ActionRunning, ActionCleanup:
 		if metadata, ok := result.Status.AppStatus()[u.options.Name]; ok {
 			exp.Status.SetAppStatus(u.options.Name, metadata)
 		}
 	}
 
 	return nil
+}
+
+// Older apps omit hardware fields their model does not know. An explicit null or empty string clears the field.
+// Each KVM node that the app returns then gets the hardware check of a topology node.
+func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) error {
+	input, result := appTopology(before), appTopology(after)
+	if input == nil || result == nil {
+		return nil
+	}
+
+	saved := make(map[string]*v1.Hardware)
+	for _, node := range input.NodesF {
+		if !appKVMNode(node) || node.HardwareF == nil {
+			continue
+		}
+
+		if h := node.HardwareF; h.MachineF != "" || h.VGAF != "" {
+			saved[node.GeneralF.HostnameF] = h
+		}
+	}
+
+	var fields struct {
+		Spec struct {
+			Topology struct {
+				Nodes []struct {
+					Hardware struct {
+						Machine json.RawMessage `json:"machine"`
+						VGA     json.RawMessage `json:"vga"`
+					} `json:"hardware"`
+				} `json:"nodes"`
+			} `json:"topology"`
+		} `json:"spec"`
+	}
+
+	if len(saved) > 0 {
+		if err := json.Unmarshal(output, &fields); err != nil {
+			return fmt.Errorf("reading hardware field presence: %w", err)
+		}
+	}
+
+	for i, node := range result.NodesF {
+		if !appKVMNode(node) || node.HardwareF == nil {
+			continue
+		}
+
+		hardware := node.HardwareF
+
+		if old, ok := saved[node.GeneralF.HostnameF]; ok && i < len(fields.Spec.Topology.Nodes) {
+			present := fields.Spec.Topology.Nodes[i].Hardware
+			if present.Machine == nil {
+				hardware.MachineF = old.MachineF
+			}
+
+			if present.VGA == nil {
+				hardware.VGAF = old.VGAF
+			}
+		}
+
+		if err := v1.ValidateHardware(hardware.MachineF, hardware.VGAF, node.AdvancedF); err != nil {
+			return fmt.Errorf("VM %s: %w", node.GeneralF.HostnameF, err)
+		}
+	}
+
+	return nil
+}
+
+func appTopology(spec ifaces.ExperimentSpec) *v1.TopologySpec {
+	if spec == nil {
+		return nil
+	}
+
+	topo, _ := spec.Topology().(*v1.TopologySpec)
+
+	return topo
+}
+
+func appKVMNode(node *v1.Node) bool {
+	return node != nil && !node.External() && node.GeneralF != nil && node.GeneralF.HostnameF != "" &&
+		(node.GeneralF.VMTypeF == "kvm" || node.GeneralF.VMTypeF == "")
 }
