@@ -12,6 +12,7 @@ import (
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
 	"phenix/util/common"
+	"phenix/util/mm/mmcli"
 	"phenix/util/mm/mmtest"
 	"phenix/util/plog/plogtest"
 )
@@ -125,6 +126,30 @@ func TestStartVNCRecording(t *testing.T) { //nolint:paralleltest // shares the f
 
 			if diff := cmp.Diff(tc.want, sentRaw(received())); diff != "" {
 				t.Errorf("StartVNCRecording() sent commands mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// A timeout of the folder gives ErrRecordingNotSent. One of the record command, which minimega can still do, does not.
+func TestStartVNCRecordingNotSent(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	for failing, want := range map[string]bool{"mesh send compute1 shell mkdir -p ": true, "vnc record fb web ": false} {
+		t.Run(failing, func(t *testing.T) {
+			useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+				if strings.HasPrefix(cmd.Base, failing) {
+					return failed(mmcli.ErrTimeout.Error())
+				}
+
+				return answering(nil)(cmd)
+			})
+			useMinimegaVersion(t, answered(mmtest.VersionWithRecordingPause), true)
+
+			err := StartVNCRecording(
+				NS("exp"), VMName("web"), RecordingKind(RecordingScreen), RecordingFile("exp/files/recordings/web.fb"),
+				RecordingHost("compute1"), Context(t.Context()),
+			)
+			if !errors.Is(err, mmcli.ErrTimeout) || errors.Is(err, ErrRecordingNotSent) != want {
+				t.Errorf("StartVNCRecording() error = %v, want %v, and %v: %t", err, mmcli.ErrTimeout, ErrRecordingNotSent, want)
 			}
 		})
 	}

@@ -13,7 +13,7 @@
 //	host disk usage         util/mm diskUsageCache                 1 min (diskUsageTTL)   expiry                                  not reported (part of a host)
 //	failed host disk usage  util/mm diskUsageCache                 15 s (diskUsageFailureTTL) expiry                              not reported (reads as 0)
 //	headnode name           util/mm headnode                       5 min (headnodeTTL)    expiry                                  not data
-//	experiment file lists   util/file experimentListings           5 s (listingTTL)       phenix's own file changes; a VM's end   X-Phenix-Observed-At (GET files)
+//	experiment file lists   util/file experimentListings           5 s (listingTTL)       phenix's own file changes; a VM that phenix ends  X-Phenix-Observed-At (GET files)
 //	SoH VM states           web lastVMStates                       while minimega is slow the next read; a stop                   vms_observed_at, vms_stale, X-Phenix-Stale
 //	VM screenshots          web/util screenshot cache              14 s                   expiry                                  implicit (the image)
 //	screenshot frames       web/broker frameCache                  screenshots in view    a changed image; leaving every view     implicit (the image)

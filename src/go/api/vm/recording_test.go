@@ -580,6 +580,11 @@ func TestStartRecordingIsAllOrNothing(t *testing.T) {
 			messages: []string{"recording the screen of VM web: ", mmcli.ErrTimeout.Error()}, without: "not found",
 			commands: []string{recordMkdir, recordScreen, "vnc stop fb web"},
 		},
+		"the folder times out": {
+			fail:     map[string]string{recordMkdir: mmcli.ErrTimeout.Error()},
+			messages: []string{"recording the screen of VM web: ", mmcli.ErrTimeout.Error()}, without: "stopping",
+			commands: []string{recordMkdir},
+		},
 		"the second one times out": {
 			fail:     map[string]string{"vnc record kb": mmcli.ErrTimeout.Error()},
 			messages: []string{"recording the keyboard of VM web: ", mmcli.ErrTimeout.Error()}, without: "not found",
@@ -977,6 +982,74 @@ func TestChangeRecordingsReadsAgainAfterAnError(t *testing.T) {
 				t.Errorf("%s changed types mismatch (-want +got):\n%s", name, diff)
 			}
 		})
+	}
+}
+
+// The second listing has a deadline of its own: phenix waits for its answer also with a DefaultCommandTimeout that ends
+// each command without a deadline at once.
+//
+//nolint:paralleltest // replaces the store, minimega and the timeout
+func TestChangeRecordingsLimitsTheSecondListing(t *testing.T) {
+	const failed = "no space left on device"
+
+	useExperiment(t, startTime, vmNode("web"))
+
+	fake := vncFake()
+	fake.SetRows(vncRow("record fb", "5s", "a.fb"))
+
+	var (
+		listings atomic.Int32
+		handle   = thenFail(fake, map[string]string{"vnc stop fb": failed})
+	)
+
+	useVNCHandler(t, func(cmd mmtest.Command) []*minicli.Response {
+		if cmd.Base == "vnc" && listings.Add(1) == 2 {
+			time.Sleep(50 * time.Millisecond)
+		}
+
+		return handle(cmd)
+	})
+
+	original := mmcli.DefaultCommandTimeout
+	mmcli.DefaultCommandTimeout = time.Nanosecond //nolint:reassign // see above
+
+	t.Cleanup(func() { mmcli.DefaultCommandTimeout = original }) //nolint:reassign // restore the timeout
+
+	// the deadline of the request bounds the first listing and the stop
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+
+	got, err := vm.StopRecording(ctx, testExp, "web", nil)
+	if err == nil || !strings.Contains(err.Error(), failed) {
+		t.Errorf("StopRecording() error = %v, want one with %q", err, failed)
+	}
+
+	if want := []string{"screen"}; !slices.Equal(got, want) {
+		t.Errorf("StopRecording() = %q, want %q from the second listing", got, want)
+	}
+}
+
+// A stop of a recording that another caller stopped after the first listing gives the error, and does not count as
+// made.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestStopRecordingThatAnotherCallerStopped(t *testing.T) {
+	useExperiment(t, startTime, vmNode("web"))
+
+	fake := vncFake()
+	fake.SetRows(vncRow("record fb", "5s", "a.fb"))
+
+	useVNCHandler(t, func(cmd mmtest.Command) []*minicli.Response {
+		if cmd.Base == "vnc stop fb web" {
+			fake.SetRows()
+		}
+
+		return fake.Handle(cmd)
+	})
+
+	got, err := vm.StopRecording(t.Context(), testExp, "web", nil)
+	if !errors.Is(err, mm.ErrNoRecording) || len(got) != 0 {
+		t.Errorf("StopRecording() of a recording that is gone = %q, %v, want none and %v", got, err, mm.ErrNoRecording)
 	}
 }
 

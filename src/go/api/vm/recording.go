@@ -29,6 +29,9 @@ const (
 // recordingStopped is the state of a recording whose file minimega closed, other than a full one.
 const recordingStopped = "stopped"
 
+// changedReadTimeout is how long changedAnyway waits for minimega's list.
+const changedReadTimeout = 10 * time.Second
+
 var (
 	// ErrInvalidRecordingType is the error for a recording type that is not screen or keyboard.
 	ErrInvalidRecordingType = errors.New("recording type must be screen or keyboard")
@@ -254,14 +257,17 @@ func endedRecordings(ctx context.Context, expName, vmName string, types []string
 
 // changedAnyway reports whether the recording kind of the VM is in state, "" for one that minimega does not list, after a
 // change to that state failed with err: minimega can make the change and then answer an error, such as one of a write to
-// the file. It reads minimega's list, also when ctx is done, and is false when that fails.
+// the file. It reads minimega's list for up to changedReadTimeout, also when ctx is done, and is false when that fails.
 func changedAnyway(ctx context.Context, expName, vmName, kind, state string, err error) bool {
 	// minimega did not get the command
 	if errors.Is(err, mmcli.ErrNotSent) {
 		return false
 	}
 
-	listed, err := mm.GetVNCRecordings(mm.NS(expName), mm.VMName(vmName), mm.Context(context.WithoutCancel(ctx)))
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), changedReadTimeout)
+	defer cancel()
+
+	listed, err := mm.GetVNCRecordings(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if err != nil {
 		return false
 	}
@@ -392,8 +398,10 @@ func StartRecording(
 
 		err := mm.StartVNCRecording(startOpts...)
 
-		// minimega still finishes a command that it got before the timeout
-		if err == nil || errors.Is(err, mmcli.ErrTimeout) && !errors.Is(err, mmcli.ErrNotSent) {
+		notSent := errors.Is(err, mmcli.ErrNotSent) || errors.Is(err, mm.ErrRecordingNotSent)
+
+		// minimega still finishes a record command that it got before the timeout
+		if err == nil || errors.Is(err, mmcli.ErrTimeout) && !notSent {
 			started.Types, started.Paths = append(started.Types, typ), append(started.Paths, saved)
 		}
 
@@ -531,7 +539,8 @@ func changeRecordings(
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s the %s recording of VM %s: %w", change.doing, typ, vmName, err))
 
-			if !changedAnyway(ctx, expName, vmName, r.Kind, change.done, err) {
+			// another caller or the VM can end a recording first
+			if errors.Is(err, mm.ErrNoRecording) || !changedAnyway(ctx, expName, vmName, r.Kind, change.done, err) {
 				continue
 			}
 		}

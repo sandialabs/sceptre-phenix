@@ -49,6 +49,7 @@ var (
 	ErrRecordingPauseUnsupported = errors.New("pausing a VNC recording is not supported")
 	ErrInvalidRecordingOption    = errors.New("invalid recording option")
 	ErrRecordingExists           = errors.New("the VM already has a recording of this kind")
+	ErrRecordingNotSent          = errors.New("the recording did not start")
 	ErrNoRecording               = errors.New("the VM has no recording")
 	ErrPlaybackExists            = errors.New("a replay already runs on the VM")
 	ErrNoPlayback                = errors.New("no replay runs on the VM")
@@ -243,7 +244,8 @@ func (o options) changePlayback(verb, doing string) error {
 // StartVNCRecording starts a recording of RecordingKind of the VM into RecordingFile, on the host of the VM. minimega
 // truncates a file that exists, and does not make the folder: with RecordingHost, phenix makes it first. A screen
 // recording gets RecordingMaxSize when minimega can limit it. An error wraps ErrRecordingExists when minimega lists a
-// recording of this kind for the VM, a full or an ended one included.
+// recording of this kind for the VM, a full or an ended one included. An error of the folder wraps ErrRecordingNotSent,
+// because minimega did not get the record command.
 func (Minimega) StartVNCRecording(opts ...Option) error {
 	o := NewOptions(opts...)
 
@@ -263,7 +265,7 @@ func (Minimega) StartVNCRecording(opts ...Option) error {
 		}
 
 		if err := makeFilesDir(o, o.recordingHost, o.recordingFile); err != nil {
-			return err
+			return fmt.Errorf("%w: %w", ErrRecordingNotSent, err)
 		}
 	}
 

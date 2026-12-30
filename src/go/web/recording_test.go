@@ -543,6 +543,10 @@ func recordingRefusals() map[string]recordingRefusal {
 			want: http.StatusInternalServerError, message: "no space left on device",
 			event: &stopped, changes: []string{"vnc stop fb"},
 		},
+		"stop of a recording that another request stopped": {
+			method: del, change: runs, late: map[string]string{"vnc stop fb": "fb recording test-vm not found"},
+			want: http.StatusNotFound, message: "no recording", changes: []string{"vnc stop fb"},
+		},
 	}
 }
 
