@@ -553,28 +553,46 @@ export const ROW_ACTIONS = [
   'snapshot',
   'commit',
   'captureAll',
+  'record',
+];
+// the actions on all that a VM records, in its row and for the selected VMs
+export const RECORDING_ACTIONS = [
+  'record',
+  'pauseRecording',
+  'resumeRecording',
+  'stopRecording',
 ];
 
 // the actions that take another's place in the Actions column, by its name
 export const ROW_SWAPS = { shutdown: 'start', captureAll: 'stopCaptures' };
 
+// the action of recordingActionNames that shows once each of these is done
+const RECORDING_SWAPS = {
+  record: 'stopRecording',
+  pauseRecording: 'resumeRecording',
+};
+
 // The action a row swaps with this one, so a pending action's spinner survives
 // the swap its job causes, as Shut down turning into Start.
 export function rowSwapOf(name) {
+  const swaps = { ...ROW_SWAPS, ...RECORDING_SWAPS };
   return (
-    ROW_SWAPS[name] ??
-    Object.keys(ROW_SWAPS).find((swapped) => ROW_SWAPS[swapped] === name)
+    swaps[name] ?? Object.keys(swaps).find((swapped) => swaps[swapped] === name)
   );
 }
 
 // The VM table's Actions column for one VM: a stopped VM gets Start in place of
-// Shut down, and a capturing VM a button that stops its captures.
+// Shut down, a capturing VM a button that stops its captures, and a VM that
+// records the buttons that pause or resume and stop its recording.
 export function rowActionNames(vm) {
   const swapped = {
     shutdown: !vm?.running,
     captureAll: (vm?.captures ?? []).length > 0,
   };
-  return ROW_ACTIONS.map((name) => (swapped[name] ? ROW_SWAPS[name] : name));
+  return ROW_ACTIONS.flatMap((name) => {
+    if (name === 'record') return recordingActionNames(vm);
+    return swapped[name] ? ROW_SWAPS[name] : name;
+  });
 }
 
 // The recording buttons for one VM: Record until something records, then Pause
@@ -676,11 +694,20 @@ export function partitionVMsForAction(name, names, vms) {
   );
 }
 
-// One sentence for each reason partitionVMsForAction skipped VMs for. The
-// reasons start "the VM is" or "the VM does", so each can be said of them all:
-// "The VMs a and b are not running."
+// a reason that can be said of several VMs (see skippedText)
+const ABOUT_THE_VM = /^the VM (is|does)\b/;
+
+// One sentence for each reason partitionVMsForAction skipped VMs for: "The VMs
+// a and b are not running." A reason about minimega comes after the VMs:
+// "Skipped the VMs a and b: requires minimega 3.6.0 or later."
 export function skippedVMsText(skipped) {
-  return skippedText(skipped, 'VM');
+  return skipped
+    .map((group) =>
+      ABOUT_THE_VM.test(group.reason)
+        ? skippedText([group], 'VM')
+        : `Skipped ${namedList(group.names, 'VM')}: ${group.reason}.`,
+    )
+    .join(' ');
 }
 
 // minimega's "alias (vlan)" name of the network an interface is on

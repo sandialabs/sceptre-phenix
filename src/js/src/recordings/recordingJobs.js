@@ -24,13 +24,16 @@ const DONE = {
  * @param {string[]} options.vms the VM names
  * @param {{ types?: string[], path?: string }} [options.params] the types of
  *   recording for a recording action, or the path of the file for a replay
+ * @param {(vms: string[]) => void} [options.onStart] called with the VM names
+ *   before the job is asked for, and again with the names of each retry
  * @param {(vms: string[]) => void} [options.onDone] called with the VM names
  *   when the job ended or was refused, and again after each retry
  * @returns {Promise<boolean>} false when a request failed, which shows the
  *   error; true once the job ended, also when it failed for some VMs
  */
 export async function runRecordingJob(buefy, options) {
-  const { experiment, action, vms, params = {}, onDone } = options;
+  const { experiment, action, vms, params = {}, onStart, onDone } = options;
+  onStart?.(vms);
   try {
     const job = await startVmActionsJob(experiment, action, vms, params);
     const done = await useJobStore().whenDone(job.id);

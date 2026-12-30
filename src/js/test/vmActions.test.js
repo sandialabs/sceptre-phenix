@@ -8,6 +8,7 @@ import {
   POWER_ACTIONS,
   ROW_ACTIONS,
   rowActionNames,
+  rowSwapOf,
   TOOL_ACTIONS,
   VM_ACTIONS,
   VM_ACTION_CONFIRMS,
@@ -432,6 +433,7 @@ describe('vmActionState', () => {
       ['snapshot', true],
       ['commit', false],
       ['captureAll', false],
+      ['record', false],
     ]);
   });
 
@@ -914,6 +916,31 @@ describe('the recording actions', () => {
     expect(recordingActionNames({ ...running, recording })).toEqual(names);
   });
 
+  // without the phrase "the VM is", the reason alone would not say which VMs
+  it.each([
+    [
+      'pauseRecording',
+      ['a', 'b'],
+      noPause,
+      `Skipped the VMs a and b: ${NO_PAUSE}.`,
+    ],
+    ['record', ['a'], tooOld, `Skipped the a VM: ${TOO_OLD}.`],
+  ])(
+    'say which VMs a selection skips when minimega cannot %s %j',
+    (action, names, recordingSupport, text) => {
+      const vms = names.map((name) => ({ ...running, name, recordingSupport }));
+      const { allowed, skipped } = partitionVMsForAction(
+        action,
+        [...names, 'gone'],
+        vms,
+      );
+      expect(allowed).toEqual([]);
+      expect(skippedVMsText(skipped)).toBe(
+        `${text} The gone VM is not in the table.`,
+      );
+    },
+  );
+
   it('shows Record before the VM row is loaded', () => {
     expect(recordingActionNames(undefined)).toEqual(['record']);
   });
@@ -969,6 +996,39 @@ describe('rowActionNames', () => {
     const names = rowActionNames({ captures: [{ interface: 0 }] });
     expect(names).toContain('stopCaptures');
     expect(names).not.toContain('captureAll');
+  });
+
+  it.each([
+    ['nothing', { types: [] }, ['record']],
+    [
+      'the screen',
+      { types: ['screen'], paused: false },
+      ['pauseRecording', 'stopRecording'],
+    ],
+    [
+      'a paused recording',
+      { types: ['screen'], paused: true },
+      ['resumeRecording', 'stopRecording'],
+    ],
+  ])('ends with the buttons of a VM that records %s', (_, recording, names) => {
+    expect(rowActionNames({ running: true, recording })).toEqual([
+      ...ROW_ACTIONS.filter((name) => name !== 'record'),
+      ...names,
+    ]);
+  });
+
+  it.each([
+    ['shutdown', 'start'],
+    ['captureAll', 'stopCaptures'],
+    ['record', 'stopRecording'],
+    ['pauseRecording', 'resumeRecording'],
+  ])('swaps %s with %s, both ways', (name, other) => {
+    expect(rowSwapOf(name)).toBe(other);
+    expect(rowSwapOf(other)).toBe(name);
+  });
+
+  it('swaps no button that stays', () => {
+    expect(rowSwapOf('restart')).toBeUndefined();
   });
 
   it('offers stop all only to roles that may stop captures', () => {

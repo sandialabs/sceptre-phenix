@@ -16,6 +16,7 @@ import { placeholderImage } from '@/components/experiment/vmPlaceholder.js';
 import VmNetworkMenu from '@/components/experiment/VmNetworkMenu.vue';
 import VmRowActions from '@/components/experiment/VmRowActions.vue';
 import VmTable from '@/components/experiment/VmTable.vue';
+import { recordingSummary } from '@/recordings/recordings.js';
 import { useTable } from '@/utils/useTable.js';
 import { vm } from './helpers/fixtures.js';
 import { allowOnly, denyOnly } from './helpers/permissions.js';
@@ -25,6 +26,7 @@ import {
   tableHeader,
   tableRows,
   textOf,
+  tooltipButtons,
 } from './helpers/mount.js';
 
 beforeEach(() => resetMocks());
@@ -293,6 +295,158 @@ describe('the rows', () => {
     // on the table's $background-bis
     expect(contrast(color, '#484848')).toBeGreaterThanOrEqual(7);
   });
+});
+
+describe('the recordings of the VMs', () => {
+  const NOW = Date.parse('2026-09-29T15:32:20Z');
+  const row = (type, state, started = '2026-09-29T15:30:12Z') => ({
+    type,
+    state,
+    started,
+  });
+  const BOTH = [row('screen', 'recording'), row('keyboard', 'recording')];
+  let wrapper;
+
+  // shows the table with the VM, whose recordings are `rows`, null for not known
+  async function show(rows, target = web) {
+    const recording = rows === null ? undefined : recordingSummary(rows);
+    const withRecording = (copied) => ({ ...copied, recording });
+    wrapper = await render([target], { withRecording }, document.body);
+  }
+  const mark = () => wrapper.find('.recording-mark');
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['setInterval', 'clearInterval', 'Date'],
+    });
+  });
+  // the shared clock keeps its timer until the last mark is gone
+  afterEach(() => {
+    wrapper.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [
+      'both types',
+      BOTH,
+      'Recording the screen and the keyboard, started 2 minutes ago',
+    ],
+    [
+      'one type',
+      [row('keyboard', 'recording')],
+      'Recording the keyboard, started 2 minutes ago',
+    ],
+    [
+      'two types, one of them paused',
+      [row('screen', 'paused'), row('keyboard', 'recording')],
+      'Recording the screen and the keyboard, started 2 minutes ago',
+    ],
+    ['a paused recording', [row('screen', 'paused')], 'Recording paused'],
+    [
+      'a file whose name has no time',
+      [row('screen', 'recording', '')],
+      'Recording the screen',
+    ],
+    [
+      'since a time after the clock of the browser',
+      [row('screen', 'recording', '2026-09-29T15:40:00Z')],
+      'Recording the screen, started just now',
+    ],
+  ])('marks a VM that records %s', async (_, rows, text) => {
+    await show(rows);
+    const { Node: cell } = rowOf(wrapper, 'web');
+    expect(tooltipButtons(cell)).toMatchObject([
+      { label: '', tooltip: 'details and actions' },
+      { label: text, tooltip: text, disabled: false },
+    ]);
+    expect(cell.find('.recording-mark [data-icon="video"]').exists()).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ['records nothing', []],
+    ['has only a full recording', [row('screen', 'full')]],
+    ['has recordings that are not known', null],
+  ])('does not mark a VM that %s', async (_, rows) => {
+    await show(rows);
+    expect(mark().exists()).toBe(false);
+  });
+
+  it('does not mark an external node', async () => {
+    await show(BOTH, vm({ external: true, running: false }));
+    expect(textOf(rowOf(wrapper, 'web').Node.find('.tag'))).toBe('web');
+    expect(mark().exists()).toBe(false);
+  });
+
+  it('marks a VM that the role may not get', async () => {
+    rbac.allowed = denyOnly(['vms', 'get']);
+    await show(BOTH);
+    expect(rowOf(wrapper, 'web').Node.find('.recording-mark').exists()).toBe(
+      true,
+    );
+  });
+
+  it('shows the text of the mark to the keyboard, and keeps its time current', async () => {
+    await show(BOTH);
+    const tooltip = () =>
+      rowOf(wrapper, 'web').Node.findAll('.tooltip-content');
+    expect(tooltip().at(-1).isVisible()).toBe(false);
+    await mark().trigger('focus');
+    expect(tooltip().at(-1).isVisible()).toBe(true);
+
+    vi.advanceTimersByTime(60_000);
+    await nextTick();
+    expect(mark().attributes('aria-label')).toMatch(/started 3 minutes ago$/);
+  });
+
+  it('draws the mark in a color to see on the table', () => {
+    const { color } = componentDeclarations(
+      'src/components/experiment/RecordingMark.vue',
+      '.recording-mark',
+    );
+    // 3:1 for an icon (WCAG 1.4.11), on the table's $background-bis
+    expect(contrast(color, '#484848')).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each([
+    ['nothing', [], ['record']],
+    ['both types', BOTH, ['pauseRecording', 'stopRecording']],
+    [
+      'a paused recording',
+      [row('screen', 'paused')],
+      ['resumeRecording', 'stopRecording'],
+    ],
+  ])(
+    'has the recording buttons of a VM that records %s',
+    async (_, rows, names) => {
+      await show(rows);
+      const recordButtons = rowOf(wrapper, 'web')
+        .Actions.findAll('button')
+        .filter((button) => /record/i.test(button.attributes('aria-label')));
+      expect(
+        recordButtons.map((button) =>
+          button.classes().find((name) => name.startsWith('vm-row-')),
+        ),
+      ).toEqual(names.map((name) => `vm-row-${name}`));
+
+      // the event gives the row itself, not the copy with the recording
+      await recordButtons[0].trigger('click');
+      expect(wrapper.emitted('action')).toEqual([[names[0], web]]);
+    },
+  );
+
+  it.each(['create', 'update', 'delete'])(
+    'shows the Actions column to a role with only vms/recordings %s',
+    async (verb) => {
+      rbac.allowed = allowOnly(['vms/recordings', verb]);
+      await show(BOTH);
+      expect(Object.keys(tableRows(wrapper)[0])).toContain('Actions');
+    },
+  );
 });
 
 describe('what it asks the page for', () => {

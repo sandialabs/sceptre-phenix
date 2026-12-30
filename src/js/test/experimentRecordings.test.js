@@ -85,6 +85,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('runRecordingJob', () => {
   const buefy = { toast: { open: vi.fn() } };
+  const onStart = vi.fn();
   const onDone = vi.fn();
 
   // the server ends the job at once, with these items
@@ -97,12 +98,14 @@ describe('runRecordingJob', () => {
     runRecordingJob(buefy, {
       experiment: 'demo',
       vms: ['web', 'db'],
+      onStart,
       onDone,
       ...options,
     });
 
   beforeEach(() => {
     buefy.toast.open.mockReset();
+    onStart.mockReset();
     onDone.mockReset();
   });
 
@@ -162,8 +165,13 @@ describe('runRecordingJob', () => {
     finishWith({ name: 'db', status: 'succeeded' });
     const retry = mount(() => lastNotice().message).find('button');
     expect(retry.text()).toBe('Retry failed (1)');
+    expect(onStart.mock.calls).toEqual([[['web', 'db']]]);
     await retry.trigger('click');
+    // before the answer, so that a page can show the retry at work
+    expect(onStart.mock.lastCall).toEqual([['db']]);
+    expect(onDone).toHaveBeenCalledOnce();
     await flushPromises();
+    expect(onStart).toHaveBeenCalledTimes(2);
     expect(axios.post.mock.lastCall).toEqual([
       'experiments/demo/vms/actions',
       { action: 'record', vms: ['db'], types: ['keyboard'] },
@@ -181,9 +189,11 @@ describe('runRecordingJob', () => {
     expect(onDone.mock.calls).toEqual([[['web', 'db']]]);
   });
 
-  it('runs without onDone', async () => {
+  it('runs without onStart and onDone', async () => {
     finishWith({ name: 'web', status: 'succeeded' });
-    expect(await run({ action: 'record', onDone: undefined })).toBe(true);
+    expect(
+      await run({ action: 'record', onStart: undefined, onDone: undefined }),
+    ).toBe(true);
   });
 });
 

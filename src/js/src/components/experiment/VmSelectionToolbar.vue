@@ -1,18 +1,21 @@
 <template>
-  <b-field position="is-center" grouped group-multiline>
-    <b-field
-      v-for="button in modifyOpen ? STATE_BAR : MAIN_BAR"
-      :key="button.action">
+  <b-field
+    class="vm-selection-toolbar"
+    position="is-center"
+    grouped
+    group-multiline>
+    <b-field v-for="button in buttons" :key="button.action">
       <b-tooltip
-        :label="deniedReason(button.action) ?? button.tooltip"
+        :label="button.reason ?? button.tooltip"
         type="is-light"
         multilined>
         <b-button
           :aria-label="button.label"
-          :aria-disabled="deniedReason(button.action) ? 'true' : undefined"
+          :aria-disabled="button.reason ? 'true' : undefined"
           :class="['button', button.type]"
           :icon-left="button.icon"
-          @click="deniedReason(button.action) || click(button.action)">
+          :label="button.text"
+          @click="button.reason || click(button.action)">
         </b-button>
       </b-tooltip>
     </b-field>
@@ -22,10 +25,15 @@
 
 <script>
   import { roleAllowed } from '@/utils/rbac.js';
-  import { VM_ACTIONS, notPermittedReason } from './vmActions.js';
+  import {
+    RECORDING_ACTIONS,
+    VM_ACTIONS,
+    notPermittedReason,
+    vmActionState,
+  } from './vmActions.js';
 
-  // the toolbar's buttons, and those that take the place of all but the last
-  // while the modify state actions are open
+  // the toolbar's buttons, and those that take their place while the modify
+  // state actions are open
   const MAIN_BAR = [
     {
       action: 'start',
@@ -68,6 +76,39 @@
       label: 'Modify state of selected VMs',
       type: 'is-light',
       icon: 'edit',
+    },
+    // with their text, as Record and Resume recording have the same icon
+    {
+      action: 'record',
+      tooltip: 'record',
+      label: 'Record selected VMs',
+      text: 'Record',
+      type: 'is-light',
+      icon: 'video',
+    },
+    {
+      action: 'pauseRecording',
+      tooltip: 'pause recording',
+      label: 'Pause recording of selected VMs',
+      text: 'Pause recording',
+      type: 'is-light',
+      icon: 'circle-pause',
+    },
+    {
+      action: 'resumeRecording',
+      tooltip: 'resume recording',
+      label: 'Resume recording of selected VMs',
+      text: 'Resume recording',
+      type: 'is-light',
+      icon: 'video',
+    },
+    {
+      action: 'stopRecording',
+      tooltip: 'stop recording',
+      label: 'Stop recording of selected VMs',
+      text: 'Stop recording',
+      type: 'is-danger',
+      icon: 'video-slash',
     },
   ];
   const STATE_BAR = [
@@ -116,14 +157,11 @@
   ];
 
   // The toolbar of actions on the VMs selected in the VM table. An action
-  // that the role may not take on every one of them is greyed out, with the
-  // permission it needs in its tooltip. It asks the page, by event, to take
-  // an action on the selection.
+  // that the role may not take on every one of them, or that minimega does not
+  // support, is greyed out, with the reason in its tooltip. It asks the page,
+  // by event, to take an action on the selection.
   export default {
     name: 'VmSelectionToolbar',
-    setup() {
-      return { MAIN_BAR, STATE_BAR };
-    },
     props: {
       // the names of the selected VMs
       selected: { type: Array, required: true },
@@ -131,12 +169,26 @@
       experiment: { type: String, default: '' },
       // whether the modify state actions are open
       modifyOpen: { type: Boolean, default: false },
+      // the RecordingSupport of the recording list, null when it is not known
+      recordingSupport: { type: Object, default: null },
     },
     emits: [
       // (action): a VM action (see vmActions.js) to take on the selection
       'act',
       'update:modifyOpen',
     ],
+
+    computed: {
+      // the buttons that show; one with a `reason` cannot be taken now
+      buttons() {
+        return (this.modifyOpen ? STATE_BAR : MAIN_BAR).map((button) => ({
+          ...button,
+          reason:
+            this.deniedReason(button.action) ??
+            this.unsupportedReason(button.action),
+        }));
+      },
+    },
 
     methods: {
       // Why the role may not take the action on the selection: the first
@@ -151,6 +203,14 @@
           if (missing) return notPermittedReason(...missing);
         }
         return null;
+      },
+
+      // Why minimega cannot take a recording action, as the rows say it for a
+      // running VM of which no more is known, or null.
+      unsupportedReason(action) {
+        if (!RECORDING_ACTIONS.includes(action)) return null;
+        const vm = { running: true, recordingSupport: this.recordingSupport };
+        return vmActionState(action, vm, { can: () => true }).reason;
       },
 
       click(action) {
