@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/golang/mock/gomock"
 	"github.com/google/go-cmp/cmp"
@@ -1695,5 +1696,59 @@ func TestCopyNewFileErrors(t *testing.T) { //nolint:paralleltest // replaces pac
 	_, err := experiment.CopyNewFile("exp", "a.kb", iotest.ErrReader(full), 0)
 	if !errors.Is(err, syscall.ENOSPC) || strings.Contains(err.Error(), common.PhenixBase) {
 		t.Errorf("CopyNewFile(a.kb) on a full disk error = %v, want %v without %s", err, syscall.ENOSPC, common.PhenixBase)
+	}
+}
+
+// SetNewFileTime sets the modification time of a file on the headnode, and makes phenix list the files again. It refuses
+// a path that is not clean, and names the file in an error but not its folder on the headnode.
+func TestSetNewFileTime(t *testing.T) { //nolint:paralleltest // replaces package state
+	useFilesDir(t, "exp", map[string]string{"recordings/a.kb": "x", "b.kb": "x"})
+
+	received := mmtest.Use(t, nil)
+	list := func() int {
+		t.Helper()
+
+		if _, err := file.GetExperimentFiles("exp", ""); err != nil {
+			t.Fatalf("listing the files: %v", err)
+		}
+
+		return mmtest.Count(received(), "file list exp/files/ recursive")
+	}
+
+	file.InvalidateExperimentFiles("exp")
+	t.Cleanup(func() { file.InvalidateExperimentFiles("exp") })
+
+	listings := list()
+	want := time.Date(2026, time.September, 29, 15, 30, 12, 0, time.UTC)
+
+	if err := experiment.SetNewFileTime("exp", "recordings/a.kb", want); err != nil {
+		t.Fatalf("SetNewFileTime(recordings/a.kb) error = %v", err)
+	}
+
+	for p, isSet := range map[string]bool{"recordings/a.kb": true, "b.kb": false} {
+		info, err := os.Stat(filepath.Join(common.PhenixBase, "images", "exp", "files", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := info.ModTime(); got.Equal(want) != isSet {
+			t.Errorf("the modification time of %s = %v, want %v: %t", p, got.UTC(), want, isSet)
+		}
+	}
+
+	if got := list() - listings; got != 1 {
+		t.Errorf("listing the files after SetNewFileTime asked minimega %d times, want once", got)
+	}
+
+	for _, bad := range []string{"", "../b.kb", "/b.kb", "recordings//a.kb", "recordings/"} {
+		if err := experiment.SetNewFileTime("exp", bad, want); !errors.Is(err, experiment.ErrInvalidFilePath) {
+			t.Errorf("SetNewFileTime(%q) error = %v, want %v", bad, err, experiment.ErrInvalidFilePath)
+		}
+	}
+
+	err := experiment.SetNewFileTime("exp", "recordings/missing.kb", want)
+	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "recordings/missing.kb: ") ||
+		strings.Contains(err.Error(), common.PhenixBase) {
+		t.Errorf("SetNewFileTime(recordings/missing.kb) error = %v, want %v with only the path in the files", err, fs.ErrNotExist)
 	}
 }

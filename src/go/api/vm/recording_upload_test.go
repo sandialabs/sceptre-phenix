@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
@@ -167,6 +168,87 @@ func TestUploadRecordings(t *testing.T) {
 				t.Errorf("recordings after the upload mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// An uploaded file whose name has the form of a recording name gets the start time of that name as its modification
+// time. Another file keeps the time of the upload.
+//
+//nolint:paralleltest // replaces the store, minimega and the files directory
+func TestUploadRecordingsSetsTheTime(t *testing.T) {
+	useExperiment(t, "", vmNode("web"))
+	useVNC(t, vncFake())
+	useRecordingsDir(t, nil)
+
+	recorded := time.Date(2026, time.September, 29, 15, 30, 12, 0, time.UTC)
+	before := time.Now().Truncate(time.Second) // a file system can keep whole seconds only
+
+	if _, err := vm.UploadRecordings(testExp, vm.RecordingOptions{}, uploads(
+		upload("web-20260929-153012.kb", "x"), upload("web-20260929-153012_2.fb", gzipData), upload("login-setup.kb", "x"),
+		upload("web-20261329-153012.kb", "x"), upload("web-00010102-030405.kb", "x"),
+		upload("web-19691231-235959.kb", "x"), upload("web-23000101-000000.kb", "x"),
+	)); err != nil {
+		t.Fatalf("UploadRecordings() error = %v", err)
+	}
+
+	for name, isRecording := range map[string]bool{
+		"web-20260929-153012.kb": true, "web-20260929-153012_2.fb": true, "login-setup.kb": false,
+		"web-20261329-153012.kb": false, // no such month
+		"web-00010102-030405.kb": false, // a year that no file time can hold
+		"web-19691231-235959.kb": false, // before 1970, which some file systems change
+		"web-23000101-000000.kb": false, // past the nanoseconds of 64 bits
+	} {
+		info, err := os.Stat(filepath.Join(common.PhenixBase, "images", recordingDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		switch got := info.ModTime(); {
+		case isRecording && !got.Equal(recorded):
+			t.Errorf("the modification time of the uploaded %s = %v, want %v", name, got.UTC(), recorded)
+		case !isRecording && got.Before(before):
+			t.Errorf("the modification time of the uploaded %s = %v, want the time of the upload, from %v", name, got, before)
+		}
+	}
+}
+
+// readerFunc is the Read of a source.
+type readerFunc func([]byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
+
+// An upload whose file cannot get the time of its name fails, and leaves no file.
+//
+//nolint:paralleltest // replaces the store, minimega and the files directory
+func TestUploadRecordingsRemovesFileWithoutTime(t *testing.T) {
+	useExperiment(t, "", vmNode("web"))
+	useVNC(t, vncFake())
+	useRecordingsDir(t, nil)
+
+	saved := filepath.Join(common.PhenixBase, "images", recordingDir, "web-20260929-153012.kb")
+
+	// a link to a missing file takes the place of the file: it has no time to set, and can be removed
+	data := readerFunc(func([]byte) (int, error) {
+		if err := errors.Join(os.Remove(saved), os.Symlink(saved+".missing", saved)); err != nil {
+			t.Error(err)
+		}
+
+		return 0, io.EOF
+	})
+
+	got, err := vm.UploadRecordings(
+		testExp, vm.RecordingOptions{}, uploads(vm.RecordingFile{Name: filepath.Base(saved), Data: data}),
+	)
+	if !errors.Is(err, fs.ErrNotExist) || len(got) != 0 {
+		t.Fatalf("UploadRecordings() = %v, %v, want none and %v", got, err, fs.ErrNotExist)
+	}
+
+	if strings.Contains(err.Error(), common.PhenixBase) {
+		t.Errorf("UploadRecordings() error = %v, want none with the path %s", err, common.PhenixBase)
+	}
+
+	if _, err := os.Lstat(saved); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the file after the failed upload: %v, want %v", err, fs.ErrNotExist)
 	}
 }
 

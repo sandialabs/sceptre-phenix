@@ -3593,13 +3593,16 @@ paths:
         file is saved under the base name of its file name. That name has only
         letters, digits, `.`, `_` and `-`, starts with a letter or a digit,
         ends in `.kb` or `.fb`, and has at most 255 bytes. It does not start
-        with `mm_vnc_`, which is reserved for console pastes. A file is never
-        replaced. The upload is all or nothing: when one file fails, the
-        server removes the files that the request saved before it. To get a
-        result for each file, send one request for each file. The
-        `ui.recordings.max-size` setting limits the size of each file. A `.fb`
-        file must be gzip data. The server does not check what a keyboard
-        recording holds. Needs the `experiments/files` `create` permission.
+        with `mm_vnc_`, which is reserved for console pastes. A file whose
+        name has the form of a recording name, such as
+        `web-20260929-153012.kb`, gets the start time of that name as its
+        modification time. A file is never replaced. The upload is all or
+        nothing: when one file fails, the server removes the files that the
+        request saved before it. To get a result for each file, send one
+        request for each file. The `ui.recordings.max-size` setting limits the
+        size of each file. A `.fb` file must be gzip data. The server does not
+        check what a keyboard recording holds. Needs the `experiments/files`
+        `create` permission.
       operationId: postExperimentsNameRecordings
       parameters:
         - $ref: "#/components/parameters/ExpName"
@@ -7060,8 +7063,8 @@ paths:
       description: >-
         Lists only what minimega lists for the VM: the recordings that run,
         that are paused, or that ended by themselves, and the replay. The
-        recordings have no `size` and no `modified`. `GET
-        /experiments/{exp}/recordings` lists the files. Needs the
+        recordings have no `size`, no `modified` and no `durationSeconds`.
+        `GET /experiments/{exp}/recordings` lists the files. Needs the
         `vms/recordings` `list` permission.
       operationId: getExperimentsNameVmsNameRecordings
       parameters:
@@ -17153,6 +17156,15 @@ components:
           description: the recorded time, only for a recording that runs
           example: 75
           type: integer
+        durationSeconds:
+          title: Duration Seconds
+          description: >-
+            an estimate of the length: the seconds from the start in the file
+            name to the last change of the file, pauses included. Absent while
+            the recording runs, for a name with no start time, for an uploaded
+            file, for less than one second, and when `modified` is absent
+          example: 75
+          type: integer
         size:
           title: Size
           description: >-
@@ -17163,7 +17175,11 @@ components:
           type: integer
         modified:
           title: Modified
-          description: when the file last changed, absent when `size` is
+          description: >-
+            when the file last changed, or for an uploaded file whose name has
+            the form of a recording name, the start time of that name. The
+            earliest time when more than one cluster node has the file. Absent
+            when `size` is
           example: "2026-09-29T15:31:27Z"
           type: string
         host:
@@ -18026,7 +18042,9 @@ components:
                 description: path relative to the experiment's files directory
               date:
                 title: Date
-                description: RFC 3339 time the file last changed
+                description: >-
+                  RFC 3339 time the file last changed; the `modified` of a
+                  Recording says what it is for a recording file
                 example: "2026-01-01T10:00:00Z"
                 type: string
               size:

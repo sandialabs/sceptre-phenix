@@ -1271,22 +1271,25 @@ func TestExperimentRecordings(t *testing.T) {
 			recordingDir + "db-20260928-100000.kb", recordingDir + "demo.kb",
 			testExp + "/files/out.pcap", testExp + "/files/other.kb", recordingDir + "typed",
 		}
-		stopped = func(name, vmName, typ, start string) vm.Recording {
+		stopped = func(name, vmName, typ, start string, duration *int64) vm.Recording {
 			return vm.Recording{
 				Path: "recordings/" + name, Name: name, VM: vmName, Type: typ, State: "stopped", Started: start,
-				Size: size, Modified: modified,
+				DurationSeconds: duration, Size: size, Modified: modified,
 			}
 		}
-		demo   = stopped("demo.kb", "", "keyboard", "")
-		dbOld  = stopped("db-20260928-100000.kb", "db", "keyboard", "2026-09-28T10:00:00Z")
-		ended  = stopped("db-20260929-153012_2.fb", "db", "screen", "2026-09-29T15:30:12Z")
-		screen = stopped("web-20260929-153012.fb", "web", "screen", "2026-09-29T15:30:12Z")
-		keys   = stopped("web-20260929-153012.kb", "web", "keyboard", "2026-09-29T15:30:12Z")
-		full   = stopped("web-20260929-160000.fb", "web", "screen", "2026-09-29T16:00:00Z")
+		demo   = stopped("demo.kb", "", "keyboard", "", nil)
+		dbOld  = stopped("db-20260928-100000.kb", "db", "keyboard", "2026-09-28T10:00:00Z", seconds(106272))
+		ended  = stopped("db-20260929-153012_2.fb", "db", "screen", "2026-09-29T15:30:12Z", seconds(60))
+		screen = stopped("web-20260929-153012.fb", "web", "screen", "2026-09-29T15:30:12Z", seconds(60))
+		keys   = stopped("web-20260929-153012.kb", "web", "keyboard", "2026-09-29T15:30:12Z", seconds(60))
+		full   = stopped("web-20260929-160000.fb", "web", "screen", "2026-09-29T16:00:00Z", nil)
 	)
 
 	running := func(r vm.Recording, state, host string, elapsed *int64) vm.Recording {
 		r.State, r.Host, r.ElapsedSeconds = state, host, elapsed
+		if elapsed != nil {
+			r.DurationSeconds = nil
+		}
 
 		return r
 	}
@@ -1404,6 +1407,75 @@ func TestExperimentRecordings(t *testing.T) {
 			t.Error("ExperimentRecordings(missing) error = nil, want one")
 		}
 	})
+}
+
+// The duration of a recording is the whole seconds from the start in its name to the last change of its file. A recording
+// that runs, and one with no two times that are a second apart, has none.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestExperimentRecordingsDuration(t *testing.T) {
+	const name = recordingBase + ".fb" // started at 15:30:12 UTC
+
+	for caseName, tt := range map[string]struct {
+		file     string
+		time     string // minimega's time of the recording, "" when it does not list it
+		modified string
+		state    string
+		want     *int64
+	}{
+		"stopped":                  {name, "", "2026-09-29T15:31:27Z", "stopped", seconds(75)},
+		"ended":                    {name, "ENDED", "2026-09-29T15:31:27Z", "stopped", seconds(75)},
+		"full":                     {name, "FULL", "2026-09-29T15:31:27Z", "full", seconds(75)},
+		"paused":                   {name, "PAUSED", "2026-09-29T15:31:27Z", "paused", seconds(75)},
+		"running":                  {name, "1m20s", "2026-09-29T15:31:27Z", "recording", nil},
+		"a time zone west of UTC":  {name, "", "2026-09-29T09:31:27-06:00", "stopped", seconds(75)},
+		"a time zone east of UTC":  {name, "", "2026-09-30T01:01:27+09:30", "stopped", seconds(75)},
+		"one second":               {name, "", "2026-09-29T15:30:13Z", "stopped", seconds(1)},
+		"a part of a second more":  {name, "", "2026-09-29T15:30:13.9Z", "stopped", seconds(1)},
+		"less than one second":     {name, "", "2026-09-29T15:30:12.9Z", "stopped", nil},
+		"the time in the name":     {name, "", "2026-09-29T15:30:12Z", "stopped", nil},
+		"older than the name":      {name, "", "2026-09-29T15:29:12Z", "stopped", nil},
+		"no modification time":     {name, "", "", "stopped", nil},
+		"a bad modification time":  {name, "", "yesterday", "stopped", nil},
+		"a name with no time":      {"demo.fb", "", "2026-09-29T15:31:27Z", "stopped", nil},
+		"a name with a bad time":   {"web-20261329-153012.fb", "", "2026-12-29T15:31:27Z", "stopped", nil},
+		"a year before file times": {"web-00010102-030405.fb", "", "2026-09-29T15:31:27Z", "stopped", nil},
+		"the second before 1970":   {"web-19691231-235959.fb", "", "1970-01-01T00:01:14Z", "stopped", nil},
+		"the first file time":      {"web-19700101-000000.fb", "", "1970-01-01T00:01:15Z", "stopped", seconds(75)},
+	} {
+		t.Run(caseName, func(t *testing.T) {
+			useExperiment(t, startTime, vmNode("web"))
+
+			fake := vncFake()
+			if tt.time != "" {
+				fake.SetRows(vncRow("record fb", tt.time, tt.file))
+			}
+
+			useVNCHandler(t, func(cmd mmtest.Command) []*minicli.Response {
+				if !strings.HasPrefix(cmd.Base, "file list ") {
+					return fake.Handle(cmd)
+				}
+
+				return []*minicli.Response{mmtest.Tabular(
+					"head", []string{"dir", "name", "size", "modified"}, []string{"", recordingDir + tt.file, "2048", tt.modified},
+				)}
+			})
+
+			list, _, err := vm.ExperimentRecordings(t.Context(), testExp)
+			if err != nil || len(list.Recordings) != 1 {
+				t.Fatalf("ExperimentRecordings() = %+v, %v, want one recording", list.Recordings, err)
+			}
+
+			got := list.Recordings[0]
+			if got.State != tt.state || got.Modified != tt.modified {
+				t.Errorf("the recording is %q and modified at %q, want %q and %q", got.State, got.Modified, tt.state, tt.modified)
+			}
+
+			if diff := cmp.Diff(tt.want, got.DurationSeconds); diff != "" {
+				t.Errorf("DurationSeconds mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
 }
 
 // The lists of a VM hold only what minimega lists for it, without the size, and nothing for a stopped experiment.

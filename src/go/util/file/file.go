@@ -219,11 +219,30 @@ func recordingCategory(p string) string {
 	return ""
 }
 
+// mergeRow reports whether matches has the file at p from the row of another node, which it keeps. A VNC recording then
+// gets modified, the time of the new row, when that is earlier: a copy that minimega makes on another node has the time
+// of the copy.
+func mergeRow(matches map[string]File, p, modified string) bool {
+	kept, ok := matches[p]
+	if !ok {
+		return false
+	}
+
+	at, err := time.Parse(time.RFC3339, modified)
+	if err == nil && recordingCategory(p) != "" && at.Before(kept.dateTime) {
+		kept.Date, kept.dateTime = modified, at
+		matches[p] = kept
+	}
+
+	return true
+}
+
 // listExperimentFiles asks minimega for every file in the experiment's files
-// directory, on the mesh nodes and the headnode, and categorizes them. A
-// directory that does not exist lists as empty (minimega's `file list` globs
-// the path); a node that fails to answer is an error, as is ctx ending while
-// the commands wait for the shared minimega connection.
+// directory, on the mesh nodes and the headnode, and categorizes them. It
+// keeps the first row of a file that several nodes list (see mergeRow for its
+// time). A directory that does not exist lists as empty (minimega's `file
+// list` globs the path); a node that fails to answer is an error, as is ctx
+// ending while the commands wait for the shared minimega connection.
 func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 	var (
 		// Using a map here to weed out duplicates. The key is the relative path to
@@ -261,7 +280,7 @@ func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 			file := File{Name: name, Path: strings.TrimPrefix(row["name"], root)} //nolint:exhaustruct // partial initialization
 			file.Categories = []string{}
 
-			if _, ok := matches[file.Path]; ok {
+			if mergeRow(matches, file.Path, row["modified"]) {
 				continue
 			}
 

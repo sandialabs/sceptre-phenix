@@ -233,7 +233,7 @@ func TestVMCmdRecordList(t *testing.T) { //nolint:paralleltest // replaces the p
 	}
 	dbKeys := vm.Recording{
 		Path: "recordings/db-20260929-153012.kb", Name: "db-20260929-153012.kb", VM: "db", Type: "keyboard", State: "stopped",
-		Started: "2026-09-29T15:30:12Z", Size: n(2048), Modified: modified,
+		Started: "2026-09-29T15:30:12Z", DurationSeconds: n(60), Size: n(2048), Modified: modified,
 	}
 	demo := vm.Recording{
 		Path: "recordings/demo.kb", Name: "demo.kb", Type: "keyboard", State: "stopped", Size: n(2048), Modified: modified,
@@ -274,7 +274,8 @@ func TestVMCmdRecordList(t *testing.T) { //nolint:paralleltest // replaces the p
 			want: vm.RecordingList{
 				Recordings: []vm.Recording{{
 					Path: "recordings/web-20260928-100000.kb", Name: "web-20260928-100000.kb", VM: "web", Type: "keyboard",
-					State: "stopped", Started: "2026-09-28T10:00:00Z", Size: n(2048), Modified: modified,
+					State: "stopped", Started: "2026-09-28T10:00:00Z", DurationSeconds: n(106272), Size: n(2048),
+					Modified: modified,
 				}},
 				Playbacks: []vm.Playback{},
 			},

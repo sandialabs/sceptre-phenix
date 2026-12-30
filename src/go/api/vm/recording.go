@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path"
 	"regexp"
 	"slices"
@@ -57,10 +58,14 @@ type Recording struct {
 	// State is recording, paused, full or stopped.
 	State string `json:"state"`
 	// Started is the RFC 3339 UTC time in the file name, "" for another name.
-	Started        string `json:"started"`
+	Started string `json:"started"`
+	// ElapsedSeconds is minimega's time of a recording that runs, else nil.
 	ElapsedSeconds *int64 `json:"elapsedSeconds,omitempty"`
-	Size           *int64 `json:"size,omitempty"`
-	Modified       string `json:"modified,omitempty"`
+	// DurationSeconds is an estimate, the time from Started to Modified with the pauses, nil while the recording runs.
+	DurationSeconds *int64 `json:"durationSeconds,omitempty"`
+	Size            *int64 `json:"size,omitempty"`
+	// Modified is when the file last changed, the time in the name for an upload with such a name (see UploadRecordings).
+	Modified string `json:"modified,omitempty"`
 	// Host is the host of the VM while minimega lists the recording, else "".
 	Host string `json:"host"`
 }
@@ -552,8 +557,9 @@ func changeRecordings(
 }
 
 // Recordings returns the recordings and the replay that minimega lists for the VM vmName of the experiment expName,
-// without the sizes and the modification times of the files. A stopped experiment has none, and minimega is not asked,
-// as ExperimentCaptures says. Once ctx is done, the minimega command gives up (see mm.Context).
+// without what only the files give: the sizes, the modification times and the durations. A stopped experiment has none,
+// and minimega is not asked, as ExperimentCaptures says. Once ctx is done, the minimega command gives up (see
+// mm.Context).
 func Recordings(ctx context.Context, expName, vmName string) (RecordingList, error) {
 	if !experiment.Running(expName) {
 		return recordingList(expName, mm.VNCRecordings{Recordings: nil, Playbacks: nil}, nil), nil
@@ -674,7 +680,7 @@ func newRecording(saved, name string) Recording {
 
 	r := Recording{
 		Path: saved, Name: name, VM: vm, Type: typ, State: recordingStopped, Started: "",
-		ElapsedSeconds: nil, Size: nil, Modified: "", Host: "",
+		ElapsedSeconds: nil, DurationSeconds: nil, Size: nil, Modified: "", Host: "",
 	}
 
 	if ok {
@@ -684,9 +690,41 @@ func newRecording(saved, name string) Recording {
 	return r
 }
 
-// addFile sets what the listing of the experiment's files gives for the file f of r.
+// addFile sets what the listing of the experiment's files gives for the file f of r, whose state is set.
 func (r *Recording) addFile(f file.File) {
 	r.Size, r.Modified = &f.Size, f.Date
+	r.DurationSeconds = r.duration()
+}
+
+// duration is the whole seconds from the start of r to the last change of its file, nil when minimega still records, when
+// one of the two times is missing or bad, for a start that no file time can hold, and for less than one second.
+func (r *Recording) duration() *int64 {
+	if r.State == mm.RecordingRuns {
+		return nil
+	}
+
+	started, err := time.Parse(time.RFC3339, r.Started)
+	if err != nil || !fileTimeHolds(started) {
+		return nil
+	}
+
+	modified, err := time.Parse(time.RFC3339, r.Modified)
+	if err != nil {
+		return nil
+	}
+
+	d := modified.Sub(started)
+	if d < time.Second {
+		return nil
+	}
+
+	return wholeSeconds(&d)
+}
+
+// fileTimeHolds reports whether the modification time of a file can hold t on each file system: from 1970, to the end
+// of the nanoseconds of 64 bits in 2262. Some file systems change an earlier time and report no error.
+func fileTimeHolds(t time.Time) bool {
+	return t.Unix() >= 0 && !t.After(time.Unix(0, math.MaxInt64))
 }
 
 // wholeSeconds is d cut to whole seconds, nil for no duration.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,65 @@ func TestListExperimentFilesCategorizes(t *testing.T) {
 	wantCommands := []string{"mesh send all file list exp/files/ recursive", "file list exp/files/ recursive"}
 	if diff := cmp.Diff(wantCommands, fileCommands(received())); diff != "" {
 		t.Errorf("listExperimentFiles(exp) commands mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A recording that two nodes list keeps its first row with the earlier of the
+// two modification times, as minimega gives a copy on another node the time of
+// the copy. Another file keeps the time of its first row.
+//
+//nolint:paralleltest // replaces the listing cache and minimega
+func TestListExperimentFilesKeepsRecordingTime(t *testing.T) {
+	const (
+		recorded = "2026-01-02T05:04:05+02:00" // before copied, but not as text
+		copied   = "2026-01-02T04:00:00Z"
+	)
+
+	for name, tc := range map[string]struct {
+		path, mesh, head string // the file, and its time on compute1 and on the headnode
+		want             string
+	}{
+		"a keyboard recording, copy listed last":  {"recordings/web-1.kb", recorded, copied, recorded},
+		"a keyboard recording, copy listed first": {"recordings/web-1.kb", copied, recorded, recorded},
+		"a screen recording, copy listed last":    {"recordings/web-1.fb", recorded, copied, recorded},
+		"a screen recording, copy listed first":   {"recordings/web-1.fb", copied, recorded, recorded},
+		"a recording with a bad second time":      {"recordings/web-1.kb", copied, "yesterday", copied},
+		"another file, copy listed last":          {"vm_eth0.pcap", recorded, copied, recorded},
+		"another file, copy listed first":         {"vm_eth0.pcap", copied, recorded, copied},
+		"a .kb file that is not a recording":      {"notes.kb", copied, recorded, copied},
+	} {
+		t.Run(name, func(t *testing.T) {
+			installListing(t, nil)
+			experimentListings.invalidateAll()
+
+			mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
+				switch {
+				case strings.HasPrefix(cmd.Base, "mesh send all file list"):
+					return []*minicli.Response{
+						mmtest.Tabular("compute1", listingHeader, []string{"", "exp/files/" + tc.path, "10", tc.mesh}),
+					}
+				case strings.HasPrefix(cmd.Base, "file list"):
+					return []*minicli.Response{
+						mmtest.Tabular("head", listingHeader, []string{"", "exp/files/" + tc.path, "20", tc.head}),
+					}
+				}
+
+				return nil
+			})
+
+			got, err := listExperimentFiles(t.Context(), "exp")
+			if err != nil {
+				t.Fatalf("listExperimentFiles(exp) error = %v", err)
+			}
+
+			at, _ := time.Parse(time.RFC3339, tc.want)
+			want := Files{{Name: filepath.Base(tc.path), Path: tc.path, Date: tc.want, Size: 10, dateTime: at}}
+
+			opts := cmp.Options{cmp.AllowUnexported(File{}), cmpopts.IgnoreFields(File{}, "Categories", "PlainText")}
+			if diff := cmp.Diff(want, got, opts); diff != "" {
+				t.Errorf("listExperimentFiles(exp) mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 

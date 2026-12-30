@@ -55,9 +55,10 @@ type UploadedRecording struct {
 }
 
 // UploadRecordings saves each file that next gives, until next returns [io.EOF], in the recordings folder of the
-// experiment, which can be stopped. When one fails, it removes the files that it saved before, and returns no file. Its
-// error wraps file.ErrExists for a file that any node has, and file.ErrTooLarge for one over the limit of opts. It does
-// not check what a keyboard recording holds.
+// experiment, which can be stopped. A file whose name has the form of a recording name (see ParseRecordingName) gets the
+// start time of that name as its modification time, if a file time can hold it. When one fails, it removes the files that it saved before, and
+// returns no file. Its error wraps file.ErrExists for a file that any node has, and file.ErrTooLarge for one over the
+// limit of opts. It does not check what a keyboard recording holds.
 func UploadRecordings(
 	expName string, opts RecordingOptions, next func() (RecordingFile, error),
 ) ([]UploadedRecording, error) {
@@ -93,7 +94,8 @@ func UploadRecordings(
 	return saved, nil
 }
 
-// uploadRecording saves upload in the recordings folder of the experiment expName.
+// uploadRecording saves upload in the recordings folder of the experiment expName. A file that it saved but whose time
+// it cannot set does not stay.
 func uploadRecording(expName string, opts RecordingOptions, upload RecordingFile) (UploadedRecording, error) {
 	if err := validateRecordingName(upload.Name); err != nil {
 		return UploadedRecording{}, err
@@ -129,7 +131,16 @@ func uploadRecording(expName string, opts RecordingOptions, upload RecordingFile
 		return UploadedRecording{}, err
 	}
 
-	return UploadedRecording{Path: saved, Size: size}, nil
+	uploaded := UploadedRecording{Path: saved, Size: size}
+
+	// the time of the upload would give the recording a wrong duration
+	if _, started, _, ok := ParseRecordingName(upload.Name); ok && fileTimeHolds(started) {
+		if err := experiment.SetNewFileTime(expName, saved, started); err != nil {
+			return UploadedRecording{}, undoUpload(expName, []UploadedRecording{uploaded}, err)
+		}
+	}
+
+	return uploaded, nil
 }
 
 // validateRecordingName returns an error wrapping ErrInvalidRecordingName unless name is a name that an uploaded

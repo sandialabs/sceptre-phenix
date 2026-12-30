@@ -11,6 +11,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"phenix/util"
 	"phenix/util/common"
@@ -812,6 +813,25 @@ func CopyNewFile(name, filePath string, src io.Reader, limit int64) (int64, erro
 	}
 
 	return size, nil
+}
+
+// SetNewFileTime sets the modification time of the headnode's file at filePath, which CopyNewFile made, to modified.
+func SetNewFileTime(name, filePath string, modified time.Time) error {
+	defer file.InvalidateExperimentFiles(name)
+
+	clean, err := cleanFilePath(filePath)
+	if err != nil {
+		return err
+	}
+
+	local := localFilePath(name, clean)
+
+	// the zero time keeps the access time
+	if err := os.Chtimes(local, time.Time{}, modified); err != nil {
+		return fmt.Errorf("setting the modification time of %s: %w", clean, withoutLocalPath(err, local))
+	}
+
+	return nil
 }
 
 // RemoveNewFile removes the headnode's file at filePath, which CopyNewFile made.
