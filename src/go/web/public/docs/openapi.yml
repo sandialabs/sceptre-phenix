@@ -7899,8 +7899,12 @@ paths:
         - Virtual Machines
       summary: List a VM's port forwards
       description: >-
-        Every user's forwards to the VM, after dropping those whose tunnel
-        has closed. Needs the `vms/forwards` `list` permission.
+        Every user's forwards to the VM, with the status of each. phenix keeps
+        each forward until its owner closes it or the experiment stops, and
+        opens again a tunnel that closed, such as after a VM restart, on the
+        same cluster port, or on a free one when another program uses that
+        port. A restart of `phenix ui` loses the forwards that users created.
+        Needs the `vms/forwards` `list` permission.
         Also served on the unix socket.
       operationId: getExperimentsNameVmsNameForwards
       parameters:
@@ -7938,7 +7942,8 @@ paths:
         `phenix-tunneler` serves it on the caller's own computer. `dst=VNC`
         forwards the VM's VNC console instead. A user has at most one forward
         to each host and port of a VM. Publishes an `experiment/vm/forward`
-        `create` message on the `/ws` websocket. Needs the `vms/forwards`
+        `create` message on the `/ws` websocket, and an `update` message, with
+        the forward, each time its status changes. Needs the `vms/forwards`
         `create` permission.
         Also served on the unix socket.
       operationId: postExperimentsNameVmsNameForwards
@@ -7995,8 +8000,9 @@ paths:
       summary: Close a port forward to a VM
       description: >-
         Closes the caller's own forward to the host and port, and publishes an
-        `experiment/vm/forward` `delete` message on the `/ws` websocket.
-        Needs the `vms/forwards` `delete` permission.
+        `experiment/vm/forward` `delete` message on the `/ws` websocket. A
+        forward that is not active is removed also when minimega no longer
+        has the VM. Needs the `vms/forwards` `delete` permission.
         Also served on the unix socket.
       operationId: deleteExperimentsNameVmsNameForwards
       parameters:
@@ -15583,6 +15589,11 @@ paths:
         `errorStopping` has `operation`, `phase`, `step` and `error`. The
         `apps/<app>` messages of an app run name its lifecycle stage in
         `stage`.
+
+        An `experiment/vm/forward` message reports a port forward of the VM
+        `<exp>/<vm>`. A `create` or an `update` carries the `PortForward`, and
+        an `update` comes each time its status changes. A `delete` carries the
+        forward's `key`. Each needs the `vms/forwards` `list` permission.
 
         A client sends JSON `WebSocketRequest`s, of at most 2 KiB:
 
@@ -25275,8 +25286,38 @@ components:
         owner:
           title: Owner
           type: string
-          description: the user who created the forward
+          description: >-
+            the user who created the forward, or `bot` for a forward of the
+            `phenix/startup-autotunnel` annotation
           example: alice@example.com
+        status:
+          title: Status
+          type: string
+          description: >-
+            `active` when the forward's tunnel is open. `waiting` while phenix
+            waits for the VM to run, or for its miniccc client, before it opens
+            the tunnel. `retrying` after phenix failed to open the tunnel: it
+            tries again with a delay that doubles from 5 seconds up to 2
+            minutes, until the experiment stops
+          enum:
+            - active
+            - waiting
+            - retrying
+          example: active
+        auto:
+          title: Auto
+          type: boolean
+          description: >-
+            true for a forward of the VM's `phenix/startup-autotunnel`
+            annotation
+          example: false
+        error:
+          title: Error
+          type: string
+          description: >-
+            why the last try to open the tunnel failed, only while the status
+            is `retrying`
+          example: "creating tunnel: vm not running"
     File:
       title: File
       type: object

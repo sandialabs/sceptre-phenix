@@ -109,8 +109,8 @@ VM from the phēnix UI:
    it is not.
 3. Fill out the `Create New Port Forward` dialog:
     * `Source Port` -- the port to listen on locally.
-    * `Destination Host` -- the host, reachable from the phēnix server,
-      to forward traffic to (typically the VM's own IP address).
+    * `Destination Host` -- the host, reachable from the VM, to forward
+      traffic to (typically the VM's own IP address).
     * `Destination Port` -- the port on the destination host to forward
       traffic to (e.g., `3389` for RDP).
 4. Click `Create`.
@@ -128,6 +128,39 @@ traffic will be forwarded through the phēnix UI server to the VM.
 Existing port forwards for a VM are listed in the `Port forwards` section
 of the same VM details, each with the user that created it, and can be
 removed by clicking the trash icon next to a forward.
+
+### Port Forward Status
+
+`phenix ui` keeps each port forward until its owner removes it or the
+experiment stops. When the tunnel of a port forward closes, phēnix opens it
+again on the same port of the cluster host, or on a free port when another
+program uses that port. Your tunneler keeps working.
+A tunnel closes, for example, after a VM restart, reset, redeploy, kill and
+start, or snapshot restore, and when the miniccc agent of the VM reconnects.
+phēnix checks the port forwards every 10 seconds, and at once after a VM
+action in the phēnix UI.
+
+The `Port forwards` panel of the VM console and the VM details show the
+status of each port forward:
+
+* `Active`: the tunnel is open.
+* `Waiting`: phēnix waits for the VM to run, or for its miniccc agent, before
+  it opens the tunnel. A paused VM keeps its tunnel.
+* `Retrying`: phēnix could not open the tunnel. The panel shows the error.
+  phēnix tries again after 5 seconds, and doubles the delay after each
+  failure, up to 2 minutes, until the experiment stops.
+
+phēnix logs a warning at the first failure of a port forward, an error after
+five failures in a row, and an info message when the tunnel is open again.
+A running VM whose miniccc agent does not connect within 5 minutes also
+counts as a failure.
+
+When `phenix ui` restarts, it reads the `phenix/startup-autotunnel`
+annotations of each running experiment again. It takes over the tunnels of
+these port forwards that are still open, and opens the others. phēnix does
+not know the port forwards that users created before the restart. Their
+tunnels stay open in minimega until the experiment stops. Create these port
+forwards again.
 
 You can also manage port forwards from the phēnix server with
 `phenix vm forward add`, `list` and `remove` (this needs a running

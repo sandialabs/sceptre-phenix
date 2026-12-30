@@ -1,11 +1,18 @@
 <!-- The Port forwards panel of the console top bar: the port forwards of
-     the VM (GET forwards), each with Remove (DELETE forwards), Add port
-     forward, which asks the page for the add dialog, and a link to the
-     Tunneler page. It reads the list when it opens and when `refresh`
-     changes. An action that the role or the VM state rules out is greyed
-     out with the reason in its tooltip. -->
+     the VM (GET forwards), each with its status and Remove (DELETE
+     forwards), Add port forward, which asks the page for the add dialog,
+     and a link to the Tunneler page. It reads the list when it opens, when
+     `refresh` changes, and, while open, when the server reports a change to
+     a forward of the VM. An action that the role or the VM state rules out
+     is greyed out with the reason in its tooltip. -->
 <script setup>
-  import { computed, getCurrentInstance, ref, watch } from 'vue';
+  import {
+    computed,
+    getCurrentInstance,
+    onBeforeUnmount,
+    ref,
+    watch,
+  } from 'vue';
 
   import { deleteVmForward, listVmForwards } from '@/api/vms.js';
   import {
@@ -15,7 +22,13 @@
   import { usePhenixStore } from '@/store.js';
   import { useErrorNotification } from '@/utils/errorNotif';
   import { escapeHTML } from '@/utils/escapeHTML.js';
+  import { forwardStatus } from '@/utils/forwardStatus.js';
   import { roleAllowed } from '@/utils/rbac.js';
+  import {
+    addWsHandler,
+    onWsReconnect,
+    removeWsHandler,
+  } from '@/utils/websocket';
 
   const props = defineProps({
     experiment: { type: String, required: true },
@@ -101,6 +114,28 @@
     { immediate: true },
   );
 
+  // a forward of the VM was added, changed its status, or was removed
+  function handleWsMessage(msg) {
+    const resource = msg?.resource;
+    if (
+      props.open &&
+      resource?.type === 'experiment/vm/forward' &&
+      resource.name === `${props.experiment}/${props.vm}`
+    ) {
+      load();
+    }
+  }
+
+  addWsHandler(handleWsMessage);
+  // the events of the time without a connection were missed
+  const offWsReconnect = onWsReconnect(() => props.open && load(), {
+    spread: true,
+  });
+  onBeforeUnmount(() => {
+    removeWsHandler(handleWsMessage);
+    offWsReconnect();
+  });
+
   async function remove(forward) {
     const key = keyOf(forward);
     if (removeReason(forward) || removing.value.includes(key)) return;
@@ -142,6 +177,7 @@
             <th scope="col">Host port</th>
             <th scope="col">Destination</th>
             <th scope="col">Owner</th>
+            <th scope="col">Status</th>
             <th scope="col"><span class="is-sr-only">Remove</span></th>
           </tr>
         </thead>
@@ -154,7 +190,27 @@
             <td class="vnc-forward-destination">
               {{ forward.dstHost }}:{{ forward.dstPort }}
             </td>
-            <td class="vnc-forward-owner">{{ forward.owner }}</td>
+            <td class="vnc-forward-owner">
+              {{
+                forward.auto ? `${forward.owner} (annotation)` : forward.owner
+              }}
+            </td>
+            <td class="vnc-forward-status">
+              <b-tooltip
+                :label="forwardStatus(forward).hint"
+                type="is-dark"
+                position="is-left"
+                multilined
+                append-to-body>
+                <span class="vnc-forward-state">
+                  <b-icon :icon="forwardStatus(forward).icon" size="is-small" />
+                  {{ forwardStatus(forward).label }}
+                </span>
+              </b-tooltip>
+              <span v-if="forward.error" class="vnc-forward-error">
+                {{ forward.error }}
+              </span>
+            </td>
             <td class="vnc-forward-action">
               <b-tooltip
                 :label="removeReason(forward) || 'Remove this port forward'"
@@ -255,6 +311,19 @@
 
   .vnc-forward-owner {
     max-width: 14rem;
+    overflow-wrap: anywhere;
+  }
+
+  .vnc-forward-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    white-space: nowrap;
+  }
+
+  .vnc-forward-error {
+    display: block;
+    max-width: 16rem;
     overflow-wrap: anywhere;
   }
 

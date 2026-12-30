@@ -8,14 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
-	"runtime"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -25,8 +20,6 @@ import (
 	"phenix/types"
 	v1 "phenix/types/version/v1"
 	v2 "phenix/types/version/v2"
-	"phenix/util/mm"
-	"phenix/util/polltest"
 	"phenix/util/pubsub"
 )
 
@@ -866,60 +859,31 @@ func TestStartupPreStartWindowsDomainControllerIncomplete(t *testing.T) {
 	}
 }
 
-// startupTunnelMM holds each C2 client check until release closes, so a tunnel
-// goroutine of PostStart cannot end before the test lets it; other mm.MM methods panic.
-type startupTunnelMM struct {
-	mm.MM
-
-	release chan struct{}
-	checks  atomic.Int32
-}
-
-func (m *startupTunnelMM) IsC2ClientActive(...mm.C2Option) error {
-	m.checks.Add(1)
-	<-m.release
-
-	return nil
-}
-
-// startupTunnelGoroutines counts the live goroutines that PostStart of the
-// startup app started.
-func startupTunnelGoroutines() int {
-	buf := make([]byte, 1<<16)
-
-	for {
-		n := runtime.Stack(buf, true)
-		if n < len(buf) {
-			buf = buf[:n]
-
-			break
-		}
-
-		buf = make([]byte, 2*len(buf))
-	}
-
-	created := regexp.MustCompile(`(?m)^created by phenix/app\.\(?\*?Startup\)?\.PostStart\b`)
-
-	return len(created.FindAll(buf, -1))
-}
-
-// PostStart starts a goroutine for each autotunnel of a node, which asks
-// minimega for the node's C2 client and publishes the tunnel; a dry run
-// starts none.
-func TestStartupPostStartAutotunnel(t *testing.T) { //nolint:paralleltest // replaces mm.DefaultMM
+// PostStart publishes the forwards of the autotunnel annotation on the
+// create-tunnel topic; a dry run publishes none.
+func TestStartupPostStartAutotunnel(t *testing.T) { //nolint:paralleltest // subscribes to a shared topic
 	for _, dryRun := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dry run %t", dryRun), func(t *testing.T) {
-			fake := &startupTunnelMM{release: make(chan struct{})}
-			original := mm.DefaultMM
-			mm.DefaultMM = fake //nolint:reassign // install test double
-
-			t.Cleanup(func() { mm.DefaultMM = original }) //nolint:reassign // restore test double
-
-			release := sync.OnceFunc(func() { close(fake.release) })
-			t.Cleanup(release)
-
 			tunnels := pubsub.Subscribe("create-tunnel")
 			t.Cleanup(func() { pubsub.Unsubscribe("create-tunnel", tunnels) })
+
+			var got []any
+
+			stop := make(chan struct{})
+			done := make(chan struct{})
+
+			go func() {
+				defer close(done)
+
+				for {
+					select {
+					case msg := <-tunnels:
+						got = append(got, msg)
+					case <-stop:
+						return
+					}
+				}
+			}()
 
 			node := &v1.Node{
 				GeneralF:     &v1.General{HostnameF: "vm"},
@@ -937,41 +901,20 @@ func TestStartupPostStartAutotunnel(t *testing.T) { //nolint:paralleltest // rep
 				t.Fatalf("PostStart() error = %v", err)
 			}
 
-			// a started goroutine waits in the fake until release, so the count is final
-			want := 1
-			if dryRun {
-				want = 0
+			// Publish returns once the subscriber has read the message, so got is final
+			close(stop)
+			<-done
+
+			var want []any
+			if !dryRun {
+				want = []any{CreateTunnel{
+					Experiment: "exp", VM: "vm", Sport: "8080", Dhost: "127.0.0.1", Dport: "8080", User: "bot", Auto: true,
+				}}
 			}
 
-			got := startupTunnelGoroutines()
-			if got != want {
-				t.Errorf("PostStart() started %d tunnel goroutines, want %d", got, want)
+			if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("PostStart() create-tunnel messages mismatch (-want +got):\n%s", diff)
 			}
-
-			if got == 0 {
-				if n := fake.checks.Load(); n != 0 {
-					t.Errorf("PostStart() checked %d C2 clients, want 0", n)
-				}
-
-				return
-			}
-
-			polltest.Until(t, "the tunnel goroutine checks the C2 client", func() bool { return fake.checks.Load() > 0 })
-			release()
-
-			select {
-			case msg := <-tunnels:
-				wantMsg := CreateTunnel{
-					Experiment: "exp", VM: "vm", Sport: "8080", Dhost: "127.0.0.1", Dport: "8080", User: "bot",
-				}
-				if diff := cmp.Diff(wantMsg, msg); diff != "" {
-					t.Errorf("create-tunnel message mismatch (-want +got):\n%s", diff)
-				}
-			case <-time.After(5 * time.Second):
-				t.Fatal("timed out waiting for the create-tunnel message")
-			}
-
-			polltest.Until(t, "the tunnel goroutine ends", func() bool { return startupTunnelGoroutines() == 0 })
 		})
 	}
 }

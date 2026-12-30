@@ -36,6 +36,7 @@ type MM interface { //nolint:interfacebloat // legacy interface
 
 	CreateTunnel(...Option) error
 	GetTunnels(...Option) []map[string]string
+	ListTunnels(...Option) ([]map[string]string, error)
 	CloseTunnel(...Option) error
 
 	StartVMCapture(...Option) error

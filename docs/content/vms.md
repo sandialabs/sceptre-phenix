@@ -1048,8 +1048,10 @@ shows each VM's host and IP address, and lets you edit the following:
     version of phēnix have no saved values, so they do not show `Reset
     settings`. The card also lists the port forwards that the
     `phenix/startup-autotunnel` annotation opens when the experiment starts.
-    To change them, edit the annotation. The `Select visible columns` button
-    shows or hides the columns of the table.
+    To change them, edit the annotation. For a running experiment, the card
+    lists the port forwards of the VM with their
+    [status](tunneler.md#port-forward-status). The `Select visible columns`
+    button shows or hides the columns of the table.
 
 1. From a running experiment, click on the VM name and then `Redeploy` in
 `More actions` on its details card. You are able to edit the following:

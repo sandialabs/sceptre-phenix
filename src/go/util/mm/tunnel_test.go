@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
 	"phenix/util/mm/mmtest"
@@ -85,6 +86,50 @@ func TestTunnelsOfHeadnodeVMIgnoreOtherNodes(t *testing.T) { //nolint:parallelte
 
 	if !closed {
 		t.Errorf("CloseTunnel(vm1, 50001 to 127.0.0.1:22) sent %v, want tunnel 3 closed in namespace exp", received())
+	}
+}
+
+// Listing a VM's tunnels gives the rows of the node that has the VM, and an error when that node fails, when no node
+// has the VM; the other nodes' "vm not found" is not an error.
+func TestListTunnelsReportsFailedReads(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	header := []string{"vm", "id", "src port", "dst", "dst port"}
+	otherNode := &minicli.Response{Host: "compute1", Error: "vm not found: vm1"}
+
+	tests := map[string]struct {
+		answer  []*minicli.Response
+		want    []map[string]string
+		wantErr bool
+	}{
+		"rows of the VM's node": {
+			answer: []*minicli.Response{mmtest.Tabular("head", header, []string{"vm1", "3", "50001", "127.0.0.1", "22"}), otherNode},
+			want: []map[string]string{
+				{"host": "head", "vm": "vm1", "id": "3", "src port": "50001", "dst": "127.0.0.1", "dst port": "22"},
+			},
+		},
+		"no tunnels":            {answer: []*minicli.Response{mmtest.Tabular("head", header), otherNode}, want: []map[string]string{}},
+		"miniccc not connected": {answer: []*minicli.Response{mmtest.Error("head", "no such client: 1234"), otherNode}, wantErr: true},
+		"no node has the VM":    {answer: []*minicli.Response{otherNode}, wantErr: true},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+				if strings.HasPrefix(strings.TrimSpace(cmd.Base), "cc tunnel list ") {
+					return tc.answer
+				}
+
+				return vm1OnHeadnode(cmd)
+			})
+
+			got, err := (Minimega{}).ListTunnels(NS("exp"), VMName("vm1"))
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("ListTunnels(vm1) error = %v, want an error: %t", err, tc.wantErr)
+			}
+
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("ListTunnels(vm1) mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 

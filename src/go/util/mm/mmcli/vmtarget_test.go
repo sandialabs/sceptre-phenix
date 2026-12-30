@@ -1,6 +1,7 @@
 package mmcli
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -135,6 +136,59 @@ func TestVMTargetErrorResponseProperties(t *testing.T) {
 			}
 		case err == nil || !strings.Contains(err.Error(), notFound):
 			t.Fatalf("VMTargetErrorResponse(%q) = %v, want one containing %q", batches, err, notFound)
+		}
+	})
+}
+
+// A tabular read of a VM-target command errs as VMTargetErrorResponse does, and also when no node answered at all, so
+// a failed read is never an empty listing; it keeps the rows of the nodes that answered.
+func TestVMTargetTabularProperties(t *testing.T) {
+	t.Parallel()
+
+	const notFound = vmNotFoundPrefix + "vm1"
+
+	answer := rapid.SampledFrom([]string{"", notFound, "no such client: 1234"})
+
+	rapid.Check(t, func(t *rapid.T) {
+		batches := rapid.SliceOfN(rapid.SliceOfN(answer, 0, 3), 0, 3).Draw(t, "batches")
+		answered := slices.Concat(batches...)
+
+		out := make(chan *miniclient.Response, len(batches))
+
+		for _, errs := range batches {
+			resps := make(minicli.Responses, 0, len(errs))
+			for _, err := range errs {
+				resp := &minicli.Response{Host: "node", Error: err, Header: []string{"id"}}
+				if err == "" {
+					resp.Tabular = [][]string{{"7"}}
+				}
+
+				resps = append(resps, resp)
+			}
+
+			out <- &miniclient.Response{Resp: resps}
+		}
+
+		close(out)
+
+		rows, err := VMTargetTabular(&Command{}, out)
+
+		if want := VMTargetErrorResponse(vmtargetBatches(batches)); len(answered) > 0 && (err == nil) != (want == nil) {
+			t.Fatalf("VMTargetTabular(%q) error = %v, want an error as VMTargetErrorResponse gives %v", batches, err, want)
+		}
+
+		if len(answered) == 0 && !errors.Is(err, ErrNoAnswer) {
+			t.Fatalf("VMTargetTabular(no answer) error = %v, want %v", err, ErrNoAnswer)
+		}
+
+		if successes := slices.Index(answered, ""); successes < 0 && len(rows) != 0 {
+			t.Fatalf("VMTargetTabular(%q) = %d rows, want none without a success", batches, len(rows))
+		}
+
+		for _, row := range rows {
+			if row["id"] != "7" || row["host"] != "node" {
+				t.Fatalf("VMTargetTabular(%q) row = %v, want id 7 from node", batches, row)
+			}
 		}
 	})
 }

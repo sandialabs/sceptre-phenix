@@ -705,6 +705,35 @@ describe('VmDetailsCard actions the role may not take', () => {
     expect(textOf(row)).not.toContain('alice');
   });
 
+  it.each([
+    [{ status: 'active' }, 'Active', 'The tunnel is open.'],
+    [
+      { status: 'waiting', auto: true },
+      'Waiting',
+      'phēnix opens the tunnel when the VM and its miniccc agent run.',
+    ],
+    [
+      { status: 'retrying', error: 'creating tunnel: vm busy' },
+      'Retrying (creating tunnel: vm busy)',
+      'phēnix could not open the tunnel and tries again. creating tunnel: vm busy',
+    ],
+    [{}, 'Active', 'The tunnel is open.'],
+  ])(
+    'names the status of a port forward in words (%#)',
+    async (fields, text, tooltip) => {
+      rbac.allowed = allowAll;
+      const forward = { srcPort: 8080, dstHost: '127.0.0.1', dstPort: 80 };
+      const wrapper = await card({
+        forwards: [{ ...forward, owner: 'alice', ...fields }],
+      });
+      const status = wrapper
+        .findAllComponents({ name: 'BTooltip' })
+        .find((t) => t.find('.vm-forward-status').exists());
+      expect(textOf(status.find('.vm-forward-status'))).toBe(text);
+      expect(textOf(status.vm.$refs.content)).toBe(tooltip);
+    },
+  );
+
   it('leaves out Mount disk when the server does not support it', async () => {
     expect(has(await card(), '.vm-action-mount')).toBe(false);
     expect(

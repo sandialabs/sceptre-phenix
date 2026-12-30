@@ -720,7 +720,8 @@
       addWsHandler(this.handleWs);
       document.addEventListener('visibilitychange', this.onVisibilityChange);
       // the server drops VM subscriptions and the screenshot size when the
-      // websocket reconnects, and capture events may have been missed
+      // websocket reconnects, and capture and port forward events may have
+      // been missed
       this.offWsReconnect = onWsReconnect(
         () => {
           if (this.vncWidth != DEFAULT_SCREENSHOT_WIDTH) {
@@ -729,6 +730,7 @@
           // a hidden tab lists its VMs, and so gets screenshots, once shown
           if (this.experiment.name && !document.hidden) this.updateTable();
           this.loadCaptures();
+          this.reloadForwards();
         },
         { spread: true },
       );
@@ -1336,6 +1338,8 @@
           this.handleVmList(msg);
         } else if (type === 'experiment/capture') {
           this.handleCaptureEvent(msg);
+        } else if (type === 'experiment/vm/forward') {
+          this.handleForwardEvent(msg);
         } else if (VM_EVENT_TYPES.includes(type)) {
           this.handleVmEvent(msg);
         }
@@ -2458,6 +2462,28 @@
           let resp = await vmsApi.listVmForwards(exp, vm);
 
           this.showForwards(resp.data.listeners);
+        } catch (err) {
+          useErrorNotification(err);
+        }
+      },
+
+      // a port forward of a VM was added, changed its status, or was removed
+      handleForwardEvent(msg) {
+        const name = eventVmName(msg, this.$route.params.id, this.experiment);
+        if (name !== null && name === this.expModal.vm?.name) {
+          this.reloadForwards();
+        }
+      },
+
+      // lists the port forwards of the open VM again
+      async reloadForwards() {
+        const { active, fullName, vm } = this.expModal;
+        if (!active || !roleAllowed('vms/forwards', 'list', fullName)) return;
+        try {
+          const forwards = await this.fetchVMForwards(vm);
+          if (this.expModal.active && this.expModal.fullName === fullName) {
+            this.showForwards(forwards.listeners);
+          }
         } catch (err) {
           useErrorNotification(err);
         }

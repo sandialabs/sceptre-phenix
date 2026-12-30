@@ -26,6 +26,7 @@ type Action string
 // AppFactory is a function that returns a new app struct.
 type AppFactory func() App
 
+// CreateTunnel asks phenix ui, on the "create-tunnel" topic, to keep a port forward to a VM while its experiment runs.
 type CreateTunnel struct {
 	Experiment string
 	VM         string
@@ -33,6 +34,8 @@ type CreateTunnel struct {
 	Dhost      string
 	Dport      string
 	User       string
+	// the forward is one of the VM's phenix/startup-autotunnel annotation
+	Auto bool
 }
 
 // TriggerStateCanceled is the state published when a triggered app run is canceled.

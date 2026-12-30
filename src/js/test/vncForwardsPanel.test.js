@@ -1,19 +1,20 @@
 // The Port forwards panel of the console top bar: the list of the VM's port
-// forwards, Remove, Add port forward, the Tunneler link, and the greyed-out
-// rule for what the role or the VM state rules out.
+// forwards with their status, Remove, Add port forward, the Tunneler link,
+// and the greyed-out rule for what the role or the VM state rules out.
 import { flushPromises } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { axios, modules, notify, rbac, resetMocks } = await vi.hoisted(
+const { axios, modules, notify, rbac, resetMocks, ws } = await vi.hoisted(
   () => import('./helpers/mocks.js'),
 );
 vi.mock('@/utils/axios.js', modules.axios);
+vi.mock('@/utils/websocket', modules.websocket);
 vi.mock('@/store.js', modules.store);
 vi.mock('@/utils/rbac.js', modules.rbac);
 vi.mock('@/utils/errorNotif', modules.errorNotif);
 
 import VncForwardsPanel from '@/vnc/VncForwardsPanel.vue';
-import { vm } from './helpers/fixtures.js';
+import { vm, wsMsg } from './helpers/fixtures.js';
 import {
   mountComponent,
   textOf,
@@ -24,11 +25,14 @@ import { allowAll, denyOnly } from './helpers/permissions.js';
 
 const URL = 'experiments/demo/vms/web/forwards';
 
-const forward = (srcPort, dstPort, owner = 'alice') => ({
+const forward = (srcPort, dstPort, owner = 'alice', fields = {}) => ({
   srcPort,
   dstHost: '127.0.0.1',
   dstPort,
   owner,
+  status: 'active',
+  auto: false,
+  ...fields,
 });
 
 let listeners;
@@ -86,20 +90,95 @@ describe('the list', () => {
     ]);
   });
 
-  it('shows the host port, destination, owner and Remove of each forward in their own columns', async () => {
+  it('shows the host port, destination, owner, status and Remove of each forward in their own columns', async () => {
     const wrapper = await mountPanel();
     await flushPromises();
     expect(
       wrapper.findAll('.vnc-forward-table th').map((th) => textOf(th)),
-    ).toEqual(['Host port', 'Destination', 'Owner', 'Remove']);
+    ).toEqual(['Host port', 'Destination', 'Owner', 'Status', 'Remove']);
     expect(cells(wrapper)).toEqual([
       ['40001', '127.0.0.1:22', 'alice'],
       ['40002', '127.0.0.1:80', 'bob'],
     ]);
     for (const row of wrapper.findAll('.vnc-forward')) {
-      expect(row.findAll('td')).toHaveLength(4);
+      expect(row.findAll('td')).toHaveLength(5);
       expect(row.find('td:last-child .vnc-forward-remove').exists()).toBe(true);
     }
+  });
+
+  it('names the status of each forward in words, with the error of one that phēnix retries', async () => {
+    listeners = [
+      forward(40001, 22),
+      forward(40002, 80, 'bot', { status: 'waiting', auto: true }),
+      forward(40003, 443, 'alice', {
+        status: 'retrying',
+        error: 'creating tunnel: vm busy',
+      }),
+      // an older server sends no status
+      { srcPort: 40004, dstHost: '127.0.0.1', dstPort: 8080, owner: 'carol' },
+    ];
+    const wrapper = await mountPanel();
+    await flushPromises();
+    expect(
+      wrapper.findAll('.vnc-forward').map((row) => ({
+        owner: textOf(row.find('.vnc-forward-owner')),
+        status: textOf(row.find('.vnc-forward-state')),
+        error: row.find('.vnc-forward-error').exists()
+          ? textOf(row.find('.vnc-forward-error'))
+          : '',
+      })),
+    ).toEqual([
+      { owner: 'alice', status: 'Active', error: '' },
+      { owner: 'bot (annotation)', status: 'Waiting', error: '' },
+      { owner: 'alice', status: 'Retrying', error: 'creating tunnel: vm busy' },
+      { owner: 'carol', status: 'Active', error: '' },
+    ]);
+  });
+
+  it.each([
+    ['experiment/vm/forward', 'demo/web', true],
+    ['experiment/vm/forward', 'demo/db', false],
+    ['experiment/vm', 'demo/web', false],
+  ])(
+    'reads the list again on a %s message about %s while open: %s',
+    async (type, name, reads) => {
+      const wrapper = await mountPanel();
+      await flushPromises();
+      listeners = [forward(40001, 22, 'alice', { status: 'waiting' })];
+      for (const handle of ws.handlers) {
+        handle(wsMsg(type, name, 'update', listeners[0]));
+      }
+      await flushPromises();
+      expect(axios.get).toHaveBeenCalledTimes(reads ? 2 : 1);
+      await wrapper.setProps({ open: false });
+      for (const handle of ws.handlers) {
+        handle(wsMsg(type, name, 'update', listeners[0]));
+      }
+      await flushPromises();
+      expect(axios.get).toHaveBeenCalledTimes(reads ? 2 : 1);
+    },
+  );
+
+  it('reads the list again after the websocket reconnects, while it is open', async () => {
+    const wrapper = await mountPanel();
+    await flushPromises();
+    listeners = listeners.slice(1);
+    ws.reconnect.forEach((f) => f());
+    await flushPromises();
+    expect(rows(wrapper)).toEqual(['40002 → 127.0.0.1:80 bob']);
+
+    await wrapper.setProps({ open: false });
+    ws.reconnect.forEach((f) => f());
+    await flushPromises();
+    expect(axios.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops following the messages and the reconnects once unmounted', async () => {
+    const wrapper = await mountPanel();
+    await flushPromises();
+    expect([ws.handlers.length, ws.reconnect.length]).toEqual([1, 1]);
+    wrapper.unmount();
+    expect([ws.handlers.length, ws.reconnect.length]).toEqual([0, 0]);
   });
 
   it('says when the VM has none', async () => {

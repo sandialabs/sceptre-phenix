@@ -32,6 +32,7 @@
 //	stopped exp. captures   api/capture kept                       100 per experiment     the run's end; the file's deletion      not reported (state stopped)
 //	completed VM captures   api/capture vmRecord                   500 per experiment     the run's end; the file's deletion; a restart  not reported (stop time)
 //	VLAN blacklist removal  util/mm blacklistRemoval               until a redial         mmcli.Redials changes; ForgetCluster    not reported (a stale true fails the removal)
+//	port forward statuses   web/forward forwards                   10 s (forwardTickerInterval) the next pass; a VM change; a stop  not reported (the status field)
 //
 // The experiment file lists also hold the capture format of each headnode file, read from its first bytes once for
 // each listing.

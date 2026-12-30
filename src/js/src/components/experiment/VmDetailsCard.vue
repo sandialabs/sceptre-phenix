@@ -660,13 +660,31 @@
               <div
                 v-for="(forward, index) in forwards"
                 :key="index"
-                class="vm-list-row">
+                class="vm-list-row vm-forward-row">
                 <b-icon icon="arrow-right" size="is-small" />
                 <span class="vm-mono vm-list-text">
                   {{ forward.srcPort }} → {{ forward.dstHost }}:{{
                     forward.dstPort
                   }}
                 </span>
+                <b-tooltip
+                  :label="
+                    forward.error
+                      ? `${forwardStatus(forward).hint} ${forward.error}`
+                      : forwardStatus(forward).hint
+                  "
+                  type="is-dark"
+                  multilined>
+                  <span class="vm-forward-status">
+                    <b-icon
+                      :icon="forwardStatus(forward).icon"
+                      size="is-small" />
+                    {{ forwardStatus(forward).label }}
+                    <span v-if="forward.error" class="is-sr-only">
+                      ({{ forward.error }})
+                    </span>
+                  </span>
+                </b-tooltip>
                 <b-tooltip
                   v-if="forward.canDelete && canDeleteForward"
                   label="delete this port forward"
@@ -710,6 +728,7 @@
     diskReasons,
   } from '@/utils/diskChain.js';
   import { formattingMixin } from '@/utils/formattingMixin.js';
+  import { forwardStatus } from '@/utils/forwardStatus.js';
   import { plural, pluralWord } from '@/utils/plural.js';
   import { webSharkInstalled } from '@/utils/webshark.js';
   import { consoleHref } from '@/vnc/consoleUrl.js';
@@ -1070,6 +1089,7 @@
 
     methods: {
       docsPage,
+      forwardStatus,
       can(resource, verb) {
         return roleAllowed(resource, verb, this.fullName);
       },
@@ -1766,6 +1786,22 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* the status goes under the forward when both do not fit on one line */
+  .vm-forward-row {
+    flex-wrap: wrap;
+  }
+
+  .vm-forward-row .vm-list-text {
+    flex: 0 1 auto;
+  }
+
+  .vm-forward-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
     white-space: nowrap;
   }
 

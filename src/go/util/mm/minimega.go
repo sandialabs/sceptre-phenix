@@ -1340,6 +1340,30 @@ func (Minimega) GetTunnels(opts ...Option) []map[string]string {
 	return o.readTabular(nsLine(o.ns), tunnelListing(o))
 }
 
+// ListTunnels is GetTunnels for one VM, also returning why minimega could not list its tunnels: an error of the node
+// that has the VM (such as "no such client" when its miniccc client is not connected), a VM no node has, no answer,
+// or the end of the context. Unlike GetTunnels, a failed read is never an empty listing.
+func (Minimega) ListTunnels(opts ...Option) ([]map[string]string, error) {
+	o := NewOptions(opts...)
+
+	if o.vm == "" {
+		return nil, errors.New("listing tunnels: no VM name provided")
+	}
+
+	cmd := tunnelListing(o)
+
+	rows, err := mmcli.VMTargetTabular(cmd, mmcli.RunReadOnly(o.ctx, nsLine(o.ns), cmd))
+	if ctxErr := ended(o.ctx); ctxErr != nil {
+		err = ctxErr
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("listing the tunnels of VM %s: %w", o.vm, err)
+	}
+
+	return rows, nil
+}
+
 // tunnelListing is the `cc tunnel list` command that GetTunnels sends for o.
 func tunnelListing(o options) *mmcli.Command {
 	cmd := mmcli.NewNamespacedCommand(o.ns)

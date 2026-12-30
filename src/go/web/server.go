@@ -207,6 +207,11 @@ func Start(ctx context.Context, opts ...ServerOption) error {
 
 	recoverExperiments()
 
+	plog.Info(plog.TypeSystem, "starting port forward reconciler")
+
+	// after the recovery, so it reads each experiment's state as repaired
+	forward.Start(background)
+
 	plog.Info(plog.TypeSystem, "starting websockets broker")
 
 	go broker.Start(background)
