@@ -1068,6 +1068,12 @@ field, such as `time` or `app`, gets the `proc_` prefix.
     the app wants it to be (e.g. a simple string, an array, or a
     map/dictionary).
 
+    If an app returns the same KVM hostname and a `hardware` block that omits
+    `machine` or `vga`, phēnix keeps the omitted settings from the input. To
+    clear one of these settings, return an empty string or `null` for that field.
+    When `machine` or `vga` of a KVM node that the app returns differs from the
+    same setting in `advanced`, the stage fails.
+
 !!! note
     It is possible for the execution of app stages to be
     [canceled](cli/experiment.md#phenix-experiment-trigger) by the caller.

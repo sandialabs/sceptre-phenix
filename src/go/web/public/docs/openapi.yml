@@ -11993,10 +11993,10 @@ paths:
             that phēnix refuses (one character long, `all`, all digits, or
             `phenix` on a Windows node), or a device setting that stops the
             experiment from starting (`device.drives.none`,
-            `device.ospf.missing` and `device.ntp-server.invalid`). The message
-            names them. Or a scenario that the document lists does not exist or
-            the caller may not read it, or the document does not list the
-            scenario of the experiment.
+            `device.hardware.conflict`, `device.ospf.missing` and
+            `device.ntp-server.invalid`). The message names them. Or a scenario
+            that the document lists does not exist or the caller may not read
+            it, or the document does not list the scenario of the experiment.
           content:
             application/json:
               schema:
