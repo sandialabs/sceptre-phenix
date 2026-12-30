@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The player of the VM sound: how long its queue is, which is the delay that it
-// adds, and what it plays. The file runs as in the browser: a plain script in a
-// scope that has the names of an AudioWorklet.
+// adds, and what it plays when the sound comes late. The file runs as in the
+// browser: a plain script in a scope that has the names of an AudioWorklet.
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
@@ -9,7 +9,9 @@ import { describe, expect, it } from 'vitest';
 
 const RATE = 48_000;
 const BLOCK = 128;
+const CHUNK = 480;
 const ms = (count) => (count * RATE) / 1000;
+const inMs = (samples) => (samples * 1000) / RATE;
 
 const source = readFileSync(
   new URL('../src/vnc/soundWorklet.js', import.meta.url),
@@ -38,9 +40,23 @@ function newPlayer() {
         },
       });
     },
-    // one block of output for each side, as the browser asks for it
+    // the page posts one chunk in which each sample is its own number, with a
+    // minus sign on the right side
+    postNumbered(first) {
+      const left = Float32Array.from({ length: CHUNK }, (_, i) => first + i);
+      player.port.onmessage({ data: { left, right: left.map((n) => -n) } });
+    },
+    // the page posts one chunk with `tone` of the number of each sample on the
+    // left side, and that number on the right side
+    postTone(first, tone) {
+      const right = Float32Array.from({ length: CHUNK }, (_, i) => first + i);
+      player.port.onmessage({ data: { left: right.map(tone), right } });
+    },
+    // One block of output for each side, as the browser asks for it. It has
+    // more bits than the output of a browser, so that a value between two
+    // samples shows as it is.
     block() {
-      const output = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
+      const output = [new Float64Array(BLOCK), new Float64Array(BLOCK)];
       expect(player.process([], [output])).toBe(true);
       return { left: [...output[0]], right: [...output[1]] };
     },
@@ -52,86 +68,338 @@ const blocks = (player, count) =>
   Array.from({ length: count }, () => player.block().left).flat();
 const silent = (samples) => samples.every((sample) => sample === 0);
 
+// The page posts a chunk of 10 ms for each value, each chunk 10 ms after the
+// one before it, as when the sound comes evenly. Returns what plays in that
+// time. The right side has the value with a minus sign.
+function evenly(player, values) {
+  const played = { left: [], right: [] };
+  values.forEach((value, i) => {
+    player.post(ms(10), value, -value);
+    while (played.left.length < (i + 1) * CHUNK) {
+      const { left, right } = player.block();
+      played.left.push(...left);
+      played.right.push(...right);
+    }
+  });
+  return played;
+}
+
+// How late a chunk comes when nothing comes from `start` for `length` ms, as
+// when the network or the page stalls. `each` repeats the stall.
+const stall =
+  (start, length, each = Infinity) =>
+  (at) => {
+    const into = at < start ? -1 : (at - start) % each;
+    return into >= 0 && into < length ? length - into : 0;
+  };
+
+/**
+ * Plays `seconds` of the sound of a VM, which makes a chunk of 10 ms each
+ * 10 ms. Each sample is its own number, from 1, so the output shows which
+ * sample plays when.
+ *
+ * @param {ReturnType<typeof newPlayer>} player
+ * @param {number} seconds
+ * @param {object} [how]
+ * @param {(at: number) => number} [how.late] how many ms after its time the
+ *   chunk of `at` ms comes. Chunks come in order, so a late chunk holds back
+ *   the chunks after it.
+ * @param {number} [how.speed] the clock of the VM against the clock of the
+ *   output
+ * @param {(at: number) => boolean} [how.sound] false while the VM is silent
+ * @returns the gaps and the cuts inside a sound, in ms, the range of the
+ *   speed, the delay in each second that had sound, and the last samples
+ */
+function listen(
+  player,
+  seconds,
+  { late = () => 0, speed = 1, sound = () => true } = {},
+) {
+  const heard = { gaps: [], cuts: [], fastest: 1, slowest: 1, delay: [] };
+  const coming = [];
+  // the first sample of each sound after the first one
+  const starts = [];
+  let made = 0;
+  let came = 0;
+  let wasSilent = false;
+  let last = 0;
+  let zeros = 0;
+  let sidesAgree = true;
+
+  for (let now = 0; now < seconds * RATE; now += BLOCK) {
+    for (; ((made + 1) * CHUNK) / speed <= now; made++) {
+      const at = (made + 1) * 10;
+      if (!sound(at)) {
+        wasSilent = true;
+        continue;
+      }
+      if (wasSilent) starts.push(made * CHUNK + 1);
+      wasSilent = false;
+      came = Math.max(came, ((made + 1) * CHUNK) / speed + ms(late(at)));
+      coming.push({ came, first: made * CHUNK + 1 });
+    }
+    while (coming[0]?.came <= now) player.postNumbered(coming.shift().first);
+
+    const { left, right } = player.block();
+    sidesAgree &&= right.every((sample, i) => sample === -left[i]);
+    heard.end = left;
+    left.forEach((sample, i) => {
+      if (!sample) return void (zeros += 1);
+      let sameSound = last > 0;
+      for (; starts[0] <= sample; starts.shift()) sameSound = false;
+      if (sameSound && zeros) heard.gaps.push(Math.round(inMs(zeros)));
+      if (sameSound && sample - last > 2) {
+        heard.cuts.push(Math.round(inMs(sample - last - 1)));
+      }
+      if (sameSound && !zeros) {
+        heard.fastest = Math.max(heard.fastest, sample - last);
+        heard.slowest = Math.min(heard.slowest, sample - last);
+      }
+      // how long ago the VM made the sample that plays now
+      if (i === 0 || !sameSound) {
+        heard.delay[Math.floor(now / RATE)] ??= Math.round(
+          inMs(now + i - (sample - 1) / speed),
+        );
+      }
+      zeros = 0;
+      last = sample;
+    });
+  }
+  // the right side plays what the left side plays, at each speed
+  expect(sidesAgree).toBe(true);
+  return heard;
+}
+
 describe('the start of a sound', () => {
-  it('plays nothing before the queue holds 20 ms', () => {
+  it('plays nothing before the queue holds 120 ms', () => {
     const player = newPlayer();
     expect(silent(blocks(player, 100))).toBe(true);
-    player.post(ms(10));
-    expect(silent(blocks(player, 3))).toBe(true);
-    player.post(ms(10));
+    const first = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    expect(silent(evenly(player, first).left)).toBe(true);
+    player.post(ms(10), 12);
     expect(blocks(player, 1)).toEqual(Array(BLOCK).fill(1));
   });
 
-  it('plays the end of a sound that is too short for the queue after 20 ms, not with the next sound', () => {
+  it('plays the end of a sound that is too short for the queue after 120 ms, not with the next sound', () => {
     const player = newPlayer();
     player.post(ms(10));
-    const played = blocks(player, Math.ceil(ms(40) / BLOCK));
+    const played = blocks(player, Math.ceil(ms(160) / BLOCK));
     expect(played.filter(Boolean)).toHaveLength(ms(10));
     expect(played.findIndex(Boolean)).toBeGreaterThanOrEqual(
-      ms(20) - 2 * BLOCK,
+      ms(120) - 2 * BLOCK,
     );
   });
 
   it('waits again at the next sound after one that was too short for the queue', () => {
     const player = newPlayer();
     player.post(ms(10));
-    expect(silent(blocks(player, Math.ceil(ms(40) / BLOCK)))).toBe(false);
+    expect(silent(blocks(player, Math.ceil(ms(160) / BLOCK)))).toBe(false);
     player.post(ms(10));
     expect(silent(blocks(player, 1))).toBe(true);
   });
 
-  it('fills with silence when the queue runs dry, and waits for 20 ms again', () => {
+  it('fills with silence when the queue runs dry, and waits for 120 ms again', () => {
     const player = newPlayer();
-    player.post(ms(20));
-    const played = blocks(player, 8);
-    expect(played).toHaveLength(8 * BLOCK);
-    expect(played.filter(Boolean)).toHaveLength(ms(20));
-    expect(silent(played.slice(ms(20)))).toBe(true);
+    const played = [
+      ...evenly(player, Array(12).fill(1)).left,
+      ...blocks(player, 50),
+    ];
+    expect(played.filter(Boolean)).toHaveLength(ms(120));
+    expect(silent(played.slice(-BLOCK))).toBe(true);
     player.post(ms(10), 2);
     expect(silent(blocks(player, 1))).toBe(true);
   });
+
+  it('starts each sound of a VM that is silent between its sounds with 120 ms', () => {
+    // a silent VM sends nothing, which is not sound that comes late
+    const heard = listen(newPlayer(), 60, {
+      sound: (at) => at % 2000 <= 300,
+    });
+    expect(heard.delay.at(-1)).toBeGreaterThanOrEqual(120);
+    expect(heard.delay.at(-1)).toBeLessThan(145);
+    expect(heard.gaps).toEqual([]);
+  });
 });
 
-describe('the delay', () => {
-  it('stays near 20 ms in 60 s of sound that comes 1 percent too fast', () => {
-    const player = newPlayer();
-    let chunks = 0;
-    const behind = [];
-    for (let at = 0; at < 60 * RATE; at += BLOCK) {
-      while ((chunks * ms(10)) / 1.01 <= at) player.post(ms(10), ++chunks);
-      const playing = player.block().left[0];
-      if (playing) behind.push(chunks - playing);
-    }
-    // chunks of 10 ms between the one that plays and the newest one
-    expect(Math.max(...behind)).toBeLessThanOrEqual(4);
+describe('sound that comes late', () => {
+  it('plays through a stall that is shorter than the queue', () => {
+    const heard = listen(newPlayer(), 10, { late: stall(3000, 80) });
+    expect(heard.gaps).toEqual([]);
+    expect(heard.cuts).toEqual([]);
   });
 
-  it('drops to 20 ms after a burst, and keeps the newest samples', () => {
-    const player = newPlayer();
-    for (let i = 1; i <= 11; i++) player.post(ms(10), i);
-    expect(blocks(player, 8).slice(0, ms(20))).toEqual(
-      [10, 11].flatMap((i) => Array(ms(10)).fill(i)),
-    );
+  it('has one gap in a stall that is longer than the queue, and then plays all of the late sound', () => {
+    const heard = listen(newPlayer(), 10, { late: stall(3000, 150) });
+    expect(heard.gaps).toHaveLength(1);
+    expect(heard.cuts).toEqual([]);
   });
 
-  it('leaves a burst of up to 100 ms alone', () => {
+  it('has no other gap when the stall repeats, with a queue of 1.5 times the stall', () => {
+    const heard = listen(newPlayer(), 60, { late: stall(3000, 150, 2000) });
+    expect(heard.gaps).toHaveLength(1);
+    expect(heard.cuts).toEqual([]);
+    expect(heard.delay.at(-1)).toBeGreaterThan(1.4 * 150);
+    expect(heard.delay.at(-1)).toBeLessThan(1.5 * 150 + 50);
+  });
+
+  it('makes the queue longer for a stall that it played through, half a percent slower', () => {
+    const heard = listen(newPlayer(), 60, { late: stall(3000, 90, 2000) });
+    expect(heard.gaps).toEqual([]);
+    expect(heard.delay.at(-1)).toBeGreaterThan(heard.delay[2] + 10);
+    // half a percent slower, and less for the one sample at which it stops
+    expect(heard.slowest).toBeLessThan(0.996);
+    expect(heard.slowest).toBeGreaterThanOrEqual(0.99 - 1e-6);
+  });
+
+  it('counts late sound that catches up over some seconds', () => {
+    // 300 ms late at 3 s, and on time again at 6 s
+    const heard = listen(newPlayer(), 30, {
+      late: (at) => (at < 3000 || at > 6000 ? 0 : (6000 - at) / 10),
+    });
+    expect(heard.delay.at(-1)).toBeGreaterThan(400);
+  });
+
+  it('keeps a queue of 500 ms at most', () => {
+    const heard = listen(newPlayer(), 30, { late: stall(3000, 450) });
+    expect(heard.gaps).toHaveLength(1);
+    expect(heard.delay.at(-1)).toBeGreaterThan(480);
+    expect(heard.delay.at(-1)).toBeLessThan(530);
+  });
+
+  it('goes back to 120 ms two minutes after the last stall, half a percent faster and without a cut', () => {
+    const heard = listen(newPlayer(), 200, { late: stall(3000, 150) });
+    expect(heard.gaps).toHaveLength(1);
+    expect(heard.cuts).toEqual([]);
+    expect(heard.delay[100]).toBeGreaterThan(200);
+    expect(heard.delay.at(-1)).toBeLessThan(145);
+    expect(heard.fastest).toBeGreaterThan(1.004);
+    expect(heard.fastest).toBeLessThanOrEqual(1.005 + 1e-6);
+    // at the speed of the sound again, the samples play as they are
+    expect(heard.end.every(Number.isInteger)).toBe(true);
+  });
+
+  it('never holds more than 1 s, and then plays the newest 500 ms', () => {
     const player = newPlayer();
-    for (let i = 1; i <= 10; i++) player.post(ms(10), i);
+    // 2 s into a sound, 1 s comes in one burst, as when the output stood still
+    evenly(player, Array(200).fill(1));
+    for (let i = 1; i <= 100; i++) player.post(ms(10), 1000 + i);
+    const played = blocks(player, Math.ceil(ms(1200) / BLOCK)).filter(Boolean);
+    expect(played[0]).toBeGreaterThan(1001);
+    expect(played.at(-1)).toBe(1100);
+    expect(played.length).toBeLessThanOrEqual(ms(620));
+    expect(played.length).toBeGreaterThanOrEqual(ms(500));
+  });
+});
+
+describe('a sound that starts in one burst', () => {
+  // the page or the connection can start with the sound, which says nothing
+  // about how late the sound comes after that
+  it.each([
+    ['first sound', 0],
+    ['next sound, after 3 s of silence,', 8000],
+  ])(
+    'plays all of the burst in which the %s starts, and goes back to 120 ms',
+    (_, start) => {
+      const heard = listen(newPlayer(), 70, {
+        sound: (at) => at <= 5000 || at > 8000,
+        late: stall(start, 200),
+      });
+      expect(heard.gaps).toEqual([]);
+      expect(heard.cuts).toEqual([]);
+      expect(heard.delay[start / 1000]).toBeGreaterThan(190);
+      expect(heard.delay.at(-1)).toBeLessThan(145);
+    },
+  );
+
+  it('plays only the newest 120 ms of a start of more than 500 ms, as after a stall of seconds', () => {
+    const player = newPlayer();
+    for (let i = 1; i <= 51; i++) player.post(ms(10), i);
+    expect(blocks(player, 1)[0]).toBe(40);
+  });
+
+  it('leaves a start of up to 500 ms alone', () => {
+    const player = newPlayer();
+    for (let i = 1; i <= 50; i++) player.post(ms(10), i);
     expect(blocks(player, 1)[0]).toBe(1);
   });
+
+  it('does not cut the start of a sound while the queue is 500 ms', () => {
+    const heard = listen(newPlayer(), 15, {
+      sound: (at) => at <= 6000 || at > 9000,
+      late: stall(3000, 450),
+    });
+    expect(heard.delay.at(-1)).toBeGreaterThan(480);
+    expect(heard.cuts).toEqual([]);
+  });
+
+  it('is back at 120 ms at once after a stall of 2 s', () => {
+    const heard = listen(newPlayer(), 12, { late: stall(3000, 2000) });
+    expect(heard.cuts).toHaveLength(1);
+    expect(heard.delay[6]).toBeLessThan(145);
+    expect(heard.delay.at(-1)).toBeLessThan(145);
+  });
+
+  it('does not take a stall in the first second of a sound for late sound', () => {
+    const heard = listen(newPlayer(), 40, { late: stall(600, 200) });
+    expect(heard.cuts).toEqual([]);
+    expect(heard.delay.at(-1)).toBeLessThan(145);
+  });
+
+  it('takes a stall for late sound from one second after the start', () => {
+    const heard = listen(newPlayer(), 30, { late: stall(1100, 200) });
+    expect(heard.gaps).toHaveLength(1);
+    expect(heard.delay.at(-1)).toBeGreaterThan(1.4 * 200);
+  });
+});
+
+describe('a VM whose clock is not the clock of the output', () => {
+  it.each([
+    ['fast', 1.001],
+    ['slow', 0.999],
+  ])('plays a VM that is 0.1 percent %s without a gap or a cut', (_, speed) => {
+    const heard = listen(newPlayer(), 300, { speed });
+    expect(heard.gaps).toEqual([]);
+    expect(heard.cuts).toEqual([]);
+    expect(Math.max(...heard.delay.filter(Boolean))).toBeLessThan(260);
+    expect(Math.min(...heard.delay.filter(Boolean))).toBeGreaterThan(40);
+  });
+});
+
+it('plays a curve between two samples at a changed speed, not a straight line', () => {
+  const player = newPlayer();
+  // a tone of 3 kHz
+  const tone = (number) => Math.sin((2 * Math.PI * number) / 16);
+  // the sound starts with 300 ms in one burst, so the player goes faster
+  let made = 0;
+  for (; made < 30; made++) player.postTone(made * CHUNK + 1, tone);
+  let betweenSamples = 0;
+  let off = 0;
+  for (let now = 0; now < 4 * RATE; now += BLOCK) {
+    for (; (made - 29) * CHUNK <= now; made++) {
+      player.postTone(made * CHUNK + 1, tone);
+    }
+    const { left, right } = player.block();
+    right.forEach((number, i) => {
+      if (Number.isInteger(number)) return;
+      betweenSamples += 1;
+      off = Math.max(off, Math.abs(left[i] - tone(number)));
+    });
+  }
+  expect(betweenSamples).toBeGreaterThan(RATE);
+  // a straight line is up to 0.019 off this tone
+  expect(off).toBeLessThan(0.003);
 });
 
 it('keeps left and right apart, in order, across chunks', () => {
   const player = newPlayer();
-  for (let i = 1; i <= 3; i++) player.post(ms(10), i, -i);
-  const left = [];
-  const right = [];
-  for (let i = 0; i < 12; i++) {
-    const block = player.block();
-    left.push(...block.left);
-    right.push(...block.right);
-  }
+  const { left, right } = evenly(
+    player,
+    Array.from({ length: 16 }, (_, i) => i + 1),
+  );
+  const start = left.findIndex(Boolean);
   const chunk = (value) => Array(ms(10)).fill(value);
-  expect(left.slice(0, ms(30))).toEqual([1, 2, 3].flatMap(chunk));
-  expect(right.slice(0, ms(30))).toEqual([-1, -2, -3].flatMap(chunk));
+  expect(left.slice(start, start + ms(30))).toEqual([1, 2, 3].flatMap(chunk));
+  expect(right.slice(start, start + ms(30))).toEqual(
+    [-1, -2, -3].flatMap(chunk),
+  );
 });

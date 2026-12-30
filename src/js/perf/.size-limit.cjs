@@ -71,7 +71,7 @@ module.exports = [
       '../dist/assets/soundWorklet-*.js',
     ],
     gzip: true,
-    limit: '92 kB',
+    limit: '98 kB',
   },
   {
     name: 'Builder JS (lazy-loaded)',

@@ -455,6 +455,12 @@ one time, and each user of a VM can listen at the same time. The volume is for
 all panes, and the browser keeps it for each user. Live tiles and the details
 window play no sound.
 
+The sound plays with a short delay: the console keeps 120 ms of sound ready,
+which plays while a slow network or a busy browser holds back the next sound.
+When sound comes later than that, the console keeps more, up to 500 ms. For a
+minute or two after a stall of about 1 s, the delay can be up to 1 s. When no
+sound came late for two minutes, the console makes the delay shorter again.
+
 To give each KVM VM a sound device, add `sound` to the topology. To set the
 device of one VM, add `hardware.sound` to its node:
 
