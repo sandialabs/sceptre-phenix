@@ -545,3 +545,39 @@ func appSoundNode(name, vmType string) *v1.Node {
 		HardwareF: &v1.Hardware{SoundF: v1.SoundAC97, MemoryF: 512},
 	}
 }
+
+// An app that returns one hardware setting of a node keeps each one that it leaves out: the machine, the vga and the
+// sound are kept apart.
+func TestUserAppKeepsHardwareAndSoundApart(t *testing.T) { //nolint:paralleltest // changes PATH
+	tests := map[string]struct {
+		hardware            string
+		machine, vga, sound string
+	}{
+		"only machine": {`{"machine":"q35"}`, "q35", "virtio", "ac97"},
+		"only vga":     {`{"vga":"qxl"}`, "pc-q35-6.2", "qxl", "ac97"},
+		"only sound":   {`{"sound":"hda"}`, "pc-q35-6.2", "virtio", "hda"},
+		"none":         {`{}`, "pc-q35-6.2", "virtio", "ac97"},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			node := appHardwareNode("guest")
+			node.HardwareF.SoundF = "ac97"
+
+			exp := types.NewExperiment(store.ConfigMetadata{Name: "app-apart"})
+			exp.Spec.SetTopology(&v1.TopologySpec{NodesF: []*v1.Node{node}})
+			app := stubUserAppOutput(t, `{"spec":{"topology":{"nodes":[`+
+				`{"general":{"hostname":"guest","vm_type":"kvm"},"hardware":`+tc.hardware+`}]}}}`)
+
+			if err := app.PreStart(stubAppRuntime(t), exp); err != nil {
+				t.Fatalf("PreStart() = %v", err)
+			}
+
+			got := exp.Spec.Topology().Nodes()[0].Hardware()
+			if got.Machine() != tc.machine || got.VGA() != tc.vga || got.Sound() != tc.sound {
+				t.Errorf("hardware = machine %q, vga %q, sound %q, want %q, %q, %q",
+					got.Machine(), got.VGA(), got.Sound(), tc.machine, tc.vga, tc.sound)
+			}
+		})
+	}
+}

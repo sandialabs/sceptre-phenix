@@ -289,6 +289,7 @@ const ADVANCED_KEYS = [
   'sockets',
   'threads',
   'vga',
+  'sound',
   'serial-ports',
   'virtio-ports',
   'usb-use-xhci',

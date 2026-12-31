@@ -568,3 +568,17 @@ func TestV1TopologySoundConflict(t *testing.T) {
 		})
 	}
 }
+
+// A node whose vga and whose sound both differ from its advanced settings gets both errors.
+func TestV1TopologyHardwareAndSoundConflict(t *testing.T) {
+	yml := "nodes:\n- {type: VirtualMachine, general: {hostname: host-1}, advanced: {vga: qxl, sound: ac97}, " +
+		"hardware: {os_type: linux, vga: virtio, sound: hda, drives: [{image: u.qc2}]}}"
+
+	err := types.ValidateConfigSpec(v1Config(t, "Topology", yml))
+
+	for _, want := range []error{types.ErrValidationFailed, v1.ErrHardwareConflict, v1.ErrSoundConflict} {
+		if !errors.Is(err, want) {
+			t.Errorf("ValidateConfigSpec() error = %v, want %v", err, want)
+		}
+	}
+}

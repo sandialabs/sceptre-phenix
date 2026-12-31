@@ -106,18 +106,18 @@ func validateTopologyHardware(c store.Config) error {
 	for _, value := range spec.Nodes {
 		var node hardwareNode
 
-		// Skip decode errors: the schema leaves some external-node values open, and the topology decode reports wrong types.
+		// The schema leaves some values of external nodes open. The decode of the topology reports a value of the wrong type.
 		if err := mapstructure.WeakDecode(value, &node); err != nil || (node.External != nil && *node.External) {
 			continue
 		}
 
-		err := v1.ValidateHardware(node.Hardware.Machine, node.Hardware.VGA, node.Advanced)
-		if err == nil {
-			err = v1.ValidateSound(node.Hardware.Sound, node.Advanced["sound"])
-		}
-
-		if err != nil {
-			errs = multierror.Append(errs, fmt.Errorf("validating node %s: %w", node.General.Hostname, err))
+		for _, err := range []error{
+			v1.ValidateHardware(node.Hardware.Machine, node.Hardware.VGA, node.Advanced),
+			v1.ValidateSound(node.Hardware.Sound, node.Advanced["sound"]),
+		} {
+			if err != nil {
+				errs = multierror.Append(errs, fmt.Errorf("validating node %s: %w", node.General.Hostname, err))
+			}
 		}
 	}
 

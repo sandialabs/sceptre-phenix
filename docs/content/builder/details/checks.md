@@ -32,7 +32,7 @@ download list them too.
 
 phēnix apps don't apply these device settings the way the diagram shows
 them. The Inspector shows these warnings at the field, and `Publish` and
-the Topology YAML download list them too. The four that stop the device
+the Topology YAML download list them too. The five that stop the device
 or the experiment from starting also
 [block publishing](../publishing.md#what-blocks-publishing).
 

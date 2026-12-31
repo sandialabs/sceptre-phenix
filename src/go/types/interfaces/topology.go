@@ -143,7 +143,7 @@ type NodeGeneral interface {
 	SetDoNotBoot(bool)
 }
 
-type NodeHardware interface {
+type NodeHardware interface { //nolint:interfacebloat // legacy interface
 	CPU() string
 	VCPU() int
 	Memory() int
