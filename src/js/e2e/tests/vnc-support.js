@@ -335,6 +335,43 @@ async function routeVncSockets(page, servers) {
   });
 }
 
+// Stands in for the rule of a browser that no sound plays in a page before its
+// first click or key press. The real rule does not hold here: Playwright gives
+// each routed websocket message to the page as a user action. From that click on
+// an AudioContext tells that it runs, also in a Firefox with no audio device,
+// such as in the CI image, which never starts one.
+async function standInAutoplayRule(page) {
+  await page.addInitScript(() => {
+    const { prototype } = window.AudioContext;
+    const { resume } = prototype;
+    const running = new WeakSet();
+    let acted = false;
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
+      window.addEventListener(
+        type,
+        ({ pointerType }) => {
+          // a finger or a pen acts when it lifts, not when it goes down
+          if (type !== 'pointerdown' || pointerType === 'mouse') acted = true;
+        },
+        true,
+      );
+    }
+    Object.defineProperty(prototype, 'state', {
+      get() {
+        return running.has(this) ? 'running' : 'suspended';
+      },
+    });
+    prototype.resume = async function () {
+      if (!acted) return new Promise(() => {});
+      resume.call(this).catch(() => {});
+      // in a later task, as in a browser: a button sees its press before that
+      await new Promise((resolve) => setTimeout(resolve));
+      running.add(this);
+      this.dispatchEvent(new Event('statechange'));
+    };
+  });
+}
+
 // Stands in for the VNC sessions of the named VMs of an experiment, and for
 // an RFB server behind each of their VNC websockets. Other requests go on.
 // screen(vm, x, y) gives the RGB of each pixel. Returns the RFB servers.
@@ -366,5 +403,6 @@ module.exports = {
   SET_ENCODINGS,
   UPDATE_REQUEST,
   standInExperiment,
+  standInAutoplayRule,
   standInConsoles,
 };

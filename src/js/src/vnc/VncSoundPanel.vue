@@ -5,7 +5,7 @@
   import { computed } from 'vue';
 
   const props = defineProps({
-    // the user turned the sound of the pane on
+    // the sound of the pane is on, also while it waits or is blocked
     on: { type: Boolean, default: false },
     // why the VM has no sound now, or null
     reason: { type: String, default: null },

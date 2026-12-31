@@ -1,5 +1,6 @@
-// The sound of one console pane: the click that starts it, its websocket's
-// messages, the retries, and how it follows the console.
+// The sound of one console pane: how it starts on its own or with a user
+// action, its websocket's messages, the retries, and how it follows the
+// console.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { effectScope, nextTick, ref, shallowRef } from 'vue';
@@ -13,7 +14,7 @@ vi.mock('@/utils/websocket', modules.websocket);
 vi.mock('@/utils/errorNotif', modules.errorNotif);
 
 import { STABLE_MS } from '@/vnc/useVncSession.js';
-import { useVncSound } from '@/vnc/useVncSound.js';
+import { BLOCKED_AFTER_MS, useVncSound } from '@/vnc/useVncSound.js';
 import { never } from './helpers/async.js';
 import { SETTINGS, fakeBrowser, packets } from './helpers/fakeSound.js';
 
@@ -25,21 +26,32 @@ let scope;
 let session;
 let volume;
 
-// the sound of a connected console, once the browser said what it can decode
-async function startSound(browser = fakeBrowser()) {
+// the sound of a pane, once the browser said what it can decode and a player
+// that can load did
+async function startSound(
+  browser = fakeBrowser(),
+  { state = 'connected', info = HDA } = {},
+) {
   scope = effectScope();
-  session = { state: ref('connected'), info: shallowRef({ sound: HDA }) };
+  session = { state: ref(state), info: shallowRef({ sound: info }) };
   volume = ref(100);
   const sound = scope.run(() => useVncSound({ session, volume, browser }));
   await flushPromises();
   return { browser, sound };
 }
 
-// the sound after a click, once the server's settings arrive
+// the sound of a page that had no user action yet
+async function blockedSound() {
+  const started = await startSound(
+    fakeBrowser({ contextState: 'suspended', resume: never }),
+  );
+  vi.advanceTimersByTime(BLOCKED_AFTER_MS);
+  return started;
+}
+
+// the sound once the server's settings arrive
 async function readySound(browser) {
   const started = await startSound(browser);
-  started.sound.toggle();
-  await flushPromises();
   started.browser.sockets[0].receive(SETTINGS);
   return started;
 }
@@ -66,55 +78,81 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('turning the sound on', () => {
-  it('is off, with no connection and no sound output, until the user acts', async () => {
+describe('the sound of a pane that opens', () => {
+  it('is on, and connects with no user action when its output runs', async () => {
     const { browser, sound } = await startSound();
-    expect(sound.on.value).toBe(false);
-    expect(sound.state.value).toBe('off');
+    expect(sound.on.value).toBe(true);
     expect(sound.reason.value).toBeNull();
-    expect(browser.sockets).toEqual([]);
-    expect(browser.contexts).toEqual([]);
-  });
-
-  it('starts the output and the websocket in the click, and waits for neither resume() nor addModule()', async () => {
-    const { browser, sound } = await startSound(
-      fakeBrowser({ resume: never, addModule: never }),
-    );
-    sound.toggle();
-    // no await: a browser only starts sound output during the click
+    expect(sound.state.value).toBe('connecting');
     expect(browser.contexts).toHaveLength(1);
     expect(browser.contexts[0].options.sampleRate).toBe(48000);
-    expect(browser.contexts[0].resumed).toBe(1);
     expect(browser.sockets.map((s) => s.url)).toEqual([
       `ws://phenix.test/api/v1/${WEBSOCKET}?token=t`,
     ]);
-    expect(sound.state.value).toBe('connecting');
+    expect(browser.listeners).toEqual([]);
+  });
 
+  it('connects only when the player is there', async () => {
+    const load = Promise.withResolvers();
+    const { browser, sound } = await startSound(
+      fakeBrowser({ addModule: () => load.promise }),
+    );
+    expect(sound.state.value).toBe('connecting');
+    expect(browser.contexts).toHaveLength(1);
+    expect(browser.sockets).toEqual([]);
+    load.resolve();
     await flushPromises();
-    browser.sockets[0].receive(SETTINGS);
-    browser.sockets[0].receive(packets()[0]);
-    browser.decoders[0].give();
-    expect(sound.state.value).toBe('playing');
-    expect(browser.players).toEqual([]);
+    expect(browser.players).toHaveLength(1);
+    expect(browser.sockets).toHaveLength(1);
   });
 
   it.each([
-    ['the page is not secure', { isSecureContext: false }, 'needs HTTPS'],
+    ['the page is not secure', { isSecureContext: false }, HDA, 'needs HTTPS'],
     [
       'the browser cannot decode Opus',
       { isConfigSupported: async () => ({ supported: false }) },
+      HDA,
       'cannot decode Opus',
     ],
-  ])('tells why and does nothing when %s', async (_, options, why) => {
-    const { browser, sound } = await startSound(fakeBrowser(options));
-    expect(sound.reason.value).toContain(why);
-    sound.toggle();
-    expect(sound.on.value).toBe(false);
+    ['the VM has no sound device', {}, NO_DEVICE, 'no sound device'],
+  ])(
+    'turns itself off, tells why, and opens nothing when %s',
+    async (_, options, info, why) => {
+      const { browser, sound } = await startSound(fakeBrowser(options), {
+        info,
+      });
+      expect(sound.on.value).toBe(false);
+      expect(sound.state.value).toBe('off');
+      expect(sound.reason.value).toContain(why);
+      sound.toggle();
+      expect(sound.on.value).toBe(false);
+      expect(browser.contexts).toEqual([]);
+      expect(browser.sockets).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['the check of the browser runs', { isConfigSupported: never }, undefined],
+    ['the console is not connected', {}, { state: 'connecting' }],
+  ])('stays on, and opens nothing, while %s', async (_, options, pane) => {
+    const { browser, sound } = await startSound(fakeBrowser(options), pane);
+    expect(sound.on.value).toBe(true);
+    expect(sound.state.value).toBe('waiting');
+    expect(sound.reason.value).not.toBeNull();
     expect(browser.contexts).toEqual([]);
     expect(browser.sockets).toEqual([]);
   });
 
-  it.each([
+  it('starts when the console connects', async () => {
+    const { browser } = await startSound(fakeBrowser(), {
+      state: 'connecting',
+    });
+    session.state.value = 'connected';
+    await flushPromises();
+    expect(browser.sockets).toHaveLength(1);
+  });
+
+  describe.each([
     [
       'the player does not load',
       () => fakeBrowser({ addModule: () => Promise.reject(new Error('404')) }),
@@ -130,33 +168,51 @@ describe('turning the sound on', () => {
         },
       }),
     ],
-  ])('turns off and tells the user when %s', async (_, makeBrowser) => {
-    const { browser, sound } = await startSound(makeBrowser());
-    sound.toggle();
-    await flushPromises();
-    expect(sound.on.value).toBe(false);
-    expect(sound.state.value).toBe('off');
-    expect(browser.sockets[0].closed).toBe(true);
-    expect(notify.show).toHaveBeenCalledExactlyOnceWith(
-      'The browser could not start its sound output',
-      'Reload the page, then turn the sound on again.',
-    );
+  ])('when %s', (_, makeBrowser) => {
+    it('turns off with only a warning in the browser console', async () => {
+      const { browser, sound } = await startSound(makeBrowser());
+      expect(sound.on.value).toBe(false);
+      expect(sound.state.value).toBe('off');
+      expect(sound.reason.value).toBeNull();
+      expect(browser.sockets).toEqual([]);
+      expect(browser.listeners).toEqual([]);
+      expect(console.warn).toHaveBeenCalledOnce();
+      expect(notify.show).not.toHaveBeenCalled();
+    });
+
+    it('tells the user, who turned it on again', async () => {
+      const { sound } = await startSound(makeBrowser());
+      sound.toggle();
+      await flushPromises();
+      expect(sound.on.value).toBe(false);
+      expect(sound.state.value).toBe('off');
+      expect(notify.show).toHaveBeenCalledExactlyOnceWith(
+        'The browser could not start its sound output',
+        'Reload the page to try again.',
+      );
+    });
   });
 
   it('shows no error when the user turns it off before the player fails to load', async () => {
-    const load = Promise.withResolvers();
+    const loads = [];
     const { sound } = await startSound(
-      fakeBrowser({ addModule: () => load.promise }),
+      fakeBrowser({
+        addModule: () => {
+          loads.push(Promise.withResolvers());
+          return loads.at(-1).promise;
+        },
+      }),
     );
-    sound.toggle();
-    sound.toggle();
-    load.reject(new Error('closed'));
+    // off, on by the click that would show the error, and off
+    for (let i = 0; i < 3; i++) sound.toggle();
+    for (const load of loads) load.reject(new Error('closed'));
     await flushPromises();
+    expect(loads).toHaveLength(2);
     expect(sound.state.value).toBe('off');
     expect(notify.show).not.toHaveBeenCalled();
   });
 
-  it('makes no player for the output of an earlier click that loads last', async () => {
+  it('makes no player for an earlier output that loads last', async () => {
     const loads = [];
     const { browser, sound } = await startSound(
       fakeBrowser({
@@ -166,7 +222,6 @@ describe('turning the sound on', () => {
         },
       }),
     );
-    sound.toggle();
     sound.toggle();
     sound.toggle();
     loads[1].resolve();
@@ -187,73 +242,185 @@ describe('turning the sound on', () => {
   });
 });
 
-describe('sound that comes while the player loads', () => {
-  // the sides of what each player got, one pair for each chunk
-  const sides = (player) =>
-    player.posted.map(({ message }) => [message.left[0], message.right[0]]);
+describe('an output that does not run', () => {
+  const USER_ACTIONS = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
 
-  // the sound after a click, with settings, while the player file loads
-  async function loadingSound() {
-    const loads = [];
-    const { browser, sound } = await startSound(
-      fakeBrowser({
-        addModule: () => {
-          loads.push(Promise.withResolvers());
-          return loads.at(-1).promise;
-        },
-      }),
-    );
-    sound.toggle();
-    await flushPromises();
-    browser.sockets[0].receive(SETTINGS);
-    return { browser, sound, loads };
-  }
+  it.each(USER_ACTIONS)(
+    'holds back the connection until a %s in the page starts it',
+    async (action) => {
+      const { browser, sound } = await blockedSound();
+      const [context] = browser.contexts;
+      expect(sound.on.value).toBe(true);
+      expect(sound.state.value).toBe('blocked');
+      // the console keeps its keys from listeners in the bubble phase
+      expect(browser.listeners.map((l) => [l.type, l.capture])).toEqual(
+        USER_ACTIONS.map((type) => [type, true]),
+      );
 
-  it('goes to the player when it is ready, in order, with its buffers', async () => {
-    const { browser, loads } = await loadingSound();
-    browser.decoders[0].give();
-    browser.decoders[0].give({ numberOfChannels: 1 });
-    expect(browser.players).toEqual([]);
-    loads[0].resolve();
-    await flushPromises();
-    expect(sides(browser.players[0])).toEqual([
-      [1, 2],
-      [1, 1],
-    ]);
-    const { message, transfer } = browser.players[0].posted[0];
-    expect(transfer).toEqual([message.left.buffer, message.right.buffer]);
-    // and the sound after it goes straight to the player
-    browser.decoders[0].give();
-    expect(sides(browser.players[0])).toHaveLength(3);
+      browser.act(action);
+      expect(context.resumed).toBe(2);
+      expect(sound.state.value).toBe('blocked');
+      expect(browser.sockets).toEqual([]);
+      context.change('running');
+      expect(sound.state.value).toBe('connecting');
+      expect(browser.sockets).toHaveLength(1);
+      expect(browser.contexts).toHaveLength(1);
+      expect(browser.listeners).toEqual([]);
+    },
+  );
+
+  it('is asked again at each user action until it runs', async () => {
+    const { browser } = await blockedSound();
+    browser.act('keydown');
+    browser.act('keydown');
+    browser.act('pointerdown');
+    expect(browser.contexts[0].resumed).toBe(4);
   });
 
-  it('is cut to its newest 300 ms', async () => {
-    const { browser, loads } = await loadingSound();
-    for (let i = 0; i < 10; i++) {
-      browser.decoders[0].give({ numberOfChannels: 1 });
-    }
-    for (let i = 0; i < 30; i++) browser.decoders[0].give();
-    loads[0].resolve();
-    await flushPromises();
-    expect(sides(browser.players[0])).toEqual(Array(30).fill([1, 2]));
+  it('is asked to run by start(), which changes nothing else', async () => {
+    const { browser, sound } = await blockedSound();
+    sound.start();
+    expect(browser.contexts[0].resumed).toBe(2);
+    expect(sound.on.value).toBe(true);
+    expect(sound.state.value).toBe('blocked');
+    browser.contexts[0].change('running');
+    expect(browser.sockets).toHaveLength(1);
   });
 
   it.each([
-    ['a connection that was lost', ({ browser }) => browser.sockets[0].drop()],
     [
-      'a sound that the user turned off and on again',
-      ({ sound }) => {
-        sound.toggle();
-        sound.toggle();
-      },
+      'an output that runs',
+      () => playingSound(),
+      { on: true, state: 'playing', resumed: [1] },
     ],
-  ])('does not go to the player from %s', async (_, end) => {
-    const started = await loadingSound();
-    started.browser.decoders[0].give();
-    end(started);
-    started.loads.at(-1).resolve();
+    [
+      'no output yet',
+      () => startSound(fakeBrowser(), { state: 'connecting' }),
+      { on: true, state: 'waiting', resumed: [] },
+    ],
+    [
+      'a sound that the user turned off',
+      async () => {
+        const started = await blockedSound();
+        started.sound.toggle();
+        return started;
+      },
+      { on: false, state: 'off', resumed: [1] },
+    ],
+  ])('start() does nothing with %s', async (_, open, expected) => {
+    const { browser, sound } = await open();
+    sound.start();
     await flushPromises();
-    expect(sides(started.browser.players[0])).toEqual([]);
+    expect({
+      on: sound.on.value,
+      state: sound.state.value,
+      resumed: browser.contexts.map((c) => c.resumed),
+    }).toEqual(expected);
+  });
+
+  it('turns off at once, also after user actions that did not start it', async () => {
+    const { browser, sound } = await blockedSound();
+    for (const type of USER_ACTIONS) browser.act(type);
+    sound.toggle();
+    expect(sound.on.value).toBe(false);
+    expect(sound.state.value).toBe('off');
+    expect(browser.contexts[0].closed).toBe(true);
+  });
+
+  it('connects after the player loads when it started before that', async () => {
+    const load = Promise.withResolvers();
+    const { browser, sound } = await startSound(
+      fakeBrowser({ contextState: 'suspended', addModule: () => load.promise }),
+    );
+    browser.contexts[0].change('running');
+    expect(sound.state.value).toBe('connecting');
+    expect(browser.sockets).toEqual([]);
+    load.resolve();
+    await flushPromises();
+    expect(browser.sockets).toHaveLength(1);
+  });
+
+  it('counts as blocked only some time after the player has loaded', async () => {
+    const load = Promise.withResolvers();
+    const { browser, sound } = await startSound(
+      fakeBrowser({ contextState: 'suspended', addModule: () => load.promise }),
+    );
+    vi.advanceTimersByTime(BLOCKED_AFTER_MS);
+    expect(sound.state.value).toBe('connecting');
+    load.resolve();
+    await flushPromises();
+    // each new output starts suspended, also one that may play
+    vi.advanceTimersByTime(BLOCKED_AFTER_MS - 1);
+    expect(sound.state.value).toBe('connecting');
+    vi.advanceTimersByTime(1);
+    expect(sound.state.value).toBe('blocked');
+    expect(browser.sockets).toEqual([]);
+  });
+
+  it('never counts as blocked when it runs soon after the player has loaded', async () => {
+    const { browser, sound } = await startSound(
+      fakeBrowser({ contextState: 'suspended' }),
+    );
+    vi.advanceTimersByTime(BLOCKED_AFTER_MS - 1);
+    browser.contexts[0].change('running');
+    vi.advanceTimersByTime(BLOCKED_AFTER_MS);
+    expect(sound.state.value).toBe('connecting');
+    expect(browser.sockets).toHaveLength(1);
+  });
+
+  it('does not count as blocked after the sound turned off', async () => {
+    const { sound } = await startSound(
+      fakeBrowser({ contextState: 'suspended' }),
+    );
+    sound.turnOff();
+    vi.advanceTimersByTime(BLOCKED_AFTER_MS);
+    expect(sound.state.value).toBe('off');
+  });
+
+  it.each(['suspended', 'interrupted'])(
+    'closes the connection when it becomes %s later, until it runs again',
+    async (stopped) => {
+      const { browser, sound } = await playingSound();
+      const [context] = browser.contexts;
+      context.change(stopped);
+      expect(sound.on.value).toBe(true);
+      expect(sound.state.value).toBe('connecting');
+      vi.advanceTimersByTime(BLOCKED_AFTER_MS);
+      expect(sound.state.value).toBe('blocked');
+      expect(browser.sockets[0].closed).toBe(true);
+      expect(browser.decoders[0].give().closed).toBe(true);
+      expect(browser.players[0].posted).toHaveLength(1);
+
+      browser.act('pointerdown');
+      expect(context.resumed).toBe(2);
+      context.change('running');
+      expect(browser.sockets).toHaveLength(2);
+      expect(browser.contexts).toHaveLength(1);
+      expect(browser.listeners).toEqual([]);
+    },
+  );
+
+  it('ends the retry of a connection that was lost just before', async () => {
+    const { browser, sound } = await playingSound();
+    browser.sockets[0].drop();
+    browser.contexts[0].change('suspended');
+    vi.advanceTimersByTime(60_000);
+    expect(browser.sockets).toHaveLength(1);
+    expect(sound.state.value).toBe('blocked');
+  });
+
+  // the event comes after the state, so the sound can connect before it
+  it('changes nothing when its start is told late, while connected or before a retry', async () => {
+    const { browser, sound } = await playingSound();
+    browser.contexts[0].change('running');
+    expect(sound.state.value).toBe('playing');
+    expect(browser.sockets).toHaveLength(1);
+    browser.sockets[0].drop();
+    browser.contexts[0].change('running');
+    expect(sound.state.value).toBe('waiting');
+    expect(browser.sockets).toHaveLength(1);
+    vi.advanceTimersByTime(1000);
+    expect(browser.sockets).toHaveLength(2);
   });
 });
 
@@ -414,6 +581,32 @@ describe('the console', () => {
     expect(browser.contexts).toHaveLength(1);
   });
 
+  it('is still held back by the browser when it comes back with no user action', async () => {
+    const { browser, sound } = await blockedSound();
+    session.state.value = 'checking';
+    await nextTick();
+    expect(sound.state.value).toBe('waiting');
+    session.state.value = 'connected';
+    await nextTick();
+    vi.advanceTimersByTime(BLOCKED_AFTER_MS);
+    expect(sound.state.value).toBe('blocked');
+    expect(browser.sockets).toEqual([]);
+  });
+
+  it('brings the sound with it after a user action while it was disconnected', async () => {
+    const { browser, sound } = await blockedSound();
+    session.state.value = 'checking';
+    await nextTick();
+    browser.act('pointerdown');
+    expect(browser.contexts[0].resumed).toBe(2);
+    browser.contexts[0].change('running');
+    expect(sound.state.value).toBe('waiting');
+    expect(browser.sockets).toEqual([]);
+    session.state.value = 'connected';
+    await nextTick();
+    expect(browser.sockets).toHaveLength(1);
+  });
+
   it('ends the retry of a sound that was lost just before the console', async () => {
     const { browser } = await playingSound();
     browser.sockets[0].drop();
@@ -438,35 +631,97 @@ describe('the console', () => {
     expect(browser.sockets).toHaveLength(4);
   });
 
-  it('says why the VM has no sound when it comes back without a device', async () => {
+  it('turns the sound off, and tells why, when it comes back without a device', async () => {
     const { browser, sound } = await playingSound();
     session.state.value = 'loading';
     await nextTick();
     session.info.value = { sound: NO_DEVICE };
     session.state.value = 'connected';
     await nextTick();
-    expect(sound.state.value).toBe('waiting');
+    expect(sound.on.value).toBe(false);
+    expect(sound.state.value).toBe('off');
     expect(sound.reason.value).toContain('no sound device');
     expect(browser.sockets).toHaveLength(1);
-    sound.toggle();
+    expect(browser.contexts[0].closed).toBe(true);
+    expect(browser.listeners).toEqual([]);
+  });
+
+  // the console connects again, with this answer of the server on the sound
+  async function reconnect(info) {
+    session.state.value = 'loading';
+    await nextTick();
+    session.info.value = { sound: info };
+    session.state.value = 'connected';
+    await flushPromises();
+  }
+  const UNKNOWN = { ...HDA, reason: 'unknown' };
+
+  it('plays again with no click when it comes back without the reason that turned the sound off', async () => {
+    const { browser, sound } = await playingSound();
+    await reconnect(UNKNOWN);
     expect(sound.on.value).toBe(false);
+    expect(sound.state.value).toBe('off');
+    expect(sound.reason.value).toContain('could not ask minimega');
+    await reconnect(HDA);
+    expect(sound.on.value).toBe(true);
+    expect(sound.state.value).toBe('connecting');
+    expect(browser.sockets.map((s) => s.closed)).toEqual([true, false]);
+    expect(browser.contexts.map((c) => c.closed)).toEqual([true, false]);
+  });
+
+  it('starts the sound when only its first answer had a reason against it', async () => {
+    const { browser, sound } = await startSound(fakeBrowser(), {
+      info: UNKNOWN,
+    });
+    session.state.value = 'loading';
+    await nextTick();
+    expect(sound.on.value).toBe(true);
+    expect(sound.state.value).toBe('waiting');
+    await reconnect(HDA);
+    expect(sound.on.value).toBe(true);
+    expect(browser.sockets).toHaveLength(1);
+  });
+
+  it('leaves the sound off that the user turned off after the reason did', async () => {
+    const { browser, sound } = await playingSound();
+    await reconnect(UNKNOWN);
+    session.state.value = 'loading';
+    await nextTick();
+    sound.toggle();
+    await reconnect(HDA);
+    expect(sound.on.value).toBe(false);
+    expect(sound.state.value).toBe('off');
+    expect(browser.sockets).toHaveLength(1);
+    expect(browser.contexts).toHaveLength(1);
+  });
+
+  it('leaves a sound off whose output did not start', async () => {
+    const { browser, sound } = await startSound(
+      fakeBrowser({ addModule: () => Promise.reject(new Error('404')) }),
+    );
+    await reconnect(HDA);
+    expect(sound.state.value).toBe('off');
+    expect(browser.contexts).toHaveLength(1);
   });
 
   it('opens nothing for a sound that is off', async () => {
-    const { browser } = await startSound();
+    const { browser, sound } = await startSound();
+    sound.toggle();
     session.state.value = 'checking';
     await nextTick();
     session.state.value = 'connected';
-    await nextTick();
-    expect(browser.sockets).toEqual([]);
+    await flushPromises();
+    expect(browser.sockets).toHaveLength(1);
+    expect(browser.contexts).toHaveLength(1);
   });
 });
 
 describe('turning the sound off', () => {
-  it.each([
+  const ENDS = [
     ['the user turns it off', (sound) => sound.toggle()],
     ['its pane closes', () => scope.stop()],
-  ])(
+  ];
+  it.each(ENDS)(
     'closes the connection, the decoder and the output when %s, and ignores what comes late',
     async (_, end) => {
       const { browser, sound } = await playingSound();
@@ -481,12 +736,37 @@ describe('turning the sound off', () => {
 
       expect(decoder.give().closed).toBe(true);
       socket.drop();
+      browser.contexts[0].change('closed');
       vi.advanceTimersByTime(60_000);
       expect(sound.state.value).toBe('off');
       expect(browser.sockets).toHaveLength(1);
       expect(browser.players[0].posted).toHaveLength(1);
+      expect(browser.listeners).toEqual([]);
     },
   );
+
+  it.each(ENDS)('stops waiting for a user action when %s', async (_, end) => {
+    const { browser, sound } = await blockedSound();
+    end(sound);
+    const [context] = browser.contexts;
+    expect(context.closed).toBe(true);
+    expect(browser.listeners).toEqual([]);
+    context.change('running');
+    expect(sound.state.value).toBe('off');
+    expect(browser.sockets).toEqual([]);
+  });
+
+  it('opens a new output in the click that turns it on again', async () => {
+    const { browser, sound } = await playingSound();
+    sound.toggle();
+    sound.toggle();
+    // no await: the click lets the browser start the output
+    expect(sound.on.value).toBe(true);
+    expect(browser.contexts).toHaveLength(2);
+    expect(browser.contexts[1].resumed).toBe(1);
+    await flushPromises();
+    expect(browser.sockets.map((s) => s.closed)).toEqual([true, false]);
+  });
 
   it('starts with a new output and no failures when it is turned on again', async () => {
     const { browser, sound } = await playingSound();
@@ -506,12 +786,13 @@ describe('turning the sound off', () => {
 
 it('gives the volume to the output at the start and at each change', async () => {
   const { browser, sound } = await startSound();
+  sound.toggle();
   volume.value = 40;
   await nextTick();
   sound.toggle();
   await flushPromises();
-  const [context] = browser.contexts;
-  expect(browser.players[0].to).toBe(context.gain);
+  const context = browser.contexts[1];
+  expect(browser.players[1].to).toBe(context.gain);
   expect(context.gain.to).toBe(context.destination);
   expect(context.gain.gain.value).toBe(0.4);
   volume.value = 0;

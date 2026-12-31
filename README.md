@@ -161,7 +161,7 @@ spec:
   sound: hda
 ```
 
-Then click `Sound` in a VM's console, over HTTPS. See [Sound](https://phenix.sceptre.dev/latest/vms/#sound) for the details.
+A VM's console then plays its sound, over HTTPS. See [Sound](https://phenix.sceptre.dev/latest/vms/#sound) for the details.
 
 ## 🤖 AI Agents
 

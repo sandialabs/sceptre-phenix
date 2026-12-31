@@ -470,10 +470,10 @@ describe('Sound', () => {
 
   it('opens its panel, a dialog named Sound, which the page fills', async () => {
     const wrapper = await mountToolbar({
-      sound: { on: false, reason: null, text: 'Off' },
+      sound: { on: true, reason: null },
     });
     expect(sound(wrapper)).toMatchObject({ tooltip: 'Sound', disabled: false });
-    expect(iconOf(wrapper)).toBe('volume-xmark');
+    expect(iconOf(wrapper)).toBe('volume-high');
     await sound(wrapper).control.trigger('click');
     expect(sound(wrapper).control.attributes('aria-expanded')).toBe('true');
     const panel = wrapper.find('#vnc-panel-sound');
@@ -484,7 +484,7 @@ describe('Sound', () => {
 
   it('gives the reason in its tooltip and its description, and does not open, when the VM has no sound', async () => {
     const wrapper = await mountToolbar({
-      sound: { on: false, reason: REASON, text: REASON },
+      sound: { on: false, reason: REASON },
     });
     const { control } = sound(wrapper);
     expect(sound(wrapper)).toMatchObject({ tooltip: REASON, disabled: true });
@@ -505,8 +505,9 @@ describe('Sound', () => {
   });
 
   it('opens while the sound is on and a reason stops it, so that the user can turn it off', async () => {
+    const reason = 'The console is not connected.';
     const wrapper = await mountToolbar({
-      sound: { on: true, reason: REASON, text: REASON },
+      sound: { on: true, reason },
     });
     expect(iconOf(wrapper)).toBe('volume-high');
     expect(sound(wrapper)).toMatchObject({ tooltip: 'Sound', disabled: false });
@@ -514,13 +515,30 @@ describe('Sound', () => {
     expect(wrapper.find('.sound-panel').isVisible()).toBe(true);
   });
 
+  it('shows in its icon that the browser holds the sound back', async () => {
+    const wrapper = await mountToolbar({
+      sound: { on: true, reason: null, blocked: true },
+    });
+    expect(iconOf(wrapper)).toBe('volume-off');
+    expect(sound(wrapper)).toMatchObject({ tooltip: 'Sound', disabled: false });
+  });
+
+  it('opens while the sound is off, so that the user can turn it on', async () => {
+    const wrapper = await mountToolbar({
+      sound: { on: false, reason: null },
+    });
+    expect(iconOf(wrapper)).toBe('volume-xmark');
+    await sound(wrapper).control.trigger('click');
+    expect(wrapper.find('.sound-panel').isVisible()).toBe(true);
+  });
+
   it('closes an open panel when a reason came up after it opened', async () => {
     const wrapper = await mountToolbar({
-      sound: { on: false, reason: null, text: 'Off' },
+      sound: { on: true, reason: null },
     });
     await sound(wrapper).control.trigger('click');
     await wrapper.setProps({
-      sound: { on: false, reason: REASON, text: REASON },
+      sound: { on: false, reason: REASON },
     });
     expect(wrapper.find('.sound-panel').isVisible()).toBe(true);
     await sound(wrapper).control.trigger('click');

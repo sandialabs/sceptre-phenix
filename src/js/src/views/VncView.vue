@@ -277,7 +277,7 @@
   const soundOf = ({ sound }) => ({
     on: sound.on,
     reason: sound.reason,
-    text: soundStateText(sound),
+    blocked: sound.state === 'blocked',
   });
 
   // the settings of the View panel, kept for each user
@@ -742,8 +742,11 @@
     show(keys, keys.length === 1 ? 'single' : layout.value);
   }
 
-  function openAlone(key) {
-    openConsole(router.resolve(consoleLocation([key])).href, [key]);
+  // the sound moves to the new tab: two tabs would play it with an offset
+  async function openAlone(key) {
+    const { sound } = controllers.get(key);
+    const { href } = router.resolve(consoleLocation([key]));
+    if ((await openConsole(href, [key])) === 'opened') sound.turnOff();
   }
 
   function followFullscreen() {
@@ -827,8 +830,10 @@
       <template #sound>
         <VncSoundPanel
           v-if="active"
-          v-bind="soundOf(active)"
           v-model:volume="soundVolume"
+          :on="active.sound.on"
+          :reason="active.sound.reason"
+          :text="soundStateText(active.sound)"
           @toggle="active.sound.toggle()" />
       </template>
       <template #view>
@@ -903,6 +908,7 @@
         @reconnect="controller.session.retryNow()"
         @resume="runAction('start', controller)"
         @sound="controller.sound.toggle()"
+        @sound-start="controller.sound.start()"
         @swap="(other) => swap(index, other)"
         @close="close(controller.key)"
         @open-alone="openAlone(controller.key)"

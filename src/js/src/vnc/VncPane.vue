@@ -13,6 +13,7 @@
   import { roleAllowed } from '@/utils/rbac.js';
   import { attachChord } from './chord.js';
   import { connectionLabel, showsReconnect } from './connectionStatus.js';
+  import { soundIcon } from './soundSupport.js';
   import VncBanner from './VncBanner.vue';
   import VncConsole from './VncConsole.vue';
 
@@ -47,7 +48,8 @@
     restarting: { type: String, default: '' },
     // Kill on this page removed the VM
     killed: { type: Boolean, default: false },
-    // { on, reason } of the VM's sound, reason null when it can play
+    // { on, reason, blocked } of the VM's sound: reason null when it can play,
+    // blocked while the browser waits for a user action to start it
     sound: { type: Object, default: null },
   });
 
@@ -61,6 +63,7 @@
     'reconnect',
     'resume',
     'sound',
+    'sound-start',
     'swap',
     'close',
     'open-alone',
@@ -109,15 +112,33 @@
       (i) => i !== props.index,
     ),
   );
-  const soundName = computed(() =>
-    props.sound?.on
+  const soundName = computed(() => {
+    if (props.sound?.blocked) return `Start the sound of VM ${props.vm}`;
+    return props.sound?.on
       ? `Turn off the sound of VM ${props.vm}`
-      : `Turn on the sound of VM ${props.vm}`,
-  );
-  // a sound that is on can always be turned off
+      : `Turn on the sound of VM ${props.vm}`;
+  });
+  // a sound that is on never disables the button
   const soundDisabled = computed(
     () => Boolean(props.sound?.reason) && !props.sound.on,
   );
+  // the button said Start when the press began: the sound can start between
+  // the press and the click
+  const pressedStart = ref(false);
+
+  function onSoundPress() {
+    pressedStart.value = props.sound.blocked;
+  }
+
+  function onSoundClick() {
+    // a click can come with no press, for example from a screen reader
+    const starts = pressedStart.value || props.sound.blocked;
+    pressedStart.value = false;
+    if (soundDisabled.value) return;
+    if (starts) emit('sound-start');
+    else emit('sound');
+  }
+
   const nameTitle = computed(() =>
     desktopName.value
       ? `VM ${props.vm} in experiment ${props.experiment}. Desktop: ${desktopName.value}`
@@ -309,13 +330,16 @@
           <b-button
             size="is-small"
             class="vnc-pane-sound"
-            :icon-left="sound.on ? 'volume-high' : 'volume-xmark'"
+            :icon-left="soundIcon(sound)"
             :aria-label="soundName"
             :aria-disabled="soundDisabled ? 'true' : undefined"
             :aria-describedby="
               soundDisabled ? `vnc-pane-sound-reason-${number}` : undefined
             "
-            @click="soundDisabled || emit('sound')" />
+            @pointerdown="onSoundPress"
+            @keydown="onSoundPress"
+            @blur="pressedStart = false"
+            @click="onSoundClick" />
         </b-tooltip>
         <span
           v-if="soundDisabled"

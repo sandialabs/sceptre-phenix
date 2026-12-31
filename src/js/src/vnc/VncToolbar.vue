@@ -38,6 +38,7 @@
     MAX_PANES,
   } from './consoleUrl.js';
   import { keyboardCaptureNote } from './fullscreen.js';
+  import { soundIcon } from './soundSupport.js';
   import VncActionsMenu from './VncActionsMenu.vue';
 
   const props = defineProps({
@@ -62,10 +63,11 @@
     pending: { type: String, default: null },
     // the page is full screen: the full screen button exits it
     fullscreen: { type: Boolean, default: false },
-    // { on, reason } of the pane's sound, reason null when it can play
+    // { on, reason, blocked } of the pane's sound: reason null when it can
+    // play, blocked while the browser waits for a user action to start it
     sound: {
       type: Object,
-      default: () => ({ on: false, reason: 'No VM to listen to.', text: '' }),
+      default: () => ({ on: false, reason: 'No VM to listen to.' }),
     },
   });
 
@@ -471,7 +473,7 @@
           <b-button
             size="is-small"
             class="vnc-panel-button vnc-sound-button"
-            :icon-left="sound.on ? 'volume-high' : 'volume-xmark'"
+            :icon-left="soundIcon(sound)"
             aria-label="Sound"
             :aria-disabled="soundDisabled ? 'true' : undefined"
             :aria-describedby="soundDisabled ? 'vnc-sound-reason' : undefined"

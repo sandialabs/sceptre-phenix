@@ -1,10 +1,11 @@
 // @vitest-environment node
-// Whether the console page can play a VM's sound, and the reason its controls
-// give when it can't.
+// Whether the console page can play a VM's sound, the reason its controls give
+// when it can't, and which reasons turn it off.
 import { describe, expect, it } from 'vitest';
 
 import {
   canDecodeOpus,
+  cannotPlay,
   soundReason,
   soundStateText,
 } from '@/vnc/soundSupport.js';
@@ -67,6 +68,38 @@ describe('the reason that a VM has no sound', () => {
   });
 });
 
+describe('cannotPlay', () => {
+  it.each([
+    ['the page is not secure', { secure: false }],
+    [
+      'the page is not secure, before the Opus check',
+      { secure: false, opus: null },
+    ],
+    ['the browser cannot decode Opus', { opus: false }],
+    [
+      'the browser cannot decode Opus, while the console connects',
+      { opus: false, sessionState: 'connecting' },
+    ],
+    ['the VM has no sound device', { sound: none('noDevice') }],
+    ['minimega is old', { sound: none('oldMinimega') }],
+    ['minimega did not answer', { sound: none('unknown') }],
+    ['the session has no sound member', { sound: undefined }],
+  ])('is true when %s', (_, change) => {
+    expect(cannotPlay({ ...CAN, ...change })).toBe(true);
+  });
+
+  // a VM with no sound device, whose session JSON may be an old one
+  const NO_DEVICE = { ...CAN, sound: none('noDevice') };
+  it.each([
+    ['the VM can play', CAN],
+    ['the Opus check runs', { ...NO_DEVICE, opus: null }],
+    ['the console connects', { ...NO_DEVICE, sessionState: 'connecting' }],
+    ['the console waits', { ...NO_DEVICE, sessionState: 'waiting' }],
+  ])('is false while %s', (_, options) => {
+    expect(cannotPlay(options)).toBe(false);
+  });
+});
+
 describe('the state text', () => {
   it.each([
     ['off', 'Off'],
@@ -80,6 +113,7 @@ describe('the state text', () => {
   );
 
   it.each([
+    ['blocked', 'On. Click or press a key in this page to start the sound.'],
     ['connecting', 'Connecting'],
     ['ready', 'On. No sound from the VM yet.'],
     ['playing', 'Playing'],

@@ -1,31 +1,42 @@
 // Sound for one console pane: opens the VM's sound websocket, decodes the Opus
 // packets with WebCodecs, hands the samples to the player in soundWorklet.js,
-// and reconnects when the connection drops. Off until the user turns it on.
+// and reconnects when the connection drops. On from the start, until the user
+// turns it off or its output doesn't start. Off while it can't play here.
 import { computed, markRaw, onScopeDispose, ref, watch } from 'vue';
 
 import { showError } from '@/utils/errorNotif';
-import { canDecodeOpus, soundReason } from './soundSupport.js';
+import { canDecodeOpus, cannotPlay, soundReason } from './soundSupport.js';
 import workletUrl from './soundWorklet.js?url&no-inline';
 import { STABLE_MS, retryDelayMs, vncWsUrl } from './useVncSession.js';
 
 // a non-empty binary message starts with the timestamp of its Opus packet
 const TIMESTAMP_BYTES = 8;
-// how many 10 ms chunks wait for a player that still loads
-const HELD = 30;
+// the events after which a browser lets a page start its sound output:
+// pointerdown only for a mouse, pointerup and touchend for a finger or a pen
+const USER_ACTIONS = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
+/**
+ * How long an output that doesn't run counts as starting, in milliseconds.
+ * One that may play also runs only some 20 ms after its player loads.
+ */
+export const BLOCKED_AFTER_MS = 250;
 
 /**
- * @typedef {'off'|'waiting'|'connecting'|'ready'|'playing'} SoundState
+ * @typedef {'off'|'waiting'|'blocked'|'connecting'|'ready'|'playing'} SoundState
  *
- * - off: the user hasn't turned the sound on.
- * - waiting: on, but `reason` blocks it or a retry is pending.
- * - connecting: the websocket is opening.
+ * - off: the user turned the sound off, its output didn't start, or it can't
+ *   play here (cannotPlay).
+ * - waiting: on, but `reason` stops it or a retry is pending.
+ * - blocked: on, but the sound output doesn't run BLOCKED_AFTER_MS after its
+ *   player loaded. Most browsers hold it back until the user clicks or
+ *   presses a key in the page.
+ * - connecting: the player is loading or the websocket is opening.
  * - ready: the settings arrived, but the decoder has no output yet.
  * - playing: the decoder gave output on this connection.
  */
 
 /**
- * Plays the sound of one console's VM. Call it in an effect scope: it cleans
- * up when the scope stops.
+ * Plays the sound of one console's VM, from the start. Call it in an effect
+ * scope: it cleans up when the scope stops.
  *
  * @param {object} options
  * @param {ReturnType<import('./useVncSession.js').useVncSession>} options.session
@@ -34,40 +45,40 @@ const HELD = 30;
  *   and Web Audio classes come from
  */
 export function useVncSound({ session, volume, browser = globalThis }) {
-  /** Whether the user turned the sound on. */
-  const on = ref(false);
+  // false once the user turned the sound off or its output didn't start
+  const wanted = ref(true);
   /** @type {import('vue').Ref<SoundState>} */
-  const state = ref('off');
+  const state = ref('waiting');
   const opus = ref(null);
   canDecodeOpus(browser).then((can) => (opus.value = can));
 
+  const support = () => ({
+    secure: browser.isSecureContext,
+    opus: opus.value,
+    sessionState: session.state.value,
+    sound: session.info.value?.sound,
+  });
+  /** Whether the sound is on: it plays, or it starts as soon as it can. */
+  const on = computed(() => wanted.value && !cannotPlay(support()));
   /** Why the VM has no sound now, or null. */
-  const reason = computed(() =>
-    soundReason({
-      secure: browser.isSecureContext,
-      opus: opus.value,
-      sessionState: session.state.value,
-      sound: session.info.value?.sound,
-    }),
-  );
+  const reason = computed(() => soundReason(support()));
 
   // each connection and each close makes the events of older ones stale
   let generation = 0;
   let failures = 0;
   let retryTimer = null;
   let stableTimer = null;
+  let blockedTimer = null;
   let socket = null;
   let decoder = null;
   let context = null;
   let gain = null;
   let player = null;
-  // the sound that the decoder gave before the player was ready
-  let held = [];
 
   function closeConnection() {
     generation += 1;
-    held = [];
     clearTimeout(retryTimer);
+    retryTimer = null;
     clearTimeout(stableTimer);
     socket?.close();
     socket = null;
@@ -93,12 +104,6 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     const right = plane(audio.numberOfChannels > 1 ? 1 : 0);
     audio.close();
     state.value = 'playing';
-    if (player) return post({ left, right });
-    held.push({ left, right });
-    if (held.length > HELD) held.shift();
-  }
-
-  function post({ left, right }) {
     player.port.postMessage({ left, right }, [left.buffer, right.buffer]);
   }
 
@@ -146,9 +151,49 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     socket.onclose = () => mine === generation && lost();
   }
 
-  // The part before the await runs in the click, or the browser blocks the
-  // audio. With no sound output, resume() and addModule() can stay pending.
-  async function openOutput() {
+  const resume = () => context.resume().catch(() => {});
+
+  // in the capture phase: the console keeps its keys from the page
+  function resumeOnUserAction(wait) {
+    for (const type of USER_ACTIONS) {
+      if (wait) browser.addEventListener(type, resume, true);
+      else browser.removeEventListener(type, resume, true);
+    }
+  }
+
+  function stopBlockedTimer() {
+    clearTimeout(blockedTimer);
+    blockedTimer = null;
+  }
+
+  // Opens, keeps or closes the connection. It is open only while the output
+  // runs: the player takes sound that comes to a stopped one for late sound.
+  function follow() {
+    const runs = context.state === 'running';
+    resumeOnUserAction(!runs);
+    // a new output doesn't run yet, so it isn't held back before the player
+    const held = !reason.value && player && !runs;
+    if (!held) stopBlockedTimer();
+    if (reason.value || !runs || !player) {
+      closeConnection();
+      if (reason.value) state.value = 'waiting';
+      else if (!held) state.value = 'connecting';
+      else if (state.value !== 'blocked') {
+        state.value = 'connecting';
+        blockedTimer ??= setTimeout(() => {
+          blockedTimer = null;
+          state.value = 'blocked';
+        }, BLOCKED_AFTER_MS);
+      }
+    } else if (!socket && !retryTimer) {
+      failures = 0;
+      connect();
+    }
+  }
+
+  // After a click on a sound button, the part before the await runs in the
+  // click. With no sound device, resume() and addModule() can stay pending.
+  async function openOutput({ clicked = false } = {}) {
     let mine = null;
     try {
       mine = new browser.AudioContext({
@@ -156,10 +201,12 @@ export function useVncSound({ session, volume, browser = globalThis }) {
         latencyHint: 'interactive',
       });
       context = mine;
+      mine.onstatechange = follow;
       gain = mine.createGain();
       gain.gain.value = volume.value / 100;
       gain.connect(mine.destination);
-      mine.resume().catch(() => {});
+      resume();
+      follow();
       await mine.audioWorklet.addModule(workletUrl);
       if (context !== mine) return;
       player = new browser.AudioWorkletNode(mine, 'phenix-vnc-sound', {
@@ -168,54 +215,74 @@ export function useVncSound({ session, volume, browser = globalThis }) {
         outputChannelCount: [2],
       });
       player.connect(gain);
-      held.splice(0).forEach(post);
     } catch (err) {
       if (context !== mine) return;
       console.warn('failed to start the sound output', err);
       turnOff();
-      showError(
-        'The browser could not start its sound output',
-        'Reload the page, then turn the sound on again.',
-      );
+      if (clicked) {
+        showError(
+          'The browser could not start its sound output',
+          'Reload the page to try again.',
+        );
+      }
+      return;
     }
+    follow();
   }
 
-  function turnOff() {
-    on.value = false;
+  function close() {
     state.value = 'off';
     failures = 0;
     closeConnection();
-    context?.close().catch(() => {});
+    stopBlockedTimer();
+    resumeOnUserAction(false);
+    if (context) {
+      context.onstatechange = null;
+      context.close().catch(() => {});
+    }
     context = null;
     gain = null;
     player = null;
+  }
+
+  /** Turns the sound off, until toggle() turns it on again. */
+  function turnOff() {
+    wanted.value = false;
+    close();
   }
 
   /** Turns the sound on or off. Call it in the handler of a user action. */
   function toggle() {
     if (on.value) return turnOff();
     if (reason.value) return;
-    on.value = true;
-    connect();
-    openOutput();
+    wanted.value = true;
+    openOutput({ clicked: true });
   }
 
-  // The sound follows the console: it stops and comes back with it.
-  watch(reason, (why) => {
-    if (!on.value) return;
-    if (why) {
-      closeConnection();
-      state.value = 'waiting';
-    } else {
-      failures = 0;
-      connect();
-    }
-  });
+  /**
+   * Starts a sound that the browser holds back. Call it in the handler of a
+   * user action.
+   */
+  function start() {
+    if (context && context.state !== 'running') resume();
+  }
+
+  // The sound follows the console: it starts, stops and comes back with it.
+  watch(
+    [on, reason],
+    ([isOn, why]) => {
+      if (!isOn) close();
+      else if (context) follow();
+      else if (why) state.value = 'waiting';
+      else openOutput();
+    },
+    { immediate: true },
+  );
   watch(volume, (value) => {
     if (gain) gain.gain.value = value / 100;
   });
 
   onScopeDispose(turnOff);
 
-  return { on, state, reason, toggle, dispose: turnOff };
+  return { on, state, reason, toggle, start, turnOff, dispose: turnOff };
 }

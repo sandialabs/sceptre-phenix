@@ -51,13 +51,39 @@ export function soundReason({ secure, opus, sessionState, sound }) {
   }
 }
 
+/**
+ * Whether this console can't play the sound of the VM at all, so that it turns
+ * off. True on a page that isn't secure and in a browser that can't decode
+ * Opus, whatever the console does. Else false while the Opus check runs and
+ * while the console isn't connected: the sound can still come.
+ *
+ * @param {Parameters<typeof soundReason>[0]} options as for soundReason
+ * @returns {boolean}
+ */
+export function cannotPlay({ secure, opus, sessionState, sound }) {
+  if (!secure || opus === false) return true;
+  return opus !== null && sessionState === 'connected' && sound?.reason !== '';
+}
+
 const STATE_TEXT = {
   off: 'Off',
   waiting: 'The sound connection was lost. Connecting again.',
+  blocked: 'On. Click or press a key in this page to start the sound.',
   connecting: 'Connecting',
   ready: 'On. No sound from the VM yet.',
   playing: 'Playing',
 };
+
+/**
+ * The icon of the buttons for the sound of a pane.
+ *
+ * @param {{ on: boolean, blocked?: boolean }} sound blocked: the browser
+ *   holds it back
+ */
+export function soundIcon({ on, blocked }) {
+  if (blocked) return 'volume-off';
+  return on ? 'volume-high' : 'volume-xmark';
+}
 
 /**
  * What the Sound panel says about the sound of a pane.

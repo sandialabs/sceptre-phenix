@@ -347,7 +347,8 @@ and these controls:
 * `Sound`: turn the [sound](#sound) of the pane on or off, and set the volume.
 * `View`: the scaling (`Fit`, `Actual` or `Resize VM`), the zoom of `Actual`
   (50% to 200%), the quality, the compression, `View only`, full screen for
-  the pane, and `Open alone in a new tab`. `Pane headers` and `Banners` show
+  the pane, and `Open alone in a new tab`, which moves the sound of the pane
+  to the new tab when the tab opens at once. `Pane headers` and `Banners` show
   or hide the pane headers and the banners of the VMs. A zoom level also
   selects `Actual`. The browser keeps these settings for each user, except
   `View only`. With `View only`, the console shows the VM
@@ -447,12 +448,17 @@ The copy/paste mode of a VM comes from its minimega setting
 
 #### Sound
 
-The console page plays the sound of a VM that has a sound device. Sound is off
-when the page opens, so turn it on with `Sound` in the top bar or the speaker
+The console page plays the sound of a VM that has a sound device. Sound is on
+when the page opens. Turn it off with `Sound` in the top bar or the speaker
 button at the top right of a pane. Up to four panes can play at once, and
 several users can listen to one VM. The volume applies to every pane, and the
 browser keeps it for each user. Live tiles and the details window play no
 sound.
+
+A browser can hold the sound back until the first click or key press in the
+page. A speaker button that says `Start the sound` also starts it.
+Chrome and Edge play at once in a tab that a click in phēnix opened.
+Firefox and Safari wait for the first click or key press.
 
 Sound plays with a short delay, because the console buffers 120 ms of it
 against a slow network or a busy browser. Late sound grows the buffer up to
@@ -503,7 +509,8 @@ Sound needs:
 * a minimega with `vm config sound`. With an older one, the VMs start without
   a sound device and the start reports a warning.
 
-When sound isn't available, `Sound` is grayed out and its tooltip says why.
+When the browser or the VM can't play sound, `Sound` is grayed out and its
+tooltip says why.
 
 !!! note
 

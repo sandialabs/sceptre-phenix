@@ -11,6 +11,7 @@ const {
   SET_ENCODINGS,
   UPDATE_REQUEST,
   standInExperiment,
+  standInAutoplayRule,
 } = require('./vnc-support');
 
 const consoleOf = (page, vm) =>
@@ -46,13 +47,20 @@ const turnOnSound = (page, vm) =>
   page.getByRole('button', { name: `Turn on the sound of VM ${vm}` });
 const turnOffSound = (page, vm) =>
   page.getByRole('button', { name: `Turn off the sound of VM ${vm}` });
+// the name while the browser holds the sound back
+const startSound = (page, vm) =>
+  page.getByRole('button', { name: `Start the sound of VM ${vm}` });
 const soundButton = (page) =>
   page.getByRole('button', { name: 'Sound', exact: true });
 const soundPanel = (page) => page.getByRole('dialog', { name: 'Sound' });
+// what the panel says, also while it is closed: a click to open it is already
+// the one that starts the sound
+const soundState = (page) => page.locator('#vnc-sound-state');
+const BLOCKED = 'On. Click or press a key in this page to start the sound.';
 
 // Chromium decodes the packets. Firefox gets them, but it need not decode them.
 const expectSoundOn = (page, browserName) =>
-  expect(soundPanel(page).getByRole('status')).toHaveText(
+  expect(soundState(page)).toHaveText(
     browserName === 'chromium'
       ? 'Playing'
       : /^(Playing|On\. No sound from the VM yet\.)$/,
@@ -284,23 +292,26 @@ async function countDecoded(page) {
 }
 
 test.describe('the sound of the VNC console', () => {
+  test.beforeEach(({ page }) => standInAutoplayRule(page));
+
   test(
-    'plays the sound of a VM after a click, and stops it',
+    'plays the sound of a VM from the first click in the page, and stops it',
     { tag: ['@vnc', '@cross-browser'] },
     async ({ page, browserName }) => {
       const { sounds } = await standInExperiment(page);
       const decoded = await countDecoded(page);
       await page.goto(consoleUrl('web'));
-      await expect(turnOnSound(page, 'web')).toBeEnabled();
+      await expect(soundState(page)).toHaveText(BLOCKED);
+      await expect(startSound(page, 'web')).toBeVisible();
       expect(sounds).toHaveLength(0);
 
-      await turnOnSound(page, 'web').click();
-      await soundButton(page).click();
+      await consoleOf(page, 'web').locator('canvas').click();
       await expectSoundOn(page, browserName);
       expect(sounds.map((conn) => conn.vm)).toEqual(['web']);
       const [conn] = sounds;
       await expect.poll(decoded).toBeGreaterThan(0);
 
+      await soundButton(page).click();
       await soundPanel(page)
         .getByRole('button', { name: 'Turn sound off' })
         .click();
@@ -308,24 +319,61 @@ test.describe('the sound of the VNC console', () => {
       await expect(soundPanel(page).getByRole('status')).toHaveText('Off');
       await expect(turnOnSound(page, 'web')).toBeVisible();
       expect(sounds).toHaveLength(1);
+
+      await soundPanel(page)
+        .getByRole('button', { name: 'Turn sound on' })
+        .click();
+      await expectSoundOn(page, browserName);
+      expect(sounds).toHaveLength(2);
     },
   );
 
   test(
-    'turns on only the sound of one pane',
+    'starts the sound with the first click on the button of the pane, and stops it with the second',
+    { tag: ['@vnc', '@cross-browser'] },
+    async ({ page, browserName }) => {
+      const { sounds } = await standInExperiment(page);
+      await page.goto(consoleUrl('web'));
+      await expect(soundState(page)).toHaveText(BLOCKED);
+
+      await startSound(page, 'web').click();
+      await expectSoundOn(page, browserName);
+      await expect(turnOffSound(page, 'web')).toBeVisible();
+      expect(sounds.map((conn) => conn.closed)).toEqual([false]);
+
+      await turnOffSound(page, 'web').click();
+      await expect(turnOnSound(page, 'web')).toBeVisible();
+      await expect.poll(() => sounds[0].closed).toBe(true);
+      expect(sounds).toHaveLength(1);
+    },
+  );
+
+  test(
+    'plays the sound of both panes, and turns off only that of one',
     { tag: ['@vnc', '@cross-browser'] },
     async ({ page, browserName }) => {
       const { sounds } = await standInExperiment(page);
       await page.goto(consoleUrl('web', 'db'));
+      await expect(soundState(page)).toHaveText(BLOCKED);
 
-      await turnOnSound(page, 'db').click();
-      await expect(turnOffSound(page, 'db')).toBeVisible();
+      await consoleOf(page, 'web').locator('canvas').click();
+      const vmsThatPlay = () =>
+        sounds
+          .filter((conn) => !conn.closed)
+          .map((conn) => conn.vm)
+          .sort();
+      await expect.poll(vmsThatPlay).toEqual(['db', 'web']);
+
+      await turnOffSound(page, 'web').click();
+      await expect.poll(vmsThatPlay).toEqual(['db']);
       await expect(turnOnSound(page, 'web')).toBeVisible();
+      await expect(turnOffSound(page, 'db')).toBeVisible();
 
-      // the bar acts on the pane that got the click
-      await soundButton(page).click();
+      // the panel tells of the pane that got the last click
+      await expect(soundState(page)).toHaveText('Off');
+      await consoleOf(page, 'db').locator('canvas').click();
       await expectSoundOn(page, browserName);
-      expect(sounds.map((conn) => conn.vm)).toEqual(['db']);
+      expect(sounds).toHaveLength(2);
     },
   );
 
@@ -378,11 +426,11 @@ test.describe('the sound of the VNC console', () => {
       await page.getByText('Pane headers', { exact: true }).click();
       await page.getByText('Banners', { exact: true }).click();
       await page.getByRole('button', { name: 'Hide toolbar' }).click();
-      await expectApart(showToolbar, turnOnSound(page, 'web'));
+      await expectApart(showToolbar, turnOffSound(page, 'web'));
 
-      // the browser keeps the settings
+      // the browser keeps the settings, and holds the sound back again
       await page.goto(`${consoleUrl('web', 'db')}&layout=cols`);
-      await expectApart(showToolbar, turnOnSound(page, 'db'));
+      await expectApart(showToolbar, startSound(page, 'db'));
 
       await page.goto(consoleUrl('plc'));
       const paused = page.locator('.vnc-paused');
@@ -404,7 +452,6 @@ test.describe('axe scans of the VNC console', () => {
       await expectDrawn(consoleOf(page, 'web').locator('canvas'), 'web');
       await expectNoAxeViolations(page, 'vnc-single');
 
-      await turnOnSound(page, 'web').click();
       await soundButton(page).click();
       await expectSoundOn(page, 'chromium');
       await expectNoAxeViolations(page, 'vnc-sound');

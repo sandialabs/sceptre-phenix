@@ -6,6 +6,7 @@
 //
 // Each class but EncodedAudioChunk adds its instances to a list on the browser,
 // oldest first, and each instance records what the code under test gave it.
+// The browser also stands in for the window: `listeners` has its listeners.
 import fixture from './vncSoundFixture.json';
 
 /** The first message of a sound websocket, and the binary ones after it. */
@@ -22,12 +23,16 @@ export const packets = () =>
  * @param {object} [options]
  * @param {boolean} [options.isSecureContext]
  * @param {() => Promise<{ supported: boolean }>} [options.isConfigSupported]
- * @param {() => Promise<void>} [options.resume] AudioContext.resume()
+ * @param {'running'|'suspended'} [options.contextState] the state of a new
+ *   AudioContext: suspended in a page that had no user action
+ * @param {() => Promise<void>} [options.resume] AudioContext.resume(), which
+ *   does not change the state: the test does, with change()
  * @param {() => Promise<void>} [options.addModule] AudioWorklet.addModule()
  */
 export function fakeBrowser({
   isSecureContext = true,
   isConfigSupported = async () => ({ supported: true }),
+  contextState = 'running',
   resume = async () => {},
   addModule = async () => {},
 } = {}) {
@@ -35,6 +40,13 @@ export function fakeBrowser({
   const contexts = [];
   const players = [];
   const decoders = [];
+  // the listeners of the window: { type, listener, capture }
+  const listeners = [];
+  const listenerAt = (type, listener, capture) =>
+    listeners.findIndex(
+      (l) =>
+        l.type === type && l.listener === listener && l.capture === capture,
+    );
 
   class WebSocket {
     constructor(url) {
@@ -124,6 +136,8 @@ export function fakeBrowser({
   class AudioContext {
     constructor(options) {
       this.options = options;
+      this.state = contextState;
+      this.onstatechange = null;
       this.destination = { name: 'speakers' };
       this.gain = null;
       this.modules = [];
@@ -151,8 +165,15 @@ export function fakeBrowser({
       return resume();
     }
 
+    // a real context fires its events later, so the test sends them
     async close() {
       this.closed = true;
+    }
+
+    /** The browser starts, stops or closes the output. */
+    change(state) {
+      this.state = state;
+      this.onstatechange?.(new Event('statechange'));
     }
   }
 
@@ -179,9 +200,27 @@ export function fakeBrowser({
     AudioDecoder,
     AudioContext,
     AudioWorkletNode,
+    addEventListener(type, listener, capture = false) {
+      if (listenerAt(type, listener, capture) >= 0) return;
+      listeners.push({ type, listener, capture });
+    },
+    removeEventListener(type, listener, capture = false) {
+      const at = listenerAt(type, listener, capture);
+      if (at >= 0) listeners.splice(at, 1);
+    },
+    /**
+     * One event of a user action in the page: pointerdown and pointerup of a
+     * click, touchend of a tap, or keydown.
+     */
+    act(type) {
+      for (const l of listeners.filter((each) => each.type === type)) {
+        l.listener(new Event(type));
+      }
+    },
     sockets,
     contexts,
     players,
     decoders,
+    listeners,
   };
 }

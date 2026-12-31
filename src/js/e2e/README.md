@@ -117,7 +117,9 @@ gives the routed WebSocket a subclass that has them. Each server keeps the
 messages that its console sends, thus a test can show that a live tile sends
 no keys and no pointer events. The stand-in for each sound websocket loops the
 Opus packets of `vncSoundFixture.json`, so `Playing` in Chromium means a real
-decode.
+decode. Playwright gives each routed websocket message to the page as a user
+action, so the browser plays the sound without a click. `standInAutoplayRule`
+puts back the rule that it waits for one.
 
 ## Projects
 
