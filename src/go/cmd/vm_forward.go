@@ -158,7 +158,7 @@ func newVMForwardAddCmd() *cobra.Command {
 		Long: `Add a port forward to a VM
 
   Opens a minimega tunnel from a cluster port to the destination port on
-  --host, as the cluster node of the VM reaches it. With vnc, the forward
+  --host, as the VM reaches it. With vnc, the forward
   goes to the VNC console of the VM. --source-port is the port that
   phenix-tunneler listens on; it defaults to the destination port. An owner
   has at most one forward to each host and port of a VM.`,
@@ -203,7 +203,7 @@ func newVMForwardAddCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().String("host", defaultFwdHost, "Destination host, as the cluster node of the VM reaches it")
+	cmd.Flags().String("host", defaultFwdHost, "Destination host, as the VM reaches it")
 	cmd.Flags().String("source-port", "", "Port for phenix-tunneler to listen on (default the destination port)")
 
 	return cmd

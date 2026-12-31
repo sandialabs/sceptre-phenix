@@ -473,7 +473,7 @@ Add a port forward to a VM
 Add a port forward to a VM
 
   Opens a minimega tunnel from a cluster port to the destination port on
-  --host, as the cluster node of the VM reaches it. With vnc, the forward
+  --host, as the VM reaches it. With vnc, the forward
   goes to the VNC console of the VM. --source-port is the port that
   phenix-tunneler listens on; it defaults to the destination port. An owner
   has at most one forward to each host and port of a VM.
@@ -495,7 +495,7 @@ phenix vm forward add my-exp web vnc
 
 ```text
   -h, --help                 help for add
-      --host string          Destination host, as the cluster node of the VM reaches it (default "127.0.0.1")
+      --host string          Destination host, as the VM reaches it (default "127.0.0.1")
       --source-port string   Port for phenix-tunneler to listen on (default the destination port)
 ```
 

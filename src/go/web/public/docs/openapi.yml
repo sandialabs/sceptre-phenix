@@ -8088,7 +8088,7 @@ paths:
           example: 2222
         - name: host
           in: query
-          description: the destination host, as the VM's cluster host reaches it
+          description: the destination host, as the VM reaches it
           required: false
           schema:
             type: string
@@ -25891,7 +25891,7 @@ components:
         dstHost:
           title: Dst Host
           type: string
-          description: the destination host, as the VM's cluster host reaches it
+          description: the destination host, as the VM reaches it
           example: 127.0.0.1
         dstPort:
           title: Dst Port
