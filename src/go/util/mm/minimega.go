@@ -862,8 +862,15 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 
 	firecrackerVM := vmType == firecracker.VMType
 
+	if firecrackerVM && o.cpu != 0 && !firecracker.VCPUsFit(o.cpu) {
+		return fmt.Errorf(
+			"VM %s in namespace %s: %w: %d vCPUs, not 1 to %d",
+			o.vm, o.ns, ErrFirecrackerLimit, o.cpu, firecracker.MaxVCPUs,
+		)
+	}
+
 	// Should only be one row of data since we filtered by VM name.
-	disks, err := planVMDisks(o, info[0]["disks"], firecrackerVM)
+	disks, err := planVMDisks(o, info[0], firecrackerVM)
 	if err != nil {
 		return fmt.Errorf("disks of VM %s in namespace %s: %w", o.vm, o.ns, err)
 	}
@@ -971,11 +978,12 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 	return nil
 }
 
-// planVMDisks returns how RedeployVM changes the disks of a VM, whose disks
-// column is disks: not at all without a new disk. minimega refuses ro for a VM
-// that is not a firecracker VM only at launch, so the error for it is
-// ErrReadOnlyDiskSpec here.
-func planVMDisks(o options, disks string, firecrackerVM bool) (redeployDisks, error) {
+// planVMDisks returns how RedeployVM changes the disks of a VM, whose vm info
+// row is info: not at all without a new disk. minimega refuses ro for a VM that
+// is not a firecracker VM, and a writable qcow2 image for a firecracker VM
+// without a snapshot, only at launch. So the errors for them are
+// ErrReadOnlyDiskSpec and ErrFirecrackerLimit here.
+func planVMDisks(o options, info map[string]string, firecrackerVM bool) (redeployDisks, error) {
 	var plan redeployDisks
 
 	if o.disk == "" {
@@ -986,13 +994,21 @@ func planVMDisks(o options, disks string, firecrackerVM bool) (redeployDisks, er
 	// makes these changes to a firecracker VM's own disk copy at launch.
 	rebuild := !firecrackerVM && (len(o.injects) > 0 || len(o.deletions) > 0)
 
-	plan, err := planRedeployDisks(disks, o.disk, rebuild)
+	plan, err := planRedeployDisks(info["disks"], o.disk, rebuild)
 	if err != nil {
 		return plan, err
 	}
 
 	if !firecrackerVM && plan.specs[0].ro {
 		return plan, fmt.Errorf("new disk %q: %w", o.disk, ErrReadOnlyDiskSpec)
+	}
+
+	// as validateFirecrackerDrives of a topology node
+	disk := plan.specs[0]
+	if firecrackerVM && info["snapshot"] == "false" && !disk.ro && firecracker.IsQCOW2(disk.path) {
+		return plan, fmt.Errorf(
+			"new disk %q: %w: without its snapshot flag, it needs a raw image or ro", o.disk, ErrFirecrackerLimit,
+		)
 	}
 
 	return plan, nil

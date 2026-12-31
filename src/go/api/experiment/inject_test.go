@@ -422,17 +422,29 @@ func TestStageInjectsNotAFile(t *testing.T) { //nolint:paralleltest // replaces 
 	}
 }
 
-// A source folder that holds the folder it would be copied to, or is in it, is refused before anything is deleted.
+// A source that holds the folder it would be copied to, or is in it, is refused before anything is deleted, also when
+// the folder of the experiment is a link.
 func TestStageInjectsOverlap(t *testing.T) { //nolint:paralleltest // replaces package globals
 	images, files := useFilesDir(t)
-	writeMode(t, images+"/exp/inject/web1/0/conf/a", "a", 0o600)
-
+	exp := t.TempDir()
 	alias := t.TempDir() + "/alias"
-	if err := os.Symlink(images, alias); err != nil {
-		t.Fatalf("os.Symlink() error = %v", err)
+
+	writeMode(t, exp+"/inject/web1/0/conf/a", "a", 0o600)
+
+	if err := os.MkdirAll(images, 0o750); err != nil {
+		t.Fatalf("os.MkdirAll(%s) error = %v", images, err)
 	}
 
-	for _, src := range []string{images, images + "/exp", alias, images + "/exp/inject/web1/0/conf"} {
+	for link, target := range map[string]string{alias: images, images + "/exp": exp} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatalf("os.Symlink() error = %v", err)
+		}
+	}
+
+	for _, src := range []string{
+		images + "/exp", alias + "/exp", exp, exp + "/inject/web1/0/conf", exp + "/inject/web1/0/conf/a",
+		images + "/exp/inject/web1/0/conf/a",
+	} {
 		node := injectNode("web1", "a.raw", &v1.Injection{SrcF: src, DstF: "/etc"})
 
 		if err := StageInjects(t.Context(), injectSpec(t.TempDir()), node); !errors.Is(err, errInjectOverlap) {

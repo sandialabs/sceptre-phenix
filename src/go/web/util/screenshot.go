@@ -25,8 +25,6 @@ const (
 	maxScreenshotSize = 4096
 	// screenshotStep is what screenshot widths are rounded up to a multiple of.
 	screenshotStep = 200
-	// vmTypeCacheDuration is how long the VM types of an experiment's nodes are reused.
-	vmTypeCacheDuration = 1 * time.Minute
 )
 
 var ErrInvalidScreenshotSize = errors.New("screenshot size must be a whole number from 1 to 4096")
@@ -115,9 +113,9 @@ func GetScreenshotContext(ctx context.Context, expName, vmName, size string) ([]
 }
 
 // nodeVMType returns the minimega VM type of a topology node, or "" when the
-// experiment does not have the node. It reads the experiment at most once a
-// minute and caches the type of every node in it, because the screenshot
-// callers ask for many VMs of one experiment in turn.
+// experiment does not have the node. It caches the type of every node of the
+// experiment for as long as a screenshot, because the screenshot callers ask
+// for many VMs of one experiment in turn.
 func nodeVMType(expName, vmName string) string {
 	if vmType, ok := cache.Get(vmTypeCacheKey(expName, vmName)); ok {
 		return string(vmType)
@@ -136,7 +134,7 @@ func nodeVMType(expName, vmName string) string {
 		_ = cache.SetWithExpire(
 			vmTypeCacheKey(expName, node.General().Hostname()),
 			[]byte(vmType),
-			vmTypeCacheDuration,
+			ScreenshotCacheDuration,
 		)
 
 		if node.General().Hostname() == vmName {

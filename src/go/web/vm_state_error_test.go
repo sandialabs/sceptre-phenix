@@ -58,6 +58,10 @@ func TestVMStateError(t *testing.T) {
 			name: "a read-only disk of a kvm VM", err: fmt.Errorf("redeploying VM: %w", mm.ErrReadOnlyDiskSpec),
 			wantStatus: http.StatusBadRequest, wantMessage: "redeploying VM: malformed diskspec: only firecracker VMs support ro",
 		},
+		{
+			name: "too many vCPUs for a firecracker VM", err: fmt.Errorf("redeploying VM: %w", mm.ErrFirecrackerLimit),
+			wantStatus: http.StatusBadRequest, wantMessage: "redeploying VM: invalid for a firecracker VM",
+		},
 		{name: "a malformed current disk", err: fmt.Errorf("redeploying VM: %w", mm.ErrMalformedDiskSpec)},
 		{name: "another error", err: errors.New("minimega unreachable")},
 	}

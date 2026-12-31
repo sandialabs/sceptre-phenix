@@ -6376,8 +6376,10 @@ paths:
           description: >-
             an invalid request body, a disk spec minimega does not parse, a
             disk path minimega cannot use (white space, quotes, a backslash,
-            `#`, `$`, `,`, glob characters or a control character), or a disk
-            spec with `ro` for a VM that is not a Firecracker VM
+            `#`, `$`, `,`, glob characters or a control character), a disk spec
+            with `ro` for a VM that is not a Firecracker VM, or, for a
+            Firecracker VM, more than 32 vCPUs or a writable qcow2 disk without
+            its snapshot flag
           content:
             application/json:
               schema:

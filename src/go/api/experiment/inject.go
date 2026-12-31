@@ -149,8 +149,7 @@ func checkInjectSources(ctx context.Context, spec ifaces.ExperimentSpec, where *
 // checkInjectSource returns the error of the first thing in src, when src is a folder, that minimega cannot copy to
 // another host, and an error when src is missing or overlaps the folder staged of minimega's files directory.
 func checkInjectSource(src, staged string) (error, error) {
-	info, err := os.Stat(src)
-	if err != nil || !info.IsDir() {
+	if _, err := os.Stat(src); err != nil {
 		return nil, err //nolint:wrapcheck // names the file
 	}
 
@@ -159,12 +158,7 @@ func checkInjectSource(src, staged string) (error, error) {
 		return nil, err //nolint:wrapcheck // names the file
 	}
 
-	dir := mm.GetMMFullPath("")
-	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
-		dir = resolved
-	}
-
-	if dst := filepath.Join(dir, staged); file.WithinDir(source, dst) || file.WithinDir(dst, source) {
+	if dst := resolveLinks(mm.GetMMFullPath(staged)); file.WithinDir(source, dst) || file.WithinDir(dst, source) {
 		return nil, fmt.Errorf("%s: %w", src, errInjectOverlap)
 	}
 
@@ -185,6 +179,15 @@ func checkInjectSource(src, staged string) (error, error) {
 	})
 
 	return remote, err //nolint:wrapcheck // names the file
+}
+
+// resolveLinks returns the absolute path without links in the part of it that exists.
+func resolveLinks(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil || path == filepath.Dir(path) {
+		return resolved
+	}
+
+	return filepath.Join(resolveLinks(filepath.Dir(path)), filepath.Base(path))
 }
 
 // injectProblem returns the error of entry, at path in a folder to inject, when minimega cannot copy it to another

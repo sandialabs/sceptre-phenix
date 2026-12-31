@@ -263,6 +263,16 @@ func TestRedeployVMFirecracker(t *testing.T) { //nolint:paralleltest // shares t
 			want: []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
 		},
 		"keeps the disk and its injects": {},
+		"takes a qcow2 disk with a snapshot": {
+			opts: []Option{Disk("new.qc2")},
+			want: []string{"vm config disk new.qc2", "clear vm config firecracker-inject"},
+		},
+		"takes a read-only qcow2 disk without a snapshot": {
+			snapshot: "false",
+			opts:     []Option{Disk("new.qc2,ro")},
+			want:     []string{"vm config disk new.qc2,ro", "clear vm config firecracker-inject"},
+		},
+		"takes 32 vCPUs": {opts: []Option{CPU(32)}, want: []string{"vm config vcpus 32"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			snapshot := tc.snapshot
@@ -324,12 +334,14 @@ func TestRedeployVMStopsAtTheFirstError(t *testing.T) { //nolint:paralleltest //
 }
 
 // A redeploy changes nothing for a VM minimega does not know, whose type
-// minimega would not read back as one argument, or with a disk that is
-// malformed or that minimega would refuse for the VM's type.
+// minimega would not read back as one argument, with a disk that is malformed
+// or that minimega would refuse for the VM's type, or with too many vCPUs for a
+// firecracker VM.
 func TestRedeployVMChangesNothing(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	for name, tc := range map[string]struct {
 		answer []*minicli.Response
 		disk   string
+		cpu    int
 		wantIs error
 	}{
 		"a missing VM": {answer: nil},
@@ -357,6 +369,17 @@ func TestRedeployVMChangesNothing(t *testing.T) { //nolint:paralleltest // share
 			disk:   "new.qcow2",
 			wantIs: ErrMalformedDiskSpec,
 		},
+		"a writable qcow2 disk of a firecracker VM without a snapshot": {
+			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks", "snapshot"},
+				[]string{"a", "firecracker", "a.raw", "false"})},
+			disk:   "new.qc2,writeback",
+			wantIs: ErrFirecrackerLimit,
+		},
+		"33 vCPUs of a firecracker VM": {
+			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type"}, []string{"a", "firecracker"})},
+			cpu:    33,
+			wantIs: ErrFirecrackerLimit,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			received := useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
@@ -367,7 +390,7 @@ func TestRedeployVMChangesNothing(t *testing.T) { //nolint:paralleltest // share
 				return nil
 			})
 
-			err := RedeployVM(NS("exp"), VMName("a"), Disk(tc.disk))
+			err := RedeployVM(NS("exp"), VMName("a"), Disk(tc.disk), CPU(tc.cpu))
 
 			switch {
 			case err == nil:
