@@ -952,6 +952,7 @@ describe('lists saved in the browser', () => {
     await expect(request.promise).rejects.toThrow('refused');
     request.release();
     expect(savedKeys()).toEqual(kept);
+    expect(cachedPage('hosts') ? ['hosts'] : []).toEqual(kept);
   });
 
   it('are forgotten with the page', () => {

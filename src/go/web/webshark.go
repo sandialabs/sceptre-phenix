@@ -324,13 +324,31 @@ func sharkTitle(t capability.Target) string {
 }
 
 // openTargetTap starts following the running capture of the target, or finds the Tap that follows it. ctx bounds the
-// question to minimega that finds an experiment capture.
+// question to minimega that finds an experiment capture. A later capture into another file is not the target's: the
+// error then is [livecapture.ErrNotCapturing].
 func openTargetTap(ctx context.Context, t capability.Target) (*livecapture.Tap, error) {
+	var (
+		tap *livecapture.Tap
+		err error
+	)
+
 	if t.Capture != "" {
-		return livecapture.OpenExperiment(ctx, t.Exp, t.Capture) //nolint:wrapcheck // reported as is
+		tap, err = livecapture.OpenExperiment(ctx, t.Exp, t.Capture)
+	} else {
+		tap, err = livecapture.Open(t.Exp, t.VM, t.Interface)
 	}
 
-	return livecapture.Open(t.Exp, t.VM, t.Interface) //nolint:wrapcheck // reported as is
+	if err != nil {
+		return nil, err //nolint:wrapcheck // reported as is
+	}
+
+	if file, _ := experiment.CaptureFile(t.Exp, tap.Capture().Path); t.File != "" && file != t.File {
+		tap.Release()
+
+		return nil, fmt.Errorf("%w: %s has stopped", livecapture.ErrNotCapturing, t.File)
+	}
+
+	return tap, nil
 }
 
 // sharkSource opens what the grant's capture's bytes are read from: its

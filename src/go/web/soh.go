@@ -90,12 +90,13 @@ func GetExperimentSoH(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// sohVMsAllowed tells if role may read the State of Health of the VMs of the
-// experiment exp, as GetExperimentSoH requires, and logs a refusal.
-func sohVMsAllowed(r *http.Request, exp string) bool {
+// sohVMsAllowed tells if the role of r may get the experiment exp and has the
+// vms permission verb on one of the VMs names, or on any VM without names. It
+// logs a refusal.
+func sohVMsAllowed(r *http.Request, exp, verb string, names ...string) bool {
 	role := middleware.RoleFromContext(r.Context())
 
-	if role.Allowed("experiments", "get", exp) && role.Allowed("vms", "list") {
+	if role.Allowed("experiments", "get", exp) && role.Allowed("vms", verb, names...) {
 		return true
 	}
 
@@ -113,15 +114,15 @@ func sohVMsAllowed(r *http.Request, exp string) bool {
 
 // GetExperimentSoHVMs - GET /experiments/{name}/soh/vms.
 //
-// Lists the State of Health of each VM of the experiment: its state, whether
-// the soh app checks it, and the tally of its latest results. It reads the VM
-// states as GetSoHSummary does.
+// Lists the State of Health of each VM of the experiment that the role may
+// list: its state, whether the soh app checks it, and the tally of its latest
+// results. It reads the VM states as GetSoHSummary does.
 func GetExperimentSoHVMs(w http.ResponseWriter, r *http.Request) error {
 	plog.Debug(plog.TypeSystem, "HTTP handler called", "handler", "GetExperimentSoHVMs")
 
 	name := mux.Vars(r)["name"]
 
-	if !sohVMsAllowed(r, name) {
+	if !sohVMsAllowed(r, name, "list") {
 		return weberror.New(http.StatusForbidden, "forbidden")
 	}
 
@@ -139,6 +140,9 @@ func GetExperimentSoHVMs(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return weberror.New(http.StatusInternalServerError, err.Error())
 	}
+
+	role := middleware.RoleFromContext(r.Context())
+	rows = slices.DeleteFunc(rows, func(row soh.VMRow) bool { return !role.Allowed("vms", "list", name+"/"+row.Name) })
 
 	list := soh.VMList{Vms: rows} //nolint:exhaustruct // set below
 
@@ -169,7 +173,7 @@ func GetExperimentSoHVM(w http.ResponseWriter, r *http.Request) error {
 		name = vars["name"]
 	)
 
-	if !sohVMsAllowed(r, name) {
+	if !sohVMsAllowed(r, name, "get", name+"/"+vars["vm"]) {
 		return weberror.New(http.StatusForbidden, "forbidden")
 	}
 

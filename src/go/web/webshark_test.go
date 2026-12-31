@@ -1142,6 +1142,30 @@ func TestSharkSourceFallsBackToTheFile(t *testing.T) {
 	}
 }
 
+// The grant of a live capture does not give the bytes of a later capture of the same VM interface into another file.
+func TestSharkSourceIgnoresALaterCapture(t *testing.T) {
+	later := useLiveCapture(t, useWebShark(t))
+	later.write(t, testPcapHeader(), testPcapRecord(60))
+	useExperimentFilesDir(t, map[string]string{"earlier.pcap": "finished capture"})
+
+	target := capability.Target{Exp: "test-experiment", File: "earlier.pcap", VM: "test-vm", Interface: 0, Live: true}
+	name := websharkGrant(t, target, viewOps...)
+
+	rec := websharkServe(grantChecker{}.GetWebSharkCaptureFile, http.MethodGet, "/webshark/captures/"+name, name)
+	if got, want := rec.Body.String(), "finished capture"; rec.Code != http.StatusOK || got != want {
+		t.Errorf("GET /webshark/captures/%s with a later capture running = %d %q, want %d %q",
+			name, rec.Code, got, http.StatusOK, want)
+	}
+
+	if tap, err := openTargetTap(t.Context(), target); !errors.Is(err, livecapture.ErrNotCapturing) {
+		if tap != nil {
+			tap.Release()
+		}
+
+		t.Errorf("openTargetTap() with a later capture running error = %v, want %v", err, livecapture.ErrNotCapturing)
+	}
+}
+
 // A saved capture's watch tells its size once, then only sends heartbeats
 // until the watcher leaves.
 func TestGetWebSharkWatchOfSavedFile(t *testing.T) {

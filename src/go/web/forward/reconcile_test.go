@@ -1485,6 +1485,44 @@ func TestReconcileKeepsTheForwardsOfAnUnreadableExperiment(t *testing.T) {
 	}
 }
 
+// A retry that comes due while a pass runs starts the next pass at once. One that was due before the pass waits for the
+// ticker.
+//
+//nolint:paralleltest // replaces the store, minimega, the fake minimega, the forwards and the clock
+func TestNextRetryDuringAPass(t *testing.T) {
+	clock := useClock(t)
+	forward := ft.Listener{
+		Exp: "a", VM: "vm", DstHost: "127.0.0.1", DstPort: 22, Owner: "u",
+		ClusterHost: "node1", ClusterPort: 50001, Status: ft.StatusRetrying, Error: "vm busy",
+	}
+	later := forward
+	later.Exp, later.ClusterPort = "b", 50002
+
+	c := useCluster(t, &cluster{states: map[string]string{"vm": "PAUSED"}}, []string{"a", "b"}, forward, later)
+
+	due := clock.Now().Add(time.Second)
+
+	forwardsMu.Lock()
+	restores[forward.ToKey()] = &restore{failures: 1, next: due}
+	forwardsMu.Unlock()
+
+	// the pass checks experiment a, then the retry of its forward comes due while it checks b
+	reads := 0
+	c.onStates = func() {
+		if reads++; reads == 2 {
+			clock.Advance(2 * time.Second)
+		}
+	}
+
+	if got := reconcile(t.Context()); !got.Equal(due) {
+		t.Errorf("reconcile() with a retry that came due during the pass = %v, want %v", got, due)
+	}
+
+	if got := reconcile(t.Context()); !got.IsZero() {
+		t.Errorf("reconcile() with a retry due before the pass that it could not try = %v, want none", got)
+	}
+}
+
 // The reconciler's loop passes again before its next tick when a forward is asked for and when a retry comes due.
 //
 //nolint:paralleltest // replaces the store, minimega, the fake minimega, the forwards and the clock

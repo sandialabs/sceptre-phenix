@@ -478,7 +478,7 @@ func contractRoutes() []contractRoute {
 		},
 		{
 			method: "GET", path: exp + "/soh/vms/" + contractVM, want: ok,
-			need: []rbac.Role{testRole("experiments", "get", contractExp), testRole("vms", "list")},
+			need: []rbac.Role{testRole("experiments", "get", contractExp), testRole("vms", "get", contractExp+"/"+contractVM)},
 		},
 		// a run of the checks of some VMs is refused for every experiment, past RBAC
 		{

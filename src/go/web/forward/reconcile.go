@@ -377,6 +377,8 @@ func isStopping(c store.Config) bool {
 // experiment and opens again the tunnels that are gone. The forwards of an experiment that a process stops stay as they
 // are, as the stop can fail. It returns when the next retry is due, zero for none.
 func reconcile(ctx context.Context) time.Time {
+	started := now()
+
 	runs, stored, err := runningExperiments()
 	if err != nil {
 		plog.Warn(plog.TypeSystem, "port forwards not checked", "err", err)
@@ -403,7 +405,7 @@ func reconcile(ctx context.Context) time.Time {
 		reconcileExperiment(name)
 	}
 
-	return nextRetry()
+	return nextRetry(started)
 }
 
 // startingExperiments returns, for each stored experiment with forwards that does not run yet, whether a live process
@@ -533,19 +535,17 @@ func deriveAutotunnels(c store.Config) {
 	want(tunnels)
 }
 
-// nextRetry returns when the earliest retry of a forward is due, zero for none. A retry that is due already is one the
-// last pass could not try, such as for a paused VM: the ticker covers it, so the loop does not spin.
-func nextRetry() time.Time {
+// nextRetry returns when the earliest retry of a forward is due after the last pass started, zero for none. A retry that
+// was due before is one that pass could not try, such as for a paused VM: the ticker covers it, so the loop does not
+// spin.
+func nextRetry(started time.Time) time.Time {
 	forwardsMu.Lock()
 	defer forwardsMu.Unlock()
 
-	var (
-		next time.Time
-		t    = now()
-	)
+	var next time.Time
 
 	for _, r := range restores {
-		if r.next.After(t) && (next.IsZero() || r.next.Before(next)) {
+		if r.next.After(started) && (next.IsZero() || r.next.Before(next)) {
 			next = r.next
 		}
 	}

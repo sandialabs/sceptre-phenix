@@ -200,7 +200,7 @@ function startRequest(key, fetch, after) {
       },
       (err) => {
         // a list the user may no longer see is not kept
-        if (FORBIDDEN.has(err?.response?.status)) forgetSavedPage(user(), key);
+        if (FORBIDDEN.has(err?.response?.status)) dropPage(key);
         throw err;
       },
     )

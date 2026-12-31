@@ -5244,7 +5244,8 @@ paths:
         order, with its state, whether the soh app checks it, and the tally of
         its latest results. The VM states come from minimega as for `GET
         /soh`, with `X-Phenix-Observed-At` and `X-Phenix-Stale`. Needs the
-        `experiments` `get` permission and the `vms` `list` permission.
+        `experiments` `get` permission and the `vms` `list` permission, and
+        leaves out the VMs that the user may not list.
       operationId: getExperimentsNameSohVms
       parameters:
         - name: name
@@ -5288,7 +5289,8 @@ paths:
         results. While the experiment runs, it asks minimega for the VM.
         Each configured target has the text that the result of its check
         gives. It never gives a test script or a validator. Needs the
-        `experiments` `get` permission and the `vms` `list` permission.
+        `experiments` `get` permission and the `vms` `get` permission for the
+        VM.
       operationId: getExperimentsNameSohVmsVm
       parameters:
         - name: name
@@ -14269,8 +14271,8 @@ paths:
         "404":
           description: >-
             no such token, or one that has ended, been revoked, or whose user
-            may no longer read the capture. Also the interface is no longer
-            being captured.
+            may no longer read the capture. Also the capture of the token has
+            stopped.
           content:
             application/json:
               schema:

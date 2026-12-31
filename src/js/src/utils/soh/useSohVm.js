@@ -168,8 +168,9 @@ export function useSohVm(experiment, vm) {
     setProgress(sendingProgress('soh'));
     try {
       await triggerSohVm(e, v);
-      running.value = true;
+      // else a message of the run came first, and it can be the last one
       if (isSending(state.progress)) {
+        running.value = true;
         setProgress({ operation: 'soh', percent: 0, phase: '', hosts: [v] });
       }
     } catch (err) {

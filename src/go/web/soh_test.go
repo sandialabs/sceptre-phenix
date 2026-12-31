@@ -34,7 +34,7 @@ import (
 // sohRole may get the experiments with names and list VMs, as the state of
 // health of an experiment needs.
 func sohRole(names ...string) rbac.Role {
-	return combinedRole(testRole("experiments", "get", names...), testRole("vms", "list", "*"))
+	return combinedRole(testRole("experiments", "get", names...), testRole("vms", "list", "*", "*/*"))
 }
 
 func TestGetExperimentSoHNeedsExperimentGetAndVMsList(t *testing.T) {
@@ -733,34 +733,65 @@ func TestGetSoHSummaryCannotEncode(t *testing.T) {
 	}
 }
 
-// The VM list and the VM detail of an experiment's state of health need what GET /experiments/{name}/soh needs:
-// experiments get on the experiment and vms list.
-func TestGetExperimentSoHVMsNeedExperimentGetAndVMsList(t *testing.T) {
+// The VM list and the VM detail of an experiment's state of health need experiments get on the experiment. The list
+// also needs vms list, and the detail vms get on the VM.
+func TestGetExperimentSoHVMsPermissions(t *testing.T) {
 	useTestStore(t) // holds no experiments
 
+	const exp, vm = "test-experiment", "test-experiment/vm-a"
+
+	expGet := testRole("experiments", "get", exp)
+
 	tests := map[string]struct {
-		role     rbac.Role
-		wantCode int
+		role             rbac.Role
+		wantList, wantVM int
 	}{
 		// allowed through to the lookup, which fails
-		"experiment get and vms list": {role: sohRole("test-experiment"), wantCode: http.StatusNotFound},
-		"other experiment":            {role: sohRole("other-experiment"), wantCode: http.StatusForbidden},
-		"experiment get only":         {role: testRole("experiments", "get", "test-experiment"), wantCode: http.StatusForbidden},
-		"vms list only":               {role: testRole("vms", "list", "*"), wantCode: http.StatusForbidden},
+		"experiment get and vms list": {sohRole(exp), http.StatusNotFound, http.StatusForbidden},
+		"experiment get and vms get on the VM": {
+			combinedRole(expGet, testRole("vms", "get", vm)), http.StatusForbidden, http.StatusNotFound,
+		},
+		"experiment get and vms get on another VM": {
+			combinedRole(expGet, testRole("vms", "get", exp+"/vm-b")), http.StatusForbidden, http.StatusForbidden,
+		},
+		"other experiment":    {sohRole("other-experiment"), http.StatusForbidden, http.StatusForbidden},
+		"experiment get only": {expGet, http.StatusForbidden, http.StatusForbidden},
+		"vms list only":       {testRole("vms", "list", "*"), http.StatusForbidden, http.StatusForbidden},
+		"vms get only":        {testRole("vms", "get", vm), http.StatusForbidden, http.StatusForbidden},
 	}
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			server := serveAs(t, "alice", tc.role).URL
 
-			for _, path := range []string{"/soh/vms", "/soh/vms/vm-a"} {
-				url := server + "/api/v1/experiments/test-experiment" + path
+			for path, want := range map[string]int{"/soh/vms": tc.wantList, "/soh/vms/vm-a": tc.wantVM} {
+				url := server + "/api/v1/experiments/" + exp + path
 
-				if resp := do(t, http.MethodGet, url, ""); resp.StatusCode != tc.wantCode {
-					t.Errorf("GET %s = %d, want %d: %s", url, resp.StatusCode, tc.wantCode, readBody(t, resp))
+				if resp := do(t, http.MethodGet, url, ""); resp.StatusCode != want {
+					t.Errorf("GET %s = %d, want %d: %s", url, resp.StatusCode, want, readBody(t, resp))
 				}
 			}
 		})
+	}
+}
+
+// GET /experiments/{name}/soh/vms leaves out the VMs that the role may not list.
+func TestGetExperimentSoHVMsListsAllowedVMs(t *testing.T) {
+	useTestStore(t, sohVMsExperiment("eta"))
+	useTestMM(t, &testMM{states: map[string]string{"vm-a": "RUNNING"}})
+
+	lastVMStates.forget("eta")
+
+	role := combinedRole(testRole("experiments", "get", "eta"), testRole("vms", "list", "eta/vm-b", "other/vm-a"))
+	resp := do(t, http.MethodGet, serveAs(t, "alice", role).URL+"/api/v1/experiments/eta/soh/vms", "")
+
+	var got soh.VMList
+	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v1/experiments/eta/soh/vms = %d (%v), want 200 with the VMs", resp.StatusCode, err)
+	}
+
+	if len(got.Vms) != 1 || got.Vms[0].Name != "vm-b" {
+		t.Errorf("GET /api/v1/experiments/eta/soh/vms of a role that may list only vm-b = %+v, want vm-b", got.Vms)
 	}
 }
 
@@ -864,7 +895,8 @@ func TestGetExperimentSoHVM(t *testing.T) {
 	useTestStore(t, sohVMsExperiment("zeta"))
 	useTestMM(t, &testMM{vms: mm.VMs{{Name: "vm-a", Host: "node1", State: "RUNNING", Running: true}}})
 
-	server := serveAs(t, "alice", sohRole("zeta")).URL
+	role := combinedRole(testRole("experiments", "get", "zeta"), testRole("vms", "get", "zeta/*"))
+	server := serveAs(t, "alice", role).URL
 
 	resp := do(t, http.MethodGet, server+"/api/v1/experiments/zeta/soh/vms/vm-a", "")
 	if resp.StatusCode != http.StatusOK {

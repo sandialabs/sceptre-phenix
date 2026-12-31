@@ -412,6 +412,21 @@ describe('Run checks', () => {
     expect(soh.canRun.value).toBe(false);
   });
 
+  it('stays ended when the run ends before the server answers', async () => {
+    const { soh } = await useVm();
+    const answer = Promise.withResolvers();
+    axios.post.mockReturnValue(answer.promise);
+    const done = soh.run();
+    await publish(wsMsg('apps/soh', 'demo', 'start', { hosts: ['web'] }));
+    await publish(wsMsg('apps/soh', 'demo', 'success', {}));
+
+    answer.resolve({ status: 204 });
+    await done;
+
+    expect(soh.progress.value).toBe(null);
+    expect(soh.canRun.value).toBe(true);
+  });
+
   it('shows a refusal and drops the sending bar', async () => {
     const { soh } = await useVm();
     const refused = httpError(409, {
