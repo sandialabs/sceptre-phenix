@@ -142,7 +142,7 @@ describe('StateOfHealth', () => {
     axios.get.mockResolvedValueOnce({ data: { vm_type: 'firecracker' } });
     const page = {
       $route: { params: { id: 'exp' } },
-      detailsModal: { vm: 'micro', vmType: '' },
+      detailsModal: { vm: 'micro', vmType: null },
     };
 
     await StateOfHealth.methods.loadDetailsVmType.call(page, 'micro');
@@ -192,16 +192,23 @@ describe('StateOfHealth', () => {
     expect(page.vm.detailsModal.vmType).toBe('kvm');
   });
 
-  test('a failed read leaves the VM type unknown', async () => {
-    axios.get.mockRejectedValueOnce(new Error('no backend'));
-    const page = {
-      $route: { params: { id: 'exp' } },
-      detailsModal: { vm: 'micro', vmType: '' },
-    };
+  test('the console link waits for the VM type, which a failed read ends', async () => {
+    let fail;
+    axios.get.mockImplementation((url) =>
+      url.endsWith('/web')
+        ? new Promise((_, reject) => {
+            fail = () => reject(new Error('forbidden'));
+          })
+        : Promise.resolve({ data: {} }),
+    );
 
-    await StateOfHealth.methods.loadDetailsVmType.call(page, 'micro');
+    const page = await openDialog('web');
+    expect(page.vm.detailsModal.active).toBe(true);
+    expect(page.find('[aria-label*="VNC"]').exists()).toBe(false);
 
-    expect(page.detailsModal.vmType).toBe('');
+    fail();
+    await flushPromises();
+    expect(page.find('a[aria-label^="Open VNC"]').exists()).toBe(true);
   });
 });
 

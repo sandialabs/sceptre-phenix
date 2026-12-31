@@ -828,6 +828,10 @@ func newVMRedeployCmd() *cobra.Command {
 				return errors.New(memRangeMsg)
 			}
 
+			if part < 0 {
+				return errors.New("partition cannot be negative")
+			}
+
 			opts := []vm.RedeployOption{
 				vm.CPU(cpu),
 				vm.Memory(mem),
