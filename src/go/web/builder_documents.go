@@ -264,9 +264,7 @@ func builderFileError(err *bapi.DocumentFileError) *weberror.WebError {
 // builderFileReason returns why a Builder file cannot be used, as the log
 // says it: the reason of a *[bapi.DocumentFileError], or "error".
 func builderFileReason(err error) string {
-	var fileErr *bapi.DocumentFileError
-
-	if errors.As(err, &fileErr) {
+	if fileErr, ok := errors.AsType[*bapi.DocumentFileError](err); ok {
 		return string(fileErr.Reason)
 	}
 

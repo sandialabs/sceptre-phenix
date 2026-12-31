@@ -64,8 +64,8 @@ const (
 	maxVNCAuditKeys = 4096
 )
 
-// vncAttaches audits the vnc-attach successes and failures of a user and VM at most once a window, because live tiles
-// connect again each time they come back on screen.
+// vncAttaches audits a user's vnc-attach and audio-attach successes, and failures by error, for one VM at most once a
+// window, because a live tile reconnects each time it comes back on screen, and the UI reconnects sound that ended.
 //
 //nolint:gochecknoglobals // one limit for every server and router
 var vncAttaches = audit.NewRepeats(vncAttachWindow, vncFailureWindow, maxVNCAuditKeys, time.Now)
@@ -278,6 +278,25 @@ type vncClipboard struct {
 	Mode string `json:"mode"`
 }
 
+// Why a VM has no sound, for vncSound.Reason.
+const (
+	// soundNoDevice means the VM has no sound device.
+	soundNoDevice = "noDevice"
+	// soundOldMinimega means minimega is too old to give a VM a sound device.
+	soundOldMinimega = "oldMinimega"
+	// soundUnknown means phenix could not find out whether minimega can.
+	soundUnknown = "unknown"
+)
+
+// vncSound is the sound of the VM.
+type vncSound struct {
+	// Device is the VM's sound device, or "" when Reason says why there is none.
+	Device string `json:"device"`
+	Reason string `json:"reason"`
+	// WebSocket is the path of the VM's sound websocket, relative to the API root.
+	WebSocket string `json:"websocket"`
+}
+
 // vncSession is what the UI needs to open the VM's VNC console, as GET /experiments/{exp}/vms/{name}/vnc answers it.
 type vncSession struct {
 	Experiment string `json:"experiment"`
@@ -287,10 +306,11 @@ type vncSession struct {
 	Banners   vncBanners   `json:"banners"`
 	Display   vncDisplay   `json:"display"`
 	Clipboard vncClipboard `json:"clipboard"`
+	Sound     vncSound     `json:"sound"`
 }
 
-// newVNCSession is the VNC session of VM vm of experiment exp, with the display and clipboard mode of info and no
-// banner lines.
+// newVNCSession returns the session of VM vm in experiment exp, with the display, clipboard mode, and sound from info
+// and no banner lines.
 func newVNCSession(exp, vm string, info mm.VNCInfo) *vncSession {
 	defaults := bannerConfig{Lines: []string{}, BackgroundColor: defaultBannerBackground, TextColor: defaultBannerText}
 
@@ -307,7 +327,29 @@ func newVNCSession(exp, vm string, info mm.VNCInfo) *vncSession {
 		// Only virtio-vga has the resize hook in QEMU.
 		Display:   vncDisplay{VGA: info.VGA, RemoteResize: info.VGA == "virtio"},
 		Clipboard: vncClipboard{Mode: clipboard},
+		Sound:     newVNCSound(exp, vm, info),
 	}
+}
+
+// newVNCSound returns the sound of VM vm in experiment exp, from info.
+func newVNCSound(exp, vm string, info mm.VNCInfo) vncSound {
+	sound := vncSound{
+		Device:    soundDevice(info),
+		Reason:    "",
+		WebSocket: "experiments/" + url.PathEscape(exp) + "/vms/" + url.PathEscape(vm) + "/audio/ws",
+	}
+
+	switch {
+	case sound.Device != "":
+	case info.SoundSupport == mm.SoundSupportYes:
+		sound.Reason = soundNoDevice
+	case info.SoundSupport == mm.SoundSupportNo:
+		sound.Reason = soundOldMinimega
+	default:
+		sound.Reason = soundUnknown
+	}
+
+	return sound
 }
 
 const (

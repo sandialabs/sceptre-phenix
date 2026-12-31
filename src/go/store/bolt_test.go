@@ -118,11 +118,7 @@ func TestBoltReadsAndWrites(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for i := range 20 {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			got, _ := NewConfig("topology/a")
 			if err := b.Get(got); err != nil || got.Metadata.Created == "" {
 				t.Errorf("concurrent Get(topology/a) = %+v, %v; want it created, nil", got.Metadata, err)
@@ -135,7 +131,7 @@ func TestBoltReadsAndWrites(t *testing.T) {
 					t.Errorf("concurrent Update(topology/a) error = %v", err)
 				}
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

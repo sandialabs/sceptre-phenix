@@ -861,8 +861,7 @@ func leftoversHint(c doctorCheck) string {
 
 // unwrapPathError is the error that a *[fs.PathError] holds, or err.
 func unwrapPathError(err error) error {
-	var perr *fs.PathError
-	if errors.As(err, &perr) {
+	if perr, ok := errors.AsType[*fs.PathError](err); ok {
 		return perr.Err
 	}
 

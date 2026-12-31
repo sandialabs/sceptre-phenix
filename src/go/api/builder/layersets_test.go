@@ -270,8 +270,7 @@ func TestLayerSetLibraryRefuses(t *testing.T) {
 		t.Errorf("CreateLayerSet(no name) error = %v, want ErrInvalid", err)
 	}
 
-	var refused *builder.LayerSetError
-	if !errors.As(err, &refused) {
+	if refused, ok := errors.AsType[*builder.LayerSetError](err); !ok {
 		t.Errorf("CreateLayerSet(no name) error = %v, want a LayerSetError", err)
 	} else if diff := cmp.Diff([]builder.Code{builder.CodeLayerSetNameRequired}, issueCodes(refused.Issues)); diff != "" {
 		t.Errorf("CreateLayerSet(no name) issue codes mismatch (-want +got):\n%s", diff)
@@ -349,8 +348,7 @@ func TestLayerSetLibraryHoldsAtMost200Sets(t *testing.T) {
 		t.Errorf("CreateLayerSet(One more) past the limit error = %v, want ErrTooLarge", err)
 	}
 
-	var limit *LayerSetLimitError
-	if !errors.As(err, &limit) {
+	if limit, ok := errors.AsType[*LayerSetLimitError](err); !ok {
 		t.Errorf("CreateLayerSet(One more) past the limit error = %v, want a LayerSetLimitError", err)
 	} else if diff := cmp.Diff(LayerSetLimitError{Limit: MaxLayerSets}, *limit); diff != "" {
 		t.Errorf("CreateLayerSet(One more) past the limit refusal mismatch (-want +got):\n%s", diff)
@@ -480,8 +478,7 @@ func TestDefaultLayerSet(t *testing.T) {
 	for _, id := range []string{builder.BuiltinPurdueLayerSetID, ""} {
 		_, err := h.service.SetDefaultLayerSet(ctx, id, first.ETag)
 
-		var stale *LayerSetStaleError
-		if !errors.As(err, &stale) {
+		if stale, ok := errors.AsType[*LayerSetStaleError](err); !ok {
 			t.Errorf("SetDefaultLayerSet(%q) with a stale ETag error = %v, want a LayerSetStaleError", id, err)
 		} else if diff := cmp.Diff(LayerSetStaleError{ID: layerSetDefaultKey, ETag: second.ETag}, *stale); diff != "" {
 			t.Errorf("SetDefaultLayerSet(%q) with a stale ETag refusal mismatch (-want +got):\n%s", id, diff)
@@ -680,8 +677,7 @@ func TestLayerSetNotFoundShowsAShortID(t *testing.T) {
 				"GetLayerSet":    getErr,
 				"DeleteLayerSet": h.service.DeleteLayerSet(ctx, tt.id, `"1"`),
 			} {
-				var notFound *NotFoundError
-				if !errors.As(err, &notFound) {
+				if notFound, ok := errors.AsType[*NotFoundError](err); !ok {
 					t.Errorf("%s(%q) = %v, want a NotFoundError", name, tt.id, err)
 				} else if diff := cmp.Diff(NotFoundError{Kind: kindLayerSet, ID: tt.want}, *notFound); diff != "" {
 					t.Errorf("%s(%q) refusal mismatch (-want +got):\n%s", name, tt.id, diff)

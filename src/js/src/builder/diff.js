@@ -93,6 +93,11 @@ const DIAGRAM_CHANGES = [
     read: ({ scenarios = [] }) => [...scenarios].sort(),
   },
   {
+    key: 'sound',
+    text: 'Sound device changed',
+    read: ({ sound }) => sound,
+  },
+  {
     key: 'templates',
     text: 'Templates changed',
     read: ({ templates = [] }) =>

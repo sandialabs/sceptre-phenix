@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	v1 "phenix/types/version/v1"
 )
 
 // maxVLANAlias is the largest 802.1Q VLAN ID an alias may take.
@@ -75,6 +77,9 @@ var (
 
 	// iconSizes are the sizes node icons may be drawn at, smallest first.
 	iconSizes = []string{IconSizeSmall, IconSizeMedium, IconSizeLarge} //nolint:gochecknoglobals // immutable list
+
+	// soundDevices are the values the sound field of a topology may have.
+	soundDevices = []string{v1.SoundHDA, v1.SoundAC97, v1.SoundNone} //nolint:gochecknoglobals // immutable list
 )
 
 // The sizes the editor draws the icon of a device, a switch or a group at:
@@ -172,11 +177,10 @@ func (d *Document) Validate() error {
 	return &ValidationError{Issues: val.issues}
 }
 
-// LocateIssues gives the ID of an element to each issue whose path starts at
-// a node, an edge or a network of the document, as the editor locates the
-// issues it finds. Thus an issue still names its element after an edit moves
-// the indexes in its path. It does not give a blank ID. An issue that already
-// names an element keeps it.
+// LocateIssues sets the element ID of each issue whose path starts at a node,
+// an edge or a network, as the editor does, so the issue still names its
+// element after an edit moves the indexes in its path. It never sets a blank
+// ID or replaces one.
 func (d *Document) LocateIssues(issues []Issue) {
 	for i := range issues {
 		d.locateIssue(&issues[i])
@@ -255,6 +259,7 @@ func (v *validator) validateHeader() {
 	}
 
 	v.validateIconSize(v.doc.IconSize, keyIconSize, CodeDocumentIconSizeUnknown)
+	v.validateSound()
 }
 
 // metadataPath is the path of a field of the document metadata.
@@ -733,6 +738,20 @@ func iconSizeProblem(size string) string {
 	}
 
 	return fmt.Sprintf("unknown icon size %q (expected one of %s)", truncate(size), strings.Join(iconSizes, ", "))
+}
+
+// validateSound checks the sound device of the document: not set, hda, ac97
+// or none.
+func (v *validator) validateSound() {
+	sound := v.doc.Sound
+	if sound == "" || slices.Contains(soundDevices, sound) {
+		return
+	}
+
+	v.addf(
+		CodeDocumentSoundUnknown, keySound,
+		"unknown sound device %q (expected one of %s)", truncate(sound), strings.Join(soundDevices, ", "),
+	)
 }
 
 // validateLayer checks the layer of a device or a switch: none, or an ID

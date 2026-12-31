@@ -572,8 +572,18 @@ type storedMetadata struct {
 }
 
 // StoredJSON is the JSON the store keeps for the config (see [storedConfig]).
-// It loads as the config, as the JSON [json.Marshal] writes for it does.
+// It loads as the config, as the JSON [json.Marshal] writes for it does. A map
+// key in the spec or the status that is not text is an error that wraps
+// [ErrMapKey].
 func (c Config) StoredJSON() ([]byte, error) {
+	if err := CheckMapKeys("spec", c.Spec); err != nil {
+		return nil, fmt.Errorf("encoding config %s: %w", c.FullName(), err)
+	}
+
+	if err := CheckMapKeys("status", c.Status); err != nil {
+		return nil, fmt.Errorf("encoding config %s: %w", c.FullName(), err)
+	}
+
 	data, err := json.Marshal(storedConfig{
 		Version: c.Version,
 		Kind:    c.Kind,

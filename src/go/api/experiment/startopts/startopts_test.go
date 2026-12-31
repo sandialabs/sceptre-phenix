@@ -14,9 +14,6 @@ import (
 	"phenix/api/vlan"
 )
 
-// ptr returns a pointer to v.
-func ptr[T any](v T) *T { return &v }
-
 func TestDecode(t *testing.T) {
 	t.Parallel()
 
@@ -35,11 +32,11 @@ func TestDecode(t *testing.T) {
 			body: `{"dryRun": true, "treatMinimegaErrorsAsWarnings": true, "honorRunPeriodically": false,
 				"vlanMin": 100, "vlanMax": 200}`,
 			want: startopts.Options{
-				DryRun: true, TreatMinimegaErrorsAsWarnings: true, HonorRunPeriodically: ptr(false), VLANMin: 100, VLANMax: 200,
+				DryRun: true, TreatMinimegaErrorsAsWarnings: true, HonorRunPeriodically: new(false), VLANMin: 100, VLANMax: 200,
 			},
 		},
 		{name: "one end of the VLAN range", body: `{"vlanMax": 4094}`, want: startopts.Options{VLANMax: 4094}},
-		{name: "periodic runs", body: `{"honorRunPeriodically": true}`, want: startopts.Options{HonorRunPeriodically: ptr(true)}},
+		{name: "periodic runs", body: `{"honorRunPeriodically": true}`, want: startopts.Options{HonorRunPeriodically: new(true)}},
 		{name: "an unknown field", body: `{"dry_run": true}`, wantErr: startopts.ErrInvalid},
 		{name: "a value of the wrong type", body: `{"dryRun": "yes"}`, wantErr: startopts.ErrInvalid},
 		{name: "a VLAN ID that is not a whole number", body: `{"vlanMin": 1.5}`, wantErr: startopts.ErrInvalid},
@@ -76,8 +73,8 @@ func TestPeriodic(t *testing.T) {
 	}{
 		{set: nil, byDefault: true, wanted: true},
 		{set: nil, byDefault: false, wanted: false},
-		{set: ptr(false), byDefault: true, wanted: false},
-		{set: ptr(true), byDefault: false, wanted: true},
+		{set: new(false), byDefault: true, wanted: false},
+		{set: new(true), byDefault: false, wanted: true},
 	}
 
 	for _, tt := range tests {
@@ -92,7 +89,7 @@ func TestFields(t *testing.T) {
 	t.Parallel()
 
 	got := startopts.Options{
-		DryRun: true, TreatMinimegaErrorsAsWarnings: true, HonorRunPeriodically: ptr(false), VLANMin: 1, VLANMax: 2,
+		DryRun: true, TreatMinimegaErrorsAsWarnings: true, HonorRunPeriodically: new(false), VLANMin: 1, VLANMax: 2,
 	}.Fields()
 	want := []any{
 		"phenix.start.dry_run", true, "phenix.start.mm_errors_as_warnings", true,

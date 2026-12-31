@@ -13,8 +13,6 @@ import (
 	"phenix/util/mm"
 )
 
-func boolPtr(b bool) *bool { return &b }
-
 func TestNodeExternal(t *testing.T) {
 	tests := []struct {
 		name string
@@ -22,8 +20,8 @@ func TestNodeExternal(t *testing.T) {
 		want bool
 	}{
 		{name: "unset external is internal", node: Node{}, want: false},
-		{name: "external true is external", node: Node{ExternalF: boolPtr(true)}, want: true},
-		{name: "external false is internal", node: Node{ExternalF: boolPtr(false)}, want: false},
+		{name: "external true is external", node: Node{ExternalF: new(true)}, want: true},
+		{name: "external false is internal", node: Node{ExternalF: new(false)}, want: false},
 	}
 
 	for _, tt := range tests {
@@ -92,11 +90,11 @@ func TestNodeValidate(t *testing.T) {
 		},
 		{
 			name: "external node with two gateways is exempt",
-			node: nodeWithGateways(boolPtr(true), "10.0.0.1", "10.0.1.1"),
+			node: nodeWithGateways(new(true), "10.0.0.1", "10.0.1.1"),
 		},
 		{
 			name: "external key explicitly false is internal",
-			node: nodeWithGateways(boolPtr(false), "10.0.0.1"),
+			node: nodeWithGateways(new(false), "10.0.0.1"),
 		},
 		{
 			name: "internal node, duplicate interface names",
@@ -147,6 +145,25 @@ func TestNodeValidate(t *testing.T) {
 					AddressF: "10.0.0.2", MaskF: 24, GatewayF: "10.0.0.1",
 				},
 			),
+		},
+		{
+			name:    "internal node, hardware and advanced sound differ",
+			node:    *soundNode("kvm", SoundHDA, SoundAC97),
+			wantErr: true,
+			substr:  ErrSoundConflict.Error(),
+		},
+		{
+			name: "internal node, hardware and advanced sound are equal",
+			node: *soundNode("kvm", SoundHDA, SoundHDA),
+		},
+		{
+			name: "external node, hardware and advanced sound differ",
+			node: Node{
+				GeneralF:  &General{HostnameF: "test-node"},
+				HardwareF: &Hardware{SoundF: SoundHDA},
+				AdvancedF: map[string]string{"sound": SoundAC97},
+				ExternalF: new(true),
+			},
 		},
 	}
 
@@ -257,7 +274,7 @@ func TestNodeValidateProperties(t *testing.T) {
 		ifaces := rapid.SliceOfN(genNodeInterface(), rapid.IntRange(0, 2).Draw(t, "min"), 4).Draw(t, "ifaces")
 		var external *bool
 		if rapid.IntRange(0, 7).Draw(t, "external") == 0 {
-			external = boolPtr(true)
+			external = new(true)
 		}
 
 		var (

@@ -16,6 +16,7 @@ const defaultSegmentBridge = "phenix"
 type TopologySpec struct {
 	IncludeTopologiesF []string `json:"includeTopologies" mapstructure:"includeTopologies" structs:"includeTopologies" yaml:"includeTopologies"`
 	NodesF             []*Node  `json:"nodes"             mapstructure:"nodes"             structs:"nodes"             yaml:"nodes"`
+	SoundF             string   `json:"sound,omitempty"   mapstructure:"sound"             structs:"sound,omitempty"   yaml:"sound,omitempty"`
 }
 
 func (t *TopologySpec) IncludedTopologies() []string {

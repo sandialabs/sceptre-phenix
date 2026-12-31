@@ -325,8 +325,7 @@ func (e vlanConflictError) Unwrap() error { return e.conflict }
 // refusals as they are, since their message is the answer. It humanizes any
 // other error.
 func vlanChangeRefusal(err error, exp, msg string) error {
-	var conflict *vlan.ConflictError
-	if errors.As(err, &conflict) {
+	if conflict, ok := errors.AsType[*vlan.ConflictError](err); ok {
 		return vlanConflictError{exp: exp, conflict: conflict}
 	}
 

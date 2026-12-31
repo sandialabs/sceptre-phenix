@@ -830,11 +830,7 @@ func TestWorkflowRequestsLeaveBranchNameEnvAlone(t *testing.T) {
 		var wg sync.WaitGroup
 
 		for _, branch := range []string{"lab-a", "lab-b", "lab-c", "lab-d"} {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				for range rounds {
 					got, err := site.expand(branch)
 					if err != nil {
@@ -849,7 +845,7 @@ func TestWorkflowRequestsLeaveBranchNameEnvAlone(t *testing.T) {
 						return
 					}
 				}
-			}()
+			})
 		}
 
 		wg.Wait()

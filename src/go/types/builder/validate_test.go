@@ -705,8 +705,8 @@ func refusedAt(err error, path, message string, code builder.Code) bool {
 	}
 
 	parent, key := path, path
-	if i := strings.LastIndex(path, "."); i >= 0 {
-		parent, key = path[:i], path[i+1:]
+	if before, after, ok := strings.CutLast(path, "."); ok {
+		parent, key = before, after
 	}
 
 	if !errors.As(err, &mistyped) {

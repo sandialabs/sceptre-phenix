@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"net"
@@ -574,8 +575,10 @@ func fakeMinimega(t *testing.T, handle func(miniclient.Request) []miniclient.Res
 func serveFakeMinimega(conn net.Conn, handle func(miniclient.Request) []miniclient.Response) {
 	defer func() { _ = conn.Close() }()
 
+	// A buffered reader takes all that the client sent. Bytes that stay unread
+	// turn the close into a reset on Linux, and the client then gets no EOF.
 	var (
-		dec = json.NewDecoder(conn)
+		dec = json.NewDecoder(bufio.NewReader(conn))
 		enc = json.NewEncoder(conn)
 	)
 

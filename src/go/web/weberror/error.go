@@ -88,7 +88,7 @@ func (err *WebError) WithCode(code Code) *WebError {
 	return err
 }
 
-func (err WebError) Error() string {
+func (err *WebError) Error() string {
 	if err.Cause == "" {
 		return err.Message
 	}
@@ -98,7 +98,7 @@ func (err WebError) Error() string {
 
 // Unwrap returns the error the WebError was made from, so [errors.Is] and
 // [errors.As] see through it.
-func (err WebError) Unwrap() error {
+func (err *WebError) Unwrap() error {
 	return err.wrapped
 }
 

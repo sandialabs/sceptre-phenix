@@ -403,12 +403,18 @@ describe('strict decoding', () => {
     }
   });
 
-  test('reads null templates and icons as none, and keeps empty ones', () => {
+  test('reads null templates, icons and sound as none, and keeps empty templates and icons', () => {
     const { doc } = sampleDocument();
-    const none = parseDocument({ ...doc, templates: null, icons: null });
+    const none = parseDocument({
+      ...doc,
+      templates: null,
+      icons: null,
+      sound: null,
+    });
 
     expect('templates' in none).toBe(false);
     expect('icons' in none).toBe(false);
+    expect('sound' in none).toBe(false);
 
     const empty = parseDocument({ ...doc, templates: [], icons: {} });
 

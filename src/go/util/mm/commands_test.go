@@ -16,11 +16,15 @@ import (
 	"phenix/util/mm/mmtest"
 )
 
-// answering returns a handler that answers each command whose base is a key
-// of answers with its value, and `host` in the default namespace with the
-// headnode "head". It answers other commands with an empty success.
+// answering returns a handler that looks each command up in answers by its
+// text as sent, then by its base. `host` in the default namespace gets the
+// headnode "head", and any other command an empty success.
 func answering(answers map[string][]*minicli.Response) mmtest.Handler {
 	return func(cmd mmtest.Command) []*minicli.Response {
+		if resps, ok := answers[cmd.Raw]; ok {
+			return resps
+		}
+
 		if resps, ok := answers[cmd.Base]; ok {
 			return resps
 		}
@@ -103,7 +107,9 @@ func errOnly(call func() error) func() (any, error) {
 //
 //nolint:maintidx // one table
 func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the fake minimega
-	vnc := inExp(`.columns "vnc_port","vga","bidirectional-copy-paste" .filter name=a .filter type=kvm vm info`)
+	probe := bare("vm config sound")
+	vnc := inExp(`.columns "vnc_port","vga","bidirectional-copy-paste","sound" .filter name=a .filter type=kvm vm info`)
+	vncNoSound := inExp(`.columns "vnc_port","vga","bidirectional-copy-paste" .filter name=a .filter type=kvm vm info`)
 	host := inExp(`.columns "name" .filter name=a vm info`)
 	state := inExp(`.columns "state" .filter name=a vm info summary`)
 
@@ -236,32 +242,94 @@ func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the
 			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
 			answers: map[string][]*minicli.Response{
 				vmInfoCmd: {mmtest.Tabular(
-					"compute1", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"5901", "virtio", "true"},
+					"compute1", []string{"vnc_port", "vga", "bidirectional-copy-paste", "sound"},
+					[]string{"5901", "virtio", "true", "hda"},
 				)},
 			},
-			sent: []string{vnc},
-			want: VNCInfo{Host: "compute1", Port: 5901, VGA: "virtio", BidirectionalCopyPaste: true},
+			sent: []string{probe, vnc},
+			want: VNCInfo{
+				Host: "compute1", Port: 5901, VGA: "virtio", BidirectionalCopyPaste: true,
+				Sound: "hda", SoundSupport: SoundSupportYes,
+			},
 		},
 		"GetVNCInfo without copy and paste": {
 			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
 			answers: map[string][]*minicli.Response{
 				vmInfoCmd: {mmtest.Tabular(
-					"compute2", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"43691", "std", "false"},
+					"compute2", []string{"vnc_port", "vga", "bidirectional-copy-paste", "sound"},
+					[]string{"43691", "std", "false", ""},
 				)},
 			},
-			sent: []string{vnc},
-			want: VNCInfo{Host: "compute2", Port: 43691, VGA: "std", BidirectionalCopyPaste: false},
+			sent: []string{probe, vnc},
+			want: VNCInfo{Host: "compute2", Port: 43691, VGA: "std", SoundSupport: SoundSupportYes},
+		},
+		"GetVNCInfo from a minimega without the sound option": {
+			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
+			answers: map[string][]*minicli.Response{
+				"vm config sound": failed(noSoundOption),
+				vmInfoCmd: {mmtest.Tabular(
+					"compute1", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"5901", "std", "false"},
+				)},
+			},
+			sent: []string{probe, vncNoSound},
+			want: VNCInfo{Host: "compute1", Port: 5901, VGA: "std", SoundSupport: SoundSupportNo},
+		},
+		"GetVNCInfo when the sound probe fails": {
+			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
+			answers: map[string][]*minicli.Response{
+				"vm config sound": failed("busy"),
+				vmInfoCmd: {mmtest.Tabular(
+					"compute1", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"5901", "std", "false"},
+				)},
+			},
+			sent: []string{probe, vncNoSound},
+			want: VNCInfo{Host: "compute1", Port: 5901, VGA: "std", SoundSupport: SoundSupportUnknown},
+		},
+		"GetVNCInfo of a VM on a node without the sound column": {
+			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
+			answers: map[string][]*minicli.Response{
+				vnc: failed("no such column `sound`"),
+				vncNoSound: {mmtest.Tabular(
+					"compute1", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"5901", "virtio", "true"},
+				)},
+			},
+			sent: []string{probe, vnc, vncNoSound},
+			want: VNCInfo{
+				Host: "compute1", Port: 5901, VGA: "virtio", BidirectionalCopyPaste: true, SoundSupport: SoundSupportNo,
+			},
+		},
+		"GetVNCInfo from nodes without the sound and vga columns": {
+			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
+			answers: map[string][]*minicli.Response{
+				vnc:        failed("no such column `sound`"),
+				vncNoSound: failed("no such column `vga`"),
+			},
+			sent:    []string{probe, vnc, vncNoSound},
+			want:    VNCInfo{},
+			wantIs:  ErrOldMinimega,
+			wantMsg: "no such column `vga`",
 		},
 		"GetVNCInfo of a missing VM": {
 			call:   func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
-			sent:   []string{vnc},
+			sent:   []string{probe, vnc},
 			want:   VNCInfo{},
 			wantIs: ErrVMNotFound,
 		},
 		"GetVNCInfo from a minimega without the vga column": {
 			call:    func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
 			answers: map[string][]*minicli.Response{vmInfoCmd: failed("no such column `vga`")},
-			sent:    []string{vnc},
+			sent:    []string{probe, vnc, vncNoSound},
+			want:    VNCInfo{},
+			wantIs:  ErrOldMinimega,
+			wantMsg: "no such column `vga`",
+		},
+		"GetVNCInfo from a minimega without the sound option and the vga column": {
+			call: func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
+			answers: map[string][]*minicli.Response{
+				"vm config sound": failed(noSoundOption),
+				vmInfoCmd:         failed("no such column `vga`"),
+			},
+			sent:    []string{probe, vncNoSound},
 			want:    VNCInfo{},
 			wantIs:  ErrOldMinimega,
 			wantMsg: "no such column `vga`",
@@ -269,7 +337,7 @@ func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the
 		"GetVNCInfo reports an error": {
 			call:    func() (any, error) { return GetVNCInfo(NS("exp"), VMName("a")) },
 			answers: map[string][]*minicli.Response{vmInfoCmd: failed("busy")},
-			sent:    []string{vnc},
+			sent:    []string{probe, vnc},
 			want:    VNCInfo{},
 			wantMsg: "busy",
 		},
@@ -280,9 +348,32 @@ func TestOneCommandFunctions(t *testing.T) { //nolint:paralleltest // shares the
 					"compute1", []string{"vnc_port", "vga", "bidirectional-copy-paste"}, []string{"none", "std", "false"},
 				)},
 			},
-			sent:    []string{vnc},
+			sent:    []string{probe, vnc},
 			want:    VNCInfo{},
 			wantMsg: `"none"`,
+		},
+		"VMSoundSupported with an empty answer": {
+			call: func() (any, error) { return VMSoundSupported() },
+			sent: []string{probe},
+			want: true,
+		},
+		"VMSoundSupported without the option": {
+			call:    func() (any, error) { return VMSoundSupported() },
+			answers: map[string][]*minicli.Response{"vm config sound": failed(noSoundOption)},
+			sent:    []string{probe},
+			want:    false,
+		},
+		"VMSoundSupported reports minimega's error": {
+			call:    func() (any, error) { return VMSoundSupported() },
+			answers: map[string][]*minicli.Response{"vm config sound": failed("down")},
+			sent:    []string{probe},
+			want:    false,
+			wantMsg: "down",
+		},
+		"VMSoundSupported once ctx is done": {
+			call:   func() (any, error) { return VMSoundSupported(Context(canceled)) },
+			want:   false,
+			wantIs: context.Canceled,
 		},
 		"GetVMHost": {
 			call: func() (any, error) { return GetVMHost(NS("exp"), VMName("a")) },

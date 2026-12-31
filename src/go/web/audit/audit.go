@@ -24,7 +24,7 @@ const (
 	OutcomeFailure Outcome = "failure"
 )
 
-// The longest values of request fields a client chooses that an event holds.
+// Length caps for the client-chosen fields of an event.
 const (
 	maxForwardedIP = 64 // an IPv6 address with a zone and port fits
 	maxPath        = 1024
@@ -127,13 +127,14 @@ const (
 	FileUpload   Action = "file-upload"
 	FileDelete   Action = "file-delete"
 
-	// The minimega console, VNC and port forwards.
+	// The minimega console, VNC, VM sound and port forwards.
 
 	ConsoleCreate     Action = "console-create"
 	ConsoleAttach     Action = "console-attach"
 	ConsoleTerminate  Action = "console-terminate"
 	ConsoleEnd        Action = "console-end"
 	VNCAttach         Action = "vnc-attach"
+	AudioAttach       Action = "audio-attach"
 	PortForwardAttach Action = "port-forward-attach"
 
 	// Disk images.
@@ -277,6 +278,7 @@ var kinds = map[Action]kind{
 	ConsoleTerminate:  {categoryProcess, typeEnd},
 	ConsoleEnd:        {categoryProcess, typeEnd},
 	VNCAttach:         {categorySession, typeStart},
+	AudioAttach:       {categorySession, typeStart},
 	PortForwardAttach: {categoryNetwork, typeConnection},
 
 	DiskSnapshot: {categoryFile, typeCreation},

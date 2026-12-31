@@ -269,3 +269,95 @@ func TestSplitArgsMatchesMinicli(t *testing.T) { //nolint:paralleltest // minicl
 		}
 	})
 }
+
+// fetchedWords are words that minimega replaces with a local file that it
+// fetches. The url.Parse of Go 1.27 refuses an http(s) URL with more than one
+// colon in its host. The url.Parse of minimega, which is on Go 1.24, does not.
+//
+//nolint:gochecknoglobals // shared with the fuzz target
+var fetchedWords = []string{
+	"file:a", "tar:/x.tar", "http://example.com/x", "http://[::1]:80/x",
+	"http://::1:8080/x", "http://::1/ubuntu.qc2", "http://a:1:2/x", "HTTP://a:b:80/x", "https://fe80::1:8443/x",
+}
+
+// fetchedWordChecks are the checks that refuse a word that minimega fetches.
+//
+//nolint:gochecknoglobals // shared by the table test and the property
+var fetchedWordChecks = []struct {
+	name    string
+	check   func(word string) error
+	wantErr error
+}{
+	{name: "ValidateArg", check: ValidateArg, wantErr: ErrUnsafeArg},
+	{name: "ValidateQuotedArg", check: ValidateQuotedArg, wantErr: ErrUnsafeArg},
+	{name: "ValidateTags key", check: func(word string) error {
+		return ValidateTags(map[string]string{word: "1"})
+	}, wantErr: ErrUnsafeArg},
+	{name: "ValidateTags value", check: func(word string) error {
+		return ValidateTags(map[string]string{"a": word})
+	}, wantErr: ErrUnsafeArg},
+	{name: "ValidateUnexpanded", check: ValidateUnexpanded, wantErr: ErrUnsafeArg},
+	{name: "ValidateUnexpanded in a command", check: func(word string) error {
+		return ValidateUnexpanded(`router a "` + word + `"`)
+	}, wantErr: ErrUnsafeArg},
+	{name: "CCExecCommand", check: func(word string) error {
+		_, err := CCExecCommand("curl", word)
+
+		return err
+	}, wantErr: ErrUnsafeC2Arg},
+}
+
+func TestFetchedWordsAreRefused(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range fetchedWordChecks {
+		for _, word := range fetchedWords {
+			t.Run(tc.name+" "+word, func(t *testing.T) {
+				t.Parallel()
+
+				if err := tc.check(word); !errors.Is(err, tc.wantErr) {
+					t.Errorf("%s: error for %q = %v, want %v", tc.name, word, err, tc.wantErr)
+				}
+			})
+		}
+	}
+}
+
+// genFetchedScheme draws a scheme that minimega fetches, in any letter case.
+func genFetchedScheme() *rapid.Generator[string] {
+	return rapid.Custom(func(t *rapid.T) string {
+		scheme := []byte(rapid.SampledFrom([]string{"file", "http", "https", "tar"}).Draw(t, "scheme"))
+
+		for i := range scheme {
+			if rapid.Bool().Draw(t, "upper") {
+				scheme[i] -= 'a' - 'A'
+			}
+		}
+
+		return string(scheme)
+	})
+}
+
+// Each check refuses <scheme>://<host>/<path> for a scheme that minimega
+// fetches, also when the host has more colons, brackets, or a port. Each check
+// accepts the same text after another scheme, so only the scheme is refused.
+func TestFetchedWordsAreRefusedProperty(t *testing.T) {
+	t.Parallel()
+
+	rapid.Check(t, func(t *rapid.T) {
+		scheme := genFetchedScheme().Draw(t, "scheme")
+		host := rapid.StringMatching(`([0-9a-f.-]{0,4}[:\[\]]?){0,5}(:[0-9]{1,5})?`).Draw(t, "host")
+		path := rapid.StringMatching(`[0-9A-Za-z._:/-]{0,12}`).Draw(t, "path")
+		rest := "://" + host + "/" + path
+
+		for _, tc := range fetchedWordChecks {
+			if err := tc.check(scheme + rest); !errors.Is(err, tc.wantErr) {
+				t.Fatalf("%s: error for %q = %v, want %v", tc.name, scheme+rest, err, tc.wantErr)
+			}
+
+			if err := tc.check("ftp" + rest); err != nil {
+				t.Fatalf("%s: error for %q = %v, want nil", tc.name, "ftp"+rest, err)
+			}
+		}
+	})
+}

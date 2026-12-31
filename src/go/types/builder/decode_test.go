@@ -82,8 +82,7 @@ func TestDecodeReaderRejects(t *testing.T) {
 				t.Errorf("DecodeReader() error = %q, want one containing %q", err.Error(), test.wantMsg)
 			}
 
-			var invalid *builder.ValidationError
-			if errors.As(err, &invalid) {
+			if _, ok := errors.AsType[*builder.ValidationError](err); ok {
 				t.Errorf("DecodeReader() error = %v, want the decoder's own, not a *ValidationError", err)
 			}
 		})

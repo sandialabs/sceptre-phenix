@@ -592,6 +592,7 @@ type Hardware struct {
 	OSTypeF  string   `json:"os_type"           mapstructure:"os_type" structs:"os_type"           yaml:"os_type"`
 	MachineF string   `json:"machine,omitempty" mapstructure:"machine" structs:"machine,omitempty" yaml:"machine,omitempty"`
 	VGAF     string   `json:"vga,omitempty"     mapstructure:"vga"     structs:"vga,omitempty"     yaml:"vga,omitempty"`
+	SoundF   string   `json:"sound,omitempty"   mapstructure:"sound"   structs:"sound,omitempty"   yaml:"sound,omitempty"`
 	DrivesF  []*Drive `json:"drives"            mapstructure:"drives"  structs:"drives"            yaml:"drives"`
 }
 
@@ -645,6 +646,16 @@ func (h *Hardware) VGA() string {
 	}
 
 	return h.VGAF
+}
+
+// Sound returns the node's sound device: hda, ac97 or none. When it and the advanced sound are empty,
+// [ExperimentSpec.VMSound] falls back to the topology and experiment.
+func (h *Hardware) Sound() string {
+	if h == nil {
+		return ""
+	}
+
+	return h.SoundF
 }
 
 func (h *Hardware) Drives() []ifaces.NodeDrive {
@@ -785,6 +796,10 @@ func (n Node) validate() error {
 	}
 
 	if err := ValidateHardware(n.HardwareF.Machine(), n.HardwareF.VGA(), n.AdvancedF); err != nil {
+		return err
+	}
+
+	if err := ValidateSound(n.HardwareF.Sound(), n.AdvancedF["sound"]); err != nil {
 		return err
 	}
 

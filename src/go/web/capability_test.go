@@ -1123,33 +1123,33 @@ func TestGrantCheckerRecheck(t *testing.T) {
 		wantErr    bool
 	}{
 		"allowed":         {user: "global-admin", target: capabilitySaved()},
-		"allowed capture": {role: ptr(sharkRole()), user: "alice", target: vm},
+		"allowed capture": {role: new(sharkRole()), user: "alice", target: vm},
 		"another dev user": {
-			role: ptr(sharkRole()), user: "bob", target: vm, want: "session ended: user bob is not the dev auth user",
+			role: new(sharkRole()), user: "bob", target: vm, want: "session ended: user bob is not the dev auth user",
 		},
 		"file not allowed": {
-			role: ptr(testRole("experiments/files", "list", "test-experiment")), user: "alice", target: capabilitySaved(),
+			role: new(testRole("experiments/files", "list", "test-experiment")), user: "alice", target: capabilitySaved(),
 			want: "file no longer allowed",
 		},
 		"capture not allowed": {
-			role: ptr(testRole("experiments/files", "get", "test-experiment")), user: "alice", target: vm,
+			role: new(testRole("experiments/files", "get", "test-experiment")), user: "alice", target: vm,
 			want: "capture no longer allowed",
 		},
 		"experiment deleted": {
 			user: "global-admin", target: capability.Target{Exp: "gone-experiment"}, want: "experiment deleted",
 		},
 		"allowed experiment capture": {
-			role: ptr(combinedRole(captureRole("get"), testRole("experiments/files", "get", "test-experiment"))),
+			role: new(combinedRole(captureRole("get"), testRole("experiments/files", "get", "test-experiment"))),
 			user: "alice", target: expCapture,
 		},
 		"experiment capture not allowed": {
-			role: ptr(testRole("experiments/files", "get", "test-experiment")), user: "alice", target: expCapture,
+			role: new(testRole("experiments/files", "get", "test-experiment")), user: "alice", target: expCapture,
 			want: "capture no longer allowed",
 		},
 		"invalid experiment": {user: "global-admin", target: capability.Target{Exp: "a/b"}, wantErr: true},
 		"store unreadable":   {user: "global-admin", target: capabilitySaved(), storeFails: true, wantErr: true},
 		"store unreadable, VM": {
-			role: ptr(sharkRole()), user: "alice", target: vm, storeFails: true, wantErr: true,
+			role: new(sharkRole()), user: "alice", target: vm, storeFails: true, wantErr: true,
 		},
 	}
 

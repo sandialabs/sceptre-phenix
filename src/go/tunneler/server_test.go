@@ -116,7 +116,7 @@ func TestListenerOperationsRejectMalformedPayloads(t *testing.T) {
 func sendListenerMessage(t *testing.T, message Message) Message {
 	t.Helper()
 
-	server, client := net.Pipe()
+	server, client := bufferedPipe()
 	defer func() { _ = client.Close() }()
 
 	done := make(chan struct{})

@@ -474,12 +474,12 @@ func splitAddr(addr string) (string, string, bool) {
 		return host, port, true
 	}
 
-	i := strings.LastIndex(addr, ":")
-	if i < 0 {
+	host, port, found := strings.CutLast(addr, ":")
+	if !found {
 		return "", "", false
 	}
 
-	return addr[:i], addr[i+1:], true
+	return host, port, true
 }
 
 func StopNetflow(exp string) error {

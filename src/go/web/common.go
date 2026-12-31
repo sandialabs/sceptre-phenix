@@ -322,9 +322,7 @@ func followStart(ctx context.Context, name string, ch chan error, sink *progress
 				sink.fail(err)
 			}
 
-			var delayErr experiment.DelayedVMError
-
-			if errors.As(err, &delayErr) {
+			if delayErr, ok := errors.AsType[experiment.DelayedVMError](err); ok {
 				broker.Broadcast(
 					bt.NewRequestPolicy("experiments/start", "update", name),
 					bt.NewResource("experiment/vm", fmt.Sprintf("%s/%s", name, delayErr.VM), "error"),

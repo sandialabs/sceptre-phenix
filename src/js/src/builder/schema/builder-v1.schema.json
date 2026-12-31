@@ -1920,6 +1920,19 @@
             "null"
           ]
         },
+        "sound": {
+          "description": "Choice of the experiment over the sound value of its topology. on gives each KVM VM the device of the topology, or hda when the topology sets none. off gives no VM a sound device. A hardware.sound of a node has priority over on.",
+          "enum": [
+            "on",
+            "off"
+          ],
+          "example": "on",
+          "title": "Sound",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "topology": {
           "allOf": [
             {
@@ -2268,6 +2281,18 @@
           },
           "title": "Nodes",
           "type": "array"
+        },
+        "sound": {
+          "description": "Sound device of each KVM VM that sets no hardware.sound or advanced.sound: hda (Intel HD Audio), ac97 (for older guests, such as Windows XP), or none. Empty is none. Only the value of the topology itself counts, not that of an included one.",
+          "enum": [
+            "hda",
+            "ac97",
+            "none",
+            ""
+          ],
+          "example": "hda",
+          "title": "Sound Device",
+          "type": "string"
         }
       },
       "title": "Topology",
@@ -3283,6 +3308,18 @@
               "title": "OS Type",
               "type": "string"
             },
+            "sound": {
+              "description": "Sound device that QEMU emulates for a KVM VM, which the web console plays: hda (Intel HD Audio), ac97 (for older guests, such as Windows XP), or none. When it is empty and advanced sets no sound, the VM gets the device that the experiment or the topology sets.",
+              "enum": [
+                "hda",
+                "ac97",
+                "none",
+                ""
+              ],
+              "example": "hda",
+              "title": "Sound Device",
+              "type": "string"
+            },
             "vcpus": {
               "default": 1,
               "description": "Number of virtual CPUs. phenix uses 1 when it is not set.",
@@ -4011,6 +4048,20 @@
       ],
       "title": "Size",
       "type": "object"
+    },
+    "sound": {
+      "description": "Sound device that QEMU emulates: hda (Intel HD Audio), ac97 (for older guests) or none. Empty means not set.",
+      "enum": [
+        "",
+        "hda",
+        "ac97",
+        "none"
+      ],
+      "examples": [
+        "hda"
+      ],
+      "title": "Sound Device",
+      "type": "string"
     },
     "source": {
       "additionalProperties": false,
@@ -4922,6 +4973,14 @@
       "title": "Scenarios",
       "type": "array",
       "uniqueItems": true
+    },
+    "sound": {
+      "$ref": "#/$defs/sound",
+      "description": "Sound device of each KVM device that sets no sound device of its own. Publishing writes it to the topology.",
+      "examples": [
+        "hda"
+      ],
+      "title": "Sound Device"
     },
     "source": {
       "$ref": "#/$defs/source",

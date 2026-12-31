@@ -111,6 +111,10 @@
     "severity": "warning",
     "description": "The phenix/startup-set-hostname annotation is not true or false."
   },
+  "device.sound.conflict": {
+    "severity": "error",
+    "description": "The hardware.sound of a device differs from the sound setting in its advanced settings, which blocks publishing."
+  },
   "device.spec.required": {
     "severity": "error",
     "description": "A device has no spec."
@@ -150,6 +154,10 @@
   "document.schema.mismatch": {
     "severity": "error",
     "description": "The document's $schema is not the Builder document schema."
+  },
+  "document.sound.unknown": {
+    "severity": "error",
+    "description": "The document's sound device is not hda, ac97 or none."
   },
   "document.viewport.not-finite": {
     "severity": "error",

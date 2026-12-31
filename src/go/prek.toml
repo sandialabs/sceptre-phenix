@@ -7,7 +7,7 @@ update.cooldown_days = 30
 minimum_prek_version = "0.4.11"
 # See the root prek.toml: without this, each hook also runs at the commit-msg stage.
 default_stages = ["pre-commit"]
-default_language_version.golang = "1.24"
+default_language_version.golang = "1.27"
 
 # Named priority aliases must be redeclared per nested project (prek 0.4.11+).
 # See the root prek.toml for the full fixers/format/lint ordering rationale.
@@ -47,23 +47,16 @@ priority = "lint"
 [[repos]]
 repo = "https://github.com/golangci/golangci-lint"
 # NOTE: keep in sync with the golangci-lint version installed by `make install-dev`.
-# v2.15.0 requires Go 1.26+ to build (see its go.mod), newer than this
-# project's default (Go 1.24, set above), so `language_version = "1.26"`
-# overrides that default per-hook to build golangci-lint with a managed Go
-# 1.26 toolchain. This is pinned to the 1.26 minor version band rather than
-# left unconstrained ("default"/go.mod auto-detection): an unconstrained
-# request can resolve to a much newer Go release (e.g. 1.27), and building
-# golangci-lint with a toolchain far newer than it was designed for breaks
-# its type-checking (incompatible compiled package export-data versions).
-# This has no effect on what Go version golangci-lint analyzes: that's
-# controlled by this project's own go.mod/.golangci.yml, which still target
-# Go 1.24.
+# prek builds golangci-lint with this project's default Go (1.27, set above).
+# golangci-lint refuses a module whose go.mod `go` line is newer than the Go
+# that built it, and building it with a toolchain far newer than it was
+# designed for breaks its type-checking (incompatible compiled package
+# export-data versions).
 rev = "v2.15.0"
 
 [[repos.hooks]]
 id = "golangci-lint-fmt"
 args = ["-c", ".golangci.yml"]
-language_version = "1.26"
 priority = "format"
 
 [[repos.hooks]]
@@ -71,6 +64,5 @@ id = "golangci-lint-full"
 # --allow-parallel-runners avoids lock contention with the concurrently
 # running examples/go nested project's own golangci-lint-full invocation.
 args = ["-c", ".golangci.yml", "--fix", "--allow-parallel-runners"]
-language_version = "1.26"
 priority = "lint"
 

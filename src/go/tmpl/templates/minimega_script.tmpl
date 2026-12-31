@@ -67,8 +67,13 @@ vm config net {{ .Network.InterfaceConfig }}
         {{- if eq .General.VMType "kvm" }}
 .preprocess false vm config qemu-override "-vnc unix:" "-vnc lossy=on,vnc=unix:"
         {{- end }}
+        {{- with $.VMSound . }}
+vm config sound {{ . }}
+        {{- end }}
         {{- range $config, $value := .Advanced }}
+            {{- if ne $config "sound" }}
 vm config {{ $config }} {{ $value }}
+            {{- end }}
         {{- end }}
         {{- range $match, $replacement := .Overrides }}
 .preprocess false vm config qemu-override "{{ escapeQuoted $match }}" "{{ escapeQuoted $replacement }}"

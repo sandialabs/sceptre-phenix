@@ -795,8 +795,7 @@ func TestPreflightUnavailableErrorMessage(t *testing.T) {
 
 	err := NewPreflightUnavailable(reason)
 
-	var unavailable *PreflightUnavailableError
-	if !errors.As(err, &unavailable) {
+	if _, ok := errors.AsType[*PreflightUnavailableError](err); !ok {
 		t.Fatalf("NewPreflightUnavailable(%q) = %T, want a *PreflightUnavailableError", reason, err)
 	}
 

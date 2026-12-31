@@ -203,42 +203,88 @@ func (u UserApp) shellOut(ctx context.Context, action Action, exp *types.Experim
 	return nil
 }
 
-// Older apps omit hardware fields their model does not know. An explicit null or empty string clears the field.
-// Each KVM node that the app returns then gets the hardware check of a topology node.
-func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) error {
-	input, result := appTopology(before), appTopology(after)
-	if input == nil || result == nil {
-		return nil
+// appFields says which of the fields that phenix keeps the output of an app has.
+type appFields struct {
+	Spec struct {
+		Sound    json.RawMessage `json:"sound"`
+		Topology struct {
+			Sound json.RawMessage `json:"sound"`
+			Nodes []struct {
+				Hardware appHardwareFields `json:"hardware"`
+			} `json:"nodes"`
+		} `json:"topology"`
+	} `json:"spec"`
+}
+
+type appHardwareFields struct {
+	Machine json.RawMessage `json:"machine"`
+	VGA     json.RawMessage `json:"vga"`
+	Sound   json.RawMessage `json:"sound"`
+}
+
+// keep gives hardware the value in was of each field that the output left out.
+func (present appHardwareFields) keep(hardware, was *v1.Hardware) {
+	if present.Machine == nil {
+		hardware.MachineF = was.MachineF
 	}
 
+	if present.VGA == nil {
+		hardware.VGAF = was.VGAF
+	}
+
+	if present.Sound == nil {
+		hardware.SoundF = was.SoundF
+	}
+}
+
+// appSavedHardware returns the hardware of each KVM node of input that sets a machine, a vga or a sound, by hostname.
+func appSavedHardware(input *v1.TopologySpec) map[string]*v1.Hardware {
 	saved := make(map[string]*v1.Hardware)
+	if input == nil {
+		return saved
+	}
+
 	for _, node := range input.NodesF {
 		if !appKVMNode(node) || node.HardwareF == nil {
 			continue
 		}
 
-		if h := node.HardwareF; h.MachineF != "" || h.VGAF != "" {
+		if h := node.HardwareF; h.MachineF != "" || h.VGAF != "" || h.SoundF != "" {
 			saved[node.GeneralF.HostnameF] = h
 		}
 	}
 
-	var fields struct {
-		Spec struct {
-			Topology struct {
-				Nodes []struct {
-					Hardware struct {
-						Machine json.RawMessage `json:"machine"`
-						VGA     json.RawMessage `json:"vga"`
-					} `json:"hardware"`
-				} `json:"nodes"`
-			} `json:"topology"`
-		} `json:"spec"`
-	}
+	return saved
+}
 
-	if len(saved) > 0 {
+// Older apps omit the fields that their model does not know: the machine, vga and sound of the hardware of a KVM
+// node, and the sound of the experiment and of the topology. An explicit null or empty string clears the field. Each
+// KVM node that the app returns then gets the hardware and sound checks of a topology node.
+func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) error {
+	var (
+		old, _        = before.(*v1.ExperimentSpec)
+		kept, _       = after.(*v1.ExperimentSpec)
+		input, result = appTopology(before), appTopology(after)
+		saved         = appSavedHardware(input)
+		fields        appFields
+	)
+
+	if len(saved) > 0 || (old != nil && old.SoundF != "") || (input != nil && input.SoundF != "") {
 		if err := json.Unmarshal(output, &fields); err != nil {
 			return fmt.Errorf("reading hardware field presence: %w", err)
 		}
+
+		if old != nil && kept != nil && fields.Spec.Sound == nil {
+			kept.SoundF = old.SoundF
+		}
+
+		if input != nil && result != nil && fields.Spec.Topology.Sound == nil {
+			result.SoundF = input.SoundF
+		}
+	}
+
+	if result == nil {
+		return nil
 	}
 
 	for i, node := range result.NodesF {
@@ -248,18 +294,15 @@ func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) err
 
 		hardware := node.HardwareF
 
-		if old, ok := saved[node.GeneralF.HostnameF]; ok && i < len(fields.Spec.Topology.Nodes) {
-			present := fields.Spec.Topology.Nodes[i].Hardware
-			if present.Machine == nil {
-				hardware.MachineF = old.MachineF
-			}
-
-			if present.VGA == nil {
-				hardware.VGAF = old.VGAF
-			}
+		if was, ok := saved[node.GeneralF.HostnameF]; ok && i < len(fields.Spec.Topology.Nodes) {
+			fields.Spec.Topology.Nodes[i].Hardware.keep(hardware, was)
 		}
 
 		if err := v1.ValidateHardware(hardware.MachineF, hardware.VGAF, node.AdvancedF); err != nil {
+			return fmt.Errorf("VM %s: %w", node.GeneralF.HostnameF, err)
+		}
+
+		if err := v1.ValidateSound(hardware.SoundF, node.AdvancedF["sound"]); err != nil {
 			return fmt.Errorf("VM %s: %w", node.GeneralF.HostnameF, err)
 		}
 	}

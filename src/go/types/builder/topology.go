@@ -263,6 +263,10 @@ func (d *Document) ToTopology() (*Topology, error) {
 		spec["includeTopologies"] = slices.Clone(d.Source.IncludeTopologies)
 	}
 
+	if d.Sound != "" {
+		spec[keySound] = d.Sound
+	}
+
 	return &Topology{
 		Spec:        spec,
 		VLANAliases: aliases,
@@ -372,8 +376,8 @@ type topologyProjection struct {
 	// and nil otherwise.
 	shortHostnames error
 	// refusedSetup is the blocker of the device settings when phenix's config
-	// validation refuses one of them too: a device with no drive, or a
-	// hardware conflict. It is nil otherwise.
+	// validation also refuses one (no drive, or a hardware or sound conflict),
+	// else nil.
 	refusedSetup error
 	// schema is why phenix's config validation refuses config, or nil.
 	schema error
@@ -428,7 +432,8 @@ func (d *Document) projectTopology(name string) (*topologyProjection, error) {
 		projection.blockers = append(projection.blockers, blocker)
 
 		if slices.ContainsFunc(setup.issues, func(issue Issue) bool {
-			return issue.Code == CodeDeviceDrivesNone || issue.Code == CodeDeviceHardwareConflict
+			return issue.Code == CodeDeviceDrivesNone || issue.Code == CodeDeviceHardwareConflict ||
+				issue.Code == CodeDeviceSoundConflict
 		}) {
 			projection.refusedSetup = blocker
 		}

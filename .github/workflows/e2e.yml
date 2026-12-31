@@ -8,6 +8,7 @@ on:
     paths: &paths
       - 'src/js/**'
       - '!src/js/test/**'
+      - 'src/js/test/helpers/vncSoundFixture.json'
       - 'src/go/web/**'
       - 'src/go/api/**'
       - 'src/go/store/**'
@@ -31,7 +32,7 @@ on:
   workflow_dispatch:
 
 env:
-  GO_VERSION: '1.24'
+  GO_VERSION: '1.27'
   NODE_VERSION: '24'
   # read by scripts/ci-start-phenix-ui.sh, Playwright and Lighthouse CI
   E2E_PORT: '3197'

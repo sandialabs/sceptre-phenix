@@ -25,13 +25,9 @@ func TestBackgroundCommandsWaitBehindOthers(t *testing.T) {
 		cmd := command(name)
 		cmd.Background = background
 
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			_ = ErrorResponse(RunContext(context.Background(), cmd))
-		}()
+		})
 
 		polltest.Until(t, name+" waiting", func() bool {
 			others, bg := shared.waiters()
@@ -70,11 +66,7 @@ func TestConnLockExcludes(t *testing.T) {
 		)
 
 		for i, background := range waiters {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				ctx := context.Background()
 
 				if !patient[i] {
@@ -97,7 +89,7 @@ func TestConnLockExcludes(t *testing.T) {
 				time.Sleep(10 * time.Microsecond)
 				holders.Add(-1)
 				lock.release()
-			}()
+			})
 		}
 
 		wg.Wait()

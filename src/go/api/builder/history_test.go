@@ -258,8 +258,7 @@ func TestDraftMetadataWithoutACurrentSnapshot(t *testing.T) {
 			_, snapshotErr := publishedSnapshot(meta, request)
 
 			for call, err := range map[string]error{"currentSnapshot": readErr, "publishedSnapshot": snapshotErr} {
-				var corrupt *CorruptError
-				if !errors.As(err, &corrupt) {
+				if corrupt, ok := errors.AsType[*CorruptError](err); !ok {
 					t.Errorf("%s error = %s, want a *CorruptError", call, fmtErr(err))
 				} else if diff := cmp.Diff(want, corrupt); diff != "" {
 					t.Errorf("%s error mismatch (-want +got):\n%s", call, diff)

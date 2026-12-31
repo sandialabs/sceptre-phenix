@@ -23,11 +23,6 @@ import (
 // ignoreDigest leaves out the digest of a source, which a test cannot know.
 var ignoreDigest = cmpopts.IgnoreFields(builder.Source{}, "Digest") //nolint:gochecknoglobals // test option
 
-// vlanAlias returns a pointer to alias, as a network holds its VLAN alias.
-func vlanAlias(alias int) *int {
-	return &alias
-}
-
 func TestFromTopologyConfig(t *testing.T) {
 	config := loadConfig(t, "topology.json")
 	doc, warnings := documentFromConfig(t, config)
@@ -252,7 +247,7 @@ func TestFromExperimentConfig(t *testing.T) {
 		t.Errorf("FromConfig(builder-experiment) source mismatch (-want +got):\n%s", diff)
 	}
 
-	wantEXP := &builder.Network{ID: builder.NetworkID("EXP"), Name: "EXP", Alias: vlanAlias(101)}
+	wantEXP := &builder.Network{ID: builder.NetworkID("EXP"), Name: "EXP", Alias: new(101)}
 	if diff := cmp.Diff(wantEXP, doc.NetworkByName("EXP")); diff != "" {
 		t.Errorf("FromConfig(builder-experiment) EXP network mismatch (-want +got):\n%s", diff)
 	}
@@ -265,7 +260,7 @@ func TestFromExperimentConfig(t *testing.T) {
 
 	// A VLAN alias with no attached interface still becomes a canonical
 	// network, but gets no switch hub.
-	wantRESERVED := &builder.Network{ID: builder.NetworkID("RESERVED"), Name: "RESERVED", Alias: vlanAlias(250)}
+	wantRESERVED := &builder.Network{ID: builder.NetworkID("RESERVED"), Name: "RESERVED", Alias: new(250)}
 	if diff := cmp.Diff(wantRESERVED, doc.NetworkByName("RESERVED")); diff != "" {
 		t.Errorf("FromConfig(builder-experiment) RESERVED network mismatch (-want +got):\n%s", diff)
 	}
@@ -346,7 +341,7 @@ func TestFromStoredExperiment(t *testing.T) {
 
 	if exp := doc.NetworkByName("EXP"); exp == nil {
 		t.Errorf("FromConfig(stored-experiment) networks = %s, want EXP", asJSON(t, doc.Networks))
-	} else if diff := cmp.Diff(vlanAlias(101), exp.Alias); diff != "" {
+	} else if diff := cmp.Diff(new(101), exp.Alias); diff != "" {
 		t.Errorf("FromConfig(stored-experiment) EXP alias mismatch (-want +got):\n%s", diff)
 	}
 
@@ -648,7 +643,7 @@ func TestFromExperimentKeepsCaseVariantVLANAliases(t *testing.T) {
 	for name, want := range map[string]int{"EXP": 101, "exp": 102} {
 		if network := doc.NetworkByName(name); network == nil {
 			t.Errorf("FromConfig() networks = %s, want %s", asJSON(t, doc.Networks), name)
-		} else if diff := cmp.Diff(vlanAlias(want), network.Alias); diff != "" {
+		} else if diff := cmp.Diff(new(want), network.Alias); diff != "" {
 			t.Errorf("FromConfig() %s alias mismatch (-want +got):\n%s", name, diff)
 		}
 	}
@@ -833,8 +828,8 @@ func TestFromExperimentWithoutTopology(t *testing.T) {
 	}
 
 	want := []builder.Network{
-		{ID: builder.NetworkID("EXP"), Name: "EXP", Alias: vlanAlias(101)},
-		{ID: builder.NetworkID("RESERVED"), Name: "RESERVED", Alias: vlanAlias(250)},
+		{ID: builder.NetworkID("EXP"), Name: "EXP", Alias: new(101)},
+		{ID: builder.NetworkID("RESERVED"), Name: "RESERVED", Alias: new(250)},
 	}
 	if diff := cmp.Diff(want, doc.Networks); diff != "" {
 		t.Errorf("FromConfig() networks mismatch (-want +got):\n%s", diff)
@@ -941,9 +936,10 @@ func TestFromExperimentWarnsOfUnrepresentedFields(t *testing.T) {
 		{
 			name: "set values",
 			fields: map[string]any{
-				"deployMode": "only-headnode", "schedules": map[string]any{"router": "compute1"}, "useGREMesh": true,
+				"deployMode": "only-headnode", "schedules": map[string]any{"router": "compute1"}, "sound": "off",
+				"useGREMesh": true,
 			},
-			want: lead + ": deployMode, schedules, useGREMesh",
+			want: lead + ": deployMode, schedules, sound, useGREMesh",
 		},
 		{name: "a value of another type", fields: map[string]any{"deployMode": 3}, want: lead + ": deployMode"},
 	} {

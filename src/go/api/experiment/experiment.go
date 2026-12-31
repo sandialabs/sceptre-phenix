@@ -52,8 +52,8 @@ var (
 	ErrExperimentNotRunning = errors.New("experiment not running")
 	ErrExperimentRunning    = errors.New("experiment already running")
 
-	// ErrInvalidVLANRange is wrapped by the error of Start for a VLAN range that is not lowest first once the
-	// range of the start replaces an end of the experiment's own range.
+	// ErrInvalidVLANRange is wrapped by the error of Create for a VLAN range that is not lowest first within 1–4094,
+	// and of Start when a range given to it leaves the experiment's range not lowest first.
 	ErrInvalidVLANRange = errors.New("invalid VLAN range")
 )
 
@@ -202,6 +202,10 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 		return err
 	}
 
+	if err := checkMapKeys(c, exp); err != nil {
+		return err
+	}
+
 	err = app.ApplyApps(ctx, exp, app.Stage(app.ActionConfigure))
 	if err != nil {
 		return fmt.Errorf("applying apps to experiment: %w", err)
@@ -211,6 +215,26 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 
 	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 	return nil
+}
+
+// checkMapKeys refuses exp, the experiment of the config c, when it has a map
+// key that is not text, with an error that wraps [store.ErrMapKey]. A user app
+// gets the experiment as JSON, in which encoding/json writes some of these keys
+// as other text, and the store refuses the key only after the apps ran. The
+// status of c is read as it is, because the store keeps it as it is. Such a
+// key in the spec of exp comes from the spec of c, so the experiment is read
+// only when that spec has one: c can have the key in a place that the
+// experiment does not keep.
+func checkMapKeys(c *store.Config, exp *types.Experiment) error {
+	if err := store.CheckMapKeys("status", c.Status); err != nil {
+		return err
+	}
+
+	if store.CheckMapKeys("spec", c.Spec) == nil {
+		return nil
+	}
+
+	return store.CheckMapKeys("spec", structs.MapDefaultCase(exp.Spec, structs.CASESNAKE))
 }
 
 // checkNameFree refuses the new experiment c, with an error that wraps
@@ -618,13 +642,7 @@ func Create(ctx context.Context, opts ...CreateOption) error {
 		},
 	}
 
-	specMap := map[string]any{
-		"experimentName": o.name,
-		"baseDir":        o.baseDir,
-		"deployMode":     o.deployMode,
-		"defaultBridge":  o.defaultBridge,
-		"topology":       topo,
-	}
+	specMap := createSpecMap(o, topo)
 
 	if len(o.disabledApps) > 0 {
 		plog.Info(plog.TypePhenixApp, fmt.Sprintf("Got disabled applications: %v", o.disabledApps))
@@ -678,6 +696,23 @@ func Create(ctx context.Context, opts ...CreateOption) error {
 	}
 
 	return nil
+}
+
+// createSpecMap returns the spec of the new experiment, without its scenario. It has a sound only when o gives one.
+func createSpecMap(o createOptions, topo ifaces.TopologySpec) map[string]any {
+	spec := map[string]any{
+		"experimentName": o.name,
+		"baseDir":        o.baseDir,
+		"deployMode":     o.deployMode,
+		"defaultBridge":  o.defaultBridge,
+		"topology":       topo,
+	}
+
+	if o.sound != "" {
+		spec["sound"] = o.sound
+	}
+
+	return spec
 }
 
 func processCreateScenario(
@@ -885,7 +920,17 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 		)
 	)
 
-	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", exp.Spec, mmScript)
+	script := exp.Spec
+
+	if !o.dryrun {
+		if warning := soundWarning(ctx, exp.Spec); warning != nil {
+			reportWarnings(ctx, exp.Metadata.Name, []error{warning})
+
+			script = soundlessSpec{exp.Spec}
+		}
+	}
+
+	err = tmpl.CreateFileFromTemplate("minimega_script.tmpl", script, mmScript)
 	if err != nil {
 		return fmt.Errorf("generating minimega script: %w", err)
 	}
@@ -1636,10 +1681,9 @@ func Trigger(ctx context.Context, name string, stage app.Action, apps ...string)
 	return nil
 }
 
-// validateTriggerApps ensures the given apps are part of the experiment and
-// that the requested lifecycle stage is applicable to each of them. If no
-// apps are given (meaning "all apps"), it instead ensures at least one app in
-// the experiment supports the requested stage.
+// validateTriggerApps checks that each of apps is in the experiment and that
+// the stage applies to it. With no apps (all apps), the stage must apply to
+// at least one app in the experiment.
 func validateTriggerApps(exp *types.Experiment, stage app.Action, apps []string) error {
 	if len(apps) == 0 {
 		for _, name := range app.ExperimentApps(exp) {
@@ -1934,16 +1978,12 @@ func handleDelayedVMs(
 	}
 
 	if len(c2s) > 0 {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			// at most one error per C2-delayed VM, so errChan has room for them
 			for _, err := range waitForC2(ctx, ns, c2s, c2Check, started, owns) {
 				errChan <- err
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

@@ -677,8 +677,7 @@ func DeleteDisk(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if err := disk.DeleteDisk(path, force); err != nil {
-		var inUse *disk.InUseError
-		if errors.As(err, &inUse) {
+		if inUse, ok := errors.AsType[*disk.InUseError](err); ok {
 			deleted.Reason = "in use"
 			audit.Failure(r, audit.DiskDelete, "deleting disk refused: other images or experiments use it", deleted, err)
 
@@ -810,8 +809,7 @@ func UploadDisk(w http.ResponseWriter, r *http.Request) error {
 		// only a file error, such as a full temporary folder, is the server's fault
 		status := http.StatusBadRequest
 
-		var pathErr *fs.PathError
-		if errors.As(err, &pathErr) {
+		if _, ok := errors.AsType[*fs.PathError](err); ok {
 			status = http.StatusInternalServerError
 		}
 

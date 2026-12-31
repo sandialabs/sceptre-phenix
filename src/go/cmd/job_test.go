@@ -153,8 +153,7 @@ func TestJobGetAndCancel(t *testing.T) {
 
 	_, err = runJobCmd(t, fake.socket, "get", "j2")
 
-	var apiErr *workflowAPIError
-	if !errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*workflowAPIError](err); !ok {
 		t.Errorf("job get j2 error = %v, want a *workflowAPIError", err)
 	} else if apiErr.Status != http.StatusNotFound {
 		t.Errorf("job get j2 error status = %d, want %d", apiErr.Status, http.StatusNotFound)

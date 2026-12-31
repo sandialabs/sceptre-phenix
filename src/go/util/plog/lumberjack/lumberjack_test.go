@@ -97,11 +97,7 @@ func TestLimitsChangeWhileWriting(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for range writers {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for range writes {
 				if _, err := l.Write(line); err != nil {
 					t.Errorf("Write() error = %v", err)
@@ -109,21 +105,17 @@ func TestLimitsChangeWhileWriting(t *testing.T) {
 					return
 				}
 			}
-		}()
+		})
 	}
 
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		for i := range writes {
 			l.SetMaxSize(32 + i%64)
 			l.SetMaxBackups(1 + i%3)
 			l.SetMaxAge(0)
 			_ = l.Limits()
 		}
-	}()
+	})
 
 	wg.Wait()
 

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -538,7 +539,9 @@ var meshReadRange = regexp.MustCompile(` skip=(\d+) count=(\d+) `)
 func (n *fakeNode) serve(conn net.Conn) {
 	defer conn.Close()
 
-	dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
+	// A buffered reader takes all that the client sent. Bytes that stay unread
+	// turn the close into a reset on Linux, and the client then gets no EOF.
+	dec, enc := json.NewDecoder(bufio.NewReader(conn)), json.NewEncoder(conn)
 
 	for {
 		var req miniclient.Request

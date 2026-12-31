@@ -47,8 +47,10 @@
   import {
     loadVncSettings,
     loadVncToolbarHidden,
+    loadVncVolume,
     saveVncSettings,
     saveVncToolbarHidden,
+    saveVncVolume,
   } from '@/utils/prefs.js';
   import { roleAllowed } from '@/utils/rbac.js';
   import { CHORD_HINT } from '@/vnc/chord.js';
@@ -73,14 +75,17 @@
     detachOpener,
     openConsole,
   } from '@/vnc/openConsole.js';
+  import { soundStateText } from '@/vnc/soundSupport.js';
   import { useVmRow } from '@/vnc/useVmRow.js';
   import { useVncSession } from '@/vnc/useVncSession.js';
+  import { useVncSound } from '@/vnc/useVncSound.js';
   import VncAddVm from '@/vnc/VncAddVm.vue';
   import VncClipboardPanel from '@/vnc/VncClipboardPanel.vue';
   import VncForwardsPanel from '@/vnc/VncForwardsPanel.vue';
   import VncKeysMenu from '@/vnc/VncKeysMenu.vue';
   import VncPane from '@/vnc/VncPane.vue';
   import VncSettingsPanel from '@/vnc/VncSettingsPanel.vue';
+  import VncSoundPanel from '@/vnc/VncSoundPanel.vue';
   import VncToolbar from '@/vnc/VncToolbar.vue';
   import VncVmModals from '@/vnc/VncVmModals.vue';
 
@@ -166,6 +171,10 @@
     { immediate: true },
   );
 
+  // one volume for every pane, saved per user
+  const soundVolume = ref(loadVncVolume(store.username));
+  watch(soundVolume, (volume) => saveVncVolume(store.username, volume));
+
   // The session, VM row and input state of each pane, by exp/vm. A pane
   // keeps them while it moves to another place.
   const controllers = shallowReactive(new Map());
@@ -176,6 +185,7 @@
     return scope.run(() => {
       const session = useVncSession({ experiment, vm });
       const row = useVmRow(experiment, vm);
+      const sound = useVncSound({ session, volume: soundVolume });
       // one connection for each VM in the tab: the tile of the VM lets go
       const release = sharedLiveTilePool().claim(key);
       watch(
@@ -193,6 +203,7 @@
         experiment,
         vm,
         session,
+        sound,
         row: row.vm,
         held: [],
         viewOnly: false,
@@ -261,6 +272,12 @@
     state: controller.session.state,
     message: controller.session.message,
     retrySeconds: controller.session.retrySeconds,
+  });
+
+  const soundOf = ({ sound }) => ({
+    on: sound.on,
+    reason: sound.reason,
+    blocked: sound.state === 'blocked',
   });
 
   // the settings of the View panel, kept for each user
@@ -725,8 +742,11 @@
     show(keys, keys.length === 1 ? 'single' : layout.value);
   }
 
-  function openAlone(key) {
-    openConsole(router.resolve(consoleLocation([key])).href, [key]);
+  // the sound moves to the new tab: two tabs would play it with an offset
+  async function openAlone(key) {
+    const { sound } = controllers.get(key);
+    const { href } = router.resolve(consoleLocation([key]));
+    if ((await openConsole(href, [key])) === 'opened') sound.turnOff();
   }
 
   function followFullscreen() {
@@ -783,6 +803,7 @@
       :pane-count="vms.length"
       :pending="pendingOf(active)"
       :fullscreen="inFullscreen"
+      :sound="active ? soundOf(active) : undefined"
       @action="runAction"
       @layout="(name) => show(vms, name)"
       @fullscreen="fullscreen(page)"
@@ -805,6 +826,15 @@
           :received="active?.clipboard ?? ''"
           :disabled-reason="inputReason"
           @paste="paste" />
+      </template>
+      <template #sound>
+        <VncSoundPanel
+          v-if="active"
+          v-model:volume="soundVolume"
+          :on="active.sound.on"
+          :reason="active.sound.reason"
+          :text="soundStateText(active.sound)"
+          @toggle="active.sound.toggle()" />
       </template>
       <template #view>
         <VncSettingsPanel
@@ -866,6 +896,7 @@
         :can-resume="can(controller, 'vms/start', 'update')"
         :restarting="restartText(controller)"
         :killed="controller.killed"
+        :sound="soundOf(controller)"
         @activate="activate(controller.key)"
         @keyboard="(on) => setKeyboard(controller.key, on)"
         @connect="controller.session.connected()"
@@ -876,6 +907,8 @@
         @clipboard="(text) => (controller.clipboard = text)"
         @reconnect="controller.session.retryNow()"
         @resume="runAction('start', controller)"
+        @sound="controller.sound.toggle()"
+        @sound-start="controller.sound.start()"
         @swap="(other) => swap(index, other)"
         @close="close(controller.key)"
         @open-alone="openAlone(controller.key)"
@@ -1350,10 +1383,29 @@
       }
     }
 
-    .vnc-paused {
+    // over the screen and the connection state
+    .vnc-pane-corner {
       position: absolute;
       top: 8px;
       right: 8px;
+      z-index: 1;
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    // dim until hovered or focused, like Show toolbar; a disabled one keeps
+    // the look of a disabled button
+    .vnc-pane-sound:not([aria-disabled='true']) {
+      opacity: 0.6;
+
+      &:hover,
+      &:focus-visible {
+        opacity: 1;
+      }
+    }
+
+    .vnc-paused {
       display: flex;
       gap: 0.5rem;
       align-items: center;
@@ -1403,6 +1455,17 @@
       .vnc-layout--grid > .vnc-pane:nth-child(2) {
         .vnc-pane-header {
           padding-right: 3rem;
+        }
+      }
+
+      // and so does the corner of its screen, also in single view
+      .vnc-layout--single > .vnc-pane:first-child,
+      .vnc-layout--rows > .vnc-pane:first-child,
+      .vnc-layout--cols > .vnc-pane:nth-child(2),
+      .vnc-layout--main-2 > .vnc-pane:nth-child(2),
+      .vnc-layout--grid > .vnc-pane:nth-child(2) {
+        .vnc-pane-corner {
+          right: 3rem;
         }
       }
     }

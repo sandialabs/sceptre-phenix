@@ -93,6 +93,7 @@ describe('CreateExperimentCard', () => {
       'Experiment Topology',
       'Experiment Scenario',
       'Deployment Mode',
+      'Sound',
       'Default Bridge Name',
       'VLAN Range',
       'Git Workflow Branch Name',
@@ -374,6 +375,7 @@ describe('CreateExperimentCard', () => {
           vlan_max: 0,
           workflow_branch: 'main',
           deploy_mode: '',
+          sound: '',
           disabled_apps: ['a'],
           default_bridge: '',
           node_annotations: {
@@ -385,6 +387,23 @@ describe('CreateExperimentCard', () => {
         { start: false },
       ],
     ]);
+  });
+
+  it.each([
+    { picks: ['On'], sound: 'on' },
+    { picks: ['Off'], sound: 'off' },
+    { picks: ['Off', 'Topology value'], sound: '' },
+  ])('sends "$sound" for the sound choice $picks', async ({ picks, sound }) => {
+    const wrapper = await filled();
+    for (const label of picks) {
+      await select(wrapper, 'sound')
+        .findAll('option')
+        .find((option) => textOf(option) === label)
+        .setSelected();
+    }
+
+    await create(wrapper);
+    expect(wrapper.emitted('create')[0][0]).toMatchObject({ sound });
   });
 
   // the footer's buttons, as the buttons() reader writes them

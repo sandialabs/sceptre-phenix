@@ -126,6 +126,7 @@ message CreateExperimentRequest {
 	map<string, google.protobuf.Value> node_annotations = 11 [json_name="node_annotations"];
 	// Added to the experiment's metadata annotations.
 	map<string, string> annotations = 12;
+	string sound = 13;
 }
 
 message SnapshotRequest {

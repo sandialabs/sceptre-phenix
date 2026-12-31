@@ -80,12 +80,14 @@ type hardwareNode struct {
 	Hardware struct {
 		Machine string `mapstructure:"machine"`
 		VGA     string `mapstructure:"vga"`
+		Sound   string `mapstructure:"sound"`
 	} `mapstructure:"hardware"`
 	Advanced map[string]string `mapstructure:"advanced"`
 }
 
-// validateTopologyHardware runs [v1.ValidateHardware] on each node of a topology config but the external ones. The
-// schema cannot express this check. Without it, phenix stores a topology that experiment creation refuses.
+// validateTopologyHardware runs [v1.ValidateHardware] and [v1.ValidateSound] on each node of a topology config but the
+// external ones. The schema cannot express these checks. Without them, phenix stores a topology that experiment
+// creation refuses.
 func validateTopologyHardware(c store.Config) error {
 	if c.Kind != "Topology" {
 		return nil
@@ -109,8 +111,13 @@ func validateTopologyHardware(c store.Config) error {
 			continue
 		}
 
-		if err := v1.ValidateHardware(node.Hardware.Machine, node.Hardware.VGA, node.Advanced); err != nil {
-			errs = multierror.Append(errs, fmt.Errorf("validating node %s: %w", node.General.Hostname, err))
+		for _, err := range []error{
+			v1.ValidateHardware(node.Hardware.Machine, node.Hardware.VGA, node.Advanced),
+			v1.ValidateSound(node.Hardware.Sound, node.Advanced["sound"]),
+		} {
+			if err != nil {
+				errs = multierror.Append(errs, fmt.Errorf("validating node %s: %w", node.General.Hostname, err))
+			}
 		}
 	}
 
@@ -135,12 +142,17 @@ func validateTopologyHardware(c store.Config) error {
 // JSON types first, so Go ints, typed maps and structs with JSON tags validate
 // the same way a decoded JSON document does. A validation failure wraps
 // [ErrValidationFailed] together with the kin-openapi error, whose JSON
-// pointers are relative to value. Any other error means the schema could not
-// be loaded.
+// pointers are relative to value. A map key that is not text is also a
+// validation failure, which wraps [store.ErrMapKey] in place of the kin-openapi
+// error. Any other error means the schema could not be loaded.
 func ValidateSchema(name, ver string, value any) error {
 	v, err := version.GetVersionedValidatorForKind(name, ver)
 	if err != nil {
 		return fmt.Errorf("getting validator for config: %w", err)
+	}
+
+	if err := store.CheckMapKeys("", value); err != nil {
+		return fmt.Errorf("%w: %w", ErrValidationFailed, err)
 	}
 
 	// FIXME: using JSON marshal/unmarshal to get Go types converted to JSON
@@ -179,10 +191,21 @@ var configSchema = sync.OnceValues(func() (*openapi3.Schema, error) { //nolint:g
 	return ref.Value, nil
 })
 
+// ValidateConfig validates the envelope of the given config against the Config
+// schema. A map key in the spec or the status that is not text is a validation
+// failure that wraps [store.ErrMapKey].
 func ValidateConfig(c store.Config) error {
 	schema, err := configSchema()
 	if err != nil {
 		return err
+	}
+
+	if err := store.CheckMapKeys("spec", c.Spec); err != nil {
+		return fmt.Errorf("%w: %w", ErrValidationFailed, err)
+	}
+
+	if err := store.CheckMapKeys("status", c.Status); err != nil {
+		return fmt.Errorf("%w: %w", ErrValidationFailed, err)
 	}
 
 	// FIXME: using JSON marshal/unmarshal to get Go types converted to JSON

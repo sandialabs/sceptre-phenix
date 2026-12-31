@@ -351,6 +351,90 @@ func TestMinimegaScriptVNCSettings(t *testing.T) {
 	}
 }
 
+// The minimega script sets the sound device of a KVM VM once, before the launch, and only when the node, the
+// experiment or the topology asks for one. A sound in the advanced settings does not add a second line.
+func TestMinimegaScriptSound(t *testing.T) {
+	t.Parallel()
+
+	const sound = "vm config sound "
+
+	tests := map[string]struct {
+		experiment string
+		topology   string
+		vmType     string
+		hardware   string
+		advanced   map[string]string
+		want       []string // the vm config lines between the lossy override and the launch
+	}{
+		"nothing asks":   {vmType: "kvm"},
+		"topology":       {vmType: "kvm", topology: v1.SoundAC97, want: []string{sound + "ac97"}},
+		"hardware":       {vmType: "kvm", hardware: v1.SoundHDA, want: []string{sound + "hda"}},
+		"experiment on":  {vmType: "kvm", experiment: v1.SoundOn, want: []string{sound + "hda"}},
+		"container":      {vmType: "container", topology: v1.SoundHDA, hardware: v1.SoundHDA},
+		"experiment off": {vmType: "kvm", experiment: v1.SoundOff, hardware: v1.SoundHDA},
+		"advanced": {
+			vmType: "kvm", topology: v1.SoundHDA, advanced: map[string]string{"sound": "ac97", "vga": "virtio", "machine": "q35"},
+			want: []string{sound + "ac97", "vm config machine q35", "vm config vga virtio"},
+		},
+		"advanced, experiment off": {
+			vmType: "kvm", experiment: v1.SoundOff, advanced: map[string]string{"sound": "ac97", "vga": "virtio"},
+			want: []string{"vm config vga virtio"},
+		},
+		"advanced none": {
+			vmType: "kvm", topology: v1.SoundHDA, advanced: map[string]string{"sound": "none", "vga": "virtio", "machine": "q35"},
+			want: []string{"vm config machine q35", "vm config vga virtio"},
+		},
+		"advanced and hardware none, experiment on": {
+			vmType: "kvm", experiment: v1.SoundOn, hardware: v1.SoundNone,
+			advanced: map[string]string{"sound": "none", "vga": "virtio"},
+			want:     []string{"vm config vga virtio"},
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			node := scriptNode("vm", tc.vmType, "linux")
+			node.HardwareF.SoundF = tc.hardware
+			node.AdvancedF = tc.advanced
+
+			spec := &v1.ExperimentSpec{
+				ExperimentNameF: "sound-exp",
+				SoundF:          tc.experiment,
+				TopologyF:       &v1.TopologySpec{NodesF: []*v1.Node{node}, SoundF: tc.topology},
+			}
+
+			var script bytes.Buffer
+
+			if err := tmpl.GenerateFromTemplate("minimega_script.tmpl", spec, &script); err != nil {
+				t.Fatalf("GenerateFromTemplate(minimega_script.tmpl) error = %v", err)
+			}
+
+			want := []string{
+				"clear vm config",
+				"vm config vcpus 0",
+				"vm config cpu",
+				"vm config memory 0",
+				"vm config snapshot false",
+				"vm config disk image.qc2",
+				"vm config net phenix,EXP_1",
+			}
+
+			if tc.vmType == "kvm" {
+				want = append(want, lossyOverride)
+			}
+
+			want = append(want, tc.want...)
+			want = append(want, "vm launch "+tc.vmType+" vm")
+
+			if diff := cmp.Diff(want, scriptBlocks(script.String())["vm"]); diff != "" {
+				t.Errorf("minimega script mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 // The packet capture script turns on lossy VNC updates for each capture VM and sets no video card.
 func TestPacketCaptureScriptVNCSettings(t *testing.T) {
 	t.Parallel()

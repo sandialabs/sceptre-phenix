@@ -122,15 +122,16 @@ func (v VLANSpec) Validate() error {
 }
 
 type ExperimentSpec struct {
-	ExperimentNameF string            `json:"experimentName,omitempty" mapstructure:"experimentName" structs:"experimentName" yaml:"experimentName,omitempty"`
-	BaseDirF        string            `json:"baseDir"                  mapstructure:"baseDir"        structs:"baseDir"        yaml:"baseDir"`
-	DefaultBridgeF  string            `json:"defaultBridge"            mapstructure:"defaultBridge"  structs:"defaultBridge"  yaml:"defaultBridge"`
-	TopologyF       *TopologySpec     `json:"topology"                 mapstructure:"topology"       structs:"topology"       yaml:"topology"`
-	ScenarioF       *v2.ScenarioSpec  `json:"scenario"                 mapstructure:"scenario"       structs:"scenario"       yaml:"scenario"`
-	VLANsF          *VLANSpec         `json:"vlans"                    mapstructure:"vlans"          structs:"vlans"          yaml:"vlans"`
-	SchedulesF      map[string]string `json:"schedules"                mapstructure:"schedules"      structs:"schedules"      yaml:"schedules"`
-	DeployModeF     string            `json:"deployMode"               mapstructure:"deployMode"     structs:"deployMode"     yaml:"deployMode"`
-	UseGREMeshF     bool              `json:"useGREMesh"               mapstructure:"useGREMesh"     structs:"useGREMesh"     yaml:"useGREMesh"`
+	ExperimentNameF string            `json:"experimentName,omitempty" mapstructure:"experimentName" structs:"experimentName"  yaml:"experimentName,omitempty"`
+	BaseDirF        string            `json:"baseDir"                  mapstructure:"baseDir"        structs:"baseDir"         yaml:"baseDir"`
+	DefaultBridgeF  string            `json:"defaultBridge"            mapstructure:"defaultBridge"  structs:"defaultBridge"   yaml:"defaultBridge"`
+	TopologyF       *TopologySpec     `json:"topology"                 mapstructure:"topology"       structs:"topology"        yaml:"topology"`
+	ScenarioF       *v2.ScenarioSpec  `json:"scenario"                 mapstructure:"scenario"       structs:"scenario"        yaml:"scenario"`
+	VLANsF          *VLANSpec         `json:"vlans"                    mapstructure:"vlans"          structs:"vlans"           yaml:"vlans"`
+	SchedulesF      map[string]string `json:"schedules"                mapstructure:"schedules"      structs:"schedules"       yaml:"schedules"`
+	DeployModeF     string            `json:"deployMode"               mapstructure:"deployMode"     structs:"deployMode"      yaml:"deployMode"`
+	UseGREMeshF     bool              `json:"useGREMesh"               mapstructure:"useGREMesh"     structs:"useGREMesh"      yaml:"useGREMesh"`
+	SoundF          string            `json:"sound,omitempty"          mapstructure:"sound"          structs:"sound,omitempty" yaml:"sound,omitempty"`
 }
 
 func (e *ExperimentSpec) Init() error {

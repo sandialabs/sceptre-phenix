@@ -232,24 +232,17 @@ func TestProcessStderrLogsConcurrentTextLines(t *testing.T) {
 	for _, app := range []string{"app-1", "app-2"} {
 		ch := make(chan []byte)
 
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			plog.ProcessStderrLogs(ch, plog.TypePhenixApp, "app", app)
-		}()
+		})
 
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			defer close(ch)
 
 			for range 20 {
 				ch <- []byte("plain text")
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

@@ -43,8 +43,7 @@ func TestLockedErrorIsRetryable(t *testing.T) {
 
 	err := LockVMForStopping("locked-test", "vm1")
 
-	var locked *LockedError
-	if !errors.As(err, &locked) {
+	if _, ok := errors.AsType[*LockedError](err); !ok {
 		t.Fatalf("LockVMForStopping(locked-test, vm1) error = %v, want a *LockedError", err)
 	}
 

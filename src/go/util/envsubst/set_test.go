@@ -520,8 +520,7 @@ func TestSetSubstituteProperties(t *testing.T) {
 
 		res, err := set.Substitute([]envsubst.File{{Path: "a.yml", Text: []byte(text.String())}})
 
-		var subErr *envsubst.Error
-		if errors.As(err, &subErr) {
+		if _, ok := errors.AsType[*envsubst.Error](err); ok {
 			return // the tail holds a placeholder with no value and no default
 		}
 

@@ -65,6 +65,20 @@ export function retryDelayMs(schedule, failures) {
   return delays[Math.min(Math.max(failures, 1), delays.length) - 1];
 }
 
+/**
+ * The URL of a websocket in the session JSON, with the user's token.
+ *
+ * @param {string} websocket the path, relative to the API root
+ * @returns {string}
+ */
+export function vncWsUrl(websocket) {
+  const token = usePhenixStore().token;
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  let path = `${import.meta.env.BASE_URL}api/v1/${websocket}`;
+  if (token) path += `?token=${encodeURIComponent(token)}`;
+  return proto + location.host + path;
+}
+
 // experiment/vm actions that end the console: the VM does not run
 const VM_GONE = new Set(['shutdown', 'delete', 'redeploying']);
 
@@ -159,18 +173,10 @@ export function useVncSession({ experiment, vm, enabled = true }) {
     message.value = why;
   }
 
-  function wsUrl(websocket) {
-    const token = usePhenixStore().token;
-    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-    let path = `${import.meta.env.BASE_URL}api/v1/${websocket}`;
-    if (token) path += `?token=${encodeURIComponent(token)}`;
-    return proto + location.host + path;
-  }
-
   function connect(session) {
     info.value = session;
     attempts += 1;
-    connection.value = { url: wsUrl(session.websocket), attempt: attempts };
+    connection.value = { url: vncWsUrl(session.websocket), attempt: attempts };
     state.value = 'connecting';
   }
 

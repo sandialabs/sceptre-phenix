@@ -533,6 +533,8 @@ func newRouter(assets http.FileSystem, builderOpts ...builderOption) (*mux.Route
 	api.Handle("/experiments/{exp}/vms/{name}/vnc", weberror.ErrorHandler(GetVNC)).Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/vnc/ws", weberror.ErrorHandler(GetVNCWebSocket)).
 		Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/audio/ws", weberror.ErrorHandler(GetVMAudioWebSocket)).
+		Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/captures", weberror.ErrorHandler(GetVMCaptures)).
 		Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/captures", weberror.ErrorHandler(StartVMCapture)).

@@ -954,11 +954,7 @@ func TestWorkflowVariablesRequestsDoNotMix(t *testing.T) {
 		var wg sync.WaitGroup
 
 		for _, branch := range []string{"lab-a", "lab-b", "lab-c"} {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				for range rounds {
 					var (
 						got     string
@@ -981,7 +977,7 @@ func TestWorkflowVariablesRequestsDoNotMix(t *testing.T) {
 						return
 					}
 				}
-			}()
+			})
 		}
 
 		wg.Wait()

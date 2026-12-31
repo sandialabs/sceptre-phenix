@@ -38,7 +38,7 @@ func HumanizeError(err error, desc string, a ...any) *HumanizedError {
 }
 
 // Error returns the message of the cause. With no cause, it returns the description, or "unknown error".
-func (e HumanizedError) Error() string {
+func (e *HumanizedError) Error() string {
 	switch {
 	case e.cause != nil:
 		return e.cause.Error()
@@ -49,11 +49,11 @@ func (e HumanizedError) Error() string {
 	}
 }
 
-func (e HumanizedError) Unwrap() error {
+func (e *HumanizedError) Unwrap() error {
 	return e.cause
 }
 
-func (e HumanizedError) Humanize() string {
+func (e *HumanizedError) Humanize() string {
 	if e.humanized == "" {
 		msg := e.Error()
 
@@ -68,10 +68,10 @@ func (e HumanizedError) Humanize() string {
 	return fmt.Sprintf("%s (search error logs for %s)", e.humanized, e.uuid)
 }
 
-func (e HumanizedError) Humanized() error {
+func (e *HumanizedError) Humanized() error {
 	return errors.New(e.Humanize())
 }
 
-func (e HumanizedError) UUID() string {
+func (e *HumanizedError) UUID() string {
 	return e.uuid
 }

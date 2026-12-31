@@ -100,7 +100,7 @@ func TestMerge(t *testing.T) {
 			want: Report{
 				VLANs: []Row{{
 					ID: 101, Alias: "X", Experiment: "a", Namespace: "a", Running: true, Owned: true, States: both,
-					Sources: Sources{Phenix: intp(101), Minimega: intp(101)}, VMs: 2,
+					Sources: Sources{Phenix: new(101), Minimega: new(101)}, VMs: 2,
 					Hosts: []string{"compute1", "compute2"}, Issues: none,
 				}},
 				Experiments: []ExperimentSummary{
@@ -120,8 +120,8 @@ func TestMerge(t *testing.T) {
 			view: seeAll,
 			want: Report{
 				VLANs: []Row{
-					testRow(102, "X", "a", "", false, intp(102), nil, pinnedOnly, []string{KindDuplicatePin}),
-					testRow(102, "Y", "b", "", false, intp(102), nil, pinnedOnly, []string{KindDuplicatePin}),
+					testRow(102, "X", "a", "", false, new(102), nil, pinnedOnly, []string{KindDuplicatePin}),
+					testRow(102, "Y", "b", "", false, new(102), nil, pinnedOnly, []string{KindDuplicatePin}),
 				},
 				Experiments: []ExperimentSummary{
 					summary("a", false, 0, 0, []string{KindDuplicatePin}, AliasSummary{Alias: "X", Pinned: 102, Live: 0, VMs: 0}),
@@ -129,8 +129,8 @@ func TestMerge(t *testing.T) {
 						AliasSummary{Alias: "Y", Pinned: 102, Live: 0, VMs: 0}, AliasSummary{Alias: "Z", Pinned: 0, Live: 0, VMs: 0}),
 				},
 				Issues: []Issue{
-					testIssue(KindDuplicatePin, intp(102), "X", []string{"a", "b"}, "", nil, "Also pinned by b (Y)."),
-					testIssue(KindDuplicatePin, intp(102), "Y", []string{"b", "a"}, "", nil, "Also pinned by a (X)."),
+					testIssue(KindDuplicatePin, new(102), "X", []string{"a", "b"}, "", nil, "Also pinned by b (Y)."),
+					testIssue(KindDuplicatePin, new(102), "Y", []string{"b", "a"}, "", nil, "Also pinned by a (X)."),
 				},
 				Blacklist: &[]int{}, Minimega: upStatus(),
 			},
@@ -146,16 +146,16 @@ func TestMerge(t *testing.T) {
 			view: seeAll,
 			want: Report{
 				VLANs: []Row{
-					testRow(102, "X", "a", "a", true, nil, intp(102), liveOnly, []string{KindDuplicatePin}),
-					testRow(102, "Y", "b", "", false, intp(102), nil, pinnedOnly, []string{KindDuplicatePin}),
+					testRow(102, "X", "a", "a", true, nil, new(102), liveOnly, []string{KindDuplicatePin}),
+					testRow(102, "Y", "b", "", false, new(102), nil, pinnedOnly, []string{KindDuplicatePin}),
 				},
 				Experiments: []ExperimentSummary{
 					summary("a", true, 0, 0, []string{KindDuplicatePin}, AliasSummary{Alias: "X", Pinned: 0, Live: 102, VMs: 0}),
 					summary("b", false, 0, 0, []string{KindDuplicatePin}, AliasSummary{Alias: "Y", Pinned: 102, Live: 0, VMs: 0}),
 				},
 				Issues: []Issue{
-					testIssue(KindDuplicatePin, intp(102), "X", []string{"a", "b"}, "", nil, "Also pinned by b (Y)."),
-					testIssue(KindDuplicatePin, intp(102), "Y", []string{"b", "a"}, "", nil, "Also used by a (X)."),
+					testIssue(KindDuplicatePin, new(102), "X", []string{"a", "b"}, "", nil, "Also pinned by b (Y)."),
+					testIssue(KindDuplicatePin, new(102), "Y", []string{"b", "a"}, "", nil, "Also used by a (X)."),
 				},
 				Blacklist: &[]int{}, Minimega: upStatus(),
 			},
@@ -170,13 +170,13 @@ func TestMerge(t *testing.T) {
 				VLANs: []Row{
 					{
 						ID: 100, Alias: "", Experiment: "", Namespace: "", Running: false, Owned: false,
-						States: []string{StateBlacklisted}, Sources: Sources{Phenix: nil, Minimega: intp(100)}, VMs: 0,
+						States: []string{StateBlacklisted}, Sources: Sources{Phenix: nil, Minimega: new(100)}, VMs: 0,
 						Hosts: []string{}, Issues: []string{KindPinBlacklisted},
 					},
-					testRow(100, "X", "a", "", false, intp(100), nil, pinnedOnly, []string{KindPinBlacklisted}),
+					testRow(100, "X", "a", "", false, new(100), nil, pinnedOnly, []string{KindPinBlacklisted}),
 					{
 						ID: 999, Alias: "", Experiment: "", Namespace: "", Running: false, Owned: false,
-						States: []string{StateBlacklisted}, Sources: Sources{Phenix: nil, Minimega: intp(999)}, VMs: 0,
+						States: []string{StateBlacklisted}, Sources: Sources{Phenix: nil, Minimega: new(999)}, VMs: 0,
 						Hosts: []string{}, Issues: none,
 					},
 				},
@@ -184,7 +184,7 @@ func TestMerge(t *testing.T) {
 					summary("a", false, 0, 0, []string{KindPinBlacklisted}, AliasSummary{Alias: "X", Pinned: 100, Live: 0, VMs: 0}),
 				},
 				Issues: []Issue{
-					testIssue(KindPinBlacklisted, intp(100), "X", []string{"a"}, "", nil, "minimega blacklists 100."),
+					testIssue(KindPinBlacklisted, new(100), "X", []string{"a"}, "", nil, "minimega blacklists 100."),
 				},
 				Blacklist: &[]int{100, 999}, Minimega: upStatus(),
 			},
@@ -201,13 +201,13 @@ func TestMerge(t *testing.T) {
 				VLANs: []Row{
 					{
 						ID: 400, Alias: "P", Experiment: "", Namespace: "old-demo", Running: false, Owned: false,
-						States: liveOnly, Sources: Sources{Phenix: nil, Minimega: intp(400)}, VMs: 0, Hosts: []string{},
+						States: liveOnly, Sources: Sources{Phenix: nil, Minimega: new(400)}, VMs: 0, Hosts: []string{},
 						Issues: []string{KindDuplicatePin, KindUnowned},
 					},
-					testRow(400, "X", "a", "", false, intp(400), nil, pinnedOnly, []string{KindDuplicatePin}),
+					testRow(400, "X", "a", "", false, new(400), nil, pinnedOnly, []string{KindDuplicatePin}),
 					{
 						ID: 401, Alias: "Q", Experiment: "", Namespace: "old-demo", Running: false, Owned: false,
-						States: liveOnly, Sources: Sources{Phenix: nil, Minimega: intp(401)}, VMs: 1,
+						States: liveOnly, Sources: Sources{Phenix: nil, Minimega: new(401)}, VMs: 1,
 						Hosts: []string{"compute1"}, Issues: []string{KindUnowned},
 					},
 				},
@@ -215,7 +215,7 @@ func TestMerge(t *testing.T) {
 					summary("a", false, 0, 0, []string{KindDuplicatePin}, AliasSummary{Alias: "X", Pinned: 400, Live: 0, VMs: 0}),
 				},
 				Issues: []Issue{
-					testIssue(KindDuplicatePin, intp(400), "X", []string{"a"}, "old-demo", nil,
+					testIssue(KindDuplicatePin, new(400), "X", []string{"a"}, "old-demo", nil,
 						"Also used by the namespace old-demo."),
 					testIssue(KindUnowned, nil, "", []string{}, "old-demo", nil, "No experiment has the namespace old-demo."),
 				},
@@ -230,14 +230,14 @@ func TestMerge(t *testing.T) {
 			view: seeAll,
 			want: Report{
 				VLANs: []Row{
-					testRow(104, "CORP", "a", "a", true, intp(104), intp(110), pinnedOnly, []string{KindIDDiffers}),
-					testRow(110, "CORP", "a", "a", true, intp(104), intp(110), liveOnly, []string{KindIDDiffers}),
+					testRow(104, "CORP", "a", "a", true, new(104), new(110), pinnedOnly, []string{KindIDDiffers}),
+					testRow(110, "CORP", "a", "a", true, new(104), new(110), liveOnly, []string{KindIDDiffers}),
 				},
 				Experiments: []ExperimentSummary{
 					summary("a", true, 100, 199, []string{KindIDDiffers}, AliasSummary{Alias: "CORP", Pinned: 104, Live: 110, VMs: 0}),
 				},
 				Issues: []Issue{
-					testIssue(KindIDDiffers, intp(104), "CORP", []string{"a"}, "", nil, "phēnix pins 104. minimega allocated 110."),
+					testIssue(KindIDDiffers, new(104), "CORP", []string{"a"}, "", nil, "phēnix pins 104. minimega allocated 110."),
 				},
 				Blacklist: &[]int{}, Minimega: upStatus(),
 			},
@@ -250,8 +250,8 @@ func TestMerge(t *testing.T) {
 			view: seeAll,
 			want: Report{
 				VLANs: []Row{
-					testRow(300, "C2", "a", "a", true, nil, intp(300), liveOnly, none),
-					testRow(305, "TAP_TEMP", "a", "a", true, nil, intp(305), liveOnly, []string{KindMinimegaOnly}),
+					testRow(300, "C2", "a", "a", true, nil, new(300), liveOnly, none),
+					testRow(305, "TAP_TEMP", "a", "a", true, nil, new(305), liveOnly, []string{KindMinimegaOnly}),
 				},
 				Experiments: []ExperimentSummary{
 					summary("a", true, 0, 0, []string{KindMinimegaOnly},
@@ -259,7 +259,7 @@ func TestMerge(t *testing.T) {
 						AliasSummary{Alias: "TAP_TEMP", Pinned: 0, Live: 305, VMs: 0}),
 				},
 				Issues: []Issue{
-					testIssue(KindMinimegaOnly, intp(305), "TAP_TEMP", []string{"a"}, "", nil, "Not in the experiment spec."),
+					testIssue(KindMinimegaOnly, new(305), "TAP_TEMP", []string{"a"}, "", nil, "Not in the experiment spec."),
 				},
 				Blacklist: &[]int{}, Minimega: upStatus(),
 			},
@@ -276,7 +276,7 @@ func TestMerge(t *testing.T) {
 			view: seeAll,
 			want: Report{
 				VLANs: []Row{
-					testRow(250, "X", "a", "", false, intp(250), nil, pinnedOnly, []string{KindOutOfRange}),
+					testRow(250, "X", "a", "", false, new(250), nil, pinnedOnly, []string{KindOutOfRange}),
 				},
 				Experiments: []ExperimentSummary{
 					summary("a", false, 100, 199, []string{KindRangeOverlap, KindOutOfRange},
@@ -287,7 +287,7 @@ func TestMerge(t *testing.T) {
 				Issues: []Issue{
 					testIssue(KindRangeOverlap, nil, "", []string{"a", "b"}, "", &[2]int{150, 199}, "150–199 overlaps b."),
 					testIssue(KindRangeOverlap, nil, "", []string{"b", "a"}, "", &[2]int{150, 199}, "150–199 overlaps a."),
-					testIssue(KindOutOfRange, intp(250), "X", []string{"a"}, "", &[2]int{100, 199}, "Outside the range 100–199."),
+					testIssue(KindOutOfRange, new(250), "X", []string{"a"}, "", &[2]int{100, 199}, "Outside the range 100–199."),
 				},
 				Blacklist: &[]int{}, Minimega: upStatus(),
 			},
@@ -303,17 +303,17 @@ func TestMerge(t *testing.T) {
 			view: seeOnly("a"),
 			want: Report{
 				VLANs: []Row{
-					testRow(100, "B", "a", "", false, intp(100), nil, pinnedOnly, []string{KindPinBlacklisted}),
-					testRow(102, "X", "a", "", false, intp(102), nil, pinnedOnly, []string{KindDuplicatePin}),
+					testRow(100, "B", "a", "", false, new(100), nil, pinnedOnly, []string{KindPinBlacklisted}),
+					testRow(102, "X", "a", "", false, new(102), nil, pinnedOnly, []string{KindDuplicatePin}),
 				},
 				Experiments: []ExperimentSummary{
 					summary("a", false, 100, 199, []string{KindDuplicatePin, KindPinBlacklisted, KindRangeOverlap},
 						AliasSummary{Alias: "B", Pinned: 100, Live: 0, VMs: 0}, AliasSummary{Alias: "X", Pinned: 102, Live: 0, VMs: 0}),
 				},
 				Issues: []Issue{
-					testIssue(KindDuplicatePin, intp(102), "X", []string{"a", HiddenExperiment}, "", nil,
+					testIssue(KindDuplicatePin, new(102), "X", []string{"a", HiddenExperiment}, "", nil,
 						"Also used by another experiment."),
-					testIssue(KindPinBlacklisted, intp(100), "B", []string{"a"}, "", nil, "minimega blacklists 100."),
+					testIssue(KindPinBlacklisted, new(100), "B", []string{"a"}, "", nil, "minimega blacklists 100."),
 					testIssue(KindRangeOverlap, nil, "", []string{"a", HiddenExperiment}, "", &[2]int{150, 199},
 						"150–199 overlaps another experiment."),
 				},
@@ -333,7 +333,7 @@ func TestMerge(t *testing.T) {
 			want: Report{
 				VLANs: []Row{{
 					ID: 104, Alias: "X", Experiment: "a", Namespace: "", Running: true, Owned: true, States: pinnedOnly,
-					Sources: Sources{Phenix: intp(104), Minimega: nil}, VMs: 1, Hosts: []string{}, Issues: none,
+					Sources: Sources{Phenix: new(104), Minimega: nil}, VMs: 1, Hosts: []string{}, Issues: none,
 				}},
 				Experiments: []ExperimentSummary{
 					summary("a", true, 0, 0, none, AliasSummary{Alias: "X", Pinned: 104, Live: 0, VMs: 1}),
@@ -353,9 +353,9 @@ func TestMerge(t *testing.T) {
 			view: seeAll,
 			want: Report{
 				VLANs: []Row{
-					testRow(104, "X", "a", "a", false, intp(104), intp(110), pinnedOnly, none),
-					testRow(110, "X", "a", "a", false, intp(104), intp(110), liveOnly, none),
-					testRow(111, "EXTRA", "a", "a", false, nil, intp(111), liveOnly, none),
+					testRow(104, "X", "a", "a", false, new(104), new(110), pinnedOnly, none),
+					testRow(110, "X", "a", "a", false, new(104), new(110), liveOnly, none),
+					testRow(111, "EXTRA", "a", "a", false, nil, new(111), liveOnly, none),
 				},
 				Experiments: []ExperimentSummary{
 					summary("a", false, 0, 0, none,

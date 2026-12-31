@@ -849,11 +849,7 @@ func TestConcurrentItems(t *testing.T) {
 		var wg sync.WaitGroup
 
 		for i, name := range names {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				run.ItemStarted(name)
 				run.AddBytes(1)
 
@@ -864,7 +860,7 @@ func TestConcurrentItems(t *testing.T) {
 				}
 
 				_ = r.List(Filter{})
-			}()
+			})
 		}
 
 		wg.Wait()
@@ -1496,11 +1492,7 @@ func TestConcurrentStartsKeepTheLimits(t *testing.T) {
 	for i := range 30 {
 		owner := []string{"alice", "bob", "carol"}[i%3]
 
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			j, err := r.Start(Spec{Kind: "test", Owner: owner, Run: work(owner)})
 			if err != nil {
 				t.Errorf("Start(%s's job) error = %v", owner, err)
@@ -1509,7 +1501,7 @@ func TestConcurrentStartsKeepTheLimits(t *testing.T) {
 			}
 
 			ids <- j.ID
-		}()
+		})
 	}
 
 	wg.Wait()

@@ -246,8 +246,7 @@ func storeError(kind, id string, expected int64, err error) error {
 	case errors.Is(err, store.ErrRecordExist):
 		return &ConflictError{Kind: kind, ID: id, Expected: expected, Actual: 0, Reason: "already exists"}
 	case errors.Is(err, store.ErrRecordConflict):
-		var conflict *store.RecordConflictError
-		if errors.As(err, &conflict) {
+		if conflict, ok := errors.AsType[*store.RecordConflictError](err); ok {
 			return &ConflictError{Kind: kind, ID: id, Expected: conflict.Expected, Actual: conflict.Actual, Reason: ""}
 		}
 

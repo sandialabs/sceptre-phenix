@@ -188,6 +188,7 @@ import {
   setParent,
   setDocumentInfo,
   setScenarios,
+  setSound,
   setViewport,
   sizeOf,
   ungroup,
@@ -532,7 +533,6 @@ function publishedReason(error) {
   }
 }
 
-// The lists as they are before they are read.
 function emptyLists() {
   return { all: [], published: [], damaged: [] };
 }
@@ -547,7 +547,6 @@ const LIBRARY_LIMITS = Object.freeze({
   deviceBytes: 16384,
 });
 
-// The template library as it is before it is read.
 function emptyLibrary() {
   return {
     status: 'idle',
@@ -2726,7 +2725,6 @@ export const useBuilderStore = defineStore('builder', {
         }
 
         const token = publishedToken(read || { id, source: 'store' });
-        // The lists as they are now.
         const drafts = await this.currentDrafts();
 
         if (this.sessionEndedSince(epoch)) {
@@ -3932,7 +3930,6 @@ export const useBuilderStore = defineStore('builder', {
       return entry !== null;
     },
 
-    // Nudges the current selection by a delta, as one commit.
     nudgeSelection(dx, dy) {
       this.nudgeNodes(this.selection.nodes, dx, dy);
     },
@@ -4155,7 +4152,7 @@ export const useBuilderStore = defineStore('builder', {
       return this.commit(next, `Added a bend to ${nodeLabel(node)}`);
     },
 
-    // Removes a point of a line. A line always keeps at least two points.
+    // A line always keeps at least two points.
     removeLinePoint(id, index) {
       const node = findNode(this.doc, id);
       const next = removeLinePoint(this.doc, id, index);
@@ -5114,6 +5111,22 @@ export const useBuilderStore = defineStore('builder', {
       return this.commit(
         next,
         `Changed the diagram's icon size to ${ICON_SIZE_TITLES[documentIconSize(next)]}`,
+      );
+    },
+
+    /** Sets or clears the topology's sound device in one undo step. */
+    setSound(device) {
+      const next = setSound(this.doc, device);
+
+      if (next === this.doc) {
+        return null;
+      }
+
+      return this.commit(
+        next,
+        next.sound
+          ? `Changed the topology's sound device to ${next.sound}`
+          : "Cleared the topology's sound device",
       );
     },
 

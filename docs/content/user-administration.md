@@ -446,7 +446,7 @@ development key in `ui.jwt-signing-key` names.
 |      |      |
 |------|------|
 | Verb | get |
-| Desc | open the console of a specific experiment VM and read its VNC session information |
+| Desc | open the console of a specific experiment VM, hear its sound, and read its VNC session information |
 | Exp. Scoped | yes |
 | Res. Scoped | yes |
 

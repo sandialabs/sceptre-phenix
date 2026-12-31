@@ -11,6 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"phenix/types/version"
+	v1 "phenix/types/version/v1"
 )
 
 const (
@@ -119,6 +120,11 @@ func rootProperties() map[string]any {
 			keyIconSize, "Icon Size",
 			"Icon size of the devices, switches and groups that do not set their own. Empty means small.",
 			[]any{IconSizeLarge},
+		),
+		keySound: documentedRef(
+			keySound, "Sound Device",
+			"Sound device of each KVM device that sets no sound device of its own. Publishing writes it to the topology.",
+			[]any{v1.SoundHDA},
 		),
 		keyLayers: layersDef(),
 		keyLayerSet: documentedRef(
@@ -306,6 +312,7 @@ const (
 	keyIconKey         = "iconKey"
 	keyIcon            = "icon"
 	keyIconSize        = "iconSize"
+	keySound           = "sound"
 	keyLayer           = "layer"
 	keyLayers          = "layers"
 	keyLayerSet        = "layerSet"
@@ -383,7 +390,6 @@ func objectDef(required []string, properties map[string]any) map[string]any {
 	return def
 }
 
-// stringDef builds a string schema.
 func stringDef() map[string]any {
 	return map[string]any{keyType: "string"}
 }
@@ -410,7 +416,6 @@ func subnetDef() map[string]any {
 	return def
 }
 
-// ipv4Def builds the schema of an IPv4 address.
 func ipv4Def() map[string]any {
 	def := stringDef()
 	def["format"] = "ipv4"
@@ -464,18 +469,16 @@ func documented(def map[string]any, title, description string, examples []any) m
 	return def
 }
 
-// numberDef builds an unbounded number schema.
 func numberDef() map[string]any {
 	return map[string]any{keyType: "number"}
 }
 
-// positiveNumberDef builds a number schema restricted to strictly positive
-// values, matching the strict positivity enforced by [Document.Validate].
+// positiveNumberDef builds the schema of a number above 0, as
+// [Document.Validate] requires.
 func positiveNumberDef() map[string]any {
 	return map[string]any{keyType: "number", "exclusiveMinimum": 0}
 }
 
-// boolDef builds a boolean schema.
 func boolDef() map[string]any {
 	return map[string]any{keyType: "boolean"}
 }
@@ -488,12 +491,10 @@ func digestDef() map[string]any {
 	return def
 }
 
-// arrayDef builds an array schema over the given item schema.
 func arrayDef(items map[string]any) map[string]any {
 	return map[string]any{keyType: "array", "items": items}
 }
 
-// enumDef builds a string schema restricted to the given values.
 func enumDef(values []any) map[string]any {
 	def := stringDef()
 	def["enum"] = values
@@ -562,6 +563,11 @@ func builderDefs() map[string]any {
 			"Size of a node icon: small (16 pixels), medium (24) or large (32). Empty "+
 				"selects the default: the icon size of the document for a node, and small for the document.",
 			[]any{IconSizeMedium},
+		),
+		keySound: documented(
+			enumDef(styleEnum(soundDevices)), "Sound Device",
+			"Sound device that QEMU emulates: hda (Intel HD Audio), ac97 (for older guests) or none. Empty means not set.",
+			[]any{v1.SoundHDA},
 		),
 		defLayerID:        layerIDDef(),
 		keyLayer:          layerDef(),
@@ -1111,7 +1117,6 @@ func iconsDef() map[string]any {
 	)
 }
 
-// templatesDef builds the schema of the document's templates.
 func templatesDef() map[string]any {
 	def := arrayDef(ref("template"))
 	def["maxItems"] = MaxTemplates
@@ -1366,7 +1371,6 @@ func kindBranch(kind NodeKind, kinds []NodeKind) map[string]any {
 	}
 }
 
-// constDef builds a schema matching exactly one value.
 func constDef(value any) map[string]any {
 	return map[string]any{"const": value}
 }

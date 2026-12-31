@@ -13,7 +13,7 @@ automatically for all experiments by enabling [auto bridge mode](bridge-mode.md)
 or per-experiment via the UI by expanding the `Advanced Options` section when
 creating a new experiment and providing the `Default Bridge Name` setting.
 
-![Expanded Advanced Options with Deployment Mode, Default Bridge Name, VLAN Range, Git Workflow Branch Name, and annotations for every VM and for the experiment.](images/create_exp_options.png){: width=400 .center}
+![Expanded Advanced Options with Deployment Mode, Sound, Default Bridge Name, VLAN Range, Git Workflow Branch Name, and annotations for every VM and for the experiment.](images/create_exp_options.png){: width=400 .center}
 
 !!! note
     The `Default Bridge Name` field is only shown when the server is running in

@@ -424,3 +424,161 @@ func TestV1ImageSizeMatchesValidateSize(t *testing.T) {
 		}
 	})
 }
+
+// v1Config returns a config of the kind at v1 with the YAML spec.
+func v1Config(t *testing.T, kind, yml string) store.Config {
+	t.Helper()
+
+	var spec map[string]any
+
+	if err := yaml.Unmarshal([]byte(yml), &spec); err != nil {
+		t.Fatalf("parsing spec: %v", err)
+	}
+
+	return store.Config{
+		Version:  store.APIGroup + "/v1",
+		Kind:     kind,
+		Metadata: store.ConfigMetadata{Name: "fixture"},
+		Spec:     spec,
+	}
+}
+
+// The Topology schema accepts only minimega's sound devices, none, and an empty value, for the topology and for a node.
+func TestV1TopologySound(t *testing.T) {
+	tests := map[string]struct {
+		sound string
+		valid bool
+	}{
+		"hda":            {"hda", true},
+		"ac97":           {"ac97", true},
+		"none":           {"none", true},
+		"empty":          {`""`, true},
+		"upper-case hda": {"HDA", false},
+		"on":             {`"on"`, false},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			for _, yml := range []string{
+				"{nodes: [], sound: " + tc.sound + "}",
+				"nodes:\n- {type: VirtualMachine, general: {hostname: host-1}, " +
+					"hardware: {os_type: linux, sound: " + tc.sound + ", drives: [{image: u.qc2}]}}",
+			} {
+				err := types.ValidateConfigSpec(v1Config(t, "Topology", yml))
+
+				switch {
+				case tc.valid && err != nil:
+					t.Errorf("ValidateConfigSpec(%s) error = %v, want nil", yml, err)
+				case !tc.valid && !errors.Is(err, types.ErrValidationFailed):
+					t.Errorf("ValidateConfigSpec(%s) error = %v, want ErrValidationFailed", yml, err)
+				}
+			}
+		})
+	}
+}
+
+// The Experiment schema accepts only on and off for the sound choice.
+func TestV1ExperimentSound(t *testing.T) {
+	tests := map[string]struct {
+		sound string
+		valid bool
+	}{
+		"on":             {`"on"`, true},
+		"off":            {`"off"`, true},
+		"upper-case Off": {`"Off"`, false},
+		"empty":          {`""`, false},
+		"a device":       {"hda", false},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := types.ValidateConfigSpec(v1Config(t, "Experiment", "{topology: {nodes: []}, sound: "+tc.sound+"}"))
+
+			switch {
+			case tc.valid && err != nil:
+				t.Errorf("ValidateConfigSpec(sound: %s) error = %v, want nil", tc.sound, err)
+			case !tc.valid && !errors.Is(err, types.ErrValidationFailed):
+				t.Errorf("ValidateConfigSpec(sound: %s) error = %v, want ErrValidationFailed", tc.sound, err)
+			}
+		})
+	}
+}
+
+// Topology validation rejects a node whose hardware sound differs from its advanced sound, as TopologySpec.Init does,
+// so phenix doesn't store or publish such a topology. The error names every such node on one line and skips external
+// nodes, which phenix doesn't start.
+func TestV1TopologySoundConflict(t *testing.T) {
+	const conflict = "hardware: {os_type: linux, drives: [{image: u.qc2}], sound: hda}, advanced: {sound: ac97}"
+
+	tests := map[string]struct {
+		nodes []string
+		want  []string
+	}{
+		"no nodes": {},
+		"equal values": {
+			nodes: []string{
+				"{type: VirtualMachine, general: {hostname: host-1}, " +
+					"hardware: {os_type: linux, drives: [{image: u.qc2}], sound: hda}, advanced: {sound: hda}}",
+			},
+		},
+		"external nodes": {
+			nodes: []string{
+				"{external: true, type: HIL, general: {hostname: ext-1}, " + conflict + "}",
+				"{external: true, type: HIL, general: {hostname: ext-2}, hardware: {os_type: linux, sound: {}}}",
+			},
+		},
+		"two conflicts": {
+			nodes: []string{
+				"{type: VirtualMachine, general: {hostname: host-1}, " + conflict + "}",
+				"{external: true, type: HIL, general: {hostname: ext-1}, " + conflict + "}",
+				"{external: null, type: VirtualMachine, general: {hostname: host-2}, " + conflict + "}",
+			},
+			want: []string{"node host-1", "node host-2"},
+		},
+		"template text and a conflict": {
+			nodes: []string{
+				"{type: VirtualMachine, general: {hostname: host-1}, hardware: {os_type: linux, " +
+					"memory: '{{ .Memory }}', drives: [{image: u.qc2}], sound: none}, advanced: {sound: hda}}",
+			},
+			want: []string{"node host-1"},
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := types.ValidateConfigSpec(v1Config(t, "Topology", "nodes: ["+strings.Join(tc.nodes, ", ")+"]"))
+
+			if len(tc.want) == 0 {
+				if err != nil {
+					t.Errorf("ValidateConfigSpec(%s) error = %v, want nil", tc.nodes, err)
+				}
+
+				return
+			}
+
+			if !errors.Is(err, types.ErrValidationFailed) || !errors.Is(err, v1.ErrSoundConflict) {
+				t.Fatalf("ValidateConfigSpec(%s) error = %v, want ErrValidationFailed wrapping %v",
+					tc.nodes, err, v1.ErrSoundConflict)
+			}
+
+			if got := regexp.MustCompile(`node \S+-\d`).FindAllString(err.Error(), -1); !slices.Equal(got, tc.want) ||
+				strings.Contains(err.Error(), "\n") {
+				t.Errorf("ValidateConfigSpec(%s) error = %q, want one line that names %v", tc.nodes, err, tc.want)
+			}
+		})
+	}
+}
+
+// A node whose vga and whose sound both differ from its advanced settings gets both errors.
+func TestV1TopologyHardwareAndSoundConflict(t *testing.T) {
+	yml := "nodes:\n- {type: VirtualMachine, general: {hostname: host-1}, advanced: {vga: qxl, sound: ac97}, " +
+		"hardware: {os_type: linux, vga: virtio, sound: hda, drives: [{image: u.qc2}]}}"
+
+	err := types.ValidateConfigSpec(v1Config(t, "Topology", yml))
+
+	for _, want := range []error{types.ErrValidationFailed, v1.ErrHardwareConflict, v1.ErrSoundConflict} {
+		if !errors.Is(err, want) {
+			t.Errorf("ValidateConfigSpec() error = %v, want %v", err, want)
+		}
+	}
+}

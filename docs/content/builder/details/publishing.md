@@ -106,6 +106,7 @@ but the experiment fails or runs incorrectly. The rules in more detail:
 - A `Machine Type` or `VGA` that differs from the `Advanced Settings`:
   phēnix refuses the topology. It also refuses a `qemu-append` that minimega
   can't split into arguments, when the device has a `Machine Type` or `VGA`.
+- A device with two different sound devices: phēnix refuses the topology.
 
 For example, a copy of `historian-01` keeps the address 10.10.30.20, and its
 eth0 isn't connected. The interface with no VLAN blocks publishing, but the

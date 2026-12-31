@@ -289,6 +289,7 @@ const ADVANCED_KEYS = [
   'sockets',
   'threads',
   'vga',
+  'sound',
   'serial-ports',
   'virtio-ports',
   'usb-use-xhci',
@@ -398,6 +399,7 @@ const SPEC_TITLES = {
   ruleset_in: 'Inbound Ruleset',
   ruleset_out: 'Outbound Ruleset',
   rulesets: 'Firewall Rulesets',
+  sound: 'Sound Device',
   src: 'Source',
   udp_port: 'UDP Port',
   useUUID: 'Use UUID',
@@ -752,6 +754,12 @@ export const ICON_SIZE_TITLES = {
   small: 'Small',
   medium: 'Medium',
   large: 'Large',
+};
+export const SOUND_TITLES = {
+  '': 'Not set',
+  hda: 'hda (Intel HD Audio)',
+  ac97: 'ac97 (older guests, such as Windows XP)',
+  none: 'none',
 };
 
 // The word the Icon Size of a device, a switch or a group uses for no size

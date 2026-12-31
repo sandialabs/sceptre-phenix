@@ -59,7 +59,6 @@ func getVNCSession(t *testing.T, banner any, info mm.VNCInfo) (*http.Response, s
 	return resp, readBody(t, resp)
 }
 
-// decodeVNCSession decodes a VNC session body.
 func decodeVNCSession(t *testing.T, body string) vncSession {
 	t.Helper()
 
@@ -71,10 +70,11 @@ func decodeVNCSession(t *testing.T, body string) vncSession {
 	return session
 }
 
-// The VNC session is JSON with the experiment, the VM, the websocket path, the banners, the display and the
-// clipboard mode, and it is not cached.
+// The VNC session is JSON in the shape the UI reads, and the response is not cached.
 func TestGetVNCSessionShape(t *testing.T) {
-	resp, body := getVNCSession(t, nil, testVNCInfo)
+	resp, body := getVNCSession(t, nil, mm.VNCInfo{
+		Host: "compute-04", Port: 43691, VGA: "std", Sound: "hda", SoundSupport: mm.SoundSupportYes,
+	})
 
 	var got map[string]any
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
@@ -93,6 +93,11 @@ func TestGetVNCSessionShape(t *testing.T) {
 		"banners":    map[string]any{"top": banner, "bottom": banner},
 		"display":    map[string]any{"vga": "std", "remoteResize": false},
 		"clipboard":  map[string]any{"mode": "pasteAsKeys"},
+		"sound": map[string]any{
+			"device":    "hda",
+			"reason":    "",
+			"websocket": "experiments/test-experiment/vms/test-vm/audio/ws",
+		},
 	}
 
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -405,7 +410,6 @@ func listenVNC(t *testing.T) (mm.VNCInfo, net.Listener) {
 	return mm.VNCInfo{Host: "127.0.0.1", Port: addr.Port, VGA: "std"}, l
 }
 
-// probeErrorBody is the Error body of a failed probe.
 type probeErrorBody struct {
 	Message string         `json:"message"`
 	Code    weberror.Code  `json:"code"`
@@ -510,7 +514,6 @@ func TestGetVNCProbeReachable(t *testing.T) {
 	}
 }
 
-// A probe value that is not a boolean is refused.
 func TestGetVNCProbeNotBoolean(t *testing.T) {
 	useTestStore(t, testExperiment(t, "", vncNode("test-vm")))
 	useTestMM(t, &testMM{vnc: testVNCInfo})
@@ -548,7 +551,6 @@ func TestVNCWebSocketDenialIsAudited(t *testing.T) {
 //nolint:gochecknoglobals // each run in a process needs a new user
 var vncAttachRuns atomic.Uint64
 
-// Opening a VM's VNC websocket is audited once it is attached.
 func TestVNCWebSocketAttachIsAudited(t *testing.T) {
 	info, l := listenVNC(t)
 	echoVNC(l)
@@ -605,7 +607,7 @@ func echoVNC(l net.Listener) {
 	}()
 }
 
-// testVNCAttaches is a limit of the vnc-attach records by the clock, the time since 2026-01-01 that the test moves.
+// testVNCAttaches is a limit of the attach records by the clock, the time since 2026-01-01 that the test moves.
 func testVNCAttaches(clock *atomic.Int64) *audit.Repeats {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -995,11 +997,48 @@ func TestNewVNCSession(t *testing.T) {
 		Banners:    vncBanners{Top: defaults, Bottom: defaults},
 		Display:    vncDisplay{VGA: "virtio", RemoteResize: true},
 		Clipboard:  vncClipboard{Mode: clipboardBidirectional},
+		Sound:      vncSound{Device: "ac97", Reason: "", WebSocket: "experiments/exp/vms/vm%201/audio/ws"},
 	}
 
-	got := newVNCSession("exp", "vm 1", mm.VNCInfo{Host: "h", Port: 1, VGA: "virtio", BidirectionalCopyPaste: true})
+	got := newVNCSession("exp", "vm 1", mm.VNCInfo{
+		Host: "h", Port: 1, VGA: "virtio", BidirectionalCopyPaste: true, Sound: "ac97", SoundSupport: mm.SoundSupportYes,
+	})
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("newVNCSession() mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// The session gives the VM's sound device or the reason it has none, and escapes both names in the websocket path.
+func TestNewVNCSound(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		sound      string
+		support    mm.SoundSupport
+		wantDevice string
+		wantReason string
+	}{
+		"hda":                       {sound: "hda", support: mm.SoundSupportYes, wantDevice: "hda"},
+		"ac97":                      {sound: "ac97", support: mm.SoundSupportYes, wantDevice: "ac97"},
+		"no device":                 {support: mm.SoundSupportYes, wantReason: "noDevice"},
+		"none":                      {sound: "none", support: mm.SoundSupportYes, wantReason: "noDevice"},
+		"a minimega without it":     {support: mm.SoundSupportNo, wantReason: "oldMinimega"},
+		"a minimega with no answer": {support: mm.SoundSupportUnknown, wantReason: "unknown"},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			info := mm.VNCInfo{Host: "h", Port: 1, Sound: tc.sound, SoundSupport: tc.support}
+			want := vncSound{
+				Device: tc.wantDevice, Reason: tc.wantReason, WebSocket: "experiments/a%2Fb/vms/vm%201%3F/audio/ws",
+			}
+
+			if diff := cmp.Diff(want, newVNCSound("a/b", "vm 1?", info)); diff != "" {
+				t.Errorf("newVNCSound() with %+v mismatch (-want +got):\n%s", info, diff)
+			}
+		})
 	}
 }
 

@@ -1334,8 +1334,7 @@ func TestPublishBlockersCompareAddressesWithoutVLAN(t *testing.T) {
 			var got []string
 
 			for _, blocker := range blockers {
-				var addressErr *builder.InterfaceAddressError
-				if errors.As(blocker, &addressErr) {
+				if addressErr, ok := errors.AsType[*builder.InterfaceAddressError](blocker); ok {
 					got = addressErr.Problems
 				}
 			}
@@ -1551,8 +1550,7 @@ func TestPublishTopologyChecksHostnamesAfterInterfaces(t *testing.T) {
 
 	refusal := publishTopologyError(doc, "ordered")
 
-	var vlanErr *builder.InterfaceVLANError
-	if !errors.As(refusal, &vlanErr) {
+	if _, ok := errors.AsType[*builder.InterfaceVLANError](refusal); !ok {
 		t.Fatalf("PublishTopology(ordered) error = %v, want an InterfaceVLANError", refusal)
 	}
 
@@ -1665,6 +1663,8 @@ func TestToTopologyOmitsVisualNodes(t *testing.T) {
 // diagram alone, leave the published topology unchanged.
 func TestToTopologyOmitsPresentationFields(t *testing.T) {
 	decorated := decoratedDocument(t)
+	// The sound device is not presentation: publishing writes it.
+	decorated.Sound = ""
 
 	plain := loadDocumentFixture(t, "document.json")
 	plain.Source.Kind = decorated.Source.Kind
@@ -1987,5 +1987,42 @@ func TestPublishTopologyKeepsTemplateText(t *testing.T) {
 
 	if _, err := doc.ExportTopologyConfig("template"); err != nil {
 		t.Errorf("ExportTopologyConfig(template) = %v, want nil", err)
+	}
+}
+
+// A hardware.sound that differs from the advanced sound is refused once: publishing and exporting give the device
+// setup error, not the config validation error for the same defect.
+func TestPublishTopologyRefusesSoundConflict(t *testing.T) {
+	doc := loadDocumentFixture(t, "strict-document.json")
+	spec := nodeByHostname(t, doc, "host-a").Device.Spec
+
+	hardware, _ := spec["hardware"].(map[string]any)
+	hardware["sound"] = "hda"
+	spec["advanced"] = map[string]any{"sound": "ac97"}
+
+	_, exportErr := doc.ExportTopologyConfig("conflict")
+
+	for method, err := range map[string]error{
+		"PublishTopology":      publishTopologyError(doc, "conflict"),
+		"ExportTopologyConfig": exportErr,
+	} {
+		var setup *builder.DeviceSetupError
+		if !errors.As(err, &setup) || errors.Is(err, types.ErrValidationFailed) {
+			t.Errorf("%s(conflict) = %v, want a *DeviceSetupError and no ErrValidationFailed", method, err)
+		}
+
+		var got []string
+
+		for _, issue := range builder.ErrorIssues(err) {
+			if issue.Code != builder.CodeDeviceSoundConflict || issue.Severity != builder.SeverityError {
+				t.Errorf("%s(conflict) issue = %+v, want a %s error", method, issue, builder.CodeDeviceSoundConflict)
+			}
+
+			got = append(got, issue.Field)
+		}
+
+		if diff := cmp.Diff([]string{"spec.hardware.sound"}, got); diff != "" {
+			t.Errorf("%s(conflict) issue fields mismatch (-want +got):\n%s", method, diff)
+		}
 	}
 }

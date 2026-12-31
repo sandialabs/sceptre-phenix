@@ -14,6 +14,7 @@ it:
 | A device | A node in `spec.nodes`, with its settings |
 | A switch | A network, whose name is the VLAN of its interfaces |
 | A connection | An interface with the network's name as its `vlan` |
+| `Sound Device` of the diagram | `spec.sound` |
 | A device from an included topology | Nothing. `includeTopologies` names that topology |
 | Notes, groups, drawings, colors, icons, layers and templates | Nothing |
 
@@ -73,6 +74,9 @@ Changing an interface's `Interface Kind` clears the interface, so set the
 kind first. `Routes` and `Firewall Rulesets` are under `Network`, and the
 `vrouter` app applies them on a Router or Firewall at the start of the
 experiment. Labels and annotations are under `More Settings`.
+
+[`Sound Device`](../vms.md#sound) is under `Diagram` in the Inspector for the
+topology, or `Hardware` for a device.
 
 To duplicate a device, select it and press <kbd>Ctrl</kbd>+<kbd>D</kbd>
 (<kbd>⌘</kbd>+<kbd>D</kbd> on macOS). The copy, such as `historian-01-2`,

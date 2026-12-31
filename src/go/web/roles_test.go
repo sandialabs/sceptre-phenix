@@ -1152,8 +1152,7 @@ func closeCode(t *testing.T, conn *websocket.Conn) int {
 			continue
 		}
 
-		var closed *websocket.CloseError
-		if errors.As(err, &closed) {
+		if closed, ok := errors.AsType[*websocket.CloseError](err); ok {
 			return closed.Code
 		}
 

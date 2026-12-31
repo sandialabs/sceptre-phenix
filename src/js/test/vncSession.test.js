@@ -43,6 +43,11 @@ const SESSION = {
   },
   display: { vga: 'std', remoteResize: false },
   clipboard: { mode: 'pasteAsKeys' },
+  sound: {
+    device: 'hda',
+    reason: '',
+    websocket: 'experiments/demo/vms/web/audio/ws',
+  },
 };
 
 const UNREACHABLE_BODY = {

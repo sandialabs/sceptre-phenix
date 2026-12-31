@@ -760,6 +760,26 @@ describe('node spec fields in the Inspector', () => {
     expect(validate(withHardware({ machine: 'q35,accel=kvm' }))).toBe(false);
   });
 
+  test('the sound device is one of the choices of the served schema, or empty', () => {
+    const spec = deviceSpec({});
+    const field = fieldAt(spec, 'hardware.sound');
+
+    expect(field.title).toBe('Sound Device');
+    expect(field.enum).toEqual(['hda', 'ac97', 'none', '']);
+
+    const validate = createFormValidator().compile(spec);
+    const withSound = (sound) => ({
+      type: 'VirtualMachine',
+      general: { hostname: 'web01' },
+      hardware: { os_type: 'linux', drives: [{ image: 'ubuntu.qc2' }], sound },
+      network: { interfaces: [] },
+    });
+
+    expect(validate(withSound(''))).toBe(true);
+    expect(validate(withSound('hda'))).toBe(true);
+    expect(validate(withSound('sb16'))).toBe(false);
+  });
+
   // A VLAN is its interface's connection, which an interface may not have
   // yet. The diagram checks and publishing refuse it instead.
   test('the form leaves an interface VLAN optional, which the phenix schema requires', () => {

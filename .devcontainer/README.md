@@ -117,6 +117,10 @@ versions by hand, in all of these places at the same time:
     `examples/go/go.mod`, and the requirements in `README.md`.
   - For a new minimum Go version, also the `gomod` version limits in
     `.github/dependabot.yml`.
+  - For a Go release with a new Unicode version, also `caseTableUnicode` in
+    `src/go/types/builder/case_test.go`. Then run `make generate` in `src/go`,
+    which writes the Builder's copies of Go's case mapping. The tests of those
+    copies skip, and do not fail, while the two versions differ.
 - Node.js release:
   - The `node` image tags in `docker/Dockerfile` and
     `.devcontainer/Dockerfile`.

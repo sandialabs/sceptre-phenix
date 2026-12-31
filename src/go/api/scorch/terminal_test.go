@@ -36,10 +36,8 @@ func TestTerminalErrors(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 
-		var errno syscall.Errno
-
 		err := terminal(ctx, t.TempDir(), "/bin/sh", []string{"-c", "exit 0"})
-		if !errors.As(err, &errno) {
+		if _, ok := errors.AsType[syscall.Errno](err); !ok {
 			t.Errorf("terminal(/bin/sh) error = %v, want a system error", err)
 		}
 	})

@@ -515,11 +515,7 @@ func TestConcurrentUse(t *testing.T) {
 	)
 
 	for i := range 8 {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for j := range 50 {
 				token := fmt.Sprintf("t%d-%d", i, j)
 				g := viewGrant(newClock())
@@ -541,7 +537,7 @@ func TestConcurrentUse(t *testing.T) {
 					r.RevokeWhere(func(other Grant) bool { return other.ID == minted.ID })
 				}
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

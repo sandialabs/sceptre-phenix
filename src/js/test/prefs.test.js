@@ -6,16 +6,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_LIVE_TILE_LIMIT,
   DEFAULT_VNC_SETTINGS,
+  DEFAULT_VNC_VOLUME,
   VNC_ZOOMS,
   LIVE_TILE_LIMITS,
   loadLiveTileLimit,
   loadVncSettings,
   loadVncToolbarHidden,
+  loadVncVolume,
   readPref,
   removePref,
   saveLiveTileLimit,
   saveVncSettings,
   saveVncToolbarHidden,
+  saveVncVolume,
   writePref,
 } from '@/utils/prefs.js';
 import { blockedStorage } from './helpers/storage.js';
@@ -180,6 +183,26 @@ describe('the VNC console settings', () => {
   });
 });
 
+describe('the volume of the VNC consoles', () => {
+  it('keeps the volume of each user apart', () => {
+    expect(loadVncVolume('alice')).toBe(DEFAULT_VNC_VOLUME);
+    saveVncVolume('alice', 35);
+    saveVncVolume('bob', 0);
+    expect(loadVncVolume('alice')).toBe(35);
+    expect(loadVncVolume('bob')).toBe(0);
+    expect(loadVncVolume('carol')).toBe(DEFAULT_VNC_VOLUME);
+    expect(readPref('phenix.vnc.volume.alice')).toBe('35');
+  });
+
+  it.each(['-1', '101', 'abc', '2.5', ''])(
+    'uses the default for a stored "%s"',
+    (value) => {
+      writePref('phenix.vnc.volume.alice', value);
+      expect(loadVncVolume('alice')).toBe(DEFAULT_VNC_VOLUME);
+    },
+  );
+});
+
 describe('the hidden top bar of the VNC console page', () => {
   it('shows the bar when the browser keeps no choice', () => {
     expect(loadVncToolbarHidden()).toBe(false);
@@ -208,6 +231,12 @@ it.each([
     () => loadVncSettings('alice'),
     () => saveVncSettings('alice', DEFAULT_VNC_SETTINGS),
     DEFAULT_VNC_SETTINGS,
+  ],
+  [
+    'the volume',
+    () => loadVncVolume('alice'),
+    () => saveVncVolume('alice', 40),
+    DEFAULT_VNC_VOLUME,
   ],
   [
     'the hidden top bar',

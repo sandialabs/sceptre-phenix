@@ -70,15 +70,11 @@ func TestWaitForDHCPPollsOnceForAllInterfaces(t *testing.T) { //nolint:parallelt
 		eth3  = &v1.Interface{NameF: "eth3", VLANF: "B", ProtoF: "dhcp"}
 	)
 
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		s.waitForDHCP(context.Background(), wg, &ipsMu, "exp", "host", []dhcpInterface{
 			{idx: 2, iface: eth2}, {idx: 3, iface: eth3},
 		}, time.Millisecond)
-	}()
+	})
 
 	// The IP maps are safe to write while the wait fills them in.
 	for range 100 {

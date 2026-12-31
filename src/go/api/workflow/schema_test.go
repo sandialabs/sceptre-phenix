@@ -653,8 +653,8 @@ func TestSchemaCoversSpecFields(t *testing.T) {
 
 	for _, tc := range cases {
 		tags := make([]string, 0, tc.typ.NumField())
-		for i := range tc.typ.NumField() {
-			tags = append(tags, tc.typ.Field(i).Tag.Get("mapstructure"))
+		for field := range tc.typ.Fields() {
+			tags = append(tags, field.Tag.Get("mapstructure"))
 		}
 
 		slices.Sort(tags)

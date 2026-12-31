@@ -10,6 +10,8 @@ on:
       - 'src/go/**'
       - 'schemas/**'
       - 'src/js/src/builder/schema/**'
+      # The Go tests compare these fixtures with what the server sends.
+      - 'src/js/test/helpers/*Fixture.json'
       - 'examples/go/**'
       - 'examples/Makefile'
       - 'docs/content/builder/reference.md'
@@ -36,7 +38,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GO_VERSION: '1.24'
+  GO_VERSION: '1.27'
   NODE_VERSION: '24'
 
 jobs:

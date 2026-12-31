@@ -390,13 +390,9 @@ func (s *SOH) runChecks(ctx context.Context, exp *types.Experiment) error {
 		}
 
 		if len(dhcp) > 0 {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				s.waitForDHCP(ctx, wg, &ipsMu, ns, host, dhcp, dhcpPollInterval)
-			}()
+			})
 		}
 	}
 

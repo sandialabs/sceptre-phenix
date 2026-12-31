@@ -1074,6 +1074,14 @@ field, such as `time` or `app`, gets the `proc_` prefix.
     When `machine` or `vga` of a KVM node that the app returns differs from the
     same setting in `advanced`, the stage fails.
 
+    phēnix keeps a sound setting that an app leaves out of its output: the
+    experiment or topology `sound`, and the `hardware.sound` of a KVM node (by
+    hostname). To clear one, return it as `""` or `null`. The phēnix Go types
+    omit an empty field, so to turn sound off with them, set `none` in
+    `hardware.sound` or `off` in the experiment `sound`. The stage fails if a
+    returned KVM node has a `hardware.sound` that differs from its `advanced`
+    `sound`.
+
 !!! note
     It is possible for the execution of app stages to be
     [canceled](cli/experiment.md#phenix-experiment-trigger) by the caller.

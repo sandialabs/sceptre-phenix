@@ -19,11 +19,6 @@ import (
 	"phenix/util/common"
 )
 
-// boolPtr returns a pointer to v, for the *bool fields of [workflow.Auto].
-func boolPtr(v bool) *bool {
-	return &v
-}
-
 func TestExportedValues(t *testing.T) {
 	cases := []struct {
 		name string
@@ -86,7 +81,7 @@ func TestDecode(t *testing.T) {
 				"defaultBridge": "br0",
 			},
 			want: workflow.Spec{
-				Auto:          &workflow.Auto{Create: "foo", Update: boolPtr(false), Restart: boolPtr(true)},
+				Auto:          &workflow.Auto{Create: "foo", Update: new(false), Restart: new(true)},
 				Topology:      "topo",
 				Scenario:      "scen",
 				VLANs:         map[string]int{"EXP": 101},
@@ -320,7 +315,7 @@ func genSpecRecase(t *rapid.T, s, label string) string {
 
 // genSpecBoolPtr draws nil, true or false.
 func genSpecBoolPtr() *rapid.Generator[*bool] {
-	return rapid.SampledFrom([]*bool{nil, boolPtr(true), boolPtr(false)})
+	return rapid.SampledFrom([]*bool{nil, new(true), new(false)})
 }
 
 // genSpecSpec draws a workflow spec that the Workflow schema accepts.
@@ -474,10 +469,10 @@ func TestSpecAuto(t *testing.T) {
 	}{
 		{name: "auto missing", auto: nil, wantCreate: "", wantUpdate: true, wantRestart: true},
 		{name: "flags unset", auto: &workflow.Auto{Create: "foo"}, wantCreate: "foo", wantUpdate: true, wantRestart: true},
-		{name: "flags true", auto: &workflow.Auto{Update: boolPtr(true), Restart: boolPtr(true)}, wantUpdate: true, wantRestart: true},
-		{name: "flags false", auto: &workflow.Auto{Update: boolPtr(false), Restart: boolPtr(false)}, wantUpdate: false, wantRestart: false},
-		{name: "only update false", auto: &workflow.Auto{Update: boolPtr(false)}, wantUpdate: false, wantRestart: true},
-		{name: "only restart false", auto: &workflow.Auto{Restart: boolPtr(false)}, wantUpdate: true, wantRestart: false},
+		{name: "flags true", auto: &workflow.Auto{Update: new(true), Restart: new(true)}, wantUpdate: true, wantRestart: true},
+		{name: "flags false", auto: &workflow.Auto{Update: new(false), Restart: new(false)}, wantUpdate: false, wantRestart: false},
+		{name: "only update false", auto: &workflow.Auto{Update: new(false)}, wantUpdate: false, wantRestart: true},
+		{name: "only restart false", auto: &workflow.Auto{Restart: new(false)}, wantUpdate: true, wantRestart: false},
 	}
 
 	for _, tc := range cases {

@@ -60,6 +60,7 @@ type MM interface { //nolint:interfacebloat // legacy interface
 	BlacklistVLAN(int, ...Option) error
 	UnblacklistVLAN(int, ...Option) error
 	VLANBlacklistRemovable(...Option) (bool, error)
+	VMSoundSupported(...Option) (bool, error)
 	ClearVLANs(...Option) error
 
 	IsC2ClientActive(...C2Option) error

@@ -3,7 +3,7 @@
 #
 # Keep the Go, Node.js, and Ubuntu tags the same as in docker/Dockerfile.
 # Ubuntu 24.04 has Python 3.12, the version that CI uses.
-FROM docker.io/library/golang:1.24.13 AS go
+FROM docker.io/library/golang:1.27.5 AS go
 FROM docker.io/library/node:24.22.1 AS node
 
 FROM docker.io/library/ubuntu:24.04

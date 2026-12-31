@@ -159,6 +159,12 @@ describe('compareDocuments', () => {
       ['Scenarios changed'],
     ],
     [
+      'the sound device',
+      BASE,
+      { ...BASE, sound: 'hda' },
+      ['Sound device changed'],
+    ],
+    [
       'a template',
       BASE,
       addTemplate(BASE, { name: 'PLC', device: { spec: {} } }).doc,

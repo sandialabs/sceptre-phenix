@@ -552,7 +552,38 @@ func TestSourceDigestOfMapsOfAnyKeys(t *testing.T) {
 
 	config.Spec["extra"] = map[any]any{"outer": map[any]any{1: "x"}}
 
-	if got, err := builder.SourceDigest(config); err == nil {
-		t.Errorf("SourceDigest(a key that is not text) = %q, nil, want an error", got)
+	if got, err := builder.SourceDigest(config); !errors.Is(err, store.ErrMapKey) {
+		t.Errorf("SourceDigest(a key that is not text) = %q, %v, want %v", got, err, store.ErrMapKey)
+	}
+
+	config.Spec["extra"] = []any{map[any]any{1: "x"}}
+
+	if got, err := builder.SourceDigest(config); !errors.Is(err, store.ErrMapKey) {
+		t.Errorf("SourceDigest(a key that is not text, in a list) = %q, %v, want %v", got, err, store.ErrMapKey)
+	}
+
+	// A list of maps that Go code made has the digest of the decoded list, and
+	// a key in it that is not text is refused.
+	config.Spec["extra"] = map[string]any{"outer": []map[string]any{{"inner": "x"}}}
+
+	if got, err := builder.SourceDigest(config); err != nil || got != want {
+		t.Errorf("SourceDigest(a list of maps of another type) = %q, %v, want %q", got, err, want)
+	}
+
+	config.Spec["extra"] = map[string]any{"outer": []map[string]any{{"inner": map[any]any{1: "x"}}}}
+
+	got, err := builder.SourceDigest(config)
+	if !errors.Is(err, store.ErrMapKey) || !strings.HasSuffix(err.Error(), " in spec.extra.outer[0].inner") {
+		t.Errorf("SourceDigest(a key that is not text, in a list of maps of another type) = %q, %v, want %v in spec.extra.outer[0].inner",
+			got, err, store.ErrMapKey)
+	}
+
+	config.Spec["extra"] = []any{map[any]any{1: "x"}}
+
+	// The digest of a topology with a legacy diagram refuses the key too.
+	config.Metadata.Annotations = map[string]string{builder.LegacyXMLAnnotation: "<mxGraphModel/>"}
+
+	if got, err := builder.ImportDigest(config); !errors.Is(err, store.ErrMapKey) {
+		t.Errorf("ImportDigest(a key that is not text) = %q, %v, want %v", got, err, store.ErrMapKey)
 	}
 }

@@ -462,8 +462,13 @@ func alternatives(schemas []*openapi3.Schema) []*openapi3.Schema {
 	return out
 }
 
-// checkValue returns an error unless one of schemas allows value.
+// checkValue returns an error unless one of schemas allows value and each map
+// key in value is text.
 func checkValue(schemas []*openapi3.Schema, value any) error {
+	if err := store.CheckMapKeys("", value); err != nil {
+		return fmt.Errorf("%w: %w", ErrWrongType, err)
+	}
+
 	// As JSON, as the validation of a config sees it.
 	data, err := json.Marshal(value)
 	if err != nil {

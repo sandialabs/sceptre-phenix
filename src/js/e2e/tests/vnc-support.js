@@ -4,7 +4,15 @@
 // the app websocket, and it is a small RFB 3.8 server behind each VNC
 // websocket: security None, a 640x480 screen and one Raw rectangle. Each
 // connection keeps the messages that its console sends, so a test sees the
-// keys and the pointer events that reach the VM.
+// keys and the pointer events that reach the VM. startSoundServer answers the
+// sound websockets, which a worker opens: page.routeWebSocket gets only the
+// websockets of the page itself.
+const { createHash } = require('node:crypto');
+const http = require('node:http');
+const https = require('node:https');
+const { pipeline } = require('node:stream');
+
+const sound = require('../../test/helpers/vncSoundFixture.json');
 
 const EXP = 'e2e-vnc';
 const WIDTH = 640;
@@ -53,6 +61,9 @@ const VMS = [
   vmRow('historian', 'QUIT'),
 ];
 
+// the VMs with a sound device
+const SOUND_VMS = ['web', 'db'];
+
 const banner = (experiment, vm) => ({
   lines: [`EXP: ${experiment} - VM: ${vm}`],
   backgroundColor: 'white',
@@ -66,6 +77,11 @@ const session = (experiment, vm) => ({
   banners: { top: banner(experiment, vm), bottom: banner(experiment, vm) },
   display: { vga: 'std', remoteResize: false },
   clipboard: { mode: 'pasteAsKeys' },
+  sound: {
+    device: SOUND_VMS.includes(vm) ? 'hda' : '',
+    reason: SOUND_VMS.includes(vm) ? '' : 'noDevice',
+    websocket: `experiments/${experiment}/vms/${vm}/audio/ws`,
+  },
 });
 
 // the screen of each VM: one color, so a test can check what a canvas drew
@@ -113,6 +129,108 @@ function messageLength(buf) {
     return buf.length < 8 ? 0 : 8 + Math.abs(buf.readInt32BE(4));
   }
   return -1;
+}
+
+const packets = sound.messages.map((text) => Buffer.from(text, 'base64'));
+
+// the opcodes of the websocket frames that the sound server sends (RFC 6455,
+// 5.2), and the text it adds to the key of a handshake (1.3)
+const TEXT = 1;
+const BINARY = 2;
+const CLOSE = 8;
+const HANDSHAKE = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+
+// One message of a server, of less than 64 KiB: a single frame with no mask.
+function frame(opcode, payload) {
+  const head = Buffer.alloc(payload.length < 126 ? 2 : 4);
+  head[0] = 0x80 | opcode;
+  head[1] = Math.min(payload.length, 126);
+  if (head.length > 2) head.writeUInt16BE(payload.length, 2);
+  return Buffer.concat([head, payload]);
+}
+
+// Answers the websocket handshake on a socket.
+function acceptWebSocket(req, socket) {
+  const accept = createHash('sha1')
+    .update(req.headers['sec-websocket-key'] + HANDSHAKE)
+    .digest('base64');
+  socket.write(
+    [
+      'HTTP/1.1 101 Switching Protocols',
+      'Upgrade: websocket',
+      'Connection: Upgrade',
+      `Sec-WebSocket-Accept: ${accept}`,
+      '\r\n',
+    ].join('\r\n'),
+  );
+}
+
+// Plays the fixture in a loop on a sound websocket until the page closes it.
+// Returns the connection, which counts the packets.
+function sendSound(socket, vm) {
+  const conn = { vm, sent: 0, closed: false };
+  socket.write(frame(TEXT, Buffer.from(sound.settings)));
+  const timer = setInterval(() => {
+    const message = Buffer.from(packets[conn.sent % packets.length]);
+    // the packet's time in microseconds: a decoder expects it to never go back
+    message.writeBigUInt64BE(BigInt(Date.now()) * 1000n);
+    socket.write(frame(BINARY, message));
+    conn.sent += 1;
+  }, 10);
+  const stop = () => {
+    if (conn.closed) return;
+    conn.closed = true;
+    clearInterval(timer);
+    socket.end(frame(CLOSE, Buffer.alloc(0)));
+  };
+  // A close frame is all that the page can send. A worker that ends can also
+  // close the connection without one.
+  for (const event of ['data', 'end', 'error', 'close']) socket.on(event, stop);
+  return conn;
+}
+
+// Starts a server that answers the sound websocket of each VM, and passes each
+// HTTP request on to the phenix server at `baseURL`. A page that opens at its
+// `url` has its other websockets routed by standInExperiment. It adds each
+// sound connection to `sounds` (see sendSound).
+async function startSoundServer(baseURL, sounds) {
+  const target = new URL(baseURL);
+  const { request } = target.protocol === 'https:' ? https : http;
+  const upgraded = new Set();
+
+  const server = http.createServer((req, res) => {
+    const passed = request(
+      new URL(req.url, target),
+      { method: req.method, headers: { ...req.headers, host: target.host } },
+      (answer) => {
+        // the page left before the answer came
+        if (res.destroyed) return answer.destroy();
+        res.writeHead(answer.statusCode, answer.headers);
+        pipeline(answer, res, () => {});
+      },
+    );
+    passed.on('error', () => res.destroy());
+    res.on('close', () => passed.destroy());
+    req.pipe(passed);
+  });
+  server.on('upgrade', (req, socket) => {
+    const vm = /\/vms\/([^/?]+)\/audio\/ws(\?|$)/.exec(req.url);
+    if (!vm) return socket.destroy();
+    upgraded.add(socket);
+    acceptWebSocket(req, socket);
+    sounds.push(sendSound(socket, decodeURIComponent(vm[1])));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections();
+        for (const socket of upgraded) socket.destroy();
+      }),
+  };
 }
 
 // The fake RFB servers of one test. Each connection keeps the types of the
@@ -252,8 +370,8 @@ async function standInExperiment(
   return servers;
 }
 
-// Sends each VNC websocket to the RFB servers. The other websockets of an
-// experiment, such as its netflow stream, stay open and quiet.
+// Sends each VNC websocket to the RFB servers. The other websockets that the
+// page opens to an experiment, such as its netflow stream, stay open and quiet.
 async function routeVncSockets(page, servers) {
   const vncSocket = /\/vms\/([^/?]+)\/vnc\/ws(\?|$)/;
   await page.routeWebSocket(/\/api\/v1\/experiments\//, (ws) => {
@@ -289,6 +407,43 @@ async function routeVncSockets(page, servers) {
   });
 }
 
+// Stands in for the rule of a browser that no sound plays in a page before its
+// first click or key press. The real rule does not hold here: Playwright gives
+// each routed websocket message to the page as a user action. From that click on
+// an AudioContext tells that it runs, also in a Firefox with no audio device,
+// such as in the CI image, which never starts one.
+async function standInAutoplayRule(page) {
+  await page.addInitScript(() => {
+    const { prototype } = window.AudioContext;
+    const { resume } = prototype;
+    const running = new WeakSet();
+    let acted = false;
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
+      window.addEventListener(
+        type,
+        ({ pointerType }) => {
+          // a finger or a pen acts when it lifts, not when it goes down
+          if (type !== 'pointerdown' || pointerType === 'mouse') acted = true;
+        },
+        true,
+      );
+    }
+    Object.defineProperty(prototype, 'state', {
+      get() {
+        return running.has(this) ? 'running' : 'suspended';
+      },
+    });
+    prototype.resume = async function () {
+      if (!acted) return new Promise(() => {});
+      resume.call(this).catch(() => {});
+      // in a later task, as in a browser: a button sees its press before that
+      await new Promise((resolve) => setTimeout(resolve));
+      running.add(this);
+      this.dispatchEvent(new Event('statechange'));
+    };
+  });
+}
+
 // Stands in for the VNC sessions of the named VMs of an experiment, and for
 // an RFB server behind each of their VNC websockets. Other requests go on.
 // screen(vm, x, y) gives the RGB of each pixel. Returns the RFB servers.
@@ -319,6 +474,8 @@ module.exports = {
   SET_PIXEL_FORMAT,
   SET_ENCODINGS,
   UPDATE_REQUEST,
+  startSoundServer,
   standInExperiment,
+  standInAutoplayRule,
   standInConsoles,
 };

@@ -428,8 +428,7 @@ func checkTopology(name string, topo ifaces.TopologySpec) error {
 
 	// Init collects the violations in a multierror whose text spans several
 	// lines; one line suits a JSON cause and a single-line log record.
-	var errs *multierror.Error
-	if errors.As(err, &errs) {
+	if errs, ok := errors.AsType[*multierror.Error](err); ok {
 		errs.ErrorFormat = joinOnOneLine
 	}
 

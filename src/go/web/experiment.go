@@ -439,6 +439,7 @@ func CreateExperiment(w http.ResponseWriter, r *http.Request) error {
 		experiment.CreateWithDeployMode(deployMode),
 		experiment.CreateWithDefaultBridge(req.GetDefaultBridge()),
 		experiment.CreateWithGREMesh(req.GetUseGreMesh()),
+		experiment.CreateWithSound(req.GetSound()),
 		experiment.CreateWithAnnotations(annotations),
 		experiment.CreateWithNodeAnnotations(nodeAnnotations),
 		experiment.CreateWithBaseDirInside(experiment.BaseDirRoot()),

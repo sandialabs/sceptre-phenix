@@ -202,8 +202,7 @@ func (s *Set) readEnvFile(path string) error {
 
 	entries, err := ParseEnvFile(file)
 	if err != nil {
-		var parseErr *ParseError
-		if errors.As(err, &parseErr) {
+		if parseErr, ok := errors.AsType[*ParseError](err); ok {
 			parseErr.Path = path
 
 			return parseErr

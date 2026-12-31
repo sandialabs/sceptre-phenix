@@ -505,8 +505,7 @@ func CreateConfig(w http.ResponseWriter, r *http.Request) error {
 		config.CreateWithValidation(),
 	)
 	if err != nil {
-		var werr *weberror.WebError
-		if errors.As(err, &werr) {
+		if werr, ok := errors.AsType[*weberror.WebError](err); ok {
 			// a refusal, audited by authorizeConfigCreate
 			return werr
 		}
@@ -923,8 +922,7 @@ func uploadedConfigFile(r *http.Request) (multipart.File, *multipart.FileHeader,
 
 	werr := weberror.NewWebError(err, "%s", msg)
 
-	var pathErr *fs.PathError
-	if errors.As(err, &pathErr) {
+	if _, ok := errors.AsType[*fs.PathError](err); ok {
 		werr = werr.SetStatus(http.StatusInternalServerError)
 	}
 

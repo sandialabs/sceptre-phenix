@@ -323,8 +323,7 @@ func roleLookup(name string) (*rbac.Role, error) {
 func readRoleBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRoleBody))
 
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		return nil, weberror.New(http.StatusRequestEntityTooLarge, "the request body is larger than 1 MiB")
 	}
 

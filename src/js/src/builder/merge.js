@@ -81,6 +81,7 @@ const FIELD_LABELS = {
   source: 'library link',
   networkId: 'network',
   iconSize: 'icon size',
+  sound: 'sound device',
 };
 
 function unique(list) {
@@ -381,7 +382,6 @@ function connectionTarget(at) {
   return null;
 }
 
-// The nodes of `doc` by id.
 function nodesById(doc) {
   return new Map(
     (Array.isArray(doc.nodes) ? doc.nodes : [])
@@ -984,8 +984,7 @@ function dropsConnectedInterface([base, mine, theirs], at, run) {
 }
 
 // A copy of the device `version` whose spec interfaces each carry what they
-// match by (HANDLE): the id of the handle of the same name, or NAME_KEY and
-// the name where no handle has it.
+// match by (see HANDLE).
 function tagSpecInterfaces(version) {
   const specs = valueAt(version, SPEC_INTERFACES_PATH);
 

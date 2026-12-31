@@ -49,9 +49,6 @@ func useMinimegaVersion(t *testing.T, answer *string, watching bool) {
 	})
 }
 
-// answered is a pointer to a version answer, for useMinimegaVersion.
-func answered(answer string) *string { return &answer }
-
 // versionQueries is a fake version query that fails fails times, then answers answer, counting its calls.
 type versionQueries struct {
 	mu     sync.Mutex
@@ -238,7 +235,7 @@ func TestStartVersionCheckRetriesEmptyAnswer(t *testing.T) { //nolint:parallelte
 
 // After ForgetCluster, a capture call asks minimega again, also when a startup check ran.
 func TestForgetClusterAsksAgain(t *testing.T) { //nolint:paralleltest // replaces package state
-	useMinimegaVersion(t, answered("minimega 3.3.0 abc 2026-01-01"), true)
+	useMinimegaVersion(t, new("minimega 3.3.0 abc 2026-01-01"), true)
 
 	q := &versionQueries{answer: "minimega 3.4.0 abc 2026-10-01"}
 	queryVersion = q.query
