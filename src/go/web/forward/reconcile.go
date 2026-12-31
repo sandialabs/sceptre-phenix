@@ -402,7 +402,7 @@ func reconcile(ctx context.Context) time.Time {
 			continue
 		}
 
-		reconcileExperiment(name)
+		reconcileExperiment(name, runs[name])
 	}
 
 	return nextRetry(started)
@@ -571,8 +571,9 @@ type outcome struct {
 	retryNow bool
 }
 
-// reconcileExperiment checks the forwards of running experiment exp, and opens again the tunnels that are gone.
-func reconcileExperiment(exp string) {
+// reconcileExperiment checks the forwards of the experiment exp, which runs as r, and opens again the tunnels that are
+// gone.
+func reconcileExperiment(exp string, r run) {
 	forwardsMu.Lock()
 
 	w, ok := works[exp]
@@ -608,8 +609,9 @@ func reconcileExperiment(exp string) {
 	}
 
 	states, err := mm.GetVMStates(mm.NS(exp), mm.Context(w.ctx))
-	if !w.noteStates(exp, err) {
-		// the next pass that reads the states does what the lifecycle changes ask for
+	// reading the states can take long, and a stop can begin meanwhile
+	if !w.noteStates(exp, err) || !stillRuns(exp, r) {
+		// the next pass that checks the VMs does what the lifecycle changes ask for
 		forwardsMu.Lock()
 		maps.Copy(w.refresh, refresh)
 		forwardsMu.Unlock()

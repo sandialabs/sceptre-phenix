@@ -108,9 +108,10 @@ func TriggerExperimentApps(w http.ResponseWriter, r *http.Request) error {
 }
 
 // runTriggeredApps runs the stage of each of the apps of the experiment name, one after another, until one does not
-// complete, and publishes the progress of each. It passes each query parameter to the apps as metadata. Each app runs
-// in a child of parent, which DELETE /experiments/{name}/trigger can cancel too. It returns the error of the app that
-// did not complete, or else that of the soh app when some of its checks failed.
+// complete or is canceled, and publishes the progress of each. It passes each query parameter to the apps as metadata.
+// Each app runs in a child of parent, which DELETE /experiments/{name}/trigger can cancel too. It returns the error of
+// the app that did not complete, a cancel that kept later apps from running, or else that of the soh app when some of
+// its checks failed.
 func runTriggeredApps(parent context.Context, name string, stage app.Action, apps []string, query url.Values) error {
 	md := make(map[string]any)
 
@@ -126,7 +127,7 @@ func runTriggeredApps(parent context.Context, name string, stage app.Action, app
 
 	var checksFailed error
 
-	for _, a := range apps {
+	for i, a := range apps {
 		pubsub.Publish("trigger-app", app.TriggerPublication{ //nolint:exhaustruct // partial initialization
 			Experiment: name, App: a, Stage: string(stage), State: "start", Progress: progress,
 		})
@@ -141,9 +142,11 @@ func runTriggeredApps(parent context.Context, name string, stage app.Action, app
 		registered := addCanceler(k, cancel)
 
 		err := experiment.Trigger(ctx, name, stage, a)
-		if err != nil {
-			dropCanceler(k, registered)
+		canceled := ctx.Err() != nil // before dropCanceler, which cancels ctx
 
+		dropCanceler(k, registered)
+
+		if err != nil {
 			failure := triggerFailure(err, name, stage, a)
 
 			end := app.TriggerPublication{ //nolint:exhaustruct // partial initialization
@@ -171,17 +174,21 @@ func runTriggeredApps(parent context.Context, name string, stage app.Action, app
 			if errors.Is(err, app.ErrChecksFailed) {
 				checksFailed = failure
 
-				continue
+				if !canceled {
+					continue
+				}
 			}
 
 			return failure
 		}
 
-		dropCanceler(k, registered)
-
 		pubsub.Publish("trigger-app", app.TriggerPublication{ //nolint:exhaustruct // partial initialization
 			Experiment: name, App: a, Stage: string(stage), State: app.TriggerStateSuccess,
 		})
+
+		if canceled && i < len(apps)-1 {
+			return errors.Join(checksFailed, fmt.Errorf("the apps after %s did not run: %w", a, context.Canceled))
+		}
 	}
 
 	return checksFailed

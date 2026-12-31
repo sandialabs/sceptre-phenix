@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -337,20 +338,26 @@ func TestTriggerExperimentAppsHostsRunsTheChecksOfTheVMs(t *testing.T) {
 	}
 }
 
+// failingChecks is a running experiment whose soh app has one ports check, which fails with no command to minimega: its
+// listener has no valid port.
+func failingChecks(t *testing.T) store.Config {
+	t.Helper()
+
+	c := sohExperiment(t, "2024-01-01T00:00:00Z", map[string]any{}, false)
+	c.Spec["scenario"] = map[string]any{"apps": []any{map[string]any{
+		"name": "soh", "metadata": map[string]any{"hostListeners": map[string]any{"web": []any{"1:2:3"}}},
+	}}}
+
+	return c
+}
+
 // A triggered run of the soh app whose checks completed, with one that failed, ends with a success from the app and one
 // from the trigger, and the next app runs. The trigger still returns the error, which fails the experiment in a trigger
 // of all experiments.
 //
 //nolint:paralleltest // replaces the store and subscribes to the trigger topic
 func TestRunTriggeredAppsPublishesASuccessForFailedChecks(t *testing.T) {
-	c := sohExperiment(t, "2024-01-01T00:00:00Z", map[string]any{}, false)
-
-	// a listener with no valid port fails with no command to minimega
-	c.Spec["scenario"] = map[string]any{"apps": []any{map[string]any{
-		"name": "soh", "metadata": map[string]any{"hostListeners": map[string]any{"web": []any{"1:2:3"}}},
-	}}}
-
-	useTestStore(t, c)
+	useTestStore(t, failingChecks(t))
 
 	ch := pubsub.Subscribe("trigger-app")
 	t.Cleanup(func() { pubsub.Unsubscribe("trigger-app", ch) })
@@ -391,5 +398,69 @@ func TestRunTriggeredAppsPublishesASuccessForFailedChecks(t *testing.T) {
 
 	if diff := cmp.Diff(want, got, cmpopts.EquateErrors()); diff != "" {
 		t.Errorf("runTriggeredApps(soh with a failed check) publications mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A cancel that comes as a run of the soh app ends keeps the next app from starting, whether its checks passed or not.
+//
+//nolint:paralleltest // replaces the store and subscribes to the trigger topic
+func TestRunTriggeredAppsStopsWhenCanceledAsAnAppEnds(t *testing.T) {
+	tests := map[string]struct {
+		checks string
+		want   error
+	}{
+		"a check failed":    {checks: "ports", want: app.ErrChecksFailed},
+		"the checks passed": {checks: "files", want: context.Canceled}, // the VMs have none
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			useTestStore(t, failingChecks(t))
+
+			// a publication goes to first, then to second, so the run waits between them
+			first, second := pubsub.Subscribe("trigger-app"), pubsub.Subscribe("trigger-app")
+			t.Cleanup(func() {
+				pubsub.Unsubscribe("trigger-app", first)
+				pubsub.Unsubscribe("trigger-app", second)
+			})
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			done := make(chan error, 1)
+
+			go func() {
+				done <- runTriggeredApps(ctx, "exp", app.ActionRunning, []string{"soh", "soh"}, url.Values{"checks": {tc.checks}})
+			}()
+
+			var states []string
+
+			for running := true; running; {
+				select {
+				case msg := <-first:
+					pub, _ := msg.(app.TriggerPublication)
+					if pub.State == app.TriggerStateSuccess {
+						cancel()
+					}
+
+					if pub.State != "progress" {
+						states = append(states, pub.State)
+					}
+
+					<-second
+				case err := <-done:
+					if !errors.Is(err, tc.want) {
+						t.Errorf("runTriggeredApps(canceled soh) error = %v, want %v", err, tc.want)
+					}
+
+					running = false
+				}
+			}
+
+			// the start and the end of the trigger, around those of the app's run
+			if diff := cmp.Diff([]string{"start", "start", "success", "success"}, states); diff != "" {
+				t.Errorf("runTriggeredApps(canceled soh) publications mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }

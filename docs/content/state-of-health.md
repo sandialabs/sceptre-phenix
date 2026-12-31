@@ -845,9 +845,9 @@ A run of some VMs runs every check that is configured for those VMs, except
 reachability checks run only from those VMs, to one address (`sample`) or to
 every address (`full`) of each VLAN. The other VMs are targets at their static
 addresses, and at the DHCP addresses that minimega reports for them. When
-minimega reports no DHCP address for a VM, the run skips the checks to that
-address and keeps the earlier results. The custom reachability checks run only from
-those VMs.
+minimega reports no DHCP address for one of them, the run skips the checks to
+that address and keeps the earlier results. The custom reachability checks run
+only from the VMs of the run.
 
 The run replaces the results of those VMs, other than the reachability
 results. A reachability result belongs to the VM that it ran from. Thus, on

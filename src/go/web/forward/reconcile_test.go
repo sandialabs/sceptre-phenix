@@ -1414,6 +1414,43 @@ func TestReconcileLeavesAnExperimentThatStopsDuringThePass(t *testing.T) {
 	}
 }
 
+// A pass asks minimega for no tunnels of an experiment whose stop begins while the pass reads its VM states, and keeps
+// its forwards. When the stop fails, the next pass opens them.
+//
+//nolint:paralleltest // replaces the store, minimega, the fake minimega and the forwards
+func TestReconcileLeavesAnExperimentThatStopsWhileItReadsTheVMs(t *testing.T) {
+	const start = "2026-01-01T00:00:00Z"
+
+	c := useCluster(t, &cluster{
+		states:   map[string]string{"vm": "RUNNING"},
+		onStates: func() { markOperation(t, "exp", "stopping") },
+	}, nil, ft.Listener{Exp: "exp", VM: "vm", DstHost: "127.0.0.1", DstPort: 22, Owner: "u", Status: ft.StatusWaiting})
+
+	storeExperiment(t, start, nil)
+
+	before := heldForwards()
+
+	reconcile(t.Context())
+
+	if got := c.tunnelsAsked(); c.stateReads != 1 || c.listings != 0 || len(got) != 0 {
+		t.Errorf("reconcile() with a stop during the read of the VM states read them %d times, listed tunnels %d times and "+
+			"asked for %v, want one read and nothing else", c.stateReads, c.listings, got)
+	}
+
+	if diff := cmp.Diff(before, heldForwards()); diff != "" {
+		t.Errorf("reconcile() with a stop during the read of the VM states forwards mismatch (-want +got):\n%s", diff)
+	}
+
+	c.onStates = nil
+
+	storeExperiment(t, start, nil)
+	reconcile(t.Context())
+
+	if held := heldForwards(); len(held) != 1 || held[0].Status != ft.StatusActive {
+		t.Errorf("reconcile() after a failed stop held %+v, want the forward, active", held)
+	}
+}
+
 // The forwards asked for before the run of an experiment go with the experiment: at once when this process deletes it,
 // and at the next pass when another one did.
 //

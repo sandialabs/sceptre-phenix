@@ -54,7 +54,7 @@ func TestMergeScoped(t *testing.T) {
 		"c": {Hostname: "c", Reachability: []State{reachFrom("c", "a", "c-a"), reachFrom("b", "c", "b-c")}},
 	}
 
-	got := mergeScoped(previous, fresh, map[string]struct{}{"a": {}}, nil)
+	got := mergeScoped(previous, fresh, map[string]struct{}{"a": {}}, nil, nil)
 
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("mergeScoped(scope a) mismatch (-want +got):\n%s", diff)
@@ -62,7 +62,8 @@ func TestMergeScoped(t *testing.T) {
 }
 
 // A stored reachability result from a source in scope stays when the run did
-// not know the address of its target, unless the run did the same check.
+// not know the address of its target, unless the run did the same check. One to
+// no address stays only when the run skipped that check.
 func TestMergeScopedKeepsUntestedAddresses(t *testing.T) {
 	t.Parallel()
 
@@ -76,8 +77,11 @@ func TestMergeScopedKeepsUntestedAddresses(t *testing.T) {
 	}
 
 	previous := map[string]HostState{
-		// b had no address in the run before either
-		"a": {Hostname: "a", Reachability: []State{reach("a", "", "", 22.0, "old connection to no address")}},
+		// b had no address in the run before either, and c, which now has one, had none
+		"a": {Hostname: "a", Reachability: []State{
+			reach("a", "", "", 22.0, "old connection to no address of b"),
+			reach("a", "", "", 80.0, "old connection to no address of c"),
+		}},
 		"b": {Hostname: "b", Reachability: []State{
 			reach("a", "b", "10.0.0.2", nil, "old ping"),
 			reach("a", "b", "10.0.0.7", nil, "old DHCP ping"),
@@ -94,7 +98,7 @@ func TestMergeScopedKeepsUntestedAddresses(t *testing.T) {
 
 	want := map[string]HostState{
 		"a": {Hostname: "a", Reachability: []State{
-			reach("a", "", "", 22.0, "old connection to no address"),
+			reach("a", "", "", 22.0, "old connection to no address of b"),
 			reach("a", "10.0.0.7", "10.0.0.7", 22, "new DHCP connection"),
 		}},
 		"b": {Hostname: "b", Reachability: []State{
@@ -104,7 +108,8 @@ func TestMergeScopedKeepsUntestedAddresses(t *testing.T) {
 		}},
 	}
 
-	got := mergeScoped(previous, fresh, map[string]struct{}{"a": {}, "d": {}}, map[string]struct{}{"b": {}})
+	got := mergeScoped(previous, fresh, map[string]struct{}{"a": {}, "d": {}}, map[string]struct{}{"b": {}},
+		map[string]int{reachabilityKey(reach("a", "", "", 22, "")): 1})
 
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("mergeScoped(scope a and d, no address of b) mismatch (-want +got):\n%s", diff)
@@ -149,7 +154,7 @@ func TestMergeScopedProperties(t *testing.T) {
 			scope[host] = struct{}{}
 		}
 
-		merged := mergeScoped(previous, fresh, scope, nil)
+		merged := mergeScoped(previous, fresh, scope, nil, nil)
 
 		sources := func(states []State, inScope bool) []string {
 			var outcomes []string

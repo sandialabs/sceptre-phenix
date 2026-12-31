@@ -10,10 +10,14 @@ import "fmt"
 // host in scope comes from fresh, and of another host from previous. A host
 // left with no result is left out.
 //
-// The run did not know every address of a host of noAddress. A previous
-// reachability result to such a host, or to no address, stays, unless fresh has
-// a result of the same check.
-func mergeScoped(previous, fresh map[string]HostState, scope, noAddress map[string]struct{}) map[string]HostState {
+// The run did not know every address of a host of noAddress, and skipped
+// checks to no address: skipped has their count by [reachabilityKey]. A
+// previous reachability result to such a host stays, and so do as many
+// previous results of a key as the run skipped, unless fresh has a result of
+// the same check.
+func mergeScoped(
+	previous, fresh map[string]HostState, scope, noAddress map[string]struct{}, skipped map[string]int,
+) map[string]HostState {
 	merged := make(map[string]HostState, len(previous)+len(fresh))
 
 	scoped := func(st State) bool {
@@ -38,12 +42,22 @@ func mergeScoped(previous, fresh map[string]HostState, scope, noAddress map[stri
 		}
 	}
 
-	untested := func(st State) bool {
-		target, _ := st.Metadata[targetKey].(string)
-		_, missing := noAddress[target]
-		_, ok := tested[reachabilityKey(st)]
+	kept := make(map[string]int) // the results of skipped checks
 
-		return (missing || (target == "" && len(noAddress) > 0)) && !ok
+	untested := func(st State) bool {
+		key := reachabilityKey(st)
+		if _, ok := tested[key]; ok {
+			return false
+		}
+
+		target, _ := st.Metadata[targetKey].(string)
+		if _, missing := noAddress[target]; missing {
+			return true
+		}
+
+		kept[key]++
+
+		return kept[key] <= skipped[key]
 	}
 
 	for host := range hosts {

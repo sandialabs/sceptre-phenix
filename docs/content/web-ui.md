@@ -67,7 +67,7 @@ The main pages remember how you left them, for each user, in your browser. When 
 * Filters, such as `In use` on the Disks page, `Problems` on the Hosts page, or the level on the Logs page
 * View on the VLANs page, and the last tab and VNC zoom of an experiment page
 
-A page always opens on its first page of rows, with no rows selected and no dialogs open. A remembered search or filter shows in its search box or as a pressed filter, so you can see why rows are hidden. The clear button next to the search box clears the search, and also the filter on the Configs, Disks and Hosts pages. Change the level and types on the Logs page and the filter on the VLANs page with their own controls.
+A page always opens on its first page of rows, with no rows selected and no dialogs open. A remembered search or filter shows in its search box or as a pressed filter, so you can see why rows are hidden. The clear button next to the search box clears the search, and also the filter on the Configs, Disks and Hosts pages. On the VLANs page, clear the text in the search box. Change the level and types on the Logs page and the filter on the VLANs page with their own controls.
 
 A link with its own query wins. For example, a link to an experiment's `Files` tab opens that tab. A link to a disk opens the Disks page with no search or filter. The UI does not remember a custom date range on the Logs page.
 

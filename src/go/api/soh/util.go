@@ -579,6 +579,10 @@ func (s *SOH) waitForReachabilityTest(ctx context.Context, ns string, checks map
 				if _, ok := s.noAddress[fields[0]]; ok && target == "" {
 					logger.Warn("skipping custom reachability test, whose target has no known address", "from", host, "to", reach.Dst)
 
+					skipped := State{Metadata: reachMeta(host, target, reach.Proto, reach.Port)} //nolint:exhaustruct // a key
+					skipped.Metadata["ip"] = target
+					s.skippedReach[reachabilityKey(skipped)]++
+
 					continue
 				}
 			}
@@ -1138,6 +1142,11 @@ func (s SOH) pingTest(
 	mm.ScheduleC2ParallelCommand(ctx, cmd)
 }
 
+// reachMeta is the metadata of a connection test, as its result starts with.
+func reachMeta(src, dst, proto string, port int) map[string]any {
+	return map[string]any{hostKey: src, targetKey: dst, "port": port, protoKey: proto}
+}
+
 func (s SOH) connTest(
 	ctx context.Context,
 	wg *mm.StateGroup,
@@ -1158,7 +1167,7 @@ func (s SOH) connTest(
 		test = fmt.Sprintf("%s %s", test, packet)
 	}
 
-	meta := map[string]any{hostKey: src, targetKey: dst, "port": port, protoKey: proto}
+	meta := reachMeta(src, dst, proto, port)
 
 	cmd := s.counted(&mm.C2ParallelCommand{ //nolint:exhaustruct // partial initialization
 		Wait:    wg,

@@ -347,6 +347,58 @@ func TestRunChecksOfOneVMMatchesARunOfEveryVM(t *testing.T) { //nolint:parallelt
 	}
 }
 
+// A run of one VM keeps the stored result of a check to no address only when it
+// skips that check: a result from before the other VM had an address goes.
+func TestRunChecksOfOneVMDropsResultsToNoAddress(t *testing.T) { //nolint:paralleltest // replaces package globals
+	exp := sohExperiment(t, map[string]any{
+		"testCustomReachability": []any{
+			map[string]any{"src": "web", "dst": "app|eth0", "proto": "tcp", "port": 22},
+			map[string]any{"src": "web", "dst": "db|eth0", "proto": "tcp", "port": 22},
+			map[string]any{"src": "web", "dst": "db|eth0", "proto": "tcp", "port": 5432},
+		},
+	}, []*v1.Node{
+		sohNode("web", "linux", sohIface("eth0", "A", "static", "10.0.0.1", "")),
+		sohNode("app", "linux", sohIface("eth0", "A", "dhcp", "", "")),
+		sohNode("db", "linux", sohIface("eth0", "A", "dhcp", "", "")),
+	})
+
+	old := func(port int) State {
+		return State{
+			Metadata:  map[string]any{hostKey: "web", targetKey: "", "ip": "", protoKey: "tcp", "port": port},
+			Timestamp: "2026-11-30T10:00:00Z", Error: "old result",
+		}
+	}
+
+	exp.Status.SetAppStatus("soh", map[string]any{
+		"initialized": true,
+		"hosts":       storedHosts(t, HostState{Hostname: "web", Reachability: []State{old(22), old(22), old(5432)}}),
+	})
+
+	fake := useSOHMM(t, answerFrom(map[string]string{
+		"exp/web: ip addr":                             "inet 10.0.0.1/24",
+		"exp/web: test-conn tcp 10.0.0.2 22 wait 5s":   "success",
+		"exp/web: test-conn tcp 10.0.0.2 5432 wait 5s": "success",
+		"exp/web: cat /proc/loadavg":                   "0.25 0.30 0.35 1/200 4242",
+	}))
+	fake.vms = mm.VMs{{Name: "app", IPv4: []string{""}}, {Name: "db", IPv4: []string{"10.0.0.2"}}}
+
+	ctx := app.SetContextMetadata(t.Context(), map[string]any{"hosts": "web"})
+
+	if err := newSOH().Running(ctx, exp); err != nil {
+		t.Fatalf("Running(exp, hosts web) error = %v", err)
+	}
+
+	want := sorted(
+		"network map[host:web] = IP 10.0.0.1 configured",
+		"reachability map[host:web ip: port:22 proto:tcp target:] = error: old result",
+		"reachability map[host:web ip:10.0.0.2 port:22 proto:tcp target:db] = connection to tcp://10.0.0.2:22 succeeded",
+		"reachability map[host:web ip:10.0.0.2 port:5432 proto:tcp target:db] = connection to tcp://10.0.0.2:5432 succeeded",
+	)
+	if diff := cmp.Diff(want, storedResults(t)["web"].Checks); diff != "" {
+		t.Errorf("Running(exp, hosts web) stored results of web mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // A run of one VM that tests no reachability asks minimega for no address.
 func TestRunChecksOfOneVMWithoutReachability(t *testing.T) { //nolint:paralleltest // replaces package globals
 	for name, md := range map[string]map[string]any{

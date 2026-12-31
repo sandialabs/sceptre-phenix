@@ -59,6 +59,8 @@ type SOH struct {
 	hostIPs map[string]map[string]string
 	// Track hosts out of scope with a DHCP interface that minimega gave no address for
 	noAddress map[string]struct{}
+	// Count the custom reachability tests skipped for want of an address, by reachabilityKey
+	skippedReach map[string]int
 
 	// Track app status for Experiment Config status
 	status map[string]HostState
@@ -119,6 +121,7 @@ func newSOH(opts ...option) *SOH {
 		failedNetwork:     make(map[string]struct{}),
 		hostIPs:           make(map[string]map[string]string),
 		noAddress:         make(map[string]struct{}),
+		skippedReach:      make(map[string]int),
 		status:            make(map[string]HostState),
 		packetCapture:     make(map[string]any),
 		retryDelay:        c2RetryDelay,
@@ -1030,7 +1033,7 @@ func (s SOH) results() map[string]HostState {
 		return s.status
 	}
 
-	return mergeScoped(s.previous, s.status, s.scope, s.noAddress)
+	return mergeScoped(s.previous, s.status, s.scope, s.noAddress, s.skippedReach)
 }
 
 // writeProgress stores p as the progress of the soh run of exp.

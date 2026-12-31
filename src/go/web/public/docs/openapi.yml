@@ -5062,10 +5062,11 @@ paths:
             one experiment. The run does every check of those VMs except the
             flows, with ICMP reachability from them to the addresses of the
             experiment's VLANs, static or from DHCP, and custom reachability
-            only from them. A DHCP address that minimega does not report is
-            not checked, and its earlier results stay. The results of the run
-            replace the stored results of those VMs and, on every VM, the
-            reachability results from them; every other result stays.
+            only from them. When minimega reports no DHCP address for another
+            VM, the run does not check that address, and its earlier results
+            stay. The results of the run replace the stored results of those
+            VMs and, on every VM, the reachability results from them; every
+            other result stays.
             The time of the last run and `initialized` do not change, and the
             history gets an entry of those VMs that GET /soh does not list.
             The VMs must be VMs of the topology that the soh app checks, and
