@@ -7,11 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"testing/iotest"
+	"time"
 
 	"github.com/golang/mock/gomock"
 	"github.com/google/go-cmp/cmp"
@@ -132,8 +136,8 @@ func useExperiment(t *testing.T, name string, running bool) {
 	t.Cleanup(func() { store.DefaultStore = original }) //nolint:reassign // restore test double
 }
 
-// capturingMM reports one VM capture in state writing to path (or vmErr) and the experiment captures nsCaptures (or
-// nsErr), and counts lookups; other mm.MM methods panic.
+// capturingMM reports one VM capture in state writing to path (or vmErr), the experiment captures nsCaptures (or nsErr)
+// and the VNC recordings vnc (or vncErr), and counts lookups; other mm.MM methods panic.
 type capturingMM struct {
 	mm.MM
 
@@ -145,6 +149,16 @@ type capturingMM struct {
 	nsCaptures []mm.NamespaceCapture
 	nsErr      error
 	nsLookups  int
+
+	vnc        []mm.VNCRecording
+	vncErr     error
+	vncLookups int
+}
+
+func (c *capturingMM) GetVNCRecordings(...mm.Option) (mm.VNCRecordings, error) {
+	c.vncLookups++
+
+	return mm.VNCRecordings{Recordings: c.vnc}, c.vncErr
 }
 
 func (c *capturingMM) GetNamespaceCaptures(...mm.Option) ([]mm.NamespaceCapture, error) {
@@ -462,29 +476,32 @@ func TestZipFilesArchivesTheFiles(t *testing.T) { //nolint:paralleltest // repla
 		"scorch/run-0/b.json": `{"ok":true}`,
 		"c.gz":                "gzipped",
 		"d.qcow":              "qcow",
+		"recordings/e.fb":     "gzip data",
 	})
+	useExperiment(t, "exp", false)
 	useListedFiles(t)
 
 	var buf bytes.Buffer
 
 	zipped, err := experiment.ZipFiles(
-		context.Background(), "exp", []string{"a.log", "scorch/run-0/b.json", "a.log", "c.gz", "d.qcow"}, zipLimits,
-		func() io.Writer { return &buf },
+		context.Background(), "exp", []string{"a.log", "scorch/run-0/b.json", "a.log", "c.gz", "d.qcow", "recordings/e.fb"},
+		zipLimits, func() io.Writer { return &buf },
 	)
 	if err != nil {
 		t.Fatalf("ZipFiles(exp, ...) error = %v", err)
 	}
 
-	if diff := cmp.Diff([]string{"a.log", "scorch/run-0/b.json", "c.gz", "d.qcow"}, zipped); diff != "" {
+	if diff := cmp.Diff([]string{"a.log", "scorch/run-0/b.json", "c.gz", "d.qcow", "recordings/e.fb"}, zipped); diff != "" {
 		t.Errorf("ZipFiles(exp, ...) zipped mismatch (-want +got):\n%s", diff)
 	}
 
-	// each file once, and the gzipped one and the disk image stored rather than compressed again
+	// each file once, and the gzipped ones and the disk image stored rather than compressed again
 	want := []zipEntry{
 		{Name: "a.log", Method: zip.Deflate, Data: "alpha"},
 		{Name: "scorch/run-0/b.json", Method: zip.Deflate, Data: `{"ok":true}`},
 		{Name: "c.gz", Method: zip.Store, Data: "gzipped"},
 		{Name: "d.qcow", Method: zip.Store, Data: "qcow"},
+		{Name: "recordings/e.fb", Method: zip.Store, Data: "gzip data"},
 	}
 	if diff := cmp.Diff(want, readZip(t, &buf)); diff != "" {
 		t.Errorf("ZipFiles(exp, ...) archive mismatch (-want +got):\n%s", diff)
@@ -1374,6 +1391,199 @@ func TestLocalFileRefusesFilesThatCapturesWrite(t *testing.T) { //nolint:paralle
 	}
 }
 
+// vncRecordings are recordings of the experiment exp in each state, by the name that minimega lists.
+func vncRecordings() []mm.VNCRecording {
+	const dir = "/phenix/images/exp/files/recordings/"
+
+	return []mm.VNCRecording{
+		{VM: "web", Kind: mm.RecordingScreen, State: mm.RecordingRuns, Filepath: dir + "runs.fb"},
+		{VM: "web", Kind: mm.RecordingKeyboard, State: mm.RecordingPaused, Filepath: dir + "paused.kb"},
+		{VM: "db", Kind: mm.RecordingScreen, State: mm.RecordingFull, Filepath: dir + "full.fb"},
+		{VM: "ftp", Kind: mm.RecordingScreen, State: mm.RecordingEnded, Filepath: dir + "ended.fb"},
+	}
+}
+
+// LocalFile, DeleteFiles and ZipFiles refuse a file that a VNC recording still writes, a paused one included, and accept
+// one that minimega closed. They list the recordings once, and only for a recording file of a running experiment.
+func TestFilesRefuseARunningRecording(t *testing.T) { //nolint:paralleltest // replaces package state
+	files := map[string]string{
+		"recordings/runs.fb": "r", "recordings/paused.kb": "p", "recordings/full.fb": "f", "recordings/ended.fb": "e",
+		"recordings/old.kb": "o", "runs.fb": "other", "a.log": "log",
+	}
+
+	calls := map[string]func(paths ...string) error{
+		"LocalFile": func(paths ...string) error {
+			var errs error
+
+			for _, p := range paths {
+				_, err := experiment.LocalFile(t.Context(), "exp", p)
+				errs = errors.Join(errs, err)
+			}
+
+			return errs
+		},
+		"DeleteFiles": func(paths ...string) error {
+			_, refused, err := experiment.DeleteFiles(t.Context(), "exp", paths)
+			for _, refusal := range refused {
+				err = errors.Join(err, refusal)
+			}
+
+			return err
+		},
+		"ZipFiles": func(paths ...string) error {
+			_, err := experiment.ZipFiles(
+				t.Context(), "exp", paths, experiment.DefaultZipLimits(), func() io.Writer { return io.Discard },
+			)
+
+			return err
+		},
+	}
+
+	tests := map[string]struct {
+		paths       []string
+		stopped     bool
+		listErr     error
+		wantErr     error
+		wantVM      string // the VM that the refusal names, "" for no such refusal
+		wantLookups int    // of the recordings; LocalFile, called for each path, looks once for each recording file
+	}{
+		"a running recording": {
+			paths: []string{"recordings/runs.fb"}, wantErr: experiment.ErrRecordingWriting, wantVM: "web", wantLookups: 1,
+		},
+		"a paused recording": {
+			paths: []string{"recordings/paused.kb"}, wantErr: experiment.ErrRecordingWriting, wantVM: "web", wantLookups: 1,
+		},
+		"a full and an ended recording":      {paths: []string{"recordings/full.fb", "recordings/ended.fb"}, wantLookups: 1},
+		"a file that minimega does not list": {paths: []string{"recordings/old.kb"}, wantLookups: 1},
+		"the same name in another folder":    {paths: []string{"runs.fb"}, wantLookups: 1},
+		"a failed listing": {
+			paths: []string{"recordings/old.kb"}, listErr: errListing, wantErr: errListing, wantLookups: 1,
+		},
+		"a failed listing, with a file that is not a recording first": {
+			paths: []string{"a.log", "recordings/full.fb"}, listErr: errListing, wantErr: errListing, wantLookups: 1,
+		},
+		"a recording of a stopped experiment": {paths: []string{"recordings/runs.fb"}, stopped: true, listErr: errListing},
+		"a file that is not a recording":      {paths: []string{"a.log"}, listErr: errListing},
+	}
+
+	for name, tc := range tests {
+		for call, run := range calls {
+			t.Run(name+"/"+call, func(t *testing.T) {
+				mm.ForgetCluster()
+				t.Cleanup(mm.ForgetCluster)
+
+				useExperiment(t, "exp", !tc.stopped)
+				useFilesDir(t, "exp", files)
+
+				listed := make([]file.File, 0, len(files))
+				for p := range files {
+					listed = append(listed, file.File{Name: filepath.Base(p), Path: p})
+				}
+
+				useListedFiles(t, listed...)
+
+				fake := useCapture(t, "")
+				fake.vnc, fake.vncErr = vncRecordings(), tc.listErr
+
+				err := run(tc.paths...)
+
+				switch {
+				case tc.wantErr == nil && err != nil:
+					t.Errorf("%s(exp, %q) error = %v, want nil", call, tc.paths, err)
+				case tc.wantErr != nil && !errors.Is(err, tc.wantErr):
+					t.Errorf("%s(exp, %q) error = %v, want %v", call, tc.paths, err, tc.wantErr)
+				}
+
+				var writing *experiment.RecordingWritingError
+				if errors.As(err, &writing) != (tc.wantVM != "") || writing != nil && writing.VM != tc.wantVM {
+					t.Errorf("%s(exp, %q) error = %#v, want a refusal that names the VM %q", call, tc.paths, err, tc.wantVM)
+				}
+
+				want := tc.wantLookups
+				if call == "LocalFile" && want > 0 {
+					want = len(slices.DeleteFunc(slices.Clone(tc.paths), func(p string) bool { return p == "a.log" }))
+				}
+
+				if fake.vncLookups != want {
+					t.Errorf("%s(exp, %q) GetVNCRecordings calls = %d, want %d", call, tc.paths, fake.vncLookups, want)
+				}
+			})
+		}
+	}
+}
+
+func TestRecordingWritingError(t *testing.T) {
+	t.Parallel()
+
+	err := error(&experiment.RecordingWritingError{Path: "recordings/a.fb", VM: "web"})
+
+	want := "recording still running: minimega is still writing a VNC recording of VM web to recordings/a.fb"
+	if got := err.Error(); got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+
+	if !errors.Is(err, experiment.ErrRecordingWriting) || errors.Is(err, mm.ErrCaptureExists) {
+		t.Errorf("%v wraps ErrRecordingWriting: %t, and mm.ErrCaptureExists: %t; want true and false",
+			err, errors.Is(err, experiment.ErrRecordingWriting), errors.Is(err, mm.ErrCaptureExists))
+	}
+}
+
+// CheckListedFile accepts a listed file that minimega can read by its name and does not still write, and gives the
+// reason for each other path.
+func TestCheckListedFile(t *testing.T) { //nolint:paralleltest // replaces package state
+	tests := map[string]struct {
+		path    string
+		listErr error // of the cluster's files
+		wantErr error
+		wantMsg string // a part of the error, "" for none
+	}{
+		"a listed file":              {path: "recordings/full.fb"},
+		"a listed file of any kind":  {path: "a.log"},
+		"a file that is not listed":  {path: "recordings/missing.kb", wantErr: experiment.ErrFileNotFound},
+		"a folder of a listed file":  {path: "recordings", wantErr: experiment.ErrFileNotFound},
+		"a path that is not clean":   {path: "recordings/../a.log", wantErr: experiment.ErrInvalidFilePath},
+		"an absolute path":           {path: "/a.log", wantErr: experiment.ErrInvalidFilePath},
+		"no path":                    {path: "", wantErr: experiment.ErrInvalidFilePath},
+		"a recording still written":  {path: "recordings/runs.fb", wantErr: experiment.ErrRecordingWriting},
+		"a failed list of the files": {path: "a.log", listErr: errListing, wantErr: errListing},
+		"a listed file that minimega would read as a glob": {
+			path: "recordings/a*.kb", wantErr: experiment.ErrInvalidFilePath,
+			wantMsg: `minimega cannot read "recordings/a*.kb" because of its characters`,
+		},
+		"a listed file that minimega would split": {path: "recordings/a b.kb", wantErr: experiment.ErrInvalidFilePath},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			useExperiment(t, "exp", true)
+
+			fake := useListedFiles(t,
+				file.File{Name: "full.fb", Path: "recordings/full.fb"},
+				file.File{Name: "runs.fb", Path: "recordings/runs.fb"},
+				file.File{Name: "a*.kb", Path: "recordings/a*.kb"},
+				file.File{Name: "a b.kb", Path: "recordings/a b.kb"},
+				file.File{Name: "a.log", Path: "a.log"},
+			)
+			if tc.listErr != nil {
+				useFilesBrokenListing(t, fake, tc.listErr)
+			}
+
+			useCapture(t, "").vnc = vncRecordings()
+
+			err := experiment.CheckListedFile(t.Context(), "exp", tc.path)
+
+			switch {
+			case tc.wantErr == nil && err != nil:
+				t.Errorf("CheckListedFile(exp, %q) = %v, want nil", tc.path, err)
+			case tc.wantErr != nil && !errors.Is(err, tc.wantErr):
+				t.Errorf("CheckListedFile(exp, %q) = %v, want %v", tc.path, err, tc.wantErr)
+			case tc.wantMsg != "" && !strings.Contains(err.Error(), tc.wantMsg):
+				t.Errorf("CheckListedFile(exp, %q) = %v, want one holding %q", tc.path, err, tc.wantMsg)
+			}
+		})
+	}
+}
+
 // LocalFileExists reports a file of any kind, a dangling symbolic link and a directory too, and a path it cannot
 // check, but not a missing file.
 func TestLocalFileExists(t *testing.T) { //nolint:paralleltest // replaces package state
@@ -1450,5 +1660,95 @@ func TestWriteNewFile(t *testing.T) { //nolint:paralleltest // replaces package 
 		if _, err := experiment.WriteNewFile("exp", bad, []byte("x")); !errors.Is(err, experiment.ErrInvalidFilePath) {
 			t.Errorf("WriteNewFile(%q) error = %v, want %v", bad, err, experiment.ErrInvalidFilePath)
 		}
+	}
+}
+
+// CopyNewFile and RemoveNewFile refuse a path that is not clean, and name the file in an error but not its folder on the
+// headnode.
+func TestCopyNewFileErrors(t *testing.T) { //nolint:paralleltest // replaces package state
+	useFilesDir(t, "exp", map[string]string{"shots": "a file, not a folder"})
+	mmtest.Use(t, nil)
+
+	for _, bad := range []string{"", "../x.kb", "/x.kb", "a//b.kb", "a/"} {
+		if _, err := experiment.CopyNewFile("exp", bad, strings.NewReader("x"), 0); !errors.Is(err, experiment.ErrInvalidFilePath) {
+			t.Errorf("CopyNewFile(%q) error = %v, want %v", bad, err, experiment.ErrInvalidFilePath)
+		}
+
+		if err := experiment.RemoveNewFile("exp", bad); !errors.Is(err, experiment.ErrInvalidFilePath) {
+			t.Errorf("RemoveNewFile(%q) error = %v, want %v", bad, err, experiment.ErrInvalidFilePath)
+		}
+	}
+
+	_, copyErr := experiment.CopyNewFile("exp", "shots/a.kb", strings.NewReader("x"), 0)
+
+	for call, err := range map[string]error{
+		"CopyNewFile": copyErr, "RemoveNewFile": experiment.RemoveNewFile("exp", "shots/a.kb"),
+	} {
+		if !errors.Is(err, syscall.ENOTDIR) || !strings.Contains(err.Error(), "shots/a.kb: ") ||
+			strings.Contains(err.Error(), common.PhenixBase) {
+			t.Errorf("%s(shots/a.kb) error = %v, want %v with only the path in the files", call, err, syscall.ENOTDIR)
+		}
+	}
+
+	local := filepath.Join(common.PhenixBase, "images", "exp", "files", "a.kb")
+	full := &fs.PathError{Op: "write", Path: local, Err: syscall.ENOSPC}
+
+	_, err := experiment.CopyNewFile("exp", "a.kb", iotest.ErrReader(full), 0)
+	if !errors.Is(err, syscall.ENOSPC) || strings.Contains(err.Error(), common.PhenixBase) {
+		t.Errorf("CopyNewFile(a.kb) on a full disk error = %v, want %v without %s", err, syscall.ENOSPC, common.PhenixBase)
+	}
+}
+
+// SetNewFileTime sets the modification time of a file on the headnode, and makes phenix list the files again. It refuses
+// a path that is not clean, and names the file in an error but not its folder on the headnode.
+func TestSetNewFileTime(t *testing.T) { //nolint:paralleltest // replaces package state
+	useFilesDir(t, "exp", map[string]string{"recordings/a.kb": "x", "b.kb": "x"})
+
+	received := mmtest.Use(t, nil)
+	list := func() int {
+		t.Helper()
+
+		if _, err := file.GetExperimentFiles("exp", ""); err != nil {
+			t.Fatalf("listing the files: %v", err)
+		}
+
+		return mmtest.Count(received(), "file list exp/files/ recursive")
+	}
+
+	file.InvalidateExperimentFiles("exp")
+	t.Cleanup(func() { file.InvalidateExperimentFiles("exp") })
+
+	listings := list()
+	want := time.Date(2026, time.September, 29, 15, 30, 12, 0, time.UTC)
+
+	if err := experiment.SetNewFileTime("exp", "recordings/a.kb", want); err != nil {
+		t.Fatalf("SetNewFileTime(recordings/a.kb) error = %v", err)
+	}
+
+	for p, isSet := range map[string]bool{"recordings/a.kb": true, "b.kb": false} {
+		info, err := os.Stat(filepath.Join(common.PhenixBase, "images", "exp", "files", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := info.ModTime(); got.Equal(want) != isSet {
+			t.Errorf("the modification time of %s = %v, want %v: %t", p, got.UTC(), want, isSet)
+		}
+	}
+
+	if got := list() - listings; got != 1 {
+		t.Errorf("listing the files after SetNewFileTime asked minimega %d times, want once", got)
+	}
+
+	for _, bad := range []string{"", "../b.kb", "/b.kb", "recordings//a.kb", "recordings/"} {
+		if err := experiment.SetNewFileTime("exp", bad, want); !errors.Is(err, experiment.ErrInvalidFilePath) {
+			t.Errorf("SetNewFileTime(%q) error = %v, want %v", bad, err, experiment.ErrInvalidFilePath)
+		}
+	}
+
+	err := experiment.SetNewFileTime("exp", "recordings/missing.kb", want)
+	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "recordings/missing.kb: ") ||
+		strings.Contains(err.Error(), common.PhenixBase) {
+		t.Errorf("SetNewFileTime(recordings/missing.kb) error = %v, want %v with only the path in the files", err, fs.ErrNotExist)
 	}
 }

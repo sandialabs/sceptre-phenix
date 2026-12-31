@@ -30,7 +30,8 @@
 
   /** Closes the menu, as when the top bar hides. */
   function close() {
-    if (open.value) dropdown.value?.toggle();
+    // not `open`: an item that was just picked closed the menu already
+    if (dropdown.value?.isActive) dropdown.value.toggle();
   }
 
   function onActiveChange(active) {

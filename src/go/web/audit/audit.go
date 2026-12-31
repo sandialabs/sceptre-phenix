@@ -136,6 +136,17 @@ const (
 	VNCAttach         Action = "vnc-attach"
 	PortForwardAttach Action = "port-forward-attach"
 
+	// VNC recordings and replays.
+
+	RecordingStart  Action = "recording-start"
+	RecordingPause  Action = "recording-pause"
+	RecordingResume Action = "recording-resume"
+	RecordingStop   Action = "recording-stop"
+	ReplayStart     Action = "replay-start"
+	ReplayPause     Action = "replay-pause"
+	ReplayResume    Action = "replay-resume"
+	ReplayStop      Action = "replay-stop"
+
 	// Disk images.
 
 	DiskSnapshot Action = "disk-snapshot"
@@ -278,6 +289,15 @@ var kinds = map[Action]kind{
 	ConsoleEnd:        {categoryProcess, typeEnd},
 	VNCAttach:         {categorySession, typeStart},
 	PortForwardAttach: {categoryNetwork, typeConnection},
+
+	RecordingStart:  {categoryHost, typeStart},
+	RecordingPause:  {categoryHost, typeChange},
+	RecordingResume: {categoryHost, typeChange},
+	RecordingStop:   {categoryHost, typeEnd},
+	ReplayStart:     {categoryHost, typeStart},
+	ReplayPause:     {categoryHost, typeChange},
+	ReplayResume:    {categoryHost, typeChange},
+	ReplayStop:      {categoryHost, typeEnd},
 
 	DiskSnapshot: {categoryFile, typeCreation},
 	DiskClone:    {categoryFile, typeCreation},

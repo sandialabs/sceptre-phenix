@@ -75,6 +75,20 @@ func TestInitIsIdempotent(t *testing.T) {
 		t.Fatalf("saving the old experiment-admin role: %v", err)
 	}
 
+	expUser, err := rbac.RoleFromConfig("experiment-user")
+	if err != nil {
+		t.Fatalf("rbac.RoleFromConfig(experiment-user) error = %v", err)
+	}
+
+	// as stored before VNC recordings had permissions
+	expUser.Spec.Policies = slices.DeleteFunc(expUser.Spec.Policies, func(p *v1.PolicySpec) bool {
+		return slices.Contains(p.Resources, "vms/recordings")
+	})
+
+	if err := expUser.Save(); err != nil {
+		t.Fatalf("saving the old experiment-user role: %v", err)
+	}
+
 	if cmp.Equal(defaults, storedSpecs(t)) {
 		t.Fatal("the old store holds the default roles, want older ones")
 	}
@@ -102,5 +116,23 @@ func TestInitWithoutGlobalAdmin(t *testing.T) {
 
 	if err := Init(); !errors.Is(err, rbac.ErrRoleNotFound) {
 		t.Errorf("Init() on an empty store error = %v, want %v", err, rbac.ErrRoleNotFound)
+	}
+}
+
+// Experiment User records and replays consoles as its default config has it, before any migration.
+//
+//nolint:paralleltest // replaces the store
+func TestBuiltinExperimentUserRecords(t *testing.T) {
+	role := builtinRole(t, "experiment-user")
+	if err := role.SetResourceNames("exp", "exp/*"); err != nil {
+		t.Fatalf("SetResourceNames(exp, exp/*) error = %v", err)
+	}
+
+	for _, resource := range []string{"vms/recordings", "vms/playback"} {
+		for _, verb := range []string{"create", "update", "delete"} {
+			if !role.Allowed(resource, verb, "exp/vm") {
+				t.Errorf("built-in Experiment User allows %s %s = false, want true", resource, verb)
+			}
+		}
 	}
 }

@@ -15,6 +15,7 @@ const SET_PIXEL_FORMAT = 0;
 const SET_ENCODINGS = 2;
 const UPDATE_REQUEST = 3;
 const KEY_EVENT = 4;
+const POINTER_EVENT = 5;
 const CUT_TEXT = 6;
 const FIXED_LENGTH = { 0: 20, 3: 10, 4: 8, 5: 6 };
 
@@ -66,6 +67,7 @@ const session = (experiment, vm) => ({
   banners: { top: banner(experiment, vm), bottom: banner(experiment, vm) },
   display: { vga: 'std', remoteResize: false },
   clipboard: { mode: 'pasteAsKeys' },
+  recording: [],
 });
 
 // the screen of each VM: one color, so a test can check what a canvas drew
@@ -116,13 +118,21 @@ function messageLength(buf) {
 }
 
 // The fake RFB servers of one test. Each connection keeps the types of the
-// messages it got, in order, and the keysyms of its key presses.
+// messages it got, in order, the keysyms of its key presses, and how many
+// pointer events had the left button down.
 // screen(vm, x, y) gives the RGB of each pixel of the screen of a VM.
 function rfbServers(screen) {
   const connections = [];
 
   function accept(ws, vm) {
-    const conn = { vm, types: [], keysyms: [], pushed: 0, sendUpdate: null };
+    const conn = {
+      vm,
+      types: [],
+      keysyms: [],
+      presses: 0,
+      pushed: 0,
+      sendUpdate: null,
+    };
     connections.push(conn);
     let buf = Buffer.alloc(0);
     let stage = 'version';
@@ -162,6 +172,7 @@ function rfbServers(screen) {
           const type = buf[0];
           if (type === KEY_EVENT && buf[1])
             conn.keysyms.push(buf.readUInt32BE(4));
+          if (type === POINTER_EVENT && buf[1] & 1) conn.presses++;
           const first = type === UPDATE_REQUEST && !conn.types.includes(type);
           conn.types.push(type);
           buf = buf.subarray(length);
@@ -185,12 +196,13 @@ function rfbServers(screen) {
 // Stands in for the server of a running experiment with the VMS: its page,
 // its VMs and their VNC sessions over REST, the VM list over the app
 // websocket, and an RFB server behind each VNC websocket. Returns the RFB
-// servers.
+// servers, with notify(message), which sends a message on the app websocket.
 async function standInExperiment(
   page,
   { experiment = EXP, screen = solidColor } = {},
 ) {
   const servers = rfbServers(screen);
+  let app = null;
 
   await page.route(
     (url) => url.pathname.startsWith(`/api/v1/experiments/${experiment}`),
@@ -222,6 +234,7 @@ async function standInExperiment(
   );
 
   await page.routeWebSocket(/\/api\/v1\/ws(\?.*)?$/, (ws) => {
+    app = ws;
     ws.onMessage((message) => {
       let msg;
       try {
@@ -249,7 +262,7 @@ async function standInExperiment(
   });
 
   await routeVncSockets(page, servers);
-  return servers;
+  return { ...servers, notify: (msg) => app?.send(JSON.stringify(msg)) };
 }
 
 // Sends each VNC websocket to the RFB servers. The other websockets of an

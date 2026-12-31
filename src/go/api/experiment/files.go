@@ -11,6 +11,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"phenix/util"
 	"phenix/util/common"
@@ -27,6 +28,10 @@ var (
 	// relative to the experiment's files directory, or that phenix cannot
 	// safely hand to minimega.
 	ErrInvalidFilePath = errors.New("invalid file path")
+
+	// ErrRecordingWriting is wrapped by the error for a file that minimega
+	// still writes a VNC recording to.
+	ErrRecordingWriting = errors.New("recording still running")
 
 	// ErrDownloadTooLarge is returned by ZipFiles when the files asked for exceed
 	// its limits in number or total size, or one grows past its checked size.
@@ -69,6 +74,23 @@ func (e *CaptureWritingError) Error() string {
 
 func (e *CaptureWritingError) Unwrap() error {
 	return mm.ErrCaptureExists
+}
+
+// RecordingWritingError is returned for a file that minimega still writes a VNC recording to, a paused one included.
+// It wraps ErrRecordingWriting.
+type RecordingWritingError struct {
+	// Path is the file, relative to the experiment's files directory.
+	Path string
+	// VM is the VM that the recording is of.
+	VM string
+}
+
+func (e *RecordingWritingError) Error() string {
+	return fmt.Sprintf("%v: minimega is still writing a VNC recording of VM %s to %s", ErrRecordingWriting, e.VM, e.Path)
+}
+
+func (e *RecordingWritingError) Unwrap() error {
+	return ErrRecordingWriting
 }
 
 // CaptureFile returns the path, relative to the experiment's files directory,
@@ -164,6 +186,91 @@ func vmCaptureWrites(c mm.Capture) bool {
 	return c.State == "" || c.State == "running"
 }
 
+// isRecordingPath reports whether a file is named as a VNC recording that
+// minimega writes: a fb or a kb file, in any folder.
+func isRecordingPath(clean string) bool {
+	return strings.HasSuffix(clean, ".fb") || strings.HasSuffix(clean, ".kb")
+}
+
+// recordingChecker returns a check that fails with a *RecordingWritingError for a fb or kb file that a VNC recording of
+// the experiment still writes. As captureChecker does, it asks minimega only about a running experiment. It lists the
+// recordings once, in ctx, for the first recording file checked; a failed list fails them.
+func recordingChecker(ctx context.Context, name string) func(clean string) error {
+	var (
+		listed  bool
+		vnc     mm.VNCRecordings
+		listErr error
+	)
+
+	return func(clean string) error {
+		if !isRecordingPath(clean) {
+			return nil
+		}
+
+		if !listed {
+			listed = true
+
+			if Running(name) {
+				vnc, listErr = mm.GetVNCRecordings(mm.NS(name), mm.Context(ctx))
+			}
+		}
+
+		if listErr != nil {
+			return fmt.Errorf("listing the VNC recordings of %s: %w", name, listErr)
+		}
+
+		for _, r := range vnc.Recordings {
+			if file, ok := CaptureFile(name, r.Filepath); ok && file == clean && r.Writing() {
+				return &RecordingWritingError{Path: clean, VM: r.VM}
+			}
+		}
+
+		return nil
+	}
+}
+
+// writingChecker returns a check that fails for a file that minimega still writes: a capture (see captureChecker) or a
+// VNC recording (see recordingChecker).
+func writingChecker(ctx context.Context, name string) func(clean string) error {
+	capturing, recording := captureChecker(ctx, name), recordingChecker(ctx, name)
+
+	return func(clean string) error {
+		if err := capturing(clean); err != nil {
+			return err
+		}
+
+		return recording(clean)
+	}
+}
+
+// CheckListedFile returns nil when minimega can read the experiment's file at filePath by its name: a clean path that is
+// safe in a minimega command, that the listing has, and that minimega does not still write.
+func CheckListedFile(ctx context.Context, name, filePath string) error {
+	clean, err := cleanFilePath(filePath)
+	if err != nil {
+		return err
+	}
+
+	if !file.CommandSafe(clean) {
+		return fmt.Errorf("%w: minimega cannot read %q because of its characters", ErrInvalidFilePath, clean)
+	}
+
+	if err := writingChecker(ctx, name)(clean); err != nil {
+		return err
+	}
+
+	files, _, err := FilesObserved(ctx, name, "")
+	if err != nil {
+		return fmt.Errorf("getting list of experiment files: %w", err)
+	}
+
+	if !slices.ContainsFunc(files, func(f file.File) bool { return f.Path == clean }) {
+		return fmt.Errorf("%s: %w", clean, ErrFileNotFound)
+	}
+
+	return nil
+}
+
 // localFilePath is where the headnode keeps the experiment's file.
 func localFilePath(name, clean string) string {
 	return fmt.Sprintf("%s/images/%s/files/%s", common.PhenixBase, name, clean)
@@ -243,13 +350,13 @@ func DefaultZipLimits() ZipLimits {
 // storedExtensions are files already compressed, stored in a zip as they are
 // rather than deflated again.
 var storedExtensions = []string{ //nolint:gochecknoglobals // constant list
-	".7z", ".bz2", ".gz", ".hdd", ".jpg", ".png", ".qc2", ".qcow", ".qcow2", ".tgz", ".xz", ".zip", ".zst",
+	".7z", ".bz2", ".fb", ".gz", ".hdd", ".jpg", ".png", ".qc2", ".qcow", ".qcow2", ".tgz", ".xz", ".zip", ".zst",
 }
 
 // ZipFiles writes a zip archive of the experiment's files at paths (relative to its files directory) to the writer start
 // returns, one file at a time. It checks and totals every path first, so ErrInvalidFilePath, ErrFileNotFound,
-// mm.ErrCaptureExists or ErrDownloadTooLarge means nothing was written. It returns the paths archived, even on a later
-// failure. It is PlanZip followed by ZipPlan.Write.
+// mm.ErrCaptureExists, ErrRecordingWriting or ErrDownloadTooLarge means nothing was written. It returns the paths
+// archived, even on a later failure. It is PlanZip followed by ZipPlan.Write.
 func ZipFiles(
 	ctx context.Context, name string, paths []string, limits ZipLimits, start func() io.Writer,
 ) ([]string, error) {
@@ -293,7 +400,8 @@ const missingEntry = "MISSING.txt"
 // PlanZip checks every path as File does and totals the files' sizes, the
 // files only a mesh node has sized from the cluster's listing, without
 // copying anything. It fails with ErrInvalidFilePath, ErrFileNotFound,
-// mm.ErrCaptureExists or ErrDownloadTooLarge. ctx bounds its minimega calls.
+// mm.ErrCaptureExists, ErrRecordingWriting or ErrDownloadTooLarge. ctx bounds
+// its minimega calls.
 func PlanZip(ctx context.Context, name string, paths []string, limits ZipLimits) (ZipPlan, error) {
 	paths = util.Unique(paths)
 
@@ -308,10 +416,10 @@ func PlanZip(ctx context.Context, name string, paths []string, limits ZipLimits)
 	}
 
 	var (
-		capturing = captureChecker(ctx, name)
-		listing   file.Files
-		listed    bool
-		plan      = ZipPlan{Name: name, Paths: paths, Sizes: make(map[string]int64, len(paths)), Total: 0}
+		writing = writingChecker(ctx, name)
+		listing file.Files
+		listed  bool
+		plan    = ZipPlan{Name: name, Paths: paths, Sizes: make(map[string]int64, len(paths)), Total: 0}
 	)
 
 	// A file only a mesh node has is sized from the listing, without copying
@@ -343,7 +451,7 @@ func PlanZip(ctx context.Context, name string, paths []string, limits ZipLimits)
 			return ZipPlan{}, err
 		}
 
-		err = capturing(clean)
+		err = writing(clean)
 		if err != nil {
 			return ZipPlan{}, err
 		}
@@ -551,8 +659,8 @@ func DeleteFilesDryRun() DeleteFilesOption {
 
 // DeleteFiles deletes the experiment's files at paths (relative to its files directory) from the headnode and every mesh
 // node that has them. It refuses, with the reason, a path File would, one not listed, one minimega could misparse, and a
-// capture file a running capture is writing; after a failure deleting the rest, any of them may remain. ctx bounds its
-// minimega calls.
+// file that a running capture or a VNC recording is writing; after a failure deleting the rest, any of them may remain.
+// ctx bounds its minimega calls.
 func DeleteFiles(
 	ctx context.Context, name string, paths []string, opts ...DeleteFilesOption,
 ) ([]string, map[string]error, error) {
@@ -578,9 +686,9 @@ func DeleteFiles(
 	}
 
 	var (
-		capturing = captureChecker(ctx, name)
-		accepted  []string
-		names     []string
+		writing  = writingChecker(ctx, name)
+		accepted []string
+		names    []string
 	)
 
 	for _, p := range util.Unique(paths) {
@@ -603,7 +711,7 @@ func DeleteFiles(
 			continue
 		}
 
-		err = capturing(clean)
+		err = writing(clean)
 		if err != nil {
 			refused[p] = err
 
@@ -641,7 +749,7 @@ func DeleteFile(ctx context.Context, name, filePath string) error {
 	return refused[filePath]
 }
 
-// newFileDirMode is the mode of the folders that WriteNewFile makes.
+// newFileDirMode is the mode of the folders that WriteNewFile and CopyNewFile make.
 const newFileDirMode = 0o750
 
 // WriteNewFile writes data to a new file at filePath (a clean path relative to the experiment's files directory) on
@@ -665,4 +773,92 @@ func WriteNewFile(name, filePath string, data []byte) (string, error) {
 	file.InvalidateExperimentFiles(name)
 
 	return saved, nil
+}
+
+// CopyNewFile streams src to a new file at filePath (a clean path relative to the experiment's files directory) on the
+// headnode, makes the folders it needs, and returns the size. It fails with file.ErrExists when any node has a file of
+// that path, and with file.ErrTooLarge past limit bytes (0 sets no limit).
+func CopyNewFile(name, filePath string, src io.Reader, limit int64) (int64, error) {
+	defer file.InvalidateExperimentFiles(name)
+
+	clean, err := cleanFilePath(filePath)
+	if err != nil {
+		return 0, err
+	}
+
+	exists, err := file.AnyFileExists([]string{name + "/files/" + clean})
+	if err != nil {
+		return 0, fmt.Errorf("checking for %s: %w", clean, err)
+	}
+
+	if exists {
+		return 0, fmt.Errorf("%w: %s", file.ErrExists, clean)
+	}
+
+	local := localFilePath(name, clean)
+
+	if err := os.MkdirAll(path.Dir(local), newFileDirMode); err != nil {
+		return 0, fmt.Errorf("making the folder of %s: %w", clean, withoutLocalPath(err, local))
+	}
+
+	size, err := file.CopyNew(local, src, limit)
+
+	switch {
+	case errors.Is(err, fs.ErrExist):
+		return 0, fmt.Errorf("%w: %s", file.ErrExists, clean)
+	case errors.Is(err, file.ErrTooLarge):
+		return 0, fmt.Errorf("%w: %s", file.ErrTooLarge, clean)
+	case err != nil:
+		return 0, fmt.Errorf("writing %s: %w", clean, withoutLocalPath(err, local))
+	}
+
+	return size, nil
+}
+
+// SetNewFileTime sets the modification time of the headnode's file at filePath, which CopyNewFile made, to modified.
+func SetNewFileTime(name, filePath string, modified time.Time) error {
+	defer file.InvalidateExperimentFiles(name)
+
+	clean, err := cleanFilePath(filePath)
+	if err != nil {
+		return err
+	}
+
+	local := localFilePath(name, clean)
+
+	// the zero time keeps the access time
+	if err := os.Chtimes(local, time.Time{}, modified); err != nil {
+		return fmt.Errorf("setting the modification time of %s: %w", clean, withoutLocalPath(err, local))
+	}
+
+	return nil
+}
+
+// RemoveNewFile removes the headnode's file at filePath, which CopyNewFile made.
+func RemoveNewFile(name, filePath string) error {
+	defer file.InvalidateExperimentFiles(name)
+
+	clean, err := cleanFilePath(filePath)
+	if err != nil {
+		return err
+	}
+
+	local := localFilePath(name, clean)
+
+	if err := os.Remove(local); err != nil {
+		return fmt.Errorf("removing %s: %w", clean, withoutLocalPath(err, local))
+	}
+
+	return nil
+}
+
+// withoutLocalPath is err, from a change of the headnode's file at local, without the path of that file or of one of its
+// folders, which a client must not see.
+func withoutLocalPath(err error, local string) error {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) && strings.HasPrefix(path.Clean(local), path.Clean(pathErr.Path)) {
+		return pathErr.Err
+	}
+
+	return err
 }

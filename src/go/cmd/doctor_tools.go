@@ -22,8 +22,12 @@ const (
 	diskRowPrefix = "disk "
 )
 
-// minimegaCapturesName is the check of the minimega capture support.
-const minimegaCapturesName = "minimega-captures"
+// The checks of what the minimega version supports.
+const (
+	minimegaCapturesName       = "minimega-captures"
+	minimegaRecordingsName     = "minimega-recordings"
+	minimegaRecordingPauseName = "minimega-recording-pause"
+)
 
 //nolint:gochecknoglobals // constant lists
 var (
@@ -327,19 +331,60 @@ func featuresHint(c doctorCheck) string {
 // never asks minimega itself.
 func minimegaCapturesCheck(found *doctorFound) doctorCheck {
 	if found == nil || !found.minimegaUp {
-		return doctorCheck{Name: "", Status: doctorSkip, Detail: "not checked, because minimega gave no version"}
+		return minimegaNoVersionCheck()
 	}
 
 	s := mm.CaptureSupportOf(found.minimegaVersion)
 
-	switch {
-	case s.Available:
-		return passCheck("minimega " + s.Version + " supports experiment captures")
-	case s.Version == "":
-		return warnCheck("off: " + s.Reason)
+	return minimegaSupportCheck("experiment captures", s.Version, s.Reason)
+}
+
+// minimegaRecordingsCheck reports whether phenix can record and replay VNC consoles, as minimegaCapturesCheck does for
+// experiment captures.
+func minimegaRecordingsCheck(found *doctorFound) doctorCheck {
+	if found == nil || !found.minimegaUp {
+		return minimegaNoVersionCheck()
 	}
 
-	return passCheck("off: " + s.Reason)
+	s := mm.RecordingSupportOf(found.minimegaVersion)
+
+	return minimegaSupportCheck("VNC recording and replay", s.Version, s.Reason)
+}
+
+// minimegaRecordingPauseCheck reports whether phenix can pause a VNC recording and limit the size of a screen recording,
+// as minimegaCapturesCheck does for experiment captures.
+func minimegaRecordingPauseCheck(found *doctorFound) doctorCheck {
+	if found == nil || !found.minimegaUp {
+		return minimegaNoVersionCheck()
+	}
+
+	s := mm.RecordingSupportOf(found.minimegaVersion)
+	check := minimegaSupportCheck("pausing a VNC recording and limiting the size of a screen recording", s.Version, s.PauseReason)
+
+	if s.Available && !s.Pause {
+		check.Detail += ". Until you upgrade minimega, phenix cannot pause a VNC recording, and " + keyRecordingMaxSize +
+			" does not limit a screen recording"
+	}
+
+	return check
+}
+
+// minimegaNoVersionCheck is the row of what minimega supports when minimega gave no version.
+func minimegaNoVersionCheck() doctorCheck {
+	return doctorCheck{Name: "", Status: doctorSkip, Detail: "not checked, because minimega gave no version"}
+}
+
+// minimegaSupportCheck is the row of whether minimega supports what: version is minimega's, "" for one that phenix
+// cannot read, and reason tells why minimega does not support it, "" when it does.
+func minimegaSupportCheck(what, version, reason string) doctorCheck {
+	switch {
+	case reason == "":
+		return passCheck("minimega " + version + " supports " + what)
+	case version == "":
+		return warnCheck("off: " + reason)
+	}
+
+	return passCheck("off: " + reason)
 }
 
 // minimegaLogCheck checks ui.logs.minimega-path, the minimega log phenix ui

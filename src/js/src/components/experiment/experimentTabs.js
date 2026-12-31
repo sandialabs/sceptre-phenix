@@ -6,6 +6,7 @@ export const TAB = Object.freeze({
   VNC: 'vnc',
   NETFLOW: 'netflow',
   CAPTURES: 'captures',
+  RECORDINGS: 'recordings',
 });
 
 // The tab a URL's query names, when the page offers it, or the VMs tab.
@@ -49,6 +50,13 @@ export const vmDetailsRoute = (experiment, vm) => ({
   name: 'experiment',
   params: { id: experiment },
   query: { vm },
+});
+
+// The experiment page with its Recordings tab open.
+export const recordingsRoute = (experiment) => ({
+  name: 'experiment',
+  params: { id: experiment },
+  query: { tab: TAB.RECORDINGS },
 });
 
 // A URL's query less the VM whose details it opens.

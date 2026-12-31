@@ -1,11 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -38,8 +40,8 @@ const (
 	vmActionCanceled = "canceled"
 )
 
-// vmAction is one of the power actions on a VM, as its single-VM handler and
-// the bulk action job both take it.
+// vmAction is one of the actions on a VM, as its single-VM handler and, for
+// those in vmActions, the bulk action job take it.
 type vmAction struct {
 	// whether the role may take the action on the VM <exp>/<vm>
 	allowed func(role rbac.Role, fullName string) bool
@@ -61,6 +63,13 @@ type vmAction struct {
 	// does the action, giving up minimega commands not yet sent once ctx is
 	// done (see mm.Context)
 	do func(ctx context.Context, exp, name string) error
+	// reads the parameters of a bulk request, for an action that takes some
+	params func(req vmActionsRequest) (vmActionParams, error)
+	// does an action that takes parameters, in place of do, and returns the
+	// JSON that it answers with, nil for none
+	doWith func(req vmRequest) ([]byte, error)
+	// the single-VM route answers 201, not 200, with the JSON
+	created bool
 
 	// the action ends with the VM (else with no body): its screenshot is
 	// taken at this size ("" for none), and it is reported stopped when
@@ -75,12 +84,57 @@ type vmAction struct {
 	title string
 }
 
+// run does the action for req, and returns the JSON of an action that takes parameters.
+func (a *vmAction) run(req vmRequest) ([]byte, error) {
+	if a.doWith != nil {
+		return a.doWith(req)
+	}
+
+	return nil, a.do(req.ctx, req.exp, req.name)
+}
+
+// vmActionParams are the parameters of the VM actions that take some: the types of recordings to act on, and the file
+// that a replay plays.
+type vmActionParams struct {
+	types []string
+	path  string
+	// the most MiB of a screen recording, 0 for no limit
+	maxSizeMiB int64
+}
+
+// auditFields name the VM name of the experiment exp and the parameters in an audit event. A bulk request has an event
+// for each VM, so the path is cut.
+func (p vmActionParams) auditFields(exp, name string) audit.Fields {
+	f := audit.Fields{Experiment: exp, VM: name, File: audit.Bounded(p.path)}
+	if len(p.types) > 0 {
+		f.Extra = []any{"phenix.recording.types", p.types}
+	}
+
+	return f
+}
+
+// job are the parameters of a bulk action job: action, and types (comma-separated) or path when set.
+func (p vmActionParams) job(action string) map[string]string {
+	params := map[string]string{"action": action}
+
+	if len(p.types) > 0 {
+		params["types"] = strings.Join(p.types, ",")
+	}
+
+	if p.path != "" {
+		params["path"] = p.path
+	}
+
+	return params
+}
+
 // vmBroadcast sends a VM action's broadcasts; tests record them.
 //
 //nolint:gochecknoglobals // replaced by tests
 var vmBroadcast = broker.Broadcast
 
-// vmActions are the VM power actions, by the name the bulk action takes.
+// vmActions are the VM power, recording and replay actions, by the name the
+// bulk action takes.
 //
 //nolint:gochecknoglobals // the action table; tests replace its functions
 var vmActions = map[string]*vmAction{
@@ -173,6 +227,111 @@ var vmActions = map[string]*vmAction{
 		done:     "vm deleted",
 		title:    "Kill",
 	},
+	"record": {
+		allowed:  func(role rbac.Role, n string) bool { return role.Allowed("vms/recordings", "create", n) },
+		resource: "vms/recordings",
+		verb:     "create",
+		audit:    audit.RecordingStart,
+		denied:   "recording vm not allowed",
+		params:   bulkRecordingParams,
+		doWith:   startRecording,
+		created:  true,
+		done:     "vm recording started",
+		title:    "Record",
+	},
+	"pauseRecording": {
+		allowed:  func(role rbac.Role, n string) bool { return role.Allowed("vms/recordings", "update", n) },
+		resource: "vms/recordings",
+		verb:     "update",
+		audit:    audit.RecordingPause,
+		denied:   "pausing vm recording not allowed",
+		params:   bulkRecordingParams,
+		doWith:   changeRecording("pause", vm.PauseRecording),
+		done:     "vm recording paused",
+		title:    "Pause the recordings of",
+	},
+	"resumeRecording": {
+		allowed:  func(role rbac.Role, n string) bool { return role.Allowed("vms/recordings", "update", n) },
+		resource: "vms/recordings",
+		verb:     "update",
+		audit:    audit.RecordingResume,
+		denied:   "resuming vm recording not allowed",
+		params:   bulkRecordingParams,
+		doWith:   changeRecording("resume", vm.ResumeRecording),
+		done:     "vm recording resumed",
+		title:    "Resume the recordings of",
+	},
+	"stopRecording": {
+		allowed:  func(role rbac.Role, n string) bool { return role.Allowed("vms/recordings", "delete", n) },
+		resource: "vms/recordings",
+		verb:     "delete",
+		audit:    audit.RecordingStop,
+		denied:   "stopping vm recording not allowed",
+		params:   bulkRecordingParams,
+		doWith:   changeRecording("stop", vm.StopRecording),
+		done:     "vm recording stopped",
+		title:    "Stop the recordings of",
+	},
+	"replay": {
+		allowed: func(role rbac.Role, n string) bool {
+			exp, _, _ := strings.Cut(n, "/")
+
+			return role.Allowed("vms/playback", "create", n) && role.Allowed("experiments/files", "get", exp)
+		},
+		resource: "vms/playback",
+		verb:     "create",
+		audit:    audit.ReplayStart,
+		denied:   "replaying on vm not allowed",
+		params:   func(req vmActionsRequest) (vmActionParams, error) { return replayParams(req.Path) },
+		doWith: changePlayback("start", func(req vmRequest) (bool, error) {
+			return true, vm.StartPlayback(req.ctx, req.exp, req.name, req.params.path)
+		}),
+		done:  "vm replay started",
+		title: "Replay on",
+	},
+}
+
+// vmReplayActions are the changes of a replay that runs. Only the single-VM
+// routes take them.
+//
+//nolint:gochecknoglobals // the action table
+var vmReplayActions = map[string]*vmAction{
+	"pause": {
+		allowed:  func(role rbac.Role, n string) bool { return role.Allowed("vms/playback", "update", n) },
+		resource: "vms/playback",
+		verb:     "update",
+		audit:    audit.ReplayPause,
+		denied:   "pausing vm replay not allowed",
+		doWith: changePlayback("pause", func(req vmRequest) (bool, error) {
+			return vm.PausePlayback(req.ctx, req.exp, req.name)
+		}),
+		done:  "vm replay paused",
+		title: "Pause the replay on",
+	},
+	"resume": {
+		allowed:  func(role rbac.Role, n string) bool { return role.Allowed("vms/playback", "update", n) },
+		resource: "vms/playback",
+		verb:     "update",
+		audit:    audit.ReplayResume,
+		denied:   "resuming vm replay not allowed",
+		doWith: changePlayback("resume", func(req vmRequest) (bool, error) {
+			return vm.ResumePlayback(req.ctx, req.exp, req.name)
+		}),
+		done:  "vm replay resumed",
+		title: "Resume the replay on",
+	},
+	"stop": {
+		allowed:  func(role rbac.Role, n string) bool { return role.Allowed("vms/playback", "delete", n) },
+		resource: "vms/playback",
+		verb:     "delete",
+		audit:    audit.ReplayStop,
+		denied:   "stopping vm replay not allowed",
+		doWith: changePlayback("stop", func(req vmRequest) (bool, error) {
+			return true, vm.StopPlayback(req.ctx, req.exp, req.name)
+		}),
+		done:  "vm replay stopped",
+		title: "Stop the replay on",
+	},
 }
 
 // startVM starts the VM in minimega, as vm.Resume does. A VM that minimega did
@@ -213,6 +372,8 @@ type vmRequest struct {
 	exp   string
 	name  string
 	jobID string
+	// what an action that takes parameters acts on
+	params vmActionParams
 }
 
 // logArgs are the fields of the request's log lines.
@@ -234,7 +395,7 @@ func (req vmRequest) logArgs() []any {
 func runVMAction(req vmRequest, a *vmAction) ([]byte, error) {
 	var (
 		fullName = req.exp + "/" + req.name
-		acted    = audit.Fields{Experiment: req.exp, VM: req.name}
+		acted    = req.params.auditFields(req.exp, req.name)
 	)
 
 	if !a.allowed(req.role, fullName) {
@@ -300,7 +461,8 @@ func runVMAction(req vmRequest, a *vmAction) ([]byte, error) {
 
 	broadcast(a.before, nil)
 
-	if err := a.do(req.ctx, req.exp, req.name); err != nil {
+	body, err := a.run(req)
+	if err != nil {
 		if !endedWith(req.ctx, err) {
 			failed(err)
 
@@ -330,8 +492,6 @@ func runVMAction(req vmRequest, a *vmAction) ([]byte, error) {
 	} else {
 		plog.Info(plog.TypeAction, a.done, req.logArgs()...)
 	}
-
-	var body []byte
 
 	if a.withVM {
 		exp, err := experiment.Get(req.exp)
@@ -381,23 +541,46 @@ func vmScreenshot(change context.Context, exp, name, size string) string {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(screenshot)
 }
 
-// serveVMAction takes the named action on the request's VM and answers with the VM, or 204 when the action
-// ends without one, as the single-VM handlers always have, or returns the error of a failed action.
+// allowVMAction audits and returns the 403 of a role that may not take the action on the request's VM. A handler that
+// must read a body before serveAction calls it first.
+func allowVMAction(r *http.Request, a *vmAction) error {
+	var (
+		vars      = mux.Vars(r)
+		exp, name = vars["exp"], vars["name"]
+	)
+
+	if a.allowed(middleware.RoleFromContext(r.Context()), exp+"/"+name) {
+		return nil
+	}
+
+	audit.Denied(r, a.audit, a.denied, audit.Fields{Experiment: exp, VM: name})
+
+	return weberror.New(http.StatusForbidden, "forbidden")
+}
+
+// serveVMAction is serveAction for the named power action, which takes no parameters.
 func serveVMAction(w http.ResponseWriter, r *http.Request, action string) error {
+	return serveAction(w, r, vmActions[action], vmActionParams{types: nil, path: "", maxSizeMiB: 0})
+}
+
+// serveAction takes the action with params on the request's VM and answers with the VM or the JSON of the action, or
+// 204 when the action ends without one, or returns the error of a failed action.
+func serveAction(w http.ResponseWriter, r *http.Request, a *vmAction, params vmActionParams) error {
 	ctx, cancel := changeContext(r, vmChangeTimeout)
 	defer cancel()
 
 	vars := mux.Vars(r)
 
 	body, err := runVMAction(vmRequest{
-		ctx:   ctx,
-		r:     r,
-		role:  middleware.RoleFromContext(ctx),
-		user:  middleware.UserFromContext(ctx),
-		exp:   vars["exp"],
-		name:  vars["name"],
-		jobID: "",
-	}, vmActions[action])
+		ctx:    ctx,
+		r:      r,
+		role:   middleware.RoleFromContext(ctx),
+		user:   middleware.UserFromContext(ctx),
+		exp:    vars["exp"],
+		name:   vars["name"],
+		jobID:  "",
+		params: params,
+	}, a)
 
 	var (
 		actionErr *vmActionError
@@ -418,21 +601,29 @@ func serveVMAction(w http.ResponseWriter, r *http.Request, action string) error 
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		w.Header().Set("Content-Type", mimeJSON)
+
+		if a.created {
+			w.WriteHeader(http.StatusCreated)
+		}
+
 		_, _ = w.Write(body)
 	}
 
 	return nil
 }
 
-// vmActionsRequest is the body of a bulk VM action.
+// vmActionsRequest is the body of a bulk VM action. The recording actions take
+// Types, and a replay takes Path.
 type vmActionsRequest struct {
 	Action string   `json:"action"`
 	VMs    []string `json:"vms"`
+	Types  []string `json:"types,omitempty"`
+	Path   string   `json:"path,omitempty"`
 }
 
 // RunVMActions - POST /experiments/{exp}/vms/actions.
 //
-// Takes one power action on several VMs in a background job, a few at a time, each as its single-VM route would,
+// Takes one action on several VMs in a background job, a few at a time, each as its single-VM route would,
 // skipping the VMs the role may not act on; with none left it answers 403 and starts no job.
 func RunVMActions(w http.ResponseWriter, r *http.Request) error {
 	var (
@@ -441,15 +632,34 @@ func RunVMActions(w http.ResponseWriter, r *http.Request) error {
 		user = middleware.UserFromContext(ctx)
 		exp  = mux.Vars(r)["exp"]
 		req  vmActionsRequest
+		body bytes.Buffer // what the decoder read
 	)
 
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxFilesRequestBytes)).Decode(&req); err != nil {
+	source := io.TeeReader(http.MaxBytesReader(w, r.Body, maxFilesRequestBytes), &body)
+	if err := json.NewDecoder(source).Decode(&req); err != nil {
 		return weberror.New(http.StatusBadRequest, "invalid request body: "+err.Error())
 	}
 
 	action, ok := vmActions[req.Action]
 	if !ok {
 		return weberror.New(http.StatusBadRequest, fmt.Sprintf("unknown action %q", req.Action))
+	}
+
+	var params vmActionParams
+
+	if action.params != nil {
+		// as decodeRecordingBody does; a power action ignores an unknown field
+		strict := json.NewDecoder(&body)
+		strict.DisallowUnknownFields()
+
+		err := strict.Decode(new(vmActionsRequest))
+		if err != nil {
+			return weberror.New(http.StatusBadRequest, "invalid request body: "+err.Error())
+		}
+
+		if params, err = action.params(req); err != nil {
+			return weberror.New(http.StatusBadRequest, err.Error())
+		}
 	}
 
 	names := uniqueNames(req.VMs)
@@ -468,7 +678,7 @@ func RunVMActions(w http.ResponseWriter, r *http.Request) error {
 		if action.allowed(role, exp+"/"+name) {
 			permitted = true
 		} else {
-			audit.Denied(r, action.audit, action.denied, audit.Fields{Experiment: exp, VM: name})
+			audit.Denied(r, action.audit, action.denied, params.auditFields(exp, name))
 		}
 	}
 
@@ -481,7 +691,7 @@ func RunVMActions(w http.ResponseWriter, r *http.Request) error {
 		Owner:      "",
 		Experiment: exp,
 		Title:      action.title + " " + countOf(len(names), "VM"),
-		Params:     map[string]string{"action": req.Action},
+		Params:     params.job(req.Action),
 		Items:      names,
 		BytesTotal: 0,
 		Cancelable: true,
@@ -492,7 +702,7 @@ func RunVMActions(w http.ResponseWriter, r *http.Request) error {
 			}
 
 			runVMActions(ctx, run, vmRequest{
-				ctx: ctx, r: nil, role: role, user: user, exp: exp, name: "", jobID: run.ID(),
+				ctx: ctx, r: nil, role: role, user: user, exp: exp, name: "", jobID: run.ID(), params: params,
 			}, action, todo)
 
 			return nil
@@ -582,8 +792,14 @@ func auditVMActionJob(j job.Job) {
 		return
 	}
 
+	params := vmActionParams{types: nil, path: j.Params["path"], maxSizeMiB: 0}
+	if types := j.Params["types"]; types != "" {
+		params.types = strings.Split(types, ",")
+	}
+
 	for _, item := range j.Items {
-		acted := audit.Fields{Experiment: j.Experiment, VM: item.Name, Extra: []any{"phenix.job.id", j.ID}}
+		acted := params.auditFields(j.Experiment, item.Name)
+		acted.Extra = append(acted.Extra, "phenix.job.id", j.ID)
 
 		switch item.Status {
 		case job.ItemSucceeded:

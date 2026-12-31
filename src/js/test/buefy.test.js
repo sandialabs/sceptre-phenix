@@ -269,6 +269,22 @@ test('returns focus to its opener when a modal closes on Escape', async () => {
   expect(document.activeElement).toBe(wrapper.find('.opener').element);
 });
 
+// Buefy unmounts such a modal as it closes
+test('returns focus to its opener when a modal that code opened closes', async () => {
+  const wrapper = await mountComponent(
+    { template: '<button class="opener">open</button>' },
+    { attachTo: document.body },
+  );
+  const opener = wrapper.find('.opener').element;
+  opener.focus();
+  const modal = wrapper.vm.$buefy.modal.open('<p>x</p>');
+  await flushPromises();
+  expect(document.activeElement).not.toBe(opener);
+  modal.close();
+  await flushPromises();
+  expect(document.activeElement).toBe(opener);
+});
+
 test('does not sort a table on other keys', async () => {
   const table = await mountComponent({
     template: `<b-table :data="[{ n: 2 }, { n: 1 }, { n: 3 }]">

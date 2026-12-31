@@ -26,7 +26,8 @@ const (
 	signalExitBase = 128
 	// the longest ui.shutdown-grace-period a [time.Duration] holds.
 	maxShutdownGraceSeconds = int64(math.MaxInt64 / time.Second)
-	// ui.netflow.max-size and ui.captures.max-size are in MiB, 1 << mibShift bytes, and their bytes fit an int64.
+	// ui.netflow.max-size, ui.captures.max-size and ui.recordings.max-size are in MiB, 1 << mibShift bytes, and their
+	// bytes fit an int64.
 	mibShift      = 20
 	maxSizeMaxMiB = int64(math.MaxInt64 >> mibShift)
 )
@@ -41,6 +42,7 @@ var uiSettings = []string{
 	"listen-endpoint", "base-path", "jwt-signing-key", "jwt-lifetime", "file-server-endpoint",
 	"proxy-auth-header", "users", "tls-key", "tls-cert", "logs.minimega-path", "logs.level",
 	"features", "minimega-console", "shutdown-grace-period", "netflow.max-size", "unix-socket-gid", "captures.max-size",
+	"recordings.max-size",
 }
 
 const (
@@ -86,6 +88,11 @@ func newUICmd() *cobra.Command {
 				return err
 			}
 
+			recordingMax, err := recordingMaxSize(viper.GetViper())
+			if err != nil {
+				return err
+			}
+
 			watchRestartSettings()
 
 			gidKey, deprecated := unixSocketGIDKey(viper.GetViper())
@@ -114,6 +121,7 @@ func newUICmd() *cobra.Command {
 				web.ServeWithNetflowMaxSize(netflowMax),
 				web.ServeWithRuntimeSettings(runtimeSettings(cmd.Root(), viper.GetViper())),
 				web.ServeWithCaptureMaxSize(captureMax),
+				web.ServeWithRecordingMaxSize(recordingMax),
 			}
 
 			if level := viper.GetString("ui.logs.level"); level != "" {
@@ -192,6 +200,11 @@ func newUICmd() *cobra.Command {
 		web.DefaultCaptureMaxSize,
 		"maximum size in megabytes of each packet capture file that minimega writes (0 sets no limit)",
 	)
+	uiCmd.Flags().Int64(
+		"recordings.max-size",
+		web.DefaultRecordingMaxSize,
+		"maximum size in megabytes of each VNC screen recording and uploaded recording (0 sets no limit)",
+	)
 
 	for _, name := range uiSettings {
 		_ = viper.BindPFlag("ui."+name, uiCmd.Flags().Lookup(name))
@@ -249,6 +262,12 @@ func netflowMaxSize(v *viper.Viper) (int64, error) {
 // that is not negative, in MiB.
 func captureMaxSize(v *viper.Viper) (int64, error) {
 	return mibSetting(v, keyCaptureMaxSize, "10240")
+}
+
+// recordingMaxSize returns ui.recordings.max-size from v, a whole number of MiB
+// that is not negative, in MiB.
+func recordingMaxSize(v *viper.Viper) (int64, error) {
+	return mibSetting(v, keyRecordingMaxSize, "10240")
 }
 
 // mibSetting returns the setting key from v, a whole number of MiB, such as

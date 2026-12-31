@@ -56,6 +56,12 @@ type options struct {
 	captureID      string
 	mirrorHosts    []string
 
+	// VNC recordings and playbacks
+	recordingKind    string
+	recordingFile    string
+	recordingHost    string
+	recordingMaxSize int64 // MiB
+
 	screenshotSize string
 
 	// tunnels
@@ -87,6 +93,12 @@ func Context(ctx context.Context) Option {
 	return func(o *options) {
 		o.ctx = ctx
 	}
+}
+
+// ContextOf returns the context that opts give a call (see Context). Only tests use it, to check the context that phenix
+// gives an MM.
+func ContextOf(opts ...Option) context.Context {
+	return NewOptions(opts...).ctx
 }
 
 func NS(n string) Option {
@@ -237,6 +249,36 @@ func CaptureID(id string) Option {
 func MirrorHosts(h []string) Option {
 	return func(o *options) {
 		o.mirrorHosts = h
+	}
+}
+
+// RecordingKind sets the kind of a VNC recording: RecordingScreen or RecordingKeyboard.
+func RecordingKind(k string) Option {
+	return func(o *options) {
+		o.recordingKind = k
+	}
+}
+
+// RecordingFile sets the file of a VNC recording or playback, relative to minimega's files directory.
+func RecordingFile(f string) Option {
+	return func(o *options) {
+		o.recordingFile = f
+	}
+}
+
+// RecordingHost names the host of the VM, on which StartVNCRecording first makes the folder of the file. Without it,
+// the folder must exist.
+func RecordingHost(h string) Option {
+	return func(o *options) {
+		o.recordingHost = h
+	}
+}
+
+// RecordingMaxSize sets the most MiB a screen recording gets, with a minimega that can limit it (see
+// MinRecordingPauseVersion); 0 sets no limit.
+func RecordingMaxSize(mib int64) Option {
+	return func(o *options) {
+		o.recordingMaxSize = mib
 	}
 }
 

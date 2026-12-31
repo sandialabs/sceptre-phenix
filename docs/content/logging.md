@@ -279,7 +279,7 @@ token (see [Refused Tokens](#refused-tokens)).
 | `netflow-start`, `netflow-stop` | `network` | `start`, `end` | `POST /experiments/{exp}/netflow`, `DELETE /experiments/{exp}/netflow` |
 | `netflow-download` | `file` | `access` | `GET /experiments/{exp}/netflow/captures/{id}` (once per download, not per resumed range or `HEAD`), naming the capture and format in `phenix.netflow.capture` and `phenix.netflow.format`, and for CSV and JSONL the flows written and lines skipped in `phenix.netflow.flows` and `phenix.netflow.skipped` |
 | `file-download` | `file` | `access` | `GET /experiments/{name}/files/{filename}` (downloads and the Files tab's viewer), `POST .../files/download` (one event per file sent, including those sent before the download failed), `GET .../vms/{name}/files/download`, `GET /jobs/{id}/artifact` of an archive job (one event per file archived); refusals of `GET .../files/{filename}/checksum` and `POST .../files/archive`, and archive jobs that fail or are canceled |
-| `file-upload` | `file` | `creation` | the file server's upload page (one event per file) |
+| `file-upload` | `file` | `creation` | the file server's upload page and `POST /experiments/{exp}/recordings` (one event per file) |
 | `file-delete` | `file` | `deletion` | `DELETE /experiments/{name}/files/{filename}`, `POST .../files/delete` (one event per file) |
 | `console-create` | `process` | `start` | `POST /console` |
 | `console-attach` | `process` | `access` | `GET /console/{pid}/ws`; refusals of `GET /console/{pid}` and `POST /console/{pid}/size`, and of another user's console on any console route |
@@ -294,6 +294,8 @@ token (see [Refused Tokens](#refused-tokens)).
 | `disk-download` | `file` | `access` | `GET /disks/download`; refusals of `GET /disks/checksum` |
 | `vm-snapshot`, `vm-commit`, `vm-memory-snapshot` | `file` | `creation` | `POST .../vms/{name}/snapshots`, `/commit`, `/memorySnapshot` |
 | `vm-screenshot` | `file` | `creation` | `POST .../vms/{name}/screenshots`, naming the saved PNG file in `phenix.file.target_path` |
+| `recording-start`, `recording-pause`, `recording-resume`, `recording-stop` | `host` | `start`, `change`, `change`, `end` | `POST`, `PATCH` and `DELETE .../vms/{name}/recordings`, `POST .../vms/actions` with `record`, `pauseRecording`, `resumeRecording` and `stopRecording`, naming the types in `phenix.recording.types`, except in the refusal of a single-VM request |
+| `replay-start`, `replay-pause`, `replay-resume`, `replay-stop` | `host` | `start`, `change`, `change`, `end` | `POST`, `PATCH` and `DELETE .../vms/{name}/playback`, `POST .../vms/actions` with `replay`; a start names the recording in `file.path`, except in the refusal of a single-VM request |
 | `vm-restore` | `file` | `change` | `POST .../vms/{name}/snapshots/{snapshot}` |
 | `vm-mount`, `vm-unmount` | `session` | `start`, `end` | `POST .../vms/{name}/mount`, `DELETE .../vms/{name}/unmount` |
 | `vm-file-upload`, `vm-file-copy` | `file` | `creation` | `PUT .../vms/{name}/files/upload`, `POST .../vms/{name}/files/copy` |
@@ -337,6 +339,7 @@ A few things to know when you read these events:
 | `phenix.experiment.force` | `true` for an experiment stop forced with `?force=true` |
 | `phenix.settings.changed`, `phenix.settings.values` | the settings a `settings-update` changes, and their new values, other than any that could be a secret |
 | `phenix.vm.changed` | the VM settings a `vm-update` changes, without their values |
+| `phenix.recording.types` | the types of recordings a recording action asked for: `screen`, `keyboard` |
 | `phenix.token.expires` | when a created token expires |
 | `phenix.config.name`, `phenix.config.new_name` | the config acted on, as `Kind/name`, and the name an update renames it to |
 | `phenix.app.names` | the apps a trigger names |

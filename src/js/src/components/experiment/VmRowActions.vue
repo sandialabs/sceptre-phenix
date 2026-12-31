@@ -2,7 +2,7 @@
   <div v-if="!vm.external" class="row-actions">
     <b-tooltip
       v-for="action in actions"
-      :key="action.name"
+      :key="buttonKey(action.name)"
       :label="action.reason || action.description || action.label"
       type="is-dark"
       position="is-left"
@@ -29,7 +29,12 @@
 
 <script>
   import { roleAllowed } from '@/utils/rbac.js';
-  import { rowActionNames, rowSwapOf, vmButtonStates } from './vmActions.js';
+  import {
+    buttonKey,
+    rowActionNames,
+    rowSwapOf,
+    vmButtonStates,
+  } from './vmActions.js';
 
   // The VM table's Actions column: compact icon buttons, greyed out with the
   // reason in their tooltip when the role or the VM's state rules them out;
@@ -45,6 +50,7 @@
       pending: { type: Array, default: () => [] },
     },
     emits: ['action'],
+    setup: () => ({ buttonKey }),
     computed: {
       actions() {
         return vmButtonStates(rowActionNames(this.vm), this.vm, {

@@ -39,6 +39,7 @@ vi.mock('@/views/experiment/VMtilesView.vue', () => ({ default: {} }));
 vi.mock('@/views/ProxySignUp.vue', () => ({ default: {} }));
 vi.mock('@/views/NotFound.vue', () => ({ default: {} }));
 vi.mock('@/views/VncView.vue', () => ({ default: {} }));
+vi.mock('@/views/RecordingView.vue', () => ({ default: {} }));
 const getProxyLogin = vi.hoisted(() => vi.fn());
 vi.mock('@/api/auth.js', () => ({ getProxyLogin }));
 // the token another signed-in tab gives a console tab
@@ -100,6 +101,11 @@ describe('a signed-in role', () => {
     'One',
     ['experiments', 'list'],
     ['experiments', 'get', ['exp1']],
+  );
+  const demoFiles = role(
+    'Files',
+    ['experiments', 'list'],
+    ['experiments/files', 'get', ['demo']],
   );
 
   it.each([
@@ -180,6 +186,24 @@ describe('a signed-in role', () => {
       role('Other', ['experiments', 'list'], ['users', 'get', ['bob']]),
       '/users',
       'experiments',
+    ],
+    [
+      'opens the player for an experiment whose files it may get',
+      demoFiles,
+      '/recording?exp=demo&path=recordings/web.fb',
+      'recording',
+    ],
+    [
+      'is sent to the experiments list from the player of another experiment',
+      demoFiles,
+      '/recording?exp=other&path=recordings/web.fb',
+      'experiments',
+    ],
+    [
+      'opens the player without an experiment, which says what is missing',
+      experimenter,
+      '/recording',
+      'recording',
     ],
     ['opens the experiments list as home', experimenter, '/', 'experiments'],
     [
@@ -278,6 +302,16 @@ describe('a console tab with no one signed in', () => {
     expect(to.query).toEqual({ vm: 'demo/web' });
     expect(signInFromOtherTab).toHaveBeenCalledTimes(1);
     expect(document.title).toBe('VNC console - phēnix');
+  });
+
+  it('signs in with the token of another tab and opens the player', async () => {
+    signInFromOtherTab.mockImplementation(async () => {
+      signIn(role('Files', ['experiments/files', 'get', ['demo']]));
+      return true;
+    });
+    const path = '/recording?exp=demo&path=recordings/web.fb';
+    expect((await visit(path)).name).toBe('recording');
+    expect(signInFromOtherTab).toHaveBeenCalledTimes(1);
   });
 
   it('sends a visit to sign in when no tab answers', async () => {
@@ -485,11 +519,14 @@ describe('page width', () => {
     expect(wide).toEqual(['experiment', 'soh']);
     // the Builder fills the window and has no footer instead
     expect(router.resolve('/builder').meta).toMatchObject({ fullBleed: true });
-    // the console page also has its own top bar in place of the header
-    expect(router.resolve('/vnc').meta).toMatchObject({
-      fullBleed: true,
-      header: false,
-    });
+    // the console page and the player also have their own top bar in place of
+    // the header
+    for (const path of ['/vnc', '/recording']) {
+      expect(router.resolve(path).meta).toMatchObject({
+        fullBleed: true,
+        header: false,
+      });
+    }
     expect(router.resolve('/soh').meta.wide).toBeUndefined();
   });
 });

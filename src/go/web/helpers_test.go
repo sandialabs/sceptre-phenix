@@ -89,6 +89,9 @@ type testMM struct {
 	vnc      mm.VNCInfo // every VM's VNC info
 	vncErr   error      // from reading VNC info
 
+	recordings    mm.VNCRecordings // of the experiment, and of each VM
+	recordingsErr error            // from listing the recordings
+
 	screenshot    []byte // every VM's screenshot
 	screenshotErr error  // from taking a screenshot
 
@@ -141,6 +144,10 @@ func (m *testMM) GetBridgeMirrors(...mm.Option) ([]mm.BridgeMirror, error) {
 func (m *testMM) GetVMHost(...mm.Option) (string, error) { return "headnode", nil }
 
 func (m *testMM) GetVNCInfo(...mm.Option) (mm.VNCInfo, error) { return m.vnc, m.vncErr }
+
+func (m *testMM) GetVNCRecordings(...mm.Option) (mm.VNCRecordings, error) {
+	return m.recordings, m.recordingsErr
+}
 
 func (m *testMM) GetVMScreenshot(...mm.Option) ([]byte, error) {
 	return m.screenshot, m.screenshotErr
@@ -577,6 +584,15 @@ func (f *testFiles) CopyFile(src, _ string, _ file.CopyStatus) error {
 
 func (f *testFiles) GetExperimentFiles(string, string) (file.Files, error) {
 	return f.files, nil
+}
+
+// AnyFileExists reports whether the listing has one of names, which are relative to minimega's files directory.
+//
+//nolint:unparam // file.AnyFileExists fixes the signature
+func (f *testFiles) AnyFileExists(names []string) (bool, error) {
+	return slices.ContainsFunc(f.files, func(listed file.File) bool {
+		return slices.Contains(names, "test-experiment/files/"+listed.Path)
+	}), nil
 }
 
 // GetExperimentSnapshots lists each name that has both a .hdd and a .state file.

@@ -844,7 +844,8 @@ describe('searching', () => {
     await apply(running([]));
 
     await searchBox(page).setValue('aaaa');
-    await vi.runAllTimersAsync();
+    // the wait of the search box; the page also has a timer that repeats
+    await vi.advanceTimersByTimeAsync(250);
     await handle(vmList('exp1', [{ name: 'aaaa' }]));
     expect(page.vm.searchHistory.toSorted()).toEqual(
       ['aaaa', ...full.slice(1)].toSorted(),

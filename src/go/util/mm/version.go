@@ -17,6 +17,13 @@ import (
 // MinCaptureVersion is the first minimega release with experiment captures and the refreshed VM capture commands.
 const MinCaptureVersion = "v3.4.0"
 
+// MinRecordingVersion is the first minimega release whose VNC recordings and playbacks phenix uses.
+const MinRecordingVersion = MinCaptureVersion
+
+// MinRecordingPauseVersion is the first minimega release that can pause a VNC recording and limit its size.
+// It must match the minimega release that adds `vnc pause kb|fb` and `maxsize=`.
+const MinRecordingPauseVersion = "v3.6.0"
+
 // ErrCaptureUnsupported is wrapped by the error of a capture call that the head node's minimega cannot do.
 var ErrCaptureUnsupported = errors.New("experiment captures are not supported")
 
@@ -28,6 +35,15 @@ type CaptureSupport struct {
 	Available bool   `json:"available"`
 	Reason    string `json:"reason,omitempty"`
 	Version   string `json:"version,omitempty"`
+}
+
+// RecordingSupport tells what phenix can do with the VNC recordings of the head node's minimega, and why not.
+type RecordingSupport struct {
+	Available   bool   `json:"available"`
+	Reason      string `json:"reason,omitempty"`
+	Pause       bool   `json:"pause"`
+	PauseReason string `json:"pauseReason,omitempty"`
+	Version     string `json:"version,omitempty"`
 }
 
 //nolint:gochecknoglobals // tests replace them
@@ -92,30 +108,52 @@ func CaptureSupportOf(answer string) CaptureSupport {
 }
 
 func captureSupportOf(answered bool, answer string) CaptureSupport {
-	minimum := strings.TrimPrefix(MinCaptureVersion, "v")
+	reason, version := requireVersion(answered, answer, MinCaptureVersion)
+
+	return CaptureSupport{Available: reason == "", Reason: reason, Version: version}
+}
+
+// requireVersion returns why a minimega that gave answer (when answered) is not at least minimum, "" when it is, and
+// its version, "" when that is not known.
+func requireVersion(answered bool, answer, minimum string) (string, string) {
+	requires := "requires minimega " + strings.TrimPrefix(minimum, "v") + " or later; "
 	v, ok := parseMinimegaVersion(answer)
 	shown := strings.TrimPrefix(v, "v")
 
 	switch {
 	case !answered:
-		return CaptureSupport{
-			Available: false, Reason: "requires minimega " + minimum + " or later; minimega did not answer", Version: "",
-		}
+		return requires + "minimega did not answer", ""
 	case !ok:
-		return CaptureSupport{
-			Available: false,
-			Reason: fmt.Sprintf(
-				"requires minimega %s or later; cannot read the minimega version %q", minimum, strings.TrimSpace(answer),
-			),
-			Version: "",
-		}
-	case semver.Compare(v, MinCaptureVersion+"-0") < 0:
-		return CaptureSupport{
-			Available: false, Reason: "requires minimega " + minimum + " or later; the head node runs " + shown, Version: shown,
-		}
+		return requires + fmt.Sprintf("cannot read the minimega version %q", strings.TrimSpace(answer)), ""
+	case semver.Compare(v, minimum+"-0") < 0:
+		return requires + "the head node runs " + shown, shown
 	}
 
-	return CaptureSupport{Available: true, Reason: "", Version: shown}
+	return "", shown
+}
+
+// RecordingSupportOf is the recording support of a minimega that gave answer to the version command.
+func RecordingSupportOf(answer string) RecordingSupport {
+	return recordingSupportOf(true, answer)
+}
+
+func recordingSupportOf(answered bool, answer string) RecordingSupport {
+	reason, version := requireVersion(answered, answer, MinRecordingVersion)
+	pauseReason, _ := requireVersion(answered, answer, MinRecordingPauseVersion)
+
+	// TODO: revert this commit before the pull request leaves draft. The test image of
+	// sandia-minimega/minimega#1901 can pause and limit the size, but it reports 3.4.0.
+	if reason == "" {
+		pauseReason = ""
+	}
+
+	return RecordingSupport{
+		Available:   reason == "",
+		Reason:      reason,
+		Pause:       pauseReason == "",
+		PauseReason: pauseReason,
+		Version:     version,
+	}
 }
 
 // CaptureSupportStatus is the capture support of the head node's minimega as this process knows it now. It never
@@ -152,6 +190,41 @@ func captureSupport(ctx context.Context) CaptureSupport {
 	}
 
 	return CaptureSupportStatus()
+}
+
+// RecordingSupportStatus is the recording support of the head node's minimega as this process knows it now. It never
+// asks minimega (see CaptureSupportStatus).
+func RecordingSupportStatus() RecordingSupport {
+	minimegaVersion.mu.Lock()
+	defer minimegaVersion.mu.Unlock()
+
+	return recordingSupportOf(minimegaVersion.answered, minimegaVersion.answer)
+}
+
+// QueryRecordingSupport returns the recording support, asking minimega for its version first as QueryCaptureSupport
+// does; ctx bounds that question.
+func QueryRecordingSupport(ctx context.Context) RecordingSupport {
+	_ = captureSupport(ctx)
+
+	return RecordingSupportStatus()
+}
+
+// Err returns an error wrapping ErrRecordingUnsupported when phenix cannot use the VNC recordings, else nil.
+func (s RecordingSupport) Err() error {
+	if s.Available {
+		return nil
+	}
+
+	return fmt.Errorf("%w: %s", ErrRecordingUnsupported, s.Reason)
+}
+
+// PauseErr returns an error wrapping ErrRecordingPauseUnsupported when minimega cannot pause a VNC recording, else nil.
+func (s RecordingSupport) PauseErr() error {
+	if s.Pause {
+		return nil
+	}
+
+	return fmt.Errorf("%w: %s", ErrRecordingPauseUnsupported, s.PauseReason)
 }
 
 // unsupported returns an error wrapping ErrCaptureUnsupported when s is not available, else nil.

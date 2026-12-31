@@ -18,6 +18,15 @@ import (
 
 var DefaultClusterFiles ClusterFiles = new(MMClusterFiles) //nolint:gochecknoglobals // default implementation
 
+// RecordingsDir is the folder of an experiment's files directory that holds its VNC recordings.
+const RecordingsDir = "recordings"
+
+// The categories of the VNC recordings of an experiment.
+const (
+	CategoryScreenRecording   = "Screen Recording"
+	CategoryKeyboardRecording = "Keyboard Recording"
+)
+
 const snapshotBoth = "both"
 const scorchComponentIndex = 2
 
@@ -77,17 +86,13 @@ func GetExperimentFilesObserved(ctx context.Context, exp, filter string) (Files,
 	return files, freshness.Observed(at), nil
 }
 
-func GetExperimentSnapshots(exp string) ([]string, error) {
-	return DefaultClusterFiles.GetExperimentSnapshots(exp) //nolint:wrapcheck // passthrough
-}
-
 // snapshotsLister is the optional part of ClusterFiles whose snapshot listing
 // gives up once a context is done; see filesObserver.
 type snapshotsLister interface {
 	GetExperimentSnapshotsContext(ctx context.Context, exp string) ([]string, error)
 }
 
-// GetExperimentSnapshotsContext is GetExperimentSnapshots, its listing's
+// GetExperimentSnapshotsContext is [ClusterFiles.GetExperimentSnapshots], its listing's
 // minimega commands giving up once ctx is done as GetExperimentFilesObserved's
 // do, where DefaultClusterFiles supports it.
 func GetExperimentSnapshotsContext(ctx context.Context, exp string) ([]string, error) {
@@ -193,11 +198,47 @@ func extensionCategory(name string) string {
 	return ""
 }
 
+// recordingCategory is the category of the VNC recording at p, a path relative to the experiment's files directory, or
+// "" for a file that is not a .fb or .kb file under RecordingsDir.
+func recordingCategory(p string) string {
+	if !strings.HasPrefix(p, RecordingsDir+"/") {
+		return ""
+	}
+
+	switch filepath.Ext(p) {
+	case ".fb":
+		return CategoryScreenRecording
+	case ".kb":
+		return CategoryKeyboardRecording
+	}
+
+	return ""
+}
+
+// mergeRow reports whether matches has the file at p from the row of another node, which it keeps. A VNC recording then
+// gets modified, the time of the new row, when that is earlier: a copy that minimega makes on another node has the time
+// of the copy.
+func mergeRow(matches map[string]File, p, modified string) bool {
+	kept, ok := matches[p]
+	if !ok {
+		return false
+	}
+
+	at, err := time.Parse(time.RFC3339, modified)
+	if err == nil && recordingCategory(p) != "" && at.Before(kept.dateTime) {
+		kept.Date, kept.dateTime = modified, at
+		matches[p] = kept
+	}
+
+	return true
+}
+
 // listExperimentFiles asks minimega for every file in the experiment's files
-// directory, on the mesh nodes and the headnode, and categorizes them. A
-// directory that does not exist lists as empty (minimega's `file list` globs
-// the path); a node that fails to answer is an error, as is ctx ending while
-// the commands wait for the shared minimega connection.
+// directory, on the mesh nodes and the headnode, and categorizes them. It
+// keeps the first row of a file that several nodes list (see mergeRow for its
+// time). A directory that does not exist lists as empty (minimega's `file
+// list` globs the path); a node that fails to answer is an error, as is ctx
+// ending while the commands wait for the shared minimega connection.
 func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 	var (
 		// Using a map here to weed out duplicates. The key is the relative path to
@@ -235,7 +276,7 @@ func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 			file := File{Name: name, Path: strings.TrimPrefix(row["name"], root)} //nolint:exhaustruct // partial initialization
 			file.Categories = []string{}
 
-			if _, ok := matches[file.Path]; ok {
+			if mergeRow(matches, file.Path, row["modified"]) {
 				continue
 			}
 
@@ -244,7 +285,10 @@ func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 				continue
 			}
 
-			if strings.Contains(file.Path, "scorch") {
+			// asked first: the name of a recorded VM can hold the word scorch
+			if recording := recordingCategory(file.Path); recording != "" {
+				file.Categories = append(file.Categories, recording)
+			} else if strings.Contains(file.Path, "scorch") {
 				file.Categories = append(file.Categories, "Scorch Artifact")
 
 				directories := strings.Split(filepath.Dir(file.Path), "/")
@@ -295,7 +339,7 @@ func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 			file.Categories = append(file.Categories, "Backing Image")
 		}
 
-		if util.StringSliceContains(plain, extension) {
+		if util.StringSliceContains(plain, extension) || recordingCategory(file.Path) == CategoryKeyboardRecording {
 			file.PlainText = true
 		}
 

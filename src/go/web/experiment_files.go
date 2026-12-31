@@ -49,7 +49,8 @@ type fileDeleteFailure struct {
 // file.
 func fileErrorStatus(err error) int {
 	switch {
-	case errors.Is(err, experiment.ErrInvalidFilePath), errors.Is(err, mm.ErrCaptureExists):
+	case errors.Is(err, experiment.ErrInvalidFilePath), errors.Is(err, mm.ErrCaptureExists),
+		errors.Is(err, experiment.ErrRecordingWriting):
 		return http.StatusBadRequest
 	case errors.Is(err, experiment.ErrFileNotFound):
 		return http.StatusNotFound

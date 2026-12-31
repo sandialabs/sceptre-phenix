@@ -157,7 +157,7 @@ func TestGetAndList(t *testing.T) {
 				t.Fatalf("experiment.Get(%q) error = %v", testExp, err)
 			}
 
-			reads := stored.gets
+			reads := stored.gets.Load()
 
 			gotFor, err := vm.GetFor(t.Context(), exp, "web")
 			if err != nil {
@@ -170,7 +170,7 @@ func TestGetAndList(t *testing.T) {
 				t.Errorf("ListFor(%s) mismatch with List (-want +got):\n%s", testExp, diff)
 			}
 
-			if got := stored.gets - reads; got != 0 {
+			if got := stored.gets.Load() - reads; got != 0 {
 				t.Errorf("store reads by GetFor and ListFor = %d, want 0", got)
 			}
 		})
@@ -347,10 +347,6 @@ func TestListOfRunningExperiment(t *testing.T) {
 			want := []string{"web//compute2", "dnb//", "ext/EXTERNAL/"}
 			if diff := cmp.Diff(want, states(vm.ListConfigured(*exp))); diff != "" {
 				t.Errorf("ListConfigured(%s) name/state/host mismatch (-want +got):\n%s", testExp, diff)
-			}
-
-			if n, err := vm.Count(testExp); err != nil || n != 3 {
-				t.Errorf("Count(%q) = %d, %v; want 3, nil", testExp, n, err)
 			}
 
 			// Get reports the external node as List does

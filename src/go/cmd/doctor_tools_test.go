@@ -549,3 +549,66 @@ func TestMinimegaCapturesCheck(t *testing.T) {
 		})
 	}
 }
+
+// The minimega-recordings and minimega-recording-pause checks read the version that the minimega check found, and never
+// ask minimega. An older minimega gives no warning, because --strict makes phenix doctor fail for one.
+func TestMinimegaRecordingChecks(t *testing.T) {
+	t.Parallel()
+
+	const (
+		records    = "off: requires minimega 3.4.0 or later; "
+		pauses     = "off: requires minimega 3.6.0 or later; "
+		unreadable = `cannot read the minimega version "minimega devel"`
+		noVersion  = "not checked, because minimega gave no version"
+	)
+
+	up := func(version string) *doctorFound {
+		return &doctorFound{minimegaUp: true, minimegaVersion: version}
+	}
+
+	tests := map[string]struct {
+		found         *doctorFound
+		record, pause doctorCheck
+	}{
+		"older minimega": {
+			found:  up("minimega 3.3.0 abc 2026-01-01"),
+			record: row("", doctorPass, records+"the head node runs 3.3.0"),
+			pause:  row("", doctorPass, pauses+"the head node runs 3.3.0"),
+		},
+		"minimega 3.4.0": {
+			found:  up("minimega 3.4.0 abc 2026-10-01"),
+			record: row("", doctorPass, "minimega 3.4.0 supports VNC recording and replay"),
+			pause:  row("", doctorPass, "minimega 3.4.0 supports pausing a VNC recording and limiting the size of a screen recording"),
+		},
+		"minimega 3.6.0": {
+			found:  up("minimega 3.6.0 abc 2027-01-05"),
+			record: row("", doctorPass, "minimega 3.6.0 supports VNC recording and replay"),
+			pause:  row("", doctorPass, "minimega 3.6.0 supports pausing a VNC recording and limiting the size of a screen recording"),
+		},
+		"a version doctor cannot read": {
+			found: up("minimega devel"), record: row("", doctorWarn, records+unreadable), pause: row("", doctorWarn, pauses+unreadable),
+		},
+		"no minimega":     {found: &doctorFound{}, record: row("", doctorSkip, noVersion), pause: row("", doctorSkip, noVersion)},
+		"no doctor input": {record: row("", doctorSkip, noVersion), pause: row("", doctorSkip, noVersion)},
+	}
+
+	// through the registry, so a row that runs the check of the other one fails
+	defs := map[string]doctorCheckDef{}
+	for _, def := range doctorChecks() {
+		defs[def.id] = def
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			in := &doctorInput{found: tc.found}
+
+			for id, want := range map[string]doctorCheck{minimegaRecordingsName: tc.record, minimegaRecordingPauseName: tc.pause} {
+				if diff := cmp.Diff([]doctorCheck{want}, defs[id].run(t.Context(), in)); diff != "" {
+					t.Errorf("the %s check mismatch (-want +got):\n%s", id, diff)
+				}
+			}
+		})
+	}
+}

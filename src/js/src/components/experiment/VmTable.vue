@@ -93,6 +93,9 @@
           </button>
         </b-tooltip>
       </template>
+      <RecordingMark
+        v-if="recordingOf(props.row)"
+        :recording="recordingOf(props.row)" />
       <!-- the tag's color shows the state; this says it -->
       <span class="is-sr-only">{{ stateLabel(props.row) }}</span>
       <section v-if="props.row.busy">
@@ -344,7 +347,7 @@
       centered
       v-slot="props">
       <VmRowActions
-        :vm="props.row"
+        :vm="withRecording(props.row)"
         :full-name="experiment + '/' + props.row.name"
         :pending="[
           ...(captureAllPending[consoleKey(props.row)]
@@ -361,6 +364,7 @@
   import { formattingMixin } from '@/utils/formattingMixin.js';
   import { isInterfaceCapturing } from '@/utils/captures.js';
   import { roleAllowed } from '@/utils/rbac.js';
+  import RecordingMark from './RecordingMark.vue';
   import VmLabelCount from './VmLabelCount.vue';
   import VmNetworkMenu from './VmNetworkMenu.vue';
   import VmRowActions from './VmRowActions.vue';
@@ -371,6 +375,7 @@
     waitsForStart,
   } from './delayCountdown.js';
   import {
+    RECORDING_ACTIONS,
     ROW_ACTIONS,
     ROW_SWAPS,
     actionPermitted,
@@ -390,7 +395,7 @@
   // page, sort, select, or act on a VM.
   export default {
     name: 'VmTable',
-    components: { VmLabelCount, VmNetworkMenu, VmRowActions },
+    components: { RecordingMark, VmLabelCount, VmNetworkMenu, VmRowActions },
     mixins: [formattingMixin],
     setup(props) {
       return {
@@ -435,6 +440,9 @@
       actionPending: { type: Object, default: () => ({}) },
       // the due time (RFC 3339) of each VM that waits for a timer, by name
       delayedDue: { type: Object, default: () => ({}) },
+      // (vm): gives a copy of a row with the recording state of its VM (see
+      // useExperimentRecordings)
+      withRecording: { type: Function, default: (vm) => vm },
       // the names of the VMs selected, and whether all of them are
       selected: { type: Array, default: () => [] },
       checkAll: { type: Boolean, default: false },
@@ -492,9 +500,11 @@
       // whether the role may take any of the Actions column's actions on
       // some VM; the column is hidden otherwise
       rowActionsAllowed() {
-        return [...ROW_ACTIONS, ...Object.values(ROW_SWAPS)].some((name) =>
-          actionPermitted(name, roleAllowed),
-        );
+        return [
+          ...ROW_ACTIONS,
+          ...Object.values(ROW_SWAPS),
+          ...RECORDING_ACTIONS,
+        ].some((name) => actionPermitted(name, roleAllowed));
       },
     },
 
@@ -552,6 +562,12 @@
 
       stateLabel(vm) {
         return vmStateInfo(vm).label;
+      },
+
+      // what the VM records, or null when it is nothing or not known
+      recordingOf(vm) {
+        const { recording } = this.withRecording(vm);
+        return !vm.external && recording?.types.length ? recording : null;
       },
 
       labelCount(vm) {

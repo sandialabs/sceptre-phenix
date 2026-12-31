@@ -9,7 +9,8 @@ const (
 	keyJWTLifetime = "ui.jwt-lifetime"
 	keyUIUsers     = "ui.users"
 
-	keyCaptureMaxSize = "ui.captures.max-size"
+	keyCaptureMaxSize   = "ui.captures.max-size"
+	keyRecordingMaxSize = "ui.recordings.max-size"
 
 	keyMinimegaReadConnections = settings.MinimegaReadConnectionsKey
 )

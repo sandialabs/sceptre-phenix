@@ -284,6 +284,8 @@ func settingValueCheck(env doctorEnv, key, value string) (doctorCheck, bool) {
 		return netflowMaxSizeCheck(viperWith(key, value)), true
 	case keyCaptureMaxSize:
 		return captureMaxSizeCheck(viperWith(key, value)), true
+	case keyRecordingMaxSize:
+		return recordingMaxSizeCheck(viperWith(key, value)), true
 	}
 
 	return failCheck(""), false

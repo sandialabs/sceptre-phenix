@@ -473,6 +473,68 @@ development key in `ui.jwt-signing-key` names.
 | Exp. Scoped | yes |
 | Res. Scoped | yes |
 
+#### Resource: `vms/recordings`
+
+|      |      |
+|------|------|
+| Verb | list |
+| Desc | get the VNC recordings of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | create |
+| Desc | start recording the console of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | update |
+| Desc | pause or resume the recordings of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | delete |
+| Desc | stop the recordings of a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+#### Resource: `vms/playback`
+
+|      |      |
+|------|------|
+| Verb | create |
+| Desc | replay a keyboard recording on a specific experiment VM, with `experiments/files` `get` for the recording |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | update |
+| Desc | pause or resume the replay on a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+|      |      |
+|------|------|
+| Verb | delete |
+| Desc | stop the replay on a specific experiment VM |
+| Exp. Scoped | yes |
+| Res. Scoped | yes |
+
+In the web UI, the replay dialog also needs `vms` `list`, and
+`Replay a recording` in the console also needs `experiments/files` `list`.
+
+!!! warning
+    phēnix does not check what a keyboard recording holds. A role with
+    `experiments/files` `create` and `vms/playback` `create`, as the default
+    `Experiment User` has, can upload a keyboard script and replay it. Such a
+    script can make minimega read files on the host of the VM.
+
 #### Resource: `exp/captureSubnet`
 
 |      |      |
@@ -1106,6 +1168,13 @@ spec:
     verbs:
     - create
   - resources:
+    - "vms/recordings"
+    - "vms/playback"
+    verbs:
+    - create
+    - update
+    - delete
+  - resources:
     - "experiments/files"
     verbs:
     - create
@@ -1121,6 +1190,14 @@ spec:
     verbs:
     - list
 ```
+
+!!! note
+    At startup, `phenix ui` adds the `vms/recordings` and `vms/playback`
+    policy to each stored role and each user's role that grants
+    `vms/captures` `create` and `vms/vnc` `get` on the same list of
+    `resourceNames`, in the same order. The policy has that list. A role that
+    already grants `vms/recordings` `create` on that list gets no new policy
+    for it.
 
 #### Experiment Viewer (`experiment-viewer`)
 

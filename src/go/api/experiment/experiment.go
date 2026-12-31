@@ -1208,6 +1208,9 @@ func abortStart(exp *types.Experiment, dryrun, launched bool, err error) error {
 	}
 
 	if launched {
+		// minimega ends the captures and recordings of the VMs with them, so the files change
+		defer file.InvalidateExperimentFiles(exp.Metadata.Name)
+
 		if err := mm.ClearNamespace(exp.Spec.ExperimentName()); err != nil {
 			errs = append(errs, fmt.Errorf("killing experiment VMs: %w", err))
 		}
@@ -1378,6 +1381,9 @@ func stopVMsAndDeleteSnapshots(exp *types.Experiment, keepSnapshots bool, rep *p
 	rep.begin(PhaseStopVMs, 1, "clear-namespace")
 
 	err := mm.ClearNamespace(exp.Spec.ExperimentName())
+
+	// minimega ends the captures and recordings of the VMs with them, so the files change
+	file.InvalidateExperimentFiles(exp.Metadata.Name)
 
 	steps := stopCleanupSteps(false, keepSnapshots)
 
@@ -1776,6 +1782,9 @@ func clearDeletedNamespace(ctx context.Context, name string) error {
 		return nil
 	}
 
+	// minimega ends the captures and recordings of the VMs with them, so the files change
+	defer file.InvalidateExperimentFiles(name)
+
 	err := mm.ClearNamespaceContext(ctx, name)
 
 	switch {
@@ -1821,16 +1830,17 @@ func InvalidateFiles(name string) {
 // LocalFile returns the headnode path of one of the experiment's files, by its
 // path relative to the experiment's files directory as listed (see
 // FilesObserved), copying it to the headnode first if only a mesh node has it.
-// It refuses a capture file a running capture still writes (a
-// *CaptureWritingError, which wraps mm.ErrCaptureExists). ctx bounds its
-// minimega calls.
+// It refuses a file that a running capture still writes (a
+// *CaptureWritingError, which wraps mm.ErrCaptureExists) and one that a VNC
+// recording still writes (a *RecordingWritingError, which wraps
+// ErrRecordingWriting). ctx bounds its minimega calls.
 func LocalFile(ctx context.Context, name, filePath string) (string, error) {
 	clean, err := cleanFilePath(filePath)
 	if err != nil {
 		return "", err
 	}
 
-	err = captureChecker(ctx, name)(clean)
+	err = writingChecker(ctx, name)(clean)
 	if err != nil {
 		return "", err
 	}
@@ -1965,6 +1975,9 @@ func handleDelayedVMs(
 		if errors.Is(ctx.Err(), context.Canceled) || !owns() {
 			return errs //nolint:wrapcheck // returning multierror
 		}
+
+		// minimega ends the captures and recordings of the VMs with them, so the files change
+		defer file.InvalidateExperimentFiles(ns)
 
 		err2 := mm.ClearNamespace(ns)
 		if err2 != nil {

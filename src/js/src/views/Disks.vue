@@ -828,8 +828,8 @@
             }),
         });
       },
-      // Lists what uses the disk, and deletes it anyway when asked. Focus goes
-      // back to opener, as a canceled dialog unmounts before returnFocus runs.
+      // Lists what uses the disk, and deletes it anyway when asked. opener gets
+      // focus first, so the dialog returns it there.
       forceDeleteDisk(path, users, opener) {
         const label = (image) =>
           diskLabel(findDisk(this.disks, image)) || image;
@@ -844,9 +844,6 @@
           hasIcon: true,
           canCancel: ['button'],
           closeOnConfirm: false,
-          onCancel: () => {
-            this.$nextTick(refocus);
-          },
           onConfirm: (_, dialog) =>
             this.actionWrapper(
               () => disksApi.deleteDisk(path, { force: true }),

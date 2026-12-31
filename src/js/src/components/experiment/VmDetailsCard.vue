@@ -184,6 +184,7 @@
           </div>
           <VncPreview
             v-else
+            :key="consoleKey"
             :experiment="experiment"
             :vm="vm"
             :screenshot="screenshot" />

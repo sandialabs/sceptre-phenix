@@ -791,6 +791,8 @@ describe('resourceFor', () => {
     const key = 'experiment/exp1';
     expect(matches(msg('experiment/vm/screenshot', 'update'), key)).toBe(false);
     expect(matches(msg('experiment/vm/commit', 'progress'), key)).toBe(false);
+    expect(matches(msg('experiment/vm/recording', 'start'), key)).toBe(false);
+    expect(matches(msg('experiment/vm/playback', 'start'), key)).toBe(false);
     expect(matches(msg('experiment/vm', 'stop'), key)).toBe(true);
     expect(matches(msg('experiment/vm/snapshot', 'create'), key)).toBe(true);
   });

@@ -1,9 +1,14 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"math/big"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strconv"
 	"strings"
@@ -13,10 +18,18 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/gorilla/mux"
 	"github.com/spf13/viper"
 	"pgregory.net/rapid"
 
+	"phenix/api/config"
+	"phenix/util/common"
+	"phenix/util/mm/mmtest"
+	"phenix/util/plog"
 	"phenix/web"
+	"phenix/web/middleware"
+	"phenix/web/rbac"
+	"phenix/web/weberror"
 )
 
 // ui.shutdown-grace-period is a whole number of seconds from the environment
@@ -131,8 +144,8 @@ func uiSettingText(t *rapid.T) string {
 	).Draw(t, "value")
 }
 
-// Whatever text ui.shutdown-grace-period, ui.netflow.max-size and ui.captures.max-size hold, a
-// number from 0 to the largest that fits is read in seconds or MiB, and any
+// Whatever text ui.shutdown-grace-period, ui.netflow.max-size, ui.captures.max-size and
+// ui.recordings.max-size hold, a number from 0 to the largest that fits is read in seconds or MiB, and any
 // other text fails with the reason its value gives.
 func TestUISettingParseProperty(t *testing.T) {
 	t.Parallel()
@@ -143,6 +156,7 @@ func TestUISettingParseProperty(t *testing.T) {
 		v.Set("ui.shutdown-grace-period", value)
 		v.Set("ui.netflow.max-size", value)
 		v.Set("ui.captures.max-size", value)
+		v.Set("ui.recordings.max-size", value)
 
 		seconds, wantErr := uiParseModel(value, maxShutdownGraceSeconds)
 
@@ -174,19 +188,31 @@ func TestUISettingParseProperty(t *testing.T) {
 		} else if err != nil || captures != mib {
 			t.Fatalf("captureMaxSize(%q) = %d, %v; want %d", value, captures, err, mib)
 		}
+
+		recordings, err := recordingMaxSize(v)
+		if wantErr != "" {
+			if err == nil || !strings.Contains(err.Error(), wantErr) {
+				t.Fatalf("recordingMaxSize(%q) = %d, %v; want an error containing %q", value, recordings, err, wantErr)
+			}
+		} else if err != nil || recordings != mib {
+			t.Fatalf("recordingMaxSize(%q) = %d, %v; want %d", value, recordings, err, mib)
+		}
 	})
 }
 
-// phenix ui refuses a bad ui.shutdown-grace-period, ui.netflow.max-size or
-// ui.captures.max-size before it starts anything.
+// phenix ui refuses a bad ui.shutdown-grace-period, ui.netflow.max-size,
+// ui.captures.max-size or ui.recordings.max-size before it starts anything.
 func TestUIRunRefusesBadSettings(t *testing.T) {
 	tests := map[string]struct {
-		grace, netflow, captures string
-		wantErr                  string
+		grace, netflow, captures, recordings string
+		wantErr                              string
 	}{
 		"grace period": {grace: "5s", wantErr: `invalid ui.shutdown-grace-period "5s"`},
 		"netflow size": {grace: "5", netflow: "-1", wantErr: `invalid ui.netflow.max-size "-1"`},
 		"capture size": {grace: "5", netflow: "100", captures: "-1", wantErr: `invalid ui.captures.max-size "-1"`},
+		"recording size": {
+			grace: "5", netflow: "100", captures: "0", recordings: "-1", wantErr: `invalid ui.recordings.max-size "-1"`,
+		},
 	}
 
 	for name, tt := range tests {
@@ -194,10 +220,101 @@ func TestUIRunRefusesBadSettings(t *testing.T) {
 			t.Setenv("PHENIX_UI_SHUTDOWN_GRACE_PERIOD", tt.grace)
 			t.Setenv("PHENIX_UI_NETFLOW_MAX_SIZE", tt.netflow)
 			t.Setenv("PHENIX_UI_CAPTURES_MAX_SIZE", tt.captures)
+			t.Setenv("PHENIX_UI_RECORDINGS_MAX_SIZE", tt.recordings)
 
 			err := uiCmd.RunE(uiCmd, nil)
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("phenix ui error = %v, want one containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// phenix ui gives ui.recordings.max-size to the server, which limits an upload and the screen recordings that it starts.
+// The bad file server endpoint makes web.Start return once it has its options, before it opens a listener.
+func TestUIRunLimitsRecordings(t *testing.T) { //nolint:paralleltest // replaces the store, minimega and the server options
+	flag := uiCmd.Flags().Lookup("recordings.max-size")
+
+	for name, tt := range map[string]struct {
+		env  string
+		args []string
+	}{
+		"setting": {env: "1"},
+		"flag":    {args: []string{"--recordings.max-size=1"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			received := vmRecordUse(t, new(mmtest.VNC))
+
+			if _, err := config.CreateDefault("role", "global-admin"); err != nil {
+				t.Fatalf("config.CreateDefault(role, global-admin) error = %v", err)
+			}
+
+			originalBase, originalContext := common.PhenixBase, uiCmd.Context()
+			common.PhenixBase = t.TempDir() //nolint:reassign // the files directory is a temporary one
+
+			t.Cleanup(func() {
+				common.PhenixBase = originalBase //nolint:reassign // restore
+				uiCmd.SetContext(originalContext)
+				uiStartSettings.record(nil)
+				plog.RemoveHandler("ui-default")
+
+				_ = flag.Value.Set(flag.DefValue)
+				flag.Changed = false
+			})
+
+			if err := uiCmd.Flags().Parse(tt.args); err != nil {
+				t.Fatalf("parsing %q: %v", tt.args, err)
+			}
+
+			t.Setenv("PHENIX_UI_RECORDINGS_MAX_SIZE", tt.env)
+			t.Setenv("PHENIX_UI_FILE_SERVER_ENDPOINT", "no-port")
+			uiCmd.SetContext(t.Context())
+
+			if err := uiCmd.RunE(uiCmd, nil); !vmCmdHumanized(err, "Unable to serve UI") {
+				t.Fatalf("phenix ui error = %v, want one of ui.file-server-endpoint", err)
+			}
+
+			role, err := rbac.RoleFromConfig("global-admin")
+			if err != nil {
+				t.Fatalf("rbac.RoleFromConfig(global-admin) error = %v", err)
+			}
+
+			serve := func(handler weberror.ErrorHandler, contentType string, body io.Reader) *httptest.ResponseRecorder {
+				ctx := context.WithValue(t.Context(), middleware.ContextKeyRole, *role)
+				r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/", body)
+				r.Header.Set("Content-Type", contentType)
+
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, mux.SetURLVars(r, map[string]string{"exp": "exp", "name": "web"}))
+
+				return w
+			}
+
+			w := serve(web.StartVMRecording, "application/json", strings.NewReader(`{"types": ["screen"]}`))
+			if w.Code != http.StatusCreated {
+				t.Errorf("starting a screen recording = %d %s, want %d", w.Code, w.Body, http.StatusCreated)
+			}
+
+			want := []string{"vnc record fb web " + vmRecordFiles + "web-TIME.fb maxsize=1M"}
+			if diff := cmp.Diff(want, vmRecordChanges(received())); diff != "" {
+				t.Errorf("minimega commands of a screen recording mismatch (-want +got):\n%s", diff)
+			}
+
+			var upload bytes.Buffer
+
+			form := multipart.NewWriter(&upload)
+
+			part, err := form.CreateFormFile("files", "large.kb")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, _ = part.Write(make([]byte, 1<<20+1))
+			_ = form.Close()
+
+			w = serve(web.UploadRecordings, form.FormDataContentType(), &upload)
+			if w.Code != http.StatusRequestEntityTooLarge {
+				t.Errorf("uploading 1 MiB and 1 byte = %d %s, want %d", w.Code, w.Body, http.StatusRequestEntityTooLarge)
 			}
 		})
 	}
@@ -523,9 +640,14 @@ func TestUnixSocketGIDKey(t *testing.T) {
 	}
 }
 
-// ui.captures.max-size is a whole number of MiB from the environment, a flag or
-// the config file; a negative or non-numeric value is refused.
-func TestCaptureMaxSize(t *testing.T) {
+// ui.captures.max-size and ui.recordings.max-size are each a whole number of
+// MiB from the environment, a flag or the config file; a negative or
+// non-numeric value is refused.
+func TestMinimegaMaxSizes(t *testing.T) {
+	settings := map[string]func(*viper.Viper) (int64, error){
+		"captures": captureMaxSize, "recordings": recordingMaxSize,
+	}
+
 	tests := map[string]struct {
 		env, arg, config string
 		want             int64
@@ -540,49 +662,51 @@ func TestCaptureMaxSize(t *testing.T) {
 		"flag":            {arg: "250", want: 250},
 		"config":          {config: "12", want: 12},
 		"config duration": {config: "5s", wantErr: "whole number of megabytes"},
-		"names setting":   {env: "x", wantErr: "ui.captures.max-size"},
 	}
 
-	flag := uiCmd.Flags().Lookup("captures.max-size")
+	for section, maxSize := range settings {
+		name := section + ".max-size"
+		flag := uiCmd.Flags().Lookup(name)
 
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			v := viper.GetViper()
+		for test, tt := range tests {
+			t.Run(section+" "+test, func(t *testing.T) {
+				v := viper.GetViper()
 
-			switch {
-			case tt.env != "":
-				t.Setenv("PHENIX_UI_CAPTURES_MAX_SIZE", tt.env)
-			case tt.arg != "":
-				t.Cleanup(func() {
-					_ = flag.Value.Set(flag.DefValue)
-					flag.Changed = false
-				})
+				switch {
+				case tt.env != "":
+					t.Setenv("PHENIX_UI_"+strings.ToUpper(section)+"_MAX_SIZE", tt.env)
+				case tt.arg != "":
+					t.Cleanup(func() {
+						_ = flag.Value.Set(flag.DefValue)
+						flag.Changed = false
+					})
 
-				if err := uiCmd.Flags().Parse([]string{"--captures.max-size=" + tt.arg}); err != nil {
-					t.Fatalf("parsing --captures.max-size=%s: %v", tt.arg, err)
-				}
-			case tt.config != "":
-				v = viper.New()
-				v.SetConfigType("yaml")
+					if err := uiCmd.Flags().Parse([]string{"--" + name + "=" + tt.arg}); err != nil {
+						t.Fatalf("parsing --%s=%s: %v", name, tt.arg, err)
+					}
+				case tt.config != "":
+					v = viper.New()
+					v.SetConfigType("yaml")
 
-				config := "ui:\n  captures:\n    max-size: " + tt.config + "\n"
-				if err := v.ReadConfig(strings.NewReader(config)); err != nil {
-					t.Fatalf("reading config %q: %v", config, err)
-				}
-			}
-
-			got, err := captureMaxSize(v)
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Errorf("captureMaxSize() = %d, %v; want an error containing %q", got, err, tt.wantErr)
+					config := "ui:\n  " + section + ":\n    max-size: " + tt.config + "\n"
+					if err := v.ReadConfig(strings.NewReader(config)); err != nil {
+						t.Fatalf("reading config %q: %v", config, err)
+					}
 				}
 
-				return
-			}
+				got, err := maxSize(v)
+				if tt.wantErr != "" {
+					if err == nil || !strings.Contains(err.Error(), tt.wantErr) || !strings.Contains(err.Error(), "ui."+name) {
+						t.Errorf("ui.%s = %d, %v; want an error naming it and containing %q", name, got, err, tt.wantErr)
+					}
 
-			if err != nil || got != tt.want {
-				t.Errorf("captureMaxSize() = %d, %v; want %d, nil", got, err, tt.want)
-			}
-		})
+					return
+				}
+
+				if err != nil || got != tt.want {
+					t.Errorf("ui.%s = %d, %v; want %d, nil", name, got, err, tt.want)
+				}
+			})
+		}
 	}
 }

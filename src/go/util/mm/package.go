@@ -211,6 +211,51 @@ func GetBridgeMirrors(opts ...Option) ([]BridgeMirror, error) {
 	return DefaultMM.GetBridgeMirrors(opts...)
 }
 
+// StartVNCRecording starts a VNC recording of a VM.
+func StartVNCRecording(opts ...Option) error {
+	return DefaultMM.StartVNCRecording(opts...)
+}
+
+// StopVNCRecording stops a VNC recording of a VM.
+func StopVNCRecording(opts ...Option) error {
+	return DefaultMM.StopVNCRecording(opts...)
+}
+
+// PauseVNCRecording pauses a VNC recording of a VM.
+func PauseVNCRecording(opts ...Option) error {
+	return DefaultMM.PauseVNCRecording(opts...)
+}
+
+// ContinueVNCRecording continues a paused VNC recording of a VM in the same file.
+func ContinueVNCRecording(opts ...Option) error {
+	return DefaultMM.ContinueVNCRecording(opts...)
+}
+
+// GetVNCRecordings lists the VNC recordings and playbacks of a namespace, or of one VM.
+func GetVNCRecordings(opts ...Option) (VNCRecordings, error) {
+	return DefaultMM.GetVNCRecordings(opts...)
+}
+
+// StartVNCPlayback starts a VNC playback on a VM.
+func StartVNCPlayback(opts ...Option) error {
+	return DefaultMM.StartVNCPlayback(opts...)
+}
+
+// PauseVNCPlayback pauses the VNC playback on a VM.
+func PauseVNCPlayback(opts ...Option) error {
+	return DefaultMM.PauseVNCPlayback(opts...)
+}
+
+// ContinueVNCPlayback continues the paused VNC playback on a VM.
+func ContinueVNCPlayback(opts ...Option) error {
+	return DefaultMM.ContinueVNCPlayback(opts...)
+}
+
+// StopVNCPlayback stops the VNC playback on a VM.
+func StopVNCPlayback(opts ...Option) error {
+	return DefaultMM.StopVNCPlayback(opts...)
+}
+
 // clusterHostsObserver is the optional part of MM that reports when the
 // cluster hosts were read; see vmInfoObserver.
 type clusterHostsObserver interface {

@@ -315,6 +315,11 @@ func TestEnvChecks(t *testing.T) {
 			want: []doctorCheck{row("PHENIX_UI_CAPTURES_MAX_SIZE", doctorFail,
 				`invalid ui.captures.max-size "1.5": it must be a whole number of megabytes, such as 10240`)},
 		},
+		"recording size": {
+			vars: map[string]string{"PHENIX_UI_RECORDINGS_MAX_SIZE": "1.5"},
+			want: []doctorCheck{row("PHENIX_UI_RECORDINGS_MAX_SIZE", doctorFail,
+				`invalid ui.recordings.max-size "1.5": it must be a whole number of megabytes, such as 10240`)},
+		},
 		"unknown feature": {
 			vars: map[string]string{"PHENIX_UI_FEATURES": "vm-mount webshrak"},
 			want: []doctorCheck{

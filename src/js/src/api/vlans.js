@@ -32,11 +32,6 @@ export function checkVlans({ experiment, aliases = {}, min = 0, max = 0 }) {
   return axiosInstance.post('vlans/check', { experiment, aliases, min, max });
 }
 
-// GET /vlans/blacklist: { vlans, removable }
-export function getVlanBlacklist(config) {
-  return axiosInstance.get('vlans/blacklist', config);
-}
-
 // PUT /vlans/blacklist/{id}
 export function addVlanToBlacklist(id) {
   return axiosInstance.put(`vlans/blacklist/${enc(id)}`);

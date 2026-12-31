@@ -361,11 +361,6 @@ func completeRoles(_ *cobra.Command, _ []string, toComplete string) ([]string, c
 	return completionMatches(names, toComplete), cobra.ShellCompDirectiveNoFileComp
 }
 
-// completeLogFiles completes the names of the log files that phenix logs download takes.
-func completeLogFiles(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	return completeValues(logFileNames...)(cmd, args, toComplete)
-}
-
 // completeSettingsKeys completes the dotted keys of the settings in v.
 func completeSettingsKeys(v *viper.Viper) cobra.CompletionFunc {
 	return func(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {

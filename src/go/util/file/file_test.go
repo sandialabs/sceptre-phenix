@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -36,7 +37,8 @@ var listingHeader = []string{"dir", "name", "size", "modified"} //nolint:gocheck
 
 // The listing asks the mesh nodes and then the headnode for the experiment's
 // files, keeps the first copy of each path, leaves out Filebeat files other
-// than its log, and categorizes the files by folder and extension.
+// than its log, and categorizes the files by folder and extension. A VNC
+// recording of a VM with scorch in its name is not a Scorch artifact.
 //
 //nolint:paralleltest // replaces the listing cache and minimega
 func TestListExperimentFilesCategorizes(t *testing.T) {
@@ -64,6 +66,11 @@ func TestListExperimentFilesCategorizes(t *testing.T) {
 				row("vm__snap.state", "8"),
 				row("vm__snap.hdd", "9"),
 				row("base.qcow2", "11"),
+				row("recordings/web-1.fb", "14"),
+				row("recordings/web-1.kb", "15"),
+				row("recordings/scorch-vm.kb", "16"),
+				row("notes.kb", "17"),
+				row("scorch/1/tap/recordings/a.fb", "18"),
 				[]string{"", "exp/files/blob.bin", "big", "yesterday"},
 			)}
 		}
@@ -105,6 +112,11 @@ func TestListExperimentFilesCategorizes(t *testing.T) {
 		file("vm__snap.state", 8, false, "VM Memory Snapshot"),
 		file("vm__snap.hdd", 9, false, "VM Disk Snapshot"),
 		file("base.qcow2", 11, false, "Backing Image"),
+		file("recordings/web-1.fb", 14, false, "Screen Recording"),
+		file("recordings/web-1.kb", 15, true, "Keyboard Recording"),
+		file("recordings/scorch-vm.kb", 16, true, "Keyboard Recording"),
+		file("notes.kb", 17, false, "Unknown"),
+		file("scorch/1/tap/recordings/a.fb", 18, false, "Scorch Artifact", "1", "tap"),
 		{Name: "blob.bin", Path: "blob.bin", Date: "yesterday", Size: 0, Categories: []string{"Unknown"}},
 	}
 
@@ -116,6 +128,65 @@ func TestListExperimentFilesCategorizes(t *testing.T) {
 	wantCommands := []string{"mesh send all file list exp/files/ recursive", "file list exp/files/ recursive"}
 	if diff := cmp.Diff(wantCommands, fileCommands(received())); diff != "" {
 		t.Errorf("listExperimentFiles(exp) commands mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A recording that two nodes list keeps its first row with the earlier of the
+// two modification times, as minimega gives a copy on another node the time of
+// the copy. Another file keeps the time of its first row.
+//
+//nolint:paralleltest // replaces the listing cache and minimega
+func TestListExperimentFilesKeepsRecordingTime(t *testing.T) {
+	const (
+		recorded = "2026-01-02T05:04:05+02:00" // before copied, but not as text
+		copied   = "2026-01-02T04:00:00Z"
+	)
+
+	for name, tc := range map[string]struct {
+		path, mesh, head string // the file, and its time on compute1 and on the headnode
+		want             string
+	}{
+		"a keyboard recording, copy listed last":  {"recordings/web-1.kb", recorded, copied, recorded},
+		"a keyboard recording, copy listed first": {"recordings/web-1.kb", copied, recorded, recorded},
+		"a screen recording, copy listed last":    {"recordings/web-1.fb", recorded, copied, recorded},
+		"a screen recording, copy listed first":   {"recordings/web-1.fb", copied, recorded, recorded},
+		"a recording with a bad second time":      {"recordings/web-1.kb", copied, "yesterday", copied},
+		"another file, copy listed last":          {"vm_eth0.pcap", recorded, copied, recorded},
+		"another file, copy listed first":         {"vm_eth0.pcap", copied, recorded, copied},
+		"a .kb file that is not a recording":      {"notes.kb", copied, recorded, copied},
+	} {
+		t.Run(name, func(t *testing.T) {
+			installListing(t, nil)
+			experimentListings.invalidateAll()
+
+			mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
+				switch {
+				case strings.HasPrefix(cmd.Base, "mesh send all file list"):
+					return []*minicli.Response{
+						mmtest.Tabular("compute1", listingHeader, []string{"", "exp/files/" + tc.path, "10", tc.mesh}),
+					}
+				case strings.HasPrefix(cmd.Base, "file list"):
+					return []*minicli.Response{
+						mmtest.Tabular("head", listingHeader, []string{"", "exp/files/" + tc.path, "20", tc.head}),
+					}
+				}
+
+				return nil
+			})
+
+			got, err := listExperimentFiles(t.Context(), "exp")
+			if err != nil {
+				t.Fatalf("listExperimentFiles(exp) error = %v", err)
+			}
+
+			at, _ := time.Parse(time.RFC3339, tc.want)
+			want := Files{{Name: filepath.Base(tc.path), Path: tc.path, Date: tc.want, Size: 10, dateTime: at}}
+
+			opts := cmp.Options{cmp.AllowUnexported(File{}), cmpopts.IgnoreFields(File{}, "Categories", "PlainText")}
+			if diff := cmp.Diff(want, got, opts); diff != "" {
+				t.Errorf("listExperimentFiles(exp) mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 

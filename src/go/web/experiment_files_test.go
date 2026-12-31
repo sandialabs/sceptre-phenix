@@ -1323,6 +1323,7 @@ func TestFileErrorStatus(t *testing.T) {
 		"invalid path":   {fmt.Errorf("x: %w", experiment.ErrInvalidFilePath), http.StatusBadRequest},
 		"being captured": {&experiment.CaptureWritingError{Path: "live.pcap"}, http.StatusBadRequest},
 		"capture exists": {mm.ErrCaptureExists, http.StatusBadRequest},
+		"being recorded": {&experiment.RecordingWritingError{Path: "recordings/a.fb", VM: "web"}, http.StatusBadRequest},
 		"not found":      {fmt.Errorf("x: %w", experiment.ErrFileNotFound), http.StatusNotFound},
 		"too large":      {fmt.Errorf("x: %w", experiment.ErrDownloadTooLarge), http.StatusRequestEntityTooLarge},
 		"other":          {errors.New("compute1: timed out"), http.StatusInternalServerError},

@@ -16,6 +16,8 @@ a CI-built binary, a container, or a full range node.
 | `a11y-seeded.spec.js`          | just a running server (each test seeds and deletes its own data)                             | yes                     |
 | `vnc.spec.js`                  | just a running server (it stands in for the experiment, its VMs and their VNC servers)       | yes                     |
 | `vlans.spec.js`                | just a running server (it stands in for the VLANs of a cluster)                              | yes                     |
+| `recordings.spec.js`           | just a running server (it stands in for an experiment and its VNC recordings)                | yes                     |
+| `recording-player.spec.js`     | just a running server (it stands in for the files of a recording)                            | yes                     |
 | `health.spec.js`               | a running server with a BoltDB store and no minimega                                         | yes, in every auth mode |
 | `builder-*.spec.js`            | just a running server, except the two specs below                                            | yes                     |
 | `builder-files.spec.js`        | also `E2E_BASE_DIR`: the server's `--base-dir.phenix`, on the machine the tests run on       | yes                     |
@@ -104,8 +106,8 @@ editor traps the keyboard, or when anything moves for longer than 0.01s while
 the browser asks for reduced motion. All these scans use the same rules
 (`expectNoAxeViolations` in `helpers.js`). Any violation fails the test, and
 the full axe report is attached to each test result. Content these scans
-don't reach, such as notifications and the running experiment page, is not
-covered.
+don't reach, such as notifications and most of the running experiment page, is
+not covered.
 
 `vnc.spec.js` tests the VNC console page and the live tiles without minimega.
 `tests/vnc-support.js` stands in for a running experiment: `page.route`
@@ -116,13 +118,19 @@ gives the routed WebSocket a subclass that has them. Each server keeps the
 messages that its console sends, thus a test can show that a live tile sends
 no keys and no pointer events.
 
+`recordings.spec.js` and `recording-player.spec.js` test the VNC recordings
+the same way, and scan them. `tests/recordings-support.js` adds the
+recordings, the replays, the uploads, and the files to the stand-in, and
+keeps the changes that the page asks for. The recordings to play are those of
+`src/js/test/fixtures/recordings/`.
+
 ## Projects
 
 `playwright.config.js` splits the default set in four projects:
 
 | Project     | Browser  | Runs                                                                                     |
 | ----------- | -------- | ---------------------------------------------------------------------------------------- |
-| `read-only` | Chromium | the specs that never change the store (routes, performance, health, vlans), in parallel  |
+| `read-only` | Chromium | the specs that never change the store (the `readOnly` list of the config), in parallel   |
 | `store`     | Chromium | the rest, one at a time once `read-only` finishes                                        |
 | `builder`   | Chromium | the `builder-*.spec.js` specs, in parallel and beside `store`, once `read-only` finishes |
 | `firefox`   | Firefox  | only tests tagged `@cross-browser`, one at a time once `store` and `builder` finish      |

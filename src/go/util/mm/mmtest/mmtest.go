@@ -173,6 +173,10 @@ const (
 	VersionWithoutCaptures = "minimega 3.3.0 abc123 2026-01-01"
 )
 
+// VersionWithRecordingPause is the answer to the version command of the first release that can pause a VNC recording.
+// The number follows mm.MinRecordingPauseVersion.
+const VersionWithRecordingPause = "minimega 3.6.0 abc123 2027-01-05"
+
 // AnswerVersion is a Handler that answers the version command with answer, and every other command with an empty
 // success.
 func AnswerVersion(answer string) Handler {

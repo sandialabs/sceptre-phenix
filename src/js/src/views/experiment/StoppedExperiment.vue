@@ -78,7 +78,10 @@
             </b-select>
           </b-tooltip>
         </b-field>
-        <b-field :addons="false" class="has-addons">
+        <b-field
+          v-if="activeTab != TAB.RECORDINGS"
+          :addons="false"
+          class="has-addons">
           <b-autocomplete
             v-model="searchName"
             :placeholder="searchPlaceholder"
@@ -197,14 +200,26 @@
             @categories="(list) => (fileCategories = list)"
             @found="addSearchHistory" />
         </b-tab-item>
+        <b-tab-item
+          :value="TAB.RECORDINGS"
+          label="Recordings"
+          icon="video"
+          :visible="canListFiles">
+          <ExperimentRecordingsTab
+            :experiment="$route.params.id"
+            :running="false"
+            :list="recordingList" />
+        </b-tab-item>
       </b-tabs>
     </div>
   </div>
 </template>
 
 <script>
+  import { getCurrentInstance } from 'vue';
   import ExperimentFilesTab from '@/components/experiment/ExperimentFilesTab.vue';
   import ExperimentHeader from '@/components/experiment/ExperimentHeader.vue';
+  import ExperimentRecordingsTab from '@/components/experiment/ExperimentRecordingsTab.vue';
   import { EXPERIMENT_PROGRESS } from '@/components/experiment/headerProgress.js';
   import ScheduleMenu from '@/components/experiment/ScheduleMenu.vue';
   import StoppedSelectionToolbar from '@/components/experiment/StoppedSelectionToolbar.vue';
@@ -238,6 +253,7 @@
     scheduledHosts,
   } from '@/components/experiment/vmSettings.js';
   import { debounce } from 'lodash-es';
+  import { useExperimentRecordings } from '@/recordings/useExperimentRecordings.js';
   import { addSearch } from '@/utils/searchHistory.js';
   import { addWsHandler, removeWsHandler } from '@/utils/websocket';
   import VMLabelsModal from '@/components/VMLabelsModal.vue';
@@ -314,6 +330,7 @@
     components: {
       ExperimentFilesTab,
       ExperimentHeader,
+      ExperimentRecordingsTab,
       ScheduleMenu,
       StoppedSelectionToolbar,
       StoppedVmTable,
@@ -323,6 +340,7 @@
       VmPickFilter,
     },
     setup() {
+      const { proxy } = getCurrentInstance();
       const { table } = useTable({
         name: 'stopped-vms',
         fields: { total: 0, sortColumn: 'name' },
@@ -330,6 +348,10 @@
       return {
         table,
         ...useColumnVisibility(COLUMN_TOGGLES, () => usePhenixStore().username),
+        // the files of the VNC recordings, read once their tab opens
+        recordingList: useExperimentRecordings(proxy.$route.params.id, {
+          lazy: true,
+        }),
         roleAllowed,
         TAB,
         backingChain,
@@ -352,15 +374,15 @@
     async created() {
       // the URL the page opened on, which already names its tab and search
       this.syncedQuery = this.$route.query;
+      this.recordingList.setShown(this.activeTab == TAB.RECORDINGS);
       this.searchVMs = debounce((term) => {
         this.searchName = term ?? '';
         this.syncQuery();
         if (this.activeTab == TAB.VMS) {
           this.updateExperiment();
-          return;
+        } else if (this.activeTab == TAB.FILES) {
+          this.$refs.filesTab?.reload();
         }
-
-        this.$refs.filesTab?.reload();
       }, 250);
       addWsHandler(this.handleWs);
       this.saves = createSaveClock();
@@ -872,7 +894,7 @@
       offeredTabs() {
         const id = this.$route.params.id;
         return roleAllowed('experiments/files', 'list', id)
-          ? [TAB.VMS, TAB.FILES]
+          ? [TAB.VMS, TAB.FILES, TAB.RECORDINGS]
           : [TAB.VMS];
       },
 
@@ -1130,10 +1152,11 @@
         this.searchName = this.tabSearches[newVal]?.filter ?? '';
         this.searchHistory = this.tabSearches[newVal]?.history ?? [];
         this.syncQuery();
+        this.recordingList.setShown(newVal == TAB.RECORDINGS);
 
         if (newVal == TAB.VMS) {
           this.updateExperiment();
-        } else {
+        } else if (newVal == TAB.FILES) {
           this.$refs.filesTab?.reload();
         }
       },
@@ -1229,7 +1252,7 @@
   /* Room for the tabs drawn beside the toolbar's last row: the VM filters
      wrap onto a row of their own above the search box when it runs out. */
   .exp-toolbar {
-    padding-left: 12rem;
+    padding-left: 22rem;
   }
 
   .exp-toolbar :deep(.field.is-grouped.is-grouped-right) {

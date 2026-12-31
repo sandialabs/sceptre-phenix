@@ -1,8 +1,10 @@
 // Each test writes the docs image it is named after (`-g disks_table` retakes
 // one) from the sample data in fixtures.json, so any `phenix ui` built with
 // VITE_AUTH=disabled will do.
+const { gzipSync } = require('node:zlib');
 const { test, expect } = require('@playwright/test');
 const { pageDataLoaded } = require('../tests/helpers');
+const { recording, standInRecordings } = require('../tests/recordings-support');
 const {
   COLORS,
   VMS,
@@ -422,6 +424,29 @@ test('vnc_actions_menu', async ({ page }) => {
     [page.getByRole('group', { name: 'VM actions' }), menu],
     'vnc_actions_menu',
     16,
+  );
+});
+
+// The top bar of the console page while the screen and the keyboard of the VM
+// are recorded: the REC tag, and the buttons that pause and stop.
+test('vnc_recording', async ({ page }) => {
+  await page.setViewportSize({ width: 1340, height: 720 });
+  await page.clock.setFixedTime(Date.parse('2026-09-29T15:47:06Z'));
+  const servers = await vncExperiment(page);
+  await standInRecordings(page, servers, {
+    experiment: 'demo',
+    recordings: ['fb', 'kb'].map((type) =>
+      recording(`web-20260929-154453.${type}`, 'recording'),
+    ),
+  });
+  await consolePage(page);
+  await expect(page.locator('.vnc-rec-tag')).toHaveText(/REC 02:13/);
+  await page
+    .locator('.toast')
+    .evaluateAll((toasts) => toasts.forEach((t) => t.remove()));
+  await shoot(
+    page.getByRole('group', { name: 'Console controls' }),
+    'vnc_recording',
   );
 });
 
@@ -992,6 +1017,10 @@ const EXPERIMENT_USER = {
     ],
     [['vms/redeploy'], ['update']],
     [['vms/captures'], ['create', 'delete']],
+    [
+      ['vms/recordings', 'vms/playback'],
+      ['create', 'update', 'delete'],
+    ],
     [['vms/snapshots'], ['list', 'create', 'update']],
     [['vms/screenshot'], ['create']],
     [['experiments/files'], ['create']],
@@ -1824,6 +1853,185 @@ test('captures_tab', async ({ page }) => {
     'captures_tab',
     0,
   );
+});
+
+// The recordings of bennu: two that run, one that is paused, and three files,
+// one of them uploaded, so its name gives no VM.
+const EXPERIMENT_RECORDINGS = {
+  ...fixtures['GET /experiments/bennu/recordings'],
+  recordings: [
+    recording('login-setup.kb', 'stopped', { size: 41 * 1024 }),
+    recording('ot-sim-1-20260929-153012.fb', 'paused', {
+      size: 3.2 * 1024 ** 2,
+      durationSeconds: 611,
+    }),
+    recording('router-20260929-141007.fb', 'stopped', {
+      size: 88.6 * 1024 ** 2,
+      durationSeconds: 1528,
+    }),
+    recording('router-20260929-141007.kb', 'stopped', {
+      size: 212 * 1024,
+      durationSeconds: 1497,
+    }),
+    recording('site-1-hmi-20260929-154453.fb', 'recording', {
+      size: 1.4 * 1024 ** 2,
+    }),
+    recording('site-1-hmi-20260929-154453.kb', 'recording', { size: 6 * 1024 }),
+  ],
+  playbacks: [
+    {
+      vm: 'web',
+      path: 'recordings/login-setup.kb',
+      paused: false,
+      remainingSeconds: 42,
+      host: 'compute1',
+    },
+  ],
+};
+
+// The lines of a .kb file that types each text at its second.
+const keyboardRecording = (texts) => {
+  let last = 0;
+  return texts.flatMap(([second, keys]) => {
+    const wait = (second - last) * 1e9;
+    last = second;
+    return keys.flatMap((key, i) => [
+      `${i ? 0 : wait}:KeyEvent,true,${key}`,
+      `0:KeyEvent,false,${key}`,
+    ]);
+  });
+};
+
+// The running bennu experiment with EXPERIMENT_RECORDINGS, on its Recordings
+// tab.
+async function openRecordings(page) {
+  await page.clock.setFixedTime(Date.parse('2026-09-29T15:47:06Z'));
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await standInSocket(page);
+  await open(page, '/experiment/bennu?tab=recordings', {
+    'GET /experiments/bennu/recordings': EXPERIMENT_RECORDINGS,
+  });
+  await expect(page.locator('.experiment-recordings tbody tr')).toHaveCount(6);
+}
+
+// The Recordings tab with a recording in each state, and a replay.
+test('recordings_tab', async ({ page }) => {
+  await openRecordings(page);
+  await shootRegion(
+    page,
+    [page.locator('.tabs').first(), page.locator('.experiment-recordings')],
+    'recordings_tab',
+    0,
+  );
+});
+
+// The replay dialog with two VMs checked.
+test('recording_replay_dialog', async ({ page }) => {
+  await openRecordings(page);
+  await page.route(
+    (url) => url.pathname.endsWith('/files/login-setup.kb'),
+    (route) =>
+      route.fulfill({
+        body: keyboardRecording([
+          [2, [...'operator', 'Return']],
+          [28, [...'mstsc', 'Return']],
+        ]).join('\n'),
+      }),
+  );
+  await page.getByRole('button', { name: 'Replay login-setup.kb' }).click();
+  const dialog = page.locator('.replay-card');
+  await expect(dialog.getByRole('status')).toHaveText(/^28 s of input/);
+  for (const vm of ['kali', 'power-provider']) {
+    await dialog.locator('label', { hasText: vm }).click();
+  }
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.activeElement?.blur());
+  await settled(page);
+  await shoot(dialog, 'recording_replay_dialog');
+});
+
+// A screen recording of a screen that does not change, `seconds` long: the
+// gzip of "<ns since the update before> <bytes>\r\n<update>\r\n" for each one.
+// The last line is drawn again each second with slightly other colors, so that
+// the player has no idle time to skip and its slider moves evenly.
+function screenRecording(pixels, seconds) {
+  const [width, height] = [640, 480];
+  const update = (y, h, encoding, data = []) => {
+    const head = Buffer.alloc(16);
+    head.writeUInt16BE(1, 2);
+    head.writeUInt16BE(y, 6);
+    head.writeUInt16BE(width, 8);
+    head.writeUInt16BE(h, 10);
+    head.writeInt32BE(encoding, 12);
+    return Buffer.concat([head, Buffer.from(data)]);
+  };
+  // h lines from line y, uncompressed
+  const lines = (y, h, second = 0) =>
+    update(
+      y,
+      h,
+      0,
+      Array.from({ length: width * h }, (_, i) => {
+        const [r, g, b] = pixels(i % width, y + Math.floor(i / width));
+        const shade = ((i * i * second) >> 4) & 7;
+        return [b + shade, g + (shade >> 1), r + (shade >> 2), 0];
+      }).flat(),
+    );
+  const chunk = (ns, bytes) => [
+    Buffer.from(`${ns} ${bytes.length}\r\n`),
+    bytes,
+    Buffer.from('\r\n'),
+  ];
+  return gzipSync(
+    Buffer.concat([
+      ...chunk(0, update(0, height, -223)),
+      // two halves: the player takes no more than 1 MiB in one update
+      ...chunk(0, lines(0, height / 2)),
+      ...chunk(0, lines(height / 2, height / 2)),
+      ...Array.from({ length: seconds }, (_, i) =>
+        chunk(1e9, lines(height - 1, 1, i + 1)),
+      ).flat(),
+      ...chunk(0, Buffer.alloc(4)),
+    ]),
+  );
+}
+
+// The player with the keys panel open, paused at the fourth line of the keys.
+test('recording_player', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const files = {
+    fb: screenRecording(hmiScreen, 134),
+    kb: Buffer.from(
+      keyboardRecording([
+        [4, [...'operator', 'Return']],
+        [9, [...'tank2026', 'Return']],
+        [31, ['Super_L']],
+        [33, [...'mstsc', 'Return']],
+        [58, [...'site2', 'Tab', ...'admin', 'Return']],
+      ]).join('\n'),
+    ),
+  };
+  await standIn(page);
+  await page.route(
+    (url) => /\/files\/site-1-hmi-20260929-154453\.[fk]b$/.test(url.pathname),
+    (route) => {
+      const path = new URL(route.request().url()).pathname;
+      return route.fulfill({ body: files[path.slice(-2)] });
+    },
+  );
+  const file = 'recordings/site-1-hmi-20260929-154453.fb';
+  await page.goto(`/recording?exp=bennu&path=${encodeURIComponent(file)}`);
+  await expect(
+    page.getByRole('img', { name: 'The recorded screen of VM site-1-hmi' }),
+  ).toHaveJSProperty('width', 640);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Keys' }).click();
+  const line = page.locator('.recording-key', { hasText: 'mstsc' });
+  await line.click();
+  await expect(line).toHaveAttribute('aria-current', 'true');
+  await page.mouse.move(0, 300);
+  await page.evaluate(() => document.activeElement?.blur());
+  await shoot(page.locator('.recording-page'), 'recording_player');
 });
 
 // The WebShark page on the running experiment capture before the view has a

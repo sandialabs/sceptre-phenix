@@ -1004,11 +1004,11 @@ describe('the label and host filters', () => {
         mountComponent(Filter, { props: { options, ...props } });
       const trigger = (w) => w.find(`.vm-${kind}-filter-trigger`);
       expect(trigger(await render()).attributes('aria-label')).toBe(
-        `Filter VMs by ${kind}`,
+        `Filter VMs by ${kind}s`,
       );
       const two = await render({ picked: options });
       expect(trigger(two).attributes('aria-label')).toBe(
-        `Filter VMs by ${kind}, 2 checked`,
+        `Filter VMs by ${kind}s, 2 checked`,
       );
       expect(textOf(trigger(two))).toBe(`${title} (2)`);
     },
@@ -1020,7 +1020,7 @@ describe('the label and host filters', () => {
       const wrapper = await mountComponent(Filter, { props: { options: [] } });
       expect(
         tooltipButtons(wrapper).find(
-          (b) => b.label === `Filter VMs by ${kind}`,
+          (b) => b.label === `Filter VMs by ${kind}s`,
         ),
       ).toMatchObject({
         tooltip: `Cannot filter by ${kind}: ${why}`,

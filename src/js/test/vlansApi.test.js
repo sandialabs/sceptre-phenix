@@ -62,12 +62,6 @@ const requests = [
     ['vlans/check', { experiment: 'x', aliases: { A: 102 }, min: 0, max: 0 }],
   ],
   [
-    'getVlanBlacklist',
-    () => vlansApi.getVlanBlacklist(),
-    'get',
-    ['vlans/blacklist', undefined],
-  ],
-  [
     'addVlanToBlacklist',
     () => vlansApi.addVlanToBlacklist(100),
     'put',

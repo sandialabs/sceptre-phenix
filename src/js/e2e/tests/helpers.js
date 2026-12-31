@@ -163,6 +163,15 @@ async function visit(page, path) {
   }
 }
 
+// Presses Tab until the element has focus, as a keyboard user reaches it.
+async function tabTo(page, locator, presses = 60) {
+  for (let i = 0; i < presses; i++) {
+    await page.keyboard.press('Tab');
+    if (await locator.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error(`${presses} presses of Tab did not reach ${locator}`);
+}
+
 // Unsigned JWT good enough for proxy mode (the server intentionally parses
 // proxy-supplied tokens without verifying the signature).
 function unsignedJwt(username) {
@@ -207,12 +216,15 @@ const AXE_TAGS = [
 // as `axe-<label>`, and fails on any violation. Run it in Chromium only.
 // The scan runs with reduced motion, so a toast that another worker causes
 // shows at full opacity at once, and a fade cannot fail color-contrast.
-async function expectNoAxeViolations(page, label) {
+// `only` is a selector for a scan of one part of the page, such as an open
+// menu, which hides a part of the buttons under it.
+async function expectNoAxeViolations(page, label, only) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   let results;
   try {
     await animationsDone(page);
-    results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    const scan = new AxeBuilder({ page }).withTags(AXE_TAGS);
+    results = await (only ? scan.include(only) : scan).analyze();
   } finally {
     await page.emulateMedia({ reducedMotion: null });
   }
@@ -300,4 +312,5 @@ module.exports = {
   animationsDone,
   motionOffenders,
   visit,
+  tabTo,
 };

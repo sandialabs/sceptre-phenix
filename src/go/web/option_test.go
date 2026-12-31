@@ -114,16 +114,23 @@ func TestServeWithNetflowMaxSize(t *testing.T) {
 	}
 }
 
-// The server refuses a negative capture size limit.
+// The server refuses a negative size limit of a capture or a recording.
 //
 //nolint:paralleltest // sets the server options
-func TestServeWithCaptureMaxSize(t *testing.T) {
-	saved := o
-	t.Cleanup(func() { o = saved })
+func TestServeWithNegativeMaxSize(t *testing.T) {
+	for setting, option := range map[string]ServerOption{
+		"ui.captures.max-size":   ServeWithCaptureMaxSize(-1),
+		"ui.recordings.max-size": ServeWithRecordingMaxSize(-1),
+	} {
+		t.Run(setting, func(t *testing.T) {
+			saved := o
+			t.Cleanup(func() { o = saved })
 
-	err := Start(t.Context(), ServeWithCaptureMaxSize(-1))
-	if err == nil || !strings.Contains(err.Error(), "ui.captures.max-size") {
-		t.Errorf("Start(capture max size -1) = %v, want an error naming ui.captures.max-size", err)
+			err := Start(t.Context(), option, ServeOnEndpoint("no port"))
+			if err == nil || !strings.Contains(err.Error(), setting) {
+				t.Errorf("Start(%s -1) = %v, want an error naming it", setting, err)
+			}
+		})
 	}
 }
 

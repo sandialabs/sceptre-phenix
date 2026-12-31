@@ -630,21 +630,24 @@ manage the experiment's VM disk snapshots.
 ### Finding a File
 
 Use the `All Categories` dropdown to show one category, such as
-`Packet Capture`, `Scorch Artifact` or `VM Disk Snapshot`, or the
-`Find a File` box to search the names and categories of all the experiment's
+`Packet Capture`, `Screen Recording`, `Keyboard Recording`, `Scorch Artifact`
+or `VM Disk Snapshot`, or the `Find a File` box to search the names and categories of all the experiment's
 files.
 
 ### Opening a File
 
 Click a text file's name (`.json`, `.jsonl`, `.log`, `.txt`, `.yaml` or
-`.yml`) to read it in the browser, up to 10 MiB. Click a capture file's name
+`.yml`, or a `.kb` keyboard recording in `recordings/`) to read it in the
+browser, up to 10 MiB. Click a capture file's name
 (`.pcap`, `.pcapng` or `.cap`, optionally gzipped) to open it in
-[WebShark](webshark.md#viewing-captures), if WebShark is installed. Download
+[WebShark](webshark.md#viewing-captures), if WebShark is installed. Click the
+play button of a `.fb` screen recording in `recordings/` to watch it. Download
 anything else. An interrupted download resumes.
 
 You can't view, download or delete a `.pcap` file that a running capture is
 still writing. Stop the capture first, or watch it live in
-[WebShark](webshark.md#viewing-captures).
+[WebShark](webshark.md#viewing-captures). The same is true for a `.fb` or `.kb`
+file that a VNC recording still writes, also while the recording is paused.
 
 ### Acting on Several Files
 
@@ -676,7 +679,8 @@ To add your own files, such as an installer or a config file, upload them
 through the phēnix file server (see
 [Uploading Experiment Files from the phēnix Server](vms.md#uploading-experiment-files-from-the-phenix-server),
 which also covers copying them into a VM). They show up in the `Files` tab
-like any other.
+like any other. To add a recording of a VM console, use the `Recordings` tab
+(see [Record and Replay the Console](vms.md#record-and-replay-the-console)).
 
 ### Command Line
 

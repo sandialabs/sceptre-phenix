@@ -15,7 +15,6 @@ import {
   conflictSuggestions,
   filterCards,
   idStates,
-  idsText,
   issueSummary,
   issueText,
   normalizeVlans,
@@ -410,26 +409,6 @@ describe('free IDs', () => {
       'substation-a',
     ]);
     expect(rangesOverlapping(data(), 500, 520)).toEqual([]);
-  });
-
-  it('writes IDs as runs', () => {
-    expect(idsText([403, 400, 401, 402, 999, 0])).toBe('400–403, 999');
-  });
-
-  it('writes any IDs as runs that give the same IDs back', () => {
-    fc.assert(
-      fc.property(fc.array(fc.integer({ min: 1, max: 4094 })), (ids) => {
-        const back = idsText(ids)
-          .split(', ')
-          .filter(Boolean)
-          .flatMap((run) => {
-            const [lo, hi = lo] = run.split('–').map(Number);
-            return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
-          });
-        expect(back).toEqual([...new Set(ids)].sort((a, b) => a - b));
-      }),
-      { numRuns: 200 },
-    );
   });
 });
 

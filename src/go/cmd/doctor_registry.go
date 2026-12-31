@@ -562,6 +562,13 @@ func doctorChecks() []doctorCheckDef {
 			},
 		},
 		{
+			id: keyRecordingMaxSize, group: doctorGroupUI, name: keyRecordingMaxSize,
+			hint: hintText("set " + keyRecordingMaxSize + " to a whole number of MiB, such as 10240"),
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(recordingMaxSizeCheck(viperWith(keyRecordingMaxSize, in.text(keyRecordingMaxSize))))
+			},
+		},
+		{
 			id: "ui.jwt-signing-key", group: doctorGroupAuth, name: "ui.jwt-signing-key",
 			hint: func(c doctorCheck) string {
 				if c.Status == doctorFail {
@@ -858,6 +865,22 @@ func doctorChecks() []doctorCheckDef {
 				" or later to use experiment captures"),
 			run: func(_ context.Context, in *doctorInput) []doctorCheck {
 				return one(minimegaCapturesCheck(in.found))
+			},
+		},
+		{
+			id: minimegaRecordingsName, group: doctorGroupFeatures, name: minimegaRecordingsName,
+			hint: hintText("upgrade minimega on the head node to " + strings.TrimPrefix(mm.MinRecordingVersion, "v") +
+				" or later to record and replay VNC consoles"),
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(minimegaRecordingsCheck(in.found))
+			},
+		},
+		{
+			id: minimegaRecordingPauseName, group: doctorGroupFeatures, name: minimegaRecordingPauseName,
+			hint: hintText("upgrade minimega on the head node to " + strings.TrimPrefix(mm.MinRecordingPauseVersion, "v") +
+				" or later to pause a VNC recording and to limit the size of a screen recording"),
+			run: func(_ context.Context, in *doctorInput) []doctorCheck {
+				return one(minimegaRecordingPauseCheck(in.found))
 			},
 		},
 		{

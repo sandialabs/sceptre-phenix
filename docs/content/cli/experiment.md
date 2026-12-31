@@ -388,8 +388,9 @@ Delete experiment files from every node
 
   Deletes each file from the head node and from every mesh node that has it.
   Refuses a file that is not in the list of the experiment's files, and a
-  packet capture that minimega still writes. The command deletes the files it
-  can, names each file it does not delete with the reason, and then fails.
+  packet capture or a VNC recording that minimega still writes. The command
+  deletes the files it can, names each file it does not delete with the
+  reason, and then fails.
 
   With --dry-run, phenix checks each file as for a delete, shows the files
   that it would delete, and deletes nothing.
@@ -415,8 +416,8 @@ Write an experiment file to stdout or to a local file
 ```text
 Write an experiment file to stdout or to a local file
 
-  Refuses a packet capture that minimega still writes: stop the capture
-  first. With --output-file, phenix writes the file next to the given path
+  Refuses a packet capture or a VNC recording that minimega still writes: stop
+  it first. With --output-file, phenix writes the file next to the given path
   first, and replaces the given path only when the copy is complete.
   Without --output-file, phenix does not write a binary file, such as a
   packet capture, to a terminal.
@@ -451,8 +452,8 @@ Display a table of the files of an experiment
 
   --filter takes the search syntax of the Files tab: words match the file
   name, and "and", "or", "not" and parentheses join them. Comparisons such as
-  "size > 10mb" and "date >= 2026-01-01" and the categories packet, elf and
-  vm also select files.
+  "size > 10mb" and "date >= 2026-01-01" and the categories packet, elf, vm,
+  screen, keyboard and recording also select files.
 ```
 
 ```text

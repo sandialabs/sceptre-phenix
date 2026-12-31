@@ -1,6 +1,7 @@
 // How App.vue lays out the page for a route: the centered container, the
-// window width of a wide route, or the full bleed of the Builder and the
-// console page, which also drops the header. Every layout has the page load bar.
+// window width of a wide route, or the full bleed of the Builder, the console
+// page, and the recording player. The last two also drop the header. Every
+// layout has the page load bar.
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
@@ -62,6 +63,11 @@ async function opened(path) {
         component: page,
         meta: { fullBleed: true, header: false },
       },
+      {
+        path: '/recording',
+        component: page,
+        meta: { fullBleed: true, header: false },
+      },
     ],
   });
   await router.push(path);
@@ -106,6 +112,13 @@ describe('App layout', () => {
     [
       'fills the window for the console page, which has its own top bar',
       '/vnc',
+      ['main--full-bleed'],
+      false,
+      false,
+    ],
+    [
+      'fills the window for the recording player, which has its own top bar',
+      '/recording',
       ['main--full-bleed'],
       false,
       false,

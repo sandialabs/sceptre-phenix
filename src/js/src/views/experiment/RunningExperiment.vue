@@ -146,6 +146,7 @@
         v-model:modify-open="showModifyStateBar"
         :selected="vmSelectedArray"
         :experiment="experiment.name"
+        :recording-support="recordingList.support"
         @act="actOnSelection" />
       <!-- the VM table's filters and paging, left of the search box -->
       <div v-if="vmFiltersShown" class="control vm-table-filters">
@@ -190,7 +191,7 @@
           </b-tooltip>
         </b-field>
         <b-field
-          v-if="activeTab != TAB.CAPTURES"
+          v-if="activeTab != TAB.CAPTURES && activeTab != TAB.RECORDINGS"
           :addons="false"
           class="has-addons">
           <b-autocomplete
@@ -348,6 +349,7 @@
             :vlan-capture-pending="vlanCapturePending"
             :action-pending="vmActionPending"
             :delayed-due="delayedDue"
+            :with-recording="recordingList.withRecording"
             @page-change="onPageChange"
             @sort="onSort"
             @info="getInfo"
@@ -437,6 +439,29 @@
             @reload="loadCaptures"
             @stopping="(id) => hushCaptureEvent('stop', id, STOP_QUIET_MS)" />
         </b-tab-item>
+        <b-tab-item
+          :value="TAB.RECORDINGS"
+          label="Recordings"
+          v-if="roleAllowed('experiments/files', 'list', $route.params.id)">
+          <template #header>
+            <b-icon icon="video" />
+            <span>Recordings</span>
+            <b-tag
+              v-if="recordingList.activeCount"
+              class="recordings-count"
+              type="is-success"
+              rounded>
+              <span aria-hidden="true">{{ recordingList.activeCount }}</span>
+              <span class="is-sr-only"
+                >, {{ recordingList.activeCount }} recording or paused</span
+              >
+            </b-tag>
+          </template>
+          <ExperimentRecordingsTab
+            :experiment="$route.params.id"
+            running
+            :list="recordingList" />
+        </b-tab-item>
       </b-tabs>
     </div>
   </div>
@@ -449,6 +474,7 @@
   import ExperimentCapturesTab from '@/components/experiment/ExperimentCapturesTab.vue';
   import ExperimentFilesTab from '@/components/experiment/ExperimentFilesTab.vue';
   import ExperimentHeader from '@/components/experiment/ExperimentHeader.vue';
+  import ExperimentRecordingsTab from '@/components/experiment/ExperimentRecordingsTab.vue';
   import { EXPERIMENT_PROGRESS } from '@/components/experiment/headerProgress.js';
   import VMLabelsModal from '@/components/VMLabelsModal.vue';
   import NetflowPanel from '@/components/experiment/NetflowPanel.vue';
@@ -468,6 +494,7 @@
   import VncTiles from '@/components/experiment/VncTiles.vue';
   import {
     MEMORY_SNAPSHOT_DOES,
+    RECORDING_ACTIONS,
     VM_ACTION_CONFIRMS,
     deleteSnapshotPendingKey,
     partitionVMsForAction,
@@ -524,6 +551,8 @@
     saveScreenshot,
     validFilenames,
   } from '@/components/experiment/vmTools.js';
+  import { runRecordingJob } from '@/recordings/recordingJobs.js';
+  import { useExperimentRecordings } from '@/recordings/useExperimentRecordings.js';
   import { addSearch } from '@/utils/searchHistory.js';
   import {
     addWsHandler,
@@ -599,7 +628,8 @@
     resetDisk: 'Reset the disks of',
   };
 
-  // the page's handler for each action the selection toolbar takes
+  // the page's handler for each action the selection toolbar takes, less the
+  // recording actions, which runRecordingAction takes
   const SELECTION_HANDLERS = {
     start: 'startVm',
     pause: 'pauseVm',
@@ -623,6 +653,7 @@
       ExperimentCapturesTab,
       ExperimentFilesTab,
       ExperimentHeader,
+      ExperimentRecordingsTab,
       NetflowPanel,
       OpticalDiscModal,
       PortForwardModal,
@@ -655,6 +686,9 @@
         ...useVmCaptures({
           fanOut: (...args) => proxy.fanOut(...args),
         }),
+        // the VNC recordings and replays, for their tab and its count, the VM
+        // table, and the selection toolbar
+        recordingList: useExperimentRecordings(proxy.$route.params.id),
         roleAllowed,
         vmScreenshot,
         TAB,
@@ -692,6 +726,7 @@
     async created() {
       // the URL the page opened on, which already names its tab and search
       this.syncedQuery = this.$route.query;
+      this.recordingList.setShown(this.activeTab == TAB.RECORDINGS);
       this.searchVMs = debounce((term) => {
         this.search.filter = term ?? '';
         this.syncQuery();
@@ -1940,6 +1975,12 @@
           case 'captureIface':
             this.startCaptureFromMenu(vm, 0);
             break;
+          case 'record':
+          case 'pauseRecording':
+          case 'resumeRecording':
+          case 'stopRecording':
+            this.runRecordingAction(action, vm.name);
+            break;
           case 'labels':
             this.showTagsModal(vm);
             break;
@@ -2195,21 +2236,43 @@
 
       // runs a toolbar action on the selected VMs, then clears the selection
       actOnSelection(action) {
-        this[SELECTION_HANDLERS[action]](this.vmSelectedArray);
+        if (RECORDING_ACTIONS.includes(action)) {
+          this.runRecordingAction(action, this.vmSelectedArray);
+        } else {
+          this[SELECTION_HANDLERS[action]](this.vmSelectedArray);
+        }
         this.vmSelectedArray = [];
         this.showModifyStateBar = false;
       },
 
       // the named VMs the action's rules for one VM allow, saying which were
-      // skipped and why
-      actionableVMs(action, names) {
-        const { allowed, skipped } = partitionVMsForAction(
-          action,
-          names,
-          this.experiment.vms,
-        );
+      // skipped and why; `vms` are the rows that the rules read
+      actionableVMs(action, names, vms = this.experiment.vms) {
+        const { allowed, skipped } = partitionVMsForAction(action, names, vms);
         if (skipped.length > 0) this.alertSkipped(skipped);
         return allowed;
+      },
+
+      // Takes a recording action on the named VMs its rules allow in one
+      // background job, spinning their buttons, also while a retry runs. It
+      // does not ask: a start and a stop delete nothing.
+      async runRecordingAction(action, names) {
+        const vms = this.actionableVMs(
+          action,
+          names,
+          (this.experiment.vms ?? []).map(this.recordingList.withRecording),
+        );
+        if (vms.length === 0) return;
+        await runRecordingJob(this.$buefy, {
+          experiment: this.$route.params.id,
+          action,
+          vms,
+          onStart: (started) => this.setVmActionPending(action, started, true),
+          onDone: (done) => {
+            this.setVmActionPending(action, done, false);
+            this.recordingList.reload();
+          },
+        });
       },
 
       // says which VMs an action skipped, and why
@@ -2349,6 +2412,9 @@
             : []),
           ...(roleAllowed('experiments/captures', 'list', id)
             ? [TAB.CAPTURES]
+            : []),
+          ...(roleAllowed('experiments/files', 'list', id)
+            ? [TAB.RECORDINGS]
             : []),
         ];
       },
@@ -2500,6 +2566,7 @@
           this.searchHistory = kept?.history ?? [];
         }
         this.syncQuery();
+        this.recordingList.setShown(newVal == TAB.RECORDINGS);
 
         if (newVal == TAB.VMS || newVal == TAB.VNC) {
           if (this.experiment.name) this.updateTable();
@@ -2724,10 +2791,10 @@
 </script>
 
 <style scoped>
-  /* Room for the five tabs drawn beside the toolbar's last row: the selection
+  /* Room for the six tabs drawn beside the toolbar's last row: the selection
      actions and VM filters wrap onto rows above the search box when it runs out. */
   .exp-toolbar {
-    padding-left: 35rem;
+    padding-left: 45rem;
   }
 
   .exp-toolbar :deep(.field.is-grouped.is-grouped-right) {
@@ -2740,7 +2807,10 @@
     margin-right: 0;
   }
 
-  /* the search and its buttons wrap below rather than run left over the tabs */
+  /* the actions on the selection, and the search and its buttons, wrap below
+     rather than run left over the tabs */
+  .exp-toolbar :deep(.vm-selection-toolbar),
+  .exp-toolbar :deep(.vm-selection-toolbar > .field-body > .field),
   .exp-toolbar :deep(.exp-toolbar-search),
   .exp-toolbar :deep(.exp-toolbar-search > .field-body > .field) {
     flex-shrink: 1;
@@ -2761,6 +2831,17 @@
 
   :deep(.tabs ul) {
     margin-left: 0px !important;
+  }
+
+  /* A gap of 6px before the count of a tab, which the tab takes out of its
+     left padding: each count stays where it was beside the toolbar. */
+  .captures-count,
+  .recordings-count {
+    margin-left: 0.5em;
+  }
+
+  :deep(.tabs a:has(.captures-count, .recordings-count)) {
+    padding-left: 0.625em;
   }
 
   :deep(.b-tabs .tab-content) {

@@ -102,6 +102,9 @@ func TestBuildTree(t *testing.T) {
 		{"packet", "packet@Name,Category"},
 		{"ELF", "elf@Name,Category"},
 		{"vm1", "vm1@Name,Category"},
+		{"Screen", "screen@Name,Category"},
+		{"keyboard", "keyboard@Name,Category"},
+		{"recording", "recording@Name,Category"},
 		{`"vm"`, "vm"},
 		{`'packet' or db`, "(or packet db)"},
 		{`"web eth0"`, `"web eth0"`},
@@ -379,6 +382,8 @@ func TestEvaluateCategory(t *testing.T) {
 	pcap := File{Name: "vm1_eth0.pcap", Categories: []string{"Packet Capture"}}
 	elf := File{Name: "web.elf", Categories: []string{"ELF Memory Snapshot"}}
 	disk := File{Name: "snap.qc2", Categories: []string{"VM Disk Snapshot"}}
+	screen := File{Name: "web-20260929-153012.fb", Categories: []string{CategoryScreenRecording}}
+	keyboard := File{Name: "web-20260929-153012.kb", Categories: []string{CategoryKeyboardRecording}}
 
 	tests := []struct {
 		name   string
@@ -395,6 +400,12 @@ func TestEvaluateCategory(t *testing.T) {
 		{"vm category", "vm", disk, true},
 		{"vm category and name", "vm", pcap, true},
 		{"vm term not in category", "vm1", disk, false},
+		{"recording category of a screen recording", "recording", screen, true},
+		{"recording category of a keyboard recording", "recording", keyboard, true},
+		{"screen category", "screen", screen, true},
+		{"screen category not set", "screen", keyboard, false},
+		{"keyboard category", "keyboard", keyboard, true},
+		{"keyboard category not set", "keyboard", screen, false},
 		{"category ignores case", "ELF", elf, true},
 		{"quoted term searches only the name", `"packet"`, pcap, false},
 		{"quoted space searches only the name", `"packet capture"`, pcap, false},

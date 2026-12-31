@@ -1125,21 +1125,35 @@ func TestNetflowMaxSizeCheck(t *testing.T) {
 	}
 }
 
-// The ui.captures.max-size check passes for a size phenix ui accepts, naming
-// it, and fails for one it refuses.
-func TestCaptureMaxSizeCheck(t *testing.T) {
+// The ui.captures.max-size and ui.recordings.max-size checks pass for a size
+// phenix ui accepts, naming it, and fail for one it refuses.
+func TestMinimegaMaxSizeChecks(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
+		check func(*viper.Viper) doctorCheck
 		value string
 		want  doctorCheck
 	}{
-		"default": {value: "10240", want: doctorCheck{Name: keyCaptureMaxSize, Status: doctorPass, Detail: "10240 MiB"}},
-		"no limit": {value: "0", want: doctorCheck{
+		"captures default": {
+			check: captureMaxSizeCheck, value: "10240",
+			want: doctorCheck{Name: keyCaptureMaxSize, Status: doctorPass, Detail: "10240 MiB"},
+		},
+		"captures no limit": {check: captureMaxSizeCheck, value: "0", want: doctorCheck{
 			Name: keyCaptureMaxSize, Status: doctorPass, Detail: "0, so minimega sets no limit on capture files",
 		}},
-		"negative": {value: "-5", want: doctorCheck{
+		"captures negative": {check: captureMaxSizeCheck, value: "-5", want: doctorCheck{
 			Name: keyCaptureMaxSize, Status: doctorFail, Detail: `invalid ui.captures.max-size "-5": it must not be negative`,
+		}},
+		"recordings default": {
+			check: recordingMaxSizeCheck, value: "10240",
+			want: doctorCheck{Name: keyRecordingMaxSize, Status: doctorPass, Detail: "10240 MiB"},
+		},
+		"recordings no limit": {check: recordingMaxSizeCheck, value: "0", want: doctorCheck{
+			Name: keyRecordingMaxSize, Status: doctorPass, Detail: "0, so minimega sets no limit on screen recordings",
+		}},
+		"recordings negative": {check: recordingMaxSizeCheck, value: "-5", want: doctorCheck{
+			Name: keyRecordingMaxSize, Status: doctorFail, Detail: `invalid ui.recordings.max-size "-5": it must not be negative`,
 		}},
 	}
 
@@ -1147,9 +1161,9 @@ func TestCaptureMaxSizeCheck(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			got := captureMaxSizeCheck(viperWith(keyCaptureMaxSize, tt.value))
+			got := tt.check(viperWith(tt.want.Name, tt.value))
 			if diff := cmp.Diff(tt.want, got); diff != "" {
-				t.Errorf("captureMaxSizeCheck() mismatch (-want +got):\n%s", diff)
+				t.Errorf("%s check mismatch (-want +got):\n%s", tt.want.Name, diff)
 			}
 		})
 	}

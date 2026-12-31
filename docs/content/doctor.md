@@ -123,7 +123,7 @@ output gives the fix, often with the exact command.
 | `store-file` | `files` | The store isn't a whole BoltDB file. | Restore a backup, or move it so phēnix creates an empty store. |
 | `log.system.path`, `log.console` | `files` | This user can't write or create the log file. | Use a file or directory this user can write. |
 | `base-dir.phenix`, `base-dir.minimega`, `base-dir.injects`, `base-dir.topologies`, `mount-dir` | `dirs` | The path isn't a directory. | Point the setting at a directory this user can use. |
-| `ui.shutdown-grace-period`, `ui.netflow.max-size`, `ui.captures.max-size` | `ui` | `phenix ui` would refuse the value. | Set a whole number: seconds, or MiB for the sizes. |
+| `ui.shutdown-grace-period`, `ui.netflow.max-size`, `ui.captures.max-size`, `ui.recordings.max-size` | `ui` | `phenix ui` would refuse the value. | Set a whole number: seconds, or MiB for the sizes. |
 | `ui.jwt-signing-key` | `auth` | A development key doesn't name a user and a role. | Write it as <code>dev&#124;&lt;user&gt;&#124;&lt;role&gt;</code>. |
 | `ui.jwt-lifetime` | `auth` | The value is under a minute, such as `24` (nanoseconds). | Use a unit, such as `24h`. |
 | `ui.users` | `auth` | An entry isn't `name:password:role[:resource...]`, so `phenix ui` skips it. | Fix the entry. |
@@ -203,7 +203,7 @@ output gives the fix, often with the exact command.
 | `app-runtimes` | `apps` | An app isn't executable, lacks its interpreter, or has Windows line ends. | `chmod +x`, install the interpreter, or `dos2unix`. |
 | `tunneler-download` | `features` | `downloads/tunneler` isn't a directory. | Make it a directory of `phenix-tunneler` builds, or remove it. |
 | `ui.features` | `features` | A feature is unknown, is missing what it needs, or is `minimega-captures`, which has no effect. | List only `vm-mount`. |
-| `minimega-captures` | `features` | doctor can't read the minimega version. | Use a minimega build that gives a version, such as `minimega 3.4.0`. |
+| `minimega-captures`, `minimega-recordings`, `minimega-recording-pause` | `features` | doctor can't read the minimega version. | Use a minimega build that gives a version, such as `minimega 3.4.0`. |
 | `ui.logs.minimega-path` | `features` | Missing or unreadable file, or unset while minimega logs to a file. | [Set it to minimega's log file](troubleshooting.md#no-minimega-logs-on-the-logs-page). |
 
 ### Other Checks
@@ -213,6 +213,8 @@ output gives the fix, often with the exact command.
 | `apps` | `apps` | The user apps and SCORCH components on `PATH`. |
 | `webshark` | `features` | Whether `phenix ui` serves WebShark (it does when it finds a build). |
 | `minimega-captures` | `features` | Whether minimega supports experiment captures (3.4.0 or later). |
+| `minimega-recordings` | `features` | Whether minimega supports VNC recording and replay (3.4.0 or later). |
+| `minimega-recording-pause` | `features` | Whether minimega can pause a VNC recording and limit the size of a screen recording (3.6.0 or later). |
 
 ## See Also
 

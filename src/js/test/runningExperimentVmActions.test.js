@@ -126,6 +126,14 @@ const MAIN_BAR = [
   'Create backing images for selected VMs',
   'Create snapshots of selected VMs',
   'Modify state of selected VMs',
+  'Recording of selected VMs',
+];
+// the items of the Recording menu, by aria-label
+const RECORDING_MENU = [
+  'Record selected VMs',
+  'Pause recording of selected VMs',
+  'Resume recording of selected VMs',
+  'Stop recording of selected VMs',
 ];
 const STATE_BAR = [
   'Redeploy selected VMs',
@@ -162,6 +170,23 @@ const CONSOLE_ONLY = [
 // offers them for each interface in its network menu instead
 const PER_INTERFACE = ['captureInterface', 'linkQuality'];
 
+// only the Actions menu of the console page offers these
+const CONSOLE_MENU = [
+  'recordScreen',
+  'recordKeyboard',
+  'stopScreenRecording',
+  'stopKeyboardRecording',
+  'replay',
+  'recordings',
+];
+// runRecordingAction takes these, with the action and the name of the VM
+const RECORDINGS = [
+  'record',
+  'pauseRecording',
+  'resumeRecording',
+  'stopRecording',
+];
+
 // the page's handler for each other VM action, and whether it takes the VM
 // itself rather than its name
 const handlers = [
@@ -184,7 +209,14 @@ const handlers = [
 
 it('runs every VM action', () => {
   expect(
-    [...UNASKED, ...handlers, ...CONSOLE_ONLY, ...PER_INTERFACE]
+    [
+      ...UNASKED,
+      ...handlers,
+      ...CONSOLE_ONLY,
+      ...PER_INTERFACE,
+      ...CONSOLE_MENU,
+      ...RECORDINGS,
+    ]
       .map((entry) => [entry].flat()[0])
       .sort(),
   ).toEqual(Object.keys(VM_ACTIONS).sort());
@@ -200,6 +232,11 @@ it("runs each VM action from a row's actions with its handler alone", async () =
       action,
       handler,
       [whole ? listed(vm) : 'vm1'],
+    ]),
+    ...RECORDINGS.map((action) => [
+      action,
+      'runRecordingAction',
+      [action, 'vm1'],
     ]),
     ...CONSOLE_ONLY.map(([action, handler, args]) => [
       action,
@@ -1892,7 +1929,8 @@ describe('actions on VMs', () => {
   it('opens nothing when every VM is skipped', async () => {
     const page = await showing();
     const labels = [
-      ...MAIN_BAR.filter((label) => !label.startsWith('Modify')),
+      ...MAIN_BAR.filter((label) => !/^(Modify|Recording) /.test(label)),
+      ...RECORDING_MENU,
       ...STATE_BAR.filter((label) => !label.startsWith('Close')),
     ];
     for (const label of labels) await act(page, label, ['gone']);
@@ -1900,6 +1938,266 @@ describe('actions on VMs', () => {
     expect(questions()).toEqual([]);
     expect(page.find('.modal.is-active').exists()).toBe(false);
     expect(axios.get).not.toHaveBeenCalled();
+  });
+});
+
+describe('recording VMs', () => {
+  const NO_PAUSE = 'requires minimega 3.6.0 or later; the head node runs 3.4.0';
+  const MARK = 'Recording the screen and the keyboard, started 2 minutes ago';
+  // the rows of the list for a VM of which both types are in this state
+  const recorded = (vm, state = 'recording') =>
+    ['screen', 'keyboard'].map((type) => ({
+      path: `recordings/${vm}-20260929-153012.${type === 'screen' ? 'fb' : 'kb'}`,
+      name: `${vm}-20260929-153012.${type === 'screen' ? 'fb' : 'kb'}`,
+      vm,
+      type,
+      state,
+      started: '2026-09-29T15:30:12Z',
+      host: 'compute1',
+    }));
+
+  // what the server records and supports, and the jobs that it knows
+  let recordings;
+  let support;
+  let jobs;
+  let page;
+  const listReads = () =>
+    axios.get.mock.calls.filter(
+      ([url]) => url === 'experiments/demo/recordings',
+    ).length;
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: Date.parse('2026-09-29T15:32:20Z'),
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'Date',
+      ],
+    });
+    recordings = [...recorded('web'), ...recorded('plc', 'paused')];
+    support = { available: true, pause: true, version: '3.6.0' };
+    jobs = {};
+    axios.get.mockImplementation(async (url) => {
+      if (url === 'experiments/demo/recordings') {
+        const data = { recordings, playbacks: [], support, maxSizeMiB: 10240 };
+        return { data };
+      }
+      const job = jobs[url.replace(/^jobs\//, '')];
+      if (job) return { data: job };
+      throw new Error(`no answer for ${url}`);
+    });
+    // a job runs until finish() ends it
+    axios.post.mockImplementation(async (_, { vms }) => {
+      const id = `recording-${Object.keys(jobs).length + 1}`;
+      jobs[id] = { id, status: 'running', revision: 1, items: [], vms };
+      return { data: jobs[id] };
+    });
+  });
+  afterEach(() => page.unmount());
+
+  // the page with web, which records, plc, whose recording is paused, and
+  // db, which records nothing
+  async function show() {
+    const vms = ['web', 'plc', 'db'].map((name) =>
+      listed({ name, state: 'RUNNING', running: true }),
+    );
+    page = await mountPage(RunningExperiment, {
+      route: '/experiment/demo',
+      data: { experiment: { name: 'demo', vms } },
+      stubs: { ExperimentFilesTab: true },
+    });
+  }
+
+  // ends the last job, with the VMs of `failed` to be tried again
+  async function finish(failed = []) {
+    const { vms, ...job } = Object.values(jobs).at(-1);
+    jobs[job.id] = {
+      ...job,
+      status: failed.length ? 'partial' : 'succeeded',
+      revision: 2,
+      items: vms.map((name) =>
+        failed.includes(name)
+          ? { name, status: 'failed', error: 'is busy', retryable: true }
+          : { name, status: 'succeeded', result: { paths: [] } },
+      ),
+    };
+    useJobStore().put(jobs[job.id]);
+    await flushPromises();
+  }
+
+  // the server tells of a change, and the page reads the list again
+  async function changeTo(rows) {
+    recordings = rows;
+    for (const handler of ws.handlers) {
+      handler({
+        resource: {
+          type: 'experiment/vm/recording',
+          name: 'demo/db',
+          action: 'start',
+        },
+        result: { types: ['screen', 'keyboard'] },
+      });
+    }
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+  }
+
+  const rowNamed = (name) =>
+    vmRows(page).find((cells) => nodeOf(cells) === name);
+  const rowButton = (name, action) =>
+    rowNamed(name).Actions.find(`.vm-row-${action}`);
+  // the buttons that spin in the row of a VM, by action
+  const spinning = (name) =>
+    rowNamed(name)
+      .Actions.findAll('button.is-loading')
+      .map((button) =>
+        button
+          .classes()
+          .find((c) => c.startsWith('vm-row-'))
+          .slice('vm-row-'.length),
+      );
+
+  // [the button of the selection, the action, the VMs that it is sent for,
+  //  what the page says of the others]
+  it.each([
+    [
+      'Record selected VMs',
+      'record',
+      ['db'],
+      'The VMs web and plc are already being recorded.',
+    ],
+    [
+      'Pause recording of selected VMs',
+      'pauseRecording',
+      ['web', 'plc'],
+      'The db VM is not being recorded.',
+    ],
+    [
+      'Resume recording of selected VMs',
+      'resumeRecording',
+      ['plc'],
+      'The VMs web and db do not have a paused recording.',
+    ],
+    [
+      'Stop recording of selected VMs',
+      'stopRecording',
+      ['web', 'plc'],
+      'The db VM is not being recorded.',
+    ],
+  ])(
+    '%s sends the VMs that the rule allows without asking, and says which it skips',
+    async (label, action, sent, skipped) => {
+      await show();
+      // gone is on another page of the table
+      await act(page, label, ['web', 'plc', 'db', 'gone']);
+      expect(questions()).toEqual([]);
+      expect(axios.post.mock.calls).toEqual([
+        ['experiments/demo/vms/actions', { action, vms: sent }],
+      ]);
+      expect(textOf(alerts()[0].querySelector('.media-content'))).toBe(
+        `${skipped} The gone VM is not in the table.`,
+      );
+      expect(page.vm.vmSelectedArray).toEqual([]);
+    },
+  );
+
+  it('sends nothing when the rule allows no VM', async () => {
+    await show();
+    await act(page, 'Stop recording of selected VMs', ['db']);
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(textOf(alerts()[0].querySelector('.media-content'))).toBe(
+      'The db VM is not being recorded.',
+    );
+    expect(spinning('db')).toEqual([]);
+  });
+
+  it('records a VM from its row, which spins until the job ends, also after its buttons changed', async () => {
+    await show();
+    expect(rowNamed('db').Node.find('.recording-mark').exists()).toBe(false);
+    await rowButton('db', 'record').trigger('click');
+    await flushPromises();
+    expect(dialogs()).toEqual([]);
+    expect(axios.post.mock.calls).toEqual([
+      ['experiments/demo/vms/actions', { action: 'record', vms: ['db'] }],
+    ]);
+    expect(spinning('db')).toEqual(['record']);
+
+    await changeTo([...recordings, ...recorded('db')]);
+    expect(byLabel(rowNamed('db').Node, MARK).exists()).toBe(true);
+    expect(rowButton('db', 'record').exists()).toBe(false);
+    expect(spinning('db')).toEqual(['stopRecording']);
+
+    const reads = listReads();
+    await finish();
+    expect(spinning('db')).toEqual([]);
+    expect(listReads()).toBe(reads + 1);
+    expect(toasts().at(-1)).toEqual({
+      text: 'Started recording 1 VM',
+      type: 'is-success',
+    });
+  });
+
+  it('spins a paused recording until the job ends, also after Resume took the place of Pause', async () => {
+    await show();
+    await rowButton('web', 'pauseRecording').trigger('click');
+    await flushPromises();
+    await changeTo([...recorded('web', 'paused'), ...recorded('plc')]);
+    expect(spinning('web')).toEqual(['resumeRecording']);
+    // the VM of no job spins nothing
+    expect(spinning('plc')).toEqual([]);
+    await finish();
+    expect(spinning('web')).toEqual([]);
+  });
+
+  it('spins the rows again while Retry failed runs', async () => {
+    await show();
+    await act(page, 'Stop recording of selected VMs', ['web', 'plc']);
+    expect(spinning('web')).toEqual(['stopRecording']);
+    expect(spinning('plc')).toEqual(['stopRecording']);
+    await finish(['plc']);
+    expect(spinning('web')).toEqual([]);
+    expect(spinning('plc')).toEqual([]);
+
+    const notice = mount(() => lastNotice().message);
+    await notice.find('button').trigger('click');
+    await flushPromises();
+    expect(axios.post.mock.lastCall).toEqual([
+      'experiments/demo/vms/actions',
+      { action: 'stopRecording', vms: ['plc'] },
+    ]);
+    expect(spinning('web')).toEqual([]);
+    expect(spinning('plc')).toEqual(['stopRecording']);
+    await finish();
+    expect(spinning('plc')).toEqual([]);
+  });
+
+  it('shows the error of a refused request, and stops the spinner', async () => {
+    const refused = new Error('403');
+    axios.post.mockRejectedValue(refused);
+    await show();
+    await rowButton('db', 'record').trigger('click');
+    await flushPromises();
+    expect(notify.error).toHaveBeenCalledWith(refused);
+    expect(spinning('db')).toEqual([]);
+  });
+
+  it('greys out in the row and for the selection what minimega cannot do', async () => {
+    support = { available: true, pause: false, pauseReason: NO_PAUSE };
+    await show();
+    await page.setData({ vmSelectedArray: ['web'] });
+    const reason = `Cannot pause recording: ${NO_PAUSE}`;
+    expect(rowButton('web', 'pauseRecording').attributes('aria-disabled')).toBe(
+      'true',
+    );
+    expect(
+      tooltipButtons(page).filter(({ tooltip }) => tooltip === reason),
+    ).toMatchObject([{ label: 'Pause recording', disabled: true }]);
+    expect(
+      byLabel(page, 'Pause recording of selected VMs').attributes(),
+    ).toMatchObject({ 'aria-disabled': 'true', 'aria-description': reason });
   });
 });
 

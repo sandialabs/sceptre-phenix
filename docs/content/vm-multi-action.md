@@ -10,9 +10,10 @@ in the header of the first column, to the left of the `Node` column, to
 select all the VMs; its tooltip reads `Select/Unselect All`. Alternatively,
 the checkbox at the start of a VM's row can be used to select the
 VM. Once one or more VMs are selected, a toolbar will appear to the
-left of the `Hosts` and `Labels` filters, before the search text box.
+left of the `Hosts` and `Labels` filters or above them, before the search text
+box.
 
-![Running experiment page with two VMs checked and the bulk start, pause, memory snapshot, backing image, VM snapshot and modify state buttons beside the Hosts, Labels and Paginate controls above the VM table.](images/vms_multi_select.png)
+![Running experiment page with two VMs checked and the bulk start, pause, memory snapshot, backing image, VM snapshot and modify state buttons and the Recording menu beside the Hosts, Labels and Paginate controls above the VM table.](images/vms_multi_select.png)
 
 Every button on the toolbar acts on all of the selected VMs at once. A button
 is grayed out if your role does not allow its action on every one of them.
@@ -28,16 +29,22 @@ their tooltips, are:
 * `create VM snapshot` - saves each VM's disk and memory as a snapshot
 * `modify state` - replaces these buttons with the modify state toolbar
   described below
+* `Recording` - a menu, with its name on the button: `Record` records the
+  screen and the keyboard of each VM (see
+  [Record and Replay the Console](vms.md#record-and-replay-the-console)), and
+  `Pause recording`, `Resume recording` and `Stop recording` change the
+  recordings of the selected VMs
 
 A button skips the selected VMs its action cannot be applied to, by the same
-rules that disable the action in a VM's details card (see [VMs](vms.md)). For
+rules that disable the action for one VM (see [VMs](vms.md)). For
 example, `start` skips VMs that are already running, and every button skips a
 VM that is busy with another action. One dialog asks before anything happens.
 It lists the VMs the action will act on, and names the skipped VMs with the
-reason, such as `The VMs web and db are not running.`
+reason, such as `The VMs web and db are not running.` The items of the
+`Recording` menu do not ask.
 
-`start`, `pause`, `restart`, `shutdown`, `kill` and `reset disk state` run as
-one [background job](jobs.md) for all the VMs, which the
+`start`, `pause`, `restart`, `shutdown`, `kill`, `reset disk state` and the
+items of the `Recording` menu run as one [background job](jobs.md) for all the VMs, which the
 [jobs menu](web-ui.md#background-jobs-menu) shows and can cancel. The page
 stays usable while the job runs. When it ends, one message sums up the
 outcome, names the VMs that failed or were skipped, and offers `Retry failed`
@@ -103,9 +110,10 @@ phenix vm shutdown <experiment-name> --label all
 
 ### API
 
-`POST /api/v1/experiments/<name>/vms/actions` runs one power action (`start`,
-`pause`, `restart`, `shutdown`, `kill` or `resetDisk`) on several VMs as a
-[background job](jobs.md):
+`POST /api/v1/experiments/<name>/vms/actions` runs one action (`start`,
+`pause`, `restart`, `shutdown`, `kill`, `resetDisk`, `record`,
+`pauseRecording`, `resumeRecording`, `stopRecording` or `replay`) on several
+VMs as a [background job](jobs.md):
 
 ```bash
 curl -X POST -H "X-Phenix-Auth-Token: Bearer $TOKEN" \
@@ -113,8 +121,12 @@ curl -X POST -H "X-Phenix-Auth-Token: Bearer $TOKEN" \
   http://localhost:3000/api/v1/experiments/exp1/vms/actions
 ```
 
-The job records each VM's outcome. A VM your role may not act on is skipped,
-and a VM busy with another action fails and is marked retryable.
+`replay` takes the recording in `path`, and the recording actions take an
+optional `types` list.
+
+The job records each VM's outcome. A VM your role may not act on is skipped.
+A power action other than `kill` on a VM that is busy with another action
+fails and is marked retryable.
 `PATCH /api/v1/experiments/<name>/vms` changes the settings of several VMs at
 once in the same way. See the [API](api.md) documentation for both.
 

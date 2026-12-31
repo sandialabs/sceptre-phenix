@@ -62,6 +62,16 @@ function mountToolbar(props = {}, slots = {}) {
   });
 }
 
+// what records of the VM (a recordingSummary)
+const recordingOf = (types, fields = {}) => ({
+  types,
+  paused: false,
+  anyPaused: false,
+  elapsedSeconds: null,
+  started: '',
+  ...fields,
+});
+
 // the VM action buttons, not those of the panels: their accessible names
 const actionButtons = (wrapper) =>
   wrapper
@@ -185,6 +195,7 @@ describe('the VM actions', () => {
       'Restart',
       'Shut down',
       'Screenshot',
+      'Record',
       'Capture interface 0',
       'Port forwards',
       'Mount disk',
@@ -223,6 +234,7 @@ describe('the VM actions', () => {
       Restart: 'sync-alt',
       'Shut down': 'power-off',
       Screenshot: 'camera',
+      Record: 'video',
       'Capture interface 0': 'shark-fin',
       'Port forwards': 'arrow-right',
       'Mount disk': 'hdd',
@@ -270,7 +282,7 @@ describe('the VM actions', () => {
   it('shows every VM button greyed out to a role with no permissions, and keeps the input and view controls', async () => {
     rbac.allowed = denyAll;
     const wrapper = await mountToolbar();
-    expect(actionNames(wrapper)).toHaveLength(7);
+    expect(actionNames(wrapper)).toHaveLength(8);
     const states = tooltipButtons(wrapper).filter((t) =>
       actionNames(wrapper).includes(t.label),
     );
@@ -318,6 +330,282 @@ describe('the VM actions', () => {
     expect(actionNames(wrapper)).toEqual([]);
     expect(wrapper.find('.vnc-actions-menu').exists()).toBe(false);
   });
+});
+
+describe('the recording buttons', () => {
+  const RECORDING_LABELS = [
+    'Record',
+    'Pause recording',
+    'Resume recording',
+    'Stop recording',
+  ];
+  const recordingButtons = (wrapper) =>
+    tooltipButtons(wrapper).filter((t) => RECORDING_LABELS.includes(t.label));
+
+  it.each([
+    ['is not known', null, [['Record', 'video', 'record']]],
+    ['is nothing', recordingOf([]), [['Record', 'video', 'record']]],
+    [
+      'runs',
+      recordingOf(['screen', 'keyboard']),
+      [
+        ['Pause recording', 'circle-pause', 'pauseRecording'],
+        ['Stop recording', 'video-slash', 'stopRecording'],
+      ],
+    ],
+    [
+      'is paused',
+      recordingOf(['screen', 'keyboard'], { paused: true, anyPaused: true }),
+      [
+        ['Resume recording', 'video', 'resumeRecording'],
+        ['Stop recording', 'video-slash', 'stopRecording'],
+      ],
+    ],
+    [
+      'is paused for one type of two',
+      recordingOf(['screen', 'keyboard'], { anyPaused: true }),
+      [
+        ['Pause recording', 'circle-pause', 'pauseRecording'],
+        ['Stop recording', 'video-slash', 'stopRecording'],
+      ],
+    ],
+  ])(
+    'stand between Screenshot and the capture button when the recording %s',
+    async (_, recording, expected) => {
+      const wrapper = await mountToolbar({ vmRow: vm({ recording }) });
+      const names = actionNames(wrapper);
+      expect(
+        names.slice(
+          names.indexOf('Screenshot') + 1,
+          names.indexOf('Capture interface 0'),
+        ),
+      ).toEqual(expected.map(([label]) => label));
+
+      const found = recordingButtons(wrapper);
+      for (const { control, disabled } of found) {
+        expect(disabled).toBe(false);
+        await control.trigger('click');
+      }
+      expect(
+        found.map(({ label, control }, i) => [
+          label,
+          control.find('[data-icon]').attributes('data-icon'),
+          wrapper.emitted('action')[i][0],
+        ]),
+      ).toEqual(expected);
+    },
+  );
+
+  it.each([
+    [
+      'the VM does not run',
+      { state: 'QUIT', running: false },
+      allowAll,
+      'Cannot record: the VM is not running',
+    ],
+    [
+      'minimega cannot record',
+      {
+        recordingSupport: {
+          available: false,
+          reason: 'requires minimega 3.4.0 or later; the head node runs 3.3.0',
+        },
+      },
+      allowAll,
+      'Cannot record: requires minimega 3.4.0 or later; the head node runs 3.3.0',
+    ],
+    [
+      'the role may not record',
+      {},
+      denyOnly(['vms/recordings', 'create']),
+      'Your role does not permit this action (vms/recordings create)',
+    ],
+  ])('grey out Record when %s', async (_, fields, allowed, reason) => {
+    rbac.allowed = allowed;
+    const wrapper = await mountToolbar({ vmRow: vm(fields) });
+    const [record] = recordingButtons(wrapper);
+    expect(record).toMatchObject({
+      label: 'Record',
+      tooltip: reason,
+      disabled: true,
+    });
+    await record.control.trigger('click');
+    expect(wrapper.emitted('action')).toBeUndefined();
+  });
+
+  // a button that Vue replaces loses the keyboard focus
+  it('keep their elements when Record gives way to Stop, and Pause to Resume', async () => {
+    const wrapper = await mountToolbar({ vmRow: vm() });
+    const element = (label) => actionButton(wrapper, label).element;
+    const record = element('Record');
+    const both = (fields) =>
+      wrapper.setProps({
+        vmRow: vm({ recording: recordingOf(['screen'], fields) }),
+      });
+    await both();
+    expect(element('Stop recording')).toBe(record);
+    const pause = element('Pause recording');
+    await both({ paused: true, anyPaused: true });
+    expect(element('Resume recording')).toBe(pause);
+  });
+});
+
+describe('the REC tag', () => {
+  const tag = (wrapper) => wrapper.find('.vnc-rec-tag');
+  const icon = (wrapper) =>
+    tag(wrapper).find('[data-icon]').attributes('data-icon');
+
+  it.each([
+    [{ paused: false, time: '02:13' }, 'REC 02:13', 'is-danger', 'video'],
+    [{ paused: false, time: '' }, 'REC', 'is-danger', 'video'],
+    [{ paused: true, time: '' }, 'REC paused', 'is-info', 'circle-pause'],
+  ])('for %o reads "%s"', async (recordingTag, text, type, iconName) => {
+    const wrapper = await mountToolbar({ recordingTag });
+    expect(textOf(tag(wrapper))).toBe(text);
+    expect(tag(wrapper).classes()).toContain(type);
+    expect(icon(wrapper)).toBe(iconName);
+    expect(tag(wrapper).find('.icon').attributes('aria-hidden')).toBe('true');
+    // its time changes each second, so no live region reads it
+    expect(tag(wrapper).element.closest('[aria-live]')).toBeNull();
+  });
+
+  it('shows to a role that may not get the VM row', async () => {
+    const wrapper = await mountToolbar({
+      vmRow: null,
+      recordingTag: { paused: false, time: '02:13' },
+    });
+    expect(textOf(tag(wrapper))).toBe('REC 02:13');
+  });
+
+  it('is not in the bar when nothing records, or in split view', async () => {
+    const wrapper = await mountToolbar();
+    expect(tag(wrapper).exists()).toBe(false);
+    await wrapper.setProps({
+      split: true,
+      paneCount: 2,
+      recordingTag: { paused: false, time: '02:13' },
+    });
+    expect(tag(wrapper).exists()).toBe(false);
+  });
+});
+
+describe('the REPLAY tag', () => {
+  const REPLAY = { name: 'login.kb', paused: false, left: '03:10' };
+  const tag = (wrapper) => wrapper.find('.vnc-replay-tag');
+  const panel = (wrapper) => wrapper.find('#vnc-panel-replay');
+  const panelButton = (wrapper, label) =>
+    panel(wrapper)
+      .findAll('button')
+      .find((b) => textOf(b) === label);
+
+  it.each([
+    ['the time left', REPLAY, 'REPLAY 03:10 left'],
+    ['that it is paused', { ...REPLAY, paused: true }, 'REPLAY paused'],
+    ['no time when it is not known', { ...REPLAY, left: '' }, 'REPLAY'],
+  ])('shows %s', async (_, replay, text) => {
+    const wrapper = await mountToolbar({ replay });
+    expect(textOf(tag(wrapper))).toBe(text);
+    expect(tag(wrapper).element.closest('[aria-live]')).toBeNull();
+  });
+
+  it('opens a panel with the file and the controls, also in split view', async () => {
+    const wrapper = await mountToolbar({
+      split: true,
+      paneCount: 2,
+      replay: REPLAY,
+    });
+    expect(tag(wrapper).attributes('aria-expanded')).toBe('false');
+    expect(panel(wrapper).isVisible()).toBe(false);
+    await tag(wrapper).trigger('click');
+    expect(tag(wrapper).attributes('aria-expanded')).toBe('true');
+    expect(tag(wrapper).attributes('aria-controls')).toBe(
+      panel(wrapper).attributes('id'),
+    );
+    expect(panel(wrapper).isVisible()).toBe(true);
+    expect(textOf(panel(wrapper).find('.vnc-replay-file'))).toBe('login.kb');
+    expect(buttons(panel(wrapper))).toEqual(['Pause', 'Stop']);
+  });
+
+  it('asks the page to pause, resume, and stop the replay, but not while something runs', async () => {
+    const wrapper = await mountToolbar({ replay: REPLAY });
+    await tag(wrapper).trigger('click');
+    const pause = panelButton(wrapper, 'Pause');
+    await pause.trigger('click');
+    await wrapper.setProps({ replay: { ...REPLAY, paused: true } });
+    // the same button, so that the focus stays on it
+    expect(panelButton(wrapper, 'Resume').element).toBe(pause.element);
+    await panelButton(wrapper, 'Resume').trigger('click');
+    await panelButton(wrapper, 'Stop').trigger('click');
+    const sent = [['pause'], ['resume'], ['stop']];
+    expect(wrapper.emitted('replay')).toEqual(sent);
+
+    await wrapper.setProps({ pending: 'stopReplay' });
+    expect(panelButton(wrapper, 'Stop').attributes('aria-busy')).toBe('true');
+    await panelButton(wrapper, 'Resume').trigger('click');
+    expect(wrapper.emitted('replay')).toEqual(sent);
+  });
+
+  it.each([
+    ['Pause', 'update', 'Stop'],
+    ['Stop', 'delete', 'Pause'],
+  ])(
+    'greys out %s for a role without vms/playback %s, with the reason',
+    async (label, verb, other) => {
+      rbac.allowed = denyOnly(['vms/playback', verb, 'demo/web']);
+      const wrapper = await mountToolbar({ replay: REPLAY });
+      const tipOf = (text) =>
+        panel(wrapper)
+          .findAllComponents({ name: 'BTooltip' })
+          .find((tip) => textOf(tip.find('button')) === text);
+      const denied = panelButton(wrapper, label);
+      expect(denied.attributes('aria-disabled')).toBe('true');
+      expect(textOf(tipOf(label).vm.$refs.content)).toBe(
+        `Your role does not permit this action (vms/playback ${verb})`,
+      );
+      await denied.trigger('click');
+      expect(wrapper.emitted('replay')).toBeUndefined();
+
+      expect(tipOf(other).props('active')).toBe(false);
+      await panelButton(wrapper, other).trigger('click');
+      expect(wrapper.emitted('replay')).toHaveLength(1);
+    },
+  );
+
+  it('closes its panel with Esc and gives focus back to the tag', async () => {
+    const wrapper = await mountToolbar({ replay: REPLAY });
+    await tag(wrapper).trigger('click');
+    const stop = panelButton(wrapper, 'Stop');
+    stop.element.focus();
+    await stop.trigger('keydown', { key: 'Escape' });
+    expect(panel(wrapper).isVisible()).toBe(false);
+    expect(document.activeElement).toBe(tag(wrapper).element);
+    expect(wrapper.emitted('panel-close')).toHaveLength(1);
+  });
+
+  it.each([
+    ['in it', true],
+    ['elsewhere', false],
+  ])(
+    'closes its panel when the replay ends with the focus %s',
+    async (_, inside) => {
+      const wrapper = await mountToolbar({ replay: REPLAY });
+      await tag(wrapper).trigger('click');
+      const view = wrapper.find('[aria-label="View"]').element;
+      (inside ? panelButton(wrapper, 'Stop').element : view).focus();
+      await wrapper.setProps({ replay: null });
+      await nextTick();
+      expect(tag(wrapper).exists()).toBe(false);
+      // the page moves the focus to a console that can take it
+      expect(wrapper.emitted('panel-close') ?? []).toHaveLength(inside ? 1 : 0);
+      expect(document.activeElement).toBe(
+        inside ? wrapper.find('button').element : view,
+      );
+
+      // the next replay starts with its panel closed
+      await wrapper.setProps({ replay: REPLAY });
+      expect(panel(wrapper).isVisible()).toBe(false);
+    },
+  );
 });
 
 describe('the capture button', () => {
@@ -471,6 +759,21 @@ describe('the Actions menu', () => {
   const tipOf = (row) =>
     textOf(row.findComponent({ name: 'BTooltip' }).vm.$refs.content);
 
+  // the page closes the menu before it opens a dialog, which the item that was
+  // picked has done already
+  it('stays closed when the page closes it after an item was picked', async () => {
+    const wrapper = await mountToolbar();
+    const dropdown = wrapper
+      .findComponent('.vnc-actions-menu')
+      .findComponent({ name: 'BDropdown' });
+    await wrapper.find('.vnc-actions-trigger').trigger('click');
+    await vi.waitFor(() => expect(dropdown.vm.isActive).toBe(true));
+    menuItem(wrapper, 'Replay a recording').element.click();
+    wrapper.vm.closePanels();
+    await new Promise((done) => setTimeout(done, 10));
+    expect(dropdown.vm.isActive).toBe(false);
+  });
+
   it('has an icon and the Actions label, with no arrow', async () => {
     const wrapper = await mountToolbar();
     const trigger = wrapper.find('.vnc-actions-trigger');
@@ -490,6 +793,12 @@ describe('the Actions menu', () => {
       'Capture interface…',
       'Capture all interfaces',
       'Link quality…',
+      '---',
+      'Record screen',
+      'Record keyboard and mouse',
+      'Pause recording',
+      'Replay a recording',
+      'Recordings',
       '---',
       'Insert CD-ROM',
       '---',
@@ -527,6 +836,11 @@ describe('the Actions menu', () => {
     ['Capture interface…', 'captureInterface'],
     ['Capture all interfaces', 'captureAll'],
     ['Link quality…', 'linkQuality'],
+    ['Record screen', 'recordScreen'],
+    ['Record keyboard and mouse', 'recordKeyboard'],
+    ['Pause recording', 'pauseRecording'],
+    ['Replay a recording', 'replay'],
+    ['Recordings', 'recordings'],
     ['Insert CD-ROM', 'cdrom'],
     ['Edit labels', 'labels'],
     ['Edit annotations', 'annotations'],
@@ -537,6 +851,84 @@ describe('the Actions menu', () => {
     const wrapper = await mountToolbar();
     await menuItem(wrapper, text).trigger('click');
     expect(wrapper.emitted('action')).toEqual([[action]]);
+  });
+
+  it.each([
+    [
+      'nothing records',
+      recordingOf([]),
+      [
+        'Record screen',
+        'Record keyboard and mouse',
+        'Pause recording (disabled)',
+      ],
+    ],
+    [
+      'both types record',
+      recordingOf(['screen', 'keyboard']),
+      ['Stop screen recording', 'Stop keyboard recording', 'Pause recording'],
+    ],
+    [
+      'both types are paused',
+      recordingOf(['screen', 'keyboard'], { paused: true, anyPaused: true }),
+      ['Stop screen recording', 'Stop keyboard recording', 'Resume recording'],
+    ],
+    [
+      'only the keyboard records',
+      recordingOf(['keyboard']),
+      ['Record screen', 'Stop keyboard recording', 'Pause recording'],
+    ],
+  ])('has the recording group for a VM when %s', async (_, recording, rows) => {
+    const wrapper = await mountToolbar({ vmRow: vm({ recording }) });
+    const group = wrapper
+      .findAll('.vnc-actions-menu .dropdown-item')
+      .slice(6, 11)
+      .map(
+        (row) =>
+          textOf(row.find('.vnc-actions-label')) +
+          (row.attributes('aria-disabled') === 'true' ? ' (disabled)' : ''),
+      );
+    expect(group).toEqual([...rows, 'Replay a recording', 'Recordings']);
+  });
+
+  it.each([
+    ['Stop screen recording', 'stopScreenRecording', false],
+    ['Stop keyboard recording', 'stopKeyboardRecording', false],
+    ['Resume recording', 'resumeRecording', true],
+  ])('asks the page for %s', async (text, action, paused) => {
+    const recording = recordingOf(['screen', 'keyboard'], {
+      paused,
+      anyPaused: paused,
+    });
+    const wrapper = await mountToolbar({ vmRow: vm({ recording }) });
+    await menuItem(wrapper, text).trigger('click');
+    expect(wrapper.emitted('action')).toEqual([[action]]);
+  });
+
+  // a policy names the experiment for its files, and exp/vm for a VM
+  it('lets a role that may read the files of the experiment replay and open the recordings', async () => {
+    rbac.allowed = allowOnly(
+      ['experiments', 'get', 'demo'],
+      ['experiments/files', '*', 'demo'],
+      ['vms/playback', 'create', 'demo/web'],
+      ['vms', 'list', 'demo/web'],
+    );
+    const wrapper = await mountToolbar();
+    for (const text of ['Replay a recording', 'Recordings']) {
+      const item = menuItem(wrapper, text);
+      expect(item.attributes('aria-disabled')).toBeUndefined();
+      await item.trigger('click');
+    }
+    expect(wrapper.emitted('action')).toEqual([['replay'], ['recordings']]);
+  });
+
+  it('does not offer to replay on a VM that replays a recording', async () => {
+    const wrapper = await mountToolbar({ vmRow: vm({ replaying: true }) });
+    const item = menuItem(wrapper, 'Replay a recording');
+    expect(item.attributes('aria-disabled')).toBe('true');
+    expect(tipOf(item)).toBe(
+      'Cannot replay a recording: the VM is already replaying a recording',
+    );
   });
 
   it.each([

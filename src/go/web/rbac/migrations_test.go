@@ -357,6 +357,70 @@ func TestEnsureVMScreenshotPermission(t *testing.T) {
 	}
 }
 
+// The VNC recording migration lets the roles and users that may start packet
+// captures and open the console record and replay it on the same names. A role
+// that may only capture packets gains no console input.
+//
+//nolint:paralleltest // replaces the store
+func TestEnsureVNCRecordingPermission(t *testing.T) {
+	var (
+		viewing  = &v1.PolicySpec{Resources: []string{"vms", "vms/*"}, Verbs: []string{"list", "get", "patch"}}
+		captures = policy(capturesResource, nil, "create", "delete")
+		named    = func(p *v1.PolicySpec, names ...string) *v1.PolicySpec {
+			return &v1.PolicySpec{Resources: p.Resources, ResourceNames: names, Verbs: p.Verbs}
+		}
+		console = policy(vncResource, []string{"exp-a/*"}, "get")
+		allVMs  = policy("vms/*", nil, "*")
+		record  = policy(recordingsResource, nil, "create")
+		both    = &v1.PolicySpec{
+			Resources: []string{recordingsResource, playbackResource}, Verbs: []string{"create", "update", "delete"},
+		}
+	)
+
+	useStore(t,
+		[]*v1.RoleSpec{
+			role(experimentUserRole, viewing, captures),
+			role("VM Admin", allVMs),
+			role("Capturer", captures),
+			role("Viewer", viewing),
+			role("Lister", viewing, policy(capturesResource, nil, "list")),
+			role("Recorder", viewing, captures, record),
+			// the console of another experiment only
+			role("Elsewhere", named(captures, "exp-b/*"), console),
+			// two policies with the same names gain one
+			role("Twice", viewing, captures, policy(capturesResource, nil, "create")),
+		},
+		[]*v1.UserSpec{
+			{Username: "scoped", Role: role(experimentUserRole, named(viewing, "exp-a", "exp-a/*"), named(captures, "exp-a", "exp-a/*"))},
+			{Username: "console", Role: role("Console", named(captures, "exp-a/*"), console)},
+			{Username: "capturer", Role: role("Capturer", named(captures, "exp-a/*"))},
+			{Username: "no-role", Role: nil},
+		},
+	)
+
+	want := map[string][]*v1.PolicySpec{
+		"role Experiment User": {viewing, captures, both},
+		"role VM Admin":        {allVMs},
+		"role Capturer":        {captures},
+		"role Viewer":          {viewing},
+		"role Lister":          {viewing, policy(capturesResource, nil, "list")},
+		"role Recorder":        {viewing, captures, record},
+		"role Elsewhere":       {named(captures, "exp-b/*"), console},
+		"role Twice":           {viewing, captures, policy(capturesResource, nil, "create"), both},
+		"user scoped": {
+			named(viewing, "exp-a", "exp-a/*"), named(captures, "exp-a", "exp-a/*"), named(both, "exp-a", "exp-a/*"),
+		},
+		"user console":  {named(captures, "exp-a/*"), console, named(both, "exp-a/*")},
+		"user capturer": {named(captures, "exp-a/*")},
+	}
+
+	for _, pass := range []string{"first", "repeated"} {
+		if diff := cmp.Diff(want, migrate(t, EnsureVNCRecordingPermission)); diff != "" {
+			t.Errorf("EnsureVNCRecordingPermission() %s pass: stored policies mismatch (-want +got):\n%s", pass, diff)
+		}
+	}
+}
+
 // The Experiment Viewer migration scopes a user's unnamed vms/mount policy to
 // the names of their VM policy.
 //
@@ -533,7 +597,7 @@ func migrationsAllowed(role *v1.RoleSpec) map[[3]string]bool {
 
 	for _, resource := range []string{
 		experimentFilesResource, jobsResource, captureSubnetResource, mountResource, snapshotsResource, screenshotResource,
-		"experiments",
+		capturesResource, vncResource, recordingsResource, playbackResource, "experiments",
 	} {
 		for _, verb := range []string{"get", "list", "create", "delete", "update"} {
 			allowed[[3]string{resource, verb, ""}] = r.Allowed(resource, verb)
@@ -672,6 +736,50 @@ func TestMigrationHelpersProperties(t *testing.T) {
 		})
 	}
 
+	t.Run("addVNCRecording", func(t *testing.T) {
+		t.Parallel()
+
+		rapid.Check(t, func(t *rapid.T) {
+			role := genMigrationsRole(
+				capturesResource, vncResource, recordingsResource, playbackResource, "vms/*", "*", "experiments",
+			).Draw(t, "role")
+			original := migrationsClone(role)
+
+			migrate(t, role, "addVNCRecording", addVNCRecording)
+
+			// has reports whether a policy of policies for names grants verb on resource
+			has := func(policies []*v1.PolicySpec, names []string, resource, verb string) bool {
+				return slices.ContainsFunc(policies, func(p *v1.PolicySpec) bool {
+					return slices.Equal(p.ResourceNames, names) && grants(p, resource, verb)
+				})
+			}
+
+			n := len(original.Policies)
+
+			for _, p := range role.Policies[n:] {
+				want := &v1.PolicySpec{
+					Resources: []string{recordingsResource, playbackResource}, ResourceNames: p.ResourceNames,
+					Verbs: []string{"create", "update", "delete"},
+				}
+
+				if !cmp.Equal(p, want) || !has(original.Policies, p.ResourceNames, capturesResource, "create") ||
+					!has(original.Policies, p.ResourceNames, vncResource, "get") ||
+					has(original.Policies, p.ResourceNames, recordingsResource, "create") {
+					t.Fatalf("addVNCRecording(%v) added %v, want recordings only where the role had captures and the console",
+						rolePolicies(original), rolePolicies(role))
+				}
+			}
+
+			for _, p := range original.Policies {
+				if grants(p, capturesResource, "create") && has(original.Policies, p.ResourceNames, vncResource, "get") &&
+					!has(role.Policies, p.ResourceNames, recordingsResource, "create") {
+					t.Fatalf("addVNCRecording(%v) = %v, want recordings on %q",
+						rolePolicies(original), rolePolicies(role), p.ResourceNames)
+				}
+			}
+		})
+	})
+
 	t.Run("scopeUnnamed", func(t *testing.T) {
 		t.Parallel()
 
@@ -697,6 +805,7 @@ func TestMigrationsStoreErrors(t *testing.T) {
 	var (
 		capturer    = role("Capturer", policy(captureSubnetResource, nil, "create"))
 		snapshotter = role("Snapshotter", policy(snapshotsResource, nil, "create"))
+		console     = role("Console", policy(capturesResource, nil, "create"), policy(vncResource, nil, "get"))
 		admin       = role(experimentAdminRole, policy("experiments", nil, "get"))
 		viewer      = role(experimentViewerRole,
 			policy("vms/*", []string{"exp-a/*"}, "list"), policy(mountResource, nil, "post"))
@@ -746,6 +855,21 @@ func TestMigrationsStoreErrors(t *testing.T) {
 		"screenshot: saving a user": {
 			users: []*v1.UserSpec{{Username: "snap", Role: snapshotter}}, fail: failUpdate,
 			migrate: EnsureVMScreenshotPermission, want: "saving user snap: ",
+		},
+		"VNC recording: listing roles": {
+			fail: failRoles, migrate: EnsureVNCRecordingPermission, want: "getting roles: ",
+		},
+		"VNC recording: saving a role": {
+			roles: []*v1.RoleSpec{console}, fail: failUpdate, migrate: EnsureVNCRecordingPermission,
+			want: "saving role Console: ",
+		},
+		"VNC recording: listing users": {
+			roles: []*v1.RoleSpec{admin}, fail: failUsers, migrate: EnsureVNCRecordingPermission,
+			want: "getting users: ",
+		},
+		"VNC recording: saving a user": {
+			users: []*v1.UserSpec{{Username: "rec", Role: console}}, fail: failUpdate,
+			migrate: EnsureVNCRecordingPermission, want: "saving user rec: ",
 		},
 		"viewer mount scope: listing users": {
 			fail: failUsers, migrate: EnsureExperimentViewerMountScope, want: "getting users: ",

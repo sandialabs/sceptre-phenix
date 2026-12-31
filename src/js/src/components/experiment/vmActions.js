@@ -64,6 +64,47 @@ const NOT_LAUNCHED =
 // a do-not-boot VM that minimega has not launched has no state
 const notLaunched = (vm) => Boolean(vm.dnb) && !vm.state;
 
+/**
+ * The fields that a caller puts on a copy of the VM row for the rules of the
+ * recording and replay actions. A field that is not known blocks nothing: the
+ * server then answers with the reason.
+ *
+ * @typedef {object} VmRecordingFields
+ * @property {object | null} [recording] a recordingSummary (see
+ *   recordings/recordings.js), null or undefined when it is not known
+ * @property {object | null} [recordingSupport] the RecordingSupport of the
+ *   list, null or undefined when it is not known
+ * @property {boolean} [replaying] true while a replay runs on the VM or is
+ *   paused, undefined when it is not known
+ */
+
+const NOT_RECORDED = 'the VM is not being recorded';
+const RECORDED = 'the VM is already being recorded';
+const NOT_PAUSED = 'the VM does not have a paused recording';
+const REPLAYING = 'the VM is already replaying a recording';
+const NO_SUPPORT = 'minimega does not support it';
+
+// why minimega can neither record nor replay, or null
+function noRecording(vm) {
+  const support = vm.recordingSupport;
+  return support?.available === false ? support.reason || NO_SUPPORT : null;
+}
+
+// why minimega cannot pause a recording, or null
+function noPause(vm) {
+  const support = vm.recordingSupport;
+  return (
+    noRecording(vm) ??
+    (support?.pause === false ? support.pauseReason || NO_SUPPORT : null)
+  );
+}
+
+// whether the VM records the type, undefined when it is not known
+const records = (vm, type) => vm.recording?.types?.includes(type);
+
+// whether the VM is known to record nothing
+const recordsNothing = (vm) => vm.recording?.types?.length === 0;
+
 // Each action's label, tooltip (description), icon, Bulma color, the RBAC
 // permissions it needs (all of them), and why the VM's state rules it out
 // (null when allowed), which reads after "Can't <verb>: " in its tooltip.
@@ -290,6 +331,102 @@ export const VM_ACTIONS = {
     blocked: (vm) =>
       (vm.captures ?? []).length ? null : 'no packet capture is running',
   },
+  record: {
+    label: 'Record',
+    description: 'Record the screen and the keyboard of the VM',
+    icon: 'video',
+    rbac: [['vms/recordings', 'create']],
+    blocked: (vm) => {
+      if (!vm.running) return NOT_RUNNING;
+      return noRecording(vm) ?? (vm.recording?.types?.length ? RECORDED : null);
+    },
+  },
+  pauseRecording: {
+    label: 'Pause recording',
+    description:
+      'Pause the recording of the VM; the paused time is not in the file',
+    icon: 'circle-pause',
+    rbac: [['vms/recordings', 'update']],
+    blocked: (vm) => (recordsNothing(vm) ? NOT_RECORDED : noPause(vm)),
+  },
+  resumeRecording: {
+    label: 'Resume recording',
+    description: 'Continue the paused recording of the VM in the same file',
+    icon: 'video',
+    rbac: [['vms/recordings', 'update']],
+    blocked: (vm) =>
+      vm.recording && !vm.recording.anyPaused ? NOT_PAUSED : noPause(vm),
+  },
+  stopRecording: {
+    label: 'Stop recording',
+    description:
+      'Stop the recording of the VM; the file stays in the experiment files',
+    icon: 'video-slash',
+    type: 'is-danger',
+    rbac: [['vms/recordings', 'delete']],
+    blocked: (vm) => (recordsNothing(vm) ? NOT_RECORDED : null),
+  },
+  recordScreen: {
+    label: 'Record screen',
+    description: 'Record only the screen of the VM',
+    icon: 'video',
+    rbac: [['vms/recordings', 'create']],
+    blocked: (vm) => {
+      if (!vm.running) return NOT_RUNNING;
+      return noRecording(vm) ?? (records(vm, 'screen') ? RECORDED : null);
+    },
+  },
+  recordKeyboard: {
+    label: 'Record keyboard and mouse',
+    description: 'Record only the keyboard and mouse input of the VM',
+    icon: 'video',
+    rbac: [['vms/recordings', 'create']],
+    blocked: (vm) => {
+      if (!vm.running) return NOT_RUNNING;
+      return noRecording(vm) ?? (records(vm, 'keyboard') ? RECORDED : null);
+    },
+  },
+  stopScreenRecording: {
+    label: 'Stop screen recording',
+    description: 'Stop only the screen recording of the VM',
+    icon: 'video-slash',
+    rbac: [['vms/recordings', 'delete']],
+    blocked: (vm) => (records(vm, 'screen') === false ? NOT_RECORDED : null),
+  },
+  stopKeyboardRecording: {
+    label: 'Stop keyboard recording',
+    description: 'Stop only the keyboard and mouse recording of the VM',
+    icon: 'video-slash',
+    rbac: [['vms/recordings', 'delete']],
+    blocked: (vm) => (records(vm, 'keyboard') === false ? NOT_RECORDED : null),
+  },
+  replay: {
+    label: 'Replay a recording',
+    verb: 'replay a recording',
+    description: 'Type a recorded keyboard and mouse input into the VM',
+    icon: 'forward',
+    rbac: [
+      ['vms/playback', 'create'],
+      ['experiments/files', 'get'],
+      ['experiments/files', 'list'],
+      ['vms', 'list'],
+    ],
+    blocked: (vm) => {
+      if (!vm.running) return NOT_RUNNING;
+      return noRecording(vm) ?? (vm.replaying ? REPLAYING : null);
+    },
+  },
+  recordings: {
+    label: 'Recordings',
+    verb: 'open the recordings',
+    description: 'Open the recordings of the experiment in a new tab',
+    icon: 'video',
+    rbac: [
+      ['experiments', 'get'],
+      ['experiments/files', 'list'],
+    ],
+    blocked: () => null,
+  },
   labels: {
     label: 'Edit labels',
     description: 'Edit the labels and notes of the VM',
@@ -417,28 +554,65 @@ export const ROW_ACTIONS = [
   'snapshot',
   'commit',
   'captureAll',
+  'record',
+];
+// the actions on all that a VM records, in its row and for the selected VMs
+export const RECORDING_ACTIONS = [
+  'record',
+  'pauseRecording',
+  'resumeRecording',
+  'stopRecording',
 ];
 
 // the actions that take another's place in the Actions column, by its name
 export const ROW_SWAPS = { shutdown: 'start', captureAll: 'stopCaptures' };
 
+// the action of recordingActionNames that shows once each of these is done
+const RECORDING_SWAPS = {
+  record: 'stopRecording',
+  pauseRecording: 'resumeRecording',
+};
+
+// The Vue key of an action's button. Two recording actions that swap share it,
+// so the button keeps the keyboard focus when one takes the other's place.
+export function buttonKey(name) {
+  const swapped = Object.keys(RECORDING_SWAPS).find(
+    (first) => RECORDING_SWAPS[first] === name,
+  );
+  return swapped ?? name;
+}
+
 // The action a row swaps with this one, so a pending action's spinner survives
 // the swap its job causes, as Shut down turning into Start.
 export function rowSwapOf(name) {
+  const swaps = { ...ROW_SWAPS, ...RECORDING_SWAPS };
   return (
-    ROW_SWAPS[name] ??
-    Object.keys(ROW_SWAPS).find((swapped) => ROW_SWAPS[swapped] === name)
+    swaps[name] ?? Object.keys(swaps).find((swapped) => swaps[swapped] === name)
   );
 }
 
 // The VM table's Actions column for one VM: a stopped VM gets Start in place of
-// Shut down, and a capturing VM a button that stops its captures.
+// Shut down, a capturing VM a button that stops its captures, and a VM that
+// records the buttons that pause or resume and stop its recording.
 export function rowActionNames(vm) {
   const swapped = {
     shutdown: !vm?.running,
     captureAll: (vm?.captures ?? []).length > 0,
   };
-  return ROW_ACTIONS.map((name) => (swapped[name] ? ROW_SWAPS[name] : name));
+  return ROW_ACTIONS.flatMap((name) => {
+    if (name === 'record') return recordingActionNames(vm);
+    return swapped[name] ? ROW_SWAPS[name] : name;
+  });
+}
+
+// The recording buttons for one VM: Record until something records, then Pause
+// or Resume, and Stop. One paused type of two gives Pause.
+export function recordingActionNames(vm) {
+  if (!vm?.recording?.types?.length) return ['record'];
+  return [
+    vm.recording.paused ? 'resumeRecording' : 'pauseRecording',
+    'stopRecording',
+  ];
 }
 
 // The buttons for one VM's actions; a Restart greyed out because the VM is not
@@ -530,11 +704,20 @@ export function partitionVMsForAction(name, names, vms) {
   );
 }
 
-// One sentence for each reason partitionVMsForAction skipped VMs for. The
-// reasons start "the VM is" or "the VM does", so each can be said of them all:
-// "The VMs a and b are not running."
+// a reason that can be said of several VMs (see skippedText)
+const ABOUT_THE_VM = /^the VM (is|does)\b/;
+
+// One sentence for each reason partitionVMsForAction skipped VMs for: "The VMs
+// a and b are not running." A reason about minimega comes after the VMs:
+// "Skipped the VMs a and b: requires minimega 3.6.0 or later."
 export function skippedVMsText(skipped) {
-  return skippedText(skipped, 'VM');
+  return skipped
+    .map((group) =>
+      ABOUT_THE_VM.test(group.reason)
+        ? skippedText([group], 'VM')
+        : `Skipped ${namedList(group.names, 'VM')}: ${group.reason}.`,
+    )
+    .join(' ');
 }
 
 // minimega's "alias (vlan)" name of the network an interface is on

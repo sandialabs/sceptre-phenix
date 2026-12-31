@@ -708,6 +708,27 @@ describe('opening a file', () => {
       false,
     );
   });
+
+  it('plays a screen recording in a new window that gets the session', async () => {
+    const files = [
+      'recordings/web.fb',
+      'web.fb',
+      row('recordings/web.kb', { plainText: true }),
+    ];
+    const tab = await listing(files);
+    expect(byLabel(tab, 'Play web.fb').attributes()).toMatchObject({
+      href: '/recording?exp=exp1&path=recordings%2Fweb.fb',
+      target: '_blank',
+      rel: 'opener',
+    });
+    // not a file outside recordings/, or a keyboard recording
+    expect(tab.findAll('[aria-label^="Play "]')).toHaveLength(1);
+    expect(byLabel(tab, 'View web.kb').exists()).toBe(true);
+
+    rbac.allowed = denyOnly(['experiments/files', 'get', 'exp1']);
+    const without = await listing(files);
+    expect(byLabel(without, 'Play web.fb').exists()).toBe(false);
+  });
 });
 
 describe('deleting a file', () => {

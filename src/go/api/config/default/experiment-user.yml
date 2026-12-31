@@ -38,6 +38,13 @@ spec:
     verbs:
     - create
   - resources:
+    - "vms/recordings"
+    - "vms/playback"
+    verbs:
+    - create
+    - update
+    - delete
+  - resources:
     - "experiments/files"
     verbs:
     - create

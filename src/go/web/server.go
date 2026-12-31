@@ -153,6 +153,10 @@ func Start(ctx context.Context, opts ...ServerOption) error {
 		return fmt.Errorf("invalid ui.captures.max-size %d MiB: it must not be negative", o.captureMaxSize)
 	}
 
+	if o.recordingMaxSize < 0 {
+		return fmt.Errorf("invalid ui.recordings.max-size %d MiB: it must not be negative", o.recordingMaxSize)
+	}
+
 	fileServerEndpoint, err := NormalizeFileServerEndpoint(o.fileServerEndpoint)
 	if err != nil {
 		return fmt.Errorf("invalid ui.file-server-endpoint: %w", err)
@@ -499,6 +503,8 @@ func newRouter(assets http.FileSystem, builderOpts ...builderOption) (*mux.Route
 		Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{name}/files/{filename}", weberror.ErrorHandler(DeleteExperimentFile)).
 		Methods("DELETE", "OPTIONS")
+	api.Handle("/experiments/{exp}/recordings", weberror.ErrorHandler(GetExperimentRecordings)).Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{exp}/recordings", weberror.ErrorHandler(UploadRecordings)).Methods("POST", "OPTIONS")
 	scorch.RegisterRoutes(api)
 	api.Handle("/experiments/{name}/soh", weberror.ErrorHandler(GetExperimentSoH)).Methods("GET", "OPTIONS")
 	api.Handle("/soh", weberror.ErrorHandler(GetSoHSummary)).Methods("GET", "OPTIONS")
@@ -533,6 +539,20 @@ func newRouter(assets http.FileSystem, builderOpts ...builderOption) (*mux.Route
 	api.Handle("/experiments/{exp}/vms/{name}/vnc", weberror.ErrorHandler(GetVNC)).Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/vnc/ws", weberror.ErrorHandler(GetVNCWebSocket)).
 		Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/recordings", weberror.ErrorHandler(GetVMRecordings)).
+		Methods("GET", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/recordings", weberror.ErrorHandler(StartVMRecording)).
+		Methods("POST", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/recordings", weberror.ErrorHandler(UpdateVMRecording)).
+		Methods("PATCH", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/recordings", weberror.ErrorHandler(StopVMRecording)).
+		Methods("DELETE", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/playback", weberror.ErrorHandler(StartVMPlayback)).
+		Methods("POST", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/playback", weberror.ErrorHandler(UpdateVMPlayback)).
+		Methods("PATCH", "OPTIONS")
+	api.Handle("/experiments/{exp}/vms/{name}/playback", weberror.ErrorHandler(StopVMPlayback)).
+		Methods("DELETE", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/captures", weberror.ErrorHandler(GetVMCaptures)).
 		Methods("GET", "OPTIONS")
 	api.Handle("/experiments/{exp}/vms/{name}/captures", weberror.ErrorHandler(StartVMCapture)).

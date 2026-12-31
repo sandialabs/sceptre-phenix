@@ -8,11 +8,13 @@ import {
   POWER_ACTIONS,
   ROW_ACTIONS,
   rowActionNames,
+  rowSwapOf,
   TOOL_ACTIONS,
   VM_ACTIONS,
   VM_ACTION_CONFIRMS,
   captureTargets,
   partitionVMsForAction,
+  recordingActionNames,
   skippedVMsText,
   vmActionState,
   vmActionStates,
@@ -23,7 +25,12 @@ import {
   vmStateType,
 } from '@/components/experiment/vmActions.js';
 import { applyStopCaptureUpdate } from '@/utils/captures.js';
-import { allowAll, allowOnly, denyAll } from './helpers/permissions.js';
+import {
+  allowAll,
+  allowOnly,
+  denyAll,
+  denyOnly,
+} from './helpers/permissions.js';
 
 const running = {
   name: 'vm1',
@@ -426,6 +433,7 @@ describe('vmActionState', () => {
       ['snapshot', true],
       ['commit', false],
       ['captureAll', false],
+      ['record', false],
     ]);
   });
 
@@ -712,6 +720,258 @@ describe('capture interface 0', () => {
   });
 });
 
+describe('the recording actions', () => {
+  // a recordingSummary of these types, with these ones paused
+  const summary = (types, paused = []) => ({
+    types,
+    paused: types.length > 0 && types.length === paused.length,
+    anyPaused: paused.length > 0,
+  });
+  const none = summary([]);
+  const screen = summary(['screen']);
+  const keyboard = summary(['keyboard']);
+  const both = summary(['screen', 'keyboard']);
+  const onePaused = summary(['screen', 'keyboard'], ['screen']);
+  const allPaused = summary(['screen', 'keyboard'], ['screen', 'keyboard']);
+
+  const TOO_OLD = 'requires minimega 3.4.0 or later; the head node runs 3.3.0';
+  const NO_PAUSE = 'requires minimega 3.6.0 or later; the head node runs 3.4.0';
+  const UNSUPPORTED = 'minimega does not support it';
+  const supported = { available: true, pause: true };
+  const noPause = { available: true, pause: false, pauseReason: NO_PAUSE };
+  const tooOld = {
+    available: false,
+    reason: TOO_OLD,
+    pause: false,
+    pauseReason: NO_PAUSE,
+  };
+  const unexplained = { available: false, pause: false };
+  const pauseUnexplained = { available: true, pause: false };
+
+  const NOT_RECORDED = 'the VM is not being recorded';
+  const RECORDED = 'the VM is already being recorded';
+  const NOT_PAUSED = 'the VM does not have a paused recording';
+  const REPLAYING = 'the VM is already replaying a recording';
+
+  const off = { running: false };
+
+  // how the tooltip of each action starts when the action is ruled out
+  const CANNOT = {
+    record: 'Cannot record',
+    pauseRecording: 'Cannot pause recording',
+    resumeRecording: 'Cannot resume recording',
+    stopRecording: 'Cannot stop recording',
+    recordScreen: 'Cannot record screen',
+    recordKeyboard: 'Cannot record keyboard and mouse',
+    stopScreenRecording: 'Cannot stop screen recording',
+    stopKeyboardRecording: 'Cannot stop keyboard recording',
+    replay: 'Cannot replay a recording',
+  };
+
+  // [action, the VM's fields, why the action is ruled out or null]
+  it.each([
+    ['record', {}, null],
+    ['record', { recording: null, recordingSupport: null }, null],
+    ['record', { recording: none, recordingSupport: supported }, null],
+    ['record', { recordingSupport: noPause }, null],
+    ['record', { ...off, recordingSupport: tooOld }, NOT_RUNNING],
+    ['record', { recordingSupport: tooOld, recording: screen }, TOO_OLD],
+    ['record', { recordingSupport: unexplained }, UNSUPPORTED],
+    ['record', { recording: screen }, RECORDED],
+    ['record', { recording: allPaused }, RECORDED],
+
+    ['pauseRecording', {}, null],
+    ['pauseRecording', { recording: null, recordingSupport: null }, null],
+    ['pauseRecording', { recording: both, recordingSupport: supported }, null],
+    [
+      'pauseRecording',
+      { recording: none, recordingSupport: noPause },
+      NOT_RECORDED,
+    ],
+    ['pauseRecording', { recording: both, recordingSupport: tooOld }, TOO_OLD],
+    [
+      'pauseRecording',
+      { recording: both, recordingSupport: noPause },
+      NO_PAUSE,
+    ],
+    ['pauseRecording', { recordingSupport: pauseUnexplained }, UNSUPPORTED],
+
+    ['resumeRecording', {}, null],
+    ['resumeRecording', { recording: null, recordingSupport: null }, null],
+    [
+      'resumeRecording',
+      { recording: onePaused, recordingSupport: supported },
+      null,
+    ],
+    [
+      'resumeRecording',
+      { recording: both, recordingSupport: noPause },
+      NOT_PAUSED,
+    ],
+    ['resumeRecording', { recording: none }, NOT_PAUSED],
+    [
+      'resumeRecording',
+      { recording: allPaused, recordingSupport: tooOld },
+      TOO_OLD,
+    ],
+    [
+      'resumeRecording',
+      { recording: allPaused, recordingSupport: noPause },
+      NO_PAUSE,
+    ],
+
+    ['stopRecording', {}, null],
+    ['stopRecording', { recording: null, recordingSupport: null }, null],
+    ['stopRecording', { recording: none }, NOT_RECORDED],
+    ['stopRecording', { recording: keyboard }, null],
+    ['stopRecording', { ...off, recording: allPaused }, null],
+
+    ['recordScreen', {}, null],
+    ['recordScreen', { recording: null, recordingSupport: null }, null],
+    ['recordScreen', { ...off, recordingSupport: tooOld }, NOT_RUNNING],
+    ['recordScreen', { recordingSupport: tooOld, recording: screen }, TOO_OLD],
+    ['recordScreen', { recording: screen }, RECORDED],
+    ['recordScreen', { recording: keyboard }, null],
+
+    ['recordKeyboard', {}, null],
+    ['recordKeyboard', { recording: null, recordingSupport: null }, null],
+    ['recordKeyboard', { ...off, recordingSupport: tooOld }, NOT_RUNNING],
+    [
+      'recordKeyboard',
+      { recordingSupport: tooOld, recording: keyboard },
+      TOO_OLD,
+    ],
+    ['recordKeyboard', { recording: keyboard }, RECORDED],
+    ['recordKeyboard', { recording: screen }, null],
+
+    ['stopScreenRecording', {}, null],
+    ['stopScreenRecording', { recording: null }, null],
+    ['stopScreenRecording', { recording: none }, NOT_RECORDED],
+    ['stopScreenRecording', { recording: keyboard }, NOT_RECORDED],
+    ['stopScreenRecording', { recording: screen }, null],
+
+    ['stopKeyboardRecording', {}, null],
+    ['stopKeyboardRecording', { recording: null }, null],
+    ['stopKeyboardRecording', { recording: none }, NOT_RECORDED],
+    ['stopKeyboardRecording', { recording: screen }, NOT_RECORDED],
+    ['stopKeyboardRecording', { recording: keyboard }, null],
+
+    ['replay', {}, null],
+    ['replay', { recordingSupport: supported, replaying: false }, null],
+    ['replay', { ...off, recordingSupport: tooOld }, NOT_RUNNING],
+    ['replay', { recordingSupport: tooOld, replaying: true }, TOO_OLD],
+    ['replay', { replaying: true }, REPLAYING],
+
+    ['recordings', {}, null],
+    ['recordings', { ...off, recordingSupport: tooOld }, null],
+  ])('%s on a VM with %j: %s', (action, fields, reason) => {
+    const vm = { ...running, ...fields };
+    const state = vmActionState(action, vm, { can: allowAll });
+    expect(state.reason).toBe(reason && `${CANNOT[action]}: ${reason}`);
+    expect(state.disabled).toBe(reason !== null);
+  });
+
+  // [action, each permission that it needs]
+  it.each([
+    ['record', ['vms/recordings', 'create']],
+    ['pauseRecording', ['vms/recordings', 'update']],
+    ['resumeRecording', ['vms/recordings', 'update']],
+    ['stopRecording', ['vms/recordings', 'delete']],
+    ['recordScreen', ['vms/recordings', 'create']],
+    ['recordKeyboard', ['vms/recordings', 'create']],
+    ['stopScreenRecording', ['vms/recordings', 'delete']],
+    ['stopKeyboardRecording', ['vms/recordings', 'delete']],
+    [
+      'replay',
+      ['vms/playback', 'create'],
+      ['experiments/files', 'get'],
+      ['experiments/files', 'list'],
+      ['vms', 'list'],
+    ],
+    ['recordings', ['experiments', 'get'], ['experiments/files', 'list']],
+  ])('%s needs %j', (action, ...permissions) => {
+    expect(
+      vmActionState(action, running, { can: allowOnly(...permissions) }),
+    ).toMatchObject({ permitted: true, reason: null });
+    for (const permission of permissions) {
+      expect(
+        vmActionState(action, running, { can: denyOnly(permission) }),
+      ).toMatchObject({
+        denied: true,
+        reason: `Your role does not permit this action (${permission.join(' ')})`,
+      });
+    }
+  });
+
+  it.each([
+    ['is not known', undefined, ['record']],
+    ['is known to be nothing', none, ['record']],
+    ['runs', both, ['pauseRecording', 'stopRecording']],
+    ['is paused', allPaused, ['resumeRecording', 'stopRecording']],
+    [
+      'has one type of two paused',
+      onePaused,
+      ['pauseRecording', 'stopRecording'],
+    ],
+  ])('shows the buttons of a VM whose recording %s', (_, recording, names) => {
+    expect(recordingActionNames({ ...running, recording })).toEqual(names);
+  });
+
+  // without the phrase "the VM is", the reason alone would not say which VMs
+  it.each([
+    [
+      'pauseRecording',
+      ['a', 'b'],
+      noPause,
+      `Skipped the VMs a and b: ${NO_PAUSE}.`,
+    ],
+    ['record', ['a'], tooOld, `Skipped the a VM: ${TOO_OLD}.`],
+  ])(
+    'say which VMs a selection skips when minimega cannot %s %j',
+    (action, names, recordingSupport, text) => {
+      const vms = names.map((name) => ({ ...running, name, recordingSupport }));
+      const { allowed, skipped } = partitionVMsForAction(
+        action,
+        [...names, 'gone'],
+        vms,
+      );
+      expect(allowed).toEqual([]);
+      expect(skippedVMsText(skipped)).toBe(
+        `${text} The gone VM is not in the table.`,
+      );
+    },
+  );
+
+  it('shows Record before the VM row is loaded', () => {
+    expect(recordingActionNames(undefined)).toEqual(['record']);
+  });
+
+  it('take no icon of a power action, a capture, or a filled circle', () => {
+    const taken = new Set([
+      ...[
+        ...POWER_ACTIONS,
+        'captureAll',
+        'captureIface',
+        'captureInterface',
+        'stopCaptures',
+      ].map((name) => VM_ACTIONS[name].icon),
+      'circle-dot',
+      'circle',
+    ]);
+    const names = Object.keys(VM_ACTIONS).filter(
+      (name) =>
+        name === 'recordings' ||
+        VM_ACTIONS[name].rbac.some(([resource]) =>
+          ['vms/recordings', 'vms/playback'].includes(resource),
+        ),
+    );
+    expect(names).toHaveLength(10);
+    expect(names.filter((name) => taken.has(VM_ACTIONS[name].icon))).toEqual(
+      [],
+    );
+  });
+});
+
 describe('labels and annotations', () => {
   it.each(['labels', 'annotations'])('%s needs vms patch', (name) => {
     expect(vmActionState(name, running, { can: allowAll }).disabled).toBe(
@@ -737,6 +997,39 @@ describe('rowActionNames', () => {
     const names = rowActionNames({ captures: [{ interface: 0 }] });
     expect(names).toContain('stopCaptures');
     expect(names).not.toContain('captureAll');
+  });
+
+  it.each([
+    ['nothing', { types: [] }, ['record']],
+    [
+      'the screen',
+      { types: ['screen'], paused: false },
+      ['pauseRecording', 'stopRecording'],
+    ],
+    [
+      'a paused recording',
+      { types: ['screen'], paused: true },
+      ['resumeRecording', 'stopRecording'],
+    ],
+  ])('ends with the buttons of a VM that records %s', (_, recording, names) => {
+    expect(rowActionNames({ running: true, recording })).toEqual([
+      ...ROW_ACTIONS.filter((name) => name !== 'record'),
+      ...names,
+    ]);
+  });
+
+  it.each([
+    ['shutdown', 'start'],
+    ['captureAll', 'stopCaptures'],
+    ['record', 'stopRecording'],
+    ['pauseRecording', 'resumeRecording'],
+  ])('swaps %s with %s, both ways', (name, other) => {
+    expect(rowSwapOf(name)).toBe(other);
+    expect(rowSwapOf(other)).toBe(name);
+  });
+
+  it('swaps no button that stays', () => {
+    expect(rowSwapOf('restart')).toBeUndefined();
   });
 
   it('offers stop all only to roles that may stop captures', () => {

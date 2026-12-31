@@ -129,7 +129,7 @@ func (o options) run(cmd *mmcli.Command) chan *miniclient.Response {
 	return mmcli.RunContext(o.ctx, cmd)
 }
 
-// tabular is mmcli.RunTabular for o's context (see Context).
+// tabular is mmcli.RunTabularContext for o's context (see Context).
 func (o options) tabular(cmd *mmcli.Command) []map[string]string {
 	return mmcli.RunTabularContext(o.ctx, cmd)
 }
@@ -747,6 +747,8 @@ type VNCInfo struct {
 	VGA string
 	// BidirectionalCopyPaste is true when the VM shares its clipboard with VNC clients through qemu-vdagent.
 	BidirectionalCopyPaste bool
+	// State is the state of the VM in minimega, such as RUNNING or PAUSED.
+	State string
 }
 
 // Endpoint is the VM's VNC server as host:port.
@@ -754,15 +756,15 @@ func (i VNCInfo) Endpoint() string {
 	return net.JoinHostPort(i.Host, strconv.Itoa(i.Port))
 }
 
-// GetVNCInfo reads the VNC endpoint, the video card and the copy and paste mode of the KVM VM in one `vm info`. An
-// error wraps ErrVMNotFound when minimega has no such running KVM VM, and ErrOldMinimega when minimega has no vga
-// column.
+// GetVNCInfo reads the VNC endpoint, the video card, the copy and paste mode and the state of the KVM VM in one
+// `vm info`. An error wraps ErrVMNotFound when minimega has no such running KVM VM, and ErrOldMinimega when minimega
+// has no vga column.
 func (Minimega) GetVNCInfo(opts ...Option) (VNCInfo, error) {
 	o := NewOptions(opts...)
 
 	cmd := mmcli.NewNamespacedCommand(o.ns)
 	cmd.Command = vmInfoCmd
-	cmd.Columns = []string{hostColumn, vncPortColumn, vgaColumn, copyPasteColumn}
+	cmd.Columns = []string{hostColumn, vncPortColumn, vgaColumn, copyPasteColumn, stateColumn}
 	cmd.Filters = []string{"type=kvm", "name=" + o.vm}
 
 	rows, err := mmcli.RunTabularReadOnlyChecked(o.ctx, nsLine(o.ns), cmd, nil)
@@ -794,7 +796,9 @@ func (Minimega) GetVNCInfo(opts ...Option) (VNCInfo, error) {
 		)
 	}
 
-	return VNCInfo{Host: row[hostColumn], Port: port, VGA: row[vgaColumn], BidirectionalCopyPaste: copyPaste}, nil
+	return VNCInfo{
+		Host: row[hostColumn], Port: port, VGA: row[vgaColumn], BidirectionalCopyPaste: copyPaste, State: row[stateColumn],
+	}, nil
 }
 
 func (Minimega) StartVM(opts ...Option) error {
@@ -1450,7 +1454,7 @@ func (Minimega) StartVMCapture(opts ...Option) error {
 		}
 
 		cmd.Command += format + captureMaxSizeArg(o.captureMaxSize)
-	} else if err := makeCaptureDir(o, host); err != nil {
+	} else if err := makeFilesDir(o, host, o.captureFile); err != nil {
 		return err
 	}
 
@@ -1467,15 +1471,15 @@ func (Minimega) StartVMCapture(opts ...Option) error {
 	return nil
 }
 
-// makeCaptureDir makes the directory of the capture file on host, for a minimega older than 3.4.0.
-func makeCaptureDir(o options, host string) error {
+// makeFilesDir makes the directory of file, a path relative to minimega's files directory, on host.
+func makeFilesDir(o options, host, file string) error {
 	var cmdPrefix string
 
 	if !IsHeadnode(host) {
 		cmdPrefix = "mesh send " + host
 	}
 
-	dir := common.PhenixBase + "/images/" + filepath.Dir(o.captureFile)
+	dir := common.PhenixBase + "/images/" + filepath.Dir(file)
 	cmd := mmcli.NewCommand()
 	cmd.Command = fmt.Sprintf("%s shell mkdir -p %s", cmdPrefix, dir)
 

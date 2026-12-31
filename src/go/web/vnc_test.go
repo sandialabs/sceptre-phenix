@@ -16,10 +16,12 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/gorilla/mux"
+	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 	"golang.org/x/net/websocket"
 	"pgregory.net/rapid"
 
 	"phenix/util/mm"
+	"phenix/util/mm/mmtest"
 	"phenix/util/plog/plogtest"
 	"phenix/web/audit"
 	"phenix/web/lifecycle"
@@ -93,6 +95,7 @@ func TestGetVNCSessionShape(t *testing.T) {
 		"banners":    map[string]any{"top": banner, "bottom": banner},
 		"display":    map[string]any{"vga": "std", "remoteResize": false},
 		"clipboard":  map[string]any{"mode": "pasteAsKeys"},
+		"recording":  []any{},
 	}
 
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -159,6 +162,121 @@ func TestGetVNCSessionDisplayAndClipboard(t *testing.T) {
 				t.Errorf("GET vms/test-vm/vnc with %+v clipboard mismatch (-want +got):\n%s", tc.info, diff)
 			}
 		})
+	}
+}
+
+// The session lists the recordings of the VM that run or are paused, [] for none, and null when minimega does not say.
+// The console opens in each case. phenix does not ask minimega for the recordings of a stopped experiment.
+func TestGetVNCSessionRecording(t *testing.T) {
+	elapsed := 65 * time.Second
+	row := func(kind, state string, elapsed *time.Duration) mm.VNCRecording {
+		return mm.VNCRecording{VM: "test-vm", Kind: kind, State: state, Elapsed: elapsed}
+	}
+
+	for name, tt := range map[string]struct {
+		stopped bool
+		rows    []mm.VNCRecording
+		err     error
+		want    any
+	}{
+		"none": {want: []any{}},
+		"a screen that runs and a paused keyboard": {
+			rows: []mm.VNCRecording{row("fb", mm.RecordingRuns, &elapsed), row("kb", mm.RecordingPaused, nil)},
+			want: []any{
+				map[string]any{"type": "screen", "paused": false, "elapsedSeconds": 65.0},
+				map[string]any{"type": "keyboard", "paused": true},
+			},
+		},
+		"a full screen and an ended keyboard": {
+			rows: []mm.VNCRecording{row("fb", mm.RecordingFull, nil), row("kb", mm.RecordingEnded, nil)}, want: []any{},
+		},
+		"a failed read":        {err: errors.New("mesh down"), want: nil},
+		"a stopped experiment": {stopped: true, err: errors.New("asked for a stopped experiment"), want: []any{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			started := "2024-01-01T00:00:00Z"
+			if tt.stopped {
+				started = ""
+			}
+
+			useTestStore(t, testExperiment(t, started, vncNode("test-vm")))
+			useTestMM(t, &testMM{
+				vnc: testVNCInfo, recordings: mm.VNCRecordings{Recordings: tt.rows}, recordingsErr: tt.err,
+			})
+
+			server := serveAs(t, "alice", testRole("vms/vnc", "get", "test-experiment/test-vm")).URL
+
+			resp := do(t, http.MethodGet, server+vncPath, "")
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("GET vms/test-vm/vnc = %d, want %d: %s", resp.StatusCode, http.StatusOK, readBody(t, resp))
+			}
+
+			wantDocumentedBody(t, http.MethodGet, vncPath, resp)
+
+			var session map[string]any
+			if err := json.Unmarshal([]byte(readBody(t, resp)), &session); err != nil {
+				t.Fatalf("decoding GET vms/test-vm/vnc: %v", err)
+			}
+
+			got, ok := session["recording"]
+			if diff := cmp.Diff(tt.want, got); diff != "" || !ok {
+				t.Errorf("GET vms/test-vm/vnc recording (sent %t) mismatch (-want +got):\n%s", ok, diff)
+			}
+		})
+	}
+}
+
+// The session lists the recordings of its own VM only.
+func TestGetVNCSessionRecordingOfItsVM(t *testing.T) {
+	useTestStore(t, testExperiment(t, recordingStart, vncNode("test-vm"), vncNode("db")))
+	useVNC(t, recordingFake(
+		recordingRow("record fb", "5s", "a.fb"),
+		mmtest.VNCRow{Host: "head", Name: "db", Type: "record kb", Time: "5s", File: "/tmp/db.kb"},
+	))
+
+	rec := vncServe(t.Context(), GetVNC, testRole("vms/vnc", "get", "test-experiment/test-vm"), "")
+
+	var session vncSession
+	if err := json.Unmarshal(rec.Body.Bytes(), &session); err != nil {
+		t.Fatalf("decoding GET vms/test-vm/vnc %d %s: %v", rec.Code, rec.Body, err)
+	}
+
+	elapsed := int64(5)
+	if diff := cmp.Diff([]vncRecording{{Type: "screen", ElapsedSeconds: &elapsed}}, session.Recording); diff != "" {
+		t.Errorf("GET vms/test-vm/vnc recording mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A minimega that does not list the recordings in time leaves the session without them, and the console opens.
+func TestGetVNCSessionRecordingTimeout(t *testing.T) {
+	useTestStore(t, testExperiment(t, "2024-01-01T00:00:00Z", vncNode("test-vm")))
+
+	var (
+		fake    = recordingFake(recordingRow("record fb", "5s", "a.fb"))
+		release = make(chan struct{})
+	)
+
+	useVNC(t, fake)
+	mmtest.Use(t, func(cmd mmtest.Command) []*minicli.Response {
+		if cmd.Base == "vnc" {
+			<-release
+		}
+
+		return fake.Handle(cmd)
+	})
+
+	t.Cleanup(func() { close(release) })
+
+	start := time.Now()
+	rec := vncServe(t.Context(), GetVNC, testRole("vms/vnc", "get", "test-experiment/test-vm"), "")
+	elapsed := time.Since(start)
+
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"recording":null`) {
+		t.Errorf("GET vms/test-vm/vnc with no answer from minimega = %d %s, want 200 and a null recording", rec.Code, rec.Body)
+	}
+
+	if elapsed > vncRecordingTimeout+2*time.Second {
+		t.Errorf("GET vms/test-vm/vnc with no answer from minimega took %v, want about %v", elapsed, vncRecordingTimeout)
 	}
 }
 
@@ -374,13 +492,17 @@ func TestGetVNCMinimegaFails(t *testing.T) {
 	}
 
 	t.Run("a request that has left", func(t *testing.T) {
-		useTestMM(t, &testMM{vncErr: fmt.Errorf("vnc: %w", context.Canceled)})
+		left := fmt.Errorf("vnc: %w", context.Canceled)
 
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		if rec := vncServe(ctx, GetVNC, role, ""); rec.Body.Len() != 0 {
-			t.Errorf("GET vms/test-vm/vnc whose client left wrote %q, want nothing", rec.Body.String())
+		for _, fake := range []*testMM{{vncErr: left}, {vnc: testVNCInfo, recordingsErr: left}} {
+			useTestMM(t, fake)
+
+			if rec := vncServe(ctx, GetVNC, role, ""); rec.Body.Len() != 0 {
+				t.Errorf("GET vms/test-vm/vnc whose client left wrote %q, want nothing", rec.Body.String())
+			}
 		}
 	})
 }
@@ -526,6 +648,14 @@ func TestVNCProbeTimeout(t *testing.T) {
 
 	if vncProbeTimeout != 3*time.Second {
 		t.Errorf("vncProbeTimeout = %v, want 3s", vncProbeTimeout)
+	}
+}
+
+func TestVNCRecordingTimeout(t *testing.T) {
+	t.Parallel()
+
+	if vncRecordingTimeout != 3*time.Second {
+		t.Errorf("vncRecordingTimeout = %v, want 3s", vncRecordingTimeout)
 	}
 }
 

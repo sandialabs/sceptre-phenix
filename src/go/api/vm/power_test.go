@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 
+	"phenix/api/experiment"
 	"phenix/api/vm"
 	ifaces "phenix/types/interfaces"
 	"phenix/util/common"
@@ -767,6 +768,66 @@ func TestRedeploy(t *testing.T) {
 	}
 }
 
+// Each end of a VM, which also ends its captures and recordings, makes phenix list the experiment's files again.
+//
+//nolint:paralleltest // replaces the store and minimega
+func TestVMEndsRenewTheFiles(t *testing.T) {
+	const listing = "file list " + testExp + "/files/ recursive"
+
+	for name, end := range map[string]func(ctx context.Context) error{
+		"shutdown": func(ctx context.Context) error {
+			return vm.ShutdownWithTiming(ctx, testExp, "vm1", time.Millisecond, time.Minute)
+		},
+		"reset":    func(ctx context.Context) error { return vm.ResetDiskState(ctx, testExp, "vm1") },
+		"redeploy": func(ctx context.Context) error { return vm.Redeploy(ctx, testExp, "vm1") },
+		"kill":     func(ctx context.Context) error { return vm.Kill(ctx, testExp, "vm1") },
+		"restore":  func(ctx context.Context) error { return vm.Restore(ctx, testExp, "vm1", "vm1__snap") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			useExperiment(t, startTime, vmNode("vm1"))
+
+			experiment.InvalidateFiles(testExp)
+			t.Cleanup(func() { experiment.InvalidateFiles(testExp) })
+
+			var states atomic.Int32
+
+			received := useMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+				switch cmd.Base {
+				case "vm info summary":
+					if states.Add(1) > 1 {
+						return stateRow("QUIT")
+					}
+
+					return stateRow("RUNNING")
+				case "vm info":
+					return []*minicli.Response{mmtest.Tabular(
+						"compute1", []string{"host", "name", "type", "id", "state", "disks", "snapshot"},
+						[]string{"compute1", "vm1", "kvm", "5", "RUNNING", "/images/vm1.qc2", "true"},
+					)}
+				case listing:
+					return []*minicli.Response{mmtest.Tabular("head", []string{"dir", "name", "size"},
+						[]string{"", testExp + "/files/vm1__snap.hdd", "1"}, []string{"", testExp + "/files/vm1__snap.state", "1"},
+					)}
+				}
+
+				return nil
+			})
+
+			listRecordingFiles(t)
+
+			if err := end(t.Context()); err != nil {
+				t.Errorf("%s error = %v", name, err)
+			}
+
+			listRecordingFiles(t)
+
+			if got := mmtest.Count(received(), listing); got != 2 {
+				t.Errorf("a listing of the files before and after a %s asked minimega %d times, want 2", name, got)
+			}
+		})
+	}
+}
+
 // ChangeOpticalDisc and EjectOpticalDisc send the VM's cdrom command, and
 // ChangeOpticalDisc rejects a path minimega would not take as one argument.
 //
@@ -873,23 +934,6 @@ func TestScreenshot(t *testing.T) {
 				t.Errorf("Screenshot(%q, %q, %q) %v", testExp, "vm1", "215", err)
 			}
 		})
-	}
-}
-
-// Count counts the nodes of the experiment's topology.
-//
-//nolint:paralleltest // replaces the store
-func TestCount(t *testing.T) {
-	useExperiment(t, "", vmNode("vm1"), vmNode("vm2"))
-
-	if got, err := vm.Count(testExp); got != 2 || err != nil {
-		t.Errorf("Count(%q) = %d, %v, want 2, nil", testExp, got, err)
-	}
-
-	for _, name := range []string{"", "other"} {
-		if got, err := vm.Count(name); err == nil {
-			t.Errorf("Count(%q) = %d, nil, want an error", name, got)
-		}
 	}
 }
 

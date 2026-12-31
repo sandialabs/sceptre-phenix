@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
 	"phenix/web/cache"
+	"phenix/web/rbac"
 	"phenix/web/util"
 )
 
@@ -840,5 +842,368 @@ func TestStartVMKeepsOtherErrors(t *testing.T) {
 		if err == nil || errors.As(err, &actionErr) || !strings.Contains(err.Error(), "vm not found: "+tc.vm) {
 			t.Errorf("startVM(%s, %s) error = %v, want minimega's vm not found error", tc.exp, tc.vm, err)
 		}
+	}
+}
+
+// postRecordingActions asks for the bulk action of req on test-experiment.
+func postRecordingActions(t *testing.T, server string, req vmActionsRequest) *http.Response {
+	t.Helper()
+
+	body, err := json.Marshal(req)
+	if err != nil {
+		t.Fatalf("json.Marshal(%+v) error = %v", req, err)
+	}
+
+	return do(t, http.MethodPost, server+"/api/v1/experiments/test-experiment/vms/actions", string(body))
+}
+
+// The recording actions and a replay run as jobs on a Linux and a Windows VM alike: each VM gets its commands, its
+// result, its event and its audit record. A VM that the role may not act on is skipped.
+//
+//nolint:paralleltest // replaces the store, minimega and the job registry
+func TestRunVMRecordingActions(t *testing.T) {
+	const files = "test-experiment/files/"
+
+	var (
+		both    = []string{"screen", "keyboard"}
+		vms     = []string{"lin", "win", "secret"}
+		running = func(name string) []mmtest.VNCRow {
+			return []mmtest.VNCRow{
+				{Host: "compute1", Name: name, Type: "record fb", Time: "5s", File: "/tmp/" + name + ".fb"},
+				{Host: "compute1", Name: name, Type: "record kb", Time: "PAUSED", File: "/tmp/" + name + ".kb"},
+			}
+		}
+	)
+
+	for name, tt := range map[string]struct {
+		req      vmActionsRequest
+		role     func(vm string) rbac.Role
+		rows     bool     // the VMs record
+		commands []string // for each VM, with NAME for its name and PATH for the path in its result
+		title    string
+		params   map[string]string
+		action   string // the audited action
+		fields   map[string]any
+		event    vmEvent
+	}{
+		"record": {
+			req:      vmActionsRequest{Action: "record", Types: both[:1]},
+			role:     func(vm string) rbac.Role { return testRole("vms/recordings", "create", vm) },
+			commands: []string{"vnc record fb NAME " + files + "PATH maxsize=64M"},
+			title:    "Record 3 VMs", params: map[string]string{"action": "record", "types": "screen"},
+			action: "recording-start", fields: map[string]any{"phenix.recording.types": both[:1]},
+			event: vmEvent{Type: "experiment/vm/recording", Action: "start", Body: `{"types":["screen"]}`},
+		},
+		"pause": {
+			req: vmActionsRequest{Action: "pauseRecording"}, rows: true,
+			role:     func(vm string) rbac.Role { return testRole("vms/recordings", "update", vm) },
+			commands: []string{"vnc pause fb NAME"},
+			title:    "Pause the recordings of 3 VMs", params: map[string]string{"action": "pauseRecording", "types": "screen,keyboard"},
+			action: "recording-pause", fields: map[string]any{"phenix.recording.types": both},
+			event: vmEvent{Type: "experiment/vm/recording", Action: "pause", Body: `{"types":["screen"]}`},
+		},
+		"resume": {
+			req: vmActionsRequest{Action: "resumeRecording"}, rows: true,
+			role:     func(vm string) rbac.Role { return testRole("vms/recordings", "update", vm) },
+			commands: []string{"vnc continue kb NAME"},
+			title:    "Resume the recordings of 3 VMs",
+			params:   map[string]string{"action": "resumeRecording", "types": "screen,keyboard"},
+			action:   "recording-resume", fields: map[string]any{"phenix.recording.types": both},
+			event: vmEvent{Type: "experiment/vm/recording", Action: "resume", Body: `{"types":["keyboard"]}`},
+		},
+		"stop": {
+			req: vmActionsRequest{Action: "stopRecording", Types: both[1:]}, rows: true,
+			role:     func(vm string) rbac.Role { return testRole("vms/recordings", "delete", vm) },
+			commands: []string{"vnc stop kb NAME"},
+			title:    "Stop the recordings of 3 VMs", params: map[string]string{"action": "stopRecording", "types": "keyboard"},
+			action: "recording-stop", fields: map[string]any{"phenix.recording.types": both[1:]},
+			event: vmEvent{Type: "experiment/vm/recording", Action: "stop", Body: `{"types":["keyboard"]}`},
+		},
+		"replay": {
+			req: vmActionsRequest{Action: "replay", Path: "recordings/a.kb"},
+			role: func(vm string) rbac.Role {
+				return combinedRole(testRole("vms/playback", "create", vm), testRole("experiments/files", "get", "test-experiment"))
+			},
+			commands: []string{"vnc play NAME file:" + files + "recordings/a.kb"},
+			title:    "Replay on 3 VMs", params: map[string]string{"action": "replay", "path": "recordings/a.kb"},
+			action: "replay-start", fields: map[string]any{"file.path": "recordings/a.kb", "phenix.recording.types": nil},
+			event: vmEvent{Type: "experiment/vm/playback", Action: "start"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			useTestStore(t, testExperiment(
+				t, recordingStart, guestNode("lin", "linux"), guestNode("win", "windows"), guestNode("secret", "linux"),
+			))
+			useRecordingLimit(t, 64)
+
+			fake := recordingFake()
+			fake.VMs, fake.Files = nil, []string{files + "recordings/a.kb"}
+
+			var rows []mmtest.VNCRow
+
+			for _, vm := range vms {
+				fake.VMs = append(fake.VMs, mmtest.VNCVM{Name: vm, Host: "compute1", State: "RUNNING"})
+
+				if tt.rows {
+					rows = append(rows, running(vm)...)
+				}
+			}
+
+			fake.SetRows(rows...)
+
+			var (
+				registry = useJobs(t)
+				received = useVNC(t, fake)
+				events   = recordVMEvents(t)
+				audits   = captureAudit(t)
+				server   = serveAs(t, "alice", combinedRole(tt.role("test-experiment/lin"), tt.role("test-experiment/win"))).URL
+			)
+
+			tt.req.VMs = vms
+
+			resp := postRecordingActions(t, server, tt.req)
+			if resp.StatusCode != http.StatusAccepted {
+				t.Fatalf("POST %+v = %d, want %d: %s", tt.req, resp.StatusCode, http.StatusAccepted, readBody(t, resp))
+			}
+
+			var started job.Job
+			if err := json.NewDecoder(resp.Body).Decode(&started); err != nil {
+				t.Fatalf("decoding the job: %v", err)
+			}
+
+			if started.Title != tt.title {
+				t.Errorf("job title = %q, want %q", started.Title, tt.title)
+			}
+
+			if diff := cmp.Diff(tt.params, started.Params); diff != "" {
+				t.Errorf("job params mismatch (-want +got):\n%s", diff)
+			}
+
+			j := waitJob(t, registry, started.ID)
+
+			wantItems := []job.Item{
+				{Name: "lin", Status: job.ItemSucceeded}, {Name: "win", Status: job.ItemSucceeded},
+				{Name: "secret", Status: job.ItemSkipped, Error: job.ErrForbidden.Error()},
+			}
+			if diff := cmp.Diff(wantItems, j.Items, cmpopts.IgnoreFields(job.Item{}, "Result")); diff != "" {
+				t.Fatalf("job items mismatch (-want +got):\n%s", diff)
+			}
+
+			var (
+				commands   = strings.Join(vncChanges(received()), "\n")
+				wantEvents = make([]vmEvent, 0, len(vms))
+			)
+
+			for _, item := range j.Items[:2] {
+				var result struct {
+					Paths []string `json:"paths"`
+				}
+
+				if tt.req.Action != "record" {
+					if item.Result != nil {
+						t.Errorf("item %s result = %s, want none", item.Name, item.Result)
+					}
+				} else if err := json.Unmarshal(item.Result, &result); err != nil || len(result.Paths) != 1 ||
+					!strings.HasPrefix(result.Paths[0], "recordings/"+item.Name+"-") {
+					t.Fatalf("item %s result = %s, want the path of its screen recording", item.Name, item.Result)
+				}
+
+				for _, command := range tt.commands {
+					command = strings.ReplaceAll(command, "NAME", item.Name)
+					if len(result.Paths) > 0 {
+						command = strings.ReplaceAll(command, "PATH", result.Paths[0])
+					}
+
+					if !slices.Contains(strings.Split(commands, "\n"), command) {
+						t.Errorf("minimega did not get %q, only:\n%s", command, commands)
+					}
+				}
+
+				event := tt.event
+				event.Name = "test-experiment/" + item.Name
+				event.Policy = "vms/vnc get " + event.Name
+				wantEvents = append(wantEvents, event)
+
+				fields := map[string]any{"user.name": "alice", "phenix.vm.name": item.Name, "phenix.job.id": j.ID}
+				maps.Copy(fields, tt.fields)
+
+				if n := countAudit(waitAudit(t, audits, tt.action, "success", fields), tt.action, "success", fields); n != 1 {
+					t.Errorf("%s has %d audit records of %s, want 1", item.Name, n, tt.action)
+				}
+			}
+
+			if strings.Contains(commands, "secret") {
+				t.Errorf("minimega got a command for the VM that the role may not act on:\n%s", commands)
+			}
+
+			wantAudit(t, audits(), tt.action, "failure", map[string]any{
+				"phenix.vm.name": "secret", "event.reason": "forbidden", "phenix.recording.types": tt.fields["phenix.recording.types"],
+				"file.path": tt.fields["file.path"],
+			})
+
+			byName := cmpopts.SortSlices(func(a, b vmEvent) bool { return a.Name < b.Name })
+			if diff := cmp.Diff(wantEvents, events(), byName); diff != "" {
+				t.Errorf("events mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// A bulk recording action with a bad type, and a replay without a path in recordings/, start no job. The changes of a
+// replay are no bulk actions: pause is the pause of the VM, and needs its permission.
+//
+//nolint:paralleltest // replaces the store, minimega and the job registry
+func TestRunVMRecordingActionsRefuses(t *testing.T) {
+	const name = "test-experiment/test-vm"
+
+	replays := combinedRole(
+		testRole("vms/playback", "*", name), testRole("experiments/files", "get", "test-experiment"),
+	)
+
+	for title, tt := range map[string]struct {
+		req     vmActionsRequest
+		role    rbac.Role
+		want    int
+		message string
+	}{
+		"record of an unknown type": {
+			req: vmActionsRequest{Action: "record", Types: []string{"fb"}}, role: adminRole(), want: http.StatusBadRequest,
+			message: `"fb"`,
+		},
+		"stop of an unknown type": {
+			req: vmActionsRequest{Action: "stopRecording", Types: []string{"screen", ""}}, role: adminRole(),
+			want: http.StatusBadRequest, message: `""`,
+		},
+		"replay without a path": {
+			req: vmActionsRequest{Action: "replay"}, role: adminRole(), want: http.StatusBadRequest,
+			message: "no recording path given",
+		},
+		"replay outside recordings": {
+			req: vmActionsRequest{Action: "replay", Path: "a.kb"}, role: adminRole(), want: http.StatusBadRequest,
+			message: "is not a file in recordings/",
+		},
+		"replay of a path that is not clean": {
+			req: vmActionsRequest{Action: "replay", Path: "recordings/../a.kb"}, role: adminRole(), want: http.StatusBadRequest,
+			message: "is not a file in recordings/",
+		},
+		"replay of a screen recording": {
+			req: vmActionsRequest{Action: "replay", Path: "recordings/a.fb"}, role: adminRole(), want: http.StatusBadRequest,
+			message: "not a keyboard recording: recordings/a.fb",
+		},
+		"stop of a replay": {
+			req: vmActionsRequest{Action: "stop"}, role: adminRole(), want: http.StatusBadRequest, message: `unknown action "stop"`,
+		},
+		"pause of a replay": {
+			req: vmActionsRequest{Action: "pause"}, role: replays, want: http.StatusForbidden, message: "forbidden",
+		},
+	} {
+		t.Run(title, func(t *testing.T) {
+			useTestStore(t, testExperiment(t, recordingStart, vncNode("test-vm")))
+
+			registry, received := useJobs(t), useVNC(t, recordingFake())
+			server := serveAs(t, "alice", tt.role).URL
+
+			tt.req.VMs = []string{"test-vm"}
+
+			resp := postRecordingActions(t, server, tt.req)
+			if resp.StatusCode != tt.want {
+				t.Fatalf("POST %+v = %d, want %d: %s", tt.req, resp.StatusCode, tt.want, readBody(t, resp))
+			}
+
+			if got := errorMessage(t, resp.StatusCode, readBody(t, resp)); !strings.Contains(got, tt.message) {
+				t.Errorf("POST %+v message = %q, want one with %q", tt.req, got, tt.message)
+			}
+
+			if jobs := registry.List(job.Filter{}); len(jobs) != 0 {
+				t.Errorf("POST %+v started %d jobs, want none", tt.req, len(jobs))
+			}
+
+			if cmds := mmtest.Bases(received()); len(cmds) != 0 {
+				t.Errorf("POST %+v sent %q, want nothing", tt.req, cmds)
+			}
+		})
+	}
+}
+
+// A bulk action that takes parameters refuses a field that the request does not have, such as type for types, and starts
+// no job. A power action ignores such a field, and each action ignores a parameter of another one.
+//
+//nolint:paralleltest // replaces the store, minimega and the job registry
+func TestRunVMActionsUnknownFields(t *testing.T) {
+	const path = "/api/v1/experiments/test-experiment/vms/actions"
+
+	for name, tt := range map[string]struct {
+		body string
+		want int
+	}{
+		"record":          {`{"action":"record","vms":["test-vm"],"type":"screen"}`, http.StatusBadRequest},
+		"pauseRecording":  {`{"action":"pauseRecording","vms":["test-vm"],"type":"screen"}`, http.StatusBadRequest},
+		"resumeRecording": {`{"action":"resumeRecording","vms":["test-vm"],"type":"screen"}`, http.StatusBadRequest},
+		"stopRecording":   {`{"action":"stopRecording","vms":["test-vm"],"type":"screen"}`, http.StatusBadRequest},
+		"replay":          {`{"action":"replay","vms":["test-vm"],"path":"recordings/a.kb","type":"x"}`, http.StatusBadRequest},
+
+		"a power action": {`{"action":"pause","vms":["test-vm"],"type":"x"}`, http.StatusAccepted},
+		"a power action, with data after the body": {
+			`{"action":"pause","vms":["test-vm"]} x`, http.StatusAccepted,
+		},
+		"record with a path": {
+			`{"action":"record","vms":["test-vm"],"types":["screen"],"path":"x"}`, http.StatusAccepted,
+		},
+		"replay with types": {
+			`{"action":"replay","vms":["test-vm"],"path":"recordings/a.kb","types":["x"]}`, http.StatusAccepted,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			useTestStore(t, testExperiment(t, recordingStart, vncNode("test-vm")))
+
+			fake := recordingFake()
+			fake.Files = []string{recordingsDir + "a.kb"}
+
+			registry, received := useJobs(t), useVNC(t, fake)
+			fakeVMAction(t, "pause", nil, nil)
+
+			server := serveAs(t, "alice", adminRole()).URL
+
+			resp := do(t, http.MethodPost, server+path, tt.body)
+			body := readBody(t, resp)
+
+			if resp.StatusCode != tt.want {
+				t.Errorf("POST %s = %d, want %d: %s", tt.body, resp.StatusCode, tt.want, body)
+			}
+
+			if resp.StatusCode == http.StatusAccepted {
+				var started job.Job
+				if err := json.Unmarshal([]byte(body), &started); err != nil {
+					t.Fatalf("decoding the job: %v", err)
+				}
+
+				waitJob(t, registry, started.ID)
+
+				return
+			}
+
+			if got := errorMessage(t, resp.StatusCode, body); !strings.Contains(got, `unknown field "type"`) {
+				t.Errorf("POST %s message = %q, want one that names the unknown field", tt.body, got)
+			}
+
+			if jobs := registry.List(job.Filter{}); len(jobs) != 0 {
+				t.Errorf("POST %s started %d jobs, want none", tt.body, len(jobs))
+			}
+
+			if cmds := mmtest.Bases(received()); len(cmds) != 0 {
+				t.Errorf("POST %s sent %q, want nothing", tt.body, cmds)
+			}
+		})
+	}
+}
+
+// The path of a replay in an audit event is cut, as a bulk request has an event for each of up to 1000 VMs.
+func TestVMActionParamsAuditFieldsCutsThePath(t *testing.T) {
+	t.Parallel()
+
+	params := vmActionParams{path: "recordings/" + strings.Repeat("a", 1<<20)}
+
+	if got := len(params.auditFields("exp", "a").File); got > 1024 {
+		t.Errorf("auditFields() of a 1 MiB path has a File of %d bytes, want at most 1024", got)
 	}
 }
