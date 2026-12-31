@@ -1360,8 +1360,9 @@ describe('what an unset field shows', () => {
     expect(vga({ general: { vm_type: 'kvm' } })).toMatchObject({
       value: 'std',
     });
-    // A container has no video card.
+    // A container and a firecracker VM have no video card.
     expect(vga({ general: { vm_type: 'container' } })).toBeUndefined();
+    expect(vga({ general: { vm_type: 'firecracker' } })).toBeUndefined();
   });
 
   test('a firecracker device shows no CPU, which phenix does not set', () => {

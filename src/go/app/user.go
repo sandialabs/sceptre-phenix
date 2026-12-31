@@ -15,6 +15,7 @@ import (
 	v1 "phenix/types/version/v1"
 	"phenix/util"
 	"phenix/util/common"
+	"phenix/util/firecracker"
 	"phenix/util/plog"
 	"phenix/util/shell"
 )
@@ -211,14 +212,10 @@ func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) err
 		return nil
 	}
 
-	saved := make(map[string]*v1.Hardware)
+	saved := make(map[string]*v1.Node)
 	for _, node := range input.NodesF {
-		if !appKVMNode(node) || node.HardwareF == nil {
-			continue
-		}
-
-		if h := node.HardwareF; h.MachineF != "" || h.VGAF != "" {
-			saved[node.GeneralF.HostnameF] = h
+		if appManagedNode(node) && node.HardwareF != nil {
+			saved[node.GeneralF.HostnameF] = node
 		}
 	}
 
@@ -226,10 +223,7 @@ func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) err
 		Spec struct {
 			Topology struct {
 				Nodes []struct {
-					Hardware struct {
-						Machine json.RawMessage `json:"machine"`
-						VGA     json.RawMessage `json:"vga"`
-					} `json:"hardware"`
+					Hardware appHardware `json:"hardware"`
 				} `json:"nodes"`
 			} `json:"topology"`
 		} `json:"spec"`
@@ -242,21 +236,25 @@ func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) err
 	}
 
 	for i, node := range result.NodesF {
-		if !appKVMNode(node) || node.HardwareF == nil {
+		if !appManagedNode(node) || node.HardwareF == nil {
 			continue
 		}
 
 		hardware := node.HardwareF
 
 		if old, ok := saved[node.GeneralF.HostnameF]; ok && i < len(fields.Spec.Topology.Nodes) {
-			present := fields.Spec.Topology.Nodes[i].Hardware
-			if present.Machine == nil {
-				hardware.MachineF = old.MachineF
-			}
+			returned := fields.Spec.Topology.Nodes[i].Hardware
 
-			if present.VGA == nil {
-				hardware.VGAF = old.VGAF
+			switch {
+			case appKVMNode(old) && appKVMNode(node):
+				returned.keepKVM(old.HardwareF, hardware)
+			case appFirecrackerNode(old) && appFirecrackerNode(node):
+				returned.keepFirecracker(old.HardwareF, hardware)
 			}
+		}
+
+		if !appKVMNode(node) {
+			continue
 		}
 
 		if err := v1.ValidateHardware(hardware.MachineF, hardware.VGAF, node.AdvancedF); err != nil {
@@ -265,6 +263,46 @@ func preserveAppHardware(before, after ifaces.ExperimentSpec, output []byte) err
 	}
 
 	return nil
+}
+
+// appHardware is the hardware of a node as the app returned it. A nil value is a key that the app omitted.
+type appHardware struct {
+	Machine    json.RawMessage `json:"machine"`
+	VGA        json.RawMessage `json:"vga"`
+	Kernel     json.RawMessage `json:"kernel"`
+	Initrd     json.RawMessage `json:"initrd"`
+	KernelArgs json.RawMessage `json:"kernel_args"`
+	Scratch    json.RawMessage `json:"scratch"`
+	Drives     []struct {
+		ReadOnly json.RawMessage `json:"read_only"`
+	} `json:"drives"`
+}
+
+func (h appHardware) keepKVM(before, after *v1.Hardware) {
+	keepOmitted(h.Machine, before.MachineF, &after.MachineF)
+	keepOmitted(h.VGA, before.VGAF, &after.VGAF)
+}
+
+// keepFirecracker matches a drive by its index and image.
+func (h appHardware) keepFirecracker(before, after *v1.Hardware) {
+	keepOmitted(h.Kernel, before.KernelF, &after.KernelF)
+	keepOmitted(h.Initrd, before.InitrdF, &after.InitrdF)
+	keepOmitted(h.KernelArgs, before.KernelArgsF, &after.KernelArgsF)
+	keepOmitted(h.Scratch, before.ScratchF, &after.ScratchF)
+
+	for i := range min(len(h.Drives), len(before.DrivesF), len(after.DrivesF)) {
+		input, drive := before.DrivesF[i], after.DrivesF[i]
+		if input != nil && drive != nil && input.ImageF == drive.ImageF {
+			keepOmitted(h.Drives[i].ReadOnly, input.ReadOnlyF, &drive.ReadOnlyF)
+		}
+	}
+}
+
+// keepOmitted sets field to the value of the input when the app omitted its key.
+func keepOmitted[T any](returned json.RawMessage, input T, field *T) {
+	if returned == nil {
+		*field = input
+	}
 }
 
 func appTopology(spec ifaces.ExperimentSpec) *v1.TopologySpec {
@@ -277,7 +315,14 @@ func appTopology(spec ifaces.ExperimentSpec) *v1.TopologySpec {
 	return topo
 }
 
+func appManagedNode(node *v1.Node) bool {
+	return node != nil && !node.External() && node.GeneralF != nil && node.GeneralF.HostnameF != ""
+}
+
 func appKVMNode(node *v1.Node) bool {
-	return node != nil && !node.External() && node.GeneralF != nil && node.GeneralF.HostnameF != "" &&
-		(node.GeneralF.VMTypeF == "kvm" || node.GeneralF.VMTypeF == "")
+	return appManagedNode(node) && (node.GeneralF.VMTypeF == "kvm" || node.GeneralF.VMTypeF == "")
+}
+
+func appFirecrackerNode(node *v1.Node) bool {
+	return appManagedNode(node) && node.GeneralF.VMTypeF == firecracker.VMType
 }

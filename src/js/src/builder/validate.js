@@ -4336,6 +4336,19 @@ function firecrackerDeviceFindings(spec, hostname, at) {
     }
   });
 
+  Object.entries({ machine: 'machine type', vga: 'display adapter' }).forEach(
+    ([key, name]) => {
+      if (textOf(hardware[key])) {
+        add(
+          `spec.hardware.${key}`,
+          'preflight.capacity.firecracker-ignored',
+          `A firecracker VM ignores the QEMU ${name}.`,
+          `device ${device} is a firecracker VM, which ignores its QEMU ${name}`,
+        );
+      }
+    },
+  );
+
   if (Object.keys(objectAt(spec, 'overrides')).length) {
     add(
       `spec.overrides`,

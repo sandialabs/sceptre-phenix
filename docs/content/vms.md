@@ -496,9 +496,9 @@ phēnix adds these settings to the minimega script of an experiment:
   that look like photos. A topology override that matches `-vnc unix:` no
   longer matches, because this override changes that text first.
 * For each VM whose `hardware.vga` the topology sets, `vm config vga` with
-  that value, for any OS type. phēnix does not add it when the `advanced`
-  settings of the VM set `vga`. minimega then shows the video card in the
-  `vga` column of `vm info`.
+  that value, for any OS type. phēnix does not add it for a Firecracker VM, or
+  when the `advanced` settings of the VM set `vga`. minimega then shows the
+  video card in the `vga` column of `vm info`.
 
 !!! note
 

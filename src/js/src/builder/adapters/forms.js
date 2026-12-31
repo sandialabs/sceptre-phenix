@@ -362,7 +362,7 @@ export function fieldDefault(target, path, schema) {
     path === 'spec.hardware.vga' &&
     spec &&
     spec.external !== true &&
-    spec.general?.vm_type !== 'container' &&
+    !['container', 'firecracker'].includes(spec.general?.vm_type) &&
     !advancedSetsVGA(spec)
   ) {
     return {

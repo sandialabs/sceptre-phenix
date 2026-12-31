@@ -625,9 +625,10 @@ func deviceFit(device preflightDevice, vcpus, memory int, hosts []PreflightHost)
 // devices, a qcow2 drive without a snapshot (unless it is read only), an
 // invalid scratch size, file injections into a read-only first drive, a serial
 // or QinQ interface, and a boot file path, an injection path, kernel arguments,
-// or an advanced setting that minimega refuses. It also warns about QEMU
-// overrides and drive interfaces, which Firecracker ignores. Any other device
-// has the issues of [firecrackerOnlyIssues].
+// or an advanced setting that minimega refuses. It also warns about the
+// machine type, display adapter, QEMU overrides, and drive interfaces, which
+// Firecracker ignores. Any other device has the issues of
+// [firecrackerOnlyIssues].
 func firecrackerIssues(device preflightDevice) []builder.Issue {
 	if device.vmType() != firecracker.VMType {
 		return firecrackerOnlyIssues(device)
@@ -669,6 +670,15 @@ func firecrackerIssues(device preflightDevice) []builder.Issue {
 		add(builder.CodePreflightCapacityFirecracker, "hardware.kernel_args", "hardware.kernel_args", fmt.Sprintf(
 			"device %q is a firecracker VM, but minimega refuses its kernel arguments: %v", device.hostname, err,
 		))
+	}
+
+	for _, setting := range []struct{ field, name string }{{"machine", "machine type"}, {"vga", "display adapter"}} {
+		if specText(hardware[setting.field]) != "" {
+			field := "hardware." + setting.field
+			add(builder.CodePreflightCapacityFirecrackerIgnored, field, field, fmt.Sprintf(
+				"device %q is a firecracker VM, which ignores its QEMU %s", device.hostname, setting.name,
+			))
+		}
 	}
 
 	if len(specMap(device.spec["overrides"])) > 0 {

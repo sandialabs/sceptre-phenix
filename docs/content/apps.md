@@ -1075,6 +1075,9 @@ field, such as `time` or `app`, gets the `proc_` prefix.
     If an app returns the same KVM hostname and a `hardware` block that omits
     `machine` or `vga`, phēnix keeps the omitted settings from the input. To
     clear one of these settings, return an empty string or `null` for that field.
+    phēnix also keeps `kernel`, `initrd`, `kernel_args`, and `scratch` of a
+    Firecracker node, and `read_only` of each drive with the same position and
+    `image`. To clear `read_only`, return `false` or `null`.
     When `machine` or `vga` of a KVM node that the app returns differs from the
     same setting in `advanced`, the stage fails.
 

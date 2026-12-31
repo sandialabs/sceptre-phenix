@@ -1032,6 +1032,16 @@ func (n Node) validateFirecracker() error {
 		return fmt.Errorf("%w: hardware.kernel_args: %w", ErrFirecrackerNode, err)
 	}
 
+	if hardware.MachineF != "" || hardware.VGAF != "" {
+		plog.Warn(
+			plog.TypeSystem,
+			"firecracker nodes ignore the QEMU machine type and display adapter",
+			"node", hostname,
+			"machine", hardware.MachineF,
+			"vga", hardware.VGAF,
+		)
+	}
+
 	if len(n.OverridesF) > 0 {
 		plog.Warn(
 			plog.TypeSystem,

@@ -16,8 +16,8 @@ const IGNORED = 'preflight.capacity.firecracker-ignored';
 const SUFFIX = 'use a number of bytes with an optional K, M, G or T suffix';
 const SECTORS = 'the size must be a multiple of 512 bytes';
 
-// Boot files, vCPUs, kernel arguments, advanced settings and file injections,
-// with the issues of the server.
+// Boot files, vCPUs, QEMU settings, kernel arguments, advanced settings and
+// file injections, with the issues of the server.
 const corpus = JSON.parse(
   readFileSync(
     new URL(
@@ -255,7 +255,11 @@ describe('the Firecracker checks', () => {
       spec.deletions = entry.deletions ?? [];
 
       expect(details(spec)).toEqual(
-        issues.map(({ field, message }) => [FIRECRACKER, field, message]),
+        issues.map(({ code = FIRECRACKER, field, message }) => [
+          code,
+          field,
+          message,
+        ]),
       );
     },
   );
@@ -323,7 +327,7 @@ describe('the Firecracker checks', () => {
       advanced: { cdrom: 'tools.iso' },
     });
     const files = {
-      hardware: { vcpus: -1 },
+      hardware: { vcpus: -1, machine: 'q35', vga: 'virtio' },
       injections: [{ src: 'a.sh', dst: '/' }],
       deletions: [{ path: '..' }],
     };
@@ -346,6 +350,12 @@ describe('the Firecracker checks', () => {
       deviceFieldWarnings(doc, firecrackerSpec(files), { hostname: 'alpha' }),
     ).toMatchObject({
       'spec.hardware.vcpus': ['A firecracker VM has 1 to 32 vCPUs.'],
+      'spec.hardware.machine': [
+        'A firecracker VM ignores the QEMU machine type.',
+      ],
+      'spec.hardware.vga': [
+        'A firecracker VM ignores the QEMU display adapter.',
+      ],
       'spec.injections.0.dst': [
         'minimega refuses this path: invalid path "/": it must be below the root of the disk.',
       ],

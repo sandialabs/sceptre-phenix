@@ -1,9 +1,11 @@
 package v1
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"pgregory.net/rapid"
 
 	"phenix/util/mm"
+	"phenix/util/plog"
 )
 
 func boolPtr(b bool) *bool { return &b }
@@ -727,7 +730,7 @@ func TestNodeValidateFirecracker(t *testing.T) {
 // TestNodeFirecrackerCorpus checks that validation refuses the nodes of the
 // corpus that the capacity preflight check has an issue about, with the reason
 // that the message of the issue ends with. When the message ends with none, the
-// error names the field of the issue.
+// error names the field of the issue. An issue with a code is only a warning.
 func TestNodeFirecrackerCorpus(t *testing.T) {
 	data, err := os.ReadFile("../../builder/testdata/firecracker-corpus.json")
 	if err != nil {
@@ -746,6 +749,7 @@ func TestNodeFirecrackerCorpus(t *testing.T) {
 			Pad        int               `json:"pad"`
 			Tail       string            `json:"tail"`
 			Issues     []struct {
+				Code    string `json:"code"`
 				Field   string `json:"field"`
 				Message string `json:"message"`
 			} `json:"issues"`
@@ -777,7 +781,7 @@ func TestNodeFirecrackerCorpus(t *testing.T) {
 
 			err = node.validate()
 
-			if len(tt.Issues) == 0 {
+			if len(tt.Issues) == 0 || tt.Issues[0].Code != "" {
 				if err != nil {
 					t.Errorf("validate() = %v, want nil", err)
 				}
@@ -802,6 +806,42 @@ func TestNodeFirecrackerCorpus(t *testing.T) {
 
 			if !strings.HasSuffix(err.Error(), ": "+reason) {
 				t.Errorf("validate() = %q, want it to end with %q", err, reason)
+			}
+		})
+	}
+}
+
+func TestNodeFirecrackerIgnoredHardware(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		vmType       string
+		machine, vga string
+		want         string
+	}{
+		{name: "machine", vmType: "firecracker", machine: "q35", want: `node=web1 machine=q35 vga=""`},
+		{name: "vga", vmType: "firecracker", vga: "virtio", want: `node=web1 machine="" vga=virtio`},
+		{name: "neither", vmType: "firecracker"},
+		{name: "kvm node", vmType: kvmVMType, machine: "q35", vga: "virtio"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var logs bytes.Buffer
+
+			plog.AddHandler(t.Name(), slog.NewTextHandler(&logs, nil))
+			t.Cleanup(func() { plog.RemoveHandler(t.Name()) })
+
+			n := firecrackerTestNode(1, func(n *Node) {
+				n.GeneralF.VMTypeF = tt.vmType
+				n.HardwareF.MachineF, n.HardwareF.VGAF = tt.machine, tt.vga
+			})
+			if err := n.validate(); err != nil {
+				t.Fatalf("validate() = %v, want nil", err)
+			}
+
+			got := logs.String()
+			warned := strings.Contains(got, "level=WARN")
+
+			if warned != (tt.want != "") || !strings.Contains(got, tt.want) {
+				t.Errorf("validate() logged %q, want a warning with %q", got, tt.want)
 			}
 		})
 	}

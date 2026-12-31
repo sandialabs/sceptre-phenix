@@ -377,14 +377,15 @@ entropy device is one device. Set `firecracker-entropy: "false"` in `advanced`
 to remove the entropy device. Set `firecracker-pci: "true"` in `advanced` to
 increase the limit to 31. The guest kernel must then support PCI.
 
-Firecracker ignores the `cpu` field, the drive `interface` field, and
-`overrides`. phēnix logs a warning for `overrides` and for a drive interface
-other than `virtio`. When `general.snapshot` is `true`, minimega injects the
-node's files into the VM's copy of the disk at launch. phēnix first copies the
-files to the `<experiment>/inject` folder of the minimega files directory, where
-each cluster host can get them. minimega cannot copy everything to another host,
-so unless the VM runs on the head node, phēnix refuses a folder that holds links
-or empty folders, and a file or folder with `*`, `?`, `[`, or `\` in its name.
+Firecracker ignores the `cpu`, `machine`, and `vga` fields, the drive
+`interface` field, and `overrides`. phēnix logs a warning for `machine`, `vga`,
+`overrides`, and a drive interface other than `virtio`. When `general.snapshot`
+is `true`, minimega injects the node's files into the VM's copy of the disk at
+launch. phēnix first copies the files to the `<experiment>/inject` folder of the
+minimega files directory, where each cluster host can get them. minimega cannot
+copy everything to another host, so unless the VM runs on the head node, phēnix
+refuses a folder that holds links or empty folders, and a file or folder with
+`*`, `?`, `[`, or `\` in its name.
 
 A missing kernel or initrd file refuses the start, as a missing disk image does
 (see [Disk Check Before a Start](experiments.md#disk-check-before-a-start)).

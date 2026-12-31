@@ -107,13 +107,13 @@ func TestMinimegaScriptKVMUnchanged(t *testing.T) {
 }
 
 // firecrackerNode returns a firecracker node fc-01 with kernel vmlinux, one
-// drive and one interface.
+// drive, one interface, and QEMU settings, which Firecracker ignores.
 func firecrackerNode(snapshot bool, args string) *v1.Node {
 	return &v1.Node{
 		TypeF:    "VirtualMachine",
 		GeneralF: &v1.General{HostnameF: "fc-01", VMTypeF: "firecracker", SnapshotF: boolPtr(snapshot)},
 		HardwareF: &v1.Hardware{
-			VCPUF: 2, MemoryF: 512, OSTypeF: "linux",
+			VCPUF: 2, MemoryF: 512, OSTypeF: "linux", MachineF: "q35", VGAF: "virtio",
 			KernelF: "/phenix/images/vmlinux", KernelArgsF: args,
 			DrivesF: []*v1.Drive{{ImageF: "debian.qc2"}},
 		},
@@ -125,7 +125,7 @@ func firecrackerNode(snapshot bool, args string) *v1.Node {
 // A firecracker node gets its kernel, initrd and kernel arguments, its base
 // image as the disk, and its files injected at launch, from where phenix stages
 // them in minimega's files directory. It gets no disk
-// snapshot, disk inject, CPU model, -vga qxl or QEMU override.
+// snapshot, disk inject, CPU model, machine type, VGA or QEMU override.
 func TestMinimegaScriptFirecracker(t *testing.T) {
 	withFiles := func(node *v1.Node) *v1.Node {
 		node.InjectionsF = []*v1.Injection{

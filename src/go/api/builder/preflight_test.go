@@ -1045,7 +1045,7 @@ func TestPreflightCapacityFirecrackerRules(t *testing.T) {
 	spec := firecrackerSpec(0)
 	spec["general"] = map[string]any{"vm_type": "Firecracker", "snapshot": false}
 	spec["hardware"] = map[string]any{
-		"os_type": "windows", "vcpus": float64(33),
+		"os_type": "windows", "vcpus": float64(33), "machine": "q35", "vga": "virtio",
 		"drives": []any{map[string]any{"image": "base.qcow2", "interface": "ide"}},
 	}
 	spec["network"] = map[string]any{"interfaces": []any{
@@ -1078,6 +1078,8 @@ func TestPreflightCapacityFirecrackerRules(t *testing.T) {
 		issue(builder.CodePreflightCapacityFirecrackerIgnored, "hardware.drives[0].interface", "hardware.drives.0.interface"),
 		issue(builder.CodePreflightCapacityFirecracker, "network.interfaces[0].type", "network.interfaces.0.type"),
 		issue(builder.CodePreflightCapacityFirecracker, "network.interfaces[1].qinq", "network.interfaces.1.qinq"),
+		issue(builder.CodePreflightCapacityFirecrackerIgnored, "hardware.machine", "hardware.machine"),
+		issue(builder.CodePreflightCapacityFirecrackerIgnored, "hardware.vga", "hardware.vga"),
 		issue(builder.CodePreflightCapacityFirecrackerIgnored, "overrides", "overrides"),
 	}}
 
@@ -1211,10 +1213,11 @@ func TestPreflightCapacityFirecrackerDrives(t *testing.T) {
 	}
 }
 
-// TestPreflightFirecrackerCorpus checks the boot files, vCPUs, kernel
-// arguments, advanced settings, and file injections of the firecracker devices
-// of the corpus, which the editor (firecracker-checks.contract.test.js) and
-// topology validation (TestNodeFirecrackerCorpus) also check.
+// TestPreflightFirecrackerCorpus checks the boot files, vCPUs, QEMU settings,
+// kernel arguments, advanced settings, and file injections of the firecracker
+// devices of the corpus, which the editor
+// (firecracker-checks.contract.test.js) and topology validation
+// (TestNodeFirecrackerCorpus) also check.
 func TestPreflightFirecrackerCorpus(t *testing.T) {
 	data, err := os.ReadFile("../../types/builder/testdata/firecracker-corpus.json")
 	if err != nil {
@@ -1222,8 +1225,9 @@ func TestPreflightFirecrackerCorpus(t *testing.T) {
 	}
 
 	type corpusIssue struct {
-		Field   string `json:"field"`
-		Message string `json:"message"`
+		Code    builder.Code `json:"code"`
+		Field   string       `json:"field"`
+		Message string       `json:"message"`
 	}
 
 	var corpus struct {
@@ -1264,16 +1268,20 @@ func TestPreflightFirecrackerCorpus(t *testing.T) {
 			doc := builder.NewDocument("firecracker")
 			doc.Nodes = []builder.Node{preflightNode("n-fc", "alpha", spec)}
 
+			for i := range tt.Issues {
+				if tt.Issues[i].Code == "" {
+					tt.Issues[i].Code = builder.CodePreflightCapacityFirecracker
+				}
+			}
+
 			got := make([]corpusIssue, 0, len(tt.Issues))
 
 			for _, issue := range runOne(t, doc, PreflightCapacity, "", env).Issues {
-				if want := "nodes[0].device." + index.ReplaceAllString(issue.Field, "[$1]"); issue.Path != want ||
-					issue.Code != builder.CodePreflightCapacityFirecracker {
-					t.Errorf("RunPreflight(capacity) issue = %+v, want code %s and path %s",
-						issue, builder.CodePreflightCapacityFirecracker, want)
+				if want := "nodes[0].device." + index.ReplaceAllString(issue.Field, "[$1]"); issue.Path != want {
+					t.Errorf("RunPreflight(capacity) issue = %+v, want path %s", issue, want)
 				}
 
-				got = append(got, corpusIssue{Field: issue.Field, Message: issue.Message})
+				got = append(got, corpusIssue{Code: issue.Code, Field: issue.Field, Message: issue.Message})
 			}
 
 			if diff := cmp.Diff(tt.Issues, got); diff != "" {
