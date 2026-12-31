@@ -675,8 +675,7 @@ func TestWorkflowClientInterruptedWhileReading(t *testing.T) {
 
 	_, err := client.options(ctx)
 
-	var apiErr *workflowAPIError
-	if errors.As(err, &apiErr) {
+	if _, ok := errors.AsType[*workflowAPIError](err); ok {
 		t.Fatalf("options() error = %v, want no *workflowAPIError", err)
 	}
 

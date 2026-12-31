@@ -1074,7 +1074,7 @@ func TestSchemaLayers(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			doc := loadDocumentFixture(t, "document.json")
-			doc.Layers = []builder.Layer{{ID: layerID(1), Label: test.label}}
+			doc.Layers = []builder.Layer{{ID: new(1), Label: test.label}}
 
 			err := doc.Validate()
 			if matcher.MatchString(test.label) != test.valid || (err == nil) != test.valid {
@@ -1086,7 +1086,7 @@ func TestSchemaLayers(t *testing.T) {
 
 	// The messages give the range of a layer ID.
 	doc := loadDocumentFixture(t, "document.json")
-	doc.Layers = []builder.Layer{{ID: layerID(builder.MaxLayerID + 1), Label: "Top"}}
+	doc.Layers = []builder.Layer{{ID: new(builder.MaxLayerID + 1), Label: "Top"}}
 
 	want := fmt.Sprintf("from 0 to %d", builder.MaxLayerID)
 	if issues := builder.ErrorIssues(doc.Validate()); len(issues) != 1 || !strings.Contains(issues[0].Message, want) {

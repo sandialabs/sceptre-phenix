@@ -443,8 +443,7 @@ func jsonFields(t *testing.T, value any) map[string]string {
 	typ := reflect.TypeOf(value)
 	fields := make(map[string]string, typ.NumField())
 
-	for i := range typ.NumField() {
-		field := typ.Field(i)
+	for field := range typ.Fields() {
 		tag := field.Tag.Get("json")
 		name, _, _ := strings.Cut(tag, ",")
 

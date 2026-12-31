@@ -202,6 +202,10 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 		return err
 	}
 
+	if err := checkMapKeys(c, exp); err != nil {
+		return err
+	}
+
 	err = app.ApplyApps(ctx, exp, app.Stage(app.ActionConfigure))
 	if err != nil {
 		return fmt.Errorf("applying apps to experiment: %w", err)
@@ -211,6 +215,26 @@ func hookCreate(ctx context.Context, exp *types.Experiment, c *store.Config) err
 
 	c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
 	return nil
+}
+
+// checkMapKeys refuses exp, the experiment of the config c, when it has a map
+// key that is not text, with an error that wraps [store.ErrMapKey]. A user app
+// gets the experiment as JSON, in which encoding/json writes some of these keys
+// as other text, and the store refuses the key only after the apps ran. The
+// status of c is read as it is, because the store keeps it as it is. Such a
+// key in the spec of exp comes from the spec of c, so the experiment is read
+// only when that spec has one: c can have the key in a place that the
+// experiment does not keep.
+func checkMapKeys(c *store.Config, exp *types.Experiment) error {
+	if err := store.CheckMapKeys("status", c.Status); err != nil {
+		return err
+	}
+
+	if store.CheckMapKeys("spec", c.Spec) == nil {
+		return nil
+	}
+
+	return store.CheckMapKeys("spec", structs.MapDefaultCase(exp.Spec, structs.CASESNAKE))
 }
 
 // checkNameFree refuses the new experiment c, with an error that wraps
@@ -1934,16 +1958,12 @@ func handleDelayedVMs(
 	}
 
 	if len(c2s) > 0 {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			// at most one error per C2-delayed VM, so errChan has room for them
 			for _, err := range waitForC2(ctx, ns, c2s, c2Check, started, owns) {
 				errChan <- err
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

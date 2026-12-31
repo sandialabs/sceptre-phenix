@@ -121,8 +121,7 @@ func (c *serverClient) download(ctx context.Context, path string, query url.Valu
 
 // apiStatus returns the HTTP status of a *workflowAPIError in err's chain, or 0.
 func apiStatus(err error) int {
-	var apiErr *workflowAPIError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*workflowAPIError](err); ok {
 		return apiErr.Status
 	}
 

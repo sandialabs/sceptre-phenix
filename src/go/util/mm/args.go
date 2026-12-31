@@ -3,7 +3,6 @@ package mm
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -119,17 +118,21 @@ func ValidateQuotedArg(s string) error {
 	return nil
 }
 
-// fetchedScheme returns the URL scheme of s if minimega replaces an argument s
-// with a local file it fetches: file:, http:, https: or tar:.
+// fetchedScheme returns the URL scheme of s if minimega can replace an argument
+// s with a local file it fetches: file:, http:, https: or tar:. It compares the
+// text before the first colon and does not call url.Parse, because the
+// url.Parse of phenix refuses some URLs that the one of minimega, built with an
+// older Go, accepts. An example is http://::1:8080/x.
 func fetchedScheme(s string) (string, bool) {
-	u, err := url.Parse(s)
-	if err != nil {
+	prefix, _, ok := strings.Cut(s, ":")
+	if !ok {
 		return "", false
 	}
 
-	switch u.Scheme {
-	case "file", "http", "https", "tar":
-		return u.Scheme, true
+	for _, scheme := range []string{"file", "http", "https", "tar"} {
+		if strings.EqualFold(prefix, scheme) {
+			return scheme, true
+		}
 	}
 
 	return "", false

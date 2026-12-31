@@ -561,18 +561,14 @@ func TestLockStatus(t *testing.T) {
 	)
 
 	for range 8 {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for range 100 {
 				unlock := lockStatus(name)
 				count++
 
 				unlock()
 			}
-		}()
+		})
 	}
 
 	wg.Wait()
@@ -757,13 +753,9 @@ func TestDelayedVMStartedConcurrently(t *testing.T) { //nolint:paralleltest // r
 	var wg sync.WaitGroup
 
 	for vm := range timers {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			delayedVMStarted("exp", stopTestStart, vm)
-		}()
+		})
 	}
 
 	wg.Wait()

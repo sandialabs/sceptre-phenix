@@ -477,15 +477,11 @@ func TestCopy(t *testing.T) {
 			var wg sync.WaitGroup
 
 			for i, s := range subs {
-				wg.Add(1)
-
-				go func() {
-					defer wg.Done()
-
+				wg.Go(func() {
 					for p := range s {
 						progress[i] = append(progress[i], p)
 					}
-				}()
+				})
 			}
 
 			err := c.copy(tc.ctx, src, dst)
@@ -634,16 +630,12 @@ func TestProgressWriterConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for range writers {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for range writes {
 				_, _ = pw.Write([]byte("ab"))
 				_ = pw.N()
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

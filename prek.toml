@@ -14,7 +14,7 @@ default_install_hook_types = ["pre-commit", "commit-msg"]
 # also runs at the commit-msg stage, on the file of the commit message.
 default_stages = ["pre-commit"]
 default_language_version.python = "3.12"
-default_language_version.golang = "1.24"
+default_language_version.golang = "1.27"
 
 # All hooks at the same priority level will run *concurrently* (in parallel),
 # and hooks with a lower priority will run before hooks with a higher priority.
@@ -64,9 +64,6 @@ rev = "v1.7.12"
 
 [[repos.hooks]]
 id = "actionlint"
-# actionlint v1.7.12 needs Go 1.25+ to build; see src/go/prek.toml for why
-# the minor version is pinned.
-language_version = "1.25"
 priority = "lint"
 
 # OpenAPI: checks that the spec served at /docs/ is valid OpenAPI, with the
@@ -183,11 +180,6 @@ rev = "v2.15.0"
 [[repos.hooks]]
 id = "golangci-lint-config-verify"
 entry = "golangci-lint config verify -c src/go/.golangci.yml"
-# Pinned to the 1.26 minor version band (v2.15.0 needs Go 1.26+ to build)
-# rather than left unconstrained ("default"/go.mod auto-detection): see
-# src/go/prek.toml for why an unconstrained request is unsafe (can resolve
-# to a much newer Go release that golangci-lint can't be built with reliably).
-language_version = "1.26"
 priority = "format"
 
 
@@ -246,8 +238,6 @@ rev = "v1.8.0"
 
 [[repos.hooks]]
 id = "skill-validator"
-# skill-validator needs a later Go than this project builds with
-language_version = "1.25.5"
 # Only the structure checks: the other groups fetch each external link and
 # print analysis metrics. check-agent-docs checks the links to the user docs.
 args = ["check", "--strict", "--only", "structure", "skills/"]

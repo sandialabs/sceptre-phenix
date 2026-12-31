@@ -278,8 +278,7 @@ func (r *applyRun) forEachConfig(
 			continue
 		}
 
-		var notSent *notSentError
-		if errors.As(err, &notSent) {
+		if _, ok := errors.AsType[*notSentError](err); ok {
 			return 0, err
 		}
 

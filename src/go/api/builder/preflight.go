@@ -241,13 +241,9 @@ func RunPreflight(
 	var group sync.WaitGroup
 
 	for i, check := range request.Checks {
-		group.Add(1)
-
-		go func() {
-			defer group.Done()
-
+		group.Go(func() {
 			results[i] = runPreflightCheck(ctx, doc, check, request.Experiment, timeout, env)
-		}()
+		})
 	}
 
 	group.Wait()
@@ -354,8 +350,7 @@ func unavailableIssue(reason string) builder.Issue {
 // the reason of a [PreflightUnavailableError]. For any other error, it says
 // that what cannot be read, and why.
 func unavailableReason(what string, err error) string {
-	var unavailable *PreflightUnavailableError
-	if errors.As(err, &unavailable) {
+	if unavailable, ok := errors.AsType[*PreflightUnavailableError](err); ok {
 		return unavailable.Reason
 	}
 

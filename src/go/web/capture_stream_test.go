@@ -518,8 +518,7 @@ func TestCaptureStreamEndsOnCorruptCapture(t *testing.T) {
 			for {
 				_, _, err := conn.ReadMessage()
 
-				var closed *websocket.CloseError
-				if errors.As(err, &closed) {
+				if closed, ok := errors.AsType[*websocket.CloseError](err); ok {
 					if closed.Code != websocket.CloseNormalClosure || closed.Text != "capture stream failed" {
 						t.Errorf("stream closed with %d %q, want %d %q", closed.Code, closed.Text,
 							websocket.CloseNormalClosure, "capture stream failed")

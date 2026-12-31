@@ -85,11 +85,7 @@ func (r *Registry) Evaluate(ctx context.Context, exclude ...string) Response {
 			continue
 		}
 
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			results := e.get(ctx)
 
 			mu.Lock()
@@ -102,7 +98,7 @@ func (r *Registry) Evaluate(ctx context.Context, exclude ...string) Response {
 					overall = Worst(overall, result.Status)
 				}
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

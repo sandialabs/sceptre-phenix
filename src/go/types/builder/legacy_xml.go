@@ -224,8 +224,7 @@ func DecodeLegacy(content []byte) (*LegacyDiagram, error) {
 func legacyMalformed(decoder *xml.Decoder, err error) *LegacyError {
 	line, _ := decoder.InputPos()
 
-	var syntax *xml.SyntaxError
-	if errors.As(err, &syntax) {
+	if syntax, ok := errors.AsType[*xml.SyntaxError](err); ok {
 		line = syntax.Line
 	}
 

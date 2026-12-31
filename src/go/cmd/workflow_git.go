@@ -146,10 +146,8 @@ const gitOwnershipHint = "add the directory to git's safe.directory for the user
 // that refusal as "dubious ownership", or as "unsafe repository" in its
 // first releases with the check, and both wordings name safe.directory.
 func logNoGitRepository(dir string, err error) {
-	var exitErr *exec.ExitError
-
 	message := ""
-	if errors.As(err, &exitErr) {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		message = strings.TrimSpace(string(exitErr.Stderr))
 	}
 

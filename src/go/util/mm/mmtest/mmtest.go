@@ -4,6 +4,7 @@
 package mmtest
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -280,11 +281,7 @@ func start() error {
 	current.listener = listener
 	current.mu.Unlock()
 
-	current.serving.Add(1)
-
-	go func() {
-		defer current.serving.Done()
-
+	current.serving.Go(func() {
 		for {
 			conn, err := listener.Accept()
 			if err != nil {
@@ -314,7 +311,7 @@ func start() error {
 				current.mu.Unlock()
 			}()
 		}
-	}()
+	})
 
 	return nil
 }
@@ -364,7 +361,9 @@ func stop() {
 func serve(conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 
-	dec, enc := json.NewDecoder(conn), json.NewEncoder(conn)
+	// A buffered reader takes all that the client sent. Bytes that stay unread
+	// turn the close into a reset on Linux, and the client then gets no EOF.
+	dec, enc := json.NewDecoder(bufio.NewReader(conn)), json.NewEncoder(conn)
 
 	for {
 		var req miniclient.Request

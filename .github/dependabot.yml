@@ -61,12 +61,8 @@ updates:
     cooldown:
       default-days: 14
     ignore:
-      # These need a newer Go than the project targets, and move with it.
+      # A new release can need a newer Go, so a maintainer bumps these by hand.
       - dependency-name: golang.org/x/*
-      - dependency-name: github.com/fatih/color
-        versions: ['>= 1.19.0']
-      - dependency-name: github.com/gofrs/uuid/v5
-        versions: ['>= 5.5.0']
       # These versions need code changes, bump by hand
       - dependency-name: github.com/olekukonko/tablewriter
         update-types: [version-update:semver-major]

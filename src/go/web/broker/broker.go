@@ -522,8 +522,7 @@ func logPublish(entry json.RawMessage) bt.Publish {
 func errorResult(err error) []byte {
 	msg := err.Error()
 
-	var humanized *putil.HumanizedError
-	if errors.As(err, &humanized) {
+	if humanized, ok := errors.AsType[*putil.HumanizedError](err); ok {
 		msg = humanized.Humanize()
 	}
 

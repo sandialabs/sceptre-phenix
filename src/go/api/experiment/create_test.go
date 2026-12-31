@@ -292,6 +292,82 @@ spec:
 	}
 }
 
+// Create refuses an included topology file that has a map key that is not
+// text below the first level of the annotations. A key at the first level
+// becomes text when the file is decoded, and the create works.
+func TestCreateChecksTheMapKeysOfAnIncludedFile(t *testing.T) { //nolint:paralleltest // replaces package state
+	tests := []struct {
+		name        string
+		annotations string
+		want        error
+	}{
+		{name: "key at the first level", annotations: "{1: x}", want: nil},
+		{name: "key below the first level", annotations: "{site: {1: rack}}", want: store.ErrMapKey},
+	}
+
+	for _, tt := range tests { //nolint:paralleltest // replaces package state
+		t.Run(tt.name, func(t *testing.T) {
+			useTestStore(t)
+
+			file := filepath.Join(t.TempDir(), "include.yml")
+			text := `apiVersion: phenix.sandia.gov/v1
+kind: Topology
+metadata:
+  name: inc
+spec:
+  nodes:
+  - type: VirtualMachine
+    annotations: ` + tt.annotations + `
+    general:
+      hostname: fw
+    hardware:
+      os_type: linux
+      drives:
+      - image: ubuntu.qc2
+`
+
+			if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+				t.Fatalf("writing %s: %v", file, err)
+			}
+
+			topo := annotationTestTopology()
+			topo.Spec["includeTopologies"] = []any{file}
+
+			if err := store.Create(topo); err != nil {
+				t.Fatalf("storing topology annotated: %v", err)
+			}
+
+			err := experiment.Create(
+				t.Context(),
+				experiment.CreateWithName("annotated"),
+				experiment.CreateWithTopology("annotated"),
+			)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("Create(annotated) error = %v, want %v", err, tt.want)
+			}
+
+			if tt.want != nil {
+				return
+			}
+
+			exp, err := experiment.Get("annotated")
+			if err != nil {
+				t.Fatalf("Get(annotated) error = %v", err)
+			}
+
+			for _, node := range exp.Spec.Topology().Nodes() {
+				if node.General().Hostname() != "fw" {
+					continue
+				}
+
+				if got, _ := node.GetAnnotation("1"); got != "x" {
+					t.Errorf("Get(annotated) annotation 1 of fw = %v, want x", got)
+				}
+			}
+		})
+	}
+}
+
 // nodeAnnotations holds the annotations Create sets on a node, nil when the
 // node has none.
 type nodeAnnotations struct {

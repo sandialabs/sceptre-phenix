@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"io"
@@ -252,7 +253,7 @@ func TestHandleConnectionReturnsWhenClientLeaves(t *testing.T) {
 
 	for _, messageType := range []MessageType{LISTENERS, MOVE, ACTIVATE, DEACTIVATE} {
 		t.Run(string(messageType), func(t *testing.T) {
-			server, conn := net.Pipe()
+			server, conn := bufferedPipe()
 			done := make(chan struct{})
 
 			go func() {
@@ -310,12 +311,35 @@ func (r *recordTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: http.NoBody, Request: req}, nil
 }
 
-// pipeClient gives a client connected to serve over [net.Pipe]. The test waits
-// for serve to return at cleanup.
+// bufferedConn reads its connection through a buffer, so that one read takes
+// all that the other end wrote.
+type bufferedConn struct {
+	net.Conn
+
+	reader *bufio.Reader
+}
+
+func (c bufferedConn) Read(p []byte) (int, error) {
+	return c.reader.Read(p)
+}
+
+// bufferedPipe gives the two ends of a [net.Pipe] that read through a buffer.
+// A write to a plain pipe waits until the other end reads each byte, and a
+// JSON decoder can leave the newline after a message unread: both ends then
+// wait in a write. The unix socket of the tunneler buffers each write.
+func bufferedPipe() (net.Conn, net.Conn) {
+	server, client := net.Pipe()
+
+	return bufferedConn{Conn: server, reader: bufio.NewReader(server)},
+		bufferedConn{Conn: client, reader: bufio.NewReader(client)}
+}
+
+// pipeClient gives a client connected to serve over [bufferedPipe]. The test
+// waits for serve to return at cleanup.
 func pipeClient(t *testing.T, serve func(net.Conn)) client {
 	t.Helper()
 
-	server, conn := net.Pipe()
+	server, conn := bufferedPipe()
 	done := make(chan struct{})
 
 	go func() {

@@ -135,7 +135,7 @@ func TestStartupUsesC2Skips(t *testing.T) {
 		"router":            {modify: func(n *v1.Node) { n.TypeF = "Router" }},
 		"default apps off":  {modify: func(n *v1.Node) { n.AnnotationsF[defaultAppsAnnotation] = false }},
 		"other os":          {modify: func(n *v1.Node) { n.HardwareF.OSTypeF = "plan9" }},
-		"do not boot":       {modify: func(n *v1.Node) { n.GeneralF.DoNotBootF = boolPtr(true) }},
+		"do not boot":       {modify: func(n *v1.Node) { n.GeneralF.DoNotBootF = new(true) }},
 		"linux, C2 enabled": {modify: func(*v1.Node) {}, want: true},
 	}
 
@@ -678,7 +678,7 @@ func newStartupTestNode(t *testing.T, hostname, osType string, snapshot bool, in
 		GeneralF: &v1.General{
 			HostnameF:  hostname,
 			SnapshotF:  &snapshot,
-			DoNotBootF: boolPtr(false),
+			DoNotBootF: new(false),
 		},
 		HardwareF: &v1.Hardware{
 			OSTypeF: osType,
@@ -758,11 +758,6 @@ func hasInjection(node *v1.Node, dst string) bool {
 	}
 
 	return false
-}
-
-// boolPtr returns a pointer to v.
-func boolPtr(v bool) *bool {
-	return &v
 }
 
 // startupHostScenario returns a scenario whose startup app lists host with md.

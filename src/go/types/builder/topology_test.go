@@ -1334,8 +1334,7 @@ func TestPublishBlockersCompareAddressesWithoutVLAN(t *testing.T) {
 			var got []string
 
 			for _, blocker := range blockers {
-				var addressErr *builder.InterfaceAddressError
-				if errors.As(blocker, &addressErr) {
+				if addressErr, ok := errors.AsType[*builder.InterfaceAddressError](blocker); ok {
 					got = addressErr.Problems
 				}
 			}
@@ -1551,8 +1550,7 @@ func TestPublishTopologyChecksHostnamesAfterInterfaces(t *testing.T) {
 
 	refusal := publishTopologyError(doc, "ordered")
 
-	var vlanErr *builder.InterfaceVLANError
-	if !errors.As(refusal, &vlanErr) {
+	if _, ok := errors.AsType[*builder.InterfaceVLANError](refusal); !ok {
 		t.Fatalf("PublishTopology(ordered) error = %v, want an InterfaceVLANError", refusal)
 	}
 

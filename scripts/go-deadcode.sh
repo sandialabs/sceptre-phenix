@@ -6,7 +6,7 @@
 set -euo pipefail
 
 # deadcode is pinned here only
-DEADCODE_VERSION=v0.38.0
+DEADCODE_VERSION=v0.54.0
 
 cd "$(dirname "$0")/../src/go"
 

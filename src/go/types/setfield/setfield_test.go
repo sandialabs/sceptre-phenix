@@ -204,6 +204,41 @@ func TestApplyErrors(t *testing.T) {
 	}
 }
 
+// TestApplyRefusesMapKeys checks a value with a map key that is not text, for a
+// field that takes any key. The same value with a text key is set.
+func TestApplyRefusesMapKeys(t *testing.T) {
+	t.Parallel()
+
+	for _, format := range []string{
+		"Topology/site:spec.nodes[0].annotations={site: {%s: rack}}",
+		"Workflow/site:spec.vlans={%s: 101}",
+	} {
+		for key, want := range map[string]error{
+			`"1"`: nil, "1": store.ErrMapKey, "0644": store.ErrMapKey, "2026-01-01": store.ErrMapKey, "true": store.ErrMapKey,
+		} {
+			set := fmt.Sprintf(format, key)
+
+			t.Run(set, func(t *testing.T) {
+				t.Parallel()
+
+				sets, err := Parse([]string{set})
+				if err != nil {
+					t.Fatalf("Parse(%q) error = %v", set, err)
+				}
+
+				_, err = Apply(decode(t, siteTopology, workflowConfig), sets)
+				if !errors.Is(err, want) {
+					t.Errorf("Apply(%q) error = %v, want %v", set, err, want)
+				}
+
+				if want != nil && !errors.Is(err, ErrWrongType) {
+					t.Errorf("Apply(%q) error = %v, want %v", set, err, ErrWrongType)
+				}
+			})
+		}
+	}
+}
+
 // setfieldItem is a list item of the site topology as a set names it, and the
 // index of the node it names, or -1 for none.
 type setfieldItem struct {

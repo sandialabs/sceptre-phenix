@@ -108,7 +108,7 @@ func unmappedPlanCases() []planCase {
 		},
 		{
 			name:     "auto.create empty",
-			spec:     workflow.Spec{Auto: &workflow.Auto{Update: boolPtr(true), Restart: boolPtr(false)}},
+			spec:     workflow.Spec{Auto: &workflow.Auto{Update: new(true), Restart: new(false)}},
 			existing: []string{"foo"},
 			want:     workflow.Plan{Action: workflow.ActionNone, Reason: "no experiment mapped and auto.create not set"},
 		},
@@ -119,7 +119,7 @@ func unmappedPlanCases() []planCase {
 		},
 		{
 			name:     "restart true, other experiments exist",
-			spec:     workflow.Spec{Auto: &workflow.Auto{Create: "foo", Restart: boolPtr(true)}},
+			spec:     workflow.Spec{Auto: &workflow.Auto{Create: "foo", Restart: new(true)}},
 			existing: []string{"bar"},
 			want:     workflow.Plan{Action: workflow.ActionCreateAndStart, Experiment: "foo"},
 		},
@@ -131,12 +131,12 @@ func unmappedPlanCases() []planCase {
 		},
 		{
 			name: "restart false",
-			spec: workflow.Spec{Auto: &workflow.Auto{Create: "foo", Restart: boolPtr(false)}},
+			spec: workflow.Spec{Auto: &workflow.Auto{Create: "foo", Restart: new(false)}},
 			want: workflow.Plan{Action: workflow.ActionCreate, Experiment: "foo"},
 		},
 		{
 			name: "update false does not block a create",
-			spec: workflow.Spec{Auto: &workflow.Auto{Create: "foo", Update: boolPtr(false)}},
+			spec: workflow.Spec{Auto: &workflow.Auto{Create: "foo", Update: new(false)}},
 			want: workflow.Plan{Action: workflow.ActionCreateAndStart, Experiment: "foo"},
 		},
 		{
@@ -147,7 +147,7 @@ func unmappedPlanCases() []planCase {
 		},
 		{
 			name:     "conflict wins over restart false",
-			spec:     workflow.Spec{Auto: &workflow.Auto{Create: "foo", Restart: boolPtr(false)}},
+			spec:     workflow.Spec{Auto: &workflow.Auto{Create: "foo", Restart: new(false)}},
 			existing: []string{"foo"},
 			wantErr:  []string{`experiment "foo" already exists`},
 		},
@@ -182,7 +182,7 @@ func unmappedPlanCases() []planCase {
 		},
 		{
 			name:     "the reserved name in another letter case, even when it exists",
-			spec:     workflow.Spec{Auto: &workflow.Auto{Create: "ALL", Restart: boolPtr(false)}},
+			spec:     workflow.Spec{Auto: &workflow.Auto{Create: "ALL", Restart: new(false)}},
 			existing: []string{"ALL"},
 			wantErr:  []string{`invalid workflow config: auto.create "ALL" is not a valid experiment name`},
 			wantIs:   workflow.ErrInvalidSpec,
@@ -220,31 +220,31 @@ func mappedPlanCases() []planCase {
 	return []planCase{
 		{
 			name:   "update false, stopped",
-			spec:   workflow.Spec{Auto: &workflow.Auto{Update: boolPtr(false)}},
+			spec:   workflow.Spec{Auto: &workflow.Auto{Update: new(false)}},
 			mapped: stopped,
 			want:   workflow.Plan{Action: workflow.ActionNone, Experiment: "foo", Reason: "auto.update is false"},
 		},
 		{
 			name:   "update false, running, restart true",
-			spec:   workflow.Spec{Auto: &workflow.Auto{Update: boolPtr(false), Restart: boolPtr(true)}},
+			spec:   workflow.Spec{Auto: &workflow.Auto{Update: new(false), Restart: new(true)}},
 			mapped: running,
 			want:   workflow.Plan{Action: workflow.ActionNone, Experiment: "foo", Reason: "auto.update is false"},
 		},
 		{
 			name:   "update false, stopped, restart false",
-			spec:   workflow.Spec{Auto: &workflow.Auto{Update: boolPtr(false), Restart: boolPtr(false)}},
+			spec:   workflow.Spec{Auto: &workflow.Auto{Update: new(false), Restart: new(false)}},
 			mapped: stopped,
 			want:   workflow.Plan{Action: workflow.ActionNone, Experiment: "foo", Reason: "auto.update is false"},
 		},
 		{
 			name:   "running, restart false",
-			spec:   workflow.Spec{Auto: &workflow.Auto{Restart: boolPtr(false)}},
+			spec:   workflow.Spec{Auto: &workflow.Auto{Restart: new(false)}},
 			mapped: running,
 			want:   workflow.Plan{Action: workflow.ActionNone, Experiment: "foo", Reason: "running and auto.restart is false"},
 		},
 		{
 			name:   "running, update true, restart false",
-			spec:   workflow.Spec{Auto: &workflow.Auto{Update: boolPtr(true), Restart: boolPtr(false)}},
+			spec:   workflow.Spec{Auto: &workflow.Auto{Update: new(true), Restart: new(false)}},
 			mapped: running,
 			want:   workflow.Plan{Action: workflow.ActionNone, Experiment: "foo", Reason: "running and auto.restart is false"},
 		},
@@ -256,7 +256,7 @@ func mappedPlanCases() []planCase {
 		},
 		{
 			name:   "running, update and restart true",
-			spec:   workflow.Spec{Auto: &workflow.Auto{Update: boolPtr(true), Restart: boolPtr(true)}},
+			spec:   workflow.Spec{Auto: &workflow.Auto{Update: new(true), Restart: new(true)}},
 			mapped: running,
 			want:   workflow.Plan{Action: workflow.ActionRestart, Experiment: "foo"},
 		},
@@ -274,7 +274,7 @@ func mappedPlanCases() []planCase {
 		},
 		{
 			name:   "stopped, restart false",
-			spec:   workflow.Spec{Auto: &workflow.Auto{Restart: boolPtr(false)}},
+			spec:   workflow.Spec{Auto: &workflow.Auto{Restart: new(false)}},
 			mapped: stopped,
 			want:   workflow.Plan{Action: workflow.ActionUpdate, Experiment: "foo"},
 		},
@@ -325,13 +325,13 @@ func multipleMappedPlanCases() []planCase {
 		},
 		{
 			name:    "update false",
-			spec:    workflow.Spec{Auto: &workflow.Auto{Update: boolPtr(false)}},
+			spec:    workflow.Spec{Auto: &workflow.Auto{Update: new(false)}},
 			mapped:  two,
 			wantErr: []string{"(bar, foo)"},
 		},
 		{
 			name:    "auto.create set, restart false",
-			spec:    workflow.Spec{Auto: &workflow.Auto{Create: "baz", Restart: boolPtr(false)}},
+			spec:    workflow.Spec{Auto: &workflow.Auto{Create: "baz", Restart: new(false)}},
 			mapped:  []types.Experiment{planExp("foo", true), planExp("bar", false), planExp("baz", false)},
 			wantErr: []string{"3 experiments", "(bar, baz, foo)"},
 		},

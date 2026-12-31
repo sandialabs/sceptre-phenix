@@ -180,8 +180,7 @@ type jsonField struct {
 func jsonFields(target reflect.Type) []jsonField {
 	fields := make([]jsonField, 0, target.NumField())
 
-	for i := range target.NumField() {
-		field := target.Field(i)
+	for field := range target.Fields() {
 		tag := field.Tag.Get("json")
 
 		if tag == "-" {

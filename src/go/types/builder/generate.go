@@ -1562,50 +1562,86 @@ func toInt(value any) (int, bool) {
 // apiVersion, kind, name and spec of a config. It excludes status, timestamps,
 // annotations and labels, so an unchanged config keeps its digest.
 func SourceDigest(config store.Config) (string, error) {
-	return ContentDigest(sourceDigestInput(config))
+	input, err := sourceDigestInput(config)
+	if err != nil {
+		return "", err
+	}
+
+	return ContentDigest(input)
 }
 
-func sourceDigestInput(config store.Config) map[string]any {
+func sourceDigestInput(config store.Config) (map[string]any, error) {
+	if err := store.CheckMapKeys("spec", config.Spec); err != nil {
+		return nil, fmt.Errorf("checking the spec for its digest: %w", err)
+	}
+
+	spec, err := digestValue(config.Spec)
+	if err != nil {
+		return nil, fmt.Errorf("copying the spec for its digest: %w", err)
+	}
+
 	return map[string]any{
 		keyAPIVersion: config.Version,
 		keyKind:       config.Kind,
 		keyName:       config.Metadata.Name,
-		keySpec:       digestValue(config.Spec),
-	}
+		keySpec:       spec,
+	}, nil
 }
 
 // digestValue copies value with each map of text keys as a map[string]any.
-// YAML decoders make map[any]any, which encoding/json does not marshal.
-func digestValue(value any) any {
+// YAML decoders make map[any]any. A key that is not text is an error that wraps
+// [store.ErrMapKey], because encoding/json writes some of these keys as text,
+// and two keys can then be equal. A value of another type, such as a
+// []map[string]any that Go code made, is not copied: [store.CheckMapKeys]
+// reads its keys.
+func digestValue(value any) (any, error) {
 	switch typed := value.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(typed))
+
 		for key, val := range typed {
-			out[key] = digestValue(val)
+			copied, err := digestValue(val)
+			if err != nil {
+				return nil, err
+			}
+
+			out[key] = copied
 		}
 
-		return out
+		return out, nil
 	case map[any]any:
 		out := make(map[string]any, len(typed))
+
 		for key, val := range typed {
 			text, ok := key.(string)
 			if !ok {
-				return value
+				return nil, fmt.Errorf("%w: a key of type %T", store.ErrMapKey, key)
 			}
 
-			out[text] = digestValue(val)
+			copied, err := digestValue(val)
+			if err != nil {
+				return nil, err
+			}
+
+			out[text] = copied
 		}
 
-		return out
+		return out, nil
 	case []any:
 		out := make([]any, len(typed))
+
 		for i, val := range typed {
-			out[i] = digestValue(val)
+			copied, err := digestValue(val)
+			if err != nil {
+				return nil, err
+			}
+
+			out[i] = copied
 		}
 
-		return out
+		return out, nil
 	default:
-		return value
+		return value, nil
 	}
 }
 
@@ -1617,7 +1653,11 @@ func ImportDigest(config store.Config) (string, error) {
 		return SourceDigest(config)
 	}
 
-	input := sourceDigestInput(config)
+	input, err := sourceDigestInput(config)
+	if err != nil {
+		return "", err
+	}
+
 	input[LegacyXMLAnnotation] = config.Metadata.Annotations[LegacyXMLAnnotation]
 
 	return ContentDigest(input)

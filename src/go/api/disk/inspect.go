@@ -465,8 +465,7 @@ func VMUses(path string) ([]VMUse, error) {
 
 // cause is err's cause in a few words, without the path it names.
 func cause(err error) string {
-	var perr *os.PathError
-	if errors.As(err, &perr) {
+	if perr, ok := errors.AsType[*os.PathError](err); ok {
 		return perr.Err.Error()
 	}
 

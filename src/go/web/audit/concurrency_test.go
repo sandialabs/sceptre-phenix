@@ -27,18 +27,14 @@ func TestEventsConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for g := range goroutines {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for i := range calls {
 				r := httptest.NewRequest(http.MethodDelete, "/api/v1/experiments/exp", nil)
 				audit.Success(r, audit.ExperimentDelete, "deleted experiment", audit.Fields{
 					Experiment: fmt.Sprintf("exp-%d-%d", g, i),
 				})
 			}
-		}()
+		})
 	}
 
 	wg.Wait()
@@ -80,16 +76,12 @@ func TestRefusalsConcurrent(t *testing.T) {
 	)
 
 	for g := range goroutines {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for i := range calls {
 				ip := fmt.Sprintf("192.0.2.%d", (g+i)%sources+1)
 				limit.Refused(refusedRequest(ip), verified(middleware.RefusedExpired, ""))
 			}
-		}()
+		})
 	}
 
 	wg.Wait()
@@ -136,15 +128,11 @@ func TestRepeatsConcurrent(t *testing.T) {
 	)
 
 	for g := range goroutines {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for i := range calls {
 				attach((g + i) % vms)
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

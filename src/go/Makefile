@@ -29,11 +29,11 @@ check-command = @if ! command -v $(1) > /dev/null; then \
 # Install hints: Homebrew on macOS, apt elsewhere.
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
-INSTALL_HINT_GO     := Please install Go 1.24+ (brew install go)
+INSTALL_HINT_GO     := Please install Go 1.27+ (brew install go)
 INSTALL_HINT_PROTOC := Please install protobuf-compiler (brew install protobuf)
 INSTALL_HINT_CURL   := Please install curl (brew install curl)
 else
-INSTALL_HINT_GO     := Please install Go 1.24+ (https://go.dev/doc/install)
+INSTALL_HINT_GO     := Please install Go 1.27+ (https://go.dev/doc/install)
 INSTALL_HINT_PROTOC := Please install protobuf-compiler (e.g. sudo apt install protobuf-compiler)
 INSTALL_HINT_CURL   := Please install curl (e.g. sudo apt install curl)
 endif
@@ -225,10 +225,11 @@ install-dev: bin/mockgen bin/protoc-gen-go
 	# so editor and manual runs match prek/CI results.
 	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b $(GOBIN) v2.15.0
 
-bin/mockgen:
+# go.mod pins the version of both generators, so a change to it builds them again.
+bin/mockgen: go.mod
 	$(HOSTENV) go install github.com/golang/mock/mockgen
 
-bin/protoc-gen-go:
+bin/protoc-gen-go: go.mod
 	$(HOSTENV) go install google.golang.org/protobuf/cmd/protoc-gen-go
 
 api-docs: web/public/docs/index.html

@@ -358,16 +358,12 @@ func Build(
 		var wg sync.WaitGroup
 
 		for _, r := range []io.Reader{stdout, stderr} {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				scanner := bufio.NewScanner(r)
 				for scanner.Scan() {
 					fmt.Println(scanner.Text()) //nolint:forbidigo // CLI output
 				}
-			}()
+			})
 		}
 
 		wg.Wait()

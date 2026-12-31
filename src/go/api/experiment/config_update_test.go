@@ -614,6 +614,84 @@ func TestCreateOfATakenNameRunsNoApp(t *testing.T) { //nolint:paralleltest // re
 	}
 }
 
+// A create with no validation refuses a map key that is not text before the configure stage, so no app gets the
+// experiment. A key in a place of the spec that the experiment does not keep is dropped, and the create works.
+func TestCreateRefusesMapKeysBeforeTheApps(t *testing.T) { //nolint:paralleltest // replaces package globals
+	tests := []struct {
+		name    string
+		node    map[string]any // more keys of the node
+		rooms   any            // a value in the metadata of the app
+		status  map[string]any
+		want    error
+		wantRan bool
+	}{
+		{name: "text keys", node: nil, rooms: map[string]any{"420": "x"}, want: nil, wantRan: true},
+		{
+			name: "text keys in the status", rooms: "x",
+			status: map[string]any{"apps": map[string]any{"other": map[string]any{"rooms": map[string]any{"420": "x"}}}},
+			want:   nil, wantRan: true,
+		},
+		{
+			name: "key in the status", rooms: "x",
+			status: map[string]any{"apps": map[string]any{"other": map[string]any{"rooms": map[any]any{420: "x"}}}},
+			want:   store.ErrMapKey, wantRan: false,
+		},
+		{name: "key in the metadata of an app", node: nil, rooms: map[any]any{420: "x"}, want: store.ErrMapKey, wantRan: false},
+		{
+			name: "key in a list of maps that Go code made", node: nil,
+			rooms: []map[string]any{{"a": map[any]any{420: "x"}}}, want: store.ErrMapKey, wantRan: false,
+		},
+		{
+			name: "text keys in a list of maps that Go code made", node: nil,
+			rooms: []map[string]any{{"a": map[any]any{"420": "x"}}}, want: nil, wantRan: true,
+		},
+		{
+			name: "key in an annotation of a node", node: map[string]any{"annotations": map[string]any{"site": map[any]any{true: "x"}}},
+			rooms: "x", want: store.ErrMapKey, wantRan: false,
+		},
+		{
+			name: "key in a place that the experiment does not keep", node: map[string]any{"extra": map[any]any{420: "x"}},
+			rooms: "x", want: nil, wantRan: true,
+		},
+	}
+
+	for _, tt := range tests { //nolint:paralleltest // replaces package globals
+		t.Run(tt.name, func(t *testing.T) {
+			storetest.Use(t)
+
+			ran := false
+
+			name := "test-configure-keys-" + strings.ToLower(rand.Text())
+			if err := app.RegisterUserApp(name, func() app.App {
+				return &configureApp{name: name, configure: func() error {
+					ran = true
+
+					return nil
+				}}
+			}); err != nil {
+				t.Fatalf("app.RegisterUserApp(%s) error = %v", name, err)
+			}
+
+			c := updateTestConfig("exp", tt.status, "vm1")
+			c.Spec["scenario"] = map[string]any{"apps": []any{
+				map[string]any{"name": name, "metadata": map[string]any{"rooms": tt.rooms}},
+			}}
+
+			node, _ := c.Spec["topology"].(map[string]any)["nodes"].([]any)[0].(map[string]any)
+			maps.Copy(node, tt.node)
+
+			_, err := config.Create(config.CreateFromConfig(c))
+			if !errors.Is(err, tt.want) {
+				t.Errorf("config.Create(experiment exp) error = %v, want %v", err, tt.want)
+			}
+
+			if ran != tt.wantRan {
+				t.Errorf("config.Create(experiment exp) ran the configure stage = %t, want %t", ran, tt.wantRan)
+			}
+		})
+	}
+}
+
 // failingNameStore fails each read of a config.
 type failingNameStore struct {
 	store.Store

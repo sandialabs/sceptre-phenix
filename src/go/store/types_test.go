@@ -796,12 +796,87 @@ func TestStoredJSONKeepsAnnotationsAsStrings(t *testing.T) {
 	}
 }
 
+// StoredJSON refuses a map key that is not text also in a list of maps that Go
+// code made, which a decode does not give.
+func TestStoredJSONRefusesMapKeysInTypedValues(t *testing.T) {
+	t.Parallel()
+
+	for _, field := range []string{"spec", "status"} {
+		t.Run(field, func(t *testing.T) {
+			t.Parallel()
+
+			config, err := NewConfig("topology/t")
+			if err != nil {
+				t.Fatalf("NewConfig(topology/t) error = %v", err)
+			}
+
+			value := map[string]any{"nodes": []map[string]any{{"annotations": map[any]any{1: "x"}}}}
+			if field == "spec" {
+				config.Spec = value
+			} else {
+				config.Status = value
+			}
+
+			stored, err := config.StoredJSON()
+			if !errors.Is(err, ErrMapKey) || !strings.HasSuffix(err.Error(), " in "+field+".nodes[0].annotations") {
+				t.Errorf("StoredJSON() with the key 1 in the %s = %s, %v, want %v", field, stored, err, ErrMapKey)
+			}
+		})
+	}
+}
+
+// StoredJSON refuses a spec and a status with a map key that is not text, also
+// a key that encoding/json writes as text.
+func TestStoredJSONRefusesMapKeys(t *testing.T) {
+	t.Parallel()
+
+	for _, key := range []string{"1", "0644", "2026-01-01", "true"} {
+		for _, field := range []string{"spec", "status"} {
+			t.Run(field+" "+key, func(t *testing.T) {
+				t.Parallel()
+
+				body := "apiVersion: phenix.sandia.gov/v1\nkind: Topology\nmetadata:\n  name: t\n" +
+					field + ":\n  nodes:\n  - annotations:\n      " + key + ": x\n"
+
+				config, err := DecodeConfigYAML([]byte(body))
+				if err != nil {
+					t.Fatalf("DecodeConfigYAML(%q) error = %v", body, err)
+				}
+
+				if stored, err := config.StoredJSON(); !errors.Is(err, ErrMapKey) {
+					t.Errorf("StoredJSON() of %q = %s, %v, want %v", body, stored, err, ErrMapKey)
+				}
+			})
+		}
+	}
+}
+
+// DecodeConfigYAML keeps a map key that is not text. An included topology file
+// is decoded with it, and the decode of the topology then makes the key text.
+func TestDecodeConfigYAMLKeepsMapKeys(t *testing.T) {
+	t.Parallel()
+
+	const body = "apiVersion: phenix.sandia.gov/v1\nkind: Topology\nmetadata:\n  name: t\n" +
+		"spec:\n  nodes:\n  - annotations: {1: x}\n"
+
+	config, err := DecodeConfigYAML([]byte(body))
+	if err != nil {
+		t.Fatalf("DecodeConfigYAML(%q) error = %v, want nil", body, err)
+	}
+
+	want := map[string]any{"nodes": []any{map[string]any{"annotations": map[any]any{1: "x"}}}}
+
+	if diff := cmp.Diff(want, config.Spec); diff != "" {
+		t.Errorf("DecodeConfigYAML(%q) spec mismatch (-want +got):\n%s", body, diff)
+	}
+}
+
 // jsonFieldCount is the number of fields of the struct type typ that JSON encodes.
 func jsonFieldCount(typ reflect.Type) int {
 	count := 0
 
-	for i := range typ.NumField() {
-		if typ.Field(i).Tag.Get("json") != "-" {
+	for field := range typ.Fields() {
+		if field.Tag.Get("json") != "-" {
 			count++
 		}
 	}

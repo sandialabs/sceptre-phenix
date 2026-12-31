@@ -1663,13 +1663,9 @@ func TestNewSharkRebaser(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for range cap(files) {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			files <- r.file("main.js")
-		}()
+		})
 	}
 
 	wg.Wait()

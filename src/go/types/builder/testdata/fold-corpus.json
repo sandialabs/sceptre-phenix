@@ -1,6 +1,6 @@
 {
   "description": "Texts and what Go makes of them: lower is strings.ToLower, key is foldKey in spec.go (strings.ToLower of strings.TrimSpace), and equal is strings.EqualFold. Written by TestFoldCorpus in phenix/types/builder, and read by go-case.contract.test.js.",
-  "unicode": "15.0.0",
+  "unicode": "17.0.0",
   "fold": [
     {
       "in": "",
@@ -608,6 +608,11 @@
       "key": "\u13f8\u13fa\u13fd"
     },
     {
+      "in": "\u1c89\u1c89\u1c89",
+      "lower": "\u1c8a\u1c8a\u1c8a",
+      "key": "\u1c8a\u1c8a\u1c8a"
+    },
+    {
       "in": "\u1c90\u1ca5\u1cba",
       "lower": "\u10d0\u10e5\u10fa",
       "key": "\u10d0\u10e5\u10fa"
@@ -988,14 +993,19 @@
       "key": "\ua7c8\ua7c8\ua7ca"
     },
     {
-      "in": "\ua7d0\ua7d0\ua7d0",
-      "lower": "\ua7d1\ua7d1\ua7d1",
-      "key": "\ua7d1\ua7d1\ua7d1"
+      "in": "\ua7cb\ua7cb\ua7cb",
+      "lower": "\u0264\u0264\u0264",
+      "key": "\u0264\u0264\u0264"
     },
     {
-      "in": "\ua7d6\ua7d6\ua7d8",
-      "lower": "\ua7d7\ua7d7\ua7d9",
-      "key": "\ua7d7\ua7d7\ua7d9"
+      "in": "\ua7cc\ua7d2\ua7da",
+      "lower": "\ua7cd\ua7d3\ua7db",
+      "key": "\ua7cd\ua7d3\ua7db"
+    },
+    {
+      "in": "\ua7dc\ua7dc\ua7dc",
+      "lower": "\u019b\u019b\u019b",
+      "key": "\u019b\u019b\u019b"
     },
     {
       "in": "\ua7f5\ua7f5\ua7f5",
@@ -1043,6 +1053,11 @@
       "key": "\ud803\udcc0\ud803\udcd9\ud803\udcf2"
     },
     {
+      "in": "\ud803\udd50\ud803\udd5a\ud803\udd65",
+      "lower": "\ud803\udd70\ud803\udd7a\ud803\udd85",
+      "key": "\ud803\udd70\ud803\udd7a\ud803\udd85"
+    },
+    {
       "in": "\ud806\udca0\ud806\udcaf\ud806\udcbf",
       "lower": "\ud806\udcc0\ud806\udccf\ud806\udcdf",
       "key": "\ud806\udcc0\ud806\udccf\ud806\udcdf"
@@ -1051,6 +1066,11 @@
       "in": "\ud81b\ude40\ud81b\ude4f\ud81b\ude5f",
       "lower": "\ud81b\ude60\ud81b\ude6f\ud81b\ude7f",
       "key": "\ud81b\ude60\ud81b\ude6f\ud81b\ude7f"
+    },
+    {
+      "in": "\ud81b\udea0\ud81b\udeac\ud81b\udeb8",
+      "lower": "\ud81b\udebb\ud81b\udec7\ud81b\uded3",
+      "key": "\ud81b\udebb\ud81b\udec7\ud81b\uded3"
     },
     {
       "in": "\ud83a\udd00\ud83a\udd10\ud83a\udd21",
@@ -2240,6 +2260,16 @@
       "equal": true
     },
     {
+      "a": "\u1c8a\u1c8a\u1c8a",
+      "b": "\u1c89\u1c89\u1c89",
+      "equal": true
+    },
+    {
+      "a": "\u1c8a\u1c8a\u1c8a",
+      "b": "\u1c8a\u1c8a\u1c8a",
+      "equal": true
+    },
+    {
       "a": "\u1c90\u1ca5\u1cba",
       "b": "\u10d0\u10e5\u10fa",
       "equal": true
@@ -2460,6 +2490,16 @@
       "equal": true
     },
     {
+      "a": "\u1fd3\u1fd3\u1fd3",
+      "b": "\u0390\u0390\u0390",
+      "equal": true
+    },
+    {
+      "a": "\u1fd3\u1fd3\u1fd3",
+      "b": "\u1fd3\u1fd3\u1fd3",
+      "equal": true
+    },
+    {
       "a": "\u1fd8\u1fd8\u1fd9",
       "b": "\u1fd0\u1fd0\u1fd1",
       "equal": true
@@ -2477,6 +2517,16 @@
     {
       "a": "\u1fda\u1fda\u1fdb",
       "b": "\u1f76\u1f76\u1f77",
+      "equal": true
+    },
+    {
+      "a": "\u1fe3\u1fe3\u1fe3",
+      "b": "\u03b0\u03b0\u03b0",
+      "equal": true
+    },
+    {
+      "a": "\u1fe3\u1fe3\u1fe3",
+      "b": "\u1fe3\u1fe3\u1fe3",
       "equal": true
     },
     {
@@ -3090,23 +3140,33 @@
       "equal": true
     },
     {
-      "a": "\ua7d1\ua7d1\ua7d1",
-      "b": "\ua7d0\ua7d0\ua7d0",
+      "a": "\ua7cb\ua7cb\ua7cb",
+      "b": "\u0264\u0264\u0264",
       "equal": true
     },
     {
-      "a": "\ua7d1\ua7d1\ua7d1",
-      "b": "\ua7d1\ua7d1\ua7d1",
+      "a": "\ua7cb\ua7cb\ua7cb",
+      "b": "\u0264\u0264\u0264",
       "equal": true
     },
     {
-      "a": "\ua7d7\ua7d7\ua7d9",
-      "b": "\ua7d6\ua7d6\ua7d8",
+      "a": "\ua7cd\ua7d3\ua7db",
+      "b": "\ua7cc\ua7d2\ua7da",
       "equal": true
     },
     {
-      "a": "\ua7d7\ua7d7\ua7d9",
-      "b": "\ua7d7\ua7d7\ua7d9",
+      "a": "\ua7cd\ua7d3\ua7db",
+      "b": "\ua7cd\ua7d3\ua7db",
+      "equal": true
+    },
+    {
+      "a": "\ua7dc\ua7dc\ua7dc",
+      "b": "\u019b\u019b\u019b",
+      "equal": true
+    },
+    {
+      "a": "\ua7dc\ua7dc\ua7dc",
+      "b": "\u019b\u019b\u019b",
       "equal": true
     },
     {
@@ -3137,6 +3197,16 @@
     {
       "a": "\uab70\uab97\uabbf",
       "b": "\uab70\uab97\uabbf",
+      "equal": true
+    },
+    {
+      "a": "\ufb06\ufb06\ufb06",
+      "b": "\ufb05\ufb05\ufb05",
+      "equal": true
+    },
+    {
+      "a": "\ufb06\ufb06\ufb06",
+      "b": "\ufb06\ufb06\ufb06",
       "equal": true
     },
     {
@@ -3220,6 +3290,16 @@
       "equal": true
     },
     {
+      "a": "\ud803\udd70\ud803\udd7a\ud803\udd85",
+      "b": "\ud803\udd50\ud803\udd5a\ud803\udd65",
+      "equal": true
+    },
+    {
+      "a": "\ud803\udd70\ud803\udd7a\ud803\udd85",
+      "b": "\ud803\udd70\ud803\udd7a\ud803\udd85",
+      "equal": true
+    },
+    {
       "a": "\ud806\udcc0\ud806\udccf\ud806\udcdf",
       "b": "\ud806\udca0\ud806\udcaf\ud806\udcbf",
       "equal": true
@@ -3237,6 +3317,16 @@
     {
       "a": "\ud81b\ude60\ud81b\ude6f\ud81b\ude7f",
       "b": "\ud81b\ude60\ud81b\ude6f\ud81b\ude7f",
+      "equal": true
+    },
+    {
+      "a": "\ud81b\udebb\ud81b\udec7\ud81b\uded3",
+      "b": "\ud81b\udea0\ud81b\udeac\ud81b\udeb8",
+      "equal": true
+    },
+    {
+      "a": "\ud81b\udebb\ud81b\udec7\ud81b\uded3",
+      "b": "\ud81b\udebb\ud81b\udec7\ud81b\uded3",
       "equal": true
     },
     {

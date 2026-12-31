@@ -88,7 +88,7 @@ enable it.
 
 ### Installing Without Docker
 
-To run phēnix without Docker on an amd64 host, install the Debian package. Download the `.deb` from a [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases), or build it with `./scripts/build-deb.sh` on a Debian or Ubuntu host (the build itself uses Docker, and puts the package in `build/deb/`). To build from source (Go 1.24+ and Node.js 24+), see the [repository README](https://github.com/sandialabs/sceptre-phenix#readme).
+To run phēnix without Docker on an amd64 host, install the Debian package. Download the `.deb` from a [GitHub release](https://github.com/sandialabs/sceptre-phenix/releases), or build it with `./scripts/build-deb.sh` on a Debian or Ubuntu host (the build itself uses Docker, and puts the package in `build/deb/`). To build from source (Go 1.27+ and Node.js 24+), see the [repository README](https://github.com/sandialabs/sceptre-phenix#readme).
 
 ### Accessing the CLI & Shell Completion
 

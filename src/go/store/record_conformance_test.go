@@ -96,8 +96,7 @@ func TestRecordCreateIfAbsent(t *testing.T) {
 
 			_, err = s.CreateRecord("drafts", "draft-1", []byte("v2"))
 
-			var exists *store.RecordExistError
-			if !errors.As(err, &exists) {
+			if exists, ok := errors.AsType[*store.RecordExistError](err); !ok {
 				t.Errorf("second CreateRecord(drafts, draft-1) error = %v, want *store.RecordExistError", err)
 			} else if diff := cmp.Diff(&store.RecordExistError{Namespace: "drafts", Key: "draft-1"}, exists); diff != "" {
 				t.Errorf("second CreateRecord(drafts, draft-1) error mismatch (-want +got):\n%s", diff)
@@ -201,8 +200,7 @@ func TestRecordMissingRecordErrors(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, err := s.GetRecord("drafts", "missing")
 
-			var missing *store.RecordNotExistError
-			if !errors.As(err, &missing) {
+			if missing, ok := errors.AsType[*store.RecordNotExistError](err); !ok {
 				t.Errorf("GetRecord(drafts, missing) error = %v, want *store.RecordNotExistError", err)
 			} else if diff := cmp.Diff(&store.RecordNotExistError{Namespace: "drafts", Key: "missing"}, missing); diff != "" {
 				t.Errorf("GetRecord(drafts, missing) error mismatch (-want +got):\n%s", diff)
@@ -497,11 +495,7 @@ func TestRecordConcurrentCreateAndUpdate(t *testing.T) {
 			)
 
 			for i := range workers {
-				wg.Add(1)
-
-				go func() {
-					defer wg.Done()
-
+				wg.Go(func() {
 					_, createErr := s.CreateRecord("drafts", "draft-2", []byte("v1"))
 					_, updateErr := s.UpdateRecord("drafts", "draft-1", []byte("v1"), created.Revision)
 
@@ -522,7 +516,7 @@ func TestRecordConcurrentCreateAndUpdate(t *testing.T) {
 					default:
 						t.Errorf("worker %d update error = %v, want conflict or success", i, updateErr)
 					}
-				}()
+				})
 			}
 
 			wg.Wait()

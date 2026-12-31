@@ -343,9 +343,7 @@ func (b *builderAPI) createDraft(w http.ResponseWriter, r *http.Request) error {
 // builderDraftCreateError maps a failed draft create to its answer. A server
 // that holds [bapi.MaxDrafts] drafts gets 413 and the code draft.limit.
 func builderDraftCreateError(err error) error {
-	var full *bapi.DraftLimitError
-
-	if errors.As(err, &full) {
+	if full, ok := errors.AsType[*bapi.DraftLimitError](err); ok {
 		return weberror.NewWebError(
 			nil, "the server can have at most %d drafts. Delete drafts, or select Clean up in Builder Settings",
 			full.Limit,

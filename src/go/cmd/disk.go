@@ -731,8 +731,7 @@ func newDiskDeleteCmd() *cobra.Command {
 				err = disk.DeleteDisk(args[0], force)
 			}
 
-			var inUse *disk.InUseError
-			if errors.As(err, &inUse) {
+			if inUse, ok := errors.AsType[*disk.InUseError](err); ok {
 				return diskInUseError(inUse)
 			}
 

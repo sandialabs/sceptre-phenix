@@ -134,13 +134,9 @@ func TestGetVMStatesMergesConcurrentCalls(t *testing.T) { //nolint:paralleltest 
 	})
 
 	for i := range callers {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			results[i], errs[i] = Minimega{}.GetVMStates(NS("exp"))
-		}()
+		})
 	}
 
 	polltest.Until(t, "every caller waits for the run", func() bool { return vmStatesFlights.Waiting("exp") == callers })

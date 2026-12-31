@@ -190,21 +190,21 @@ func TestCheck(t *testing.T) {
 		"a free pin": {p: Proposal{Experiment: "new", Aliases: map[string]int{"Z": 150}}, view: seeAll, want: []Issue{}},
 		"a pin on another's live ID, seen": {
 			p: Proposal{Experiment: "new", Aliases: map[string]int{"Z": 110}}, view: seeAll,
-			want: []Issue{testIssue(KindDuplicatePin, intp(110), "Z", []string{"new", "b"}, "", nil, "Also used by b (Q).")},
+			want: []Issue{testIssue(KindDuplicatePin, new(110), "Z", []string{"new", "b"}, "", nil, "Also used by b (Q).")},
 		},
 		"a pin on another's live ID, hidden": {
 			p: Proposal{Experiment: "new", Aliases: map[string]int{"Z": 110}}, view: seeOnly(),
 			want: []Issue{
-				testIssue(KindDuplicatePin, intp(110), "Z", []string{"new", HiddenExperiment}, "", nil,
+				testIssue(KindDuplicatePin, new(110), "Z", []string{"new", HiddenExperiment}, "", nil,
 					"Also used by another experiment."),
 			},
 		},
 		"a blacklisted pin outside a range that overlaps": {
 			p: Proposal{Experiment: "new", Aliases: map[string]int{"Z": 103}, Min: 150, Max: 160}, view: seeAll,
 			want: []Issue{
-				testIssue(KindPinBlacklisted, intp(103), "Z", []string{"new"}, "", nil, "minimega blacklists 103."),
+				testIssue(KindPinBlacklisted, new(103), "Z", []string{"new"}, "", nil, "minimega blacklists 103."),
 				testIssue(KindRangeOverlap, nil, "", []string{"new", "a"}, "", &[2]int{150, 160}, "150–160 overlaps a."),
-				testIssue(KindOutOfRange, intp(103), "Z", []string{"new"}, "", &[2]int{150, 160}, "Outside the range 150–160."),
+				testIssue(KindOutOfRange, new(103), "Z", []string{"new"}, "", &[2]int{150, 160}, "Outside the range 150–160."),
 			},
 		},
 		"an existing experiment's changed pin": {

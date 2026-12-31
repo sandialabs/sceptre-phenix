@@ -20,8 +20,6 @@ import (
 	"phenix/util/mm"
 )
 
-func durationPtr(d time.Duration) *time.Duration { return &d }
-
 // c2Settings is what sohMetadata.init makes of the C2 settings.
 type c2Settings struct {
 	AppearGrace, ClientGrace *time.Duration
@@ -39,7 +37,7 @@ func TestSOHMetadataC2Settings(t *testing.T) {
 		"defaults": {md: map[string]any{}, want: c2Settings{Concurrency: defaultC2Concurrency}},
 		"set": {
 			md:   map[string]any{"c2AppearGrace": "10s", "c2ClientGrace": "0s", "c2Concurrency": 4},
-			want: c2Settings{AppearGrace: durationPtr(10 * time.Second), ClientGrace: durationPtr(0), Concurrency: 4},
+			want: c2Settings{AppearGrace: new(10 * time.Second), ClientGrace: new(time.Duration(0)), Concurrency: 4},
 		},
 		"concurrency from stored JSON": {
 			md: map[string]any{"c2Concurrency": float64(2)}, want: c2Settings{Concurrency: 2},
@@ -91,17 +89,17 @@ func TestRunChecksC2Settings(t *testing.T) { //nolint:paralleltest // replaces p
 	}{
 		"settings": {
 			md:   map[string]any{},
-			want: c2Settings{AppearGrace: durationPtr(5 * time.Second), ClientGrace: durationPtr(6 * time.Second), Concurrency: 3},
+			want: c2Settings{AppearGrace: new(5 * time.Second), ClientGrace: new(6 * time.Second), Concurrency: 3},
 		},
 		"run metadata": {
 			md: map[string]any{"c2AppearGrace": "1s", "c2ClientGrace": []string{"2s"}, "c2Concurrency": "7"},
 			want: c2Settings{
-				AppearGrace: durationPtr(time.Second), ClientGrace: durationPtr(2 * time.Second), Concurrency: 7,
+				AppearGrace: new(time.Second), ClientGrace: new(2 * time.Second), Concurrency: 7,
 			},
 		},
 		"bad run metadata": {
 			md:   map[string]any{"c2AppearGrace": "later", "c2Concurrency": "many"},
-			want: c2Settings{AppearGrace: durationPtr(5 * time.Second), ClientGrace: durationPtr(6 * time.Second), Concurrency: 3},
+			want: c2Settings{AppearGrace: new(5 * time.Second), ClientGrace: new(6 * time.Second), Concurrency: 3},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -371,11 +369,11 @@ func TestRetryDeadline(t *testing.T) {
 		queued  *time.Duration // a probe got a slot after this wait
 		want    bool
 	}{
-		{advance: time.Hour, want: false},                   // no probe ran yet
-		{queued: durationPtr(time.Hour), want: false},       // the limit starts now
-		{advance: time.Minute, want: false},                 // at the limit
-		{advance: time.Second, want: true},                  // past it
-		{queued: durationPtr(2 * time.Second), want: false}, // a later wait does not count
+		{advance: time.Hour, want: false},           // no probe ran yet
+		{queued: new(time.Hour), want: false},       // the limit starts now
+		{advance: time.Minute, want: false},         // at the limit
+		{advance: time.Second, want: true},          // past it
+		{queued: new(2 * time.Second), want: false}, // a later wait does not count
 		{advance: 2 * time.Second, want: true},
 	}
 

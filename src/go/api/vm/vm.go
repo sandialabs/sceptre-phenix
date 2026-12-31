@@ -1700,11 +1700,7 @@ func CommitToDisk(
 			}
 		}
 
-		reports.Add(1)
-
-		go func() {
-			defer reports.Done()
-
+		reports.Go(func() {
 			// the first report comes after the commit has had time to start
 			ticker := time.NewTicker(timing.wait)
 			defer ticker.Stop()
@@ -1725,7 +1721,7 @@ func CommitToDisk(
 
 				cb(commitProgressBase + (p * commitProgressFactor))
 			}
-		}()
+		})
 
 		stopProgress = func() {
 			close(done)

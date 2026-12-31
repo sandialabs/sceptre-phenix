@@ -3,6 +3,7 @@ package config_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -299,6 +300,30 @@ func TestApplyRefusesKinds(t *testing.T) {
 
 	if _, err := config.Compare(decodeYAML(t, "kind: Topology\nmetadata: {}\n")); err == nil {
 		t.Error("Compare(no name) error = nil, want an error")
+	}
+}
+
+// Compare refuses a config with a map key that is not text, also a key that
+// encoding/json writes as text, when the store does and does not hold the config.
+func TestCompareRefusesMapKeys(t *testing.T) {
+	const annotations = "    annotations:\n      site:\n        %s: rack\n"
+
+	storetest.UseBolt(t)
+
+	for _, stored := range []bool{false, true} {
+		if stored {
+			storeConfig(t, applyTopology)
+		}
+
+		for _, key := range []string{"1", "0644", "2026-01-01", "true"} {
+			t.Run(fmt.Sprintf("%s stored %t", key, stored), func(t *testing.T) {
+				doc := applyTopology + fmt.Sprintf(annotations, key)
+
+				if _, err := config.Compare(decodeYAML(t, doc)); !errors.Is(err, store.ErrMapKey) {
+					t.Errorf("Compare(%q) error = %v, want %v", doc, err, store.ErrMapKey)
+				}
+			})
+		}
 	}
 }
 

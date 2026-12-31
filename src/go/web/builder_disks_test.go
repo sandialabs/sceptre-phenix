@@ -52,13 +52,9 @@ func TestBuilderDiskListerSharesOneListing(t *testing.T) {
 	)
 
 	for i := range requests {
-		group.Add(1)
-
-		go func() {
-			defer group.Done()
-
+		group.Go(func() {
 			results[i], errs[i] = lister.images(t.Context())
-		}()
+		})
 
 		if i == 0 {
 			<-entered

@@ -242,8 +242,6 @@ func Merge(in Inputs, view View) Report {
 	return m.report()
 }
 
-func intp(i int) *int { return &i }
-
 // vmsOn returns the VMs on alias (VM names, unique) and their hosts, sorted.
 func vmsOn(vms []VMInterface, alias string) ([]VMInterface, int, []string) {
 	var (
@@ -348,11 +346,11 @@ func (m *merger) experimentRows() {
 			}
 
 			if pin != 0 {
-				base.Sources.Phenix = intp(pin)
+				base.Sources.Phenix = new(pin)
 			}
 
 			if live != 0 {
-				base.Sources.Minimega = intp(live)
+				base.Sources.Minimega = new(live)
 			}
 
 			newRow := func(id int, pinned, isLive bool) *row {
@@ -377,7 +375,7 @@ func (m *merger) experimentRows() {
 				var kinds []string
 				if compare {
 					kinds = []string{KindIDDiffers}
-					m.issue(KindIDDiffers, intp(pin), alias, []string{e.Name}, "", nil,
+					m.issue(KindIDDiffers, new(pin), alias, []string{e.Name}, "", nil,
 						fmt.Sprintf("phēnix pins %d. minimega allocated %d.", pin, live))
 				}
 
@@ -389,7 +387,7 @@ func (m *merger) experimentRows() {
 				var kinds []string
 				if compare && !inSpec {
 					kinds = []string{KindMinimegaOnly}
-					m.issue(KindMinimegaOnly, intp(live), alias, []string{e.Name}, "", nil, "Not in the experiment spec.")
+					m.issue(KindMinimegaOnly, new(live), alias, []string{e.Name}, "", nil, "Not in the experiment spec.")
 				}
 
 				m.add(newRow(live, false, true), kinds...)
@@ -418,7 +416,7 @@ func (m *merger) unownedRows() {
 			m.add(&row{
 				Row: Row{
 					ID: id, Alias: alias, Experiment: "", Namespace: name, Running: false, Owned: false,
-					States: []string{StateAllocated}, Sources: Sources{Phenix: nil, Minimega: intp(id)},
+					States: []string{StateAllocated}, Sources: Sources{Phenix: nil, Minimega: new(id)},
 					VMs: count, Hosts: hosts, Issues: nil,
 				},
 				pinned: false, live: true, vms: on, issues: nil,
@@ -436,7 +434,7 @@ func (m *merger) blacklistRows() {
 		m.add(&row{
 			Row: Row{
 				ID: id, Alias: "", Experiment: "", Namespace: "", Running: false, Owned: false,
-				States: []string{StateBlacklisted}, Sources: Sources{Phenix: nil, Minimega: intp(id)},
+				States: []string{StateBlacklisted}, Sources: Sources{Phenix: nil, Minimega: new(id)},
 				VMs: 0, Hosts: []string{}, Issues: nil,
 			},
 			pinned: false, live: false, vms: nil, issues: nil,
@@ -523,7 +521,7 @@ func (m *merger) duplicateIssue(r *row, others []*row) {
 		verb = "pinned"
 	}
 
-	m.issue(KindDuplicatePin, intp(r.ID), r.Alias, experiments, namespace, nil,
+	m.issue(KindDuplicatePin, new(r.ID), r.Alias, experiments, namespace, nil,
 		fmt.Sprintf("Also %s by %s.", verb, joinNames(names)))
 }
 
@@ -557,7 +555,7 @@ func (m *merger) blacklisted() {
 
 		r.issues[KindPinBlacklisted] = true
 
-		m.issue(KindPinBlacklisted, intp(r.ID), r.Alias, []string{r.Experiment}, "", nil,
+		m.issue(KindPinBlacklisted, new(r.ID), r.Alias, []string{r.Experiment}, "", nil,
 			fmt.Sprintf("minimega blacklists %d.", r.ID))
 
 		for _, b := range m.rows {
@@ -600,7 +598,7 @@ func (m *merger) ranges() {
 			if r.Owned && r.Experiment == e.Name && r.pinned && (r.ID < lo || r.ID > hi) {
 				r.issues[KindOutOfRange] = true
 
-				m.issue(KindOutOfRange, intp(r.ID), r.Alias, []string{e.Name}, "", &[2]int{lo, hi},
+				m.issue(KindOutOfRange, new(r.ID), r.Alias, []string{e.Name}, "", &[2]int{lo, hi},
 					fmt.Sprintf("Outside the range %d–%d.", lo, hi))
 			}
 		}

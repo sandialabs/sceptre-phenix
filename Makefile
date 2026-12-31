@@ -31,11 +31,11 @@ check-command = @if ! command -v $(1) > /dev/null; then \
 # Install hints: Homebrew on macOS, apt elsewhere.
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
-INSTALL_HINT_GO     := Please install Go 1.24+ (brew install go)
+INSTALL_HINT_GO     := Please install Go 1.27+ (brew install go)
 INSTALL_HINT_PROTOC := Please install protobuf-compiler (brew install protobuf)
 INSTALL_HINT_NPM    := Please install npm (brew install node@24, then put its keg-only bin directory on PATH: brew info node@24)
 else
-INSTALL_HINT_GO     := Please install Go 1.24+ (https://go.dev/doc/install)
+INSTALL_HINT_GO     := Please install Go 1.27+ (https://go.dev/doc/install)
 INSTALL_HINT_PROTOC := Please install protobuf-compiler (e.g. sudo apt install protobuf-compiler)
 INSTALL_HINT_NPM    := Please install npm (e.g. sudo apt install npm)
 endif

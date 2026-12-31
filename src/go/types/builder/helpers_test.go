@@ -335,11 +335,6 @@ func visualNodes() []builder.Node {
 	}
 }
 
-// layerID returns a pointer to id, as a node names its layer.
-func layerID(id int) *int {
-	return &id
-}
-
 // decorationKeys are the JSON keys of the optional decorations of a document, which a document that
 // uses none of them encodes without.
 var decorationKeys = []string{ //nolint:gochecknoglobals // test fixture
@@ -356,21 +351,21 @@ func decoratedDocument(t *testing.T) *builder.Document {
 	doc.IconSize = builder.IconSizeLarge
 	doc.Icons = map[string]builder.Icon{iconFixtureName: {Data: iconFixtureData}}
 	doc.Templates = []builder.Template{sampleTemplate()}
-	doc.Layers = []builder.Layer{{ID: layerID(3), Label: "Operations"}, {ID: layerID(0), Label: "Field devices"}}
+	doc.Layers = []builder.Layer{{ID: new(3), Label: "Operations"}, {ID: new(0), Label: "Field devices"}}
 
 	router := nodeByHostname(t, doc, "router").Device
 	router.Icon = iconFixtureName
 	router.IconSize = builder.IconSizeSmall
 	router.OutlineColor = "#2f6fbf"
 	router.FillColor = "#eef4fb"
-	router.Layer = layerID(3)
+	router.Layer = new(3)
 	router.HideDescription = true
 
 	hub := doc.NodeByID(idSwExp).Switch
 	hub.OutlineColor = "#1f7a5a"
 	hub.FillColor = "#E8F5F0"
 	hub.IconSize = builder.IconSizeMedium
-	hub.Layer = layerID(0)
+	hub.Layer = new(0)
 
 	doc.Metadata.Notes = []string{"Mirror port 24 feeds the IDS.", "Patch panel B\n\track 2"}
 

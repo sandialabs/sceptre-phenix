@@ -279,27 +279,19 @@ func TestPublishConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for range churners {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for range messages {
 				Unsubscribe(topic, Subscribe(topic))
 			}
-		}()
+		})
 	}
 
 	for range publishers {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			for i := range messages {
 				Publish(topic, i)
 			}
-		}()
+		})
 	}
 
 	done := make(chan struct{})

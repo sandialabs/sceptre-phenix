@@ -64,11 +64,7 @@ func TestFreshnessConcurrent(t *testing.T) {
 	)
 
 	for range goroutines {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			var last uint64
 
 			for range requests {
@@ -90,7 +86,7 @@ func TestFreshnessConcurrent(t *testing.T) {
 
 				last = seq
 			}
-		}()
+		})
 	}
 
 	wg.Wait()

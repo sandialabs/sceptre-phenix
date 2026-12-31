@@ -250,11 +250,9 @@ func TestRangeAndUnpin(t *testing.T) { //nolint:paralleltest // replaces the sto
 
 			err := tc.change()
 
-			var conflict *ConflictError
-
 			switch {
 			case tc.conflict:
-				if !errors.As(err, &conflict) {
+				if _, ok := errors.AsType[*ConflictError](err); !ok {
 					t.Fatalf("error = %v, want a conflict", err)
 				}
 			case !errors.Is(err, tc.wantErr):

@@ -189,21 +189,13 @@ func (s shell) ExecCommand(ctx context.Context, opts ...Option) ([]byte, []byte,
 		waited               = make(chan error, 1)
 	)
 
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		stdoutBytes, stdoutErr = readStream(pipes.stdoutR, o.splitter, o.stdout, "STDOUT")
-	}()
+	})
 
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		stderrBytes, stderrErr = readStream(pipes.stderrR, bufio.ScanLines, o.stderr, "STDERR")
-	}()
+	})
 
 	go func() {
 		wg.Wait()

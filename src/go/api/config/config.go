@@ -183,8 +183,7 @@ func Init() error {
 
 	step := func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			var pathErr *fs.PathError
-			if errors.As(walkErr, &pathErr) {
+			if _, ok := errors.AsType[*fs.PathError](walkErr); ok {
 				if strings.Contains(walkErr.Error(), base+": no such file or directory") {
 					// Means the base path doesn't exist (which is OK)
 					return nil
