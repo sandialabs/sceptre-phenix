@@ -175,12 +175,6 @@ export function startExperimentCapture(exp, body) {
   );
 }
 
-// GET /experiments/{exp}/captures/{id}: one experiment capture and its
-// streams
-export function getExperimentCapture(exp, id) {
-  return axiosInstance.get(experimentCaptureURL(exp, id));
-}
-
 // DELETE /experiments/{exp}/captures/{id}: stops an experiment capture and
 // answers with its last counters
 export function stopExperimentCapture(exp, id) {

@@ -347,10 +347,6 @@ const requests = [
       }),
   ],
   [
-    'getExperimentCapture',
-    () => experimentsApi.getExperimentCapture('a b', '3/4'),
-  ],
-  [
     'stopExperimentCapture',
     () => experimentsApi.stopExperimentCapture('a b', '3'),
   ],
@@ -619,12 +615,6 @@ const requests = [
     ['experiments/exp/vms/a/recordings', { params: { type: 'keyboard' } }],
   ],
   [
-    'startVmReplay',
-    () => recordingsApi.startVmReplay('exp', 'a', 'recordings/web.kb'),
-    'post',
-    ['experiments/exp/vms/a/playback', { path: 'recordings/web.kb' }],
-  ],
-  [
     'setVmReplayPaused',
     () => recordingsApi.setVmReplayPaused('exp', 'a', true),
     'patch',
@@ -869,11 +859,6 @@ const encodedPaths = [
     (name) => ['experiments', name, 'captures'],
   ],
   [
-    'getExperimentCapture',
-    (name) => experimentsApi.getExperimentCapture(name, name),
-    (name) => ['experiments', name, 'captures', name],
-  ],
-  [
     'stopExperimentCapture',
     (name) => experimentsApi.stopExperimentCapture(name, name),
     (name) => ['experiments', name, 'captures', name],
@@ -937,11 +922,6 @@ const encodedPaths = [
     'stopVmRecording',
     (name) => recordingsApi.stopVmRecording(name, name),
     (name) => ['experiments', name, 'vms', name, 'recordings'],
-  ],
-  [
-    'startVmReplay',
-    (name) => recordingsApi.startVmReplay(name, name, 'recordings/web.kb'),
-    (name) => ['experiments', name, 'vms', name, 'playback'],
   ],
   [
     'setVmReplayPaused',

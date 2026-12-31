@@ -40,12 +40,6 @@ export function stopVmRecording(exp, vm, type) {
   return axiosInstance.delete(`${vmURL(exp, vm)}/recordings`, typeConfig(type));
 }
 
-// POST /experiments/{exp}/vms/{name}/playback, with the path of a keyboard
-// recording relative to the experiment's files
-export function startVmReplay(exp, vm, path) {
-  return axiosInstance.post(`${vmURL(exp, vm)}/playback`, { path });
-}
-
 // PATCH /experiments/{exp}/vms/{name}/playback
 export function setVmReplayPaused(exp, vm, paused) {
   return axiosInstance.patch(`${vmURL(exp, vm)}/playback`, { paused });
