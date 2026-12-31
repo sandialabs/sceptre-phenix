@@ -50,19 +50,6 @@ const (
 
 var vlanAliasRegex = regexp.MustCompile(`(.*) \(\d*\)`)
 
-func Count(expName string) (int, error) {
-	if expName == "" {
-		return 0, errors.New("no experiment name provided")
-	}
-
-	exp, err := experiment.Get(expName)
-	if err != nil {
-		return 0, fmt.Errorf("getting experiment %s: %w", expName, err)
-	}
-
-	return len(exp.Spec.Topology().Nodes()), nil
-}
-
 // List collects VMs, combining topology settings with running VM details if the
 // experiment is running. It returns a slice of VM structs and any errors
 // encountered while gathering them. Its minimega commands give up once ctx is

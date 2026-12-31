@@ -262,18 +262,6 @@ export function idStates(data) {
 export const rangeText = (range) =>
   range[0] === range[1] ? `${range[0]}` : `${range[0]}–${range[1]}`;
 
-// IDs as short text, runs joined: "400–403, 999".
-export function idsText(ids) {
-  const sorted = [...new Set(ids)].filter(validVlan).sort((a, b) => a - b);
-  const runs = [];
-  for (const id of sorted) {
-    const last = runs.at(-1);
-    if (last && id === last[1] + 1) last[1] = id;
-    else runs.push([id, id]);
-  }
-  return runs.map(rangeText).join(', ');
-}
-
 // the issues of an experiment, or of a namespace no experiment owns
 const issuesOfExperiment = (issues, name) =>
   issues.filter((issue) => issue.experiments?.[0] === name);

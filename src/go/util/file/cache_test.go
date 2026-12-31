@@ -386,13 +386,13 @@ func TestMMClusterFilesSnapshotsFromCachedListing(t *testing.T) {
 
 	DefaultClusterFiles = MMClusterFiles{}
 
-	snapshots, err := GetExperimentSnapshots("exp")
+	snapshots, err := GetExperimentSnapshotsContext(t.Context(), "exp")
 	if err != nil {
-		t.Fatalf("GetExperimentSnapshots(exp) error = %v", err)
+		t.Fatalf("GetExperimentSnapshotsContext(exp) error = %v", err)
 	}
 
 	if diff := cmp.Diff([]string{"vm__snap"}, snapshots); diff != "" {
-		t.Errorf("GetExperimentSnapshots(exp) mismatch (-want +got):\n%s", diff)
+		t.Errorf("GetExperimentSnapshotsContext(exp) mismatch (-want +got):\n%s", diff)
 	}
 }
 

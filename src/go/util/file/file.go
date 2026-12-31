@@ -86,17 +86,13 @@ func GetExperimentFilesObserved(ctx context.Context, exp, filter string) (Files,
 	return files, freshness.Observed(at), nil
 }
 
-func GetExperimentSnapshots(exp string) ([]string, error) {
-	return DefaultClusterFiles.GetExperimentSnapshots(exp) //nolint:wrapcheck // passthrough
-}
-
 // snapshotsLister is the optional part of ClusterFiles whose snapshot listing
 // gives up once a context is done; see filesObserver.
 type snapshotsLister interface {
 	GetExperimentSnapshotsContext(ctx context.Context, exp string) ([]string, error)
 }
 
-// GetExperimentSnapshotsContext is GetExperimentSnapshots, its listing's
+// GetExperimentSnapshotsContext is [ClusterFiles.GetExperimentSnapshots], its listing's
 // minimega commands giving up once ctx is done as GetExperimentFilesObserved's
 // do, where DefaultClusterFiles supports it.
 func GetExperimentSnapshotsContext(ctx context.Context, exp string) ([]string, error) {

@@ -41,8 +41,8 @@ func TestFakeAnswersAndRecordsCommands(t *testing.T) {
 	info.Filters = []string{"'src port'=22", "name=vm1"}
 
 	wantRows := []map[string]string{{"name": "vm1", "src port": "22"}}
-	if diff := cmp.Diff(wantRows, mmcli.RunTabular(info)); diff != "" {
-		t.Errorf("RunTabular(vm info) mismatch (-want +got):\n%s", diff)
+	if diff := cmp.Diff(wantRows, mmcli.RunTabularContext(t.Context(), info)); diff != "" {
+		t.Errorf("RunTabularContext(vm info) mismatch (-want +got):\n%s", diff)
 	}
 
 	version := mmcli.NewCommand()

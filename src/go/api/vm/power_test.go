@@ -937,23 +937,6 @@ func TestScreenshot(t *testing.T) {
 	}
 }
 
-// Count counts the nodes of the experiment's topology.
-//
-//nolint:paralleltest // replaces the store
-func TestCount(t *testing.T) {
-	useExperiment(t, "", vmNode("vm1"), vmNode("vm2"))
-
-	if got, err := vm.Count(testExp); got != 2 || err != nil {
-		t.Errorf("Count(%q) = %d, %v, want 2, nil", testExp, got, err)
-	}
-
-	for _, name := range []string{"", "other"} {
-		if got, err := vm.Count(name); err == nil {
-			t.Errorf("Count(%q) = %d, nil, want an error", name, got)
-		}
-	}
-}
-
 // partitionDrive is a topology drive that sets the inject partition part, or
 // no partition when part is nil. Its other methods panic.
 type partitionDrive struct {

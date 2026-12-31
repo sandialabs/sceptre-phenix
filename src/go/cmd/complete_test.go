@@ -160,7 +160,6 @@ func TestCompletePositional(t *testing.T) {
 		},
 		{name: "completePositional nil rest", fn: completePositional(nil, first), args: []string{"x"}, directive: noFile},
 		{name: "completeValues no match", fn: first, toComplete: "z", directive: noFile},
-		{name: "completeLogFiles", fn: completeLogFiles, toComplete: "m", want: []string{"minimega"}, directive: noFile},
 	})
 }
 

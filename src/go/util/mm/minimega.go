@@ -129,7 +129,7 @@ func (o options) run(cmd *mmcli.Command) chan *miniclient.Response {
 	return mmcli.RunContext(o.ctx, cmd)
 }
 
-// tabular is mmcli.RunTabular for o's context (see Context).
+// tabular is mmcli.RunTabularContext for o's context (see Context).
 func (o options) tabular(cmd *mmcli.Command) []map[string]string {
 	return mmcli.RunTabularContext(o.ctx, cmd)
 }

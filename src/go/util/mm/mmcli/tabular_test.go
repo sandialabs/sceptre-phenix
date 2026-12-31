@@ -55,7 +55,7 @@ func vmTable(cmd mmtest.Command) []*minicli.Response {
 	}
 }
 
-func TestRunTabular(t *testing.T) {
+func TestRunTabularContext(t *testing.T) {
 	for name, tc := range map[string]struct {
 		columns []string
 		want    []map[string]string
@@ -87,12 +87,12 @@ func TestRunTabular(t *testing.T) {
 			cmd.Command = "vm info"
 			cmd.Columns = tc.columns
 
-			if diff := cmp.Diff(tc.want, RunTabular(cmd)); diff != "" {
-				t.Errorf("RunTabular(vm info, columns %q) mismatch (-want +got):\n%s", tc.columns, diff)
+			if diff := cmp.Diff(tc.want, RunTabularContext(t.Context(), cmd)); diff != "" {
+				t.Errorf("RunTabularContext(vm info, columns %q) mismatch (-want +got):\n%s", tc.columns, diff)
 			}
 
 			if diff := cmp.Diff([]string{"vm info"}, mmtest.Bases(received())); diff != "" {
-				t.Errorf("RunTabular(vm info) sent commands mismatch (-want +got):\n%s", diff)
+				t.Errorf("RunTabularContext(vm info) sent commands mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
@@ -125,14 +125,14 @@ func TestRunTabularCheckedContextReportsErrors(t *testing.T) {
 }
 
 // An answer without rows is an empty list, not nil.
-func TestRunTabularWithoutRows(t *testing.T) {
+func TestRunTabularContextWithoutRows(t *testing.T) {
 	useFakeMinimega(t, nil)
 
 	cmd := NewCommand()
 	cmd.Command = "vm info"
 
-	if got := RunTabular(cmd); got == nil || len(got) != 0 {
-		t.Errorf("RunTabular(vm info) without rows = %#v, want an empty list", got)
+	if got := RunTabularContext(t.Context(), cmd); got == nil || len(got) != 0 {
+		t.Errorf("RunTabularContext(vm info) without rows = %#v, want an empty list", got)
 	}
 }
 
