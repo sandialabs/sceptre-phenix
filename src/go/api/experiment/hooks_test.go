@@ -435,7 +435,7 @@ func TestDeleteHookDeletesTheExperimentFiles(t *testing.T) { //nolint:parallelte
 				"exp/a-startup.ps1",
 			}
 
-			wantDeleted := append([]string{"exp/miniccc_responses", "head_exp_a_snapshot"}, scripts...)
+			wantDeleted := append([]string{"exp/miniccc_responses", "head_exp_a_snapshot", "exp/inject"}, scripts...)
 			if tc.err != nil {
 				wantDeleted = append([]string{"exp/miniccc_responses"}, scripts...)
 			}

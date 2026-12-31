@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,6 +29,7 @@ import (
 	ifaces "phenix/types/interfaces"
 	"phenix/util/common"
 	"phenix/util/file"
+	"phenix/util/firecracker"
 	"phenix/util/freshness"
 	"phenix/util/mm"
 	"phenix/util/mm/mmcli"
@@ -38,10 +40,12 @@ const (
 	vmStateQuit          = "QUIT"
 	vmStateRunning       = "RUNNING"
 	vmStatePaused        = "PAUSED"
+	vmStateError         = "ERROR"
 	vmInfoCmd            = "vm info"
 	statusCompleted      = "completed"
 	statusFailed         = "failed"
 	shutdownTimeout      = 30 * time.Second
+	taskTimeout          = 1 * time.Hour // for minimega to save a VM, dump its memory or export its disk
 	copyProgressFactor   = 0.8
 	commitWait           = 2 * time.Second
 	commitProgressBase   = 0.8
@@ -183,6 +187,7 @@ func nodeVM(exp types.Experiment, idx int, node ifaces.NodeSpec) (mm.VM, map[str
 		Interfaces:      make(map[string]string),
 		DoNotBoot:       dnb,
 		Type:            node.Type(),
+		VMType:          NodeVMType(node),
 		OSType:          node.Hardware().OSType(),
 		Snapshot:        snapshot,
 		Tags:            node.Labels(),
@@ -221,6 +226,8 @@ func mergeRunning(vm *mm.VM, details mm.VM, ifaceNameByVLAN map[string]string) {
 	vm.RAM = details.RAM
 	vm.Disk = details.Disk
 	vm.CCActive = details.CCActive
+
+	vm.VMType = cmp.Or(details.VMType, vm.VMType)
 
 	// `vm.IPv4` could be nil/empty if minimega isn't reporting any IPs for it
 	if len(vm.IPv4) == 0 {
@@ -394,6 +401,10 @@ var (
 	// ErrMultipleDisks is the error of Snapshot and Restore for a VM with more than one disk: a snapshot saves and
 	// restores only the first disk of a VM, so it cannot restore such a VM.
 	ErrMultipleDisks = errors.New("snapshots support only VMs with one disk")
+
+	// ErrReadOnlyRoot is the error of Snapshot for a firecracker VM whose drive is read only: vm save writes no disk
+	// file for it, and a snapshot needs one.
+	ErrReadOnlyRoot = errors.New("snapshots do not support a read-only root drive")
 )
 
 // updateFirstDrive sets the image and inject partition of the node's first drive that the update asks for.
@@ -567,6 +578,10 @@ func Update(opts ...UpdateOption) error { //nolint:funlen,gocyclo,cyclop  // com
 		vm.General().SetSnapshot(*o.snapshot)
 	}
 
+	if err := validateFirecrackerNode(vm, exp.Spec.DefaultBridge()); err != nil {
+		return err
+	}
+
 	err = experiment.Save(experiment.SaveWithName(o.exp), experiment.SaveWithSpec(exp.Spec))
 	if err != nil {
 		return fmt.Errorf("unable to save experiment with updated VM: %w", err)
@@ -650,6 +665,15 @@ func Restart(ctx context.Context, expName, vmName string) error {
 		return mm.StartVM(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	}
 
+	vmType, err := lookupVMType(expName, vmName)
+	if err != nil {
+		return err
+	}
+
+	if vmType == firecracker.VMType {
+		return restartFirecracker(ctx, expName, vmName)
+	}
+
 	cmd := mmcli.NewNamespacedCommand(expName)
 	qmp := `{ "execute": "system_reset" }`
 	cmd.Command = fmt.Sprintf("vm qmp %s '%s'", vmName, qmp)
@@ -694,16 +718,26 @@ func shutdown(ctx context.Context, expName, vmName string, poll, timeout time.Du
 		return fmt.Errorf("shutting down VM %s in experiment %s: %w", vmName, expName, err)
 	}
 
+	vmType, err := lookupVMType(expName, vmName)
+	if err != nil {
+		return err
+	}
+
 	// Stop all packet captures for a vm that will be powered down
 	err = StopCaptures(context.Background(), expName, vmName)
 	if err != nil && !errors.Is(err, ErrNoCaptures) {
 		return fmt.Errorf("stopping captures for VM %s in experiment %s: %w", vmName, expName, err)
 	}
 
-	// Send a powerdown signal to the VM using QEMU QMP.
+	// Send a powerdown signal to the VM: QEMU QMP for KVM, and minimega's vm
+	// shutdown (Ctrl-Alt-Del) for firecracker.
 	cmd := mmcli.NewNamespacedCommand(expName)
 	qmp := `{ "execute": "system_powerdown" }`
 	cmd.Command = fmt.Sprintf("vm qmp %s '%s'", vmName, qmp)
+
+	if vmType == firecracker.VMType {
+		cmd.Command = "vm shutdown " + vmName
+	}
 
 	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
 		cmd.Command = "vm kill " + vmName
@@ -787,7 +821,7 @@ func resetDiskStatus(ctx context.Context, expName, vmName string) ([]map[string]
 func resetDiskInfoCmd(expName, vmName string) *mmcli.Command {
 	cmd := mmcli.NewNamespacedCommand(expName)
 	cmd.Command = vmInfoCmd
-	cmd.Columns = []string{"host", "name", "id", "state", "disks", "snapshot"}
+	cmd.Columns = []string{"host", "name", "id", "state", "disks", "snapshot", "type"}
 	cmd.Filters = []string{"name=" + vmName}
 
 	return cmd
@@ -801,6 +835,10 @@ func ResetDiskState(ctx context.Context, expName, vmName string) error {
 	status, err := resetDiskStatus(ctx, expName, vmName)
 	if err != nil {
 		return err
+	}
+
+	if status[0]["type"] == firecracker.VMType {
+		return resetFirecrackerDisk(expName, vmName, status[0])
 	}
 
 	var (
@@ -952,6 +990,8 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 	var (
 		injects, deletions []string
 		osType             string
+		node               ifaces.NodeSpec
+		spec               ifaces.ExperimentSpec
 	)
 
 	if o.inject {
@@ -976,10 +1016,7 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 			}
 
 			osType = n.Hardware().OSType()
-
-			for _, i := range n.Injections() {
-				injects = append(injects, fmt.Sprintf(`"%s":"%s"`, i.Src(), i.Dst()))
-			}
+			node, spec = n, exp.Spec
 
 			for _, d := range n.Deletions() {
 				deletions = append(deletions, d.Path())
@@ -991,6 +1028,15 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 
 	if err := ValidateDiskSpec(o.disk); err != nil {
 		return err
+	}
+
+	if node != nil {
+		pairs, err := redeployInjects(ctx, spec, node, o)
+		if err != nil {
+			return fmt.Errorf("redeploying VM %s with injections: %w", vmName, err)
+		}
+
+		injects = pairs
 	}
 
 	mmOpts := []mm.Option{
@@ -1014,6 +1060,40 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 	return nil
 }
 
+// redeployInjects returns the injections of node, as minimega takes them, for a redeploy with the options o. The files
+// of a firecracker VM are staged again first (see experiment.StageInjects), or left out when the VM takes none: with
+// inject partition 0, a read-only first disk, or no snapshot.
+func redeployInjects(
+	ctx context.Context, spec ifaces.ExperimentSpec, node ifaces.NodeSpec, o redeployOptions,
+) ([]string, error) {
+	injections := node.Injections()
+
+	if NodeVMType(node) != firecracker.VMType {
+		pairs := make([]string, len(injections))
+		for i, inject := range injections {
+			pairs[i] = fmt.Sprintf(`"%s":"%s"`, inject.Src(), inject.Dst())
+		}
+
+		return pairs, nil
+	}
+
+	var (
+		drives   = node.Hardware().Drives()
+		readOnly = strings.HasSuffix(o.disk, ",ro") || len(drives) > 0 && drives[0].ReadOnly()
+		snapshot = node.General().Snapshot()
+	)
+
+	if len(injections) == 0 || o.part == 0 || readOnly || snapshot == nil || !*snapshot {
+		return nil, nil
+	}
+
+	if err := experiment.StageInjects(ctx, spec, node); err != nil {
+		return nil, err //nolint:wrapcheck // the caller wraps it
+	}
+
+	return []string{node.StagedInjects(spec.ExperimentName())}, nil
+}
+
 // injectPartitionOf returns the partition of drive that phenix injects files
 // into: partition 1 when the drive does not set one, as at experiment start.
 func injectPartitionOf(drive ifaces.NodeDrive) int {
@@ -1025,8 +1105,9 @@ func injectPartitionOf(drive ifaces.NodeDrive) int {
 }
 
 // ValidateDiskSpec returns an error wrapping ErrInvalidDisk when minimega
-// could not boot a VM from the disk spec <path>[,<interface>][,<cache>]. An
-// empty spec leaves the VM's disk unchanged and is valid.
+// could not boot a VM from the disk spec <path>[,<interface>][,<cache>][,ro]. An
+// empty spec leaves the VM's disk unchanged and is valid. It does not know the
+// VM's type: mm.RedeployVM refuses ro for a VM that is not a firecracker VM.
 func ValidateDiskSpec(spec string) error {
 	if spec == "" {
 		return nil
@@ -1114,15 +1195,23 @@ func WithSaveTiming(poll, timeout time.Duration) SnapshotOption {
 
 // Snapshot saves the VM's disk and memory state as a snapshot it can later be restored from. Unsent minimega commands
 // give up once ctx is done, until the save starts; after that it ignores ctx. Before the save, it refuses a VM that is
-// not running (ErrVMNotRunning), whose snapshot flag is not set (ErrSnapshotDisabled) or that has more than one disk
-// (ErrMultipleDisks). The snapshot's files stay on the VM's node, in the experiment's files directory.
-func Snapshot(ctx context.Context, expName, vmName, out string, cb func(string), opts ...SnapshotOption) error {
-	timing := saveTiming{poll: time.Second, timeout: time.Hour}
+// not running (ErrVMNotRunning), whose snapshot flag is not set (ErrSnapshotDisabled), that has more than one disk
+// (ErrMultipleDisks) or that is a firecracker VM with a read-only drive (ErrReadOnlyRoot). The snapshot's files stay
+// on the VM's node, in the experiment's files directory.
+func Snapshot( //nolint:funlen // complex logic
+	ctx context.Context, expName, vmName, out string, cb func(string), opts ...SnapshotOption,
+) error {
+	timing := saveTiming{poll: time.Second, timeout: taskTimeout}
 	for _, opt := range opts {
 		opt(&timing)
 	}
 
-	vm, err := Get(ctx, expName, vmName)
+	exp, err := experiment.Get(expName)
+	if err != nil {
+		return fmt.Errorf("getting VM details: getting experiment %s: %w", expName, err)
+	}
+
+	vm, err := GetFor(ctx, exp, vmName)
 	if err != nil {
 		return fmt.Errorf("getting VM details: %w", err)
 	}
@@ -1165,6 +1254,18 @@ func Snapshot(ctx context.Context, expName, vmName, out string, cb func(string),
 		return err
 	}
 
+	var scratch bool
+
+	if vm.IsFirecracker() {
+		if err := checkWritableDisks(vmName, status[0]); err != nil {
+			return err
+		}
+
+		if scratch, err = hasScratchDrive(exp, vmName); err != nil {
+			return err
+		}
+	}
+
 	cmd.Columns = nil
 	cmd.Filters = nil
 
@@ -1173,6 +1274,12 @@ func Snapshot(ctx context.Context, expName, vmName, out string, cb func(string),
 	// ***** BEGIN: SAVE VM *****
 
 	cmd.Command = fmt.Sprintf("vm save %s %s", vmName, out)
+
+	// minimega answers after it writes the guest memory: a timeout gives the
+	// command its own connection, which ctx's deadline does not cut
+	if vm.IsFirecracker() {
+		cmd.Timeout = timing.timeout
+	}
 
 	// the first change: the commands after it run whatever ctx says
 	if err := mmcli.ErrorResponse(mmcli.RunContext(ctx, cmd)); err != nil {
@@ -1193,14 +1300,27 @@ func Snapshot(ctx context.Context, expName, vmName, out string, cb func(string),
 
 	final := strings.TrimPrefix(out, expName+"_")
 
-	err = mm.MeshShell(host, fmt.Sprintf("mv %s/images/%s.state %s/%s.state", common.PhenixBase, out, dst, final))
-	if err != nil {
-		return fmt.Errorf("moving memory snapshot to experiment files directory: %w", err)
+	// vm save writes .state and .hdd for every VM type. For a firecracker VM it
+	// also writes the guest memory (.mem), the sidecar that restore reads (.json)
+	// and the scratch drive (.scratch), if the VM has one.
+	type snapshotFile struct{ ext, desc string }
+
+	files := []snapshotFile{{"state", "memory snapshot"}, {"hdd", "disk snapshot"}}
+
+	if vm.IsFirecracker() {
+		files = append(files,
+			snapshotFile{snapshotMemoryExt, "guest memory"}, snapshotFile{snapshotSidecarExt, "snapshot sidecar"})
 	}
 
-	err = mm.MeshShell(host, fmt.Sprintf("mv %s/images/%s.hdd %s/%s.hdd", common.PhenixBase, out, dst, final))
-	if err != nil {
-		return fmt.Errorf("moving disk snapshot to experiment files directory: %w", err)
+	if scratch {
+		files = append(files, snapshotFile{snapshotScratchExt, "scratch drive"})
+	}
+
+	for _, f := range files {
+		err = mm.MeshShell(host, fmt.Sprintf("mv %s/images/%s.%s %s/%s.%s", common.PhenixBase, out, f.ext, dst, final, f.ext))
+		if err != nil {
+			return fmt.Errorf("moving %s to experiment files directory: %w", f.desc, err)
+		}
 	}
 
 	return nil
@@ -1270,7 +1390,7 @@ func awaitSave(expName, vmName string, cb func(string), timing saveTiming) (err 
 // first change is sent; after that it ignores ctx. Before the first change, it refuses a snapshot the VM does not have
 // (ErrSnapshotNotFound), a VM whose snapshot flag is not set (ErrSnapshotDisabled) and a VM with more than one disk
 // (ErrMultipleDisks).
-func Restore(ctx context.Context, expName, vmName, snap string) error {
+func Restore(ctx context.Context, expName, vmName, snap string) error { //nolint:funlen // complex logic
 	snap = strings.TrimSuffix(snap, filepath.Ext(snap))
 
 	snapshots, err := Snapshots(ctx, expName, vmName)
@@ -1288,8 +1408,6 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return ErrSnapshotNotFound
 	}
 
-	snap = fmt.Sprintf("%s/files/%s", expName, snap)
-
 	details := mm.GetVMInfo(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if len(details) == 0 {
 		if err := ctx.Err(); err != nil {
@@ -1301,6 +1419,19 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 
 	if err := checkVMDisks(ctx, expName, vmName); err != nil {
 		return err
+	}
+
+	if err := checkSnapshotType(expName, vmName, snap, details[0].IsFirecracker()); err != nil {
+		return err
+	}
+
+	vmType := cmp.Or(details[0].VMType, mm.DefaultVMType)
+	snap = fmt.Sprintf("%s/files/%s", expName, snap)
+
+	// A firecracker VM loads its saved state with firecracker-restore.
+	stateConfig := fmt.Sprintf("vm config state %s.state", snap)
+	if details[0].IsFirecracker() {
+		stateConfig = "vm config firecracker-restore " + snap
 	}
 
 	cmd := mmcli.NewNamespacedCommand(expName)
@@ -1322,7 +1453,15 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return fmt.Errorf("setting uuid for VM %s: %w", vmName, err)
 	}
 
-	cmd.Command = fmt.Sprintf("vm config state %s.state", snap)
+	// minimega refuses to restore a firecracker VM that has injects, which the clone keeps.
+	if details[0].IsFirecracker() {
+		cmd.Command = "clear vm config firecracker-inject"
+		if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
+			return fmt.Errorf("clearing injects for VM %s: %w", vmName, err)
+		}
+	}
+
+	cmd.Command = stateConfig
 	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
 		return fmt.Errorf("configuring state file for VM %s: %w", vmName, err)
 	}
@@ -1344,7 +1483,7 @@ func Restore(ctx context.Context, expName, vmName, snap string) error {
 		return fmt.Errorf("flushing VM %s: %w", vmName, err)
 	}
 
-	cmd.Command = "vm launch kvm " + vmName
+	cmd.Command = fmt.Sprintf("vm launch %s %s", vmType, vmName)
 	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
 		return fmt.Errorf("relaunching VM %s: %w", vmName, err)
 	}
@@ -1388,6 +1527,10 @@ func WithCommitShutdownPoll(poll time.Duration) CommitOption {
 // progress report to cb. It commits only the VM's first disk, and refuses a VM whose snapshot flag is not set
 // (ErrSnapshotDisabled) before it changes anything.
 //
+// It exports the disk of a firecracker VM to out with minimega's vm export-disk instead. The VM keeps its state and
+// does not need its snapshot flag. minimega refuses a running VM whose first disk is not a device-mapper snapshot,
+// unless it can make a reflink copy of the disk in its -firecracker-dir. ctx is checked until the export starts.
+//
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func CommitToDisk(
 	ctx context.Context, expName, vmName, out string, cb func(float64), opts ...CommitOption,
@@ -1428,6 +1571,16 @@ func CommitToDisk(
 
 	if !filepath.IsAbs(out) {
 		out = common.PhenixBase + "/images/" + out
+	}
+
+	vmType, err := lookupVMType(expName, vmName)
+	if err != nil {
+		return "", err
+	}
+
+	// A firecracker VM never writes to a qcow2 overlay, so minimega exports its disk.
+	if vmType == firecracker.VMType {
+		return exportFirecrackerDisk(ctx, expName, vmName, out, cb)
 	}
 
 	base, err := getBackingImage(ctx, disk)
@@ -1801,12 +1954,12 @@ func WithDumpTiming(poll, timeout time.Duration) MemorySnapshotOption {
 func MemorySnapshot(
 	ctx context.Context, expName, vmName, out string, cb func(string), opts ...MemorySnapshotOption,
 ) (string, error) {
-	timing := dumpTiming{poll: time.Second, timeout: time.Hour}
+	timing := dumpTiming{poll: time.Second, timeout: taskTimeout}
 	for _, opt := range opts {
 		opt(&timing)
 	}
 
-	_, err := Get(ctx, expName, vmName)
+	vm, err := Get(ctx, expName, vmName)
 	if err != nil {
 		return "", fmt.Errorf("getting VM details: %w", err)
 	}
@@ -1879,6 +2032,20 @@ func MemorySnapshot(
 	if err := mmcli.ErrorResponse(mmcli.RunContext(ctx, cmd)); err != nil {
 		return "", fmt.Errorf("ensuring experiment files directory exists: %w", err)
 	}
+
+	// Firecracker has no QMP; minimega dumps its memory from a snapshot.
+	if vm.IsFirecracker() {
+		if err := dumpFirecrackerMemory(ctx, expName, vmName, out, cb, timing); err != nil {
+			return "", err
+		}
+
+		if err := pullDump(expName, pull); err != nil {
+			return "", err
+		}
+
+		return out, nil
+	}
+
 	// ***** BEGIN: MEMORY SNAPSHOT VM *****
 
 	cmd.Command = dumpGuestMemoryCommand(vmName, out)
@@ -1892,18 +2059,29 @@ func MemorySnapshot(
 		return res, err
 	}
 
-	// Copy the ELF memory dump to the headnode if the VM was not
-	// hosted on the headnode
-	if pull != "" {
-		cmd.Command = "file get " + pull
-
-		err := mmcli.ErrorResponse(mmcli.Run(cmd))
-		if err != nil {
-			return "", fmt.Errorf("pulling ELF memory snapshot to headnode: %w", err)
-		}
+	if err := pullDump(expName, pull); err != nil {
+		return "", err
 	}
 
 	return out, nil
+}
+
+// pullDump copies the ELF memory dump at pull, its path in the minimega files
+// directory, to the headnode. An empty pull is a dump of a VM on the headnode,
+// so it does nothing.
+func pullDump(expName, pull string) error {
+	if pull == "" {
+		return nil
+	}
+
+	cmd := mmcli.NewNamespacedCommand(expName)
+	cmd.Command = "file get " + pull
+
+	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
+		return fmt.Errorf("pulling ELF memory snapshot to headnode: %w", err)
+	}
+
+	return nil
 }
 
 // awaitDump reports the progress of the VM's memory dump to cb, if set, until it completes, fails or outlasts
@@ -2203,6 +2381,10 @@ func ChangeOpticalDisc(ctx context.Context, expName, vmName, isoPath string) err
 		return err
 	}
 
+	if err := refuseFirecracker(expName, vmName, "changing the optical disc"); err != nil {
+		return err
+	}
+
 	cmd := mmcli.NewNamespacedCommand(expName)
 	cmd.Command = fmt.Sprintf("vm cdrom change %s %s", vmName, isoPath)
 
@@ -2223,6 +2405,10 @@ func EjectOpticalDisc(ctx context.Context, expName, vmName string) error {
 
 	if vmName == "" {
 		return errors.New("no VM name provided")
+	}
+
+	if err := refuseFirecracker(expName, vmName, "ejecting the optical disc"); err != nil {
+		return err
 	}
 
 	cmd := mmcli.NewNamespacedCommand(expName)

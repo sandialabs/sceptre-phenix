@@ -56,6 +56,7 @@ type NodeSpec interface { //nolint:interfacebloat // legacy interface
 	Hardware() NodeHardware
 	Network() NodeNetwork
 	Injections() []NodeInjection
+	StagedInjects(expName string) string
 	Deletions() []NodeDeletion
 	Delay() NodeDelay
 	Advanced() map[string]string
@@ -143,7 +144,7 @@ type NodeGeneral interface {
 	SetDoNotBoot(bool)
 }
 
-type NodeHardware interface {
+type NodeHardware interface { //nolint:interfacebloat // one getter for each hardware field
 	CPU() string
 	VCPU() int
 	Memory() int
@@ -151,6 +152,10 @@ type NodeHardware interface {
 	Machine() string
 	VGA() string
 	Drives() []NodeDrive
+	Kernel() string
+	Initrd() string
+	KernelArgs() string
+	Scratch() string
 
 	SetVCPU(int)
 	SetMemory(int)
@@ -163,6 +168,7 @@ type NodeDrive interface {
 	Interface() string
 	CacheMode() string
 	InjectPartition() *int
+	ReadOnly() bool
 
 	SetInjectPartition(*int)
 	SetImage(string)

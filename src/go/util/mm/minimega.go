@@ -24,6 +24,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"phenix/util/common"
+	"phenix/util/firecracker"
 	"phenix/util/freshness"
 	"phenix/util/mm/mmcli"
 	"phenix/util/plog"
@@ -98,6 +99,7 @@ const (
 	stateColumn            = "state"
 	pidColumn              = "pid"
 	stateRunning           = "RUNNING"
+	typeColumn             = "type"
 	c2ActiveCheckInterval  = 2 * time.Second
 	responseWaitInterval   = 1 * time.Second
 	responseRegexGroupUUID = 2
@@ -499,7 +501,8 @@ func (m Minimega) getVMInfo(o options, started func()) (VMs, error) {
 		disk := firstDisk(row["disks"])
 		snapshot, _ := strconv.ParseBool(row["snapshot"])
 
-		if snapshot && disk != "" {
+		// A Firecracker VM's disks column names its image.
+		if snapshot && disk != "" && !vm.IsFirecracker() {
 			launch := snapshotLaunch(o.ns, vm, disk, received, uptime, uptimeErr)
 			backing := new(string)
 			backingDisks[len(vms)] = backing
@@ -549,7 +552,7 @@ func vmInfoCommand(o options) *mmcli.Command {
 	cmd.Command = vmInfoCmd
 	cmd.Columns = []string{
 		"uuid", hostColumn, "name", stateColumn, "uptime", "vlan", "tap", "mac", "ip", "memory", "vcpus", "disks",
-		"snapshot", "cdrom", "tags",
+		"snapshot", "cdrom", "tags", typeColumn,
 	}
 
 	if o.vm != "" {
@@ -606,6 +609,7 @@ func vmFromRow(row map[string]string) (VM, time.Duration, error) {
 		Taps:     parseList(row["tap"]),
 		MACs:     parseList(row["mac"]),
 		IPv4:     parseList(row["ip"]),
+		VMType:   row[typeColumn],
 	}
 
 	var tags map[string]string
@@ -847,28 +851,28 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 	}
 
 	// relaunched as the type it runs as, such as container
-	vmType := info[0]["type"]
+	vmType := info[0][typeColumn]
 	if vmType == "" {
-		vmType = "kvm"
+		vmType = DefaultVMType
 	}
 
 	if err := ValidateArg(vmType); err != nil {
 		return fmt.Errorf("type of VM %s in namespace %s: %w", o.vm, o.ns, err)
 	}
 
-	var disks redeployDisks
+	firecrackerVM := vmType == firecracker.VMType
 
-	if o.disk != "" {
-		// Injects and deletions each need a new snapshot of the disk.
-		rebuild := len(o.injects) > 0 || len(o.deletions) > 0
+	if firecrackerVM && o.cpu != 0 && !firecracker.VCPUsFit(o.cpu) {
+		return fmt.Errorf(
+			"VM %s in namespace %s: %w: %d vCPUs, not 1 to %d",
+			o.vm, o.ns, ErrFirecrackerLimit, o.cpu, firecracker.MaxVCPUs,
+		)
+	}
 
-		// Should only be one row of data since we filtered by VM name.
-		plan, err := planRedeployDisks(info[0]["disks"], o.disk, rebuild)
-		if err != nil {
-			return fmt.Errorf("disks of VM %s in namespace %s: %w", o.vm, o.ns, err)
-		}
-
-		disks = plan
+	// Should only be one row of data since we filtered by VM name.
+	disks, err := planVMDisks(o, info[0], firecrackerVM)
+	if err != nil {
+		return fmt.Errorf("disks of VM %s in namespace %s: %w", o.vm, o.ns, err)
 	}
 
 	cmd.Filters = nil
@@ -880,12 +884,16 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 	cmd.Command = "vm config clone " + o.vm
 
 	// the first change: the commands after it run whatever o's context says
-	err := mmcli.ErrorResponse(o.run(cmd))
+	err = mmcli.ErrorResponse(o.run(cmd))
 	if err != nil {
 		return fmt.Errorf("cloning VM %s in namespace %s: %w", o.vm, o.ns, err)
 	}
 
+	// A firecracker VM restored from a snapshot keeps it in firecracker-restore.
 	cmd.Command = "clear vm config state"
+	if firecrackerVM {
+		cmd.Command = "clear vm config firecracker-restore"
+	}
 
 	err = mmcli.ErrorResponse(mmcli.Run(cmd))
 	if err != nil {
@@ -924,32 +932,8 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 
 	if o.disk != "" {
 		if disks.snapshot != "" {
-			// Delete disk snapshot file across cluster
-			err := deleteFile(disks.snapshot)
-			if err != nil {
-				return fmt.Errorf("deleting old disk snapshot: %w", err)
-			}
-
-			cmd.Command = fmt.Sprintf("disk snapshot %s %s", disks.source, disks.snapshot)
-
-			err = mmcli.ErrorResponse(mmcli.Run(cmd))
-			if err != nil {
-				return fmt.Errorf("snapshotting disk for VM %s in namespace %s: %w", o.vm, o.ns, err)
-			}
-
-			// Partition 0 disables injection, as in the deploy script.
-			if o.injectPart != 0 && len(o.injects) > 0 {
-				err = inject(disks.snapshot, o.injectPart, o.osType, o.injects...)
-				if err != nil {
-					return err
-				}
-			}
-
-			if o.injectPart != 0 && len(o.deletions) > 0 {
-				err = deleteFromDisk(disks.snapshot, o.injectPart, o.osType, o.deletions...)
-				if err != nil {
-					return err
-				}
+			if err := redeploySnapshot(cmd, o, disks); err != nil {
+				return err
 			}
 		}
 
@@ -958,6 +942,15 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 		err := mmcli.ErrorResponse(mmcli.Run(cmd))
 		if err != nil {
 			return fmt.Errorf("configuring disk for VM %s in namespace %s: %w", o.vm, o.ns, err)
+		}
+
+		if firecrackerVM {
+			// minimega injects only into the VM's own copy of a disk that it can write to
+			ownDisk := info[0]["snapshot"] != "false" && !disks.specs[0].ro
+
+			if err := redeployFirecrackerInjects(cmd, o, ownDisk); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -980,6 +973,116 @@ func (Minimega) RedeployVM(opts ...Option) error { //nolint:funlen // complex lo
 	err = mmcli.ErrorResponse(mmcli.Run(cmd))
 	if err != nil {
 		return fmt.Errorf("starting VM %s in namespace %s: %w", o.vm, o.ns, err)
+	}
+
+	return nil
+}
+
+// planVMDisks returns how RedeployVM changes the disks of a VM, whose vm info
+// row is info: not at all without a new disk. minimega refuses ro for a VM that
+// is not a firecracker VM, and a writable qcow2 image for a firecracker VM
+// without a snapshot, only at launch. So the errors for them are
+// ErrReadOnlyDiskSpec and ErrFirecrackerLimit here.
+func planVMDisks(o options, info map[string]string, firecrackerVM bool) (redeployDisks, error) {
+	var plan redeployDisks
+
+	if o.disk == "" {
+		return plan, nil
+	}
+
+	// Injects and deletions each need a new snapshot of the disk. minimega
+	// makes these changes to a firecracker VM's own disk copy at launch.
+	rebuild := !firecrackerVM && (len(o.injects) > 0 || len(o.deletions) > 0)
+
+	plan, err := planRedeployDisks(info["disks"], o.disk, rebuild)
+	if err != nil {
+		return plan, err
+	}
+
+	if !firecrackerVM && plan.specs[0].ro {
+		return plan, fmt.Errorf("new disk %q: %w", o.disk, ErrReadOnlyDiskSpec)
+	}
+
+	// as validateFirecrackerDrives of a topology node
+	disk := plan.specs[0]
+	if firecrackerVM && info["snapshot"] == "false" && !disk.ro && firecracker.IsQCOW2(disk.path) {
+		return plan, fmt.Errorf(
+			"new disk %q: %w: without its snapshot flag, it needs a raw image or ro", o.disk, ErrFirecrackerLimit,
+		)
+	}
+
+	return plan, nil
+}
+
+// redeploySnapshot makes the disk snapshot of a VM that RedeployVM relaunches
+// again from its new disk, with the file injections and deletions in it.
+func redeploySnapshot(cmd *mmcli.Command, o options, disks redeployDisks) error {
+	// Delete disk snapshot file across cluster
+	err := deleteFile(disks.snapshot)
+	if err != nil {
+		return fmt.Errorf("deleting old disk snapshot: %w", err)
+	}
+
+	cmd.Command = fmt.Sprintf("disk snapshot %s %s", disks.source, disks.snapshot)
+
+	err = mmcli.ErrorResponse(mmcli.Run(cmd))
+	if err != nil {
+		return fmt.Errorf("snapshotting disk for VM %s in namespace %s: %w", o.vm, o.ns, err)
+	}
+
+	// Partition 0 disables injection, as in the deploy script.
+	if o.injectPart != 0 && len(o.injects) > 0 {
+		err = inject(disks.snapshot, o.injectPart, o.osType, o.injects...)
+		if err != nil {
+			return err
+		}
+	}
+
+	if o.injectPart != 0 && len(o.deletions) > 0 {
+		err = deleteFromDisk(disks.snapshot, o.injectPart, o.osType, o.deletions...)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// redeployFirecrackerInjects sets the file injections and deletions of a
+// firecracker VM that RedeployVM relaunches with a new disk. minimega changes
+// the VM's own disk copy at launch, so no disk snapshot is made, and a VM
+// without ownDisk (snapshot false, or a read-only disk) takes none. Without a
+// new disk, the cloned config keeps the disk and injections of the original
+// launch.
+func redeployFirecrackerInjects(cmd *mmcli.Command, o options, ownDisk bool) error {
+	cmd.Command = "clear vm config firecracker-inject"
+
+	if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
+		return fmt.Errorf("clearing injections for VM %s in namespace %s: %w", o.vm, o.ns, err)
+	}
+
+	// As in the deploy script, partition 0 disables injection.
+	if o.injectPart == 0 || !ownDisk {
+		return nil
+	}
+
+	if len(o.injects) > 0 {
+		cmd.Command = fmt.Sprintf("vm config firecracker-inject %d %s", o.injectPart, strings.Join(o.injects, " "))
+
+		if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
+			return fmt.Errorf("configuring injections for VM %s in namespace %s: %w", o.vm, o.ns, err)
+		}
+	}
+
+	if len(o.deletions) > 0 {
+		cmd.Command = fmt.Sprintf("vm config firecracker-inject delete %d", o.injectPart)
+		for _, path := range o.deletions {
+			cmd.Command += fmt.Sprintf(" %q", path)
+		}
+
+		if err := mmcli.ErrorResponse(mmcli.Run(cmd)); err != nil {
+			return fmt.Errorf("configuring deletions for VM %s in namespace %s: %w", o.vm, o.ns, err)
+		}
 	}
 
 	return nil

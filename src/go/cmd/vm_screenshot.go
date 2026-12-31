@@ -11,6 +11,7 @@ import (
 
 	"phenix/api/vm"
 	"phenix/util/file"
+	"phenix/util/firecracker"
 	webutil "phenix/web/util"
 )
 
@@ -85,8 +86,13 @@ func newVMScreenshotCmd() *cobra.Command {
 				return err
 			}
 
-			if _, err := vm.CheckTarget(expName, vmName, true); err != nil {
+			exp, err := vm.CheckTarget(expName, vmName, true)
+			if err != nil {
 				return fmt.Errorf("unable to take a screenshot of the %s VM: %w", vmName, err)
+			}
+
+			if vm.NodeVMType(exp.Spec.Topology().FindNodeByName(vmName)) == firecracker.VMType {
+				return fmt.Errorf("unable to take a screenshot of the %s VM: %w", vmName, vm.NotSupportedError("taking a screenshot"))
 			}
 
 			png, err := vm.Screenshot(expName, vmName, size)

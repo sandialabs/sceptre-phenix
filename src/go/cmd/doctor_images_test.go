@@ -46,8 +46,26 @@ func TestDoctorWritableImages(t *testing.T) {
 		"every VM on a snapshot": {
 			experiments: []doctorExperiment{{name: "e1", vms: []doctorVM{{name: "a", snapshot: true, images: []string{"base.qc2"}}}}},
 			want: func(string) doctorCheck {
-				return row("", doctorPass, "no VM of a stored experiment has snapshot: false")
+				return row("", doctorPass, "no VM of a stored experiment writes to its images (snapshot: false)")
 			},
+		},
+		"VMs that share a read-only image": {
+			experiments: []doctorExperiment{{name: "e1", vms: []doctorVM{
+				{name: "a", readOnly: []string{"solo.qc2"}}, {name: "b", readOnly: []string{"solo.qc2"}},
+			}}},
+			want: func(string) doctorCheck {
+				return row("", doctorPass, "no VM of a stored experiment writes to its images (snapshot: false)")
+			},
+		},
+		"an image that one VM writes to and another reads": {
+			experiments: []doctorExperiment{{name: "e1", vms: []doctorVM{
+				{name: "a", images: []string{"/data/own.qc2"}}, {name: "b", readOnly: []string{"/data/own.qc2"}},
+			}}},
+			want: func(string) doctorCheck {
+				return row("", doctorWarn,
+					"/data/own.qc2: e1/a writes to it (snapshot: false), and 2 VMs use it: e1/a, e1/b")
+			},
+			wantHint: "set snapshot: true for each VM, or give each VM its own copy of the image (cp or qemu-img convert)",
 		},
 		"one VM on its own image": {
 			experiments: []doctorExperiment{{name: "e1", vms: []doctorVM{{name: "a", images: []string{"/data/own.qc2"}}}}},

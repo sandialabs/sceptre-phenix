@@ -616,6 +616,7 @@ type vmInfoRow struct {
 	InjectPartition int               `json:"inject_partition" yaml:"inject_partition"`
 	Description     string            `json:"description"      yaml:"description"`
 	OSType          string            `json:"os_type"          yaml:"os_type"`
+	VMType          string            `json:"vm_type"          yaml:"vm_type"`
 }
 
 // vmInfoRows returns the rows of the VMs, with empty lists and maps in
@@ -629,7 +630,7 @@ func vmInfoRows(vms []mm.VM) []vmInfoRow {
 			Uptime: v.Uptime, Networks: nonNil(v.Networks), Taps: nonNil(v.Taps), Captures: nonNil(v.Captures),
 			DoNotBoot: v.DoNotBoot, Running: v.Running, Busy: v.Busy, Experiment: v.Experiment, State: v.State,
 			CdRom: v.CdRom, Tags: nonNilMap(v.Tags), CCActive: v.CCActive, Snapshot: v.Snapshot,
-			InjectPartition: v.InjectPartition, Description: v.Description, OSType: v.OSType,
+			InjectPartition: v.InjectPartition, Description: v.Description, OSType: v.OSType, VMType: v.VMType,
 		})
 	}
 
@@ -825,6 +826,10 @@ func newVMRedeployCmd() *cobra.Command {
 
 			if mem != 0 && (mem < 512 || mem > 131072 || mem%512 != 0) {
 				return errors.New(memRangeMsg)
+			}
+
+			if part < 0 {
+				return errors.New("partition cannot be negative")
 			}
 
 			opts := []vm.RedeployOption{

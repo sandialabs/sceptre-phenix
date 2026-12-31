@@ -290,6 +290,26 @@ func TestDoctorLeftoverMinirouterFiles(t *testing.T) {
 	}
 }
 
+// The files row also warns about a directory in the images directory that holds only the files staged to inject into
+// firecracker VMs.
+func TestDoctorLeftoverStagedInjections(t *testing.T) {
+	t.Parallel()
+
+	in, dir := leftoverInput(t, doctorGoodHost(), nil, doctorTestInventory(nil, nil, nil))
+	images := filepath.Join(dir, "files")
+
+	writeSized(t, filepath.Join(images, "gone", "inject", "web1", "0", "key"), 7)
+	writeSized(t, filepath.Join(images, "kept", "inject", "web1", "0", "key"), 5)
+
+	want := row("", doctorWarn, "1 directories belong to experiments that the store does not have, 7 B in all: "+
+		filepath.Join(images, "gone")+" (7 B)")
+
+	got := leftoverFilesCheck(t.Context(), in, []doctorExperiment{{name: "kept"}}, "", &doctorLeftovers{})
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("leftoverFilesCheck() mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // The mounts row warns about the VM file system mounts under mount-dir whose experiment the store does not have and
 // minimega does not run, or whose VM minimega does not run, and says when it cannot ask minimega.
 func TestDoctorLeftoverMounts(t *testing.T) {
@@ -703,7 +723,8 @@ func TestDoctorLeftoversHint(t *testing.T) {
 }
 
 // The stored experiments keep the VMs phenix launches, with their drive images, snapshot setting and why phenix needs
-// miniccc in them, and the partition that gets injects, deletions or startup scripts. They leave out external and
+// miniccc in them, and the partition that gets injects, deletions or startup scripts, which is none on a read-only
+// first drive. They leave out external and
 // do-not-boot nodes, and keep the VLAN range, the pinned VLANs, the VLAN count and the schedules. An experiment that
 // does not decode keeps its name.
 func TestDoctorDecodeExperiment(t *testing.T) {
@@ -746,6 +767,13 @@ func TestDoctorDecodeExperiment(t *testing.T) {
 			DeletionsF: []*v1.Deletion{{PathF: "/old.txt"}},
 		},
 		{GeneralF: &v1.General{HostnameF: "i", SnapshotF: &yes}, HardwareF: &v1.Hardware{DrivesF: []*v1.Drive{{ImageF: "i.qc2"}}}},
+		{
+			GeneralF: &v1.General{HostnameF: "j", VMTypeF: "firecracker", SnapshotF: &yes},
+			HardwareF: &v1.Hardware{
+				OSTypeF: "linux", DrivesF: []*v1.Drive{{ImageF: "root.squashfs", ReadOnlyF: true}, {ImageF: "data.raw"}},
+			},
+			InjectionsF: []*v1.Injection{{SrcF: "/injects/j.txt", DstF: "/j.txt"}},
+		},
 	}})
 	exp.Spec.SetScenario(&v2.ScenarioSpec{AppsF: []*v2.ScenarioApp{
 		{NameF: "soh", MetadataF: map[string]any{"skipHosts": []any{"a", "skip.qc2"}}},
@@ -790,10 +818,14 @@ func TestDoctorDecodeExperiment(t *testing.T) {
 				injectPartition: 1, injectImage: "h.qc2",
 			},
 			{name: "i", snapshot: true, images: []string{"i.qc2"}, cc: "the soh app checks it through miniccc"},
+			{
+				name: "j", snapshot: true, images: []string{"data.raw"}, readOnly: []string{"root.squashfs"},
+				cc: "the startup app sends its scripts through miniccc",
+			},
 		},
 		vlans:      doctorVLANs{min: 200, max: 300, pinned: map[string]int{"MGMT": 250}, count: 3},
 		schedules:  map[string]string{"a": "node1"},
-		nodes:      []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"},
+		nodes:      []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"},
 		apps:       []string{"soh", "ntp", "scorch"},
 		components: []string{"pause", "custom"},
 		appHosts:   [][2]string{{"ntp", "a"}, {"ntp", "gone"}},

@@ -218,6 +218,18 @@ describe('the state rules', () => {
     },
   );
 
+  it('need snapshots for a backing image, except of a Firecracker VM', () => {
+    const vm = { ...persistent, vm_type: 'firecracker' };
+    const disabled = (name) =>
+      vmActionState(name, vm, { can: allowAll }).disabled;
+    expect(disabled('commit')).toBe(false);
+    expect(disabled('snapshot')).toBe(true);
+    expect(disabled('resetDisk')).toBe(true);
+    expect(partitionVMsForAction('commit', [vm.name], [vm]).skipped).toEqual(
+      [],
+    );
+  });
+
   it('give every button a reason exactly when it is disabled', () => {
     fc.assert(
       fc.property(

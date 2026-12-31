@@ -2671,6 +2671,11 @@
             storageKey: 'showScreenshotsColumn',
           },
           {
+            key: 'vmType',
+            label: 'Type',
+            storageKey: 'showTypeColumn',
+          },
+          {
             key: 'host',
             label: 'Host',
             storageKey: 'showHostColumn',
@@ -2708,6 +2713,7 @@
         ],
         columnVisibility: {
           screenshot: true,
+          vmType: false,
           host: true,
           ipv4: true,
           network: true,

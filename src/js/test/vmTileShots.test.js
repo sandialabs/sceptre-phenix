@@ -165,6 +165,18 @@ describe('VM tile screenshots', () => {
     expect(pictures(page).b).not.toBe(shot('b'));
   });
 
+  it('are never fetched for a Firecracker VM, which has no screen', async () => {
+    const page = await mountComponent(VMtilesView, {
+      route: '/experiment/exp1',
+    });
+    loaderSpy.options.apply([vms[0], { ...vms[1], vm_type: 'firecracker' }]);
+    await flushPromises();
+
+    await show(page, ['a', 'b']);
+
+    expect(asked()).toEqual(['a']);
+  });
+
   // the API sends running VMs with an empty screenshot field
   it('show the loading picture until one arrives', async () => {
     axios.get.mockImplementation(never);

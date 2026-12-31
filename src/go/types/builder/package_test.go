@@ -649,6 +649,34 @@ func TestNewPackageNamesTheUsersOfAnImage(t *testing.T) {
 	}
 }
 
+// TestNewPackageListsBootFiles lists the kernel and initrd of a Firecracker device and of a node of a
+// carried topology, and no kernel of a device of another VM type, which phenix does not boot from it.
+func TestNewPackageListsBootFiles(t *testing.T) {
+	spec := func(vmType string, hardware map[string]any) map[string]any {
+		return map[string]any{"general": map[string]any{"vm_type": vmType}, "hardware": hardware}
+	}
+
+	topology := packageTopology("pkg-shared")
+	topology.Spec["nodes"] = []any{spec("firecracker", map[string]any{"kernel": "vmlinux-shared", "initrd": ""})}
+
+	document := builder.NewDocument("boot files")
+	document.Nodes = []builder.Node{
+		{Device: &builder.Device{
+			Hostname: "fc", Spec: spec("firecracker", map[string]any{"kernel": "vmlinux-6.1", "initrd": "initrd-6.1.img"}),
+		}},
+		{Device: &builder.Device{Hostname: "vm", Spec: spec("kvm", map[string]any{"kernel": "vmlinux-kvm"})}},
+	}
+
+	pkg := builder.NewPackage(document, builder.PackageContents{
+		Topologies: map[string]builder.PackageConfig{"pkg-shared": topology},
+	})
+
+	want := []string{"initrd-6.1.img", "vmlinux-6.1", "vmlinux-shared"}
+	if diff := cmp.Diff(want, pkg.Requirements.Files); diff != "" {
+		t.Errorf("NewPackage() requirements.files mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // TestNewPackageReadsScenarioApps checks the apps and asset directories read from each form of
 // the apps of a Scenario spec.
 func TestNewPackageReadsScenarioApps(t *testing.T) {

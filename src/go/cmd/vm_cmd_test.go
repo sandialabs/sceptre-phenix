@@ -575,6 +575,10 @@ func TestVMCmdRedeploy(t *testing.T) { //nolint:paralleltest // replaces the phe
 			name: "too much memory", args: []string{"exp", "web", "-m", "131584"},
 			wantErr: "memory must be a multiple of 512 from 512 to 131072",
 		},
+		{
+			name: "negative partition", args: []string{"exp", "web", "-d", "new.qc2", "-p", "-1"},
+			wantErr: "partition cannot be negative",
+		},
 		{name: "no VM name", args: []string{"exp"}, wantErr: "must provide an experiment and VM name (or use --label)"},
 		{name: "VM minimega lacks", args: []string{"exp", "gone"}, humanized: "Unable to redeploy the gone VM"},
 	}

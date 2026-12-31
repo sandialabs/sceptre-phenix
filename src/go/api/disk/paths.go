@@ -102,8 +102,8 @@ func minimegaSafe(p string) bool {
 }
 
 // skipped reports whether the listing leaves out rel (relative to the files directory, without "." or ".." segments) and
-// everything under it: hidden names and lost+found, an experiment's <top>/files, <top>/tmp and <top>/miniccc_responses,
-// and minimega's top-level saved and transfer_* folders.
+// everything under it: hidden names and lost+found, an experiment's <top>/files, <top>/tmp, <top>/inject and
+// <top>/miniccc_responses, and minimega's top-level saved and transfer_* folders.
 func skipped(rel string) bool {
 	for i, name := range strings.Split(filepath.ToSlash(rel), "/") {
 		switch {
@@ -111,7 +111,7 @@ func skipped(rel string) bool {
 			return true
 		case i == 0 && (name == "saved" || strings.HasPrefix(name, "transfer_")):
 			return true
-		case i == 1 && (name == "files" || name == "tmp" || name == "miniccc_responses"):
+		case i == 1 && (name == "files" || name == "tmp" || name == "inject" || name == "miniccc_responses"):
 			return true
 		}
 	}

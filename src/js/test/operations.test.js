@@ -490,6 +490,27 @@ describe('outcomes', () => {
     ]);
   });
 
+  it.each(['kernel', 'initrd'])(
+    'counts files when a missing %s is among them',
+    (drive) => {
+      const problem = `${drive} /images/boot is missing`;
+      const error = `broken VM disk images: VM web: ${drive} boot: ${problem}`;
+      const [item] = outcomeFromJob({
+        items: [{ name: 'web', status: 'failed', error }],
+      });
+      expect(item.error).toBe('minimega cannot open 1 file');
+
+      const disks = [{ vm: 'web', drive, image: 'boot', problem }];
+      const reason = httpError(400, { ...BROKEN, details: { disks } });
+      expect(
+        outcomeFromSettled(['foo'], [{ status: 'rejected', reason }])[0],
+      ).toMatchObject({
+        error: 'minimega cannot open 1 file on 1 VM',
+        details: [`VM web: ${drive} boot: ${problem}`],
+      });
+    },
+  );
+
   it("passes a job's items through", () => {
     expect(
       outcomeFromJob({

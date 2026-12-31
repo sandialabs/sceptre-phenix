@@ -22,6 +22,7 @@ import (
 	v2 "phenix/types/version/v2"
 	"phenix/util/common"
 	dct "phenix/util/diskchain/diskchaintest"
+	"phenix/util/firecracker"
 	"phenix/util/mm"
 	"phenix/util/notes"
 )
@@ -470,6 +471,159 @@ func TestCheckDisksProblemFields(t *testing.T) {
 	}
 }
 
+// firecrackerNode is a stored firecracker node with a snapshot setting and drives.
+func firecrackerNode(name, kernel, initrd string, snapshot bool, drives ...*v1.Drive) *v1.Node {
+	return &v1.Node{
+		GeneralF:  &v1.General{HostnameF: name, VMTypeF: firecracker.VMType, SnapshotF: &snapshot},
+		HardwareF: &v1.Hardware{OSTypeF: "linux", KernelF: kernel, InitrdF: initrd, DrivesF: drives},
+	}
+}
+
+// nodeSpec is an experiment spec of the nodes, with the defaults Init sets.
+func nodeSpec(t *testing.T, nodes ...*v1.Node) ifaces.ExperimentSpec {
+	t.Helper()
+
+	exp := types.NewExperiment(store.ConfigMetadata{Name: "exp"})
+	exp.Spec.SetTopology(&v1.TopologySpec{NodesF: nodes})
+
+	if err := exp.Spec.Init(); err != nil {
+		t.Fatalf("Init() of the experiment spec error = %v", err)
+	}
+
+	return exp.Spec
+}
+
+// The kernel and the initrd of a booting firecracker VM must exist, as its disk images must, and are not read as
+// disk images. The kernel of another VM type is not checked.
+func TestCheckDisksFirecrackerBootFiles(t *testing.T) {
+	t.Parallel()
+
+	images := t.TempDir()
+	outside := t.TempDir()
+
+	dct.WriteFile(t, images+"/root.ext4", []byte("raw"))
+	dct.WriteFile(t, images+"/vmlinux", []byte("kernel"))
+	// only opened: its header is that of a broken qcow2 image
+	dct.WriteQcow2(t, images+"/initrd.img", dct.Qcow2{Backing: "gone.qc2"})
+
+	root := func() *v1.Drive { return &v1.Drive{ImageF: "root.ext4"} }
+
+	off := firecrackerNode("off", "gone", "", true, root())
+	off.GeneralF.DoNotBootF = boolPtr(true)
+
+	// the startup app marks a VM so when its kernel is missing
+	marked := firecrackerNode("marked", "gone", "", true, root())
+	marked.GeneralF.DoNotBootF = boolPtr(true)
+
+	kvm := firecrackerNode("kvm", "gone", "gone", true, root())
+	kvm.GeneralF.VMTypeF = "kvm"
+
+	spec := nodeSpec(t,
+		firecrackerNode("ok", "vmlinux", images+"/initrd.img", true, root()),
+		firecrackerNode("bad", "vmlinux-6.1", "initrd-6.1.img", true, root()),
+		firecrackerNode("away", outside+"/vmlinux", "", true, root()),
+		off, marked, kvm,
+	)
+
+	warnings, problems := checkDisks(
+		t.Context(), spec, diskScope{booting: map[string]bool{"marked": true}}, diskEnv(images, []string{"head", "c1"}, nil),
+	)
+
+	want := []DiskProblem{
+		{
+			VM: "bad", Drive: "kernel", Image: "vmlinux-6.1", Path: images + "/vmlinux-6.1", Missing: images + "/vmlinux-6.1",
+			Problem: "kernel " + images + "/vmlinux-6.1 is missing",
+		},
+		{
+			VM: "bad", Drive: "initrd", Image: "initrd-6.1.img", Path: images + "/initrd-6.1.img",
+			Missing: images + "/initrd-6.1.img", Problem: "initrd " + images + "/initrd-6.1.img is missing",
+		},
+		{
+			VM: "marked", Drive: "kernel", Image: "gone", Path: images + "/gone", Missing: images + "/gone",
+			Problem: "kernel " + images + "/gone is missing",
+		},
+	}
+	if diff := cmp.Diff(want, problems, cmpopts.IgnoreUnexported(DiskProblem{})); diff != "" {
+		t.Errorf("checkDisks problems mismatch (-want +got):\n%s", diff)
+	}
+
+	gotWarnings, _ := diskTexts(warnings, nil)
+	wantWarnings := []string{
+		"VM away: kernel " + outside + "/vmlinux: kernel " + outside + "/vmlinux is missing. " +
+			"phenix checks only the head node, and the VM may run on another node",
+	}
+
+	if diff := cmp.Diff(wantWarnings, gotWarnings); diff != "" {
+		t.Errorf("checkDisks warnings mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A corrupt image refuses the start only when a VM writes to it: a read-only drive does not, also without a snapshot.
+func TestCheckDisksReadOnlyDrive(t *testing.T) {
+	t.Parallel()
+
+	images := t.TempDir()
+
+	dct.WriteFile(t, images+"/vmlinux", []byte("kernel"))
+	dct.WriteFile(t, images+"/root.raw", []byte("raw"))
+	dct.WriteQcow2(t, images+"/data.qc2", dct.Qcow2{Features: 2})
+
+	spec := nodeSpec(t, firecrackerNode("a", "vmlinux", "", false,
+		&v1.Drive{ImageF: "root.raw"}, &v1.Drive{ImageF: "data.qc2", ReadOnlyF: true}))
+
+	warnings, problems := diskTexts(checkDisks(t.Context(), spec, diskScope{}, diskEnv(images, nil, nil)))
+
+	if len(problems) != 0 {
+		t.Errorf("checkDisks problems = %q, want none", problems)
+	}
+
+	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], "disk data.qc2 of VM a: ") {
+		t.Errorf("checkDisks warnings = %q, want one for disk data.qc2", warnings)
+	}
+}
+
+// A missing drive outside the files directory only warns for a firecracker VM that runs on another host, also with a
+// snapshot, because minimega copies the disk there. The result is that of a kvm VM with no snapshot.
+func TestCheckDisksFirecrackerDriveOnItsHost(t *testing.T) {
+	t.Parallel()
+
+	images := t.TempDir()
+	tools := t.TempDir() + "/tools.raw"
+
+	dct.WriteFile(t, images+"/vmlinux", []byte("kernel"))
+	dct.WriteFile(t, images+"/root.raw", []byte("raw"))
+
+	check := func(host string, node *v1.Node) ([]string, []string) {
+		node.HardwareF.DrivesF = []*v1.Drive{{ImageF: "root.raw"}, {ImageF: tools}}
+
+		spec := nodeSpec(t, node)
+		spec.SetSchedule(map[string]string{"vm": host})
+
+		return diskTexts(checkDisks(t.Context(), spec, diskScope{}, diskEnv(images, []string{"head", "c1"}, nil)))
+	}
+
+	for host, refused := range map[string]bool{"c1": false, "head": true} {
+		kvm := firecrackerNode("vm", "", "", false)
+		kvm.GeneralF.VMTypeF = "kvm"
+
+		wantWarnings, wantProblems := check(host, kvm)
+		if (len(wantProblems) == 1) != refused || (len(wantWarnings) == 1) == refused {
+			t.Fatalf("checkDisks of a kvm VM on %s = warnings %q, problems %q; want a problem: %t",
+				host, wantWarnings, wantProblems, refused)
+		}
+
+		warnings, problems := check(host, firecrackerNode("vm", "vmlinux", "", true))
+
+		if diff := cmp.Diff(wantWarnings, warnings); diff != "" {
+			t.Errorf("checkDisks warnings on %s mismatch (-kvm +firecracker):\n%s", host, diff)
+		}
+
+		if diff := cmp.Diff(wantProblems, problems); diff != "" {
+			t.Errorf("checkDisks problems on %s mismatch (-kvm +firecracker):\n%s", host, diff)
+		}
+	}
+}
+
 // Only the VMs a bulk action names are checked.
 func TestCheckDisksOnlyNamedVMs(t *testing.T) {
 	t.Parallel()
@@ -576,6 +730,15 @@ func TestBrokenDisksError(t *testing.T) {
 			problems: []DiskProblem{{VM: "a", Drive: "cdrom", Image: "a.iso", Problem: "CD-ROM image /i/a.iso is missing"}},
 			want: "qemu cannot open 1 disk on 1 VM: 1 error occurred:" +
 				"\n\t* VM a: CD-ROM a.iso: CD-ROM image /i/a.iso is missing",
+		},
+		{
+			name: "a kernel and a disk",
+			problems: []DiskProblem{
+				problem("a", "a.raw"), {VM: "a", Drive: "kernel", Image: "vmlinux", Problem: "kernel /i/vmlinux is missing"},
+			},
+			want: "minimega cannot open 2 files on 1 VM: 2 errors occurred:" +
+				"\n\t* VM a: disk a.raw: disk image /i/a.raw is missing" +
+				"\n\t* VM a: kernel vmlinux: kernel /i/vmlinux is missing",
 		},
 		{
 			name:     "exactly 20",
@@ -1039,7 +1202,9 @@ func TestDiskcheckWords(t *testing.T) {
 	t.Run("driveLabel", func(t *testing.T) {
 		t.Parallel()
 
-		for drive, want := range map[string]string{driveDisk: "disk", driveCDROM: "CD-ROM", "": "disk", "floppy": "disk"} {
+		for drive, want := range map[string]string{
+			driveDisk: "disk", driveCDROM: "CD-ROM", "kernel": "kernel", "initrd": "initrd", "": "disk", "floppy": "disk",
+		} {
 			if got := driveLabel(drive); got != want {
 				t.Errorf("driveLabel(%q) = %q, want %q", drive, got, want)
 			}

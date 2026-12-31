@@ -39,7 +39,7 @@ func (e *InUseError) Unwrap() error {
 
 // Users returns the images whose backing chain holds the image at path, a cleaned absolute path, and the experiments
 // whose VMs use it directly or through a backing chain. It reads them from the disk list (see GetImages), so it reuses
-// the chains the list has in its cache.
+// the chains the list has in its cache, and from the topologies for a file that the list leaves out.
 func Users(path string) ([]Details, []ExperimentUse, error) {
 	images, err := GetImages("")
 	if err != nil {
@@ -49,14 +49,28 @@ func Users(path string) ([]Details, []ExperimentUse, error) {
 	var (
 		backed []Details
 		uses   []ExperimentUse
+		listed bool
 	)
 
 	for _, image := range images {
 		switch {
 		case image.FullPath == path:
+			listed = true
 			uses = append(uses, image.Experiments...)
 		case slices.Contains(image.BackingImages, path):
 			backed = append(backed, image)
+		}
+	}
+
+	// the list leaves out a kernel or initrd whose name has no image extension
+	if !listed {
+		vms, err := VMUses(path)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		for _, use := range vms {
+			uses = append(uses, ExperimentUse{Name: use.Experiment, Running: use.Running})
 		}
 	}
 

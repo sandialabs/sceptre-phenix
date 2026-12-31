@@ -227,6 +227,85 @@ func TestRedeployVM(t *testing.T) { //nolint:paralleltest // shares the fake min
 	}
 }
 
+// minimega injects files into a firecracker VM's own disk copy at launch.
+func TestRedeployVMFirecracker(t *testing.T) { //nolint:paralleltest // shares the fake minimega
+	const disk = "/phenix/images/new.img"
+
+	for name, tc := range map[string]struct {
+		snapshot string // the VM's snapshot column, if not true
+		opts     []Option
+		want     []string
+	}{
+		"injects and deletes files": {
+			opts: []Option{Disk(disk), Injects(`"/x":"/y"`), Deletions("/etc/motd", "/a b"), InjectPartition(2)},
+			want: []string{
+				"vm config disk " + disk,
+				"clear vm config firecracker-inject",
+				`vm config firecracker-inject 2 "/x":"/y"`,
+				`vm config firecracker-inject delete 2 "/etc/motd" "/a b"`,
+			},
+		},
+		"injects nothing into partition 0": {
+			opts: []Option{Disk(disk), Injects(`"/x":"/y"`), Deletions("/etc/motd"), InjectPartition(0)},
+			want: []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
+		},
+		"injects nothing into a read-only disk": {
+			opts: []Option{Disk(disk + ",ro"), Injects(`"/x":"/y"`), Deletions("/etc/motd")},
+			want: []string{"vm config disk " + disk + ",ro", "clear vm config firecracker-inject"},
+		},
+		"injects nothing without a snapshot": {
+			snapshot: "false",
+			opts:     []Option{Disk(disk), Injects(`"/x":"/y"`), Deletions("/etc/motd")},
+			want:     []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
+		},
+		"drops the injects of the old disk": {
+			opts: []Option{Disk(disk)},
+			want: []string{"vm config disk " + disk, "clear vm config firecracker-inject"},
+		},
+		"keeps the disk and its injects": {},
+		"takes a qcow2 disk with a snapshot": {
+			opts: []Option{Disk("new.qc2")},
+			want: []string{"vm config disk new.qc2", "clear vm config firecracker-inject"},
+		},
+		"takes a read-only qcow2 disk without a snapshot": {
+			snapshot: "false",
+			opts:     []Option{Disk("new.qc2,ro")},
+			want:     []string{"vm config disk new.qc2,ro", "clear vm config firecracker-inject"},
+		},
+		"takes 32 vCPUs": {opts: []Option{CPU(32)}, want: []string{"vm config vcpus 32"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			snapshot := tc.snapshot
+			if snapshot == "" {
+				snapshot = "true"
+			}
+
+			received := useFakeMinimega(t, func(cmd mmtest.Command) []*minicli.Response {
+				if cmd.Base == vmInfoCmd {
+					return []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks", "snapshot"},
+						[]string{"a", "firecracker", "/phenix/images/old.img", snapshot})}
+				}
+
+				return nil
+			})
+
+			if err := (Minimega{}).RedeployVM(append([]Option{NS("exp"), VMName("a")}, tc.opts...)...); err != nil {
+				t.Fatalf("RedeployVM(a) error = %v", err)
+			}
+
+			want := []string{
+				vmInfoCmd, "vm config clone a", "clear vm config firecracker-restore", "vm kill a", "vm flush a",
+			}
+			want = append(want, tc.want...)
+			want = append(want, "vm launch firecracker a", vmLaunchCmd, "vm start a")
+
+			if diff := cmp.Diff(want, mmtest.Bases(received())); diff != "" {
+				t.Errorf("RedeployVM(a) sent commands mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 // A redeploy stops at the first command minimega reports an error for, and
 // reports that error.
 func TestRedeployVMStopsAtTheFirstError(t *testing.T) { //nolint:paralleltest // shares the fake minimega
@@ -255,11 +334,14 @@ func TestRedeployVMStopsAtTheFirstError(t *testing.T) { //nolint:paralleltest //
 }
 
 // A redeploy changes nothing for a VM minimega does not know, whose type
-// minimega would not read back as one argument, or with a malformed disk.
+// minimega would not read back as one argument, with a disk that is malformed
+// or that minimega would refuse for the VM's type, or with too many vCPUs for a
+// firecracker VM.
 func TestRedeployVMChangesNothing(t *testing.T) { //nolint:paralleltest // shares the fake minimega
 	for name, tc := range map[string]struct {
 		answer []*minicli.Response
 		disk   string
+		cpu    int
 		wantIs error
 	}{
 		"a missing VM": {answer: nil},
@@ -272,10 +354,31 @@ func TestRedeployVMChangesNothing(t *testing.T) { //nolint:paralleltest // share
 			disk:   "new.qcow2,bogus",
 			wantIs: ErrMalformedDiskSpec,
 		},
+		"a read-only new disk of a kvm VM": {
+			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks"}, []string{"a", "kvm", "a.qcow2"})},
+			disk:   "new.qcow2,ro",
+			wantIs: ErrReadOnlyDiskSpec,
+		},
+		"a read-only new disk of a VM of no known type": {
+			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks"}, []string{"a", "", "a.qcow2"})},
+			disk:   "new.qcow2,virtio,none,ro",
+			wantIs: ErrMalformedDiskSpec,
+		},
 		"a malformed current disk": {
 			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks"}, []string{"a", "kvm", "a.qcow2,,"})},
 			disk:   "new.qcow2",
 			wantIs: ErrMalformedDiskSpec,
+		},
+		"a writable qcow2 disk of a firecracker VM without a snapshot": {
+			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type", "disks", "snapshot"},
+				[]string{"a", "firecracker", "a.raw", "false"})},
+			disk:   "new.qc2,writeback",
+			wantIs: ErrFirecrackerLimit,
+		},
+		"33 vCPUs of a firecracker VM": {
+			answer: []*minicli.Response{mmtest.Tabular("head", []string{"name", "type"}, []string{"a", "firecracker"})},
+			cpu:    33,
+			wantIs: ErrFirecrackerLimit,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -287,7 +390,7 @@ func TestRedeployVMChangesNothing(t *testing.T) { //nolint:paralleltest // share
 				return nil
 			})
 
-			err := RedeployVM(NS("exp"), VMName("a"), Disk(tc.disk))
+			err := RedeployVM(NS("exp"), VMName("a"), Disk(tc.disk), CPU(tc.cpu))
 
 			switch {
 			case err == nil:

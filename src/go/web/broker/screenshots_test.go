@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"phenix/api/vm"
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
 	v1 "phenix/types/version/v1"
@@ -378,6 +379,10 @@ func TestPushFramesSkips(t *testing.T) {
 		},
 		"a VM without a screenshot": {
 			vm1Err: fmt.Errorf("wrapped: %w", mm.ErrScreenshotNotFound), wantAsked: []string{"vm1", "vm2"},
+			wantSent: map[string]string{"exp/vm2": "data:image/png;base64,dHdv"},
+		},
+		"a VM without a screen": {
+			vm1Err: fmt.Errorf("wrapped: %w", vm.ErrNotSupported), wantAsked: []string{"vm1", "vm2"},
 			wantSent: map[string]string{"exp/vm2": "data:image/png;base64,dHdv"},
 		},
 		"another error": {

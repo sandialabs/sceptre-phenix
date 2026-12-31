@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"phenix/util"
+	"phenix/util/firecracker"
 )
 
 // PackageSchemaURI identifies the format of a Builder package: one file that
@@ -140,7 +141,8 @@ type PackageRequirements struct {
 	// could be read.
 	Apps []string `json:"apps"`
 	// Files are the paths on the server the packaged configs and the
-	// document's devices name: injection sources and app asset directories.
+	// document's devices name: injection sources, the kernels and initrds of
+	// firecracker devices, and app asset directories.
 	Files []string `json:"files"`
 }
 
@@ -701,7 +703,8 @@ func packageImages(document *Document, topologies map[string]PackageConfig) []Pa
 
 // packageFiles returns the paths the document's devices, the carried
 // topologies' nodes and the carried scenarios' apps name, sorted, each once:
-// the sources of injections and the asset directories of apps.
+// the sources of injections, the boot files of firecracker devices and the
+// asset directories of apps.
 func packageFiles(document *Document, scenarios, topologies map[string]PackageConfig) []string {
 	paths := map[string]bool{}
 
@@ -714,12 +717,14 @@ func packageFiles(document *Document, scenarios, topologies map[string]PackageCo
 	for i := range document.Nodes {
 		if device := document.Nodes[i].Device; device != nil {
 			add(specInjections(device.Spec))
+			add(specBootFiles(device.Spec))
 		}
 	}
 
 	for _, config := range topologies {
 		for _, node := range topologyNodes(config.Spec) {
 			add(specInjections(node))
+			add(specBootFiles(node))
 		}
 	}
 
@@ -797,6 +802,18 @@ func specInjections(spec map[string]any) []string {
 	}
 
 	return sources
+}
+
+// specBootFiles returns the kernel and the initrd that a node spec of a
+// firecracker device names. phenix boots no other device from them.
+func specBootFiles(spec map[string]any) []string {
+	if foldKey(specString(spec, specGeneral, "vm_type")) != firecracker.VMType {
+		return nil
+	}
+
+	hardware, _ := spec[specKeyHardware].(map[string]any)
+
+	return append(textValues(hardware["kernel"]), textValues(hardware["initrd"])...)
 }
 
 // objectsOf returns the objects of a list, leaving out what is not one.

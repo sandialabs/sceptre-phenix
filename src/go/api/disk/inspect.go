@@ -61,7 +61,7 @@ type Inspection struct {
 	PartitionsUnavailable string   `json:"partitionsUnavailable"`
 	// Overlays are the listed images whose backing chain holds this image.
 	Overlays []Overlay `json:"overlays"`
-	// VMs are the VMs whose drives name this image (see VMUses).
+	// VMs are the VMs that name this image (see VMUses).
 	VMs []VMUse `json:"vms"`
 }
 
@@ -113,13 +113,15 @@ type Overlay struct {
 	Direct bool `json:"direct"`
 }
 
-// VMUse is a VM of an experiment whose drive names a disk image.
+// VMUse is a VM of an experiment whose drive names a disk image, or a firecracker VM that boots it.
 type VMUse struct {
 	Experiment string `json:"experiment"`
 	Running    bool   `json:"running"`
 	VM         string `json:"vm"`
-	// Drive is the index of the drive in the VM's drives.
+	// Drive is the index of the drive in the VM's drives, or -1 when the VM boots the image (see Boot).
 	Drive int `json:"drive"`
+	// Boot is "kernel" or "initrd" when a firecracker VM boots the image as that, or "" for a drive.
+	Boot string `json:"boot,omitempty"`
 	// InjectPartition is the partition phenix injects files into: that of the first drive, or 0 for none.
 	InjectPartition int `json:"injectPartition"`
 }
@@ -424,7 +426,8 @@ func overlays(path string, images []Details) []Overlay {
 	return found
 }
 
-// VMUses returns the VMs of every experiment whose drives name the image at path, by its full path.
+// VMUses returns the VMs of every experiment that name the image at path, by its full path: in a drive, or as the
+// kernel or initrd of a firecracker VM.
 func VMUses(path string) ([]VMUse, error) {
 	experiments, err := experiment.List()
 	if err != nil {
@@ -449,13 +452,27 @@ func VMUses(path string) ([]VMUse, error) {
 					Running:         exp.Running(),
 					VM:              node.General().Hostname(),
 					Drive:           i,
+					Boot:            "",
 					InjectPartition: 0,
 				}
-				if i == 0 && drive.InjectPartition() != nil {
+				if i == 0 && drive.InjectPartition() != nil && !drive.ReadOnly() {
 					use.InjectPartition = *drive.InjectPartition()
 				}
 
 				uses = append(uses, use)
+			}
+
+			for _, boot := range bootFiles(node) {
+				if mm.GetMMFullPath(boot.path) == path {
+					uses = append(uses, VMUse{
+						Experiment:      exp.Metadata.Name,
+						Running:         exp.Running(),
+						VM:              node.General().Hostname(),
+						Drive:           -1,
+						Boot:            boot.kind,
+						InjectPartition: 0,
+					})
+				}
 			}
 		}
 	}

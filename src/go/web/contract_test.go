@@ -1213,6 +1213,26 @@ func fileAndVMErrorCases() map[string]contractErrorCase {
 		"change disc to no path": {
 			method: "POST", path: exp + "/vms/" + contractVM + "/cdrom", want: http.StatusBadRequest,
 		},
+		"change disc of a Firecracker VM": {
+			method: "POST", prepare: firecrackerCdrom("?isoPath=a.iso"), want: http.StatusBadRequest,
+		},
+		"eject disc of a Firecracker VM": {
+			method: "DELETE", prepare: firecrackerCdrom(""), want: http.StatusBadRequest,
+		},
+	}
+}
+
+// firecrackerCdrom stores a running experiment with one Firecracker VM and returns the path of its CD-ROM, with query.
+func firecrackerCdrom(query string) func(*testing.T, contractFixture) string {
+	return func(t *testing.T, _ contractFixture) string {
+		t.Helper()
+
+		node := diskVM("fc", "root.raw")
+		node["general"] = map[string]any{"hostname": "fc", "vm_type": "firecracker"}
+
+		useTestStore(t, namedExperiment(t, "fc-exp", "2024-01-01T00:00:00Z", node))
+
+		return "/api/v1/experiments/fc-exp/vms/fc/cdrom" + query
 	}
 }
 

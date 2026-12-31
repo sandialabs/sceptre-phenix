@@ -160,6 +160,7 @@
   import { BSlider, BSliderTick } from 'buefy';
   import { loadingText } from '@/utils/pageLoader.js';
   import { roleAllowed } from '@/utils/rbac.js';
+  import { isFirecracker } from '@/utils/vmType.js';
   import { onWsReconnect, sendWsMsg } from '@/utils/websocket';
   import { MAX_PANES, consoleHref } from '@/vnc/consoleUrl.js';
   import { sharedLiveTilePool } from '@/vnc/liveTilePool.js';
@@ -216,10 +217,12 @@
     },
 
     computed: {
-      // External/HIL nodes and DNB (do not boot) nodes have no VNC console
-      // to display.
+      // External/HIL nodes, DNB (do not boot) nodes and Firecracker VMs have
+      // no VNC console to display.
       consoleVms() {
-        return this.vms.filter((vm) => !vm.external && !vm.dnb);
+        return this.vms.filter(
+          (vm) => !vm.external && !vm.dnb && !isFirecracker(vm),
+        );
       },
 
       // the console page of the selected VMs that have a console, in tile

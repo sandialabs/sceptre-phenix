@@ -125,11 +125,18 @@ phenix vm info my-exp my-vm -o json
 
 Click on the name of a running VM in a started experiment to open its details
 card, then click `Backing image` in `More actions`. The same action is in the
-VM table's [Actions column](#vm-actions-column). The VM must be running and
-have snapshots enabled.
+VM table's [Actions column](#vm-actions-column). The VM must be running and,
+unless it is a Firecracker VM, have snapshots enabled.
 
 phēnix shuts down the VM while it makes the image, and then starts the VM
-again. It also starts the VM again if the operation fails.
+again. It also starts the VM again if the operation fails. A Firecracker VM
+keeps running.
+
+To make an image of a Firecracker VM that has a read-only first drive, a qcow2
+image with a backing file, or `general.snapshot: false`, minimega's
+`-firecracker-dir` must be on a file system with reflink support, such as XFS or
+btrfs. With `general.snapshot: false`, the disk image must be on that file system
+too.
 
 ![Create a Disk Image dialog for site-1-hmi with a suggested file name, and Cancel and Create buttons.](images/vm_backing_image.png){: width=500 .center}
 
@@ -143,7 +150,7 @@ phenix vm commit <experiment-name> <vm-name> [image name]
 ```
 
 The image name must be a bare file name, with no folder and must not start
-with a scheme that minimega fetches, such as `file:` or `http:`. By default, the image is the base image name plus the current time. The image is written to `<base-dir.phenix>/images`. The VM must have its `snapshot` flag set.
+with a scheme that minimega fetches, such as `file:` or `http:`. By default, the image is the base image name plus the current time. The image is written to `<base-dir.phenix>/images`. The VM must have its `snapshot` flag set, unless it is a Firecracker VM.
 
 !!! warning
     For a VM with more than one disk, the backing image is created only for the first disk. This is a known issue that will be addressed someday. If this affects you, please [open an issue on GitHub](https://github.com/sandialabs/sceptre-phenix/issues).
@@ -489,9 +496,9 @@ phēnix adds these settings to the minimega script of an experiment:
   that look like photos. A topology override that matches `-vnc unix:` no
   longer matches, because this override changes that text first.
 * For each VM whose `hardware.vga` the topology sets, `vm config vga` with
-  that value, for any OS type. phēnix does not add it when the `advanced`
-  settings of the VM set `vga`. minimega then shows the video card in the
-  `vga` column of `vm info`.
+  that value, for any OS type. phēnix does not add it for a Firecracker VM, or
+  when the `advanced` settings of the VM set `vga`. minimega then shows the
+  video card in the `vga` column of `vm info`.
 
 !!! note
 

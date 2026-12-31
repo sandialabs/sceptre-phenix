@@ -1,6 +1,7 @@
 package experiment
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"phenix/util/common"
 	"phenix/util/diskchain"
 	"phenix/util/file"
+	"phenix/util/firecracker"
 	"phenix/util/mm"
 	"phenix/util/notes"
 	"phenix/util/plog"
@@ -31,22 +33,27 @@ const (
 	// maxListedVMs is how many VMs a warning about a shared image names before it counts the rest.
 	maxListedVMs = 5
 
-	driveDisk  = "disk"
-	driveCDROM = "cdrom"
+	driveDisk   = "disk"
+	driveCDROM  = "cdrom"
+	driveKernel = "kernel"
+	driveInitrd = "initrd"
 
 	// cdromSetting is the advanced (vm config) setting naming a VM's CD-ROM image.
 	cdromSetting = "cdrom"
 )
 
-// ErrBrokenDisks is matched by the error CheckDisks and Start return when a VM's disk image or CD-ROM image is
-// missing, its backing chain is broken, or qemu cannot open an image of the chain (see BrokenDisksError).
+// ErrBrokenDisks is matched by the error CheckDisks and Start return when a VM's disk image or CD-ROM image, or the
+// kernel or initrd of a firecracker VM, is missing, a backing chain is broken, or qemu cannot open an image of the chain
+// (see BrokenDisksError).
 var ErrBrokenDisks = errors.New("broken VM disk images")
 
-// DiskProblem is a disk image or CD-ROM image of a VM that qemu cannot open.
+// DiskProblem is a disk image or CD-ROM image of a VM that qemu cannot open, or a missing kernel or initrd of a
+// firecracker VM.
 type DiskProblem struct {
 	// VM is the VM's hostname.
 	VM string `json:"vm"`
-	// Drive is "disk" for a hardware.drives entry and "cdrom" for the VM's CD-ROM.
+	// Drive is "disk" for a hardware.drives entry, "cdrom" for the VM's CD-ROM, and "kernel" or "initrd" for the file
+	// that a firecracker VM boots.
 	Drive string `json:"drive"`
 	// Image is the image as the topology names it.
 	Image string `json:"image"`
@@ -58,7 +65,7 @@ type DiskProblem struct {
 	// Problem is what is wrong, in one sentence.
 	Problem string `json:"problem"`
 
-	index int // the drive's position in hardware.drives; the CD-ROM comes after the drives
+	index int // the drive's position in hardware.drives; the CD-ROM, kernel and initrd come after the drives
 }
 
 // String is the problem as one item of a BrokenDisksError.
@@ -66,8 +73,8 @@ func (p DiskProblem) String() string {
 	return fmt.Sprintf("VM %s: %s %s: %s", p.VM, driveLabel(p.Drive), p.Image, p.Problem)
 }
 
-// BrokenDisksError lists the VM disk images and CD-ROM images that qemu cannot open, sorted by VM and drive. It
-// matches ErrBrokenDisks.
+// BrokenDisksError lists the VM disk images and CD-ROM images that qemu cannot open, and the missing kernels and
+// initrds of firecracker VMs, sorted by VM and drive. It matches ErrBrokenDisks.
 type BrokenDisksError struct {
 	Problems []DiskProblem
 }
@@ -77,14 +84,19 @@ type BrokenDisksError struct {
 func (e *BrokenDisksError) Error() string {
 	vms := make(map[string]struct{})
 	items := make([]string, 0, len(e.Problems))
+	opener, noun := "qemu", "disk"
 
 	for _, p := range e.Problems {
 		vms[p.VM] = struct{}{}
 		items = append(items, p.String())
+
+		if p.Drive == driveKernel || p.Drive == driveInitrd {
+			opener, noun = "minimega", "file"
+		}
 	}
 
 	return fmt.Sprintf(
-		"qemu cannot open %s on %s: %s", countOf(len(e.Problems), "disk"), countOf(len(vms), "VM"), errorList(items),
+		"%s cannot open %s on %s: %s", opener, countOf(len(e.Problems), noun), countOf(len(vms), "VM"), errorList(items),
 	)
 }
 
@@ -157,11 +169,11 @@ func bootingVMs(spec ifaces.ExperimentSpec) map[string]bool {
 }
 
 // CheckDisks checks that each disk and CD-ROM image of a booting VM in spec exists, that each disk image's backing
-// chain reaches its base, and that qemu can open each image of the chain. It reads the files on the head node for at
-// most 20 seconds. It returns a *BrokenDisksError for images qemu cannot open, unless the mode is warn or
-// CheckAsWarnings is set. Other problems, such as images it cannot read or did not check in time, a qcow version 1
-// image or an image qemu did not close cleanly, are warnings. With the mode off it checks nothing. When ctx is done
-// before the check ends, it returns ctx's error.
+// chain reaches its base, and that qemu can open each image of the chain. The kernel and initrd of a firecracker VM must
+// also exist. It reads the files on the head node for at most 20 seconds. It returns a *BrokenDisksError for images qemu
+// cannot open and for a missing kernel or initrd, unless the mode is warn or CheckAsWarnings is set. Other problems,
+// such as images it cannot read or did not check in time, a qcow version 1 image or an image qemu did not close cleanly,
+// are warnings. With the mode off it checks nothing. When ctx is done before the check ends, it returns ctx's error.
 func CheckDisks(ctx context.Context, spec ifaces.ExperimentSpec, opts ...CheckOption) ([]error, error) {
 	o := checkOptions{mode: common.CurrentDiskCheck(), asWarnings: false, vms: nil, booting: nil}
 	for _, opt := range opts {
@@ -287,12 +299,12 @@ func mmCheckEnv() checkEnv {
 	}
 }
 
-// diskUse is one VM drive or CD-ROM using an image.
+// diskUse is one VM drive or CD-ROM using an image, or a firecracker VM booting a kernel or initrd.
 type diskUse struct {
 	vm, drive, image string
 	index            int
-	snapshot         bool // a drive of a VM with snapshot set, which minimega snapshots on the head node
-	readOnly         bool // qemu opens the image read-only: a CD-ROM, or a drive of a VM with snapshot set
+	snapshot         bool // a drive that minimega snapshots on the head node: a VM with snapshot set, but not firecracker
+	readOnly         bool // the VM does not write to the image: a CD-ROM, a read_only drive, or a VM with snapshot set
 }
 
 // label names the use as an item of an error or warning.
@@ -300,9 +312,24 @@ func (u diskUse) label() string {
 	return fmt.Sprintf("VM %s: %s %s", u.vm, driveLabel(u.drive), u.image)
 }
 
+// missing says that the file at path, which the use opens, is missing, or returns "" for a disk image.
+func (u diskUse) missing(path string) string {
+	switch u.drive {
+	case driveCDROM:
+		return "CD-ROM image " + path + " is missing"
+	case driveKernel, driveInitrd:
+		return u.drive + " " + path + " is missing"
+	}
+
+	return ""
+}
+
 func driveLabel(drive string) string {
-	if drive == driveCDROM {
+	switch drive {
+	case driveCDROM:
 		return "CD-ROM"
+	case driveKernel, driveInitrd:
+		return drive
 	}
 
 	return driveDisk
@@ -395,8 +422,8 @@ func checkResult(
 		}
 
 		for _, use := range uses {
-			if use.drive == driveCDROM && res.Problem == diskchain.Missing {
-				add(use, "CD-ROM image "+res.At+" is missing", missing)
+			if res.Problem == diskchain.Missing {
+				add(use, cmp.Or(use.missing(res.At), sentence), missing)
 			} else {
 				add(use, sentence, missing)
 			}
@@ -432,19 +459,19 @@ func checkResult(
 
 // collectDisks maps the full path of each image the VMs in scope boot from to its uses, in VM order, with dir as the
 // minimega files directory, and sets for each path whether it is only opened: a CD-ROM or ISO image, which qemu reads
-// as raw.
+// as raw, or a kernel or initrd.
 func collectDisks(spec ifaces.ExperimentSpec, scope diskScope, dir string) (map[string][]diskUse, map[string]bool) {
 	uses := make(map[string][]diskUse)
 	openOnly := make(map[string]bool)
 
-	add := func(use diskUse, cdrom bool) {
+	add := func(use diskUse, open bool) {
 		path := fullPath(dir, use.image)
 
 		if _, ok := openOnly[path]; !ok {
 			openOnly[path] = true
 		}
 
-		openOnly[path] = openOnly[path] && cdrom
+		openOnly[path] = openOnly[path] && open
 		uses[path] = append(uses[path], use)
 	}
 
@@ -463,6 +490,8 @@ func collectDisks(spec ifaces.ExperimentSpec, scope diskScope, dir string) (map[
 		}
 
 		snapshot := derefBool(node.General().Snapshot(), true)
+		// minimega copies the disk of a firecracker VM on the VM's own host
+		onHead := snapshot && node.General().VMType() != firecracker.VMType
 
 		var drives []ifaces.NodeDrive
 		if node.Hardware() != nil {
@@ -477,7 +506,8 @@ func collectDisks(spec ifaces.ExperimentSpec, scope diskScope, dir string) (map[
 			iso := strings.EqualFold(filepath.Ext(d.Image()), ".iso")
 
 			add(diskUse{
-				vm: hostname, drive: driveDisk, image: d.Image(), index: i, snapshot: snapshot, readOnly: snapshot,
+				vm: hostname, drive: driveDisk, image: d.Image(), index: i,
+				snapshot: onHead, readOnly: snapshot || d.ReadOnly(),
 			}, iso)
 		}
 
@@ -486,9 +516,35 @@ func collectDisks(spec ifaces.ExperimentSpec, scope diskScope, dir string) (map[
 				vm: hostname, drive: driveCDROM, image: image, index: len(drives), snapshot: false, readOnly: true,
 			}, true)
 		}
+
+		for _, use := range bootFiles(node, len(drives)+1) {
+			add(use, true)
+		}
 	}
 
 	return uses, openOnly
+}
+
+// bootFiles returns the uses of the kernel and the initrd that node boots, the first with the given index, or none when
+// node is not a firecracker node.
+func bootFiles(node ifaces.NodeSpec, index int) []diskUse {
+	if node.General().VMType() != firecracker.VMType || node.Hardware() == nil {
+		return nil
+	}
+
+	var uses []diskUse
+
+	for i, boot := range []struct{ drive, path string }{
+		{driveKernel, node.Hardware().Kernel()}, {driveInitrd, node.Hardware().Initrd()},
+	} {
+		if boot.path != "" {
+			uses = append(uses, diskUse{
+				vm: node.General().Hostname(), drive: boot.drive, image: boot.path, index: index + i, snapshot: false, readOnly: true,
+			})
+		}
+	}
+
+	return uses
 }
 
 // fullPath is image as minimega reads it: cleaned when absolute, else joined onto the files directory dir.

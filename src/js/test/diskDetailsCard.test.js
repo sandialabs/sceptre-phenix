@@ -702,6 +702,23 @@ describe('the experiments using the image', () => {
     },
   );
 
+  it('names the kernel or initrd of a VM that boots the image', async () => {
+    const use = { experiment: 'bennu', running: true, drive: -1 };
+    axios.get.mockResolvedValue({
+      data: diskDetails({
+        vms: [
+          { ...use, vm: 'web1', boot: 'kernel', injectPartition: 0 },
+          { ...use, vm: 'web2', boot: 'initrd', injectPartition: 0 },
+        ],
+      }),
+    });
+    const wrapper = await card();
+
+    expect(
+      section(wrapper, 'Used by').findAll('.disk-use').map(spaced),
+    ).toEqual(['bennu Running VM web1 , kernel VM web2 , initrd']);
+  });
+
   it('says when no experiment uses the image', async () => {
     axios.get.mockResolvedValue({ data: diskDetails({ vms: [] }) });
     const wrapper = await card({ disk: { ...kali, experiments: [] } });

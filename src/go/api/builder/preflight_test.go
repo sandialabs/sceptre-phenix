@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +18,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"phenix/types/builder"
+	"phenix/util/firecracker"
 )
 
 // fakePreflight is a [PreflightEnvironment] whose sources each test sets. A
@@ -906,23 +910,27 @@ func TestPreflightMessageWords(t *testing.T) {
 
 func TestPreflightImageKinds(t *testing.T) {
 	for _, tt := range []struct {
-		kind                  string
-		fitsVM, fitsContainer bool
-		words                 string
+		kind                                   string
+		fitsVM, fitsContainer, fitsFirecracker bool
+		words                                  string
 	}{
-		{kind: PreflightImageVM, fitsVM: true, words: "a VM image"},
+		{kind: PreflightImageVM, fitsVM: true, fitsFirecracker: true, words: "a VM image"},
 		{kind: PreflightImageISO, fitsVM: true, words: "an ISO image"},
 		{kind: PreflightImageContainer, fitsContainer: true, words: "a container image"},
-		{kind: "", fitsVM: true, fitsContainer: true, words: "an image of unknown kind"},
-		{kind: "vm", fitsVM: true, fitsContainer: true, words: "an image of unknown kind"},
+		{kind: "", fitsVM: true, fitsContainer: true, fitsFirecracker: true, words: "an image of unknown kind"},
+		{kind: "vm", fitsVM: true, fitsContainer: true, fitsFirecracker: true, words: "an image of unknown kind"},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
-			if got := imageFits(tt.kind, false); got != tt.fitsVM {
-				t.Errorf("imageFits(%q, kvm VM) = %t, want %t", tt.kind, got, tt.fitsVM)
+			if got := imageFits(tt.kind, preflightKVMType); got != tt.fitsVM {
+				t.Errorf("imageFits(%q, kvm) = %t, want %t", tt.kind, got, tt.fitsVM)
 			}
 
-			if got := imageFits(tt.kind, true); got != tt.fitsContainer {
+			if got := imageFits(tt.kind, preflightContainerType); got != tt.fitsContainer {
 				t.Errorf("imageFits(%q, container) = %t, want %t", tt.kind, got, tt.fitsContainer)
+			}
+
+			if got := imageFits(tt.kind, firecracker.VMType); got != tt.fitsFirecracker {
+				t.Errorf("imageFits(%q, firecracker) = %t, want %t", tt.kind, got, tt.fitsFirecracker)
 			}
 
 			if got := imageKind(tt.kind); got != tt.words {
@@ -931,8 +939,426 @@ func TestPreflightImageKinds(t *testing.T) {
 		})
 	}
 
-	if got := deviceKind(true) + ", " + deviceKind(false); got != "a container, a kvm VM" {
-		t.Errorf("deviceKind(true), deviceKind(false) = %q, want \"a container, a kvm VM\"", got)
+	got := []string{deviceKind(preflightContainerType), deviceKind(preflightKVMType), deviceKind(firecracker.VMType)}
+	if diff := cmp.Diff([]string{"a container", "a kvm VM", "a firecracker VM"}, got); diff != "" {
+		t.Errorf("deviceKind(container, kvm, firecracker) mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// firecrackerSpec is the spec of a firecracker device with a kernel, one
+// drive and nics interfaces on VLAN EXP.
+func firecrackerSpec(nics int) map[string]any {
+	interfaces := make([]any, nics)
+	for i := range interfaces {
+		interfaces[i] = map[string]any{"name": fmt.Sprintf("eth%d", i), "vlan": "EXP"}
+	}
+
+	return map[string]any{
+		"general": map[string]any{"vm_type": "firecracker"},
+		"hardware": map[string]any{
+			"os_type": "linux", "kernel": "vmlinux", "drives": []any{map[string]any{"image": "base.qc2"}},
+		},
+		"network": map[string]any{"interfaces": interfaces},
+	}
+}
+
+// The capacity check counts each firecracker device's disks, NICs, vsock and
+// entropy device against the limit of 17, or 31 with firecracker-pci, even
+// when the hosts cannot be read.
+func TestPreflightCapacityFirecrackerDevices(t *testing.T) {
+	hosts := []PreflightHost{{Name: "h1", CPUs: 64, CPUCommit: 0, MemTotal: 65536, MemCommit: 0}}
+
+	devicesIssue := builder.Issue{
+		Code: builder.CodePreflightCapacityFirecrackerDevices, Severity: builder.SeverityError,
+		Path: "nodes[0].device.spec.network.interfaces", NodeID: "n-fc", Field: "spec.network.interfaces",
+	}
+
+	for _, tt := range []struct {
+		name     string
+		nics     int
+		advanced map[string]any
+		want     []builder.Issue
+		message  string
+	}{
+		{name: "17 devices fit", nics: 14},
+		{
+			name: "18 devices do not fit", nics: 15, want: []builder.Issue{devicesIssue},
+			message: `device "fc" needs 18 Firecracker devices (1 disk, 15 NICs, vsock, entropy); ` +
+				"the limit is 17 without firecracker-pci",
+		},
+		{name: "no entropy device", nics: 15, advanced: map[string]any{"firecracker-entropy": "false"}},
+		{name: "31 devices fit with pci", nics: 28, advanced: map[string]any{"firecracker-pci": "true"}},
+		{
+			name: "32 devices do not fit with pci", nics: 29, advanced: map[string]any{"firecracker-pci": "true"},
+			want: []builder.Issue{devicesIssue},
+			message: `device "fc" needs 32 Firecracker devices (1 disk, 29 NICs, vsock, entropy); ` +
+				"the limit is 31 with firecracker-pci",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := firecrackerSpec(tt.nics)
+			if tt.advanced != nil {
+				spec["advanced"] = tt.advanced
+			}
+
+			doc := builder.NewDocument("firecracker")
+			doc.Nodes = []builder.Node{preflightNode("n-fc", "fc", spec)}
+
+			result := runOne(t, doc, PreflightCapacity, "", &fakePreflight{hosts: hosts})
+
+			status := PreflightPassed
+			if len(tt.want) > 0 {
+				status = PreflightFailed
+			}
+
+			want := PreflightResult{Name: PreflightCapacity, Status: status, Issues: tt.want}
+			if diff := resultDiff(want, result); diff != "" {
+				t.Fatalf("RunPreflight(capacity) mismatch (-want +got):\n%s", diff)
+			}
+
+			if tt.message != "" && result.Issues[0].Message != tt.message {
+				t.Errorf("RunPreflight(capacity) issue message = %q, want %q", result.Issues[0].Message, tt.message)
+			}
+		})
+	}
+
+	t.Run("hosts unavailable", func(t *testing.T) {
+		doc := builder.NewDocument("firecracker")
+		doc.Nodes = []builder.Node{preflightNode("n-fc", "fc", firecrackerSpec(15))}
+
+		result := runOne(t, doc, PreflightCapacity, "", &fakePreflight{hostsErr: errors.New("down")})
+
+		want := PreflightResult{Name: PreflightCapacity, Status: PreflightFailed, Issues: []builder.Issue{
+			devicesIssue,
+			{Code: builder.CodePreflightUnavailable, Severity: builder.SeverityWarning},
+		}}
+		if diff := resultDiff(want, result); diff != "" {
+			t.Errorf("RunPreflight(capacity) mismatch (-want +got):\n%s", diff)
+		}
+	})
+}
+
+// The capacity check finds each other firecracker rule that topology
+// validation applies, and warns about what Firecracker ignores. A kvm device
+// with the same settings has no such issue.
+func TestPreflightCapacityFirecrackerRules(t *testing.T) {
+	spec := firecrackerSpec(0)
+	spec["general"] = map[string]any{"vm_type": "Firecracker", "snapshot": false}
+	spec["hardware"] = map[string]any{
+		"os_type": "windows", "vcpus": float64(33), "machine": "q35", "vga": "virtio",
+		"drives": []any{map[string]any{"image": "base.qcow2", "interface": "ide"}},
+	}
+	spec["network"] = map[string]any{"interfaces": []any{
+		map[string]any{"name": "s0", "type": "serial"},
+		map[string]any{"name": "eth1", "type": "ethernet", "qinq": true},
+	}}
+	spec["overrides"] = map[string]any{"a": "b"}
+
+	kvm := map[string]any{"general": map[string]any{"vm_type": "kvm"}, "hardware": spec["hardware"]}
+
+	doc := builder.NewDocument("firecracker")
+	doc.Nodes = []builder.Node{preflightNode("n-fc", "fc", spec), preflightNode("n-kvm", "kvm", kvm)}
+
+	result := runOne(t, doc, PreflightCapacity, "", &fakePreflight{hosts: []PreflightHost{
+		{Name: "h1", CPUs: 128, CPUCommit: 0, MemTotal: 65536, MemCommit: 0},
+	}})
+
+	issue := func(code builder.Code, path, field string) builder.Issue {
+		return builder.Issue{
+			Code: code, Severity: code.DefaultSeverity(),
+			Path: "nodes[0].device.spec." + path, NodeID: "n-fc", Field: "spec." + field,
+		}
+	}
+
+	want := PreflightResult{Name: PreflightCapacity, Status: PreflightFailed, Issues: []builder.Issue{
+		issue(builder.CodePreflightCapacityFirecracker, "hardware.os_type", "hardware.os_type"),
+		issue(builder.CodePreflightCapacityFirecracker, "hardware.kernel", "hardware.kernel"),
+		issue(builder.CodePreflightCapacityFirecracker, "hardware.vcpus", "hardware.vcpus"),
+		issue(builder.CodePreflightCapacityFirecracker, "hardware.drives[0].image", "hardware.drives.0.image"),
+		issue(builder.CodePreflightCapacityFirecrackerIgnored, "hardware.drives[0].interface", "hardware.drives.0.interface"),
+		issue(builder.CodePreflightCapacityFirecracker, "network.interfaces[0].type", "network.interfaces.0.type"),
+		issue(builder.CodePreflightCapacityFirecracker, "network.interfaces[1].qinq", "network.interfaces.1.qinq"),
+		issue(builder.CodePreflightCapacityFirecrackerIgnored, "hardware.machine", "hardware.machine"),
+		issue(builder.CodePreflightCapacityFirecrackerIgnored, "hardware.vga", "hardware.vga"),
+		issue(builder.CodePreflightCapacityFirecrackerIgnored, "overrides", "overrides"),
+	}}
+
+	if diff := resultDiff(want, result); diff != "" {
+		t.Errorf("RunPreflight(capacity) mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// The capacity check applies the rules of read-only and scratch drives: a
+// read-only qcow2 drive needs no snapshot, a scratch drive counts as a
+// device, an invalid scratch size and file injections into a read-only first
+// drive are errors, and a kvm device may set neither field.
+func TestPreflightCapacityFirecrackerDrives(t *testing.T) {
+	env := &fakePreflight{hosts: []PreflightHost{{Name: "h1", CPUs: 64, CPUCommit: 0, MemTotal: 65536, MemCommit: 0}}}
+
+	issue := func(code builder.Code, path, field string) builder.Issue {
+		return builder.Issue{
+			Code: code, Severity: code.DefaultSeverity(),
+			Path: "nodes[0].device.spec." + path, NodeID: "n-fc", Field: "spec." + field,
+		}
+	}
+
+	for _, tt := range []struct {
+		name    string
+		nics    int
+		edit    func(spec, hardware map[string]any)
+		want    []builder.Issue
+		message string
+	}{
+		{
+			name: "a read-only qcow2 drive needs no snapshot", nics: 1,
+			edit: func(spec, hardware map[string]any) {
+				spec["general"] = map[string]any{"vm_type": "firecracker", "snapshot": false}
+				hardware["drives"] = []any{map[string]any{"image": "base.qc2", "read_only": true}}
+			},
+		},
+		{
+			name: "17 devices with a scratch drive fit", nics: 13,
+			edit: func(_, hardware map[string]any) { hardware["scratch"] = "64M" },
+		},
+		{
+			name: "18 devices with a scratch drive do not fit", nics: 14,
+			edit: func(_, hardware map[string]any) { hardware["scratch"] = "64M" },
+			want: []builder.Issue{issue(builder.CodePreflightCapacityFirecrackerDevices, "network.interfaces", "network.interfaces")},
+			message: `device "fc" needs 18 Firecracker devices (1 disk, scratch, 14 NICs, vsock, entropy); ` +
+				"the limit is 17 without firecracker-pci",
+		},
+		{
+			name: "a scratch size that is not a multiple of 512", nics: 1,
+			edit: func(_, hardware map[string]any) { hardware["scratch"] = "1000" },
+			want: []builder.Issue{issue(builder.CodePreflightCapacityFirecracker, "hardware.scratch", "hardware.scratch")},
+			message: `device "fc" is a firecracker VM, but minimega refuses its scratch drive size: ` +
+				`invalid size "1000": the size must be a multiple of 512 bytes`,
+		},
+		{
+			name: "file injections into a read-only first drive", nics: 1,
+			edit: func(spec, hardware map[string]any) {
+				hardware["drives"] = []any{map[string]any{"image": "root.squashfs", "read_only": true}}
+				spec["injections"] = []any{map[string]any{"src": "a.sh", "dst": "/etc/a.sh"}}
+			},
+			want: []builder.Issue{
+				issue(builder.CodePreflightCapacityFirecracker, "hardware.drives[0].read_only", "hardware.drives.0.read_only"),
+			},
+		},
+		{
+			name: "file deletions from a read-only first drive", nics: 1,
+			edit: func(spec, hardware map[string]any) {
+				hardware["drives"] = []any{map[string]any{"image": "root.squashfs", "read_only": true}}
+				spec["deletions"] = []any{map[string]any{"path": "/etc/old"}}
+			},
+			want: []builder.Issue{
+				issue(builder.CodePreflightCapacityFirecracker, "hardware.drives[0].read_only", "hardware.drives.0.read_only"),
+			},
+		},
+		{
+			name: "file deletions with inject partition 0", nics: 1,
+			edit: func(spec, hardware map[string]any) {
+				hardware["drives"] = []any{
+					map[string]any{"image": "root.squashfs", "read_only": true, "inject_partition": float64(0)},
+				}
+				spec["deletions"] = []any{map[string]any{"path": "/etc/old"}}
+			},
+		},
+		{
+			// A decoded document holds a whole number as an int.
+			name: "file injections with inject partition 0 of a decoded document", nics: 1,
+			edit: func(spec, hardware map[string]any) {
+				hardware["drives"] = []any{map[string]any{"image": "root.squashfs", "read_only": true, "inject_partition": 0}}
+				spec["injections"] = []any{map[string]any{"src": "a.sh", "dst": "/etc/a.sh"}}
+			},
+		},
+		{
+			name: "a kvm device with a read-only drive and a scratch drive", nics: 1,
+			edit: func(spec, hardware map[string]any) {
+				spec["general"] = map[string]any{"vm_type": "kvm"}
+				hardware["drives"] = []any{
+					map[string]any{"image": "base.qc2"}, map[string]any{"image": "tools.img", "read_only": true},
+				}
+				hardware["scratch"] = "64M"
+			},
+			want: []builder.Issue{
+				issue(builder.CodePreflightCapacityFirecracker, "hardware.drives[1].read_only", "hardware.drives.1.read_only"),
+				issue(builder.CodePreflightCapacityFirecracker, "hardware.scratch", "hardware.scratch"),
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := firecrackerSpec(tt.nics)
+			hardware, _ := spec["hardware"].(map[string]any)
+			tt.edit(spec, hardware)
+
+			doc := builder.NewDocument("firecracker")
+			doc.Nodes = []builder.Node{preflightNode("n-fc", "fc", spec)}
+
+			result := runOne(t, doc, PreflightCapacity, "", env)
+
+			status := PreflightPassed
+			if len(tt.want) > 0 {
+				status = PreflightFailed
+			}
+
+			want := PreflightResult{Name: PreflightCapacity, Status: status, Issues: tt.want}
+			if diff := resultDiff(want, result); diff != "" {
+				t.Fatalf("RunPreflight(capacity) mismatch (-want +got):\n%s", diff)
+			}
+
+			if tt.message != "" && result.Issues[0].Message != tt.message {
+				t.Errorf("RunPreflight(capacity) issue message = %q, want %q", result.Issues[0].Message, tt.message)
+			}
+		})
+	}
+}
+
+// TestPreflightFirecrackerCorpus checks the boot files, vCPUs, QEMU settings,
+// kernel arguments, advanced settings, and file injections of the firecracker
+// devices of the corpus, which the editor
+// (firecracker-checks.contract.test.js) and topology validation
+// (TestNodeFirecrackerCorpus) also check.
+func TestPreflightFirecrackerCorpus(t *testing.T) {
+	data, err := os.ReadFile("../../types/builder/testdata/firecracker-corpus.json")
+	if err != nil {
+		t.Fatalf("reading corpus: %v", err)
+	}
+
+	type corpusIssue struct {
+		Code    builder.Code `json:"code"`
+		Field   string       `json:"field"`
+		Message string       `json:"message"`
+	}
+
+	var corpus struct {
+		Spec  json.RawMessage `json:"spec"`
+		Cases []struct {
+			Name       string         `json:"name"`
+			General    map[string]any `json:"general"`
+			Hardware   map[string]any `json:"hardware"`
+			Advanced   map[string]any `json:"advanced"`
+			Injections []any          `json:"injections"`
+			Deletions  []any          `json:"deletions"`
+			Pad        int            `json:"pad"`
+			Tail       string         `json:"tail"`
+			Issues     []corpusIssue  `json:"issues"`
+		} `json:"cases"`
+	}
+
+	if err := json.Unmarshal(data, &corpus); err != nil {
+		t.Fatalf("decoding corpus: %v", err)
+	}
+
+	env := &fakePreflight{hosts: []PreflightHost{{Name: "h1", CPUs: 64, CPUCommit: 0, MemTotal: 65536, MemCommit: 0}}}
+	index := regexp.MustCompile(`\.(\d+)\b`)
+
+	for _, tt := range corpus.Cases {
+		t.Run(tt.Name, func(t *testing.T) {
+			var spec map[string]any
+			if err := json.Unmarshal(corpus.Spec, &spec); err != nil {
+				t.Fatalf("decoding spec: %v", err)
+			}
+
+			hardware := specMap(spec["hardware"])
+			maps.Copy(hardware, tt.Hardware)
+			maps.Copy(specMap(spec["general"]), tt.General)
+			hardware["kernel_args"] = specText(hardware["kernel_args"]) + strings.Repeat("a", tt.Pad) + tt.Tail
+			spec["advanced"], spec["injections"], spec["deletions"] = tt.Advanced, tt.Injections, tt.Deletions
+
+			doc := builder.NewDocument("firecracker")
+			doc.Nodes = []builder.Node{preflightNode("n-fc", "alpha", spec)}
+
+			for i := range tt.Issues {
+				if tt.Issues[i].Code == "" {
+					tt.Issues[i].Code = builder.CodePreflightCapacityFirecracker
+				}
+			}
+
+			got := make([]corpusIssue, 0, len(tt.Issues))
+
+			for _, issue := range runOne(t, doc, PreflightCapacity, "", env).Issues {
+				if want := "nodes[0].device." + index.ReplaceAllString(issue.Field, "[$1]"); issue.Path != want {
+					t.Errorf("RunPreflight(capacity) issue = %+v, want path %s", issue, want)
+				}
+
+				got = append(got, corpusIssue{Code: issue.Code, Field: issue.Field, Message: issue.Message})
+			}
+
+			if diff := cmp.Diff(tt.Issues, got); diff != "" {
+				t.Errorf("RunPreflight(capacity) issues mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// The phenix schema takes the vCPUs as a number or as text, and a decoded
+// document holds a number as an int. The corpus has the numbers of JSON.
+func TestPreflightFirecrackerVCPUs(t *testing.T) {
+	env := &fakePreflight{hosts: []PreflightHost{{Name: "h1", CPUs: 64, CPUCommit: 0, MemTotal: 65536, MemCommit: 0}}}
+
+	for _, tt := range []struct {
+		vcpus   any
+		refused bool
+	}{
+		{vcpus: nil},
+		{vcpus: 0},
+		{vcpus: "0"},
+		{vcpus: 32},
+		{vcpus: 33, refused: true},
+		{vcpus: -1, refused: true},
+		{vcpus: " -1 ", refused: true},
+		{vcpus: json.Number("-1"), refused: true},
+	} {
+		t.Run(fmt.Sprintf("%T %v", tt.vcpus, tt.vcpus), func(t *testing.T) {
+			spec := firecrackerSpec(1)
+			specMap(spec["hardware"])["vcpus"] = tt.vcpus
+
+			doc := builder.NewDocument("firecracker")
+			doc.Nodes = []builder.Node{preflightNode("n-fc", "fc", spec)}
+
+			issues := runOne(t, doc, PreflightCapacity, "", env).Issues
+
+			if !tt.refused {
+				if len(issues) > 0 {
+					t.Errorf("RunPreflight(capacity) issues = %+v, want none", issues)
+				}
+
+				return
+			}
+
+			if len(issues) != 1 || issues[0].Field != "spec.hardware.vcpus" {
+				t.Errorf("RunPreflight(capacity) issues = %+v, want one at spec.hardware.vcpus", issues)
+			}
+		})
+	}
+}
+
+// The disks check describes a firecracker device as one, and refuses an ISO
+// image for it, since it has no CD-ROM.
+func TestPreflightDisksFirecracker(t *testing.T) {
+	spec := firecrackerSpec(0)
+	spec["hardware"] = map[string]any{"kernel": "vmlinux", "drives": []any{
+		map[string]any{"image": "base.qc2"}, map[string]any{"image": "tools.iso"},
+	}}
+
+	doc := builder.NewDocument("firecracker")
+	doc.Nodes = []builder.Node{preflightNode("n-fc", "fc", spec)}
+
+	result := runOne(t, doc, PreflightDisks, "", &fakePreflight{images: []PreflightImage{
+		{Name: "base.qc2", Kind: PreflightImageVM}, {Name: "tools.iso", Kind: PreflightImageISO},
+	}})
+
+	want := PreflightResult{Name: PreflightDisks, Status: PreflightFailed, Issues: []builder.Issue{{
+		Code: builder.CodePreflightDiskKind, Severity: builder.SeverityError,
+		Path: "nodes[0].device.spec.hardware.drives[1].image", NodeID: "n-fc", Field: "spec.hardware.drives.1.image",
+	}}}
+
+	if diff := resultDiff(want, result); diff != "" {
+		t.Fatalf("RunPreflight(disks) mismatch (-want +got):\n%s", diff)
+	}
+
+	if message := result.Issues[0].Message; !strings.Contains(message, "is a firecracker VM") {
+		t.Errorf("RunPreflight(disks) issue message = %q, want the firecracker VM fc with an ISO image", message)
 	}
 }
 

@@ -30,7 +30,7 @@ const (
 type doctorImageUse struct {
 	path    string
 	vms     []string // as <experiment>/<VM>
-	writers []string // the VMs with snapshot: false, which write to it
+	writers []string // the VMs with snapshot: false that write to it
 	write   bool     // a VM with snapshot: false writes to it
 }
 
@@ -44,9 +44,26 @@ func resolveImage(dir, image string) string {
 }
 
 // imageUses lists the images that the VMs of the experiments that keep says use, by path. A VM with snapshot: false
-// writes to each of its drive images; minimega runs every other VM on snapshots of its drives.
+// writes to the image of each drive that is not read-only; minimega runs every other VM on snapshots of its drives.
 func imageUses(experiments []doctorExperiment, dir string, keep func(doctorExperiment) bool) []*doctorImageUse {
 	uses := make(map[string]*doctorImageUse)
+
+	add := func(vm, image string, writes bool) {
+		path := resolveImage(dir, image)
+
+		use, ok := uses[path]
+		if !ok {
+			use = &doctorImageUse{path: path, vms: nil, writers: nil, write: false}
+			uses[path] = use
+		}
+
+		use.vms = append(use.vms, vm)
+
+		if writes {
+			use.writers = append(use.writers, vm)
+			use.write = true
+		}
+	}
 
 	for _, exp := range experiments {
 		if !keep(exp) {
@@ -55,20 +72,11 @@ func imageUses(experiments []doctorExperiment, dir string, keep func(doctorExper
 
 		for _, vm := range exp.vms {
 			for _, image := range vm.images {
-				path := resolveImage(dir, image)
+				add(exp.name+"/"+vm.name, image, !vm.snapshot)
+			}
 
-				use, ok := uses[path]
-				if !ok {
-					use = &doctorImageUse{path: path, vms: nil, writers: nil, write: false}
-					uses[path] = use
-				}
-
-				use.vms = append(use.vms, exp.name+"/"+vm.name)
-
-				if !vm.snapshot {
-					use.writers = append(use.writers, exp.name+"/"+vm.name)
-					use.write = true
-				}
+			for _, image := range vm.readOnly {
+				add(exp.name+"/"+vm.name, image, false)
 			}
 		}
 	}
@@ -95,7 +103,7 @@ func writableImagesCheck(ctx context.Context, in *doctorInput) doctorCheck {
 	uses = slices.DeleteFunc(uses, func(u *doctorImageUse) bool { return !u.write })
 
 	if len(uses) == 0 {
-		return passCheck("no VM of a stored experiment has snapshot: false")
+		return passCheck("no VM of a stored experiment writes to its images (snapshot: false)")
 	}
 
 	_, scan, stop := in.scanImages(ctx)

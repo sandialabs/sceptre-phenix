@@ -265,7 +265,7 @@ func newVMCommitCmd() *cobra.Command {
   Writes the first disk of the VM as it is now, with the changes in its
   snapshot, to a new image that has no backing image. phenix shuts down the
   VM while it writes the image, and then starts the VM again. It also starts
-  the VM again if the operation fails.
+  the VM again if the operation fails. A Firecracker VM keeps running.
 
   The image name must be a bare file name, with no folder. Without an image
   name, phenix names the image after the base image of the VM and the time,
@@ -274,8 +274,13 @@ func newVMCommitCmd() *cobra.Command {
   nodes, and prints its name. The VM can run on any cluster node.
 
   The experiment and the VM must run, and the VM must have its snapshot flag
-  set. For a VM with more than one disk, the image holds only the first disk.
-  The other disks do not change.`
+  set, unless it is a Firecracker VM. For a VM with more than one disk, the
+  image holds only the first disk. The other disks do not change.
+
+  To commit a Firecracker VM that has a read-only first drive, a qcow2 image
+  with a backing file, or no snapshot flag, minimega's -firecracker-dir must be
+  on a file system with reflink support, such as XFS or btrfs. Without the
+  snapshot flag, the disk image must be on that file system too.`
 
 	return &cobra.Command{
 		Use:               "commit <experiment name> <vm name> [image name]",

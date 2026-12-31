@@ -132,6 +132,7 @@ func TestGetImagesSearchesFolders(t *testing.T) {
 
 			for _, rel := range append(slices.Clone(kept),
 				"exp1/files/s.hdd", "exp1/tmp/snapshot-1.qc2", "exp1/miniccc_responses/x.qc2",
+				"exp1/inject/web1/0/x.qc2",
 				".hidden/x.qc2", ".x.qc2", "lost+found/x.qc2", "win/lost+found/x.qc2",
 				"saved/vm/x.hdd", "transfer_1/x.qc2", "notes.txt", "h_e_v_snapshot", "old.qcow.bak",
 				deep+"d/too-deep.qc2",

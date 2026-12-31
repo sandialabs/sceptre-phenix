@@ -74,6 +74,23 @@ func TestDiskOutput(t *testing.T) {
 	}
 }
 
+// The details table gives the drive of each VM that uses the image, or that the VM boots it as its kernel or initrd.
+func TestDiskDetailsVMs(t *testing.T) {
+	t.Parallel()
+
+	var out strings.Builder
+
+	printDiskDetails(&out, disk.Inspection{VMs: []disk.VMUse{
+		{Experiment: "exp", VM: "web1", Drive: 1}, {Experiment: "exp", VM: "web2", Drive: -1, Boot: "initrd"},
+	}})
+
+	for _, want := range []string{"| exp        | web1 |     1 | false   |", "| exp        | web2 | initrd | false   |"} {
+		if got := strings.Join(strings.Fields(out.String()), " "); !strings.Contains(got, strings.Join(strings.Fields(want), " ")) {
+			t.Errorf("printDiskDetails() = %s, want it to contain %q", out.String(), want)
+		}
+	}
+}
+
 // The disk changes with --dry-run check what the change checks, print what
 // they would change, and change no file.
 func TestDiskDryRun(t *testing.T) {

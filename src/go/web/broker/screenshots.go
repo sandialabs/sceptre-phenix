@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"phenix/api/vm"
 	"phenix/util/mm"
 	"phenix/util/mm/mmcli"
 	"phenix/util/plog"
@@ -212,7 +213,8 @@ func pushFrame(ctx context.Context, key shotKey, live []*Client) {
 
 	f, err := frames.get(ctx, key)
 	if err != nil {
-		if ctx.Err() == nil && !errors.Is(err, mm.ErrVMNotFound) && !errors.Is(err, mm.ErrScreenshotNotFound) {
+		if ctx.Err() == nil && !errors.Is(err, mm.ErrVMNotFound) && !errors.Is(err, mm.ErrScreenshotNotFound) &&
+			!noScreen(err) {
 			plog.Error(plog.TypeSystem, "getting screenshot for WebSocket client", "err", err)
 		}
 
@@ -222,6 +224,12 @@ func pushFrame(ctx context.Context, key shotKey, live []*Client) {
 	for _, c := range live {
 		c.sendFrame(key, f)
 	}
+}
+
+// noScreen reports whether a screenshot failed because the VM type has no
+// screen.
+func noScreen(err error) bool {
+	return errors.Is(err, vm.ErrNotSupported)
 }
 
 // sendFrame queues f unless it was the VM's last frame sent or the client no longer shows the VM

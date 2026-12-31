@@ -9,7 +9,9 @@ import {
   brokenDisks,
   brokenDisksBody,
   brokenDisksSummary,
+  diskProblemLine,
   disksByVM,
+  hasBootFile,
   jobDiskProblems,
 } from '@/utils/brokenDisks.js';
 
@@ -81,6 +83,25 @@ describe('brokenDisksSummary', () => {
   ])('counts %s disks on %s VMs as the server does', (n, vms, want) => {
     expect(brokenDisksSummary(n, vms)).toBe(want);
   });
+
+  it.each(['kernel', 'initrd'])(
+    'counts files when a %s is among them',
+    (drive) => {
+      const disks = [
+        { vm: 'web1', drive: 'disk', image: 'a.raw', problem: 'gone' },
+        { vm: 'web1', drive, image: 'boot.img', problem: 'gone' },
+      ];
+
+      expect(brokenDisksSummary(2, 1, hasBootFile(disks))).toBe(
+        'minimega cannot open 2 files on 1 VM',
+      );
+      expect(hasBootFile(disks.slice(0, 1))).toBe(false);
+      expect(disks.map(diskProblemLine)).toEqual([
+        'disk a.raw: gone',
+        `${drive} boot.img: gone`,
+      ]);
+    },
+  );
 });
 
 describe('disksByVM', () => {
@@ -169,6 +190,16 @@ describe('brokenDisksBody', () => {
       disksByVM(disks).map(({ vm, lines }) => ({ vm: `VM ${vm}`, lines })),
     );
     expect(alert.find('details').exists()).toBe(false);
+    body.unmount();
+  });
+
+  it('counts files when a kernel is among them', () => {
+    const body = render('unable to start experiment foo', [
+      problem('web1', 'vmlinux', { drive: 'kernel' }),
+    ]);
+    expect(body.find('.error-step').text()).toBe(
+      'minimega cannot open 1 file on 1 VM',
+    );
     body.unmount();
   });
 

@@ -337,6 +337,15 @@ export function fieldDefault(target, path, schema) {
   }
 
   const spec = target?.kind === 'device' ? target.data?.spec : undefined;
+
+  // phenix sets no CPU for a firecracker device, whatever the schema says.
+  if (
+    path === 'spec.hardware.cpu' &&
+    spec?.general?.vm_type === 'firecracker'
+  ) {
+    return undefined;
+  }
+
   const fromPhenix =
     spec && spec.external !== true && path.startsWith('spec.')
       ? specEntry(PHENIX_DEFAULTS, path.slice('spec.'.length))
@@ -353,7 +362,7 @@ export function fieldDefault(target, path, schema) {
     path === 'spec.hardware.vga' &&
     spec &&
     spec.external !== true &&
-    spec.general?.vm_type !== 'container' &&
+    !['container', 'firecracker'].includes(spec.general?.vm_type) &&
     !advancedSetsVGA(spec)
   ) {
     return {
@@ -412,13 +421,123 @@ const SPEC_MORE = [
   'annotations',
 ];
 
+// The hardware fields that only a Firecracker node uses to boot: its boot
+// files and kernel command line. Its drive fields stay in the Hardware group
+// (see withFirecrackerFields).
+const BOOT_KEYS = ['kernel', 'initrd', 'kernel_args'];
+
+// Shows a field only while the node's VM type is firecracker. The scope is
+// relative to the spec, as the scopes of the spec's fields are.
+const FIRECRACKER_ONLY = Object.freeze({
+  effect: 'SHOW',
+  condition: {
+    type: 'LEAF',
+    scope: '#/properties/general/properties/vm_type',
+    expectedValue: 'firecracker',
+  },
+});
+
+// Shows a field while the node's VM type is firecracker, or while the field
+// holds a value, so that a value the other VM types refuse can be cleared.
+// The condition reads the whole form, so it also works in the Hardware group
+// and in a list item, where a LEAF scope cannot reach the VM type.
+function firecrackerOrSet(scope) {
+  return {
+    effect: 'SHOW',
+    condition: {
+      scope,
+      validate: ({ data, fullData }) =>
+        fullData.spec?.general?.vm_type === 'firecracker' || Boolean(data),
+    },
+  };
+}
+
+// The Hardware control without the boot fields, which follow it as fields
+// of the spec (see bootControls). A LEAF rule in the Hardware group cannot
+// see the VM type, because its scope is relative to the hardware.
+function hardwareWithoutBoot(element, hardware, root) {
+  const detail = Generate.uiSchema(hardware, 'Group', undefined, root);
+
+  return {
+    ...element,
+    options: {
+      ...element.options,
+      detail: {
+        ...detail,
+        label: hardware.title,
+        elements: detail.elements
+          .filter((child) => !BOOT_KEYS.includes(controlKey(child)))
+          .map((child) => withFirecrackerFields(child, hardware, root)),
+      },
+    },
+  };
+}
+
+// A Hardware control with the fields that only a Firecracker node uses
+// shown by firecrackerOrSet: the scratch drive, and the Read only field of
+// each drive.
+function withFirecrackerFields(child, hardware, root) {
+  const key = controlKey(child);
+
+  if (key === 'scratch') {
+    return { ...child, rule: firecrackerOrSet(child.scope) };
+  }
+
+  if (key !== 'drives') {
+    return child;
+  }
+
+  // The item form the list generates without a detail, plus the rule.
+  const detail = Generate.uiSchema(
+    hardware.properties.drives.items,
+    'VerticalLayout',
+    undefined,
+    root,
+  );
+
+  return {
+    ...child,
+    options: {
+      ...child.options,
+      detail: {
+        ...detail,
+        elements: detail.elements.map((field) =>
+          controlKey(field) === 'read_only'
+            ? { ...field, rule: firecrackerOrSet(field.scope) }
+            : field,
+        ),
+      },
+    },
+  };
+}
+
+function bootControls(keys) {
+  return keys.map((key) => ({
+    type: 'Control',
+    scope: `#/properties/hardware/properties/${key}`,
+    rule: FIRECRACKER_ONLY,
+  }));
+}
+
 // The UI schema of a device's spec, which its control renders in place of
 // one generated in the schema's order. Each spec has labels and annotations
-// (see withNodeMaps in schema.js), so there are always more settings.
+// (see withNodeMaps in schema.js), so there are always more settings. The
+// boot fields come after Hardware, and show only for a Firecracker node.
 function specLayout(spec, root) {
   const generated = Generate.uiSchema(spec, 'Group', undefined, root);
+  const hardware = spec.properties?.hardware;
+  const boot = BOOT_KEYS.filter((key) => hardware?.properties?.[key]);
   const byKey = new Map(
-    generated.elements.map((element) => [controlKey(element), element]),
+    generated.elements.map((element) => {
+      const key = controlKey(element);
+
+      return [
+        key,
+        key === 'hardware'
+          ? hardwareWithoutBoot(element, hardware, root)
+          : element,
+      ];
+    }),
   );
   const first = SPEC_FIRST.filter((key) => byKey.has(key));
   const more = SPEC_MORE.filter((key) => byKey.has(key));
@@ -433,7 +552,11 @@ function specLayout(spec, root) {
     label: spec.title,
     options: { heading: true },
     elements: [
-      ...[...first, ...rest].map((key) => byKey.get(key)),
+      ...[...first, ...rest].flatMap((key) =>
+        key === 'hardware'
+          ? [byKey.get(key), ...bootControls(boot)]
+          : [byKey.get(key)],
+      ),
       {
         type: 'Group',
         label: 'More Settings',

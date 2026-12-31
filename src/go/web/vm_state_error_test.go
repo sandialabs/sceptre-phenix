@@ -46,6 +46,23 @@ func TestVMStateError(t *testing.T) {
 			name: "a VM with two disks", err: fmt.Errorf("checking VM web: %w", vm.ErrMultipleDisks),
 			wantStatus: http.StatusConflict, wantMessage: "checking VM web: snapshots support only VMs with one disk",
 		},
+		{
+			name: "a VM with a read-only root drive", err: fmt.Errorf("checking VM web: %w", vm.ErrReadOnlyRoot),
+			wantStatus: http.StatusConflict, wantMessage: "checking VM web: snapshots do not support a read-only root drive",
+		},
+		{
+			name: "an operation the VM's type does not support", err: vm.NotSupportedError("taking a screenshot"),
+			wantStatus: http.StatusBadRequest, wantMessage: "taking a screenshot is not supported for firecracker VMs",
+		},
+		{
+			name: "a read-only disk of a kvm VM", err: fmt.Errorf("redeploying VM: %w", mm.ErrReadOnlyDiskSpec),
+			wantStatus: http.StatusBadRequest, wantMessage: "redeploying VM: malformed diskspec: only firecracker VMs support ro",
+		},
+		{
+			name: "too many vCPUs for a firecracker VM", err: fmt.Errorf("redeploying VM: %w", mm.ErrFirecrackerLimit),
+			wantStatus: http.StatusBadRequest, wantMessage: "redeploying VM: invalid for a firecracker VM",
+		},
+		{name: "a malformed current disk", err: fmt.Errorf("redeploying VM: %w", mm.ErrMalformedDiskSpec)},
 		{name: "another error", err: errors.New("minimega unreachable")},
 	}
 

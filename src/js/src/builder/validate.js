@@ -76,6 +76,7 @@ import {
 import {
   hasControlCharacters,
   hasControlCharactersInLines,
+  isBlank,
   utf8Length,
 } from './text.js';
 import { isPlainObject } from './values.js';
@@ -3970,7 +3971,522 @@ function deviceSetupFindings(spec, hostname, at = '') {
     ...setupFindings(spec, hostname, at),
     ...ospfFindings(spec, hostname, at),
     ...annotationFindings(spec, hostname, at),
+    ...firecrackerFindings(spec, hostname, at),
   ];
+}
+
+// What minimega's firecracker VM type allows, as phenix/util/firecracker
+// gives it: the most vCPUs, and the most virtio devices without and with
+// firecracker-pci. A scratch drive size is a whole number of 512-byte sectors.
+const FIRECRACKER = 'firecracker';
+const FIRECRACKER_MAX_VCPUS = 32;
+const FIRECRACKER_MAX_DEVICES = 17;
+const FIRECRACKER_MAX_DEVICES_PCI = 31;
+const SCRATCH_SECTOR = BigInt(512);
+const SCRATCH_SHIFTS = { K: 10, M: 20, G: 30, T: 40 };
+const SCRATCH_DIGITS = /^[+-]?[0-9]+$/;
+const MAX_INT64 = BigInt('9223372036854775807');
+
+// The bytes of a kernel command line that minimega refuses, those that
+// Firecracker adds without firecracker-pci, and those that minimega counts for
+// each device.
+const FIRECRACKER_MAX_CMDLINE = 2048;
+const FIRECRACKER_CMDLINE_PCI_OFF = 8;
+const FIRECRACKER_CMDLINE_PER_DEVICE = 30;
+
+// The advanced settings that minimega refuses for a firecracker VM, the one
+// that hardware.scratch replaces, and those that take only true or false
+// (CheckSetting in phenix/util/firecracker).
+const FIRECRACKER_UNSUPPORTED = [
+  'cdrom',
+  'serial-ports',
+  'virtio-ports',
+  'state',
+  'migrate',
+  'bonds',
+];
+const FIRECRACKER_SCRATCH = 'firecracker-scratch';
+const FIRECRACKER_ENTROPY = 'firecracker-entropy';
+const FIRECRACKER_PCI = 'firecracker-pci';
+
+// Why a firecracker VM cannot use an advanced setting, or ''.
+function settingProblem(key, value) {
+  if (FIRECRACKER_UNSUPPORTED.includes(key)) {
+    return `invalid setting ${goQuoted(key)}: firecracker VMs do not support it`;
+  }
+  if (key === FIRECRACKER_SCRATCH) {
+    return `invalid setting ${goQuoted(key)}: set hardware.scratch instead`;
+  }
+
+  return [FIRECRACKER_ENTROPY, FIRECRACKER_PCI].includes(key) &&
+    !['true', 'false'].includes(value)
+    ? `invalid setting ${goQuoted(key)}: the value is ${goQuoted(value)}, not true or false`
+    : '';
+}
+
+// Why minimega refuses a path as the destination of a file injection or as the
+// path of a file deletion, or '' (CheckInjectPath in phenix/util/firecracker):
+// it is not below the root of the disk.
+function injectPathProblem(path) {
+  const parts = [];
+
+  path.split('/').forEach((part) => {
+    if (part === '..' && parts.length && parts.at(-1) !== '..') {
+      parts.pop();
+    } else if (part && part !== '.') {
+      parts.push(part);
+    }
+  });
+
+  return parts.length && parts[0] !== '..'
+    ? ''
+    : `invalid path ${goQuoted(path)}: it must be below the root of the disk`;
+}
+
+const UNSAFE_ARGUMENT = 'minimega cannot take this value as one argument';
+
+// Why minimega does not take text as one bare argument, or '' (ValidateArg
+// in util/mm/args.go). Only Go takes a URL that url.Parse refuses, such as
+// http://a:b.
+function argumentProblem(text) {
+  const characters = [...text];
+  const unsafe =
+    characters.find((ch) => isBlank(ch) || ch === "'" || ch === '#') ??
+    characters.find((ch) => /["\\$\p{Cc}]/u.test(ch));
+
+  if (unsafe !== undefined) {
+    // Go's %q escapes the other quote for a character than for a text.
+    const shown =
+      { "'": "\\'", '"': '"' }[unsafe] ?? goQuoted(unsafe).slice(1, -1);
+
+    return `${UNSAFE_ARGUMENT}: ${goQuoted(text)} contains '${shown}'`;
+  }
+
+  const scheme = /^(file|https?|tar):/i.exec(text)?.[1].toLowerCase();
+
+  return scheme
+    ? `${UNSAFE_ARGUMENT}: ${goQuoted(text)} starts with the ${scheme}: scheme minimega fetches`
+    : '';
+}
+
+// The words of a text, as Go's strings.Fields splits it.
+function goFields(text) {
+  return [...text]
+    .map((ch) => (isBlank(ch) ? ' ' : ch))
+    .join('')
+    .split(' ')
+    .filter(Boolean);
+}
+
+// Why minimega refuses the kernel_args of a firecracker VM with this many
+// devices, or '' (CheckKernelArgs in phenix/util/firecracker). The kernel
+// passes what follows the first -- to init. phenix adds root= to the
+// arguments of the kernel, and minimega adds the others that are not set.
+function kernelArgsProblem(args, readOnlyRoot, devices, pci) {
+  const words = goFields(args);
+  const separator = words.indexOf('--');
+  const fields = separator < 0 ? words : words.slice(0, separator);
+  const init = separator < 0 ? [] : words.slice(separator);
+  const reboot = fields.find((field) => /^reboot(?!=k$)(=|$)/.test(field));
+
+  if (reboot) {
+    return `invalid kernel command line: it has ${goQuoted(reboot)}, but firecracker VMs need reboot=k`;
+  }
+
+  if (!fields.some((field) => field.startsWith('root='))) {
+    fields.push(
+      ...(readOnlyRoot ? ['root=/dev/vda', 'ro'] : ['root=/dev/vda1', 'rw']),
+    );
+  }
+
+  ['console=ttyS0', 'reboot=k', 'panic=1'].forEach((added) => {
+    const key = added.split('=')[0];
+
+    if (!fields.some((field) => field.split('=')[0] === key)) {
+      fields.push(added);
+    }
+  });
+
+  if (!fields.includes('ro') && !fields.includes('rw')) {
+    fields.push('rw');
+  }
+
+  const line = [...fields, ...(init.length > 1 ? init : [])].join(' ');
+  const added =
+    FIRECRACKER_CMDLINE_PER_DEVICE * devices +
+    (pci ? 0 : FIRECRACKER_CMDLINE_PCI_OFF);
+  const total = utf8Length(line) + added;
+
+  return total >= FIRECRACKER_MAX_CMDLINE
+    ? `invalid kernel command line: it is ${total} bytes (about ${added} added by firecracker), and the limit is ${FIRECRACKER_MAX_CMDLINE - 1}`
+    : '';
+}
+
+// Why minimega refuses a firecracker-scratch size, or '' (ParseSize in
+// phenix/util/firecracker): a number of bytes with an optional K, M, G or T
+// suffix (powers of 1024), a multiple of 512. An empty size is 0.
+function scratchProblem(size) {
+  if (size === '') {
+    return '';
+  }
+
+  const shift = SCRATCH_SHIFTS[size.slice(-1).toUpperCase()];
+  const digits = shift === undefined ? size : size.slice(0, -1);
+  const multiplier = BigInt(2) ** BigInt(shift ?? 0);
+  const number = SCRATCH_DIGITS.test(digits) ? BigInt(digits) : null;
+
+  if (number === null || number < 0 || number > MAX_INT64 / multiplier) {
+    return `invalid size ${goQuoted(size)}: use a number of bytes with an optional K, M, G or T suffix`;
+  }
+
+  return (number * multiplier) % SCRATCH_SECTOR === BigInt(0)
+    ? ''
+    : `invalid size ${goQuoted(size)}: the size must be a multiple of 512 bytes`;
+}
+
+// Whether a firecracker-scratch size adds a drive: a size minimega takes
+// that is not 0.
+function addsScratch(size) {
+  return size !== '' && !scratchProblem(size) && /[1-9]/.test(size);
+}
+
+// Whether an image is a qcow2 file, which Firecracker boots only from a copy
+// that minimega converts (IsQCOW2 in phenix/util/firecracker).
+function isQCOW2(image) {
+  return /\.(qcow2|qc2)$/i.test(image.split('/').pop());
+}
+
+// A whole number of a spec, a number or text that holds one, or null
+// (specInteger in api/builder/preflight.go).
+function specInteger(value) {
+  const number =
+    typeof value === 'string' && /^\s*[+-]?[0-9]+\s*$/.test(value)
+      ? Number(value)
+      : value;
+
+  return Number.isInteger(number) ? number : null;
+}
+
+// The general.vm_type of a spec in lowercase, as the preflight checks read it.
+function vmTypeOf(spec) {
+  return goToLower(trimmed(objectAt(spec, 'general').vm_type));
+}
+
+/** The Firecracker findings of a device, as the capacity preflight check gives them (firecrackerIssues). */
+function firecrackerFindings(spec, hostname, at) {
+  return vmTypeOf(spec) === FIRECRACKER
+    ? firecrackerDeviceFindings(spec, hostname, at)
+    : firecrackerOnlyFindings(spec, hostname, at);
+}
+
+// A device of another VM type that sets a field only firecracker VMs use
+// (firecrackerOnlyIssues): a read-only drive, which minimega refuses for
+// it, or a scratch drive.
+function firecrackerOnlyFindings(spec, hostname, at) {
+  const hardware = objectAt(spec, 'hardware');
+  const kind = vmTypeOf(spec) === 'container' ? 'a container' : 'a kvm VM';
+  const findings = arrayOf(hardware.drives).flatMap((drive, index) =>
+    isPlainObject(drive) && drive.read_only === true
+      ? [
+          fieldFinding(at, `spec.hardware.drives.${index}.read_only`, {
+            code: 'preflight.capacity.firecracker',
+            warning:
+              'Only firecracker VMs can have a read-only drive. Clear Read only, or set the VM type to firecracker.',
+            issue: `device ${goQuoted(hostname)} is ${kind}, but drive ${index} is read only, which only firecracker VMs support`,
+          }),
+        ]
+      : [],
+  );
+
+  if (typeof hardware.scratch === 'string' && hardware.scratch !== '') {
+    findings.push(
+      fieldFinding(at, `spec.hardware.scratch`, {
+        code: 'preflight.capacity.firecracker',
+        warning:
+          'Only firecracker VMs have a scratch drive. Clear the size, or set the VM type to firecracker.',
+        issue: `device ${goQuoted(hostname)} is ${kind}, but it sets a scratch drive, which only firecracker VMs have`,
+      }),
+    );
+  }
+
+  return findings;
+}
+
+// The findings of a firecracker device that minimega cannot launch, and of
+// the settings that Firecracker ignores.
+function firecrackerDeviceFindings(spec, hostname, at) {
+  const findings = [];
+  const add = (field, code, warning, text) =>
+    findings.push(fieldFinding(at, field, { code, warning, issue: text }));
+  const device = goQuoted(hostname);
+  const hardware = objectAt(spec, 'hardware');
+  const osType = trimmed(hardware.os_type);
+  const vcpus = specInteger(hardware.vcpus);
+  const scratch = typeof hardware.scratch === 'string' ? hardware.scratch : '';
+
+  if (osType && osType !== 'linux') {
+    add(
+      `spec.hardware.os_type`,
+      'preflight.capacity.firecracker',
+      'A firecracker VM runs only linux.',
+      `device ${device} is a firecracker VM, which runs only linux, but its OS type is ${goQuoted(osType)}`,
+    );
+  }
+
+  if (!trimmed(hardware.kernel)) {
+    add(
+      `spec.hardware.kernel`,
+      'preflight.capacity.firecracker',
+      'A firecracker VM boots a kernel file. Set the path of the kernel.',
+      `device ${device} is a firecracker VM, which boots a kernel file, but it names no kernel`,
+    );
+  }
+
+  ['kernel', 'initrd'].forEach((key) => {
+    const path = hardware[key];
+    const refused =
+      typeof path === 'string' && (key === 'initrd' ? path : trimmed(path))
+        ? argumentProblem(path)
+        : '';
+
+    if (refused) {
+      add(
+        `spec.hardware.${key}`,
+        'preflight.capacity.firecracker',
+        `minimega refuses this path: ${refused}.`,
+        `device ${device} is a firecracker VM, but minimega refuses its ${key} path: ${refused}`,
+      );
+    }
+  });
+
+  // phenix replaces 0 with its default.
+  if (vcpus && (vcpus < 1 || vcpus > FIRECRACKER_MAX_VCPUS)) {
+    add(
+      `spec.hardware.vcpus`,
+      'preflight.capacity.firecracker',
+      `A firecracker VM has 1 to ${FIRECRACKER_MAX_VCPUS} vCPUs.`,
+      `device ${device} takes ${vcpus} vCPUs, but a firecracker VM has 1 to ${FIRECRACKER_MAX_VCPUS}`,
+    );
+  }
+
+  const problem = scratchProblem(scratch);
+
+  if (problem) {
+    add(
+      `spec.hardware.scratch`,
+      'preflight.capacity.firecracker',
+      `minimega refuses this size: ${problem}.`,
+      `device ${device} is a firecracker VM, but minimega refuses its scratch drive size: ${problem}`,
+    );
+  }
+
+  const disks = firecrackerDriveFindings(spec, device, add);
+  const nics = firecrackerInterfaceFindings(spec, device, add);
+
+  firecrackerInjectFindings(spec, device, add);
+
+  const advanced = objectAt(spec, 'advanced');
+  const entropy = advanced[FIRECRACKER_ENTROPY] !== 'false';
+  const pci = advanced[FIRECRACKER_PCI] === 'true';
+  const needed =
+    disks + nics + 1 + (addsScratch(scratch) ? 1 : 0) + (entropy ? 1 : 0);
+  const limit = pci ? FIRECRACKER_MAX_DEVICES_PCI : FIRECRACKER_MAX_DEVICES;
+
+  if (needed > limit) {
+    const parts = [
+      `${disks} ${disks === 1 ? 'disk' : 'disks'}`,
+      ...(addsScratch(scratch) ? ['scratch'] : []),
+      `${nics} ${nics === 1 ? 'NIC' : 'NICs'}`,
+      'vsock',
+      ...(entropy ? ['entropy'] : []),
+    ];
+
+    add(
+      `spec.network.interfaces`,
+      'preflight.capacity.firecracker-devices',
+      `A firecracker VM can have at most ${limit} devices, but this one needs ${needed}.`,
+      `device ${device} needs ${needed} Firecracker devices (${parts.join(', ')}); the limit is ${limit} ${pci ? 'with' : 'without'} firecracker-pci`,
+    );
+  }
+
+  const args =
+    typeof hardware.kernel_args === 'string' ? hardware.kernel_args : '';
+  const readOnlyRoot = arrayOf(hardware.drives)[0]?.read_only === true;
+  const refusedArgs = kernelArgsProblem(args, readOnlyRoot, needed, pci);
+
+  if (refusedArgs) {
+    add(
+      `spec.hardware.kernel_args`,
+      'preflight.capacity.firecracker',
+      `minimega refuses these arguments: ${refusedArgs}.`,
+      `device ${device} is a firecracker VM, but minimega refuses its kernel arguments: ${refusedArgs}`,
+    );
+  }
+
+  Object.entries(advanced).forEach(([key, value]) => {
+    const refused = typeof value === 'string' ? settingProblem(key, value) : '';
+
+    if (refused) {
+      add(
+        `spec.advanced.${key}`,
+        'preflight.capacity.firecracker',
+        `A firecracker VM cannot use this setting: ${refused}.`,
+        `device ${device} is a firecracker VM with an advanced setting that it cannot use: ${refused}`,
+      );
+    }
+  });
+
+  Object.entries({ machine: 'machine type', vga: 'display adapter' }).forEach(
+    ([key, name]) => {
+      if (textOf(hardware[key])) {
+        add(
+          `spec.hardware.${key}`,
+          'preflight.capacity.firecracker-ignored',
+          `A firecracker VM ignores the QEMU ${name}.`,
+          `device ${device} is a firecracker VM, which ignores its QEMU ${name}`,
+        );
+      }
+    },
+  );
+
+  if (Object.keys(objectAt(spec, 'overrides')).length) {
+    add(
+      `spec.overrides`,
+      'preflight.capacity.firecracker-ignored',
+      'A firecracker VM ignores QEMU overrides.',
+      `device ${device} is a firecracker VM, which ignores its QEMU overrides`,
+    );
+  }
+
+  return findings;
+}
+
+// The drive findings of a firecracker device, and how many drives it has. A
+// qcow2 image needs a snapshot, unless the drive is read only.
+function firecrackerDriveFindings(spec, device, add) {
+  const drives = arrayOf(objectAt(spec, 'hardware').drives);
+  const snapshot = objectAt(spec, 'general').snapshot !== false;
+  let disks = 0;
+
+  drives.forEach((drive, index) => {
+    if (!isPlainObject(drive)) {
+      return;
+    }
+
+    disks += 1;
+
+    const image = trimmed(drive.image);
+    const iface = trimmed(drive.interface);
+
+    if (!snapshot && drive.read_only !== true && isQCOW2(image)) {
+      add(
+        `spec.hardware.drives.${index}.image`,
+        'preflight.capacity.firecracker',
+        'Without a snapshot, a firecracker VM needs a raw image or a read-only drive.',
+        `device ${device} is a firecracker VM without a snapshot, which needs a raw image, but drive image ${goQuoted(image)} is qcow2`,
+      );
+    }
+
+    if (iface && iface !== 'virtio') {
+      add(
+        `spec.hardware.drives.${index}.interface`,
+        'preflight.capacity.firecracker-ignored',
+        'A firecracker VM ignores the drive interface and always uses virtio.',
+        `device ${device} is a firecracker VM, which ignores drive interface ${goQuoted(iface)} and always uses virtio`,
+      );
+    }
+  });
+
+  return disks;
+}
+
+// The file injection and deletion findings of a firecracker device
+// (firecrackerInjectIssues in api/builder/preflight.go), which minimega
+// applies to the first drive. phenix sends minimega none when the drive has
+// inject partition 0, or without a snapshot.
+function firecrackerInjectFindings(spec, device, add) {
+  const [first] = arrayOf(objectAt(spec, 'hardware').drives);
+  const injections = arrayOf(spec?.injections);
+  const deletions = arrayOf(spec?.deletions);
+
+  if (
+    injections.length + deletions.length === 0 ||
+    !isPlainObject(first) ||
+    first.inject_partition === 0
+  ) {
+    return;
+  }
+
+  if (first.read_only === true) {
+    add(
+      `spec.hardware.drives.0.read_only`,
+      'preflight.capacity.firecracker',
+      'phenix cannot inject files into a read-only first drive. Remove the injections and deletions, or set inject partition 0.',
+      `device ${device} is a firecracker VM with file injections or deletions, but its first drive is read only, and injections need a writable first drive`,
+    );
+
+    return;
+  }
+
+  if (objectAt(spec, 'general').snapshot === false) {
+    return;
+  }
+
+  const check = (path, field, kind) => {
+    const refused = typeof path === 'string' ? injectPathProblem(path) : '';
+
+    if (refused) {
+      add(
+        field,
+        'preflight.capacity.firecracker',
+        `minimega refuses this path: ${refused}.`,
+        `device ${device} is a firecracker VM, but minimega refuses its ${kind}: ${refused}`,
+      );
+    }
+  };
+
+  injections.forEach((entry, index) =>
+    check(entry?.dst, `spec.injections.${index}.dst`, 'injection destination'),
+  );
+  deletions.forEach((entry, index) =>
+    check(entry?.path, `spec.deletions.${index}.path`, 'deletion path'),
+  );
+}
+
+// The interface findings of a firecracker device, and how many interfaces
+// it has.
+function firecrackerInterfaceFindings(spec, device, add) {
+  let nics = 0;
+
+  arrayOf(objectAt(spec, 'network').interfaces).forEach((iface, index) => {
+    if (!isPlainObject(iface)) {
+      return;
+    }
+
+    nics += 1;
+
+    const name = goQuoted(trimmed(iface.name));
+
+    if (trimmed(iface.type) === 'serial') {
+      add(
+        `spec.network.interfaces.${index}.type`,
+        'preflight.capacity.firecracker',
+        'The one serial port of a firecracker VM is its console.',
+        `device ${device} is a firecracker VM, whose one serial port is its console, so it cannot have serial interface ${name}`,
+      );
+    }
+
+    if (iface.qinq === true) {
+      add(
+        `spec.network.interfaces.${index}.qinq`,
+        'preflight.capacity.firecracker',
+        'Firecracker VMs do not support QinQ yet.',
+        `device ${device} is a firecracker VM, and interface ${name} uses QinQ, which is not supported for firecracker nodes yet`,
+      );
+    }
+  });
+
+  return nics;
 }
 
 /** A device with no drive, which the phenix schema refuses (drivesError). It blocks publishing. */

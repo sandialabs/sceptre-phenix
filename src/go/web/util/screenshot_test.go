@@ -10,8 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/golang/mock/gomock"
 	"pgregory.net/rapid"
 
+	"phenix/api/vm"
+	"phenix/store"
 	"phenix/util/mm"
 	"phenix/util/polltest"
 	"phenix/web/cache"
@@ -353,5 +356,91 @@ func TestGetScreenshotFlightRereadsTheCache(t *testing.T) {
 
 	if n := fake.calls.Load(); n != 0 {
 		t.Errorf("minimega was asked for %d screenshots, want 0", n)
+	}
+}
+
+// screenshotExperiment is the stored config of a running experiment with one VM.
+func screenshotExperiment(exp, vmName, vmType string) store.Config {
+	return store.Config{
+		Version:  "phenix.sandia.gov/v1",
+		Kind:     "Experiment",
+		Metadata: store.ConfigMetadata{Name: exp},
+		Spec: map[string]any{
+			"experimentName": exp,
+			"topology": map[string]any{
+				"nodes": []map[string]any{
+					{
+						"type":    "VirtualMachine",
+						"general": map[string]any{"hostname": vmName, "vm_type": vmType},
+					},
+				},
+			},
+		},
+		Status: map[string]any{"startTime": "2026-11-05T00:00:00Z"},
+	}
+}
+
+// useScreenshotStore makes a store that holds experiments, and that is read once for each, the default until the test
+// ends.
+func useScreenshotStore(t *testing.T, experiments ...store.Config) {
+	t.Helper()
+
+	ctrl := gomock.NewController(t)
+	t.Cleanup(ctrl.Finish)
+
+	m := store.NewMockStore(ctrl)
+
+	m.EXPECT().Get(gomock.Any()).DoAndReturn(func(cfg *store.Config) error {
+		for _, c := range experiments {
+			if c.Metadata.Name == cfg.Metadata.Name {
+				*cfg = c
+
+				return nil
+			}
+		}
+
+		return store.ErrNotExist
+	}).Times(len(experiments))
+
+	prev := store.DefaultStore
+	store.DefaultStore = m //nolint:reassign // monkey patching for test
+
+	t.Cleanup(func() { store.DefaultStore = prev }) //nolint:reassign // restore store
+}
+
+//nolint:paralleltest // replaces minimega, the store and the web cache
+func TestGetScreenshotSkipsFirecracker(t *testing.T) {
+	fake := fakeScreenshots(t, func(int32) ([]byte, error) { return nil, errors.New("minimega was asked") })
+
+	// The type of every node is cached, so the store is read once for both calls.
+	useScreenshotStore(t, screenshotExperiment("screenshot-exp", "fc-vm", "firecracker"))
+
+	for range 2 {
+		_, err := GetScreenshot("screenshot-exp", "fc-vm", "215")
+		if !errors.Is(err, vm.ErrNotSupported) {
+			t.Fatalf("GetScreenshot(%q) = %v, want %v", "fc-vm", err, vm.ErrNotSupported)
+		}
+	}
+
+	if n := fake.calls.Load(); n != 0 {
+		t.Errorf("minimega was asked for %d screenshots, want 0", n)
+	}
+}
+
+// VMs of the same name in two experiments do not share a type.
+//
+//nolint:paralleltest // replaces minimega, the store and the web cache
+func TestGetScreenshotSameNameInTwoExperiments(t *testing.T) {
+	fakeScreenshots(t, func(int32) ([]byte, error) { return []byte("png"), nil })
+
+	useScreenshotStore(t,
+		screenshotExperiment("fc-exp", "web", "firecracker"), screenshotExperiment("kvm-exp", "web", "kvm"))
+
+	if _, err := GetScreenshot("fc-exp", "web", "215"); !errors.Is(err, vm.ErrNotSupported) {
+		t.Errorf("GetScreenshot(fc-exp, web) error = %v, want %v", err, vm.ErrNotSupported)
+	}
+
+	if shot, err := GetScreenshot("kvm-exp", "web", "215"); err != nil || string(shot) != "png" {
+		t.Errorf("GetScreenshot(kvm-exp, web) = %q, %v; want png", shot, err)
 	}
 }

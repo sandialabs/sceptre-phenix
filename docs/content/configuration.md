@@ -313,6 +313,118 @@ app masquerades the network of each `in` interface whose `type` is `ethernet`
 and `proto` is `static`. It uses this `nat` list only when the `vrouter` app
 metadata for the node has no `snat` rules.
 
+#### Firecracker Nodes
+
+Set `general.vm_type: firecracker` to run a Linux node in a jailed Firecracker
+microVM. minimega must support the `firecracker` VM type. A Firecracker node
+boots a kernel file directly, so set these `hardware` fields:
+
+- `kernel` (required): the path of the guest kernel on the minimega host. A
+  relative path is in the phēnix image directory.
+- `initrd` (optional): the path of the guest initrd.
+- `kernel_args` (optional): the kernel command line. When it has no `root=`
+  before any `--`, phēnix adds `root=/dev/vda1 rw`, or `root=/dev/vda ro` when
+  the first drive is read only.
+- `scratch` (optional): the size of a writable scratch drive, such as `64M`.
+  Use a number of bytes with an optional `K`, `M`, `G`, or `T` suffix (powers
+  of 1024). The size must be a multiple of 512 bytes. minimega adds the drive
+  after the other drives. An empty size or `0` adds no drive.
+
+```yaml
+general:
+  hostname: web1
+  vm_type: firecracker
+hardware:
+  os_type: linux
+  vcpus: 1
+  memory: 512
+  kernel: vmlinux-6.1
+  initrd: initrd-6.1.img
+  kernel_args: console=ttyS0 quiet
+  drives:
+    - image: debian.qc2
+```
+
+Topology validation refuses a Firecracker node that:
+
+- has an OS type other than `linux`
+- has no `kernel`
+- has a `kernel` or `initrd` path with white space, a quote, `#`, `$`, or a
+  backslash, or that starts with `file:`, `http:`, `https:`, or `tar:`
+- has a `reboot=` value other than `k` before any `--` in `kernel_args`
+- has a kernel command line of 2048 bytes or more, with the arguments that
+  phēnix, minimega, and Firecracker add
+- has fewer than 1 or more than 32 vCPUs
+- has a qcow2 drive image on a drive that is not read only, and
+  `general.snapshot: false`
+- has a `scratch` size that minimega refuses
+- has file injections or deletions and a read-only first drive, unless the drive
+  sets `inject_partition: 0`, which injects no files
+- injects a file to, or deletes, a path that is not below the root of the disk,
+  such as `/`
+- has a `serial` interface or a `qinq` interface
+- sets `cdrom`, `serial-ports`, `virtio-ports`, `state`, `migrate`, `bonds`, or
+  `firecracker-scratch` in `advanced`
+- sets `firecracker-pci` or `firecracker-entropy` in `advanced` to a value
+  other than `true` or `false`
+- needs more than 17 devices
+
+Topology validation also refuses `read_only` and `scratch` on a node that is
+not a Firecracker node.
+
+Each drive, the scratch drive, each interface, the vsock device, and the
+entropy device is one device. Set `firecracker-entropy: "false"` in `advanced`
+to remove the entropy device. Set `firecracker-pci: "true"` in `advanced` to
+increase the limit to 31. The guest kernel must then support PCI.
+
+Firecracker ignores the `cpu`, `machine`, and `vga` fields, the drive
+`interface` field, and `overrides`. phēnix logs a warning for `machine`, `vga`,
+`overrides`, and a drive interface other than `virtio`. When `general.snapshot`
+is `true`, minimega injects the node's files into the VM's copy of the disk at
+launch. phēnix first copies the files to the `<experiment>/inject` folder of the
+minimega files directory, where each cluster host can get them. minimega cannot
+copy everything to another host, so unless the VM runs on the head node, phēnix
+refuses a folder that holds links or empty folders, and a file or folder with
+`*`, `?`, `[`, or `\` in its name.
+
+A missing kernel or initrd file refuses the start, as a missing disk image does
+(see [Disk Check Before a Start](experiments.md#disk-check-before-a-start)).
+
+A Firecracker VM has no VNC console, screenshots, or CD-ROM drive.
+
+##### Shared Root Drive
+
+Set `read_only: true` on a drive to share its image with all the Firecracker
+VMs that use it. minimega does not copy a read-only drive, so
+`general.snapshot` does not apply to it. minimega converts a qcow2 image one
+time, and the image cannot have a backing file. A shared root image is usually a
+file system without partitions, such as a squashfs or ext4 image.
+
+phēnix injects no files into a read-only first drive. It sends its startup
+scripts through minimega command and control instead. Set `scratch` to give each
+VM a writable drive of its own.
+
+```yaml
+general:
+  hostname: worker1
+  vm_type: firecracker
+hardware:
+  os_type: linux
+  memory: 128
+  kernel: vmlinux-6.1
+  kernel_args: console=ttyS0
+  scratch: 64M
+  drives:
+    - image: busybox-root.squashfs
+      read_only: true
+```
+
+phēnix boots this node with `root=/dev/vda ro`, and minimega attaches the
+scratch drive after the root drive.
+
+VM snapshots do not support a Firecracker VM with a read-only drive. A
+snapshot of a Firecracker VM with a scratch drive also keeps the scratch drive.
+
 ### External Nodes
 
 There may be cases where an experiment includes external devices (hardware in

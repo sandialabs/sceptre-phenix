@@ -17,7 +17,9 @@ import (
 	"golang.org/x/net/websocket"
 
 	"phenix/api/experiment"
+	"phenix/api/vm"
 	ifaces "phenix/types/interfaces"
+	"phenix/util/firecracker"
 	"phenix/util/mm"
 	"phenix/util/plog"
 	"phenix/web/audit"
@@ -106,6 +108,10 @@ func GetVNC(w http.ResponseWriter, r *http.Request) error {
 	node := findTopologyNode(exp, name)
 	if node == nil {
 		return weberror.New(http.StatusNotFound, "VM not found")
+	}
+
+	if vm.NodeVMType(node) == firecracker.VMType {
+		return weberror.New(http.StatusBadRequest, vm.NotSupportedError("the VNC console").Error())
 	}
 
 	info, err := mm.GetVNCInfo(mm.NS(exp), mm.VMName(name), mm.Context(ctx))

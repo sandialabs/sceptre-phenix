@@ -21,15 +21,30 @@ export function brokenDisks(body) {
   return Array.isArray(disks) && disks.length ? disks : null;
 }
 
+// the files that a Firecracker VM boots, which are no disks
+const BOOT_FILES = ['kernel', 'initrd'];
+
+const driveLabel = (drive) => {
+  if (drive === 'cdrom') return 'CD-ROM';
+  return BOOT_FILES.includes(drive) ? drive : 'disk';
+};
+
 // a broken disk's drive and image, then what is wrong with it
 export const diskProblemLine = (disk) =>
-  `${disk.drive === 'cdrom' ? 'CD-ROM' : 'disk'} ${disk.image}: ${disk.problem}`;
+  `${driveLabel(disk.drive)} ${disk.image}: ${disk.problem}`;
+
+// whether a missing kernel or initrd is among the broken disks
+export const hasBootFile = (disks) =>
+  disks.some((disk) => BOOT_FILES.includes(disk.drive));
 
 // The count of the broken disks, and of the VMs when given, as the server
-// words it: "qemu cannot open 2 disks on 1 VM".
-export function brokenDisksSummary(disks, vms) {
+// words it: "qemu cannot open 2 disks on 1 VM", or "minimega cannot open 2
+// files on 1 VM" with a kernel or initrd among them.
+export function brokenDisksSummary(disks, vms, bootFile = false) {
   const on = vms === undefined ? '' : ` on ${plural(vms, 'VM')}`;
-  return `qemu cannot open ${plural(disks, 'disk')}${on}`;
+  return bootFile
+    ? `minimega cannot open ${plural(disks, 'file')}${on}`
+    : `qemu cannot open ${plural(disks, 'disk')}${on}`;
 }
 
 // The broken disks by VM, in the order given: [{ vm, lines }].
@@ -81,7 +96,11 @@ export function brokenDisksBody(title, disks) {
   const rest = disks.slice(SHOWN_DISK_PROBLEMS);
   return h('div', { role: 'alert', class: 'broken-disks' }, [
     h('span', { class: 'error-title' }, [h('b', 'Error:'), ` ${title}`]),
-    h('span', { class: 'error-step' }, brokenDisksSummary(disks.length, vms)),
+    h(
+      'span',
+      { class: 'error-step' },
+      brokenDisksSummary(disks.length, vms, hasBootFile(disks)),
+    ),
     vmList(disks.slice(0, SHOWN_DISK_PROBLEMS)),
     ...(rest.length
       ? [

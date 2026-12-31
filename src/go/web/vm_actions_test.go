@@ -19,6 +19,7 @@ import (
 	"pgregory.net/rapid"
 
 	"phenix/api/job"
+	"phenix/api/vm"
 	"phenix/store"
 	"phenix/util/common"
 	"phenix/util/mm"
@@ -582,6 +583,11 @@ func TestSingleVMActionFailures(t *testing.T) {
 
 				return store.Delete(c) //nolint:wrapcheck // test double
 			},
+			want: http.StatusBadRequest, broadcasts: []string{"stopping", "errorStopping"},
+		},
+		"an action that the VM type does not support": {
+			method: http.MethodPost, path: "/experiments/exp/vms/a/stop", action: "pause",
+			do:   func(context.Context, string, string) error { return vm.NotSupportedError("pausing") },
 			want: http.StatusBadRequest, broadcasts: []string{"stopping", "errorStopping"},
 		},
 		"kill in a missing experiment": {

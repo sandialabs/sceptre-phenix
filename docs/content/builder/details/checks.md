@@ -93,6 +93,10 @@ Too few free CPUs and a missing bridge are only warnings: VMs can share
 CPUs, and minimega creates the bridge at the start of the experiment.
 The report stays until the diagram changes.
 
+`Host capacity` also fails for a Firecracker device that minimega can't
+launch, by the rules of
+[Firecracker Nodes](../../configuration.md#firecracker-nodes).
+
 ![The Preflight report on a server without minimega: 1 passed, 3 unavailable, with the code preflight.unavailable on Host capacity, Networks and Disk images.](../../images/builder/preflight-report.png)
 
 If a check is `Unavailable`, Builder still does the other checks. These are

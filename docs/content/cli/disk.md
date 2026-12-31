@@ -139,8 +139,8 @@ Show what phenix reads from a disk image
 Show what phenix reads from a disk image
 
   Shows the format, sizes, header, partitions and file systems of the image,
-  the images backed by it, and the VMs whose drives use it, as the details
-  card of the Disks page does. The image must be in the disk list. -o json
+  the images backed by it, and the VMs that use it, as the details card of
+  the Disks page does. The image must be in the disk list. -o json
   and -o yaml print the body of GET /disks/details.
 ```
 

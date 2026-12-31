@@ -146,8 +146,9 @@ Before minimega launches any VMs, phēnix checks their disk images, on every
 kind of start (Web-UI, command line, API, `phenix workflow apply`, and the
 bulk `Start` and `Restart` of VMs). It follows each qcow2 image's backing
 chain down to its base, and skips external VMs and VMs with
-`do_not_boot: true`. A CD-ROM image (`advanced.cdrom`) or a drive image with
-the `.iso` extension only needs to exist.
+`do_not_boot: true`. A CD-ROM image (`advanced.cdrom`), a drive image with the
+`.iso` extension, or the kernel or initrd of a Firecracker VM only needs to
+exist.
 
 If a file is missing, a backing chain is broken, or qemu can't open an image
 (an encrypted image, for example), the start is refused and the experiment

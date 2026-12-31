@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -343,7 +344,7 @@ func TestStartLaunchesTheExperiment(t *testing.T) { //nolint:paralleltest // rep
 
 			want := launched{
 				Commands:  append(commands, ns("vm info"), ns("vlans")),
-				Deleted:   append([]string{"exp/miniccc_responses"}, snapshots...),
+				Deleted:   slices.Concat([]string{"exp/miniccc_responses"}, snapshots, []string{"exp/inject"}),
 				Info:      tc.info,
 				Running:   true,
 				Schedules: map[string]string{"a": "node1"},
@@ -516,7 +517,7 @@ func TestStartStartsATimerDelayedVM(t *testing.T) { //nolint:paralleltest // rep
 			ns("read " + base + "/mm_files/exp.mm"), ns("vm launch"), ns("vm start a"),
 			ns("vm info"), ns("vlans"), ns("vm start c"),
 		},
-		Deleted: []string{"exp/miniccc_responses", "head_exp_a_snapshot", "head_exp_c_snapshot"},
+		Deleted: []string{"exp/miniccc_responses", "head_exp_a_snapshot", "head_exp_c_snapshot", "exp/inject"},
 		Info: []string{
 			"1 VM delayed - will be started after a set time: c (after 1ms)", "Waiting for delayed VMs to be started...",
 			"Time delayed VM c started",
@@ -669,11 +670,13 @@ func TestStopDeletesTheSnapshots(t *testing.T) { //nolint:paralleltest // replac
 	tests := []struct {
 		name    string
 		err     error
+		want    []string
 		wantErr string
 	}{
-		{name: "snapshots deleted"},
+		{name: "snapshots deleted", want: []string{"head_exp_a_snapshot", "exp/inject"}},
 		{
 			name: "snapshots that cannot be deleted", err: errors.New("mesh unreachable"),
+			want: []string{"head_exp_a_snapshot"},
 			wantErr: "1 error occurred:\n\t* deleting experiment snapshots: deleting snapshot files for experiment exp: " +
 				"mesh unreachable\n\n",
 		},
@@ -707,7 +710,7 @@ func TestStopDeletesTheSnapshots(t *testing.T) { //nolint:paralleltest // replac
 				t.Errorf("Stop(exp) cleared namespaces mismatch (-want +got):\n%s", diff)
 			}
 
-			if diff := cmp.Diff([]string{"head_exp_a_snapshot"}, files.files()); diff != "" {
+			if diff := cmp.Diff(tc.want, files.files()); diff != "" {
 				t.Errorf("Stop(exp) deleted files mismatch (-want +got):\n%s", diff)
 			}
 

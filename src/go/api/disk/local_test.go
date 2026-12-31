@@ -253,8 +253,8 @@ func TestHumanReadableBytesProperties(t *testing.T) {
 	})
 }
 
-// The disk list and phenix doctor find VM images by a qcow2, qcow or .hdd extension, container images by _rootfs.tgz
-// and ISO images by .iso, all of them case sensitive.
+// The disk list and phenix doctor find VM images by a qcow2, qcow or .hdd extension, raw images by .raw, .img, .ext4 or
+// .squashfs, container images by _rootfs.tgz and ISO images by .iso, all of them case sensitive.
 func TestImageExtension(t *testing.T) {
 	t.Parallel()
 
@@ -270,7 +270,11 @@ func TestImageExtension(t *testing.T) {
 		"old.QCOW":        "",
 		"oldqcow":         "",
 		"notes.tgz":       "",
-		"kali.img":        "",
+		"kali.img":        ".img",
+		"kali.raw":        ".raw",
+		"root.ext4":       ".ext4",
+		"root.squashfs":   ".squashfs",
+		"root.ext3":       "",
 		"":                "",
 	}
 

@@ -63,6 +63,8 @@ func TestListExperimentFilesCategorizes(t *testing.T) {
 				row("mem.elf", "7"),
 				row("vm__snap.state", "8"),
 				row("vm__snap.hdd", "9"),
+				row("vm__snap.mem", "14"),
+				row("vm__snap.scratch", "15"),
 				row("base.qcow2", "11"),
 				[]string{"", "exp/files/blob.bin", "big", "yesterday"},
 			)}
@@ -104,6 +106,8 @@ func TestListExperimentFilesCategorizes(t *testing.T) {
 		file("mem.elf", 7, false, "ELF Memory Snapshot"),
 		file("vm__snap.state", 8, false, "VM Memory Snapshot"),
 		file("vm__snap.hdd", 9, false, "VM Disk Snapshot"),
+		file("vm__snap.mem", 14, false, "VM Memory Snapshot"),
+		file("vm__snap.scratch", 15, false, "VM Disk Snapshot"),
 		file("base.qcow2", 11, false, "Backing Image"),
 		{Name: "blob.bin", Path: "blob.bin", Date: "yesterday", Size: 0, Categories: []string{"Unknown"}},
 	}

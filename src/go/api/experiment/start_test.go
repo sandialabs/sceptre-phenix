@@ -252,6 +252,37 @@ func TestStartRefusesBrokenDisks(t *testing.T) { //nolint:paralleltest // replac
 	}
 }
 
+// A dry run reports the missing kernel of a firecracker VM as the disk check does, although the startup app marked the
+// VM do not boot before the check.
+func TestStartDryRunWarnsOfAMissingKernel(t *testing.T) { //nolint:paralleltest // replaces package globals
+	storetest.Use(t)
+
+	image := t.TempDir() + "/root.ext4"
+	dct.WriteFile(t, image, []byte("raw"))
+
+	kernel := t.TempDir() + "/vmlinux"
+	node := launchNode("web1", image, map[string]any{
+		"general": map[string]any{"hostname": "web1", "vm_type": "firecracker", "snapshot": true},
+	})
+	node["hardware"].(map[string]any)["kernel"] = kernel //nolint:forcetypeassert // set by launchNode
+
+	storeLaunchExperiment(t, nil, node)
+	useStartMM(t, &startMM{})
+
+	ctx := notes.Context(t.Context(), false)
+
+	if err := Start(ctx, StartWithName("exp"), StartWithDryRun(true)); err != nil {
+		t.Fatalf("Start(dry run) error = %v, want none", err)
+	}
+
+	want := "VM web1: kernel " + kernel + ": kernel " + kernel + " is missing"
+	got := notes.Warnings(ctx, true)
+
+	if !slices.ContainsFunc(got, func(w error) bool { return strings.HasPrefix(w.Error(), want) }) {
+		t.Errorf("Start(dry run) warnings = %q, want one starting with %q", got, want)
+	}
+}
+
 // A dry run starts an experiment with a broken disk and reports the problem as a warning, also for a VM the startup
 // app marks do not boot because its first disk image is missing.
 func TestStartDryRunWarnsOfBrokenDisks(t *testing.T) { //nolint:paralleltest // replaces package globals

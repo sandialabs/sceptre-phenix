@@ -668,11 +668,14 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 | `preflight.capacity.cpu` | warning | The schedulable hosts have fewer free CPUs than the devices take. VMs would share CPUs. |
 | `preflight.capacity.memory` | error | The schedulable hosts have less free memory than the diagram's devices take. |
 | `preflight.capacity.vm-too-large` | error | A device fits on no single schedulable host: none has both its CPUs and its memory. |
+| `preflight.capacity.firecracker` | error | A firecracker device sets something minimega cannot launch: an OS type other than linux, no kernel, a kernel or initrd path or kernel arguments that minimega refuses, fewer than 1 or more than 32 vCPUs, a qcow2 drive without a snapshot, an invalid scratch size, file injections into a read-only first drive, a file injection or deletion path that is not below the root of the disk, a serial interface, a QinQ interface or an advanced setting that minimega refuses, such as cdrom. Or another device sets read_only or scratch, which only firecracker devices use. |
+| `preflight.capacity.firecracker-devices` | error | A firecracker device needs more virtio devices than Firecracker allows: 17, or 31 with firecracker-pci. |
+| `preflight.capacity.firecracker-ignored` | warning | Firecracker ignores a setting of a firecracker device, such as a QEMU override or a drive interface other than virtio. |
 | `preflight.network.vlan-range` | error | The experiment's VLAN range is too small for the diagram, or leaves out a VLAN alias. |
 | `preflight.network.alias-in-use` | error | A network's VLAN alias is a VLAN a running experiment already uses. |
 | `preflight.network.bridge-missing` | warning | A bridge the diagram's interfaces or the experiment use does not exist on a host yet. |
 | `preflight.disk.missing` | error | A drive image is not one of the server's disk images. |
-| `preflight.disk.kind` | error | A drive image is not of the kind its device needs: VM or ISO for kvm, container otherwise. |
+| `preflight.disk.kind` | error | A drive image is not of the kind its device needs: VM or ISO for kvm, VM for firecracker, container for a container. |
 | `preflight.app.missing` | error | A scenario names an app that is not a default, built-in or user app of this server. |
 | `preflight.app.scenario-missing` | error | A scenario the diagram lists does not exist. |
 | `preflight.app.scenario-unreadable` | warning | The caller may not read a scenario the diagram lists, or the server cannot read it now. |

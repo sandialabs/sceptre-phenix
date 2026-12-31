@@ -368,7 +368,8 @@ func leftoverSnapshotsCheck(
 
 // leftoverFilesCheck warns about the directories of experiments that the store does not have, and in which minimega
 // runs no VM: the base directories in <base-dir.phenix>/experiments, and the file directories (<experiment> with files,
-// miniccc_responses or minirouter-<VM> files) in the images directory. It measures them for at most the doctor timeout.
+// inject, miniccc_responses or minirouter-<VM> files) in the images directory. It measures them for at most the doctor
+// timeout.
 func leftoverFilesCheck(
 	ctx context.Context, in *doctorInput, experiments []doctorExperiment, why string, found *doctorLeftovers,
 ) doctorCheck {
@@ -442,9 +443,9 @@ func leftoverFilesCheck(
 }
 
 // experimentFilesDir reports whether dir, in the images directory, holds what minimega keeps for an experiment: a
-// files or miniccc_responses directory, or a minirouter-<VM> file that minimega writes for a router.
+// files, inject or miniccc_responses directory, or a minirouter-<VM> file that minimega writes for a router.
 func (in *doctorInput) experimentFilesDir(dir string) bool {
-	for _, sub := range []string{"files", "miniccc_responses"} {
+	for _, sub := range []string{"files", "inject", "miniccc_responses"} {
 		if info, err := in.env.stat(filepath.Join(dir, sub)); err == nil && info.IsDir() {
 			return true
 		}
