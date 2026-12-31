@@ -110,10 +110,6 @@ Under `Checks`, click `Go to` beside an issue to fix it. Here, a
 [copy of `historian-01`](details/publishing.md#what-blocks-publishing)
 has an interface with no VLAN.
 
-phēnix also refuses some `advanced` settings, such as a value with a line break
-or a `$`. The dialog lists them under `What Publishing Changes`, not under
-`Checks`.
-
 ![The Publish Diagram dialog: 1 error blocks publishing, because eth0 of historian-01-2 has no VLAN. Create topology is not available.](../images/builder/publish-blocked.png)
 
 ## Publish Again

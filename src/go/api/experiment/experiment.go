@@ -992,7 +992,7 @@ func Start(ctx context.Context, opts ...StartOption) (err error) {
 	)
 
 	// apps can change the spec after the config was validated
-	if err = checkScriptLines(exp.Spec); err != nil {
+	if err = checkScriptPrepend(exp.Spec); err != nil {
 		return fmt.Errorf("generating minimega script: %w", err)
 	}
 

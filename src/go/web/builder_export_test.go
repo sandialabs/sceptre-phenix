@@ -617,7 +617,7 @@ func TestBuilderExportTopologyKeepsStrings(t *testing.T) {
 	general, _ := spec["general"].(map[string]any)
 	general["description"] = "\n  indented first line\nsecond"
 	spec["commands"] = []any{"\n", "\n\n", "\tfirst\nsecond", "\n#x", "one\ntwo\n"}
-	spec["labels"] = map[string]any{"\nkey": "\n\tvalue", "plain": "a\n b"}
+	spec["advanced"] = map[string]any{"\nkey": "\n\tvalue", "plain": "a\n b"}
 
 	harness := newBuilderHarness(t)
 	response, _ := exportedBuilderTopology(t, harness, exportBuilderTopology(t, harness, document, "", nil))

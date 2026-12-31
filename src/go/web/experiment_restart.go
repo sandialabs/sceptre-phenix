@@ -127,7 +127,7 @@ func RestartExperiment(w http.ResponseWriter, r *http.Request) error {
 	return writeStartedAnswer(ctx, w, name, opts.Options, outcome, asResult)
 }
 
-// restartExperiment checks the disks and the minimega script settings of the running experiment name as phenix
+// restartExperiment checks the disks and the scriptPrepend commands of the running experiment name as phenix
 // experiment restart does, stops it and starts it again, as owner. A refused check or a failed stop leaves it running.
 // The outcome's warnings are those of the disk check, the stop and the start, each text once.
 func restartExperiment(ctx context.Context, name, owner string, opts restartOptions) (startOutcome, error) {

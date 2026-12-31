@@ -11,8 +11,8 @@ import (
 	v1 "phenix/types/version/v1"
 )
 
-// TestMinimegaScriptAdvanced checks that the advanced settings that ValidateAdvanced takes give one "vm config <key>
-// <value>" line each, in key order and as written, after the qemu-override of phenix and before vm launch.
+// TestMinimegaScriptAdvanced checks that the advanced settings give one "vm config <key> <value>" line each, in key
+// order and as written, after the qemu-override of phenix and before vm launch.
 func TestMinimegaScriptAdvanced(t *testing.T) {
 	t.Parallel()
 
@@ -21,15 +21,12 @@ func TestMinimegaScriptAdvanced(t *testing.T) {
 		"qemu-append":   "-nographic -serial mon:stdio",
 		"qemu-override": `"-vnc unix:" "-vnc unix:,share=ignore"`,
 		"cdrom":         "/phenix/images/tools.iso",
+		"filesystem":    "tar:containerfs.tar.gz",
 		"rtc.utc":       "true",
 		"tags":          "",
 	}
 
 	spec := scriptSpec(func(n *v1.Node) { n.AdvancedF = advanced })
-
-	if err := v1.ValidateTopologyAdvanced(spec.Topology()); err != nil {
-		t.Fatalf("ValidateTopologyAdvanced() error = %v, want nil", err)
-	}
 
 	want := strings.Join([]string{
 		"ns queueing true",
@@ -44,6 +41,7 @@ func TestMinimegaScriptAdvanced(t *testing.T) {
 		"vm config disk ubuntu.qc2",
 		`.preprocess false vm config qemu-override "-vnc unix:" "-vnc lossy=on,vnc=unix:"`,
 		"vm config cdrom /phenix/images/tools.iso",
+		"vm config filesystem tar:containerfs.tar.gz",
 		"vm config qemu-append -nographic -serial mon:stdio",
 		`vm config qemu-override "-vnc unix:" "-vnc unix:,share=ignore"`,
 		"vm config rtc.utc true",

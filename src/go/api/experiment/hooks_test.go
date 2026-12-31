@@ -284,90 +284,40 @@ func TestCreateAndUpdateHooksCheckScriptPrepend(t *testing.T) { //nolint:paralle
 	}
 }
 
-// advancedSpec is the spec of experiment exp with one VM, host-01, that has the advanced settings advanced.
-func advancedSpec(baseDir string, advanced map[string]any) map[string]any {
-	return map[string]any{
-		"experimentName": "exp",
-		"baseDir":        baseDir,
-		"topology": map[string]any{"nodes": []any{map[string]any{
-			"type":     "VirtualMachine",
-			"general":  map[string]any{"hostname": "host-01"},
-			"hardware": map[string]any{"os_type": "linux", "drives": []any{map[string]any{"image": "a.qc2"}}},
-			"advanced": advanced,
-		}}},
-	}
-}
+// The create and update hooks keep the advanced settings of a node as written, also a value that minimega fetches and
+// one that ends with a line break, as a YAML block gives.
+func TestCreateAndUpdateHooksKeepAdvanced(t *testing.T) { //nolint:paralleltest // replaces package globals
+	want := map[string]string{"filesystem": "tar:containerfs.tar.gz", "qemu-append": "-vga std -nographic\n"}
 
-// The create and update hooks keep the advanced settings of a node, and refuse a setting that phenix cannot write as
-// one "vm config" line minimega runs as written, naming the node and the key.
-func TestCreateAndUpdateHooksCheckAdvanced(t *testing.T) { //nolint:paralleltest // replaces package globals
 	for _, stage := range []string{"create", "update"} {
-		for name, tc := range map[string]struct {
-			advanced map[string]any
-			wantErr  string // the error holds it, "" for none
-		}{
-			"settings":   {advanced: map[string]any{"qemu-append": "-vga std -nographic", "cpu": "host"}},
-			"line break": {advanced: map[string]any{"memory": "1024\nshell touch /tmp/x"}, wantErr: `node host-01: advanced setting "memory": `},
-			"variable":   {advanced: map[string]any{"cdrom": "$HOME/a.iso"}, wantErr: `node host-01: advanced setting "cdrom": `},
-			"two words":  {advanced: map[string]any{"vga std": "x"}, wantErr: `node host-01: advanced setting "vga std": `},
-		} {
-			t.Run(stage+"/"+name, func(t *testing.T) {
-				storetest.Use(t)
-				useBridgeSettings(t, common.BridgeModeManual, false)
+		t.Run(stage, func(t *testing.T) {
+			storetest.Use(t)
+			useBridgeSettings(t, common.BridgeModeManual, false)
 
-				c := hookConfig("exp", advancedSpec(t.TempDir(), tc.advanced), map[string]any{})
+			c := hookConfig("exp", map[string]any{
+				"experimentName": "exp",
+				"baseDir":        t.TempDir(),
+				"topology": map[string]any{"nodes": []any{map[string]any{
+					"type":     "VirtualMachine",
+					"general":  map[string]any{"hostname": "host-01"},
+					"hardware": map[string]any{"os_type": "linux", "drives": []any{map[string]any{"image": "a.qc2"}}},
+					"advanced": want,
+				}}},
+			}, map[string]any{})
 
-				err := experimentConfigHook(t.Context(), stage, c)
+			if err := experimentConfigHook(t.Context(), stage, c); err != nil {
+				t.Fatalf("experimentConfigHook(%s) error = %v, want nil", stage, err)
+			}
 
-				if tc.wantErr != "" {
-					if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), tc.wantErr) {
-						t.Errorf("experimentConfigHook(%s) error = %v, want %v holding %q", stage, err, mm.ErrUnsafeArg, tc.wantErr)
-					}
+			exp, err := types.DecodeExperimentFromConfig(*c)
+			if err != nil {
+				t.Fatalf("DecodeExperimentFromConfig() error = %v", err)
+			}
 
-					return
-				}
-
-				if err != nil {
-					t.Fatalf("experimentConfigHook(%s) error = %v, want nil", stage, err)
-				}
-
-				exp, err := types.DecodeExperimentFromConfig(*c)
-				if err != nil {
-					t.Fatalf("DecodeExperimentFromConfig() error = %v", err)
-				}
-
-				want := map[string]string{"qemu-append": "-vga std -nographic", "cpu": "host"}
-				if diff := cmp.Diff(want, exp.Spec.Topology().Nodes()[0].Advanced()); diff != "" {
-					t.Errorf("Advanced() after the %s hook mismatch (-want +got):\n%s", stage, diff)
-				}
-			})
-		}
-	}
-}
-
-// The startup hook loads a stored experiment with an advanced setting that create and update refuse, and keeps the
-// setting, so that an older store does not stop phenix from starting.
-func TestStartupHookKeepsAStoredUnsafeAdvancedSetting(t *testing.T) { //nolint:paralleltest // replaces package globals
-	storetest.Use(t)
-	useBridgeSettings(t, common.BridgeModeManual, false)
-
-	c := hookConfig("exp", advancedSpec(t.TempDir(), map[string]any{"memory": "1024\nshell id"}), map[string]any{})
-
-	if err := experimentConfigHook(t.Context(), "startup", c); err != nil {
-		t.Fatalf("experimentConfigHook(startup) error = %v, want nil", err)
-	}
-
-	exp, err := types.DecodeExperimentFromConfig(*c)
-	if err != nil {
-		t.Fatalf("DecodeExperimentFromConfig() error = %v", err)
-	}
-
-	if got := exp.Spec.DefaultBridge(); got != defaultBridgeName {
-		t.Errorf("DefaultBridge() after the startup hook = %q, want %q", got, defaultBridgeName)
-	}
-
-	if diff := cmp.Diff(map[string]string{"memory": "1024\nshell id"}, exp.Spec.Topology().Nodes()[0].Advanced()); diff != "" {
-		t.Errorf("Advanced() after the startup hook mismatch (-want +got):\n%s", diff)
+			if diff := cmp.Diff(want, exp.Spec.Topology().Nodes()[0].Advanced()); diff != "" {
+				t.Errorf("Advanced() after the %s hook mismatch (-want +got):\n%s", stage, diff)
+			}
+		})
 	}
 }
 

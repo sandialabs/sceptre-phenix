@@ -631,7 +631,7 @@ and have no codes. The warnings of an import or a legacy diagram conversion
 | `package.requirement.left-out` | warning | A name or path in the document or in a config is blank, is longer than 4096 bytes or contains a control character. The package does not list it. |
 | `package.requirements.truncated` | warning | A list of the requirements would have more than 1000 entries, so the package lists the first 1000. |
 | `publish.blocked` | error | The document is valid, but its topology cannot be published. The issues field lists each interface, address or hostname to fix. |
-| `publish.topology.invalid` | error | phēnix refuses the topology that the document publishes as, for its schema or an `advanced` setting. |
+| `publish.topology.invalid` | error | The phēnix topology schema refuses the topology that the document publishes as. |
 | `publish.topology.exists` | error | The topology a publish creates already exists. |
 | `publish.topology.missing` | error | The topology a publish updates does not exist. |
 | `publish.topology.not-source` | error | The topology is not the source of this draft, so the draft cannot update it. |

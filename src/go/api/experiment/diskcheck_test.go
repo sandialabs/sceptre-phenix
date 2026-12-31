@@ -935,34 +935,24 @@ func TestCheckDisksWithOptions(t *testing.T) {
 	}
 }
 
-// CheckDisksBeforeStop refuses, whatever its options are, the scriptPrepend commands and the advanced settings that
-// the start refuses.
-func TestCheckDisksBeforeStopRefusesUnsafeScriptLines(t *testing.T) {
+// CheckDisksBeforeStop refuses, whatever its options are, the scriptPrepend commands that the start refuses.
+func TestCheckDisksBeforeStopRefusesAnUnsafeScriptPrepend(t *testing.T) {
 	t.Parallel()
 
-	const taken, refused = "-cpu host", "-append root=$DEV"
-
 	tests := []struct {
-		name              string
-		prepend, advanced string
-		want              error
+		name    string
+		prepend string
+		want    error
 	}{
-		{name: "safe lines", prepend: "cc auto-update true", advanced: taken},
-		{name: "an unsafe scriptPrepend command", prepend: "cc exec echo $HOME", advanced: taken, want: mm.ErrUnsafeArg},
-		{name: "an unsafe advanced setting", prepend: "cc auto-update true", advanced: refused, want: mm.ErrUnsafeArg},
+		{name: "a safe command", prepend: "cc auto-update true"},
+		{name: "an unsafe command", prepend: "cc exec echo $HOME", want: mm.ErrUnsafeArg},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			spec := &v1.ExperimentSpec{
-				ScriptPrependF: []string{tc.prepend},
-				TopologyF: &v1.TopologySpec{NodesF: []*v1.Node{{
-					TypeF: "VirtualMachine", GeneralF: &v1.General{HostnameF: "a"},
-					AdvancedF: map[string]string{"qemu-append": tc.advanced},
-				}}},
-			}
+			spec := &v1.ExperimentSpec{ScriptPrependF: []string{tc.prepend}}
 
 			_, err := CheckDisksBeforeStop(t.Context(), spec, checkWithMode(common.DiskCheckOff), CheckAsWarnings(true))
 			if !errors.Is(err, tc.want) {

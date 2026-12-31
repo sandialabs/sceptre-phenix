@@ -788,10 +788,6 @@ func (n Node) validate() error {
 		return err
 	}
 
-	if err := ValidateAdvanced(n.AdvancedF); err != nil {
-		return err
-	}
-
 	if n.DelayF != nil && n.DelayF.TimerF != "" {
 		if _, err := time.ParseDuration(n.DelayF.TimerF); err != nil {
 			return fmt.Errorf("delay timer %q is not a duration such as 5m: %w", n.DelayF.TimerF, err)
@@ -846,66 +842,6 @@ func (n Node) validate() error {
 	}
 
 	return nil
-}
-
-// ValidateAdvanced returns an error wrapping [mm.ErrUnsafeArg] for the first advanced setting of a node, in key
-// order, that phenix cannot write as one "vm config <key> <value>" script line: the key is not an ASCII letter
-// followed by ASCII letters, digits, ".", "_" or "-", or the line fails [mm.ValidateCommand] (a control character
-// or "$", for example). A value can be empty or hold spaces.
-func ValidateAdvanced(advanced map[string]string) error {
-	keys := make([]string, 0, len(advanced))
-	for k := range advanced {
-		keys = append(keys, k)
-	}
-
-	slices.Sort(keys)
-
-	for _, key := range keys {
-		if !isAdvancedKey(key) {
-			return fmt.Errorf(
-				"advanced setting %q: %w: a setting name is an ASCII letter followed by ASCII letters, digits, '.', '_' or '-'",
-				key, mm.ErrUnsafeArg,
-			)
-		}
-
-		if err := mm.ValidateCommand("vm config " + key + " " + advanced[key]); err != nil {
-			return fmt.Errorf("advanced setting %q: %w", key, err)
-		}
-	}
-
-	return nil
-}
-
-// ValidateTopologyAdvanced returns the [ValidateAdvanced] error of the first node of topo that is not external, with
-// the hostname of the node. It skips an empty node entry.
-func ValidateTopologyAdvanced(topo ifaces.TopologySpec) error {
-	if topo == nil {
-		return nil
-	}
-
-	for _, n := range topo.Nodes() {
-		if node, ok := n.(*Node); n == nil || (ok && node == nil) || n.External() {
-			continue
-		}
-
-		if err := ValidateAdvanced(n.Advanced()); err != nil {
-			return fmt.Errorf("node %s: %w", n.General().Hostname(), err)
-		}
-	}
-
-	return nil
-}
-
-func isAdvancedKey(key string) bool {
-	isLetter := func(r rune) bool { return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') }
-
-	if key == "" || !isLetter(rune(key[0])) {
-		return false
-	}
-
-	return strings.IndexFunc(key, func(r rune) bool {
-		return !isLetter(r) && (r < '0' || r > '9') && !strings.ContainsRune("._-", r)
-	}) < 0
 }
 
 // validateUnexpanded returns an error for a value of iface that phenix writes

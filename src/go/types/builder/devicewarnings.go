@@ -791,31 +791,9 @@ func hardwareErrors(node *Node, index int) []Issue {
 	return issues
 }
 
-// advancedError is the error about the first advanced setting of a device, in
-// key order, that phenix refuses to store (see [v1.ValidateAdvanced]), and
-// whether there is one. The phenix schema refuses a value that is not text.
-func advancedError(node *Node, index int) (Issue, bool) {
-	settings := make(map[string]string)
-
-	for key, value := range specMap(node.Device.Spec, "advanced") {
-		if text, ok := value.(string); ok {
-			settings[key] = text
-		}
-	}
-
-	err := v1.ValidateAdvanced(settings)
-	if err == nil {
-		return Issue{}, false
-	}
-
-	return fieldIssue(CodePublishTopologyInvalid, node, index, "spec.advanced", fmt.Sprintf(
-		"device %q has an %v. Change the setting", node.Device.Hostname, err,
-	)), true
-}
-
-// setupErrors returns the device settings that phenix refuses to store or
-// that make the experiment fail to start (see [drivesError], [hardwareErrors],
-// [advancedError], [ospfError] and [Document.ntpIssues]), or nil.
+// setupErrors returns the device settings that make the experiment fail to
+// start (see [drivesError], [hardwareErrors], [ospfError] and
+// [Document.ntpIssues]), or nil.
 func (d *Document) setupErrors() *DeviceSetupError {
 	var issues []Issue
 
@@ -830,10 +808,6 @@ func (d *Document) setupErrors() *DeviceSetupError {
 		}
 
 		issues = append(issues, hardwareErrors(node, i)...)
-
-		if issue, ok := advancedError(node, i); ok {
-			issues = append(issues, issue)
-		}
 
 		if issue, ok := ospfError(node, i); ok {
 			issues = append(issues, issue)

@@ -204,27 +204,22 @@ func (o checkOptions) outcome(warnings []error, problems []DiskProblem) ([]error
 // CheckDisksBeforeStop is CheckDisks for a restart, run on the spec the start will use before the running experiment
 // stops, so a restart that would fail leaves it running. Apps can change a VM's disks before the start checks them
 // again, so when the scenario has a user app every disk problem is a warning. Whatever the mode and opts are, it also
-// refuses a spec that checkScriptLines refuses, as the start does.
+// refuses a spec that checkScriptPrepend refuses, as the start does.
 func CheckDisksBeforeStop(ctx context.Context, spec ifaces.ExperimentSpec, opts ...CheckOption) ([]error, error) {
-	if err := checkScriptLines(spec); err != nil {
+	if err := checkScriptPrepend(spec); err != nil {
 		return nil, err
 	}
 
 	return CheckDisks(ctx, spec, append(opts, CheckAsWarnings(hasUserApps(spec)))...)
 }
 
-// checkScriptLines refuses a scriptPrepend command or an advanced node setting of spec that phenix cannot write as a
-// line of the minimega script.
-func checkScriptLines(spec ifaces.ExperimentSpec) error {
+// checkScriptPrepend refuses a scriptPrepend command of spec that phenix cannot write as a line of the minimega script.
+func checkScriptPrepend(spec ifaces.ExperimentSpec) error {
 	if spec == nil {
 		return nil
 	}
 
-	if err := v1.ValidateScriptPrepend(spec.ScriptPrepend()); err != nil {
-		return err //nolint:wrapcheck // it names the setting
-	}
-
-	return v1.ValidateTopologyAdvanced(spec.Topology()) //nolint:wrapcheck // it names the node
+	return v1.ValidateScriptPrepend(spec.ScriptPrepend()) //nolint:wrapcheck // it names the setting
 }
 
 // hasUserApps reports whether spec's scenario runs an app other than the default apps, which leave drives alone.

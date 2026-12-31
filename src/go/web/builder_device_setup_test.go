@@ -63,36 +63,6 @@ func TestBuilderPublishRefusesDeviceSetupErrors(t *testing.T) {
 	}
 }
 
-// TestBuilderPublishRefusesAnAdvancedSetting refuses, before it stores
-// anything, an advanced setting that phenix refuses in a Topology config, and
-// names the device and the setting.
-func TestBuilderPublishRefusesAnAdvancedSetting(t *testing.T) {
-	document := bdoc.NewDocument("adv")
-	addExportHost(document, "host-a", map[string]any{"name": "eth0", "vlan": "EXP", "proto": "dhcp"})
-	document.Nodes[0].Device.Spec["advanced"] = map[string]any{"cpu": "host", "qemu-append": "-append root=$DEV"}
-
-	harness := newBuilderHarness(t)
-	draft := createBuilderPublishDraft(t, harness, document)
-
-	_, refusal := publishBuilderDraftAs(t, harness, draft, nil,
-		`{"mode":"topology","topology":{"name":"adv","action":"create"}}`, http.StatusUnprocessableEntity)
-
-	want := []bdoc.Issue{{
-		Code: bdoc.CodePublishTopologyInvalid, Severity: bdoc.SeverityError,
-		Message: `device "host-a" has an advanced setting "qemu-append": minimega cannot take this value as one argument: ` +
-			`"vm config qemu-append -append root=$DEV" contains '$'. Change the setting`,
-		Path: "nodes[0].device.spec.advanced", NodeID: bdoc.DeviceNodeID("host-a"),
-		EdgeID: "", NetworkID: "", Field: "spec.advanced",
-	}}
-	if diff := cmp.Diff(want, refusal.Issues); diff != "" {
-		t.Errorf("publish refusal issues mismatch (-want +got):\n%s", diff)
-	}
-
-	if harness.configWrites != 0 {
-		t.Errorf("the refused publication wrote %d configs, want none", harness.configWrites)
-	}
-}
-
 // Past the first few, the refusal counts the device settings it does not
 // name.
 func TestProjectionProblemsCountsDeviceSettings(t *testing.T) {

@@ -198,9 +198,10 @@ node has will usually refuse the start. Copy it to the head node, or set
 A restart runs the check before it stops the experiment, and refuses the
 restart if the start would be refused. With a user app in the scenario, this
 early check only warns, and the check at the start can still refuse it. A
-restart also refuses a `scriptPrepend` command or an `advanced` node setting
-that a start refuses, before it stops the experiment. The bulk `Start` and `Restart` of VMs check only the selected VMs that minimega
-launches again: a VM with a broken image fails, and the other VMs start.
+restart also refuses a `scriptPrepend` command that a start refuses, before it
+stops the experiment. The bulk `Start` and `Restart` of VMs check only the
+selected VMs that minimega launches again: a VM with a broken image fails, and
+the other VMs start.
 
 ### VLAN In Use at a Start
 
