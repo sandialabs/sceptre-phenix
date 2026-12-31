@@ -526,6 +526,76 @@ func TestRunPublishesAppTriggers(t *testing.T) {
 	}
 }
 
+// A client that may get an experiment, but not trigger its apps, learns that a
+// State of Health run starts and ends, and nothing else of it.
+//
+//nolint:paralleltest // runs the broker loop
+func TestRunTellsViewersOfSOHRuns(t *testing.T) {
+	hosts := &app.RunProgress{Operation: "soh", Hosts: []string{"web"}}
+
+	tests := map[string]struct {
+		trigger app.TriggerPublication
+		want    string // the action, "" for no message
+	}{
+		"the start of a run of some VMs": {
+			trigger: app.TriggerPublication{App: "soh", Stage: "running", State: "start", Progress: hosts}, want: "start",
+		},
+		"the start of a scheduled run": {trigger: app.TriggerPublication{App: "soh", State: "start"}, want: "start"},
+		"the start of a run as the experiment starts": {
+			trigger: app.TriggerPublication{App: "soh", Stage: "post-start", State: "start"}, want: "start",
+		},
+		"progress": {trigger: app.TriggerPublication{App: "soh", Stage: "running", State: "progress", Progress: hosts}},
+		"success":  {trigger: app.TriggerPublication{App: "soh", Stage: "running", State: "success"}, want: "stop"},
+		"canceled": {trigger: app.TriggerPublication{App: "soh", Verb: "delete", State: "canceled"}, want: "stop"},
+		"an error": {
+			trigger: app.TriggerPublication{App: "soh", Stage: "running", State: "error", Error: errors.New("web failed")},
+			want:    "stop",
+		},
+		"a stage that runs no checks": {trigger: app.TriggerPublication{App: "soh", Stage: "configure", State: "start"}},
+		"another app":                 {trigger: app.TriggerPublication{App: "scorch", Stage: "running", State: "start"}},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			viewer, other := newFakeClient(nil), newFakeClient(nil)
+			viewer.role = roleAllowingNames("experiments", "get", "exp")
+			other.role = roleAllowingNames("experiments", "get", "last")
+			withClients(t, viewer, other)
+
+			trigger := make(chan any)
+			brokerRun(t, trigger, nil)
+
+			tc.trigger.Experiment = "exp"
+			trigger <- tc.trigger
+			// run delivers in order, so other gets this one after tc.trigger went to every client it is for
+			trigger <- app.TriggerPublication{Experiment: "last", App: "soh", State: "start"}
+
+			if got := brokerNext(t, other).pub.Resource; got.Name != "last" {
+				t.Errorf("trigger %+v: a client that may get only another experiment got %+v first, want its own", tc.trigger, got)
+			}
+
+			if tc.want == "" {
+				if n := len(viewer.publish); n != 0 {
+					t.Errorf("trigger %+v: a client that may get the experiment got %d messages, want 0", tc.trigger, n)
+				}
+
+				return
+			}
+
+			out := brokerNext(t, viewer)
+
+			if diff := cmp.Diff(bt.NewResource("soh", "exp", tc.want), out.pub.Resource); diff != "" {
+				t.Errorf("trigger %+v: resource mismatch (-want +got):\n%s", tc.trigger, diff)
+			}
+
+			if len(out.pub.Result) != 0 || len(viewer.publish) != 0 {
+				t.Errorf("trigger %+v: result = %s with %d more messages, want no result and no more",
+					tc.trigger, out.pub.Result, len(viewer.publish))
+			}
+		})
+	}
+}
+
 // brokerMM is a minimega running every VM it is asked about, with a
 // screenshot of each unless shotErr is set.
 type brokerMM struct {

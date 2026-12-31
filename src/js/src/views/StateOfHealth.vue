@@ -451,6 +451,7 @@
     saveLayoutPref,
   } from '@/utils/soh/layouts.js';
   import { NODE_ICONS } from '@/utils/soh/nodeIcons.js';
+  import { sohRunMessage } from '@/utils/soh/runMessage.js';
   import { UPDATED_MESSAGE, isChunkLoadError } from '@/utils/staleChunk.js';
   import {
     SOH_POLL_MS,
@@ -593,6 +594,14 @@
 
     methods: {
       handleWs(msg) {
+        const run = sohRunMessage(msg);
+        if (run) {
+          if (run.name == this.$route.params.id) {
+            this.handleSoh(run.action, run.body);
+          }
+          return;
+        }
+
         switch (msg.resource.type) {
           case 'experiment': {
             if (msg.resource.name != this.$route.params.id) {
@@ -607,16 +616,6 @@
               }
             }
 
-            break;
-          }
-
-          // the broker announces app runs as `apps/<app>`: start, progress,
-          // then success, error, or canceled
-          case 'apps/soh': {
-            if (msg.resource.name != this.$route.params.id) {
-              return;
-            }
-            this.handleSoh(msg.resource.action, msg.result);
             break;
           }
 
@@ -635,7 +634,8 @@
         }
       },
 
-      // a SOH run's bar and button follow its apps/soh messages
+      // A SOH run's bar and button follow its messages: start, progress, then
+      // success, error, or canceled (see sohRunMessage).
       handleSoh(action, body) {
         const next = sohAfterMessage(
           { progress: this.sohProgress, failure: this.sohFailure },

@@ -672,6 +672,35 @@ describe('SohOverview view', () => {
     expect(loaderSpy.load).toHaveBeenCalledTimes(1);
   });
 
+  // the soh messages of a role that may not trigger the apps
+  it('marks a row running for a viewer, and reloads when the run ends', async () => {
+    vi.useFakeTimers();
+    rbac.allowed = denyOnly(['experiments/trigger']);
+    const wrapper = await page([summary()]);
+    const cell = () => tableRows(wrapper)[0]['Last Check'];
+
+    await publish(wsMsg('soh', 'ot-substation', 'start'));
+    expect(cell().find('progress').exists()).toBe(true);
+    vi.advanceTimersByTime(RELOAD_DELAY_MS);
+    expect(loaderSpy.load).not.toHaveBeenCalled();
+
+    await publish(wsMsg('soh', 'ot-substation', 'stop'));
+    vi.advanceTimersByTime(RELOAD_DELAY_MS);
+    expect(loaderSpy.load).toHaveBeenCalledTimes(1);
+    expect(notify.show).not.toHaveBeenCalled();
+  });
+
+  it('ignores soh messages with a role that gets those of the app', async () => {
+    vi.useFakeTimers();
+    const wrapper = await page([summary()]);
+    await publish(wsMsg('soh', 'ot-substation', 'start'));
+    const cell = tableRows(wrapper)[0]['Last Check'];
+    expect(cell.find('progress').exists()).toBe(false);
+    await publish(wsMsg('soh', 'ot-substation', 'stop'));
+    vi.advanceTimersByTime(RELOAD_DELAY_MS);
+    expect(loaderSpy.load).not.toHaveBeenCalled();
+  });
+
   it('reloads when a soh run is canceled', async () => {
     vi.useFakeTimers();
     await page([summary()]);

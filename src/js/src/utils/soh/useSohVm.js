@@ -22,6 +22,7 @@ import { inForeground } from '@/utils/foreground.js';
 import { startPoll } from '@/utils/freshness.js';
 import { errorLine } from '@/utils/operations.js';
 import { roleAllowed } from '@/utils/rbac.js';
+import { sohRunMessage } from '@/utils/soh/runMessage.js';
 import { runBlockedReason } from '@/utils/soh/vmHealth.js';
 import {
   addWsHandler,
@@ -106,18 +107,25 @@ export function useSohVm(experiment, vm) {
   }
 
   function handleWs(msg) {
-    const { type, name: resource, action } = msg?.resource ?? {};
-    if (type === 'apps/soh' && resource === exp()) {
+    const run = sohRunMessage(msg);
+    if (run) {
+      if (run.name !== exp()) return;
+      const { action, body } = run;
+      // the next load tells whether the run checks this VM
+      if (action === 'start' && !run.detailed) {
+        running.value = true;
+        return;
+      }
       // ApplyApps follows a scoped start with a start that names no hosts
       if (
         action === 'start' &&
         !covered &&
         running.value &&
-        !Array.isArray(msg.result?.hosts)
+        !Array.isArray(body?.hosts)
       ) {
         return;
       }
-      const next = sohAfterMessage(state, action, msg.result);
+      const next = sohAfterMessage(state, action, body);
       if (action === 'start' || action === 'progress') {
         running.value = true;
         if (next.progress) covered = progressCovers(next.progress, name());
@@ -134,6 +142,7 @@ export function useSohVm(experiment, vm) {
       }
       return;
     }
+    const { type, name: resource, action } = msg?.resource ?? {};
     const changed =
       (type === 'experiment' &&
         resource === exp() &&

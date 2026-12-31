@@ -22,7 +22,7 @@ import {
   wsMsg,
 } from './helpers/fixtures.js';
 import { mountComponent } from './helpers/mount.js';
-import { allowOnly } from './helpers/permissions.js';
+import { allowOnly, denyOnly } from './helpers/permissions.js';
 
 const url = (vm) => `experiments/demo/soh/vms/${vm}`;
 
@@ -333,6 +333,38 @@ describe('the poll of a run in progress', () => {
 
     await wait(4 * SOH_POLL_MS);
     expect(loads()).toHaveLength(3);
+  });
+
+  // the soh messages of a role that may not trigger the apps
+  it('follows a run whose messages tell only its start and end', async () => {
+    rbac.allowed = denyOnly(['experiments/trigger', 'create']);
+    const { soh } = await useVm();
+    await publish(wsMsg('soh', 'other', 'start'));
+    await wait(SOH_POLL_MS);
+    expect(loads()).toHaveLength(1);
+
+    // no bar until a load tells whether the run checks the VM
+    await publish(wsMsg('soh', 'demo', 'start'));
+    expect(soh.progress.value).toBe(null);
+    axios.get.mockResolvedValue(running(0.2));
+    await wait(SOH_POLL_MS);
+    expect(loads()).toHaveLength(2);
+    expect(soh.progress.value.percent).toBe(0.2);
+
+    axios.get.mockResolvedValue({ data: sohVmDetail() });
+    await publish(wsMsg('soh', 'demo', 'stop'));
+    expect(loads()).toHaveLength(3);
+    expect(soh.progress.value).toBe(null);
+    await wait(2 * SOH_POLL_MS);
+    expect(loads()).toHaveLength(3);
+  });
+
+  it('ignores soh messages with a role that gets those of the app', async () => {
+    await useVm();
+    await publish(wsMsg('soh', 'demo', 'start'));
+    await wait(SOH_POLL_MS);
+    await publish(wsMsg('soh', 'demo', 'stop'));
+    expect(loads()).toHaveLength(1);
   });
 
   it('ends when the VM changes to one whose detail does not load', async () => {

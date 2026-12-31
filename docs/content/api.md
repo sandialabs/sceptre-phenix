@@ -227,12 +227,17 @@ done in `percent`, from 0 to 1. `hosts` names the VMs of a run of some VMs. A
 run that completes ends with the phase `done` and then a `success` message,
 also when some checks failed.
 
+The `apps/<app>` messages go only to the users who can trigger the apps of the
+experiment. When a State of Health run starts or ends, each user who can `get`
+the experiment also gets a `soh` message, named after the experiment, with the
+action `start` or `stop` and no result.
+
 While a run is in progress, `GET /api/v1/soh`,
 `GET /api/v1/experiments/{name}/soh` and
 `GET /api/v1/experiments/{name}/soh/vms/{vm}` give the same fields in
-`soh_progress`, as stored at the last new check. A run that
-`phenix experiment trigger` starts sends no `progress` messages to the
-websocket. The API reference gives each field in `SoHRunProgress`.
+`soh_progress`, as stored at the last new check. A run in a CLI command, such as
+`phenix experiment trigger` or `phenix experiment start`, sends no messages to
+the websocket. The API reference gives each field in `SoHRunProgress`.
 
 ## Background Jobs
 

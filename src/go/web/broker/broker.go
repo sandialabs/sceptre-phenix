@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -28,9 +29,12 @@ const (
 	brokerChannelBuffer        = 1024
 	logBufferSize              = 1024
 	triggerStateError          = "error"
+	actionStart                = "start"
+	actionStop                 = "stop"
 	logResourceType            = "log"
 	experimentResourceType     = "experiment"
 	vmsResourceType            = "experiment/vms"
+	sohResourceType            = "soh"
 	delayedStartScreenshotSize = "200"
 	// how often the broker tells of the clients and log lines it dropped.
 	dropReportInterval = 30 * time.Second
@@ -261,6 +265,17 @@ func run(ctx context.Context, triggerSub, delayedSub <-chan any) {
 			if out, ok := encode(bt.Publish{RequestPolicy: policy, Resource: resource, Result: result, Seq: 0}); ok {
 				deliver(out)
 			}
+
+			if action := sohRunAction(trigger); action != "" {
+				if out, ok := encode(bt.Publish{
+					RequestPolicy: bt.NewRequestPolicy("experiments", "get", trigger.Experiment),
+					Resource:      bt.NewResource(sohResourceType, trigger.Experiment, action),
+					Result:        nil,
+					Seq:           0,
+				}); ok {
+					deliver(out)
+				}
+			}
 		case pub := <-delayedSub:
 			delayed, _ := pub.(string)
 
@@ -314,6 +329,29 @@ func run(ctx context.Context, triggerSub, delayedSub <-chan any) {
 			}
 		}
 	}
+}
+
+// sohRunAction returns "start" or "stop" when trigger tells of the start or
+// the end of a State of Health run, and "" otherwise. A client that may get
+// the experiment, but not trigger its apps, learns no more of the run.
+func sohRunAction(trigger app.TriggerPublication) string {
+	if trigger.App != "soh" {
+		return ""
+	}
+
+	// the soh app runs no checks in the other stages
+	if !slices.Contains([]string{"", string(app.ActionPostStart), string(app.ActionRunning)}, trigger.Stage) {
+		return ""
+	}
+
+	switch trigger.State {
+	case actionStart:
+		return actionStart
+	case app.TriggerStateSuccess, app.TriggerStateCanceled, triggerStateError:
+		return actionStop
+	}
+
+	return ""
 }
 
 // closeClients closes every client for req, and tells how many it closed.

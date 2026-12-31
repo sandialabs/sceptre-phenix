@@ -769,9 +769,9 @@ func vmStateOf(pub bt.Publish) (vmState, bool) {
 	}
 
 	switch pub.Resource.Action {
-	case "start", "redeployed", "reset":
+	case actionStart, "redeployed", "reset":
 		return vmState{exp: exp, name: name, running: true}, true
-	case "stop", "shutdown", "delete":
+	case actionStop, "shutdown", "delete":
 		return vmState{exp: exp, name: name, running: false}, true
 	default:
 		return vmState{}, false

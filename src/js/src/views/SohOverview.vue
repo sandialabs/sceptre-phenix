@@ -527,6 +527,7 @@
     verdictLabel,
     vmSegments,
   } from '@/utils/sohOverview.js';
+  import { sohRunMessage } from '@/utils/soh/runMessage.js';
   import { usePhenixStore } from '@/store.js';
   import { useTable } from '@/utils/useTable.js';
   import { useViewPrefs } from '@/utils/viewPrefs.js';
@@ -1198,8 +1199,9 @@
           return;
         }
 
-        if (type === 'apps/soh') {
-          this.handleSoh(msg.resource.name, action, msg.result, msg.seq);
+        const run = sohRunMessage(msg);
+        if (run) {
+          this.handleSoh(run.name, run.action, run.body, msg.seq);
           return;
         }
 

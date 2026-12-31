@@ -647,6 +647,34 @@ describe('SOH runs', () => {
     expect(ws.reconnect).toHaveLength(0);
   });
 
+  // the soh messages of a role that may not trigger the apps
+  it('shows a viewer that a run starts, and reloads the graph when it ends', async () => {
+    rbac.allowed = denyOnly(['experiments/trigger', 'create']);
+    axios.get.mockResolvedValue({ data: {} });
+    const { page } = await opened();
+
+    await send('soh', 'other', 'start');
+    expect(bar(page)).toBeNull();
+    await send('soh', 'demo', 'start');
+    expect(bar(page)).not.toBeNull();
+    expect(axios.get).not.toHaveBeenCalled();
+
+    await send('soh', 'demo', 'stop');
+    expect(bar(page)).toBeNull();
+    expect(axios.get.mock.calls.map(([url]) => url)).toEqual([
+      'experiments/demo/soh',
+    ]);
+    expect(notify.show).not.toHaveBeenCalled();
+  });
+
+  it('ignores soh messages with a role that gets those of the app', async () => {
+    const { page } = await opened();
+    await send('soh', 'demo', 'start');
+    expect(bar(page)).toBeNull();
+    await send('soh', 'demo', 'stop');
+    expect(axios.get).not.toHaveBeenCalled();
+  });
+
   it('ignores runs in other experiments', async () => {
     const { page, soh } = await opened();
 

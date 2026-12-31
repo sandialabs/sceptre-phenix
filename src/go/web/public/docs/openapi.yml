@@ -15738,9 +15738,13 @@ paths:
         `success`, also when some checks failed. A run that stops before its
         checks complete sends no `done`: its `error` or `canceled` message
         ends it. The `start` message of a trigger that names `hosts` has the same
-        result, with percent 0 and the VMs. A run that `phenix experiment
-        trigger` starts runs in its own process: its `progress` messages do
-        not reach this websocket.
+        result, with percent 0 and the VMs. The messages of a run in a CLI
+        command, such as `phenix experiment trigger` or `phenix experiment
+        start`, do not reach this websocket.
+
+        When a run of the soh checks starts or ends, each client that may
+        `get` the experiment also gets a `soh` message, named after the
+        experiment, with the action `start` or `stop` and no result.
 
         A client sends JSON `WebSocketRequest`s, of at most 2 KiB:
 
