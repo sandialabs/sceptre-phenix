@@ -1,11 +1,13 @@
 // Stand-ins for the browser classes that play the sound of a VM, for the
-// `browser` argument of useVncSound and canDecodeOpus:
+// `browser` argument of useVncSound, openSoundConnection and canDecodeOpus:
 //
 //   const browser = fakeBrowser();
 //   useVncSound({ session, volume, browser });
 //
-// Each class but EncodedAudioChunk adds its instances to a list on the browser,
-// oldest first, and each instance records what the code under test gave it.
+// Each class but EncodedAudioChunk and MessageChannel, which is the real one,
+// adds its instances to a list on the browser, oldest first, and each instance
+// records what the code under test gave it. A Worker runs no script: the test
+// sends what the script would post.
 // The browser also stands in for the window: `listeners` has its listeners.
 import fixture from './vncSoundFixture.json';
 
@@ -16,6 +18,10 @@ export const packets = () =>
     const bytes = Uint8Array.from(atob(message), (c) => c.charCodeAt(0));
     return bytes.buffer;
   });
+
+/** The URL of each sound websocket that the page asked a worker for. */
+export const soundUrls = (browser) =>
+  browser.workers.map(({ posted }) => posted[0].message.url);
 
 /**
  * A browser that can play sound, minus what the options take away.
@@ -36,6 +42,7 @@ export function fakeBrowser({
   resume = async () => {},
   addModule = async () => {},
 } = {}) {
+  const workers = [];
   const sockets = [];
   const contexts = [];
   const players = [];
@@ -48,16 +55,37 @@ export function fakeBrowser({
         l.type === type && l.listener === listener && l.capture === capture,
     );
 
+  class Worker {
+    constructor(url, options) {
+      Object.assign(this, { url, options });
+      this.posted = [];
+      this.terminated = false;
+      workers.push(this);
+    }
+
+    postMessage(message, transfer) {
+      this.posted.push({ message, transfer });
+    }
+
+    terminate() {
+      this.terminated = true;
+    }
+
+    /** The script of the worker posts one message. */
+    post(data) {
+      this.onmessage({ data });
+    }
+
+    /** The script doesn't load, or it throws. */
+    fail() {
+      this.onerror(new Event('error'));
+    }
+  }
+
   class WebSocket {
     constructor(url) {
       this.url = url;
-      this.closed = false;
       sockets.push(this);
-    }
-
-    // a real socket fires its events later, so the test sends them
-    close() {
-      this.closed = true;
     }
 
     /** The server sends one message. */
@@ -83,23 +111,16 @@ export function fakeBrowser({
     constructor({ output, error }) {
       this.output = output;
       this.error = error;
-      this.state = 'unconfigured';
       this.chunks = [];
       decoders.push(this);
     }
 
     configure(config) {
       this.config = config;
-      this.state = 'configured';
     }
 
     decode(chunk) {
       this.chunks.push(chunk);
-    }
-
-    close() {
-      if (this.state === 'closed') throw new Error('the codec is closed');
-      this.state = 'closed';
     }
 
     /**
@@ -126,9 +147,8 @@ export function fakeBrowser({
       return audio;
     }
 
-    /** Fails, which closes the decoder. */
+    /** Fails, as with a packet that it cannot decode. */
     fail() {
-      this.state = 'closed';
       this.error(new Error('decoding failed'));
     }
   }
@@ -195,6 +215,8 @@ export function fakeBrowser({
 
   return {
     isSecureContext,
+    MessageChannel,
+    Worker,
     WebSocket,
     EncodedAudioChunk,
     AudioDecoder,
@@ -217,6 +239,7 @@ export function fakeBrowser({
         l.listener(new Event(type));
       }
     },
+    workers,
     sockets,
     contexts,
     players,

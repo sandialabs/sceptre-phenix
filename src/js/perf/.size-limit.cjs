@@ -63,11 +63,12 @@ module.exports = [
     name: 'VNC JS (lazy-loaded)',
     // noVNC (rfb, which only src/vnc/loadRfb.js imports), the console page,
     // the live tiles, the console link handler, the console's Actions menu and
-    // port forwards panel, and the VM sound player
+    // port forwards panel, and the VM sound player and its worker
     path: [
       '../dist/assets/rfb-*.js',
       '../dist/assets/Vnc*.js',
       '../dist/assets/openConsole-*.js',
+      '../dist/assets/soundWorker-*.js',
       '../dist/assets/soundWorklet-*.js',
     ],
     gzip: true,

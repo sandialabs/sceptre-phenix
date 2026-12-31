@@ -115,11 +115,15 @@ RFB 3.8 server behind each VNC websocket. noVNC accepts a WebSocket only when
 its methods are on the object or its direct prototype, so an init script
 gives the routed WebSocket a subclass that has them. Each server keeps the
 messages that its console sends, thus a test can show that a live tile sends
-no keys and no pointer events. The stand-in for each sound websocket loops the
-Opus packets of `vncSoundFixture.json`, so `Playing` in Chromium means a real
-decode. Playwright gives each routed websocket message to the page as a user
-action, so the browser plays the sound without a click. `standInAutoplayRule`
-puts back the rule that it waits for one.
+no keys and no pointer events. A worker opens each sound websocket, and
+`page.routeWebSocket` gets only the websockets of the page itself. So each page
+of `vnc.spec.js` opens through a small HTTP server of its test
+(`startSoundServer`), which its `baseURL` names. The server passes each request
+on to `E2E_BASE_URL` and answers the sound websockets with the Opus packets of
+`vncSoundFixture.json` in a loop, so `Playing` in Chromium means a real decode.
+Playwright gives each routed websocket message to the page as a user action, so
+the browser plays the sound without a click. `standInAutoplayRule` puts back
+the rule that it waits for one.
 
 ## Projects
 

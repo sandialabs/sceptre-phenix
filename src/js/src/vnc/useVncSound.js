@@ -1,16 +1,18 @@
-// Sound for one console pane: opens the VM's sound websocket, decodes the Opus
-// packets with WebCodecs, hands the samples to the player in soundWorklet.js,
-// and reconnects when the connection drops. On from the start, until the user
-// turns it off or its output doesn't start. Off while it can't play here.
+// Sound for one console pane: starts the player in soundWorklet.js and a worker
+// (soundWorker.js) that connects to the VM's sound websocket and gives the
+// player its samples, and reconnects when the connection drops. The samples
+// don't pass through the page, so in Chromium a busy page doesn't delay them
+// (soundConnection.js has the other browsers). On from the start, until the
+// user turns it off, or its output or its worker doesn't start. Off while it
+// can't play here.
 import { computed, markRaw, onScopeDispose, ref, watch } from 'vue';
 
 import { showError } from '@/utils/errorNotif';
 import { canDecodeOpus, cannotPlay, soundReason } from './soundSupport.js';
+import workerUrl from './soundWorker.js?worker&url';
 import workletUrl from './soundWorklet.js?url&no-inline';
 import { STABLE_MS, retryDelayMs, vncWsUrl } from './useVncSession.js';
 
-// a non-empty binary message starts with the timestamp of its Opus packet
-const TIMESTAMP_BYTES = 8;
 // the events after which a browser lets a page start its sound output:
 // pointerdown only for a mouse, pointerup and touchend for a finger or a pen
 const USER_ACTIONS = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
@@ -19,12 +21,23 @@ const USER_ACTIONS = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
  * One that may play also runs only some 20 ms after its player loads.
  */
 export const BLOCKED_AFTER_MS = 250;
+/**
+ * How many workers in a row can fail before they post anything. A network
+ * error passes, but an update of phēnix takes the worker's file away for good.
+ */
+const SILENT_WORKERS = 3;
+
+const showNoOutput = () =>
+  showError(
+    'The browser could not start its sound output',
+    'Reload the page to try again.',
+  );
 
 /**
  * @typedef {'off'|'waiting'|'blocked'|'connecting'|'ready'|'playing'} SoundState
  *
- * - off: the user turned the sound off, its output didn't start, or it can't
- *   play here (cannotPlay).
+ * - off: the user turned the sound off, its output or its worker didn't
+ *   start, or it can't play here (cannotPlay).
  * - waiting: on, but `reason` stops it or a retry is pending.
  * - blocked: on, but the sound output doesn't run BLOCKED_AFTER_MS after its
  *   player loaded. Most browsers hold it back until the user clicks or
@@ -41,11 +54,12 @@ export const BLOCKED_AFTER_MS = 250;
  * @param {object} options
  * @param {ReturnType<import('./useVncSession.js').useVncSession>} options.session
  * @param {import('vue').Ref<number>} options.volume 0 to 100
- * @param {typeof globalThis} [options.browser] where the WebSocket, WebCodecs
- *   and Web Audio classes come from
+ * @param {typeof globalThis} [options.browser] where the Worker, WebCodecs and
+ *   Web Audio classes come from
  */
 export function useVncSound({ session, volume, browser = globalThis }) {
-  // false once the user turned the sound off or its output didn't start
+  // false once the user turned the sound off, or its output or its worker
+  // didn't start
   const wanted = ref(true);
   /** @type {import('vue').Ref<SoundState>} */
   const state = ref('waiting');
@@ -66,11 +80,14 @@ export function useVncSound({ session, volume, browser = globalThis }) {
   // each connection and each close makes the events of older ones stale
   let generation = 0;
   let failures = 0;
+  // workers in a row that failed before they posted anything
+  let silent = 0;
+  // the output stopped while the last connection was open
+  let stopped = false;
   let retryTimer = null;
   let stableTimer = null;
   let blockedTimer = null;
-  let socket = null;
-  let decoder = null;
+  let worker = null;
   let context = null;
   let gain = null;
   let player = null;
@@ -80,11 +97,9 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     clearTimeout(retryTimer);
     retryTimer = null;
     clearTimeout(stableTimer);
-    socket?.close();
-    socket = null;
-    // a failed decoder is already closed, and close() would throw
-    if (decoder && decoder.state !== 'closed') decoder.close();
-    decoder = null;
+    // this ends its websocket and its decoder too
+    worker?.terminate();
+    worker = null;
   }
 
   function lost() {
@@ -94,61 +109,40 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     retryTimer = setTimeout(connect, retryDelayMs('fast', failures));
   }
 
-  function play(audio) {
-    const plane = (planeIndex) => {
-      const samples = new Float32Array(audio.numberOfFrames);
-      audio.copyTo(samples, { planeIndex, format: 'f32-planar' });
-      return samples;
-    };
-    const left = plane(0);
-    const right = plane(audio.numberOfChannels > 1 ? 1 : 0);
-    audio.close();
-    state.value = 'playing';
-    player.port.postMessage({ left, right }, [left.buffer, right.buffer]);
-  }
-
-  function startDecoder({ codec, sampleRate, channels }) {
-    const mine = generation;
-    decoder = new browser.AudioDecoder({
-      output: (audio) => (mine === generation ? play(audio) : audio.close()),
-      error: () => mine === generation && lost(),
-    });
-    decoder.configure({ codec, sampleRate, numberOfChannels: channels });
-    state.value = 'ready';
-    stableTimer = setTimeout(() => (failures = 0), STABLE_MS);
-  }
-
-  function receive(data) {
-    if (typeof data === 'string') return startDecoder(JSON.parse(data));
-    // an empty message is the server's keepalive for a silent connection
-    if (!data.byteLength) return;
-    decoder.decode(
-      new browser.EncodedAudioChunk({
-        type: 'key',
-        timestamp: Number(new DataView(data).getBigUint64(0)),
-        data: new Uint8Array(data, TIMESTAMP_BYTES),
-      }),
-    );
+  /** @param {import('./soundConnection.js').SoundEvent} event */
+  function reported(event) {
+    if (event === 'lost') return lost();
+    state.value = event;
+    if (event === 'ready') {
+      stableTimer = setTimeout(() => (failures = 0), STABLE_MS);
+    }
   }
 
   function connect() {
     closeConnection();
     const mine = generation;
     state.value = 'connecting';
-    socket = markRaw(
-      new browser.WebSocket(vncWsUrl(session.info.value.sound.websocket)),
-    );
-    socket.binaryType = 'arraybuffer';
-    socket.onmessage = ({ data }) => {
+    const { port1, port2 } = new browser.MessageChannel();
+    player.port.postMessage({ port: port1, forget: stopped }, [port1]);
+    stopped = false;
+    worker = markRaw(new browser.Worker(workerUrl, { type: 'module' }));
+    let posted = false;
+    worker.onmessage = ({ data }) => {
       if (mine !== generation) return;
-      try {
-        receive(data);
-      } catch (err) {
-        console.warn('failed to read the sound of a VM', err);
-        lost();
-      }
+      posted = true;
+      silent = 0;
+      reported(data);
     };
-    socket.onclose = () => mine === generation && lost();
+    // its script didn't load, or it threw
+    worker.onerror = () => {
+      if (mine !== generation) return;
+      if (!posted) silent += 1;
+      if (silent < SILENT_WORKERS) return lost();
+      turnOff();
+      showNoOutput();
+    };
+    const url = vncWsUrl(session.info.value.sound.websocket);
+    worker.postMessage({ url, port: port2 }, [port2]);
   }
 
   const resume = () => context.resume().catch(() => {});
@@ -175,6 +169,7 @@ export function useVncSound({ session, volume, browser = globalThis }) {
     const held = !reason.value && player && !runs;
     if (!held) stopBlockedTimer();
     if (reason.value || !runs || !player) {
+      if (worker && !runs) stopped = true;
       closeConnection();
       if (reason.value) state.value = 'waiting';
       else if (!held) state.value = 'connecting';
@@ -185,7 +180,7 @@ export function useVncSound({ session, volume, browser = globalThis }) {
           state.value = 'blocked';
         }, BLOCKED_AFTER_MS);
       }
-    } else if (!socket && !retryTimer) {
+    } else if (!worker && !retryTimer) {
       failures = 0;
       connect();
     }
@@ -219,12 +214,7 @@ export function useVncSound({ session, volume, browser = globalThis }) {
       if (context !== mine) return;
       console.warn('failed to start the sound output', err);
       turnOff();
-      if (clicked) {
-        showError(
-          'The browser could not start its sound output',
-          'Reload the page to try again.',
-        );
-      }
+      if (clicked) showNoOutput();
       return;
     }
     follow();
@@ -233,6 +223,8 @@ export function useVncSound({ session, volume, browser = globalThis }) {
   function close() {
     state.value = 'off';
     failures = 0;
+    silent = 0;
+    stopped = false;
     closeConnection();
     stopBlockedTimer();
     resumeOnUserAction(false);

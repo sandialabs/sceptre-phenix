@@ -1,6 +1,6 @@
 // The VNC console page and the live tiles without minimega (T39, T40), with
 // the stand-in experiment and RFB servers of vnc-support.js.
-const { test, expect, expectNoAxeViolations } = require('./helpers');
+const { test: base, expect, expectNoAxeViolations } = require('./helpers');
 const {
   EXP,
   WIDTH,
@@ -10,9 +10,23 @@ const {
   SET_PIXEL_FORMAT,
   SET_ENCODINGS,
   UPDATE_REQUEST,
+  startSoundServer,
   standInExperiment,
   standInAutoplayRule,
 } = require('./vnc-support');
+
+// Each page opens through the stand-in sound server: the sound of a console
+// starts on its own, and the phenix server has no such VM.
+const test = base.extend({
+  // the sound connections of the test, oldest first
+  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern
+  sounds: async ({}, use) => use([]),
+  baseURL: async ({ baseURL, sounds }, use) => {
+    const server = await startSoundServer(baseURL, sounds);
+    await use(server.url);
+    await server.close();
+  },
+});
 
 const consoleOf = (page, vm) =>
   page.getByRole('application', {
@@ -275,20 +289,20 @@ test.describe('the live tiles of the VNC tab', () => {
   );
 });
 
-// Counts the packets that the page gives its decoder, even in a browser that
-// does not play them. Returns a function that reads the count.
-async function countDecoded(page) {
-  await page.addInitScript(() => {
-    const decoder = window.AudioDecoder?.prototype;
-    if (!decoder) return;
-    const { decode } = decoder;
-    window.decodedPackets = 0;
-    decoder.decode = function (chunk) {
+// Counts the packets that the worker of a sound gives its decoder from now on,
+// even in a browser that does not play them. Returns a function that reads the
+// count.
+async function countDecoded(worker) {
+  await worker.evaluate(() => {
+    const { prototype } = AudioDecoder;
+    const { decode } = prototype;
+    self.decodedPackets = 0;
+    prototype.decode = function (chunk) {
       decode.call(this, chunk);
-      window.decodedPackets += 1;
+      self.decodedPackets += 1;
     };
   });
-  return () => page.evaluate(() => window.decodedPackets);
+  return () => worker.evaluate(() => self.decodedPackets);
 }
 
 test.describe('the sound of the VNC console', () => {
@@ -297,18 +311,21 @@ test.describe('the sound of the VNC console', () => {
   test(
     'plays the sound of a VM from the first click in the page, and stops it',
     { tag: ['@vnc', '@cross-browser'] },
-    async ({ page, browserName }) => {
-      const { sounds } = await standInExperiment(page);
-      const decoded = await countDecoded(page);
+    async ({ page, browserName, sounds }) => {
+      await standInExperiment(page);
       await page.goto(consoleUrl('web'));
       await expect(soundState(page)).toHaveText(BLOCKED);
       await expect(startSound(page, 'web')).toBeVisible();
       expect(sounds).toHaveLength(0);
 
-      await consoleOf(page, 'web').locator('canvas').click();
+      const [worker] = await Promise.all([
+        page.waitForEvent('worker'),
+        consoleOf(page, 'web').locator('canvas').click(),
+      ]);
       await expectSoundOn(page, browserName);
       expect(sounds.map((conn) => conn.vm)).toEqual(['web']);
       const [conn] = sounds;
+      const decoded = await countDecoded(worker);
       await expect.poll(decoded).toBeGreaterThan(0);
 
       await soundButton(page).click();
@@ -331,8 +348,8 @@ test.describe('the sound of the VNC console', () => {
   test(
     'starts the sound with the first click on the button of the pane, and stops it with the second',
     { tag: ['@vnc', '@cross-browser'] },
-    async ({ page, browserName }) => {
-      const { sounds } = await standInExperiment(page);
+    async ({ page, browserName, sounds }) => {
+      await standInExperiment(page);
       await page.goto(consoleUrl('web'));
       await expect(soundState(page)).toHaveText(BLOCKED);
 
@@ -351,8 +368,8 @@ test.describe('the sound of the VNC console', () => {
   test(
     'plays the sound of both panes, and turns off only that of one',
     { tag: ['@vnc', '@cross-browser'] },
-    async ({ page, browserName }) => {
-      const { sounds } = await standInExperiment(page);
+    async ({ page, browserName, sounds }) => {
+      await standInExperiment(page);
       await page.goto(consoleUrl('web', 'db'));
       await expect(soundState(page)).toHaveText(BLOCKED);
 
@@ -380,8 +397,8 @@ test.describe('the sound of the VNC console', () => {
   test(
     'says why a VM has no sound',
     { tag: ['@vnc', '@cross-browser'] },
-    async ({ page }) => {
-      const { sounds } = await standInExperiment(page);
+    async ({ page, sounds }) => {
+      await standInExperiment(page);
       await page.goto(consoleUrl('plc'));
 
       const buttons = [soundButton(page), turnOnSound(page, 'plc')];

@@ -1,6 +1,6 @@
 // The sound of one console pane: how it starts on its own or with a user
-// action, its websocket's messages, the retries, and how it follows the
-// console.
+// action, the worker of its connection, the retries, and how it follows the
+// console. vncSoundConnection.test.js tests what the worker does.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { effectScope, nextTick, ref, shallowRef } from 'vue';
@@ -16,7 +16,7 @@ vi.mock('@/utils/errorNotif', modules.errorNotif);
 import { STABLE_MS } from '@/vnc/useVncSession.js';
 import { BLOCKED_AFTER_MS, useVncSound } from '@/vnc/useVncSound.js';
 import { never } from './helpers/async.js';
-import { SETTINGS, fakeBrowser, packets } from './helpers/fakeSound.js';
+import { fakeBrowser, soundUrls } from './helpers/fakeSound.js';
 
 const WEBSOCKET = 'experiments/demo/vms/web/audio/ws';
 const HDA = { device: 'hda', reason: '', websocket: WEBSOCKET };
@@ -52,15 +52,14 @@ async function blockedSound() {
 // the sound once the server's settings arrive
 async function readySound(browser) {
   const started = await startSound(browser);
-  started.browser.sockets[0].receive(SETTINGS);
+  started.browser.workers[0].post('ready');
   return started;
 }
 
 // the sound while it plays
 async function playingSound(browser) {
   const started = await readySound(browser);
-  started.browser.sockets[0].receive(packets()[0]);
-  started.browser.decoders[0].give();
+  started.browser.workers[0].post('playing');
   return started;
 }
 
@@ -86,7 +85,7 @@ describe('the sound of a pane that opens', () => {
     expect(sound.state.value).toBe('connecting');
     expect(browser.contexts).toHaveLength(1);
     expect(browser.contexts[0].options.sampleRate).toBe(48000);
-    expect(browser.sockets.map((s) => s.url)).toEqual([
+    expect(soundUrls(browser)).toEqual([
       `ws://phenix.test/api/v1/${WEBSOCKET}?token=t`,
     ]);
     expect(browser.listeners).toEqual([]);
@@ -99,11 +98,11 @@ describe('the sound of a pane that opens', () => {
     );
     expect(sound.state.value).toBe('connecting');
     expect(browser.contexts).toHaveLength(1);
-    expect(browser.sockets).toEqual([]);
+    expect(browser.workers).toEqual([]);
     load.resolve();
     await flushPromises();
     expect(browser.players).toHaveLength(1);
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
   });
 
   it.each([
@@ -127,7 +126,7 @@ describe('the sound of a pane that opens', () => {
       sound.toggle();
       expect(sound.on.value).toBe(false);
       expect(browser.contexts).toEqual([]);
-      expect(browser.sockets).toEqual([]);
+      expect(browser.workers).toEqual([]);
     },
   );
 
@@ -140,7 +139,7 @@ describe('the sound of a pane that opens', () => {
     expect(sound.state.value).toBe('waiting');
     expect(sound.reason.value).not.toBeNull();
     expect(browser.contexts).toEqual([]);
-    expect(browser.sockets).toEqual([]);
+    expect(browser.workers).toEqual([]);
   });
 
   it('starts when the console connects', async () => {
@@ -149,7 +148,7 @@ describe('the sound of a pane that opens', () => {
     });
     session.state.value = 'connected';
     await flushPromises();
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
   });
 
   describe.each([
@@ -174,7 +173,7 @@ describe('the sound of a pane that opens', () => {
       expect(sound.on.value).toBe(false);
       expect(sound.state.value).toBe('off');
       expect(sound.reason.value).toBeNull();
-      expect(browser.sockets).toEqual([]);
+      expect(browser.workers).toEqual([]);
       expect(browser.listeners).toEqual([]);
       expect(console.warn).toHaveBeenCalledOnce();
       expect(notify.show).not.toHaveBeenCalled();
@@ -260,10 +259,10 @@ describe('an output that does not run', () => {
       browser.act(action);
       expect(context.resumed).toBe(2);
       expect(sound.state.value).toBe('blocked');
-      expect(browser.sockets).toEqual([]);
+      expect(browser.workers).toEqual([]);
       context.change('running');
       expect(sound.state.value).toBe('connecting');
-      expect(browser.sockets).toHaveLength(1);
+      expect(browser.workers).toHaveLength(1);
       expect(browser.contexts).toHaveLength(1);
       expect(browser.listeners).toEqual([]);
     },
@@ -284,7 +283,7 @@ describe('an output that does not run', () => {
     expect(sound.on.value).toBe(true);
     expect(sound.state.value).toBe('blocked');
     browser.contexts[0].change('running');
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
   });
 
   it.each([
@@ -334,10 +333,10 @@ describe('an output that does not run', () => {
     );
     browser.contexts[0].change('running');
     expect(sound.state.value).toBe('connecting');
-    expect(browser.sockets).toEqual([]);
+    expect(browser.workers).toEqual([]);
     load.resolve();
     await flushPromises();
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
   });
 
   it('counts as blocked only some time after the player has loaded', async () => {
@@ -354,7 +353,7 @@ describe('an output that does not run', () => {
     expect(sound.state.value).toBe('connecting');
     vi.advanceTimersByTime(1);
     expect(sound.state.value).toBe('blocked');
-    expect(browser.sockets).toEqual([]);
+    expect(browser.workers).toEqual([]);
   });
 
   it('never counts as blocked when it runs soon after the player has loaded', async () => {
@@ -365,7 +364,7 @@ describe('an output that does not run', () => {
     browser.contexts[0].change('running');
     vi.advanceTimersByTime(BLOCKED_AFTER_MS);
     expect(sound.state.value).toBe('connecting');
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
   });
 
   it('does not count as blocked after the sound turned off', async () => {
@@ -387,25 +386,73 @@ describe('an output that does not run', () => {
       expect(sound.state.value).toBe('connecting');
       vi.advanceTimersByTime(BLOCKED_AFTER_MS);
       expect(sound.state.value).toBe('blocked');
-      expect(browser.sockets[0].closed).toBe(true);
-      expect(browser.decoders[0].give().closed).toBe(true);
-      expect(browser.players[0].posted).toHaveLength(1);
+      expect(browser.workers[0].terminated).toBe(true);
 
       browser.act('pointerdown');
       expect(context.resumed).toBe(2);
       context.change('running');
-      expect(browser.sockets).toHaveLength(2);
+      expect(browser.workers).toHaveLength(2);
       expect(browser.contexts).toHaveLength(1);
       expect(browser.listeners).toEqual([]);
     },
   );
 
+  // the player takes sound that comes while the output is stopped for late
+  // sound, so it must forget that, but not what a lost connection showed
+  const lose = ({ browser }) => {
+    browser.workers.at(-1).post('lost');
+    vi.advanceTimersByTime(1000);
+  };
+  const stop = ({ browser }) => browser.contexts.at(-1).change('suspended');
+  const run = ({ browser }) => browser.contexts.at(-1).change('running');
+  const toggle = async ({ sound }) => {
+    sound.toggle();
+    await flushPromises();
+  };
+  const consoleIs = (state) => async () => {
+    session.state.value = state;
+    await nextTick();
+  };
+  it.each([
+    ['the output stopped', [stop, run], true],
+    ['the connection was lost', [lose], false],
+    ['the output stopped, and the next one was lost', [stop, run, lose], false],
+    [
+      'the connection was lost, then the output stopped',
+      [({ browser }) => browser.workers.at(-1).post('lost'), stop, run],
+      false,
+    ],
+    [
+      'the console disconnected',
+      [consoleIs('checking'), consoleIs('connected')],
+      false,
+    ],
+    [
+      'the output stopped, and the user turned the sound off and on',
+      [stop, toggle, toggle],
+      false,
+    ],
+  ])(
+    'tells the player of the connection after %s whether to forget',
+    async (_, steps, forget) => {
+      const started = await playingSound();
+      for (const step of steps) await step(started);
+      const posted = started.browser.players.map((p) =>
+        p.posted.map(({ message }) => message.forget),
+      );
+      expect(posted[0][0]).toBe(false);
+      expect(posted.at(-1).at(-1)).toBe(forget);
+      expect(started.browser.workers).toHaveLength(posted.flat().length);
+      expect(posted.flat().length).toBeGreaterThan(1);
+    },
+  );
+
   it('ends the retry of a connection that was lost just before', async () => {
     const { browser, sound } = await playingSound();
-    browser.sockets[0].drop();
+    browser.workers[0].post('lost');
     browser.contexts[0].change('suspended');
     vi.advanceTimersByTime(60_000);
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
     expect(sound.state.value).toBe('blocked');
   });
 
@@ -414,151 +461,188 @@ describe('an output that does not run', () => {
     const { browser, sound } = await playingSound();
     browser.contexts[0].change('running');
     expect(sound.state.value).toBe('playing');
-    expect(browser.sockets).toHaveLength(1);
-    browser.sockets[0].drop();
+    expect(browser.workers).toHaveLength(1);
+    browser.workers[0].post('lost');
     browser.contexts[0].change('running');
     expect(sound.state.value).toBe('waiting');
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
     vi.advanceTimersByTime(1000);
-    expect(browser.sockets).toHaveLength(2);
+    expect(browser.workers).toHaveLength(2);
   });
 });
 
-describe('the messages of the server', () => {
-  it('decodes each packet of the fixture with the settings and the time that came with it', async () => {
-    const { browser, sound } = await readySound();
+describe('the worker of a connection', () => {
+  it('gets the URL and a port that ends at the player, so the samples do not pass through the page', async () => {
+    const { browser } = await startSound();
+    expect(browser.workers).toHaveLength(1);
+    const [worker] = browser.workers;
+    expect(worker.url).toContain('soundWorker');
+    expect(worker.options).toEqual({ type: 'module' });
+    const [{ message, transfer }] = worker.posted;
+    expect(message.url).toBe(`ws://phenix.test/api/v1/${WEBSOCKET}?token=t`);
+    expect(transfer).toEqual([message.port]);
+
+    const [player] = browser.players;
+    expect(player.name).toBe('phenix-vnc-sound');
+    expect(player.posted).toHaveLength(1);
+    const { port } = player.posted[0].message;
+    expect(player.posted[0].transfer).toEqual([port]);
+    const heard = new Promise((resolve) => (port.onmessage = resolve));
+    message.port.postMessage('samples');
+    expect((await heard).data).toBe('samples');
+    port.close();
+  });
+
+  it('tells when the server answered, and when the sound plays', async () => {
+    const { browser, sound } = await startSound();
+    expect(sound.state.value).toBe('connecting');
+    browser.workers[0].post('ready');
     expect(sound.state.value).toBe('ready');
-    const [decoder] = browser.decoders;
-    expect(decoder.config).toEqual({
-      codec: 'opus',
-      sampleRate: 48000,
-      numberOfChannels: 2,
-    });
-
-    const [socket] = browser.sockets;
-    expect(socket.binaryType).toBe('arraybuffer');
-    const messages = packets();
-    for (const message of messages) {
-      socket.receive(message);
-      socket.receive(new ArrayBuffer(0));
-    }
-    expect(decoder.chunks).toHaveLength(messages.length);
-    const joined = decoder.chunks.map(({ type, timestamp, data }) => {
-      expect(type).toBe('key');
-      const time = new Uint8Array(8);
-      new DataView(time.buffer).setBigUint64(0, BigInt(timestamp));
-      return [...time, ...data];
-    });
-    expect(joined).toEqual(messages.map((m) => [...new Uint8Array(m)]));
-    expect(browser.sockets).toHaveLength(1);
-  });
-
-  it('takes two packets with the same time', async () => {
-    const { browser, sound } = await readySound();
-    const [packet] = packets();
-    browser.sockets[0].receive(packet);
-    browser.sockets[0].receive(packet);
-    browser.decoders[0].give();
-    browser.decoders[0].give();
-    expect(browser.decoders[0].chunks).toHaveLength(2);
-    expect(browser.players[0].posted).toHaveLength(2);
+    browser.workers[0].post('playing');
     expect(sound.state.value).toBe('playing');
+    expect(browser.workers).toHaveLength(1);
+    expect(browser.workers[0].terminated).toBe(false);
   });
-
-  it('says that it plays only after the decoder gives sound', async () => {
-    const { browser, sound } = await readySound();
-    for (const message of packets()) browser.sockets[0].receive(message);
-    expect(sound.state.value).toBe('ready');
-    browser.decoders[0].give();
-    expect(sound.state.value).toBe('playing');
-  });
-
-  it.each([
-    ['both channels', 2, 1, 2],
-    ['one channel to both sides', 1, 1, 1],
-  ])(
-    'gives the player %s, and lets go of the frame',
-    async (_, channels, l, r) => {
-      const { browser } = await readySound();
-      const audio = browser.decoders[0].give({ numberOfChannels: channels });
-      expect(audio.closed).toBe(true);
-      const [player] = browser.players;
-      expect(player.name).toBe('phenix-vnc-sound');
-      const [{ message, transfer }] = player.posted;
-      expect(message.left).toEqual(new Float32Array(480).fill(l));
-      expect(message.right).toEqual(new Float32Array(480).fill(r));
-      expect(transfer).toEqual([message.left.buffer, message.right.buffer]);
-    },
-  );
 });
 
 describe('a lost connection', () => {
   it.each([
-    ['the server closes the websocket', ({ sockets }) => sockets.at(-1).drop()],
-    ['the decoder fails', ({ decoders }) => decoders.at(-1).fail()],
-    ['a message is not valid', ({ sockets }) => sockets.at(-1).receive('{')],
+    ['the worker tells that it is lost', (worker) => worker.post('lost')],
+    ['the worker fails', (worker) => worker.fail()],
   ])(
-    'connects again after 1 s and then 2 s when %s, and keeps the output',
+    'ends its worker and connects again after 1 s and then 2 s when %s, and keeps the output',
     async (_, lose) => {
       const { browser, sound } = await playingSound();
+      const { workers } = browser;
       for (const [attempt, delay] of [
         [1, 1000],
         [2, 2000],
       ]) {
-        lose(browser);
+        lose(workers.at(-1));
         expect(sound.state.value).toBe('waiting');
         expect(sound.on.value).toBe(true);
-        expect(browser.decoders.at(-1).state).toBe('closed');
+        expect(workers.at(-1).terminated).toBe(true);
         vi.advanceTimersByTime(delay - 1);
-        expect(browser.sockets).toHaveLength(attempt);
+        expect(workers).toHaveLength(attempt);
         vi.advanceTimersByTime(1);
-        expect(browser.sockets).toHaveLength(attempt + 1);
+        expect(workers).toHaveLength(attempt + 1);
         expect(sound.state.value).toBe('connecting');
-        browser.sockets.at(-1).receive(SETTINGS);
+        workers.at(-1).post('ready');
       }
       expect(browser.contexts).toHaveLength(1);
       expect(browser.contexts[0].closed).toBe(false);
+      const ports = browser.players[0].posted.map((p) => p.message.port);
+      expect(new Set(ports).size).toBe(3);
     },
   );
 
   it('starts at 1 s again after a connection that stayed up', async () => {
     const { browser } = await playingSound();
-    browser.sockets[0].drop();
+    browser.workers[0].post('lost');
     vi.advanceTimersByTime(1000);
-    browser.sockets[1].receive(SETTINGS);
+    browser.workers[1].post('ready');
     vi.advanceTimersByTime(STABLE_MS);
-    browser.sockets[1].drop();
+    browser.workers[1].post('lost');
     vi.advanceTimersByTime(1000);
-    expect(browser.sockets).toHaveLength(3);
+    expect(browser.workers).toHaveLength(3);
   });
 
   it('keeps the longer delay when the connection did not stay up long enough', async () => {
     const { browser } = await playingSound();
     vi.advanceTimersByTime(STABLE_MS / 2);
-    browser.sockets[0].drop();
+    browser.workers[0].post('lost');
     vi.advanceTimersByTime(STABLE_MS);
-    browser.sockets[1].drop();
+    browser.workers[1].post('lost');
     vi.advanceTimersByTime(1000);
-    expect(browser.sockets).toHaveLength(2);
+    expect(browser.workers).toHaveLength(2);
     vi.advanceTimersByTime(1000);
-    expect(browser.sockets).toHaveLength(3);
+    expect(browser.workers).toHaveLength(3);
   });
 
-  it('ignores the late events of the connection before', async () => {
+  it.each([
+    ['message', (worker) => worker.post('playing')],
+    ['lost connection', (worker) => worker.post('lost')],
+    ['failure', (worker) => worker.fail()],
+  ])('ignores a late %s of the worker before', async (_, late) => {
     const { browser, sound } = await playingSound();
-    browser.sockets[0].drop();
+    browser.workers[0].post('lost');
     vi.advanceTimersByTime(1000);
-    browser.sockets[1].receive(SETTINGS);
-
-    const late = browser.decoders[0].give();
-    browser.sockets[0].receive(SETTINGS);
-    browser.sockets[0].drop();
-    browser.decoders[0].error(new Error('late'));
-    expect(late.closed).toBe(true);
+    browser.workers[1].post('ready');
+    late(browser.workers[0]);
     expect(sound.state.value).toBe('ready');
-    expect(browser.decoders).toHaveLength(2);
-    expect(browser.sockets[1].closed).toBe(false);
-    expect(browser.players[0].posted).toHaveLength(1);
+    expect(browser.workers.map((w) => w.terminated)).toEqual([true, false]);
+  });
+});
+
+// as when the server has a newer phēnix, which doesn't have the script
+describe('a worker that fails before it posts anything', () => {
+  // fails the last worker, and waits for the retry
+  function fail({ workers }) {
+    workers.at(-1).fail();
+    vi.advanceTimersByTime(30_000);
+  }
+
+  it('turns the sound off and tells the user when it is the third one in a row', async () => {
+    const { browser, sound } = await startSound();
+    fail(browser);
+    fail(browser);
+    expect(browser.workers).toHaveLength(3);
+    expect(sound.on.value).toBe(true);
+    expect(notify.show).not.toHaveBeenCalled();
+    fail(browser);
+    expect(sound.on.value).toBe(false);
+    expect(sound.state.value).toBe('off');
+    expect(browser.workers).toHaveLength(3);
+    expect(browser.contexts[0].closed).toBe(true);
+    expect(notify.show).toHaveBeenCalledExactlyOnceWith(
+      'The browser could not start its sound output',
+      'Reload the page to try again.',
+    );
+  });
+
+  it('counts again after one that posted', async () => {
+    const { browser, sound } = await startSound();
+    fail(browser);
+    fail(browser);
+    browser.workers[2].post('ready');
+    expect(sound.state.value).toBe('ready');
+    browser.workers[2].post('lost');
+    vi.advanceTimersByTime(30_000);
+    fail(browser);
+    fail(browser);
+    expect(browser.workers).toHaveLength(6);
+    expect(sound.on.value).toBe(true);
+    expect(notify.show).not.toHaveBeenCalled();
+    fail(browser);
+    expect(sound.on.value).toBe(false);
+    expect(notify.show).toHaveBeenCalledOnce();
+  });
+
+  it('counts again after the user turned the sound off and on', async () => {
+    const { browser, sound } = await startSound();
+    fail(browser);
+    fail(browser);
+    sound.toggle();
+    sound.toggle();
+    await flushPromises();
+    fail(browser);
+    fail(browser);
+    expect(browser.workers).toHaveLength(6);
+    expect(sound.on.value).toBe(true);
+    expect(notify.show).not.toHaveBeenCalled();
+  });
+
+  it('does not count one that posted first, which is a lost connection', async () => {
+    const { browser, sound } = await startSound();
+    for (let i = 0; i < 3; i++) {
+      browser.workers.at(-1).post('ready');
+      fail(browser);
+    }
+    fail(browser);
+    fail(browser);
+    expect(browser.workers).toHaveLength(6);
+    expect(sound.on.value).toBe(true);
+    expect(notify.show).not.toHaveBeenCalled();
   });
 });
 
@@ -567,16 +651,16 @@ describe('the console', () => {
     const { browser, sound } = await playingSound();
     session.state.value = 'checking';
     await nextTick();
-    expect(browser.sockets[0].closed).toBe(true);
+    expect(browser.workers[0].terminated).toBe(true);
     expect(sound.on.value).toBe(true);
     expect(sound.state.value).toBe('waiting');
     expect(sound.reason.value).toContain('not connected');
     vi.advanceTimersByTime(60_000);
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
 
     session.state.value = 'connected';
     await nextTick();
-    expect(browser.sockets).toHaveLength(2);
+    expect(browser.workers).toHaveLength(2);
     expect(sound.state.value).toBe('connecting');
     expect(browser.contexts).toHaveLength(1);
   });
@@ -590,7 +674,7 @@ describe('the console', () => {
     await nextTick();
     vi.advanceTimersByTime(BLOCKED_AFTER_MS);
     expect(sound.state.value).toBe('blocked');
-    expect(browser.sockets).toEqual([]);
+    expect(browser.workers).toEqual([]);
   });
 
   it('brings the sound with it after a user action while it was disconnected', async () => {
@@ -601,34 +685,34 @@ describe('the console', () => {
     expect(browser.contexts[0].resumed).toBe(2);
     browser.contexts[0].change('running');
     expect(sound.state.value).toBe('waiting');
-    expect(browser.sockets).toEqual([]);
+    expect(browser.workers).toEqual([]);
     session.state.value = 'connected';
     await nextTick();
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
   });
 
   it('ends the retry of a sound that was lost just before the console', async () => {
     const { browser } = await playingSound();
-    browser.sockets[0].drop();
+    browser.workers[0].post('lost');
     session.state.value = 'checking';
     await nextTick();
     vi.advanceTimersByTime(60_000);
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
   });
 
   it('starts the retries at 1 s again when it comes back after lost connections', async () => {
     const { browser } = await playingSound();
-    browser.sockets[0].drop();
+    browser.workers[0].post('lost');
     vi.advanceTimersByTime(1000);
-    browser.sockets[1].drop();
+    browser.workers[1].post('lost');
     session.state.value = 'checking';
     await nextTick();
     session.state.value = 'connected';
     await nextTick();
-    expect(browser.sockets).toHaveLength(3);
-    browser.sockets[2].drop();
+    expect(browser.workers).toHaveLength(3);
+    browser.workers[2].post('lost');
     vi.advanceTimersByTime(1000);
-    expect(browser.sockets).toHaveLength(4);
+    expect(browser.workers).toHaveLength(4);
   });
 
   it('turns the sound off, and tells why, when it comes back without a device', async () => {
@@ -641,7 +725,7 @@ describe('the console', () => {
     expect(sound.on.value).toBe(false);
     expect(sound.state.value).toBe('off');
     expect(sound.reason.value).toContain('no sound device');
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
     expect(browser.contexts[0].closed).toBe(true);
     expect(browser.listeners).toEqual([]);
   });
@@ -665,7 +749,7 @@ describe('the console', () => {
     await reconnect(HDA);
     expect(sound.on.value).toBe(true);
     expect(sound.state.value).toBe('connecting');
-    expect(browser.sockets.map((s) => s.closed)).toEqual([true, false]);
+    expect(browser.workers.map((w) => w.terminated)).toEqual([true, false]);
     expect(browser.contexts.map((c) => c.closed)).toEqual([true, false]);
   });
 
@@ -679,7 +763,7 @@ describe('the console', () => {
     expect(sound.state.value).toBe('waiting');
     await reconnect(HDA);
     expect(sound.on.value).toBe(true);
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
   });
 
   it('leaves the sound off that the user turned off after the reason did', async () => {
@@ -691,7 +775,7 @@ describe('the console', () => {
     await reconnect(HDA);
     expect(sound.on.value).toBe(false);
     expect(sound.state.value).toBe('off');
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
     expect(browser.contexts).toHaveLength(1);
   });
 
@@ -711,7 +795,7 @@ describe('the console', () => {
     await nextTick();
     session.state.value = 'connected';
     await flushPromises();
-    expect(browser.sockets).toHaveLength(1);
+    expect(browser.workers).toHaveLength(1);
     expect(browser.contexts).toHaveLength(1);
   });
 });
@@ -722,25 +806,22 @@ describe('turning the sound off', () => {
     ['its pane closes', () => scope.stop()],
   ];
   it.each(ENDS)(
-    'closes the connection, the decoder and the output when %s, and ignores what comes late',
+    'ends the worker and closes the output when %s, and ignores what comes late',
     async (_, end) => {
       const { browser, sound } = await playingSound();
       end(sound);
       expect(sound.on.value).toBe(false);
       expect(sound.state.value).toBe('off');
-      const [socket] = browser.sockets;
-      const [decoder] = browser.decoders;
-      expect(socket.closed).toBe(true);
-      expect(decoder.state).toBe('closed');
+      const [worker] = browser.workers;
+      expect(worker.terminated).toBe(true);
       expect(browser.contexts[0].closed).toBe(true);
 
-      expect(decoder.give().closed).toBe(true);
-      socket.drop();
+      worker.post('playing');
+      worker.post('lost');
       browser.contexts[0].change('closed');
       vi.advanceTimersByTime(60_000);
       expect(sound.state.value).toBe('off');
-      expect(browser.sockets).toHaveLength(1);
-      expect(browser.players[0].posted).toHaveLength(1);
+      expect(browser.workers).toHaveLength(1);
       expect(browser.listeners).toEqual([]);
     },
   );
@@ -753,7 +834,7 @@ describe('turning the sound off', () => {
     expect(browser.listeners).toEqual([]);
     context.change('running');
     expect(sound.state.value).toBe('off');
-    expect(browser.sockets).toEqual([]);
+    expect(browser.workers).toEqual([]);
   });
 
   it('opens a new output in the click that turns it on again', async () => {
@@ -765,22 +846,22 @@ describe('turning the sound off', () => {
     expect(browser.contexts).toHaveLength(2);
     expect(browser.contexts[1].resumed).toBe(1);
     await flushPromises();
-    expect(browser.sockets.map((s) => s.closed)).toEqual([true, false]);
+    expect(browser.workers.map((w) => w.terminated)).toEqual([true, false]);
   });
 
   it('starts with a new output and no failures when it is turned on again', async () => {
     const { browser, sound } = await playingSound();
-    browser.sockets[0].drop();
+    browser.workers[0].post('lost');
     vi.advanceTimersByTime(1000);
-    browser.sockets[1].drop();
+    browser.workers[1].post('lost');
     sound.toggle();
     sound.toggle();
     await flushPromises();
     expect(browser.contexts.map((c) => c.closed)).toEqual([true, false]);
     expect(browser.players.at(-1).context).toBe(browser.contexts[1]);
-    browser.sockets.at(-1).drop();
+    browser.workers.at(-1).post('lost');
     vi.advanceTimersByTime(1000);
-    expect(browser.sockets).toHaveLength(4);
+    expect(browser.workers).toHaveLength(4);
   });
 });
 

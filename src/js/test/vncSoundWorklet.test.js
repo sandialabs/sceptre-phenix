@@ -29,24 +29,37 @@ function newPlayer() {
     registerProcessor: (name, type) => (registered[name] = type),
   });
   const player = new registered['phenix-vnc-sound']();
-
-  return {
-    // the page posts `count` samples, one value per side
-    post(count, left = 1, right = left) {
-      player.port.onmessage({
+  const postTo =
+    (port) =>
+    (count, left = 1, right = left) =>
+      port.onmessage({
         data: {
           left: new Float32Array(count).fill(left),
           right: new Float32Array(count).fill(right),
         },
       });
+
+  return {
+    // the player gets `count` samples, one value per side
+    post: postTo(player.port),
+    // The page posts the port of a new connection. Returns the post() of its
+    // other end, which does nothing once the player closed the port.
+    connect(forget = false) {
+      const port = {
+        close() {
+          this.onmessage = () => {};
+        },
+      };
+      player.port.onmessage({ data: { port, forget } });
+      return postTo(port);
     },
-    // the page posts one chunk whose samples are their own numbers, negated on
+    // the player gets one chunk whose samples are their own numbers, negated on
     // the right side
     postNumbered(first) {
       const left = Float32Array.from({ length: CHUNK }, (_, i) => first + i);
       player.port.onmessage({ data: { left, right: left.map((n) => -n) } });
     },
-    // the page posts one chunk with each sample's number on the right side and
+    // the player gets one chunk with each sample's number on the right side and
     // `tone` of that number on the left
     postTone(first, tone) {
       const right = Float32Array.from({ length: CHUNK }, (_, i) => first + i);
@@ -68,7 +81,7 @@ const blocks = (player, count) =>
   Array.from({ length: count }, () => player.block().left).flat();
 const silent = (samples) => samples.every((sample) => sample === 0);
 
-// The page posts a 10 ms chunk for each value, 10 ms apart, the way sound
+// The player gets a 10 ms chunk for each value, 10 ms apart, the way sound
 // arrives when it comes evenly. Returns what plays in that time. The right
 // side gets the negated value.
 function evenly(player, values) {
@@ -85,7 +98,7 @@ function evenly(player, values) {
 }
 
 // How late a chunk arrives when nothing arrives for `length` ms from `start`,
-// as when the network or the page stalls. `each` repeats the stall.
+// as when the network or the worker stalls. `each` repeats the stall.
 const stall =
   (start, length, each = Infinity) =>
   (at) => {
@@ -220,6 +233,79 @@ describe('the start of a sound', () => {
   });
 });
 
+describe('the port of a connection', () => {
+  const SOUND = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+  it('brings its sound to the player', () => {
+    const player = newPlayer();
+    const post = player.connect();
+    for (const value of SOUND) post(ms(10), value, -value);
+    expect(player.block()).toEqual({
+      left: Array(BLOCK).fill(1),
+      right: Array(BLOCK).fill(-1),
+    });
+  });
+
+  it('brings no more sound once the next connection gave its port', () => {
+    const player = newPlayer();
+    const before = player.connect();
+    const post = player.connect();
+    for (const value of SOUND) before(ms(10), 100 + value);
+    expect(silent(blocks(player, 1))).toBe(true);
+    for (const value of SOUND) post(ms(10), value);
+    expect(blocks(player, 1)).toEqual(Array(BLOCK).fill(1));
+  });
+
+  // how many ms of sound the player wants before it plays, once its queue is
+  // empty
+  function wants(player, post) {
+    while (!silent(blocks(player, 1)));
+    let count = 0;
+    do {
+      post(ms(10));
+      count += 10;
+    } while (silent(blocks(player, Math.ceil(ms(10) / BLOCK))));
+    return count;
+  }
+
+  // What it wants from a connection at its start and a second later. Before
+  // that, 200 ms of sound came in no time, two times with a second between.
+  function queuesAfterBursts(forget) {
+    const player = newPlayer();
+    const burst = () => {
+      for (let i = 0; i < 20; i++) player.post(ms(10));
+    };
+    evenly(player, Array(200).fill(1));
+    burst();
+    evenly(player, Array(100).fill(1));
+    burst();
+    const post = player.connect(forget);
+    const atStart = wants(player, post);
+    blocks(player, ms(1000) / BLOCK);
+    return [atStart, wants(player, post)];
+  }
+
+  it('keeps the longer queue of late sound for the next connection', () => {
+    for (const queue of queuesAfterBursts(false)) {
+      expect(queue).toBeGreaterThanOrEqual(1.5 * 200);
+    }
+  });
+
+  it('goes back to 120 ms when the player is told to forget', () => {
+    expect(queuesAfterBursts(true)).toEqual([120, 120]);
+  });
+
+  it('takes the next sound for a new one when it is told to forget, so its start burst is not late sound', () => {
+    const player = newPlayer();
+    evenly(player, Array(200).fill(1));
+    const post = player.connect(true);
+    blocks(player, Math.ceil(ms(100) / BLOCK));
+    for (let i = 0; i < 20; i++) post(ms(10));
+    blocks(player, ms(2000) / BLOCK);
+    expect(wants(player, post)).toBe(120);
+  });
+});
+
 describe('sound that comes late', () => {
   it('plays through a stall that is shorter than the queue', () => {
     const heard = listen(newPlayer(), 10, { late: stall(3000, 80) });
@@ -291,7 +377,7 @@ describe('sound that comes late', () => {
 });
 
 describe('a sound that starts in one burst', () => {
-  // a burst at the start can just be the page or the connection starting up,
+  // a burst at the start can just be the connection starting up,
   // so it says nothing about how late the sound will be after that
   it.each([
     ['first sound', 0],

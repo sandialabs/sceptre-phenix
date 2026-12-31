@@ -1,8 +1,10 @@
 // The AudioWorklet processor that plays the sound of a VM. The browser loads
-// this file as is, so it can't import anything. useVncSound.js posts the
-// decoded samples as { left, right }. Queued sound is delay, but it's also
-// what plays while the next chunk is late, so the player keeps FLOOR of it,
-// and more when sound came late in the last two minutes.
+// this file as is, so it can't import anything. useVncSound.js posts a
+// { port, forget } for each connection, and soundConnection.js posts the
+// decoded samples on that port as { left, right }. The player's own port takes
+// such samples too. Queued sound is delay, but it's also what plays while the
+// next chunk is late, so the player keeps FLOOR of it, and more when sound came
+// late in the last two minutes. `forget` ends that memory.
 
 const samplesIn = (ms) => Math.round((ms * sampleRate) / 1000);
 
@@ -18,8 +20,8 @@ const WINDOW = samplesIn(1000);
 const MEMORY = 120;
 // after a gap this long (silence or a stall), the next sound is a new one
 const QUIET = samplesIn(1000);
-// A new sound isn't measured for this long: the page or the connection can
-// start with it, and then deliver its start in one burst.
+// A new sound isn't measured for this long: the connection can start with it,
+// and then deliver its start in one burst.
 const SETTLE = samplesIn(1000);
 // the queue to keep, as a multiple of how late the sound came
 const ROOM = 1.5;
@@ -68,7 +70,24 @@ class VncSoundPlayer extends AudioWorkletProcessor {
     this.windows = [];
     this.windowEnd = WINDOW;
     this.startWindow();
-    this.port.onmessage = ({ data }) => this.add(data);
+    // the port of the connection that it plays
+    this.source = null;
+    this.port.onmessage = ({ data }) =>
+      data.port ? this.listen(data) : this.add(data);
+  }
+
+  listen({ port, forget }) {
+    // Sound that came while the output was stopped looks late, but it wasn't.
+    // The clock stood still too, so the next sound is a new one.
+    if (forget) {
+      this.windows = [];
+      this.startWindow();
+      this.keep = FLOOR;
+      this.last = -Infinity;
+    }
+    this.source?.close();
+    this.source = port;
+    port.onmessage = ({ data }) => this.add(data);
   }
 
   startWindow() {

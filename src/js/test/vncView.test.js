@@ -49,7 +49,7 @@ import { CHORD_HINT } from '@/vnc/chord.js';
 import { sharedLiveTilePool } from '@/vnc/liveTilePool.js';
 import { CONSOLE_CHANNEL, OPEN_ANOTHER } from '@/vnc/openConsole.js';
 import { BLOCKED_AFTER_MS } from '@/vnc/useVncSound.js';
-import { SETTINGS, fakeBrowser } from './helpers/fakeSound.js';
+import { fakeBrowser, soundUrls } from './helpers/fakeSound.js';
 import { disk, httpError, vm, wsMsg } from './helpers/fixtures.js';
 import {
   buttons,
@@ -1113,7 +1113,6 @@ describe('the sound of a VM', () => {
   const NO_DEVICE = 'This VM has no sound device';
   const soundUrl = (vmName) =>
     `ws://phenix.test/api/v1/experiments/demo/vms/${vmName}/audio/ws?token=t`;
-  const soundUrls = () => sound.browser.sockets.map((s) => s.url);
   // the sound button of each pane: its name, and whether it is greyed out
   const paneButtons = (wrapper) =>
     wrapper.findAll('.vnc-pane').map((pane) => {
@@ -1141,10 +1140,16 @@ describe('the sound of a VM', () => {
       'Turn off the sound of VM kali',
       'Turn off the sound of VM web',
     ]);
-    expect(soundUrls()).toEqual([soundUrl('kali'), soundUrl('web')]);
+    expect(soundUrls(sound.browser)).toEqual([
+      soundUrl('kali'),
+      soundUrl('web'),
+    ]);
 
     await paneButton(wrapper, 0).trigger('click');
-    expect(sound.browser.sockets.map((s) => s.closed)).toEqual([true, false]);
+    expect(sound.browser.workers.map((w) => w.terminated)).toEqual([
+      true,
+      false,
+    ]);
     expect(paneButtons(wrapper)).toEqual([
       'Turn on the sound of VM kali',
       'Turn off the sound of VM web',
@@ -1153,8 +1158,7 @@ describe('the sound of a VM', () => {
 
     await wrapper.findAll('.vnc-pane')[1].trigger('pointerdown');
     expect(stateText(wrapper)).toBe('Connecting');
-    sound.browser.sockets[1].receive(SETTINGS);
-    sound.browser.decoders[0].give();
+    sound.browser.workers[1].post('playing');
     await nextTick();
     expect(stateText(wrapper)).toBe('Playing');
   });
@@ -1165,12 +1169,15 @@ describe('the sound of a VM', () => {
     await wrapper.find('.vnc-sound-button').trigger('click');
     expect(textOf(toggle())).toBe('Turn sound off');
     await toggle().trigger('click');
-    expect(sound.browser.sockets[0].closed).toBe(true);
+    expect(sound.browser.workers[0].terminated).toBe(true);
     expect(textOf(toggle())).toBe('Turn sound on');
     expect(paneButtons(wrapper)).toEqual(['Turn on the sound of VM web']);
     await toggle().trigger('click');
     await flushPromises();
-    expect(soundUrls()).toEqual([soundUrl('web'), soundUrl('web')]);
+    expect(soundUrls(sound.browser)).toEqual([
+      soundUrl('web'),
+      soundUrl('web'),
+    ]);
     expect(paneButtons(wrapper)).toEqual(['Turn off the sound of VM web']);
   });
 
@@ -1203,12 +1210,12 @@ describe('the sound of a VM', () => {
       'Turn off the sound of VM web',
     ]);
     expect(iconOf(paneButton(wrapper, 1))).toBe('volume-high');
-    expect(soundUrls()).toEqual([soundUrl('web')]);
+    expect(soundUrls(sound.browser)).toEqual([soundUrl('web')]);
 
     await paneButton(wrapper, 1).trigger('click');
     expect(paneButtons(wrapper)[1]).toBe('Turn on the sound of VM web');
     expect(iconOf(paneButton(wrapper, 1))).toBe('volume-xmark');
-    expect(sound.browser.sockets.map((s) => s.closed)).toEqual([true]);
+    expect(sound.browser.workers.map((w) => w.terminated)).toEqual([true]);
   });
 
   it('turns off from the panel a sound that the browser holds back', async () => {
@@ -1248,7 +1255,10 @@ describe('the sound of a VM', () => {
         'Turn off the sound of VM kali',
         'Turn on the sound of VM web',
       ]);
-      expect(sound.browser.sockets.map((s) => s.closed)).toEqual([false, true]);
+      expect(sound.browser.workers.map((w) => w.terminated)).toEqual([
+        false,
+        true,
+      ]);
     });
 
     it('stays off that the user turned off before', async () => {
@@ -1297,7 +1307,7 @@ describe('the sound of a VM', () => {
     localStorage.setItem('phenix.vnc.toolbarHidden', 'true');
     const wrapper = await connected('/vnc?vm=demo/web');
     await paneButton(wrapper).trigger('click');
-    expect(sound.browser.sockets.map((s) => s.closed)).toEqual([true]);
+    expect(sound.browser.workers.map((w) => w.terminated)).toEqual([true]);
   });
 
   it('comes before the console, which keeps the Tab key', async () => {
@@ -1401,7 +1411,7 @@ describe('the sound of a VM', () => {
 
   it('ends the sound of a pane that closes, and of every pane when the page closes', async () => {
     const wrapper = await connected('/vnc?vm=demo/kali&vm=demo/web');
-    const closed = () => sound.browser.sockets.map((s) => s.closed);
+    const closed = () => sound.browser.workers.map((w) => w.terminated);
     await wrapper.router.replace('/vnc?vm=demo/web');
     await flushPromises();
     expect(closed()).toEqual([true, false]);
