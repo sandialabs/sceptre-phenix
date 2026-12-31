@@ -2036,7 +2036,12 @@
         "interface": 0,
         "filepath": "/phenix/experiments/bennu/files/site-1-hmi_0_20260929103512_9f2c.pcap"
       }
-    ]
+    ],
+    "support": {
+      "available": true,
+      "reason": "",
+      "version": "3.4.0"
+    }
   },
   "POST /experiments/bennu/webshark": {
     "capture": "site-1-hmi-k2j4m6n8p1q3r5s7t9v2w4x6y8.pcap",

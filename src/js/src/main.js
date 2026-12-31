@@ -23,7 +23,7 @@ import {
     faExpand, faImage, faFileCode, faShareNodes, faListCheck, faRoute,
     faClipboard, faCube, faFolder, faLayerGroup, faFlag, faChartPie, faTableList,
     faFlask, faDiagramProject, faCubes, faScrewdriverWrench, faUsers, faGear, faUserShield, faRightFromBracket,
-    faTableCells, faWandMagicSparkles, faArchway, faArrowsLeftRight, faThumbtack, faSpinner, faCircleDot,
+    faTableCells, faWandMagicSparkles, faArchway, faArrowsLeftRight, faThumbtack, faSpinner,
     faKeyboard, faEllipsis, faClone, faCompress
 } from '@fortawesome/free-solid-svg-icons'
 
@@ -40,7 +40,7 @@ library.add(
     faExpand, faImage, faFileCode, faShareNodes, faListCheck, faRoute,
     faClipboard, faCube, faFolder, faLayerGroup, faFlag, faChartPie, faTableList,
     faFlask, faDiagramProject, faCubes, faScrewdriverWrench, faUsers, faGear, faUserShield, faRightFromBracket,
-    faTableCells, faWandMagicSparkles, faArchway, faArrowsLeftRight, faThumbtack, faSpinner, faCircleDot,
+    faTableCells, faWandMagicSparkles, faArchway, faArrowsLeftRight, faThumbtack, faSpinner,
     faKeyboard, faEllipsis, faClone, faCompress
 )
 

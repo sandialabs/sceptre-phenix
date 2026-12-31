@@ -41,7 +41,7 @@
         <b-button
           class="captures-new"
           type="is-info"
-          icon-left="circle-dot"
+          :icon-left="captureIcon"
           :aria-describedby="
             support.available ? undefined : 'captures-new-reason'
           "

@@ -269,7 +269,7 @@
             <b-button
               class="experiment-capture-button"
               type="is-info"
-              icon-left="circle-dot"
+              :icon-left="captureIcon"
               :aria-label="captureButton.label"
               :aria-describedby="
                 captureSupport.available
@@ -409,7 +409,7 @@
           label="Captures"
           v-if="roleAllowed('experiments/captures', 'list', $route.params.id)">
           <template #header>
-            <b-icon icon="circle-dot" />
+            <b-icon :icon="captureIcon" />
             <span>Captures</span>
             <b-tag
               v-if="runningCaptureCount"
@@ -472,6 +472,7 @@
   import VmTable from '@/components/experiment/VmTable.vue';
   import VncTiles from '@/components/experiment/VncTiles.vue';
   import {
+    CAPTURE_ICON,
     MEMORY_SNAPSHOT_DOES,
     VM_ACTION_CONFIRMS,
     deleteSnapshotPendingKey,
@@ -708,6 +709,7 @@
         roleAllowed,
         vmScreenshot,
         TAB,
+        captureIcon: CAPTURE_ICON,
         STOP_QUIET_MS,
         MEMORY_SNAPSHOT_DOES,
       };
