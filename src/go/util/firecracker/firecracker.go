@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -77,6 +78,10 @@ var (
 	// ErrInvalidSetting is the error that [CheckSetting] wraps for a setting
 	// that minimega refuses.
 	ErrInvalidSetting = errors.New("invalid setting")
+
+	// ErrInvalidPath is the error that [CheckInjectPath] wraps for a path that
+	// minimega refuses.
+	ErrInvalidPath = errors.New("invalid path")
 
 	// ErrInvalidKernelArgs is the error that [CheckKernelArgs] wraps for a
 	// kernel command line that minimega refuses.
@@ -178,12 +183,13 @@ func IsQCOW2(image string) bool {
 
 // CheckSetting returns an error that wraps [ErrInvalidSetting] when minimega
 // refuses a setting of a node's advanced section for a Firecracker VM: a
-// CD-ROM, serial ports, virtio ports, or a value of [EntropyKey] or [PCIKey]
-// other than true or false. It also refuses a scratch drive, which phenix
-// counts and saves only when hardware.scratch sets it.
+// CD-ROM, serial ports, virtio ports, a saved state (state, or its alias
+// migrate), bonds, or a value of [EntropyKey] or [PCIKey] other than true or
+// false. It also refuses a scratch drive, which phenix counts and saves only
+// when hardware.scratch sets it.
 func CheckSetting(key, value string) error {
 	switch key {
-	case "cdrom", "serial-ports", "virtio-ports":
+	case "cdrom", "serial-ports", "virtio-ports", "state", "migrate", "bonds":
 		return fmt.Errorf("%w %q: firecracker VMs do not support it", ErrInvalidSetting, key)
 	case scratchKey:
 		return fmt.Errorf("%w %q: set hardware.scratch instead", ErrInvalidSetting, key)
@@ -191,6 +197,18 @@ func CheckSetting(key, value string) error {
 		if value != on && value != off {
 			return fmt.Errorf("%w %q: the value is %q, not true or false", ErrInvalidSetting, key, value)
 		}
+	}
+
+	return nil
+}
+
+// CheckInjectPath returns an error that wraps [ErrInvalidPath] when minimega
+// refuses dst as the destination of a file injection or as the path of a file
+// deletion: it is not below the root of the disk.
+func CheckInjectPath(dst string) error {
+	rel := path.Clean(strings.TrimLeft(dst, "/"))
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+		return fmt.Errorf("%w %q: it must be below the root of the disk", ErrInvalidPath, dst)
 	}
 
 	return nil

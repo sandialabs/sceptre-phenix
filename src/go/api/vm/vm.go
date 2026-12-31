@@ -45,6 +45,7 @@ const (
 	statusCompleted      = "completed"
 	statusFailed         = "failed"
 	shutdownTimeout      = 30 * time.Second
+	taskTimeout          = 1 * time.Hour // for minimega to save a VM, dump its memory or export its disk
 	copyProgressFactor   = 0.8
 	commitWait           = 2 * time.Second
 	commitProgressBase   = 0.8
@@ -1200,7 +1201,7 @@ func WithSaveTiming(poll, timeout time.Duration) SnapshotOption {
 func Snapshot( //nolint:funlen // complex logic
 	ctx context.Context, expName, vmName, out string, cb func(string), opts ...SnapshotOption,
 ) error {
-	timing := saveTiming{poll: time.Second, timeout: time.Hour}
+	timing := saveTiming{poll: time.Second, timeout: taskTimeout}
 	for _, opt := range opts {
 		opt(&timing)
 	}
@@ -1273,6 +1274,12 @@ func Snapshot( //nolint:funlen // complex logic
 	// ***** BEGIN: SAVE VM *****
 
 	cmd.Command = fmt.Sprintf("vm save %s %s", vmName, out)
+
+	// minimega answers after it writes the guest memory: a timeout gives the
+	// command its own connection, which ctx's deadline does not cut
+	if vm.IsFirecracker() {
+		cmd.Timeout = timing.timeout
+	}
 
 	// the first change: the commands after it run whatever ctx says
 	if err := mmcli.ErrorResponse(mmcli.RunContext(ctx, cmd)); err != nil {
@@ -1521,7 +1528,8 @@ func WithCommitShutdownPoll(poll time.Duration) CommitOption {
 // (ErrSnapshotDisabled) before it changes anything.
 //
 // It exports the disk of a firecracker VM to out with minimega's vm export-disk instead. The VM keeps its state and
-// does not need its snapshot flag. ctx is checked until the export starts.
+// does not need its snapshot flag. minimega refuses a running VM whose first disk is not a device-mapper snapshot,
+// unless it can make a reflink copy of the disk in its -firecracker-dir. ctx is checked until the export starts.
 //
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func CommitToDisk(
@@ -1946,7 +1954,7 @@ func WithDumpTiming(poll, timeout time.Duration) MemorySnapshotOption {
 func MemorySnapshot(
 	ctx context.Context, expName, vmName, out string, cb func(string), opts ...MemorySnapshotOption,
 ) (string, error) {
-	timing := dumpTiming{poll: time.Second, timeout: time.Hour}
+	timing := dumpTiming{poll: time.Second, timeout: taskTimeout}
 	for _, opt := range opts {
 		opt(&timing)
 	}
@@ -2027,7 +2035,7 @@ func MemorySnapshot(
 
 	// Firecracker has no QMP; minimega dumps its memory from a snapshot.
 	if vm.IsFirecracker() {
-		if err := dumpFirecrackerMemory(ctx, expName, vmName, out, cb); err != nil {
+		if err := dumpFirecrackerMemory(ctx, expName, vmName, out, cb, timing); err != nil {
 			return "", err
 		}
 

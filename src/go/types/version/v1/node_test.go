@@ -726,7 +726,8 @@ func TestNodeValidateFirecracker(t *testing.T) {
 
 // TestNodeFirecrackerCorpus checks that validation refuses the nodes of the
 // corpus that the capacity preflight check has an issue about, with the reason
-// that the message of the issue ends with.
+// that the message of the issue ends with. When the message ends with none, the
+// error names the field of the issue.
 func TestNodeFirecrackerCorpus(t *testing.T) {
 	data, err := os.ReadFile("../../builder/testdata/firecracker-corpus.json")
 	if err != nil {
@@ -736,11 +737,16 @@ func TestNodeFirecrackerCorpus(t *testing.T) {
 	var corpus struct {
 		Spec  json.RawMessage `json:"spec"`
 		Cases []struct {
-			Name     string            `json:"name"`
-			Hardware map[string]any    `json:"hardware"`
-			Advanced map[string]string `json:"advanced"`
-			Pad      int               `json:"pad"`
-			Issues   []struct {
+			Name       string            `json:"name"`
+			General    map[string]any    `json:"general"`
+			Hardware   map[string]any    `json:"hardware"`
+			Advanced   map[string]string `json:"advanced"`
+			Injections []*Injection      `json:"injections"`
+			Deletions  []*Deletion       `json:"deletions"`
+			Pad        int               `json:"pad"`
+			Tail       string            `json:"tail"`
+			Issues     []struct {
+				Field   string `json:"field"`
 				Message string `json:"message"`
 			} `json:"issues"`
 		} `json:"cases"`
@@ -752,19 +758,22 @@ func TestNodeFirecrackerCorpus(t *testing.T) {
 
 	for _, tt := range corpus.Cases {
 		t.Run(tt.Name, func(t *testing.T) {
-			hardware, err := json.Marshal(tt.Hardware)
+			sections, err := json.Marshal(struct {
+				General  map[string]any `json:"general,omitempty"`
+				Hardware map[string]any `json:"hardware,omitempty"`
+			}{General: tt.General, Hardware: tt.Hardware})
 			if err != nil {
-				t.Fatalf("encoding hardware: %v", err)
+				t.Fatalf("encoding general and hardware: %v", err)
 			}
 
 			var node Node
 
-			if err := errors.Join(json.Unmarshal(corpus.Spec, &node), json.Unmarshal(hardware, node.HardwareF)); err != nil {
+			if err := errors.Join(json.Unmarshal(corpus.Spec, &node), json.Unmarshal(sections, &node)); err != nil {
 				t.Fatalf("decoding node: %v", err)
 			}
 
-			node.AdvancedF = tt.Advanced
-			node.HardwareF.KernelArgsF += strings.Repeat("a", tt.Pad)
+			node.AdvancedF, node.InjectionsF, node.DeletionsF = tt.Advanced, tt.Injections, tt.Deletions
+			node.HardwareF.KernelArgsF += strings.Repeat("a", tt.Pad) + tt.Tail
 
 			err = node.validate()
 
@@ -782,6 +791,14 @@ func TestNodeFirecrackerCorpus(t *testing.T) {
 
 			_, reason, _ := strings.Cut(tt.Issues[0].Message, " is a firecracker VM")
 			_, reason, _ = strings.Cut(reason, ": ")
+
+			if reason == "" {
+				if name := tt.Issues[0].Field[strings.LastIndex(tt.Issues[0].Field, ".")+1:]; !strings.Contains(err.Error(), name) {
+					t.Errorf("validate() = %q, want it to contain %q", err, name)
+				}
+
+				return
+			}
 
 			if !strings.HasSuffix(err.Error(), ": "+reason) {
 				t.Errorf("validate() = %q, want it to end with %q", err, reason)

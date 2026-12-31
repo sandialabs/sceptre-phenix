@@ -582,6 +582,48 @@ func TestCheckDisksReadOnlyDrive(t *testing.T) {
 	}
 }
 
+// A missing drive outside the files directory only warns for a firecracker VM that runs on another host, also with a
+// snapshot, because minimega copies the disk there. The result is that of a kvm VM with no snapshot.
+func TestCheckDisksFirecrackerDriveOnItsHost(t *testing.T) {
+	t.Parallel()
+
+	images := t.TempDir()
+	tools := t.TempDir() + "/tools.raw"
+
+	dct.WriteFile(t, images+"/vmlinux", []byte("kernel"))
+	dct.WriteFile(t, images+"/root.raw", []byte("raw"))
+
+	check := func(host string, node *v1.Node) ([]string, []string) {
+		node.HardwareF.DrivesF = []*v1.Drive{{ImageF: "root.raw"}, {ImageF: tools}}
+
+		spec := nodeSpec(t, node)
+		spec.SetSchedule(map[string]string{"vm": host})
+
+		return diskTexts(checkDisks(t.Context(), spec, diskScope{}, diskEnv(images, []string{"head", "c1"}, nil)))
+	}
+
+	for host, refused := range map[string]bool{"c1": false, "head": true} {
+		kvm := firecrackerNode("vm", "", "", false)
+		kvm.GeneralF.VMTypeF = "kvm"
+
+		wantWarnings, wantProblems := check(host, kvm)
+		if (len(wantProblems) == 1) != refused || (len(wantWarnings) == 1) == refused {
+			t.Fatalf("checkDisks of a kvm VM on %s = warnings %q, problems %q; want a problem: %t",
+				host, wantWarnings, wantProblems, refused)
+		}
+
+		warnings, problems := check(host, firecrackerNode("vm", "vmlinux", "", true))
+
+		if diff := cmp.Diff(wantWarnings, warnings); diff != "" {
+			t.Errorf("checkDisks warnings on %s mismatch (-kvm +firecracker):\n%s", host, diff)
+		}
+
+		if diff := cmp.Diff(wantProblems, problems); diff != "" {
+			t.Errorf("checkDisks problems on %s mismatch (-kvm +firecracker):\n%s", host, diff)
+		}
+	}
+}
+
 // Only the VMs a bulk action names are checked.
 func TestCheckDisksOnlyNamedVMs(t *testing.T) {
 	t.Parallel()

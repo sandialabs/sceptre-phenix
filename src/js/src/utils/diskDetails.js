@@ -261,8 +261,8 @@ export function qcowFeatures(qcow) {
 }
 
 // The experiments that use a disk, by name: { name, running, vms } each,
-// where vms are the VMs whose drives name the disk. An experiment that only
-// the list names uses the disk through an image built on it.
+// where vms are the VMs that name the disk. An experiment that only the list
+// names uses the disk through an image built on it.
 export function usedBy(disk, details) {
   const byName = new Map();
   const entry = (name, running) => {

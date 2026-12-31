@@ -152,12 +152,14 @@ func waitForState(expName, vmName, state string, timeout time.Duration) bool {
 // waitForTask polls a minimega command that, with no arguments, shows the
 // progress of a VM task in the table format of vm save (vm export-disk, vm
 // memory-dump). It gives the percent complete to progress and returns when the
-// task of the VM is completed.
-func waitForTask(expName, vmName, command string, progress func(float64)) error {
+// task of the VM is completed, or with an error when it outlasts timeout.
+func waitForTask(expName, vmName, command string, timeout time.Duration, progress func(float64)) error {
 	cmd := mmcli.NewNamespacedCommand(expName)
 	cmd.Command = command
 	cmd.Columns = []string{"name", "status", "complete (%)"}
 	cmd.Filters = []string{"name=" + vmName}
+
+	deadline := time.Now().Add(timeout)
 
 	for {
 		time.Sleep(taskPollInterval)
@@ -179,6 +181,10 @@ func waitForTask(expName, vmName, command string, progress func(float64)) error 
 
 		done, _ := strconv.ParseFloat(rows[0]["complete (%)"], 64)
 		progress(done)
+
+		if time.Now().After(deadline) {
+			return fmt.Errorf("%s for VM %s did not complete within %s", command, vmName, timeout)
+		}
 	}
 }
 
@@ -303,12 +309,15 @@ type diskExport struct {
 func (e diskExport) toHeadnode(ctx context.Context, rel string) error {
 	cmd := mmcli.NewNamespacedCommand(e.exp)
 	cmd.Command = fmt.Sprintf("vm export-disk %s %s/images/%s qcow2", e.vm, common.PhenixBase, rel)
+	// minimega can copy the disk before it answers: a timeout gives the command
+	// its own connection, as in dumpFirecrackerMemory
+	cmd.Timeout = taskTimeout
 
 	if err := mmcli.ErrorResponse(mmcli.RunContext(ctx, cmd)); err != nil {
 		return fmt.Errorf("starting disk export for VM %s: %w", e.vm, err)
 	}
 
-	err := waitForTask(e.exp, e.vm, "vm export-disk", func(done float64) {
+	err := waitForTask(e.exp, e.vm, "vm export-disk", taskTimeout, func(done float64) {
 		if e.cb != nil {
 			e.cb(done / percent)
 		}
@@ -383,8 +392,10 @@ func (e diskExport) remove(path string) {
 
 // dumpFirecrackerMemory writes an ELF dump of the memory of a firecracker VM
 // to out with minimega's vm memory-dump. The dump does not start once ctx is
-// done; after it starts, it ignores ctx.
-func dumpFirecrackerMemory(ctx context.Context, expName, vmName, out string, cb func(string)) error {
+// done; after it starts, it ignores ctx and gives up after timing.timeout.
+func dumpFirecrackerMemory(
+	ctx context.Context, expName, vmName, out string, cb func(string), timing dumpTiming,
+) error {
 	report := func(s string) {
 		if cb != nil {
 			cb(s)
@@ -393,12 +404,15 @@ func dumpFirecrackerMemory(ctx context.Context, expName, vmName, out string, cb 
 
 	cmd := mmcli.NewNamespacedCommand(expName)
 	cmd.Command = fmt.Sprintf("vm memory-dump %s %s elf", vmName, out)
+	// minimega answers after it writes the guest memory: a timeout gives the
+	// command its own connection, so the shared one stays free
+	cmd.Timeout = timing.timeout
 
 	if err := mmcli.ErrorResponse(mmcli.RunContext(ctx, cmd)); err != nil {
 		return fmt.Errorf("starting memory snapshot for VM %s: %w", vmName, err)
 	}
 
-	err := waitForTask(expName, vmName, "vm memory-dump", func(done float64) {
+	err := waitForTask(expName, vmName, "vm memory-dump", timing.timeout, func(done float64) {
 		report(strconv.FormatFloat(done/percent, 'f', -1, 64))
 	})
 	if err != nil {

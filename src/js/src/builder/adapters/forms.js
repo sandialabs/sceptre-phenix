@@ -337,6 +337,15 @@ export function fieldDefault(target, path, schema) {
   }
 
   const spec = target?.kind === 'device' ? target.data?.spec : undefined;
+
+  // phenix sets no CPU for a firecracker device, whatever the schema says.
+  if (
+    path === 'spec.hardware.cpu' &&
+    spec?.general?.vm_type === 'firecracker'
+  ) {
+    return undefined;
+  }
+
   const fromPhenix =
     spec && spec.external !== true && path.startsWith('spec.')
       ? specEntry(PHENIX_DEFAULTS, path.slice('spec.'.length))

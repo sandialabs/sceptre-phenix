@@ -78,11 +78,17 @@ type fakeMinimega struct {
 	disks  string // the VM's disks column
 	noSnap bool   // the VM's snapshot flag is not set
 
-	failTask string // this task, such as vm export-disk, ends with an error
-	fail     string // a command that starts with this fails
-	capture  bool   // the VM's first interface has a capture
-	gone     bool   // minimega does not have the VM
+	failTask  string // this task, such as vm export-disk, ends with an error
+	stuckTask string // this task, such as vm export-disk, never ends
+	fail      string // a command that starts with this fails
+	capture   bool   // the VM's first interface has a capture
+	gone      bool   // minimega does not have the VM
+	quitPolls int    // how many state queries after a kill find the VM in its old state
 
+	// before, if set, runs before the answer to each command, and can block to hold the answer
+	before func(base string)
+
+	stopping bool // a kill has not ended yet
 	polled   map[string]bool
 	received func() []mmtest.Command
 }
@@ -102,6 +108,10 @@ func useFakeMinimega(t *testing.T, vmName, vmType, vmHost string) *fakeMinimega 
 func (f *fakeMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 	base := strings.TrimSpace(cmd.Base)
 
+	if f.before != nil {
+		f.before(base)
+	}
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -120,7 +130,7 @@ func (f *fakeMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 	case base == "vm info" || base == "vm info summary":
 		resp.Host = f.vmHost
 		resp.Header = []string{"id", "name", "state", "type", "uuid", "snapshot", "disks"}
-		resp.Tabular = [][]string{{"0", f.vm, f.state, f.vmType, fakeUUID, strconv.FormatBool(!f.noSnap), f.disks}}
+		resp.Tabular = [][]string{{"0", f.vm, f.queryState(), f.vmType, fakeUUID, strconv.FormatBool(!f.noSnap), f.disks}}
 	case base == "capture" && f.capture:
 		resp.Header = []string{"interface", "path"}
 		resp.Tabular = [][]string{{f.vm + ":0", testExp + "/files/a.pcap"}}
@@ -136,12 +146,16 @@ func (f *fakeMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 			f.polled = make(map[string]bool)
 		}
 
-		if !f.polled[base] {
+		if !f.polled[base] || base == f.stuckTask {
 			f.polled[base] = true
 			resp.Tabular = [][]string{{f.vm, "running", "50"}}
 		}
 	case strings.HasPrefix(base, "vm kill ") && f.state == "ERROR":
 		resp.Error = "VM state error: " + f.vm
+	case strings.HasPrefix(base, "vm kill ") && f.quitPolls > 0:
+		f.stopping = true
+	case f.stopping && (strings.HasPrefix(base, "vm start ") || strings.HasPrefix(base, "vm reset-disk ")):
+		resp.Error = "VM has not quit: " + f.vm
 	case strings.HasPrefix(base, "vm kill "), strings.HasPrefix(base, "vm shutdown "),
 		strings.Contains(base, "system_powerdown"):
 		f.state = "QUIT"
@@ -150,6 +164,18 @@ func (f *fakeMinimega) handle(cmd mmtest.Command) []*minicli.Response {
 	}
 
 	return []*minicli.Response{resp}
+}
+
+// queryState returns the VM's state for a state query. It ends a kill that quitPolls queries have seen.
+func (f *fakeMinimega) queryState() string {
+	switch {
+	case f.stopping && f.quitPolls > 0:
+		f.quitPolls--
+	case f.stopping:
+		f.state, f.stopping = "QUIT", false
+	}
+
+	return f.state
 }
 
 // changes returns the commands that change the VM, in the order sent.

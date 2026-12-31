@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -132,21 +133,31 @@ func injectSpec(base string) *v1.ExperimentSpec {
 }
 
 // StageInjects copies each source to <experiment>/inject/<hostname>/<n>/<name>, a folder with all it holds, with their
-// modes, or the permissions of the injection. It leaves the sources as they are, and replaces what it staged before.
+// modes, or the permissions of the injection, which it ignores when they are longer than 4 characters. It leaves the
+// sources as they are, and replaces what it staged before.
 func TestStageInjects(t *testing.T) { //nolint:paralleltest // replaces package globals
 	images, files := useFilesDir(t)
 	base, outside := t.TempDir(), t.TempDir()
+
+	// macOS gives a new file the group of its folder, and only a member of the group can set the setgid bit
+	for _, dir := range []string{filepath.Dir(images), outside} {
+		if err := os.Chown(dir, -1, os.Getgid()); err != nil {
+			t.Fatalf("os.Chown(%s) error = %v", dir, err)
+		}
+	}
 
 	writeMode(t, base+"/startup/web1-hostname.sh", "hostname web1", 0o640)
 	writeMode(t, outside+"/run.sh", "run", 0o700)
 	writeMode(t, outside+"/conf/app.conf", "conf", 0o600)
 	writeMode(t, outside+"/conf/sub/tool", "tool", 0o755)
+	writeMode(t, outside+"/conf/sub/su", "su", 0o755|fs.ModeSetuid)
+	writeMode(t, outside+"/conf/sub/wall", "wall", 0o755|fs.ModeSetgid)
 
 	if err := os.Symlink("sub/tool", outside+"/conf/link"); err != nil {
 		t.Fatalf("os.Symlink() error = %v", err)
 	}
 
-	if err := os.Chmod(outside+"/conf/sub", 0o500); err != nil {
+	if err := os.Chmod(outside+"/conf/sub", 0o500|fs.ModeSticky); err != nil {
 		t.Fatalf("os.Chmod(conf/sub) error = %v", err)
 	}
 
@@ -157,6 +168,7 @@ func TestStageInjects(t *testing.T) { //nolint:paralleltest // replaces package 
 		&v1.Injection{SrcF: "startup/web1-hostname.sh", DstF: "/etc/phenix/startup/1_hostname-start.sh", PermissionsF: "0755"},
 		&v1.Injection{SrcF: outside + "/run.sh", DstF: "/usr/local/bin/"},
 		&v1.Injection{SrcF: outside + "/conf/", DstF: "/etc"},
+		&v1.Injection{SrcF: outside + "/run.sh", DstF: "/opt/run.sh", PermissionsF: "00755"},
 	)
 
 	t.Cleanup(func() {
@@ -172,14 +184,17 @@ func TestStageInjects(t *testing.T) { //nolint:paralleltest // replaces package 
 		"web1/0/web1-hostname.sh": "-rwxr-xr-x hostname web1",
 		"web1/1/run.sh":           "-rwx------ run",
 		"web1/2/conf/app.conf":    "-rw------- conf",
-		"web1/2/conf/sub":         "dr-x------",
+		"web1/2/conf/sub":         "dtr-x------",
+		"web1/2/conf/sub/su":      "urwxr-xr-x su",
+		"web1/2/conf/sub/wall":    "grwxr-xr-x wall",
 		"web1/2/conf/sub/tool":    "-rwxr-xr-x tool",
 		"web1/2/conf/link":        "link to sub/tool",
+		"web1/3/run.sh":           "-rwx------ run",
 		"web2/0/keep":             "-rw------- keep",
 	}
 
 	got := tree(t, images+"/exp/inject")
-	for _, folder := range []string{"web1", "web1/0", "web1/1", "web1/2", "web1/2/conf", "web2", "web2/0"} {
+	for _, folder := range []string{"web1", "web1/0", "web1/1", "web1/2", "web1/2/conf", "web1/3", "web2", "web2/0"} {
 		delete(got, folder)
 	}
 
@@ -196,7 +211,8 @@ func TestStageInjects(t *testing.T) { //nolint:paralleltest // replaces package 
 	}
 
 	wantArgs := `"exp/inject/web1/0/web1-hostname.sh":"/etc/phenix/startup/1_hostname-start.sh" ` +
-		`"exp/inject/web1/1/run.sh":"/usr/local/bin/" "exp/inject/web1/2/conf":"/etc"`
+		`"exp/inject/web1/1/run.sh":"/usr/local/bin/" "exp/inject/web1/2/conf":"/etc" ` +
+		`"exp/inject/web1/3/run.sh":"/opt/run.sh"`
 	if got := node.StagedInjects("exp"); got != wantArgs {
 		t.Errorf("StagedInjects(exp) = %s, want %s", got, wantArgs)
 	}
@@ -294,6 +310,118 @@ func TestStageInjectsLinks(t *testing.T) { //nolint:paralleltest // replaces pac
 	}
 }
 
+// A name with a glob character and an empty folder are refused, with the first of them in a source, for a VM on another
+// host than the head node, because minimega would not find or not copy them. They are staged for a VM on the head node.
+func TestStageInjectsNotCopied(t *testing.T) { //nolint:paralleltest // replaces package globals
+	tests := map[string]struct {
+		files   []string // to write in the folder of the sources, or to make when the name ends in a slash
+		src     string
+		at      string // what the error names
+		wantErr error
+	}{
+		"a file with a bracket": {
+			files: []string{"pages[1].conf"}, src: "pages[1].conf", at: "pages[1].conf", wantErr: errInjectName,
+		},
+		"a file with a backslash": {
+			files: []string{`a\x2db.mount`}, src: `a\x2db.mount`, at: `a\x2db.mount`, wantErr: errInjectName,
+		},
+		"a folder with a bracket": {files: []string{"conf[d]/a"}, src: "conf[d]/", at: "conf[d]/", wantErr: errInjectName},
+		"a file with a bracket in a folder": {
+			files: []string{"web/pages/[id].js"}, src: "web", at: "web/pages/[id].js", wantErr: errInjectName,
+		},
+		// only the last name of a source is in the path of its copy
+		"a folder below a folder with a bracket": {files: []string{"in[1]/conf/a"}, src: "in[1]/conf"},
+		"a file below a folder with a bracket":   {files: []string{"in[1]/a"}, src: "in[1]/a"},
+		"a closing bracket":                      {files: []string{"web/a]b"}, src: "web"},
+		"a file with an asterisk in a folder": {
+			files: []string{"web/a*b"}, src: "web", at: "web/a*b", wantErr: errInjectName,
+		},
+		"a file with a question mark": {files: []string{"a?b"}, src: "a?b", at: "a?b", wantErr: errInjectName},
+		"an empty folder": {
+			files: []string{"spool/"}, src: "spool", at: "spool", wantErr: errInjectEmpty,
+		},
+		"an empty folder in a folder": {
+			files: []string{"web/a", "web/var/log/"}, src: "web", at: "web/var/log", wantErr: errInjectEmpty,
+		},
+		"two problems": {files: []string{"web/a/", "web/b[1]"}, src: "web", at: "web/a", wantErr: errInjectEmpty},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			// the errors name a folder without the links in its path
+			base, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatalf("filepath.EvalSymlinks() error = %v", err)
+			}
+
+			for _, file := range tc.files {
+				if !strings.HasSuffix(file, "/") {
+					writeMode(t, base+"/"+file, "content", 0o600)
+				} else if err := os.MkdirAll(base+"/"+file, 0o750); err != nil {
+					t.Fatalf("os.MkdirAll(%s) error = %v", file, err)
+				}
+			}
+
+			for host, wantErr := range map[string]error{"head": nil, "compute1": tc.wantErr} {
+				images, _ := useFilesDir(t)
+
+				spec := injectSpec(base)
+				spec.SchedulesF["web1"] = host
+
+				isHead := func(host string) (bool, error) { return host == "head", nil }
+				where := newPlacement(spec, checkEnv{isHeadnode: isHead})
+				node := injectNode("web1", "a.raw", &v1.Injection{SrcF: tc.src, DstF: "/etc"})
+
+				var got, want []string
+				if err := stageInjects(t.Context(), spec, where, []ifaces.NodeSpec{node}); err != nil {
+					got = errorTexts(err)
+				}
+
+				if wantErr != nil {
+					want = []string{"VM web1: file to inject: " + base + "/" + tc.at + ": " + wantErr.Error()}
+				}
+
+				if diff := cmp.Diff(want, got); diff != "" {
+					t.Errorf("stageInjects(%s) for a VM on %s errors mismatch (-want +got):\n%s", tc.src, host, diff)
+				}
+
+				if staged := len(tree(t, images+"/exp/inject/web1/0")) != 0; staged != (wantErr == nil) {
+					t.Errorf("stageInjects(%s) for a VM on %s staged files = %t, want %t", tc.src, host, staged, wantErr == nil)
+				}
+			}
+		})
+	}
+}
+
+// A source that is, or holds, something else than a file, a folder or a link is refused.
+func TestStageInjectsNotAFile(t *testing.T) { //nolint:paralleltest // replaces package globals
+	base := t.TempDir()
+	writeMode(t, base+"/conf/app.conf", "conf", 0o600)
+
+	pipe := base + "/conf/pipe"
+	if err := syscall.Mkfifo(pipe, 0o600); err != nil {
+		t.Fatalf("syscall.Mkfifo(%s) error = %v", pipe, err)
+	}
+
+	for _, src := range []string{"conf", "conf/pipe"} {
+		useFilesDir(t)
+
+		node := injectNode("web1", "a.raw", &v1.Injection{SrcF: src, DstF: "/etc"})
+
+		err := StageInjects(t.Context(), injectSpec(base), node)
+		if err == nil {
+			t.Errorf("StageInjects(%s) error = nil, want one that names %s", src, pipe)
+
+			continue
+		}
+
+		want := []string{"VM web1: staging file to inject: " + pipe + " is not a regular file or a folder"}
+		if diff := cmp.Diff(want, errorTexts(err)); diff != "" {
+			t.Errorf("StageInjects(%s) errors mismatch (-want +got):\n%s", src, diff)
+		}
+	}
+}
+
 // A source folder that holds the folder it would be copied to, or is in it, is refused before anything is deleted.
 func TestStageInjectsOverlap(t *testing.T) { //nolint:paralleltest // replaces package globals
 	images, files := useFilesDir(t)
@@ -328,14 +456,14 @@ func TestInjectsAtLaunch(t *testing.T) {
 		modify func(*v1.Node)
 		want   bool
 	}{
-		"injections":         {modify: func(*v1.Node) {}, want: true},
-		"partition 2":        {modify: func(n *v1.Node) { n.HardwareF.DrivesF[0].InjectPartitionF = part(2) }, want: true},
-		"partition 0":        {modify: func(n *v1.Node) { n.HardwareF.DrivesF[0].InjectPartitionF = part(0) }},
-		"read-only drive":    {modify: func(n *v1.Node) { n.HardwareF.DrivesF[0].ReadOnlyF = true }},
-		"no drives":          {modify: func(n *v1.Node) { n.HardwareF.DrivesF = nil }},
-		"no injections":      {modify: func(n *v1.Node) { n.InjectionsF = nil }},
-		"kvm":                {modify: func(n *v1.Node) { n.GeneralF.VMTypeF = "kvm" }},
-		"external, no parts": {modify: func(n *v1.Node) { *n = v1.Node{GeneralF: n.GeneralF, ExternalF: boolPtr(true)} }},
+		"injections":      {modify: func(*v1.Node) {}, want: true},
+		"partition 2":     {modify: func(n *v1.Node) { n.HardwareF.DrivesF[0].InjectPartitionF = part(2) }, want: true},
+		"partition 0":     {modify: func(n *v1.Node) { n.HardwareF.DrivesF[0].InjectPartitionF = part(0) }},
+		"read-only drive": {modify: func(n *v1.Node) { n.HardwareF.DrivesF[0].ReadOnlyF = true }},
+		"no drives":       {modify: func(n *v1.Node) { n.HardwareF.DrivesF = nil }},
+		"no injections":   {modify: func(n *v1.Node) { n.InjectionsF = nil }},
+		"kvm":             {modify: func(n *v1.Node) { n.GeneralF.VMTypeF = "kvm" }},
+		"external":        {modify: func(n *v1.Node) { n.ExternalF = boolPtr(true) }},
 	}
 
 	for name, tc := range tests {
@@ -482,7 +610,8 @@ func TestStartStagesInjections(t *testing.T) { //nolint:paralleltest // replaces
 	}
 }
 
-// A start, a stop and a delete of an experiment with a firecracker VM delete its staged injections with its snapshots.
+// A start, a stop and a delete of an experiment delete its staged injections with its snapshots, also when it has no
+// firecracker VM.
 func TestDeleteSnapshotsDeletesStagedInjections(t *testing.T) { //nolint:paralleltest // replaces package globals
 	useStartMM(t, &startMM{})
 
@@ -494,7 +623,7 @@ func TestDeleteSnapshotsDeletesStagedInjections(t *testing.T) { //nolint:paralle
 		nodes []*v1.Node
 		want  []string
 	}{
-		{name: "kvm only", nodes: []*v1.Node{kvm}, want: []string{"head_exp_a_snapshot"}},
+		{name: "kvm only", nodes: []*v1.Node{kvm}, want: []string{"head_exp_a_snapshot", "exp/inject"}},
 		{
 			name: "firecracker", nodes: []*v1.Node{kvm, injectNode("b", "b.raw")},
 			want: []string{"head_exp_a_snapshot", "head_exp_b_snapshot", "exp/inject"},
@@ -513,5 +642,36 @@ func TestDeleteSnapshotsDeletesStagedInjections(t *testing.T) { //nolint:paralle
 				t.Errorf("deleteSnapshots(exp) deleted files mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// The injections staged for a firecracker node are deleted after the node becomes a kvm node.
+func TestDeleteSnapshotsAfterTypeChange(t *testing.T) { //nolint:paralleltest // replaces package globals
+	useStartMM(t, &startMM{})
+
+	images, _ := useFilesDir(t)
+	base := t.TempDir()
+	writeMode(t, base+"/key", "key", 0o600)
+
+	node := injectNode("web1", "a.raw", &v1.Injection{SrcF: "key", DstF: "/key"})
+	if err := StageInjects(t.Context(), injectSpec(base), node); err != nil {
+		t.Fatalf("StageInjects(web1) error = %v", err)
+	}
+
+	if got, want := tree(t, images+"/exp/inject")["web1/0/key"], "-rw------- key"; got != want {
+		t.Fatalf("staged key = %q, want %q", got, want)
+	}
+
+	node.GeneralF.VMTypeF = "kvm"
+
+	exp := types.NewExperiment(store.ConfigMetadata{Name: "exp"})
+	exp.Spec.SetTopology(&v1.TopologySpec{NodesF: []*v1.Node{node}})
+
+	if err := deleteSnapshots(exp); err != nil {
+		t.Fatalf("deleteSnapshots(exp) error = %v", err)
+	}
+
+	if _, err := os.Stat(images + "/exp/inject"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("os.Stat(exp/inject) after deleteSnapshots(exp) error = %v, want %v", err, fs.ErrNotExist)
 	}
 }

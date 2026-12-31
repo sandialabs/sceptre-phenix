@@ -12,7 +12,10 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"pgregory.net/rapid"
+
+	v1 "phenix/types/version/v1"
 )
 
 // DeleteDisk keeps an image that another image is backed by, or that an experiment uses directly or through a
@@ -98,6 +101,66 @@ func TestDeleteDiskRefusesAnImageInUse(t *testing.T) {
 	for _, path := range []string{lone, base} {
 		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("os.Stat(%s) after DeleteDisk error = %v, want %v", filepath.Base(path), err, fs.ErrNotExist)
+		}
+	}
+}
+
+// The kernel and the initrd of a firecracker node are in use: the disk list shows the experiment of one that it lists,
+// and DeleteDisk refuses to delete them, also when the list leaves out the file because of its name.
+func TestDeleteDiskRefusesABootFileInUse(t *testing.T) {
+	useFakeQemuImg(t)
+
+	dir := useFilesDir(t)
+	files := []string{"root.raw", "initrd-6.1.img", "vmlinux-6.1", "ext.img", "kvm.img"}
+
+	for _, name := range files {
+		writeImages(t, dir+"/"+name)
+	}
+
+	node := func(vmType, kernel, initrd string, external bool) *v1.Node {
+		return &v1.Node{
+			TypeF: "VirtualMachine", ExternalF: &external,
+			GeneralF: &v1.General{HostnameF: "host", VMTypeF: vmType},
+			HardwareF: &v1.Hardware{
+				KernelF: kernel, InitrdF: initrd, DrivesF: []*v1.Drive{{ImageF: "root.raw"}},
+			},
+		}
+	}
+
+	exp := testExperiment(t, "exp", "2026-09-30T00:00:00Z")
+	exp.Spec.SetTopology(&v1.TopologySpec{NodesF: []*v1.Node{
+		node("firecracker", "vmlinux-6.1", dir+"/x/../initrd-6.1.img", false),
+		node("firecracker", "ext.img", "", true),
+		node("kvm", "kvm.img", "", false),
+		{TypeF: "HIL", GeneralF: &v1.General{HostnameF: "bare", VMTypeF: "firecracker"}},
+	}})
+	storeExperiments(t, exp)
+
+	use := []ExperimentUse{{Name: "exp", Running: true}}
+
+	images := listed(t, "")
+	uses := map[string][]ExperimentUse{"root.raw": use, "initrd-6.1.img": use, "ext.img": use, "kvm.img": nil}
+
+	for name, want := range uses {
+		if diff := cmp.Diff(want, images[dir+"/"+name].Experiments, cmpopts.EquateEmpty()); diff != "" {
+			t.Errorf("GetImages() Experiments of %s mismatch (-want +got):\n%s", name, diff)
+		}
+	}
+
+	for _, name := range files {
+		err := DeleteDisk(dir+"/"+name, false)
+
+		if name == "kvm.img" {
+			if err != nil {
+				t.Errorf("DeleteDisk(%s, false) error = %v, want nil", name, err)
+			}
+
+			continue
+		}
+
+		if want := "disk image " + dir + "/" + name + " is in use by experiment exp (running)"; !errors.Is(err, ErrInUse) ||
+			err.Error() != want {
+			t.Errorf("DeleteDisk(%s, false) error = %v, want %q", name, err, want)
 		}
 	}
 }

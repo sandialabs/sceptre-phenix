@@ -233,8 +233,8 @@ func newDiskDetailsCmd() *cobra.Command {
 		Long: `Show what phenix reads from a disk image
 
   Shows the format, sizes, header, partitions and file systems of the image,
-  the images backed by it, and the VMs whose drives use it, as the details
-  card of the Disks page does. The image must be in the disk list. -o json
+  the images backed by it, and the VMs that use it, as the details card of
+  the Disks page does. The image must be in the disk list. -o json
   and -o yaml print the body of GET /disks/details.`,
 		Args:              argsWithUsage(cobra.ExactArgs(1)),
 		ValidArgsFunction: completeArgs(completeDisks),
@@ -367,7 +367,8 @@ func printDiskDetails(w io.Writer, found disk.Inspection) {
 		table.SetHeader([]string{"Experiment", "VM", "Drive", "Running"})
 
 		for _, use := range found.VMs {
-			table.Append([]string{use.Experiment, use.VM, strconv.Itoa(use.Drive), strconv.FormatBool(use.Running)})
+			drive := cmp.Or(use.Boot, strconv.Itoa(use.Drive))
+			table.Append([]string{use.Experiment, use.VM, drive, strconv.FormatBool(use.Running)})
 		}
 
 		table.Render()

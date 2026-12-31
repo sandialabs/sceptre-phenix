@@ -16,7 +16,9 @@ import (
 
 	"phenix/api/experiment"
 	"phenix/types"
+	ifaces "phenix/types/interfaces"
 	"phenix/util"
+	"phenix/util/firecracker"
 	"phenix/util/mm"
 	"phenix/util/mm/mmcli"
 	"phenix/util/plog"
@@ -209,19 +211,30 @@ func (MMDiskFiles) GetImage(path string) (Details, error) {
 }
 
 // addExperimentUses records which experiments use each disk: the images their
-// topologies name, and the images backing those, all matched by full path.
+// topologies name, the kernel and initrd of a firecracker node included, and
+// the images backing those, all matched by full path.
 func addExperimentUses(experiments []types.Experiment, details map[string]Details) {
 	for _, exp := range experiments {
 		use := ExperimentUse{Name: exp.Metadata.Name, Running: exp.Running()}
 		used := make(map[string]bool)
 
 		for _, node := range exp.Spec.Topology().Nodes() {
+			var names []string
+
 			for _, drive := range node.Hardware().Drives() {
-				if drive.Image() == "" {
+				names = append(names, drive.Image())
+			}
+
+			for _, boot := range bootFiles(node) {
+				names = append(names, boot.path)
+			}
+
+			for _, name := range names {
+				if name == "" {
 					continue
 				}
 
-				image, ok := details[mm.GetMMFullPath(drive.Image())]
+				image, ok := details[mm.GetMMFullPath(name)]
 				if !ok {
 					continue
 				}
@@ -240,6 +253,22 @@ func addExperimentUses(experiments []types.Experiment, details map[string]Detail
 			}
 		}
 	}
+}
+
+// bootFile is a file that a firecracker node boots: its kind, "kernel" or
+// "initrd", and its path as the topology names it.
+type bootFile struct{ kind, path string }
+
+// bootFiles returns the kernel and the initrd that node names, or none when
+// node is not a firecracker node.
+func bootFiles(node ifaces.NodeSpec) []bootFile {
+	if node.Hardware() == nil || node.General().VMType() != firecracker.VMType {
+		return nil
+	}
+
+	files := []bootFile{{"kernel", node.Hardware().Kernel()}, {"initrd", node.Hardware().Initrd()}}
+
+	return slices.DeleteFunc(files, func(f bootFile) bool { return f.path == "" })
 }
 
 // getImagesLocal is GetImages with images inspected by phenix itself (see

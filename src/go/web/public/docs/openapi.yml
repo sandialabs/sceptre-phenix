@@ -7366,7 +7366,7 @@ paths:
         "409":
           description: >-
             another action holds the VM, the experiment is not running, or the
-            VM's snapshot flag is not set
+            VM's snapshot flag is not set (a Firecracker VM does not need it)
           content:
             application/json:
               schema:
@@ -18177,8 +18177,8 @@ components:
           title: VMs
           type: array
           description: >-
-            the VMs whose drives name this image directly, in experiments the
-            role may get
+            the VMs that name this image directly, in a drive or as the kernel
+            or initrd of a Firecracker VM, in experiments the role may get
           items:
             $ref: "#/components/schemas/DiskVMUse"
     DiskQcowHeader:
@@ -18374,7 +18374,7 @@ components:
           description: whether the image of the details is the overlay's own backing file
     DiskVMUse:
       title: Disk VM Use
-      description: a VM whose drive names a disk image
+      description: a VM whose drive names a disk image, or a Firecracker VM that boots it
       type: object
       properties:
         experiment:
@@ -18396,7 +18396,16 @@ components:
           title: Drive
           example: 0
           type: integer
-          description: the index of the drive in the VM's drives
+          description: >-
+            the index of the drive in the VM's drives, or -1 when the VM boots
+            the image
+        boot:
+          title: Boot
+          example: kernel
+          type: string
+          enum: [kernel, initrd]
+          description: >-
+            what a Firecracker VM boots the image as, absent for a drive
         injectPartition:
           title: Inject Partition
           example: 1
@@ -20659,8 +20668,9 @@ components:
             carries, its requirements list the scenarios, included topologies,
             templates and custom icons of the document, and the apps of the
             scenarios that the server could read. They also list the files that
-            the devices and the packaged configs name (injection sources, app
-            asset directories). The `icons` section copies each custom icon from
+            the devices and the packaged configs name (injection sources, kernels
+            and initrds of firecracker devices, app asset directories). The
+            `icons` section copies each custom icon from
             the icon library
           type: object
           additionalProperties: true

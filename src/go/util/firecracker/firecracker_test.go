@@ -158,4 +158,8 @@ func TestCheckErrors(t *testing.T) {
 	if err := firecracker.CheckSetting("cdrom", ""); !errors.Is(err, firecracker.ErrInvalidSetting) {
 		t.Errorf("CheckSetting(cdrom) = %v, want an error wrapping ErrInvalidSetting", err)
 	}
+
+	if err := firecracker.CheckInjectPath("/"); !errors.Is(err, firecracker.ErrInvalidPath) {
+		t.Errorf("CheckInjectPath(/) = %v, want an error wrapping ErrInvalidPath", err)
+	}
 }

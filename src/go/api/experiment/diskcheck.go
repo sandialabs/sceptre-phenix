@@ -303,7 +303,7 @@ func mmCheckEnv() checkEnv {
 type diskUse struct {
 	vm, drive, image string
 	index            int
-	snapshot         bool // a drive of a VM with snapshot set, which minimega snapshots on the head node
+	snapshot         bool // a drive that minimega snapshots on the head node: a VM with snapshot set, but not firecracker
 	readOnly         bool // the VM does not write to the image: a CD-ROM, a read_only drive, or a VM with snapshot set
 }
 
@@ -490,6 +490,8 @@ func collectDisks(spec ifaces.ExperimentSpec, scope diskScope, dir string) (map[
 		}
 
 		snapshot := derefBool(node.General().Snapshot(), true)
+		// minimega copies the disk of a firecracker VM on the VM's own host
+		onHead := snapshot && node.General().VMType() != firecracker.VMType
 
 		var drives []ifaces.NodeDrive
 		if node.Hardware() != nil {
@@ -505,7 +507,7 @@ func collectDisks(spec ifaces.ExperimentSpec, scope diskScope, dir string) (map[
 
 			add(diskUse{
 				vm: hostname, drive: driveDisk, image: d.Image(), index: i,
-				snapshot: snapshot, readOnly: snapshot || d.ReadOnly(),
+				snapshot: onHead, readOnly: snapshot || d.ReadOnly(),
 			}, iso)
 		}
 

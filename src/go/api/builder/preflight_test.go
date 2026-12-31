@@ -8,6 +8,7 @@ import (
 	"maps"
 	"math"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -1161,6 +1162,14 @@ func TestPreflightCapacityFirecrackerDrives(t *testing.T) {
 			},
 		},
 		{
+			// A decoded document holds a whole number as an int.
+			name: "file injections with inject partition 0 of a decoded document", nics: 1,
+			edit: func(spec, hardware map[string]any) {
+				hardware["drives"] = []any{map[string]any{"image": "root.squashfs", "read_only": true, "inject_partition": 0}}
+				spec["injections"] = []any{map[string]any{"src": "a.sh", "dst": "/etc/a.sh"}}
+			},
+		},
+		{
 			name: "a kvm device with a read-only drive and a scratch drive", nics: 1,
 			edit: func(spec, hardware map[string]any) {
 				spec["general"] = map[string]any{"vm_type": "kvm"}
@@ -1202,10 +1211,10 @@ func TestPreflightCapacityFirecrackerDrives(t *testing.T) {
 	}
 }
 
-// TestPreflightFirecrackerCorpus checks the boot files, kernel arguments, and
-// advanced settings of the firecracker devices of the corpus, which the editor
-// (firecracker-checks.contract.test.js) and topology validation
-// (TestNodeFirecrackerCorpus) also check.
+// TestPreflightFirecrackerCorpus checks the boot files, vCPUs, kernel
+// arguments, advanced settings, and file injections of the firecracker devices
+// of the corpus, which the editor (firecracker-checks.contract.test.js) and
+// topology validation (TestNodeFirecrackerCorpus) also check.
 func TestPreflightFirecrackerCorpus(t *testing.T) {
 	data, err := os.ReadFile("../../types/builder/testdata/firecracker-corpus.json")
 	if err != nil {
@@ -1220,11 +1229,15 @@ func TestPreflightFirecrackerCorpus(t *testing.T) {
 	var corpus struct {
 		Spec  json.RawMessage `json:"spec"`
 		Cases []struct {
-			Name     string         `json:"name"`
-			Hardware map[string]any `json:"hardware"`
-			Advanced map[string]any `json:"advanced"`
-			Pad      int            `json:"pad"`
-			Issues   []corpusIssue  `json:"issues"`
+			Name       string         `json:"name"`
+			General    map[string]any `json:"general"`
+			Hardware   map[string]any `json:"hardware"`
+			Advanced   map[string]any `json:"advanced"`
+			Injections []any          `json:"injections"`
+			Deletions  []any          `json:"deletions"`
+			Pad        int            `json:"pad"`
+			Tail       string         `json:"tail"`
+			Issues     []corpusIssue  `json:"issues"`
 		} `json:"cases"`
 	}
 
@@ -1233,6 +1246,7 @@ func TestPreflightFirecrackerCorpus(t *testing.T) {
 	}
 
 	env := &fakePreflight{hosts: []PreflightHost{{Name: "h1", CPUs: 64, CPUCommit: 0, MemTotal: 65536, MemCommit: 0}}}
+	index := regexp.MustCompile(`\.(\d+)\b`)
 
 	for _, tt := range corpus.Cases {
 		t.Run(tt.Name, func(t *testing.T) {
@@ -1243,8 +1257,9 @@ func TestPreflightFirecrackerCorpus(t *testing.T) {
 
 			hardware := specMap(spec["hardware"])
 			maps.Copy(hardware, tt.Hardware)
-			hardware["kernel_args"] = specText(hardware["kernel_args"]) + strings.Repeat("a", tt.Pad)
-			spec["advanced"] = tt.Advanced
+			maps.Copy(specMap(spec["general"]), tt.General)
+			hardware["kernel_args"] = specText(hardware["kernel_args"]) + strings.Repeat("a", tt.Pad) + tt.Tail
+			spec["advanced"], spec["injections"], spec["deletions"] = tt.Advanced, tt.Injections, tt.Deletions
 
 			doc := builder.NewDocument("firecracker")
 			doc.Nodes = []builder.Node{preflightNode("n-fc", "alpha", spec)}
@@ -1252,7 +1267,7 @@ func TestPreflightFirecrackerCorpus(t *testing.T) {
 			got := make([]corpusIssue, 0, len(tt.Issues))
 
 			for _, issue := range runOne(t, doc, PreflightCapacity, "", env).Issues {
-				if want := "nodes[0].device." + issue.Field; issue.Path != want ||
+				if want := "nodes[0].device." + index.ReplaceAllString(issue.Field, "[$1]"); issue.Path != want ||
 					issue.Code != builder.CodePreflightCapacityFirecracker {
 					t.Errorf("RunPreflight(capacity) issue = %+v, want code %s and path %s",
 						issue, builder.CodePreflightCapacityFirecracker, want)
@@ -1263,6 +1278,48 @@ func TestPreflightFirecrackerCorpus(t *testing.T) {
 
 			if diff := cmp.Diff(tt.Issues, got); diff != "" {
 				t.Errorf("RunPreflight(capacity) issues mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// The phenix schema takes the vCPUs as a number or as text, and a decoded
+// document holds a number as an int. The corpus has the numbers of JSON.
+func TestPreflightFirecrackerVCPUs(t *testing.T) {
+	env := &fakePreflight{hosts: []PreflightHost{{Name: "h1", CPUs: 64, CPUCommit: 0, MemTotal: 65536, MemCommit: 0}}}
+
+	for _, tt := range []struct {
+		vcpus   any
+		refused bool
+	}{
+		{vcpus: nil},
+		{vcpus: 0},
+		{vcpus: "0"},
+		{vcpus: 32},
+		{vcpus: 33, refused: true},
+		{vcpus: -1, refused: true},
+		{vcpus: " -1 ", refused: true},
+		{vcpus: json.Number("-1"), refused: true},
+	} {
+		t.Run(fmt.Sprintf("%T %v", tt.vcpus, tt.vcpus), func(t *testing.T) {
+			spec := firecrackerSpec(1)
+			specMap(spec["hardware"])["vcpus"] = tt.vcpus
+
+			doc := builder.NewDocument("firecracker")
+			doc.Nodes = []builder.Node{preflightNode("n-fc", "fc", spec)}
+
+			issues := runOne(t, doc, PreflightCapacity, "", env).Issues
+
+			if !tt.refused {
+				if len(issues) > 0 {
+					t.Errorf("RunPreflight(capacity) issues = %+v, want none", issues)
+				}
+
+				return
+			}
+
+			if len(issues) != 1 || issues[0].Field != "spec.hardware.vcpus" {
+				t.Errorf("RunPreflight(capacity) issues = %+v, want one at spec.hardware.vcpus", issues)
 			}
 		})
 	}

@@ -186,7 +186,7 @@ func extensionCategory(name string) string {
 		return "Packet Capture"
 	case ".elf":
 		return "ELF Memory Snapshot"
-	case ".state":
+	case ".state", ".mem":
 		return "VM Memory Snapshot"
 	}
 
@@ -289,7 +289,7 @@ func listExperimentFiles(ctx context.Context, exp string) (Files, error) {
 
 		// Add categories for qcow images prior to filtering.
 		switch extension {
-		case ".hdd":
+		case ".hdd", ".scratch":
 			file.Categories = append(file.Categories, "VM Disk Snapshot")
 		case ".qc2", ".qcow", ".qcow2":
 			file.Categories = append(file.Categories, "Backing Image")

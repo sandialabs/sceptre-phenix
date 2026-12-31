@@ -457,32 +457,37 @@ func specText(value any) string {
 // reports none for zero, which phenix replaces with its default, and for any
 // other value.
 func specWhole(value any) (int, bool) {
-	switch number := value.(type) {
-	case float64:
-		if number >= 1 && number <= math.MaxInt32 && number == math.Trunc(number) {
-			return int(number), true
-		}
-	case int:
-		if number > 0 {
-			return number, true
-		}
-	case json.Number:
-		return positiveWhole(number.String())
-	case string:
-		return positiveWhole(number)
+	if number, ok := specInteger(value); ok && number > 0 {
+		return number, true
 	}
 
 	return 0, false
 }
 
-// positiveWhole reads text holding a positive whole number.
-func positiveWhole(text string) (int, bool) {
-	number, err := strconv.Atoi(strings.TrimSpace(text))
-	if err != nil || number <= 0 {
-		return 0, false
+// specInteger reads a whole number of a node spec, as [specWhole] does, of any
+// sign.
+func specInteger(value any) (int, bool) {
+	switch number := value.(type) {
+	case float64:
+		if math.Abs(number) <= math.MaxInt32 && number == math.Trunc(number) {
+			return int(number), true
+		}
+	case int:
+		return number, true
+	case json.Number:
+		return textInteger(number.String())
+	case string:
+		return textInteger(number)
 	}
 
-	return number, true
+	return 0, false
+}
+
+// textInteger reads text holding a whole number.
+func textInteger(text string) (int, bool) {
+	number, err := strconv.Atoi(strings.TrimSpace(text))
+
+	return number, err == nil
 }
 
 // capacityCheck compares what the devices take with the free CPUs and memory
@@ -616,13 +621,13 @@ func deviceFit(device preflightDevice, vcpus, memory int, hosts []PreflightHost)
 
 // firecrackerIssues returns the issues of a firecracker device that topology
 // validation also finds, so that minimega could not launch it: an OS type
-// other than linux, no kernel, too many vCPUs or devices, a qcow2 drive
-// without a snapshot (unless it is read only), an invalid scratch size, file
-// injections into a read-only first drive, a serial or QinQ interface, and a
-// boot file path, kernel arguments, or an advanced setting that minimega
-// refuses. It also warns about QEMU overrides and drive interfaces, which
-// Firecracker ignores. Any other device has the issues of
-// [firecrackerOnlyIssues].
+// other than linux, no kernel, fewer than 1 or too many vCPUs, too many
+// devices, a qcow2 drive without a snapshot (unless it is read only), an
+// invalid scratch size, file injections into a read-only first drive, a serial
+// or QinQ interface, and a boot file path, an injection path, kernel arguments,
+// or an advanced setting that minimega refuses. It also warns about QEMU
+// overrides and drive interfaces, which Firecracker ignores. Any other device
+// has the issues of [firecrackerOnlyIssues].
 func firecrackerIssues(device preflightDevice) []builder.Issue {
 	if device.vmType() != firecracker.VMType {
 		return firecrackerOnlyIssues(device)
@@ -646,16 +651,8 @@ func firecrackerIssues(device preflightDevice) []builder.Issue {
 	nicIssues, nics := firecrackerInterfaceIssues(device, specItems(specMap(device.spec["network"])["interfaces"]))
 	issues = append(issues, nicIssues...)
 
+	issues = append(issues, firecrackerInjectIssues(device, drives, snapshot || !set)...)
 	add := firecrackerAdder(device, &issues)
-
-	if readOnly && injectsIntoFirstDrive(device.spec, specMap(drives[0])) {
-		add(builder.CodePreflightCapacityFirecracker, "hardware.drives[0].read_only", "hardware.drives.0.read_only",
-			fmt.Sprintf(
-				"device %q is a firecracker VM with file injections or deletions, but its first drive is read only, "+
-					"and injections need a writable first drive",
-				device.hostname,
-			))
-	}
 
 	scratch, _ := firecracker.ParseSize(specText(hardware["scratch"]))
 
@@ -755,9 +752,10 @@ func firecrackerHardwareIssues(device preflightDevice, hardware map[string]any) 
 	issues := firecrackerBootIssues(device, hardware)
 	add := firecrackerAdder(device, &issues)
 
-	if vcpus, ok := specWhole(hardware["vcpus"]); ok && !firecracker.VCPUsFit(vcpus) {
+	// phenix replaces 0 with its default.
+	if vcpus, ok := specInteger(hardware["vcpus"]); ok && vcpus != 0 && !firecracker.VCPUsFit(vcpus) {
 		add(builder.CodePreflightCapacityFirecracker, "hardware.vcpus", "hardware.vcpus", fmt.Sprintf(
-			"device %q takes %s, but a firecracker VM has at most %d",
+			"device %q takes %s, but a firecracker VM has 1 to %d",
 			device.hostname, plural(vcpus, "vCPU", "vCPUs"), firecracker.MaxVCPUs,
 		))
 	}
@@ -810,6 +808,59 @@ func specReadOnly(drive any) bool {
 	readOnly, _ := specMap(drive)["read_only"].(bool)
 
 	return readOnly
+}
+
+// firecrackerInjectIssues returns the issues of the file injections and
+// deletions of a firecracker device, which minimega applies to the first drive
+// at launch: a read-only first drive, or a path that is not below the root of
+// the disk. phenix sends minimega none when the drive has inject partition 0,
+// or without a snapshot.
+func firecrackerInjectIssues(device preflightDevice, drives []any, snapshot bool) []builder.Issue {
+	if len(drives) == 0 || !injectsIntoFirstDrive(device.spec, specMap(drives[0])) {
+		return nil
+	}
+
+	var issues []builder.Issue
+
+	add := firecrackerAdder(device, &issues)
+
+	if specReadOnly(drives[0]) {
+		add(builder.CodePreflightCapacityFirecracker, "hardware.drives[0].read_only", "hardware.drives.0.read_only",
+			fmt.Sprintf(
+				"device %q is a firecracker VM with file injections or deletions, but its first drive is read only, "+
+					"and injections need a writable first drive",
+				device.hostname,
+			))
+
+		return issues
+	}
+
+	if !snapshot {
+		return nil
+	}
+
+	for _, files := range []struct{ list, key, kind string }{
+		{list: "injections", key: "dst", kind: "injection destination"},
+		{list: "deletions", key: "path", kind: "deletion path"},
+	} {
+		for position, entry := range specItems(device.spec[files.list]) {
+			value, ok := specMap(entry)[files.key].(string)
+			if !ok {
+				continue // the phenix schema refuses it
+			}
+
+			if err := firecracker.CheckInjectPath(value); err != nil {
+				add(builder.CodePreflightCapacityFirecracker,
+					fmt.Sprintf("%s[%d].%s", files.list, position, files.key),
+					fmt.Sprintf("%s.%d.%s", files.list, position, files.key),
+					fmt.Sprintf(
+						"device %q is a firecracker VM, but minimega refuses its %s: %v", device.hostname, files.kind, err,
+					))
+			}
+		}
+	}
+
+	return issues
 }
 
 // injectsIntoFirstDrive reports whether phenix injects files into the first

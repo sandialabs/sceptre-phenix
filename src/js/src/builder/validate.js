@@ -3997,7 +3997,14 @@ const FIRECRACKER_CMDLINE_PER_DEVICE = 30;
 // The advanced settings that minimega refuses for a firecracker VM, the one
 // that hardware.scratch replaces, and those that take only true or false
 // (CheckSetting in phenix/util/firecracker).
-const FIRECRACKER_UNSUPPORTED = ['cdrom', 'serial-ports', 'virtio-ports'];
+const FIRECRACKER_UNSUPPORTED = [
+  'cdrom',
+  'serial-ports',
+  'virtio-ports',
+  'state',
+  'migrate',
+  'bonds',
+];
 const FIRECRACKER_SCRATCH = 'firecracker-scratch';
 const FIRECRACKER_ENTROPY = 'firecracker-entropy';
 const FIRECRACKER_PCI = 'firecracker-pci';
@@ -4015,6 +4022,25 @@ function settingProblem(key, value) {
     !['true', 'false'].includes(value)
     ? `invalid setting ${goQuoted(key)}: the value is ${goQuoted(value)}, not true or false`
     : '';
+}
+
+// Why minimega refuses a path as the destination of a file injection or as the
+// path of a file deletion, or '' (CheckInjectPath in phenix/util/firecracker):
+// it is not below the root of the disk.
+function injectPathProblem(path) {
+  const parts = [];
+
+  path.split('/').forEach((part) => {
+    if (part === '..' && parts.length && parts.at(-1) !== '..') {
+      parts.pop();
+    } else if (part && part !== '.') {
+      parts.push(part);
+    }
+  });
+
+  return parts.length && parts[0] !== '..'
+    ? ''
+    : `invalid path ${goQuoted(path)}: it must be below the root of the disk`;
 }
 
 const UNSAFE_ARGUMENT = 'minimega cannot take this value as one argument';
@@ -4130,15 +4156,15 @@ function isQCOW2(image) {
   return /\.(qcow2|qc2)$/i.test(image.split('/').pop());
 }
 
-// A positive whole number of a spec, a number or text that holds one, or
-// null (specWhole in api/builder/preflight.go).
-function specWhole(value) {
+// A whole number of a spec, a number or text that holds one, or null
+// (specInteger in api/builder/preflight.go).
+function specInteger(value) {
   const number =
     typeof value === 'string' && /^\s*[+-]?[0-9]+\s*$/.test(value)
       ? Number(value)
       : value;
 
-  return Number.isInteger(number) && number > 0 ? number : null;
+  return Number.isInteger(number) ? number : null;
 }
 
 // The general.vm_type of a spec in lowercase, as the preflight checks read it.
@@ -4195,7 +4221,7 @@ function firecrackerDeviceFindings(spec, hostname, at) {
   const device = goQuoted(hostname);
   const hardware = objectAt(spec, 'hardware');
   const osType = trimmed(hardware.os_type);
-  const vcpus = specWhole(hardware.vcpus);
+  const vcpus = specInteger(hardware.vcpus);
   const scratch = typeof hardware.scratch === 'string' ? hardware.scratch : '';
 
   if (osType && osType !== 'linux') {
@@ -4233,12 +4259,13 @@ function firecrackerDeviceFindings(spec, hostname, at) {
     }
   });
 
-  if (vcpus !== null && vcpus > FIRECRACKER_MAX_VCPUS) {
+  // phenix replaces 0 with its default.
+  if (vcpus && (vcpus < 1 || vcpus > FIRECRACKER_MAX_VCPUS)) {
     add(
       `spec.hardware.vcpus`,
       'preflight.capacity.firecracker',
-      `A firecracker VM has at most ${FIRECRACKER_MAX_VCPUS} vCPUs.`,
-      `device ${device} takes ${vcpus} vCPUs, but a firecracker VM has at most ${FIRECRACKER_MAX_VCPUS}`,
+      `A firecracker VM has 1 to ${FIRECRACKER_MAX_VCPUS} vCPUs.`,
+      `device ${device} takes ${vcpus} vCPUs, but a firecracker VM has 1 to ${FIRECRACKER_MAX_VCPUS}`,
     );
   }
 
@@ -4255,6 +4282,9 @@ function firecrackerDeviceFindings(spec, hostname, at) {
 
   const disks = firecrackerDriveFindings(spec, device, add);
   const nics = firecrackerInterfaceFindings(spec, device, add);
+
+  firecrackerInjectFindings(spec, device, add);
+
   const advanced = objectAt(spec, 'advanced');
   const entropy = advanced[FIRECRACKER_ENTROPY] !== 'false';
   const pci = advanced[FIRECRACKER_PCI] === 'true';
@@ -4319,8 +4349,7 @@ function firecrackerDeviceFindings(spec, hostname, at) {
 }
 
 // The drive findings of a firecracker device, and how many drives it has. A
-// qcow2 image needs a snapshot, unless the drive is read only. File
-// injections need a writable first drive.
+// qcow2 image needs a snapshot, unless the drive is read only.
 function firecrackerDriveFindings(spec, device, add) {
   const drives = arrayOf(objectAt(spec, 'hardware').drives);
   const snapshot = objectAt(spec, 'general').snapshot !== false;
@@ -4355,25 +4384,60 @@ function firecrackerDriveFindings(spec, device, add) {
     }
   });
 
-  const [first] = drives;
-  const files =
-    arrayOf(spec?.injections).length + arrayOf(spec?.deletions).length;
+  return disks;
+}
+
+// The file injection and deletion findings of a firecracker device
+// (firecrackerInjectIssues in api/builder/preflight.go), which minimega
+// applies to the first drive. phenix sends minimega none when the drive has
+// inject partition 0, or without a snapshot.
+function firecrackerInjectFindings(spec, device, add) {
+  const [first] = arrayOf(objectAt(spec, 'hardware').drives);
+  const injections = arrayOf(spec?.injections);
+  const deletions = arrayOf(spec?.deletions);
 
   if (
-    files &&
-    isPlainObject(first) &&
-    first.read_only === true &&
-    first.inject_partition !== 0
+    injections.length + deletions.length === 0 ||
+    !isPlainObject(first) ||
+    first.inject_partition === 0
   ) {
+    return;
+  }
+
+  if (first.read_only === true) {
     add(
       `spec.hardware.drives.0.read_only`,
       'preflight.capacity.firecracker',
       'phenix cannot inject files into a read-only first drive. Remove the injections and deletions, or set inject partition 0.',
       `device ${device} is a firecracker VM with file injections or deletions, but its first drive is read only, and injections need a writable first drive`,
     );
+
+    return;
   }
 
-  return disks;
+  if (objectAt(spec, 'general').snapshot === false) {
+    return;
+  }
+
+  const check = (path, field, kind) => {
+    const refused = typeof path === 'string' ? injectPathProblem(path) : '';
+
+    if (refused) {
+      add(
+        field,
+        'preflight.capacity.firecracker',
+        `minimega refuses this path: ${refused}.`,
+        `device ${device} is a firecracker VM, but minimega refuses its ${kind}: ${refused}`,
+      );
+    }
+  };
+
+  injections.forEach((entry, index) =>
+    check(entry?.dst, `spec.injections.${index}.dst`, 'injection destination'),
+  );
+  deletions.forEach((entry, index) =>
+    check(entry?.path, `spec.deletions.${index}.path`, 'deletion path'),
+  );
 }
 
 // The interface findings of a firecracker device, and how many interfaces

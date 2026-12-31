@@ -48,10 +48,10 @@ func saveScreenshot(t *testing.T, role string) (handlerAnswer, string) {
 	return got, body.Path
 }
 
-// A failed screenshot is logged, unless the VM type has no screen.
-//
-//nolint:paralleltest // adds a log handler
-func TestLogScreenshotError(t *testing.T) {
+// screenshotErrors records the screenshot errors that phenix logs until the test ends.
+func screenshotErrors(t *testing.T) *[]string {
+	t.Helper()
+
 	var logged []string
 
 	plog.AddHandler(t.Name(), slog.NewTextHandler(writerFunc(func(p []byte) (int, error) {
@@ -63,16 +63,85 @@ func TestLogScreenshotError(t *testing.T) {
 	}), &slog.HandlerOptions{Level: slog.LevelError}))
 	t.Cleanup(func() { plog.RemoveHandler(t.Name()) })
 
+	return &logged
+}
+
+// A failed screenshot is logged, unless the VM type has no screen.
+//
+//nolint:paralleltest // adds a log handler
+func TestLogScreenshotError(t *testing.T) {
+	logged := screenshotErrors(t)
+
 	logScreenshotError(fmt.Errorf("getting screenshot for VM: %w", vm.NotSupportedError("taking a screenshot")))
 
-	if len(logged) != 0 {
-		t.Errorf("logScreenshotError(not supported) logged %q, want nothing", logged)
+	if len(*logged) != 0 {
+		t.Errorf("logScreenshotError(not supported) logged %q, want nothing", *logged)
 	}
 
 	logScreenshotError(errors.New("no answer"))
 
-	if len(logged) != 1 {
-		t.Errorf("logScreenshotError(no answer) logged %d errors, want 1", len(logged))
+	if len(*logged) != 1 {
+		t.Errorf("logScreenshotError(no answer) logged %d errors, want 1", len(*logged))
+	}
+}
+
+// Each read of a running VM with a screenshot logs an error when minimega cannot take it, but not for a Firecracker VM.
+//
+//nolint:paralleltest // replaces the store and minimega, and adds a log handler
+func TestReadsOfFirecrackerVMLogNoScreenshotError(t *testing.T) {
+	serve := func(h func(http.ResponseWriter, *http.Request) error) func(*testing.T, string) {
+		return func(t *testing.T, exp string) {
+			t.Helper()
+
+			r := roleRequest(http.MethodGet, "/?screenshot=215", "", map[string]string{"exp": exp, "name": "vm"}, adminRole())
+			if got, rec := serveHandler(h, r); got.Status != http.StatusOK || !strings.Contains(rec.Body.String(), `"vm"`) {
+				t.Errorf("GET of the VM = %d %s, want %d with the VM", got.Status, rec.Body, http.StatusOK)
+			}
+		}
+	}
+
+	reads := map[string]func(t *testing.T, exp string){
+		"GetVM":     serve(GetVM),
+		"GetVMs":    serve(GetVMs),
+		"GetAllVMs": serve(GetAllVMs),
+		"readBackVM": func(t *testing.T, exp string) {
+			t.Helper()
+
+			if readBackVM(t.Context(), roleRequest(http.MethodPatch, "/", "", nil, adminRole()), exp, "vm") == nil {
+				t.Errorf("readBackVM(%s, vm) = nil, want the VM", exp)
+			}
+		},
+		"vmScreenshot": func(t *testing.T, exp string) {
+			t.Helper()
+
+			if got := vmScreenshot(t.Context(), exp, "vm", "215"); got != "" {
+				t.Errorf("vmScreenshot(%s, vm) = %q, want none", exp, got)
+			}
+		},
+	}
+
+	for vmType, want := range map[string]int{"firecracker": 0, "kvm": 1} {
+		for name, read := range reads {
+			t.Run(vmType+" "+name, func(t *testing.T) {
+				exp := vmType + "-shots"
+				node := diskVM("vm", "a.raw")
+				node["general"] = map[string]any{"hostname": "vm", "vm_type": vmType}
+
+				useTestStore(t, namedExperiment(t, exp, "2024-01-01T00:00:00Z", node))
+				useTestMM(t, &testMM{
+					vms:           mm.VMs{{Name: "vm", State: "RUNNING", Running: true, VMType: vmType}},
+					screenshotErr: errors.New("no answer"),
+				})
+
+				logged := screenshotErrors(t)
+
+				read(t, exp)
+
+				if len(*logged) != want {
+					t.Errorf("%s of a %s VM logged %q, want %d errors", name, vmType, *logged, want)
+				}
+			})
+		}
 	}
 }
 

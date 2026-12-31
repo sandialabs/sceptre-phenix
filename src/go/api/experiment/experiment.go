@@ -25,7 +25,6 @@ import (
 	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/file"
-	"phenix/util/firecracker"
 	"phenix/util/freshness"
 	"phenix/util/mm"
 	"phenix/util/mm/mmcli"
@@ -1882,15 +1881,12 @@ func deleteSnapshots(exp *types.Experiment) error {
 		headnode  = mm.Headnode()
 		snapshots []string
 		prefixes  []string
-		staged    bool
 	)
 
 	for _, node := range exp.Spec.Topology().Nodes() {
 		if node.External() {
 			continue
 		}
-
-		staged = staged || node.General().VMType() == firecracker.VMType
 
 		hostname := node.General().Hostname()
 		snapshot := fmt.Sprintf("%s_%s_%s_snapshot", headnode, expName, hostname)
@@ -1907,10 +1903,7 @@ func deleteSnapshots(exp *types.Experiment) error {
 		return fmt.Errorf("deleting snapshot files for experiment %s: %w", expName, err)
 	}
 
-	if !staged {
-		return nil
-	}
-
+	// not only with a firecracker VM: a node can have changed its type since a start staged its files
 	err = file.DeleteFile(v1.StagedInjectDir(expName))
 	if err != nil {
 		return fmt.Errorf("deleting staged injections for experiment %s: %w", expName, err)

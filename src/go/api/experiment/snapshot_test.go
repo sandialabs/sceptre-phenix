@@ -90,6 +90,7 @@ func TestDeleteSnapshotsDeletesInternalVMSnapshots(t *testing.T) {
 		"headnode_test-exp_vm-two_snapshot_1",
 		"headnode_test-exp_vm-three_snapshot",
 		"headnode_test-exp_vm-three_snapshot_1",
+		"test-exp/inject",
 	}
 	if !slices.Equal(clusterFiles.deleted, want) {
 		t.Fatalf("expected deleted snapshots %v, got %v", want, clusterFiles.deleted)
@@ -150,6 +151,7 @@ func TestDeleteSnapshotsDeletesSnapshotsOfRemovedDrives(t *testing.T) {
 		"headnode_test-exp_web_snapshot",
 		"headnode_test-exp_web_snapshot_1",
 		"headnode_test-exp_web_snapshot_2",
+		"test-exp/inject",
 	}
 	if diff := cmp.Diff(want, deleted); diff != "" {
 		t.Errorf("deleted snapshots mismatch (-want +got):\n%s", diff)

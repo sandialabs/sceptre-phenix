@@ -346,7 +346,19 @@ func TestVMUses(t *testing.T) {
 	shared, _ := fourth.Spec.Topology().Nodes()[0].(*v1.Node)
 	shared.GeneralF.VMTypeF, shared.HardwareF.KernelF, shared.HardwareF.DrivesF[0].ReadOnlyF = "firecracker", "vmlinux", true
 
-	storeExperiments(t, first, second, third, fourth)
+	// a firecracker VM also uses the files that it boots, an external one as well
+	fifth := testExperiment(t, "exp5", "", "other.qc2")
+	boots, _ := fifth.Spec.Topology().Nodes()[0].(*v1.Node)
+	boots.GeneralF.VMTypeF = "firecracker"
+	boots.HardwareF.KernelF, boots.HardwareF.InitrdF = dir+"/x/../kali.qc2", "initrd.img"
+	external := true
+	boots.ExternalF = &external
+	// and no other VM type does
+	sixth := testExperiment(t, "exp6", "", "other.qc2")
+	kvm, _ := sixth.Spec.Topology().Nodes()[0].(*v1.Node)
+	kvm.HardwareF.KernelF, kvm.HardwareF.InitrdF = "kali.qc2", "initrd.img"
+
+	storeExperiments(t, first, second, third, fourth, fifth, sixth)
 
 	got, err := VMUses(dir + "/kali.qc2")
 	if err != nil {
@@ -357,10 +369,21 @@ func TestVMUses(t *testing.T) {
 		{Experiment: "exp1", Running: true, VM: "host", Drive: 0, InjectPartition: 1},
 		{Experiment: "exp2", Running: false, VM: "host", Drive: 1, InjectPartition: 0},
 		{Experiment: "exp4", Running: false, VM: "host", Drive: 0, InjectPartition: 0},
+		{Experiment: "exp5", Running: false, VM: "host", Drive: -1, Boot: "kernel", InjectPartition: 0},
 	}
 
 	if diff := cmp.Diff(want, got, cmpopts.SortSlices(func(a, b VMUse) bool { return a.Experiment < b.Experiment })); diff != "" {
 		t.Errorf("VMUses() mismatch (-want +got):\n%s", diff)
+	}
+
+	got, err = VMUses(dir + "/initrd.img")
+	if err != nil {
+		t.Fatalf("VMUses(initrd.img) error = %v", err)
+	}
+
+	want = []VMUse{{Experiment: "exp5", Running: false, VM: "host", Drive: -1, Boot: "initrd", InjectPartition: 0}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("VMUses(initrd.img) mismatch (-want +got):\n%s", diff)
 	}
 
 	if got, err := VMUses(dir + "/unused.qc2"); err != nil || got == nil || len(got) != 0 {

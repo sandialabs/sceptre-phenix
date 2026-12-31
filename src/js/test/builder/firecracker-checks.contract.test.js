@@ -16,8 +16,8 @@ const IGNORED = 'preflight.capacity.firecracker-ignored';
 const SUFFIX = 'use a number of bytes with an optional K, M, G or T suffix';
 const SECTORS = 'the size must be a multiple of 512 bytes';
 
-// Boot files, kernel arguments and advanced settings, with the issues of the
-// server.
+// Boot files, vCPUs, kernel arguments, advanced settings and file injections,
+// with the issues of the server.
 const corpus = JSON.parse(
   readFileSync(
     new URL(
@@ -115,8 +115,29 @@ describe('the Firecracker checks', () => {
       [
         FIRECRACKER,
         'spec.hardware.vcpus',
-        'device "alpha" takes 33 vCPUs, but a firecracker VM has at most 32',
+        'device "alpha" takes 33 vCPUs, but a firecracker VM has 1 to 32',
       ],
+    ]);
+  });
+
+  test('read the vCPUs from a number or text', () => {
+    const refused = [[FIRECRACKER, 'spec.hardware.vcpus']];
+    const checked = (vcpus) => fields(firecrackerSpec({ hardware: { vcpus } }));
+
+    for (const vcpus of [-1, ' -1 ', '33']) {
+      expect(checked(vcpus)).toEqual(refused);
+    }
+    for (const vcpus of [undefined, 0, '0', '32']) {
+      expect(checked(vcpus)).toEqual([]);
+    }
+  });
+
+  test('read the VM type in any case', () => {
+    const general = { hostname: 'alpha', vm_type: 'Firecracker' };
+    const hardware = { os_type: 'windows', scratch: '64M' };
+
+    expect(fields(firecrackerSpec({ general, hardware }))).toEqual([
+      [FIRECRACKER, 'spec.hardware.os_type'],
     ]);
   });
 
@@ -133,6 +154,10 @@ describe('the Firecracker checks', () => {
       ],
     ]);
     expect(counted(14, { scratch: '0' })).toEqual([]);
+    // minimega refuses the size, so it adds no drive.
+    expect(counted(14, { scratch: '1000' }).map(([, field]) => field)).toEqual([
+      'spec.hardware.scratch',
+    ]);
     expect(counted(15, {}, { 'firecracker-entropy': 'false' })).toEqual([]);
     expect(counted(28, {}, { 'firecracker-pci': 'true' })).toEqual([]);
     expect(counted(29, {}, { 'firecracker-pci': 'true' })).toEqual([
@@ -218,13 +243,16 @@ describe('the Firecracker checks', () => {
   // the same cases.
   test.each(corpus.cases.map((entry) => [entry.name, entry]))(
     'agree with the server about %s',
-    (_, { hardware = {}, advanced = {}, pad = 0, issues }) => {
+    (_, { general, hardware, pad = 0, tail = '', issues, ...entry }) => {
       const spec = structuredClone(corpus.spec);
 
+      Object.assign(spec.general, general);
       Object.assign(spec.hardware, hardware);
       spec.hardware.kernel_args =
-        (hardware.kernel_args ?? '') + 'a'.repeat(pad);
-      spec.advanced = advanced;
+        (hardware?.kernel_args ?? '') + 'a'.repeat(pad) + tail;
+      spec.advanced = entry.advanced ?? {};
+      spec.injections = entry.injections ?? [];
+      spec.deletions = entry.deletions ?? [];
 
       expect(details(spec)).toEqual(
         issues.map(({ field, message }) => [FIRECRACKER, field, message]),
@@ -294,6 +322,11 @@ describe('the Firecracker checks', () => {
       injections: [{ src: 'a.sh', dst: '/etc/a.sh' }],
       advanced: { cdrom: 'tools.iso' },
     });
+    const files = {
+      hardware: { vcpus: -1 },
+      injections: [{ src: 'a.sh', dst: '/' }],
+      deletions: [{ path: '..' }],
+    };
     const warnings = deviceFieldWarnings(doc, spec, { hostname: 'alpha' });
 
     expect(warnings['spec.hardware.scratch']).toEqual([
@@ -309,5 +342,16 @@ describe('the Firecracker checks', () => {
     expect(warnings['spec.hardware.drives.0.read_only']).toEqual([
       'phenix cannot inject files into a read-only first drive. Remove the injections and deletions, or set inject partition 0.',
     ]);
+    expect(
+      deviceFieldWarnings(doc, firecrackerSpec(files), { hostname: 'alpha' }),
+    ).toMatchObject({
+      'spec.hardware.vcpus': ['A firecracker VM has 1 to 32 vCPUs.'],
+      'spec.injections.0.dst': [
+        'minimega refuses this path: invalid path "/": it must be below the root of the disk.',
+      ],
+      'spec.deletions.0.path': [
+        'minimega refuses this path: invalid path "..": it must be below the root of the disk.',
+      ],
+    });
   });
 });

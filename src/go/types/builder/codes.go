@@ -837,9 +837,9 @@ var codeRegistry = []CodeInfo{
 	{CodePreflightCapacityVMTooBig, SeverityError, "A device fits on no single schedulable host: none has both its CPUs and its memory."},
 	{CodePreflightCapacityFirecracker, SeverityError, "A firecracker device sets something minimega cannot launch: " +
 		"an OS type other than linux, no kernel, a kernel or initrd path or kernel arguments that minimega refuses, " +
-		"more than 32 vCPUs, a qcow2 drive without a snapshot, an invalid scratch size, " +
-		"file injections into a read-only first drive, a serial interface, a QinQ interface or an advanced setting " +
-		"that minimega refuses, such as cdrom. " +
+		"fewer than 1 or more than 32 vCPUs, a qcow2 drive without a snapshot, an invalid scratch size, " +
+		"file injections into a read-only first drive, a file injection or deletion path that is not below the root " +
+		"of the disk, a serial interface, a QinQ interface or an advanced setting that minimega refuses, such as cdrom. " +
 		"Or another device sets read_only or scratch, which only firecracker devices use."},
 	{CodePreflightCapacityFirecrackerDevices, SeverityError, "A firecracker device needs more virtio devices " +
 		"than Firecracker allows: 17, or 31 with firecracker-pci."},

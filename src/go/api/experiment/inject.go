@@ -26,9 +26,25 @@ var (
 	// minimega copies a file, and not a link, to another host.
 	errInjectLink = errors.New("minimega cannot copy a link to another host; schedule the VM on the head node, or remove the link")
 
+	// errInjectName is the error of a file or folder to inject with a glob character in its name, for a VM that may run
+	// on another host. minimega looks up a file to copy to another host as a glob.
+	errInjectName = errors.New(
+		`minimega cannot copy a file with "*", "?", "[" or "\" in its name to another host; ` +
+			"schedule the VM on the head node, or rename the file",
+	)
+
+	// errInjectEmpty is the error of a folder to inject that is empty, or holds an empty folder, for a VM that may run on
+	// another host. minimega copies only files to another host.
+	errInjectEmpty = errors.New(
+		"minimega cannot copy an empty folder to another host; schedule the VM on the head node, or add a file to the folder",
+	)
+
 	// errInjectOverlap is the error of a source that holds, or is in, the folder it is staged in.
 	errInjectOverlap = errors.New("overlaps the folder that phenix copies it to")
 )
+
+// injectGlob are the characters that can keep a glob from matching only the file of the same name.
+const injectGlob = `*?[\`
 
 // stagedMode is the part of a file mode that a staged copy keeps.
 const stagedMode = fs.ModePerm | fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky
@@ -102,18 +118,23 @@ func stageInjects(ctx context.Context, spec ifaces.ExperimentSpec, where *placem
 func checkInjectSources(ctx context.Context, spec ifaces.ExperimentSpec, where *placement, node ifaces.NodeSpec) error {
 	var (
 		errs     error
+		expName  = spec.ExperimentName()
 		hostname = node.General().Hostname()
-		staged   = filepath.Join(v1.StagedInjectDir(spec.ExperimentName()), hostname)
+		staged   = filepath.Join(v1.StagedInjectDir(expName), hostname)
 	)
 
-	for _, inject := range node.Injections() {
+	for i, inject := range node.Injections() {
 		src := injectSource(spec.BaseDir(), inject.Src())
 
-		link, err := checkInjectSource(src, staged)
-		if err == nil && link != "" {
+		remote, err := checkInjectSource(src, staged)
+		if strings.ContainsAny(v1.StagedInject(expName, hostname, i, inject.Src()), injectGlob) {
+			remote = fmt.Errorf("%s: %w", src, errInjectName)
+		}
+
+		if err == nil && remote != nil {
 			// a host that phenix cannot tell gets the benefit of the doubt
 			if onHead, hostErr := where.onHeadnode(ctx, hostname); hostErr == nil && !onHead {
-				err = fmt.Errorf("%s: %w", link, errInjectLink)
+				err = remote
 			}
 		}
 
@@ -125,17 +146,17 @@ func checkInjectSources(ctx context.Context, spec ifaces.ExperimentSpec, where *
 	return errs
 }
 
-// checkInjectSource returns the first link in src when src is a folder, or an error when src is missing or overlaps
-// the folder staged of minimega's files directory.
-func checkInjectSource(src, staged string) (string, error) {
+// checkInjectSource returns the error of the first thing in src, when src is a folder, that minimega cannot copy to
+// another host, and an error when src is missing or overlaps the folder staged of minimega's files directory.
+func checkInjectSource(src, staged string) (error, error) {
 	info, err := os.Stat(src)
 	if err != nil || !info.IsDir() {
-		return "", err //nolint:wrapcheck // names the file
+		return nil, err //nolint:wrapcheck // names the file
 	}
 
 	source, err := filepath.EvalSymlinks(src)
 	if err != nil {
-		return "", err //nolint:wrapcheck // names the file
+		return nil, err //nolint:wrapcheck // names the file
 	}
 
 	dir := mm.GetMMFullPath("")
@@ -144,22 +165,44 @@ func checkInjectSource(src, staged string) (string, error) {
 	}
 
 	if dst := filepath.Join(dir, staged); file.WithinDir(source, dst) || file.WithinDir(dst, source) {
-		return "", fmt.Errorf("%s: %w", src, errInjectOverlap)
+		return nil, fmt.Errorf("%s: %w", src, errInjectOverlap)
 	}
 
-	var link string
+	var remote error
 
 	err = filepath.WalkDir(source, func(path string, entry fs.DirEntry, err error) error {
-		if err == nil && entry.Type()&fs.ModeSymlink != 0 {
-			link = path
+		if err != nil {
+			return err
+		}
+
+		if problem := injectProblem(path, entry, path != source); problem != nil {
+			remote = fmt.Errorf("%s: %w", path, problem)
 
 			return fs.SkipAll
 		}
 
-		return err
+		return nil
 	})
 
-	return link, err //nolint:wrapcheck // names the file
+	return remote, err //nolint:wrapcheck // names the file
+}
+
+// injectProblem returns the error of entry, at path in a folder to inject, when minimega cannot copy it to another
+// host, or nil. It checks the name of entry only when named is set.
+func injectProblem(path string, entry fs.DirEntry, named bool) error {
+	switch {
+	case entry.Type()&fs.ModeSymlink != 0:
+		return errInjectLink
+	case named && strings.ContainsAny(entry.Name(), injectGlob):
+		return errInjectName
+	case entry.IsDir():
+		// the walk returns the error of a folder that cannot be read
+		if entries, err := os.ReadDir(path); err == nil && len(entries) == 0 {
+			return errInjectEmpty
+		}
+	}
+
+	return nil
 }
 
 // startInjectNodes returns the nodes of spec that a start stages injections for, as the minimega script injects them.

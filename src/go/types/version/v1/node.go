@@ -1011,13 +1011,8 @@ func (n Node) validateFirecracker() error {
 		return err
 	}
 
-	// minimega injects files into disk 0 at launch, which a read-only drive refuses.
-	if files := len(n.InjectionsF) + len(n.DeletionsF); files > 0 && hardware.rootReadOnly() &&
-		hardware.DrivesF[0].GetInjectPartition() != 0 {
-		return fmt.Errorf(
-			"%w: node %s has file injections or deletions, but drive 0 is read_only, and injections need a writable first drive",
-			ErrFirecrackerNode, hostname,
-		)
+	if err := n.validateFirecrackerInjects(hardware.DrivesF, snapshot); err != nil {
+		return err
 	}
 
 	nics, err := n.firecrackerNICs()
@@ -1044,6 +1039,49 @@ func (n Node) validateFirecracker() error {
 			"node", hostname,
 			"overrides", len(n.OverridesF),
 		)
+	}
+
+	return nil
+}
+
+// validateFirecrackerInjects checks the file injections and deletions of a
+// firecracker node, which minimega applies to disk 0 at launch. phenix sends
+// minimega none when drive 0 has inject partition 0, or without a snapshot.
+func (n Node) validateFirecrackerInjects(drives []*Drive, snapshot bool) error {
+	files := len(n.InjectionsF) + len(n.DeletionsF)
+	if files == 0 || len(drives) == 0 || drives[0] == nil || drives[0].GetInjectPartition() == 0 {
+		return nil
+	}
+
+	if drives[0].ReadOnly() {
+		return fmt.Errorf(
+			"%w: node %s has file injections or deletions, but drive 0 is read_only, and injections need a writable first drive",
+			ErrFirecrackerNode, n.GeneralF.HostnameF,
+		)
+	}
+
+	if !snapshot {
+		return nil
+	}
+
+	for i, inject := range n.InjectionsF {
+		if inject == nil {
+			continue
+		}
+
+		if err := firecracker.CheckInjectPath(inject.DstF); err != nil {
+			return fmt.Errorf("%w: injections[%d].dst: %w", ErrFirecrackerNode, i, err)
+		}
+	}
+
+	for i, deletion := range n.DeletionsF {
+		if deletion == nil {
+			continue
+		}
+
+		if err := firecracker.CheckInjectPath(deletion.PathF); err != nil {
+			return fmt.Errorf("%w: deletions[%d].path: %w", ErrFirecrackerNode, i, err)
+		}
 	}
 
 	return nil

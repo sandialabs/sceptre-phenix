@@ -358,10 +358,13 @@ Topology validation refuses a Firecracker node that:
 - has a qcow2 drive image on a drive that is not read only, and
   `general.snapshot: false`
 - has a `scratch` size that minimega refuses
-- has file injections or deletions and a read-only first drive
+- has file injections or deletions and a read-only first drive, unless the drive
+  sets `inject_partition: 0`, which injects no files
+- injects a file to, or deletes, a path that is not below the root of the disk,
+  such as `/`
 - has a `serial` interface or a `qinq` interface
-- sets `cdrom`, `serial-ports`, `virtio-ports`, or `firecracker-scratch` in
-  `advanced`
+- sets `cdrom`, `serial-ports`, `virtio-ports`, `state`, `migrate`, `bonds`, or
+  `firecracker-scratch` in `advanced`
 - sets `firecracker-pci` or `firecracker-entropy` in `advanced` to a value
   other than `true` or `false`
 - needs more than 17 devices
@@ -379,8 +382,9 @@ Firecracker ignores the `cpu` field, the drive `interface` field, and
 other than `virtio`. When `general.snapshot` is `true`, minimega injects the
 node's files into the VM's copy of the disk at launch. phēnix first copies the
 files to the `<experiment>/inject` folder of the minimega files directory, where
-each cluster host can get them. minimega does not copy links to another host, so
-phēnix refuses a folder that holds links, unless the VM runs on the head node.
+each cluster host can get them. minimega cannot copy everything to another host,
+so unless the VM runs on the head node, phēnix refuses a folder that holds links
+or empty folders, and a file or folder with `*`, `?`, `[`, or `\` in its name.
 
 A missing kernel or initrd file refuses the start, as a missing disk image does
 (see [Disk Check Before a Start](experiments.md#disk-check-before-a-start)).
@@ -392,8 +396,8 @@ A Firecracker VM has no VNC console, screenshots, or CD-ROM drive.
 Set `read_only: true` on a drive to share its image with all the Firecracker
 VMs that use it. minimega does not copy a read-only drive, so
 `general.snapshot` does not apply to it. minimega converts a qcow2 image one
-time. A shared root image is usually a file system without partitions, such as
-a squashfs or ext4 image.
+time, and the image cannot have a backing file. A shared root image is usually a
+file system without partitions, such as a squashfs or ext4 image.
 
 phēnix injects no files into a read-only first drive. It sends its startup
 scripts through minimega command and control instead. Set `scratch` to give each

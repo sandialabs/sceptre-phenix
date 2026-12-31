@@ -125,12 +125,18 @@ phenix vm info my-exp my-vm -o json
 
 Click on the name of a running VM in a started experiment to open its details
 card, then click `Backing image` in `More actions`. The same action is in the
-VM table's [Actions column](#vm-actions-column). The VM must be running and
-have snapshots enabled.
+VM table's [Actions column](#vm-actions-column). The VM must be running and,
+unless it is a Firecracker VM, have snapshots enabled.
 
 phēnix shuts down the VM while it makes the image, and then starts the VM
 again. It also starts the VM again if the operation fails. A Firecracker VM
 keeps running.
+
+To make an image of a Firecracker VM that has a read-only first drive, a qcow2
+image with a backing file, or `general.snapshot: false`, minimega's
+`-firecracker-dir` must be on a file system with reflink support, such as XFS or
+btrfs. With `general.snapshot: false`, the disk image must be on that file system
+too.
 
 ![Create a Disk Image dialog for site-1-hmi with a suggested file name, and Cancel and Create buttons.](images/vm_backing_image.png){: width=500 .center}
 

@@ -1,5 +1,5 @@
 {
-  "description": "Boot files, kernel arguments and advanced settings of a firecracker device, and why minimega refuses them. A case sets hardware and advanced in the spec, and adds pad letters to its kernel arguments. An issue is preflight.capacity.firecracker. Read by TestPreflightFirecrackerCorpus, TestNodeFirecrackerCorpus and firecracker-checks.contract.test.js.",
+  "description": "Boot files, vCPUs, kernel arguments, advanced settings and file injections of a firecracker device, and why minimega refuses them. A case sets general, hardware, advanced, injections and deletions in the spec, and adds pad letters and then tail to its kernel arguments. An issue is preflight.capacity.firecracker. Read by TestPreflightFirecrackerCorpus, TestNodeFirecrackerCorpus and firecracker-checks.contract.test.js.",
   "spec": {
     "type": "VirtualMachine",
     "general": {
@@ -238,6 +238,44 @@
       ]
     },
     {
+      "name": "32 vCPUs",
+      "hardware": {
+        "vcpus": 32
+      },
+      "issues": []
+    },
+    {
+      "name": "33 vCPUs",
+      "hardware": {
+        "vcpus": 33
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.vcpus",
+          "message": "device \"alpha\" takes 33 vCPUs, but a firecracker VM has 1 to 32"
+        }
+      ]
+    },
+    {
+      "name": "0 vCPUs, which phenix replaces with its default",
+      "hardware": {
+        "vcpus": 0
+      },
+      "issues": []
+    },
+    {
+      "name": "-1 vCPUs",
+      "hardware": {
+        "vcpus": -1
+      },
+      "issues": [
+        {
+          "field": "spec.hardware.vcpus",
+          "message": "device \"alpha\" takes -1 vCPUs, but a firecracker VM has 1 to 32"
+        }
+      ]
+    },
+    {
       "name": "kernel arguments",
       "hardware": {
         "kernel_args": "console=ttyS0 reboot=k panic=1 quiet"
@@ -327,6 +365,50 @@
         "kernel_args": "x="
       },
       "pad": 1869,
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it is 2048 bytes (about 128 added by firecracker), and the limit is 2047"
+        }
+      ]
+    },
+    {
+      "name": "a command line of 2047 bytes with the arguments that minimega adds",
+      "hardware": {
+        "kernel_args": "console=ttyS0 reboot=k panic=1 x="
+      },
+      "pad": 1868,
+      "issues": []
+    },
+    {
+      "name": "a command line of 2048 bytes with the arguments that minimega adds",
+      "hardware": {
+        "kernel_args": "console=ttyS0 reboot=k panic=1 x="
+      },
+      "pad": 1869,
+      "issues": [
+        {
+          "field": "spec.hardware.kernel_args",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its kernel arguments: invalid kernel command line: it is 2048 bytes (about 128 added by firecracker), and the limit is 2047"
+        }
+      ]
+    },
+    {
+      "name": "a command line of 2047 bytes with a -- that no argument follows",
+      "hardware": {
+        "kernel_args": "x="
+      },
+      "pad": 1868,
+      "tail": " --",
+      "issues": []
+    },
+    {
+      "name": "a command line of 2048 bytes with a -- that no argument follows",
+      "hardware": {
+        "kernel_args": "x="
+      },
+      "pad": 1869,
+      "tail": " --",
       "issues": [
         {
           "field": "spec.hardware.kernel_args",
@@ -496,6 +578,42 @@
       ]
     },
     {
+      "name": "advanced state",
+      "advanced": {
+        "state": "alpha.state"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.state",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"state\": firecracker VMs do not support it"
+        }
+      ]
+    },
+    {
+      "name": "advanced migrate",
+      "advanced": {
+        "migrate": "alpha.state"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.migrate",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"migrate\": firecracker VMs do not support it"
+        }
+      ]
+    },
+    {
+      "name": "advanced bonds",
+      "advanced": {
+        "bonds": "0,1,active-backup"
+      },
+      "issues": [
+        {
+          "field": "spec.advanced.bonds",
+          "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"bonds\": firecracker VMs do not support it"
+        }
+      ]
+    },
+    {
       "name": "advanced firecracker-scratch",
       "advanced": {
         "firecracker-scratch": "1G"
@@ -603,6 +721,255 @@
         {
           "field": "spec.advanced.firecracker-entropy",
           "message": "device \"alpha\" is a firecracker VM with an advanced setting that it cannot use: invalid setting \"firecracker-entropy\": the value is \"FALSE\", not true or false"
+        }
+      ]
+    },
+    {
+      "name": "file injections and deletions below the root of the disk",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/etc/a.sh"
+        },
+        {
+          "src": "a.sh",
+          "dst": "etc//b/../a.sh"
+        },
+        {
+          "src": "a.sh",
+          "dst": "/..a"
+        },
+        {
+          "src": "a.sh",
+          "dst": "/etc/"
+        }
+      ],
+      "deletions": [
+        {
+          "path": "/etc/old"
+        },
+        {
+          "path": "etc/./old"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "a file injection to \"/\"",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/"
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.injections.0.dst",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its injection destination: invalid path \"/\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a file injection to \"\"",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": ""
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.injections.0.dst",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its injection destination: invalid path \"\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a file injection to \".\"",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "."
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.injections.0.dst",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its injection destination: invalid path \".\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a file injection to \"/..\"",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/.."
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.injections.0.dst",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its injection destination: invalid path \"/..\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a file injection to \"/etc/..\"",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/etc/.."
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.injections.0.dst",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its injection destination: invalid path \"/etc/..\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a file injection to \"../a.sh\"",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "../a.sh"
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.injections.0.dst",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its injection destination: invalid path \"../a.sh\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a file injection to \"/etc/../../a.sh\"",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/etc/../../a.sh"
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.injections.0.dst",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its injection destination: invalid path \"/etc/../../a.sh\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a second file injection to the root of the disk",
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/etc/a.sh"
+        },
+        {
+          "src": "a.sh",
+          "dst": "//"
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.injections.1.dst",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its injection destination: invalid path \"//\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a file deletion of the root of the disk",
+      "deletions": [
+        {
+          "path": "/"
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.deletions.0.path",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its deletion path: invalid path \"/\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a second file deletion above the root of the disk",
+      "deletions": [
+        {
+          "path": "/etc/old"
+        },
+        {
+          "path": "/../etc"
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.deletions.1.path",
+          "message": "device \"alpha\" is a firecracker VM, but minimega refuses its deletion path: invalid path \"/../etc\": it must be below the root of the disk"
+        }
+      ]
+    },
+    {
+      "name": "a file injection to the root of the disk with inject partition 0",
+      "hardware": {
+        "drives": [
+          {
+            "image": "root.raw",
+            "inject_partition": 0
+          }
+        ]
+      },
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/"
+        }
+      ],
+      "deletions": [
+        {
+          "path": "/"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "a file injection to the root of the disk without a snapshot",
+      "general": {
+        "snapshot": false
+      },
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/"
+        }
+      ],
+      "deletions": [
+        {
+          "path": "/"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "a file injection to the root of the disk with a read-only first drive",
+      "hardware": {
+        "drives": [
+          {
+            "image": "root.squashfs",
+            "read_only": true
+          }
+        ]
+      },
+      "injections": [
+        {
+          "src": "a.sh",
+          "dst": "/"
+        }
+      ],
+      "issues": [
+        {
+          "field": "spec.hardware.drives.0.read_only",
+          "message": "device \"alpha\" is a firecracker VM with file injections or deletions, but its first drive is read only, and injections need a writable first drive"
         }
       ]
     }

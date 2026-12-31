@@ -290,6 +290,26 @@ func TestDoctorLeftoverMinirouterFiles(t *testing.T) {
 	}
 }
 
+// The files row also warns about a directory in the images directory that holds only the files staged to inject into
+// firecracker VMs.
+func TestDoctorLeftoverStagedInjections(t *testing.T) {
+	t.Parallel()
+
+	in, dir := leftoverInput(t, doctorGoodHost(), nil, doctorTestInventory(nil, nil, nil))
+	images := filepath.Join(dir, "files")
+
+	writeSized(t, filepath.Join(images, "gone", "inject", "web1", "0", "key"), 7)
+	writeSized(t, filepath.Join(images, "kept", "inject", "web1", "0", "key"), 5)
+
+	want := row("", doctorWarn, "1 directories belong to experiments that the store does not have, 7 B in all: "+
+		filepath.Join(images, "gone")+" (7 B)")
+
+	got := leftoverFilesCheck(t.Context(), in, []doctorExperiment{{name: "kept"}}, "", &doctorLeftovers{})
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("leftoverFilesCheck() mismatch (-want +got):\n%s", diff)
+	}
+}
+
 // The mounts row warns about the VM file system mounts under mount-dir whose experiment the store does not have and
 // minimega does not run, or whose VM minimega does not run, and says when it cannot ask minimega.
 func TestDoctorLeftoverMounts(t *testing.T) {

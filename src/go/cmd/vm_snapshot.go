@@ -274,8 +274,13 @@ func newVMCommitCmd() *cobra.Command {
   nodes, and prints its name. The VM can run on any cluster node.
 
   The experiment and the VM must run, and the VM must have its snapshot flag
-  set, unless it is a Firecracker VM. For a VM with more than one disk, the image holds only the first disk.
-  The other disks do not change.`
+  set, unless it is a Firecracker VM. For a VM with more than one disk, the
+  image holds only the first disk. The other disks do not change.
+
+  To commit a Firecracker VM that has a read-only first drive, a qcow2 image
+  with a backing file, or no snapshot flag, minimega's -firecracker-dir must be
+  on a file system with reflink support, such as XFS or btrfs. Without the
+  snapshot flag, the disk image must be on that file system too.`
 
 	return &cobra.Command{
 		Use:               "commit <experiment name> <vm name> [image name]",

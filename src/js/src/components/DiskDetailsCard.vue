@@ -564,7 +564,9 @@ opens, and asks the page by event to run an action or open another image. -->
                   </b-tag>
                 </div>
                 <ul v-if="exp.vms.length" class="disk-use-vms">
-                  <li v-for="use in exp.vms" :key="`${use.vm}-${use.drive}`">
+                  <li
+                    v-for="use in exp.vms"
+                    :key="`${use.vm}-${use.boot || use.drive}`">
                     <b-icon icon="desktop" size="is-small" />
                     <span>
                       <router-link
@@ -994,8 +996,9 @@ opens, and asks the page by event to run an action or open another image. -->
       canViewExperiment(name) {
         return roleAllowed('experiments', 'get', name);
       },
-      // the drive of a VM's use, after its name
+      // the drive of a VM's use, or the kernel or initrd, after its name
       driveText(use) {
+        if (use.boot) return `, ${use.boot}`;
         const inject =
           use.drive === 0 && use.injectPartition > 0
             ? `, inject partition ${use.injectPartition}`

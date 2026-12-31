@@ -1,6 +1,7 @@
 package vm_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 	"phenix/util/common"
 	"phenix/util/file"
 	"phenix/util/mm"
+	"phenix/util/mm/mmcli"
 )
 
 const (
@@ -23,6 +25,8 @@ const (
 	kvmVM = "kvm-vm"
 )
 
+// Restart starts a firecracker VM again only once the VM has quit, which takes a moment after the kill.
+//
 //nolint:paralleltest // replaces minimega and the store
 func TestRestartByVMType(t *testing.T) {
 	tests := []struct {
@@ -49,6 +53,7 @@ func TestRestartByVMType(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			useTypedExperiment(t, test.vm, test.vmType, true)
 			fake := useFakeMinimega(t, test.vm, test.vmType, fakeHost)
+			fake.quitPolls = 1
 
 			if err := vm.Restart(t.Context(), testExp, test.vm); err != nil {
 				t.Fatalf("Restart(%q) = %v, want nil", test.vm, err)
@@ -58,6 +63,31 @@ func TestRestartByVMType(t *testing.T) {
 				t.Errorf("Restart(%q) commands (-want +got):\n%s", test.vm, diff)
 			}
 		})
+	}
+}
+
+// Restart starts a firecracker VM again even when its context ends after the kill.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestRestartFirecrackerCanceledAfterTheKill(t *testing.T) {
+	useTypedExperiment(t, fcVM, "firecracker", true)
+	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	fake.before = func(base string) {
+		if base == "vm kill "+fcVM {
+			cancel()
+		}
+	}
+
+	if err := vm.Restart(ctx, testExp, fcVM); err != nil {
+		t.Errorf("Restart(%q) = %v, want nil", fcVM, err)
+	}
+
+	if diff := cmp.Diff([]string{"vm kill fc-vm", "vm start fc-vm"}, fake.changes()); diff != "" {
+		t.Errorf("Restart(%q) commands (-want +got):\n%s", fcVM, diff)
 	}
 }
 
@@ -99,7 +129,8 @@ func TestShutdownByVMType(t *testing.T) {
 	}
 }
 
-// ResetDiskState kills a firecracker VM that minimega can kill, which is not one in QUIT or ERROR.
+// ResetDiskState kills a firecracker VM that minimega can kill, which is not one in QUIT or ERROR. It resets the disk
+// only once the VM has quit, which takes a moment after the kill.
 //
 //nolint:paralleltest // replaces minimega and the store
 func TestResetDiskStateFirecracker(t *testing.T) {
@@ -115,6 +146,7 @@ func TestResetDiskStateFirecracker(t *testing.T) {
 			useTypedExperiment(t, fcVM, "firecracker", true)
 			fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
 			fake.state = state
+			fake.quitPolls = 1
 
 			if err := vm.ResetDiskState(t.Context(), testExp, fcVM); err != nil {
 				t.Fatalf("ResetDiskState(%q) in %s = %v, want nil", fcVM, state, err)
@@ -235,6 +267,8 @@ func TestRedeployByVMType(t *testing.T) {
 	}
 }
 
+// CommitToDisk exports the disk of a firecracker VM, with or without its snapshot flag set.
+//
 //nolint:paralleltest // replaces minimega and the store
 func TestCommitToDiskFirecracker(t *testing.T) {
 	out := common.PhenixBase + "/images/out.qc2"
@@ -243,11 +277,17 @@ func TestCommitToDiskFirecracker(t *testing.T) {
 	tests := []struct {
 		name       string
 		host       string
+		noSnap     bool
 		wantCopied []string
 	}{
 		{
 			name: "on the headnode",
 			host: fakeHost,
+		},
+		{
+			name:   "without the snapshot flag",
+			host:   fakeHost,
+			noSnap: true,
 		},
 		{
 			name:       "on a compute node",
@@ -260,6 +300,7 @@ func TestCommitToDiskFirecracker(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			useTypedExperiment(t, fcVM, "firecracker", true)
 			fake := useFakeMinimega(t, fcVM, "firecracker", test.host)
+			fake.noSnap = test.noSnap
 
 			files := new(fakeFiles)
 			useFakeFiles(t, files)
@@ -491,6 +532,128 @@ func TestMemorySnapshotFirecrackerFails(t *testing.T) {
 
 	if diff := cmp.Diff([]string{"failed"}, progress); diff != "" {
 		t.Errorf("MemorySnapshot(%q) progress (-want +got):\n%s", fcVM, diff)
+	}
+}
+
+// MemorySnapshot gives up on a dump that minimega reports as active for longer than its time limit.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestMemorySnapshotFirecrackerGivesUp(t *testing.T) {
+	useTypedExperiment(t, fcVM, "firecracker", true)
+	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+	fake.stuckTask = "vm memory-dump"
+
+	var progress []string
+
+	_, err := vm.MemorySnapshot(t.Context(), testExp, fcVM, "mem.elf", func(s string) { progress = append(progress, s) },
+		vm.WithDumpTiming(time.Millisecond, 500*time.Millisecond))
+	if err == nil || !strings.Contains(err.Error(), "did not complete within 500ms") {
+		t.Errorf("MemorySnapshot(%q) error = %v, want one containing %q", fcVM, err, "did not complete within 500ms")
+	}
+
+	if len(progress) == 0 || progress[len(progress)-1] != "failed" {
+		t.Errorf("MemorySnapshot(%q) progress = %q, want it to end with failed", fcVM, progress)
+	}
+}
+
+// minimega answers a memory dump of a firecracker VM, and an export of its disk, only after it has copied the memory or
+// the disk. Other commands of phenix go on in that time.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestFirecrackerCopyHoldsUpNoCommand(t *testing.T) {
+	tests := []struct {
+		command string
+		run     func(ctx context.Context) error
+	}{
+		{
+			command: "vm memory-dump " + fcVM,
+			run: func(ctx context.Context) error {
+				_, err := vm.MemorySnapshot(ctx, testExp, fcVM, "mem.elf", nil)
+
+				return err
+			},
+		},
+		{
+			command: "vm export-disk " + fcVM,
+			run: func(ctx context.Context) error {
+				_, err := vm.CommitToDisk(ctx, testExp, fcVM, "out.qc2", nil)
+
+				return err
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.command, func(t *testing.T) {
+			useTypedExperiment(t, fcVM, "firecracker", true)
+			useFakeFiles(t, new(fakeFiles))
+
+			fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+			during := make(chan error, 1)
+
+			fake.before = func(base string) {
+				if !strings.HasPrefix(base, test.command+" ") {
+					return
+				}
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				other := mmcli.NewCommand()
+				other.Command = "host"
+
+				during <- mmcli.ErrorResponse(mmcli.RunContext(ctx, other))
+			}
+
+			if err := test.run(t.Context()); err != nil {
+				t.Fatalf("%s: %v, want nil", test.command, err)
+			}
+
+			if err := <-during; err != nil {
+				t.Errorf("a command during %s = %v, want nil", test.command, err)
+			}
+		})
+	}
+}
+
+// minimega answers a save of a firecracker VM only after it has written the guest memory, which can take longer than
+// the caller's deadline. Snapshot still resumes the VM and moves the files.
+//
+//nolint:paralleltest // replaces minimega and the store
+func TestSnapshotFirecrackerOutlastsTheDeadline(t *testing.T) {
+	useTypedExperiment(t, fcVM, "firecracker", true)
+	fake := useFakeMinimega(t, fcVM, "firecracker", fakeHost)
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	fake.before = func(base string) {
+		if strings.HasPrefix(base, "vm save "+fcVM) {
+			<-ctx.Done()
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+
+	if err := vm.Snapshot(ctx, testExp, fcVM, "snap1", nil, vm.WithSaveTiming(time.Millisecond, time.Minute)); err != nil {
+		t.Errorf("Snapshot(%q) = %v, want nil", fcVM, err)
+	}
+
+	var (
+		out    = testExp + "_" + fcVM + "__snap1"
+		images = common.PhenixBase + "/images/"
+		dir    = images + testExp + "/files"
+		move   = func(ext string) string {
+			return "shell mv " + images + out + "." + ext + " " + dir + "/" + fcVM + "__snap1." + ext
+		}
+	)
+
+	want := []string{
+		"vm save " + fcVM + " " + out, "vm save", "vm save", "vm start " + fcVM,
+		"shell mkdir -p " + dir, move("state"), move("hdd"), move("mem"), move("json"),
+	}
+
+	if diff := cmp.Diff(want, fake.changes()); diff != "" {
+		t.Errorf("Snapshot(%q) commands (-want +got):\n%s", fcVM, diff)
 	}
 }
 

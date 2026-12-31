@@ -61,6 +61,11 @@ func TestRedeployStagesInjections(t *testing.T) { //nolint:paralleltest // repla
 			name: "a read-only disk", vmType: "firecracker", missing: true,
 			opts: []vm.RedeployOption{vm.Disk("root.squashfs,ro"), vm.InjectPartition(1)},
 		},
+		{
+			name: "a new disk of a node with a read-only first drive", vmType: "firecracker", missing: true,
+			drive: map[string]any{"read_only": true, "inject_partition": 0},
+			opts:  []vm.RedeployOption{vm.Disk("new.raw"), vm.InjectPartition(2)},
+		},
 		{name: "no snapshot", vmType: "firecracker", missing: true, noSnap: true},
 		{name: "kvm", vmType: "kvm", missing: true, want: kvmInject},
 	}

@@ -168,7 +168,9 @@ export const VM_ACTIONS = {
     icon: 'save',
     rbac: [['vms/commit', 'create']],
     blocked: (vm) => {
-      if (!vm.snapshot) return 'the VM does not have snapshots enabled';
+      if (!vm.snapshot && !isFirecracker(vm)) {
+        return 'the VM does not have snapshots enabled';
+      }
       if (!vm.running) return NOT_RUNNING;
       return null;
     },

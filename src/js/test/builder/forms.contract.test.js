@@ -1364,6 +1364,25 @@ describe('what an unset field shows', () => {
     expect(vga({ general: { vm_type: 'container' } })).toBeUndefined();
   });
 
+  test('a firecracker device shows no CPU, which phenix does not set', () => {
+    const { cpu } =
+      builderSchemaV1.$defs['phenix.v1.minimega_node'].properties.hardware
+        .properties;
+    const cpuOf = (vmType) =>
+      fieldDefault(
+        {
+          ...device,
+          data: { ...device.data, spec: { general: { vm_type: vmType } } },
+        },
+        'spec.hardware.cpu',
+        cpu,
+      );
+
+    expect(cpuOf('firecracker')).toBe(undefined);
+    expect(cpuOf('kvm')).toMatchObject({ value: 'Broadwell' });
+    expect(cpuOf(undefined)).toMatchObject({ value: 'Broadwell' });
+  });
+
   test('a device phenix does not deploy has only its schema defaults', () => {
     const external = {
       ...device,
