@@ -22,8 +22,6 @@ import {
   overview,
   problemCount,
   problems,
-  sparkPoints,
-  trend,
   verdict,
   verdictLabel,
   vmRowHasProblem,
@@ -374,65 +372,6 @@ describe('any summary', () => {
           s.vms.running + vmsDown(s),
         );
       }),
-    );
-  });
-
-  it('draws any sparkline inside its box, higher for more failures', () => {
-    const box = fc.record({
-      width: fc.integer({ min: 10, max: 400 }),
-      height: fc.integer({ min: 10, max: 100 }),
-    });
-    fc.assert(
-      fc.property(
-        fc.array(fc.oneof(fc.constant(0), fc.nat(500))),
-        box,
-        (values, { width, height }) => {
-          const points = sparkPoints(values, width, height);
-          expect(points).toHaveLength(values.length);
-          points.forEach(([x, y], i) => {
-            expect(x).toBeGreaterThanOrEqual(0);
-            expect(x).toBeLessThanOrEqual(width);
-            expect(y).toBeGreaterThanOrEqual(2);
-            expect(y).toBeLessThanOrEqual(height - 2);
-            if (i === 0) expect(x).toBe(0);
-            else expect(x).toBeGreaterThan(points[i - 1][0]);
-            // no failures sit at the bottom, the most failures at the top
-            if (values[i] === 0) expect(y).toBe(height - 2);
-            else if (values[i] === Math.max(...values)) expect(y).toBe(2);
-            for (let j = 0; j < i; j++) {
-              if (values[j] < values[i])
-                expect(y).toBeLessThanOrEqual(points[j][1]);
-            }
-          });
-          if (values.length > 1) expect(points.at(-1)[0]).toBe(width);
-        },
-      ),
-    );
-    expect(sparkPoints([0, 5, 10], 100, 20)).toEqual([
-      [0, 18],
-      [50, 10],
-      [100, 2],
-    ]);
-  });
-
-  it('takes the trend from the newest runs, oldest first', () => {
-    fc.assert(
-      fc.property(
-        fc.array(fc.nat(50)),
-        fc.integer({ min: 0, max: 30 }),
-        fc.boolean(),
-        (failing, count, absent) => {
-          // a summary without history has an empty trend
-          const history = absent
-            ? undefined
-            : failing.map((n) => ({ failing: n }));
-          if (absent) failing = [];
-          const out = trend(summary({ history }), count);
-          expect(out).toHaveLength(Math.min(count, failing.length));
-          if (out.length)
-            expect(failing.slice(failing.length - out.length)).toEqual(out);
-        },
-      ),
     );
   });
 });
@@ -1132,7 +1071,6 @@ describe('rendering', () => {
       hosts_with_errors: 1,
       checks: { total: 10, passing: 9, failing: 1 },
       reachability: { total: 4, passing: 4, failing: 0 },
-      history: [{ failing: 0 }, { failing: 1 }],
     }),
     summary(),
     { name: 'dns-lab', configured: false, running: false, vms: { total: 6 } },

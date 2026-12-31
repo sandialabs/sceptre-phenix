@@ -242,44 +242,6 @@
       </b-table-column>
 
       <b-table-column
-        :label="`Failing, last ${trendRuns} runs`"
-        header-class="trend-head"
-        v-slot="props">
-        <svg
-          v-if="active(props.row) && trend(props.row).length > 1"
-          class="sparkline"
-          :width="spark.width"
-          :height="spark.height"
-          :viewBox="`0 0 ${spark.width} ${spark.height}`"
-          role="img"
-          :aria-label="trendLabel(props.row)">
-          <title>{{ trendLabel(props.row) }}</title>
-          <polygon
-            :points="sparkArea(props.row)"
-            :fill="toneColor(props.row)"
-            fill-opacity="0.25" />
-          <polyline
-            :points="sparkLine(props.row)"
-            fill="none"
-            :stroke="toneColor(props.row)"
-            stroke-width="1.5"
-            stroke-linejoin="round" />
-          <circle
-            :cx="sparkLast(props.row)[0]"
-            :cy="sparkLast(props.row)[1]"
-            r="2.5"
-            :fill="toneColor(props.row)" />
-        </svg>
-        <span
-          v-else-if="active(props.row)"
-          class="sub"
-          title="The trend shows once the soh app has run twice">
-          after next run
-        </span>
-        <span v-else class="dash">—</span>
-      </b-table-column>
-
-      <b-table-column
         field="last_run"
         label="Last Check"
         sortable
@@ -521,8 +483,6 @@
     problems,
     reachabilityShare,
     sohActive,
-    sparkPoints,
-    trend,
     verdict,
     verdictLabel,
     vmSegments,
@@ -564,14 +524,6 @@
     'delete',
     'update',
   ]);
-
-  // lighter than Bulma's danger, warning and success so the marks and text
-  // keep 4.5:1 contrast on the dark rows
-  const TONES = {
-    degraded: '#ff9aac',
-    failing: '#ffad33',
-    healthy: '#5fd3a0',
-  };
 
   // a list of VMs not loaded yet
   const noVmList = () => ({
@@ -626,8 +578,6 @@
         // the last failed start or stop, by experiment name
         failures: {},
         healthyReachability: HEALTHY_REACHABILITY,
-        trendRuns: 12,
-        spark: { width: 110, height: 26 },
         legend: [
           { label: 'Running', color: VM_COLORS.ok },
           { label: 'Checks failing', color: VM_COLORS.failing },
@@ -945,9 +895,6 @@
       problemCount,
       problems,
       reachabilityShare,
-      trend(row) {
-        return trend(row, this.trendRuns);
-      },
       verdictLabel(row) {
         return verdictLabel(row);
       },
@@ -1011,10 +958,6 @@
         }
       },
 
-      toneColor(row) {
-        return TONES[verdict(row)] ?? TONES.healthy;
-      },
-
       // why a row's VM states may be out of date
       staleTitle(row) {
         const at = Date.parse(row.vms_observed_at);
@@ -1042,30 +985,6 @@
         return vmSegments(row)
           .map((seg) => `${seg.count} ${seg.label}`)
           .join(', ');
-      },
-
-      trendLabel(row) {
-        const values = this.trend(row);
-        return `Failing checks over the last ${values.length} runs: ${values.join(', ')}`;
-      },
-
-      sparkLine(row) {
-        return sparkPoints(this.trend(row), this.spark.width, this.spark.height)
-          .map(([x, y]) => `${x},${y}`)
-          .join(' ');
-      },
-
-      sparkArea(row) {
-        const { width, height } = this.spark;
-        return `0,${height} ${this.sparkLine(row)} ${width},${height}`;
-      },
-
-      sparkLast(row) {
-        return sparkPoints(
-          this.trend(row),
-          this.spark.width,
-          this.spark.height,
-        ).at(-1);
       },
 
       ago(time) {
@@ -1465,11 +1384,6 @@
 
   .health-caption b.seg-down {
     color: #fde0e5;
-  }
-
-  .sparkline {
-    display: block;
-    overflow: visible;
   }
 
   .actions {

@@ -39,7 +39,7 @@ and `VMs down`. They count every experiment, also the experiments that the
 search hides. `Nodes failing` counts the nodes of running experiments that
 have a failing check.
 
-![State of Health overview with its totals, the Expand all button, the search box and a table of five experiments with each one's status, SoH verdict, VM health bar, checks, reachability, a 12-run trend, last check time or the progress bar of a run, and actions.](images/soh_overview.png){: width=800 .center}
+![State of Health overview with its totals, the Expand all button, the search box and a table of five experiments with each one's status, SoH verdict, VM health bar, checks, reachability, last check time or the progress bar of a run, and actions.](images/soh_overview.png){: width=800 .center}
 
 The `SoH` column holds one of these verdicts:
 
@@ -853,8 +853,7 @@ The run replaces the results of those VMs, other than the reachability
 results. A reachability result belongs to the VM that it ran from. Thus, on
 every VM, the run replaces the reachability results from those VMs and keeps
 the reachability results from the other VMs. The other results of the other
-VMs stay as they are. `lastRun`, `lastRunDuration` and the trend in the `SoH`
-tab do not change.
+VMs stay as they are. `lastRun` and `lastRunDuration` do not change.
 
 ### Run Progress
 
@@ -943,8 +942,7 @@ history in its app status:
 
 A [run of some VMs](#checking-one-vm) adds a separate entry to `history`, with
 those VMs in its `scope` list. Its counts cover only those VMs. The history
-keeps the last 5 of these entries. The trend in the `SoH` tab and
-`phenix exp soh` do not include them.
+keeps the last 5 of these entries. `phenix exp soh` does not include them.
 
 ## See Also
 

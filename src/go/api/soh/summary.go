@@ -236,7 +236,7 @@ func (s *Summary) addRunStatus(exp *types.Experiment, states []*HostState) error
 		}
 	}
 
-	// the history of the summary is the trend of the runs of every host
+	// the history of the summary has only the runs of every host
 	s.History = slices.DeleteFunc(s.History, func(run RunSummary) bool { return len(run.Scope) > 0 })
 
 	if s.SOHRunning {

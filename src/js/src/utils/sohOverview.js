@@ -199,31 +199,6 @@ export function filterVmRows(rows, failingOnly) {
   return failingOnly ? list.filter(vmRowHasProblem) : list;
 }
 
-// The failing-check counts of the last `count` runs, oldest first.
-export function trend(summary, count) {
-  const history = summary?.history ?? [];
-  return history
-    .slice(Math.max(0, history.length - count))
-    .map((run) => run.failing ?? 0);
-}
-
-// pixels a sparkline keeps clear above and below its line
-const SPARK_PAD = 2;
-
-// An SVG polyline's points for values in a width x height box, with
-// SPARK_PAD pixels kept clear top and bottom. A flat line sits at the bottom.
-export function sparkPoints(values, width, height) {
-  if (values.length === 0) return [];
-  const max = Math.max(...values);
-  const step = values.length > 1 ? width / (values.length - 1) : 0;
-  const bottom = height - SPARK_PAD;
-  const span = height - 2 * SPARK_PAD;
-  return values.map((v, i) => [
-    Math.round(i * step * 10) / 10,
-    Math.round((bottom - (max > 0 ? (v / max) * span : 0)) * 10) / 10,
-  ]);
-}
-
 // "14:03:40": a time of day in the browser's zone, or '' for no time
 export function clockTime(time) {
   if (!time) return '';
