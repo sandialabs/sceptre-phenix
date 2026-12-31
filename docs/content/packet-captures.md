@@ -21,6 +21,19 @@ timestamp order and writes them to one file in the experiment's files directory.
 The file shows in the `Files` tab of the experiment, and it stays there after
 the capture stops.
 
+```mermaid
+flowchart LR
+    subgraph host1 [Host 1]
+        taps1[VM, container and host taps] --> mirror1[OVS mirror on each bridge]
+    end
+    subgraph host2 [Host 2]
+        taps2[VM, container and host taps] --> mirror2[OVS mirror on each bridge]
+    end
+    mirror1 -->|frames| head[Head node merges in timestamp order]
+    mirror2 -->|frames| head
+    head --> file[(Capture file in the experiment files directory)]
+```
+
 An experiment capture also works on the default `phenix` bridge. Unlike
 [netflow](netflow.md), it does not need a bridge of its own.
 
@@ -109,25 +122,28 @@ use that bridge. The note `Frames from hardware behind a trunk are not captured.
 tells you about a limit of the capture.
 
 After the start, a message shows the capture ID and the budget warnings.
-phēnix asks for no confirmation to start or to stop a capture.
+phēnix asks for no confirmation to start a capture or to stop a single capture.
+`Stop all` asks you to confirm.
 
 A user who does not have `experiments/captures` `create` does not see the
 button or the menu item.
 
 ### Captures Tab
 
-![Captures tab of bennu with one running capture expanded to its two hosts, one of them with a skew warning, a stopped capture of the SCADA VLAN, a failed capture with its error, and the Open in WebShark, Stop, Download and Delete buttons.](images/captures_tab.png){: width=800 .center}
+![Captures tab of bennu with one running capture expanded to its two hosts, one of them with a skew warning, a stopped capture of the SCADA VLAN, a failed capture with its error, and the Open in WebShark, Stop, Download and Delete buttons, above the VM and VLAN captures table with a running VLAN capture of site-1-hmi and a completed capture of fep. Each table has a Stop all button at the top right, and the file names that you can download are links.](images/captures_tab.png){: width=800 .center}
 
-The `Captures` tab lists the experiment captures. The tab label shows the
-number of running captures. The tab reads the list again every 5 seconds while
-it shows. It also reads the list when a capture starts or stops. While a
-capture runs and another tab shows, the page reads the list every 30 seconds.
+The `Captures` tab lists the experiment captures, then the VM and VLAN
+captures. The tab label shows the number of running captures of both kinds.
+The tab reads the list again every 5 seconds while it shows. It also reads the
+list when a capture starts or stops. While a capture runs and another tab
+shows, the page reads the list every 30 seconds.
 
 | Column | Value |
 |---|---|
 | `ID` | The ID that minimega gives the capture |
 | `Status` | The state of the capture |
 | `Scope` | The VLANs and the filter, or the error of a failed capture |
+| `File` | The file in the experiment's files directory |
 | `Started` | The start time |
 | `Size` | The size of the file |
 | `Packets` | The packets in the file |
@@ -176,6 +192,59 @@ The actions of a capture are:
 `Download` and `Delete` use the experiment files. They need
 `experiments/files` `get` and `delete`.
 
+Click the file name of a stopped capture to download the file. A running or
+failed capture shows its file name as text.
+
+Click `Stop all` at the top right of the table to stop all running experiment
+captures. phēnix asks you to confirm and gives the number of captures. It then
+shows how many captures stopped and the error of a stop that failed. `Stop all`
+needs `experiments/captures` `delete`.
+
+#### VM and VLAN Captures
+
+The `VM and VLAN captures` table has one row for each VM interface capture.
+The capture can start on one interface, on each interface on a VLAN, or on
+each interface in a subnet. These captures also work with minimega older
+than 3.4.0, so the table shows when experiment captures are not available.
+
+| Column | Value |
+|---|---|
+| `VM`, `Interface` | The VM and the index of its interface |
+| `VLAN` | The VLAN of the interface |
+| `Kind` | How the capture started: `VM`, `VLAN`, or `Subnet`. `Unknown` for a capture that this `phenix ui` did not start. |
+| `State` | `Running` or `Completed`. `Full` or `Failed` when minimega stopped writing the file. |
+| `File` | The file in the experiment's files directory |
+| `Size`, `Packets` | The size of the file and the packets in it, as minimega last gave them |
+| `Started`, `Stopped` | The start time and the stop time |
+| `Actions` | The actions for the capture |
+
+The actions of a capture are:
+
+* Running: `Open in WebShark` and `Stop`. `Stop` needs `vms/captures`
+  `delete` for the VM.
+* Full or failed: `Open in WebShark`, which opens the saved file, and `Stop`.
+* Completed: `Open in WebShark` and `Download`. They need `experiments/files`
+  `get`. Use the `Files` tab to delete the file.
+
+Click a file name to download the file. This also works for a full or failed
+capture. A running capture shows its file name as text.
+
+Click `Stop all` at the top right of the table to stop all running VM and
+VLAN captures. phēnix asks you to confirm. It stops only the captures of the
+VMs for which you have `vms/captures` `delete`. The button is gray when no
+capture runs that you can stop.
+
+A capture becomes completed when phēnix stops it, or when minimega no longer
+lists it, for example after the VM stops. A completed capture stays in the
+list until the experiment stops. It leaves the list earlier when you delete
+its file, if this `phenix ui` started it and the VM runs on the head node, or
+when another capture writes to the same file.
+phēnix keeps at most 500 completed captures for each experiment and drops the
+oldest. The list is in the memory of `phenix ui`, so a restart removes the
+completed captures from the tab. Their files stay in the `Files` tab. A
+capture that the CLI starts is listed only while it runs. When you stop such a
+capture in `phenix ui`, it moves to the completed list.
+
 ### Live View in WebShark
 
 Click `Open in WebShark` to open the capture on the WebShark page. WebShark
@@ -191,7 +260,7 @@ For a pcapng capture, the page shows a display filter for each host, for
 example `frame.interface_name == "compute1/mega_bridge_exp1"`. Click the copy
 button of a filter. Then paste the filter into the WebShark display filter box.
 
-![WebShark page on the live capture 3 of bennu before it has a packet, with the Experiment and Capture pickers, the Live tag, and a display filter with a Copy button for each of the hosts compute1 and compute2.](images/webshark_experiment_capture.png){: width=800 .center}
+![WebShark page on the live capture 3 of bennu before it has a packet, with the Experiment and Capture pickers, the Live tag, the status row of the live capture, and a display filter with a Copy button for each of the hosts compute1 and compute2.](images/webshark_experiment_capture.png){: width=800 .center}
 
 ## Command Line
 
@@ -234,7 +303,7 @@ asks minimega for its version before a capture command. See
 
 | Method | Path | Result |
 |---|---|---|
-| `GET` | `/api/v1/experiments/{exp}/captures` | The VM interface captures, the experiment captures (`experimentCaptures`), the support status (`support`), and the mirror budget (`budget`) |
+| `GET` | `/api/v1/experiments/{exp}/captures` | The running VM interface captures, the completed ones (`completedCaptures`), the experiment captures (`experimentCaptures`), the support status (`support`), and the mirror budget (`budget`) |
 | `POST` | `/api/v1/experiments/{exp}/captures` | Starts a capture. The body has the fields that [Capture Options](#capture-options) gives. |
 | `GET` | `/api/v1/experiments/{exp}/captures/{id}` | One capture, with a row for each host and bridge |
 | `DELETE` | `/api/v1/experiments/{exp}/captures/{id}` | Stops a capture and gives its last counters |

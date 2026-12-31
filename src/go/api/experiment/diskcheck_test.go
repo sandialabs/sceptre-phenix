@@ -935,6 +935,33 @@ func TestCheckDisksWithOptions(t *testing.T) {
 	}
 }
 
+// CheckDisksBeforeStop refuses, whatever its options are, the scriptPrepend commands that the start refuses.
+func TestCheckDisksBeforeStopRefusesAnUnsafeScriptPrepend(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		prepend string
+		want    error
+	}{
+		{name: "a safe command", prepend: "cc auto-update true"},
+		{name: "an unsafe command", prepend: "cc exec echo $HOME", want: mm.ErrUnsafeArg},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			spec := &v1.ExperimentSpec{ScriptPrependF: []string{tc.prepend}}
+
+			_, err := CheckDisksBeforeStop(t.Context(), spec, checkWithMode(common.DiskCheckOff), CheckAsWarnings(true))
+			if !errors.Is(err, tc.want) {
+				t.Errorf("CheckDisksBeforeStop() error = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestBootingVMs(t *testing.T) {
 	t.Parallel()
 

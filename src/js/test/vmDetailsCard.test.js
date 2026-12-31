@@ -594,9 +594,12 @@ describe('VmDetailsCard header', () => {
   it('links to the VM docs and the Disks page', async () => {
     const wrapper = await card();
     expect(wrapper.find('.vm-card-docs').attributes('href')).toBe(
-      'https://phenix.sceptre.dev/latest/vms/',
+      'https://phenix.sceptre.dev/vms/',
     );
     expect(wrapper.find('.vm-card-disks').attributes('href')).toBe('/disks/');
+    expect(has(wrapper, '.vm-card-disks [data-icon="compact-disc"]')).toBe(
+      true,
+    );
   });
 
   it('puts the miniccc agent first among the stats', async () => {
@@ -701,6 +704,35 @@ describe('VmDetailsCard actions the role may not take', () => {
     expect(textOf(row.find('.vm-list-text'))).toBe('8080 → 127.0.0.1:80');
     expect(textOf(row)).not.toContain('alice');
   });
+
+  it.each([
+    [{ status: 'active' }, 'Active', 'The tunnel is open.'],
+    [
+      { status: 'waiting', auto: true },
+      'Waiting',
+      'phēnix opens the tunnel when the VM and its miniccc agent run.',
+    ],
+    [
+      { status: 'retrying', error: 'creating tunnel: vm busy' },
+      'Retrying (creating tunnel: vm busy)',
+      'phēnix could not open the tunnel and tries again. creating tunnel: vm busy',
+    ],
+    [{}, 'Active', 'The tunnel is open.'],
+  ])(
+    'names the status of a port forward in words (%#)',
+    async (fields, text, tooltip) => {
+      rbac.allowed = allowAll;
+      const forward = { srcPort: 8080, dstHost: '127.0.0.1', dstPort: 80 };
+      const wrapper = await card({
+        forwards: [{ ...forward, owner: 'alice', ...fields }],
+      });
+      const status = wrapper
+        .findAllComponents({ name: 'BTooltip' })
+        .find((t) => t.find('.vm-forward-status').exists());
+      expect(textOf(status.find('.vm-forward-status'))).toBe(text);
+      expect(textOf(status.vm.$refs.content)).toBe(tooltip);
+    },
+  );
 
   it('leaves out Mount disk when the server does not support it', async () => {
     expect(has(await card(), '.vm-action-mount')).toBe(false);
@@ -844,6 +876,37 @@ describe('VmRowActions', () => {
     expect(button.classes()).toContain('is-loading');
     expect(button.attributes('aria-disabled')).toBe('true');
     expect(has(button, '[data-icon="shark-fin"]')).toBe(true);
+  });
+});
+
+describe('VmDetailsCard State of Health', () => {
+  it.each([
+    ['shows for a running experiment with the soh app', { sohApp: true }, true],
+    ['is left out without the soh app', { sohApp: false }, false],
+    [
+      'is left out for a stopped experiment',
+      { sohApp: true, stopped: true },
+      false,
+    ],
+  ])('%s', async (_, props, shown) => {
+    const wrapper = await card(props);
+    // the section loads as its own chunk
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(has(wrapper, '.vm-soh')).toBe(shown);
+    expect(
+      axios.get.mock.calls.some(
+        ([url]) => url === 'experiments/demo/soh/vms/web',
+      ),
+    ).toBe(shown);
+  });
+
+  // the console card is one window high, and only its columns scroll
+  it('sits in the details column, which scrolls', async () => {
+    const wrapper = await card({ sohApp: true });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(has(wrapper, '.vm-columns > .column .vm-soh')).toBe(true);
   });
 });
 

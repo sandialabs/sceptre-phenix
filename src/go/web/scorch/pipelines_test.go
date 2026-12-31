@@ -15,13 +15,13 @@ import (
 	"phenix/store"
 )
 
-// GetPipelines lists each run's pipeline with cleanup, running run, app and
-// experiment status.
+// GetPipelines lists each run's pipeline with its description, cleanup,
+// running run, app and experiment status.
 //
 //nolint:paralleltest // starts the SCORCH processors and replaces the store
 func TestGetPipelines(t *testing.T) {
 	useScorch(t,
-		map[string]any{"name": "setup", "start": []string{"a"}, "cleanup": []string{"c"}},
+		map[string]any{"name": "setup", "description": "Starts a.", "start": []string{"a"}, "cleanup": []string{"c"}},
 		map[string]any{"name": "attack", "start": []string{"a"}},
 	)
 
@@ -33,8 +33,9 @@ func TestGetPipelines(t *testing.T) {
 	}
 
 	type run struct {
-		Name       string `json:"name"`
-		HasCleanup bool   `json:"hasCleanup"`
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		HasCleanup  bool   `json:"hasCleanup"`
 	}
 
 	type pipelines struct {
@@ -50,7 +51,7 @@ func TestGetPipelines(t *testing.T) {
 	}
 
 	want := pipelines{
-		Pipelines:  []run{{"setup", true}, {"attack", false}},
+		Pipelines:  []run{{"setup", "Starts a.", true}, {"attack", "", false}},
 		Running:    3,
 		AppRunning: true,
 		Experiment: map[string]any{"status": "started"},
@@ -73,23 +74,26 @@ func TestGetPipelines(t *testing.T) {
 func TestGetPipeline(t *testing.T) {
 	useScorch(t,
 		map[string]any{"name": "flat", "start": []string{"a"}},
-		map[string]any{"name": "looped", "start": []string{"a"}, "loop": map[string]any{"start": []string{"b"}}},
+		map[string]any{
+			"name": "looped", "description": "Loops b.", "start": []string{"a"},
+			"loop": map[string]any{"start": []string{"b"}},
+		},
 	)
 
 	tests := map[string]struct {
 		run, loop string
 		status    int
-		// the run's name and the component started, for a pipeline served
-		name, component string
+		// the run's name, description and the component started, for a pipeline served
+		name, description, component string
 	}{
-		"a run":                                {"0", "0", http.StatusOK, "flat", "a"},
-		"a loop of a run":                      {"1", "1", http.StatusOK, "looped", "b"},
-		"a run that does not exist":            {"2", "0", http.StatusNotFound, "", ""},
-		"a negative run":                       {"-1", "0", http.StatusNotFound, "", ""},
-		"a loop the run does not configure":    {"0", "1", http.StatusNotFound, "", ""},
-		"a loop beyond the run's nested loops": {"1", "2", http.StatusNotFound, "", ""},
-		"a negative loop":                      {"0", "-1", http.StatusNotFound, "", ""},
-		"a run that is not a number":           {"x", "0", http.StatusBadRequest, "", ""},
+		"a run":                                {"0", "0", http.StatusOK, "flat", "", "a"},
+		"a loop of a run":                      {"1", "1", http.StatusOK, "looped", "Loops b.", "b"},
+		"a run that does not exist":            {"2", "0", http.StatusNotFound, "", "", ""},
+		"a negative run":                       {"-1", "0", http.StatusNotFound, "", "", ""},
+		"a loop the run does not configure":    {"0", "1", http.StatusNotFound, "", "", ""},
+		"a loop beyond the run's nested loops": {"1", "2", http.StatusNotFound, "", "", ""},
+		"a negative loop":                      {"0", "-1", http.StatusNotFound, "", "", ""},
+		"a run that is not a number":           {"x", "0", http.StatusBadRequest, "", "", ""},
 	}
 
 	for name, tc := range tests {
@@ -106,8 +110,9 @@ func TestGetPipeline(t *testing.T) {
 			}
 
 			var body struct {
-				Name     string `json:"name"`
-				Pipeline []struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+				Pipeline    []struct {
 					Name  string `json:"name"`
 					Stage string `json:"stage"`
 					Run   int    `json:"run"`
@@ -121,6 +126,10 @@ func TestGetPipeline(t *testing.T) {
 
 			if body.Name != tc.name {
 				t.Errorf("GET %s name = %q, want %q", path, body.Name, tc.name)
+			}
+
+			if body.Description != tc.description {
+				t.Errorf("GET %s description = %q, want %q", path, body.Description, tc.description)
 			}
 
 			started := false

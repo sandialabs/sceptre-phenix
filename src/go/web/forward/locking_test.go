@@ -51,6 +51,18 @@ func (m *gatedMM) GetTunnels(...mm.Option) []map[string]string {
 	return nil
 }
 
+func (m *gatedMM) ListTunnels(...mm.Option) ([]map[string]string, error) {
+	m.wait()
+
+	return nil, nil
+}
+
+func (*gatedMM) GetVMStates(...mm.Option) (map[string]string, error) {
+	return map[string]string{"vm": "RUNNING"}, nil
+}
+
+func (*gatedMM) GetVNCInfo(...mm.Option) (mm.VNCInfo, error) { return mm.VNCInfo{}, nil }
+
 func (m *gatedMM) GetVMHost(...mm.Option) (string, error) { return "node1", nil }
 
 func (m *gatedMM) CreateTunnel(...mm.Option) error {
@@ -78,14 +90,17 @@ func useGatedForwards(t *testing.T, running []string, forwarded ...ft.Listener) 
 	return fake
 }
 
-// While the reaper waits on minimega for one experiment's tunnels, another
+// While the reconciler waits on minimega for one experiment's tunnels, another
 // experiment's forwards can be listed and its stop hook runs.
 //
 //nolint:paralleltest // replaces the store, minimega and the forwards
-func TestReapingDoesNotHoldForwards(t *testing.T) {
+func TestReconcileDoesNotHoldForwards(t *testing.T) {
 	var (
-		tunnelA = ft.Listener{Exp: "a", VM: "vm", DstHost: "127.0.0.1", DstPort: 22, Owner: "u"}
-		qemuB   = ft.Listener{Exp: "b", VM: "vm", DstPort: 5900, Owner: "u", QEMU: true}
+		tunnelA = ft.Listener{
+			Exp: "a", VM: "vm", DstHost: "127.0.0.1", DstPort: 22, Owner: "u", ClusterHost: "node1", ClusterPort: 50001,
+			Status: ft.StatusActive,
+		}
+		qemuB = ft.Listener{Exp: "b", VM: "vm", DstPort: 5900, Owner: "u", QEMU: true, Status: ft.StatusActive}
 	)
 
 	fake := useGatedForwards(t, []string{"a", "b"}, tunnelA, qemuB)
@@ -95,10 +110,10 @@ func TestReapingDoesNotHoldForwards(t *testing.T) {
 	go func() {
 		defer close(reaped)
 
-		reapForwards()
+		reconcile(t.Context())
 	}()
 
-	polltest.Within(t, "the reaper asking minimega", func() { <-fake.entered })
+	polltest.Within(t, "the reconciler asking minimega", func() { <-fake.entered })
 
 	polltest.Within(t, "listing the other experiment's forwards", func() {
 		if diff := cmp.Diff([]string{qemuB.ToKey()}, listForwards(t, "b", "vm")); diff != "" {
@@ -110,11 +125,15 @@ func TestReapingDoesNotHoldForwards(t *testing.T) {
 
 	fake.release()
 
-	polltest.Within(t, "the reaper finishing", func() { <-reaped })
+	polltest.Within(t, "the reconciler finishing", func() { <-reaped })
 
-	// minimega listed no tunnels for a, so the reaper dropped its forward
-	if got := reapAll(); len(got) != 0 {
-		t.Errorf("reapForwards() left %v, want none", got)
+	// minimega listed no tunnels for a, so the reconciler opened it again on its port
+	if diff := cmp.Diff([]ft.Listener{tunnelA}, heldForwards()); diff != "" {
+		t.Errorf("reconcile() forwards mismatch (-want +got):\n%s", diff)
+	}
+
+	if n := fake.creates.Load(); n != 1 {
+		t.Errorf("reconcile() opened %d tunnels, want 1", n)
 	}
 }
 

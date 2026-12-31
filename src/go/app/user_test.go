@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+
 	"phenix/store"
 	"phenix/store/storetest"
 	"phenix/tmpl"
@@ -244,4 +246,67 @@ func stubUserAppOutput(t *testing.T, output string) UserApp {
 func stubAppRuntime(t *testing.T) context.Context {
 	t.Helper()
 	return context.WithValue(t.Context(), stageRuntimeKey{}, &stageRuntime{read: true})
+}
+
+// A user app that returns a spec without the scriptPrepend field, as one built with an older phenix does, does not
+// remove the commands of the experiment. An app changes them with a list of its own, and removes them with an empty one.
+func TestUserAppKeepsScriptPrepend(t *testing.T) {
+	originalMM := mm.DefaultMM
+	t.Cleanup(func() { mm.DefaultMM = originalMM }) //nolint:reassign // restore test double
+
+	mm.DefaultMM = runtimeMM{} //nolint:reassign // install test double
+
+	const name = "test-old-phenix"
+
+	bin := t.TempDir()
+	script := "#!/bin/sh\ncat > /dev/null\necho \"$PHENIX_TEST_OUTPUT\"\n"
+
+	if err := os.WriteFile(filepath.Join(bin, UserAppPrefix+name), []byte(script), 0o755); err != nil {
+		t.Fatalf("os.WriteFile(%s%s) error = %v", UserAppPrefix, name, err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	stored := []string{"cc auto-update true"}
+
+	stages := []struct {
+		stage Action
+		run   func(UserApp, context.Context, *types.Experiment) error
+	}{
+		{ActionConfigure, UserApp.Configure}, {ActionPreStart, UserApp.PreStart}, {ActionCleanup, UserApp.Cleanup},
+	}
+
+	tests := []struct {
+		name, field string
+		want        []string
+	}{
+		{name: "no field", want: stored},
+		{name: "another list", field: `, "scriptPrepend": ["cc auto-update false"]`, want: []string{"cc auto-update false"}},
+		{name: "an empty list", field: `, "scriptPrepend": []`, want: []string{}},
+	}
+
+	for _, s := range stages {
+		for _, tc := range tests {
+			t.Run(string(s.stage)+" with "+tc.name, func(t *testing.T) {
+				t.Setenv("PHENIX_TEST_OUTPUT", `{"spec": {"experimentName": "old", "baseDir": "/from/app"`+tc.field+`}}`)
+
+				exp := types.NewExperiment(store.ConfigMetadata{Name: "old"})
+				exp.Spec.SetExperimentName("old")
+				exp.Spec.SetScriptPrepend(stored)
+
+				a := UserApp{options: NewOptions(Name(name))}
+				if err := s.run(a, t.Context(), exp); err != nil {
+					t.Fatalf("%s of the user app error = %v", s.stage, err)
+				}
+
+				if got := exp.Spec.BaseDir(); got != "/from/app" {
+					t.Errorf("BaseDir() after %s = %q, want the one of the app, /from/app", s.stage, got)
+				}
+
+				if diff := cmp.Diff(tc.want, exp.Spec.ScriptPrepend()); diff != "" {
+					t.Errorf("ScriptPrepend() after %s mismatch (-want +got):\n%s", s.stage, diff)
+				}
+			})
+		}
+	}
 }

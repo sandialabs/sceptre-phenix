@@ -505,6 +505,28 @@ release into the image, and start it when the VM boots:
 phenix image inject-miniexe <miniccc> <image>
 ```
 
+### A Port Forward Stays `Waiting` or `Retrying`
+
+`phenix ui` opens the tunnel of a port forward when the VM runs and its
+miniccc agent is active (see [Port Forward Status](tunneler.md#port-forward-status)).
+
+1. Open the `Port forwards` panel of the VM console, and read the status and
+   the error of the port forward.
+2. For `Waiting`, make sure that the VM runs and is not paused. Then make sure
+   that the VM has a [miniccc client](#a-vm-has-no-miniccc-client).
+3. For `Retrying`, search the log for `opening the tunnel of a port forward`.
+   The record gives the experiment, the VM, the ports, the attempt and the
+   delay before the next try.
+4. If the error is `no free cluster port`, other programs use the ports 50000
+   to 64999 of the cluster host. Stop some of them. phēnix then opens the port
+   forward at its next try.
+
+You cannot remove a port forward marked `(annotation)`.
+
+A port forward that a VM does not need any more stays until you remove it or
+the experiment stops. You can remove a port forward that is not active also
+after the VM is gone.
+
 ### `phenix image build` Fails Before or in debootstrap
 
 The build needs `debootstrap`, `kpartx`, `losetup` and `qemu-img` on `PATH`,

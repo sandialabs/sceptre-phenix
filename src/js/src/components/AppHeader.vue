@@ -201,7 +201,7 @@ what their role allows.
             {
               route: 'disks',
               label: 'Disks',
-              icon: 'hard-drive',
+              icon: 'compact-disc',
               show: may('disks', 'list'),
             },
             {

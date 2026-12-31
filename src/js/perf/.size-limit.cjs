@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // The JS files only the Builder loads (builder-assets.json, see
-// plugins/builder-assets.js), less the ELK files it shares with SoH.
+// plugins/builder-assets.js), less the ELK files it shares with SoH. The Vue
+// Flow files it shares with the SoH graph stay in, so its budget guards them.
 const builderJS = JSON.parse(
   fs.readFileSync(path.join(__dirname, '../dist/builder-assets.json'), 'utf8'),
 )

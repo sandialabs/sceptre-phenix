@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/go-multierror"
 	"golang.org/x/sync/errgroup"
 
+	expcapture "phenix/api/capture"
 	"phenix/api/disk"
 	"phenix/api/experiment"
 	"phenix/types"
@@ -207,7 +208,7 @@ func nodeVM(exp types.Experiment, idx int, node ifaces.NodeSpec) (mm.VM, map[str
 // mergeRunning overlays minimega's details of a running VM on the VM its
 // topology configures; ifaceNameByVLAN names its interface on each VLAN.
 func mergeRunning(vm *mm.VM, details mm.VM, ifaceNameByVLAN map[string]string) {
-	vm.Host = details.Host
+	vm.Host = common.TrimHostnameSuffixes(details.Host) // as mm.GetClusterHosts and the schedules name it
 	vm.State = details.State
 	vm.Running = details.Running
 	vm.Networks = details.Networks
@@ -640,6 +641,8 @@ func Restart(ctx context.Context, expName, vmName string) error {
 		return errors.New("no VM name provided")
 	}
 
+	defer lifecycleChanged("restart", expName, vmName)
+
 	state, err := mm.GetVMState(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if err != nil {
 		return fmt.Errorf("retrieving state for VM %s in experiment %s: %w", vmName, expName, err)
@@ -679,6 +682,8 @@ func shutdown(ctx context.Context, expName, vmName string, poll, timeout time.Du
 	if vmName == "" {
 		return errors.New("no VM name provided")
 	}
+
+	defer lifecycleChanged("shutdown", expName, vmName)
 
 	state, err := mm.GetVMState(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if err != nil {
@@ -798,6 +803,8 @@ func resetDiskInfoCmd(expName, vmName string) *mmcli.Command {
 // until the reset starts (see mm.Context); from then on, it goes on whatever
 // ctx says.
 func ResetDiskState(ctx context.Context, expName, vmName string) error {
+	defer lifecycleChanged("reset-disk", expName, vmName)
+
 	status, err := resetDiskStatus(ctx, expName, vmName)
 	if err != nil {
 		return err
@@ -904,6 +911,8 @@ func Resume(ctx context.Context, expName, vmName string) error {
 		return errors.New("no VM name provided")
 	}
 
+	defer lifecycleChanged("resume", expName, vmName)
+
 	err := mm.StartVM(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if err == nil {
 		return nil
@@ -946,6 +955,8 @@ func Redeploy(ctx context.Context, expName, vmName string, opts ...RedeployOptio
 	if vmName == "" {
 		return errors.New("no VM name provided")
 	}
+
+	defer lifecycleChanged("redeploy", expName, vmName)
 
 	o := newRedeployOptions(opts...)
 
@@ -1066,6 +1077,8 @@ func Kill(ctx context.Context, expName, vmName string) error {
 	if vmName == "" {
 		return errors.New("no VM name provided")
 	}
+
+	defer lifecycleChanged("kill", expName, vmName)
 
 	err := mm.KillVM(mm.NS(expName), mm.VMName(vmName), mm.Context(ctx))
 	if err != nil {
@@ -1271,6 +1284,8 @@ func awaitSave(expName, vmName string, cb func(string), timing saveTiming) (err 
 // (ErrSnapshotNotFound), a VM whose snapshot flag is not set (ErrSnapshotDisabled) and a VM with more than one disk
 // (ErrMultipleDisks).
 func Restore(ctx context.Context, expName, vmName, snap string) error {
+	defer lifecycleChanged("restore", expName, vmName)
+
 	snap = strings.TrimSuffix(snap, filepath.Ext(snap))
 
 	snapshots, err := Snapshots(ctx, expName, vmName)
@@ -1555,6 +1570,8 @@ func CommitToDisk(
 	}
 
 	if stopped {
+		defer lifecycleChanged("commit", expName, vmName)
+
 		// a failed shutdown can leave the VM down; minimega's start does nothing to a running VM
 		err := shutdown(context.Background(), expName, vmName, timing.poll, shutdownTimeout)
 		if err != nil {
@@ -2055,7 +2072,7 @@ func CaptureSubnet(ctx context.Context, expName, subnet string, vmList []string,
 		return address != nil && refNet.Contains(address)
 	}
 
-	matchedVMs, _, err := startMatchingCaptures(ctx, expName, "subnet "+subnet, vms, inSubnet, opts)
+	matchedVMs, _, err := startMatchingCaptures(ctx, expName, "subnet "+subnet, expcapture.KindSubnet, vms, inSubnet, opts)
 	if err != nil {
 		return nil, err
 	}

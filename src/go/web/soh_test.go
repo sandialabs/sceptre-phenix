@@ -34,7 +34,7 @@ import (
 // sohRole may get the experiments with names and list VMs, as the state of
 // health of an experiment needs.
 func sohRole(names ...string) rbac.Role {
-	return combinedRole(testRole("experiments", "get", names...), testRole("vms", "list", "*"))
+	return combinedRole(testRole("experiments", "get", names...), testRole("vms", "list", "*", "*/*"))
 }
 
 func TestGetExperimentSoHNeedsExperimentGetAndVMsList(t *testing.T) {
@@ -730,5 +730,191 @@ func TestGetSoHSummaryCannotEncode(t *testing.T) {
 		return strings.Contains(r, `"msg":"marshaling state of health summary"`)
 	}) {
 		t.Error("GET /api/v1/soh with a summary JSON cannot hold logged no marshaling error")
+	}
+}
+
+// The VM list and the VM detail of an experiment's state of health need experiments get on the experiment. The list
+// also needs vms list, and the detail vms get on the VM.
+func TestGetExperimentSoHVMsPermissions(t *testing.T) {
+	useTestStore(t) // holds no experiments
+
+	const exp, vm = "test-experiment", "test-experiment/vm-a"
+
+	expGet := testRole("experiments", "get", exp)
+
+	tests := map[string]struct {
+		role             rbac.Role
+		wantList, wantVM int
+	}{
+		// allowed through to the lookup, which fails
+		"experiment get and vms list": {sohRole(exp), http.StatusNotFound, http.StatusForbidden},
+		"experiment get and vms get on the VM": {
+			combinedRole(expGet, testRole("vms", "get", vm)), http.StatusForbidden, http.StatusNotFound,
+		},
+		"experiment get and vms get on another VM": {
+			combinedRole(expGet, testRole("vms", "get", exp+"/vm-b")), http.StatusForbidden, http.StatusForbidden,
+		},
+		"other experiment":    {sohRole("other-experiment"), http.StatusForbidden, http.StatusForbidden},
+		"experiment get only": {expGet, http.StatusForbidden, http.StatusForbidden},
+		"vms list only":       {testRole("vms", "list", "*"), http.StatusForbidden, http.StatusForbidden},
+		"vms get only":        {testRole("vms", "get", vm), http.StatusForbidden, http.StatusForbidden},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			server := serveAs(t, "alice", tc.role).URL
+
+			for path, want := range map[string]int{"/soh/vms": tc.wantList, "/soh/vms/vm-a": tc.wantVM} {
+				url := server + "/api/v1/experiments/" + exp + path
+
+				if resp := do(t, http.MethodGet, url, ""); resp.StatusCode != want {
+					t.Errorf("GET %s = %d, want %d: %s", url, resp.StatusCode, want, readBody(t, resp))
+				}
+			}
+		})
+	}
+}
+
+// GET /experiments/{name}/soh/vms leaves out the VMs that the role may not list.
+func TestGetExperimentSoHVMsListsAllowedVMs(t *testing.T) {
+	useTestStore(t, sohVMsExperiment("eta"))
+	useTestMM(t, &testMM{states: map[string]string{"vm-a": "RUNNING"}})
+
+	lastVMStates.forget("eta")
+
+	role := combinedRole(testRole("experiments", "get", "eta"), testRole("vms", "list", "eta/vm-b", "other/vm-a"))
+	resp := do(t, http.MethodGet, serveAs(t, "alice", role).URL+"/api/v1/experiments/eta/soh/vms", "")
+
+	var got soh.VMList
+	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v1/experiments/eta/soh/vms = %d (%v), want 200 with the VMs", resp.StatusCode, err)
+	}
+
+	if len(got.Vms) != 1 || got.Vms[0].Name != "vm-b" {
+		t.Errorf("GET /api/v1/experiments/eta/soh/vms of a role that may list only vm-b = %+v, want vm-b", got.Vms)
+	}
+}
+
+// sohVMsExperiment is the running experiment name of sohSummaryExperiment, whose soh app has metadata, which the soh
+// app needs to check a VM.
+func sohVMsExperiment(name string) store.Config {
+	c := sohSummaryExperiment(name, true)
+	c.Spec["scenario"] = map[string]any{"apps": []map[string]any{{"name": "soh", "metadata": map[string]any{}}}}
+
+	return c
+}
+
+// GET /experiments/{name}/soh/vms lists each VM of the experiment with its state, whether the soh app checks it, and
+// the tally of its latest results, and when minimega was read.
+func TestGetExperimentSoHVMs(t *testing.T) {
+	useTestStore(t, sohVMsExperiment("zeta"))
+	useTestMM(t, &testMM{states: map[string]string{"vm-a": "RUNNING"}})
+
+	lastVMStates.forget("zeta")
+
+	resp := do(t, http.MethodGet, serveAs(t, "alice", sohRole("zeta")).URL+"/api/v1/experiments/zeta/soh/vms", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v1/experiments/zeta/soh/vms = %d, want 200: %s", resp.StatusCode, readBody(t, resp))
+	}
+
+	if resp.Header.Get(freshness.HeaderObservedAt) == "" {
+		t.Errorf("GET /api/v1/experiments/zeta/soh/vms has no %s header, want when minimega was read", freshness.HeaderObservedAt)
+	}
+
+	var got soh.VMList
+	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+		t.Fatalf("decoding GET /api/v1/experiments/zeta/soh/vms: %v", err)
+	}
+
+	if _, err := time.Parse(time.RFC3339, got.VMsObservedAt); err != nil {
+		t.Errorf("GET /api/v1/experiments/zeta/soh/vms vms_observed_at = %q, want an RFC 3339 time", got.VMsObservedAt)
+	}
+
+	got.VMsObservedAt = ""
+
+	want := soh.VMList{Vms: []soh.VMRow{
+		{
+			Name: "vm-a", State: "running", Checked: true, Checks: soh.Tally{Total: 1, Failing: 1},
+			FailingKinds: []string{"network"}, LastChecked: "2026-09-28T14:03:00Z",
+		},
+		{Name: "vm-b", State: "notdeploy", Checked: true, FailingKinds: []string{}},
+	}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("GET /api/v1/experiments/zeta/soh/vms mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// While minimega fails or is slow, GET /experiments/{name}/soh/vms says so beside the VM states: its error with states
+// that are unknown, or the states last read, marked stale.
+func TestGetExperimentSoHVMsMinimegaProblems(t *testing.T) {
+	useTestStore(t, sohVMsExperiment("zeta"))
+	useTestMM(t, &testMM{states: map[string]string{"vm-a": "RUNNING"}})
+
+	lastVMStates.forget("zeta")
+	t.Cleanup(func() { lastVMStates.forget("zeta") })
+
+	get := func() soh.VMList {
+		t.Helper()
+
+		resp := do(t, http.MethodGet, serveAs(t, "alice", sohRole("zeta")).URL+"/api/v1/experiments/zeta/soh/vms", "")
+
+		var list soh.VMList
+		if err := json.NewDecoder(resp.Body).Decode(&list); err != nil || len(list.Vms) == 0 {
+			t.Fatalf("GET /api/v1/experiments/zeta/soh/vms = %d %+v (%v), want the VMs", resp.StatusCode, list, err)
+		}
+
+		return list
+	}
+
+	first := get()
+
+	useTestMM(t, &testMM{err: errors.New("minimega unreachable")})
+
+	if got := get(); !strings.Contains(got.VMsError, "minimega unreachable") || got.Vms[0].State != "unknown" {
+		t.Errorf("GET /api/v1/experiments/zeta/soh/vms with minimega failing = %+v, want its error and unknown states", got)
+	}
+
+	// LIFO: the reads end before the fake goes
+	fake := useTestMM(t, &testMM{states: map[string]string{"vm-a": "PAUSED"}})
+	useLiveReadWait(t, 50*time.Millisecond)
+
+	gate := make(chan struct{})
+	fake.stateGate.Store(&gate)
+
+	t.Cleanup(func() { close(gate) })
+
+	if got := get(); !got.VMsStale || got.VMsObservedAt != first.VMsObservedAt || got.Vms[0].State != "running" {
+		t.Errorf("GET /api/v1/experiments/zeta/soh/vms with minimega slow = %+v, want the states of %s, stale",
+			got, first.VMsObservedAt)
+	}
+}
+
+// GET /experiments/{name}/soh/vms/{vm} gives the VM, the checks the soh app configures for it and its latest results,
+// and 404 for a VM that is not in the experiment.
+func TestGetExperimentSoHVM(t *testing.T) {
+	useTestStore(t, sohVMsExperiment("zeta"))
+	useTestMM(t, &testMM{vms: mm.VMs{{Name: "vm-a", Host: "node1", State: "RUNNING", Running: true}}})
+
+	role := combinedRole(testRole("experiments", "get", "zeta"), testRole("vms", "get", "zeta/*"))
+	server := serveAs(t, "alice", role).URL
+
+	resp := do(t, http.MethodGet, server+"/api/v1/experiments/zeta/soh/vms/vm-a", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v1/experiments/zeta/soh/vms/vm-a = %d, want 200: %s", resp.StatusCode, readBody(t, resp))
+	}
+
+	var got soh.VMDetail
+	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+		t.Fatalf("decoding GET /api/v1/experiments/zeta/soh/vms/vm-a: %v", err)
+	}
+
+	if got.Name != "vm-a" || got.State != "running" || got.Host != "node1" || !got.Configured.Checked ||
+		got.Results == nil || !got.Results.Errors || got.LastRun != "2026-09-28T14:03:40Z" {
+		t.Errorf("GET /api/v1/experiments/zeta/soh/vms/vm-a = %+v, want running vm-a on node1, checked, with its failing results", got)
+	}
+
+	resp = do(t, http.MethodGet, server+"/api/v1/experiments/zeta/soh/vms/none", "")
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /api/v1/experiments/zeta/soh/vms/none = %d, want 404: %s", resp.StatusCode, readBody(t, resp))
 	}
 }

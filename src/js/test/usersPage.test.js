@@ -18,7 +18,9 @@ import { clearPageCache } from '@/utils/pageCache.js';
 import { userTotals } from '@/utils/pageTotals.js';
 import Users from '@/views/Users.vue';
 import {
+  byLabel,
   mountPage,
+  tableHeader,
   tableRows,
   textOf,
   toasts,
@@ -209,3 +211,48 @@ it.each([
     }
   },
 );
+
+describe('the Users page view state, kept for each user', () => {
+  const serve = () =>
+    axios.get.mockImplementation(async (url) => ({
+      data:
+        url === 'users'
+          ? { users: ['alice', 'bob', 'carol', 'dave'].map(user) }
+          : { roles: [] },
+    }));
+  beforeEach(serve);
+  const search = (page) => page.find('input[placeholder="Find a User"]');
+  const names = (page) =>
+    tableRows(page).map((row) => textOf(row.User.find('button')));
+
+  // searches and sorts by user name, last first, then leaves
+  async function leaveFiltered() {
+    const first = await mountPage(Users, { route: '/users' });
+    await search(first).setValue('l');
+    await tableHeader(first, 'User').trigger('click');
+    expect(names(first)).toEqual(['carol', 'alice']);
+    first.unmount();
+  }
+
+  it('opens with the search and the sort the user left', async () => {
+    await leaveFiltered();
+    const again = await mountPage(Users, { route: '/users' });
+    expect(search(again).element.value).toBe('l');
+    expect(names(again)).toEqual(['carol', 'alice']);
+
+    await byLabel(again, 'Clear user search').trigger('click');
+    again.unmount();
+    const cleared = await mountPage(Users, { route: '/users' });
+    expect(search(cleared).element.value).toBe('');
+    expect(names(cleared)).toEqual(['dave', 'carol', 'bob', 'alice']);
+  });
+
+  it('shows another user the defaults', async () => {
+    await leaveFiltered();
+    resetMocks({ store: { token: 't', features: [], username: 'bob' } });
+    serve();
+    const other = await mountPage(Users, { route: '/users' });
+    expect(search(other).element.value).toBe('');
+    expect(names(other)).toEqual(['alice', 'bob', 'carol', 'dave']);
+  });
+});

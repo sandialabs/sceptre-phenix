@@ -8,10 +8,13 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/google/go-cmp/cmp"
+
+	"phenix/app"
 )
 
-// The API reference documents every JSON field the soh endpoint sends (the
-// network, its nodes, each VM's results and each check) with its Go type.
+// The API reference documents every JSON field the soh endpoints send (the
+// network, its nodes, each VM's results and each check, the VM list and the
+// VM detail, and the progress of a run) with its Go type.
 func TestOpenAPIDocumentsEverySoHField(t *testing.T) {
 	t.Parallel()
 
@@ -32,6 +35,15 @@ func TestOpenAPIDocumentsEverySoHField(t *testing.T) {
 		"SoHNode":      reflect.TypeFor[Node](),
 		"SoHHostState": reflect.TypeFor[HostState](),
 		"SoHState":     reflect.TypeFor[State](),
+
+		"SoHVMList":             reflect.TypeFor[VMList](),
+		"SoHVMRow":              reflect.TypeFor[VMRow](),
+		"SoHVMDetail":           reflect.TypeFor[VMDetail](),
+		"SoHHostConfig":         reflect.TypeFor[HostConfig](),
+		"SoHInterfaceConfig":    reflect.TypeFor[InterfaceConfig](),
+		"SoHReachabilityConfig": reflect.TypeFor[ReachabilityConfig](),
+		"SoHCustomTestConfig":   reflect.TypeFor[CustomTestConfig](),
+		"SoHRunProgress":        reflect.TypeFor[app.RunProgress](),
 	} {
 		ref := doc.Components.Schemas[schema]
 		if ref == nil || ref.Value == nil {
@@ -91,6 +103,8 @@ func jsonType(typ reflect.Type) string {
 		return openapi3.TypeBoolean
 	case reflect.Int:
 		return openapi3.TypeInteger
+	case reflect.Float64:
+		return openapi3.TypeNumber
 	case reflect.String:
 		return openapi3.TypeString
 	case reflect.Slice:

@@ -32,8 +32,9 @@ func metadataExperiment(t *testing.T, apps ...map[string]any) *types.Experiment 
 	return exp
 }
 
-// DecodeMetadata decodes the SCORCH app metadata, indexes the components by
-// name, and gives each run and nested loop without a count a count of 1.
+// DecodeMetadata decodes the SCORCH app metadata, including a run's
+// description, indexes the components by name, and gives each run and nested
+// loop without a count a count of 1.
 func TestDecodeMetadata(t *testing.T) {
 	t.Parallel()
 
@@ -46,7 +47,7 @@ func TestDecodeMetadata(t *testing.T) {
 				map[string]any{"name": "b", "type": "break", "background": true},
 			},
 			"runs": []any{
-				map[string]any{"name": "first", "start": []any{"a"}, "loop": map[string]any{
+				map[string]any{"name": "first", "description": "Starts a.", "start": []any{"a"}, "loop": map[string]any{
 					"count": 3, "start": []any{"b"}, "loop": map[string]any{"stop": []any{"a"}},
 				}},
 				map[string]any{"count": 2, "cleanup": []any{"b"}},
@@ -66,7 +67,7 @@ func TestDecodeMetadata(t *testing.T) {
 		Filebeat:   FilebeatSpec{Enabled: true, ExpAsIndex: true},
 		Components: []ComponentSpec{a, b},
 		Runs: []*Loop{
-			{Name: "first", Count: 1, Start: []string{"a"}, Loop: &Loop{
+			{Name: "first", Description: "Starts a.", Count: 1, Start: []string{"a"}, Loop: &Loop{
 				Count: 3, Start: []string{"b"}, Loop: &Loop{Count: 1, Stop: []string{"a"}},
 			}},
 			{Count: 2, Cleanup: []string{"b"}},

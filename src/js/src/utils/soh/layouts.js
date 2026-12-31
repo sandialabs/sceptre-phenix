@@ -1,20 +1,19 @@
-// The State of Health graph layouts, each loaded on demand. A 'simulation'
-// one's createSimulation(nodes, links, {width, height}) returns a d3 force
-// simulation; a 'static' one's compute({nodes, edges}) resolves to { positions
-// (Map of id to {x, y}), groups?, faintEdges? }. The view draws all with d3.
+// The State of Health graph layouts, each loaded on demand. Each one's
+// compute({nodes, edges}) resolves to { positions (Map of id to the center
+// {x, y} of the node's box), groups?, faintEdges? }; a node of the input has
+// the width and height of its box. The view draws the result with Vue Flow.
 import { readPref, removePref, writePref } from '../prefs.js';
+import { GROUPS_MAX_NODES } from './graph.js';
 import { loadInPage } from '../staleChunk.js';
 import * as force from './layouts/force.js';
 
 // the layout drawn until the user picks one
 export const DEFAULT_LAYOUT = 'groups';
 // the layout drawn when the chosen one cannot run or fails: it loads with the
-// page and is quick at any size
+// page, and it computes in short steps, so the page responds at any size
 export const FALLBACK_LAYOUT = 'force';
 
-// cola.js slows down steeply with size (about 4 s at 500 nodes and 45 s at
-// 2,000), so the VLAN groups layout is turned off above this many nodes.
-export const GROUPS_MAX_NODES = 300;
+export { GROUPS_MAX_NODES };
 
 // label: full name; short: the selector button; hint: one line on what the
 // layout shows.
@@ -23,7 +22,7 @@ export const LAYOUTS = [
     id: 'force',
     label: 'Force',
     short: 'Force',
-    hint: 'Physics simulation',
+    hint: 'Computed spring layout',
     load: () => Promise.resolve(force),
   },
   {
@@ -114,7 +113,7 @@ function loadLayout(id) {
   if (loaded.has(id)) return loaded.get(id);
   // the page shows its own notice when a layout file is gone
   const p = loadInPage(() => layout.load()).then((mod) => {
-    if (mod?.kind !== 'simulation' && typeof mod?.compute !== 'function') {
+    if (mod?.kind !== 'static' || typeof mod?.compute !== 'function') {
       throw new Error(`layout "${id}" does not provide compute()`);
     }
     return mod;
@@ -124,23 +123,26 @@ function loadLayout(id) {
   return p;
 }
 
+// Loads a layout and computes its result, which must have positions.
+async function computeLayout(id, graph) {
+  const mod = await loadLayout(id);
+  const result = await mod.compute(graph);
+  if (!(result?.positions instanceof Map)) {
+    throw new Error(`layout "${id}" returned no positions`);
+  }
+  return { id, mod, result };
+}
+
 // Loads and runs a layout. When it fails, onError gets the error and the
 // fallback layout is used instead. Resolves to {id, mod, result}, where id is
-// the layout actually used and result is the static layout's output (null
-// for a simulation).
+// the layout actually used and result is its output.
 export async function runLayout(id, graph, { onError } = {}) {
   try {
-    const mod = await loadLayout(id);
-    const result = mod.kind === 'simulation' ? null : await mod.compute(graph);
-    if (result && !(result.positions instanceof Map)) {
-      throw new Error(`layout "${id}" returned no positions`);
-    }
-    return { id, mod, result };
+    return await computeLayout(id, graph);
   } catch (err) {
     if (id === FALLBACK_LAYOUT) throw err;
     onError?.(err, id);
-    const mod = await loadLayout(FALLBACK_LAYOUT);
-    return { id: FALLBACK_LAYOUT, mod, result: null };
+    return computeLayout(FALLBACK_LAYOUT, graph);
   }
 }
 

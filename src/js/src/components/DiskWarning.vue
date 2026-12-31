@@ -6,7 +6,6 @@ to the page body so a table or card never clips it. -->
 <template>
   <span class="disk-warning">
     <b-tooltip
-      ref="tooltip"
       :label="text"
       type="is-dark"
       size="is-large"
@@ -18,8 +17,7 @@ to the page body so a table or card never clips it. -->
         type="button"
         class="disk-warning-button"
         :aria-label="name"
-        :aria-describedby="`${id}-text`"
-        @keyup.esc="dismiss">
+        :aria-describedby="`${id}-text`">
         <b-icon
           :icon="broken ? 'times-circle' : 'exclamation-triangle'"
           size="is-small"
@@ -94,15 +92,6 @@ to the page body so a table or card never clips it. -->
           'other cluster nodes. On a multi-node cluster, every node that ' +
           'may run a VM with this image needs the same file at this path.'
         );
-      },
-      // Escape hides the explanation, and goes no further while it shows: a
-      // Buefy modal around the warning closes on the same key's keyup on the
-      // document.
-      dismiss(event) {
-        const { tooltip } = this.$refs;
-        if (!tooltip.isActive) return;
-        event.stopPropagation();
-        tooltip.close();
       },
     },
   };

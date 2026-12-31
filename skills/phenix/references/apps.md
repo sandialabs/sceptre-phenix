@@ -2,7 +2,7 @@
 
 An app changes an experiment at each lifecycle stage: `configure`,
 `pre-start`, `post-launch`, `post-start`, `running`, and `cleanup`. The app
-documentation is <https://phenix.sceptre.dev/latest/apps/>.
+documentation is <https://phenix.sceptre.dev/apps/>.
 
 ## Contents
 
@@ -34,7 +34,7 @@ any other type with a warning.
 
 Where `vrouter` takes the IP address of one host, it also takes
 `hostname|iface`, the address of that topology interface. The keys are in
-<https://phenix.sceptre.dev/latest/apps/#interface-addresses-by-name>.
+<https://phenix.sceptre.dev/apps/#interface-addresses-by-name>.
 
 ## `runPeriodically`
 
@@ -115,7 +115,7 @@ The repository has a Go and a Python example app with a tutorial:
 
 phenix sets some variables for an app, and the app inherits the rest from the
 phenix process, so set those there. Both are listed at
-<https://phenix.sceptre.dev/latest/settings/#phenix-apps-environment-variables>.
+<https://phenix.sceptre.dev/settings/#phenix-apps-environment-variables>.
 To see what the process has:
 
 ```bash

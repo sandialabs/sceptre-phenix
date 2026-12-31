@@ -22,7 +22,7 @@ where one of them differs from it.
 | Need | Source |
 |---|---|
 | What a command, config, or REST route does for a user | [`skills/phenix/SKILL.md`](skills/phenix/SKILL.md); for `phenix image`, [`skills/phenix-image/SKILL.md`](skills/phenix-image/SKILL.md) |
-| User documentation | [`docs/content/`](docs/content/), published at <https://phenix.sceptre.dev/latest/> |
+| User documentation | [`docs/content/`](docs/content/), published at <https://phenix.sceptre.dev/> |
 | Requirements, install, macOS, settings | [`README.md`](README.md) |
 | The Linux development container | [`.devcontainer/README.md`](.devcontainer/README.md) |
 | The contribution workflow for people | [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) |

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -13,12 +14,20 @@ import (
 )
 
 // A periodic app run is announced once, as an error when it failed and as a
-// success only when it did not, so a failure is never followed by a success.
+// success only when it did not, so a failure is never followed by a success. A
+// run that completed with failed checks is a success.
 func TestRunResultIsPublishedOnce(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		var runErr error
-		if rapid.Bool().Draw(t, "failed") {
+
+		want := app.TriggerPublication{Experiment: "exp", App: "periodic", State: "success"}
+
+		switch rapid.SampledFrom([]string{"passed", "failed checks", "failed"}).Draw(t, "run") {
+		case "failed checks":
+			runErr = fmt.Errorf("running the app: %w", app.ErrChecksFailed)
+		case "failed":
 			runErr = errors.New(rapid.StringN(1, 20, -1).Draw(t, "err"))
+			want.State, want.Error = "error", runErr
 		}
 
 		ch := pubsub.Subscribe("trigger-app")
@@ -38,11 +47,6 @@ func TestRunResultIsPublishedOnce(t *testing.T) {
 		case <-done:
 		case extra := <-ch:
 			t.Fatalf("published a second time: %+v", extra)
-		}
-
-		want := app.TriggerPublication{Experiment: "exp", App: "periodic", State: "success"}
-		if runErr != nil {
-			want.State, want.Error = "error", runErr
 		}
 
 		if diff := cmp.Diff(want, got, cmpopts.EquateErrors()); diff != "" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -11,8 +12,10 @@ import (
 	"github.com/activeshadow/structs"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/mitchellh/mapstructure"
 	"pgregory.net/rapid"
 
+	"phenix/app"
 	"phenix/store"
 	"phenix/store/storetest"
 	"phenix/types"
@@ -832,9 +835,9 @@ func TestSummarizeProperties(t *testing.T) {
 		}
 
 		run := summarizeRun(byName, time.Now(), 0)
-		if got := (RunSummary{Total: all.Checks.Total, Failing: all.Checks.Failing, HostsFailing: all.HostsWithErrors}); got !=
-			(RunSummary{Total: run.Total, Failing: run.Failing, HostsFailing: run.HostsFailing}) {
-			t.Fatalf("Summarize(exp) checks = %+v, want those of summarizeRun(%v) = %+v", got, hosts, run)
+		if got, want := [3]int{all.Checks.Total, all.Checks.Failing, all.HostsWithErrors},
+			[3]int{run.Total, run.Failing, run.HostsFailing}; got != want {
+			t.Fatalf("Summarize(exp) total, failing, hosts failing = %v, want those of summarizeRun(%v) = %+v", got, hosts, run)
 		}
 
 		if all.Checks.Passing+all.Checks.Failing != all.Checks.Total || len(all.FailingChecks) != all.Checks.Failing {
@@ -860,4 +863,108 @@ func TestSummarizeProperties(t *testing.T) {
 			t.Fatalf("Summarize(exp, %v, %d) uncapped mismatch (-all +capped):\n%s", vmStates, maxFailing, diff)
 		}
 	})
+}
+
+// The history keeps the newest MaxRunHistory runs of every host and the newest
+// MaxScopedRunHistory runs of some hosts, in the order they were added, and
+// the summary lists only the runs of every host.
+func TestRunHistoryKeepsScopedRunsApartProperties(t *testing.T) {
+	t.Parallel()
+
+	rapid.Check(t, func(t *rapid.T) {
+		runs := rapid.SliceOfN(genSummaryRun(), 0, MaxRunHistory+MaxScopedRunHistory+10).Draw(t, "runs")
+
+		var history any
+
+		for i := range runs {
+			// a total of its own tells the run from the others
+			runs[i].Total = i
+
+			if rapid.Bool().Draw(t, "scoped") {
+				runs[i].Scope = []string{"web"}
+			}
+
+			appended, err := appendRunHistory(history, runs[i])
+			if err != nil {
+				t.Fatalf("appendRunHistory(%v, %+v) error = %v", history, runs[i], err)
+			}
+
+			history = asStored(t, appended)
+		}
+
+		var full, scoped []RunSummary
+
+		for _, run := range runs {
+			if len(run.Scope) > 0 {
+				scoped = append(scoped, run)
+			} else {
+				full = append(full, run)
+			}
+		}
+
+		full, scoped = full[max(0, len(full)-MaxRunHistory):], scoped[max(0, len(scoped)-MaxScopedRunHistory):]
+
+		var kept []RunSummary
+
+		for _, run := range runs {
+			if slices.ContainsFunc(full, func(r RunSummary) bool { return cmp.Equal(r, run) }) ||
+				slices.ContainsFunc(scoped, func(r RunSummary) bool { return cmp.Equal(r, run) }) {
+				kept = append(kept, run)
+			}
+		}
+
+		var stored []RunSummary
+		if err := mapstructure.Decode(history, &stored); err != nil {
+			t.Fatalf("decoding the history %v: %v", history, err)
+		}
+
+		if len(stored) != len(full)+len(scoped) {
+			t.Fatalf("history of %d runs keeps %d entries, want %d full and %d scoped", len(runs), len(stored), len(full), len(scoped))
+		}
+
+		if diff := cmp.Diff(kept, stored, cmpopts.EquateEmpty()); diff != "" {
+			t.Fatalf("history of %d runs mismatch (-want +got):\n%s", len(runs), diff)
+		}
+
+		sum, err := Summarize(summaryExperiment(map[string]any{"history": history}), nil, 0)
+		if err != nil {
+			t.Fatalf("Summarize(exp with %d runs) error = %v", len(runs), err)
+		}
+
+		if diff := cmp.Diff(full, sum.History, cmpopts.EquateEmpty()); diff != "" {
+			t.Fatalf("Summarize(exp with %d runs).History mismatch (-want +got):\n%s", len(runs), diff)
+		}
+	})
+}
+
+// The summary gives the stored progress of a run of the checks only while
+// the run is in progress.
+func TestSummarizeGivesTheProgressOfARun(t *testing.T) {
+	t.Parallel()
+
+	stored := map[string]any{"operation": "soh", "percent": 0.25, "phase": "reachability", "done": 0, "total": 3, "step": ""}
+
+	for name, tc := range map[string]struct {
+		running bool
+		want    *app.RunProgress
+	}{
+		"a run in progress": {running: true, want: &app.RunProgress{Operation: "soh", Percent: 0.25, Phase: "reachability", Total: 3}},
+		"no run":            {running: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			exp := summaryExperiment(map[string]any{"progress": stored})
+			exp.Status.SetAppRunning("soh", tc.running)
+
+			sum, err := Summarize(exp, nil, 10)
+			if err != nil {
+				t.Fatalf("Summarize(%s) error = %v", name, err)
+			}
+
+			if diff := cmp.Diff(tc.want, sum.SOHProgress); diff != "" {
+				t.Errorf("Summarize(%s).SOHProgress mismatch (-want +got):\n%s", name, diff)
+			}
+		})
+	}
 }

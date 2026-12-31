@@ -84,6 +84,8 @@ type pipeline struct {
 	Pipeline []*node   `json:"pipeline"`
 	Loop     *pipeline `json:"loop,omitempty"`
 	Name     string    `json:"name,omitempty"`
+	// the run's description, plain text
+	Description string `json:"description,omitempty"`
 	// whether the run (or, in a loop's pipeline, the loop) has cleanup
 	// components; a run's can be run on their own (see CleanupPipeline)
 	HasCleanup bool `json:"hasCleanup"`
@@ -508,6 +510,7 @@ func getPipeline(name string, run, loop int) (*pipeline, error) {
 	}
 
 	pl := newPipeline(name, md.Runs[run].Name, run, loop)
+	pl.Description = md.Runs[run].Description
 
 	if len(exe.Configure) == 0 {
 		pl.addComponentToStage(stageConfigure, pl.start)

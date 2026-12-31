@@ -5,6 +5,7 @@ package mmcli
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/sandia-minimega/minimega/v2/pkg/minicli"
 	"github.com/sandia-minimega/minimega/v2/pkg/miniclient"
@@ -140,16 +141,64 @@ func logTabularErr(ctx context.Context, cmd *Command, err error) {
 	}
 }
 
+// ErrNoAnswer is the error of a read that no minimega node answered.
+var ErrNoAnswer = errors.New("no minimega node answered")
+
+// VMTargetTabular drains responses, the answer to cmd, into rows. Like VMTargetErrorResponse, it is for a command that
+// names one VM and that minimega runs on every node in the namespace, such as `cc tunnel list <vm>`. It leaves out the
+// "vm not found" errors of the other nodes, and returns them only when no node answered without an error. An answer
+// with no response at all is ErrNoAnswer, so a failed read is not taken for an empty one.
+func VMTargetTabular(cmd *Command, responses chan *miniclient.Response) ([]map[string]string, error) {
+	var (
+		mapper   = rowMapper(cmd)
+		res      = []map[string]string{}
+		errs     []error
+		notFound []error
+		answered bool
+	)
+
+	for resps := range responses {
+		for _, resp := range resps.Resp {
+			switch {
+			case resp.Error == "":
+				answered = true
+
+				for _, row := range resp.Tabular {
+					res = append(res, mapper(resp, row))
+				}
+			case strings.HasPrefix(resp.Error, vmNotFoundPrefix):
+				notFound = append(notFound, reconstructErr(resp.Error))
+			default:
+				errs = append(errs, reconstructErr(resp.Error))
+			}
+		}
+	}
+
+	switch {
+	case len(errs) > 0:
+		return res, errors.Join(errs...)
+	case answered:
+		return res, nil
+	case len(notFound) > 0:
+		return res, errors.Join(notFound...)
+	default:
+		return res, ErrNoAnswer
+	}
+}
+
+// rowMapper maps a row of cmd's answer: every column in header order, or only cmd.Columns in their order.
+func rowMapper(cmd *Command) tabularToMapper {
+	if len(cmd.Columns) > 0 {
+		return tabularToMapCols(cmd.Columns)
+	}
+
+	return tabularToMap
+}
+
 // tabular drains responses, the answer to cmd, into rows, joining the
 // response errors.
 func tabular(cmd *Command, responses chan *miniclient.Response) ([]map[string]string, error) {
-	// copy all fields in header order
-	mapper := tabularToMap
-
-	if len(cmd.Columns) > 0 {
-		// replace mapper to only copy fields in column order
-		mapper = tabularToMapCols(cmd.Columns)
-	}
+	mapper := rowMapper(cmd)
 
 	var (
 		res  = []map[string]string{}

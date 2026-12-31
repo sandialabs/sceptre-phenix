@@ -41,22 +41,6 @@ export const VERDICTS = {
   },
 };
 
-// the table's filters and the verdicts each one shows
-export const FILTERS = [
-  { key: 'all', label: 'All', verdicts: null },
-  {
-    key: 'attention',
-    label: 'Needs attention',
-    verdicts: ['degraded', 'failing'],
-  },
-  { key: 'healthy', label: 'Healthy', verdicts: ['healthy'] },
-  {
-    key: 'nodata',
-    label: 'No SOH data',
-    verdicts: ['waiting', 'unconfigured'],
-  },
-];
-
 // VMs that should be running but are not (stopped or flushed); VMs that are
 // not booted on purpose, external, or waiting for a delayed start are not down
 export function vmsDown(summary) {
@@ -115,18 +99,8 @@ export function verdictLabel(summary) {
   return VERDICTS[key].label;
 }
 
-// counts of experiments per filter key
-export function filterCounts(summaries) {
-  const counts = {};
-  for (const filter of FILTERS) {
-    counts[filter.key] = summaries.filter(
-      (s) => !filter.verdicts || filter.verdicts.includes(verdict(s)),
-    ).length;
-  }
-  return counts;
-}
-
-// The numbers for the line above the table.
+// The totals above the table, of every experiment: how many there are, how
+// many have SOH active, and the failing hosts and down VMs of running ones.
 export function overview(summaries) {
   const running = summaries.filter((s) => s.running);
   return {
@@ -201,29 +175,28 @@ export function problemCount(summary) {
   return (summary.checks?.failing ?? 0) + vmsDown(summary);
 }
 
-// The failing-check counts of the last `count` runs, oldest first.
-export function trend(summary, count) {
-  const history = summary?.history ?? [];
-  return history
-    .slice(Math.max(0, history.length - count))
-    .map((run) => run.failing ?? 0);
+// Whether an experiment's row opens: it has problems or running VMs to list.
+// A stopped experiment has only a VM total and no VM states.
+export function expandable(summary) {
+  return (
+    problemCount(summary) > 0 ||
+    (!!summary?.running && (summary.vms?.total ?? 0) > 0)
+  );
 }
 
-// pixels a sparkline keeps clear above and below its line
-const SPARK_PAD = 2;
+// the VM states of GET /experiments/{name}/soh/vms that count as down
+const DOWN_STATES = new Set(['notrunning', 'notdeploy']);
 
-// An SVG polyline's points for values in a width x height box, with
-// SPARK_PAD pixels kept clear top and bottom. A flat line sits at the bottom.
-export function sparkPoints(values, width, height) {
-  if (values.length === 0) return [];
-  const max = Math.max(...values);
-  const step = values.length > 1 ? width / (values.length - 1) : 0;
-  const bottom = height - SPARK_PAD;
-  const span = height - 2 * SPARK_PAD;
-  return values.map((v, i) => [
-    Math.round(i * step * 10) / 10,
-    Math.round((bottom - (max > 0 ? (v / max) * span : 0)) * 10) / 10,
-  ]);
+// Whether a row of GET /experiments/{name}/soh/vms has a problem: a failing
+// check, or a VM that should run and does not.
+export function vmRowHasProblem(row) {
+  return (row?.checks?.failing ?? 0) > 0 || DOWN_STATES.has(row?.state);
+}
+
+// The VM rows to list, in their order: all of them, or the ones with problems.
+export function filterVmRows(rows, failingOnly) {
+  const list = Array.isArray(rows) ? rows : [];
+  return failingOnly ? list.filter(vmRowHasProblem) : list;
 }
 
 // "14:03:40": a time of day in the browser's zone, or '' for no time

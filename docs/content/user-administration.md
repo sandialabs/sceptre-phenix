@@ -7,6 +7,22 @@ authorization (authz).
 * enabled
 * proxy
 
+This diagram shows how the UI server checks a request in each mode:
+
+```mermaid
+flowchart TD
+    request[Request] --> key{JWT signing key set?}
+    key -->|no, disabled mode| allowAll[Allow every action]
+    key -->|yes| token{Valid token of a known user?}
+    token -->|no| refuse[Refuse the request]
+    token -->|yes, enabled mode| role{Role of the user allows the action?}
+    token -->|yes, proxy mode| header{Proxy header user is the token user?}
+    header -->|no| refuse
+    header -->|yes| role
+    role -->|no| refuse
+    role -->|yes| run[Run the action]
+```
+
 ## `disabled` Mode
 
 When in `disabled` mode, no user authentication or authorization occurs. Users
@@ -94,6 +110,9 @@ ui:
 The login page is self-descriptive. Using the `Remember me` checkbox will set a
 token to local storage so that you can remove the requirement to enter a
 `Username` and `Password` each time the page or site is reloaded.
+The browser also keeps the last lists of some pages in local storage (see
+[Page Freshness and Refresh](web-ui.md#page-freshness-and-refresh)), and
+logout removes them.
 
 If an administrator starts the UI server with the following command,
 authentication is enabled:

@@ -46,9 +46,9 @@ type Config struct {
 	// [BoltDB.Init]). It is never serialized.
 	IfRevision uint64 `json:"-" yaml:"-"`
 
-	// Stored is, while the "update" config hooks run, the config as the store
-	// holds it, under its name before any rename. It is nil at other times and
-	// never serialized.
+	// Stored is, while the "update" config hooks run, or the "validate" hook of
+	// an experiment, the config as the store holds it, under its name before
+	// any rename. It is nil at other times and never serialized.
 	Stored *Config `json:"-" yaml:"-"`
 
 	// Force makes the config hooks accept an update of a running experiment, but

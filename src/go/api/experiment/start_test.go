@@ -252,6 +252,45 @@ func TestStartRefusesBrokenDisks(t *testing.T) { //nolint:paralleltest // replac
 	}
 }
 
+// Start checks the scriptPrepend commands again before it writes the minimega script, because a command can reach the
+// spec without the config check, from an app or an older store: it refuses an unsafe one, writes no script, reads
+// none, and the experiment stays stopped.
+func TestStartRefusesAnUnsafeScriptPrepend(t *testing.T) { //nolint:paralleltest // replaces package globals
+	image := t.TempDir() + "/a.qc2"
+	dct.WriteQcow2(t, image, dct.Qcow2{})
+
+	base := storeDiskExperiment(t, image)
+	fake := useStartMM(t, &startMM{readErr: errors.New("minimega got the script")})
+
+	c, _ := store.NewConfig("experiment/exp")
+	if err := store.Get(c); err != nil {
+		t.Fatalf("store.Get(experiment exp) error = %v", err)
+	}
+
+	c.Spec["scriptPrepend"] = []any{"cc auto-update true", "shell echo $HOME"}
+
+	if err := store.Update(c); err != nil {
+		t.Fatalf("store.Update(experiment exp) error = %v", err)
+	}
+
+	err := Start(notes.Context(t.Context(), false), StartWithName("exp"))
+	if !errors.Is(err, mm.ErrUnsafeArg) || !strings.Contains(err.Error(), "scriptPrepend[1]: ") {
+		t.Fatalf("Start error = %v, want %v naming scriptPrepend[1]", err, mm.ErrUnsafeArg)
+	}
+
+	if len(fake.cleared) != 0 {
+		t.Errorf("Start cleared namespaces %q, want none", fake.cleared)
+	}
+
+	if _, err := os.Stat(base + "/mm_files/exp.mm"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("os.Stat(minimega script) error = %v, want no script", err)
+	}
+
+	if experimentNamed(t, "exp").Running() {
+		t.Error("experiment is running, want it stopped")
+	}
+}
+
 // A dry run starts an experiment with a broken disk and reports the problem as a warning, also for a VM the startup
 // app marks do not boot because its first disk image is missing.
 func TestStartDryRunWarnsOfBrokenDisks(t *testing.T) { //nolint:paralleltest // replaces package globals

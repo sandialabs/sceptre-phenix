@@ -122,15 +122,16 @@ func (v VLANSpec) Validate() error {
 }
 
 type ExperimentSpec struct {
-	ExperimentNameF string            `json:"experimentName,omitempty" mapstructure:"experimentName" structs:"experimentName" yaml:"experimentName,omitempty"`
-	BaseDirF        string            `json:"baseDir"                  mapstructure:"baseDir"        structs:"baseDir"        yaml:"baseDir"`
-	DefaultBridgeF  string            `json:"defaultBridge"            mapstructure:"defaultBridge"  structs:"defaultBridge"  yaml:"defaultBridge"`
-	TopologyF       *TopologySpec     `json:"topology"                 mapstructure:"topology"       structs:"topology"       yaml:"topology"`
-	ScenarioF       *v2.ScenarioSpec  `json:"scenario"                 mapstructure:"scenario"       structs:"scenario"       yaml:"scenario"`
-	VLANsF          *VLANSpec         `json:"vlans"                    mapstructure:"vlans"          structs:"vlans"          yaml:"vlans"`
-	SchedulesF      map[string]string `json:"schedules"                mapstructure:"schedules"      structs:"schedules"      yaml:"schedules"`
-	DeployModeF     string            `json:"deployMode"               mapstructure:"deployMode"     structs:"deployMode"     yaml:"deployMode"`
-	UseGREMeshF     bool              `json:"useGREMesh"               mapstructure:"useGREMesh"     structs:"useGREMesh"     yaml:"useGREMesh"`
+	ExperimentNameF string            `json:"experimentName,omitempty" mapstructure:"experimentName" structs:"experimentName"          yaml:"experimentName,omitempty"`
+	BaseDirF        string            `json:"baseDir"                  mapstructure:"baseDir"        structs:"baseDir"                 yaml:"baseDir"`
+	DefaultBridgeF  string            `json:"defaultBridge"            mapstructure:"defaultBridge"  structs:"defaultBridge"           yaml:"defaultBridge"`
+	TopologyF       *TopologySpec     `json:"topology"                 mapstructure:"topology"       structs:"topology"                yaml:"topology"`
+	ScenarioF       *v2.ScenarioSpec  `json:"scenario"                 mapstructure:"scenario"       structs:"scenario"                yaml:"scenario"`
+	VLANsF          *VLANSpec         `json:"vlans"                    mapstructure:"vlans"          structs:"vlans"                   yaml:"vlans"`
+	SchedulesF      map[string]string `json:"schedules"                mapstructure:"schedules"      structs:"schedules"               yaml:"schedules"`
+	DeployModeF     string            `json:"deployMode"               mapstructure:"deployMode"     structs:"deployMode"              yaml:"deployMode"`
+	UseGREMeshF     bool              `json:"useGREMesh"               mapstructure:"useGREMesh"     structs:"useGREMesh"              yaml:"useGREMesh"`
+	ScriptPrependF  []string          `json:"scriptPrepend,omitempty"  mapstructure:"scriptPrepend"  structs:"scriptPrepend,omitempty" yaml:"scriptPrepend,omitempty"`
 }
 
 func (e *ExperimentSpec) Init() error {
@@ -189,7 +190,8 @@ func (e *ExperimentSpec) Init() error {
 
 // validateUnexpanded returns an error for a value of e that phenix writes into
 // a minimega command or script and that minimega would change (see
-// [mm.ValidateUnexpanded]): the default bridge, VLAN aliases and schedules.
+// [mm.ValidateUnexpanded]): the default bridge, VLAN aliases, schedules and
+// the scriptPrepend commands.
 func (e ExperimentSpec) validateUnexpanded() error {
 	if err := mm.ValidateUnexpanded(e.DefaultBridgeF); err != nil {
 		return fmt.Errorf("default bridge: %w", err)
@@ -204,6 +206,19 @@ func (e ExperimentSpec) validateUnexpanded() error {
 	for node, host := range e.SchedulesF {
 		if err := mm.ValidateUnexpanded(node + " " + host); err != nil {
 			return fmt.Errorf("schedule of node %q: %w", node, err)
+		}
+	}
+
+	return ValidateScriptPrepend(e.ScriptPrependF)
+}
+
+// ValidateScriptPrepend returns an error that names the index of the first
+// command in cmds, the scriptPrepend list of an experiment, that phenix cannot
+// write as one line of the minimega script (see [mm.ValidateCommand]).
+func ValidateScriptPrepend(cmds []string) error {
+	for i, cmd := range cmds {
+		if err := mm.ValidateCommand(cmd); err != nil {
+			return fmt.Errorf("scriptPrepend[%d]: %w", i, err)
 		}
 	}
 
@@ -276,6 +291,18 @@ func (e *ExperimentSpec) SetDefaultBridge(bridge string) {
 
 func (e ExperimentSpec) UseGREMesh() bool {
 	return e.UseGREMeshF
+}
+
+// ScriptPrepend returns the minimega commands that phenix writes, in order, after
+// "ns queueing true" at the top of the minimega script of the experiment.
+func (e ExperimentSpec) ScriptPrepend() []string {
+	return e.ScriptPrependF
+}
+
+// SetScriptPrepend sets the scriptPrepend commands of the experiment. It does
+// not check them; [ValidateScriptPrepend] does.
+func (e *ExperimentSpec) SetScriptPrepend(cmds []string) {
+	e.ScriptPrependF = cmds
 }
 
 func (e *ExperimentSpec) SetVLANAlias(a string, i int, f bool) error {

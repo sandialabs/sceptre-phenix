@@ -18,6 +18,7 @@ import (
 
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
+	"phenix/util/common"
 	"phenix/util/mm"
 	"phenix/util/polltest"
 	"phenix/web/cache"
@@ -345,12 +346,19 @@ func TestVMListLabels(t *testing.T) {
 }
 
 // The experiment's VMs filter by the cluster host running them, which must not
-// be empty, and the VM list offers the hosts to filter by.
+// be empty, and the VM list offers the hosts to filter by. Each answer names
+// the host as GET /hosts does, without the hostname suffixes.
 func TestVMListHosts(t *testing.T) {
-	useTestExperiment(t)
-	useTestMM(t, &testMM{vms: mm.VMs{{Name: "test-vm", Host: "node1", Running: true, State: "RUNNING"}}})
+	suffixes := common.HostnameSuffixes
+	common.HostnameSuffixes = "-minimega,-phenix" //nolint:reassign // the default setting
 
-	server := serveAs(t, "alice", experimentViewerRole()).URL
+	t.Cleanup(func() { common.HostnameSuffixes = suffixes }) //nolint:reassign // restore
+
+	useTestExperiment(t)
+	useTestMM(t, &testMM{vms: mm.VMs{{Name: "test-vm", Host: "node1-minimega", Running: true, State: "RUNNING"}}})
+
+	role := combinedRole(experimentViewerRole(), testRole("vms", "get", "test-experiment/test-vm"))
+	server := serveAs(t, "alice", role).URL
 
 	for _, tt := range []struct {
 		query string
@@ -358,6 +366,7 @@ func TestVMListHosts(t *testing.T) {
 		vms   int
 	}{
 		{"?host=node1", http.StatusOK, 1},
+		{"?host=node1-minimega", http.StatusOK, 1},
 		{"?host=node2&host=node1", http.StatusOK, 1},
 		{"?host=node2", http.StatusOK, 0},
 		{"?host=", http.StatusBadRequest, 0},
@@ -389,6 +398,32 @@ func TestVMListHosts(t *testing.T) {
 
 	if got := list.GetRunning(); got != 1 {
 		t.Errorf("GET %s running = %d, want 1", path, got)
+	}
+
+	var (
+		all proto.VMList
+		exp proto.Experiment
+		one proto.VM
+	)
+
+	for path, answer := range map[string]struct {
+		msg gproto.Message
+		vms func() []*proto.VM
+	}{
+		path:                                  {&list, list.GetVms},
+		path + "/test-vm":                     {&one, func() []*proto.VM { return []*proto.VM{&one} }},
+		"/api/v1/experiments/test-experiment": {&exp, exp.GetVms},
+		"/api/v1/vms":                         {&all, all.GetVms},
+	} {
+		if code := getAPI(t, server+path, answer.msg); code != http.StatusOK {
+			t.Errorf("GET %s = %d, want %d", path, code, http.StatusOK)
+
+			continue
+		}
+
+		if vms := answer.vms(); len(vms) != 1 || vms[0].GetHost() != "node1" {
+			t.Errorf("GET %s VMs = %v, want one on node1", path, vms)
+		}
 	}
 }
 

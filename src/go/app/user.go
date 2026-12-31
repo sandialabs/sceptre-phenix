@@ -188,7 +188,7 @@ func (u UserApp) shellOut(ctx context.Context, action Action, exp *types.Experim
 			return fmt.Errorf("applying hardware settings from user app %s: %w", u.options.Name, err)
 		}
 
-		exp.SetSpec(result.Spec)
+		setOutputSpec(exp, result.Spec)
 	}
 
 	switch action {
@@ -280,4 +280,15 @@ func appTopology(spec ifaces.ExperimentSpec) *v1.TopologySpec {
 func appKVMNode(node *v1.Node) bool {
 	return node != nil && !node.External() && node.GeneralF != nil && node.GeneralF.HostnameF != "" &&
 		(node.GeneralF.VMTypeF == "kvm" || node.GeneralF.VMTypeF == "")
+}
+
+// setOutputSpec makes spec, which a user app returned, the spec of exp. It
+// keeps the scriptPrepend commands of exp when spec has no such field, because
+// an app built with an older phenix drops it. An empty list removes them.
+func setOutputSpec(exp *types.Experiment, spec ifaces.ExperimentSpec) {
+	if spec != nil && spec.ScriptPrepend() == nil {
+		spec.SetScriptPrepend(exp.Spec.ScriptPrepend())
+	}
+
+	exp.SetSpec(spec)
 }

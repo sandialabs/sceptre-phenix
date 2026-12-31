@@ -8,6 +8,7 @@ import (
 	"github.com/mitchellh/mapstructure"
 
 	"phenix/api/experiment"
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 )
 
@@ -67,6 +68,10 @@ type Spec struct {
 	VLANRange *VLANRange `mapstructure:"vlanRange"`
 
 	DefaultBridge string `mapstructure:"defaultBridge"`
+
+	// ScriptPrepend is the spec.scriptPrepend list of the experiment. An
+	// update sets it, so a nil or empty list clears it, as for schedules.
+	ScriptPrepend []string `mapstructure:"scriptPrepend"`
 }
 
 // Decode decodes the spec section of a workflow config. A null value leaves
@@ -106,6 +111,10 @@ func (s Spec) Validate() error {
 			"%w: default bridge name %q is longer than %d characters",
 			ErrInvalidSpec, name, experiment.MaxBridgeNameLength,
 		)
+	}
+
+	if err := v1.ValidateScriptPrepend(s.ScriptPrepend); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidSpec, err)
 	}
 
 	return nil

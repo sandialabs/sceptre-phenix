@@ -8,6 +8,7 @@ import (
 
 	"github.com/mitchellh/mapstructure"
 
+	"phenix/app"
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
 )
@@ -18,9 +19,15 @@ const (
 	statusLastRun         = "lastRun"
 	statusLastRunDuration = "lastRunDuration"
 	statusHistory         = "history"
+	statusProgress        = "progress"
 
-	// MaxRunHistory is how many run summaries the app status keeps.
+	// MaxRunHistory is how many summaries of runs of every host the app
+	// status keeps.
 	MaxRunHistory = 20
+
+	// MaxScopedRunHistory is how many summaries of runs of some hosts the app
+	// status keeps.
+	MaxScopedRunHistory = 5
 )
 
 // minimega's states for a running VM and for one launched but not yet started,
@@ -42,6 +49,9 @@ type RunSummary struct {
 	Failing      int     `json:"failing"       mapstructure:"failing"`
 	HostsFailing int     `json:"hosts_failing" mapstructure:"hostsFailing"`
 	HostsDown    int     `json:"hosts_down"    mapstructure:"hostsDown"`
+	// Scope names the hosts of a run that checked only them, and is empty
+	// for a run of every host.
+	Scope []string `json:"scope,omitempty" mapstructure:"scope"`
 }
 
 // Tally counts checks: Passing plus Failing is Total.
@@ -87,6 +97,8 @@ type Summary struct {
 	Running  bool    `json:"running"`
 	// Progress is how far the experiment's start or stop is, while one is in progress.
 	Progress *ifaces.OperationProgress `json:"progress,omitempty"`
+	// SOHProgress is how far the run of the soh checks is, while one is in progress.
+	SOHProgress *app.RunProgress `json:"soh_progress,omitempty"`
 
 	Configured     bool `json:"configured"`
 	SOHDisabled    bool `json:"soh_disabled"`
@@ -222,6 +234,13 @@ func (s *Summary) addRunStatus(exp *types.Experiment, states []*HostState) error
 		if err := mapstructure.Decode(raw, &s.History); err != nil {
 			return fmt.Errorf("experiment %s: decoding soh run history: %w", exp.Metadata.Name, err)
 		}
+	}
+
+	// the history of the summary has only the runs of every host
+	s.History = slices.DeleteFunc(s.History, func(run RunSummary) bool { return len(run.Scope) > 0 })
+
+	if s.SOHRunning {
+		s.SOHProgress = storedProgress(exp)
 	}
 
 	return nil
@@ -365,29 +384,72 @@ func (s *Summary) addVMs(exp *types.Experiment, vmStates map[string]string, fail
 
 	for _, node := range nodes {
 		name := node.General().Hostname()
-		dnb := node.General().DoNotBoot() != nil && *node.General().DoNotBoot()
-		state, deployed := vmStates[name]
 
-		switch {
-		case node.External():
+		switch vmState(node, true, vmStates) {
+		case VMStateExternal:
 			s.VMs.External++
-		case !deployed && dnb:
+		case VMStateNotBoot:
 			s.VMs.NotBoot++
-		case !deployed:
+		case VMStateNotDeploy:
 			s.VMs.NotDeploy++
 			s.addDown(name, maxDown)
-		case state == mmRunning:
+		case VMStateRunning:
 			s.VMs.Running++
 
 			if failing[name] {
 				s.VMs.Failing++
 			}
-		case node.Delayed() != "" && state == mmBuilding:
+		case VMStateDelayed:
 			s.VMs.Delayed++
 		default:
 			s.VMs.NotRunning++
 			s.addDown(name, maxDown)
 		}
+	}
+}
+
+// The states of a VM in the State of Health lists.
+const (
+	VMStateRunning    = "running"
+	VMStateNotRunning = "notrunning"
+	VMStateNotBoot    = "notboot"
+	VMStateNotDeploy  = "notdeploy"
+	VMStateExternal   = "external"
+	VMStateDelayed    = "delayed"
+	VMStateUnknown    = "unknown"
+	VMStateStopped    = "stopped"
+)
+
+// vmState classifies the VM of node: stopped when the experiment does not
+// run, unknown when minimega was not asked (vmStates is nil), and otherwise
+// by the state minimega reports in vmStates. A VM still waiting for its
+// delayed start (BUILDING) is delayed.
+func vmState(node ifaces.NodeSpec, running bool, vmStates map[string]string) string {
+	if !running {
+		return VMStateStopped
+	}
+
+	if node.External() {
+		return VMStateExternal
+	}
+
+	if vmStates == nil {
+		return VMStateUnknown
+	}
+
+	state, deployed := vmStates[node.General().Hostname()]
+
+	switch {
+	case !deployed && doNotBoot(node):
+		return VMStateNotBoot
+	case !deployed:
+		return VMStateNotDeploy
+	case state == mmRunning:
+		return VMStateRunning
+	case node.Delayed() != "" && state == mmBuilding:
+		return VMStateDelayed
+	default:
+		return VMStateNotRunning
 	}
 }
 
@@ -435,8 +497,9 @@ func summarizeRun(status map[string]HostState, finished time.Time, took time.Dur
 }
 
 // appendRunHistory appends run to the history kept in the app status, keeping
-// the newest MaxRunHistory entries. Existing entries are kept as they are, so
-// fields this version does not know survive.
+// the newest MaxRunHistory entries of runs of every host and the newest
+// MaxScopedRunHistory entries of runs of some hosts, in their order. Existing
+// entries are kept as they are, so fields this version does not know survive.
 func appendRunHistory(existing any, run RunSummary) ([]any, error) {
 	var history []any
 
@@ -452,18 +515,57 @@ func appendRunHistory(existing any, run RunSummary) ([]any, error) {
 		return nil, fmt.Errorf("unexpected soh run history type %T", existing)
 	}
 
-	history = append(history, map[string]any{
+	entry := map[string]any{
 		"time":         run.Time,
 		"duration":     run.Duration,
 		"total":        run.Total,
 		"failing":      run.Failing,
 		"hostsFailing": run.HostsFailing,
 		"hostsDown":    run.HostsDown,
-	})
-
-	if len(history) > MaxRunHistory {
-		history = history[len(history)-MaxRunHistory:]
 	}
 
-	return history, nil
+	if len(run.Scope) > 0 {
+		entry["scope"] = run.Scope
+	}
+
+	history = append(history, entry)
+
+	// count from the newest entry back, and drop the entries past each limit
+	var full, scoped int
+
+	kept := make([]any, 0, len(history))
+
+	for _, entry := range slices.Backward(history) {
+		if scopedRun(entry) {
+			if scoped++; scoped > MaxScopedRunHistory {
+				continue
+			}
+		} else if full++; full > MaxRunHistory {
+			continue
+		}
+
+		kept = append(kept, entry)
+	}
+
+	slices.Reverse(kept)
+
+	return kept, nil
+}
+
+// scopedRun tells if the history entry is of a run of some hosts: an entry
+// with a scope that is not empty.
+func scopedRun(entry any) bool {
+	m, ok := entry.(map[string]any)
+	if !ok {
+		return false
+	}
+
+	switch scope := m["scope"].(type) {
+	case []any:
+		return len(scope) > 0
+	case []string:
+		return len(scope) > 0
+	default:
+		return false
+	}
 }

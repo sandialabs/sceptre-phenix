@@ -18,9 +18,11 @@ vi.mock('@/utils/websocket', modules.websocket);
 vi.mock('@/vnc/loadRfb.js', () => ({ loadRfb: async () => FakeRfb }));
 
 import VncTiles from '@/components/experiment/VncTiles.vue';
+import VncTile from '@/vnc/VncTile.vue';
 import VncTileToolbar from '@/vnc/VncTileToolbar.vue';
 import { sharedLiveTilePool } from '@/vnc/liveTilePool.js';
 import { readPref, writePref } from '@/utils/prefs.js';
+import { wsMsgFits } from '@/utils/wsMessage.js';
 import { vm } from './helpers/fixtures.js';
 import { denyAll, denyOnly } from './helpers/permissions.js';
 import { buttons, mountComponent, textOf } from './helpers/mount.js';
@@ -301,7 +303,7 @@ describe('the tile toolbar', () => {
     const select = limitSelect(wrapper);
     expect(
       select.findAll('option').map((o) => o.attributes('value') ?? o.text()),
-    ).toEqual(['4', '8', '16', '24', '32']);
+    ).toEqual(['4', '8', '16', '24', '32', '48', '64']);
     expect(select.element.value).toBe('16');
 
     await select.setValue('4');
@@ -537,5 +539,27 @@ describe('the screenshots of tiles that are live', () => {
     await wrapper.setProps({ vms: [vm({ name: 'db' })] });
     await flushPromises();
     expect(liveMessages().at(-1)).toEqual(['demo/db']);
+  });
+
+  it('leaves the last live tiles off a list too long for the server', async () => {
+    const experiment = 'substation-protection-demo';
+    const names = Array.from({ length: 64 }, (_, i) => `relay-${i + 10}`);
+    const wrapper = await render({
+      experiment,
+      vms: names.map((name) => vm({ name })),
+    });
+    for (const tile of wrapper.findAllComponents(VncTile)) {
+      tile.vm.$emit('live', true);
+    }
+    await flushPromises();
+
+    const keys = names.map((name) => `${experiment}/${name}`).sort();
+    const sent = liveMessages().at(-1);
+    expect(wsMsgFits(ws.sent.at(-1))).toBe(true);
+    expect(sent.length).toBeGreaterThan(40);
+    expect(sent).toEqual(keys.slice(0, sent.length));
+    expect(wsMsgFits({ ...ws.sent.at(-1), request: { vms: keys } })).toBe(
+      false,
+    );
   });
 });

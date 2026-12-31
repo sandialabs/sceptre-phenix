@@ -184,12 +184,14 @@ spec:
     min: 100
     max: 200
   defaultBridge: phenix
+  scriptPrepend:
+  - cc auto-update true
 `,
 		},
 		{
 			name: "every optional field null",
 			src: docWithSpec(
-				"auto:\n  topology:\n  scenario:\n  vlans:\n  schedules:\n  deployMode:\n  useGREMesh:\n  vlanRange:\n  defaultBridge:",
+				"auto:\n  topology:\n  scenario:\n  vlans:\n  schedules:\n  deployMode:\n  useGREMesh:\n  vlanRange:\n  defaultBridge:\n  scriptPrepend:",
 			),
 		},
 		{
@@ -198,7 +200,7 @@ spec:
 		},
 		{
 			name: "empty objects",
-			src:  docWithSpec("auto: {}\n  vlans: {}\n  schedules: {}\n  vlanRange: {}"),
+			src:  docWithSpec("auto: {}\n  vlans: {}\n  schedules: {}\n  vlanRange: {}\n  scriptPrepend: []"),
 		},
 		{
 			name: "vlans and schedules take any key",
@@ -407,6 +409,8 @@ func TestValidateDocumentRejectsWrongTypes(t *testing.T) {
 		{name: "vlanRange.min", body: "vlanRange:\n    min: low", pointer: []string{"vlanRange", "min"}},
 		{name: "vlanRange.max", body: "vlanRange:\n    max: 200.5", pointer: []string{"vlanRange", "max"}},
 		{name: "defaultBridge", body: "defaultBridge: 5", pointer: []string{"defaultBridge"}},
+		{name: "scriptPrepend", body: "scriptPrepend: cc auto-update true", pointer: []string{"scriptPrepend"}},
+		{name: "scriptPrepend entry", body: "scriptPrepend:\n  - 5", pointer: []string{"scriptPrepend", "0"}},
 	}
 
 	rejects := make([]rejectCase, 0, len(cases))

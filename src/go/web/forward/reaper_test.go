@@ -3,6 +3,7 @@ package forward
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -14,13 +15,16 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/gorilla/mux"
+	"golang.org/x/net/websocket"
 	"pgregory.net/rapid"
 
 	"phenix/store"
 	"phenix/store/storetest"
 	v1 "phenix/types/version/v1"
 	"phenix/util/mm"
+	"phenix/util/polltest"
 	"phenix/web/broker"
+	bt "phenix/web/broker/brokertypes"
 	ft "phenix/web/forward/forwardtypes"
 	"phenix/web/middleware"
 	"phenix/web/rbac"
@@ -32,14 +36,33 @@ import (
 type tunnelsMM struct {
 	mm.MM
 
-	tunnels []map[string]string
-	calls   atomic.Int32 // the reaper lists the tunnels of several VMs at once
+	tunnels  []map[string]string
+	calls    atomic.Int32 // the reaper lists the tunnels of several VMs at once
+	vncReads atomic.Int32
 }
 
 func (m *tunnelsMM) GetTunnels(...mm.Option) []map[string]string {
 	m.calls.Add(1)
 
 	return m.tunnels
+}
+
+func (m *tunnelsMM) ListTunnels(...mm.Option) ([]map[string]string, error) {
+	m.calls.Add(1)
+
+	return m.tunnels, nil
+}
+
+// GetVNCInfo gives no endpoint, as the VNC forwards of the tests have none.
+func (m *tunnelsMM) GetVNCInfo(...mm.Option) (mm.VNCInfo, error) {
+	m.vncReads.Add(1)
+
+	return mm.VNCInfo{}, nil
+}
+
+// GetVMStates gives every VM of the tests as running.
+func (*tunnelsMM) GetVMStates(...mm.Option) (map[string]string, error) {
+	return map[string]string{"a": "RUNNING", "b": "RUNNING", "c": "RUNNING", "vm": "RUNNING"}, nil
 }
 
 // useForwards installs a store in which the named experiments are running, a
@@ -65,8 +88,9 @@ func useForwards(t *testing.T, running []string, tunnels []map[string]string, fo
 	mm.DefaultMM = fake //nolint:reassign // install test double
 
 	forwardsMu.Lock()
-	saved, savedPending := forwards, pending
+	saved, savedPending, savedRestores, savedWorks := forwards, pending, restores, works
 	forwards, pending = make(map[string]ft.Listener), make(map[string]string)
+	restores, works = make(map[string]*restore), make(map[string]*work)
 
 	for _, l := range forwarded {
 		forwards[l.ToKey()] = l
@@ -78,7 +102,11 @@ func useForwards(t *testing.T, running []string, tunnels []map[string]string, fo
 		mm.DefaultMM = originalMM //nolint:reassign // restore test double
 
 		forwardsMu.Lock()
-		forwards, pending = saved, savedPending
+		for _, w := range works {
+			w.cancel()
+		}
+
+		forwards, pending, restores, works = saved, savedPending, savedRestores, savedWorks
 		forwardsMu.Unlock()
 	})
 
@@ -126,128 +154,108 @@ func listForwards(t *testing.T, exp, vm string) []string {
 	return keys
 }
 
-// Listing a VM's forwards drops those without a matching minimega tunnel (by
-// destination, host case-insensitively, and source port); QEMU forwards need none.
+// Listing a VM's forwards gives each, whatever its status, without asking minimega: the reconciler keeps the
+// statuses current.
 //
 //nolint:paralleltest // replaces the store, minimega and the forwards
-func TestListingForwardsDropsClosedTunnels(t *testing.T) {
-	open := []map[string]string{
-		{"vm": "a", "id": "1", "src port": "50001", "dst": "127.0.0.1", "dst port": "22"},
-		{"vm": "a", "id": "2", "src port": "50002", "dst": "Router.Local", "dst port": "80"},
-	}
-
-	tests := map[string]struct {
-		forward ft.Listener
-		tunnels []map[string]string
-		kept    bool
-	}{
-		"matching tunnel":       {ft.Listener{DstHost: "127.0.0.1", DstPort: 22}, open, true},
-		"host in another case":  {ft.Listener{DstHost: "router.local", DstPort: 80}, open, true},
-		"no destination port":   {ft.Listener{DstHost: "127.0.0.1"}, open, true},
-		"own source port":       {ft.Listener{DstHost: "127.0.0.1", DstPort: 22, ClusterPort: 50001}, open, true},
-		"QEMU without a tunnel": {ft.Listener{DstPort: 5900, QEMU: true}, nil, true},
-		"another port":          {ft.Listener{DstHost: "127.0.0.1", DstPort: 80}, open, false},
-		"another host":          {ft.Listener{DstHost: "10.0.0.1", DstPort: 22}, open, false},
-		"another user's tunnel": {ft.Listener{DstHost: "127.0.0.1", DstPort: 22, ClusterPort: 50009}, open, false},
-		"no tunnels for the VM": {ft.Listener{DstHost: "127.0.0.1", DstPort: 22}, nil, false},
-	}
-
-	for name, tc := range tests {
-		t.Run(name, func(t *testing.T) {
-			tc.forward.Exp, tc.forward.VM, tc.forward.Owner = "exp", "a", "u"
-
-			useForwards(t, []string{"exp"}, tc.tunnels, tc.forward)
-
-			var want []string
-			if tc.kept {
-				want = []string{tc.forward.ToKey()}
-			}
-
-			got := listForwards(t, "exp", "a")
-			if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
-				t.Errorf("GET /experiments/exp/vms/a/forwards mismatch (-want +got):\n%s", diff)
-			}
-		})
-	}
-}
-
-// Reaping lists tunnels once per running experiment's VM with tunnel forwards; a
-// stopped experiment is left to its stop hook (listing would recreate its namespace).
-//
-//nolint:paralleltest // replaces the store, minimega and the forwards
-func TestReapingAsksMinimegaOnlyWhenNeeded(t *testing.T) {
+func TestListingForwardsGivesEachStatus(t *testing.T) {
 	var (
-		forwardA22   = ft.Listener{Exp: "exp", VM: "a", DstHost: "127.0.0.1", DstPort: 22, Owner: "u"}
-		forwardA80   = ft.Listener{Exp: "exp", VM: "a", DstHost: "127.0.0.1", DstPort: 80, Owner: "u"}
-		forwardB22   = ft.Listener{Exp: "exp", VM: "b", DstHost: "127.0.0.1", DstPort: 22, Owner: "u"}
-		closedB443   = ft.Listener{Exp: "exp", VM: "b", DstHost: "127.0.0.1", DstPort: 443, Owner: "u"}
-		qemuC        = ft.Listener{Exp: "exp", VM: "c", DstPort: 5900, Owner: "u", QEMU: true}
-		otherA22     = ft.Listener{Exp: "other", VM: "a", DstHost: "127.0.0.1", DstPort: 22, Owner: "u"}
-		stoppedA443  = ft.Listener{Exp: "stopped", VM: "a", DstHost: "127.0.0.1", DstPort: 443, Owner: "u"}
-		openTunnels  = []map[string]string{{"dst": "127.0.0.1", "dst port": "22"}, {"dst": "127.0.0.1", "dst port": "80"}}
-		allForwarded = []ft.Listener{forwardA22, forwardA80, forwardB22, closedB443, qemuC, otherA22, stoppedA443}
+		active  = ft.Listener{Exp: "exp", VM: "a", DstHost: "127.0.0.1", DstPort: 22, Owner: "u", Status: ft.StatusActive}
+		waiting = ft.Listener{
+			Exp: "exp", VM: "a", DstHost: "127.0.0.1", DstPort: 80, Owner: "bot", Status: ft.StatusWaiting, Auto: true,
+		}
+		retrying = ft.Listener{
+			Exp: "exp", VM: "a", DstHost: "10.0.0.1", DstPort: 443, Owner: "u", Status: ft.StatusRetrying, Error: "bind failed",
+		}
 	)
 
-	fake := useForwards(t, []string{"exp", "other"}, openTunnels, allForwarded...)
+	fake := useForwards(t, []string{"exp"}, nil, active, waiting, retrying)
 
-	steps := []struct {
-		name     string
-		reap     func() []string
-		want     []ft.Listener
-		listings int
-	}{
+	router := mux.NewRouter()
+	router.Handle("/experiments/{exp}/vms/{name}/forwards", weberror.ErrorHandler(GetPortForwards))
+
+	role := rbac.Role{Spec: &v1.RoleSpec{Policies: []*v1.PolicySpec{
+		{Resources: []string{"vms/forwards"}, ResourceNames: []string{"*/*"}, Verbs: []string{"list"}},
+	}}}
+
+	req := httptest.NewRequest(http.MethodGet, "/experiments/exp/vms/a/forwards", nil)
+	ctx := context.WithValue(req.Context(), middleware.ContextKeyRole, role)
+	ctx = context.WithValue(ctx, middleware.ContextKeyUser, "u")
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req.WithContext(ctx))
+
+	var body struct {
+		Listeners []map[string]any `json:"listeners"`
+	}
+
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decoding GET /experiments/exp/vms/a/forwards: %v", err)
+	}
+
+	want := []map[string]any{
 		{
-			name: "listing a VM's forwards", reap: func() []string { return listForwards(t, "exp", "a") },
-			want: []ft.Listener{forwardA22, forwardA80}, listings: 1,
+			"exp": "exp", "vm": "a", "srcPort": 0.0, "dstHost": "10.0.0.1", "dstPort": 443.0, "owner": "u",
+			"status": "retrying", "auto": false, "error": "bind failed",
 		},
 		{
-			name: "listing a VM with only QEMU forwards", reap: func() []string { return listForwards(t, "exp", "c") },
-			want: []ft.Listener{qemuC}, listings: 0,
+			"exp": "exp", "vm": "a", "srcPort": 0.0, "dstHost": "127.0.0.1", "dstPort": 22.0, "owner": "u",
+			"status": "active", "auto": false,
 		},
 		{
-			name: "listing a VM without forwards", reap: func() []string { return listForwards(t, "exp", "none") },
-			want: nil, listings: 0,
-		},
-		{
-			name: "listing a stopped experiment's VM", reap: func() []string { return listForwards(t, "stopped", "a") },
-			want: []ft.Listener{stoppedA443}, listings: 0,
-		},
-		{
-			// exp/a, exp/b and other/a
-			name: "reaping in the background", reap: reapAll,
-			want:     []ft.Listener{forwardA22, forwardA80, forwardB22, qemuC, otherA22, stoppedA443},
-			listings: 3,
+			"exp": "exp", "vm": "a", "srcPort": 0.0, "dstHost": "127.0.0.1", "dstPort": 80.0, "owner": "bot",
+			"status": "waiting", "auto": true,
 		},
 	}
 
-	for _, step := range steps {
-		before := fake.calls.Load()
+	if diff := cmp.Diff(want, body.Listeners); diff != "" {
+		t.Errorf("GET /experiments/exp/vms/a/forwards mismatch (-want +got):\n%s", diff)
+	}
 
-		got := step.reap()
-
-		want := make([]string, len(step.want))
-		for i, l := range step.want {
-			want[i] = l.ToKey()
-		}
-
-		slices.Sort(want)
-
-		if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
-			t.Errorf("%s: forwards mismatch (-want +got):\n%s", step.name, diff)
-		}
-
-		if n := int(fake.calls.Load() - before); n != step.listings {
-			t.Errorf("%s: minimega listed tunnels %d times, want %d", step.name, n, step.listings)
-		}
+	if n := fake.calls.Load(); n != 0 {
+		t.Errorf("GET /experiments/exp/vms/a/forwards listed tunnels %d times, want 0", n)
 	}
 }
 
-// reapAll runs the background reaper and returns the keys of the forwards
-// left.
-func reapAll() []string {
-	reapForwards()
+// A pass lists the tunnels once per running experiment's VM with tunnel forwards: none for a VM with only QEMU
+// forwards, whose VNC endpoint it reads once, and none for a stopped experiment (listing would recreate its namespace).
+// It changes no forward whose tunnel is open.
+//
+//nolint:paralleltest // replaces the store, minimega and the forwards
+func TestReconcileAsksMinimegaOnlyWhenNeeded(t *testing.T) {
+	tunnelTo := func(exp, vm string) ft.Listener {
+		return ft.Listener{
+			Exp: exp, VM: vm, DstHost: "127.0.0.1", DstPort: 22, Owner: "u", ClusterPort: 50001, Status: ft.StatusActive,
+		}
+	}
 
-	return reaperKeys()
+	var (
+		open         = []map[string]string{{"dst": "127.0.0.1", "dst port": "22", "src port": "50001"}}
+		qemuC        = ft.Listener{Exp: "exp", VM: "c", DstPort: 5900, Owner: "u", QEMU: true, Status: ft.StatusActive}
+		othersQEMU   = ft.Listener{Exp: "exp", VM: "c", DstPort: 5900, Owner: "v", QEMU: true, Status: ft.StatusActive}
+		allForwarded = []ft.Listener{
+			tunnelTo("exp", "a"), tunnelTo("exp", "b"), qemuC, othersQEMU, tunnelTo("other", "a"), tunnelTo("stopped", "a"),
+		}
+	)
+
+	fake := useForwards(t, []string{"exp", "other"}, open, allForwarded...)
+
+	reconcile(t.Context())
+
+	// exp/a, exp/b and other/a
+	if n := fake.calls.Load(); n != 3 {
+		t.Errorf("reconcile() listed tunnels %d times, want 3", n)
+	}
+
+	// exp/c
+	if n := fake.vncReads.Load(); n != 1 {
+		t.Errorf("reconcile() read VNC endpoints %d times, want 1", n)
+	}
+
+	byKey := cmpopts.SortSlices(func(a, b ft.Listener) bool { return a.ToKey() < b.ToKey() })
+	if diff := cmp.Diff(allForwarded, heldForwards(), byKey); diff != "" {
+		t.Errorf("reconcile() with every tunnel open changed the forwards (-want +got):\n%s", diff)
+	}
 }
 
 // A VM's forwards are its own, not those of a VM whose name starts with its
@@ -369,67 +377,64 @@ func TestAnnounceDeletedBroadcastsEachForward(t *testing.T) {
 }
 
 // reaperChangingMM lists no tunnels, and while it does replaces the forward
-// with key with changed, as a user recreating it would.
+// with key with changed, as a user recreating it would. It opens and closes
+// tunnels without a word, counting the closes.
 type reaperChangingMM struct {
-	mm.MM
+	tunnelsMM
 
 	key     string
 	changed ft.Listener
+	closes  atomic.Int32
 }
 
-func (m *reaperChangingMM) GetTunnels(...mm.Option) []map[string]string {
-	forwardsMu.Lock()
-	forwards[m.key] = m.changed
-	forwardsMu.Unlock()
+func (*reaperChangingMM) GetVMHost(...mm.Option) (string, error) { return "node1", nil }
+
+func (*reaperChangingMM) CreateTunnel(...mm.Option) error { return nil }
+
+func (m *reaperChangingMM) CloseTunnel(...mm.Option) error {
+	m.closes.Add(1)
 
 	return nil
 }
 
-// Reaping drops a closed forward and announces it, but keeps one that
-// changed while minimega was asked about it.
+func (m *reaperChangingMM) ListTunnels(...mm.Option) ([]map[string]string, error) {
+	forwardsMu.Lock()
+	forwards[m.key] = m.changed
+	forwardsMu.Unlock()
+
+	return nil, nil
+}
+
+// A pass leaves a forward that changed while minimega was asked about it, announces nothing, and closes the tunnel it
+// opened for the forward that is gone.
 //
 //nolint:paralleltest // replaces the store, minimega and the forwards, and counts the broker's queue
-func TestReapingKeepsAForwardChangedMeanwhile(t *testing.T) {
-	closed := ft.Listener{Exp: "exp", VM: "a", DstHost: "127.0.0.1", DstPort: 22, Owner: "u"}
+func TestReconcileKeepsAForwardChangedMeanwhile(t *testing.T) {
+	closed := ft.Listener{
+		Exp: "exp", VM: "a", DstHost: "127.0.0.1", DstPort: 22, Owner: "u", ClusterPort: 50001, Status: ft.StatusActive,
+	}
 	changed := closed
-	changed.ClusterPort = 50001
+	changed.ClusterPort = 50002
 
-	for name, tc := range map[string]struct {
-		change    bool
-		want      []string
-		announced int
-	}{
-		"closed":            {want: []string{}, announced: 1},
-		"changed meanwhile": {change: true, want: []string{changed.ToKey()}, announced: 0},
-	} {
-		t.Run(name, func(t *testing.T) {
-			useForwards(t, []string{"exp"}, nil, closed)
+	useForwards(t, []string{"exp"}, nil, closed)
 
-			if tc.change {
-				fake := &reaperChangingMM{key: closed.ToKey(), changed: changed}
-				mm.DefaultMM = fake //nolint:reassign // install test double; useForwards restores minimega
-			}
+	fake := &reaperChangingMM{key: closed.ToKey(), changed: changed}
+	mm.DefaultMM = fake //nolint:reassign // install test double; useForwards restores minimega
 
-			before := reaperQueued()
+	before := reaperQueued()
 
-			reapVMForwards("exp", "a")
+	reconcile(t.Context())
 
-			if got := reaperQueued() - before; got != tc.announced {
-				t.Errorf("reapVMForwards(exp, a) announced %d deletes, want %d", got, tc.announced)
-			}
+	if got := reaperQueued() - before; got != 0 {
+		t.Errorf("reconcile() announced %d changes, want 0", got)
+	}
 
-			forwardsMu.Lock()
-			kept, ok := forwards[closed.ToKey()]
-			forwardsMu.Unlock()
+	if diff := cmp.Diff([]ft.Listener{changed}, heldForwards()); diff != "" {
+		t.Errorf("reconcile() forwards mismatch (-want +got):\n%s", diff)
+	}
 
-			if tc.change && (!ok || kept != changed) {
-				t.Errorf("reapVMForwards(exp, a) left %+v, %t; want the changed forward %+v", kept, ok, changed)
-			}
-
-			if diff := cmp.Diff(tc.want, reaperKeys(), cmpopts.EquateEmpty()); diff != "" {
-				t.Errorf("reapVMForwards(exp, a) forwards left mismatch (-want +got):\n%s", diff)
-			}
-		})
+	if n := fake.closes.Load(); n != 1 {
+		t.Errorf("reconcile() closed %d tunnels, want the 1 it opened for the replaced forward", n)
 	}
 }
 
@@ -448,7 +453,7 @@ func reaperKeys() []string {
 	return keys
 }
 
-// removeLocked forgets only the given forward.
+// removeLocked forgets only the given forward, with how its retries go.
 //
 //nolint:paralleltest // replaces the forwards
 func TestRemoveLockedForgetsOneForward(t *testing.T) {
@@ -458,11 +463,133 @@ func TestRemoveLockedForgetsOneForward(t *testing.T) {
 	useForwards(t, nil, nil, a, b)
 
 	forwardsMu.Lock()
+
+	restores[a.ToKey()], restores[b.ToKey()] = &restore{failures: 3}, &restore{failures: 1}
+
 	removeLocked(a)
 	removeLocked(ft.Listener{Exp: "exp", VM: "c", DstPort: 22})
+
+	retried := slices.Sorted(maps.Keys(restores))
+
 	forwardsMu.Unlock()
 
 	if diff := cmp.Diff([]string{b.ToKey()}, reaperKeys()); diff != "" {
 		t.Errorf("removeLocked(a) forwards left mismatch (-want +got):\n%s", diff)
+	}
+
+	if diff := cmp.Diff([]string{b.ToKey()}, retried); diff != "" {
+		t.Errorf("removeLocked(a) retries left mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// forwardVerbs is a role with the verbs on the forwards of every VM.
+func forwardVerbs(verbs ...string) rbac.Role {
+	return rbac.Role{Spec: &v1.RoleSpec{Policies: []*v1.PolicySpec{
+		{Resources: []string{"vms/forwards"}, ResourceNames: []string{"*/*"}, Verbs: verbs},
+	}}}
+}
+
+// forwardMessages runs the broker with a websocket client of the role while send runs, and returns the port forward
+// messages the client gets, as "<action> <VM> <result>".
+func forwardMessages(t *testing.T, role rbac.Role, send func()) []string {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan struct{})
+
+	go func() {
+		defer close(stopped)
+
+		broker.Start(ctx)
+	}()
+
+	defer func() {
+		cancel()
+		<-stopped
+	}()
+
+	// earlier tests leave broadcasts in the queue
+	polltest.Until(t, "the broker sending the queued broadcasts", func() bool { return reaperQueued() == 0 })
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		broker.ServeWS(w, r.WithContext(context.WithValue(r.Context(), middleware.ContextKeyRole, role)))
+	}))
+	defer server.Close()
+
+	hasClient := func() bool { return broker.CurrentStats().Clients > 0 }
+
+	ws, err := websocket.Dial("ws"+strings.TrimPrefix(server.URL, "http"), "", server.URL)
+	if err != nil {
+		t.Fatalf("dialing the broker: %v", err)
+	}
+
+	defer func() {
+		ws.Close()
+		polltest.Until(t, "the broker forgetting the client", func() bool { return !hasClient() })
+	}()
+
+	polltest.Until(t, "the broker having the client", hasClient)
+
+	send()
+	broker.Broadcast(nil, bt.NewResource("end", "", ""), nil) // every client gets it, after the messages of send
+
+	var got []string
+
+	polltest.Within(t, "the client getting its messages", func() {
+		for dec := json.NewDecoder(ws); ; {
+			var msg bt.Publish
+
+			if err := dec.Decode(&msg); err != nil {
+				t.Errorf("reading a broker message: %v", err)
+
+				return
+			}
+
+			switch msg.Resource.Type {
+			case "end":
+				return
+			case "experiment/vm/forward":
+				got = append(got, strings.Join([]string{msg.Resource.Action, msg.Resource.Name, string(msg.Result)}, " "))
+			}
+		}
+	})
+
+	return got
+}
+
+// The messages of a new, a changed and a removed forward go to the clients that can list the VM's forwards, and to no
+// one else. They tell nothing that the list leaves out: the forward as the list gives it, and its key.
+//
+//nolint:paralleltest // runs the broker
+func TestForwardMessagesGoToTheRolesThatList(t *testing.T) {
+	l := ft.Listener{
+		Exp: "exp", VM: "a", SrcPort: 2222, DstHost: "127.0.0.1", DstPort: 22, Owner: "u", ClusterHost: "node1",
+		ClusterPort: 50001, Status: ft.StatusRetrying, Error: "vm busy",
+	}
+
+	send := func() {
+		announce("create", []ft.Listener{l})
+		announce("update", []ft.Listener{l})
+		announceDeleted([]ft.Listener{l})
+	}
+
+	const listed = `{"exp":"exp","vm":"a","srcPort":2222,"dstHost":"127.0.0.1","dstPort":22,"owner":"u",` +
+		`"status":"retrying","auto":false,"error":"vm busy"}`
+
+	for name, tc := range map[string]struct {
+		role rbac.Role
+		want []string
+	}{
+		"list": {
+			role: forwardVerbs("list"),
+			want: []string{"create exp/a " + listed, "update exp/a " + listed, `delete exp/a {"key":"exp:a:127.0.0.1:22:u"}`},
+		},
+		"every verb but list": {role: forwardVerbs("get", "create", "update", "delete")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if diff := cmp.Diff(tc.want, forwardMessages(t, tc.role, send)); diff != "" {
+				t.Errorf("messages to a role with %s mismatch (-want +got):\n%s", name, diff)
+			}
+		})
 	}
 }

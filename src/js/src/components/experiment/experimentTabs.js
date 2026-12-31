@@ -14,6 +14,10 @@ export function tabFromQuery(query, offered) {
   return offered.includes(tab) ? tab : TAB.VMS;
 }
 
+// Whether a URL's query opens its own tab, not the tab the user left.
+export const isTabLink = (query) =>
+  ['tab', 'q', 'vm'].some((key) => key in query);
+
 // The search a URL's query gives.
 export const searchFromQuery = (query) =>
   typeof query?.q === 'string' ? query.q : '';

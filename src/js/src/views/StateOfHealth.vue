@@ -1,490 +1,55 @@
 <template>
   <div>
     <b-modal
-      v-model="detailsModal.active"
-      @close="resetDetailsModal"
+      :model-value="card.active"
       has-modal-card
-      :width="1280">
-      <div class="modal-card" style="width: auto">
-        <header class="modal-card-head">
-          <h2 class="modal-card-title">{{ detailsModal.vm }} Details</h2>
-        </header>
-        <section class="modal-card-body">
-          <h3 class="title is-4">Notes</h3>
-          <div class="content">
-            <ul>
-              <li
-                v-for="k in Object.keys(detailsModal.tags).filter((k) =>
-                  k.startsWith('__notes_'),
-                )"
-                :key="k">
-                <p style="white-space: pre-line">
-                  {{ detailsModal.tags[k] }}
-                </p>
-              </li>
-            </ul>
-          </div>
-          <hr />
-          <h3 class="title is-4">State of Health</h3>
-          <template v-if="detailsModal.soh">
-            <br />
-            <div v-if="detailsModal.soh.cpuLoad">
-              <h4 class="title is-6">
-                CPU Load: {{ detailsModal.soh.cpuLoad }}
-              </h4>
-            </div>
-            <br />
-            <div v-if="detailsModal.soh.networking">
-              <h4 class="title is-6">Networking</h4>
-              <b-table
-                :data="detailsModal.soh.networking"
-                default-sort="timestamp">
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-            <div v-if="detailsModal.soh.reachability">
-              <h4 class="title is-6">Reachability</h4>
-              <b-table
-                :data="detailsModal.soh.reachability"
-                default-sort="timestamp">
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="host"
-                  label="Source"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.host }}
-                </b-table-column>
-                <b-table-column
-                  field="target"
-                  label="Target"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.target }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-            <div v-if="detailsModal.soh.processes">
-              <h4 class="title is-6">Processes</h4>
-              <b-table
-                :data="detailsModal.soh.processes"
-                default-sort="timestamp">
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="process"
-                  label="Process"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.proc }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-            <div v-if="detailsModal.soh.files">
-              <h4 class="title is-6">Files</h4>
-              <b-table :data="detailsModal.soh.files" default-sort="timestamp">
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="path"
-                  label="Path"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.path }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-            <div v-if="detailsModal.soh.filesAbsent">
-              <h4 class="title is-6">Files (Absent)</h4>
-              <b-table
-                :data="detailsModal.soh.filesAbsent"
-                default-sort="timestamp">
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="path"
-                  label="Path"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.path }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-            <div v-if="detailsModal.soh.services">
-              <h4 class="title is-6">Services</h4>
-              <b-table
-                :data="detailsModal.soh.services"
-                default-sort="timestamp">
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="service"
-                  label="Service"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.service }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-            <div v-if="detailsModal.soh.listeners">
-              <h4 class="title is-6">Listeners</h4>
-              <b-table
-                :data="detailsModal.soh.listeners"
-                default-sort="timestamp">
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="port"
-                  label="Port"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.port }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-            <div v-if="detailsModal.soh.containers">
-              <h4 class="title is-6">Docker Containers</h4>
-              <b-table
-                :data="detailsModal.soh.containers"
-                default-sort="timestamp">
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="container"
-                  label="Container"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.container }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-            <div v-if="detailsModal.soh.customTests">
-              <h4 class="title is-6">Custom User Tests</h4>
-              <b-table :data="detailsModal.soh.customTests" default-sort="test">
-                <b-table-column
-                  field="test"
-                  label="Test Name"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.metadata.test }}
-                </b-table-column>
-                <b-table-column
-                  field="timestamp"
-                  label="Timestamp"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.timestamp }}
-                </b-table-column>
-                <b-table-column
-                  field="success"
-                  label="Success"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.success }}
-                </b-table-column>
-                <b-table-column
-                  field="error"
-                  label="Error"
-                  sortable
-                  header-class="sort-inline"
-                  v-slot="props">
-                  {{ props.row.error }}
-                </b-table-column>
-              </b-table>
-              <br />
-            </div>
-          </template>
-          <template v-else>
-            <p>
-              There is no state of health data available for
-              {{ detailsModal.vm }}.
-            </p>
-          </template>
-        </section>
-        <footer class="modal-card-foot buttons is-right">
-          <template
-            v-if="
-              roleAllowed(
-                'vms',
-                'patch',
-                $route.params.id + '/' + detailsModal.vm,
-              )
-            ">
-            <b-tooltip
-              label="edit notes/labels"
-              type="is-light"
-              position="is-left"
-              :delay="400">
-              <b-button
-                aria-label="Edit notes and labels"
-                class="button is-light"
-                icon-left="tag"
-                @click="showTagsModal(detailsModal.vm, detailsModal.tags)" />
-            </b-tooltip>
-          </template>
-          <template
-            v-if="
-              roleAllowed(
-                'vms',
-                'patch',
-                $route.params.id + '/' + detailsModal.vm,
-              )
-            ">
-            <b-tooltip
-              label="customize style"
-              type="is-light"
-              position="is-left"
-              :delay="400">
-              <b-button
-                aria-label="Customize style"
-                class="button is-light"
-                icon-left="paintbrush"
-                @click="showStyleModal(detailsModal.vm)" />
-            </b-tooltip>
-          </template>
-          <template v-if="detailsModal.status.toLowerCase() == 'running'">
-            <b-tooltip
-              label="open VNC for a running VM"
-              type="is-light"
-              position="is-left"
-              :delay="400">
-              <a
-                class="button is-success"
-                :href="vncLoc(detailsModal.vm)"
-                :aria-label="`Open VNC console for VM ${detailsModal.vm} (opens in new tab)`"
-                @click="
-                  (event) =>
-                    handleConsoleLinkClick(event, [
-                      `${$route.params.id}/${detailsModal.vm}`,
-                    ])
-                ">
-                <b-icon icon="tv" />
-              </a>
-            </b-tooltip>
-          </template>
-          <template v-else>
-            <b-tooltip
-              label="VNC is only available on a running VM"
-              type="is-light"
-              position="is-left"
-              :delay="400">
-              <b-button
-                type="is-danger"
-                aria-label="VNC is only available on a running VM"
-                disabled>
-                <b-icon icon="tv" />
-              </b-button>
-            </b-tooltip>
-          </template>
-        </footer>
-      </div>
+      trap-focus
+      width="96rem"
+      :aria-label="`State of Health of VM ${card.vm}`"
+      @close="closeCard">
+      <soh-vm-card
+        v-if="card.active"
+        ref="vmCard"
+        :experiment="$route.params.id"
+        :vm="card.vm"
+        :node="cardNode"
+        @close="closeCard">
+        <template v-if="canPatchVm(card.vm)" #actions>
+          <b-tooltip
+            label="edit notes/labels"
+            type="is-light"
+            position="is-left"
+            :delay="400">
+            <b-button
+              aria-label="Edit notes and labels"
+              class="button is-light"
+              icon-left="tag"
+              @click="editTags" />
+          </b-tooltip>
+          <b-tooltip
+            label="customize style"
+            type="is-light"
+            position="is-left"
+            :delay="400">
+            <b-button
+              aria-label="Customize style"
+              class="button is-light soh-style-button"
+              icon-left="paintbrush"
+              @click="
+                (event) => showStyleModal(card.vm, event.currentTarget)
+              " />
+          </b-tooltip>
+        </template>
+      </soh-vm-card>
     </b-modal>
-    <!-- END MODAL -->
-    <!-- STYLE MODAL -->
     <b-modal
-      v-model="styleModal.active"
-      @close="resetStyleModal"
-      has-modal-card>
+      :model-value="styleModal.active"
+      has-modal-card
+      trap-focus
+      @close="closeStyleModal">
       <div class="modal-card">
         <header class="modal-card-head">
-          <h2 class="modal-card-title">{{ detailsModal.vm }} Style</h2>
+          <h2 class="modal-card-title">{{ styleModal.vm }} Style</h2>
         </header>
         <section class="modal-card-body">
           <div class="columns is-vcentered">
@@ -513,14 +78,13 @@
 
               <h3 class="title is-6 mb-2">Stroke Style</h3>
               <b-field grouped>
-                <b-switch
-                  :left-label="true"
-                  v-model="styleModal.overrideStrokeStyle"
+                <b-switch :left-label="true" v-model="styleModal.overrideDash"
                   >Override</b-switch
                 >
                 <b-select
-                  :disabled="!styleModal.overrideStrokeStyle"
-                  v-model="styleModal.strokeStyle">
+                  aria-label="Stroke style"
+                  :disabled="!styleModal.overrideDash"
+                  v-model="styleModal.dash">
                   <option value="solid">Solid</option>
                   <option value="dashed">Dashed</option>
                   <option value="dotted">Dotted</option>
@@ -529,43 +93,41 @@
             </div>
             <div class="column has-text-centered">
               <p>Preview:</p>
-              <svg
-                height="64"
-                width="64"
-                xmlns="http://www.w3.org/2000/svg"
+              <div
+                class="soh-style-preview"
+                :class="{ 'is-simple': legendMode === 'simple' }"
+                :style="stylePreview"
                 aria-hidden="true">
-                <circle
-                  cx="8"
-                  cy="8"
-                  r="5"
-                  stroke-width="1.5"
-                  transform="scale(4)"
-                  :fill="styleModal.baseFill"
-                  :stroke="styleModal.baseStroke"
-                  :style="styleModalCustomStyle"></circle>
-              </svg>
+                <span
+                  v-if="legendMode === 'simple'"
+                  class="soh-style-preview-circle">
+                  <img
+                    v-if="stylePreviewIcon"
+                    class="soh-style-preview-icon"
+                    :src="stylePreviewIcon"
+                    alt="" />
+                </span>
+                <span class="soh-style-preview-name">{{ styleModal.vm }}</span>
+              </div>
             </div>
           </div>
         </section>
         <footer class="modal-card-foot buttons is-right">
-          <b-button label="Close" @click="resetStyleModal()" />
+          <b-button label="Close" @click="closeStyleModal()" />
           <b-button
-            v-if="
-              roleAllowed(
-                'vms',
-                'patch',
-                $route.params.id + '/' + styleModal.vm,
-              )
-            "
+            v-if="canPatchVm(styleModal.vm)"
             label="Save"
             type="is-primary"
             @click="saveStyle()" />
         </footer>
       </div>
     </b-modal>
-    <!-- END STYLE MODAL -->
-    <div class="columns is-centered">
-      <div class="column is-2">
+    <div class="soh-header">
+      <div class="buttons soh-nav">
+        <router-link class="button is-dark" :to="{ name: 'sohoverview' }">
+          <b-icon icon="arrow-left" />
+          <span>Back to State of Health</span>
+        </router-link>
         <router-link
           class="button is-dark"
           :to="{
@@ -577,12 +139,9 @@
           <span>Go to experiment</span>
         </router-link>
       </div>
-      <div class="column has-text-centered">
-        <span style="font-weight: bold; font-size: x-large"
-          >State of Health for Experiment: {{ $route.params.id }}</span
-        >
-      </div>
-      <div class="column is-2" />
+      <span class="soh-title"
+        >State of Health for Experiment: {{ $route.params.id }}</span
+      >
     </div>
     <div>
       <!-- the tab bar only appears when there is a second tab to switch to -->
@@ -649,28 +208,36 @@
                     >External / HIL</b-radio
                   >
                 </div>
-                <div class="buttons soh-actions">
-                  <b-button
-                    @click="reload"
-                    type="is-light"
-                    :loading="pageStatus.loading"
-                    :disabled="pageStatus.loading"
-                    >Refresh Network</b-button
-                  >
-                  <b-button
-                    v-if="!canRunSoh"
-                    type="is-light"
-                    disabled
-                    :aria-describedby="sohNote ? 'soh-run-note' : null"
-                    >{{ sohState }}</b-button
-                  >
-                  <b-button
-                    v-else-if="canTriggerSoh"
-                    @click="execSoH"
-                    type="is-light"
-                    :aria-describedby="sohNote ? 'soh-run-note' : null"
-                    >Run SOH</b-button
-                  >
+                <div class="soh-actions">
+                  <div class="buttons">
+                    <b-button
+                      @click="reload"
+                      type="is-light"
+                      :loading="pageStatus.loading"
+                      :disabled="pageStatus.loading"
+                      >Refresh Network</b-button
+                    >
+                    <b-button
+                      v-if="!canRunSoh"
+                      type="is-light"
+                      disabled
+                      :aria-describedby="sohNote ? 'soh-run-note' : null"
+                      >{{ sohState }}</b-button
+                    >
+                    <b-button
+                      v-else-if="canTriggerSoh"
+                      @click="execSoH"
+                      type="is-light"
+                      :aria-describedby="sohNote ? 'soh-run-note' : null"
+                      >Run SOH</b-button
+                    >
+                  </div>
+                  <experiment-progress
+                    v-if="sohBarShown"
+                    class="soh-progress"
+                    :name="$route.params.id"
+                    :progress="sohProgress"
+                    :failure="sohFailure" />
                 </div>
               </div>
               <div class="soh-links">
@@ -709,26 +276,24 @@
                 {{ sohNote }}
               </p>
             </div>
-            <ul class="soh-legend" aria-label="Legend">
+            <ul
+              class="soh-legend"
+              :class="{ 'is-simple': legendMode === 'simple' }"
+              aria-label="Legend">
               <li>
-                <img :src="vlan" alt="" />
+                <img :src="vlanIcon" alt="" />
                 <span>VLAN segment</span>
               </li>
               <li v-for="item in legend" :key="item.label">
-                <!-- a light ring, as on the graph, keeps black visible on #333 -->
-                <span v-if="item.ring" class="icon" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 16 16">
-                    <circle
-                      cx="8"
-                      cy="8"
-                      r="7.25"
-                      :fill="item.color"
-                      stroke="whitesmoke"
-                      stroke-width="1.5" />
-                  </svg>
-                </span>
-                <b-icon v-else icon="circle" :style="{ color: item.color }" />
+                <span
+                  class="soh-legend-swatch"
+                  :style="{ '--swatch': item.color }"
+                  aria-hidden="true" />
                 <span>{{ item.label }}</span>
+              </li>
+              <li>
+                <span class="soh-legend-swatch is-failing" aria-hidden="true" />
+                <span>Checks failing</span>
               </li>
             </ul>
             <div class="soh-graph-box">
@@ -737,12 +302,44 @@
                   :model-value="layoutDrawn"
                   :options="layoutChoices"
                   :busy="layoutBusy"
-                  :disabled="nodes == null"
+                  :disabled="noNodes"
                   @update:model-value="pickLayout" />
+                <soh-node-mode-select v-model="nodeMode" :disabled="noNodes" />
                 <span v-if="layoutOffNote" class="soh-layout-note">
                   {{ layoutOffNote }}
                 </span>
                 <div class="soh-graph-bar-end">
+                  <b-autocomplete
+                    v-model="findText"
+                    class="soh-find"
+                    size="is-small"
+                    icon="search"
+                    placeholder="Find a node"
+                    aria-label="Find a node"
+                    field="text"
+                    keep-first
+                    :data="findMatches"
+                    :disabled="drawn == null"
+                    @select="pickNode"
+                    @keydown.esc="highlight = null">
+                    <template #empty>No node has this name</template>
+                  </b-autocomplete>
+                  <b-tooltip label="Zoom in" type="is-dark" :delay="400">
+                    <b-button
+                      type="is-light"
+                      icon-left="plus"
+                      aria-label="Zoom in"
+                      :disabled="drawn == null"
+                      @click="$refs.flow?.zoomIn()" />
+                  </b-tooltip>
+                  <b-tooltip label="Zoom out" type="is-dark" :delay="400">
+                    <b-button
+                      type="is-light"
+                      icon-left="minus"
+                      aria-label="Zoom out"
+                      :disabled="drawn == null"
+                      @click="$refs.flow?.zoomOut()" />
+                  </b-tooltip>
                   <b-tooltip
                     label="Fit the whole graph in view"
                     type="is-dark"
@@ -750,13 +347,13 @@
                     <b-button
                       type="is-light"
                       icon-left="expand"
-                      :disabled="nodes == null || layoutBusy"
-                      @click="fitGraph(true)"
+                      :disabled="drawn == null || layoutBusy"
+                      @click="$refs.flow?.fit(true)"
                       >Fit</b-button
                     >
                   </b-tooltip>
                   <soh-download-menu
-                    :disabled="nodes == null || layoutBusy"
+                    :disabled="drawn == null || layoutBusy"
                     :busy="exporting"
                     @download="download" />
                 </div>
@@ -772,12 +369,24 @@
               </div>
               <!-- sized to the room left in the window (fitGraphView) -->
               <div ref="graphView" class="soh-graph-view">
-                <div v-if="nodes == null" class="soh-graph-empty">
+                <div v-if="noNodes" class="soh-graph-empty">
                   <h2 class="title">
                     There are no nodes matching your filter criteria!
                   </h2>
                 </div>
-                <div v-else id="graph" ref="graph"></div>
+                <soh-flow-graph
+                  v-else-if="drawn"
+                  ref="flow"
+                  :nodes="drawn.nodes"
+                  :edges="drawn.edges"
+                  :layout="drawn.layout"
+                  :running="running"
+                  :vlan-ids="vlanIds"
+                  :highlight="highlight"
+                  :mode="drawn.mode"
+                  :fit-key="`${drawn.layoutId} ${drawn.mode} ${drawn.filter}`"
+                  :label="`Topology graph for experiment ${$route.params.id}`"
+                  @open="openCard" />
               </div>
             </div>
           </div>
@@ -797,25 +406,38 @@
   </div>
 </template>
 <script>
+  import { defineAsyncComponent, markRaw, toRef } from 'vue';
   import { LONG_TOAST_DURATION } from '@/utils/toast.js';
   import { BColorpicker } from 'buefy';
   import FileSaver from 'file-saver';
   import { roleAllowed } from '@/utils/rbac.js';
   import * as d3 from 'd3';
+  import ExperimentProgress from '@/components/ExperimentProgress.vue';
   import VmLabelsModal from '@/components/VMLabelsModal.vue';
   import SohDownloadMenu from '@/components/soh/SohDownloadMenu.vue';
+  import SohFlowGraph from '@/components/soh/SohFlowGraph.vue';
   import SohLayoutSelect from '@/components/soh/SohLayoutSelect.vue';
+  import SohNodeModeSelect from '@/components/soh/SohNodeModeSelect.vue';
   import {
-    SOH_ERROR_COLOR,
+    CARD_ACCENTS,
+    DEFAULT_NODE_MODE,
+    NODE_MODES,
     SOH_STYLE_LABEL_KEY,
-    STATUS_COLORS,
     STATUS_LABELS,
-    boundsOf,
+    cardAccent,
     countVlans,
     countVms,
+    dotCenters,
+    isVlan,
     layoutInput,
-    nodeFill,
+    parseNodeStyle,
   } from '@/utils/soh/graph.js';
+  import {
+    cardDefaults,
+    cardStyle,
+    osIconKey,
+    simpleLook,
+  } from '@/utils/soh/flowModel.js';
   import {
     FALLBACK_LAYOUT,
     clearLayoutPref,
@@ -828,55 +450,97 @@
     runLayout,
     saveLayoutPref,
   } from '@/utils/soh/layouts.js';
+  import { NODE_ICONS } from '@/utils/soh/nodeIcons.js';
+  import { sohRunMessage } from '@/utils/soh/runMessage.js';
   import { UPDATED_MESSAGE, isChunkLoadError } from '@/utils/staleChunk.js';
-
-  import Linux from '@/assets/imgs/linux.png';
-  import CentOS from '@/assets/imgs/centos.png';
-  import RedHat from '@/assets/imgs/redhat.png';
-  import Windows from '@/assets/imgs/windows.png';
-  import Router from '@/assets/imgs/router.png';
-  import Firewall from '@/assets/imgs/firewall.png';
-  import VLAN from '@/assets/imgs/vlan.png';
+  import {
+    SOH_POLL_MS,
+    isSending,
+    mergeProgress,
+    progressActive,
+    sendingProgress,
+    sohAfterMessage,
+  } from '@/utils/experimentProgress.js';
 
   import * as experimentsApi from '@/api/experiments.js';
   import * as vlansApi from '@/api/vlans.js';
   import * as vmsApi from '@/api/vms.js';
   import { showError, useErrorNotification } from '@/utils/errorNotif';
+  import { inForeground } from '@/utils/foreground.js';
+  import { startPoll } from '@/utils/freshness.js';
   import { createPageLoader, pageStatus } from '@/utils/pageLoader.js';
-  import { addWsHandler, removeWsHandler } from '@/utils/websocket';
-  import { consoleHref } from '@/vnc/consoleUrl.js';
-  import { handleConsoleLinkClick } from '@/vnc/openConsole.js';
+  import { usePhenixStore } from '@/store.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
+  import {
+    addWsHandler,
+    onWsReconnect,
+    removeWsHandler,
+  } from '@/utils/websocket';
   import { docsPage } from '@/utils/docs.js';
   import { plural, pluralWord } from '@/utils/plural.js';
   import { roomInWindow } from '@/utils/viewportFit.js';
 
-  const STATUS_TEXT = {
-    running: 'running',
-    notrunning: 'not running',
-    notboot: 'not booted',
-    notdeploy: 'not deployed',
-    external: 'external',
+  // the saved stroke-dasharray of each line style; the old circle nodes set
+  // these numbers, and saved styles keep them
+  const DASH_CSS = {
+    solid: 'stroke-dasharray: 0; ',
+    dashed: 'stroke-dasharray: 3 2.236; ',
+    dotted: 'stroke-dasharray: 0 2.094; stroke-linecap: round; ',
   };
 
-  function prefersReducedMotion() {
-    return (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-  }
+  // the experiment/vm actions that change a VM's status on the graph
+  const VM_STATUS = {
+    start: 'running',
+    stop: 'notrunning',
+    shutdown: 'notrunning',
+    delete: 'notdeploy',
+  };
+
+  // What a load of the graph shares with the one drawn when the layout can
+  // stay: the same nodes, with the names that its group boxes show, and the
+  // same edges.
+  const graphKey = (nodes, edges) =>
+    `${(nodes ?? []).map((n) => `${n.id}:${n.label}`).join(',')}|` +
+    (edges ?? []).map((e) => `${e.id}:${e.source}-${e.target}`).join(',');
+
+  const isObject = (value) => typeof value === 'object' && value !== null;
 
   export default {
-    components: { BColorpicker, SohDownloadMenu, SohLayoutSelect },
+    components: {
+      BColorpicker,
+      ExperimentProgress,
+      SohDownloadMenu,
+      SohFlowGraph,
+      SohLayoutSelect,
+      SohNodeModeSelect,
+      SohVmCard: defineAsyncComponent(
+        () => import('@/components/soh/SohVmCard.vue'),
+      ),
+    },
     setup() {
+      // the status filter and the node display are the user's choice for
+      // every experiment
+      const { prefs } = useViewPrefs(
+        'soh-graph',
+        usePhenixStore().username,
+        { filter: 'all', nodes: DEFAULT_NODE_MODE },
+        {
+          rules: {
+            filter: ['all', ...Object.keys(STATUS_LABELS)],
+            nodes: NODE_MODES,
+          },
+        },
+      );
       return {
+        radioButton: toRef(prefs, 'filter'),
+        nodeMode: toRef(prefs, 'nodes'),
         roleAllowed,
         // the page's load state, for the Refresh Network button
         pageStatus,
         docsPage,
         pluralWord,
         updatedMessage: UPDATED_MESSAGE,
-        handleConsoleLinkClick,
+        vlanIcon: NODE_ICONS.vlan,
       };
     },
     mounted() {
@@ -886,16 +550,22 @@
     beforeUnmount() {
       window.removeEventListener('resize', this.fitGraphView);
       removeWsHandler(this.handleWs);
+      this.offWsReconnect?.();
+      this.stopPoll?.();
+      this.tagsRequest?.abort();
       // a layout still computing must not draw into the next page
       this.graphGen = (this.graphGen ?? 0) + 1;
-      this.stopGraph();
       this.loader.stop();
     },
 
     async created() {
       addWsHandler(this.handleWs);
-      this.statusFilter = '';
-      // not cached: the graph is redrawn from scratch on every load anyway
+      // the end of a run, or a start or stop, may have been missed
+      this.offWsReconnect = onWsReconnect(() => this.reloadWithVlans(), {
+        spread: true,
+      });
+      this.statusFilter = this.radioButton === 'all' ? '' : this.radioButton;
+      // not cached: the graph is laid out again on a load with new nodes
       this.loader = createPageLoader({
         fetch: async (signal) => {
           return (
@@ -924,6 +594,14 @@
 
     methods: {
       handleWs(msg) {
+        const run = sohRunMessage(msg);
+        if (run) {
+          if (run.name == this.$route.params.id) {
+            this.handleSoh(run.action, run.body);
+          }
+          return;
+        }
+
         switch (msg.resource.type) {
           case 'experiment': {
             if (msg.resource.name != this.$route.params.id) {
@@ -933,38 +611,7 @@
             switch (msg.resource.action) {
               case 'stop':
               case 'start': {
-                this.reload();
-                break;
-              }
-            }
-
-            break;
-          }
-
-          // the broker announces app runs as `apps/<app>`: start, then
-          // success, error, or canceled
-          case 'apps/soh': {
-            if (msg.resource.name != this.$route.params.id) {
-              return;
-            }
-
-            switch (msg.resource.action) {
-              case 'start': {
-                this.sohRunning = true;
-                break;
-              }
-
-              case 'success':
-              case 'canceled': {
-                this.reload();
-                this.sohRunning = false;
-                break;
-              }
-
-              case 'error': {
-                showError('Could not trigger the State of Health update.');
-
-                this.sohRunning = false;
+                this.reloadWithVlans();
                 break;
               }
             }
@@ -974,110 +621,83 @@
 
           case 'experiment/vm': {
             // exp_name/vm_name
-            let resource = msg.resource.name.split('/');
-            let expName = resource[0];
-            let vmName = resource[1];
+            const [expName, vmName] = msg.resource.name.split('/');
 
             // Ignore this broadcast if it's not for this experiment, or
             // arrives before the graph does.
             if (expName != this.$route.params.id || !this.nodes) {
               return;
             }
-
-            switch (msg.resource.action) {
-              case 'stop': {
-                for (let i = 0; i < this.nodes.length; i++) {
-                  if (this.nodes[i].label == vmName) {
-                    this.nodes[i].status = 'notrunning';
-                    this.refreshNodeStatus();
-                  }
-                }
-
-                break;
-              }
-              case 'start': {
-                for (let i = 0; i < this.nodes.length; i++) {
-                  if (this.nodes[i].label == vmName) {
-                    this.nodes[i].status = 'running';
-                    this.refreshNodeStatus();
-                  }
-                }
-
-                break;
-              }
-              case 'delete': {
-                for (let i = 0; i < this.nodes.length; i++) {
-                  if (this.nodes[i].label == vmName) {
-                    this.nodes[i].status = 'notdeploy';
-                    this.refreshNodeStatus();
-                  }
-                }
-
-                break;
-              }
-            }
+            const status = VM_STATUS[msg.resource.action];
+            if (status) this.setNodeStatus(vmName, status);
           }
         }
       },
 
+      // A SOH run's bar and button follow its messages: start, progress, then
+      // success, error, or canceled (see sohRunMessage).
+      handleSoh(action, body) {
+        const next = sohAfterMessage(
+          { progress: this.sohProgress, failure: this.sohFailure },
+          action,
+          body,
+        );
+        this.sohProgress = next.progress ?? null;
+        this.sohFailure = next.failure ?? null;
+
+        switch (action) {
+          case 'start':
+          case 'progress': {
+            this.sohRunning = true;
+            break;
+          }
+
+          case 'success':
+          case 'canceled': {
+            this.reload();
+            this.sohRunning = false;
+            break;
+          }
+
+          case 'error': {
+            showError('Could not trigger the State of Health update.');
+            this.reload();
+            this.sohRunning = false;
+            break;
+          }
+        }
+      },
+
+      // gives one VM a new status; the graph keeps every node where it is
+      setNodeStatus(vmName, status) {
+        if (!this.nodes.some((n) => n.label == vmName)) return;
+        this.nodes = this.nodes.map((n) =>
+          n.label == vmName ? { ...n, status } : n,
+        );
+        if (this.drawn) this.drawn = { ...this.drawn, nodes: this.nodes };
+      },
+
       // The experiment's VLAN ID of each alias, by alias in lower case, read
-      // once, so the VLAN group headings link to the VLANs page. The graph
-      // does not wait for it: the headings change when the IDs come.
+      // once for each start and stop of the experiment, so the VLAN group
+      // headings link to the VLANs page. The graph does not wait for it: the
+      // headings change when the IDs come.
       async loadVlanIds() {
         const name = this.$route.params.id;
         if (this.vlanIds !== null || !roleAllowed('vlans', 'get', name)) return;
         this.vlanIds = {};
+        const request = (this.vlansRequest = Symbol('vlans'));
         try {
           const { data } = await vlansApi.getExperimentVlans(name);
+          if (request !== this.vlansRequest) return;
           const ids = {};
           for (const a of data?.experiment?.aliases ?? []) {
             const id = a.live || a.pinned;
             if (id) ids[String(a.alias).toLowerCase()] = id;
           }
           this.vlanIds = ids;
-          if (this.graph?.groups) this.drawGroupHeadings(this.graph.groups);
         } catch {
           // the headings stay plain text
         }
-      },
-
-      // the VLANs page showing a VLAN group's ID, or null
-      vlanGroupRoute(label) {
-        const id = this.vlanIds?.[String(label).toLowerCase()];
-        return id ? { name: 'vlans', query: { vlan: String(id) } } : null;
-      },
-
-      // Draws the heading of each group, where the layout last put it. A
-      // heading with a known VLAN ID links to that ID on the VLANs page.
-      drawGroupHeadings(groupSel) {
-        const vm = this;
-        groupSel.each(function (d) {
-          const sel = d3.select(this);
-          const old = sel.select('text');
-          const at = old.empty() ? {} : { x: old.attr('x'), y: old.attr('y') };
-          sel.selectChildren('text, a').remove();
-          if (!d.label) return;
-          const route = vm.vlanGroupRoute(d.label);
-          const parent = route
-            ? sel
-                .append('a')
-                .attr('class', 'soh-group-link')
-                .attr('href', vm.$router.resolve(route).href)
-                .on('click', (event) => {
-                  event.preventDefault();
-                  vm.$router.push(route);
-                })
-            : sel;
-          parent
-            .append('text')
-            .attr('x', at.x ?? null)
-            .attr('y', at.y ?? null)
-            .text(route ? `${d.label} (${route.query.vlan})` : d.label)
-            .style('fill', route ? '#d0ecf3' : '#dfe6ee')
-            .style('font-size', '7px')
-            .style('font-weight', '600')
-            .style('text-decoration', route ? 'underline' : null);
-        });
       },
 
       // reloads the network, then redraws the graph and chord diagram
@@ -1091,6 +711,16 @@
         this.sohDisabled = Boolean(state.soh_disabled);
         this.sohInitialized = state.soh_initialized;
         this.sohRunning = state.soh_running;
+        // the stored progress of a run in progress, as at its last phase
+        if (state.soh_running && isObject(state.soh_progress)) {
+          this.sohProgress =
+            mergeProgress(this.sohProgress, {
+              ...state.soh_progress,
+              operation: 'soh',
+            }) ?? null;
+        } else if (!state.soh_running && !isSending(this.sohProgress)) {
+          this.sohProgress = null;
+        }
 
         this.nodes = state.nodes;
         this.edges = state.edges;
@@ -1100,45 +730,18 @@
         this.volume = this.flows
           ? Object.assign(state.host_flows, { names: state.hosts })
           : [];
-
-        if (this.nodes) {
-          const detailsNode = this.nodes.find(
-            (n) => n.label === this.detailsModal.vm,
-          );
-          if (detailsNode) {
-            this.detailsModal.status = detailsNode.status;
-            this.detailsModal.soh = detailsNode.soh;
-            this.detailsModal.tags = detailsNode.tags;
-          }
-        }
       },
 
-      updateNodeImage(node) {
-        return 'url(#' + node.image.toLowerCase() + ')';
-      },
-
-      updateNodeBorder(node) {
-        if (node.soh && node.soh.errors) {
-          return SOH_ERROR_COLOR;
-        }
-
-        // A light ring keeps black "not booted" nodes visible on #333 (WCAG 1.4.11).
-        const color = this.updateNodeColor(node);
-        return color === 'black' ? 'whitesmoke' : color;
-      },
-
-      updateNodeColor(node) {
-        return nodeFill(node, this.running);
-      },
-
-      // Lays out and draws the graph with the chosen layout. Layouts load on
-      // demand and may take a moment, so a newer call (a reload, another
-      // layout) supersedes one still computing.
+      // Lays out the graph with the chosen layout, for the boxes of the
+      // chosen node display. Layouts load on demand and may take a moment,
+      // so a newer call (a reload, another layout or display) supersedes one
+      // still computing. A load with the same nodes and edges keeps the
+      // layout drawn, and so every node where it is.
       async generateGraph() {
         const gen = (this.graphGen = (this.graphGen ?? 0) + 1);
-        if (this.nodes == null) {
-          this.stopGraph();
-          this.graph = null;
+        if (!this.nodes?.length) {
+          this.drawn = null;
+          this.layoutBusy = false;
           return;
         }
 
@@ -1153,17 +756,29 @@
         }
         this.layoutNotice = notice;
 
-        const input = layoutInput(this.nodes, this.edges ?? []);
-        const slow = id !== FALLBACK_LAYOUT;
-        this.layoutBusy = slow;
+        const edges = this.edges ?? [];
+        const key = graphKey(this.nodes, edges);
+        const mode = this.nodeMode;
+        const filter = this.statusFilter;
+        if (
+          this.drawn?.key === key &&
+          this.drawn.layoutId === id &&
+          this.drawn.mode === mode
+        ) {
+          this.drawn = { ...this.drawn, filter, nodes: this.nodes, edges };
+          // an older call still computing no longer clears it
+          this.layoutBusy = false;
+          return;
+        }
+
+        const input = layoutInput(this.nodes, edges, mode);
+        this.layoutBusy = true;
         let run;
         try {
-          if (slow) {
-            // let the spinner paint before a layout blocks the page
-            await this.$nextTick();
-            await new Promise((resolve) => setTimeout(resolve, 20));
-            if (gen !== this.graphGen) return;
-          }
+          // let the spinner paint before a layout takes the page
+          await this.$nextTick();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          if (gen !== this.graphGen) return;
           run = await runLayout(id, input, {
             onError: (err) => this.layoutFailed(err, id),
           });
@@ -1173,8 +788,17 @@
         } finally {
           if (gen === this.graphGen) this.layoutBusy = false;
         }
-        if (gen !== this.graphGen || !this.$refs.graph?.isConnected) return;
-        this.drawGraph(run);
+        if (gen !== this.graphGen) return;
+        this.drawn = {
+          key,
+          layoutId: run.id,
+          mode,
+          filter,
+          nodes: this.nodes,
+          edges,
+          // kept out of deep reactivity: Maps of every node's position
+          layout: markRaw(run.result),
+        };
       },
 
       layoutFailed(err, id) {
@@ -1208,491 +832,46 @@
         window.location.reload();
       },
 
-      stopGraph() {
-        this.graph?.simulation?.stop();
-        this.graph?.svg.interrupt('layout').interrupt('fit');
-      },
-
-      // Where each node is drawn now, so a new layout can move nodes from
-      // there instead of jumping.
-      currentPositions() {
-        return new Map(
-          (this.graph?.nodes ?? [])
-            .filter((n) => Number.isFinite(n.x) && Number.isFinite(n.y))
-            .map((n) => [n.id, { x: n.x, y: n.y }]),
-        );
-      },
-
-      // The graph's drawing size: 400 units tall and as wide as the view's
-      // shape, so the graph fills the view whatever the window's size.
-      viewSize() {
-        const el = this.$refs.graph;
-        const height = 400;
-        if (!el?.clientWidth || !el.clientHeight) return { width: 600, height };
-        return {
-          width: Math.round((height * el.clientWidth) / el.clientHeight),
-          height,
-        };
-      },
-
       // Sizes the graph to the room left in the window, so the whole page
-      // fits without scrolling, then stretches the drawing to match.
+      // fits without scrolling.
       fitGraphView() {
         const view = this.$refs.graphView;
         const room = roomInWindow(view);
         if (room == null) return;
         view.style.height = `${Math.max(Math.floor(room), 240)}px`;
-
-        const graph = this.graph;
-        if (!graph?.svg.node()) return;
-        const { width, height } = this.viewSize();
-        if (width === graph.width && height === graph.height) return;
-        graph.width = width;
-        graph.height = height;
-        graph.svg.attr('viewBox', [0, 0, width, height]);
-        graph.zoom.extent([
-          [0, 0],
-          [width, height],
-        ]);
-        // keep the graph in view unless the user has zoomed or panned it
-        if (!graph.userMoved) this.fitGraph();
       },
 
-      drawGraph({ id, mod, result }) {
-        const { width, height } = this.viewSize();
-        const previous = this.graph;
-        const prevPositions = this.currentPositions();
-        const reduceMotion = prefersReducedMotion();
-        this.stopGraph();
-
-        // copies inherit from the /soh nodes, so the status the websocket
-        // updates on this.nodes shows through
-        const nodes = this.nodes.map((d) => Object.create(d));
-        const byId = new Map(nodes.map((n) => [n.id, n]));
-        const links = (this.edges ?? [])
-          .filter((e) => byId.has(e.source) && byId.has(e.target))
-          .map((d) => Object.create(d));
-
-        d3.select(this.$refs.graph).select('svg').remove();
-
-        const svg = d3
-          .select(this.$refs.graph)
-          .append('svg')
-          .attr('viewBox', [0, 0, width, height])
-          .attr('role', 'group')
-          .attr(
-            'aria-label',
-            `Topology graph for experiment ${this.$route.params.id}`,
-          );
-
-        const g = svg.append('g');
-
-        const zoom = d3
-          .zoom()
-          .extent([
-            [0, 0],
-            [width, height],
-          ])
-          .scaleExtent([0.05, 10])
-          .on('zoom', ({ transform, sourceEvent }) => {
-            g.attr('transform', transform);
-            // the user zoomed or panned: leave the view where they put it
-            if (sourceEvent && this.graph?.svg === svg) {
-              this.graph.userMoved = true;
-            }
-          });
-        svg.call(zoom);
-
-        const groups = result?.groups ?? [];
-        const groupSel = g
-          .append('g')
-          .attr('class', 'soh-groups')
-          .selectAll('g')
-          .data(groups)
-          .join('g');
-        groupSel
-          .append('rect')
-          .attr('rx', 6)
-          .attr('fill', '#ffffff')
-          .attr('fill-opacity', 0.05)
-          .attr('stroke', '#9aa7b5')
-          .attr('stroke-opacity', 0.55)
-          .attr('stroke-width', 0.8)
-          .attr('stroke-dasharray', '3 3');
-        this.drawGroupHeadings(groupSel);
-
-        // edges from hosts packed in a VLAN block are drawn faintly: the
-        // block already shows the VLAN
-        const faint = result?.faintEdges ?? new Set();
-        const link = g
-          .append('g')
-          .attr('stroke', '#999')
-          .attr('stroke-opacity', 0.6)
-          .selectAll('line')
-          .data(links)
-          .join('line')
-          .attr('stroke-width', 1)
-          .attr('stroke-opacity', (d) => (faint.has(d.id) ? 0.2 : null));
-
-        const defs = svg.append('svg:defs');
-        const patterns = [
-          ['linux', Linux, 30],
-          ['centos', CentOS, 30],
-          ['rhel', RedHat, 30],
-          ['windows', Windows, 30],
-          ['router', Router, 30],
-          ['firewall', Firewall, 30],
-          ['switch', VLAN, 10],
-        ];
-        for (const [pid, href, size] of patterns) {
-          defs
-            .append('svg:pattern')
-            .attr('id', pid)
-            .attr('width', 50)
-            .attr('height', 50)
-            .append('svg:image')
-            .attr('xlink:href', href)
-            .attr('width', size)
-            .attr('height', size)
-            .attr('x', 0)
-            .attr('y', 0);
-        }
-
-        const node = g
-          .append('g')
-          .selectAll('circle')
-          .data(nodes)
-          .join('circle')
-          .attr('class', 'circle')
-          .attr('stroke', this.updateNodeBorder)
-          .attr('stroke-width', 1.5)
-          .attr('r', 5)
-          .attr('fill', this.updateNodeColor)
-          .attr('width', 5)
-          .attr('height', 5)
-          .attr('style', (n) =>
-            n.image.toLowerCase() == 'switch' || !n.tags
-              ? ''
-              : n.tags[SOH_STYLE_LABEL_KEY] || '',
-          )
-          .on('mouseenter', this.entered)
-          .on('mouseleave', this.exited)
-          .on('click', this.clicked);
-
-        // Keyboard users reach each VM node and open its details (WCAG 2.1.1).
-        node
-          .filter((n) => this.isVmNode(n))
-          .attr('tabindex', 0)
-          .attr('role', 'button')
-          .attr('aria-label', (n) => this.nodeLabel(n))
-          .on('focus', this.entered)
-          .on('blur', this.exited)
-          .on('keydown', (e, n) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              this.clicked(e, n);
-            }
-          });
-
-        const label = g
-          .append('g')
-          .selectAll('text')
-          .data(nodes)
-          .join('text')
-          .text((d) => d.label)
-          .style('text-anchor', 'start')
-          .style('fill', 'whitesmoke')
-          .style('font-size', '6px');
-
-        const render = () => {
-          link
-            .attr('x1', (d) => d.source.x)
-            .attr('y1', (d) => d.source.y)
-            .attr('x2', (d) => d.target.x)
-            .attr('y2', (d) => d.target.y);
-
-          node.attr('cx', (d) => d.x).attr('cy', (d) => d.y);
-
-          label.attr('x', (d) => d.x + 4).attr('y', (d) => d.y + 8);
-
-          groupSel.each(function (grp) {
-            const b = boundsOf(
-              grp.members.map((m) => byId.get(m)),
-              (grp.padding ?? 6) + 5,
-            );
-            if (!b) return;
-            const sel = d3.select(this);
-            sel
-              .select('rect')
-              .attr('x', b.x0)
-              .attr('y', b.y0)
-              .attr('width', b.x1 - b.x0)
-              .attr('height', b.y1 - b.y0);
-            sel
-              .select('text')
-              .attr('x', b.x0 + 3)
-              .attr('y', b.y0 - 3);
-          });
-        };
-
-        // kept off data(): d3 objects must not become reactive
-        this.graph = {
-          layoutId: id,
-          svg,
-          zoom,
-          nodes,
-          groups: groupSel,
-          simulation: null,
-          width,
-          height,
-        };
-
-        if (mod.kind === 'simulation') {
-          const simulation = mod.createSimulation(nodes, links, {
-            width,
-            height,
-          });
-          this.graph.simulation = simulation;
-          node.call(this.drag(simulation, reduceMotion, render));
-          if (reduceMotion) {
-            // Compute the resting layout at once and draw it one time (WCAG 2.3.3).
-            simulation.stop();
-            simulation.tick(
-              Math.ceil(
-                Math.log(simulation.alphaMin()) /
-                  Math.log(1 - simulation.alphaDecay()),
-              ),
-            );
-            render();
-          } else {
-            simulation.on('tick', render);
-          }
-          // same layout on a reload: keep the user's zoom and pan
-          if (previous?.layoutId === id && previous.svg.node()) {
-            svg.call(zoom.transform, d3.zoomTransform(previous.svg.node()));
-          } else if (reduceMotion) {
-            this.fitGraph();
-          } else {
-            // fit the graph in view once it has mostly settled, unless the
-            // user has zoomed or panned it by then
-            const fitOnce = () => {
-              if (simulation.alpha() > 0.1) return;
-              simulation.on('tick.fit', null).on('end.fit', null);
-              if (
-                this.graph?.simulation === simulation &&
-                !this.graph.userMoved
-              ) {
-                this.fitGraph(true);
-              }
-            };
-            simulation.on('tick.fit', fitOnce).on('end.fit', fitOnce);
-          }
-          return;
-        }
-
-        // static layout: move nodes from where they were to their new
-        // places, then fit the graph in view
-        for (const l of links) {
-          l.source = byId.get(l.source);
-          l.target = byId.get(l.target);
-        }
-        const targets = result.positions;
-        const known = boundsOf(targets.values());
-        const cx = known ? (known.x0 + known.x1) / 2 : width / 2;
-        const cy = known ? (known.y0 + known.y1) / 2 : height / 2;
-        let moves = false;
-        for (const n of nodes) {
-          const t = targets.get(n.id) ?? { x: cx, y: cy };
-          const p = prevPositions.get(n.id) ?? t;
-          n.tx = t.x;
-          n.ty = t.y;
-          n.x = n.sx = p.x;
-          n.y = n.sy = p.y;
-          moves ||= p.x !== t.x || p.y !== t.y;
-        }
-
-        const settle = () => {
-          for (const n of nodes) {
-            n.x = n.tx;
-            n.y = n.ty;
-          }
-        };
-        node.call(
-          d3
-            .drag()
-            .on('start', () => {
-              // a drag during the move finishes it first
-              if (this.graph?.moving) {
-                svg.interrupt('layout');
-                settle();
-                render();
-              }
-            })
-            .on('drag', (event) => {
-              event.subject.x = event.x;
-              event.subject.y = event.y;
-              render();
-            }),
-        );
-
-        render();
-        const sameLayout =
-          previous?.layoutId === id && previous.svg.node() && !moves;
-        if (sameLayout) {
-          // a reload of the same layout keeps the user's zoom and pan
-          svg.call(zoom.transform, d3.zoomTransform(previous.svg.node()));
-          return;
-        }
-        if (previous?.svg.node()) {
-          svg.call(zoom.transform, d3.zoomTransform(previous.svg.node()));
-        }
-        if (moves && !reduceMotion) {
-          this.graph.moving = true;
-          svg
-            .transition('layout')
-            .duration(650)
-            .ease(d3.easeCubicInOut)
-            .tween('layout', () => (t) => {
-              for (const n of nodes) {
-                n.x = n.sx + (n.tx - n.sx) * t;
-                n.y = n.sy + (n.ty - n.sy) * t;
-              }
-              render();
-            })
-            .on('end interrupt', () => {
-              if (this.graph) this.graph.moving = false;
-            });
-        } else {
-          settle();
-          render();
-        }
-        this.fitGraph(
-          Boolean(previous) && !reduceMotion,
-          nodes.map((n) => ({ x: n.tx, y: n.ty })),
-        );
+      // rings a node the user found and focuses its name button
+      async pickNode(option) {
+        if (!option) return;
+        this.highlight = option.id;
+        await this.$nextTick();
+        await this.$refs.flow?.focusNode(option.id);
       },
 
-      // Zooms so the whole graph fits the view. points defaults to where the
-      // nodes are now; a static layout passes where they are going.
-      fitGraph(animate = false, points) {
-        const graph = this.graph;
-        if (!graph) return;
-        const pts = points ?? graph.nodes;
-        const b = boundsOf(pts, 16);
-        if (!b) return;
-        // room for labels, which sit right of and below their node
-        b.x1 += 30;
-        b.y1 += 6;
-        const { width, height } = graph;
-        const k = Math.min(
-          4,
-          0.95 * Math.min(width / (b.x1 - b.x0), height / (b.y1 - b.y0)),
-        );
-        const t = d3.zoomIdentity
-          .translate(
-            width / 2 - (k * (b.x0 + b.x1)) / 2,
-            height / 2 - (k * (b.y0 + b.y1)) / 2,
-          )
-          .scale(k);
-        if (animate && !prefersReducedMotion()) {
-          graph.svg
-            .transition('fit')
-            .duration(650)
-            .ease(d3.easeCubicInOut)
-            .call(graph.zoom.transform, t);
-        } else {
-          graph.svg.call(graph.zoom.transform, t);
-        }
+      // opens the State of Health card of a VM; focus goes back to opener
+      openCard(node, opener) {
+        this.card = { active: true, vm: node.label, opener };
       },
 
-      isVmNode(n) {
-        return !!n.image && n.image.toLowerCase() != 'switch';
+      // closes the card and gives focus back to what opened it, or to Find
+      // a node when that is gone, never to the page body
+      closeCard() {
+        const { opener } = this.card;
+        this.tagsRequest?.abort();
+        this.card = { active: false, vm: '', opener: null };
+        this.$nextTick(() => {
+          const target = opener?.isConnected ? opener : this.findInput();
+          target?.focus();
+        });
       },
 
-      refreshNodeStatus() {
-        d3.select(this.$refs?.graph ?? '#graph')
-          .selectAll('circle.circle')
-          .attr('fill', this.updateNodeColor)
-          .filter((n) => this.isVmNode(n))
-          .attr('aria-label', (n) => this.nodeLabel(n));
+      findInput() {
+        return this.$el.querySelector('.soh-find input');
       },
 
-      nodeLabel(n) {
-        const status = STATUS_TEXT[n.status] || n.status;
-        return `${n.label}, status ${status}`;
-      },
-
-      transitionFor(selection) {
-        return prefersReducedMotion() ? selection : selection.transition();
-      },
-
-      entered(e, n) {
-        if (!n.image || n.image.toLowerCase() == 'switch') {
-          return;
-        }
-
-        let circle = d3.select(e.target);
-
-        this.transitionFor(circle)
-          .attr('r', 15)
-          .attr('fill', () => this.updateNodeImage(n));
-      },
-
-      exited(e, n) {
-        let circle = d3.select(e.target);
-
-        this.transitionFor(circle)
-          .attr('r', 5)
-          .attr('fill', () => this.updateNodeColor(n));
-      },
-
-      clicked(_, n) {
-        if (n.image.toLowerCase() == 'switch') {
-          return;
-        }
-
-        // a node that has not booted has no state of health, which the
-        // dialog says
-        this.detailsModal.active = true;
-        this.detailsModal.vm = n.label;
-        this.detailsModal.status = n.status;
-        this.detailsModal.soh =
-          n.status.toLowerCase() == 'notboot' ? null : n.soh;
-        this.detailsModal.tags = n.tags ?? {};
-      },
-
-      drag(simulation, reduceMotion = false, render = () => {}) {
-        function dragstarted(event) {
-          if (reduceMotion) return;
-          if (!event.active) simulation.alphaTarget(0.3).restart();
-          event.subject.fx = event.subject.x;
-          event.subject.fy = event.subject.y;
-        }
-
-        // With reduced motion, only the dragged node moves and it stays put.
-        function dragged(event) {
-          if (reduceMotion) {
-            event.subject.x = event.x;
-            event.subject.y = event.y;
-            render();
-            return;
-          }
-          event.subject.fx = event.x;
-          event.subject.fy = event.y;
-        }
-
-        function dragended(event) {
-          if (reduceMotion) return;
-          if (!event.active) simulation.alphaTarget(0);
-          event.subject.fx = null;
-          event.subject.fy = null;
-        }
-
-        return d3
-          .drag()
-          .on('start', dragstarted)
-          .on('drag', dragged)
-          .on('end', dragended);
+      canPatchVm(vm) {
+        return roleAllowed('vms', 'patch', `${this.$route.params.id}/${vm}`);
       },
 
       generateChord() {
@@ -1825,59 +1004,134 @@
           );
       },
 
-      // Downloads the graph as drawn: PNG, SVG or GEXF.
+      // Downloads the graph: PNG, JPEG or SVG of the whole graph at 1:1,
+      // drawn from the model with the nodes as shown, or GEXF, draw.io or
+      // Mermaid.
       async download(format) {
-        const graph = this.graph;
-        const svgEl = graph?.svg.node();
-        if (!svgEl) return;
+        const drawn = this.drawn;
+        const flow = this.$refs.flow;
+        if (!drawn || !flow) return;
         const exp = this.$route.params.id;
-        const layout = findLayout(graph.layoutId);
+        const layout = findLayout(drawn.layoutId);
         const now = new Date();
         const filter = this.filterLabel;
         this.exporting = true;
         try {
           // loaded on first use, so the page (and the idle prefetch of it)
           // doesn't carry the exporters
-          const [{ exportFileName, exportSvg, svgToPng }, { buildGexf }] =
-            await Promise.all([
-              import('@/utils/soh/exportImage.js'),
-              import('@/utils/soh/gexf.js'),
-            ]);
-          const name = exportFileName(exp, graph.layoutId, format, now);
-          if (format === 'gexf') {
-            const xml = buildGexf({
-              experiment: exp,
-              nodes: this.nodes ?? [],
-              edges: this.edges ?? [],
-              positions: this.currentPositions(),
-              running: this.running,
-              vms: await this.fetchVms(),
-              hosts: this.flows ? this.volume.names : null,
-              flows: this.flows ? this.volume : null,
-              layout: layout?.label,
-              filter,
-              now,
-            });
-            FileSaver.saveAs(
-              new Blob([xml], { type: 'application/xml;charset=utf-8' }),
-              name,
+          const [
+            { composeSvg, exportFileName, imageDataUrls, svgToJpeg, svgToPng },
+            { graphSvg },
+            { buildGexf },
+            { DRAWIO_MIME, buildDrawio },
+            { MERMAID_MIME, buildMermaid },
+          ] = await Promise.all([
+            import('@/utils/soh/exportImage.js'),
+            import('@/utils/soh/cardSvg.js'),
+            import('@/utils/soh/gexf.js'),
+            import('@/utils/soh/drawio.js'),
+            import('@/utils/soh/mermaid.js'),
+          ]);
+          const name = exportFileName(exp, drawn.layoutId, format, now);
+          const save = (data, type) =>
+            FileSaver.saveAs(new Blob([data], { type }), name);
+          const nodes = this.nodes ?? [];
+          const edges = this.edges ?? [];
+          const centers = flow.centers();
+          const image = async () => {
+            const keys = new Set(nodes.map(osIconKey).filter(Boolean));
+            const icons = await imageDataUrls(
+              Object.fromEntries([...keys].map((k) => [k, NODE_ICONS[k]])),
             );
-            return;
+            const drawing = graphSvg({
+              nodes,
+              edges,
+              centers,
+              groups: drawn.layout?.groups,
+              faintEdges: drawn.layout?.faintEdges,
+              running: this.running,
+              vlanIds: this.vlanIds,
+              icons,
+              mode: drawn.mode,
+            });
+            return composeSvg({
+              ...drawing,
+              transform: { k: 1, x: 0, y: 0 },
+              scale: 1,
+              title: `State of Health: ${exp}`,
+              subtitle:
+                `${plural(this.vmCount, 'VM')} · ${plural(this.vlanCount, 'VLAN')} · ` +
+                `filter: ${filter} · ` +
+                `layout: ${layout?.label ?? drawn.layoutId} · ${now.toLocaleString()}`,
+            });
+          };
+          switch (format) {
+            case 'gexf':
+              save(
+                buildGexf({
+                  experiment: exp,
+                  nodes,
+                  edges,
+                  positions: dotCenters(centers, drawn.mode),
+                  running: this.running,
+                  vms: await this.fetchVms(),
+                  hosts: this.flows ? this.volume.names : null,
+                  flows: this.flows ? this.volume : null,
+                  layout: layout?.label,
+                  filter,
+                  now,
+                }),
+                'application/xml;charset=utf-8',
+              );
+              break;
+            case 'drawio':
+              save(
+                buildDrawio({
+                  experiment: exp,
+                  nodes,
+                  edges,
+                  positions: dotCenters(centers, drawn.mode),
+                  running: this.running,
+                }),
+                DRAWIO_MIME,
+              );
+              break;
+            case 'mermaid':
+              save(
+                buildMermaid({
+                  experiment: exp,
+                  nodes,
+                  edges,
+                  running: this.running,
+                  layout: layout?.label,
+                  filter,
+                  now,
+                }),
+                MERMAID_MIME,
+              );
+              break;
+            case 'svg':
+              save((await image()).svg, 'image/svg+xml;charset=utf-8');
+              break;
+            case 'png': {
+              const out = await image();
+              FileSaver.saveAs(
+                await svgToPng(out.svg, out.width, out.height, 2),
+                name,
+              );
+              break;
+            }
+            case 'jpeg': {
+              const out = await image();
+              FileSaver.saveAs(
+                await svgToJpeg(out.svg, out.width, out.height, 2),
+                name,
+              );
+              break;
+            }
+            default:
+              throw new Error(`unknown download format ${format}`);
           }
-          const t = d3.zoomTransform(svgEl);
-          const out = await exportSvg(svgEl, {
-            transform: { k: t.k, x: t.x, y: t.y },
-            title: `State of Health: ${exp}`,
-            subtitle:
-              `${plural(this.vmCount, 'VM')} · ${plural(this.vlanCount, 'VLAN')} · ` +
-              `filter: ${filter} · ` +
-              `layout: ${layout?.label ?? graph.layoutId} · ${now.toLocaleString()}`,
-          });
-          const blob =
-            format === 'svg'
-              ? new Blob([out.svg], { type: 'image/svg+xml;charset=utf-8' })
-              : await svgToPng(out.svg, out.width, out.height, 2);
-          FileSaver.saveAs(blob, name);
         } catch (err) {
           useErrorNotification(err);
         } finally {
@@ -1902,28 +1156,56 @@
         return this.loader.load();
       },
 
-      resetDetailsModal() {
-        this.detailsModal = {
-          active: false,
-          vm: '',
-          status: '',
-          soh: null,
-          tags: {},
-        };
+      // reloads the network and its VLAN IDs, which change when the
+      // experiment starts or stops; an earlier read of the IDs is dropped
+      reloadWithVlans() {
+        this.vlansRequest = null;
+        this.vlanIds = null;
+        return this.reload();
       },
 
+      // Starts a run of every VM's checks; the bar says the request is on
+      // its way until the server answers or the run reports.
       execSoH() {
-        experimentsApi
-          .triggerApps(this.$route.params.id, 'soh')
-          .catch((err) => {
+        this.sohFailure = null;
+        this.sohProgress = sendingProgress('soh');
+        experimentsApi.triggerApps(this.$route.params.id, 'soh').then(
+          () => {
+            if (isSending(this.sohProgress)) {
+              this.sohProgress = { operation: 'soh', percent: 0, phase: '' };
+            }
+          },
+          (err) => {
+            if (isSending(this.sohProgress)) this.sohProgress = null;
             useErrorNotification(err);
-          });
+          },
+        );
       },
 
-      vncLoc(vm) {
-        return consoleHref(this.$router, [`${this.$route.params.id}/${vm}`]);
+      // Edits the labels of the card's VM. The status filter can drop the VM
+      // from the graph: its labels are then read first, because the modal
+      // replaces them all.
+      async editTags() {
+        const { vm } = this.card;
+        if (this.cardNode) {
+          this.showTagsModal(vm, this.cardNode.tags ?? {});
+          return;
+        }
+        this.tagsRequest?.abort();
+        const request = (this.tagsRequest = new AbortController());
+        try {
+          const { data } = await experimentsApi.getSohVm(
+            this.$route.params.id,
+            vm,
+            request.signal,
+          );
+          if (!request.signal.aborted) this.showTagsModal(vm, data.tags ?? {});
+        } catch (err) {
+          if (!request.signal.aborted) useErrorNotification(err);
+        }
       },
 
+      // the card and the graph change once the labels are saved
       showTagsModal(vm, tags) {
         const self = this;
         this.$buefy.modal.open({
@@ -1938,77 +1220,59 @@
           events: {
             saved() {
               self.reload();
+              self.$refs.vmCard?.reload();
             },
           },
         });
       },
 
-      // STYLE MODAL
-      showStyleModal(vm) {
-        const styleNode = this.nodes.find(
-          (n) => n.label === this.detailsModal.vm,
-        );
-        this.styleModal.vm = vm;
-        this.styleModal.baseFill = this.updateNodeColor(styleNode);
-        this.styleModal.baseStroke = this.updateNodeBorder(styleNode);
-        this.styleModal.fill = this.updateNodeColor(styleNode);
-        this.styleModal.stroke = this.updateNodeBorder(styleNode);
-        this.styleModal.strokeStyle = 'solid';
-
-        // parse css in label back to values
-        let tempElem = document.createElement('div');
-        tempElem.style = styleNode.tags[SOH_STYLE_LABEL_KEY] || '';
-        if (tempElem.style['fill'] !== '') {
-          this.styleModal.overrideFill = true;
-          this.styleModal.fill = tempElem.style['fill'];
-        }
-        if (tempElem.style['stroke'] !== '') {
-          this.styleModal.overrideStroke = true;
-          this.styleModal.stroke = tempElem.style['stroke'];
-        }
-        if (tempElem.style['stroke-dasharray'] !== '') {
-          this.styleModal.overrideStrokeStyle = true;
-          let dashVal = tempElem.style['stroke-dasharray'];
-          if (dashVal === '0') {
-            this.styleModal.strokeStyle = 'solid';
-          } else if (dashVal.startsWith('0,')) {
-            this.styleModal.strokeStyle = 'dotted';
-          } else {
-            this.styleModal.strokeStyle = 'dashed';
-          }
-        }
-
-        this.styleModal.active = true;
+      // STYLE MODAL: each value starts from the VM's saved style, else from
+      // how its card is drawn
+      showStyleModal(vm, opener) {
+        const node = (this.nodes ?? []).find((n) => n.label === vm);
+        if (!node) return;
+        const base = cardDefaults(node, this.running);
+        const saved = parseNodeStyle(node.tags?.[SOH_STYLE_LABEL_KEY]);
+        this.styleModal = {
+          active: true,
+          vm,
+          fill: saved.fill ?? base.fill,
+          stroke: saved.stroke ?? base.stroke,
+          dash: saved.dash ?? base.dash,
+          overrideFill: saved.fill != null,
+          overrideStroke: saved.stroke != null,
+          overrideDash: saved.dash != null,
+          opener,
+        };
       },
 
       saveStyle() {
-        let update = {
+        const update = {
           tag_update_mode: 'ADD',
           tags: { [SOH_STYLE_LABEL_KEY]: this.styleModalCustomStyle },
         };
 
         vmsApi.updateVm(this.$route.params.id, this.styleModal.vm, update).then(
-          (_) => {
-            this.resetStyleModal();
+          () => {
+            this.closeStyleModal();
             this.reload();
+            this.$refs.vmCard?.reload();
           },
           (err) => useErrorNotification(err),
         );
       },
 
-      resetStyleModal() {
-        this.styleModal = {
-          active: false,
-          vm: '',
-          baseFill: '',
-          baseStroke: '',
-          overrideFill: false,
-          fill: '',
-          overrideStroke: false,
-          stroke: '',
-          overrideStrokeStyle: false,
-          strokeStyle: '',
-        };
+      // closes the style modal and gives focus back to its button, or to
+      // the card's title when the button is gone
+      closeStyleModal() {
+        const { opener } = this.styleModal;
+        this.styleModal = { ...this.styleModal, active: false, opener: null };
+        this.$nextTick(() => {
+          const target = opener?.isConnected
+            ? opener
+            : this.$el.querySelector('.soh-vm-card-title');
+          target?.focus();
+        });
       },
     },
 
@@ -2020,6 +1284,19 @@
       layout() {
         if (this.loaded) this.generateGraph();
       },
+
+      nodeMode() {
+        if (this.loaded) this.generateGraph();
+      },
+
+      sohInProgress(on) {
+        this.stopPoll?.();
+        this.stopPoll = on
+          ? startPoll(() => this.loader.load({ poll: true }), SOH_POLL_MS, {
+              when: () => inForeground() && !this.loader.loading,
+            })
+          : null;
+      },
     },
 
     data() {
@@ -2030,36 +1307,36 @@
         sohDisabled: false, // the scenario disables the soh app
         sohInitialized: false,
         sohRunning: false,
+        // the bar of a SOH run, and why the last one failed
+        sohProgress: null,
+        sohFailure: null,
         flows: false,
         nodes: [],
         edges: [],
         volume: [],
-        radioButton: 'all',
         loaded: false, // false until the first load arrives
         layout: readLayoutPref(), // the chosen layout, kept across visits
         layoutPicked: hasLayoutPref(), // the user picked the layout
         layoutBusy: false, // a layout is loading or computing
         layoutStale: false, // a layout's file is gone after a server update
         exporting: false,
-        vlan: VLAN,
-        detailsModal: {
-          active: false,
-          vm: '',
-          status: '',
-          soh: null,
-          tags: {},
-        },
+        // what the graph draws: {key, layoutId, mode, filter, nodes, edges,
+        // layout}
+        drawn: null,
+        // the id of the node Find a node picked
+        highlight: null,
+        findText: '',
+        card: { active: false, vm: '', opener: null },
         styleModal: {
           active: false,
           vm: '',
-          baseFill: '',
-          baseStroke: '',
-          overrideFill: false,
           fill: '',
-          overrideStroke: false,
           stroke: '',
-          overrideStrokeStyle: false,
-          strokeStyle: '',
+          dash: 'solid',
+          overrideFill: false,
+          overrideStroke: false,
+          overrideDash: false,
+          opener: null,
         },
       };
     },
@@ -2073,12 +1350,16 @@
         return countVlans(this.nodes);
       },
 
-      // the node colors, stacked beside the graph
+      // the node display the legend matches: the one drawn, else the chosen
+      legendMode() {
+        return this.drawn?.mode ?? this.nodeMode;
+      },
+
+      // the accent of each status, stacked beside the graph
       legend() {
-        return Object.entries(STATUS_COLORS).map(([status, color]) => ({
-          label: STATUS_LABELS[status],
-          color,
-          ring: color === 'black',
+        return Object.entries(STATUS_LABELS).map(([status, label]) => ({
+          label,
+          color: CARD_ACCENTS[status],
         }));
       },
 
@@ -2144,22 +1425,86 @@
         return 'SOH is waiting for its first run, which starts after post-start.';
       },
 
-      styleModalCustomStyle: function () {
-        var css = '';
-        if (this.styleModal.overrideFill)
-          css += `fill: ${this.styleModal.fill}; `;
-        if (this.styleModal.overrideStroke)
-          css += `stroke: ${this.styleModal.stroke}; `;
-        if (this.styleModal.overrideStrokeStyle) {
-          if (this.styleModal.strokeStyle == 'solid')
-            css += `stroke-dasharray: 0; `;
-          // these numbers are based on the circles diameter pi * 10
-          else if (this.styleModal.strokeStyle == 'dashed')
-            css += `stroke-dasharray: 3 2.236; `;
-          else if (this.styleModal.strokeStyle == 'dotted')
-            css += `stroke-dasharray: 0 2.094; stroke-linecap: round; `;
-        }
+      sohBarShown() {
+        return progressActive(this.sohProgress) || Boolean(this.sohFailure);
+      },
+
+      // whether a SOH run is in progress or was asked for
+      sohInProgress() {
+        return this.sohRunning || progressActive(this.sohProgress);
+      },
+
+      // whether the load gave no node, as for a filter that matches no VM
+      noNodes() {
+        return this.loaded && !this.nodes?.length;
+      },
+
+      // the graph node of the VM whose card is open
+      cardNode() {
+        return (this.nodes ?? []).find((n) => n.label === this.card.vm) ?? null;
+      },
+
+      // the VMs and VLANs Find a node offers
+      findOptions() {
+        return (this.drawn?.nodes ?? []).map((n) => ({
+          id: String(n.id),
+          text: isVlan(n) ? `${n.label} (VLAN)` : String(n.label),
+        }));
+      },
+
+      findMatches() {
+        const text = this.findText.trim().toLowerCase();
+        const matches = text
+          ? this.findOptions.filter((o) => o.text.toLowerCase().includes(text))
+          : this.findOptions;
+        return matches.slice(0, 50);
+      },
+
+      styleModalCustomStyle() {
+        const { fill, stroke, dash } = this.styleModal;
+        let css = '';
+        if (this.styleModal.overrideFill) css += `fill: ${fill}; `;
+        if (this.styleModal.overrideStroke) css += `stroke: ${stroke}; `;
+        if (this.styleModal.overrideDash) css += DASH_CSS[dash] ?? '';
         return css;
+      },
+
+      // the Simple node look of the styled VM with the modal's style
+      stylePreviewLook() {
+        return simpleLook(
+          {
+            ...this.cardNode,
+            tags: { [SOH_STYLE_LABEL_KEY]: this.styleModalCustomStyle },
+          },
+          this.running,
+        );
+      },
+
+      stylePreviewIcon() {
+        const look = this.stylePreviewLook;
+        return look.showIcon ? (NODE_ICONS[look.icon] ?? null) : null;
+      },
+
+      // the preview card or round node, drawn with the variables of the graph
+      stylePreview() {
+        const node = this.cardNode ?? {};
+        if (this.legendMode === 'simple') {
+          const look = this.stylePreviewLook;
+          return {
+            '--soh-simple-fill': look.fill,
+            '--soh-simple-stroke': look.stroke,
+            '--soh-simple-width': `${look.strokeWidth}px`,
+            '--soh-simple-dash': look.dash,
+          };
+        }
+        return {
+          '--soh-status-accent':
+            cardAccent(node.status, this.running) ?? 'transparent',
+          ...cardStyle({
+            image: 'linux',
+            tags: { [SOH_STYLE_LABEL_KEY]: this.styleModalCustomStyle },
+          }),
+        };
       },
     },
   };
@@ -2168,6 +1513,28 @@
 <style scoped>
   label.radio:hover {
     color: whitesmoke;
+  }
+
+  /* the navigation buttons on the left, the title beside them */
+  .soh-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .soh-nav {
+    margin-bottom: 0;
+  }
+
+  .soh-nav :deep(.button) {
+    margin-bottom: 0;
+  }
+
+  .soh-title {
+    font-weight: bold;
+    font-size: x-large;
   }
 
   /* legend left of the graph; counts, filters and links above it */
@@ -2210,8 +1577,19 @@
 
   .soh-actions {
     flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+
+  .soh-actions .buttons {
     flex-wrap: nowrap;
     margin-bottom: 0;
+  }
+
+  .soh-progress {
+    min-width: 16rem;
   }
 
   .soh-run-note {
@@ -2290,6 +1668,35 @@
     height: 20px;
   }
 
+  /* a small card: the status accent on top, the light card edge around */
+  .soh-legend-swatch {
+    box-sizing: border-box;
+    width: 20px;
+    height: 14px;
+    border: 1px solid #b5b5b5;
+    border-top: 5px solid var(--swatch);
+    border-radius: 3px;
+    background: #262626;
+  }
+
+  .soh-legend-swatch.is-failing {
+    border: 2px solid #ff9900;
+  }
+
+  /* a Simple node: the circle filled with the status color, a light edge */
+  .soh-legend.is-simple .soh-legend-swatch {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #b5b5b5;
+    border-radius: 50%;
+    background: var(--swatch);
+  }
+
+  .soh-legend.is-simple .soh-legend-swatch.is-failing {
+    border: 3px solid #ff9900;
+    background: transparent;
+  }
+
   .soh-graph-box {
     grid-area: graph;
     border: 2px solid whitesmoke;
@@ -2300,32 +1707,31 @@
     height: 600px;
   }
 
-  .soh-graph-view #graph,
-  .soh-graph-view #graph :deep(svg) {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
   .soh-graph-empty {
     display: flex;
     height: 100%;
     align-items: center;
     justify-content: center;
     padding: 1rem;
-    background: whitesmoke;
     text-align: center;
   }
 
-  /* layout picker, fit and download, above the graph */
+  /* layout picker, search, zoom, fit and download, above the graph: one row
+     at 1600 px, where the layout hint gives up room first (36rem holds the
+     caption, the buttons and a short part of the hint) */
   .soh-graph-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1rem;
+    gap: 0.5rem 0.75rem;
     padding: 0.45rem 0.6rem;
     background: #484848;
     border-bottom: 1px solid #6e6e6e;
+  }
+
+  .soh-graph-bar > .soh-layout-select {
+    flex: 1 1 36rem;
+    max-width: max-content;
   }
 
   /* why the chosen layout is not the one drawn */
@@ -2337,6 +1743,7 @@
   .soh-graph-bar-end {
     margin-left: auto;
     display: flex;
+    flex: none;
     align-items: center;
     gap: 0.4rem;
   }
@@ -2346,19 +1753,90 @@
     height: 2.1em;
   }
 
+  .soh-find {
+    width: 10.5rem;
+  }
+
+  /* the style modal's preview: a card as the graph draws it */
+  .soh-style-preview {
+    position: relative;
+    box-sizing: border-box;
+    width: 156px;
+    height: 75px;
+    margin: 0.5rem auto 0;
+    overflow: hidden;
+    padding: 14px 8px 6px;
+    border: 2px var(--soh-border-style, solid) var(--soh-border, #b5b5b5);
+    border-radius: 6px;
+    background: #262626;
+    color: #f5f5f5;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .soh-style-preview::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 6px;
+    background: var(--soh-accent, var(--soh-status-accent));
+  }
+
+  .soh-style-preview-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* in the Simple display: a round node as SohSimpleNode.vue draws it */
+  .soh-style-preview.is-simple {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 120px;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 12px;
+    font-weight: 400;
+    text-align: center;
+  }
+
+  .soh-style-preview.is-simple::before {
+    content: none;
+  }
+
+  .soh-style-preview-circle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 32px;
+    height: 32px;
+    border: var(--soh-simple-width) var(--soh-simple-dash)
+      var(--soh-simple-stroke);
+    border-radius: 50%;
+    background: var(--soh-simple-fill);
+  }
+
+  .soh-style-preview-icon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+  }
+
+  .soh-style-preview.is-simple .soh-style-preview-name {
+    max-width: 120px;
+  }
+
   .single-tab :deep(.tabs) {
     display: none;
   }
 
   .modal-card-title {
     color: whitesmoke;
-  }
-
-  li::marker {
-    color: currentColor;
-  }
-
-  ul {
-    column-count: 1;
   }
 </style>

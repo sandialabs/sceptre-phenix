@@ -7,6 +7,7 @@ import {
   adjacency,
   blockEdges,
   blockGroups,
+  boxScale,
   leafBlocks,
   orientedEdges,
   placeBlock,
@@ -19,18 +20,23 @@ export function compute(graph) {
   const blocks = leafBlocks(graph, adj);
   const folded = new Set([...blocks.values()].flatMap((b) => b.leaves));
 
+  // smaller boxes, as Simple nodes, sit closer
+  const unit = boxScale(graph);
   const g = new dagre.graphlib.Graph();
   g.setGraph({
     rankdir: 'TB',
-    nodesep: 28,
-    ranksep: 48,
+    nodesep: 40 * unit,
+    ranksep: 80 * unit,
     ranker: 'network-simplex',
   });
   g.setDefaultEdgeLabel(() => ({}));
   for (const n of graph.nodes) {
     if (folded.has(n.id)) continue;
     const b = blocks.get(n.id);
-    g.setNode(String(n.id), { width: b ? b.w : 40, height: b ? b.h : 16 });
+    g.setNode(String(n.id), {
+      width: b ? b.w : n.width,
+      height: b ? b.h : n.height,
+    });
   }
   for (const e of orientedEdges(graph, adj)) {
     if (folded.has(e.s) || folded.has(e.t)) continue;

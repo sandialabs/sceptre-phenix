@@ -40,7 +40,7 @@ podman exec headnode-phenix phenix healthcheck --ready
 
 `docker/Dockerfile` itself sets no `HEALTHCHECK`, so containers that run other
 phenix commands have no check. See the
-[health checks documentation](https://phenix.sceptre.dev/latest/health/).
+[health checks documentation](https://phenix.sceptre.dev/health/).
 
 ## Aliases
 

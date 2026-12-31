@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  clearWebSharkLast,
   DEFAULT_LIVE_TILE_LIMIT,
   DEFAULT_VNC_SETTINGS,
   VNC_ZOOMS,
@@ -11,11 +12,16 @@ import {
   loadLiveTileLimit,
   loadVncSettings,
   loadVncToolbarHidden,
+  loadWebSharkFollow,
+  loadWebSharkLast,
   readPref,
   removePref,
   saveLiveTileLimit,
   saveVncSettings,
   saveVncToolbarHidden,
+  saveWebSharkFollow,
+  saveWebSharkLast,
+  webSharkPick,
   writePref,
 } from '@/utils/prefs.js';
 import { blockedStorage } from './helpers/storage.js';
@@ -79,8 +85,8 @@ it.each([
 describe('the live tile limit', () => {
   const KEY = 'phenix.vnc.liveTileLimit';
 
-  it('offers 4, 8, 16, 24 and 32, and starts at 16', () => {
-    expect(LIVE_TILE_LIMITS).toEqual([4, 8, 16, 24, 32]);
+  it('offers 4, 8, 16, 24, 32, 48 and 64, and starts at 16', () => {
+    expect(LIVE_TILE_LIMITS).toEqual([4, 8, 16, 24, 32, 48, 64]);
     expect(DEFAULT_LIVE_TILE_LIMIT).toBe(16);
     expect(loadLiveTileLimit()).toBe(16);
   });
@@ -196,6 +202,101 @@ describe('the hidden top bar of the VNC console page', () => {
   });
 });
 
+describe('the WebShark Follow toggle', () => {
+  it('is on when the browser keeps no choice', () => {
+    expect(loadWebSharkFollow()).toBe(true);
+  });
+
+  it.each([true, false])('keeps the choice on=%s', (on) => {
+    saveWebSharkFollow(on);
+    expect(loadWebSharkFollow()).toBe(on);
+  });
+});
+
+describe("the user's last WebShark pick", () => {
+  it.each([
+    [
+      { exp: 'e', file: 'caps/a.pcap' },
+      { exp: 'e', file: 'caps/a.pcap' },
+    ],
+    [
+      { exp: 'e', capture: '3' },
+      { exp: 'e', capture: '3' },
+    ],
+    [
+      { exp: 'e', vm: 'web', iface: '0' },
+      { exp: 'e', vm: 'web', iface: '0' },
+    ],
+    // the URL's order: a file before a capture before a VM
+    [
+      { exp: 'e', file: 'a', capture: '3', vm: 'v', iface: '1' },
+      { exp: 'e', file: 'a' },
+    ],
+    [
+      { exp: 'e', capture: '3', extra: 'x' },
+      { exp: 'e', capture: '3' },
+    ],
+  ])('names a capture: %j', (value, want) => {
+    expect(webSharkPick(value)).toEqual(want);
+  });
+
+  it.each([
+    null,
+    'e',
+    ['e'],
+    {},
+    { file: 'a.pcap' },
+    { exp: '', file: 'a.pcap' },
+    { exp: 3, file: 'a.pcap' },
+    { exp: 'e' },
+    { exp: 'e', file: 7 },
+    { exp: 'e', capture: '' },
+    { exp: 'e', vm: 'web' },
+    { exp: 'e', vm: 'web', iface: 1 },
+    { exp: 'e', vm: 'web', iface: '-1' },
+    { exp: 'e', vm: 'web', iface: '1a' },
+    { exp: 'e', vm: '', iface: '1' },
+  ])('names no capture: %j', (value) => {
+    expect(webSharkPick(value)).toBe(null);
+  });
+
+  it('keeps one pick for each user', () => {
+    saveWebSharkLast('alice', { exp: 'e', vm: 'web', iface: '1' });
+    saveWebSharkLast('bob', { exp: 'f', file: 'b.pcap' });
+    expect(readPref('phenix.webshark.last.alice')).toBe(
+      '{"exp":"e","vm":"web","iface":"1"}',
+    );
+    expect(loadWebSharkLast('alice')).toEqual({
+      exp: 'e',
+      vm: 'web',
+      iface: '1',
+    });
+    expect(loadWebSharkLast('bob')).toEqual({ exp: 'f', file: 'b.pcap' });
+    clearWebSharkLast('alice');
+    expect(loadWebSharkLast('alice')).toBe(null);
+    expect(loadWebSharkLast('bob')).not.toBe(null);
+  });
+
+  it('keeps a capture ID that is a number as the string the URL gives', () => {
+    saveWebSharkLast('alice', { exp: 'e', capture: 3 });
+    expect(loadWebSharkLast('alice')).toEqual({ exp: 'e', capture: '3' });
+  });
+
+  it('does not keep a query that names no capture', () => {
+    saveWebSharkLast('alice', { exp: 'e', file: 'a.pcap' });
+    saveWebSharkLast('alice', { exp: 'e' });
+    expect(loadWebSharkLast('alice')).toEqual({ exp: 'e', file: 'a.pcap' });
+  });
+
+  it.each(['not json', '"e"', '[1]', '{"exp":"e","vm":"v","iface":2}'])(
+    'gives no pick for the stored value %s',
+    (value) => {
+      writePref('phenix.webshark.last.alice', value);
+      expect(loadWebSharkLast('alice')).toBe(null);
+    },
+  );
+});
+
 it.each([
   [
     'the live tile limit',
@@ -214,6 +315,18 @@ it.each([
     loadVncToolbarHidden,
     () => saveVncToolbarHidden(true),
     false,
+  ],
+  [
+    'the WebShark Follow toggle',
+    loadWebSharkFollow,
+    () => saveWebSharkFollow(false),
+    true,
+  ],
+  [
+    'the last WebShark pick',
+    () => loadWebSharkLast('alice'),
+    () => saveWebSharkLast('alice', { exp: 'e', file: 'a.pcap' }),
+    null,
   ],
 ])('%s starts at its default when storage throws', (_, load, save, want) => {
   vi.stubGlobal('localStorage', blockedStorage());

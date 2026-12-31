@@ -254,7 +254,7 @@ token (see [Refused Tokens](#refused-tokens)).
 | `experiment-start` | `host` | `start` | `POST /experiments/{name}/start` |
 | `experiment-stop` | `host` | `end` | `POST /experiments/{name}/stop` |
 | `experiment-restart` | `host` | `change` | `POST /experiments/{name}/restart` |
-| `app-trigger` | `process` | `start` | `POST /experiments/{name}/trigger` (`phenix.app.names`, `phenix.app.stage`) |
+| `app-trigger` | `process` | `start` | `POST /experiments/{name}/trigger` (`phenix.app.names`, `phenix.app.stage`, and `phenix.soh.hosts` for a State of Health run of some VMs) |
 | `app-trigger-cancel` | `process` | `end` | `DELETE /experiments/{name}/trigger` |
 | `scorch-start` | `process` | `start` | `POST .../scorch/pipelines/{run}`, `POST .../scorch/pipelines/{run}/cleanup` (`phenix.scorch.cleanup_only`) |
 | `scorch-cancel` | `process` | `end` | `DELETE .../scorch/pipelines/{run}` |
@@ -340,6 +340,7 @@ A few things to know when you read these events:
 | `phenix.token.expires` | when a created token expires |
 | `phenix.config.name`, `phenix.config.new_name` | the config acted on, as `Kind/name`, and the name an update renames it to |
 | `phenix.app.names` | the apps a trigger names |
+| `phenix.soh.hosts` | the VMs that a State of Health run checks, from the trigger's `hosts` parameter: sorted, each one time, separated by commas |
 | `phenix.schedule.algorithm` | a schedule's algorithm |
 | `phenix.scorch.run`, `phenix.scorch.cleanup_only`, `phenix.scorch.running` | a SCORCH run, whether only its cleanup stage was started, and whether a canceled run was executing |
 | `source.ip` | the address of the client that sent the request (behind a reverse proxy, the proxy's) |

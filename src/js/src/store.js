@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import router from '@/router';
 import { endBuilderSession, startBuilderSession } from '@/builder/session.js';
 import { clearPageCache } from '@/utils/pageCache.js';
+import { clearSavedPages } from '@/utils/savedPages.js';
 import { clearConfigCache } from '@/utils/configCache.js';
 import { clearRunningVmsCache } from '@/vnc/vmListCache.js';
 
@@ -27,10 +28,11 @@ export const usePhenixStore = defineStore('phenix', {
   }),
   actions: {
     login(loginResponse, remember, navigate = true) {
-      // Another user can leave Builder data on this device when they close
-      // the browser without a logout. That data goes before this user's
-      // session starts. Its preferences stay, as at logout.
+      // Another user can leave Builder data and saved lists on this device
+      // when they close the browser without a logout. That data goes before
+      // this user's session starts. Its preferences stay, as at logout.
       startBuilderSession(loginResponse.user.username);
+      clearSavedPages(loginResponse.user.username);
 
       this.username = loginResponse.user.username;
       this.token = loginResponse.token;

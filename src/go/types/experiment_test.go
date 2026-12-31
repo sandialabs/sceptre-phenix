@@ -178,6 +178,69 @@ func TestExperimentStartMarkerRoundTrip(t *testing.T) {
 	})
 }
 
+// The scriptPrepend commands survive the trip from a YAML config through the JSON the store keeps, in order, and an
+// experiment without them stores no scriptPrepend key, as before the field existed.
+func TestExperimentScriptPrependRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		yaml string
+		want []string
+	}{
+		"none": {yaml: ""},
+		"commands": {
+			yaml: "  scriptPrepend:\n  - cc auto-update true\n  - '# note'\n  - cc exec echo grüße\n",
+			want: []string{"cc auto-update true", "# note", "cc exec echo grüße"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			body := "apiVersion: phenix.sandia.gov/v1\nkind: Experiment\nmetadata: {name: exp}\nspec:\n" +
+				"  topology: {nodes: []}\n" + tc.yaml
+
+			c, err := store.DecodeConfigYAML([]byte(body))
+			if err != nil {
+				t.Fatalf("DecodeConfigYAML() error = %v", err)
+			}
+
+			exp, err := DecodeExperimentFromConfig(*c)
+			if err != nil {
+				t.Fatalf("DecodeExperimentFromConfig() error = %v", err)
+			}
+
+			if err := exp.Spec.Init(); err != nil {
+				t.Fatalf("Init() error = %v", err)
+			}
+
+			c.Spec = structs.MapDefaultCase(exp.Spec, structs.CASESNAKE)
+
+			if _, ok := c.Spec["scriptPrepend"]; ok != (tc.want != nil) {
+				t.Errorf("stored spec has a scriptPrepend key: %t, want %t", ok, tc.want != nil)
+			}
+
+			data, err := c.StoredJSON()
+			if err != nil {
+				t.Fatalf("StoredJSON() error = %v", err)
+			}
+
+			var stored store.Config
+			if err := json.Unmarshal(data, &stored); err != nil {
+				t.Fatalf("json.Unmarshal() error = %v", err)
+			}
+
+			got, err := DecodeExperimentFromConfig(stored)
+			if err != nil {
+				t.Fatalf("DecodeExperimentFromConfig() of the stored config error = %v", err)
+			}
+
+			if diff := cmp.Diff(tc.want, got.Spec.ScriptPrepend()); diff != "" {
+				t.Errorf("ScriptPrepend() after a round trip mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 // experimentStoredConfig returns a stored v1 Experiment config named name,
 // started at startTime when it is not empty.
 func experimentStoredConfig(name, startTime string) *store.Config {

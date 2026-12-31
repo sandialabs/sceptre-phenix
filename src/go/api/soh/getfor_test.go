@@ -7,16 +7,20 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"pgregory.net/rapid"
 
+	"phenix/app"
 	"phenix/store"
 	"phenix/types"
 	v1 "phenix/types/version/v1"
 	v2 "phenix/types/version/v2"
+	"phenix/util/freshness"
 	"phenix/util/mm"
 )
 
@@ -49,7 +53,7 @@ func TestGetForStoppedExperimentShowsItsTopology(t *testing.T) {
 		Status: &v1.ExperimentStatus{},
 	}
 
-	lan := Node{ID: 3, Label: "LAN", Image: "switch", Status: "ignore"}
+	lan := Node{ID: 3, Label: "LAN", Image: "switch", Status: "ignore", IPs: []string{}}
 
 	network, err := GetFor(t.Context(), exp, "")
 	if err != nil {
@@ -58,7 +62,9 @@ func TestGetForStoppedExperimentShowsItsTopology(t *testing.T) {
 
 	// two VMs plus the LAN switch (MGMT is ignored)
 	want := &Network{
-		Nodes: []Node{{ID: 0, Label: "a", Status: "notdeploy"}, lan, {ID: 1, Label: "b", Status: "notboot"}},
+		Nodes: []Node{
+			{ID: 0, Label: "a", Status: "notdeploy", IPs: []string{}}, lan, {ID: 1, Label: "b", Status: "notboot", IPs: []string{}},
+		},
 		Edges: []Edge{{ID: 0, Source: 0, Target: 3, Length: defaultEdgeLength}, {ID: 1, Source: 1, Target: 3, Length: defaultEdgeLength}},
 		Hosts: []string{}, HostFlows: [][]int{},
 	}
@@ -72,7 +78,7 @@ func TestGetForStoppedExperimentShowsItsTopology(t *testing.T) {
 	}
 
 	want = &Network{
-		Nodes: []Node{{ID: 1, Label: "b", Status: "notboot"}, lan},
+		Nodes: []Node{{ID: 1, Label: "b", Status: "notboot", IPs: []string{}}, lan},
 		Edges: []Edge{{ID: 0, Source: 1, Target: 3, Length: defaultEdgeLength}},
 		Hosts: []string{}, HostFlows: [][]int{},
 	}
@@ -237,22 +243,52 @@ func TestGetForReportsDisabledApp(t *testing.T) {
 	}
 }
 
-// getForMM is a minimega that runs vms.
+// getForMM is a minimega that runs vms, and whose reads fail with readErr
+// when it is set.
 type getForMM struct {
 	mm.MM
 
-	vms mm.VMs
+	vms     mm.VMs
+	readErr error
+	reads   *atomic.Int32 // counts the reads when set
 }
 
-func (m getForMM) GetVMInfo(...mm.Option) mm.VMs { return m.vms }
+func (m getForMM) GetVMInfo(...mm.Option) mm.VMs {
+	m.countRead()
+
+	return m.vms
+}
+
+func (m getForMM) countRead() {
+	if m.reads != nil {
+		m.reads.Add(1)
+	}
+}
+
+func (m getForMM) GetVMInfoObserved(...mm.Option) (mm.VMs, freshness.Observation) {
+	m.countRead()
+
+	if m.readErr != nil {
+		return m.vms, freshness.Observation{At: time.Now(), Err: m.readErr}
+	}
+
+	return m.vms, freshness.Observed(time.Now())
+}
 
 // useGetForMM makes minimega run vms until the test ends.
 func useGetForMM(tb testing.TB, vms ...mm.VM) {
 	tb.Helper()
 
+	useGetForMMOf(tb, getForMM{vms: vms})
+}
+
+// useGetForMMOf makes fake answer for minimega until the test ends.
+func useGetForMMOf(tb testing.TB, fake getForMM) {
+	tb.Helper()
+
 	originalMM := mm.DefaultMM
 
-	mm.DefaultMM = getForMM{vms: vms} //nolint:reassign // install test double
+	mm.DefaultMM = fake //nolint:reassign // install test double
 
 	tb.Cleanup(func() { mm.DefaultMM = originalMM }) //nolint:reassign // restore default
 }
@@ -261,7 +297,7 @@ func useGetForMM(tb testing.TB, vms ...mm.VM) {
 // node, whose soh app status is soh (none when nil).
 func getForRunning(soh any) *types.Experiment {
 	router := sohNode("r", "linux", sohIface("eth0", "LAN", "static", "10.0.0.1", ""))
-	router.TypeF = "Router"
+	router.TypeF = vmTypeRouter
 	external := true
 
 	status := &v1.ExperimentStatus{
@@ -313,11 +349,11 @@ func TestGetForRunningExperiment(t *testing.T) { //nolint:paralleltest // replac
 	want := &Network{
 		ExpStarted: true, SOHInitialized: true, SOHRunning: true,
 		Nodes: []Node{
-			{ID: 0, Label: "r", Image: "Router", Status: "running", SOH: &HostState{
+			{ID: 0, Label: "r", Image: "Router", Status: "running", IPs: []string{"10.0.0.1"}, SOH: &HostState{
 				Hostname: "r", Networking: []State{{Success: "10.0.0.1"}},
 			}},
 			{ID: 5, Label: "LAN", Image: "switch", Status: "ignore"},
-			{ID: 1, Label: "web", Image: "linux", Status: "running", SOH: &HostState{
+			{ID: 1, Label: "web", Image: "linux", Status: "running", IPs: []string{"10.0.0.2"}, SOH: &HostState{
 				Hostname: "web", Networking: []State{{Error: "no address"}}, Errors: true,
 			}},
 			{ID: 2, Label: "db", Image: "linux", Status: "notrunning"},
@@ -332,6 +368,90 @@ func TestGetForRunningExperiment(t *testing.T) { //nolint:paralleltest // replac
 	if diff := cmp.Diff(want, network, cmpopts.EquateEmpty()); diff != "" {
 		t.Errorf("GetFor(running exp, \"\") mismatch (-want +got):\n%s", diff)
 	}
+}
+
+// While a run of the checks is in progress, the network gives its stored
+// progress, and not once the run ended.
+func TestGetForGivesTheProgressOfARun(t *testing.T) { //nolint:paralleltest // replaces package globals
+	useGetForMM(t)
+
+	stored := map[string]any{"operation": "soh", "percent": 0.5, "phase": "files", "done": 1, "total": 2, "step": ""}
+	want := &app.RunProgress{Operation: "soh", Percent: 0.5, Phase: "files", Done: 1, Total: 2}
+
+	for name, tc := range map[string]struct {
+		running bool
+		want    *app.RunProgress
+	}{
+		"a run in progress": {running: true, want: want},
+		"no run":            {running: false, want: nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			exp := getForRunning(map[string]any{"progress": stored})
+			exp.Status.SetAppRunning("soh", tc.running)
+
+			network, err := GetFor(t.Context(), exp, "")
+			if err != nil {
+				t.Fatalf("GetFor(%s) error = %v", name, err)
+			}
+
+			if diff := cmp.Diff(tc.want, network.SOHProgress); diff != "" {
+				t.Errorf("GetFor(%s).SOHProgress mismatch (-want +got):\n%s", name, diff)
+			}
+		})
+	}
+}
+
+// In a running experiment whose listing leaves out VMs that minimega does not
+// run, each node of the network has its own ID: a VLAN never takes the ID of a
+// VM.
+func TestGetForRunningGivesUniqueIDs(t *testing.T) { //nolint:paralleltest // replaces package globals
+	originalMM := mm.DefaultMM
+
+	t.Cleanup(func() { mm.DefaultMM = originalMM }) //nolint:reassign // restore default
+
+	rapid.Check(t, func(t *rapid.T) {
+		count := rapid.IntRange(0, 8).Draw(t, "nodes")
+
+		var (
+			nodes   = make([]*v1.Node, 0, count)
+			running mm.VMs
+		)
+
+		for i := range count {
+			name := "vm" + strconv.Itoa(i)
+			vlan := rapid.SampledFrom([]string{"LAN", "WAN"}).Draw(t, "vlan of "+name)
+
+			nodes = append(nodes, sohNode(name, "linux", sohIface("eth0", vlan, "static", "", "")))
+
+			// a VM that minimega does not run is left out of the listing
+			if rapid.Bool().Draw(t, "runs "+name) {
+				running = append(running, mm.VM{Name: name, State: "RUNNING", Running: true, Networks: []string{vlan + " (101)"}})
+			}
+		}
+
+		mm.DefaultMM = getForMM{vms: running} //nolint:reassign // install test double
+
+		exp := &types.Experiment{
+			Metadata: store.ConfigMetadata{Name: "exp"},
+			Spec:     &v1.ExperimentSpec{ExperimentNameF: "exp", TopologyF: &v1.TopologySpec{NodesF: nodes}},
+			Status:   &v1.ExperimentStatus{StartTimeF: "2026-11-06T00:00:00Z"},
+		}
+
+		network, err := GetFor(context.Background(), exp, "")
+		if err != nil {
+			t.Fatalf("GetFor(running exp) error = %v", err)
+		}
+
+		ids := make(map[int]string)
+
+		for _, n := range network.Nodes {
+			if other, dup := ids[n.ID]; dup {
+				t.Fatalf("GetFor(running exp) nodes %s and %s share the ID %d", other, n.Label, n.ID)
+			}
+
+			ids[n.ID] = n.Label
+		}
+	})
 }
 
 // GetFor fails for soh results it cannot decode, and once its context is done.

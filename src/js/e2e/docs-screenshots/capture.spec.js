@@ -89,9 +89,20 @@ async function shootCells(table, locators, name) {
 
 const firstTable = (page) => page.locator('.b-table').first();
 
+// The totals and the table, with compute1 open on its VMs: the running VMs of
+// the sample experiment, as GET /vms lists them.
 test('hosts_table', async ({ page }) => {
-  await open(page, '/hosts');
-  await shoot(firstTable(page), 'hosts_table');
+  const vms = fixtures['GET /experiments/bennu/vms'].vms.filter(
+    (vm) => vm.running,
+  );
+  await open(page, '/hosts', { 'GET /vms': { vms, total: vms.length } });
+  await page.getByRole('button', { name: 'VMs on compute1' }).click();
+  await expect(page.locator('.host-vm-table')).toBeVisible();
+  await shootRegion(
+    page,
+    [page.locator('.hosts-toolbar'), firstTable(page)],
+    'hosts_table',
+  );
 });
 
 // Shoots the refresh button with its tooltip, once the tooltip reads text.
@@ -273,31 +284,74 @@ test('soh_overview', async ({ page }) => {
   await open(page, '/soh');
   await shootRegion(
     page,
-    [page.getByPlaceholder('Find an Experiment'), firstTable(page)],
+    [page.locator('.soh-toolbar'), firstTable(page)],
     'soh_overview',
     0,
   );
 });
 
-test('soh_overview_detail', async ({ page }) => {
+// Opens the expanded row of bennu, the first one since rows sort worst first.
+async function sohDetail(page) {
   await page.clock.setFixedTime(sohNow);
   await open(page, '/soh');
-  // rows sort worst first, so the first expandable row is bennu's
   await page
     .getByRole('button', { name: /^Problems of / })
     .first()
     .click();
   const detail = page.locator('tr.detail').first();
   await expect(detail).toContainText('problems in bennu');
+  return detail;
+}
+
+test('soh_overview_detail', async ({ page }) => {
+  const detail = await sohDetail(page);
   await shoot(detail, 'soh_overview_detail');
 });
 
-// The layout picker above bennu's State of Health graph, on the default
-// layout once it has drawn.
-test('soh_layout_picker', async ({ page }) => {
+// The All VMs tab of bennu's row, which lists every VM of the topology.
+test('soh_overview_vms', async ({ page }) => {
+  const detail = await sohDetail(page);
+  await detail.getByRole('tab', { name: /^All VMs/ }).click();
+  await expect(
+    detail.getByRole('button', { name: 'Open State of Health of web' }),
+  ).toBeVisible();
+  await page.evaluate(() => document.activeElement?.blur());
+  await shoot(detail, 'soh_overview_vms');
+});
+
+// the name button of a VM's card on the State of Health graph
+const sohNode = (page, vm) =>
+  page.getByRole('button', {
+    name: new RegExp(`^${vm}, .*Open State of Health details$`),
+  });
+
+// Waits until no layout of the State of Health graph computes or moves cards.
+async function sohDrawn(page) {
+  await expect(page.locator('.soh-layout-hint')).not.toHaveText(
+    'Computing layout…',
+  );
+  await expect(page.locator('.soh-flow.is-relayout')).toHaveCount(0);
+  await settled(page);
+}
+
+// Opens bennu's State of Health graph once its default layout is drawn. With
+// reduced motion, the page fits the graph at once.
+async function sohGraph(page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, '/soh/bennu');
+  await expect(
+    page.locator('.soh-layout-select').getByRole('radio', { name: /^VLAN/ }),
+  ).toBeChecked();
+  await expect(sohNode(page, 'site-1-hmi')).toBeVisible();
+  await sohDrawn(page);
+}
+
+// The layout picker above bennu's State of Health graph, on the default
+// layout once it has drawn, in a window wide enough for the whole hint.
+test('soh_layout_picker', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await sohGraph(page);
   const picker = page.locator('.soh-layout-select');
-  await expect(picker.getByRole('radio', { name: /^VLAN/ })).toBeChecked();
   await expect(picker.locator('.soh-layout-hint')).toHaveText(
     'Hosts boxed by VLAN (cola.js, default)',
   );
@@ -305,20 +359,17 @@ test('soh_layout_picker', async ({ page }) => {
   await shootRegion(page, [picker], 'soh_layout_picker');
 });
 
-// bennu's State of Health graph on the default layout, with the counts, the
-// filters, the buttons, the legend and the layout picker.
+// bennu's State of Health graph on the default layout, with the Back to
+// State of Health button, the counts, the filters, the buttons, the legend,
+// the layout picker and the cards.
 test('soh_graph', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await open(page, '/soh/bennu');
-  const picker = page.locator('.soh-layout-select');
-  await expect(picker.getByRole('radio', { name: /^VLAN/ })).toBeChecked();
-  const graph = page.locator('#graph');
-  await expect(graph.locator('svg')).toBeVisible();
-  await expect(graph.getByText('site-1-hmi')).toBeVisible();
+  await sohGraph(page);
   await page.evaluate(() => document.activeElement?.blur());
   await shootRegion(
     page,
     [
+      page.locator('.soh-header'),
       page.locator('.soh-actions'),
       page.locator('.soh-legend'),
       page.locator('.soh-graph-box'),
@@ -326,6 +377,86 @@ test('soh_graph', async ({ page }) => {
     'soh_graph',
     0,
   );
+});
+
+// bennu's State of Health graph on the default layout with the Simple node
+// display: a round node and a name for each VM and VLAN.
+test('soh_graph_simple', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await sohGraph(page);
+  await page.locator('.soh-mode-seg [aria-label="Simple"]').click();
+  await expect(
+    page.locator('.soh-simple-node').filter({ hasText: 'site-1-hmi' }),
+  ).toBeVisible();
+  await sohDrawn(page);
+  await page.evaluate(() => document.activeElement?.blur());
+  // the left edge of soh_graph, the page header's, so the legend shows whole
+  const [header, legend, graph] = await Promise.all(
+    ['.soh-header', '.soh-legend', '.soh-graph-box'].map((s) =>
+      page.locator(s).boundingBox(),
+    ),
+  );
+  const top = Math.min(legend.y, graph.y);
+  const bottom = Math.max(legend.y + legend.height, graph.y + graph.height);
+  await page.screenshot({
+    path: image('soh_graph_simple'),
+    clip: {
+      x: header.x,
+      y: top,
+      width: graph.x + graph.width - header.x,
+      height: bottom - top,
+    },
+    animations: 'disabled',
+    caret: 'hide',
+  });
+});
+
+// bennu's State of Health graph in the Layered layout.
+test('soh_layout_layered', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await sohGraph(page);
+  await page.locator('.soh-layout-seg [aria-label="Layered"]').click();
+  await expect(page.locator('.soh-layout-hint')).toHaveText(
+    'Top-down tiers (dagre)',
+  );
+  await sohDrawn(page);
+  await page.evaluate(() => document.activeElement?.blur());
+  await shoot(page.locator('.soh-graph-box'), 'soh_layout_layered');
+});
+
+// The State of Health details of site-1-hmi, opened from its card: a failing
+// process, its notes, its configured checks and its results.
+test('soh_vm_card', async ({ page }) => {
+  await page.clock.setFixedTime(sohNow);
+  await page.setViewportSize({ width: 1600, height: 1400 });
+  await sohGraph(page);
+  await sohNode(page, 'site-1-hmi').click();
+  const card = page.locator('.modal-card.soh-vm-card');
+  await expect(card.locator('.soh-vm-kind-processes')).toContainText(
+    'example-hmi.exe',
+  );
+  await page.evaluate(() => document.activeElement?.blur());
+  await settled(page);
+  await shoot(card, 'soh_vm_card');
+});
+
+// The Download menu of bennu's State of Health graph, open.
+test('soh_download_menu', async ({ page }) => {
+  await sohGraph(page);
+  const download = page.locator('.soh-download');
+  const trigger = download.getByRole('button', { name: 'Download' });
+  await trigger.click();
+  const menu = download.locator('.dropdown-menu');
+  await expect(menu.locator('.soh-download-item')).toHaveText([
+    /^PNG/,
+    /^JPEG/,
+    /^SVG/,
+    /^GEXF/,
+    /^draw\.io/,
+    /^Mermaid/,
+  ]);
+  await settled(page);
+  await shootRegion(page, [trigger, menu], 'soh_download_menu', 16);
 });
 
 // A desktop for the VNC images: a top panel and a terminal window with lines
@@ -937,16 +1068,23 @@ const vmButton = (page, name) =>
 // Opens the running bennu experiment, its VMs listed over the stand-in
 // websocket. The clock reads the sample VMs' uptime after the start time, and
 // the window is tall enough for a VM's whole details card unless height says.
-// shown is as for standInSocket, and a search q opens the page with it typed.
-async function openRunning(page, height = 1600, shown = undefined, q = '') {
-  await page.clock.setFixedTime(Date.parse('2026-09-29T15:47:06Z'));
+// shown is as for standInSocket, a search q opens the page with it typed,
+// overrides are as for standIn, and now replaces the time of the clock.
+async function openRunning(
+  page,
+  height = 1600,
+  shown = undefined,
+  q = '',
+  { overrides = {}, now = Date.parse('2026-09-29T15:47:06Z') } = {},
+) {
+  await page.clock.setFixedTime(now);
   await page.setViewportSize({ width: 1600, height });
   await standInSocket(page, shown);
   if (q) {
-    await open(page, `/experiment/bennu?q=${encodeURIComponent(q)}`);
+    await open(page, `/experiment/bennu?q=${encodeURIComponent(q)}`, overrides);
     return;
   }
-  await open(page, '/experiment/bennu');
+  await open(page, '/experiment/bennu', overrides);
   await expect(vmButton(page, 'site-1-hmi')).toBeVisible();
 }
 
@@ -1020,14 +1158,19 @@ async function signedInAs(page, username, role) {
 
 // Opens the details card of a VM of the running experiment, once its details,
 // snapshots and port forwards have loaded. Its live console connects to a
-// stand-in RFB server.
-async function vmCard(page, name = 'site-1-hmi', height = undefined) {
+// stand-in RFB server. options are as for openRunning.
+async function vmCard(
+  page,
+  name = 'site-1-hmi',
+  height = undefined,
+  options = {},
+) {
   await standInConsoles(page, {
     experiment: 'bennu',
     vms: [name],
     screen: cardScreen,
   });
-  await openRunning(page, height);
+  await openRunning(page, height, undefined, '', options);
   await vmButton(page, name).click();
   const card = page.locator('.modal-card.vm-card');
   await expect(card.locator('.vm-annotations')).toBeVisible();
@@ -1095,10 +1238,21 @@ test.describe('running experiment', () => {
     await shoot(preview, 'vm_console_link');
   });
 
+  // bennu without the soh app, so a details card has no State of Health
+  // section, as on most experiments, and its image ends with its last section
+  const withoutSoh = {
+    overrides: {
+      'GET /experiments/bennu': {
+        ...fixtures['GET /experiments/bennu'],
+        apps: [],
+      },
+    },
+  };
+
   // The whole details card of the running site-1-hmi. The card is 90% of
   // the window tall, so the window holds its sections and little more.
   test('vm_details_card', async ({ page }) => {
-    const card = await vmCard(page, 'site-1-hmi', 1080);
+    const card = await vmCard(page, 'site-1-hmi', 1080, withoutSoh);
     await drawn(page, 'Console of VM site-1-hmi in experiment bennu');
     await expect(card.getByText('site-1-hmi_2026-09-29_1430')).toBeVisible();
     await page.evaluate(() => document.activeElement?.blur());
@@ -1109,7 +1263,7 @@ test.describe('running experiment', () => {
   // The card of the shut-down historian: the actions it cannot take now are
   // grayed out.
   test('vm_details_disabled', async ({ page }) => {
-    const card = await vmCard(page, 'historian', 960);
+    const card = await vmCard(page, 'historian', 960, withoutSoh);
     await expect(card.locator('.vm-no-screen')).toBeVisible();
     await page.evaluate(() => document.activeElement?.blur());
     await settled(page);
@@ -1480,6 +1634,22 @@ test.describe('running experiment', () => {
     await shoot(snapshots, 'vm_snapshots_section');
   });
 
+  // The State of Health section of the details card: bennu's scenario has
+  // the soh app, so the card shows the checks and results of site-1-hmi.
+  // The section ends the details column, so the window is tall enough for it.
+  test('vm_card_soh', async ({ page }) => {
+    // a minute after the last check, as on the other State of Health images
+    const card = await vmCard(page, 'site-1-hmi', 2800, { now: sohNow });
+    const soh = card.locator('.vm-soh');
+    await expect(soh.locator('.soh-vm-kind-processes')).toContainText(
+      'example-hmi.exe',
+    );
+    await soh.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.activeElement?.blur());
+    await settled(page);
+    await shoot(soh, 'vm_card_soh');
+  });
+
   // Backing image grayed out in the Actions column for an Experiment User,
   // whose role cannot make one, with the tooltip that names the permission.
   test('role_denied_action', async ({ page }) => {
@@ -1732,8 +1902,45 @@ const experimentCapture = (id, state, fields = {}) => ({
   streams: [],
   ...fields,
 });
+// site-1-hmi's capture of the sample, as the server records a running VLAN
+// capture, and a completed capture of fep.
+const vmCapture = (vm, fields) => ({
+  vm,
+  interface: 0,
+  filepath: `/phenix/experiments/bennu/files/${fields.file}`,
+  format: 'pcap',
+  kdrops: '0',
+  error: '',
+  ...fields,
+});
 const EXPERIMENT_CAPTURES = {
   ...fixtures['GET /experiments/bennu/captures'],
+  captures: [
+    vmCapture('site-1-hmi', {
+      id: '4',
+      state: 'running',
+      file: 'site-1-hmi_0_20260929103512_9f2c.pcap',
+      packets: '48213',
+      size: '6815744',
+      kind: 'vlan',
+      vlan: 'SCADA',
+      start: '2026-09-29T15:35:12Z',
+      stop: '',
+    }),
+  ],
+  completedCaptures: [
+    vmCapture('fep', {
+      id: '1',
+      state: '',
+      file: 'fep_0_20260929100204_41ad.pcap',
+      packets: '20714',
+      size: '2936012',
+      kind: 'vm',
+      vlan: 'CONTROL',
+      start: '2026-09-29T15:02:04Z',
+      stop: '2026-09-29T15:12:40Z',
+    }),
+  ],
   support: { available: true, reason: '', version: '3.4.0' },
   budget: ['compute1', 'compute2'].map((host) => ({
     host,
@@ -1810,14 +2017,15 @@ test('capture_start_dialog', async ({ page }) => {
 });
 
 // The Captures tab with the hosts of the running capture shown, one of them
-// with a skew warning.
+// with a skew warning, and the VM and VLAN captures.
 test('captures_tab', async ({ page }) => {
-  await openCaptures(page);
+  await openCaptures(page, 1100);
   const tab = page.locator('.experiment-captures');
   await tab.getByRole('button', { name: 'Hosts of capture 3' }).click();
   await expect(tab.locator('.capture-streams')).toBeVisible();
   await page.evaluate(() => document.activeElement?.blur());
   await expect(tab.locator('.capture-webshark')).toHaveCount(2);
+  await expect(tab.locator('.vm-captures-table tbody tr')).toHaveCount(2);
   await shootRegion(
     page,
     [page.locator('.tabs').first(), tab],
@@ -1825,6 +2033,40 @@ test('captures_tab', async ({ page }) => {
     0,
   );
 });
+
+// Has /webshark/watch tell of a 24-byte live capture and stay open: a
+// fulfilled route ends the stream, which the page shows as Reconnecting.
+async function standInWebSharkWatch(page) {
+  await page.addInitScript(() => {
+    const Real = window.EventSource;
+    window.EventSource = class extends EventTarget {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSED = 2;
+
+      constructor(url, init) {
+        if (!new URL(url, location.href).pathname.endsWith('/webshark/watch')) {
+          return new Real(url, init);
+        }
+        super();
+        this.url = url;
+        this.readyState = 1;
+        setTimeout(() => {
+          if (this.readyState === 2) return;
+          const data = { size: 24, heartbeat: 15000, interval: 2000 };
+          const event = new MessageEvent('capture-changed', {
+            data: JSON.stringify(data),
+          });
+          this.dispatchEvent(event);
+        });
+      }
+
+      close() {
+        this.readyState = 2;
+      }
+    };
+  });
+}
 
 // The WebShark page on the running experiment capture before the view has a
 // packet, with the display filter of each of its hosts.
@@ -1834,15 +2076,7 @@ test('webshark_experiment_capture', async ({ page }) => {
     (url) => url.pathname.endsWith('/features'),
     (route) => route.fulfill({ json: { features: ['webshark'] } }),
   );
-  await page.route(
-    (url) => url.pathname.endsWith('/webshark/watch'),
-    (route) =>
-      route.fulfill({
-        status: 200,
-        headers: { 'content-type': 'text/event-stream' },
-        body: 'event: capture-changed\ndata: {"size":24}\n\n',
-      }),
-  );
+  await standInWebSharkWatch(page);
   await standIn(page, {
     'GET /experiments/bennu/captures': EXPERIMENT_CAPTURES,
     'POST /experiments/bennu/webshark': {
@@ -1876,15 +2110,7 @@ test('webshark_empty', async ({ page }) => {
     (url) => url.pathname.endsWith('/features'),
     (route) => route.fulfill({ json: { features: ['webshark'] } }),
   );
-  await page.route(
-    (url) => url.pathname.endsWith('/webshark/watch'),
-    (route) =>
-      route.fulfill({
-        status: 200,
-        headers: { 'content-type': 'text/event-stream' },
-        body: 'event: capture-changed\ndata: {"size":24}\n\n',
-      }),
-  );
+  await standInWebSharkWatch(page);
   // the page has no page data to wait for
   await standIn(page);
   await page.goto('/packets?exp=bennu&vm=site-1-hmi&iface=0');
@@ -1924,7 +2150,8 @@ test('schedule', async ({ page }) => {
 });
 
 // The SCORCH runs page of ics-water-plant: its totals, its buttons, and the
-// baseline run above its pipeline.
+// baseline run above its pipeline. The run's last button ends at the edge of
+// the run, so a margin shows that it is whole.
 test('scorch_runs_page', async ({ page }) => {
   await open(page, '/scorch/ics-water-plant');
   const run = page.locator('.scorch-run').first();
@@ -1936,7 +2163,6 @@ test('scorch_runs_page', async ({ page }) => {
     page,
     [page.locator('.runs-totals'), page.locator('.runs-header'), run],
     'scorch_runs_page',
-    0,
   );
 });
 

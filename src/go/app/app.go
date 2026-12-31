@@ -26,6 +26,7 @@ type Action string
 // AppFactory is a function that returns a new app struct.
 type AppFactory func() App
 
+// CreateTunnel asks phenix ui, on the "create-tunnel" topic, to keep a port forward to a VM while its experiment runs.
 type CreateTunnel struct {
 	Experiment string
 	VM         string
@@ -33,15 +34,28 @@ type CreateTunnel struct {
 	Dhost      string
 	Dport      string
 	User       string
+	// the forward is one of the VM's phenix/startup-autotunnel annotation
+	Auto bool
 }
+
+// TriggerStateSuccess is the state published when an app run completes.
+const TriggerStateSuccess = "success"
 
 // TriggerStateCanceled is the state published when a triggered app run is canceled.
 const TriggerStateCanceled = "canceled"
+
+// TriggerStateError is the state published when a triggered app run fails.
+const TriggerStateError = "error"
 
 // ErrAlreadyRunning is the error of an app whose running stage is already in
 // progress for the experiment. A run that gets it does not clear the running
 // flag, because the flag belongs to the run in progress.
 var ErrAlreadyRunning = errors.New("app running stage already in progress")
+
+// ErrChecksFailed is the error of a run of the soh app whose checks all
+// completed, with some that failed. The state published for such a run is
+// TriggerStateSuccess, because the run completed.
+var ErrChecksFailed = errors.New("errors encountered in state of health app")
 
 // claimRunning sets the running flag of app in the stored status of exp when
 // no other run has set it, and tells if it did. When the store fails, it uses
@@ -156,9 +170,9 @@ func releaseRunning(exp *types.Experiment, app string) error {
 
 // publishRunResult announces how an app's running stage ended: error or success, never both.
 func publishRunResult(expName, appName string, err error) {
-	pub := TriggerPublication{Experiment: expName, App: appName, State: "success"} //nolint:exhaustruct // partial initialization
-	if err != nil {
-		pub.State, pub.Error = "error", err
+	pub := TriggerPublication{Experiment: expName, App: appName, State: TriggerStateSuccess} //nolint:exhaustruct // partial initialization
+	if err != nil && !errors.Is(err, ErrChecksFailed) {
+		pub.State, pub.Error = TriggerStateError, err
 	}
 
 	pubsub.Publish("trigger-app", pub)
@@ -173,6 +187,23 @@ type TriggerPublication struct {
 	Stage string
 	State string
 	Error error
+	// Progress is the progress of the app run, for the state progress and for
+	// the start of a run that names its scope.
+	Progress *RunProgress
+}
+
+// RunProgress is a report of how far an app run is. Percent is in [0,1] and
+// never decreases in one run. Done and Total count the units of work of Phase,
+// and Done never passes Total. Hosts names the VMs of a run that checks only
+// some VMs, and is empty for a run of the whole experiment.
+type RunProgress struct {
+	Operation string   `json:"operation"       mapstructure:"operation" structs:"operation"`
+	Percent   float64  `json:"percent"         mapstructure:"percent"   structs:"percent"`
+	Phase     string   `json:"phase"           mapstructure:"phase"     structs:"phase"`
+	Done      int      `json:"done"            mapstructure:"done"      structs:"done"`
+	Total     int      `json:"total"           mapstructure:"total"     structs:"total"`
+	Step      string   `json:"step"            mapstructure:"step"      structs:"step"`
+	Hosts     []string `json:"hosts,omitempty" mapstructure:"hosts"     structs:"hosts,omitempty"`
 }
 
 const (
@@ -573,7 +604,7 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 		}
 
 		if err != nil {
-			publish(a.Name(), "error", err)
+			publish(a.Name(), TriggerStateError, err)
 
 			plog.Error(
 				plog.TypePhenixApp,
@@ -593,7 +624,7 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 			exp.Status.SetAppCleanup(a.Name(), false)
 		}
 
-		publish(a.Name(), "success", nil)
+		publish(a.Name(), TriggerStateSuccess, nil)
 
 		plog.Info(
 			plog.TypePhenixApp,
@@ -638,18 +669,19 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 			queueCleanup(a.Name())
 			publish(a.Name(), "start", nil)
 
+			appCtx := SetContextProgress(ctx, progressPublisher(exp.Metadata.Name, a.Name(), string(options.Stage)))
 			begun := time.Now()
 
 			switch options.Stage {
 			case ActionConfigure:
 				flagStage(exp, app.Name(), true)
 
-				err = a.Configure(ctx, exp)
+				err = a.Configure(appCtx, exp)
 
 				flagStage(exp, app.Name(), false)
 			case ActionPreStart:
 				if options.Trigger {
-					err = runTriggered(exp, app.Name(), func() error { return a.PreStart(ctx, exp) })
+					err = runTriggered(exp, app.Name(), func() error { return a.PreStart(appCtx, exp) })
 
 					break
 				}
@@ -657,13 +689,13 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				exp.Status.SetAppRunning(app.Name(), true)
 				_ = exp.WriteToStore(true)
 
-				err = a.PreStart(ctx, exp)
+				err = a.PreStart(appCtx, exp)
 
 				exp.Status.SetAppRunning(app.Name(), false)
 				_ = exp.WriteToStore(true)
 			case ActionPostLaunch:
 				if options.Trigger {
-					err = runTriggered(exp, app.Name(), func() error { return a.PostLaunch(ctx, exp) })
+					err = runTriggered(exp, app.Name(), func() error { return a.PostLaunch(appCtx, exp) })
 
 					break
 				}
@@ -671,14 +703,14 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				exp.Status.SetAppRunning(app.Name(), true)
 				_ = exp.WriteToStore(true)
 
-				err = a.PostLaunch(ctx, exp)
+				err = a.PostLaunch(appCtx, exp)
 
 				exp.Status.SetAppRunning(app.Name(), false)
 				_ = exp.WriteToStore(true)
 			case ActionPostStart:
 				flagPostStart(exp, app.Name(), true)
 
-				err = a.PostStart(ctx, exp)
+				err = a.PostStart(appCtx, exp)
 
 				flagPostStart(exp, app.Name(), false)
 			case ActionRunning:
@@ -699,7 +731,7 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 
 				if claimed {
 					// Assign to the function-level err to carry out
-					err = a.Running(ctx, exp)
+					err = a.Running(appCtx, exp)
 				}
 
 				if !claimed || errors.Is(err, ErrAlreadyRunning) {
@@ -729,7 +761,7 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				}
 			case ActionCleanup:
 				if options.Trigger {
-					err = runTriggered(exp, app.Name(), func() error { return a.Cleanup(ctx, exp) })
+					err = runTriggered(exp, app.Name(), func() error { return a.Cleanup(appCtx, exp) })
 
 					break
 				}
@@ -737,14 +769,18 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				exp.Status.SetAppRunning(app.Name(), true)
 				_ = exp.WriteToStore(true)
 
-				err = a.Cleanup(ctx, exp)
+				err = a.Cleanup(appCtx, exp)
 
 				exp.Status.SetAppRunning(app.Name(), false)
 				_ = exp.WriteToStore(true)
 			}
 
 			if err != nil {
-				publish(a.Name(), "error", err)
+				if errors.Is(err, ErrChecksFailed) {
+					publish(a.Name(), TriggerStateSuccess, nil)
+				} else {
+					publish(a.Name(), TriggerStateError, err)
+				}
 
 				if errors.Is(err, ErrUserAppNotFound) {
 					plog.Warn(
@@ -781,7 +817,7 @@ func ApplyApps(ctx context.Context, exp *types.Experiment, opts ...Option) error
 				}
 			}
 
-			publish(a.Name(), "success", nil)
+			publish(a.Name(), TriggerStateSuccess, nil)
 
 			plog.Info(
 				plog.TypePhenixApp,
@@ -911,7 +947,10 @@ func PeriodicallyRunApps(ctx context.Context, wg *sync.WaitGroup, exp *types.Exp
 									State:      "start",
 								})
 
-								err = a.Running(ctx, &exp)
+								hook := progressPublisher(exp.Spec.ExperimentName(), app.Name(), string(ActionRunning))
+								runCtx := SetContextProgress(ctx, hook)
+
+								err = a.Running(runCtx, &exp)
 							}
 
 							if !claimed || errors.Is(err, ErrAlreadyRunning) {
@@ -948,6 +987,20 @@ func PeriodicallyRunApps(ctx context.Context, wg *sync.WaitGroup, exp *types.Exp
 				}(*exp, app, duration)
 			}
 		}
+	}
+}
+
+// progressPublisher returns a progress hook that publishes each report of
+// app in experiment exp as a trigger-app publication with the state progress.
+func progressPublisher(exp, app, stage string) ProgressFunc {
+	return func(p RunProgress) {
+		pubsub.Publish("trigger-app", TriggerPublication{ //nolint:exhaustruct // partial initialization
+			Experiment: exp,
+			App:        app,
+			Stage:      stage,
+			State:      "progress",
+			Progress:   &p,
+		})
 	}
 }
 

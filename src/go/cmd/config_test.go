@@ -517,7 +517,7 @@ func TestConfigCommandTree(t *testing.T) {
 		names = append(names, sub.Name())
 	}
 
-	if diff := cmp.Diff([]string{"apply", "create", "delete", "diff", "edit", "get", "list"}, names); diff != "" {
+	if diff := cmp.Diff([]string{"apply", "create", "delete", "diff", "edit", "get", "list", "validate"}, names); diff != "" {
 		t.Errorf("config subcommands mismatch (-want +got):\n%s", diff)
 	}
 

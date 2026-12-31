@@ -125,6 +125,22 @@
             "null"
           ]
         },
+        "scriptPrepend": {
+          "description": "The spec.scriptPrepend of the experiment: minimega commands that phenix writes, in this order, at the top of the minimega script. Each entry is one command on one line, with no $ and no control characters. An update sets the list, so unset or empty clears it.",
+          "examples": [
+            [
+              "cc auto-update true"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Script Prepend",
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "topology": {
           "description": "The name of the topology config; required to create an experiment, and on an update defaults to the experiment's current topology.",
           "examples": [

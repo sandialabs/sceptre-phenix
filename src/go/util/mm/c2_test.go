@@ -347,3 +347,115 @@ func TestScheduleC2ParallelCommandChecks(t *testing.T) { //nolint:paralleltest /
 		}
 	})
 }
+
+// counts holds how many times Started and Finished ran.
+type counts struct {
+	mu                sync.Mutex
+	started, finished int
+}
+
+func (c *counts) start() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.started++
+}
+
+func (c *counts) finish() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.finished++
+}
+
+func (c *counts) get() [2]int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return [2]int{c.started, c.finished}
+}
+
+// Started and Finished each run once for a command, whatever its retries, and
+// once for each of commands that run at the same time.
+func TestScheduleC2ParallelCommandStartedFinished(t *testing.T) { //nolint:paralleltest // replaces DefaultMM
+	retryTwice := func() func(string) error {
+		var tries int
+
+		return func(string) error {
+			if tries++; tries <= 2 {
+				return C2RetryError{Delay: time.Millisecond}
+			}
+
+			return nil
+		}
+	}
+
+	tests := []struct {
+		name     string
+		commands int
+		expected func() func(string) error
+	}{
+		{"one command that retries twice", 1, retryTwice},
+		{"commands at the same time", 8, func() func(string) error { return func(string) error { return nil } }},
+		{"commands at the same time that retry", 8, retryTwice},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			useParallelMM(t, nil)
+
+			var (
+				c  counts
+				wg StateGroup
+			)
+
+			for range tc.commands {
+				ScheduleC2ParallelCommand(t.Context(), &C2ParallelCommand{
+					Wait:     &wg,
+					Options:  []C2Option{C2Command("run")},
+					Expected: tc.expected(),
+					Started:  c.start,
+					Finished: c.finish,
+				})
+			}
+
+			wg.Wait()
+
+			want := [2]int{tc.commands, tc.commands}
+			if got := c.get(); got != want {
+				t.Errorf("Started, Finished calls = %v, want %v", got, want)
+			}
+		})
+	}
+
+	t.Run("context ends during the retry delay", func(t *testing.T) {
+		useParallelMM(t, nil)
+
+		var (
+			c           counts
+			wg          StateGroup
+			ctx, cancel = context.WithCancel(t.Context())
+			retried     = make(chan struct{})
+		)
+
+		ScheduleC2ParallelCommand(ctx, &C2ParallelCommand{
+			Wait:    &wg,
+			Options: []C2Option{C2Command("run")},
+			Expected: func(string) error {
+				close(retried)
+
+				return C2RetryError{Delay: time.Hour}
+			},
+			Started:  c.start,
+			Finished: c.finish,
+		})
+
+		<-retried
+		cancel()
+		wg.Wait()
+
+		if got, want := c.get(), [2]int{1, 1}; got != want {
+			t.Errorf("Started, Finished calls = %v, want %v", got, want)
+		}
+	})
+}

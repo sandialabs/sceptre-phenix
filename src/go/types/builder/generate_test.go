@@ -934,16 +934,21 @@ func TestFromExperimentWarnsOfUnrepresentedFields(t *testing.T) {
 		want   string
 	}{
 		{
-			name:   "empty values",
-			fields: map[string]any{"baseDir": "", "deployMode": "", "schedules": map[string]any{}, "useGREMesh": false},
-			want:   "",
+			name: "empty values",
+			fields: map[string]any{
+				"baseDir": "", "deployMode": "", "schedules": map[string]any{}, "useGREMesh": false,
+				"scriptPrepend": []any{},
+			},
+			want: "",
 		},
+		{name: "an empty command list", fields: map[string]any{"scriptPrepend": []string{}}, want: ""},
 		{
 			name: "set values",
 			fields: map[string]any{
 				"deployMode": "only-headnode", "schedules": map[string]any{"router": "compute1"}, "useGREMesh": true,
+				"scriptPrepend": []any{"cc auto-update true"},
 			},
-			want: lead + ": deployMode, schedules, useGREMesh",
+			want: lead + ": deployMode, schedules, useGREMesh, scriptPrepend",
 		},
 		{name: "a value of another type", fields: map[string]any{"deployMode": 3}, want: lead + ": deployMode"},
 	} {

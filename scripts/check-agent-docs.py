@@ -25,7 +25,7 @@ import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE_URL = "https://phenix.sceptre.dev/"
-DOCS_VERSION = "latest"  # the site has the pages only below this directory
+OLD_VERSIONS = ("latest", "dev")  # the folders of the old versioned site, which now redirect
 DOCS_DIR = ROOT / "docs" / "content"
 # The files that .github/workflows/docs.yml publishes at the root of the site.
 SITE_ROOT_FILES = ("llms.txt", "swagger.html")
@@ -127,21 +127,21 @@ def check_skill_links():
             if "<" in url:  # a pattern such as .../cli/<command>/, not a link
                 continue
             path, _, fragment = url[len(SITE_URL):].partition("#")
-            version, _, path = path.partition("?")[0].partition("/")
-            if version != DOCS_VERSION:
-                if version and (path or version not in SITE_ROOT_FILES):
-                    problems.append(f"{name}: {url}: the site has pages only below {SITE_URL}{DOCS_VERSION}/")
+            path = path.partition("?")[0]
+            if path.partition("/")[0] in OLD_VERSIONS:
+                problems.append(f"{name}: {url}: the site has its pages at {SITE_URL}, with no version folder")
+                continue
+            if path in SITE_ROOT_FILES or path in GENERATED:
+                has_docs_link = has_docs_link or path in GENERATED
                 continue
             has_docs_link = True
-            if path in GENERATED:
-                continue
             page = docs_page(path)
             if page is None:
                 problems.append(f"{name}: {url}: docs/content/ has no page for this URL")
             elif fragment and fragment not in anchors(page):
                 problems.append(f"{name}: {url}: {page.relative_to(ROOT)} has no heading with the anchor #{fragment}")
         if source.name == "SKILL.md" and not has_docs_link:
-            problems.append(f"{name}: no link to a page below {SITE_URL}{DOCS_VERSION}/")
+            problems.append(f"{name}: no link to a page of {SITE_URL}")
     return problems
 
 

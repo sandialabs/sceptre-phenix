@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	expcapture "phenix/api/capture"
 	"phenix/types"
 	ifaces "phenix/types/interfaces"
 	"phenix/util/mm"
@@ -315,7 +316,43 @@ func CaptureToProtobuf(capture mm.Capture) *proto.Capture {
 		Kdrops:    capture.KDrops,
 		Size:      capture.Size,
 		Error:     capture.Error,
+		Kind:      "",
+		Vlan:      "",
+		Start:     "",
+		Stop:      "",
+		File:      "",
 	}
+}
+
+// VMCaptureToProtobuf converts a VM interface capture with what the server recorded of it. Its start and stop are
+// RFC 3339 times in UTC, empty when unknown or while it runs.
+func VMCaptureToProtobuf(c expcapture.VMCapture) *proto.Capture {
+	pb := CaptureToProtobuf(c.Capture)
+
+	pb.Kind, pb.Vlan, pb.File = c.Kind, c.VLAN, c.File
+	pb.Start, pb.Stop = rfc3339(c.Start), rfc3339(c.Stop)
+
+	return pb
+}
+
+// VMCapturesToProtobuf converts VM interface captures as VMCaptureToProtobuf does; never nil.
+func VMCapturesToProtobuf(captures []expcapture.VMCapture) []*proto.Capture {
+	pb := make([]*proto.Capture, len(captures))
+
+	for i, c := range captures {
+		pb[i] = VMCaptureToProtobuf(c)
+	}
+
+	return pb
+}
+
+// rfc3339 is t as an RFC 3339 time in UTC, empty for the zero time.
+func rfc3339(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+
+	return t.UTC().Format(time.RFC3339)
 }
 
 // skewWarning is how far a stream's clock may be from the head node's before its rows warn: half of minimega's

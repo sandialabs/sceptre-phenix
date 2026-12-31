@@ -32,6 +32,24 @@ Add `-o json` or `-o yaml` for JSON or YAML output.
 
 ## Starting / Stopping Experiments
 
+An experiment goes through these statuses and phases when it starts and stops:
+
+```mermaid
+flowchart LR
+    stopped([stopped]) -->|start| starting
+    subgraph starting
+        direction TB
+        preStart[Pre-start apps] --> prepare[Preparing] --> launch[Launching VMs] --> startVMs[Starting VMs] --> postLaunch[Post-launch apps] --> postStart[Post-start apps]
+    end
+    starting --> started([started])
+    started -->|stop| stopping
+    subgraph stopping
+        direction TB
+        cleanupApps[Cleanup apps] --> stopVMs[Stopping VMs] --> cleanup[Cleaning up]
+    end
+    stopping --> stopped
+```
+
 ### Web UI
 
 Click the `stopped` button (or the play button in the `Actions` column) to
@@ -179,15 +197,41 @@ node has will usually refuse the start. Copy it to the head node, or set
 
 A restart runs the check before it stops the experiment, and refuses the
 restart if the start would be refused. With a user app in the scenario, this
-early check only warns, and the check at the start can still refuse it. The
-bulk `Start` and `Restart` of VMs check only the selected VMs that minimega
-launches again: a VM with a broken image fails, and the other VMs start.
+early check only warns, and the check at the start can still refuse it. A
+restart also refuses a `scriptPrepend` command that a start refuses, before it
+stops the experiment. The bulk `Start` and `Restart` of VMs check only the
+selected VMs that minimega launches again: a VM with a broken image fails, and
+the other VMs start.
 
 ### VLAN In Use at a Start
 
 A start fails when minimega has given one of the experiment's pinned VLAN IDs
 to another alias. In the Web-UI, the error has a `Show the conflict` link that
 opens the [VLANs](vlans.md) page with the details of that ID.
+
+### The minimega Script
+
+At each start, phēnix writes the minimega script of the experiment to
+`<baseDir>/mm_files/<name>.mm`. minimega then reads the script in the
+namespace of the experiment. A dry run writes the script, but does not send it
+to minimega. The script holds these commands, in this order:
+
+1. `ns queueing true`.
+2. The `scriptPrepend` commands of the experiment, in list order. See
+   [Experiment](configuration.md#experiment).
+3. The VLAN range and the VLAN aliases.
+4. The `ns` host commands of the `all` and `only-headnode` deploy modes.
+5. For each VM, the `vm config` commands and `vm launch`.
+
+phēnix checks each `scriptPrepend` entry at the create or update of an
+Experiment configuration, and again at the start. It refuses an empty entry,
+an entry with more than one line, and an entry with a `$`.
+
+!!! warning
+    minimega runs the `scriptPrepend` commands as written, as the user that
+    runs minimega. For example, the minimega `shell` command runs a program as
+    that user. Give the permission to change Experiment configurations, and
+    `workflow` `create`, only to users that you trust.
 
 ## The Running Experiment Page
 

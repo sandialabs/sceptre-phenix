@@ -2,9 +2,8 @@
 // IDs menu, the experiment summary and the State of Health groups), and the
 // VLAN conflict check before the VLAN IDs menu or the config editor saves.
 import { flushPromises } from '@vue/test-utils';
-import * as d3 from 'd3';
 import { createPinia, setActivePinia } from 'pinia';
-import { nextTick } from 'vue';
+import { h } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { axios, capturing, loaderSpy, modules, rbac, resetMocks } =
@@ -22,6 +21,8 @@ import AppHeader from '@/components/AppHeader.vue';
 import ConfigsEditor from '@/components/configs/ConfigsEditor.vue';
 import ExperimentSummary from '@/components/experiment/ExperimentSummary.vue';
 import VlanAliasMenu from '@/components/experiment/VlanAliasMenu.vue';
+import SohGroupNode from '@/components/soh/SohGroupNode.vue';
+import { groupNodes } from '@/utils/soh/flowModel.js';
 import { specOfConfig } from '@/utils/vlanActions.js';
 import StateOfHealth from '@/views/StateOfHealth.vue';
 import { httpError } from './helpers/fixtures.js';
@@ -208,10 +209,18 @@ describe('the experiment summary', () => {
 });
 
 describe('the State of Health VLAN groups', () => {
+  // the Vue Flow graph, a stand-in with the props the page gives it
+  const FlowStub = {
+    name: 'SohFlowGraph',
+    props: ['nodes', 'edges', 'layout', 'running', 'vlanIds', 'highlight'],
+    render: () => h('div'),
+  };
+
   const open = () =>
     mountComponent(StateOfHealth, {
       route: '/soh/demo',
       data: { loaded: true },
+      stubs: { SohFlowGraph: FlowStub },
     });
 
   it('links a group heading to its VLAN ID on the VLANs page', async () => {
@@ -230,50 +239,66 @@ describe('the State of Health VLAN groups', () => {
     const page = await open();
     await page.vm.loadVlanIds();
     expect(axios.get).toHaveBeenCalledWith('experiments/demo/vlans', undefined);
-    expect(page.vm.vlanGroupRoute('dmz')).toEqual({
-      name: 'vlans',
-      query: { vlan: '149' },
-    });
-    expect(page.vm.vlanGroupRoute('CORP').query.vlan).toBe('104');
-    expect(page.vm.vlanGroupRoute('NEW')).toBe(null);
+    expect(page.vm.vlanIds).toEqual({ dmz: 149, corp: 104 });
     // read once
     await page.vm.loadVlanIds();
     expect(axios.get).toHaveBeenCalledTimes(1);
+
+    // the group boxes of the graph, with the IDs the page read
+    const centers = new Map([
+      [1, { x: 0, y: 0 }],
+      [2, { x: 300, y: 0 }],
+    ]);
+    const nodes = [
+      { id: 1, label: 'a', image: 'linux' },
+      { id: 2, label: 'b', image: 'linux' },
+    ];
+    const boxes = groupNodes(
+      [
+        { id: 'dmz', label: 'DMZ', members: [1] },
+        { id: 'new', label: 'NEW', members: [2] },
+      ],
+      centers,
+      nodes,
+      page.vm.vlanIds,
+    );
+    const [dmz, fresh] = await Promise.all(
+      boxes.map((b) =>
+        mountComponent(SohGroupNode, { props: { id: b.id, data: b.data } }),
+      ),
+    );
+    expect(dmz.find('a').attributes('href')).toBe('/vlans?vlan=149');
+    expect(textOf(dmz.find('a'))).toBe('DMZ (149)');
+    expect(fresh.find('a').exists()).toBe(false);
   });
 
-  it('draws the graph before the IDs come, then links the headings', async () => {
+  it('draws the graph before the IDs come, then gives them to it', async () => {
     let answer;
     axios.get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const page = await open();
-    const draw = vi
-      .spyOn(page.vm, 'generateGraph')
-      .mockImplementation(() => {});
-    vi.spyOn(page.vm, 'fitGraphView').mockImplementation(() => {});
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    const groups = d3
-      .select(svg)
-      .selectAll('g')
-      .data([{ label: 'DMZ' }, { label: '' }])
-      .join('g');
-    page.vm.drawGroupHeadings(groups);
-    svg.querySelector('text').setAttribute('x', '5');
-    page.vm.graph = { svg: d3.select(svg), groups };
+    const draw = vi.spyOn(page.vm, 'generateGraph');
 
-    loaderSpy.options.apply({ started: true, nodes: [], edges: [] });
-    await nextTick();
-    expect(draw).toHaveBeenCalledTimes(1);
+    loaderSpy.options.apply({
+      started: true,
+      nodes: [
+        { id: 1, label: 'web', image: 'linux', status: 'running' },
+        { id: 2, label: 'DMZ', image: 'switch', status: 'ignore' },
+      ],
+      edges: [{ id: 1, source: 1, target: 2 }],
+    });
+    const graph = () => page.findComponent(FlowStub);
+    await vi.waitFor(() => expect(graph().exists()).toBe(true));
     expect(axios.get).toHaveBeenCalledWith('experiments/demo/vlans', undefined);
-    expect(svg.querySelector('a')).toBe(null);
+    expect(graph().props('vlanIds')).toEqual({});
+    const layout = graph().props('layout');
 
     answer({
       data: { experiment: { aliases: [{ alias: 'DMZ', live: 149 }] } },
     });
     await flushPromises();
-    const link = svg.querySelector('a.soh-group-link');
-    expect(link.getAttribute('href')).toBe('/vlans?vlan=149');
-    expect(link.querySelector('text').textContent).toBe('DMZ (149)');
-    expect(link.querySelector('text').getAttribute('x')).toBe('5');
-    expect(svg.querySelectorAll('text')).toHaveLength(1);
+    expect(graph().props('vlanIds')).toEqual({ dmz: 149 });
+    // the IDs change the headings, not the layout
+    expect(graph().props('layout')).toBe(layout);
     expect(draw).toHaveBeenCalledTimes(1);
   });
 
@@ -282,7 +307,7 @@ describe('the State of Health VLAN groups', () => {
     const page = await open();
     await page.vm.loadVlanIds();
     expect(axios.get).not.toHaveBeenCalled();
-    expect(page.vm.vlanGroupRoute('dmz')).toBe(null);
+    expect(page.vm.vlanIds).toBe(null);
   });
 });
 

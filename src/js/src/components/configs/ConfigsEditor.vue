@@ -168,6 +168,14 @@
             :disabled="!validConfig">
             Create
           </button>
+          <button
+            v-if="canValidate"
+            type="button"
+            class="button is-light"
+            @click="validateConfig(editor.lang)"
+            :disabled="!validConfig">
+            Validate
+          </button>
           <button class="button is-danger" @click="confirmResetEditor">
             Exit
           </button>
@@ -195,10 +203,15 @@
   </section>
 </template>
 <script>
+  import { h } from 'vue';
   import { showError, useErrorNotification } from '@/utils/errorNotif';
+  import { openNotification } from '@/utils/notify.js';
+  import { plural } from '@/utils/plural.js';
   import YAML from 'js-yaml';
   import AceEditor from './AceEditor.vue';
   import { debounce } from 'lodash-es';
+  import { usePhenixStore } from '@/store';
+  import { readPref, writePref } from '@/utils/prefs.js';
 
   import * as configsApi from '@/api/configs.js';
   import { configKey, forgetConfig, fullConfig } from '@/utils/configCache.js';
@@ -211,6 +224,22 @@
     builderAnnotation,
     builderLink,
   } from '@/builder/configs.js';
+
+  // the editor's Vim mode, for each user of this browser
+  const vimModeKey = (user) => `phenix.configs.vimMode.${user ?? ''}`;
+  // the key that older versions kept one Vim mode in for every user
+  const OLD_VIM_MODE_KEY = 'null.vimMode';
+
+  // The user's Vim mode; a user with none takes the old setting, once.
+  function loadVimMode(user) {
+    const kept = readPref(vimModeKey(user)) ?? readPref(OLD_VIM_MODE_KEY);
+    if (kept !== null) writePref(vimModeKey(user), kept === 'true');
+    return kept === 'true';
+  }
+
+  function saveVimMode(user, on) {
+    writePref(vimModeKey(user), Boolean(on));
+  }
 
   export default {
     expose: ['confirmResetEditor'],
@@ -225,11 +254,7 @@
     mounted() {
       this.$refs.heading?.focus();
 
-      //set vim mode
-      let user = localStorage.getItem('user');
-      if (localStorage.getItem(user + '.vimMode')) {
-        this.editor.vim = localStorage.getItem(user + '.vimMode') == 'true';
-      }
+      this.editor.vim = loadVimMode(usePhenixStore().username);
 
       if (this.mode == 'create') {
         //default config
@@ -375,8 +400,7 @@
         this.error.msg = null;
       },
       changeKeybinding() {
-        let user = localStorage.getItem('user');
-        localStorage.setItem(user + '.vimMode', this.editor.vim);
+        saveVimMode(usePhenixStore().username, this.editor.vim);
       },
       async updateConfigTemplate(config) {
         this.editor.isLoading = true;
@@ -618,17 +642,65 @@
           this.submitting = false;
         }
       },
+      // Checks the config as a create does, without storing it, and tells
+      // the result: a notification with the notes and warnings, or the
+      // validation error modal.
+      async validateConfig(lang) {
+        if (this.submitting) return;
+        const config = this.getConfigObj(lang);
+
+        if (!config) {
+          showError('there is no config to validate');
+          return;
+        }
+        this.submitting = true;
+        try {
+          const { data } = await configsApi.validateConfig(config);
+          this.notifyValidated(configKey(config), data);
+        } catch (err) {
+          // a 400 refuses the config, also for a reason that is not a
+          // validation error, which its cause gives
+          const { status, data } = err.response ?? {};
+          this.showSaveError(err, status === 400 ? data?.cause : null);
+        } finally {
+          this.submitting = false;
+        }
+      },
+      // Tells that the config `name` is valid, with each note and warning of
+      // the check on its own line. A notice with notes or warnings stays
+      // until it is dismissed.
+      notifyValidated(name, { notes = [], warnings = [] } = {}) {
+        const lines = [
+          ...notes.map((note) => h('span', { class: 'error-step' }, note)),
+          warnings.length && h('p', `${plural(warnings.length, 'warning')}:`),
+          ...warnings.map((w) => h('span', { class: 'error-step' }, w)),
+        ].filter(Boolean);
+
+        openNotification({
+          type: warnings.length ? 'is-warning' : 'is-success',
+          hasIcon: true,
+          position: 'is-top',
+          indefinite: lines.length > 0,
+          ariaCloseLabel: 'Dismiss',
+          message: h('div', { role: warnings.length ? 'alert' : 'status' }, [
+            h('span', { class: 'error-title' }, [
+              h('b', `config ${name} is valid`),
+            ]),
+            ...lines,
+          ]),
+        });
+      },
       // Whether to go on with saving config: an experiment's VLAN IDs are
       // checked against the cluster first, and any issues asked about.
       vlansChecked(config) {
         if (config?.kind !== 'Experiment') return Promise.resolve(true);
         return checkBeforeSave(this.$buefy, specOfConfig(config));
       },
-      // Validation failures open the editor's error modal, which keeps the
-      // config open for fixing; other failures (permissions, network) use the
-      // usual error notification.
-      showSaveError(err) {
-        const validation = err.response?.data?.metadata?.validation;
+      // Validation failures, and a refusal given as text, open the editor's
+      // error modal, which keeps the config open for fixing; other failures
+      // (permissions, network) use the usual error notification.
+      showSaveError(err, refusal) {
+        const validation = err.response?.data?.metadata?.validation || refusal;
         if (validation) {
           this.error.title = 'Validation Error';
           this.error.msg = validation;
@@ -647,6 +719,13 @@
       },
       changed() {
         return this.config.str !== this.original;
+      },
+      // A validation is a dry run of a create, so it needs configs create, on
+      // the open config in edit mode.
+      canValidate() {
+        return this.mode == 'edit' && this.editorConfig
+          ? roleAllowed('configs', 'create', configKey(this.editorConfig))
+          : roleAllowed('configs', 'create');
       },
 
       validName() {

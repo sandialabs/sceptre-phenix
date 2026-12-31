@@ -17,6 +17,7 @@ import (
 	"phenix/api/experiment"
 	"phenix/api/workflow"
 	"phenix/util/common"
+	"phenix/util/mm"
 )
 
 // boolPtr returns a pointer to v, for the *bool fields of [workflow.Auto].
@@ -64,6 +65,7 @@ func TestDecode(t *testing.T) {
 				"useGREMesh":    nil,
 				"vlanRange":     nil,
 				"defaultBridge": nil,
+				"scriptPrepend": nil,
 			},
 			want: workflow.Spec{Auto: &workflow.Auto{}},
 		},
@@ -84,6 +86,7 @@ func TestDecode(t *testing.T) {
 				"useGREMesh":    true,
 				"vlanRange":     map[string]any{"min": 100, "max": 200},
 				"defaultBridge": "br0",
+				"scriptPrepend": []any{"cc auto-update true"},
 			},
 			want: workflow.Spec{
 				Auto:          &workflow.Auto{Create: "foo", Update: boolPtr(false), Restart: boolPtr(true)},
@@ -95,6 +98,7 @@ func TestDecode(t *testing.T) {
 				UseGREMesh:    true,
 				VLANRange:     &workflow.VLANRange{Min: 100, Max: 200},
 				DefaultBridge: "br0",
+				ScriptPrepend: []string{"cc auto-update true"},
 			},
 		},
 		{
@@ -229,6 +233,76 @@ func TestSpecValidate(t *testing.T) {
 	}
 }
 
+// Decode reads scriptPrepend as the other fields: a null value leaves it unset and a value of the wrong type is an
+// error. Validate refuses a command that minimega would not run as written, naming its index.
+func TestDecodeScriptPrepend(t *testing.T) {
+	cases := []struct {
+		name        string
+		in          map[string]any
+		want        []string
+		wantDecode  string // a part of the Decode error, "" for none
+		wantInvalid string // a part of the Validate error, "" for none
+	}{
+		{name: "absent", in: map[string]any{}},
+		{name: "null", in: map[string]any{"scriptPrepend": nil}},
+		{name: "empty", in: map[string]any{"scriptPrepend": []any{}}, want: []string{}},
+		{
+			name: "valid", in: map[string]any{"scriptPrepend": []any{"cc auto-update true", "# note"}},
+			want: []string{"cc auto-update true", "# note"},
+		},
+		{
+			name: "a string", in: map[string]any{"scriptPrepend": "cc auto-update true"},
+			wantDecode: "'scriptPrepend': source data must be an array or slice, got string",
+		},
+		{
+			name: "a number entry", in: map[string]any{"scriptPrepend": []any{5}},
+			wantDecode: "'scriptPrepend[0]' expected type 'string', got unconvertible type 'int'",
+		},
+		{
+			name: "a bad entry", in: map[string]any{"scriptPrepend": []any{"cc auto-update true", "shell echo $HOME"}},
+			want:        []string{"cc auto-update true", "shell echo $HOME"},
+			wantInvalid: "scriptPrepend[1]: ",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := workflow.Decode(tc.in)
+
+			if tc.wantDecode != "" {
+				if !errors.Is(err, workflow.ErrInvalidSpec) || !strings.Contains(err.Error(), tc.wantDecode) {
+					t.Errorf("Decode() error = %v, want %v holding %q", err, workflow.ErrInvalidSpec, tc.wantDecode)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Decode() error = %v, want nil", err)
+			}
+
+			if diff := cmp.Diff(tc.want, got.ScriptPrepend); diff != "" {
+				t.Errorf("Decode() ScriptPrepend mismatch (-want +got):\n%s", diff)
+			}
+
+			err = got.Validate()
+
+			if tc.wantInvalid == "" {
+				if err != nil {
+					t.Errorf("Validate() error = %v, want nil", err)
+				}
+
+				return
+			}
+
+			if !errors.Is(err, workflow.ErrInvalidSpec) || !errors.Is(err, mm.ErrUnsafeArg) ||
+				!strings.Contains(err.Error(), tc.wantInvalid) {
+				t.Errorf("Validate() error = %v, want %v and %v holding %q", err, workflow.ErrInvalidSpec, mm.ErrUnsafeArg, tc.wantInvalid)
+			}
+		})
+	}
+}
+
 func TestValidateName(t *testing.T) {
 	valid := []string{"main", "a", "9lives", "feature-1", "v1.2.3", "A_b.c-D", "a..b", "hw-test"}
 	invalid := []string{"", ".", "..", ".hidden", "-dash", "_under", "a/b", "../etc", "a b", "a\nb", "main\n", "a\tb", "a\\b", "naïve"}
@@ -358,6 +432,9 @@ func genSpecSpec() *rapid.Generator[workflow.Spec] {
 			}
 		}
 
+		spec.ScriptPrepend = rapid.SliceOfN(rapid.SampledFrom([]string{"cc auto-update true", "# note", ""}), 0, 3).
+			Draw(t, "scriptPrepend")
+
 		hosts := rapid.SliceOfDistinct(rapid.SampledFrom([]string{"host-a", "Host-A", "b"}), rapid.ID).Draw(t, "schedules")
 		if len(hosts) > 0 {
 			spec.Schedules = make(map[string]string)
@@ -440,6 +517,13 @@ func specEncode(t *rapid.T, spec workflow.Spec, recase bool) map[string]any {
 	}
 
 	put(out, "schedules", schedules, spec.Schedules == nil)
+
+	commands := make([]any, 0, len(spec.ScriptPrepend))
+	for _, c := range spec.ScriptPrepend {
+		commands = append(commands, c)
+	}
+
+	put(out, "scriptPrepend", commands, len(spec.ScriptPrepend) == 0)
 
 	return out
 }

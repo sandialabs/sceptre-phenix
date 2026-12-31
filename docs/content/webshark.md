@@ -43,13 +43,48 @@ its running captures (by VM and interface) or saved capture files (`.pcap`,
 tag, and WebShark reloads it as it grows. Until it has packets, you'll see
 `No packets yet.` in place of WebShark.
 
-![WebShark page with the bennu experiment, the flask button that opens its page, and the live site-1-hmi IF0 capture picked, which shows the No packets yet message in place of WebShark.](images/webshark_empty.png){: width=800 .center}
+![WebShark page with the bennu experiment, the flask button that opens its page, and the live site-1-hmi IF0 capture picked, with the status row of the live capture and the No packets yet message in place of WebShark.](images/webshark_empty.png){: width=800 .center}
 
 The URL names the experiment and capture, so you can bookmark it or share it
 with other phēnix users. You can also open WebShark from a capture file on the
 experiment's [Files](experiments.md#opening-a-file) tab, or from a
 capturing interface in a VM's details. To start a capture, see
 [Packet Capture](vms.md#packet-capture).
+
+When you come back to the `WebShark` tab, it opens the capture you last
+opened. A reload with no query in the URL does the same. A URL that names a
+capture always wins. A URL that holds only an experiment does not restore it.
+Picking another experiment makes the page forget the last capture. The last
+capture can be gone: it stopped, its file or experiment was deleted, or you no
+longer have permission. Then the page says
+`The last capture is no longer available.` and forgets it. Each user of a
+browser has their own last capture.
+
+### Live Capture Status
+
+Below the toolbar, a live capture shows its state, its size, how fast it grows
+(the mean of the last 30 seconds), how long ago it last grew, and how often
+WebShark refreshes it:
+
+| State | Meaning |
+|---|---|
+| `Connecting` | phēnix has not heard from the server yet. |
+| `Following` | The server answers, and the capture grew in the last 30 seconds, or you opened it less than 30 seconds ago. |
+| `Stalled` | The server answers, but the capture has not grown for 30 seconds. |
+| `Reconnecting` | The server has not answered for two heartbeats (30 seconds), so phēnix connects again. |
+| `Ended` | The capture stopped, phēnix stopped following it after an error, or the server ended the watch. |
+
+From 100 MiB, the status warns that the capture is large: WebShark downloads
+all of it again at each refresh, and refreshes it at most every 10 seconds.
+
+### Follow
+
+`Follow` scrolls WebShark's packet list down as new packets arrive. It is on
+for a live capture unless you turned it off, and the browser keeps your
+choice. Scroll up or click a packet to stop following; scroll back to the
+bottom or click `Follow` to follow again. If phēnix cannot find the packet list
+in WebShark (for example, after a WebShark update), `Follow` is unavailable,
+and its tooltip says why.
 
 ## Streaming a Running Capture
 
@@ -108,6 +143,11 @@ revokes one.
 WebShark loads a whole capture into the browser, so large captures (hundreds
 of megabytes) are slow to open, and a live capture downloads again each time
 WebShark reloads it. Stream large captures into a local Wireshark instead.
+
+The page restores only the experiment and capture you picked. The selected
+packet, the display filter and the scroll place are inside WebShark, so they
+are not restored. The status has no packet count: the server tells the page
+only the capture's size.
 
 ## See Also
 

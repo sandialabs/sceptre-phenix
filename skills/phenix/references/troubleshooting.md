@@ -1,7 +1,7 @@
 # phenix troubleshooting
 
 The user documentation has more cases, by symptom, at
-<https://phenix.sceptre.dev/latest/troubleshooting/>.
+<https://phenix.sceptre.dev/troubleshooting/>.
 
 ## Configs and settings
 
@@ -18,7 +18,7 @@ The user documentation has more cases, by symptom, at
 | Message or symptom | Cause and fix |
 |---|---|
 | `create` works, but `start` boots no VMs | Read the minimega commands of the start in `/phenix/experiments/<exp>/mm_files/<exp>.mm`. Check `phenix vm info <exp>`. Ask minimega directly with `phenix mm <command>`. Check that the disk images of the topology exist with `phenix disk list`. |
-| `unable to start the <exp> experiment: qemu cannot open N disks on M VMs` | A disk image, a file in its backing chain, or a CD-ROM image is missing on the head node, or qemu cannot open it. phenix checks this before minimega launches anything, so the experiment stays stopped. Restore the file that the error names, or change the topology. For a file that is only on the compute nodes, set `experiment.disk-check: warn`. The REST API answers 400 with the code `broken_disks`. See <https://phenix.sceptre.dev/latest/experiments/#disk-check-before-a-start> and <https://phenix.sceptre.dev/latest/disks/#image-format-versions>. |
+| `unable to start the <exp> experiment: qemu cannot open N disks on M VMs` | A disk image, a file in its backing chain, or a CD-ROM image is missing on the head node, or qemu cannot open it. phenix checks this before minimega launches anything, so the experiment stays stopped. Restore the file that the error names, or change the topology. For a file that is only on the compute nodes, set `experiment.disk-check: warn`. The REST API answers 400 with the code `broken_disks`. See <https://phenix.sceptre.dev/experiments/#disk-check-before-a-start> and <https://phenix.sceptre.dev/disks/#image-format-versions>. |
 | `external user app phenix-app-<name> does not exist in your path` | The executable of a scenario app is not on the `PATH` of the phenix process. See [apps.md](apps.md#writing-a-user-app). |
 
 ## `phenix workflow apply`
@@ -26,4 +26,4 @@ The user documentation has more cases, by symptom, at
 | Message | Cause and fix |
 |---|---|
 | `variable problems; nothing was changed` | A `${NAME}` placeholder has no value and no default, a value has a line break, or no file uses a `-e` variable. The records before the error name the variable, the file, and the line. Set the variable with `-e` or an env file, write `${NAME:default}`, or write `$${NAME}` to keep the text. `phenix workflow render` shows the result. |
-| `unable to restart experiment <exp>, which is still running` | The start after the restart would fail the disk check (see Experiments), so the server did not stop the experiment. |
+| `unable to restart experiment <exp>, which is still running` | The start after the restart would fail the disk check (see Experiments), or refuse a `scriptPrepend` command, so the server did not stop the experiment. |

@@ -12,7 +12,7 @@
 
 Image configs are in the phenix store. `phenix config get image/<name>` prints
 one, and `phenix image edit <name>` changes it. The field reference is
-<https://phenix.sceptre.dev/latest/schema/>.
+<https://phenix.sceptre.dev/schema/>.
 
 ```yaml
 apiVersion: phenix.sandia.gov/v1

@@ -93,10 +93,12 @@ func (k *keptCaptures) merge(exp, start string, live []mm.NamespaceCapture) []mm
 	return merged
 }
 
-// Forget drops the stopped experiment captures that Stop kept of exp. The experiment's stop calls it.
+// Forget drops the stopped experiment captures that Stop kept of exp, and the VM interface captures that the record
+// holds for it (see VMCaptures). The experiment's stop and delete call it.
 func Forget(exp string) {
 	kept.mu.Lock()
-	defer kept.mu.Unlock()
-
 	delete(kept.runs, exp)
+	kept.mu.Unlock()
+
+	vmRecord.forget(exp)
 }

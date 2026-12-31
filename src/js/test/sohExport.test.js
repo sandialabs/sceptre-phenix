@@ -1,13 +1,16 @@
-// SVG and PNG export helpers of the State of Health graph.
+// SVG, PNG and JPEG export helpers of the State of Health graph.
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CARD_ACCENTS, CARD_BORDER } from '@/utils/soh/graph.js';
 import {
   LEGEND,
   composeSvg,
   exportFileName,
-  localUrls,
+  imageDataUrls,
   pngScale,
+  svgToJpeg,
+  svgToPng,
 } from '@/utils/soh/exportImage.js';
 
 // What XML 1.0 never allows: C0 controls but tab, LF and CR, U+FFFE,
@@ -40,9 +43,33 @@ describe('file names', () => {
       ['', 'radial', 'png'],
       'experiment-soh-radial-20260928-070509.png',
     ],
-  ])('%s', (_, [experiment, layout, ext], want) => {
-    expect(exportFileName(experiment, layout, ext, when)).toBe(want);
+    [
+      'gives a JPEG the .jpg extension',
+      ['demo', 'force', 'jpeg'],
+      'demo-soh-force-20260928-070509.jpg',
+    ],
+    [
+      'gives a draw.io file the .drawio extension',
+      ['demo', 'force', 'drawio'],
+      'demo-soh-force-20260928-070509.drawio',
+    ],
+    [
+      'gives a Mermaid file the .mmd extension',
+      ['demo', 'force', 'mermaid'],
+      'demo-soh-force-20260928-070509.mmd',
+    ],
+  ])('%s', (_, [experiment, layout, format], want) => {
+    expect(exportFileName(experiment, layout, format, when)).toBe(want);
   });
+
+  it.each(['gif', 'toString', ''])(
+    'names no file for the unknown format %j',
+    (format) => {
+      expect(() => exportFileName('demo', 'force', format, when)).toThrow(
+        'unknown download format',
+      );
+    },
+  );
 
   it('makes a safe name, stable under renaming, that reads back as the local time', () => {
     const date = fc
@@ -52,7 +79,7 @@ describe('file names', () => {
     fc.assert(
       fc.property(
         text,
-        fc.constantFrom('png', 'svg', 'gexf'),
+        fc.constantFrom('png', 'jpeg', 'svg', 'gexf', 'drawio', 'mermaid'),
         date,
         (exp, ext, d) => {
           const name = exportFileName(exp, 'force', ext, d);
@@ -75,7 +102,7 @@ describe('file names', () => {
 describe('SVG serialization', () => {
   const base = {
     graph: '<circle cx="10" cy="20" r="5" style="fill:#4F8F00"/>',
-    defs: '<pattern id="switch"><image href="data:image/png;base64,AA=="/></pattern>',
+    defs: '<image id="soh-icon-vlan" href="data:image/png;base64,AA==" width="24" height="24"/>',
     bbox: { x: 0, y: 0, width: 100, height: 50 },
     transform: { k: 1, x: 0, y: 0 },
     scale: 1,
@@ -111,19 +138,26 @@ describe('SVG serialization', () => {
     expect(svg).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
     expect(svg).toContain('State of Health: a&lt;b &amp; &quot;c&quot;');
     expect(svg).not.toContain('a<b');
-    expect(svg).toContain('<defs><pattern id="switch">');
+    expect(svg).toContain('<defs><image id="soh-icon-vlan"');
     expect(svg).toContain(base.graph);
     for (const item of LEGEND) expect(svg).toContain(`>${item.label}<`);
     // the VLAN legend entry uses the graph's VLAN icon when defs carry it
-    expect(svg).toContain('fill="url(#switch)"');
-    expect(composeSvg({ ...base, defs: '' }).svg).not.toContain('url(#switch)');
+    expect(svg).toContain('<use href="#soh-icon-vlan"');
+    expect(composeSvg({ ...base, defs: '' }).svg).not.toContain(
+      '#soh-icon-vlan',
+    );
     expect(svg.endsWith('</svg>')).toBe(true);
   });
 
-  it('rings the black "not booted" legend dot so it shows on the dark ground', () => {
+  it('marks each status with the accent of its cards, and failing checks with an orange edge', () => {
     const { svg } = composeSvg(base);
     expect(svg).toMatch(
-      /fill="black" stroke="whitesmoke" stroke-width="1.5"\/><text[^>]*>Not booted</,
+      new RegExp(
+        `fill="${CARD_ACCENTS.notboot}" stroke="${CARD_BORDER}" stroke-width="1"/><text[^>]*>Not booted<`,
+      ),
+    );
+    expect(svg).toMatch(
+      /fill="none" stroke="#FF9900" stroke-width="2"\/><text[^>]*>Checks failing</,
     );
   });
 
@@ -205,30 +239,33 @@ describe('SVG serialization', () => {
       ),
     );
   });
+});
 
-  it('points any paint server at its fragment, and leaves the rest alone', () => {
-    const id = fc.stringMatching(/^[A-Za-z][\w.-]{0,8}$/);
-    // the page's address, as a computed style quotes it
-    const page = fc
-      .webUrl({ withQueryParameters: true })
-      .filter((url) => !/["'()]/.test(url));
-    const quote = fc.constantFrom('', '"', "'");
-    const other = fc.string().filter((v) => !v.includes('url('));
-    fc.assert(
-      fc.property(
-        other,
-        page,
-        quote,
-        id,
-        other,
-        (before, url, q, frag, after) => {
-          const value = `${before}url(${q}${url}#${frag}${q})${after}`;
-          const local = localUrls(value);
-          expect(local).toBe(`${before}url(#${frag})${after}`);
-          expect(localUrls(local)).toBe(local);
-        },
+describe('icons for the export', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads each image as a data URL by its key, and leaves out one it cannot read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) =>
+        url === '/gone.png'
+          ? new Response('', { status: 404 })
+          : url === '/down.png'
+            ? Promise.reject(new TypeError('offline'))
+            : new Response(new Blob([url], { type: 'image/png' })),
       ),
     );
+    const icons = await imageDataUrls({
+      linux: '/linux.png',
+      vlan: '/vlan.png',
+      router: '/gone.png',
+      firewall: '/down.png',
+    });
+    expect(Object.keys(icons).sort()).toEqual(['linux', 'vlan']);
+    expect(icons.linux).toBe(`data:image/png;base64,${btoa('/linux.png')}`);
+    expect(await imageDataUrls({})).toEqual({});
   });
 });
 
@@ -267,5 +304,74 @@ describe('PNG size', () => {
         },
       ),
     );
+  });
+});
+
+describe('PNG and JPEG encoding', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  // A canvas that records what is drawn on it and encodes to a blob of the
+  // type asked, with a stand-in for the SVG image it loads.
+  function fakeCanvas() {
+    const calls = [];
+    const ctx = {
+      set fillStyle(v) {
+        calls.push(['fillStyle', v]);
+      },
+      fillRect: (...a) => calls.push(['fillRect', ...a]),
+      drawImage: (_, ...a) => calls.push(['drawImage', ...a]),
+    };
+    const canvas = {
+      getContext: () => ctx,
+      toBlob: (done, type, quality) => {
+        calls.push(['toBlob', type, quality]);
+        done(new Blob(['x'], { type }));
+      },
+    };
+    const create = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag, ...rest) =>
+      tag === 'canvas' ? canvas : create(tag, ...rest),
+    );
+    vi.stubGlobal(
+      'Image',
+      class {
+        decode() {
+          return Promise.resolve();
+        }
+      },
+    );
+    return { canvas, calls };
+  }
+
+  it('encodes a JPEG at quality 0.92 on a canvas with no transparent area', async () => {
+    const { canvas, calls } = fakeCanvas();
+    const blob = await svgToJpeg('<svg/>', 600, 400, 2);
+    expect(blob.type).toBe('image/jpeg');
+    expect([canvas.width, canvas.height]).toEqual([1200, 800]);
+    // the whole canvas is painted before the image is drawn over it
+    expect(calls).toEqual([
+      ['fillStyle', '#333'],
+      ['fillRect', 0, 0, 1200, 800],
+      ['drawImage', 0, 0, 1200, 800],
+      ['toBlob', 'image/jpeg', 0.92],
+    ]);
+  });
+
+  it('keeps a JPEG within the size a canvas holds, as a PNG', async () => {
+    const { canvas } = fakeCanvas();
+    await svgToJpeg('<svg/>', 12000, 1000, 2);
+    const jpeg = [canvas.width, canvas.height];
+    await svgToPng('<svg/>', 12000, 1000, 2);
+    expect(jpeg).toEqual([canvas.width, canvas.height]);
+    expect(canvas.width).toBe(16384);
+  });
+
+  it('encodes a PNG as a PNG', async () => {
+    const { calls } = fakeCanvas();
+    expect((await svgToPng('<svg/>', 600, 400, 2)).type).toBe('image/png');
+    expect(calls.at(-1)).toEqual(['toBlob', 'image/png', undefined]);
   });
 });

@@ -20,11 +20,13 @@ the experiment's page.
 From the command line, [`phenix exp soh`](cli/experiment.md#phenix-experiment-soh) shows the same summary. Give it an
 experiment name to see each VM with its status and failing checks, and
 `--status` (`running`, `notrunning`, `notboot`, `notdeploy` or `external`) to
-see only the VMs with that status.
+see only the VMs with that status. Give it `--vm` to see the configured
+checks and the latest results of one VM.
 
 ```bash
 phenix exp soh
 phenix exp soh my-exp --status notrunning
+phenix exp soh my-exp --vm web
 ```
 
 ## State of Health Overview
@@ -32,7 +34,12 @@ phenix exp soh my-exp --status notrunning
 The `SoH` tab in the navbar lists every experiment in one table, worst first,
 so you can see which ones need attention without opening each one.
 
-![State of Health overview with its filters, summary line and a table of five experiments with each one's status, SoH verdict, VM health bar, checks, reachability, a 12-run trend, last check time and actions.](images/soh_overview.png){: width=800 .center}
+The totals above the table are `Experiments`, `SOH active`, `Nodes failing`
+and `VMs down`. They count every experiment, also the experiments that the
+search hides. `Nodes failing` counts the nodes of running experiments that
+have a failing check.
+
+![State of Health overview with its totals, the Expand all button, the search box and a table of five experiments with each one's status, SoH verdict, VM health bar, checks, reachability, last check time or the progress bar of a run, and actions.](images/soh_overview.png){: width=800 .center}
 
 The `SoH` column holds one of these verdicts:
 
@@ -47,25 +54,46 @@ The `SoH` column holds one of these verdicts:
 | `healthy` | every check the app ran passed |
 | `not configured` | the experiment's scenario does not include the `soh` app |
 
-The buttons above the table filter it: `All`, `Needs attention` (`degraded`
-and `checks failing`), `Healthy`, and `No SOH data` (the waiting verdicts and
-`not configured`).
-
 Expand a row to list the experiment's failing checks and the VMs that are
 down, or click `Run SOH` to start a new run. A VM marked Do Not Boot, an
 external device, or a VM still waiting for its delayed start doesn't count as
 down.
 
-![Expanded bennu row listing its 5 problems by host, check type, target, result and check time, with Open topology graph and Run SOH buttons.](images/soh_overview_detail.png){: width=800 .center}
+You can expand the row of an experiment that has problems, and the row of a
+running experiment that has VMs. The expanded row has two tabs:
+
+* `Problems` lists the failing checks and the VMs that are down. It shows only
+  when there are problems.
+* `All VMs` lists each VM of a running experiment with its state, its passing
+  and total checks, its failing checks and the time of its last check. Turn on
+  `Only VMs with problems` to list only the VMs that have a failing check, are
+  not running, or are not deployed.
+
+Click the name of a VM in either tab to open its [VM details](#vm-details).
+
+Click `Expand all` to expand each row that the search shows, on all pages of
+the table. When all of these rows are expanded, the button changes to
+`Collapse all`. Click `Collapse all` to collapse all rows.
+
+![Expanded bennu row on its Problems (5) tab, which lists the problems by node, check type, target, result and check time, with the All VMs (11) tab and the Open topology graph and Run SOH buttons.](images/soh_overview_detail.png){: width=800 .center}
+
+![Expanded bennu row on its All VMs (11) tab, with the Only VMs with problems switch and a table of the VMs with their state, passed checks of the total, the count and kind of failing checks, and the last check time.](images/soh_overview_vms.png){: width=800 .center}
+
+While a run is in progress, the `Last Check` column of the experiment shows
+a progress bar (see [Run Progress](#run-progress)).
 
 ## Topology Graph
 
 This tab displays a network graph of the running experiment.
 
-![State of Health topology graph of bennu in the VLANs layout, with a status legend, VM and VLAN counts, filter radio buttons, the Refresh Network and Run SOH buttons, and VMs colored by state in a box for each VLAN.](images/soh_graph.png){: width=800 .center}
+![State of Health topology graph of bennu in the VLANs layout, with the Back to State of Health and Go to experiment buttons, VM and VLAN counts, filter radio buttons, the Refresh Network and Run SOH buttons, a status legend, and a card for each VM in a box for each VLAN.](images/soh_graph.png){: width=800 .center}
 
-The color of the node is based on the condition of the corresponding VM and
-could be:
+`Back to State of Health` opens the [overview](#state-of-health-overview).
+`Go to experiment` opens the page of the experiment.
+
+Each VM is a card. The color of the band at the top of the card is based on
+the condition of the corresponding VM, and the card also states it in text.
+The condition could be:
 
 * `Running`
 * `Not running` (part of the experiment, but currently paused)
@@ -74,7 +102,11 @@ could be:
 * `External / HIL` (an [external node](configuration.md#external-nodes), i.e.
   hardware in the loop, not deployed by minimega)
 
-While the experiment is stopped, its VMs are drawn without a status color.
+The legend and the filter name an external node `External / HIL`. Its card
+reads `External`.
+
+While the experiment is stopped, its VMs are drawn without a status color,
+and their cards read `Experiment stopped`. External nodes keep their status.
 
 It is also possible to filter the graph based on nodes that are either:
 
@@ -89,7 +121,9 @@ The `Refresh Network` button reloads the graph data from the server. It keeps
 the filter you picked.
 
 The `Run SOH` button triggers a new SoH run. To get the latest server-side SoH
-data without a new run, use the `Refresh Network` button.
+data without a new run, use the `Refresh Network` button. While a run is in
+progress, a progress bar shows next to the buttons (see
+[Run Progress](#run-progress)).
 
 Before the first SoH run, a note beside the buttons tells you why there are no
 results:
@@ -111,60 +145,150 @@ graph has more than 300 nodes, or the layout fails. A note above the graph
 tells you when the graph is too large for the layout. When a layout that you
 selected fails, the page does not remember it.
 
-Hovering over a node in the graph will cause it to expand to show what operating
-system the node is running. An orange border around a node is indicative of the
-node currently having health issues (e.g., expected files, services, or
-processes are missing, or the node cannot reach other nodes on the network).
-Other virtual systems will also be represented accordingly (e.g., a router or
-firewall).
+Each VM card shows the following:
 
-![Graph node hovered to show its Linux server icon and name, ringed in orange because a check failed.](images/linux.png){: width=800 .center}
+* an icon for the operating system of the node, or for a router or firewall
+* the name of the VM
+* the state of the VM, as text with an icon
+* the health of the VM: `N failing`, `All passing` or `No results`
+* the first two IP addresses of the VM, and `+N` for the others
+* a chip for each kind of check that has results, with its passing and total
+  checks, for example `Svc 2/2`. A chip with a failing check has a warning
+  icon and comes first. When the chips do not fit on the card, a `+N` chip
+  takes the place of the others.
 
-Clicking on the node with an orange border will produce a details modal with the
-current error reporting.
+An orange border around a card is indicative of the VM currently having health
+issues (e.g., expected files, services, or processes are missing, or the node
+cannot reach other nodes on the network). The legend calls it
+`Checks failing`. Other virtual systems will also be represented accordingly
+(e.g., a router or firewall).
 
-![server VM Details dialog reporting a CPU load of 0.26 and a listener on port 465 that is not listening.](images/soh_log_details.png){: width=800 .center}
+Each VLAN is a pill with the VLAN name, and its VLAN ID when phēnix knows it.
+When phēnix knows the VLAN ID, the heading of a VLAN box links to the VLAN on
+the [VLANs](vlans.md) page.
 
-If there are no errors to report and command and control is enabled, the details
-modal will only show the current CPU load.
+When you zoom out below 55%, the cards show only the icon, the name, the
+state and the health. The heading of a VLAN box is then not a link.
 
-![client2 VM Details dialog reporting only a CPU load of 0.18.](images/soh_details.png){: width=800 .center}
+Use the `Nodes` toggle above the graph to select how the graph draws the
+nodes:
 
-Note the green button in the lower right corner of the modal; this will provide
-access to the VNC for any running VM. When the VM is not running, access to the
-VNC will be disabled. Finally, if there is no SoH information to report on a
-given VM, it will be noted in the details modal. The following screenshot is an
-example of no SoH information with the VNC button disabled.
+* `Detailed` (the default): a card for each VM and a pill for each VLAN, as
+  described above.
+* `Simple`: a small round node for each VM, with its name under it. The
+  circle has the status color, or the custom fill of the VM. While the
+  experiment is stopped, the circle shows the icon of the operating system,
+  router or firewall instead. An orange edge shows that the VM has health issues. Each VLAN is a round
+  node with the VLAN icon and the VLAN name. Hover over a VM, or move the
+  focus to it, to see its state and health. Use `Simple` for a large graph.
 
-![VM Details dialog saying there is no state of health data available for the VM.](images/soh_no_details.png){: width=800 .center}
+The page remembers the node display that you select, for all experiments.
+When you change it, the page computes the layout again and fits the graph in
+view.
 
-The `Notes` section of the modal shows the VM's notes. If your role can
-change the VM, the tag button edits its notes and labels, and the paintbrush
-button changes how the graph draws the node (fill color, stroke color and
-stroke style).
+![State of Health topology graph of bennu in the VLANs layout with the Simple node display: a round node in the status color for each VM, with its name under it, and a round node with the VLAN icon for each VLAN, in a box for each VLAN.](images/soh_graph_simple.png){: width=800 .center}
+
+To open the [VM details](#vm-details) of a VM, click its card or its round
+node. You can also press Tab until the name of the VM has the focus, then
+press Enter.
+
+Drag a card or a round node to move it. The box of its VLAN changes size to
+hold it.
+
+Use these controls above the graph:
+
+* `Find a node`: type the name of a VM or a VLAN, then select it. The graph
+  moves to the node. For a VM, it puts a yellow ring around the card or the
+  round node and moves the focus to it. Press Escape in the box to remove the
+  ring.
+* The plus and minus buttons zoom in and out. The mouse wheel also zooms.
 
 ## Graph Layouts
 
-Besides the default `VLAN groups`, the layouts are `Force` (a physics
-simulation), `Radial tree` (the most central router or firewall in the middle,
+Besides the default `VLAN groups`, the layouts are `Force` (a spring layout
+that the page computes one time, so the cards do not move by themselves),
+`Radial tree` (the most central router or firewall in the middle,
 everything else in rings by hop distance), `Layered` (the core on top, VLANs
 under their routers, hosts below) and `ELK layered` (tiers like `Layered`,
 arranged by the ELK engine). The `Fit` button fits the whole graph in view.
+While the page computes a layout, the hint reads `Computing layout…`.
 
 ![Layout picker with the Force, Radial, Layered, VLANs and ELK buttons, VLANs selected as the default, and the hint Hosts boxed by VLAN.](images/soh_layout_picker.png){: width=800 .center}
 
-![State of Health graph in the Layered layout, with the router at the top and VLAN segments grouping their VMs in tiers below.](images/soh_layout_layered.png){: width=800 .center}
+![State of Health graph in the Layered layout, with the router card at the top and VLAN segments grouping their VM cards in tiers below.](images/soh_layout_layered.png){: width=800 .center}
 
 ## Downloading the Graph
 
-The `Download` menu saves the graph as drawn, as a PNG, an SVG, or a GEXF 1.3
-file for [Gephi](https://gephi.org/) and Gephi Lite. The PNG and SVG include
+The `Download` menu saves the graph as drawn. It saves a PNG, a JPEG, an SVG,
+a GEXF 1.3 file for [Gephi](https://gephi.org/) and Gephi Lite, a
+[draw.io](https://www.drawio.com/) file, or a
+[Mermaid](https://mermaid.js.org/) flowchart. The PNG, JPEG and SVG show the
+whole graph with its cards, or its round nodes in the `Simple` display, at
+full size, at any zoom of the page. They include
 a title and the legend. The GEXF file holds each VM and VLAN node with its
 status and SoH check results, an edge for each interface and, when
 [network volume](#network-volume) data is available, the traffic flows as
 weighted edges.
 
-![Graph Download menu offering PNG, SVG and GEXF (for Gephi) files.](images/soh_download_menu.png){: width=800 .center}
+The draw.io file keeps the node positions and the status colors. VMs,
+routers, firewalls and VLANs each have their own shape. Hover over a node in
+draw.io to see its status and failed SoH checks. The Mermaid file (`.mmd`)
+holds the nodes, the interface edges and the status colors. Mermaid arranges
+the nodes itself, so it does not keep the positions shown.
+
+![Graph Download menu offering PNG, JPEG, SVG, GEXF (for Gephi), draw.io and Mermaid files.](images/soh_download_menu.png){: width=800 .center}
+
+## VM Details
+
+Click a card in the graph, or the name of a VM in the overview, to open the
+SoH details of the VM.
+
+![SoH details of site-1-hmi: the head with its state, OS and health tags, host, IP addresses and VLANs; its notes; the check counts; the Configuration list; the Networking, Reachability, Services, Processes and Custom tests tables; and the Run checks, VNC and Close buttons.](images/soh_vm_card.png){: width=800 .center}
+
+The head shows the VM name, its state, its operating system (or `Router` or
+`Firewall`) and its health. Below them are the host that runs the VM, its IP
+addresses and its VLANs. The flask button opens the VM on the experiment
+page.
+
+The body shows the following:
+
+* `Notes`: the VM's notes. A VM with no notes has no `Notes` part.
+* A status line with the health of the VM and the time of its last check. For
+  a VM that the soh app does not check, the line tells why, for example
+  `external node` or `listed in skipHosts`.
+* A progress bar while a run checks the VM (see [Run Progress](#run-progress)).
+  When the run fails, its error shows in place of the bar.
+* The `Checks`, `Passing`, `Failing` and `CPU load` counts.
+* `Configuration`: whether the network config check runs, the interfaces that
+  it checks, the `Reachability` mode, the custom reachability checks from the
+  VM, and the custom tests with their executors. The page never shows the
+  script of a custom test or its validators.
+* A table for each kind of check, with the passing and total checks in its
+  heading. Each row has the `Target`, the `Result` (`Passed`, `Failed` or
+  `Not checked yet`), the `Detail` and the time when it was `Checked`. The
+  `Reachability` table also has the `Source` VM of each check. A configured
+  target with no result is `Not checked yet`. The tables sort by the check
+  time, newest first. Click a column heading to sort by that column.
+
+`Run checks` runs the checks of this VM only (see
+[Checking One VM](#checking-one-vm)). Only a role that can trigger the apps
+of the experiment sees this button. When the checks cannot run, a note under
+the button tells why. An example is
+`Run the checks of the whole experiment first.`
+
+On the graph page, if your role can change the VM, the tag button edits its
+notes and labels, and the paintbrush button changes how the graph draws the
+card (fill color, stroke color and stroke style). The fill color is the band
+at the top of the card, and the stroke is its border. Turn on `Override` for
+each value to change.
+
+Note the green `VNC` button in the lower right corner; this will provide
+access to the VNC for any running VM. When the VM is not running, the button
+reads `VNC is only available on a running VM`, and access to the VNC is
+disabled.
+
+The [VM details card](vms.md#vm-details-card) on the experiment page has the
+same SoH information in its `State of Health` section.
 
 ## External Devices
 
@@ -172,15 +296,15 @@ Experiments that include hardware-in-the-loop or other devices not deployed by
 minimega can still represent them in the topology graph by adding them to the
 topology as [external nodes](configuration.md#external-nodes) (`external:
 true`). External nodes show up in the graph with the `External / HIL` status
-color (see the legend above) and, when hovered, still show which OS type/icon
+color (see the legend above), and their cards still show which OS type/icon
 was configured for them.
 
 Because external nodes don't run `miniccc`, they're excluded from the
 automated command-and-control-based checks described in [Command and
 Control](#command-and-control) (network config, reachability, files, services,
 listening ports, processes, Docker containers, custom tests, CPU load). An
-external node's details modal will therefore show only the reachability tests
-that other VMs ran to it, or no SoH information when there are none, and the VNC button will
+external node's [VM details](#vm-details) will therefore show only the reachability tests
+that other VMs ran to it, or say that the soh app does not check it when there are none, and the VNC button will
 be disabled since phenix has no console access to it.
 
 External nodes can still participate in reachability testing indirectly: their
@@ -341,8 +465,8 @@ Set these options in the `metadata` of the `soh` app in the
 
 * `hostFiles`: a map of VMs, each specifying a list of file paths that should
   exist within the VM. Paths may target Linux or Windows VMs. Missing files are
-  reported in the node's **Files** table in the SoH details modal and mark the
-  node as unhealthy. The default is `nil`.
+  reported in the node's **Files** table in the [VM details](#vm-details) and
+  mark the node as unhealthy. The default is `nil`.
 
     ```yaml
     hostFiles:
@@ -354,8 +478,8 @@ Set these options in the `metadata` of the `soh` app in the
 
 * `hostFilesAbsent`: a map of VMs, each specifying a list of file paths that
   must not exist within the VM. SoH uses the same command as for `hostFiles`.
-  A file that exists is reported in the node's **Files (Absent)** table in the
-  SoH details modal and marks the node as unhealthy. The default is `nil`.
+  A file that exists is reported in the node's **Files absent** table in the
+  [VM details](#vm-details) and marks the node as unhealthy. The default is `nil`.
 
     ```yaml
     hostFilesAbsent:
@@ -366,8 +490,8 @@ Set these options in the `metadata` of the `soh` app in the
 * `hostServices`: a map of VMs, each specifying a list of service names that
   should be running within the VM. Linux VMs are checked via `systemctl`, and
   Windows VMs are checked via `Get-Service`. Services that aren't active are
-  reported in the node's **Services** table in the SoH details modal and mark
-  the node as unhealthy. The default is `nil`.
+  reported in the node's **Services** table in the [VM details](#vm-details)
+  and mark the node as unhealthy. The default is `nil`.
 
     ```yaml
     hostServices:
@@ -385,8 +509,8 @@ Set these options in the `metadata` of the `soh` app in the
   used to determine node health; otherwise, the container simply being in the
   `running` state is considered healthy. Requires the `docker` CLI to be
   available on the VM (Linux or Windows) and the VM's `miniccc` user to have
-  permission to run it. Results are reported in the node's **Docker
-  Containers** table in the SoH details modal and mark the node as unhealthy
+  permission to run it. Results are reported in the node's **Containers**
+  table in the [VM details](#vm-details) and mark the node as unhealthy
   if a container is missing, not running, or unhealthy. The default is `nil`.
 
     ```yaml
@@ -677,6 +801,8 @@ The `soh` app runs its checks in the post-start stage and each time its
 running stage runs. To run them again on a running experiment:
 
 * click `Run SOH` on the Topology Graph tab, or in the `SoH` tab;
+* click `Run checks` in the [VM details](#vm-details) of a VM, to check only
+  that VM (see [Checking One VM](#checking-one-vm));
 * run `phenix experiment trigger <experiment-name> running soh` (see
   [phenix experiment trigger](cli/experiment.md#phenix-experiment-trigger));
 * add a [`soh` Scorch component](scorch.md#soh-component);
@@ -697,6 +823,67 @@ run: `checks` limits the run to the listed checks (`network-config`,
 `c2Timeout` replaces the app's setting. The API request also takes
 `c2AppearGrace`, `c2ClientGrace` and `c2Concurrency`. The reachability checks
 run only together with `network-config`.
+
+### Checking One VM
+
+A run can check one VM, or a few VMs, in place of the whole experiment:
+
+* click `Run checks` in the [VM details](#vm-details) of the VM;
+* run `phenix experiment trigger <experiment-name> running soh --vm <vm>`.
+  Repeat `--vm`, or separate the VM names with commas, to check more VMs;
+* add `hosts=<vm>[,<vm>...]` to
+  `POST /api/v1/experiments/<experiment-name>/trigger?apps=soh`.
+
+Such a run needs one running experiment (not `all`), the `running` stage, and
+the `soh` app only. Each VM must be a node of the topology that the soh app
+checks: not an external node, not a VM that does not boot, and not in
+`skipHosts`. The checks of the whole experiment must have run one time first.
+Only one SoH run of an experiment can run at a time.
+
+A run of some VMs runs every check that is configured for those VMs, except
+`flows`. `checks` limits the run, as it limits a run of every VM. The ICMP
+reachability checks run only from those VMs, to one address (`sample`) or to
+every address (`full`) of each VLAN. The other VMs are targets at their static
+addresses, and at the DHCP addresses that minimega reports for them. When
+minimega reports no DHCP address for one of them, the run skips the checks to
+that address and keeps the earlier results. The custom reachability checks run
+only from the VMs of the run.
+
+The run replaces the results of those VMs, other than the reachability
+results. A reachability result belongs to the VM that it ran from. Thus, on
+every VM, the run replaces the reachability results from those VMs and keeps
+the reachability results from the other VMs. The other results of the other
+VMs stay as they are. `lastRun` and `lastRunDuration` do not change.
+
+### Run Progress
+
+While a run is in progress, the `SoH` tab, the Topology Graph tab and the
+[VM details](#vm-details) show a progress bar. The bar names the check that
+runs and counts its commands, for example `Files 3/12`. `Network config` also
+counts each wait for a DHCP address. The checks run in this order, and the bar
+skips each check that the run does not do:
+
+1. `Network config`
+2. `Reachability`
+3. `Files`
+4. `Files absent`
+5. `Services`
+6. `Processes`
+7. `Listening ports`
+8. `Containers`
+9. `Custom tests`
+10. `CPU load`
+11. `Flows`
+
+The VM details show the bar only for a run that checks that VM. The `/ws`
+websocket sends the progress as `apps/soh` messages (see
+[App Progress](api.md#app-progress)).
+
+`phenix experiment trigger` runs the checks in its own process, so the web UI
+does not get the progress messages of that run. The pages show the progress
+that the run stores at each new check. While a run is in progress, the `SoH`
+tab, the topology graph and the VM details load it again every 15 seconds until
+the run ends.
 
 ## Command and Control
 
@@ -753,11 +940,17 @@ history in its app status:
 * `history`: a summary of the last 20 runs, each with its `time`, `duration`,
   `total` checks, `failing` checks, and `hostsFailing` and `hostsDown` counts
 
+A [run of some VMs](#checking-one-vm) adds a separate entry to `history`, with
+those VMs in its `scope` list. Its counts cover only those VMs. The history
+keeps the last 5 of these entries. `phenix exp soh` does not include them.
+
 ## See Also
 
 * [Apps](apps.md#additional-core-apps): the other core apps.
 * [Scenario](configuration.md#scenario): where the `soh` app and its metadata go.
 * [phenix experiment soh](cli/experiment.md#phenix-experiment-soh): show the state of health from the command line.
-* [phenix experiment trigger](cli/experiment.md#phenix-experiment-trigger): run a stage of the app by hand.
+* [phenix experiment trigger](cli/experiment.md#phenix-experiment-trigger): run a stage of the app by hand, or check some VMs with `--vm`.
+* [VMs](vms.md#vm-details-card): the `State of Health` section of the VM details card.
+* [API](api.md#app-progress): the progress messages of a run.
 * [Scorch](scorch.md#soh-component): run the checks during a Scorch run.
 * [Troubleshooting](troubleshooting.md#a-vm-has-no-miniccc-client): a VM that has no miniccc client.

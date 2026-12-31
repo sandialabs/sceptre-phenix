@@ -166,6 +166,11 @@ func GetTunnels(opts ...Option) []map[string]string {
 	return DefaultMM.GetTunnels(opts...)
 }
 
+// ListTunnels lists the tunnels of one VM, or returns why minimega could not; see Minimega.ListTunnels.
+func ListTunnels(opts ...Option) ([]map[string]string, error) {
+	return DefaultMM.ListTunnels(opts...)
+}
+
 func CloseTunnel(opts ...Option) error {
 	return DefaultMM.CloseTunnel(opts...)
 }

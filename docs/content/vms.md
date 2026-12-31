@@ -35,7 +35,7 @@ that act on that row's VM without opening its details card. The buttons work as 
 
 To open the details card for a VM, click on the VM's name from the VM table for an experiment. You can also navigate directly to the URL: `/experiment/<exp>?vm=<vm>`
 
-![VM details for the running site-1-hmi, with its Windows OS box, the power buttons and Open console, its live console, resource tiles, storage, a capturing interface, labels, annotations, two snapshots with restore and delete buttons, and a port forward.](images/vm_details_card.png){: width=800 .center}
+![VM details for the running site-1-hmi, with its Windows OS box, the power buttons and Open console, its live console, resource tiles, storage, a capturing interface, labels, annotations, two snapshots with restore and delete buttons, and an active port forward.](images/vm_details_card.png){: width=800 .center}
 
 #### VM Details Card
 
@@ -57,8 +57,11 @@ The VM details card has the following:
 * Labels: lists the VM's labels, and `view/edit` opens the label editor.
 * Snapshots: lists the VM's snapshots, with buttons to restore or delete individual snapshots.
 * Port Forwards: lists [port forwards](tunneler.md#creating-a-port-forward-for-a-vm), with ability to delete forwards, and a `add` button to open the menu to create a new one.
+* `State of Health`: if the experiment runs and its scenario has the `soh` app, this section shows. It has the VM's [SoH](state-of-health.md#vm-details) status, check counts, configured checks and results, and a progress bar while a run checks the VM. `Run checks` runs the SoH checks of this VM only, and `Open State of Health graph` opens the experiment's SoH page.
 * `Annotations`: view and edit a VM's node annotations (see [Adding Annotations](experiments.md#adding-annotations)). Changes are saved to the experiment, not to the Topology config. Changes only take effect when the experiment is restarted or an app that reads that annotation is triggered.
 * `More actions`, under the screenshot, holds everything else (see [More Actions](#more-actions) below).
+
+![State of Health section of the site-1-hmi details card, with its status line, check counts, Configuration list, check tables, and the Run checks and Open State of Health graph buttons.](images/vm_card_soh.png){: width=800 .center}
 
 #### More Actions
 
@@ -325,7 +328,7 @@ and these controls:
   `Remove`. Only the user that made a forward can remove it.
   `Add port forward` opens the same dialog as on the experiment page.
   `Tunneler` opens the [Tunneler](tunneler.md) page in a new tab.
-  ![The Port forwards panel under the console top bar: a table with the host port, destination and owner of two port forwards, Remove for the forward of global-admin, Remove grayed out for the forward of analyst@example.com, and the Add port forward and Tunneler buttons.](images/vnc_forwards_panel.png){: width=500 .center}
+  ![The Port forwards panel under the console top bar: a table with the host port, destination, owner and status of two port forwards, Remove for the forward of global-admin, Remove grayed out for the forward of analyst@example.com, and the Add port forward and Tunneler buttons.](images/vnc_forwards_panel.png){: width=500 .center}
 * `Clipboard`, `Keys` and `View` are icon buttons. Their tooltips give their
   names.
 * `Clipboard`: send text to the VM (see [Copy and Paste](#copy-and-paste)).
@@ -457,13 +460,15 @@ keyboard focus. A disabled button tells why in its tooltip. `Pause`,
 ![The VNC tab with the Live and Snapshots switch, the Live tile limit, the selection and zoom tools, and tiles with check boxes for two running VMs, one paused VM and one VM that is not running](images/vnc_tiles.png)
 
 * `Live tile limit` sets how many tiles can be live at one time: 4, 8, 16 (the
-  default), 24 or 32. The browser keeps the choice. A tile over the limit
+  default), 24, 32, 48 or 64. The browser keeps the choice. A tile over the limit
   shows a screenshot with the `Snapshot` tag.
 * `Snapshots` turns off all live tiles, and `Live` turns them on again.
 * A tile is live only while at least 25% of it is on the screen. A tile that
   leaves the screen, or a browser tab that is hidden, disconnects after 30
   seconds.
-* The server does not send screenshots of live tiles.
+* The server does not send screenshots of live tiles. With 48 or more live
+  tiles and long experiment or VM names, it still sends screenshots for the last
+  tiles in the list.
 
 #### The Details Window
 
@@ -777,6 +782,10 @@ command. `phenix exp captures <experiment-name>` gives the same list.
 phenix vm capture list <experiment-name> [vm name]
 ```
 
+The command lists only the running captures. The `Captures` tab of the
+experiment page also lists the captures that completed while `phenix ui`
+runs (see [Captures Tab](packet-captures.md#captures-tab)).
+
 A capture continues while its VM is paused.
 
 !!! note
@@ -1042,8 +1051,10 @@ shows each VM's host and IP address, and lets you edit the following:
     version of phēnix have no saved values, so they do not show `Reset
     settings`. The card also lists the port forwards that the
     `phenix/startup-autotunnel` annotation opens when the experiment starts.
-    To change them, edit the annotation. The `Select visible columns` button
-    shows or hides the columns of the table.
+    To change them, edit the annotation. For a running experiment, the card
+    lists the port forwards of the VM with their
+    [status](tunneler.md#port-forward-status). The `Select visible columns`
+    button shows or hides the columns of the table.
 
 1. From a running experiment, click on the VM name and then `Redeploy` in
 `More actions` on its details card. You are able to edit the following:

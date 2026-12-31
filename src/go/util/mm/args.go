@@ -154,6 +154,35 @@ func ValidateUnexpanded(s string) error {
 	return nil
 }
 
+// maxCommandLen is the longest command, in bytes, that ValidateCommand takes.
+// minimega reads a script with a [bufio.Scanner], which stops at a 64 KiB line.
+const maxCommandLen = 4096
+
+// ValidateCommand returns an error wrapping ErrUnsafeArg unless phenix can
+// write s as one line of a minimega script that minimega runs as written: s is
+// UTF-8, not blank, at most 4096 bytes, has no "$" and no control character
+// (so no line break), and passes ValidateUnexpanded. It does not check that
+// minimega knows the command.
+func ValidateCommand(s string) error {
+	if len(s) > maxCommandLen {
+		return fmt.Errorf("%w: command is %d bytes, the limit is %d", ErrUnsafeArg, len(s), maxCommandLen)
+	}
+
+	if !utf8.ValidString(s) {
+		return fmt.Errorf("%w: %q is not UTF-8", ErrUnsafeArg, s)
+	}
+
+	if strings.TrimSpace(s) == "" {
+		return fmt.Errorf("%w: empty command", ErrUnsafeArg)
+	}
+
+	if i := strings.IndexFunc(s, func(r rune) bool { return r == '$' || unicode.IsControl(r) }); i >= 0 {
+		return unsafeRune(s, i)
+	}
+
+	return ValidateUnexpanded(s)
+}
+
 // ValidateTags returns the ValidateQuotedArg error of the first VM tag key or
 // value, in key order, minimega would not take as written.
 func ValidateTags(tags map[string]string) error {

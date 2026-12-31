@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -266,5 +267,136 @@ func TestWithFields(t *testing.T) {
 
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("the exp field of each logged note mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// Readers of the same context and of other contexts can run at the same time as writers, and Warnings and Info with
+// all false give each note to one reader only. Run with -race.
+func TestConcurrentReadersAndWriters(t *testing.T) {
+	const (
+		readers = 4
+		notesN  = 200
+	)
+
+	_ = plogtest.Capture(t)
+
+	shared := notes.Context(context.Background(), false)
+	other := notes.Context(context.Background(), false)
+
+	var (
+		start       = make(chan struct{})
+		writersDone = make(chan struct{})
+		wg          sync.WaitGroup
+		mu          sync.Mutex
+		gotW        = map[string]int{}
+		gotI        = map[string]int{}
+	)
+
+	go func() {
+		defer close(writersDone)
+
+		<-start
+
+		for n := range notesN {
+			notes.AddWarnings(shared, false, fmt.Errorf("w%d", n))
+			notes.AddInfo(shared, false, fmt.Sprintf("i%d", n))
+			notes.AddWarnings(other, false, fmt.Errorf("w%d", n))
+			notes.AddInfo(other, false, fmt.Sprintf("i%d", n))
+		}
+	}()
+
+	for range readers {
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+
+			<-start
+
+			for done := false; !done; {
+				select {
+				case <-writersDone:
+					done = true
+				default:
+				}
+
+				ws, is := notes.Warnings(shared, false), notes.Info(shared, false)
+				notes.PrettyPrint(shared, false)
+				_, _ = notes.Warnings(other, true), notes.Info(other, true)
+
+				mu.Lock()
+				for _, w := range ws {
+					gotW[w.Error()]++
+				}
+
+				for _, i := range is {
+					gotI[i]++
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+
+	close(start)
+	wg.Wait()
+
+	for _, w := range notes.Warnings(shared, false) {
+		gotW[w.Error()]++
+	}
+
+	for _, i := range notes.Info(shared, false) {
+		gotI[i]++
+	}
+
+	wantW, wantI := map[string]int{}, map[string]int{}
+
+	for n := range notesN {
+		wantW[fmt.Sprintf("w%d", n)] = 1
+		wantI[fmt.Sprintf("i%d", n)] = 1
+	}
+
+	if diff := cmp.Diff(wantW, gotW); diff != "" {
+		t.Errorf("times each warning was read with all false mismatch (-want +got):\n%s", diff)
+	}
+
+	if diff := cmp.Diff(wantI, gotI); diff != "" {
+		t.Errorf("times each info note was read with all false mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// Release forgets the notes of a context and leaves those of another context.
+func TestRelease(t *testing.T) {
+	logs := plogtest.Capture(t)
+
+	released := notes.Context(context.Background(), false)
+	kept := notes.Context(context.Background(), false)
+
+	for _, ctx := range []context.Context{released, kept} {
+		notes.AddErrors(ctx, false, errors.New("e"))
+		notes.AddWarnings(ctx, false, errors.New("w"))
+		notes.AddInfo(ctx, false, "i")
+	}
+
+	notes.Release(released)
+	notes.Release(context.Background())
+
+	if got := notes.Warnings(released, true); len(got) != 0 {
+		t.Errorf("Warnings(released) = %v, want none", got)
+	}
+
+	if got := notes.Info(released, true); len(got) != 0 {
+		t.Errorf("Info(released) = %v, want none", got)
+	}
+
+	notes.PrettyPrint(released, true)
+
+	if got := taken(t, logs); len(got) != 0 {
+		t.Errorf("PrettyPrint(released) logged %v, want nothing", got)
+	}
+
+	notes.PrettyPrint(kept, true)
+
+	if diff := cmp.Diff([]string{"ERROR e", "WARN w", "INFO i"}, taken(t, logs)); diff != "" {
+		t.Errorf("PrettyPrint(kept) mismatch (-want +got):\n%s", diff)
 	}
 }

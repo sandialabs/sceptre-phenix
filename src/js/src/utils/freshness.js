@@ -41,36 +41,54 @@ const deletedExperiment = (msg) =>
     ? msg.resource.name
     : undefined;
 
+// whether msg can tell of a deleted row; the server announces the delete of a
+// disk, and of a VLAN allocation, as an update
+export const mayDeleteRows = (msg) =>
+  msg.resource?.action === 'delete' || ['disks', 'vlans'].includes(type(msg));
+
 // whether msg drops any cached page under a removedBy rule below
 export const removesPages = (msg) => deletedExperiment(msg) !== undefined;
 
+const isObject = (value) => typeof value === 'object' && value !== null;
+const rows = (value) => Array.isArray(value) && value.every(isObject);
+
 // Each page's data, by cache key: live (kept current by websocket messages),
 // reuseMs (how long other pages reuse a cached copy), pollMs (how often the
-// open page reloads), staleAfterMs (the age shown as may be out of date), and
+// open page reloads), staleAfterMs (the age shown as may be out of date),
 // invalidatedBy and removedBy (given a websocket message and the key: whether
-// a cached copy must load again on the next visit, or be dropped).
+// a cached copy must load again on the next visit, or be dropped), and
+// persist (whether data has the page's shape, for a list the browser keeps
+// for the user across reloads; see savedPages.js).
 export const RESOURCES = {
   experiments: {
     live: true,
     reuseMs: 5 * SECOND,
     invalidatedBy: [isExperiment, isExperimentConfig],
+    persist: rows,
   },
   configs: {
     live: false,
     staleAfterMs: 10 * MINUTE,
     invalidatedBy: [(msg) => type(msg) === 'config'],
+    persist: rows,
   },
   hosts: {
     pollMs: 30 * SECOND,
     reuseMs: MINUTE,
     staleAfterMs: 90 * SECOND,
+    persist: rows,
   },
   disks: {
     live: true,
     reuseMs: MINUTE,
     invalidatedBy: [(msg) => type(msg) === 'disks'],
+    persist: rows,
   },
-  users: { live: true, invalidatedBy: [(msg) => type(msg) === 'user'] },
+  users: {
+    live: true,
+    invalidatedBy: [(msg) => type(msg) === 'user'],
+    persist: (data) => rows(data?.users) && Array.isArray(data.roleNames),
+  },
   logs: { live: true },
   scorch: {
     live: true,
@@ -90,13 +108,24 @@ export const RESOURCES = {
       isExperiment,
       isExperimentConfig,
     ],
+    persist: (data) =>
+      rows(data?.vlans) &&
+      rows(data.experiments) &&
+      rows(data.issues) &&
+      isObject(data.minimega),
   },
   settings: { live: false, staleAfterMs: 10 * MINUTE },
   // the running VMs that the console's Add VM panel offers (see
   // vnc/vmListCache.js): shown at once from the copy kept for the user, and
   // read again each time the panel opens; logout clears them
   vncvms: { live: false },
-  vmtiles: { pollMs: MINUTE, staleAfterMs: 3 * MINUTE },
+  // every running VM, without screenshots; the Hosts page's VM lists reuse it
+  vmtiles: {
+    pollMs: MINUTE,
+    reuseMs: MINUTE,
+    staleAfterMs: 3 * MINUTE,
+    invalidatedBy: [isExperiment, isVmChange],
+  },
   // a running experiment's captures, which its Captures tab lists while it
   // shows; capture start and stop events reload them at once
   captures: { pollMs: 5 * SECOND },

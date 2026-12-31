@@ -172,8 +172,10 @@ describe('after the websocket reconnects', () => {
       ['400'],
     ],
     ['only the VM list at the default screenshot size', {}, []],
-  ])('asks again for %s', async (_, data, sizes) => {
-    await openPage(data);
+  ])('asks again for %s', async (_, { vncZoom, ...data }, sizes) => {
+    const page = await openPage(data);
+    // the zoom is view state the page keeps for the user, not data
+    if (vncZoom) page.vm.vncZoom = vncZoom;
     await apply(running([]));
     ws.sent.length = 0;
 
@@ -1393,4 +1395,79 @@ describe('the netflow capture', () => {
     await flushPromises();
     expect(markers(page).filter((t) => t.includes('phēnix'))).toEqual([]);
   });
+});
+
+describe('the view state kept for each user', () => {
+  const activeTab = (page) => textOf(page.find('.tabs li.is-active'));
+  const openTab = async (page, label) => {
+    await page
+      .findAll('.tabs li a')
+      .find((a) => textOf(a) === label)
+      .trigger('click');
+    await flushPromises();
+  };
+  const openAt = (route) =>
+    mountPage(RunningExperiment, {
+      route,
+      stubs: { RouterLink: RouterLinkStub },
+    });
+
+  it('opens a plain visit on the tab the user left, and a link on its own', async () => {
+    const first = await openPage();
+    await openTab(first, 'Files');
+    first.unmount();
+
+    const again = await openAt('/experiment/exp1');
+    expect(activeTab(again)).toBe('Files');
+    expect(again.router.currentRoute.value.query).toEqual({});
+    again.unmount();
+
+    const linked = await openAt('/experiment/exp1?vm=vm1');
+    expect(activeTab(linked)).toBe('VMs');
+    linked.unmount();
+    // the plain URL, as after the VM's card closes and a reload
+    const reloaded = await openAt('/experiment/exp1');
+    expect(activeTab(reloaded)).toBe('VMs');
+    reloaded.unmount();
+    expect(activeTab(await openAt('/experiment/exp1?tab=vnc'))).toBe('VNC');
+
+    resetMocks({ store: { token: 't', features: [], username: 'bob' } });
+    expect(activeTab(await openAt('/experiment/exp1'))).toBe('VMs');
+  });
+
+  it('opens the VNC tab at the zoom the user left, asking for its screenshot size', async () => {
+    const first = await openAt('/experiment/exp1?tab=vnc');
+    await apply(running([]));
+    await first.find('.vnc-tiles-zoom .b-slider-thumb').trigger('keydown', {
+      key: 'End',
+    });
+    await flushPromises();
+    expect(screenshotSizes()).toEqual(['800']);
+    first.unmount();
+
+    ws.sent.length = 0;
+    await openAt('/experiment/exp1?tab=vnc');
+    expect(screenshotSizes()).toEqual(['800']);
+  });
+});
+
+describe('the VM card', () => {
+  it.each([
+    ['runs the soh app', ['ntp', 'soh'], true],
+    ['does not', ['ntp'], false],
+    ['lists no apps', undefined, false],
+  ])(
+    'gets the State of Health section when the experiment %s',
+    async (_, apps, sohApp) => {
+      const page = await openPage();
+      await apply({ ...running([vm({ name: 'vm1' })]), apps });
+      await page.setData({
+        expModal: { active: true, vm: vm({ name: 'vm1' }) },
+      });
+      await flushPromises();
+      expect(
+        page.findComponent({ name: 'VmDetailsCard' }).props('sohApp'),
+      ).toBe(sohApp);
+    },
+  );
 });

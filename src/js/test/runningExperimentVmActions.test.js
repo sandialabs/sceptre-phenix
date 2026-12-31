@@ -795,6 +795,75 @@ describe("the open VM's port forwards", () => {
     );
     expect(shown(page)).toEqual([[2222, false]]);
   });
+
+  describe('when the server tells of a change to a forward', () => {
+    // the server's websocket news of a change to a forward of this VM
+    const changed = (vm) => {
+      const msg = {
+        resource: {
+          type: 'experiment/vm/forward',
+          action: 'update',
+          name: `demo/${vm}`,
+        },
+        result: {},
+      };
+      for (const handler of ws.handlers) handler(msg);
+      return flushPromises();
+    };
+    const status = (page) =>
+      page
+        .findComponent(VmDetailsCard)
+        .props('forwards')
+        .map((f) => [f.srcPort, f.status]);
+
+    it("lists the open VM's forwards again", async () => {
+      const page = await open({
+        experiment,
+        expModal: {
+          ...details,
+          forwards: [{ ...forwards.listeners[0], status: 'waiting' }],
+        },
+      });
+      axios.get.mockResolvedValue({
+        data: { listeners: [{ ...forwards.listeners[0], status: 'active' }] },
+      });
+
+      await changed('web');
+      expect(axios.get.mock.calls.map(([url]) => url)).toEqual([
+        'experiments/demo/vms/web/forwards',
+      ]);
+      expect(status(page)).toEqual([[8080, 'active']]);
+    });
+
+    it("lists the open VM's forwards again after the websocket reconnects", async () => {
+      const page = await open({ experiment, expModal: details });
+      axios.get.mockResolvedValue({ data: forwards });
+      ws.reconnect.forEach((f) => f());
+      await flushPromises();
+      expect(status(page).map(([port]) => port)).toEqual([8080, 2222]);
+    });
+
+    it.each([
+      ['another VM', 'db', {}],
+      ['a role that cannot list them', 'web', { deny: true }],
+    ])('ignores it for %s', async (_, vm, { deny }) => {
+      if (deny) rbac.allowed = denyOnly(['vms/forwards', 'list']);
+      await open({ experiment, expModal: details });
+      axios.get.mockResolvedValue({ data: forwards });
+
+      await changed(vm);
+      expect(axios.get).not.toHaveBeenCalled();
+    });
+
+    it('ignores it when no details are open', async () => {
+      const page = await open({ experiment });
+      axios.get.mockResolvedValue({ data: forwards });
+
+      await changed('web');
+      expect(axios.get).not.toHaveBeenCalled();
+      expect(page.vm.expModal.active).toBe(false);
+    });
+  });
 });
 
 describe("saving the open VM's annotations", () => {

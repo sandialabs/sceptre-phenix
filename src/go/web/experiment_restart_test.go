@@ -116,9 +116,11 @@ func readRestartAnswer(t *testing.T, status int, raw string) restartAnswer {
 }
 
 // POST /experiments/{name}/restart needs both lifecycle permissions, refuses a dry run and a stopped
-// experiment, and checks the disks before the stop. A stop that leaves the VMs answers as the stop route does, and a
-// start that fails leaves the experiment stopped. A success answers as a start does, with a StartResult also for a
-// forced stop and for warnings, and is audited.
+// experiment, and checks the disks and the scriptPrepend commands before the stop. A stop that leaves the VMs
+// answers as the stop route does, and a start that fails leaves the experiment stopped. A success answers as a start
+// does, with a StartResult also for a forced stop and for warnings, and is audited.
+//
+//nolint:maintidx // the table
 func TestRestartExperiment(t *testing.T) {
 	const started = "2024-01-01T00:00:00Z"
 
@@ -139,6 +141,7 @@ func TestRestartExperiment(t *testing.T) {
 		role       rbac.Role
 		started    string
 		broken     bool // a VM boots from an image that qemu cannot open
+		unsafe     bool // a scriptPrepend command has a $
 		failClear  bool
 		failLaunch bool
 
@@ -174,6 +177,12 @@ func TestRestartExperiment(t *testing.T) {
 		{
 			name: "a broken disk", broken: true,
 			wantStatus: http.StatusBadRequest, want: restartAnswer{Shape: "error", Code: weberror.CodeBrokenDisks},
+			wantRunning: true, wantAudit: "failure",
+			wantMessage: "unable to restart experiment up, which is still running",
+		},
+		{
+			name: "an unsafe scriptPrepend command", unsafe: true,
+			wantStatus: http.StatusBadRequest, want: restartAnswer{Shape: "error", Code: "invalid_request"},
 			wantRunning: true, wantAudit: "failure",
 			wantMessage: "unable to restart experiment up, which is still running",
 		},
@@ -242,7 +251,12 @@ func TestRestartExperiment(t *testing.T) {
 			// the post-start work of a start ends before the test store goes
 			t.Cleanup(func() { waitGone(t, "phenix/api/experiment.finishStart") })
 
-			useTestStore(t, namedExperiment(t, "up", start, nodes...))
+			exp := namedExperiment(t, "up", start, nodes...)
+			if tt.unsafe {
+				exp.Spec["scriptPrepend"] = []any{"shell echo $HOME"}
+			}
+
+			useTestStore(t, exp)
 			useJobs(t)
 			experimentStopClearCancelers(t, "up")
 			t.Cleanup(func() { cancelPeriodicJob("up") })

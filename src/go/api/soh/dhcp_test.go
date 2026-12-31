@@ -124,6 +124,32 @@ func stateFailures(wg *mm.StateGroup) []bool {
 	return failures
 }
 
+// waitForDHCP counts each address that it gets as done one time, so the
+// progress still shows the address that another host waits for.
+func TestWaitForDHCPCountsAnAddressOnce(t *testing.T) { //nolint:paralleltest // replaces package globals
+	useDHCP(t, []string{"10.0.0.1"})
+
+	s := newSOH()
+	s.md.c2Timeout = time.Minute
+	s.progress = newProgressReporter(nil, nil, []string{phaseNetworkConfig}, nil)
+
+	s.progress.begin(phaseNetworkConfig, 0)
+	s.progress.started() // the address of another host
+
+	var (
+		wg    = new(mm.StateGroup)
+		ipsMu sync.Mutex
+	)
+
+	s.waitForDHCP(context.Background(), wg, &ipsMu, "exp", "host", []dhcpInterface{
+		{idx: 0, iface: &v1.Interface{NameF: "eth0", ProtoF: "dhcp"}},
+	}, time.Millisecond)
+
+	if got := s.progress.snapshot(); got.Done != 1 || got.Total != 2 {
+		t.Errorf("waitForDHCP(host, eth0) progress done, total = %d, %d; want 1, 2", got.Done, got.Total)
+	}
+}
+
 // waitForDHCP records one timeout for each DHCP interface that gets no address.
 func TestWaitForDHCPTimesOutPerInterface(t *testing.T) { //nolint:paralleltest // replaces package globals
 	useDHCP(t, []string{"10.0.0.1"})

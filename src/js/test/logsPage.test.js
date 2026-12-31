@@ -5,7 +5,7 @@
 import fc from 'fast-check';
 import { flushPromises } from '@vue/test-utils';
 import { h } from 'vue';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { axios, capturing, loaderSpy, modules, rbac, resetMocks, ws } =
   await vi.hoisted(() => import('./helpers/mocks.js'));
@@ -296,6 +296,8 @@ it('shows the lines that pass the filters, as lines stream in and filters change
       async (first, steps) => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
         resetMocks();
+        // each run starts with no filters kept from the run before
+        localStorage.clear();
         const page = await open();
         loaderSpy.options.apply(
           first.map((log, i) => ({ id: -1 - i, ...log })),
@@ -580,4 +582,97 @@ it.each([
   const page = await open();
 
   expect(page.findAll(ITEMS)).toHaveLength(want);
+});
+
+describe('the view state kept for each user', () => {
+  // the text of each filter's dropdown button: date, level and type
+  const filterButtons = (page) =>
+    page
+      .findAll('.dropdown')
+      .slice(0, 3)
+      .map((dropdown) => textOf(dropdown.find('.dropdown-trigger button')));
+  const dateItem = (page, mode) =>
+    page
+      .findAll('.dropdown')
+      .at(0)
+      .findAll('.dropdown-item')
+      .find((item) => textOf(item) === mode);
+
+  // picks a date window, a level, a type and a search, then leaves
+  async function leaveFiltered() {
+    const first = await logsPage();
+    await dateItem(first, 'Last 1 Hour').trigger('click');
+    await levelItem(first, 'WARN').trigger('click');
+    await typeItem(first, 'AUDIT').trigger('click');
+    await searchBox(first).setValue('capture');
+    first.unmount();
+  }
+
+  it('opens with the filters and the search the user left', async () => {
+    await leaveFiltered();
+    const again = await logsPage();
+    expect(filterButtons(again)).toEqual(['Last 1 Hour', 'WARN+', 'AUDIT']);
+    expect(searchBox(again).element.value).toBe('capture');
+    expect(byLabel(again, 'Clear log search').exists()).toBe(true);
+    expect(shown(again)).toEqual([
+      'starting capture for VM not allowed event.action=capture-start event.outcome=failure user.name=bob',
+    ]);
+
+    await byLabel(again, 'Clear log search').trigger('click');
+    again.unmount();
+    const cleared = await logsPage();
+    expect(searchBox(cleared).element.value).toBe('');
+    expect(filterButtons(cleared)).toEqual(['Last 1 Hour', 'WARN+', 'AUDIT']);
+  });
+
+  it('lists only the logs that hold the search the user left', async () => {
+    const first = await logsPage();
+    await searchBox(first).setValue('capture');
+    first.unmount();
+    expect(shown(await logsPage())).toEqual([LOGS[1].msg, LOGS[3].msg]);
+  });
+
+  it('loads the time window the user left', async () => {
+    await leaveFiltered();
+    await logsPage();
+    axios.get.mockClear();
+    axios.get.mockResolvedValue({ data: [] });
+
+    await loaderSpy.options.fetch(new AbortController().signal, {});
+
+    const [url] = axios.get.mock.calls.at(-1);
+    const start = new Date(new URL(url, 'http://x/').searchParams.get('start'));
+    const minutesBack = (Date.now() - start.getTime()) / 60000;
+    expect(minutesBack).toBeGreaterThan(59);
+    expect(minutesBack).toBeLessThan(61);
+  });
+
+  it('opens on the recent window when a custom range was kept', async () => {
+    localStorage.setItem(
+      'phenix.view.logs.alice',
+      JSON.stringify({
+        version: 1,
+        state: { dateFilter: 'Custom Date Range', levelFilter: 'WARN' },
+      }),
+    );
+    const page = await logsPage();
+    expect(filterButtons(page)).toEqual([
+      'Last 10 Minutes',
+      'WARN+',
+      'All Types',
+    ]);
+  });
+
+  it('shows another user the defaults', async () => {
+    await leaveFiltered();
+    resetMocks({ store: { token: 't', features: [], username: 'bob' } });
+    const other = await logsPage();
+    expect(filterButtons(other)).toEqual([
+      'Last 10 Minutes',
+      'INFO+',
+      'All Types',
+    ]);
+    expect(searchBox(other).element.value).toBe('');
+    expect(shown(other)).toHaveLength(LOGS.length);
+  });
 });

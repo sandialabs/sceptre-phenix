@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/netip"
 	"time"
+
+	"phenix/app"
 )
 
 const (
@@ -31,6 +33,8 @@ type Node struct {
 	Tags   map[string]string `json:"tags"`
 	Status string            `json:"status"`
 	SOH    *HostState        `json:"soh"`
+	// IPs are the addresses of a VM; a VLAN node has none.
+	IPs []string `json:"ips"`
 }
 
 type Edge struct {
@@ -49,6 +53,9 @@ type Network struct {
 	Edges          []Edge   `json:"edges"`
 	Hosts          []string `json:"hosts"`
 	HostFlows      [][]int  `json:"host_flows"`
+
+	// SOHProgress is how far the run of the soh checks is, while one is in progress.
+	SOHProgress *app.RunProgress `json:"soh_progress,omitempty"`
 }
 
 type State struct {
@@ -73,6 +80,12 @@ type HostState struct {
 
 	// populated before sending to UI client
 	Errors bool `json:"errors" mapstructure:"-" structs:"-"`
+}
+
+// Target describes what the check of kind looked at, as the failing checks of
+// a Summary give it. kind is a check kind of the summary, such as service.
+func (s State) Target(kind string) string {
+	return checkTarget(kind, s.Metadata)
 }
 
 func (h HostState) AllStates() []State {

@@ -35,7 +35,8 @@
       :pagination-simple="table.isPaginationSimple"
       :pagination-size="table.paginationSize"
       :default-sort-direction="table.defaultSortDirection"
-      default-sort="name">
+      :default-sort="[table.sortColumn, table.sortOrder]"
+      @sort="saveSort">
       <template #empty>
         <section class="section">
           <div class="content has-text-white has-text-centered">
@@ -209,6 +210,7 @@
   </div>
 </template>
 <script>
+  import { toRefs } from 'vue';
   import Terminal from '@/components/MiniTerminal.vue';
 
   import * as experimentsApi from '@/api/experiments.js';
@@ -235,6 +237,8 @@
   } from '@/utils/experimentActions.js';
   import { startResult } from '@/utils/startOptions.js';
   import { useTable } from '@/utils/useTable.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
+  import { usePhenixStore } from '@/store';
   import { roleAllowed } from '@/utils/rbac.js';
   import { createLiveRows } from '@/utils/liveRows.js';
   import { scorchTotals } from '@/utils/pageTotals.js';
@@ -246,8 +250,18 @@
 
   export default {
     setup() {
-      const { table } = useTable();
-      return { table, roleAllowed };
+      const user = usePhenixStore().username;
+      const { prefs } = useViewPrefs('scorch', user, { searchName: '' });
+      return {
+        ...useTable({
+          name: 'scorch',
+          user,
+          sort: 'name',
+          sortFields: ['name', 'status'],
+        }),
+        ...toRefs(prefs),
+        roleAllowed,
+      };
     },
     components: {
       StatStrip,
@@ -737,7 +751,6 @@
           exit: '',
           ro: false,
         },
-        searchName: '',
         loaded: false, // false until the first list arrives
       };
     },

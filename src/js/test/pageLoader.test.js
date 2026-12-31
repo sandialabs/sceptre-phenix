@@ -16,6 +16,7 @@ import {
   isLoadingPage,
 } from '@/utils/pageCache.js';
 import { FreshnessMeta, setWsDown } from '@/utils/freshness.js';
+import { writeSavedPage } from '@/utils/savedPages.js';
 import { useErrorNotification } from '@/utils/errorNotif.js';
 import { usePhenixStore } from '@/store.js';
 import { createPinia, setActivePinia } from 'pinia';
@@ -382,6 +383,35 @@ test('signing out drops cached pages and cancels their background loads', async 
   await loaded;
   expect(apply.mock.calls).toEqual([[['host2'], expect.anything()]]);
   next.stop();
+});
+
+test('a page opened on a list saved by an earlier visit shows it as changed, and loads it again', async () => {
+  localStorage.setItem('phenix.user', 'alice');
+  setActivePinia(createPinia());
+  const observedAt = Date.now() - 60000;
+  writeSavedPage('alice', 'hosts', [{ name: 'saved' }], observedAt);
+  const { fetch, calls } = manualFetch();
+  const apply = vi.fn();
+  const loader = createPageLoader({ key: 'hosts', fetch, apply });
+
+  const done = loader.start();
+  expect(apply).toHaveBeenCalledExactlyOnceWith([{ name: 'saved' }], {
+    seq: undefined,
+  });
+  expect(pageStatus).toMatchObject({
+    observedAt,
+    staleReason: 'invalidated',
+  });
+  expect(calls).toHaveLength(1);
+
+  calls[0].resolve([{ name: 'fresh' }]);
+  await done;
+  expect(apply).toHaveBeenLastCalledWith(
+    [{ name: 'fresh' }],
+    expect.anything(),
+  );
+  expect(pageStatus.staleReason).toBeNull();
+  loader.stop();
 });
 
 // a FreshnessMeta as a load's responses fill it in

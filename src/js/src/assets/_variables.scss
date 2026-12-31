@@ -12,9 +12,11 @@
 // borders, active tabs and dropdown items) use these values.
 $primary: #da622d;
 $link: #62c0d7;
-// Bulma's $code-background is its own whitesmoke, not $background. This red
-// is 7.4:1 on whitesmoke.
-$code: hsl(348, 86%, 34%);
+// Inline code: light red on black, 8.5:1 on any surface. Bulma's own
+// $code-background is whitesmoke, and in a notification $scheme-main.
+$code: #ff7b95;
+$code-background: #000000;
+$notification-code-background-color: $code-background;
 
 $scheme-main: #575757;
 $scheme-main-bis: #b1b1b1;

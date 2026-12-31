@@ -32,7 +32,7 @@ export function removePref(key) {
 const LIVE_TILE_LIMIT_KEY = 'phenix.vnc.liveTileLimit';
 
 /** The choices of the "Live tile limit" option. */
-export const LIVE_TILE_LIMITS = [4, 8, 16, 24, 32];
+export const LIVE_TILE_LIMITS = [4, 8, 16, 24, 32, 48, 64];
 
 /** The live tile limit when the browser keeps no valid choice. */
 export const DEFAULT_LIVE_TILE_LIMIT = 16;
@@ -168,4 +168,97 @@ export function loadVncToolbarHidden() {
  */
 export function saveVncToolbarHidden(hidden) {
   writePref(VNC_TOOLBAR_HIDDEN_KEY, Boolean(hidden));
+}
+
+// Whether the WebShark page scrolls the packet list of a live capture down as
+// new packets come, for each browser. It does unless turned off.
+const WEBSHARK_FOLLOW_KEY = 'phenix.webshark.follow';
+
+/**
+ * Whether this browser keeps the WebShark Follow toggle on.
+ *
+ * @returns {boolean}
+ */
+export function loadWebSharkFollow() {
+  return readPref(WEBSHARK_FOLLOW_KEY) !== 'false';
+}
+
+/**
+ * Keeps whether the WebShark Follow toggle is on.
+ *
+ * @param {boolean} on
+ */
+export function saveWebSharkFollow(on) {
+  writePref(WEBSHARK_FOLLOW_KEY, Boolean(on));
+}
+
+// The capture the user last opened on the WebShark page, for each user of
+// this browser, as the URL query that names it.
+const webSharkLastKey = (username) => `phenix.webshark.last.${username ?? ''}`;
+
+const text = (value) => typeof value === 'string' && value !== '';
+
+/**
+ * The WebShark page query of value when it names an experiment and one
+ * capture: `{exp, file}`, `{exp, capture}` or `{exp, vm, iface}`, iface a
+ * string of digits. Anything else gives null.
+ *
+ * @param {unknown} value
+ * @returns {{exp: string, file?: string, capture?: string, vm?: string,
+ *   iface?: string} | null}
+ */
+export function webSharkPick(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { exp, file, capture, vm, iface } = value;
+  if (!text(exp)) return null;
+  if (text(file)) return { exp, file };
+  if (text(capture)) return { exp, capture };
+  if (text(vm) && typeof iface === 'string' && /^\d+$/.test(iface)) {
+    return { exp, vm, iface };
+  }
+  return null;
+}
+
+/**
+ * The capture that this browser keeps as the user's last WebShark pick, or
+ * null when it keeps none or a value that is not valid.
+ *
+ * @param {string} username
+ * @returns {ReturnType<typeof webSharkPick>}
+ */
+export function loadWebSharkLast(username) {
+  try {
+    return webSharkPick(JSON.parse(readPref(webSharkLastKey(username))));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps the user's last WebShark pick. A query that names no capture is not
+ * kept.
+ *
+ * @param {string} username
+ * @param {object} query the WebShark page query
+ */
+export function saveWebSharkLast(username, query) {
+  // the router gives each value as a string; a capture ID can be a number
+  const pick = webSharkPick(
+    Object.fromEntries(
+      Object.entries(query ?? {}).map(([k, v]) => [
+        k,
+        typeof v === 'number' ? String(v) : v,
+      ]),
+    ),
+  );
+  if (pick) writePref(webSharkLastKey(username), JSON.stringify(pick));
+}
+
+/**
+ * Forgets the user's last WebShark pick.
+ *
+ * @param {string} username
+ */
+export function clearWebSharkLast(username) {
+  removePref(webSharkLastKey(username));
 }

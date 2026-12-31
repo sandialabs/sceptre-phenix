@@ -97,6 +97,19 @@ export async function schedulableHostNames() {
     .sort();
 }
 
+// Every running VM, without screenshots, for the Hosts page's VM lists: the
+// VM tiles page's recent list (see the reuse window in freshness.js) or its
+// request in flight. fresh skips the recent list, as for a poll.
+export async function runningVms({ fresh = false } = {}) {
+  if (!fresh) return recentPage('vmtiles', pageFetchers.vmtiles);
+  const request = fetchIntoCache('vmtiles', pageFetchers.vmtiles);
+  try {
+    return await request.promise;
+  } finally {
+    request.release();
+  }
+}
+
 // Whether an experiment (as the experiment list or a websocket experiment
 // message carries it) has the SCORCH app configured.
 const hasScorch = (exp) => (exp?.apps ?? []).includes('scorch');
@@ -236,18 +249,23 @@ const PRELOADS = [
 const PRELOAD_CONCURRENCY = 2;
 
 // Loads every tab's data into the page cache in the background, a couple of
-// requests at a time. Tabs already cached or loading are skipped. A failed
-// preload is not reported here; the page reports its own failure when opened.
+// requests at a time. Tabs already cached in memory or loading are skipped;
+// a list saved in the browser is loaded again. A failed preload is not
+// reported here; the page reports its own failure when opened.
 export async function preloadPages() {
+  const skip = (key) => {
+    const cached = cachedPage(key, { saved: false });
+    return (cached && !cached.restored) || isLoadingPage(key);
+  };
   const queue = PRELOADS.filter(
-    ([key, allowed]) => allowed() && !cachedPage(key) && !isLoadingPage(key),
+    ([key, allowed]) => allowed() && !skip(key),
   ).map(([key]) => key);
 
   const worker = async () => {
     for (let key = queue.shift(); key; key = queue.shift()) {
       // paused while the server is shutting down
       await whenServing();
-      if (cachedPage(key) || isLoadingPage(key)) continue;
+      if (skip(key)) continue;
       const request = fetchIntoCache(key, pageFetchers[key]);
       request.release(); // nothing waits on it; the background limit applies
       const failure = await request.promise.then(

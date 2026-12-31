@@ -727,78 +727,34 @@ func (*Startup) PostLaunch(context.Context, *types.Experiment) error {
 	return nil
 }
 
+// PostStart hands the port forwards of the phenix/startup-autotunnel annotations to phenix ui, on the "create-tunnel"
+// topic, without waiting for the VMs: phenix ui keeps them open while the experiment runs. It logs each entry that it
+// cannot use.
 func (s *Startup) PostStart(ctx context.Context, exp *types.Experiment) error {
-	for _, node := range exp.Spec.Topology().Nodes() {
-		if node.External() {
-			continue
-		}
+	tunnels, problems := Autotunnels(exp)
 
-		// The autotunnel annotation is independent of default apps, so it is
-		// honored regardless of whether default apps are enabled for this node.
-		if annotation, ok := node.GetAnnotation("phenix/startup-autotunnel"); ok {
-			var tunnels []string
+	for _, problem := range problems {
+		plog.Error(
+			plog.TypeSystem,
+			"invalid phenix/startup-autotunnel annotation",
+			"exp",
+			problem.Experiment,
+			"vm",
+			problem.VM,
+			"value",
+			problem.Value,
+			"reason",
+			problem.Reason,
+		)
+	}
 
-			err := mapstructure.Decode(annotation, &tunnels)
-			if err != nil {
-				plog.Error(
-					plog.TypeSystem,
-					"parsing phenix/startup-autotunnel annotation",
-					"exp",
-					exp.Metadata.Name,
-					"vm",
-					node.General().Hostname(),
-					"err",
-					err,
-				)
-			} else {
-				for _, config := range tunnels {
-					tunnel := CreateTunnel{ //nolint:exhaustruct // partial initialization
-						Experiment: exp.Metadata.Name,
-						VM:         node.General().Hostname(),
-						User:       "bot",
-					}
+	// a dry run launches no VMs, so there is nothing to tunnel to
+	if s.options.DryRun {
+		return nil
+	}
 
-					tokens := strings.Split(config, ":")
-
-					switch len(tokens) {
-					case tunnelConfigPartsPortOnly:
-						tunnel.Sport = tokens[0]
-						tunnel.Dhost = "127.0.0.1"
-						tunnel.Dport = tokens[0]
-					case tunnelConfigPartsPortHost:
-						tunnel.Sport = tokens[0]
-						tunnel.Dhost = "127.0.0.1"
-						tunnel.Dport = tokens[1]
-					case tunnelConfigPartsPortHostDest:
-						tunnel.Sport = tokens[0]
-						tunnel.Dhost = tokens[1]
-						tunnel.Dport = tokens[2]
-					default:
-						plog.Error(
-							plog.TypeSystem,
-							"invalid phenix/startup-autotunnel annotation",
-							"value",
-							config,
-						)
-					}
-
-					// a dry run launches no VMs, so there is nothing to tunnel to
-					if tunnel.Sport != "" && !s.options.DryRun {
-						go func(exp, vm string, msg CreateTunnel) {
-							switch strings.ToUpper(msg.Dport) {
-							case "VNC": // doesn't require miniccc agent
-								pubsub.Publish("create-tunnel", msg)
-							default:
-								err := mm.IsC2ClientActive(mm.C2NS(exp), mm.C2VM(vm))
-								if err == nil {
-									pubsub.Publish("create-tunnel", msg)
-								}
-							}
-						}(exp.Metadata.Name, node.General().Hostname(), tunnel)
-					}
-				}
-			}
-		}
+	for _, tunnel := range tunnels {
+		pubsub.Publish("create-tunnel", tunnel)
 	}
 
 	return nil

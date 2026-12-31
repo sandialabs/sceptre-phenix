@@ -151,7 +151,7 @@ describe('format issues', () => {
 
   it('links the docs section of image format versions', () => {
     expect(FORMATS_DOCS).toBe(
-      'https://phenix.sceptre.dev/latest/disks/#image-format-versions',
+      'https://phenix.sceptre.dev/disks/#image-format-versions',
     );
   });
 });

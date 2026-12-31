@@ -165,6 +165,13 @@ step in the `step` field:
 4. `configs` - creates or updates each config.
 5. `apply` - applies the workflow config (see [Actions](#actions)).
 
+```mermaid
+flowchart LR
+    preflight --> plan
+    plan -->|"-n, or a restart without -f"| stop([Stop, nothing changed])
+    plan --> injects --> configs --> apply
+```
+
 The exit status is 0 when the run completed or the dry run passed. Each apply
 tags the experiment, in its `phenix.workflow/tags` annotation, with
 `method=workflow`, `dir`, `branch`, `workflow_date` and the git `commit`.
@@ -455,6 +462,15 @@ spec:
 | `useGREMesh` | `false` | Use GRE tunnels between mesh nodes for VLAN trunking. |
 | `vlanRange.min`, `vlanRange.max` | `0` | The lowest and highest VLAN IDs minimega may assign. `0` leaves that end unset. |
 | `defaultBridge` | `phenix` | The bridge VMs connect to by default: at most 15 ASCII letters, digits, `_`, `@`, `.` or `-`. Unless it's `phenix`, no other experiment may use it. |
+| `scriptPrepend` | | minimega commands for the experiment's [`scriptPrepend`](configuration.md#experiment). An update sets the list, so an empty or missing list clears it. |
+
+For example, to run `cc auto-update true` before minimega launches the VMs:
+
+```yaml
+spec:
+  scriptPrepend:
+  - cc auto-update true
+```
 
 ### Schema
 

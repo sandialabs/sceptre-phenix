@@ -22,6 +22,7 @@ import { reactive } from 'vue';
 
 import { cachePage, clearPageCache } from '@/utils/pageCache.js';
 import { experimentKey } from '@/utils/pageData.js';
+import { readPref, writePref } from '@/utils/prefs.js';
 import WebShark from '@/views/WebShark.vue';
 import {
   byLabel,
@@ -31,6 +32,7 @@ import {
   toasts,
 } from './helpers/mount.js';
 import { allowAll, denyOnly } from './helpers/permissions.js';
+import { packetListFrame } from './helpers/webSharkFrame.js';
 
 // what the mocked server answers each GET with, by URL
 const SERVER = {
@@ -74,16 +76,23 @@ class FakeEventSource {
   static sources = [];
   // the size the next watch reports when it opens; undefined reports nothing
   static size = 2048;
+  // what else its init event gives
+  static init = {};
 
   constructor(url) {
     this.url = url;
     this.closed = false;
+    this.readyState = 0;
     this.listeners = {};
     FakeEventSource.sources.push(this);
     const size = FakeEventSource.size;
     if (size !== undefined) {
       queueMicrotask(() =>
-        this.emit('capture-changed', { size, kind: 'init' }),
+        this.emit('capture-changed', {
+          size,
+          kind: 'init',
+          ...FakeEventSource.init,
+        }),
       );
     }
   }
@@ -110,6 +119,7 @@ const watches = () => FakeEventSource.sources;
 beforeEach(() => {
   FakeEventSource.sources = [];
   FakeEventSource.size = 2048;
+  FakeEventSource.init = {};
   vi.stubGlobal('EventSource', FakeEventSource);
   resetMocks({
     store: {
@@ -137,6 +147,7 @@ afterEach(() => {
   clearPageCache();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
 // the page at the URL with this query
@@ -280,6 +291,20 @@ describe('the pickers', () => {
       }),
       { numRuns: 8 },
     );
+  });
+
+  it('list a full or failed capture as its saved file, not as a live one', async () => {
+    const captures = ['', 'running', 'full', 'failed'].map((state, i) => ({
+      vm: `vm${i}`,
+      interface: 0,
+      state,
+    }));
+    const page = await openedWith(captures, ['vm2.pcapng']);
+    expect(values(capturePicker(page), LIVE)).toEqual([
+      'live:0:vm0',
+      'live:0:vm1',
+    ]);
+    expect(values(capturePicker(page), FILES)).toEqual(['file:vm2.pcapng']);
   });
 
   it('put any picked capture in the URL, and open it', async () => {
@@ -595,7 +620,7 @@ describe('rendering', () => {
       'WebShark is not installed on this phēnix server.',
     );
     expect(page.find('.webshark-missing a').attributes('href')).toBe(
-      'https://phenix.sceptre.dev/latest/webshark/',
+      'https://phenix.sceptre.dev/webshark/',
     );
     expect(page.find('.webshark-bar').exists()).toBe(false);
     expect(axios.get).not.toHaveBeenCalled();
@@ -749,8 +774,13 @@ describe('a capture with no packets', () => {
       '/webshark/embed?capture=exp1%2Fweb-1&embed=1',
     );
     expect(page.find('.webshark-empty').exists()).toBe(false);
-    // WebShark follows the capture from here
-    expect(watch.closed).toBe(true);
+    // the status row keeps following the capture
+    expect(watch.closed).toBe(false);
+
+    // the frame stays when the watch starts over with an empty capture
+    watch.emit('capture-changed', { size: 24, kind: 'init' });
+    await flushPromises();
+    expect(frame(page).exists()).toBe(true);
   });
 
   it('says a saved file has no packets, and stops watching it', async () => {
@@ -761,14 +791,18 @@ describe('a capture with no packets', () => {
     expect(watches()[0].closed).toBe(true);
   });
 
-  it('frames a capture whose size it cannot tell', async () => {
+  it.each([
+    { kind: 'live capture', query: { vm: 'web', iface: '1' }, closed: false },
+    { kind: 'saved file', query: { file: 'caps/a.pcap' }, closed: true },
+  ])('frames a $kind whose size it cannot tell', async ({ query, closed }) => {
     FakeEventSource.size = undefined;
-    const page = await opened({ exp: 'exp1', vm: 'web', iface: '1' });
+    const page = await opened({ exp: 'exp1', ...query });
     expect(frame(page).exists()).toBe(false);
     watches()[0].emit('error');
     await flushPromises();
     expect(frame(page).exists()).toBe(true);
-    expect(watches()[0].closed).toBe(true);
+    // a live capture's status row still follows it
+    expect(watches()[0].closed).toBe(closed);
   });
 
   it('keeps saying a capture is empty when its watch reconnects', async () => {
@@ -1015,5 +1049,484 @@ describe('experiment captures', () => {
     } finally {
       SERVER['experiments/exp1/files'] = files;
     }
+  });
+});
+
+describe('the live capture status', () => {
+  const T0 = Date.parse('2026-01-02T03:04:05Z');
+  const status = (page) => page.find('.webshark-status');
+  // the live region, which says only the state
+  const state = (page) => textOf(page.find('.webshark-status [role="status"]'));
+  const stats = (page) => page.findAll('.webshark-stat').map((s) => textOf(s));
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+      now: T0,
+    });
+    FakeEventSource.init = { interval: 1000, heartbeat: 15000 };
+  });
+
+  // moves the clock by ms, with the page's interval
+  async function wait(ms) {
+    vi.advanceTimersByTime(ms);
+    await flushPromises();
+  }
+
+  const live = () => opened({ exp: 'exp1', vm: 'web', iface: '1' });
+  // whether the page shows the Live tag and offers the Wireshark command
+  const liveControls = (page) => ({
+    tag: page.findAll('.webshark-bar .tag').some((t) => textOf(t) === 'Live'),
+    copy: copyButton(page).exists(),
+  });
+
+  it('is a group whose state is one polite live region', async () => {
+    const page = await live();
+    expect(status(page).attributes()).toMatchObject({
+      role: 'group',
+      'aria-label': 'Live capture status',
+    });
+    expect(page.findAll('.webshark-status [role="status"]')).toHaveLength(1);
+    expect(state(page)).toBe(
+      'Following. phēnix is following the capture as it grows.',
+    );
+  });
+
+  it('says it connects until the server answers', async () => {
+    FakeEventSource.size = undefined;
+    const page = await live();
+    expect(state(page)).toMatch(/^Connecting\./);
+    expect(stats(page)).toContain('Size unknown');
+  });
+
+  it('shows the size, growth, age of the last data and refresh interval', async () => {
+    const page = await live();
+    expect(stats(page)).toEqual([
+      'Size 2.0 KiB',
+      'Growth measuring',
+      'Last new data none since opening',
+      'Refreshes at most every 1 s',
+    ]);
+
+    await wait(2000);
+    watches()[0].emit('capture-changed', {
+      size: 4096,
+      kind: 'append',
+      interval: 2000,
+    });
+    await wait(2000);
+    expect(stats(page)).toEqual([
+      'Size 4.0 KiB',
+      // 2048 bytes in the 4 s since it opened
+      'Growth 512 B/s',
+      'Last new data 2 s ago',
+      'Refreshes at most every 2 s',
+    ]);
+  });
+
+  it('announces a state change only, not each sample', async () => {
+    const page = await live();
+    const region = page.find('.webshark-status [role="status"]').element;
+    const before = region.innerHTML;
+    await wait(1000);
+    watches()[0].emit('capture-changed', { size: 9000, kind: 'append' });
+    await wait(1000);
+    expect(region.innerHTML).toBe(before);
+    expect(stats(page)[0]).toBe('Size 8.8 KiB');
+  });
+
+  it('says it stalled when the capture has not grown for 30 s while heartbeats come', async () => {
+    const page = await live();
+    await wait(15000);
+    watches()[0].emit('heartbeat', { t: 0 });
+    await wait(14000);
+    expect(state(page)).toMatch(/^Following\./);
+    await wait(1000);
+    expect(state(page)).toBe(
+      'Stalled. The capture has not grown for 30 s. The server still answers.',
+    );
+
+    watches()[0].emit('capture-changed', { size: 3000, kind: 'append' });
+    await flushPromises();
+    expect(state(page)).toMatch(/^Following\./);
+  });
+
+  it('opens the watch again when the server is silent for two heartbeats', async () => {
+    const page = await live();
+    await frame(page).trigger('load');
+    // the next watch is silent until the test speaks for it
+    FakeEventSource.size = undefined;
+    await wait(30000);
+    expect(watches()).toHaveLength(1);
+    await wait(1000);
+    expect(state(page)).toMatch(/^Reconnecting\./);
+    expect(watches().map((w) => w.closed)).toEqual([true, false]);
+    expect(watches()[1].url).toBe(watches()[0].url);
+
+    watches()[1].emit('capture-changed', { size: 4096, kind: 'init' });
+    await flushPromises();
+    expect(state(page)).toMatch(/^Following\./);
+    // WebShark, which has the capture already, does not load again
+    expect(page.find('.webshark-frame .loading-overlay').exists()).toBe(false);
+  });
+
+  it('says it reconnects while the browser connects again', async () => {
+    const page = await live();
+    watches()[0].emit('error');
+    await flushPromises();
+    expect(state(page)).toMatch(/^Reconnecting\./);
+    expect(watches()[0].closed).toBe(false);
+  });
+
+  it.each([
+    {
+      how: 'the server says the capture ended',
+      end: (w) => w.emit('capture-ended', { size: 2048, failed: false }),
+      hint: 'The capture stopped. WebShark shows all of it.',
+      live: false,
+    },
+    {
+      how: 'phēnix stopped following after an error',
+      end: (w) => w.emit('capture-ended', { size: 2048, failed: true }),
+      hint: 'phēnix stopped following the capture after an error.',
+      live: true,
+    },
+    {
+      how: 'the browser gives up on the watch',
+      end: (w) => {
+        w.readyState = 2;
+        w.emit('error');
+      },
+      hint: 'The server ended the watch. Reload the captures to follow it again.',
+      live: true,
+    },
+  ])(
+    'says it ended when $how, and stops watching (still live: $live)',
+    async ({ end, hint, live: stillLive }) => {
+      const page = await live();
+      expect(liveControls(page)).toEqual({ tag: true, copy: true });
+      end(watches()[0]);
+      await flushPromises();
+      expect(state(page)).toBe(`Ended. ${hint}`);
+      expect(stats(page)).toEqual(['Size 2.0 KiB']);
+      expect(watches()[0].closed).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(liveControls(page)).toEqual({ tag: stillLive, copy: stillLive });
+    },
+  );
+
+  it('opens the capture again from Reload the captures once the server ended the watch', async () => {
+    FakeEventSource.size = 24;
+    const page = await live();
+    await byLabel(page, 'Reload the captures').trigger('click');
+    await flushPromises();
+    expect(watches()).toHaveLength(1);
+
+    watches()[0].readyState = 2;
+    watches()[0].emit('error');
+    await flushPromises();
+    expect(emptyText(page)).toBe(
+      'The server ended the watch before the capture recorded any packets. Reload the captures to open it again.',
+    );
+
+    await byLabel(page, 'Reload the captures').trigger('click');
+    await flushPromises();
+    expect(axios.post).toHaveBeenCalledTimes(2);
+    expect(watches().map((w) => w.closed)).toEqual([true, false]);
+    expect(state(page)).toMatch(/^Following\./);
+  });
+
+  it('says a capture that ended with no packets stopped', async () => {
+    FakeEventSource.size = 24;
+    const page = await live();
+    watches()[0].emit('capture-ended', { size: 24, failed: false });
+    await flushPromises();
+    expect(emptyText(page)).toBe(
+      'The capture stopped before it recorded any packets.',
+    );
+  });
+
+  it.each([
+    [100 * 1024 ** 2 - 1, false],
+    [100 * 1024 ** 2, true],
+  ])('warns that a capture of %i bytes is slow: %s', async (size, warns) => {
+    FakeEventSource.size = size;
+    const page = await live();
+    const warning = page.find('.webshark-large');
+    expect(warning.exists()).toBe(warns);
+    if (warns) {
+      expect(textOf(warning)).toBe(
+        'Large capture: each refresh downloads all of it again, so it is slow.',
+      );
+    }
+  });
+
+  it('is not shown for a saved file', async () => {
+    const page = await opened({ exp: 'exp1', file: 'caps/a.pcap' });
+    expect(status(page).exists()).toBe(false);
+  });
+
+  it('stops its clock and watch on another pick and when the page closes', async () => {
+    const page = await live();
+    expect(vi.getTimerCount()).toBe(1);
+    await pick(page, 'live:0:db');
+    expect(watches().map((w) => w.closed)).toEqual([true, false]);
+    expect(vi.getTimerCount()).toBe(1);
+
+    page.unmount();
+    expect(watches()[1].closed).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('the last capture', () => {
+  const KEY = 'phenix.webshark.last.alice';
+  const saved = () => JSON.parse(readPref(KEY));
+
+  beforeEach(() => {
+    store.username = 'alice';
+  });
+
+  it('is kept when it opens', async () => {
+    await opened({ exp: 'exp1', vm: 'web', iface: '1' });
+    expect(saved()).toEqual({ exp: 'exp1', vm: 'web', iface: '1' });
+  });
+
+  it('opens again when the user comes back to the page with no capture named', async () => {
+    writePref(KEY, JSON.stringify({ exp: 'exp1', file: 'caps/a.pcap' }));
+    const page = await opened();
+    expect(query(page)).toEqual({ exp: 'exp1', file: 'caps/a.pcap' });
+    expect(axios.post).toHaveBeenCalledWith('experiments/exp1/webshark', {
+      path: 'caps/a.pcap',
+    });
+    expect(frame(page).exists()).toBe(true);
+  });
+
+  it('gives way to a URL that names a capture', async () => {
+    writePref(KEY, JSON.stringify({ exp: 'exp1', file: 'caps/a.pcap' }));
+    const page = await opened({ exp: 'exp1', vm: 'db', iface: '0' });
+    expect(query(page)).toEqual({ exp: 'exp1', vm: 'db', iface: '0' });
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios.post).toHaveBeenCalledWith('experiments/exp1/webshark', {
+      vm: 'db',
+      interface: 0,
+    });
+    expect(saved()).toEqual({ exp: 'exp1', vm: 'db', iface: '0' });
+  });
+
+  it("is each user's own", async () => {
+    writePref(
+      'phenix.webshark.last.bob',
+      JSON.stringify({ exp: 'exp1', file: 'caps/a.pcap' }),
+    );
+    const page = await opened();
+    expect(query(page)).toEqual({});
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
+  it.each(['{"exp":"exp1"}', '{"exp":"exp1","vm":"web","iface":1}', 'oops'])(
+    'is not opened from the stored value %s',
+    async (value) => {
+      writePref(KEY, value);
+      const page = await opened();
+      expect(query(page)).toEqual({});
+      expect(axios.post).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([400, 403, 404])(
+    'is forgotten, saying so, when opening it again gives %i',
+    async (status) => {
+      writePref(KEY, JSON.stringify({ exp: 'exp1', vm: 'web', iface: '3' }));
+      axios.post.mockRejectedValue(
+        Object.assign(new Error(String(status)), { response: { status } }),
+      );
+      const page = await opened();
+      expect(readPref(KEY)).toBe(null);
+      expect(query(page)).toEqual({});
+      expect(emptyText(page)).toMatch(
+        /^The last capture is no longer available\. Pick an experiment/,
+      );
+      expect(notify.error).not.toHaveBeenCalled();
+
+      await experimentPicker(page).setValue('exp1');
+      await flushPromises();
+      expect(emptyText(page)).not.toContain('no longer available');
+    },
+  );
+
+  it('is forgotten without an error when its experiment is gone', async () => {
+    writePref(KEY, JSON.stringify({ exp: 'exp1', vm: 'web', iface: '3' }));
+    const gone = () =>
+      Object.assign(new Error('404'), { response: { status: 404 } });
+    axios.get.mockImplementation(async (url) => {
+      if (url.startsWith('experiments/exp1/')) throw gone();
+      return { data: SERVER[url] };
+    });
+    let refuse;
+    axios.post.mockImplementation(
+      () => new Promise((_, reject) => (refuse = () => reject(gone()))),
+    );
+    const page = await opened();
+    expect(axios.get).toHaveBeenCalledWith('experiments/exp1/files', {
+      params: { sortCol: 'date', sortDir: 'desc' },
+    });
+
+    refuse();
+    await flushPromises();
+    expect(readPref(KEY)).toBe(null);
+    expect(emptyText(page)).toMatch(/^The last capture is no longer available/);
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  it('is kept when the server fails to open it for another reason', async () => {
+    writePref(KEY, JSON.stringify({ exp: 'exp1', vm: 'web', iface: '1' }));
+    const err = Object.assign(new Error('500'), { response: { status: 500 } });
+    axios.post.mockRejectedValue(err);
+    const page = await opened();
+    expect(saved()).toEqual({ exp: 'exp1', vm: 'web', iface: '1' });
+    expect(emptyText(page)).toBe(
+      'Could not open web · IF1. The server could not open it.',
+    );
+    expect(notify.error).toHaveBeenCalledWith(err);
+  });
+
+  it('is forgotten when the user picks another experiment', async () => {
+    const page = await opened({ exp: 'exp1', vm: 'web', iface: '1' });
+    await experimentPicker(page).setValue('exp2');
+    await flushPromises();
+    expect(readPref(KEY)).toBe(null);
+  });
+});
+
+describe('Follow', () => {
+  const toggle = (page) => page.find('.webshark-follow');
+
+  // frames a live capture, with list in its frame's document
+  async function framed(list = packetListFrame({ rows: 50 }), query = {}) {
+    const page = await opened({ exp: 'exp1', vm: 'web', iface: '1', ...query });
+    Object.defineProperty(frame(page).element, 'contentDocument', {
+      get: () => list.contentDocument,
+    });
+    await frame(page).trigger('load');
+    return { page, list: list.list, frame: list };
+  }
+
+  it('is a toggle, on by default, that scrolls the packet list down as packets arrive', async () => {
+    const { page, list, frame: f } = await framed();
+    expect(toggle(page).element.tagName).toBe('BUTTON');
+    expect(textOf(toggle(page))).toBe('Follow');
+    expect(toggle(page).attributes('aria-pressed')).toBe('true');
+    expect(list.scrollTop).toBe(list.maxTop());
+
+    f.addRows(10);
+    await flushPromises();
+    expect(list.scrollTop).toBe(list.maxTop());
+  });
+
+  it('stops when the user scrolls up, and follows again at the bottom', async () => {
+    const { page, list, frame: f } = await framed();
+    list.userScroll(100);
+    await flushPromises();
+    expect(toggle(page).attributes('aria-pressed')).toBe('false');
+    expect(toggle(page).attributes('title')).toMatch(
+      /^Stopped when you scrolled up/,
+    );
+    f.addRows(10);
+    await flushPromises();
+    expect(list.scrollTop).toBe(100);
+
+    list.userScroll(list.maxTop());
+    await flushPromises();
+    expect(toggle(page).attributes('aria-pressed')).toBe('true');
+    // stopping is not kept: the next capture follows
+    expect(readPref('phenix.webshark.follow')).toBe(null);
+  });
+
+  it('stops when the user clicks a packet, and follows again when turned on', async () => {
+    const { page, list, frame: f } = await framed();
+    f.row(2).click();
+    await flushPromises();
+    expect(toggle(page).attributes('aria-pressed')).toBe('false');
+    list.userScroll(40);
+
+    await toggle(page).trigger('click');
+    expect(toggle(page).attributes('aria-pressed')).toBe('true');
+    expect(list.scrollTop).toBe(list.maxTop());
+  });
+
+  it('is kept off when turned off, and leaves the list alone', async () => {
+    const { page, list, frame: f } = await framed();
+    const bottom = list.maxTop();
+    await toggle(page).trigger('click');
+    expect(toggle(page).attributes('aria-pressed')).toBe('false');
+    expect(readPref('phenix.webshark.follow')).toBe('false');
+    f.addRows(10);
+    await flushPromises();
+    expect(list.scrollTop).toBe(bottom);
+    // the bottom does not turn on what the user turned off
+    list.userScroll(list.maxTop());
+    await flushPromises();
+    expect(toggle(page).attributes('aria-pressed')).toBe('false');
+
+    await toggle(page).trigger('click');
+    expect(readPref('phenix.webshark.follow')).toBe('true');
+  });
+
+  it('starts off when the user turned it off before', async () => {
+    writePref('phenix.webshark.follow', 'false');
+    const { page, list } = await framed();
+    expect(toggle(page).attributes('aria-pressed')).toBe('false');
+    expect(list.scrollTop).toBe(0);
+  });
+
+  it.each([
+    [
+      'its document may not be read',
+      {
+        get contentDocument() {
+          throw new DOMException('Blocked', 'SecurityError');
+        },
+      },
+    ],
+    ['WebShark draws no packet list the page knows', null],
+  ])('is unavailable, saying why, when %s', async (_, doc) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const list = packetListFrame({ rows: 5, listClass: 'packet-scroll' });
+    const page = await opened({ exp: 'exp1', vm: 'web', iface: '1' });
+    Object.defineProperty(frame(page).element, 'contentDocument', {
+      get: () => (doc ? doc.contentDocument : list.contentDocument),
+    });
+    await frame(page).trigger('load');
+    vi.advanceTimersByTime(60_000);
+    await flushPromises();
+
+    expect(notify.error).not.toHaveBeenCalled();
+    expect(toggle(page).attributes()).toMatchObject({
+      'aria-disabled': 'true',
+      'aria-pressed': 'false',
+      title:
+        'Follow is not available: phēnix did not find the WebShark packet list. A WebShark update can cause this.',
+    });
+    await toggle(page).trigger('click');
+    expect(toggle(page).attributes('aria-pressed')).toBe('false');
+    expect(readPref('phenix.webshark.follow')).toBe(null);
+  });
+
+  it('is not offered for a saved file', async () => {
+    const page = await opened({ exp: 'exp1', file: 'caps/a.pcap' });
+    expect(toggle(page).exists()).toBe(false);
+  });
+
+  it.each([
+    ['another pick', (page) => pick(page, 'live:0:db')],
+    ['the page closing', (page) => page.unmount()],
+  ])('lets go of the frame on %s', async (_, leave) => {
+    const { page, list, frame: f } = await framed();
+    const bottom = list.scrollTop;
+    await leave(page);
+    f.addRows(10);
+    await flushPromises();
+    expect(list.scrollTop).toBe(bottom);
   });
 });

@@ -284,6 +284,7 @@ func TestCommitToDisk(t *testing.T) {
 				base+"/images/vm1.qc2", base+"/images/base.qc2", base+"/images/base.qc2")
 
 			received := useMinimega(t, commitMinimega(chain, test.mmFail, test.rows))
+			heard := heardLifecycle(t)
 
 			got, err := vm.CommitToDisk(t.Context(), testExp, test.vm, test.out, nil, vm.WithCommitShutdownPoll(time.Millisecond))
 
@@ -319,6 +320,16 @@ func TestCommitToDisk(t *testing.T) {
 
 			if diff := cmp.Diff(wantRuns(base, out), runs(), cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf("CommitToDisk(%q, %q) qemu-img runs mismatch (-want +got):\n%s", test.vm, test.out, diff)
+			}
+
+			// a VM that CommitToDisk stopped is started again, so the hooks hear of it after the shutdown
+			var wantHeard []lifecycleCall
+			if len(test.rows) > 0 && test.rows[0][3] == "RUNNING" {
+				wantHeard = []lifecycleCall{{"shutdown", testExp, "vm1"}, {"commit", testExp, "vm1"}}
+			}
+
+			if diff := cmp.Diff(wantHeard, heard(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("CommitToDisk(%q, %q) lifecycle hook calls mismatch (-want +got):\n%s", test.vm, test.out, diff)
 			}
 
 			if left := filesIn(t, base+"/images/"+testExp+"/tmp"); len(left) != 0 {

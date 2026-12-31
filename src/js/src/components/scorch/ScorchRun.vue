@@ -69,6 +69,7 @@
         </b-tooltip>
       </div>
     </div>
+    <p v-if="description" class="run-description">{{ description }}</p>
     <!-- focusable, so the keyboard can scroll a wide pipeline -->
     <div
       class="run-pipeline"
@@ -98,6 +99,11 @@
       },
       name: {
         type: String,
+      },
+      // plain text from the run's metadata
+      description: {
+        type: String,
+        default: '',
       },
       loop: {
         type: Number,
@@ -227,6 +233,14 @@
       justify-self: center;
       text-align: center;
     }
+  }
+
+  /* under the centered name; keeps the line breaks of the metadata */
+  .content .run-description {
+    margin: 0.5rem 0 0;
+    text-align: center;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
 
   /* wraps instead of widening its track, which pushes the name off center */

@@ -73,6 +73,10 @@ func topologyConfigHook(_ context.Context, stage string, c *store.Config) error 
 	switch stage {
 	case configStageCreate, configStageUpdate:
 		return checkTopologyReference(c)
+	case config.StageValidate:
+		_, err := decodeTopologyReference(c)
+
+		return err
 	case configStageDelete:
 		if !topologyDocumentsLeft(c.Metadata.Name) {
 			deleteTopologyDocuments(c)
@@ -90,17 +94,12 @@ func topologyConfigHook(_ context.Context, stage string, c *store.Config) error 
 // digest unless a path needs it. It keeps an id without a digest, and [DocumentReference.Names]
 // finds that it names nothing. It never checks a path: another host may read it.
 func checkTopologyReference(c *store.Config) error {
-	value, ok := c.Metadata.Annotations[DocumentAnnotation]
-	if !ok {
-		return nil
+	ref, err := decodeTopologyReference(c)
+	if err != nil || ref == nil {
+		return err
 	}
 
 	name := c.Metadata.Name
-
-	ref, err := DecodeReference(value)
-	if err != nil {
-		return fmt.Errorf("%w: topology %s: %w", types.ErrValidationFailed, name, err)
-	}
 
 	if ref.ID != "" && ref.Digest != "" && ref.ID != PublishedDocumentID(name, ref.Digest) {
 		plog.Info(
@@ -122,6 +121,23 @@ func checkTopologyReference(c *store.Config) error {
 	c.Metadata.Annotations[DocumentAnnotation] = ref.EncodeReference()
 
 	return nil
+}
+
+// decodeTopologyReference decodes the [DocumentAnnotation] of c. It returns
+// nil when c has none, and an error that wraps [types.ErrValidationFailed]
+// when the annotation does not decode.
+func decodeTopologyReference(c *store.Config) (*DocumentReference, error) {
+	value, ok := c.Metadata.Annotations[DocumentAnnotation]
+	if !ok {
+		return nil, nil //nolint:nilnil // no annotation is not an error
+	}
+
+	ref, err := DecodeReference(value)
+	if err != nil {
+		return nil, fmt.Errorf("%w: topology %s: %w", types.ErrValidationFailed, c.Metadata.Name, err)
+	}
+
+	return &ref, nil
 }
 
 // deleteTopologyDocuments removes the published documents of a Topology config

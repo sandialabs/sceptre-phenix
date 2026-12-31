@@ -334,6 +334,7 @@ linters:
         - ^phenix/app\.App$
         - ^phenix/api/scorch\.Component$
         - ^phenix/api/livecapture\.source$
+        - ^phenix/util/shell\.Shell$
 
     mnd:
       # List of function patterns to exclude from analysis.

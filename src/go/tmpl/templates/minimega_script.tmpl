@@ -1,5 +1,9 @@
 ns queueing true
 
+{{- range .ScriptPrepend }}
+{{ . }}
+{{- end }}
+
 {{- with .VLANs.RangeArgs }}
 vlans range {{ . }}
 {{- end }}

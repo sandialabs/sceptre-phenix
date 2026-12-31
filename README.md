@@ -41,9 +41,9 @@ To build the phēnix container image from source (does not require installing lo
 make docker
 ```
 
-The compose file checks the `phenix` container's health with `phenix healthcheck`, which probes the server's `/healthz` endpoint; `docker exec phenix phenix healthcheck --ready` also checks minimega, the store and free disk space. See [Health Checks](https://phenix.sceptre.dev/latest/health/).
+The compose file checks the `phenix` container's health with `phenix healthcheck`, which probes the server's `/healthz` endpoint; `docker exec phenix phenix healthcheck --ready` also checks minimega, the store and free disk space. See [Health Checks](https://phenix.sceptre.dev/health/).
 
-To check the configuration without the server, run `docker exec phenix phenix doctor`. `phenix doctor --report` prints the same result with host names and secrets replaced, ready to paste into a bug report. See [Checking the Configuration](https://phenix.sceptre.dev/latest/doctor/).
+To check the configuration without the server, run `docker exec phenix phenix doctor`. `phenix doctor --report` prints the same result with host names and secrets replaced, ready to paste into a bug report. See [Checking the Configuration](https://phenix.sceptre.dev/doctor/).
 
 ### Native Installation (.deb)
 
@@ -116,7 +116,7 @@ phenix workflow delete helloworld --configs
 docker exec phenix phenix workflow apply /phenix/topologies/helloworld -f
 ```
 
-See [Workflow](https://phenix.sceptre.dev/latest/workflow/) for the directory layout, the variables, the `phenix.yml` reference, more examples and the REST API.
+See [Workflow](https://phenix.sceptre.dev/workflow/) for the directory layout, the variables, the `phenix.yml` reference, more examples and the REST API.
 
 ### Capture Experiment Traffic
 
@@ -133,7 +133,7 @@ phenix experiment capture list exp1
 phenix experiment capture stop exp1 1
 ```
 
-See [Experiment Packet Captures](https://phenix.sceptre.dev/latest/packet-captures/) for the options, the web UI, the REST API and the limits.
+See [Experiment Packet Captures](https://phenix.sceptre.dev/packet-captures/) for the options, the web UI, the REST API and the limits.
 
 ### Inspect a Topology
 
@@ -150,7 +150,7 @@ phenix topology launchable-vm-names water-plant
 phenix topology network-segments water-plant -o json
 ```
 
-See [phenix topology](https://phenix.sceptre.dev/latest/cli/topology/) for the output and the REST API.
+See [phenix topology](https://phenix.sceptre.dev/cli/topology/) for the output and the REST API.
 
 ## 🤖 AI Agents
 
@@ -167,7 +167,7 @@ Or install both as a Claude Code plugin:
 /plugin install phenix --marketplace sandialabs/sceptre-phenix
 ```
 
-[AI Agents](https://phenix.sceptre.dev/latest/ai-agents/) in the documentation has the other ways to install, how to match the skills to your phēnix version, and how to give an agent safe access.
+[AI Agents](https://phenix.sceptre.dev/ai-agents/) in the documentation has the other ways to install, how to match the skills to your phēnix version, and how to give an agent safe access.
 
 ## 🛠️ Local Development
 

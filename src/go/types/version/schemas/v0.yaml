@@ -163,3 +163,16 @@ components:
               nullable: true
               maxLength: 15
               pattern: '^[a-zA-Z0-9_@.-]*$'
+            scriptPrepend:
+              type: array
+              title: Script Prepend
+              description: >-
+                The spec.scriptPrepend of the experiment: minimega commands that
+                phenix writes, in this order, at the top of the minimega script.
+                Each entry is one command on one line, with no $ and no control
+                characters. An update sets the list, so unset or empty clears it.
+              nullable: true
+              items:
+                type: string
+              example:
+              - cc auto-update true

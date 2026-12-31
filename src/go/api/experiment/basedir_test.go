@@ -309,7 +309,7 @@ func TestHooksCheckTheBaseDirOfAPIConfigs(t *testing.T) { //nolint:paralleltest 
 		{name: "CLI, relative", baseDir: func(baseDirWorld) string { return "exp" }},
 	}
 
-	for _, stage := range []string{"create", "update"} {
+	for _, stage := range []string{"create", config.StageValidate, "update"} {
 		for _, tc := range tests {
 			t.Run(stage+", "+tc.name, func(t *testing.T) {
 				storetest.Use(t)
@@ -333,6 +333,86 @@ func TestHooksCheckTheBaseDirOfAPIConfigs(t *testing.T) { //nolint:paralleltest 
 				}
 			})
 		}
+	}
+}
+
+// The check of a stored experiment, or of a rename of it, accepts a base
+// directory and a default bridge exactly when the update does. It warns of
+// what a rename can keep and a new experiment cannot have.
+func TestCheckAgreesWithTheUpdate(t *testing.T) { //nolint:paralleltest // replaces package globals
+	outside := func(dir string) func(w baseDirWorld) string {
+		return func(w baseDirWorld) string { return w.top + "/outside/" + dir }
+	}
+	inside := func(w baseDirWorld) string { return w.root + "/lab" }
+
+	tests := []struct {
+		name    string
+		stored  func(w baseDirWorld) string // the base directory of the stored experiment lab
+		newName string
+		baseDir func(w baseDirWorld) string // of the config, the stored one when nil
+		bridge  string                      // of the config; that of lab is br1, and that of other is br2
+
+		wantErr      bool
+		wantWarnings int
+	}{
+		{name: "its own base directory outside the root", stored: outside("lab"), newName: "lab", bridge: "br1"},
+		{
+			name: "another base directory outside the root", stored: outside("lab"), newName: "lab", baseDir: outside("new"),
+			bridge: "br1", wantErr: true,
+		},
+		{name: "the bridge of another experiment", stored: inside, newName: "lab", bridge: "br2", wantErr: true},
+		{name: "a rename that keeps its bridge", stored: inside, newName: "lab2", bridge: "br1", wantWarnings: 1},
+		{name: "a rename with a new bridge", stored: inside, newName: "lab2", bridge: "br3"},
+		{name: "a rename to the bridge of another", stored: inside, newName: "lab2", bridge: "br2", wantErr: true},
+		{
+			name: "a rename that keeps a base directory outside the root", stored: outside("run"), newName: "lab2",
+			bridge: "br3", wantWarnings: 1,
+		},
+		{
+			name: "a rename that moves a base directory outside the root", stored: outside("lab"), newName: "lab2",
+			bridge: "br3", wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			storetest.Use(t)
+			useBridgeSettings(t, common.BridgeModeManual, false)
+
+			w := newBaseDirWorld(t)
+			usePhenixBase(t, w.base)
+
+			stored := tc.stored(w)
+			storeValidExperiment(t, "lab", nil, map[string]any{"baseDir": stored, "defaultBridge": "br1"})
+			storeBridgedExperiment(t, "other", "br2")
+
+			if tc.baseDir != nil {
+				stored = tc.baseDir(w)
+			}
+
+			edited := func() *store.Config {
+				c := hookConfig(tc.newName, map[string]any{
+					"experimentName": "lab", "baseDir": stored, "defaultBridge": tc.bridge,
+					"topology": map[string]any{"nodes": []any{launchNode("vm1", "a.qc2", nil)}},
+				}, nil)
+				c.FilesRoot = BaseDirRoot()
+
+				return c
+			}
+
+			result, err := config.Check(config.CreateFromConfig(edited()))
+			if (err != nil) != tc.wantErr {
+				t.Errorf("config.Check(%s) error = %v, want error = %t", tc.newName, err, tc.wantErr)
+			}
+
+			if result != nil && len(result.Warnings) != tc.wantWarnings {
+				t.Errorf("config.Check(%s) warnings = %q, want %d", tc.newName, result.Warnings, tc.wantWarnings)
+			}
+
+			if err := config.Update("experiment/lab", edited()); (err != nil) != tc.wantErr {
+				t.Errorf("config.Update(experiment/lab to %s) error = %v, want error = %t", tc.newName, err, tc.wantErr)
+			}
+		})
 	}
 }
 

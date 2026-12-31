@@ -257,6 +257,8 @@ experiment, and a grid of the whole ID space.
   import { vMasonry } from '@/utils/masonry.js';
   import { confirmOperation } from '@/utils/operations.js';
   import { createPageLoader, loadingText } from '@/utils/pageLoader.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
+  import { usePhenixStore } from '@/store';
   import { pageFetchers } from '@/utils/pageData.js';
   import { listText, plural, pluralWord } from '@/utils/plural.js';
   import {
@@ -307,6 +309,21 @@ experiment, and a grid of the whole ID space.
       VlanRangeDialog,
     },
     directives: { masonry: vMasonry },
+    setup() {
+      // the view, filter and search the query gives, kept for a plain visit
+      const { prefs } = useViewPrefs(
+        'vlans',
+        usePhenixStore().username,
+        { view: 'cards', filter: 'all', search: '' },
+        {
+          rules: {
+            view: (view) => vlansQuery({ view }).view === view,
+            filter: (filter) => vlansQuery({ filter }).filter === filter,
+          },
+        },
+      );
+      return { viewPrefs: prefs };
+    },
     data() {
       return {
         data: normalizeVlans(null),
@@ -454,8 +471,24 @@ experiment, and a grid of the whole ID space.
         },
         immediate: true,
       },
+      // Keeps what changed: a link that names only a VLAN or an experiment
+      // shows the defaults, which are not the user's. The route of the next
+      // page, as the page is left, is not its state.
+      query(query, before) {
+        if (this.$route.name !== 'vlans') return;
+        for (const key of ['view', 'filter', 'search']) {
+          if (query[key] !== before[key]) this.viewPrefs[key] = query[key];
+        }
+      },
     },
     created() {
+      // a link's query wins; a plain visit opens what the user left
+      if (!Object.keys(vlansQueryOf(this.query)).length) {
+        const query = vlansQueryOf({ ...this.query, ...this.viewPrefs });
+        if (Object.keys(query).length) {
+          this.$router.replace({ query }).catch(() => {});
+        }
+      }
       this.loader = createPageLoader({
         key: 'vlans',
         fetch: pageFetchers.vlans,

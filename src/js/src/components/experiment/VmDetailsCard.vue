@@ -267,7 +267,7 @@
                   class="button is-light is-small vm-card-disks"
                   aria-label="Go to the Disks page"
                   :to="{ name: 'disks' }">
-                  <b-icon icon="hdd" size="is-small" />
+                  <b-icon icon="compact-disc" size="is-small" />
                 </router-link>
               </b-tooltip>
             </h3>
@@ -660,13 +660,31 @@
               <div
                 v-for="(forward, index) in forwards"
                 :key="index"
-                class="vm-list-row">
+                class="vm-list-row vm-forward-row">
                 <b-icon icon="arrow-right" size="is-small" />
                 <span class="vm-mono vm-list-text">
                   {{ forward.srcPort }} → {{ forward.dstHost }}:{{
                     forward.dstPort
                   }}
                 </span>
+                <b-tooltip
+                  :label="
+                    forward.error
+                      ? `${forwardStatus(forward).hint} ${forward.error}`
+                      : forwardStatus(forward).hint
+                  "
+                  type="is-dark"
+                  multilined>
+                  <span class="vm-forward-status">
+                    <b-icon
+                      :icon="forwardStatus(forward).icon"
+                      size="is-small" />
+                    {{ forwardStatus(forward).label }}
+                    <span v-if="forward.error" class="is-sr-only">
+                      ({{ forward.error }})
+                    </span>
+                  </span>
+                </b-tooltip>
                 <b-tooltip
                   v-if="forward.canDelete && canDeleteForward"
                   label="delete this port forward"
@@ -682,6 +700,11 @@
               </div>
             </div>
           </div>
+
+          <vm-soh-section
+            v-if="sohApp && !stopped && vm.name"
+            :experiment="experiment"
+            :vm-name="vm.name" />
         </div>
       </div>
     </section>
@@ -689,6 +712,8 @@
 </template>
 
 <script>
+  import { defineAsyncComponent } from 'vue';
+
   import AnnotationList from '@/components/AnnotationList.vue';
   import DiskWarning from '@/components/DiskWarning.vue';
   import {
@@ -710,6 +735,7 @@
     diskReasons,
   } from '@/utils/diskChain.js';
   import { formattingMixin } from '@/utils/formattingMixin.js';
+  import { forwardStatus } from '@/utils/forwardStatus.js';
   import { plural, pluralWord } from '@/utils/plural.js';
   import { webSharkInstalled } from '@/utils/webshark.js';
   import { consoleHref } from '@/vnc/consoleUrl.js';
@@ -761,7 +787,15 @@
   // shows its settings to edit instead of its screen and live actions.
   export default {
     name: 'VmDetailsCard',
-    components: { AnnotationList, DiskWarning, VmSettingControl, VncPreview },
+    components: {
+      AnnotationList,
+      DiskWarning,
+      VmSettingControl,
+      VmSohSection: defineAsyncComponent(
+        () => import('@/components/soh/VmSohSection.vue'),
+      ),
+      VncPreview,
+    },
     mixins: [formattingMixin],
     setup(props) {
       return {
@@ -826,6 +860,8 @@
       resetting: { type: Boolean, default: false },
       // when the VM starts (RFC 3339), while it waits for a timer
       delayedDue: { type: String, default: '' },
+      // whether the experiment runs the soh app, for the SOH section
+      sohApp: { type: Boolean, default: false },
     },
     emits: [
       'action',
@@ -1070,6 +1106,7 @@
 
     methods: {
       docsPage,
+      forwardStatus,
       can(resource, verb) {
         return roleAllowed(resource, verb, this.fullName);
       },
@@ -1766,6 +1803,22 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* the status goes under the forward when both do not fit on one line */
+  .vm-forward-row {
+    flex-wrap: wrap;
+  }
+
+  .vm-forward-row .vm-list-text {
+    flex: 0 1 auto;
+  }
+
+  .vm-forward-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
     white-space: nowrap;
   }
 

@@ -114,7 +114,7 @@ function truncate(text, max) {
 
 // Counts of passed and failed checks per category, the latest check time
 // and a readable list of what failed.
-function summarizeSoh(soh) {
+export function summarizeSoh(soh) {
   const out = { counts: {}, failed: 0, failures: [], last: '' };
   for (const [key, name, idKeys] of SOH_CATEGORIES) {
     const states = Array.isArray(soh?.[key]) ? soh[key] : [];
@@ -143,7 +143,8 @@ function summarizeSoh(soh) {
   return out;
 }
 
-function failureText(failures) {
+// The failures as one text, cut short with a count of the rest.
+export function failureText(failures) {
   let text = '';
   for (let i = 0; i < failures.length; i++) {
     const next = (text ? text + '; ' : '') + failures[i];
@@ -155,7 +156,8 @@ function failureText(failures) {
   return text;
 }
 
-function nodeType(n) {
+// vm, router, firewall or vlan
+export function nodeType(n) {
   if (isVlan(n)) return 'vlan';
   if (isInfra(n)) return String(n.image).toLowerCase();
   return 'vm';

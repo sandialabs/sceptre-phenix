@@ -403,6 +403,20 @@ func (s *SOH) c2Unavailable(logger *slog.Logger, wg *mm.StateGroup, host string,
 	return true
 }
 
+// reachabilityDisabled tells if checks or the settings disable the ICMP
+// reachability test, and the custom reachability tests.
+func (s *SOH) reachabilityDisabled(checks map[string]bool) (bool, bool) {
+	return strings.EqualFold(s.md.Reachability, "off") || !checks["reachability"],
+		len(s.md.CustomReachability) == 0 || !checks["custom-reachability"]
+}
+
+// testsReachability tells if a run of checks does a reachability test.
+func (s *SOH) testsReachability(checks map[string]bool) bool {
+	icmpDisabled, customDisabled := s.reachabilityDisabled(checks)
+
+	return !s.md.SkipNetworkConfig && checks[phaseNetworkConfig] && (!icmpDisabled || !customDisabled)
+}
+
 //nolint:cyclop,funlen,gocyclo,maintidx // complex logic
 func (s *SOH) waitForReachabilityTest(ctx context.Context, ns string, checks map[string]bool) bool {
 	if s.md.SkipNetworkConfig || !checks["network-config"] {
@@ -411,10 +425,7 @@ func (s *SOH) waitForReachabilityTest(ctx context.Context, ns string, checks map
 
 	logger := sohLogger(ctx, ns)
 
-	var (
-		icmpDisabled   = strings.EqualFold(s.md.Reachability, "off") || !checks["reachability"]
-		customDisabled = len(s.md.CustomReachability) == 0 || !checks["custom-reachability"]
-	)
+	icmpDisabled, customDisabled := s.reachabilityDisabled(checks)
 
 	if icmpDisabled {
 		logger.Warn("ICMP reachability test is disabled")
@@ -542,6 +553,10 @@ func (s *SOH) waitForReachabilityTest(ctx context.Context, ns string, checks map
 		for _, reach := range s.md.CustomReachability {
 			host := reach.Src
 
+			if !s.inScope(host) {
+				continue
+			}
+
 			if s.c2Unavailable(logger, wg, host, map[string]any{hostKey: host, targetKey: reach.Dst}) {
 				continue
 			}
@@ -560,6 +575,16 @@ func (s *SOH) waitForReachabilityTest(ctx context.Context, ns string, checks map
 
 			if fields := strings.Split(reach.Dst, "|"); len(fields) > 1 {
 				target = s.hostIPs[fields[0]][fields[1]]
+
+				if _, ok := s.noAddress[fields[0]]; ok && target == "" {
+					logger.Warn("skipping custom reachability test, whose target has no known address", "from", host, "to", reach.Dst)
+
+					skipped := State{Metadata: reachMeta(host, target, reach.Proto, reach.Port)} //nolint:exhaustruct // a key
+					skipped.Metadata["ip"] = target
+					s.skippedReach[reachabilityKey(skipped)]++
+
+					continue
+				}
 			}
 
 			logger.Debug(
@@ -661,51 +686,71 @@ func (s *SOH) waitForReachabilityTest(ctx context.Context, ns string, checks map
 }
 
 func (s *SOH) waitForFileTest(ctx context.Context, ns string) bool {
-	return runHostCheck(ctx, s, ns, hostCheck[string]{ //nolint:exhaustruct // no profile form
+	return runHostCheck(ctx, s, ns, s.fileCheck())
+}
+
+func (s *SOH) fileCheck() hostCheck[string] {
+	return hostCheck[string]{ //nolint:exhaustruct // no profile form
 		kind:    "path",
 		targets: s.md.HostFiles,
 		test:    s.fileTest,
 		waitMsg: "waiting for file tests to complete...",
 		failMsg: "[✗] file not found on host",
 		record:  func(h *HostState, st State) { h.Files = append(h.Files, st) },
-	})
+	}
 }
 
 func (s *SOH) waitForFileAbsentTest(ctx context.Context, ns string) bool {
-	return runHostCheck(ctx, s, ns, hostCheck[string]{ //nolint:exhaustruct // no profile form
+	return runHostCheck(ctx, s, ns, s.fileAbsentCheck())
+}
+
+func (s *SOH) fileAbsentCheck() hostCheck[string] {
+	return hostCheck[string]{ //nolint:exhaustruct // no profile form
 		kind:    "path",
 		targets: s.md.HostFilesAbsent,
 		test:    s.fileAbsentTest,
 		waitMsg: "waiting for file absence tests to complete...",
 		failMsg: "[✗] file found on host",
 		record:  func(h *HostState, st State) { h.FilesAbsent = append(h.FilesAbsent, st) },
-	})
+	}
 }
 
 func (s *SOH) waitForServiceTest(ctx context.Context, ns string) bool {
-	return runHostCheck(ctx, s, ns, hostCheck[string]{ //nolint:exhaustruct // no profile form
+	return runHostCheck(ctx, s, ns, s.serviceCheck())
+}
+
+func (s *SOH) serviceCheck() hostCheck[string] {
+	return hostCheck[string]{ //nolint:exhaustruct // no profile form
 		kind:    "service",
 		targets: s.md.HostServices,
 		test:    s.serviceTest,
 		waitMsg: "waiting for service tests to complete...",
 		failMsg: "[✗] service not running on host",
 		record:  func(h *HostState, st State) { h.Services = append(h.Services, st) },
-	})
+	}
 }
 
 func (s *SOH) waitForContainerTest(ctx context.Context, ns string) bool {
-	return runHostCheck(ctx, s, ns, hostCheck[string]{ //nolint:exhaustruct // no profile form
+	return runHostCheck(ctx, s, ns, s.containerCheck())
+}
+
+func (s *SOH) containerCheck() hostCheck[string] {
+	return hostCheck[string]{ //nolint:exhaustruct // no profile form
 		kind:    "container",
 		targets: s.md.HostContainers,
 		test:    s.containerTest,
 		waitMsg: "waiting for docker container tests to complete...",
 		failMsg: "[✗] docker container not up/healthy on host",
 		record:  func(h *HostState, st State) { h.Containers = append(h.Containers, st) },
-	})
+	}
 }
 
 func (s *SOH) waitForProcTest(ctx context.Context, ns string) bool {
-	return runHostCheck(ctx, s, ns, hostCheck[string]{ //nolint:exhaustruct // label is the string
+	return runHostCheck(ctx, s, ns, s.procCheck())
+}
+
+func (s *SOH) procCheck() hostCheck[string] {
+	return hostCheck[string]{ //nolint:exhaustruct // label is the string
 		kind:    "proc",
 		targets: s.md.HostProcesses,
 		profile: func(p sohProfile) []string { return p.Processes },
@@ -713,11 +758,15 @@ func (s *SOH) waitForProcTest(ctx context.Context, ns string) bool {
 		waitMsg: "waiting for process tests to complete...",
 		failMsg: "[✗] process not running on host",
 		record:  func(h *HostState, st State) { h.Processes = append(h.Processes, st) },
-	})
+	}
 }
 
 func (s *SOH) waitForPortTest(ctx context.Context, ns string) bool {
-	return runHostCheck(ctx, s, ns, hostCheck[string]{ //nolint:exhaustruct // label is the string
+	return runHostCheck(ctx, s, ns, s.portCheck())
+}
+
+func (s *SOH) portCheck() hostCheck[string] {
+	return hostCheck[string]{ //nolint:exhaustruct // label is the string
 		kind:    "port",
 		targets: s.md.HostListeners,
 		profile: func(p sohProfile) []string { return p.Listeners },
@@ -725,11 +774,15 @@ func (s *SOH) waitForPortTest(ctx context.Context, ns string) bool {
 		waitMsg: "waiting for listener tests to complete...",
 		failMsg: "[✗] host not listening on port",
 		record:  func(h *HostState, st State) { h.Listeners = append(h.Listeners, st) },
-	})
+	}
 }
 
 func (s *SOH) waitForCustomTest(ctx context.Context, ns string) bool {
-	return runHostCheck(ctx, s, ns, hostCheck[customHostTest]{
+	return runHostCheck(ctx, s, ns, s.customCheck())
+}
+
+func (s *SOH) customCheck() hostCheck[customHostTest] {
+	return hostCheck[customHostTest]{
 		kind:    "test",
 		targets: s.md.CustomHostTests,
 		profile: func(p sohProfile) []customHostTest { return p.CustomTests },
@@ -738,7 +791,7 @@ func (s *SOH) waitForCustomTest(ctx context.Context, ns string) bool {
 		waitMsg: "waiting for custom tests to complete...",
 		failMsg: "[✗] test failed on host",
 		record:  func(h *HostState, st State) { h.CustomTests = append(h.CustomTests, st) },
-	})
+	}
 }
 
 func (s *SOH) waitForCPULoad(ctx context.Context, ns string) bool { //nolint:funlen // complex logic
@@ -763,6 +816,7 @@ func (s *SOH) waitForCPULoad(ctx context.Context, ns string) bool { //nolint:fun
 
 		go func(host string) {
 			defer wg.Done()
+			defer s.progress.add(1)
 
 			node := s.nodes[host]
 			exec := `cat /proc/loadavg`
@@ -1088,6 +1142,11 @@ func (s SOH) pingTest(
 	mm.ScheduleC2ParallelCommand(ctx, cmd)
 }
 
+// reachMeta is the metadata of a connection test, as its result starts with.
+func reachMeta(src, dst, proto string, port int) map[string]any {
+	return map[string]any{hostKey: src, targetKey: dst, "port": port, protoKey: proto}
+}
+
 func (s SOH) connTest(
 	ctx context.Context,
 	wg *mm.StateGroup,
@@ -1108,9 +1167,9 @@ func (s SOH) connTest(
 		test = fmt.Sprintf("%s %s", test, packet)
 	}
 
-	meta := map[string]any{hostKey: src, targetKey: dst, "port": port, protoKey: proto}
+	meta := reachMeta(src, dst, proto, port)
 
-	cmd := &mm.C2ParallelCommand{ //nolint:exhaustruct // partial initialization
+	cmd := s.counted(&mm.C2ParallelCommand{ //nolint:exhaustruct // partial initialization
 		Wait:    wg,
 		Limiter: s.limiter,
 		Options: append(s.c2Options(ns, src), mm.C2TestConn(test)),
@@ -1124,7 +1183,7 @@ func (s SOH) connTest(
 
 			return nil
 		},
-	}
+	})
 
 	mm.ScheduleC2ParallelCommand(ctx, cmd)
 }
@@ -1569,10 +1628,21 @@ func portCheckCommand(osType, port string) (string, error) {
 }
 
 func (s SOH) newParallelCommand(ns, host, exec string) *mm.C2ParallelCommand {
-	return &mm.C2ParallelCommand{ //nolint:exhaustruct // partial initialization
+	return s.counted(&mm.C2ParallelCommand{ //nolint:exhaustruct // partial initialization
 		Limiter: s.limiter,
 		Options: append(s.c2Options(ns, host), mm.C2Command(exec)),
+	})
+}
+
+// counted makes cmd count in the progress of the run: in the total of the
+// phase when it is scheduled, and as done when it ends.
+func (s SOH) counted(cmd *mm.C2ParallelCommand) *mm.C2ParallelCommand {
+	if s.progress != nil {
+		cmd.Started = s.progress.started
+		cmd.Finished = func() { s.progress.add(1) }
 	}
+
+	return cmd
 }
 
 func injectICMPAllowRules(nodes []ifaces.NodeSpec) error {
@@ -1661,16 +1731,7 @@ func (s SOH) customTest( //nolint:funlen // complex logic
 	}
 
 	script := customScriptName(host, test.Name)
-
-	executor := test.Executor
-	if executor == "" {
-		switch strings.ToLower(node.Hardware().OSType()) {
-		case osTypeWindows:
-			executor = "powershell -NoProfile -ExecutionPolicy bypass -File"
-		default:
-			executor = "bash"
-		}
-	}
+	executor := customExecutor(node, test)
 
 	if strings.HasPrefix(executor, "powershell") {
 		script += ".ps1"
@@ -1712,12 +1773,12 @@ func (s SOH) customTest( //nolint:funlen // complex logic
 		return
 	}
 
-	cmd := &mm.C2ParallelCommand{ //nolint:exhaustruct // partial initialization
+	cmd := s.counted(&mm.C2ParallelCommand{ //nolint:exhaustruct // partial initialization
 		Wait:    wg,
 		Limiter: s.limiter,
 		Options: append(s.c2Options(ns, host), mm.C2SendFile(send), mm.C2Command(executor+" "+vmPath)),
 		Meta:    meta,
-	}
+	})
 
 	if test.TestStdout != "" {
 		cmd.ExpectedStdout = func(resp string) error {
@@ -1764,6 +1825,20 @@ func (s SOH) customTest( //nolint:funlen // complex logic
 	}
 
 	mm.ScheduleC2ParallelCommand(ctx, cmd)
+}
+
+// customExecutor is the command that runs the script of the custom test on
+// node: the executor of the test, or the default of the OS type of node.
+func customExecutor(node ifaces.NodeSpec, test customHostTest) string {
+	if test.Executor != "" {
+		return test.Executor
+	}
+
+	if strings.EqualFold(node.Hardware().OSType(), osTypeWindows) {
+		return "powershell -NoProfile -ExecutionPolicy bypass -File"
+	}
+
+	return "bash"
 }
 
 // customScriptName returns the file name of the script of the custom test

@@ -117,7 +117,14 @@ type C2ParallelCommand struct {
 	Limiter *C2Limiter
 	// Queued, when set, receives how long the command waited for a slot, each
 	// time it gets one.
-	Queued         func(time.Duration)
+	Queued func(time.Duration)
+	// Started, when set, is called once when the command is first scheduled,
+	// never on a retry. It is called from the scheduling goroutine.
+	Started func()
+	// Finished, when set, is called once when the command ends for good: it got
+	// its answer, it failed, or its context ended. It is never called on a
+	// retry. Commands call it from their goroutines, at the same time.
+	Finished       func()
 	Options        []C2Option
 	Meta           map[string]any
 	Expected       func(string) error
@@ -128,21 +135,31 @@ type C2ParallelCommand struct {
 // ScheduleC2ParallelCommand runs cmd in the background. When an expected func
 // asks for a retry, cmd runs again after the delay, without its slot meanwhile.
 func ScheduleC2ParallelCommand(ctx context.Context, cmd *C2ParallelCommand) {
+	if cmd.Started != nil {
+		cmd.Started()
+	}
+
+	cmd.schedule(ctx)
+}
+
+// schedule runs cmd in the background, and again after the delay of each
+// retry. It calls Finished when cmd ends for good.
+func (cmd *C2ParallelCommand) schedule(ctx context.Context) {
 	cmd.Wait.Add(1)
 
 	go func() {
 		defer cmd.Wait.Done()
 
 		delay, retry := cmd.run(ctx)
-		if !retry {
+		if retry && util.SleepContext(ctx, delay) == nil {
+			cmd.schedule(ctx)
+
 			return
 		}
 
-		if err := util.SleepContext(ctx, delay); err != nil {
-			return
+		if cmd.Finished != nil {
+			cmd.Finished()
 		}
-
-		ScheduleC2ParallelCommand(ctx, cmd)
 	}()
 }
 

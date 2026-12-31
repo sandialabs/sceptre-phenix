@@ -185,6 +185,73 @@ func TestUnsafeArgumentsSendNothing(t *testing.T) { //nolint:paralleltest // sha
 	}
 }
 
+func TestValidateCommand(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, cmd string
+		wantRune  string // the rune the error names, "" when it names none
+		wantErr   bool
+	}{
+		{name: "command", cmd: "cc auto-update true"},
+		{name: "quoted argument", cmd: `vm config tags "a b" "c#d"`},
+		{name: "comment", cmd: "# turn on cc auto-update"},
+		{name: "non-ASCII", cmd: "cc exec echo ünïcode-✓"},
+		{name: "spaces around", cmd: "  cc auto-update true  "},
+		{name: "at the limit", cmd: "cc exec echo " + strings.Repeat("x", maxCommandLen-len("cc exec echo "))},
+		{name: "over the limit", cmd: "cc exec echo " + strings.Repeat("x", maxCommandLen-len("cc exec echo ")+1), wantErr: true},
+		{name: "over minimega's line limit", cmd: "cc exec echo " + strings.Repeat("x", 64*1024), wantErr: true},
+		{name: "$ in parentheses", cmd: "shell echo $(id)", wantErr: true, wantRune: "'$'"},
+		{name: "trailing $", cmd: "cc exec echo a$", wantErr: true, wantRune: "'$'"},
+		{name: "variable", cmd: "shell echo $HOME", wantErr: true, wantRune: "'$'"},
+		{name: "empty", cmd: "", wantErr: true},
+		{name: "blank", cmd: " \t ", wantErr: true},
+		{name: "line feed", cmd: "cc auto-update true\nshell id", wantErr: true, wantRune: `'\n'`},
+		{name: "carriage return", cmd: "cc auto-update true\rshell id", wantErr: true, wantRune: `'\r'`},
+		{name: "trailing line feed", cmd: "cc auto-update true\n", wantErr: true, wantRune: `'\n'`},
+		{name: "tab", cmd: "cc\tauto-update true", wantErr: true, wantRune: `'\t'`},
+		{name: "NUL", cmd: "cc auto-update\x00", wantErr: true, wantRune: `'\x00'`},
+		{name: "next line", cmd: "cc auto-update true\u0085shell id", wantErr: true, wantRune: `'\u0085'`},
+		{name: "not UTF-8", cmd: "cc exec \xff", wantErr: true},
+		{name: "URL", cmd: "vm config disk http://example.com/a.qcow2", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := ValidateCommand(tc.cmd)
+
+			if (err != nil) != tc.wantErr || (err != nil && !errors.Is(err, ErrUnsafeArg)) {
+				t.Errorf("ValidateCommand(%q) = %v, want an error %t", tc.cmd, err, tc.wantErr)
+			}
+
+			if tc.wantRune != "" && (err == nil || !strings.HasSuffix(err.Error(), " contains "+tc.wantRune)) {
+				t.Errorf("ValidateCommand(%q) = %v, want it to name %s", tc.cmd, err, tc.wantRune)
+			}
+		})
+	}
+}
+
+// An accepted command is one script line that minimega's environment variable expansion leaves as it is.
+func TestValidateCommandProperties(t *testing.T) {
+	t.Parallel()
+
+	rapid.Check(t, func(t *rapid.T) {
+		cmd := genArgsValue().Draw(t, "cmd")
+
+		if ValidateCommand(cmd) != nil {
+			return
+		}
+
+		if strings.TrimSpace(cmd) == "" || strings.ContainsAny(cmd, "\n\r$") {
+			t.Fatalf("ValidateCommand(%q) accepted a blank command, a line break or a $", cmd)
+		}
+
+		if expanded := os.Expand(cmd, func(string) string { return "<env>" }); expanded != cmd {
+			t.Fatalf("ValidateCommand(%q) accepted a command minimega expands to %q", cmd, expanded)
+		}
+	})
+}
+
 func TestValidateUnexpanded(t *testing.T) {
 	t.Parallel()
 

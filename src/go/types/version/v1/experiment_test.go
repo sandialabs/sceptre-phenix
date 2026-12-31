@@ -712,3 +712,50 @@ func TestVLANSpecRange(t *testing.T) {
 		})
 	}
 }
+
+// Init takes scriptPrepend commands that minimega runs as written, one to a line, and refuses any other command
+// with an error that names its index.
+func TestInitValidatesScriptPrepend(t *testing.T) {
+	t.Parallel()
+
+	long := "cc exec echo " + strings.Repeat("a", 4096-len("cc exec echo "))
+
+	for name, tc := range map[string]struct {
+		commands []string
+		wantMsg  string // the start of the error, "" for no error
+	}{
+		"none":            {commands: nil},
+		"empty list":      {commands: []string{}},
+		"commands":        {commands: []string{"cc auto-update true", "vm config tags \"a b\" c"}},
+		"comment":         {commands: []string{"# turn on cc auto-update", "cc auto-update true"}},
+		"non-ASCII":       {commands: []string{"cc exec echo grüße ✓"}},
+		"long":            {commands: []string{long}},
+		"too long":        {commands: []string{"cc auto-update true", long + "a"}, wantMsg: "scriptPrepend[1]: "},
+		"empty entry":     {commands: []string{"cc auto-update true", ""}, wantMsg: "scriptPrepend[1]: "},
+		"blank entry":     {commands: []string{"  "}, wantMsg: "scriptPrepend[0]: "},
+		"line feed":       {commands: []string{"cc auto-update true\nshell id"}, wantMsg: "scriptPrepend[0]: "},
+		"carriage return": {commands: []string{"a", "b", "cc auto-update true\rshell id"}, wantMsg: "scriptPrepend[2]: "},
+		"variable":        {commands: []string{"cc auto-update true", "shell echo $HOME"}, wantMsg: "scriptPrepend[1]: "},
+		"bare $":          {commands: []string{"shell echo $(id)"}, wantMsg: "scriptPrepend[0]: "},
+		"first refused":   {commands: []string{"ok", "$A", "\n"}, wantMsg: "scriptPrepend[1]: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			spec := &ExperimentSpec{ExperimentNameF: "exp", ScriptPrependF: tc.commands}
+
+			err := spec.Init()
+
+			switch {
+			case tc.wantMsg == "" && err != nil:
+				t.Errorf("Init() error = %v, want nil", err)
+			case tc.wantMsg != "" && (!errors.Is(err, mm.ErrUnsafeArg) || !strings.HasPrefix(err.Error(), tc.wantMsg)):
+				t.Errorf("Init() error = %v, want %v starting with %q", err, mm.ErrUnsafeArg, tc.wantMsg)
+			}
+
+			if diff := cmp.Diff(tc.commands, spec.ScriptPrepend()); diff != "" {
+				t.Errorf("ScriptPrepend() after Init() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}

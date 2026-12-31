@@ -25,8 +25,9 @@
     progressPhaseKey,
   } from '@/utils/experimentProgress.js';
 
-  // The bar of an experiment start or stop with the phase it is in, or why it
-  // failed. Screen readers hear each new phase or failure, not each count.
+  // The bar of an experiment start or stop, or of a State of Health run, with
+  // the phase it is in, or why it failed. Screen readers hear each new phase
+  // or failure, not each count.
   export default {
     name: 'ExperimentProgress',
     props: {
@@ -34,7 +35,8 @@
       name: { type: String, default: '' },
       // the server's progress (see experimentProgress.js), or null
       progress: { type: Object, default: null },
-      // the failure from errorStarting or errorStopping; it replaces the bar
+      // the failure from errorStarting, errorStopping or a soh error; it
+      // replaces the bar
       failure: { type: Object, default: null },
     },
     data() {
@@ -52,9 +54,12 @@
       },
       barName() {
         const operation = this.progress?.operation;
-        const what = ['start', 'stop'].includes(operation)
-          ? `the ${operation} of experiment`
-          : 'experiment';
+        let what = 'experiment';
+        if (operation === 'soh') {
+          what = 'the State of Health checks of experiment';
+        } else if (['start', 'stop'].includes(operation)) {
+          what = `the ${operation} of experiment`;
+        }
         return `Progress of ${what} ${this.name}`.trim();
       },
       // changes only with the operation, the phase or the failure
@@ -96,6 +101,12 @@
      `.progress-wrapper:not(:last-child)` margins */
   .exp-progress :deep(.progress-wrapper) {
     margin-bottom: 0;
+  }
+
+  /* Bulma colors only the track part: the same color on <progress>, so a
+     contrast check of the value text finds the track under it */
+  .exp-progress :deep(progress.progress) {
+    background-color: #ededed;
   }
 
   .exp-progress .exp-progress-label {

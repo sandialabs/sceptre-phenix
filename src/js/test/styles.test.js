@@ -224,6 +224,18 @@ describe('VmPickFilter', () => {
   });
 });
 
+describe('the Captures tab of the running experiment page', () => {
+  // main drew "Captures2"
+  it('leaves room between the label and the count', () => {
+    expect(
+      componentDeclarations(
+        'src/views/experiment/RunningExperiment.vue',
+        '.captures-count',
+      ),
+    ).toEqual({ 'margin-left': '0.5em' });
+  });
+});
+
 describe('Experiments page', () => {
   // The table fits a 1,024 px screen: the cells pad less below 1,280 px, and
   // a start time wraps between its date, time and age (see timeWithAge.test).
@@ -403,6 +415,34 @@ describe('VncTiles', () => {
       contrast('#f5f5f5', style['background-color']),
     ).toBeGreaterThanOrEqual(7);
   });
+});
+
+// Inline code with no style of its own, as in the help text of the Settings
+// page: a dark box on the dark surfaces, never a light one.
+describe('inline code', () => {
+  const code = declarations('code');
+  const notification = declarations('.notification code');
+
+  it('keeps its text at 7:1 or more on its box, also in a notification', () => {
+    expect(
+      contrast(code.color, code['background-color']),
+    ).toBeGreaterThanOrEqual(7);
+    expect(
+      contrast(code.color, notification.background),
+    ).toBeGreaterThanOrEqual(7);
+  });
+
+  // the page, the Settings form and cards, dialogs, and dropdown menus
+  it.each(['#333333', '#484848', '#4a4a4a', '#575757'])(
+    'draws a box darker than the %s surface',
+    (surface) => {
+      for (const box of [code['background-color'], notification.background]) {
+        expect(contrast('#ffffff', box)).toBeGreaterThan(
+          contrast('#ffffff', surface),
+        );
+      }
+    },
+  );
 });
 
 describe('Tunneler page', () => {

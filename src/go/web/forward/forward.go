@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,13 +17,10 @@ import (
 	"golang.org/x/net/websocket"
 
 	"phenix/api/experiment"
-	"phenix/app"
+	"phenix/api/vm"
 	"phenix/util/mm"
 	"phenix/util/plog"
-	"phenix/util/pubsub"
 	"phenix/web/audit"
-	"phenix/web/broker"
-	bt "phenix/web/broker/brokertypes"
 	ft "phenix/web/forward/forwardtypes"
 	"phenix/web/lifecycle"
 	"phenix/web/middleware"
@@ -37,6 +35,8 @@ const (
 	forwardPortRange      = 15000
 	// cluster ports a new tunnel tries before giving up.
 	maxTunnelPortAttempts = 20
+	// in minimega's error for a cluster port that something else listens on.
+	portInUse = "bind: address already in use"
 )
 
 // how long creating or deleting a forward gives minimega, as the web package
@@ -46,100 +46,40 @@ var changeTimeout = 5 * time.Minute //nolint:gochecknoglobals // tests shorten i
 // errUnknownForward is why a port forward's websocket cannot attach to it.
 var errUnknownForward = errors.New("unknown forward")
 
-// forwardsMu guards forwards and pending, and only them: nothing that asks
-// minimega or the store, or broadcasts, runs while it is held.
+// forwardsMu guards forwards, pending, restores and works, and only them:
+// nothing that asks minimega or the store, or broadcasts, runs while it is held.
 var (
+	// every forward phenix keeps open, active or not, by key.
 	forwards = make(map[string]ft.Listener) //nolint:gochecknoglobals // global state
 	// keys of the forwards being created, by experiment; a stop drops them.
-	pending    = make(map[string]string) //nolint:gochecknoglobals // global state
-	forwardsMu sync.Mutex                //nolint:gochecknoglobals // global lock
+	pending = make(map[string]string) //nolint:gochecknoglobals // global state
+	// how restoring each forward that is not active goes, by key.
+	restores = make(map[string]*restore) //nolint:gochecknoglobals // global state
+	// the running experiments the reconciler follows, by name.
+	works      = make(map[string]*work) //nolint:gochecknoglobals // global state
+	forwardsMu sync.Mutex               //nolint:gochecknoglobals // global lock
 )
 
-func init() { //nolint:gochecknoinits // background worker
+func init() { //nolint:gochecknoinits // hooks of other packages
 	experiment.RegisterHook("stop", func(_, name string) {
 		dropExperimentForwards(name)
 	})
 
-	go runForwards()
-}
+	experiment.RegisterHook("delete", func(_, name string) {
+		dropExperimentForwards(name)
+	})
 
-// runForwards drops the forwards that ended and creates the ones apps ask
-// for, until the process exits.
-func runForwards() {
-	var (
-		ticker       = time.NewTicker(forwardTickerInterval)
-		createTunnel = pubsub.Subscribe("create-tunnel")
-	)
-
-	for {
-		select {
-		case <-ticker.C:
-			reapForwards()
-		case pub := <-createTunnel:
-			tunnel, _ := pub.(app.CreateTunnel)
-
-			// creating asks minimega, so the publisher and the ticker do
-			// not wait on it
-			go createAppForward(tunnel)
-		}
-	}
+	vm.RegisterLifecycleHook(vmChanged)
 }
 
 // dropExperimentForwards forgets a stopped experiment's forwards, and the ones
-// being created for it.
+// being created for it, and stops the reconciler's work for it.
 func dropExperimentForwards(exp string) {
 	forwardsMu.Lock()
-
-	var gone []ft.Listener
-
-	for _, l := range forwards {
-		if l.Exp == exp {
-			removeLocked(l)
-
-			gone = append(gone, l)
-		}
-	}
-
-	for key, owner := range pending {
-		if owner == exp {
-			delete(pending, key)
-		}
-	}
-
+	gone := dropLocked(exp)
 	forwardsMu.Unlock()
 
 	announceDeleted(gone)
-}
-
-// createAppForward creates a forward an app asked for.
-func createAppForward(tunnel app.CreateTunnel) {
-	err := createPortForward(
-		context.Background(),
-		tunnel.Experiment,
-		tunnel.VM,
-		tunnel.Sport,
-		tunnel.Dhost,
-		tunnel.Dport,
-		tunnel.User,
-	)
-	if err != nil {
-		plog.Error(
-			plog.TypeSystem,
-			"adding port forward",
-			"exp",
-			tunnel.Experiment,
-			"vm",
-			tunnel.VM,
-			"sport",
-			tunnel.Sport,
-			"host",
-			tunnel.Dhost,
-			"dport",
-			tunnel.Dport,
-			"err",
-			err,
-		)
-	}
 }
 
 // createTunnel opens a minimega tunnel from a random free cluster port to the
@@ -163,7 +103,7 @@ func createTunnel(ctx context.Context, exp, vm, host string, dst int) (int, erro
 			return port, nil
 		}
 
-		if !strings.Contains(err.Error(), "bind: address already in use") {
+		if !strings.Contains(err.Error(), portInUse) {
 			return 0, fmt.Errorf("creating tunnel: %w", err)
 		}
 	}
@@ -176,7 +116,7 @@ func createTunnel(ctx context.Context, exp, vm, host string, dst int) (int, erro
 func createPortForward(ctx context.Context, exp, vm, src, host, dst, user string) error {
 	var err error
 
-	listener := ft.Listener{Exp: exp, VM: vm, Owner: user} //nolint:exhaustruct // partial initialization
+	listener := ft.Listener{Exp: exp, VM: vm, Owner: user, Status: ft.StatusActive} //nolint:exhaustruct // partial initialization
 
 	if host == "" {
 		listener.DstHost = "127.0.0.1"
@@ -216,8 +156,6 @@ func createPortForward(ctx context.Context, exp, vm, src, host, dst, user string
 		}
 	}
 
-	reapVMForwards(exp, vm)
-
 	// the key is reserved, so the tunnel is made without holding forwardsMu
 	if !reserve(listener) {
 		return fmt.Errorf("forward already exists for user %s", user)
@@ -240,13 +178,7 @@ func createPortForward(ctx context.Context, exp, vm, src, host, dst, user string
 		return fmt.Errorf("creating forward: %w", experiment.ErrExperimentNotRunning)
 	}
 
-	body, _ := json.Marshal(listener)
-
-	broker.Broadcast(
-		bt.NewRequestPolicy("vms/forwards", "create", fmt.Sprintf("%s/%s", exp, vm)),
-		bt.NewResource("experiment/vm/forward", fmt.Sprintf("%s/%s", exp, vm), "create"),
-		body,
-	)
+	announce("create", []ft.Listener{listener})
 
 	return nil
 }
@@ -287,6 +219,9 @@ func commit(l ft.Listener) bool {
 
 	forwards[key] = l
 
+	// the reconciler keeps the forward open from now on
+	workLocked(l.Exp)
+
 	return true
 }
 
@@ -321,8 +256,6 @@ func GetPortForwards(w http.ResponseWriter, r *http.Request) error {
 
 	var listeners []ft.Listener
 
-	reapVMForwards(exp, vm)
-
 	forwardsMu.Lock()
 
 	// by field, as a key prefix would also match a VM whose name extends this one's
@@ -334,7 +267,13 @@ func GetPortForwards(w http.ResponseWriter, r *http.Request) error {
 
 	forwardsMu.Unlock()
 
-	body, _ := json.Marshal(util.WithRoot("listeners", listeners))
+	slices.SortFunc(listeners, func(a, b ft.Listener) int { return strings.Compare(a.ToKey(), b.ToKey()) })
+
+	body, err := json.Marshal(util.WithRoot("listeners", listeners))
+	if err != nil {
+		return weberror.NewWebError(err, "encoding port forwards")
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(body)
 
@@ -465,6 +404,14 @@ func DeletePortForward(w http.ResponseWriter, r *http.Request) error {
 			return endErr
 		}
 
+		// a forward that waits for its VM has no tunnel to close
+		if l, ok := takeIdleForward(exp, vm, host, dst, user); ok {
+			announceDeleted([]ft.Listener{l})
+			w.WriteHeader(http.StatusNoContent)
+
+			return nil
+		}
+
 		return weberror.New(http.StatusNotFound, "vm not found")
 	}
 
@@ -477,14 +424,13 @@ func DeletePortForward(w http.ResponseWriter, r *http.Request) error {
 
 	key := fmt.Sprintf("%s:%s:%s:%d:%s", exp, vm, host, remoteDst, user)
 
-	reapVMForwards(exp, vm)
-
 	l, status, refusal := takeForward(key, user)
 	if status != 0 {
 		return weberror.New(status, refusal)
 	}
 
-	if !l.QEMU {
+	// without a cluster port, the close would match every tunnel to the destination
+	if !l.QEMU && l.ClusterPort != 0 {
 		err := mm.CloseTunnel(
 			mm.NS(exp),
 			mm.VMName(vm),
@@ -534,6 +480,27 @@ func takeForward(key, user string) (ft.Listener, int, string) {
 	return l, 0, ""
 }
 
+// takeIdleForward removes the user's forward to host and port dst of the VM when it is not active, so it has no
+// tunnel, and reports whether it did.
+func takeIdleForward(exp, vm, host, dst, user string) (ft.Listener, bool) {
+	port, err := strconv.Atoi(dst)
+	if err != nil {
+		return ft.Listener{}, false
+	}
+
+	forwardsMu.Lock()
+	defer forwardsMu.Unlock()
+
+	l, ok := forwards[fmt.Sprintf("%s:%s:%s:%d:%s", exp, vm, host, port, user)]
+	if !ok || l.Owner != user || !idle(l) {
+		return l, false
+	}
+
+	removeLocked(l)
+
+	return l, true
+}
+
 // changeEnded reports whether err is the forward change giving up because change is done, and the error to answer:
 // a 504 at the deadline, none to a client that left.
 func changeEnded(r *http.Request, change context.Context, err error) (bool, error) {
@@ -570,6 +537,8 @@ func restoreForward(l ft.Listener) {
 
 	if running && !exists && !creating {
 		forwards[key] = l
+
+		workLocked(l.Exp)
 	}
 }
 
@@ -602,12 +571,10 @@ func GetPortForwardWebSocket(w http.ResponseWriter, r *http.Request) error {
 
 	key := fmt.Sprintf("%s:%s:%s:%s:%s", exp, vm, host, port, user)
 
-	reapVMForwards(exp, vm)
-
 	forwardsMu.Lock()
 
 	// Check to see if a forward exists that this user created.
-	if listener, ok := forwards[key]; ok {
+	if listener, ok := forwards[key]; ok && !idle(listener) {
 		forwardsMu.Unlock()
 
 		serveForward(w, r, listener, fields)
@@ -620,7 +587,7 @@ func GetPortForwardWebSocket(w http.ResponseWriter, r *http.Request) error {
 	// Check to see if a forward exists that anyone created: by field, as a
 	// key prefix would also match a longer port, such as 2222 for 22.
 	for key, l := range forwards {
-		if l.Exp == exp && l.VM == vm && l.DstHost == host && strconv.Itoa(l.DstPort) == port {
+		if l.Exp == exp && l.VM == vm && l.DstHost == host && strconv.Itoa(l.DstPort) == port && !idle(l) {
 			matches = append(matches, key)
 		}
 	}
@@ -648,6 +615,11 @@ func GetPortForwardWebSocket(w http.ResponseWriter, r *http.Request) error {
 	serveForward(w, r, listener, fields)
 
 	return nil
+}
+
+// idle reports whether the forward has no open tunnel to attach to.
+func idle(l ft.Listener) bool {
+	return l.Status == ft.StatusWaiting || l.Status == ft.StatusRetrying
 }
 
 // serveForward proxies the request's websocket to the forward's listener,

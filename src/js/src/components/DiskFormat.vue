@@ -9,7 +9,6 @@ card never clips it. -->
     <span class="disk-type">{{ type }}</span>
     <template v-if="level">
       <b-tooltip
-        ref="tooltip"
         :label="text"
         type="is-dark"
         size="is-large"
@@ -21,8 +20,7 @@ card never clips it. -->
           type="button"
           class="disk-format-button"
           :aria-label="name"
-          :aria-describedby="`${id}-text`"
-          @keyup.esc="dismiss">
+          :aria-describedby="`${id}-text`">
           <b-icon
             :icon="level === 'error' ? 'times-circle' : 'exclamation-triangle'"
             size="is-small"
@@ -67,17 +65,6 @@ card never clips it. -->
       },
       text() {
         return formatIssueText(this.disk);
-      },
-    },
-    methods: {
-      // Escape hides the explanation, and goes no further while it shows: a
-      // Buefy modal around the icon closes on the same key's keyup on the
-      // document.
-      dismiss(event) {
-        const { tooltip } = this.$refs;
-        if (!tooltip?.isActive) return;
-        event.stopPropagation();
-        tooltip.close();
       },
     },
   };

@@ -451,6 +451,8 @@ func startJobParams(opts startopts.Options) map[string]string {
 // not apply to one, and leaves out the experiments the role may not trigger.
 // A cancel stops the apps that run, and the job before its next experiment. A
 // role that may trigger none of the experiments gets 403.
+//
+//nolint:funlen // the checks of the request, then the job
 func triggerAllExperiments(w http.ResponseWriter, r *http.Request, stageParam string, query url.Values) error {
 	var (
 		role       = middleware.RoleFromContext(r.Context())
@@ -507,6 +509,11 @@ func triggerAllExperiments(w http.ResponseWriter, r *http.Request, stageParam st
 		audit.Denied(r, audit.AppTrigger, "triggering experiment apps not allowed", triggered)
 
 		return weberror.New(http.StatusForbidden, "forbidden")
+	}
+
+	// after the permission checks, so a role that may trigger no experiment gets 403
+	if query.Has("hosts") {
+		return weberror.New(http.StatusBadRequest, "hosts works only with one experiment")
 	}
 
 	names := make([]string, 0, len(targets))

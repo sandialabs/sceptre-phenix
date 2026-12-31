@@ -10,6 +10,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"pgregory.net/rapid"
 
+	"phenix/util/common"
 	"phenix/util/mm"
 )
 
@@ -215,6 +216,28 @@ func TestVMInfoColumnValue(t *testing.T) {
 
 		vmInfoColumnValue(vmInfo, "bogus")
 	})
+}
+
+// A host filter and --host match a VM by its host with or without the hostname suffix.
+//
+//nolint:paralleltest // changes the hostname suffixes
+func TestVMInfoMatchesASuffixedHost(t *testing.T) {
+	suffixes := common.HostnameSuffixes
+	common.HostnameSuffixes = "-minimega,-phenix" //nolint:reassign // the default setting
+
+	t.Cleanup(func() { common.HostnameSuffixes = suffixes }) //nolint:reassign // restore
+
+	vmInfo := mm.VM{Host: "compute1"}
+
+	for value, want := range map[string]bool{"compute1": true, "Compute1-minimega": true, "compute2-minimega": false} {
+		if got := vmInfoFilterMatches(vmInfo, vmInfoFilter{column: vmInfoColumnHost, value: value}); got != want {
+			t.Errorf("vmInfoFilterMatches(host compute1, host=%s) = %t, want %t", value, got, want)
+		}
+	}
+
+	if !vmInfo.OnAnyHost([]string{"compute1-minimega"}) {
+		t.Error("OnAnyHost(compute1-minimega) of a VM on compute1 = false, want true")
+	}
 }
 
 func TestVMInfoCommandFilterFlag(t *testing.T) {

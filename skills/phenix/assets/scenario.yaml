@@ -2,7 +2,7 @@
 # a default app (startup) given extra metadata for one host.
 # Create it with:  phenix config create scenario.yaml
 # Then:            phenix experiment create demo -t example -s example
-# Field reference:  https://phenix.sceptre.dev/latest/configuration/#scenario
+# Field reference:  https://phenix.sceptre.dev/configuration/#scenario
 apiVersion: phenix.sandia.gov/v2
 kind: Scenario
 metadata:

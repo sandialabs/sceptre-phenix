@@ -12,7 +12,8 @@ import { namedList } from '@/utils/plural.js';
 // VM table's Actions column, and the selection toolbar share these so they
 // always agree.
 
-// the icon of every button that starts a packet capture (see utils/icons.js)
+// the icon of packet captures: the Captures tab, and every button that starts
+// one (see utils/icons.js)
 export const CAPTURE_ICON = 'shark-fin';
 
 // Bulma color, label, and icon for each minimega VM state

@@ -473,7 +473,7 @@ Add a port forward to a VM
 Add a port forward to a VM
 
   Opens a minimega tunnel from a cluster port to the destination port on
-  --host, as the cluster node of the VM reaches it. With vnc, the forward
+  --host, as the VM reaches it. With vnc, the forward
   goes to the VNC console of the VM. --source-port is the port that
   phenix-tunneler listens on; it defaults to the destination port. An owner
   has at most one forward to each host and port of a VM.
@@ -495,7 +495,7 @@ phenix vm forward add my-exp web vnc
 
 ```text
   -h, --help                 help for add
-      --host string          Destination host, as the cluster node of the VM reaches it (default "127.0.0.1")
+      --host string          Destination host, as the VM reaches it (default "127.0.0.1")
       --source-port string   Port for phenix-tunneler to listen on (default the destination port)
 ```
 
@@ -584,9 +584,8 @@ Table of VM(s)
     phenix vm info my-experiment --filter DISK=jammy
 
   Repeat --host to list only the VMs running on any of the named cluster
-  hosts, named exactly as minimega reports them. --host combines with the VM
-  name or --label, and with --filter: a VM must match each of them. For
-  example:
+  hosts, named as this command shows them. --host combines with the VM name
+  or --label, and with --filter: a VM must match each of them. For example:
 
     phenix vm info my-experiment --host compute1 --host compute2
     phenix vm info my-experiment --host compute1 --label role-web
@@ -604,7 +603,7 @@ phenix vm info <experiment name> [vm name] [flags]
 ```text
   -f, --filter stringArray   Filter output by column value (COLUMN=VALUE); may be repeated
   -h, --help                 help for info
-      --host stringArray     Cluster host to filter VMs by, named exactly as minimega reports it; may be repeated
+      --host stringArray     Cluster host to filter VMs by, named as phenix vm info shows it; may be repeated
   -l, --label stringArray    Label to filter VMs (supports glob patterns); use 'all' to select every VM
   -o, --output string        Output format (table, json, yaml) (default "table")
   -t, --taps                 Include tap interface names in the table

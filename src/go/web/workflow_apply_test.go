@@ -18,6 +18,7 @@ import (
 
 	"github.com/golang/mock/gomock"
 	gocmp "github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/gorilla/mux"
 
 	"phenix/api/experiment"
@@ -1893,4 +1894,140 @@ func TestApplyWorkflowIncludedFileGetsBranch(t *testing.T) {
 	if created == nil || !strings.Contains(fmt.Sprint(created.Spec["topology"]), "hostname:main ") {
 		t.Errorf("stored experiment topology = %v, want the included node named main", created)
 	}
+}
+
+// workflowScriptPrepend is the spec.scriptPrepend that a workflow apply wrote for an experiment, nil when it wrote none.
+func workflowScriptPrepend(t *testing.T, c *store.Config) []string {
+	t.Helper()
+
+	raw, err := json.Marshal(c.Spec)
+	if err != nil {
+		t.Fatalf("encoding written spec: %v", err)
+	}
+
+	var spec struct {
+		ScriptPrepend []string `json:"scriptPrepend"`
+	}
+
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		t.Fatalf("decoding written spec %s: %v", raw, err)
+	}
+
+	return spec.ScriptPrepend
+}
+
+// A workflow apply gives a new experiment the scriptPrepend of the workflow config.
+func TestApplyWorkflowCreatesWithScriptPrepend(t *testing.T) {
+	topo := workflowTestTopology()
+	topo.Spec["nodes"] = []any{map[string]any{
+		"type": "VirtualMachine", "general": map[string]any{"hostname": "vm1"},
+		"hardware": map[string]any{"os_type": "linux", "drives": []any{map[string]any{"image": "x.qc2"}}},
+	}}
+
+	var created *store.Config
+
+	runApplyWorkflowErrors(t, []applyWorkflowErrorCase{{
+		name:        "create",
+		query:       "expect=create",
+		contentType: mimeYAML,
+		body: strings.NewReader(workflowTestYAML("  auto:\n    create: foo\n    restart: false\n  topology: topo\n" +
+			"  scriptPrepend:\n  - cc auto-update true\n  - '# note'\n")),
+		setup: func(m *store.MockStore) {
+			m.EXPECT().List("Experiment").Return(store.Configs(nil), nil).AnyTimes()
+			m.EXPECT().Get(gomock.Any()).DoAndReturn(func(c *store.Config) error {
+				if c.Kind == "Topology" && c.Metadata.Name == "topo" {
+					*c = topo
+
+					return nil
+				}
+
+				return store.ErrNotExist
+			}).AnyTimes()
+			m.EXPECT().Create(gomock.Any()).DoAndReturn(func(c *store.Config) error {
+				created = c
+
+				return errors.New("stop here")
+			})
+		},
+		wantStatus:  http.StatusInternalServerError,
+		wantMessage: "unable to create new experiment",
+		wantCause:   []string{"stop here"},
+	}})
+
+	if created == nil {
+		t.Fatal("expected the new experiment to reach the store")
+	}
+
+	if diff := gocmp.Diff([]string{"cc auto-update true", "# note"}, workflowScriptPrepend(t, created)); diff != "" {
+		t.Errorf("created scriptPrepend mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A workflow apply that updates an experiment sets its scriptPrepend to the list of the workflow config, as it sets
+// the schedules: an empty list, or no scriptPrepend key, clears the list the experiment had.
+func TestApplyWorkflowUpdatesScriptPrepend(t *testing.T) {
+	tests := []struct {
+		name string
+		spec string // the scriptPrepend lines of the workflow config
+		want []string
+	}{
+		{name: "a list", spec: "  scriptPrepend:\n  - cc auto-update true\n", want: []string{"cc auto-update true"}},
+		{name: "an empty list", spec: "  scriptPrepend: []\n"},
+		{name: "null", spec: "  scriptPrepend:\n"},
+		{name: "no key"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			stored := workflowTestExperiment("foo", "main", false)
+			stored.Spec = map[string]any{"scriptPrepend": []any{"cc old"}}
+
+			var written *store.Config
+
+			m := installValidationTestStore(t)
+			expectWorkflowList(m, stored)
+			expectWorkflowRead(m, "topology/topo", workflowTestTopology())
+			expectWorkflowRead(m, "experiment/foo", stored)
+			m.EXPECT().Update(gomock.Any()).DoAndReturn(func(c *store.Config) error {
+				written = c
+
+				return errors.New("disk full")
+			})
+
+			body := workflowTestYAML("  auto:\n    restart: false\n  topology: topo\n" + tc.spec)
+			req := applyWorkflowRequest(workflowTestRole(true), "", mimeYAML, strings.NewReader(body))
+			assertWorkflowError(
+				t, serveApplyWorkflow(t, req), http.StatusInternalServerError, "unable to write updated experiment foo", "disk full",
+			)
+
+			if written == nil {
+				t.Fatal("expected the updated experiment to be written")
+			}
+
+			if diff := gocmp.Diff(tc.want, workflowScriptPrepend(t, written), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("written scriptPrepend mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// A workflow apply, a dry run too, refuses a scriptPrepend command that minimega would not run as written, naming
+// its index, before anything is listed, created or written.
+func TestApplyWorkflowRefusesABadScriptPrepend(t *testing.T) {
+	body := "  auto:\n    create: foo\n  topology: topo\n  scriptPrepend:\n  - cc auto-update true\n  - shell echo $HOME\n"
+
+	cases := make([]applyWorkflowErrorCase, 0, 2)
+	for _, query := range []string{"dryRun=true", ""} {
+		cases = append(cases, applyWorkflowErrorCase{
+			name:        cmp.Or(query, "apply"),
+			query:       query,
+			contentType: mimeYAML,
+			body:        strings.NewReader(workflowTestYAML(body)),
+			wantStatus:  http.StatusBadRequest,
+			wantMessage: "invalid phenix workflow config",
+			wantCause:   []string{"scriptPrepend[1]: "},
+		})
+	}
+
+	runApplyWorkflowErrors(t, cases)
 }

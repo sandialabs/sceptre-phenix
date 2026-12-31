@@ -112,6 +112,30 @@ export function getSoh(name, statusFilter, signal) {
   return axiosInstance.get(url, { signal });
 }
 
+const sohVmsURL = (name) => `experiments/${encodeURIComponent(name)}/soh/vms`;
+
+// GET /experiments/{name}/soh/vms, the name encoded: each VM's state and
+// check counts
+export function listSohVms(name, signal) {
+  return axiosInstance.get(sohVmsURL(name), { signal });
+}
+
+// GET /experiments/{name}/soh/vms/{vm}, both names encoded: one VM's
+// configured checks and results
+export function getSohVm(name, vm, signal) {
+  return axiosInstance.get(`${sohVmsURL(name)}/${encodeURIComponent(vm)}`, {
+    signal,
+  });
+}
+
+// POST /experiments/{name}/trigger?apps=soh&hosts={vm}: runs the State of
+// Health checks of one VM
+export function triggerSohVm(name, vm) {
+  return axiosInstance.post('experiments/' + name + '/trigger', null, {
+    params: { apps: 'soh', hosts: vm },
+  });
+}
+
 const netflowURL = (name) => `experiments/${name}/netflow`;
 
 // GET /experiments/{name}/netflow: fails unless a capture is running

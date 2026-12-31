@@ -1,5 +1,6 @@
-// The progress of an experiment start or stop (utils/experimentProgress.js):
-// the label under the bar, the failure text, and how messages change both.
+// The progress of an experiment start or stop, or of a State of Health run
+// (utils/experimentProgress.js): the label under the bar, the failure text,
+// and how messages change both.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
@@ -12,8 +13,10 @@ import {
   progressActive,
   progressLabel,
   progressPercent,
+  progressCovers,
   progressPhaseKey,
   sendingProgress,
+  sohAfterMessage,
 } from '@/utils/experimentProgress.js';
 
 const PHASES = [...Object.keys(PHASE_NAMES), 'done', 'request'];
@@ -21,7 +24,7 @@ const PHASES = [...Object.keys(PHASE_NAMES), 'done', 'request'];
 // a progress body as a server sends it, or with missing and odd fields
 const progressArb = fc.record(
   {
-    operation: fc.constantFrom('start', 'stop', '', 'other'),
+    operation: fc.constantFrom('start', 'stop', 'soh', '', 'other'),
     percent: fc.oneof(fc.double({ noNaN: false }), fc.constant(undefined)),
     phase: fc.oneof(fc.constantFrom(...PHASES), fc.string({ maxLength: 8 })),
     done: fc.oneof(fc.integer(), fc.double(), fc.string({ maxLength: 8 })),
@@ -67,6 +70,19 @@ describe('progressLabel', () => {
       sendingProgress('stop'),
       'Sending stop request',
     ],
+    [
+      "this page's own State of Health run request",
+      sendingProgress('soh'),
+      'Sending run request',
+    ],
+    [
+      'a State of Health phase',
+      { operation: 'soh', phase: 'ports', done: 2, total: 5 },
+      'Listening ports 2/5',
+    ],
+    ['the container checks', { phase: 'docker' }, 'Containers'],
+    ['the CPU load check', { phase: 'cpu-load' }, 'CPU load'],
+    ['a finished run', { phase: 'done', done: 9, total: 9 }, 'Done 9/9'],
     ['nothing', null, ''],
     ['a name from the prototype', { phase: 'toString' }, 'toString'],
   ])('shows %s', (_, progress, want) => {
@@ -347,5 +363,206 @@ describe('afterMessage', () => {
     expect(at('launch-vms', 1)).toBe(at('launch-vms', 2));
     expect(at('launch-vms', 1)).not.toBe(at('start-vms', 1));
     expect(progressActive({ phase: 'done' })).toBe(false);
+  });
+});
+
+describe('sohAfterMessage', () => {
+  const at = (percent, phase = 'files', fields = {}) => ({
+    operation: 'soh',
+    percent,
+    phase,
+    ...fields,
+  });
+  const failure = { operation: 'soh', phase: 'files', error: 'old' };
+  const fresh = { operation: 'soh', percent: 0, phase: '' };
+
+  it.each([
+    [
+      'start begins a bar at 0 and clears a failure',
+      { progress: undefined, failure },
+      ['start', { stage: 'running' }],
+      { progress: fresh, failure: null },
+    ],
+    [
+      'a scoped start names its VMs',
+      { progress: undefined, failure: null },
+      ['start', { operation: 'soh', percent: 0, phase: '', hosts: ['web'] }],
+      { progress: { ...fresh, hosts: ['web'] }, failure: null },
+    ],
+    [
+      'start during a run keeps its bar, for a trigger the server skipped',
+      { progress: at(0.6), failure: null },
+      ['start', { hosts: ['db'] }],
+      { progress: at(0.6), failure: null },
+    ],
+    [
+      "start keeps this page's own request bar",
+      { progress: sendingProgress('soh'), failure: null },
+      ['start', {}],
+      { progress: sendingProgress('soh'), failure: null },
+    ],
+    [
+      'start replaces the bar of an experiment start',
+      { progress: { operation: 'start', percent: 0.9, phase: 'cleanup' } },
+      ['start', null],
+      { progress: fresh, failure: null },
+    ],
+    [
+      'progress moves the bar on',
+      { progress: at(0.2), failure: null },
+      ['progress', at(0.5, 'services', { done: 1, total: 3 })],
+      {
+        progress: at(0.5, 'services', { done: 1, total: 3 }),
+        failure: null,
+      },
+    ],
+    [
+      'progress with no start yet begins a bar',
+      { progress: undefined, failure: null },
+      ['progress', { percent: 0.1, phase: 'network-config' }],
+      { progress: at(0.1, 'network-config'), failure: null },
+    ],
+    [
+      'done clears the bar',
+      { progress: at(0.9), failure: null },
+      ['progress', at(1, 'done')],
+      { progress: undefined, failure: null },
+    ],
+    [
+      'progress with no body changes nothing',
+      { progress: at(0.3), failure: null },
+      ['progress', null],
+      { progress: at(0.3), failure: null },
+    ],
+    [
+      'success clears the bar for the caller to reload',
+      { progress: at(0.9), failure: null },
+      ['success', {}],
+      { progress: undefined, failure: null },
+    ],
+    [
+      'canceled clears the bar',
+      { progress: at(0.4), failure: null },
+      ['canceled', {}],
+      { progress: undefined, failure: null },
+    ],
+    [
+      'error shows the failure at the phase of the bar',
+      { progress: at(0.4, 'reachability'), failure: null },
+      ['error', { error: 'no C2' }],
+      {
+        progress: undefined,
+        failure: { operation: 'soh', phase: 'reachability', error: 'no C2' },
+      },
+    ],
+    [
+      'a second error of a run keeps the first, which names the cause',
+      { progress: undefined, failure },
+      ['error', { error: 'Unable to trigger running stage for soh app' }],
+      { progress: undefined, failure },
+    ],
+    [
+      'error with no body keeps the failure as it was',
+      { progress: at(0.4), failure },
+      ['error', null],
+      { progress: undefined, failure },
+    ],
+    [
+      'another action changes nothing',
+      { progress: at(0.4), failure },
+      ['delete', {}],
+      { progress: at(0.4), failure },
+    ],
+  ])('%s', (_, state, [action, body], want) => {
+    expect(sohAfterMessage(state, action, body)).toEqual(want);
+  });
+
+  it('labels a failure at its phase', () => {
+    const { failure: got } = sohAfterMessage(
+      { progress: at(0.4, 'ports'), failure: null },
+      'error',
+      { error: 'timeout' },
+    );
+    expect(failureLabel(got)).toBe('Failed at Listening ports: timeout');
+  });
+
+  // the messages of one run: progress bodies, maybe a skipped start among them
+  const runArb = fc.array(
+    fc.oneof(
+      fc.record({
+        action: fc.constant('progress'),
+        body: fc.record({
+          percent: fc.double({ min: 0, max: 1, noNaN: true }),
+          phase: fc.constantFrom('files', 'services', 'ports', 'cpu-load'),
+          done: fc.nat(20),
+          total: fc.nat(20),
+        }),
+      }),
+      fc.record({ action: fc.constant('start'), body: fc.constant({}) }),
+    ),
+    { minLength: 1, maxLength: 30 },
+  );
+
+  it('never moves the bar back within one run, and a new run starts afresh', () => {
+    fc.assert(
+      fc.property(
+        runArb,
+        fc.constantFrom(
+          ['progress', { percent: 1, phase: 'done' }],
+          ['success', {}],
+          ['canceled', {}],
+        ),
+        runArb,
+        (first, [endAction, endBody], second) => {
+          let state = sohAfterMessage({}, 'start', {});
+          let shown = 0;
+          for (const { action, body } of first) {
+            state = sohAfterMessage(state, action, body);
+            const now = progressPercent(state.progress);
+            expect(now).toBeGreaterThanOrEqual(shown);
+            expect(state.progress.operation).toBe('soh');
+            shown = now;
+          }
+
+          state = sohAfterMessage(state, endAction, endBody);
+          expect(state.progress).toBeUndefined();
+
+          state = sohAfterMessage(state, 'start', {});
+          expect(progressPercent(state.progress)).toBe(0);
+          const firstBody = second.find((m) => m.action === 'progress')?.body;
+          if (firstBody) {
+            state = sohAfterMessage(state, 'progress', firstBody);
+            expect(progressPercent(state.progress)).toBe(
+              progressPercent(firstBody),
+            );
+          }
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+});
+
+describe('progressCovers', () => {
+  it.each([
+    ['a run of every VM', { operation: 'soh', percent: 0 }, 'web', true],
+    ['an empty list', { operation: 'soh', hosts: [] }, 'web', true],
+    [
+      'a run of the VM',
+      { operation: 'soh', hosts: ['db', 'web'] },
+      'web',
+      true,
+    ],
+    ['a run of another VM', { operation: 'soh', hosts: ['db'] }, 'web', false],
+    ['a shared prefix', { operation: 'soh', hosts: ['web2'] }, 'web', false],
+    ['no progress', undefined, 'web', true],
+  ])('%s', (_, progress, vm, want) => {
+    expect(progressCovers(progress, vm)).toBe(want);
+  });
+
+  it('carries a scoped start to the VMs it names, not to others', () => {
+    const { progress } = sohAfterMessage({}, 'start', { hosts: ['web'] });
+    expect(progressCovers(progress, 'web')).toBe(true);
+    expect(progressCovers(progress, 'db')).toBe(false);
   });
 });

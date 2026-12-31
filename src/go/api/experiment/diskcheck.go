@@ -13,6 +13,7 @@ import (
 
 	"phenix/app"
 	ifaces "phenix/types/interfaces"
+	v1 "phenix/types/version/v1"
 	"phenix/util/common"
 	"phenix/util/diskchain"
 	"phenix/util/file"
@@ -202,9 +203,23 @@ func (o checkOptions) outcome(warnings []error, problems []DiskProblem) ([]error
 
 // CheckDisksBeforeStop is CheckDisks for a restart, run on the spec the start will use before the running experiment
 // stops, so a restart that would fail leaves it running. Apps can change a VM's disks before the start checks them
-// again, so when the scenario has a user app every problem is a warning.
+// again, so when the scenario has a user app every disk problem is a warning. Whatever the mode and opts are, it also
+// refuses a spec that checkScriptPrepend refuses, as the start does.
 func CheckDisksBeforeStop(ctx context.Context, spec ifaces.ExperimentSpec, opts ...CheckOption) ([]error, error) {
+	if err := checkScriptPrepend(spec); err != nil {
+		return nil, err
+	}
+
 	return CheckDisks(ctx, spec, append(opts, CheckAsWarnings(hasUserApps(spec)))...)
+}
+
+// checkScriptPrepend refuses a scriptPrepend command of spec that phenix cannot write as a line of the minimega script.
+func checkScriptPrepend(spec ifaces.ExperimentSpec) error {
+	if spec == nil {
+		return nil
+	}
+
+	return v1.ValidateScriptPrepend(spec.ScriptPrepend()) //nolint:wrapcheck // it names the setting
 }
 
 // hasUserApps reports whether spec's scenario runs an app other than the default apps, which leave drives alone.

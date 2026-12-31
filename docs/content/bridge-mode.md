@@ -6,6 +6,19 @@ how phēnix names the default OVS bridge assigned to each experiment.
 
 ## Modes
 
+This diagram shows how phēnix picks the default bridge of a new experiment:
+
+```mermaid
+flowchart TD
+    create[Create an experiment] --> mode{Bridge mode}
+    mode -->|manual| given{Default bridge name given?}
+    given -->|yes| custom[That bridge name]
+    given -->|no| shared[Shared phenix bridge]
+    mode -->|auto| length{Experiment name has 15 characters or fewer?}
+    length -->|yes| own[Bridge named after the experiment]
+    length -->|no| refused[Error]
+```
+
 ### `manual` (Default)
 
 In `manual` mode, the bridge name for an experiment comes from the default

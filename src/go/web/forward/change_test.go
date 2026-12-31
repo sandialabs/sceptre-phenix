@@ -20,8 +20,6 @@ import (
 	"phenix/util/mm"
 	"phenix/util/mm/mmtest"
 	"phenix/util/plog/plogtest"
-	"phenix/util/polltest"
-	"phenix/util/pubsub"
 	ft "phenix/web/forward/forwardtypes"
 	"phenix/web/middleware"
 	"phenix/web/rbac"
@@ -139,6 +137,7 @@ func TestCreatePortForward(t *testing.T) {
 	tunnelTo := func(host string, dst, src int) ft.Listener {
 		return ft.Listener{
 			Exp: "exp", VM: "vm", SrcPort: src, DstHost: host, DstPort: dst, Owner: "u", ClusterHost: "node1",
+			Status: ft.StatusActive,
 		}
 	}
 
@@ -169,7 +168,7 @@ func TestCreatePortForward(t *testing.T) {
 			query: "?src=5901&dst=vnc", fake: changeMM{vnc: mm.VNCInfo{Host: "node2", Port: 5905}}, status: http.StatusNoContent,
 			want: []ft.Listener{{
 				Exp: "exp", VM: "vm", SrcPort: 5901, DstHost: "127.0.0.1", DstPort: 5900, Owner: "u",
-				ClusterHost: "node2", ClusterPort: 5905, QEMU: true,
+				ClusterHost: "node2", ClusterPort: 5905, QEMU: true, Status: ft.StatusActive,
 			}},
 		},
 		"host minimega would expand":    {query: "?src=2222&host=%24HOST&dst=22", status: http.StatusBadRequest},
@@ -278,8 +277,13 @@ func TestDeletePortForward(t *testing.T) {
 			Exp: "exp", VM: "vm", SrcPort: 8080, DstHost: "10.0.0.5", DstPort: 80, Owner: "u",
 			ClusterHost: "node1", ClusterPort: 50002,
 		}
-		qemu      = ft.Listener{Exp: "exp", VM: "vm", DstHost: "127.0.0.1", DstPort: 5900, Owner: "u", QEMU: true}
-		othersVNC = ft.Listener{Exp: "exp", VM: "vm", DstHost: "127.0.0.1", DstPort: 5900, Owner: "v", QEMU: true}
+		waiting = ft.Listener{
+			Exp: "exp", VM: "vm", SrcPort: 2222, DstHost: "127.0.0.1", DstPort: 22, Owner: "u",
+			ClusterHost: "node1", ClusterPort: 50001, Status: ft.StatusWaiting,
+		}
+		neverOpened = ft.Listener{Exp: "exp", VM: "vm", DstHost: "127.0.0.1", DstPort: 22, Owner: "u", Status: ft.StatusRetrying}
+		qemu        = ft.Listener{Exp: "exp", VM: "vm", DstHost: "127.0.0.1", DstPort: 5900, Owner: "u", QEMU: true}
+		othersVNC   = ft.Listener{Exp: "exp", VM: "vm", DstHost: "127.0.0.1", DstPort: 5900, Owner: "v", QEMU: true}
 		// the VM's tunnels, as minimega lists those of one forward
 		tunnelRow = []map[string]string{{"id": "7", "src port": "50001", "dst": "127.0.0.1", "dst port": "22"}}
 		toHostRow = []map[string]string{{"id": "8", "src port": "50002", "dst": "10.0.0.5", "dst port": "80"}}
@@ -339,6 +343,15 @@ func TestDeletePortForward(t *testing.T) {
 		"VM not found": {
 			query: "?dst=22", running: true, fake: changeMM{hostErr: errors.New("vm vm not found")},
 			tunnels: tunnelRow, forwarded: []ft.Listener{tunnel}, status: http.StatusNotFound, want: []ft.Listener{tunnel},
+		},
+		"VM not found, the forward waits for it": {
+			query: "?dst=22", running: true, fake: changeMM{hostErr: errors.New("vm vm not found")},
+			forwarded: []ft.Listener{waiting, othersVNC}, status: http.StatusNoContent, want: []ft.Listener{othersVNC},
+			announced: 1,
+		},
+		"a forward that never had a tunnel closes none": {
+			query: "?dst=22", running: true, tunnels: tunnelRow, forwarded: []ft.Listener{neverOpened},
+			status: http.StatusNoContent, announced: 1,
 		},
 		"forbidden": {
 			query: "?dst=22", running: true, tunnels: tunnelRow, forwarded: []ft.Listener{tunnel}, forbidden: true,
@@ -467,73 +480,62 @@ func TestRestoreForward(t *testing.T) {
 	}
 }
 
-// A forward an app asks for on the create-tunnel topic is created as the
-// app's user's.
+// A forward an app asks for on the create-tunnel topic is kept as the app's
+// user's, waiting for the reconciler to open its tunnel, and announced. A
+// request phenix cannot use is logged with what it asked for, and keeps
+// nothing; a message that is not a tunnel is logged too.
 //
-//nolint:paralleltest // replaces the store, minimega, the fake minimega and the forwards
-func TestAppTunnelCreatesForward(t *testing.T) {
+//nolint:paralleltest // replaces the store, minimega, the forwards and the logger, and counts the broker's queue
+func TestAppTunnelRequests(t *testing.T) {
 	useForwards(t, []string{"exp"}, nil)
-
-	fake := &changeMM{host: "node1", vnc: mm.VNCInfo{Host: "node1", Port: 5901}}
-	received := useChangeMM(t, fake, nil)
-
-	pubsub.Publish("create-tunnel", app.CreateTunnel{
-		Experiment: "exp", VM: "vm", Sport: "5901", Dhost: "", Dport: "vnc", User: "app-user",
-	})
-
-	polltest.Until(t, "the app's forward is created", func() bool { return len(heldForwards()) > 0 })
-
-	want := []ft.Listener{{
-		Exp: "exp", VM: "vm", SrcPort: 5901, DstHost: "127.0.0.1", DstPort: 5900, Owner: "app-user",
-		ClusterHost: "node1", ClusterPort: 5901, QEMU: true,
-	}}
-
-	if diff := cmp.Diff(want, heldForwards()); diff != "" {
-		t.Errorf("forwards after a create-tunnel publication mismatch (-want +got):\n%s", diff)
-	}
-
-	if got := received(); len(got) != 0 {
-		t.Errorf("a VNC forward sent minimega %q, want nothing", got)
-	}
-}
-
-// A forward an app asks for that cannot be created is logged with what it
-// asked for, and leaves nothing behind.
-//
-//nolint:paralleltest // replaces the store, minimega, the fake minimega, the forwards and the logger
-func TestAppTunnelFailureKeepsNothing(t *testing.T) {
-	useForwards(t, []string{"exp"}, nil)
-
-	fake := &changeMM{host: "node1"}
-	_ = useChangeMM(t, fake, map[string]string{"cc tunnel vm": "vm not running"})
 
 	logs := plogtest.Capture(t)
+	requests := make(chan any)
 
-	createAppForward(app.CreateTunnel{Experiment: "exp", VM: "vm", Sport: "2222", Dhost: "10.0.0.5", Dport: "22", User: "u"})
+	ctx, cancel := context.WithCancel(t.Context())
+	taken := make(chan struct{})
 
-	if held := heldForwards(); len(held) != 0 {
-		t.Errorf("createAppForward with a failing tunnel kept %+v, want none", held)
+	go func() {
+		defer close(taken)
+
+		takeRequests(ctx, requests)
+	}()
+
+	before := reaperQueued()
+
+	requests <- app.CreateTunnel{Experiment: "exp", VM: "vm", Sport: "5901", Dport: "vnc", User: "app-user"}
+	requests <- app.CreateTunnel{Experiment: "exp", VM: "vm", Sport: "2222", Dhost: "10.0.0.5", Dport: "22", User: "bot", Auto: true}
+	requests <- app.CreateTunnel{Experiment: "exp", VM: "vm", Sport: "2222", Dhost: "$HOST", Dport: "22", User: "u"}
+	requests <- "not a tunnel"
+
+	cancel()
+	<-taken
+
+	want := []ft.Listener{
+		{
+			Exp: "exp", VM: "vm", SrcPort: 2222, DstHost: "10.0.0.5", DstPort: 22, Owner: "bot",
+			Status: ft.StatusWaiting, Auto: true,
+		},
+		{
+			Exp: "exp", VM: "vm", SrcPort: 5901, DstHost: "127.0.0.1", DstPort: 5900, Owner: "app-user",
+			Status: ft.StatusWaiting, QEMU: true,
+		},
 	}
 
-	want := []map[string]any{{"exp": "exp", "vm": "vm", "sport": "2222", "host": "10.0.0.5", "dport": "22"}}
-
-	records := logs.Records(t, plogtest.Message("adding port forward"))
-	got := make([]map[string]any, 0, len(records))
-
-	for _, record := range records {
-		got = append(got, map[string]any{
-			"exp": record["exp"], "vm": record["vm"], "sport": record["sport"], "host": record["host"], "dport": record["dport"],
-		})
+	if diff := cmp.Diff(want, heldForwards()); diff != "" {
+		t.Errorf("forwards after create-tunnel requests mismatch (-want +got):\n%s", diff)
 	}
 
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("createAppForward with a failing tunnel logs mismatch (-want +got):\n%s", diff)
+	if got := reaperQueued() - before; got != len(want) {
+		t.Errorf("create-tunnel requests announced %d forwards, want %d", got, len(want))
 	}
 
-	forwardsMu.Lock()
-	defer forwardsMu.Unlock()
+	refused := logs.Records(t, plogtest.Message("ignoring a port forward request"))
+	if len(refused) != 1 || refused[0]["exp"] != "exp" || refused[0]["vm"] != "vm" || refused[0]["dhost"] != "$HOST" {
+		t.Errorf("create-tunnel request with a bad host logged %v, want one record naming exp, vm and the host", refused)
+	}
 
-	if len(pending) != 0 {
-		t.Errorf("createAppForward with a failing tunnel left pending %v, want none", pending)
+	if n := len(logs.Records(t, plogtest.Message("ignoring a create-tunnel message that is not a tunnel"))); n != 1 {
+		t.Errorf("a create-tunnel message that is not a tunnel logged %d records, want 1", n)
 	}
 }

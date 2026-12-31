@@ -119,7 +119,8 @@
           :pagination-simple="table.isPaginationSimple"
           :pagination-size="table.paginationSize"
           :default-sort-direction="table.defaultSortDirection"
-          default-sort="name">
+          :default-sort="[table.sortColumn, table.sortOrder]"
+          @sort="saveSort">
           <template #empty>
             <section class="section">
               <div class="content has-text-white has-text-centered">
@@ -403,6 +404,7 @@
   import ExperimentProgress from '@/components/ExperimentProgress.vue';
   import StatStrip from '@/components/StatStrip.vue';
   import TimeWithAge from '@/components/TimeWithAge.vue';
+  import { toRefs } from 'vue';
   import { createLiveRows } from '@/utils/liveRows.js';
   import { formattingMixin } from '@/utils/formattingMixin.js';
   import * as experimentsApi from '@/api/experiments.js';
@@ -412,6 +414,8 @@
     removeWsHandler,
   } from '@/utils/websocket';
   import { useTable } from '@/utils/useTable.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
+  import { usePhenixStore } from '@/store';
   import { roleAllowed } from '@/utils/rbac.js';
   import { namedList, plural, pluralWord } from '@/utils/plural.js';
   import { showError, useErrorNotification } from '@/utils/errorNotif';
@@ -474,7 +478,26 @@
     mixins: [formattingMixin],
 
     setup() {
-      return { ...useTable({ name: 'experiments' }), roleAllowed };
+      const user = usePhenixStore().username;
+      const { prefs } = useViewPrefs('experiments', user, { searchName: '' });
+      return {
+        ...useTable({
+          name: 'experiments',
+          user,
+          sort: 'name',
+          sortFields: [
+            'name',
+            'status',
+            'topology',
+            'scenario',
+            'start_time',
+            'vm_count',
+            'vlan_count',
+          ],
+        }),
+        ...toRefs(prefs),
+        roleAllowed,
+      };
     },
 
     async beforeUnmount() {
@@ -1330,7 +1353,6 @@
         createError: null, // why the card's last create failed
         createAttempt: 0, // counts the card's openings
         experiments: [],
-        searchName: '',
         selected: [], // names of the checked experiments
         deleting: {}, // names of the experiments being deleted
         starting: {}, // names of the experiments whose start request is out

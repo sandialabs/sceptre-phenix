@@ -21,6 +21,7 @@
         :forwards="expModal.forwards"
         :features="features"
         :delayed-due="delayedDue[expModalVm.name] ?? ''"
+        :soh-app="(experiment.apps ?? []).includes('soh')"
         @action="(name) => onVmAction(name, expModalVm)"
         @capture="(index) => handlePcap(expModalVm, index)"
         @change-vlan="(iface) => showVlanModal(expModalVm, iface.index)"
@@ -268,7 +269,7 @@
             <b-button
               class="experiment-capture-button"
               type="is-info"
-              icon-left="circle-dot"
+              :icon-left="captureIcon"
               :aria-label="captureButton.label"
               :aria-describedby="
                 captureSupport.available
@@ -408,7 +409,7 @@
           label="Captures"
           v-if="roleAllowed('experiments/captures', 'list', $route.params.id)">
           <template #header>
-            <b-icon icon="circle-dot" />
+            <b-icon :icon="captureIcon" />
             <span>Captures</span>
             <b-tag
               v-if="runningCaptureCount"
@@ -425,6 +426,9 @@
             :experiment="$route.params.id"
             :active="activeTab == TAB.CAPTURES"
             :captures="captureList?.experimentCaptures ?? []"
+            :vm-captures="captureList?.captures ?? []"
+            :completed-vm-captures="captureList?.completedCaptures ?? []"
+            :vms="experiment?.vms ?? []"
             :budget="captureList?.budget ?? []"
             :budget-error="captureList?.budgetError ?? ''"
             :support="captureSupport"
@@ -435,7 +439,8 @@
             :loading="capturesLoading"
             @capture="openCaptureModal('')"
             @reload="loadCaptures"
-            @stopping="(id) => hushCaptureEvent('stop', id, STOP_QUIET_MS)" />
+            @stopping="(id) => hushCaptureEvent('stop', id, STOP_QUIET_MS)"
+            @stopping-vms="hushVmStops" />
         </b-tab-item>
       </b-tabs>
     </div>
@@ -443,7 +448,7 @@
 </template>
 
 <script>
-  import { getCurrentInstance } from 'vue';
+  import { getCurrentInstance, toRef } from 'vue';
   import CaptureFormatModal from '@/components/experiment/CaptureFormatModal.vue';
   import ExperimentCaptureModal from '@/components/experiment/ExperimentCaptureModal.vue';
   import ExperimentCapturesTab from '@/components/experiment/ExperimentCapturesTab.vue';
@@ -467,6 +472,7 @@
   import VmTable from '@/components/experiment/VmTable.vue';
   import VncTiles from '@/components/experiment/VncTiles.vue';
   import {
+    CAPTURE_ICON,
     MEMORY_SNAPSHOT_DOES,
     VM_ACTION_CONFIRMS,
     deleteSnapshotPendingKey,
@@ -501,9 +507,11 @@
   import {
     captureSupport,
     runningCount,
+    runningVmCount,
   } from '@/components/experiment/experimentCaptures.js';
   import {
     TAB,
+    isTabLink,
     sameQuery,
     searchFromQuery,
     searchKey,
@@ -534,7 +542,8 @@
   import { usePhenixStore } from '@/store';
   import VMMountBrowserModal from '@/components/VMMountBrowserModal.vue';
   import { debounce } from 'lodash-es';
-  import { readPref, writePref } from '@/utils/prefs.js';
+  import { useColumnVisibility } from '@/components/experiment/useColumnVisibility.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
   import { roleAllowed } from '@/utils/rbac.js';
   import * as disksApi from '@/api/disks.js';
   import * as experimentsApi from '@/api/experiments.js';
@@ -589,6 +598,10 @@
   // event shows no toast, as the page's own toast tells of it
   const STOP_QUIET_MS = 60000;
 
+  // how long a VM capture event waits to list the captures again, so a
+  // burst of them, as a VLAN capture sends, lists them once
+  const CAPTURE_RELOAD_MS = 250;
+
   // what each power action did, for its outcome summary
   const VM_ACTION_DONE = {
     start: 'Started',
@@ -612,6 +625,22 @@
     shutdown: 'shutdownVm',
     kill: 'killVm',
   };
+
+  // the VM table's columns the user can hide, each remembered for the user
+  const COLUMN_TOGGLES = [
+    {
+      key: 'screenshot',
+      label: 'Screenshots',
+      storageKey: 'showScreenshotsColumn',
+    },
+    { key: 'host', label: 'Host', storageKey: 'showHostColumn' },
+    { key: 'ipv4', label: 'IP', storageKey: 'showIPv4Column' },
+    { key: 'network', label: 'Network', storageKey: 'showNetworkColumn' },
+    { key: 'taps', label: 'Taps', storageKey: 'showTapsColumn' },
+    { key: 'uptime', label: 'Uptime', storageKey: 'showUptimeColumn' },
+    { key: 'labels', label: 'Labels', storageKey: 'showLabelsColumn' },
+    { key: 'actions', label: 'Actions', storageKey: 'showActionsColumn' },
+  ];
 
   export default {
     emits: ['running'],
@@ -644,8 +673,30 @@
         name: 'running-vms',
         fields: { total: 0, sortColumn: 'name', sortOrder: 'asc' },
       });
+      const user = usePhenixStore().username;
+      // the tab the user last opened on an experiment page
+      const tab = useViewPrefs(
+        'experiment',
+        user,
+        { tab: TAB.VMS },
+        { rules: { tab: Object.values(TAB) } },
+      ).prefs;
+      // the zoom slider of the VNC tab
+      const tiles = useViewPrefs(
+        'vnc-tiles',
+        user,
+        { zoom: 4 },
+        {
+          rules: {
+            zoom: (zoom) => Number.isInteger(zoom) && zoom >= 2 && zoom <= 16,
+          },
+        },
+      ).prefs;
       return {
         table,
+        tabPrefs: tab,
+        vncZoom: toRef(tiles, 'zoom'),
+        ...useColumnVisibility(COLUMN_TOGGLES, () => usePhenixStore().username),
         // the seq of each VM's last change, so a VM list read before it
         // does not undo it
         vmSeqs: useVmRows(),
@@ -658,6 +709,7 @@
         roleAllowed,
         vmScreenshot,
         TAB,
+        captureIcon: CAPTURE_ICON,
         STOP_QUIET_MS,
         MEMORY_SNAPSHOT_DOES,
       };
@@ -671,6 +723,7 @@
       removeWsHandler(this.handleWs);
       this.offWsReconnect();
       clearTimeout(this.screenshotsTimer);
+      clearTimeout(this.captureReloadTimer);
       this.stopCaptureCountPoll?.();
       this.unsubscribeVms();
 
@@ -692,6 +745,11 @@
     async created() {
       // the URL the page opened on, which already names its tab and search
       this.syncedQuery = this.$route.query;
+      // the tab a link opened opens again once its URL is the plain one
+      const { tab = TAB.VMS } = this.$route.query;
+      if (isTabLink(this.$route.query) && tab === this.activeTab) {
+        this.tabPrefs.tab = tab;
+      }
       this.searchVMs = debounce((term) => {
         this.search.filter = term ?? '';
         this.syncQuery();
@@ -710,7 +768,8 @@
       addWsHandler(this.handleWs);
       document.addEventListener('visibilitychange', this.onVisibilityChange);
       // the server drops VM subscriptions and the screenshot size when the
-      // websocket reconnects, and capture events may have been missed
+      // websocket reconnects, and capture and port forward events may have
+      // been missed
       this.offWsReconnect = onWsReconnect(
         () => {
           if (this.vncWidth != DEFAULT_SCREENSHOT_WIDTH) {
@@ -719,10 +778,14 @@
           // a hidden tab lists its VMs, and so gets screenshots, once shown
           if (this.experiment.name && !document.hidden) this.updateTable();
           this.loadCaptures();
+          this.reloadForwards();
         },
         { spread: true },
       );
-      this.loadColumnVisibility();
+      // a kept zoom can open the VNC tab at another screenshot size
+      if (this.vncWidth != DEFAULT_SCREENSHOT_WIDTH) {
+        this.setVncScreenshotRes(this.vncWidth);
+      }
       // cached so the page opens at once; the header shows how old the copy
       // is while a fresh one loads
       this.loader = createPageLoader({
@@ -843,8 +906,12 @@
         return this.runningCaptureCount > 0 && this.activeTab != TAB.CAPTURES;
       },
 
+      // the running experiment captures, and the VM and VLAN captures
       runningCaptureCount() {
-        return runningCount(this.captureList?.experimentCaptures);
+        return (
+          runningCount(this.captureList?.experimentCaptures) +
+          runningVmCount(this.captureList?.captures)
+        );
       },
 
       // the toolbar's capture button, which says why when it cannot start one
@@ -970,27 +1037,6 @@
     },
 
     methods: {
-      getUserStorageKey(storageKey) {
-        var user = usePhenixStore().username;
-        return user + '.' + storageKey;
-      },
-
-      loadColumnVisibility() {
-        for (const toggle of this.columnToggles) {
-          const value = readPref(this.getUserStorageKey(toggle.storageKey));
-          if (value !== null) {
-            this.columnVisibility[toggle.key] = value == 'true';
-          }
-        }
-      },
-
-      persistColumnVisibility(toggle) {
-        writePref(
-          this.getUserStorageKey(toggle.storageKey),
-          this.columnVisibility[toggle.key],
-        );
-      },
-
       setVncScreenshotRes(width) {
         let msg = {
           resource: {
@@ -1266,6 +1312,8 @@
         const name = eventVmName(msg, this.$route.params.id, this.experiment);
         if (name === null) return;
 
+        if (type === 'experiment/vm/capture') this.queueCaptureReload();
+
         if (type === 'experiment/vm') {
           this.vmSeqs.record(name, msg);
           this.runningVms = this.runningCount.changed(
@@ -1320,6 +1368,8 @@
           this.handleVmList(msg);
         } else if (type === 'experiment/capture') {
           this.handleCaptureEvent(msg);
+        } else if (type === 'experiment/vm/forward') {
+          this.handleForwardEvent(msg);
         } else if (VM_EVENT_TYPES.includes(type)) {
           this.handleVmEvent(msg);
         }
@@ -1346,6 +1396,15 @@
         } finally {
           if (request === this.capturesRequest) this.capturesLoading = false;
         }
+      },
+
+      // lists the captures again soon, once for a burst of VM capture events
+      queueCaptureReload() {
+        if (this.captureReloadTimer) return;
+        this.captureReloadTimer = setTimeout(() => {
+          this.captureReloadTimer = null;
+          this.loadCaptures();
+        }, CAPTURE_RELOAD_MS);
       },
 
       // opens the experiment capture dialog on a VLAN, or on all of them for
@@ -2438,6 +2497,28 @@
         }
       },
 
+      // a port forward of a VM was added, changed its status, or was removed
+      handleForwardEvent(msg) {
+        const name = eventVmName(msg, this.$route.params.id, this.experiment);
+        if (name !== null && name === this.expModal.vm?.name) {
+          this.reloadForwards();
+        }
+      },
+
+      // lists the port forwards of the open VM again
+      async reloadForwards() {
+        const { active, fullName, vm } = this.expModal;
+        if (!active || !roleAllowed('vms/forwards', 'list', fullName)) return;
+        try {
+          const forwards = await this.fetchVMForwards(vm);
+          if (this.expModal.active && this.expModal.fullName === fullName) {
+            this.showForwards(forwards.listeners);
+          }
+        } catch (err) {
+          useErrorNotification(err);
+        }
+      },
+
       // the open VM's port forwards, each marked deletable when the user
       // owns it
       showForwards(listeners) {
@@ -2500,6 +2581,7 @@
           this.searchHistory = kept?.history ?? [];
         }
         this.syncQuery();
+        this.tabPrefs.tab = newVal;
 
         if (newVal == TAB.VMS || newVal == TAB.VNC) {
           if (this.experiment.name) this.updateTable();
@@ -2664,60 +2746,11 @@
         searchHistory: [],
         // the search and its history of each tab not open, by searchKey
         tabSearches: {},
-        columnToggles: [
-          {
-            key: 'screenshot',
-            label: 'Screenshots',
-            storageKey: 'showScreenshotsColumn',
-          },
-          {
-            key: 'host',
-            label: 'Host',
-            storageKey: 'showHostColumn',
-          },
-          {
-            key: 'ipv4',
-            label: 'IP',
-            storageKey: 'showIPv4Column',
-          },
-          {
-            key: 'network',
-            label: 'Network',
-            storageKey: 'showNetworkColumn',
-          },
-          {
-            key: 'taps',
-            label: 'Taps',
-            storageKey: 'showTapsColumn',
-          },
-          {
-            key: 'uptime',
-            label: 'Uptime',
-            storageKey: 'showUptimeColumn',
-          },
-          {
-            key: 'labels',
-            label: 'Labels',
-            storageKey: 'showLabelsColumn',
-          },
-          {
-            key: 'actions',
-            label: 'Actions',
-            storageKey: 'showActionsColumn',
-          },
-        ],
-        columnVisibility: {
-          screenshot: true,
-          host: true,
-          ipv4: true,
-          network: true,
-          taps: true,
-          uptime: true,
-          labels: true,
-          actions: true,
-        },
-        activeTab: tabFromQuery(this.$route.query, this.offeredTabs()),
-        vncZoom: 4,
+        // a link's tab, search or VM wins over the tab the user left
+        activeTab: tabFromQuery(
+          isTabLink(this.$route.query) ? this.$route.query : this.tabPrefs,
+          this.offeredTabs(),
+        ),
       };
     },
   };
@@ -2765,5 +2798,10 @@
 
   :deep(.b-tabs .tab-content) {
     padding: 1rem 0 0 0;
+  }
+
+  /* the gap that Bulma puts between a tab's icon and its label */
+  .captures-count {
+    margin-left: 0.5em;
   }
 </style>

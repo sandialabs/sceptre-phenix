@@ -216,3 +216,54 @@ func TestPortForwardAttachMatchesHostAndPort(t *testing.T) {
 		}
 	}
 }
+
+// Only an active forward can be attached to, by its owner or by another user: a waiting or retrying one has no open
+// tunnel, so the attach is refused.
+//
+//nolint:paralleltest // replaces the store, minimega and the forwards
+func TestPortForwardAttachNeedsAnActiveForward(t *testing.T) {
+	role := rbac.Role{Spec: &v1.RoleSpec{Name: "Viewer", Policies: []*v1.PolicySpec{
+		{Resources: []string{"vms/forwards"}, ResourceNames: []string{"exp/vm"}, Verbs: []string{"get"}},
+	}}}
+
+	path := "/experiments/exp/vms/vm/forwards/10.0.0.1/22/ws"
+
+	for _, status := range []string{ft.StatusActive, ft.StatusWaiting, ft.StatusRetrying} {
+		for _, user := range []string{"alice", "bob"} {
+			t.Run(status+" as "+user, func(t *testing.T) {
+				useForwards(t, []string{"exp"}, nil, ft.Listener{
+					Exp: "exp", VM: "vm", DstHost: "10.0.0.1", DstPort: 22, Owner: "alice",
+					ClusterHost: "127.0.0.1", ClusterPort: echoListener(t), QEMU: true, Status: status,
+				})
+
+				api := forwardAPI(t, user, role)
+
+				ws, err := websocket.Dial("ws"+strings.TrimPrefix(api, "http")+path, "", api)
+				if status != ft.StatusActive {
+					if err == nil {
+						_ = ws.Close()
+
+						t.Errorf("websocket.Dial(%s) as %s to a %s forward = nil error, want a refusal", path, user, status)
+					}
+
+					return
+				}
+
+				if err != nil {
+					t.Fatalf("websocket.Dial(%s) as %s to an active forward = %v, want nil", path, user, err)
+				}
+
+				defer ws.Close()
+
+				if _, err := ws.Write([]byte("ping")); err != nil {
+					t.Fatalf("writing ping to %s: %v", path, err)
+				}
+
+				buf := make([]byte, 4)
+				if _, err := io.ReadFull(ws, buf); err != nil || string(buf) != "ping" {
+					t.Errorf("reading the echo from %s = %q, %v; want ping, nil", path, buf, err)
+				}
+			})
+		}
+	}
+}

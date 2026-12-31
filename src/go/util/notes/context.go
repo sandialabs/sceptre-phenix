@@ -59,6 +59,28 @@ func fields(ctx context.Context) []any {
 	return f
 }
 
+// Release forgets the errors, warnings and info notes of ctx. Call it when
+// the notes of a context made with [Context] are no longer needed, so that
+// they do not stay in memory for the life of the process.
+func Release(ctx context.Context) {
+	uuid, ok := ctx.Value(noteUUID{}).(string)
+	if !ok {
+		return
+	}
+
+	errsMutex.Lock()
+	delete(errs, uuid)
+	errsMutex.Unlock()
+
+	warningsMutex.Lock()
+	delete(warnings, uuid)
+	warningsMutex.Unlock()
+
+	infosMutex.Lock()
+	delete(infos, uuid)
+	infosMutex.Unlock()
+}
+
 // Flushes reports whether ctx logs a note added with flush set at once, as the CLI's context does; the web's keeps
 // its notes for the caller to read.
 func Flushes(ctx context.Context) bool {
@@ -145,6 +167,8 @@ func AddInfo(ctx context.Context, flush bool, i ...string) {
 	}
 }
 
+// Warnings gives the warnings of ctx that are not yet logged or read, or all of them when all is set, and marks
+// them as read. It changes the notes, so it holds the write lock.
 func Warnings(ctx context.Context, all bool) []error {
 	uuid, ok := ctx.Value(noteUUID{}).(string)
 
@@ -152,8 +176,8 @@ func Warnings(ctx context.Context, all bool) []error {
 		return nil
 	}
 
-	warningsMutex.RLock()
-	defer warningsMutex.RUnlock()
+	warningsMutex.Lock()
+	defer warningsMutex.Unlock()
 
 	if all {
 		w := make([]error, len(warnings[uuid]))
@@ -184,6 +208,8 @@ func Warnings(ctx context.Context, all bool) []error {
 	return w
 }
 
+// Info gives the info notes of ctx that are not yet logged or read, or all of them when all is set, and marks them
+// as read. It changes the notes, so it holds the write lock.
 func Info(ctx context.Context, all bool) []string {
 	uuid, ok := ctx.Value(noteUUID{}).(string)
 
@@ -191,8 +217,8 @@ func Info(ctx context.Context, all bool) []string {
 		return nil
 	}
 
-	infosMutex.RLock()
-	defer infosMutex.RUnlock()
+	infosMutex.Lock()
+	defer infosMutex.Unlock()
 
 	if all {
 		i := make([]string, len(infos[uuid]))

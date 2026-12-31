@@ -193,7 +193,7 @@
     line-height: 1.6;
   }
 
-  /* Keeps the light red on black (8.5:1); the global $code is dark red. */
+  /* Light red on black (8.5:1), as the theme draws inline code. */
   code {
     background-color: #000000;
     color: #ff7b95;

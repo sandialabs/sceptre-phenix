@@ -1,5 +1,6 @@
-// Builders for disks, VMs, websocket messages and failed requests; it imports
-// nothing a test mocks, so any test file may use it.
+// Builders for disks, VMs, their State of Health, websocket messages and
+// failed requests; it imports nothing a test mocks, so any test file may use
+// it.
 
 const basename = (path) => path.slice(path.lastIndexOf('/') + 1);
 
@@ -113,3 +114,120 @@ export const wsMsg = (type, name, action, result, seq) => ({
 // the error axios rejects with when the server answers with `status`
 export const httpError = (status, data) =>
   Object.assign(new Error(String(status)), { response: { status, data } });
+
+// web's row of GET experiments/{name}/soh/vms: running, one failing service
+export const sohVmRow = (fields = {}) => ({
+  name: 'web',
+  state: 'running',
+  checked: true,
+  checks: { total: 5, passing: 4, failing: 1 },
+  failing_kinds: ['service'],
+  last_checked: '2026-12-01T14:03:40Z',
+  ...fields,
+});
+
+// `count` rows of GET experiments/{name}/soh/vms, vm-01 to vm-<count>, every
+// check passing
+export const sohVmRows = (count, fields = {}) =>
+  Array.from({ length: count }, (_, i) =>
+    sohVmRow({
+      name: `vm-${String(i + 1).padStart(2, '0')}`,
+      checks: { total: 5, passing: 5, failing: 0 },
+      failing_kinds: [],
+      ...fields,
+    }),
+  );
+
+// What GET experiments/{name}/soh/vms/web gives for web of a running, checked
+// experiment: sshd is down, /etc/motd is there, port 22 has no result yet,
+// and db answers ping and tcp/5432.
+export const sohVmDetail = (fields = {}) => ({
+  name: 'web',
+  state: 'running',
+  kind: 'vm',
+  os_type: 'linux',
+  host: 'node1',
+  ips: ['10.0.0.1'],
+  networks: ['EXP-1'],
+  tags: { __notes_0: 'the public web server' },
+  started: true,
+  soh_disabled: false,
+  soh_initialized: true,
+  soh_running: false,
+  last_run: '2026-12-01T14:03:40Z',
+  configured: {
+    checked: true,
+    skip_reason: '',
+    interfaces: [
+      { name: 'eth0', vlan: 'EXP-1', address: '10.0.0.1', proto: 'static' },
+    ],
+    network_config: true,
+    reachability: 'sample',
+    custom_reachability: [{ dst: 'db|eth0', proto: 'tcp', port: 5432 }],
+    files: ['/etc/motd'],
+    files_absent: [],
+    services: ['sshd'],
+    processes: [],
+    ports: ['22'],
+    containers: [],
+    custom_tests: [{ name: 'web-up', executor: 'bash' }],
+    cpu_load: true,
+  },
+  results: {
+    hostname: 'web',
+    cpuLoad: '0.15',
+    networking: [
+      { timestamp: '2026-12-01T14:02:50Z', success: 'eth0 up', error: '' },
+    ],
+    reachability: [
+      {
+        timestamp: '2026-12-01T14:03:10Z',
+        success: 'reachable',
+        error: '',
+        metadata: { host: 'web', target: 'db', ip: '10.0.0.2' },
+      },
+      {
+        timestamp: '2026-12-01T14:03:12Z',
+        success: 'connected',
+        error: '',
+        metadata: {
+          host: 'web',
+          target: 'db',
+          ip: '10.0.0.2',
+          proto: 'tcp',
+          port: 5432,
+        },
+      },
+    ],
+    files: [
+      {
+        timestamp: '2026-12-01T14:03:20Z',
+        success: 'file exists',
+        error: '',
+        metadata: { host: 'web', path: '/etc/motd' },
+      },
+    ],
+    services: [
+      {
+        timestamp: '2026-12-01T14:03:40Z',
+        success: '',
+        error: 'service not running',
+        metadata: { host: 'web', service: 'sshd' },
+      },
+    ],
+    errors: true,
+  },
+  ...fields,
+});
+
+// an apps/soh progress body: a full run in its files phase
+export const sohProgress = (fields = {}) => ({
+  operation: 'soh',
+  percent: 0.42,
+  phase: 'files',
+  done: 3,
+  total: 12,
+  step: '',
+  stage: 'running',
+  ...fields,
+});

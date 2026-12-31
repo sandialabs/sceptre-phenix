@@ -161,6 +161,7 @@
   import { loadingText } from '@/utils/pageLoader.js';
   import { roleAllowed } from '@/utils/rbac.js';
   import { onWsReconnect, sendWsMsg } from '@/utils/websocket';
+  import { wsMsgFits } from '@/utils/wsMessage.js';
   import { MAX_PANES, consoleHref } from '@/vnc/consoleUrl.js';
   import { sharedLiveTilePool } from '@/vnc/liveTilePool.js';
   import { handleConsoleLinkClick } from '@/vnc/openConsole.js';
@@ -345,12 +346,15 @@
       },
 
       // The server sends no screenshots of the VMs whose tiles draw a live
-      // screen.
+      // screen. VMs past its message size limit drop off the end of the list.
       sendLive() {
-        sendWsMsg({
+        const vms = [...this.liveKeys];
+        const message = () => ({
           resource: { type: 'metadata/screenshot', action: 'live' },
-          request: { vms: this.liveKeys },
+          request: { vms },
         });
+        while (vms.length && !wsMsgFits(message())) vms.pop();
+        sendWsMsg(message());
       },
     },
   };

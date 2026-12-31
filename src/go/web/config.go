@@ -377,8 +377,9 @@ func configPermName(c *store.Config) string {
 
 // authorizeConfigCreate checks that the requester may create a config of c's
 // kind and name, so a role limited to some kinds cannot create User or Role
-// configs and grant itself more access.
-func authorizeConfigCreate(r *http.Request, c *store.Config) error {
+// configs and grant itself more access. dryRun marks the audit record of a
+// refusal as a dry run.
+func authorizeConfigCreate(r *http.Request, c *store.Config, dryRun bool) error {
 	var (
 		role = middleware.RoleFromContext(r.Context())
 		name = configPermName(c)
@@ -389,13 +390,17 @@ func authorizeConfigCreate(r *http.Request, c *store.Config) error {
 	}
 
 	user := middleware.UserFromContext(r.Context())
-	audit.Denied(r, audit.ConfigCreate, "creating config not allowed", audit.Fields{Config: name})
+	audit.Denied(r, audit.ConfigCreate, "creating config not allowed", audit.Fields{Config: name, DryRun: dryRun})
 
 	return weberror.NewWebError(nil, "creating config %s not allowed for %s", name, user).
 		SetStatus(http.StatusForbidden)
 }
 
 // CreateConfig - POST /configs.
+//
+// With dryRun=true it runs the checks of a create through [config.Check],
+// stores nothing, broadcasts nothing, and responds 200 with what the create
+// would do.
 //
 //nolint:funlen // handler
 func CreateConfig(w http.ResponseWriter, r *http.Request) error {
@@ -406,9 +411,11 @@ func CreateConfig(w http.ResponseWriter, r *http.Request) error {
 		role, _ = ctx.Value(middleware.ContextKeyRole).(rbac.Role)
 	)
 
+	dryRun, dryErr := parseDryRun(r.URL.Query())
+
 	if !role.Allowed("configs", "create") {
 		user, _ := ctx.Value(middleware.ContextKeyUser).(string)
-		audit.Denied(r, audit.ConfigCreate, "creating config not allowed", audit.Fields{})
+		audit.Denied(r, audit.ConfigCreate, "creating config not allowed", audit.Fields{DryRun: dryRun && dryErr == nil})
 		err := weberror.NewWebError(
 			nil,
 			"creating configs not allowed for %s",
@@ -416,6 +423,10 @@ func CreateConfig(w http.ResponseWriter, r *http.Request) error {
 		)
 
 		return err.SetStatus(http.StatusForbidden)
+	}
+
+	if dryErr != nil {
+		return dryErr
 	}
 
 	typ, err := configMediaType(r, "creating")
@@ -487,7 +498,7 @@ func CreateConfig(w http.ResponseWriter, r *http.Request) error {
 	// environment through a stored config.
 	c, err := parse(store.ExpandBranchName(body, os.LookupEnv))
 	if err != nil {
-		audit.Failure(r, audit.ConfigCreate, "creating config failed", audit.Fields{}, err)
+		audit.Failure(r, audit.ConfigCreate, "creating config failed", audit.Fields{DryRun: dryRun}, err)
 
 		return weberror.NewWebError(err, "invalid formatting").
 			WithMetadata("validation", err.Error(), true)
@@ -499,37 +510,19 @@ func CreateConfig(w http.ResponseWriter, r *http.Request) error {
 
 	c.FilesRoot = experiment.BaseDirRoot()
 
-	c, err = config.Create(
+	opts := []config.CreateOption{
 		config.CreateFromConfig(c),
-		config.CreateWithCheck(func(c *store.Config) error { return authorizeConfigCreate(r, c) }),
+		config.CreateWithCheck(func(c *store.Config) error { return authorizeConfigCreate(r, c, dryRun) }),
 		config.CreateWithValidation(),
-	)
+	}
+
+	if dryRun {
+		return checkConfigCreate(w, r, name, body, opts)
+	}
+
+	c, err = config.Create(opts...)
 	if err != nil {
-		var werr *weberror.WebError
-		if errors.As(err, &werr) {
-			// a refusal, audited by authorizeConfigCreate
-			return werr
-		}
-
-		audit.Failure(r, audit.ConfigCreate, "creating config failed", audit.Fields{Config: name}, err)
-
-		if errors.Is(err, store.ErrExist) {
-			return weberror.NewWebError(err, "config with same name already exists").SetStatus(http.StatusConflict)
-		}
-
-		if werr := baseDirWebError(err); werr != nil {
-			return werr
-		}
-
-		if errors.Is(err, types.ErrValidationFailed) {
-			return validationWebError(body, err)
-		}
-
-		if errors.Is(err, version.ErrInvalidKind) {
-			return weberror.NewWebError(err, "unknown config kind provided")
-		}
-
-		return weberror.NewWebError(err, "unable to create new config")
+		return createConfigWebError(r, name, body, err, false)
 	}
 
 	audit.Success(r, audit.ConfigCreate, "created config", audit.Fields{Config: c.FullName()})
@@ -545,6 +538,52 @@ func CreateConfig(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return nil
+}
+
+// checkConfigCreate answers a dry run of CreateConfig: it checks the config of
+// opts as a create does, with [config.Check], and writes the result as a 200.
+// name is the config the body names, and body the document the client sent.
+func checkConfigCreate(w http.ResponseWriter, r *http.Request, name string, body []byte, opts []config.CreateOption) error {
+	result, err := config.Check(append(opts, config.CreateWithContext(r.Context()))...)
+	if err != nil {
+		return createConfigWebError(r, name, body, err, true)
+	}
+
+	audit.Success(r, audit.ConfigCreate, "checked config", audit.Fields{Config: name, DryRun: true})
+
+	return writeJSON(w, result)
+}
+
+// createConfigWebError is the answer to a create of the config name, or to its
+// dry run, that failed with err. It audits the failure, unless a permission
+// check refused the config and audited the refusal itself. body is the
+// document the client sent.
+func createConfigWebError(r *http.Request, name string, body []byte, err error, dryRun bool) error {
+	var werr *weberror.WebError
+	if errors.As(err, &werr) {
+		// a refusal, audited by authorizeConfigCreate
+		return werr
+	}
+
+	audit.Failure(r, audit.ConfigCreate, "creating config failed", audit.Fields{Config: name, DryRun: dryRun}, err)
+
+	if errors.Is(err, store.ErrExist) {
+		return weberror.NewWebError(err, "config with same name already exists").SetStatus(http.StatusConflict)
+	}
+
+	if werr := baseDirWebError(err); werr != nil {
+		return werr
+	}
+
+	if errors.Is(err, types.ErrValidationFailed) {
+		return validationWebError(body, err)
+	}
+
+	if errors.Is(err, version.ErrInvalidKind) {
+		return weberror.NewWebError(err, "unknown config kind provided")
+	}
+
+	return weberror.NewWebError(err, "unable to create new config")
 }
 
 // GetConfig - GET /configs/{kind}/{name}.
@@ -693,7 +732,7 @@ func UpdateConfig(w http.ResponseWriter, r *http.Request) error {
 				SetStatus(http.StatusForbidden)
 		}
 
-		if err := authorizeConfigCreate(r, c); err != nil {
+		if err := authorizeConfigCreate(r, c, false); err != nil {
 			return err
 		}
 	}

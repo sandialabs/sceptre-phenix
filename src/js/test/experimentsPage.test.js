@@ -2121,3 +2121,50 @@ describe('the stop options and the restart', () => {
     });
   });
 });
+
+describe('the view state kept for each user', () => {
+  const experiments = () => [
+    { name: 'alpha', status: 'stopped', vm_count: 3 },
+    { name: 'beta', status: 'stopped', vm_count: 1 },
+    { name: 'gamma', status: 'stopped', vm_count: 2 },
+  ];
+  const search = (wrapper) =>
+    wrapper.find('input[placeholder="Find an Experiment"]');
+  const names = (wrapper) =>
+    tableRows(wrapper).map((cells) => textOf(cells.Name));
+
+  // searches and sorts by VM count, most first, then leaves
+  async function leaveFiltered() {
+    const first = await page(experiments());
+    await search(first).setValue('a');
+    await tableHeader(first, 'VMs').trigger('click');
+    await tableHeader(first, 'VMs').trigger('click');
+    expect(names(first)).toEqual(['alpha', 'gamma', 'beta']);
+    await search(first).setValue('m');
+    expect(names(first)).toEqual(['gamma']);
+    first.unmount();
+  }
+
+  it('opens with the search and the sort the user left', async () => {
+    await leaveFiltered();
+    const again = await page(experiments());
+    expect(search(again).element.value).toBe('m');
+    expect(byLabel(again, 'Clear experiment search').exists()).toBe(true);
+    expect(names(again)).toEqual(['gamma']);
+
+    await byLabel(again, 'Clear experiment search').trigger('click');
+    again.unmount();
+    const cleared = await page(experiments());
+    expect(search(cleared).element.value).toBe('');
+    expect(names(cleared)).toEqual(['alpha', 'gamma', 'beta']);
+  });
+
+  it('shows another user the defaults', async () => {
+    await leaveFiltered();
+    resetMocks({ store: { token: 't', features: [], username: 'bob' } });
+    axios.get.mockImplementation(never);
+    const other = await page(experiments());
+    expect(search(other).element.value).toBe('');
+    expect(names(other)).toEqual(['alpha', 'beta', 'gamma']);
+  });
+});

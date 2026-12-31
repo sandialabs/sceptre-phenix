@@ -43,6 +43,14 @@ export function createConfig(config) {
   });
 }
 
+// POST /configs?dryRun=true: checks config as a create does, and stores
+// nothing; the answer names the action, notes and warnings
+export function validateConfig(config) {
+  return axiosInstance.post('configs?dryRun=true', JSON.stringify(config), {
+    headers: { 'Content-Type': JSON_BODY },
+  });
+}
+
 // PUT /configs/{kind}/{name}; with a revision, the server refuses the save
 // (412) if the config has changed since it was loaded
 export function updateConfig(key, config, revision) {

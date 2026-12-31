@@ -246,7 +246,8 @@
       :default-sort-direction="table.defaultSortDirection"
       sortable
       hoverable
-      default-sort="name">
+      :default-sort="[table.sortColumn, table.sortOrder]"
+      @sort="saveSort">
       <template #empty>
         <section class="section">
           <div class="content has-text-white has-text-centered">
@@ -386,6 +387,7 @@
 </template>
 
 <script>
+  import { getCurrentInstance, toRefs } from 'vue';
   import DiskDetailsCard from '@/components/DiskDetailsCard.vue';
   import DiskFormat from '@/components/DiskFormat.vue';
   import DiskWarning from '@/components/DiskWarning.vue';
@@ -417,6 +419,7 @@
   import { showError, useErrorNotification } from '@/utils/errorNotif';
   import { usePhenixStore } from '@/store.js';
   import { useTable } from '@/utils/useTable.js';
+  import { useViewPrefs } from '@/utils/viewPrefs.js';
   import { roleAllowed } from '@/utils/rbac.js';
   import { createPageLoader, loadingText } from '@/utils/pageLoader.js';
   import { pageFetchers } from '@/utils/pageData.js';
@@ -440,8 +443,35 @@
   export default {
     components: { DiskDetailsCard, DiskFormat, DiskWarning, StatStrip },
     setup() {
+      const user = usePhenixStore().username;
+      // a link to a disk's details shows the list unfiltered
+      const { prefs } = useViewPrefs(
+        'disks',
+        user,
+        {
+          filterString: '',
+          inUseOnly: false, // the In use tile is pressed
+        },
+        {
+          ignoreSaved:
+            'disk' in (getCurrentInstance().proxy.$route?.query ?? {}),
+        },
+      );
       return {
-        ...useTable({ name: 'disks' }),
+        ...useTable({
+          name: 'disks',
+          user,
+          sort: 'name',
+          sortFields: [
+            'name',
+            'kind',
+            'format',
+            'inUse',
+            'size',
+            'virtualSize',
+          ],
+        }),
+        ...toRefs(prefs),
         roleAllowed,
         chainProblem,
         diskLabel,
@@ -1003,8 +1033,6 @@
             run: this.deleteDisk,
           },
         ],
-        filterString: '',
-        inUseOnly: false, // the In use tile is pressed
         loaded: false, // false until the first list arrives
         detailsModal: {
           active: false,
