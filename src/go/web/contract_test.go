@@ -331,12 +331,11 @@ func contractRoutes() []contractRoute {
 		recordings  = func(verb string) []rbac.Role {
 			return one(testRole("vms/recordings", verb, contractExp+"/"+contractVM))
 		}
-		playback    = func(verb string) []rbac.Role { return one(testRole("vms/playback", verb, contractExp+"/"+contractVM)) }
-		replay      = append(playback("create"), filesGet)
-		unsupported = []int{http.StatusNotImplemented}
-		none        = []int{http.StatusNotFound}
-		vlansList   = testRole("vlans", "list")
-		expPatch    = testRole("experiments", verbPatch, contractExp)
+		playback  = func(verb string) []rbac.Role { return one(testRole("vms/playback", verb, contractExp+"/"+contractVM)) }
+		replay    = append(playback("create"), filesGet)
+		none      = []int{http.StatusNotFound}
+		vlansList = testRole("vlans", "list")
+		expPatch  = testRole("experiments", verbPatch, contractExp)
 	)
 
 	return []contractRoute{
@@ -430,7 +429,7 @@ func contractRoutes() []contractRoute {
 		},
 		{method: "GET", path: vm + "/recordings", need: recordings("list"), want: ok},
 		{method: "POST", path: vm + "/recordings", body: `{"types":["screen"]}`, need: recordings("create"), want: running},
-		{method: "PATCH", path: vm + "/recordings", body: `{"paused":true}`, need: recordings("update"), want: unsupported},
+		{method: "PATCH", path: vm + "/recordings", body: `{"paused":true}`, need: recordings("update"), want: none},
 		{method: "DELETE", path: vm + "/recordings", need: recordings("delete"), want: none},
 		{method: "POST", path: vm + "/playback", body: `{"path":"recordings/a.kb"}`, need: replay, want: running},
 		{method: "PATCH", path: vm + "/playback", body: `{"paused":true}`, need: playback("update"), want: none},
@@ -1574,8 +1573,8 @@ func recordingErrorCases() map[string]contractErrorCase {
 		"recording pause of an unknown type": {
 			method: "PATCH", path: vm + "/recordings?type=fb", body: pause, want: http.StatusBadRequest,
 		},
-		"recording pause that minimega cannot do": {
-			method: "PATCH", path: vm + "/recordings", body: pause, want: http.StatusNotImplemented,
+		"recording pause of no recording": {
+			method: "PATCH", path: vm + "/recordings", body: pause, want: http.StatusNotFound,
 		},
 		"recording pause of unknown VM": {
 			method: "PATCH", path: missing + "/recordings", body: pause, want: http.StatusNotFound,

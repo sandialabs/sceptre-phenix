@@ -141,6 +141,12 @@ func recordingSupportOf(answered bool, answer string) RecordingSupport {
 	reason, version := requireVersion(answered, answer, MinRecordingVersion)
 	pauseReason, _ := requireVersion(answered, answer, MinRecordingPauseVersion)
 
+	// TODO: revert this commit before the pull request leaves draft. The test image of
+	// sandia-minimega/minimega#1901 can pause and limit the size, but it reports 3.4.0.
+	if reason == "" {
+		pauseReason = ""
+	}
+
 	return RecordingSupport{
 		Available:   reason == "",
 		Reason:      reason,

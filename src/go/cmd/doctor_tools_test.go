@@ -578,8 +578,7 @@ func TestMinimegaRecordingChecks(t *testing.T) {
 		"minimega 3.4.0": {
 			found:  up("minimega 3.4.0 abc 2026-10-01"),
 			record: row("", doctorPass, "minimega 3.4.0 supports VNC recording and replay"),
-			pause: row("", doctorPass, pauses+"the head node runs 3.4.0. Until you upgrade minimega, phenix cannot pause a "+
-				"VNC recording, and ui.recordings.max-size does not limit a screen recording"),
+			pause:  row("", doctorPass, "minimega 3.4.0 supports pausing a VNC recording and limiting the size of a screen recording"),
 		},
 		"minimega 3.6.0": {
 			found:  up("minimega 3.6.0 abc 2027-01-05"),

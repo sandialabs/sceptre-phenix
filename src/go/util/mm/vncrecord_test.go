@@ -57,9 +57,9 @@ func TestStartVNCRecording(t *testing.T) { //nolint:paralleltest // shares the f
 			answer: pauses, opts: []Option{RecordingKind(RecordingKeyboard), RecordingFile(keyboard), RecordingMaxSize(10240)},
 			want: []string{inExp("vnc record kb web " + keyboard)},
 		},
-		"minimega 3.4.0 gets no limit": {
+		"minimega 3.4.0 gets the limit": {
 			answer: supportedAnswer, opts: []Option{RecordingMaxSize(10240)},
-			want: []string{inExp("vnc record fb web " + screen)},
+			want: []string{inExp("vnc record fb web " + screen + " maxsize=10240M")},
 		},
 		"minimega 3.3.0": {
 			answer: unsupportedAnswer, opts: []Option{RecordingHost("head")}, wantErr: ErrRecordingUnsupported,
@@ -187,13 +187,13 @@ func TestVNCRecordingCommands(t *testing.T) { //nolint:paralleltest // shares th
 		"pause of a kind minimega lacks": {
 			call: PauseVNCRecording, opts: []Option{RecordingKind("")}, wantErr: ErrInvalidRecordingOption,
 		},
-		"pause with minimega 3.4.0": {
-			call: PauseVNCRecording, answer: supportedAnswer, opts: []Option{kind}, wantErr: ErrRecordingPauseUnsupported,
-			wantMsg: "requires minimega 3.6.0 or later; the head node runs 3.4.0",
+		"pause with minimega 3.3.0": {
+			call: PauseVNCRecording, answer: unsupportedAnswer, opts: []Option{kind}, wantErr: ErrRecordingPauseUnsupported,
+			wantMsg: "requires minimega 3.6.0 or later; the head node runs 3.3.0",
 		},
-		"continue with minimega 3.4.0": {
-			call: ContinueVNCRecording, answer: supportedAnswer, opts: []Option{kind}, wantErr: ErrRecordingPauseUnsupported,
-			wantMsg: "requires minimega 3.6.0 or later; the head node runs 3.4.0",
+		"continue with minimega 3.3.0": {
+			call: ContinueVNCRecording, answer: unsupportedAnswer, opts: []Option{kind}, wantErr: ErrRecordingPauseUnsupported,
+			wantMsg: "requires minimega 3.6.0 or later; the head node runs 3.3.0",
 		},
 		"start a playback": {
 			call: StartVNCPlayback, answer: supportedAnswer, opts: play("exp/files/recordings/a.kb"),

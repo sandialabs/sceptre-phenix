@@ -168,13 +168,13 @@ func TestRecordingSupport(t *testing.T) { //nolint:paralleltest // replaces pack
 		"3.4.0": {
 			answer: answered(supportedAnswer),
 			want: RecordingSupport{
-				Available: true, Reason: "", Pause: false, PauseReason: pauses + "; the head node runs 3.4.0", Version: "3.4.0",
+				Available: true, Reason: "", Pause: true, PauseReason: "", Version: "3.4.0",
 			},
 		},
 		"3.5.0": {
 			answer: answered("minimega 3.5.0 abc 2027-01-01"),
 			want: RecordingSupport{
-				Available: true, Reason: "", Pause: false, PauseReason: pauses + "; the head node runs 3.5.0", Version: "3.5.0",
+				Available: true, Reason: "", Pause: true, PauseReason: "", Version: "3.5.0",
 			},
 		},
 		"3.6.0-rc1": {

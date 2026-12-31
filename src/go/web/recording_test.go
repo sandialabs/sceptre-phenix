@@ -425,7 +425,7 @@ func recordingRefusals() map[string]recordingRefusal {
 	)
 
 	var (
-		old  = func(f *mmtest.VNC) { f.Version = mmtest.VersionWithCaptures }
+		old  = func(f *mmtest.VNC) { f.Version = mmtest.VersionWithoutCaptures }
 		rows = func(rows ...mmtest.VNCRow) func(*mmtest.VNC) { return func(f *mmtest.VNC) { f.SetRows(rows...) } }
 		runs = rows(recordingRow("record fb", "5s", "b.fb"))
 		fail = func(command, msg string) func(*mmtest.VNC) {
@@ -504,7 +504,7 @@ func recordingRefusals() map[string]recordingRefusal {
 		},
 		"pause with an old minimega": {
 			method: patch, body: pause, change: old, want: http.StatusNotImplemented,
-			message: "requires minimega 3.6.0 or later; the head node runs 3.4.0",
+			message: "requires minimega 3.6.0 or later; the head node runs 3.3.0",
 		},
 		"pause that minimega fails": {
 			method: patch, body: pause, change: fail("vnc pause", "boom"), want: http.StatusInternalServerError, message: "boom",
@@ -1079,7 +1079,7 @@ func TestGetVMRecordings(t *testing.T) {
 			role: allowed, version: mmtest.VersionWithCaptures, want: http.StatusOK,
 			rows: recordingRows{
 				Recordings: []string{"test-vm recordings/b.fb full"}, Playbacks: []string{"test-vm"},
-				Available: true, MaxSizeMiB: 512,
+				Available: true, Pause: true, MaxSizeMiB: 512,
 			},
 		},
 		"a stopped experiment": {

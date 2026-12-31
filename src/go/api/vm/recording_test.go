@@ -175,10 +175,10 @@ func TestStartRecording(t *testing.T) {
 			want:     vm.StartedRecordings{Types: both[1:], Paths: []string{keyboardPath}},
 			commands: []string{recordMkdir, recordKeyboard},
 		},
-		"minimega 3.4.0 has no limit": {
+		"minimega 3.4.0 has the limit": {
 			version: mmtest.VersionWithCaptures, maxSize: 10240,
 			want:     vm.StartedRecordings{Types: both, Paths: []string{screenPath, keyboardPath}},
-			commands: []string{recordMkdir, recordScreen, recordKeyboard},
+			commands: []string{recordMkdir, recordScreen + " maxsize=10240M", recordKeyboard},
 		},
 	} {
 		for _, osType := range guests() {
@@ -837,15 +837,15 @@ func TestChangeRecordings(t *testing.T) {
 			change: "resume", types: both[1:], rows: paused, want: both[1:], commands: []string{"vnc continue kb web"},
 		},
 		"resume again": {change: "resume", rows: running, want: []string{}},
-		"pause with minimega 3.4.0": {
-			change: "pause", version: mmtest.VersionWithCaptures, rows: running, wantErr: mm.ErrRecordingPauseUnsupported,
+		"pause with minimega 3.3.0": {
+			change: "pause", version: mmtest.VersionWithoutCaptures, rows: running, wantErr: mm.ErrRecordingPauseUnsupported,
 			message: "requires minimega 3.6.0 or later",
 		},
-		"pause none with minimega 3.4.0": {
-			change: "pause", version: mmtest.VersionWithCaptures, wantErr: mm.ErrRecordingPauseUnsupported,
+		"pause none with minimega 3.3.0": {
+			change: "pause", version: mmtest.VersionWithoutCaptures, wantErr: mm.ErrRecordingPauseUnsupported,
 		},
-		"resume with minimega 3.4.0": {
-			change: "resume", version: mmtest.VersionWithCaptures, rows: paused, wantErr: mm.ErrRecordingPauseUnsupported,
+		"resume with minimega 3.3.0": {
+			change: "resume", version: mmtest.VersionWithoutCaptures, rows: paused, wantErr: mm.ErrRecordingPauseUnsupported,
 		},
 		"stop none":             {change: "stop", rows: []mmtest.VNCRow{other}, wantErr: mm.ErrNoRecording, message: ": web"},
 		"stop the missing type": {change: "stop", types: both[1:], rows: running[:1], wantErr: mm.ErrNoRecording},
