@@ -4201,7 +4201,7 @@ responses</code>), and compare it to an expected response.</p>
 <li><code>powershell -NoProfile -Command "if (Test-Path -LiteralPath '&lt;path&gt;' -PathType Leaf) { 'present' }"</code></li>
 <li><code>powershell -NoProfile -Command "if ((Get-Service -Name '&lt;service&gt;' -ErrorAction SilentlyContinue).Status -eq 'Running') { 'active' }"</code></li>
 <li><code>powershell -NoProfile -Command "Get-Process -Name '&lt;process&gt;' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id"</code></li>
-<li><code>powershell -NoProfile -Command "@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue; Get-NetUDPEndpoint -ErrorAction SilentlyContinue) | Where-Object LocalPort -eq &lt;port&gt; | Select-Object -First 1"</code></li>
+<li><code>powershell -NoProfile -Command "@([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners(); [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveUdpListeners()) | Where-Object Port -eq &lt;port&gt; | Select-Object -First 1"</code></li>
 <li><code>powershell -NoProfile -Command "docker inspect --format='&lt;template&gt;' -- '&lt;container&gt;' 2&gt;&amp;1 | Where-Object -Property Exception -Not"</code></li>
 <li><code>powershell -command "Get-WmiObject Win32_Processor | Measure-Object -Property LoadPercentage -Average | Select -ExpandProperty Average"</code></li>
 </ul>

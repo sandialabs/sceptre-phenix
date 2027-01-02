@@ -2,314 +2,314 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://phenix.sceptre.dev/latest/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/accessibility/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/ai-agents/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/api/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/apps/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/bridge-mode/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/configuration/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/deprecations/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/disks/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/doctor/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/examples/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/experiments/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/gre-mesh/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/health/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/hosts/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/image/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/jobs/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/logging/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/minimega/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/netflow/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/packet-captures/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/schema/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/scorch/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/settings/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/state-of-health/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/troubleshooting/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/tunneler/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/user-administration/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/vlans/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/vm-multi-action/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/vms/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/web-ui/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/webshark/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/workflow/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/administration/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/diagrams/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/drafts/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/editor/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/import-upload-download/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/legacy/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/publishing/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/reference/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/templates/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/troubleshooting/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/tutorial/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/administration/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/checks/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/diagrams/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/drafts/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/editor/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/import-upload-download/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/layers/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/palette-and-shortcuts/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/publishing/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/scenarios/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/builder/details/templates/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/admin/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/completion/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/config/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/disk/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/doctor/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/experiment/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/healthcheck/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/host/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/image/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/job/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/logs/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/mm/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/settings/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/topology/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/ui/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/util/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/version/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/vlan/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/vm/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://phenix.sceptre.dev/latest/cli/workflow/</loc>
-         <lastmod>2026-12-30</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
 </urlset>
