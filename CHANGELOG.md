@@ -1,3 +1,97 @@
+# [2027.01.02](https://github.com/sandialabs/sceptre-phenix/compare/v2026.12.21...v2027.01.02) - 2027-01-02
+
+### 🚀 Features
+
+- _(topology)_ add machine and vga hardware fields [_(51814df6)_](https://github.com/sandialabs/sceptre-phenix/commit/51814df6760449f81bfcb93e9681eb68513b364f) ([PR 617](https://github.com/sandialabs/sceptre-phenix/pull/617))
+
+- _(workflow)_ add phenix workflow delete [_(be7dbf07)_](https://github.com/sandialabs/sceptre-phenix/commit/be7dbf07a826d7ae0c8997bf0d7ca71a9b239b38) ([PR 599](https://github.com/sandialabs/sceptre-phenix/pull/599))
+
+- _(skills)_ add a plugin manifest, validation, an AI agents page, and llms.txt [_(c2f3aaf5)_](https://github.com/sandialabs/sceptre-phenix/commit/c2f3aaf5fff6ede36e61617b097ac70e43a1436e) ([PR 637](https://github.com/sandialabs/sceptre-phenix/pull/637))
+
+- _(builder)_ add Mermaid downloads, label search, multi-select, and snapshot comparison [_(8a430e7c)_](https://github.com/sandialabs/sceptre-phenix/commit/8a430e7c843c7912b74663061d3057b26af521ec) ([PR 694](https://github.com/sandialabs/sceptre-phenix/pull/694))
+
+- _(devcontainer)_ add a Linux development container [_(89758049)_](https://github.com/sandialabs/sceptre-phenix/commit/897580498b72d6cd7b1201fc1a114e3acdef61e2) ([PR 630](https://github.com/sandialabs/sceptre-phenix/pull/630))
+
+### 🐛 Bug Fixes
+
+- _(soh)_ speed up the Windows listener check [_(b106501d)_](https://github.com/sandialabs/sceptre-phenix/commit/b106501d867a364da61630ff1a4abba5e43d5baa) ([PR 716](https://github.com/sandialabs/sceptre-phenix/pull/716))
+
+- _(ci)_ let Dependabot update the Go modules [_(e46866c7)_](https://github.com/sandialabs/sceptre-phenix/commit/e46866c77c7abd6c0f07cb8be85b38030013f758) ([PR 704](https://github.com/sandialabs/sceptre-phenix/pull/704))
+
+- _(builder)_ correct twelve small bugs and test every line and branch [_(a328e9ef)_](https://github.com/sandialabs/sceptre-phenix/commit/a328e9effe9cc686ef0267f097b1fa2adb534e3e) ([PR 698](https://github.com/sandialabs/sceptre-phenix/pull/698))
+
+- _(disk)_ refuse a reference-only rebase without a new backing image [_(1a722c16)_](https://github.com/sandialabs/sceptre-phenix/commit/1a722c169c9cee931aed467122eed4e226219588) ([PR 690](https://github.com/sandialabs/sceptre-phenix/pull/690))
+
+- create reset-disk temp snapshots in the VM instance directory [_(161b699d)_](https://github.com/sandialabs/sceptre-phenix/commit/161b699d1974b3f06bb6140c7cf5e922b025a13a) ([PR 459](https://github.com/sandialabs/sceptre-phenix/pull/459))
+
+- snapshot every drive of multi-disk VMs [_(8f99473d)_](https://github.com/sandialabs/sceptre-phenix/commit/8f99473d5a692c065df92243c7864e6f70509ed0) ([PR 459](https://github.com/sandialabs/sceptre-phenix/pull/459))
+
+- _(web)_ open the file server without a sign-in under a development key [_(679fbeb4)_](https://github.com/sandialabs/sceptre-phenix/commit/679fbeb43a1d6fb6ab77a59ca1c05ea8e5440a0f) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(web)_ refuse a sign-in when authentication is off, without a crash [_(d89b640a)_](https://github.com/sandialabs/sceptre-phenix/commit/d89b640a3d3198d61f0ec09bbc033f7eec0ba509) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(experiment)_ keep changes that are stored while a triggered stage runs [_(dda5c7f6)_](https://github.com/sandialabs/sceptre-phenix/commit/dda5c7f6ff6e17da13fa2ce3b18cd5a4d50e2eed) ([PR 687](https://github.com/sandialabs/sceptre-phenix/pull/687))
+
+- _(store)_ give each stored config a revision at the first start [_(3447b847)_](https://github.com/sandialabs/sceptre-phenix/commit/3447b847c9f0e2b3f4ffe21d940ffaeaa83ca677) ([PR 687](https://github.com/sandialabs/sceptre-phenix/pull/687))
+
+- _(experiment)_ refuse config updates of an experiment that runs [_(43786e4a)_](https://github.com/sandialabs/sceptre-phenix/commit/43786e4a004fa90c9b3afd5dc7f00d64af5be4eb) ([PR 687](https://github.com/sandialabs/sceptre-phenix/pull/687))
+
+- _(mm)_ run C2 commands once and keep them [_(a43a0fdd)_](https://github.com/sandialabs/sceptre-phenix/commit/a43a0fdd634b8f802eba4178553ce467888984fc) ([PR 680](https://github.com/sandialabs/sceptre-phenix/pull/680))
+
+- _(serial)_ send each serial link's traffic on its own interface [_(35cedaa4)_](https://github.com/sandialabs/sceptre-phenix/commit/35cedaa4fcf064d020c1ae6572f9a834edca90b4) ([PR 701](https://github.com/sandialabs/sceptre-phenix/pull/701))
+
+- _(startup)_ keep passwords out of the PowerShell log [_(b2211406)_](https://github.com/sandialabs/sceptre-phenix/commit/b22114061f2a1007fff158ced5be82c8d0188662) ([PR 699](https://github.com/sandialabs/sceptre-phenix/pull/699))
+
+- _(experiment)_ keep VLAN IDs out of the VLAN aliases [_(9e38549b)_](https://github.com/sandialabs/sceptre-phenix/commit/9e38549ba6391a5177811584bde5f2c5c3128f92) ([PR 693](https://github.com/sandialabs/sceptre-phenix/pull/693))
+
+- _(doctor)_ say that an image build skips a missing overlay directory [_(d5e74ffb)_](https://github.com/sandialabs/sceptre-phenix/commit/d5e74ffb02d96da9e10fe941100647cd093379ab) ([PR 635](https://github.com/sandialabs/sceptre-phenix/pull/635))
+
+- _(app)_ read a stored phenix/startup-via-cc of 0 as false [_(1125dd33)_](https://github.com/sandialabs/sceptre-phenix/commit/1125dd33e93948b0802c58fbbf0704c581f79254) ([PR 635](https://github.com/sandialabs/sceptre-phenix/pull/635))
+
+### 🚜 Refactor
+
+- _(builder)_ shorten and correct the text of Builder [_(81aa3812)_](https://github.com/sandialabs/sceptre-phenix/commit/81aa3812bc2594f06090c8776395e57f9a6cbf58) ([PR 696](https://github.com/sandialabs/sceptre-phenix/pull/696))
+
+### 📚 Documentation
+
+- _(builder)_ cut the Builder documentation by a third [_(ce3979f3)_](https://github.com/sandialabs/sceptre-phenix/commit/ce3979f320980b7084ed39620e48c04a1d3125f5) ([PR 697](https://github.com/sandialabs/sceptre-phenix/pull/697))
+
+- _(e2e)_ add the steps that build and start a server for the specs [_(741d4b42)_](https://github.com/sandialabs/sceptre-phenix/commit/741d4b4210624344629350b80bd3808c24cc63b0) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(js)_ install the web UI modules with `npm ci` [_(ab790ab1)_](https://github.com/sandialabs/sceptre-phenix/commit/ab790ab1352ebc433e6cb9cbe15ae356184920c1) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(examples)_ correct the stage names and the Go log file note [_(49587beb)_](https://github.com/sandialabs/sceptre-phenix/commit/49587beb88197a02983a20bd62adb14bf857f16f) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(github)_ list each accepted commit type in the pull request template [_(feeca925)_](https://github.com/sandialabs/sceptre-phenix/commit/feeca925e699d057439e9c1a0e960fcb5f644a54) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(settings)_ say that `settings unset --all` deletes the config file [_(d555ce13)_](https://github.com/sandialabs/sceptre-phenix/commit/d555ce13f41a348a11fdba1db4f22fd82a7851eb) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(image)_ say where inject-miniexe reads the executable [_(57c4bc09)_](https://github.com/sandialabs/sceptre-phenix/commit/57c4bc092c4fc7f32291fd0488eb392b54c581f1) ([PR 700](https://github.com/sandialabs/sceptre-phenix/pull/700))
+
+- _(agents)_ add four test rules for the web UI [_(4ea80d25)_](https://github.com/sandialabs/sceptre-phenix/commit/4ea80d2577219a603a77ab25d47cc7d8bbc684c5) ([PR 691](https://github.com/sandialabs/sceptre-phenix/pull/691))
+
+- _(agents)_ pare the skills and AGENTS.md files down to rules and traps [_(5ae3767d)_](https://github.com/sandialabs/sceptre-phenix/commit/5ae3767dd28d67afd0caa3816e80bc3fb8aaf558) ([PR 635](https://github.com/sandialabs/sceptre-phenix/pull/635))
+
+### 🧹 Chore
+
+- _(ci)_ update the UI performance tools with Dependabot [_(4b6c7356)_](https://github.com/sandialabs/sceptre-phenix/commit/4b6c7356ea3c2d3bf51ad6976a2943780c1ee33c) ([PR 705](https://github.com/sandialabs/sceptre-phenix/pull/705))
+
+- _(deps)_ bump pymdown-extensions in /docs in the pip group [_(78542150)_](https://github.com/sandialabs/sceptre-phenix/commit/785421500e3dfa6dc43c3a9d6e1edafd524666a1) ([PR 702](https://github.com/sandialabs/sceptre-phenix/pull/702))
+
+- _(hooks)_ update the prek hooks, and golangci-lint to v2.15.0 [_(dca818e7)_](https://github.com/sandialabs/sceptre-phenix/commit/dca818e7e12f73e1402a38ca8832c85443ea2125) ([PR 637](https://github.com/sandialabs/sceptre-phenix/pull/637))
+
+- _(hooks)_ install the commit message hook with `make install-dev` [_(7598cd98)_](https://github.com/sandialabs/sceptre-phenix/commit/7598cd9813f9415acc7d24306472d2d5d85754f6) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(js)_ remove the knip config file that knip does not read [_(cfb5a590)_](https://github.com/sandialabs/sceptre-phenix/commit/cfb5a590c9dfcd32d9da5397c6613996741282cc) ([PR 636](https://github.com/sandialabs/sceptre-phenix/pull/636))
+
+- _(codeowners)_ give the Builder paths one owner [_(a561c410)_](https://github.com/sandialabs/sceptre-phenix/commit/a561c4104864ee2e58545ab21c27336ac7d18d90) ([PR 635](https://github.com/sandialabs/sceptre-phenix/pull/635))
+
+### ⏩ CI/CD
+
+- _(lint)_ run the Go tests that read the docs for a docs change [_(f8035dc2)_](https://github.com/sandialabs/sceptre-phenix/commit/f8035dc2daede6f3359592bed67d92c65dffeecf) ([PR 695](https://github.com/sandialabs/sceptre-phenix/pull/695))
+
+- cut the runner time of pull request checks [_(91b9cd0d)_](https://github.com/sandialabs/sceptre-phenix/commit/91b9cd0de412b3d4b8d5cd5c170bbe22cefe3962) ([PR 692](https://github.com/sandialabs/sceptre-phenix/pull/692))
+
 # [2026.12.21](https://github.com/sandialabs/sceptre-phenix/compare/v2026.12.18...v2026.12.21) - 2026-12-21
 
 ### 🚀 Features
